@@ -1,0 +1,3108 @@
+{
+ "about": "Ledger of distinct failures, METHOD.md section 3. Change it by hand or with scripts/failures.py; docs/cedh/training/FAILURES.md is generated from it. Rows are 1-based lines of decisions/seatN.jsonl.",
+ "rounds": {
+  "tr-r16": {
+   "gf": "850a5c8",
+   "ia": "762fc89"
+  },
+  "tr-r17": {
+   "gf": "f0cea1b",
+   "ia": "f0cea1b"
+  },
+  "tr-r18": {
+   "gf": "363928f",
+   "ia": "363928f"
+  }
+ },
+ "failures": [
+  {
+   "id": "F-001",
+   "title": "The target of a removal spell or land does not follow the reason it was cast for",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "RogSi",
+    "RogThras",
+    "Hashaton",
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s2 r219-220",
+    "tr-r16 ia-seen-03 s0 r250-251",
+    "tr-r16 ia-fresh-01 s2 r325-326",
+    "tr-r16 ia-seen-04 s0 r286-287",
+    "tr-r17 ia-fresh-06 s2 r80-81",
+    "tr-r17 ia-seen-05 s1 r71-73",
+    "tr-r17 ia-seen-01 s3 r413-415"
+   ],
+   "status": "in_work",
+   "commits": [
+    "ea103bd",
+    "a1ac52f"
+   ],
+   "tests": [
+    "tests/test_answer_mode.py",
+    "tests/test_live_through.py"
+   ],
+   "scenarios": [],
+   "played": "no: seen again in round 17, whose build had ea103bd",
+   "cost": "decided",
+   "note": "a1ac52f repairs the case of the attacker that kills. The general binding of target to purpose is csi/intent.py."
+  },
+  {
+   "id": "F-002",
+   "title": "A modal answer resolves in the wrong mode: destroys a permanent where it was cast to counter",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "BlueFarm",
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-03 s2 r71-72",
+    "tr-r16 ia-seen-04 s1 r167-169",
+    "tr-r16 ia-fresh-02 s2 r202"
+   ],
+   "status": "fixed",
+   "commits": [
+    "ea103bd"
+   ],
+   "tests": [
+    "tests/test_answer_mode.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-03, the Blast counters Kinnan",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-003",
+   "title": "A verified win does not own its steps: other advisers cast, aim and pay out of the line",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-02 s2 r148-155",
+    "tr-r16 ia-fresh-02 s2 r195-199"
+   ],
+   "status": "fixed",
+   "commits": [
+    "6c51763"
+   ],
+   "tests": [
+    "tests/test_win_commit.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-02 RogSi rows 157-184, 15 steps kept until it was answered",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-004",
+   "title": "An optional tax is paid with the last mana of a verified win",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-02 s2 r259"
+   ],
+   "status": "fixed",
+   "commits": [
+    "6c51763"
+   ],
+   "tests": [
+    "tests/test_win_commit.py"
+   ],
+   "scenarios": [
+    "scenarios/rogsi/int-sentinel-tax.toml"
+   ],
+   "played": "no",
+   "cost": "decided",
+   "note": "Won in the engine from the position (scenario)."
+  },
+  {
+   "id": "F-005",
+   "title": "A kicker or other optional cost is accepted without the mana for it, and the cast is undone",
+   "class": "execution",
+   "capability": "mana_payment",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-06 s1 r57"
+   ],
+   "status": "fixed",
+   "commits": [
+    "01bc76a"
+   ],
+   "tests": [
+    "tests/test_extra_cost.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-06 Hashaton row 37",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-006",
+   "title": "A guard against repeated questions declines what an ability already paid for",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s1 r497-524"
+   ],
+   "status": "fixed",
+   "commits": [
+    "8acace5"
+   ],
+   "tests": [
+    "tests/test_kin_r16ia.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-007",
+   "title": "A set-up in progress is dropped when a card of equal rank is cast first (Badgermole Cub before Transmute Artifact)",
+   "class": "deck_planner",
+   "capability": "bind_execution",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s1 r65-73",
+    "tr-r17 ia-seen-01 s1 r65-71"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Certain that the plan was dropped; whether it would have won is arguable."
+  },
+  {
+   "id": "F-008",
+   "title": "A committed next step falls to the general pass because the plan starts with an ability already used this turn",
+   "class": "game_state",
+   "capability": "bind_execution",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-04 s2 r28-29"
+   ],
+   "status": "fixed",
+   "commits": [
+    "0a01d19"
+   ],
+   "tests": [
+    "tests/test_sis_round16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-009",
+   "title": "A discard planned as a whole is carried out for its first cards only; the cards to keep go",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-02 s1 r132-139"
+   ],
+   "status": "fixed",
+   "commits": [
+    "29fbee9"
+   ],
+   "tests": [
+    "tests/test_own_pieces.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-010",
+   "title": "A win ends in a spell while a resolved Silence forbids spells this turn, and is begun again and again",
+   "class": "game_state",
+   "capability": "complete_combination",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-01 s1 r193-1163"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Work in csi/silenced.py and win_search.reach, not committed when this was written."
+  },
+  {
+   "id": "F-011",
+   "title": "Casts the engine offers and nothing of ours can pay (Lion's Eye Diamond counted, taxes, convoke) are chosen and undone",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "RogSi",
+    "Hashaton",
+    "RogThras",
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s3 r158-197",
+    "tr-r16 ia-seen-05 s0 r356",
+    "tr-r16 ia-seen-05 s0 r370",
+    "tr-r16 ia-seen-03 s1 r111-120",
+    "tr-r16 ia-seen-03 s0 r1888",
+    "tr-r17 ia-fresh-06 s2 r32-37",
+    "tr-r17 ia-fresh-06 s2 r63",
+    "tr-r17 ia-fresh-06 s2 r102",
+    "tr-r17 ia-fresh-06 s2 r132"
+   ],
+   "status": "fixed",
+   "commits": [
+    "2c23372",
+    "635ea5a",
+    "1ba7486"
+   ],
+   "tests": [
+    "tests/test_unpayable.py",
+    "tests/test_payment_r15.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "small",
+   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012."
+  },
+  {
+   "id": "F-012",
+   "title": "The bridge never taps creatures for convoke",
+   "class": "engine",
+   "capability": "engine_bridge",
+   "decks": [
+    "RogSi",
+    "RogThras",
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s3 r158-197",
+    "tr-r16 ia-seen-03 s0 r1888"
+   ],
+   "status": "in_work",
+   "commits": [
+    "9c6b3f5",
+    "5125b8c"
+   ],
+   "tests": [
+    "tests/test_convoke.py",
+    "tests/test_unpayable.py"
+   ],
+   "scenarios": [
+    "scenarios/skip/ia-convoke-chord.toml"
+   ],
+   "played": "no",
+   "cost": "small",
+   "note": "Engine patch 0023 is written and not built; the pilot's side is off until the bridge says it can."
+  },
+  {
+   "id": "F-013",
+   "title": "The commander's tax is short by a cast that came and went between two decisions; the recast is undone again and again",
+   "class": "game_state",
+   "capability": "mana_payment",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s1 r319",
+    "tr-r16 ia-seen-05 s1 r327",
+    "tr-r16 ia-seen-05 s1 r354",
+    "tr-r16 ia-seen-05 s1 r360",
+    "tr-r16 ia-seen-05 s1 r525",
+    "tr-r16 ia-seen-05 s1 r530"
+   ],
+   "status": "fixed",
+   "commits": [
+    "96aef6d",
+    "65262af",
+    "11e6481"
+   ],
+   "tests": [
+    "tests/test_kin_r16ia.py",
+    "tests/test_commander_tax.py"
+   ],
+   "scenarios": [],
+   "played": "in part: no undone commander cast in round 17, but no third recast is known to have come up",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-014",
+   "title": "A burst rock is paid with the one source the commander needs, or the commander waits behind it",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Sisay",
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-05 s0 r10",
+    "tr-r16 gf-seen-02 s0 r14-16",
+    "tr-r16 gf-fresh-03 s2 r17-20"
+   ],
+   "status": "fixed",
+   "commits": [
+    "a115d7b",
+    "ca36705"
+   ],
+   "tests": [
+    "tests/test_sis_round16.py",
+    "tests/test_bf_order.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 gf-seen-05 (Sisay on turn 1) and gf-seen-03 (Tymna and Sol Ring on turn 1)",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-015",
+   "title": "A coloured spell is paid by tapping a colourless burst rock whose mana floats away",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-04 s1 r13"
+   ],
+   "status": "fixed",
+   "commits": [
+    "635ea5a"
+   ],
+   "tests": [
+    "tests/test_payment_r15.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "Lost a castable Ad Nauseam on turn 2."
+  },
+  {
+   "id": "F-016",
+   "title": "The first step of a plan is paid with the only source of a colour its later steps need",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "RogSi",
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s0 r248",
+    "tr-r17 gf-fresh-05 s1 r38"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Both times Wishclaw Talisman's {1} came from the black source with Sol Ring untapped. RogSi's payment is being changed in turbo.py; the general rule is csi/reserve.py."
+  },
+  {
+   "id": "F-017",
+   "title": "The first look of a repeatable ability spends the colours of the second",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-01 s1 r109"
+   ],
+   "status": "fixed",
+   "commits": [
+    "28287d9"
+   ],
+   "tests": [
+    "tests/test_kin_r16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-018",
+   "title": "An upkeep payment takes the coloured mana an endless engine needs for its outlet",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-03 s0 r109-110",
+    "tr-r16 ia-fresh-03 s0 r142"
+   ],
+   "status": "fixed",
+   "commits": [
+    "715eeaf"
+   ],
+   "tests": [
+    "tests/test_kin_r16ia.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-03, Mana Vault is left tapped",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-019",
+   "title": "An offered payment does not count Treasures and floating mana",
+   "class": "game_state",
+   "capability": "mana_payment",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s1 r222-224"
+   ],
+   "status": "fixed",
+   "commits": [
+    "efecbf5"
+   ],
+   "tests": [
+    "tests/test_offered_pay.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-020",
+   "title": "Our own ability is paid with the mana of a spell in hand (Emiel's counter)",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-01 s1"
+   ],
+   "status": "fixed",
+   "commits": [
+    "363928f"
+   ],
+   "tests": [
+    "tests/test_sis_round16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-021",
+   "title": "A free spell is not recognised as free and is paid in full",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-03 s3 r117"
+   ],
+   "status": "fixed",
+   "commits": [
+    "9b7c590"
+   ],
+   "tests": [
+    "tests/test_promised_cost.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-03, Deadly Rollick is cast free",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-022",
+   "title": "An opponent's draw tax is paid from mana our own cards need",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-06 s0 r31"
+   ],
+   "status": "fixed",
+   "commits": [
+    "ef0196f",
+    "f7502c5"
+   ],
+   "tests": [
+    "tests/test_enters_exec.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 gf-seen-06",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-023",
+   "title": "Mana from an Aura on our land is not counted when the next spell is paid",
+   "class": "game_state",
+   "capability": "mana_payment",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-05 s2 r13",
+    "tr-r17 gf-seen-05 s2 r13-16"
+   ],
+   "status": "fixed",
+   "commits": [
+    "8ae3ed3",
+    "b1a43f3"
+   ],
+   "tests": [
+    "tests/test_rog_round16.py",
+    "tests/test_rog_round17.py"
+   ],
+   "scenarios": [],
+   "played": "no: 8ae3ed3 alone made it worse in round 17",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-024",
+   "title": "Earthcraft's and Cryptolith Rite's mana is not planned as a chain: draws and creatures stay uncast",
+   "class": "deck_planner",
+   "capability": "mana_payment",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-04 s3 r57-63",
+    "tr-r16 ia-seen-02 s1 r101-156",
+    "tr-r17 gf-seen-04 s3 r30-33",
+    "tr-r17 ia-seen-03 s1 r140-148"
+   ],
+   "status": "open",
+   "commits": [
+    "8ae3ed3"
+   ],
+   "tests": [
+    "tests/test_rog_round16.py"
+   ],
+   "scenarios": [],
+   "played": "in part: Earthcraft pays for a card already offered (tr-r17 gf-seen-04), not for one that only becomes payable with it",
+   "cost": "tempo",
+   "note": "ia-seen-03: passes after one look with four mana through Cryptolith Rite."
+  },
+  {
+   "id": "F-025",
+   "title": "An ability that untaps the best land is not counted as mana (Oboro Breezecaller with Gaea's Cradle)",
+   "class": "game_state",
+   "capability": "mana_payment",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-06 s0 r142-147"
+   ],
+   "status": "fixed",
+   "commits": [
+    "b1a43f3"
+   ],
+   "tests": [
+    "tests/test_rog_round17.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-026",
+   "title": "A mana reserve for a line that is neither in hand nor payable keeps draw engines uncast",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-01 s0 r73-152"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Rhystic Study, Faerie Mastermind and Opposition Agent were discarded to hand size with 5 to 7 mana unused."
+  },
+  {
+   "id": "F-027",
+   "title": "An endless loop on the board outside the known recipe is not seen (Selvala, Emiel, Tyvar, Ioreth)",
+   "class": "deck_planner",
+   "capability": "complete_combination",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s3 r357",
+    "tr-r16 ia-seen-03 s3 r386",
+    "tr-r16 ia-seen-03 s3 r1064-1103"
+   ],
+   "status": "fixed",
+   "commits": [
+    "925d1e8",
+    "b5d8df2"
+   ],
+   "tests": [
+    "tests/test_sis_round16.py",
+    "tests/test_win_loops.py"
+   ],
+   "scenarios": [
+    "scenarios/sisay/selvala-ioreth-doom.toml",
+    "scenarios/sisay/endless-mana-search.toml"
+   ],
+   "played": "yes: tr-r17 ia-seen-02 and ia-fresh-02 are won with a blinked Ioreth and Mount Doom",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-028",
+   "title": "With endless colourless mana the coloured sources, creatures and card drawers are not turned into looks",
+   "class": "deck_planner",
+   "capability": "complete_combination",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-03 s0 r108-145",
+    "tr-r17 ia-seen-03 s0 r161-166",
+    "tr-r17 gf-seen-01 s1 r98-134"
+   ],
+   "status": "open",
+   "commits": [
+    "715eeaf",
+    "28287d9"
+   ],
+   "tests": [
+    "tests/test_kin_r16ia.py",
+    "tests/test_kin_r16.py"
+   ],
+   "scenarios": [],
+   "played": "in part: in tr-r17 ia-seen-03 the loop runs, but pays one look only",
+   "cost": "decided",
+   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used."
+  },
+  {
+   "id": "F-029",
+   "title": "An engine without end stops because its finisher is in the graveyard",
+   "class": "deck_planner",
+   "capability": "complete_combination",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-01 s2 r380-383",
+    "tr-r17 ia-seen-01 s2 r404-424"
+   ],
+   "status": "fixed",
+   "commits": [
+    "b1a43f3"
+   ],
+   "tests": [
+    "tests/test_rog_round17.py"
+   ],
+   "scenarios": [
+    "scenarios/rogthras/woodland-becomes-samut.toml"
+   ],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-030",
+   "title": "The only finisher is spent as a small tutor (Finale of Devastation for X = 0)",
+   "class": "deck_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s2 r121-122",
+    "tr-r17 ia-seen-01 s2 r121-122"
+   ],
+   "status": "fixed",
+   "commits": [
+    "b1a43f3"
+   ],
+   "tests": [
+    "tests/test_rog_round17.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "'The last finisher is kept at every priority prompt'; not replayed at row 121 by the ledger's author."
+  },
+  {
+   "id": "F-031",
+   "title": "Lion's Eye Diamond is not cracked in response to our own tutor: a win nobody sees",
+   "class": "shared_planner",
+   "capability": "win_planning",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-06 s1 r14-18"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Counted by hand, not played in the engine."
+  },
+  {
+   "id": "F-032",
+   "title": "A search that finds the missing half while what we hold empties the library is not read as a win (Demonic Consultation for Thassa's Oracle)",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-seen-02 s2 r39"
+   ],
+   "status": "fixed",
+   "commits": [
+    "4c7618e"
+   ],
+   "tests": [
+    "tests/test_hashaton_round17.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-033",
+   "title": "A card that is itself the other half of a win in hand is spent as a search (Tainted Pact with Thassa's Oracle)",
+   "class": "deck_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-06 s3 r81",
+    "tr-r17 ia-fresh-06 s3 r129-132"
+   ],
+   "status": "fixed",
+   "commits": [
+    "4c7618e"
+   ],
+   "tests": [
+    "tests/test_hashaton_round17.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-034",
+   "title": "The discard to hand size is not known as an outlet",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-02 s1 r62"
+   ],
+   "status": "fixed",
+   "commits": [
+    "ef0196f"
+   ],
+   "tests": [
+    "tests/test_enters_exec.py"
+   ],
+   "scenarios": [
+    "scenarios/hashaton/hand-size-dack.toml"
+   ],
+   "played": "no",
+   "cost": "decided",
+   "note": "Won in the engine from the position."
+  },
+  {
+   "id": "F-035",
+   "title": "A ritual and the card it pays for are valued apart, so neither is cast (Culling the Weak into Necropotence)",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-04 s2 r23-35",
+    "tr-r17 gf-seen-04 s2 r23-33"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Work in csi/turbo_far.py, not committed when this was written."
+  },
+  {
+   "id": "F-036",
+   "title": "Two set-up plays over two turns are ordered by habit, not by total mana (Intuition before the cheap outlet)",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-04 s0 r18-27"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-037",
+   "title": "Haste for the board and token makers are not read as mana when creatures tap for mana",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-01 s2 r33-44"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-038",
+   "title": "Mana or cards an attack returns are not counted for the main phase after combat",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-04 s0 r84-96"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Silas Renn's trigger casts Lotus Petal: Ad Nauseam was payable that turn."
+  },
+  {
+   "id": "F-039",
+   "title": "Ad Nauseam is refused because 'the cards are lost to cleanup', though seven stay, and none go on an opponent's turn",
+   "class": "shared_planner",
+   "capability": "win_planning",
+   "decks": [
+    "BlueFarm",
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s3 r294-445",
+    "tr-r17 ia-fresh-03 s2 r51-53",
+    "tr-r17 ia-fresh-03 s2 r81-84",
+    "tr-r17 ia-seen-01 s3 r320-336"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Payable is certain, the win is on odds."
+  },
+  {
+   "id": "F-040",
+   "title": "Life is paid down before an attack that then kills (Ad Nauseam in an opponent's upkeep)",
+   "class": "threat_assessment",
+   "capability": "combat_and_life",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-01 s3 r386-401"
+   ],
+   "status": "in_work",
+   "commits": [
+    "55d7c6f",
+    "19d9ea4"
+   ],
+   "tests": [
+    "tests/test_rescue.py",
+    "tests/test_life_limit.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": "55d7c6f takes Ad Nauseam out of the search for an answer; the life rule of the pilot's own cast is still open."
+  },
+  {
+   "id": "F-041",
+   "title": "Necropotence is cast at a life total at which our own limit forbids every payment",
+   "class": "card_specialist",
+   "capability": "validate_action",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s2 r383-420"
+   ],
+   "status": "fixed",
+   "commits": [
+    "19d9ea4"
+   ],
+   "tests": [
+    "tests/test_life_limit.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "Blue Farm's payable Necropotence held at 15 life (tr-r16 ia-fresh-01 s0 r193, tr-r17 ia-seen-01 s0 r193) is unsure and follows the same limit now."
+  },
+  {
+   "id": "F-042",
+   "title": "A win is called verified without the taxes on the table (Damping Sphere)",
+   "class": "game_state",
+   "capability": "win_planning",
+   "decks": [
+    "BlueFarm",
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s2 r256",
+    "tr-r16 ia-seen-05 s0 r345"
+   ],
+   "status": "fixed",
+   "commits": [
+    "1d1ef33",
+    "046fdfb"
+   ],
+   "tests": [
+    "tests/test_spelltax.py",
+    "tests/test_bf_dearer.py"
+   ],
+   "scenarios": [],
+   "played": "no: 046fdfb is not in round 18's build either",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-043",
+   "title": "A one-shot tutor that then goes to an opponent is used without a win, or counted twice in one line (Wishclaw Talisman)",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi",
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s0 r248-252",
+    "tr-r16 ia-seen-05 s0 r350-353",
+    "tr-r16 ia-seen-05 s3 r258-260"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "RogSi's part is being changed in turbo.py; Hashaton's Reanimate for nothing (row 258) is open."
+  },
+  {
+   "id": "F-044",
+   "title": "A spell another spell casts for nothing is not counted for storm and spell limits",
+   "class": "game_state",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-03 s3 r67-78"
+   ],
+   "status": "fixed",
+   "commits": [
+    "179f799"
+   ],
+   "tests": [
+    "tests/test_free_cast.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-045",
+   "title": "A top-of-library tutor counts a draw that Necropotence takes away",
+   "class": "game_state",
+   "capability": "win_planning",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-02 s3 r210-211"
+   ],
+   "status": "fixed",
+   "commits": [
+    "ca36705",
+    "648f02a"
+   ],
+   "tests": [
+    "tests/test_bf_r16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-046",
+   "title": "A borrowed or exiled card is cast because it can be, without a purpose (Tainted Pact emptied our own library)",
+   "class": "shared_planner",
+   "capability": "borrowed_cards",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-02 s1 r209-282"
+   ],
+   "status": "fixed",
+   "commits": [
+    "965bcc7"
+   ],
+   "tests": [
+    "tests/test_shared_prompts.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-047",
+   "title": "Mnemonic Betrayal is cast as a board wipe, without a plan or the mana to cast what it brings",
+   "class": "card_specialist",
+   "capability": "borrowed_cards",
+   "decks": [
+    "RogSi",
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s3 r154-225",
+    "tr-r17 ia-seen-01 s3 r154-206",
+    "tr-r17 ia-seen-02 s3 r160"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last."
+  },
+  {
+   "id": "F-048",
+   "title": "Our own spell is countered by our own counterspell",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s3 r163",
+    "tr-r16 ia-fresh-01 s3 r169",
+    "tr-r17 ia-seen-01 s3 r163",
+    "tr-r17 ia-seen-01 s3 r169"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Mental Misstep on its own Rite of Flame, then Dispel on that. csi/validate.py."
+  },
+  {
+   "id": "F-049",
+   "title": "A found win is begun without the shield in hand that could be paid for as well",
+   "class": "shared_planner",
+   "capability": "win_protection",
+   "decks": [
+    "Sisay",
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s1 r99-112",
+    "tr-r17 ia-fresh-06 s1 r138",
+    "tr-r17 ia-seen-02 s1 r168"
+   ],
+   "status": "fixed",
+   "commits": [
+    "8eca31e"
+   ],
+   "tests": [
+    "tests/test_win_shield.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "Hashaton's case (Grand Abolisher) is arguable: the mana for both may not have been there."
+  },
+  {
+   "id": "F-050",
+   "title": "When our win is answered, a search in play at instant speed is not used for the answer to that",
+   "class": "shared_planner",
+   "capability": "win_protection",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s3 r216-218"
+   ],
+   "status": "fixed",
+   "commits": [
+    "dd3c1ce"
+   ],
+   "tests": [
+    "tests/test_reply.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-051",
+   "title": "A line under way gives up its own shields and free mana as 'least useful' cards",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-02 s0 r117",
+    "tr-r16 ia-seen-02 s0 r134",
+    "tr-r16 ia-seen-02 s0 r146",
+    "tr-r16 ia-seen-02 s0 r195"
+   ],
+   "status": "fixed",
+   "commits": [
+    "da51546"
+   ],
+   "tests": [
+    "tests/test_sis_round16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-052",
+   "title": "A piece of our own near win pays for an answer to something smaller",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "RogSi",
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-02 s1 r170-171"
+   ],
+   "status": "fixed",
+   "commits": [
+    "29fbee9"
+   ],
+   "tests": [
+    "tests/test_own_pieces.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": "The older guard read the frozen line list, which has no lines for RogSi and Hashaton."
+  },
+  {
+   "id": "F-053",
+   "title": "A bounce that opens our own win is aimed elsewhere (Cursed Totem left in play)",
+   "class": "shared_planner",
+   "capability": "answer_choice",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s3 r323-324"
+   ],
+   "status": "fixed",
+   "commits": [
+    "da51546"
+   ],
+   "tests": [
+    "tests/test_sis_round16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "An estimate from an edited position."
+  },
+  {
+   "id": "F-054",
+   "title": "Pact of Negation is cast without the means for its upkeep, or its mana is spent over the trigger: the game is lost",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "Kinnan",
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-01 s3 r83",
+    "tr-r16 ia-seen-04 s0 r285-299"
+   ],
+   "status": "fixed",
+   "commits": [
+    "3d4acb1",
+    "5b85f3e"
+   ],
+   "tests": [
+    "tests/test_pact_debt.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": "No unpaid Pact in round 17, and no close case known there."
+  },
+  {
+   "id": "F-055",
+   "title": "The card we put on top of the library is shuffled away by a search of ours worth less",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s0 r131-141",
+    "tr-r17 ia-seen-01 s0 r131-141"
+   ],
+   "status": "fixed",
+   "commits": [
+    "b7d4ba3"
+   ],
+   "tests": [
+    "tests/test_bf_known_top.py"
+   ],
+   "scenarios": [],
+   "played": "no: not in round 18's build either",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-056",
+   "title": "The top of the library is set while a shuffle of ours is still to come (Lim-Dul's Vault under Urza's Saga's search)",
+   "class": "card_specialist",
+   "capability": "reserve_means",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-02 s0 r56-104"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Eight life and a card for nothing."
+  },
+  {
+   "id": "F-057",
+   "title": "A Silence effect is held through a line that wins from the graveyard",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-06 s1 r35-56",
+    "tr-r16 ia-seen-02 s2 r151-175"
+   ],
+   "status": "fixed",
+   "commits": [
+    "622b30a"
+   ],
+   "tests": [
+    "tests/test_graveyard_casts.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-06, the Chant stops RogSi's Breach turn",
+   "cost": "decided",
+   "note": "Colours by colour indicator, and graveyard casts count as casts."
+  },
+  {
+   "id": "F-058",
+   "title": "A Silence effect is held while a permanent searches for the winning card",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-02 s1 r340-344"
+   ],
+   "status": "fixed",
+   "commits": [
+    "21a19b0"
+   ],
+   "tests": [
+    "tests/test_search_on_stack.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-06, cast at Wishclaw Talisman's search (Hashaton)",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-059",
+   "title": "Lethal combat is not met with the answer held (kicked Orim's Chant)",
+   "class": "threat_assessment",
+   "capability": "combat_and_life",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s3 r391-392"
+   ],
+   "status": "fixed",
+   "commits": [
+    "ea103bd"
+   ],
+   "tests": [
+    "tests/test_answer_mode.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-060",
+   "title": "A card that fills the library back up is not known as an answer to a win with an empty library (Endurance)",
+   "class": "card_specialist",
+   "capability": "answer_choice",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-06 s0 r88-91"
+   ],
+   "status": "fixed",
+   "commits": [
+    "1096272"
+   ],
+   "tests": [
+    "tests/test_refill.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-061",
+   "title": "Only the single mode of a sweeper is considered (Cyclonic Rift without overload)",
+   "class": "card_specialist",
+   "capability": "answer_choice",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s2 r325-326"
+   ],
+   "status": "fixed",
+   "commits": [
+    "7431466"
+   ],
+   "tests": [
+    "tests/test_overload.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-062",
+   "title": "Removal goes to the engine piece, not to the attacker that kills us next",
+   "class": "threat_assessment",
+   "capability": "combat_and_life",
+   "decks": [
+    "RogThras",
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-01 s3 r413-415",
+    "tr-r17 ia-seen-01 s2 r325-326"
+   ],
+   "status": "fixed",
+   "commits": [
+    "a1ac52f"
+   ],
+   "tests": [
+    "tests/test_live_through.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": "Proved on RogSi's row 415; RogThras's Rift at row 326 did not change in the replay."
+  },
+  {
+   "id": "F-063",
+   "title": "An answer with a second way to pay is judged unpayable (Louisoix's Sacrifice)",
+   "class": "card_specialist",
+   "capability": "answer_choice",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-06 s3 r55-60",
+    "tr-r17 ia-fresh-01 s3 r531"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e9a836f"
+   ],
+   "tests": [
+    "tests/test_sacrifice_or_pay.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": "Offered 102 times in rounds 16 and 17, never cast."
+  },
+  {
+   "id": "F-064",
+   "title": "A spell made uncounterable by the mana that paid for it is answered with a counterspell",
+   "class": "game_state",
+   "capability": "answer_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-05 s1 r114",
+    "tr-r17 ia-seen-05 s1 r113"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e9a836f"
+   ],
+   "tests": [
+    "tests/test_firm.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-065",
+   "title": "A free answer is spent early on the slower opponent, and its price is another answer (Snapback for Force of Negation)",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-05 s1 r71-73",
+    "tr-r17 ia-seen-05 s1 r71-73"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e9a836f"
+   ],
+   "tests": [
+    "tests/test_sacrifice_or_pay.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-066",
+   "title": "The clock says an opponent wins now without naming cards and mana it wins with (a counter for Entomb)",
+   "class": "threat_assessment",
+   "capability": "threat_clock",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-01 s0 r22"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e9a836f"
+   ],
+   "tests": [
+    "tests/test_sacrifice_or_pay.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-067",
+   "title": "Answers go to a second mana engine while the spell that wins is still to come",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-01 s2 r516-520"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e9a836f",
+    "bc5197c"
+   ],
+   "tests": [
+    "tests/test_rescue.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-068",
+   "title": "An answer is cast that cannot do what its reason says (Extirpate to 'counter' Redirect Lightning)",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-03 s3 r182-183"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e9a836f",
+    "bc5197c"
+   ],
+   "tests": [
+    "tests/test_rescue.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-069",
+   "title": "Removal is spent on another player while the winner's turn runs",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-03 s3 r211"
+   ],
+   "status": "fixed",
+   "commits": [
+    "bc5197c"
+   ],
+   "tests": [
+    "tests/test_rescue.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-070",
+   "title": "Tutors, piles and draws at instant speed are not used to find an answer while an opponent wins",
+   "class": "shared_planner",
+   "capability": "find_answer",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-03 s3 r193-210"
+   ],
+   "status": "fixed",
+   "commits": [
+    "bc5197c"
+   ],
+   "tests": [
+    "tests/test_rescue.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-071",
+   "title": "The last pieces of a near win are priced by how far each moves the clock, so none is worth an answer",
+   "class": "threat_assessment",
+   "capability": "threat_clock",
+   "decks": [
+    "RogSi",
+    "Hashaton",
+    "Kinnan",
+    "Sisay"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-02 s2 r124-132",
+    "tr-r17 ia-seen-02 s0 r168-177",
+    "tr-r17 ia-fresh-05 s2 r44",
+    "tr-r17 ia-seen-04 s0 r84"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Also: when the spell on the stack is the last one our answer can hit, the reserve for later uses should fall away."
+  },
+  {
+   "id": "F-072",
+   "title": "An only answer is spent on a smaller threat than the fastest board",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-06 s2 r80"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Arguable. The reason named a third creature: see F-001."
+  },
+  {
+   "id": "F-073",
+   "title": "Force of Will counts as uncastable because the only blue card is a piece of our line, while an opponent wins",
+   "class": "shared_planner",
+   "capability": "answer_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-01 s0 r251-254"
+   ],
+   "status": "fixed",
+   "commits": [
+    "f6a72da"
+   ],
+   "tests": [
+    "tests/test_pitched_piece.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-074",
+   "title": "Our own play takes the mana of an answer that is held for a reason (a commander is not priced)",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-04 s1 r72-75"
+   ],
+   "status": "fixed",
+   "commits": [
+    "4d49670"
+   ],
+   "tests": [
+    "tests/test_new_hand.py",
+    "tests/test_keep_answer.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-075",
+   "title": "A tutor is cast for an answer it cannot find (Demonic Counsel without delirium)",
+   "class": "card_specialist",
+   "capability": "validate_action",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-04 s1 r96-107"
+   ],
+   "status": "fixed",
+   "commits": [
+    "4d49670"
+   ],
+   "tests": [
+    "tests/test_new_hand.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-076",
+   "title": "A wheel discards the answer just fetched",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-04 s1 r258-262"
+   ],
+   "status": "fixed",
+   "commits": [
+    "4d49670"
+   ],
+   "tests": [
+    "tests/test_new_hand.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-077",
+   "title": "A wheel is not priced by what the opponents draw and by the win pieces and answers it throws away",
+   "class": "shared_planner",
+   "capability": "table_politics",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s3 r115",
+    "tr-r17 ia-seen-01 s3 r115",
+    "tr-r17 ia-seen-02 s2 r109"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-078",
+   "title": "The tax of a storm counter is read as one tax",
+   "class": "game_state",
+   "capability": "answer_choice",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-02 s1 r166-185"
+   ],
+   "status": "fixed",
+   "commits": [
+    "d56249a"
+   ],
+   "tests": [
+    "tests/test_storm_tax.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-079",
+   "title": "A redirect is not offered for a spell with several targets",
+   "class": "card_specialist",
+   "capability": "answer_choice",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-02 s0 r92"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e57fafe"
+   ],
+   "tests": [
+    "tests/test_two_targets.py"
+   ],
+   "scenarios": [
+    "scenarios/skip/ia-swat-two.toml"
+   ],
+   "played": "no",
+   "cost": "decided",
+   "note": "The questions were answered rightly in the engine position; the casts were given from outside."
+  },
+  {
+   "id": "F-080",
+   "title": "A land that is an answer is played as an ordinary land with another at hand (Boseiju, Otawara)",
+   "class": "resources",
+   "capability": "answer_choice",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-03 s1 r38",
+    "tr-r16 ia-fresh-03 s1 r74",
+    "tr-r17 ia-seen-03 s1 r76",
+    "tr-r17 ia-fresh-01 s3 r61",
+    "tr-r17 ia-fresh-06 s0 r136"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "On odds each time."
+  },
+  {
+   "id": "F-081",
+   "title": "A one-shot tutor ready in an opponent's hands is not read as a piece already found, nor as a target",
+   "class": "threat_assessment",
+   "capability": "threat_clock",
+   "decks": [
+    "Sisay",
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-06 s2 r71-74",
+    "tr-r17 ia-seen-06 s3 r44-53"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-082",
+   "title": "A hand that was looked at is not remembered",
+   "class": "game_state",
+   "capability": "threat_clock",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-04 s1 r44-46"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Unsure whether the engine shows the hand to the pilot at all."
+  },
+  {
+   "id": "F-083",
+   "title": "Known engine commanders and their first rocks are not answered early",
+   "class": "threat_assessment",
+   "capability": "threat_clock",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-04 s0 r3",
+    "tr-r16 ia-seen-04 s0 r26-28"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Castable is certain, the worth is on odds. Same as I-053."
+  },
+  {
+   "id": "F-084",
+   "title": "A permanent with a sacrifice ability is not used before it is removed (Ranger-Captain of Eos)",
+   "class": "shared_planner",
+   "capability": "answer_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-02 s3 r201"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Fairly sure; not replayed."
+  },
+  {
+   "id": "F-085",
+   "title": "Angel's Grace is cast as ramp",
+   "class": "card_specialist",
+   "capability": "card_role",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-02 s0 r190"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Held, it would have survived the last turn's damage."
+  },
+  {
+   "id": "F-086",
+   "title": "The partner of a shared tutor is chosen by a count of cards, a tie by name, not by who could win with one card",
+   "class": "threat_assessment",
+   "capability": "table_politics",
+   "decks": [
+    "Hashaton",
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-seen-01 s3 r38",
+    "tr-r17 gf-seen-06 s0 r9",
+    "tr-r17 ia-seen-06 s0 r50"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-087",
+   "title": "Killing a player releases the lock that held another (Cursed Totem)",
+   "class": "threat_assessment",
+   "capability": "table_politics",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s0 r469-470"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Arguable: Damping Sphere taxed RogSi too."
+  },
+  {
+   "id": "F-088",
+   "title": "Optional draws go on into an opposing damage engine (Orcish Bowmasters) at low life",
+   "class": "resources",
+   "capability": "combat_and_life",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s3 r165",
+    "tr-r16 ia-seen-05 s3 r207",
+    "tr-r16 ia-seen-05 s3 r252"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Arguable: the draws also found answers."
+  },
+  {
+   "id": "F-089",
+   "title": "A tutor is not weighed against the nearest opponent's win",
+   "class": "threat_assessment",
+   "capability": "tutor_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-02 s3 r104"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Unsure: no better play is shown."
+  },
+  {
+   "id": "F-090",
+   "title": "An equipment is attached again to the creature that wears it",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s3 r341-348",
+    "tr-r16 ia-fresh-01 s3 r398-405",
+    "tr-r16 ia-fresh-01 s3 r453-460",
+    "tr-r16 ia-seen-04 s1 r56-62",
+    "tr-r17 ia-seen-01 s3 r341-348",
+    "tr-r17 gf-fresh-04 s2 r58-66"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "In ia-seen-04 it took a whole turn's mana with Jeska's Will castable. csi/validate.py."
+  },
+  {
+   "id": "F-091",
+   "title": "A ritual is cast with nothing to spend its mana on",
+   "class": "resources",
+   "capability": "validate_action",
+   "decks": [
+    "Hashaton",
+    "RogSi",
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-04 s0 r153-157",
+    "tr-r16 ia-seen-02 s2 r48",
+    "tr-r16 gf-seen-03 s0 r36-40",
+    "tr-r16 gf-seen-02 s3 r178"
+   ],
+   "status": "in_work",
+   "commits": [
+    "ca36705"
+   ],
+   "tests": [
+    "tests/test_bf_r16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open."
+  },
+  {
+   "id": "F-092",
+   "title": "A free spell is cast into an opponent's permanent that counters it (Mox Amber into Lavinia)",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-04 s3 r59"
+   ],
+   "status": "fixed",
+   "commits": [
+    "3f1730c"
+   ],
+   "tests": [
+    "tests/test_kin_r16ia.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-04, the same deal, the Mox is not lost",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-093",
+   "title": "A free spell is cast into our own permanent that counters it (Vexing Bauble)",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-05 s1 r38-46"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-094",
+   "title": "An imprint rock is cast with no card to imprint",
+   "class": "card_specialist",
+   "capability": "validate_action",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-06 s0 r138-141"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-095",
+   "title": "Removal that lasts until end of turn is spent for no effect (Touch the Spirit Realm)",
+   "class": "card_specialist",
+   "capability": "validate_action",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-06 s1 r72"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-096",
+   "title": "A clone copies our own legend and one of the two dies",
+   "class": "card_specialist",
+   "capability": "validate_action",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-06 s0 r9-12"
+   ],
+   "status": "fixed",
+   "commits": [
+    "8ae3ed3"
+   ],
+   "tests": [
+    "tests/test_rog_round16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-097",
+   "title": "A creature with an enter ability is cast with nothing for it, and holds back a payable draw (Eternal Witness)",
+   "class": "card_specialist",
+   "capability": "validate_action",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-03 s1 r30"
+   ],
+   "status": "fixed",
+   "commits": [
+    "8ae3ed3"
+   ],
+   "tests": [
+    "tests/test_rog_round16.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-098",
+   "title": "Crop Rotation or a bounce trigger is used in passing without a stated purpose",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s1 r219",
+    "tr-r16 ia-seen-05 s1 r292"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": "Both arguable."
+  },
+  {
+   "id": "F-099",
+   "title": "Mana is spent before a reveal that decides what it is needed for",
+   "class": "resources",
+   "capability": "development",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-01 s3 r114"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-100",
+   "title": "A free ability has no owner when no plan names it (Tyvar's loyalty)",
+   "class": "shared_planner",
+   "capability": "development",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-03 s3 r72",
+    "tr-r17 ia-fresh-03 s3 r79"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-101",
+   "title": "A turn with much mana and no win is passed: nothing for survival or next turn",
+   "class": "shared_planner",
+   "capability": "development",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s1 r308"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "33 Treasures unused; it died that turn. The better plays are on odds."
+  },
+  {
+   "id": "F-102",
+   "title": "A hull trigger returns an opponent's creature where our own rock would give mana (Hullbreaker Horror)",
+   "class": "deck_planner",
+   "capability": "mana_payment",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-01 s1 r113"
+   ],
+   "status": "fixed",
+   "commits": [
+    "28287d9",
+    "4897855"
+   ],
+   "tests": [
+    "tests/test_kin_r16.py",
+    "tests/test_kin_r16ia.py"
+   ],
+   "scenarios": [
+    "scenarios/kinnan/kw21-mox-starts.toml"
+   ],
+   "played": "no",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-103",
+   "title": "The card given up as a cost is chosen without its worth to the hand (Chrome Mox, Mox Diamond, Gemstone Caverns)",
+   "class": "shared_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "RogThras",
+    "Sisay",
+    "Hashaton",
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-03 s0 r3",
+    "tr-r16 gf-fresh-05 s0 r4",
+    "tr-r16 ia-seen-04 s1 r192",
+    "tr-r16 ia-seen-02 s2 r20",
+    "tr-r17 gf-seen-03 s0 r3",
+    "tr-r17 gf-seen-05 s0 r4",
+    "tr-r17 gf-fresh-01 s3 r10",
+    "tr-r17 gf-fresh-03 s3 r10",
+    "tr-r17 ia-seen-02 s0 r11",
+    "tr-r17 ia-fresh-04 s1 r16"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01)."
+  },
+  {
+   "id": "F-104",
+   "title": "A piece of the line is imprinted because the list does not name the cards",
+   "class": "game_state",
+   "capability": "card_given_up",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-06 s0 r35"
+   ],
+   "status": "fixed",
+   "commits": [
+    "03c3753",
+    "226e233"
+   ],
+   "tests": [
+    "tests/test_enters_exec.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 gf-seen-06, Fierce Guardianship is exiled",
+   "cost": "decided",
+   "note": "Goldfish half of round 16 was on 850a5c8, before these commits."
+  },
+  {
+   "id": "F-105",
+   "title": "A discard does not ask what next turn's mana could still cast",
+   "class": "shared_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-seen-01 s2 r36"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-106",
+   "title": "A look puts pieces of our own plans on the bottom (Thrasios's scry)",
+   "class": "deck_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s0 r774",
+    "tr-r16 ia-seen-03 s0 r1325"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": "Arguable."
+  },
+  {
+   "id": "F-107",
+   "title": "An offer of new cards for the hand is declined as a cost",
+   "class": "shared_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "RogThras",
+    "Kinnan",
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-04 s1 r98",
+    "tr-r17 ia-fresh-04 s0 r87"
+   ],
+   "status": "fixed",
+   "commits": [
+    "130b152"
+   ],
+   "tests": [
+    "tests/test_new_cards_offer.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "RogSi's cast of Will of the Jeskai at row 85, with the mana Ad Nauseam needed, belongs to F-038."
+  },
+  {
+   "id": "F-108",
+   "title": "A bounced commander goes to the command zone and costs two more",
+   "class": "shared_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "Sisay",
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-02 s1 r114",
+    "tr-r16 ia-fresh-05 s3 r75",
+    "tr-r16 ia-seen-01 s1 r116",
+    "tr-r16 ia-seen-02 s0 r93",
+    "tr-r16 ia-seen-02 s1 r99",
+    "tr-r16 ia-fresh-03 s1 r43"
+   ],
+   "status": "fixed",
+   "commits": [
+    "22c9409"
+   ],
+   "tests": [
+    "tests/test_shared_prompts.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 ia-seen-05 Sisay row 75",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-109",
+   "title": "A land is sacrificed for an optional copy that brings nothing (Chain of Vapor)",
+   "class": "shared_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-01 s1 r117"
+   ],
+   "status": "fixed",
+   "commits": [
+    "22c9409"
+   ],
+   "tests": [
+    "tests/test_shared_prompts.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-110",
+   "title": "A draw land is cashed in with no land to replace it",
+   "class": "resources",
+   "capability": "development",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-05 s3 r61-62"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-111",
+   "title": "A land or fetch does not bring the colour the hand and commander lack",
+   "class": "resources",
+   "capability": "development",
+   "decks": [
+    "Sisay",
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-06 s2 r15-17",
+    "tr-r16 ia-fresh-05 s3 r43",
+    "tr-r16 ia-fresh-05 s3 r70",
+    "tr-r16 gf-seen-06 s1 r7-10",
+    "tr-r16 gf-seen-03 s0 r17",
+    "tr-r17 ia-seen-06 s2 r17",
+    "tr-r17 ia-seen-05 s3 r40-71"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own."
+  },
+  {
+   "id": "F-112",
+   "title": "Lands go down in the wrong order: a tapped one late, an untapped one on a turn that spends nothing",
+   "class": "resources",
+   "capability": "development",
+   "decks": [
+    "Kinnan",
+    "BlueFarm",
+    "RogThras"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-04 s3",
+    "tr-r17 ia-seen-04 s3",
+    "tr-r17 ia-fresh-05 s1 r18",
+    "tr-r17 gf-fresh-02 s1 r5",
+    "tr-r17 ia-fresh-03 s0 r16"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds."
+  },
+  {
+   "id": "F-113",
+   "title": "Mana rocks go down with nothing to spend them on, and the commander comes a turn late",
+   "class": "resources",
+   "capability": "development",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-05 s2 r14-15"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-114",
+   "title": "The commander waits behind a tutor that could be cast later",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-01 s2 r21",
+    "tr-r16 ia-fresh-04 s0 r24"
+   ],
+   "status": "fixed",
+   "commits": [
+    "d76226e"
+   ],
+   "tests": [
+    "tests/test_sis_round16.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 gf-seen-01 and ia-seen-04",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-115",
+   "title": "An instant tutor for the top of the library is cast in our own main phase, so the card comes a round later",
+   "class": "shared_planner",
+   "capability": "development",
+   "decks": [
+    "Hashaton",
+    "RogSi",
+    "Sisay"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-05 s3 r171",
+    "tr-r16 ia-seen-03 s3 r125",
+    "tr-r16 ia-fresh-03 s3 r4",
+    "tr-r17 ia-fresh-06 s2 r58",
+    "tr-r17 gf-fresh-01 s1 r30"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "The end step is asked; an upkeep with an empty stack is not (F-116)."
+  },
+  {
+   "id": "F-116",
+   "title": "The engine does not ask in our upkeep when the stack is empty",
+   "class": "engine",
+   "capability": "engine_bridge",
+   "decks": [
+    "Sisay",
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-seen-01 s2 r38"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Read from sis_ahead.py and the records, not from an engine test by the ledger's author."
+  },
+  {
+   "id": "F-117",
+   "title": "The question of Lim-Dul's Vault does not name the cards looked at",
+   "class": "engine",
+   "capability": "engine_bridge",
+   "decks": [
+    "RogSi",
+    "Hashaton"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s2 r89-136",
+    "tr-r16 ia-seen-05 s0 r163-202"
+   ],
+   "status": "fixed",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "yes: tr-r16's chk22-ia-fresh-02 and round 17, the question names the five cards",
+   "cost": "tempo",
+   "note": "Engine patch 0022, a patch of the engine tree, so no commit of the pilot. See F-118 for judging the piles."
+  },
+  {
+   "id": "F-118",
+   "title": "Piles of Lim-Dul's Vault are not judged one by one before the next life is paid",
+   "class": "card_specialist",
+   "capability": "tutor_choice",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-seen-03 s2 r89-136",
+    "tr-r16 ia-seen-05 s0 r163-202"
+   ],
+   "status": "in_work",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Work in csi/turbo_far.py (next_five), not committed when this was written."
+  },
+  {
+   "id": "F-119",
+   "title": "The engine does not offer mana from Simian Spirit Guide",
+   "class": "engine",
+   "capability": "engine_bridge",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-05 s3 r33"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": "Reported by one reviewer; not checked against the engine."
+  },
+  {
+   "id": "F-120",
+   "title": "A free search does not take the engine piece that the commander completes",
+   "class": "deck_planner",
+   "capability": "tutor_choice",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-fresh-06 s2 r12"
+   ],
+   "status": "fixed",
+   "commits": [
+    "28287d9"
+   ],
+   "tests": [
+    "tests/test_kin_r16.py"
+   ],
+   "scenarios": [],
+   "played": "yes: tr-r17 gf-seen-06, Basalt Monolith is taken and wins",
+   "cost": "decided",
+   "note": ""
+  },
+  {
+   "id": "F-121",
+   "title": "A card is fetched for its mana without a place in the next turns, and never cast (Mana Vault)",
+   "class": "deck_planner",
+   "capability": "tutor_choice",
+   "decks": [
+    "Sisay",
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r17 ia-seen-05 s3 r22",
+    "tr-r16 gf-seen-04 s1 r6"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-122",
+   "title": "A route is ranked without the mana and cards it still needs after the tutored piece",
+   "class": "deck_planner",
+   "capability": "tutor_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-04 s3 r13"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-123",
+   "title": "Cavern of Souls names a type that does not pay for the win piece",
+   "class": "card_specialist",
+   "capability": "development",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 gf-seen-03 s2 r16"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Also I-022."
+  },
+  {
+   "id": "F-124",
+   "title": "Free or cheap card draw comes after the mana is spent",
+   "class": "shared_planner",
+   "capability": "development",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-seen-04 s1 r36-42",
+    "tr-r17 gf-fresh-05 s1 r15"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Gitaxian Probe after Hexing Squelcher; Vexing Bauble kept with mana floating."
+  },
+  {
+   "id": "F-125",
+   "title": "A reanimation set-up takes turn 1 from a mana rock with nothing to bring the creature back (Entomb)",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-01 s2 r19"
+   ],
+   "status": "fixed",
+   "commits": [
+    "4c7618e"
+   ],
+   "tests": [
+    "tests/test_hashaton_round17.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-126",
+   "title": "Gamble is cast after the land drop has thinned the hand",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 ia-fresh-06 s0 r83"
+   ],
+   "status": "fixed",
+   "commits": [
+    "b1a43f3"
+   ],
+   "tests": [
+    "tests/test_rog_round17.py"
+   ],
+   "scenarios": [],
+   "played": "no",
+   "cost": "tempo",
+   "note": "Gamble with the other win piece in hand (tr-r16 gf-seen-03 s2 r17) is another question and stays unsure."
+  },
+  {
+   "id": "F-127",
+   "title": "A mana doubler is cast after the permanents it doubles are tapped",
+   "class": "resources",
+   "capability": "development",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-03 s0 r38-52"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": ""
+  },
+  {
+   "id": "F-128",
+   "title": "A draw spell in hand is not made payable by the choice of land or card to give up",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r17",
+   "seen": [
+    "tr-r17 gf-fresh-03 s3 r10"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "On odds."
+  },
+  {
+   "id": "F-129",
+   "title": "Holding a counter through two tutors of an opponent for our own win",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r16",
+   "seen": [
+    "tr-r16 ia-fresh-01 s1 r157-159"
+   ],
+   "status": "accepted_limit",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "small",
+   "note": "Arguable: it used the Force well four turns later."
+  }
+ ]
+}
