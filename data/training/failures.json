@@ -3030,14 +3030,14 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "The end step is asked; an upkeep with an empty stack is not (F-116).",
+   "note": "The round is lost only against our own upkeep, not against the end step before it: both that end step and our main phase before it feed the same draw. Counted over tr-r16 to tr-r18 (72 games): 68 casts in our own turn, 29 of them on turn 1; of the 39 later ones 15 had the card in hand and its mana in play before the turn began, so an upkeep question would have brought the card that turn. No such question is asked with an empty stack (F-116).",
    "signatures": [
     "wasted_action | instant tutor for the top of the library in our own turn, after the draw | *"
    ]
   },
   {
    "id": "F-116",
-   "title": "The engine does not ask in our upkeep when the stack is empty",
+   "title": "With an empty stack the engine asks in the main phases and in combat only: no upkeep, no draw step, no end step",
    "class": "engine",
    "capability": "engine_bridge",
    "decks": [
@@ -3056,7 +3056,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Read from sis_ahead.py and the records, not from an engine test by the ledger's author."
+   "note": "Read from the source and counted in tr-r18, not tested in the engine. Our bridge connects with XMage's default stops (UserSkipPrioritySteps: the two main phases, own and opposing turns); HumanPlayer.checkPassStep passes the other steps when the stack is empty. With an object on the stack every step is asked. The 12 interactive games: 0 questions with an empty stack in upkeep, draw or end step, 37 and 119 with one in upkeep and end step. Goldfish seats ask for the end step before their turn themselves (skips.py). Asking all by the bridge's settings would cost about 16 questions a game for our upkeeps and 49 for all opposing end steps."
   },
   {
    "id": "F-117",
