@@ -12,6 +12,7 @@ import scorecard as sc                                                      # no
 
 ORACLE, CONSULT, BREACH, DACK = "Thassa's Oracle", "Demonic Consultation", "Underworld Breach", "Dack Fayden, Helping Hand"
 RULES = {
+    "Grand Abolisher": (["Creature"], "{W}{W}", "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."),
     "Silence": (["Instant"], "{W}", "Your opponents can't cast spells this turn."),
     "Swan Song": (["Instant"], "{U}", "Counter target enchantment, instant, or sorcery spell. Its controller creates a Bird."),
     "Force of Will": (["Instant"], "{3}{U}{U}", "Counter target spell."),
@@ -76,10 +77,10 @@ class Table:
                                        hand=list(self.hand[n]) if n == who else [], battlefield=[dict(name=c, tapped=True) for c in self.board[n]])
                                        for n in self.names])))
 
-    def score(self, stopped=None, pact=True):
+    def score(self, stopped=None, pact=True, untapped=()):
         watches, said = {}, {}
         for k, n in enumerate(self.names):
-            watches[n] = sc.Watch(n, k, lambda row: pact)
+            watches[n] = sc.Watch(n, k, lambda row: pact, lambda row, cards: cards & set(untapped))
             for i, r in enumerate(self.rows[n]):
                 watches[n].see(r, i)
             said[n] = rs.kept_promises.seat_turns(self.rows[n])
@@ -283,6 +284,48 @@ def test_the_words_of_the_engine():
     assert ev == [(1, "cast", "RogSi", "Lion's Eye Diamond", "bd2", ()), (2, "cast", "RogThras", "Mindbreak Trap", "514", ("0b7", "4db")),
                   (3, "countered", "Sisay, Weatherlight Captain", "231", "Trickbind", "aa1"), (4, "immune", "Kinnan, Bonder Prodigy", "61c"),
                   (5, "pitched", "BlueFarm", "Force of Negation", "Snapback")]
+
+
+def test_what_a_seat_had_when_it_did_nothing():
+    """The nearest card counts: no mana for the right one is not the same as holding none."""
+    lack = lambda t, **kw: (lambda e: (e["lack"], e["lack_cards"]))(only(t, **kw))
+    held = lambda *cards: (lambda t: (t.hand.update(Foe=list(cards)), [r["observation"]["board"][1].update(hand=list(cards)) for r in t.rows["Foe"]], t)[-1])(
+        win(cards[0], offered=False, more=()))                                          # the Oracle, a creature, is all that is cast
+    assert lack(held("Birds of Paradise")) == ("no such card", [])
+    assert lack(held("Strix Serenade", "Birds of Paradise"), untapped=["Strix Serenade"]) == ("tapped out in its own turn", ["Strix Serenade"])
+    assert lack(held("Swan Song")) == ("a card that does not fit", ["Swan Song"])
+    assert lack(held("Trickbind", "Chain of Vapor"))[0] == "removal only (not judged)"
+    assert lack(held("Strix Serenade", "Swan Song")) == ("too few mana sources", ["Strix Serenade"])
+    late = held("Strix Serenade")
+    for r, up in zip(late.rows["Foe"], (True, False)):                          # an Island up at the end of its own turn, tapped when it is asked
+        r["observation"]["board"][1]["battlefield"] = [dict(name="Island", tapped=not up)]
+    late.rows["Foe"].insert(0, dict(late.rows["Foe"][0], turn=2, active_player="Foe", game_seq=0, observation=dict(stack=[], board=[
+        dict(name="Me"), dict(name="Foe", is_you=True, hand=["Strix Serenade"], battlefield=[dict(name="Island", tapped=False)])])))
+    late.rows["Foe"][1]["observation"]["board"][1]["battlefield"] = [dict(name="Island", tapped=True)]
+    assert lack(late, untapped=["Strix Serenade"])[0] == "tapped out since"
+    shut = held("Strix Serenade")
+    for r in shut.rows["Foe"]:
+        r["observation"]["board"][0]["battlefield"] = [dict(name="Grand Abolisher", tapped=False)]
+    assert lack(shut, untapped=["Strix Serenade"])[0] == "shut out by a shield"
+    hushed = held("Strix Serenade")
+    hushed.msgs.insert(0, (1.5, "Me casts Silence [998] from hand"))
+    assert lack(hushed, untapped=["Strix Serenade"])[0] == "shut out by a shield"
+    quiet = win("Force of Will", stack_card="Dark Ritual", more=())
+    assert lack(quiet) == ("no moment for it", ["Force of Will"])
+    assert "lack" not in only(win("Force of Will"))                                    # a miss has its own row
+
+
+def test_an_attempt_that_ended_without_us_is_read_the_same_way():
+    s = attempt("Swan Song")
+    assert "lack" not in s["met"][0]
+    t = Table(("Me", "Foe", "Third"), won=None, won_round=None)
+    t.hand["Third"] = ["Force of Will"]
+    t.look("Me", [ORACLE], ORACLE, said="verified win: x")
+    t.cast("Me", ORACLE)
+    t.look("Third", ["Force of Will"])
+    t.look("Foe")
+    by = {e["seat"]: (e["status"], e["lack"]) for e in t.score()["met"]}
+    assert by == {1: ("ended by itself", "no such card"), 2: ("ended by itself", "payable")}
 
 
 def test_a_deck_card_counts_each_attempt_once_and_adds_up():

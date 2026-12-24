@@ -144,16 +144,34 @@ def threats(row: dict, winner: str | None, win_round: int | None, lines: dict, d
     return out
 
 
+def untapped_units(row: dict, cat) -> list:
+    """The mana the seat's permanents make once untapped."""
+    me, opp, _turn = combo_reader.from_row(row)
+    board = [dict(p, tapped=p["tapped"] and p["name"] in STAYS_TAPPED, sick=False) for p in me["battlefield"]]
+    return combo_reader.S(cat, dict(me, battlefield=board, hand=[], pool={}), opp, dict(mine=True, phase="upkeep", land_drop=False)).pay_units
+
+
 def pact_payable(row: dict, cats: dict) -> bool:
     """Whether the seat's permanents, untapped next turn, can pay Pact of Negation's upkeep (a land drop comes too late)."""
     cat = cats.get(win_audit.deck_of(row.get("commander")))
-    if cat is None:
-        return True
-    me, opp, _turn = combo_reader.from_row(row)
-    board = [dict(p, tapped=p["tapped"] and p["name"] in STAYS_TAPPED, sick=False) for p in me["battlefield"]]
-    upkeep = combo_reader.S(cat, dict(me, battlefield=board, hand=[], pool={}), opp,
-                            dict(mine=True, phase="upkeep", land_drop=False))
-    return combo_reader.spend(upkeep.pay_units, roles.COUNTERS["Pact of Negation"].get("upkeep")) is not None
+    return cat is None or combo_reader.spend(untapped_units(row, cat), roles.COUNTERS["Pact of Negation"].get("upkeep")) is not None
+
+
+class Untapped:
+    """Which cards a seat could cast for their mana cost if everything it has were untapped; one reading per board."""
+    def __init__(self, cats: dict, catalogue):
+        self.cats, self.catalogue, self.units = cats, catalogue, {}
+
+    def __call__(self, row: dict, cards) -> set[str]:
+        cat = self.cats.get(win_audit.deck_of(row.get("commander")))
+        cost = {c: str((self.catalogue.get(c) or {}).get("mana_cost") or "") for c in cards if "Land" not in ((self.catalogue.get(c) or {}).get("types") or ())}
+        if cat is None or not any(cost.values()):
+            return set()
+        mine = next((b for b in row["observation"].get("board") or [] if b.get("is_you")), {})
+        key = tuple(sorted((p["name"], bool(p.get("tapped")) and p["name"] in STAYS_TAPPED) for p in mine.get("battlefield") or []))
+        if key not in self.units:
+            self.units[key] = untapped_units(row, cat)
+        return {c for c, k in cost.items() if k and combo_reader.spend(self.units[key], k) is not None}
 
 
 def unusable(answer: str, item: dict, row: dict, cats: dict) -> str | None:
@@ -334,7 +352,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         name = seats[n]["name"]
         audit = fed[n] = win_audit.SeatAudit(cats, {}, win_audit.seat_order(game), name)
         answers = Disruption(winner, r["round"], lines, decks, catalogue, cats) if g["mode"] == "ia" and name != winner else None
-        watch = scorecard.Watch(name, n, lambda row: pact_payable(row, cats)) if g["mode"] == "ia" and ev is not None else None
+        watch = scorecard.Watch(name, n, lambda row: pact_payable(row, cats), Untapped(cats, catalogue)) if g["mode"] == "ia" and ev is not None else None
         said, cancelled = [], Undone()                             # said: what kept_promises needs of each row
         with open(log, "rb") as fh:
             for i, raw in enumerate(fh):

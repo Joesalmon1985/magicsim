@@ -1322,3 +1322,38 @@ Baseline, round 15b (`tr-r15b`, four decks, 12 seats a deck):
 The five missed answers of round 16: Hashaton's Orim's Chant twice (ia-seen-02, ia-fresh-06), Sisay's Silence (ia-fresh-02), Kinnan's Endurance
 (ia-seen-06), Blue Farm's Force of Will (ia-seen-01). Round 15b shows none, but the reviewers of that round judged two of its "cannot tell" rows as
 missed (both Sisay: Force of Will in ia-fresh-03, Silence in ia-seen-06). The baseline is therefore not cleaner than round 16.
+
+### (i4) What a seat had when it did nothing about an attempt (from round 16 on)
+
+All attempts it met without using or missing an answer, then those that won ("all / won"). The nearest card counts; hands are judged at the rows in which
+the seat was asked during the attempt. "Does not fit" includes cards that came too late (a Silence with nothing left to cast) and redirections.
+"Removal only" is not judged. "Tapped out" means its untapped permanents would have paid. The cards and seats are listed in `summary.md`.
+
+Round 16 (`tr-r16`), 58 attempts met, 20 of them won:
+
+| had | Blue Farm | Kinnan | RogThras | Sisay | RogSi | Hashaton | all |
+|---|---|---|---|---|---|---|---|
+| payable | 1 / 0 | 0 | 1 / 0 | 0 | 0 | 1 / 0 | 3 / 0 |
+| payable, cannot tell | 2 / 0 | 0 | 1 / 1 | 0 | 0 | 1 / 0 | 4 / 1 |
+| shut out by a shield | 0 | 0 | 1 / 1 | 0 | 0 | 1 / 1 | 2 / 2 |
+| tapped out in its own turn | 0 | 1 / 0 | 1 / 1 | 3 / 1 | 1 / 1 | 0 | 6 / 3 |
+| tapped out since | 0 | 1 / 0 | 0 | 0 | 0 | 0 | 1 / 0 |
+| no moment for it | 0 | 0 | 1 / 0 | 0 | 1 / 1 | 0 | 2 / 1 |
+| removal only (not judged) | 1 / 1 | 0 | 0 | 2 / 2 | 0 | 0 | 3 / 3 |
+| a card that does not fit | 0 | 3 / 1 | 3 / 0 | 3 / 2 | 2 / 1 | 0 | 11 / 4 |
+| no such card | 8 / 1 | 2 / 1 | 2 / 1 | 1 / 1 | 8 / 2 | 5 / 0 | 26 / 6 |
+
+Round 15b (`tr-r15b`), 56 attempts met, 33 of them won:
+
+| had | Blue Farm | Kinnan | RogThras | Sisay | all |
+|---|---|---|---|---|---|
+| payable | 1 / 0 | 0 | 0 | 0 | 1 / 0 |
+| payable, cannot tell | 1 / 0 | 2 / 1 | 0 | 2 / 2 | 5 / 3 |
+| tapped out in its own turn | 2 / 2 | 0 | 0 | 4 / 2 | 6 / 4 |
+| tapped out since | 0 | 1 / 1 | 0 | 1 / 0 | 2 / 1 |
+| free only at a price it could not pay | 0 | 0 | 0 | 2 / 0 | 2 / 0 |
+| too few mana sources | 1 / 1 | 0 | 0 | 1 / 0 | 2 / 1 |
+| removal only (not judged) | 4 / 3 | 3 / 2 | 1 / 0 | 2 / 2 | 10 / 7 |
+| a card that does not fit | 4 / 3 | 4 / 2 | 2 / 0 | 2 / 1 | 12 / 6 |
+| no such card | 1 / 0 | 3 / 2 | 11 / 8 | 1 / 1 | 16 / 11 |
+

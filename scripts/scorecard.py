@@ -43,6 +43,11 @@ COUNTER_CARDS = tuple(dict.fromkeys([*cardfacts.COUNTERS, *cardfacts.COUNTER_BOD
 # what became of the opponents' attempts a seat saw
 STATUS = ("stopped it", "missed", "used, beaten", "did not stop it", "cannot tell", "held, not payable", "nothing held")
 REPLY = ("no answer possible (split second)", "used", "payable, not used", "held, not payable", "nothing held", "cannot tell")
+# what a seat had against an attempt it did nothing about, the nearest to an answer first
+LACK = ("payable", "payable, cannot tell", "shut out by a shield", "tapped out in its own turn", "tapped out since", "free only at a price it could not pay", "too few mana sources",
+        "no moment for it", "removal only (not judged)", "a card that does not fit", "no such card")
+SHUT = re.compile(r"opponents can't cast (?:noncreature )?spells|opponents can cast spells only")
+FREE = re.compile(r"rather than pay|without paying|evoke")
 GUARDED = ("in play", "cast", "held up", "payable, not cast", "held, not payable", "nothing held")
 
 
@@ -80,8 +85,9 @@ def line_cards(cat: dict | None) -> tuple[frozenset, frozenset]:
 
 class Watch:
     """The part of one seat's rows the scorecard needs."""
-    def __init__(self, me: str, seat: int, pact_payable=lambda row: True):
-        self.me, self.seat, self.pact_payable, self.rows, self.completed = me, seat, pact_payable, [], []
+    def __init__(self, me: str, seat: int, pact_payable=lambda row: True, untapped=lambda row, cards: set()):
+        """`untapped`: those of the cards that the seat could cast for mana if all its permanents were untapped."""
+        self.me, self.seat, self.pact_payable, self.untapped, self.rows, self.completed = me, seat, pact_payable, untapped, [], []
 
     def see(self, row: dict, i: int) -> None:
         obs = row.get("observation") or {}
@@ -104,6 +110,9 @@ class Watch:
                 not p.get("tapped") and "add {" in " ".join(map(str, p.get("rules") or ["add {"])).lower() for p in b.get("battlefield") or []))
                 for b in boards}
             r["pact"] = PACT not in r["casts"] or self.pact_payable(row)
+        r["up"] = frozenset(p.get("id") or p.get("name") for p in mine.get("battlefield") or [] if not p.get("tapped"))
+        if select and hand - r["casts"]:
+            r["tapped"] = self.untapped(row, hand - r["casts"])
         self.rows.append(r)
         for x in stack:
             if x.get("owner") == self.me and not x.get("ability_text"):
@@ -369,6 +378,38 @@ class Game:
             e.update(status="held, not payable" if held else "nothing held", answer=", ".join(held) or None)
         return e
 
+    def lack(self, a: dict, name: str) -> tuple[str, list[str]]:
+        """What seat `name` had against attempt `a`, whether the attempt needed stopping or not: (LACK, the cards). The nearest card counts.
+        A hand is judged at the rows in which the seat was asked during the attempt."""
+        best: dict[int, set] = {}
+        rows = [r for r in self.w[name].rows if r["select"] and a["start"] <= r["seq"] <= a["end"] and r["turn"] == a["round"]]
+        pieces, tutors = self.lines[a["name"]]
+        shown = any(x.get("owner") == a["name"] and str(x.get("source_card") or x.get("name")) in pieces | tutors for r in rows for x in r["stack"])
+        for r in rows:
+            shut = r["active"] == a["name"] and any(SHUT.search(self.text(c)) and not self.hushes(c) for c in r["board"].get(a["name"], ())) or any(
+                self.is_use(e, a["name"]) and self.hushes(e[3]) and a["turn_start"] <= e[0] < r["seq"] and not self.beaten(e) for e in self.events)
+            board = {c for c in r["board"].get(name, ()) if self.hushes(c) and not self.hush_spell(c)}
+            for card in {c for c in r["hand"] if self.is_answer(c) or c in roles.REMOVAL} | board:
+                got = self.would_stop(a, r, card)
+                if got is None:
+                    k = "a card that does not fit" if shown else "no moment for it"
+                    k = "removal only (not judged)" if card in roles.REMOVAL and not self.is_answer(card) else k
+                elif got[1].startswith("removal"):
+                    k = "removal only (not judged)"
+                elif card in (r["acts"] if card in board else r["casts"]):
+                    k = "payable" if got[0] == "yes" else "payable, cannot tell"
+                elif shut:
+                    k = "shut out by a shield"
+                elif card in r.get("tapped", ()):
+                    own = next((x for x in reversed(self.w[name].rows) if x["active"] == name and x["seq"] < r["seq"]), r)
+                    k = "tapped out since" if any(own["up"] - x["up"] for x in self.w[name].rows if own["seq"] < x["seq"] <= r["seq"]) else "tapped out in its own turn"
+                elif FREE.search(self.text(card)):
+                    k = "free only at a price it could not pay"
+                else:
+                    k = "too few mana sources"
+                best.setdefault(LACK.index(k), set()).add(card)
+        return (LACK[min(best)], sorted(best[min(best)])) if best else (LACK[-1], [])
+
     def aim(self, u: tuple) -> str:
         names = {e[4]: e[3] for e in self.events if e[1] == "cast"}
         by = next((e[4] for e in self.events if e[1] == "countered" and e[3] == u[4] and e[0] > u[0]), None)
@@ -401,6 +442,8 @@ class Game:
                 e = None if n == a["name"] else self.met(a, n)
                 if e is None:
                     continue
+                if e["status"] not in ("stopped it", "missed", "used, beaten", "did not stop it"):
+                    e["lack"], e["lack_cards"] = self.lack(a, n)
                 met.append(e)
                 if e["status"] in ("nothing held", "held, not payable"):
                     spent += self.spent(n, a)
@@ -431,6 +474,7 @@ def of_deck(deck: str, ia: list[dict], gf: list[dict]) -> dict:
         guard=count("guard", GUARDED, mine), met=len(met), against_wins=sum(e["outcome"] == "finished" for e in met),
         answers_that_would_stop=used + acts["missed"], used=used, missed=acts["missed"],
         status=count("status", (*STATUS, "another seat stopped it", "ended by itself"), met),
+        lack=count("lack", LACK, met), lack_wins=count("lack", LACK, [e for e in met if e["outcome"] == "finished"]),
         spent_earlier=sum(s["deck"] == deck for g in scored for s in g["score"]["spent"]),
         undone=sum(u["deck"] == deck for g in ia for u in g["undone"]),
         own_pact=sum(PACT in str(e["cause"]) and e["cls"] == "own" and e["deck"] == deck for g in ia for e in g.get("losses") or []),
@@ -457,6 +501,8 @@ def markdown(cards: dict, games: list[dict]) -> list[str]:
             ("**Disruption**: opponents' attempts met (that won)", lambda c: f"{c['met']} ({c['against_wins']})"),
             ("held an answer that would stop it: used / missed", lambda c: f"{c['answers_that_would_stop']}: {c['used']} / {c['missed']}"),
             ("what it did about them", lambda c: words(c["status"])),
+            ("where it did nothing: what it had (all / against wins)", lambda c: ", ".join(
+                f"{k} {n} / {c['lack_wins'].get(k, 0)}" for k, n in c["lack"].items()) or "-"),
             ("answers spent earlier, a win came later (candidates)", lambda c: c["spent_earlier"]),
             ("**Own faults**: undone casts", lambda c: c["undone"]),
             ("lost to its own Pact", lambda c: c["own_pact"]),
@@ -475,6 +521,9 @@ def markdown(cards: dict, games: list[dict]) -> list[str]:
     table("Used, but it did not stop the win", head, pick("did not stop it", "used, beaten"))
     table("Cannot tell", head, pick("cannot tell"))
     table("Held, not payable at the win", head, pick("held, not payable"))
+    table("Nothing done about an attempt: what the seat had", ("game", "deck", "seat", "round", "had", "cards", "against", "how the attempt ended"),
+          [(c, e["deck"], f"s{e['seat']}", e["round"], e["lack"], ", ".join(e["lack_cards"]), e["against"], e["status"] if e["outcome"] != "finished" else "won")
+           for c, s in scored for e in s["met"] if e.get("lack")])
     table("Own attempts that did not win", ("game", "deck", "row", "round", "end", "own answer to the stop", "protection"),
           [(c, a["deck"], f"s{a['seat']}:{a['row']}", a["round"], a["outcome"] + (f": {a['stopper']} ({a['by']}) on {a['stopped_card']}" if a["outcome"] == "stopped" else ""),
             (a.get("reply") or "") + (f": {', '.join(a['reply_cards'])}" if a.get("reply_cards") else ""),

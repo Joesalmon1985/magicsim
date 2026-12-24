@@ -84,9 +84,22 @@ call certain and missed at the win is there. What the scorecard does not see, an
   against a lethal attack (ia-seen-05), Cyclonic Rift's overload and other sweepers (ia-fresh-01).
 * Protection that must be fetched: Hashaton's Wishclaw Talisman under Swan Song (ia-seen-05) reads as "nothing held".
 * Answers that are not cards in hand to be cast: a land's channel ability (Boseiju, ia-fresh-03).
-* Mana spent earlier in the turn cycle: RogSi's Mindbreak Trap (ia-fresh-04) reads as "held, not payable".
+* Whether mana spent earlier should have been kept: RogSi's Mindbreak Trap (ia-fresh-04) reads as "tapped out in its own turn", which is a fact, not a fault.
 * A line that resolves without winning and without the pilot saying it wins: Kinnan's Basalt Monolith in round 7 of ia-seen-04. It is a certain missed win.
 * Why an own attempt broke off: Blue Farm's and RogSi's under Damping Sphere (ia-seen-05, round 9) are "broken off" or "stopped" only.
+
+### Why most seats had no answer
+
+Of the 77 opposing attempts met, 18 found a seat with an answer that would have stopped them. The other 59:
+
+* 38 did not need this seat: another seat stopped 21, and 17 ended by themselves. In 3 of the 38 the seat could have paid for an answer as well.
+* 1 used an answer that did not stop it (Blue Farm's Red Elemental Blast at Kinnan, Bonder Prodigy, ia-fresh-05), and 20 won with nothing done.
+* What the seats had in those 20: no such card 6, a card that does not fit 4, removal only 3, tapped out in its own turn 3, shut out by Grand Abolisher
+  or the like 2, no moment for it 1, payable but undecidable 1.
+
+So mana was the reason in 3 of the 20, and the hand in 13. Over all 58 without an answer the seat held no answer in 26, one that does not fit in 11, and was
+tapped out in 7. One round of eight seats a deck is little, but round 15b says the same: of 33 wins with nothing done, the hand in 24 and mana in 6
+(`SCOREBOARD.md`, i4). Holding mana back would therefore have reached few of these wins; having or finding an answer is the larger part.
 
 ## Sisay in interactive games: no win in 8 seats
 
