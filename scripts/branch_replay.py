@@ -159,6 +159,30 @@ def concede_all(session: Any, names: list[str], log: Any) -> None:
         t.join(70)
 
 
+def game_ended(game_dir: Path, wait: float = 30.0) -> bool:
+    """The engine's own log has the end of the game."""
+    log, until = game_dir / "privileged" / "server_game_events.jsonl", time.monotonic() + wait
+    while True:
+        try:
+            if b'"type":"game_end"' in log.read_bytes()[-200000:]:
+                return True
+        except OSError:
+            pass
+        if time.monotonic() > until:
+            return False
+        time.sleep(0.2)
+
+
+def tracker(base: type, over: threading.Event) -> type:
+    """The runner's watch over the game, which also hears of an end by concession: the spectator does not report one (v8-proof-b, `cut`: the
+    engine had ended the game, three seats waited 180 s for the word, and the engine session was thrown away)."""
+    class Tracker(base):
+        def update(self) -> dict[str, Any]:
+            out = super().update()
+            return dict(out, game_over=True) if over.is_set() else out
+    return Tracker
+
+
 def play_one(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: int, log: Any) -> dict[str, Any]:
     """One moment. A game that never began (no first turn: the machine was too busy for a seat to join) is set aside and begun again."""
     from commander_lab.sim import set_aside
@@ -175,6 +199,7 @@ def play_one(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, numbe
 def _play(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: int, log: Any) -> tuple[dict[str, Any], Any]:
     from commander_lab.factory import make_player
     from commander_lab.pool import fresh_process_state
+    from commander_lab import runner
     from commander_lab.runner import new_game_id, run_game
     from commander_lab.session import WorkerSession
     scripted = scripted_module()
@@ -212,9 +237,19 @@ def _play(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: 
     seed = int(script.meta["game_seed"])
     players = {i: scripted.ScriptedPlayer(i, script, branch, None if seat is None else make_player(cfg, s, i, new_dir, seed + i))
                for i, s in enumerate(cfg.seats)}
-    branch.on_stop = lambda: concede_all(session, names, log)
+    over = threading.Event()
+
+    def end() -> None:
+        concede_all(session, names, log)
+        if game_ended(new_dir):
+            over.set()
+    branch.on_stop = end
     log(f"{spec['id']}: {_rel(game)} from its record" + ("" if seat is None else f" to {seat}:{spec['row']}"))
-    out = run_game(cfg, cfg.seats, players, run_dir, game_id, session.server, run_dir.name, seed, on_status=None, session=session)
+    watch, runner.OutcomeTracker = runner.OutcomeTracker, tracker(runner.OutcomeTracker, over)
+    try:
+        out = run_game(cfg, cfg.seats, players, run_dir, game_id, session.server, run_dir.name, seed, on_status=None, session=session)
+    finally:
+        runner.OutcomeTracker = watch
     left = {names[i]: n for i in range(len(names)) if (n := script.left(i))} if seat is None else {}
     script.close()
     if out.status == "completed" and session.alive():

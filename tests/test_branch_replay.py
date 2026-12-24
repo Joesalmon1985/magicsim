@@ -317,3 +317,21 @@ def test_a_game_that_never_began_is_begun_again(monkeypatch):
     assert br.play_one({"id": "a"}, None, None, None, 1, lambda m: None) == {"n": 1} and len(aside) == 1
     outs[:] = [NS(turns=None, termination_reason="start_stall")] * 3
     assert br.play_one({"id": "a"}, None, None, None, 1, lambda m: None) == {"n": 1} and len(aside) == 3
+
+
+def test_the_runner_hears_of_an_end_by_concession(tmp_path):
+    class Watch:
+        def update(self):
+            return {"turns": 8, "game_over": False}
+    over = threading.Event()
+    t = br.tracker(Watch, over)()
+    assert t.update()["game_over"] is False
+    over.set()
+    assert t.update() == {"turns": 8, "game_over": True}
+    log = tmp_path / "privileged" / "server_game_events.jsonl"
+    assert br.game_ended(tmp_path, wait=0) is False
+    log.parent.mkdir()
+    log.write_text('{"seq":1,"type":"game_action"}\n', encoding="utf-8")
+    assert br.game_ended(tmp_path, wait=0) is False
+    log.write_text('{"seq":1,"type":"game_action"}\n{"seq":2,"type":"game_end","winner":"X"}\n', encoding="utf-8")
+    assert br.game_ended(tmp_path, wait=0) is True
