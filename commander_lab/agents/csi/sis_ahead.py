@@ -121,7 +121,7 @@ def plan(ctx: Context, pos: Any, turns: int | None = None) -> tuple[win_chain.Ch
             elif line is None:
                 mem["none"] = sig
     if line is not None:
-        line = _early_land(ctx, ch, _sooner(ch, _land_first(ch, line)))
+        line = _early_land(ctx, ch, _sooner(ch, _land_first(ch, _commander_first(ch, line))))
     mem["line"], mem["sig"], mem["hope"] = line, sig, ch.hope and line is not None
     return ch, line
 
@@ -271,6 +271,25 @@ def _early_land(ctx: Context, ch: win_chain.Chain, line: list) -> list:
         if rest and now.holds([win_chain._there(now, m) for m in rest]):
             return [win_chain.Move("land", h.name)] + rest
     return line
+
+
+def _commander_first(ch: win_chain.Chain, line: list) -> list:
+    """The commander now and the spell that chooses our draw next turn, instead of that spell now and the commander later, when the line
+    holds that way: as many turns, and she is in play for whatever else we draw (tr-r16 gf-fresh-01 row 20: Worldly Tutor left two of
+    three mana, and Sisay came a turn later). The engine does not ask us in an upkeep with nothing on the stack, so the spell is planned
+    for the main phase."""
+    end = next((i for i, m in enumerate(line) if m.kind == "turn"), None)
+    if end is None:
+        return line
+    now, later = line[:end], line[end + 1:]
+    k = next((i for i, m in enumerate(now) if m.kind == "cast" and m.pick and win_chain.top_tutor(ch.card(m.name)) is not None), None)
+    c = next((i for i, m in enumerate(later) if m.kind == "cast" and m.name in ch.start.command), None)
+    if k is None or c is None:
+        return line
+    lands = [m for m in now if m.kind == "land"]
+    new = lands + [m for i, m in enumerate(now) if i != k and m.kind != "land"] + [replace(later[c], untap=()), line[end],
+                                                                                    now[k]] + later[:c] + later[c + 1:]
+    return new if ch.holds(new) else line
 
 
 def _sooner(ch: win_chain.Chain, line: list) -> list:

@@ -92,3 +92,11 @@ def test_a_used_planeswalker_does_not_begin_the_line_again():
     again = pilot(ROWS["tyvar28"])
     _asks("tyvar28", offered, again)
     assert not (again.memory.__dict__["csi_walkers_used"][1] if hasattr(again, "memory") else frozenset())
+
+
+def test_the_commander_comes_before_the_tutor_that_can_wait():
+    """Three mana, Worldly Tutor and Sisay: she is cast now, the tutor next turn, and the win is no later."""
+    got = _asks("worldly")
+    assert got.params["choice"] == "p9" and "cast Sisay, Weatherlight Captain; next turn; cast Worldly Tutor for" in got.rationale
+    more = _asks("worldly", _plains)                # near miss: mana for both, and neither waits
+    assert "next turn; cast Worldly Tutor" not in more.rationale
