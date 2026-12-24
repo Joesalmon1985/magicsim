@@ -282,8 +282,10 @@ class CsiPlayer(CompetitivePlayer):
     def on_prompt(self, req: DecisionRequest) -> None:
         """Every prompt the seat receives, the ones the deterministic layer answers included."""
         from .skips import note_prompt
+        from .specialist import note_plays
         self.m0.stats["callbacks"] = self.m0.stats.get("callbacks", 0) + 1
         note_prompt(self.memory, req)
+        note_plays(self.memory, req)
 
     def skip_for(self, req: DecisionRequest):
         """The skip that carries this decided pass (skips.choose), or None: a plain pass."""

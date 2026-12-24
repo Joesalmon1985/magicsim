@@ -78,3 +78,26 @@ def test_the_lands_left_untapped_pay_for_the_look():
     row = ROWS["unlooked"][0]
     d = ask(pilot(), row, kept)
     assert d.params["choice"] == ids(row)["Basalt Monolith"] and "a look, not a win" in d.rationale
+
+
+# ---- the commander's cost -------------------------------------------------------------------------------------------------------
+
+def test_a_cast_between_two_decisions_is_counted():
+    """Cast a third time, in play and back in the command zone while the engine listed nothing to play: the fourth costs {6}{G}{U}, and
+    seven lands pay that only through Simic Signet."""
+    ag = pilot()
+    last = None
+    for row in ROWS["tax"]:
+        last = ask(ag, row)
+    assert ag.memory.__dict__["csi_cmd_tax"]["Kinnan, Bonder Prodigy"] == 3
+    have = ids(ROWS["tax"][-1])
+    plan = [e.split(":")[0] for e in last.params["mana_plan"].split(",")]
+    lands = {have[n] for n in ("Boseiju, Who Endures", "Breeding Pool", "Gemstone Caverns", "Island", "Rejuvenating Springs", "Tropical Island", "Yavimaya Coast")}
+    assert set(plan) == lands | {have["Simic Signet"]} and len(plan) == 8
+    assert plan.index(have["Simic Signet"]) < 7                                    # the land after it feeds it
+
+
+def test_a_short_plan_is_left_to_the_engine_when_plain_sources_pay():
+    ag = pilot()
+    d = ask(ag, ROWS["tax"][0])                                                   # {4}{G}{U} from six lands
+    assert len(d.params["mana_plan"].split(",")) == 2

@@ -239,6 +239,15 @@ def _pay(ctx: Any, cost: Any, sources: list, pool: Any) -> Any:
     return (resources.pay(cost, rest, pool) if len(rest) < len(sources) else None) or resources.pay(cost, sources, pool)
 
 
+def _plainly(sources: list, pool: Any) -> int:
+    """The mana the sources make that ask for none themselves, and the pool's."""
+    most: dict[str, int] = {}
+    for s in sources:
+        if not s.cost.total and s.crew is None:
+            most[s.id] = max(most.get(s.id, 0), s.amount)
+    return sum(most.values()) + sum(pool.values())
+
+
 def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` for a spell, replaced when it cannot pay it: it taps mana that is not for this spell (Shang-Chi's, tr-r11 fresh-12;
     Cavern of Souls' for a sorcery, tr-r13 gf-fresh-04), or as many units as the cost has and not its colours (Mox Amber read as
@@ -278,8 +287,9 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
             if not any(e.isupper() for e in entries):
                 units = units + resources.pool_units(pool)
             k = resources.parse(cost)
-            if len(units) < k.total or resources.pay_units(units, k.pips, k.generic) is not None:
-                return plan                             # the bridge pays what a short plan leaves
+            if len(units) < k.total and _plainly(legal, pool) >= k.total or resources.pay_units(units, k.pips, k.generic) is not None:
+                return plan                             # the bridge pays what a short plan leaves, but it feeds no filter: Simic Signet
+                #                                         was needed for Kinnan's {6}{G}{U}, four casts undone (tr-r16 ia-seen-05 row 319)
     elif not barred and (not c.pips or c.total < 2 and all(any(u & q for u in s.units) for s in legal for q in resources.parse(cost).pips)):
         return None                                     # one mana, and whatever the engine takes pays it
     p = _pay(ctx, cost, legal, pool)

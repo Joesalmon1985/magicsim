@@ -3951,19 +3951,32 @@ def count_plays(ctx: Context) -> None:
     while it is in play, else one more each time priority finds the command zone without it, on the stack or countered included.
     Asked at every decision: Kinnan came and went between two questions about his cost, and his second cast was planned for
     {G}{U} (tr-r14 ia-seen-03 row 160). At other prompts he may be on the stack for a cast that is undone."""
-    if ctx.kind != "priority":
+    if ctx.kind == "priority":
+        me = ctx.view.me
+        _note_plays(ctx.memory.__dict__, me.commanders, [(p.name, p.rules) for p in me.battlefield])
+
+
+def note_plays(memory: Any, req: Any) -> None:
+    """``count_plays`` at the prompts the deterministic layer answers, which no decision sees: Kinnan came, died and was back in the
+    command zone between two of our decisions, and his fourth cast was planned for his third's cost (tr-r16 ia-seen-05 row 319)."""
+    if req.action_type != "GAME_SELECT" or req.is_mulligan or req.legal.combat_phase:
         return
-    mem, me = ctx.memory.__dict__, ctx.view.me
+    me = next((p for p in (req.observation or {}).get("board") or [] if isinstance(p, dict) and p.get("is_you")), None)
+    if me is not None:
+        _note_plays(memory.__dict__, me.get("commanders"), [(str(p.get("name")), p.get("rules")) for p in me.get("battlefield") or []])
+
+
+def _note_plays(mem: dict, commanders: Any, battlefield: list) -> None:
     zone, tax = mem.setdefault("csi_cmd_zone", set()), mem.setdefault("csi_cmd_tax", {})
-    now = set(me.commanders or [])
+    now = set(commanders or [])
     for n in zone - now:
         tax[n] = tax.get(n, 0) + 1
     mem["csi_cmd_zone"] = now
-    for p in me.battlefield:
-        for r in p.rules or []:
+    for name, rules in battlefield:
+        for r in rules or []:
             m = PLAYED.search(str(r))
             if m:
-                tax[p.name] = int(m[1])
+                tax[name] = int(m[1])
 
 
 def _commander_cost(ctx: Context, name: str) -> str:
