@@ -17,6 +17,14 @@ def test_a_library_it_milled_itself():
                "Blue lost the game due draw from empty library", "Blue has lost the game.") == [("Blue", sl.OWN, "Brain Freeze")]
 
 
+def test_a_storm_of_an_opponent_that_milled_most_is_the_opponents_though_a_fetch_took_a_card_too():
+    """tr-r18 ia-seen-02: the copies of Brain Freeze are never cast, so nothing named their user."""
+    mill = [f"Blue puts Card {i} [{i:03x}] from library into their graveyard (source: Brain Freeze [c0{i % 3}])" for i in range(9)]
+    assert one("Red casts Brain Freeze [aaa] targeting Blue from hand", "Red created 3 copies", *mill, "Blue plays Misty Rainforest [bbb]",
+               "Blue activates: search. from Misty Rainforest [bbb]", "Blue puts Island [ddd] from library onto the Battlefield (source: Misty Rainforest [bbb])",
+               "Blue lost the game due draw from empty library", "Blue has lost the game.") == [("Blue", sl.OPPONENT, "Brain Freeze")]
+
+
 def test_a_draw_an_opponent_forced():
     assert one("Red activates: Two target players each draw a card. from Gleaming Splendor [ccc] targeting Blue Red",
                "Blue lost the game due draw from empty library", "Blue has lost the game.") == [("Blue", sl.OPPONENT, "Gleaming Splendor")]

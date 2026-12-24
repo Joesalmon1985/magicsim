@@ -59,7 +59,7 @@ def decision(player, query="SELECT", response=None, hands=None, step="PRECOMBAT_
 
 def build(tmp_path: Path, monkeypatch) -> tuple[dict, list]:
     monkeypatch.setattr(rs.win_audit, "audit_game", lambda d, cats=None, fed=None: dict(seats=[dict(
-        deck="kinnan", won=False, records=[dict(round=2, certain=True, failure="recognition", weak=False, own_turn=True,
+        deck="kinnan", seat=0, won=False, records=[dict(round=2, first_win=dict(i=0, line="x"), certain=True, failure="recognition", weak=False, own_turn=True,
                                                  engine=[], outlets=[], win=True, near=False, capped=False, taken=False,
                                                  instant_only=False)])]))
     cast = dict(id="p1", name="Mana Vault", action="cast")
@@ -146,7 +146,12 @@ def test_report_and_files(tmp_path, monkeypatch, capsys):
     assert rs.main(["t1", "--runs", str(tmp_path), "--against", "t1"]) == 0
     md = (tmp_path / "t1" / "stats" / "summary.md").read_text(encoding="utf-8")
     assert "## Goldfish games" in md and "## Interactive games" in md and "missed disruption candidates" in md
-    assert {p.name for p in (tmp_path / "t1" / "stats").iterdir()} == {"summary.json", "summary.md", "cards.csv", "cards.md"}
+    assert {p.name for p in (tmp_path / "t1" / "stats").iterdir()} == {"summary.json", "summary.md", "quality.jsonl", "cards.csv", "cards.md"}
+    items = [json.loads(x) for x in (tmp_path / "t1" / "stats" / "quality.jsonl").read_text(encoding="utf-8").splitlines()]
+    keys = {"cell", "seat", "deck", "mode", "metric", "turn", "rows", "sure", "note", "result", "card", "k"}
+    assert items and all(keys <= set(x) and x["sure"] in ("confirmed", "suspected") for x in items)
+    s = json.loads((tmp_path / "t1" / "stats" / "summary.json").read_text(encoding="utf-8"))
+    assert s["quality"]["gf"]["Kinnan"]["payment_failed"]["n"] == 1 and "| payments failed |" in md
 
 
 CATS = rs.load_cats()

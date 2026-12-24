@@ -77,7 +77,10 @@ class Table:
                                        hand=list(self.hand[n]) if n == who else [], battlefield=[dict(name=c, tapped=True) for c in self.board[n]])
                                        for n in self.names])))
 
-    def score(self, stopped=None, pact=True, untapped=()):
+    def score(self, **kw):
+        return self.game(**kw).result()
+
+    def game(self, pact=True, untapped=()):
         watches, said = {}, {}
         for k, n in enumerate(self.names):
             watches[n] = sc.Watch(n, k, lambda row: pact, lambda row, cards: cards & set(untapped))
@@ -91,9 +94,8 @@ class Table:
                 s.see(r, i)
         halted = {n: {e["round"]: dict(by=e["by"], stopper=e["stopper"], card=e["card"], row=e["i"]) for e in s.all() if e["round"] in said[n]
                       and (n, e["round"]) != (self.won, self.won_round)} for n, s in stops.items()}
-        g = sc.Game(watches, {n: n for n in self.names}, {n: CATALOGUE for n in self.names}, Cards(), rs.can_stop, sc.timeline(self.msgs), self.found,
-                    self.won, self.won_round, said, halted, {n: s.all() for n, s in stops.items()})
-        return g.result()
+        return sc.Game(watches, {n: n for n in self.names}, {n: CATALOGUE for n in self.names}, Cards(), rs.can_stop, sc.timeline(self.msgs), self.found,
+                       self.won, self.won_round, said, halted, {n: s.all() for n, s in stops.items()})
 
 
 def win(answer, *, before=(), offered=True, hand=(), pick=None, foe_board=(), stack_card=ORACLE, more=(CONSULT,)):

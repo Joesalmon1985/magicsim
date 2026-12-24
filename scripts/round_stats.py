@@ -2,7 +2,7 @@
 
     python scripts/round_stats.py tr-r11g [--against tr-r11e] [--runs runs]
 
-Writes runs/<round>/stats/{summary.json, summary.md, cards.csv, cards.md}. Read-only on everything else. A game's mode (gf / ia)
+Writes runs/<round>/stats/{summary.json, summary.md, quality.jsonl, cards.csv, cards.md}. Read-only on everything else. A game's mode (gf / ia)
 and deals (seen / fresh) come from the manifest; no number in the report mixes the two modes.
 
 Reused: round_table (winning round = the round in the winner's own last row), win_audit (wins available and not taken, and what
@@ -32,6 +32,7 @@ for p in (str(HERE), str(HERE.parent)):
 
 import combo_reader                                                         # noqa: E402
 import kept_promises                                                        # noqa: E402
+import quality                                                              # noqa: E402
 import scorecard                                                            # noqa: E402
 import round_table                                                          # noqa: E402
 import undone_casts                                                         # noqa: E402
@@ -313,7 +314,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
     """Everything the report needs from one game."""
     r = dict(cell=g["cell"], mode=g["mode"], seeds=g["seeds"], game_seed=g["game_seed"], k=g["k"], finished=False, winner=None,
              round=None, turns=None, position=None, missed=[], stopped=[], broken=[], stopped_promises=[], kept=0, undone=[],
-             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False, losses=None, score=None)
+             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False, losses=None, score=None, quality=([], {}))
     d = g["dir"]
     if d is None:
         r["notes"].append("not played")
@@ -343,10 +344,10 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         r["position"] = ev["order"].index(winner) + 1
 
     if ev is not None:
-        r["losses"] = [dict(deck=decks[e["player"]], cls=e["cls"], cause=e["cause"], row=e["row"])
-                       for e in self_losses.game_losses(d) or [] if e["cls"] != self_losses.OPPONENT and e["player"] in decks]
+        lost = [e for e in self_losses.game_losses(d) or [] if e["player"] in decks]
+        r["losses"] = [dict(deck=decks[e["player"]], cls=e["cls"], cause=e["cause"], row=e["row"]) for e in lost if e["cls"] != self_losses.OPPONENT]
 
-    undone, fed, watched, said_turns, halted = [], {}, {}, {}, collections.defaultdict(dict)
+    undone, fed, watched, said_turns, halted, notes = [], {}, {}, {}, collections.defaultdict(dict), {}
     for n, log in logs.items():
         if not log.exists():
             r["notes"].append(f"seat {n}: decision log missing")
@@ -354,12 +355,17 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         name = seats[n]["name"]
         audit = fed[n] = win_audit.SeatAudit(cats, {}, win_audit.seat_order(game), name)
         answers = Disruption(winner, r["round"], lines, decks, catalogue, cats) if g["mode"] == "ia" and name != winner else None
-        watch = scorecard.Watch(name, n, lambda row: pact_payable(row, cats), Untapped(cats, catalogue)) if g["mode"] == "ia" and ev is not None else None
+        # a goldfish game has attempts too, but nobody to answer them: what a seat could have cast is not asked there
+        watch = None if ev is None else scorecard.Watch(name, n, lambda row: pact_payable(row, cats), Untapped(cats, catalogue)) if g["mode"] == "ia" else \
+            scorecard.Watch(name, n)
+        note = notes[name] = quality.Seat(name, n)
         said, cancelled = [], Undone()                             # said: what kept_promises needs of each row
         with open(log, "rb") as fh:
             for i, raw in enumerate(fh):
+                raw = quality.cut(raw)
                 cancelled.see(raw, i)
                 row = json.loads(raw)
+                note.see(row, i)
                 audit.see(row)
                 said.append(dict(rationale=row.get("rationale"), turn=row.get("turn")))
                 if answers:
@@ -408,9 +414,14 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
 
     if watched:
         audits = {seats[n]["name"]: a for n, a in fed.items()}
-        r["score"] = scorecard.Game(watched, decks, {s["name"]: cats.get(win_audit.deck_of(s.get("commander"))) for s in seats.values()},
-                                    catalogue, can_stop, scorecard.timeline(ev["messages"]), ev["found"], winner, r["round"], said_turns, halted,
-                                    {n: a.stops.all() for n, a in audits.items()}).result()
+        game_ = scorecard.Game(watched, decks, {s["name"]: cats.get(win_audit.deck_of(s.get("commander"))) for s in seats.values()},
+                               catalogue, can_stop, scorecard.timeline(ev["messages"]), ev["found"], winner, r["round"], said_turns, halted,
+                               {n: a.stops.all() for n, a in audits.items()})
+        if g["mode"] == "ia":
+            r["score"] = game_.result()
+        r["quality"] = quality.items(dict(cell=g["cell"], k=g["k"], mode=g["mode"], seats=notes, game=game_, score=r["score"], audited=audited, missed=r["missed"],
+                                          losses=lost, undone=r["undone"], messages=ev["messages"], disruption=r["disruption"], catalogue=catalogue,
+                                          winner=winner, won_round=r["round"], decks=decks))
 
     if ev:
         cards: dict = collections.defaultdict(lambda: dict.fromkeys(CARD_COLS, 0) | {"tutored_by": collections.Counter()})
@@ -578,7 +589,7 @@ def summarise(round_id: str, runs: Path, catalogue=None, procs: int = 1) -> tupl
     ia, gf = ([g for g in games if g["mode"] == m] for m in ("ia", "gf"))
     cards = {d: scorecard.of_deck(d, [g for g in ia if d in g.get("decks", [])], [g for g in gf if d in g.get("decks", [])])
              for d in sorted({x for g in ia if g["score"] for x in g["decks"]})}
-    return dict(round=round_id, modes=modes, scorecard=cards, games=detail), games
+    return dict(round=round_id, modes=modes, scorecard=cards, quality=quality.tally(games), games=detail), games
 
 
 def card_rows(games: list[dict]) -> list[dict]:
@@ -708,6 +719,8 @@ def markdown(s: dict) -> str:
             row("offered but not usable (not candidates)", lambda t: kv(t["disruption"]["not_usable_by_reason"]))
             row("candidates by deck", lambda t: kv(t["disruption"]["missed_by_deck"]))
             row("answers passed on", lambda t: kv(t["disruption"]["missed_by_answer"]))
+        if q := (s.get("quality") or {}).get(mode):
+            out += ["", *quality.markdown(mode, q)]
         out += [*blind_note(groups["all"]["by_deck"]), "", *deck_markdown(mode, groups)]
         all_ = groups["all"]
         out += ["", f"Broken promises by deck: {kv(all_['promises']['broken_by_deck'])}.",
@@ -721,7 +734,7 @@ def markdown(s: dict) -> str:
     notes = sorted({f"{g['cell']}: {n}" for g in s["games"] for n in g["notes"]})
     if notes:
         out += ["## Gaps in the data", ""] + [f"- {n}" for n in notes] + [""]
-    return "\n".join(out) + "\n" + LIMITS
+    return "\n".join(out + quality.definitions()) + "\n" + LIMITS
 
 
 def shown(v) -> str:
@@ -802,6 +815,8 @@ def main(argv: list[str] | None = None) -> int:
     out = runs / name / "stats"
     out.mkdir(exist_ok=True)
     (out / "summary.json").write_text(json.dumps(s, indent=1, ensure_ascii=False), encoding="utf-8")
+    with open(out / "quality.jsonl", "w", encoding="utf-8", newline="\n") as f:
+        f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for g in games for x in g["quality"][0])
     md = markdown(s)
     (out / "summary.md").write_text(md, encoding="utf-8")
     with open(out / "cards.csv", "w", newline="", encoding="utf-8") as f:
@@ -810,7 +825,7 @@ def main(argv: list[str] | None = None) -> int:
         w.writerows(rows)
     (out / "cards.md").write_text(cards_markdown(name, rows), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    print(md.split("## What this report")[0])
+    print(md.split("## What the decision quality")[0])
     print(f"{len(games)} games in {time.time() - t0:.0f} s -> {out}")
     return 0
 

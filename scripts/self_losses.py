@@ -48,6 +48,7 @@ def messages(path: Path) -> list[str]:
 def classify(msgs: list[str]) -> list[dict]:
     """[{player, cls, cause, card, at}] for every seat the log says lost, in the order they lost."""
     owner: dict[str, str] = {}                              # card object -> who last used it
+    caster: dict[str, str] = {}                             # card name -> who last cast it, for the copies of a storm spell: they are never cast
     last_life: dict[str, tuple] = {}                        # player -> (card, its user, at combat)
     removed: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)    # player -> (user, card) -> cards
     told: dict[str, tuple] = {}                             # player -> (card, message index) of a "you lose the game" trigger
@@ -57,11 +58,13 @@ def classify(msgs: list[str]) -> list[dict]:
         for pat in OWNS:
             if x := pat.match(m):
                 owner[x[3]] = x[1]
+                if pat is OWNS[0]:
+                    caster[x[2]] = x[1]
                 break
         if x := LIFE.match(m):
             last_life[x[1]] = (x[4], owner.get(x[5]), bool(x[3]))
         if x := FROM_LIBRARY.match(m):
-            removed[x[1]][(owner.get(x[3]), x[2])] += 1
+            removed[x[1]][(owner.get(x[3]) or caster.get(x[2]), x[2])] += 1
         if x := LOSE_TEXT.match(m):
             told[x[1]] = (x[2], i)
         if x := WINS.match(m):
