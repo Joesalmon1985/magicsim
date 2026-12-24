@@ -40,25 +40,53 @@ Round 15 had four decks, so these figures do not compare with it deck by deck.
 
 | | goldfish | interactive |
 |---|---|---|
-| missed wins, certain (audit) | 1 (RogSi, gf-seen-04; it won a round later) | 8 (Kinnan 3, Sisay 3, Blue Farm 1, Hashaton 1) |
-| wins attempted and stopped (audit) | 0 | 5 |
-| promised wins kept / broken by us / stopped | 12 / 0 / 0 | 9 / 6 / 7 |
+| missed wins, certain (audit) | 1 (Hashaton, gf-seen-02) | 9 (Kinnan 4, Sisay 3, Blue Farm 1, Hashaton 1) |
+| wins attempted and stopped (audit) | 0 | 4 |
+| promised wins kept / broken by us / stopped | 12 / 0 / 0 | 9 / 6 / 9 |
 | undone casts and activations | 0 | 24 |
 | missed disruption candidates | n/a | 2 (1 against the winning turn) |
 
 * The audit's figures are a lower bound on some things and an upper bound on others: it assumes goldfish play, and its mana is approximate. Of the
   interactive misses, only Sisay's on turn 33 of ia-seen-03 was checked by hand (the loop was on the battlefield and unused). The Hashaton one
-  (ia-fresh-04) is marked weak by the audit: finite mana decides it.
-* Broken by us: RogSi 3 (ia-fresh-01, two in ia-fresh-02), Sisay 1 (ia-seen-02), Blue Farm 1 (ia-seen-05), Hashaton 1 (ia-fresh-06). Two need
-  care. The Hashaton one is not a promise of its own win: the words are about RogSi winning. In ia-seen-02 the log shows Hashaton's Trickbind
-  countering Sisay's search, which the report does not read as a stop.
-* Stopped promises: by Force of Will, Flusterstorm, Fierce Guardianship, Mindbreak Trap, Strix Serenade, Commandeer and Swan Song.
+  (ia-fresh-04) is marked weak by the audit: finite mana decides it. The Blue Farm one (ia-seen-05, round 9) is wrong by its reviewer: Damping
+  Sphere made the line cost more than Blue Farm had, and the audit does not price taxes.
+* Hashaton's goldfish miss is a win by the discard to hand size (Dack in the cleanup step of round 5), which its reviewer had found by hand.
+* Broken by us: RogSi 5 (ia-fresh-01, three in ia-fresh-02, ia-seen-05), Blue Farm 1 (ia-seen-05).
+* Stopped promises: by Force of Will (2), Trickbind, Flusterstorm, Fierce Guardianship, Mindbreak Trap, Strix Serenade, Commandeer and Swan Song.
 * Undone casts (payment did not go through): RogSi 10 (Chord of Calling 3, Snapback 3, Demonic Consultation 2, Silas Renn 1, Wishclaw Talisman 1;
   the Chord and Snapback casts are of cards from exile), Kinnan's commander 6, Hashaton 6 (commander 2, Grand Abolisher 2, Smothering Tithe 1,
   Orim's Chant 1), RogThras 1 (Chord of Calling), Sisay 1 (commander).
 * Missed disruption candidates: Blue Farm passed Force of Negation on Kinnan's Basalt Monolith (ia-seen-01), and RogThras passed it on Grim
   Monolith in a winning turn (ia-seen-04).
-* One self-inflicted loss: Kinnan did not pay for its own Pact of Negation (ia-seen-01).
+* Two self-inflicted losses to an unpaid Pact of Negation of their own: Kinnan (ia-seen-01) and Hashaton (ia-seen-04).
+
+These figures were counted again on 24 Dec with corrected tools. **The tools changed, not the games.** Before, by deck:
+
+| | before | now | why |
+|---|---|---|---|
+| goldfish missed wins | RogSi 1 | Hashaton 1 | Gemstone Caverns without its luck counter makes only {C}; the discard to hand size is now read |
+| interactive missed wins | Kinnan 3, Sisay 3, Blue Farm 1, Hashaton 1 | Kinnan 4, the rest the same | removal that was itself countered no longer counts as a stop (ia-seen-04, round 6) |
+| wins attempted and stopped (audit) | 5 | 4 | the same countered removal: Kinnan's in ia-seen-04 is a missed win now |
+| promises broken by us | RogSi 3, Sisay 1, Blue Farm 1, Hashaton 1 | RogSi 5, Blue Farm 1 | Sisay's was stopped by Trickbind; Hashaton's was a remark about RogSi; two of RogSi's had words the tool did not know |
+| lost to its own Pact | Kinnan 1 | Kinnan 1, Hashaton 1 | Hashaton cast two more spells while the Pact's trigger waited (ia-seen-04) |
+| promises stopped | 7 | 9 | that Trickbind, and Blue Farm's Intuition in ia-fresh-01 (Force of Will) |
+| casts counted, goldfish / interactive | 229 / 516 | 307 / 574 | casts with a target, for free or by escape were left out, and 89 more interactive ones stood under a wrong name |
+
+Commits: `569e53e`, `16f5f58`, `e34afe5`, `9d8b576`, `42b4626`, `6d85699`, `90edfc3`. The message of `9d8b576` says a quarter of all interactive casts were
+missing; exactly, 58 of 574 were missing and 89 misnamed.
+
+## Scorecard by deck
+
+Tables: `SCOREBOARD.md` (i3) and `runs/tr-r16/stats/summary.md`. Checked by hand against the twelve interactive verdicts. Every answer the reviewers
+call certain and missed at the win is there. What the scorecard does not see, and why:
+
+* Answers outside a win attempt: Hashaton's early Mental Misstep and Strix Serenade (ia-seen-04), Sisay's Deflecting Swat (ia-seen-02), Orim's Chant
+  against a lethal attack (ia-seen-05), Cyclonic Rift's overload and other sweepers (ia-fresh-01).
+* Protection that must be fetched: Hashaton's Wishclaw Talisman under Swan Song (ia-seen-05) reads as "nothing held".
+* Answers that are not cards in hand to be cast: a land's channel ability (Boseiju, ia-fresh-03).
+* Mana spent earlier in the turn cycle: RogSi's Mindbreak Trap (ia-fresh-04) reads as "held, not payable".
+* A line that resolves without winning and without the pilot saying it wins: Kinnan's Basalt Monolith in round 7 of ia-seen-04. It is a certain missed win.
+* Why an own attempt broke off: Blue Farm's and RogSi's under Damping Sphere (ia-seen-05, round 9) are "broken off" or "stopped" only.
 
 ## Sisay in interactive games: no win in 8 seats
 
@@ -99,6 +127,10 @@ loop board was. Rounds are table rounds.
 
 ## After the round
 
+* Correction to the message of `b192557`, which says that no goldfish answer changes: two do, both Sisay's in tr-r13-gf-seen-04 (rows 31 and 32,
+  round 3). She keeps a Treasure instead of casting Deathrite Shaman as a third spell. With the next turn's position changed to match she still
+  finds the win of round 4, so she is not slower. In all, 33,536 prompts of rounds 13 to 16 were answered with both counts: these two and four
+  interactive ones of Blue Farm differ.
 * Commits since 762fc89 (17 at the time of writing, `git log 762fc89..HEAD`) have not been played in a round.
 * Engine patch 0022 (the Lim-Dul's Vault question shows the cards) was installed at 09:22 on 24 Dec. Checked on the same commit, 762fc89:
   * ia-fresh-03 played again (`chk22-ia-fresh-03`) gives the same game answer for answer: 896 rows over the four seats.

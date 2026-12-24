@@ -1270,3 +1270,55 @@ games on 762fc89. Details: `ROUND-16.md`.
 | Hashaton | 1, 4 (4.0) | 2, 6 (6.0) |
 
 Interactive undone casts 24; goldfish 0.
+
+Missed wins and promises of this round were counted again on 24 Dec; the tools changed, not the games. Old and new: `ROUND-16.md`.
+
+### (i3) Scorecard by deck, interactive games (from round 16 on)
+
+From `scripts/round_stats.py <round>` (`scripts/scorecard.py`); the rows to go to are in `runs/<round>/stats/summary.md`. These are counts: a deck has
+8 or 12 seats a round, so one game moves every line. An answer counts as missed only when it was legal, payable and would have stopped an attempt
+that won. What the log does not settle is "cannot tell". A certain missed win in a round with an attempt is counted as the attempt only.
+
+Round 16 (`tr-r16`, pilots of 762fc89):
+
+| | Blue Farm | Kinnan | RogThras | Sisay | RogSi | Hashaton |
+|---|---|---|---|---|---|---|
+| seats, interactive (goldfish) | 8 (8) | 8 (8) | 8 (8) | 8 (8) | 8 (8) | 8 (8) |
+| goldfish win, mean round (wins) | 4.25 (4) | 3.0 (1) | 4.0 (1) | 4.5 (2) | 2.67 (3) | 4.0 (1) |
+| first attempt, mean round (seats) | 6.25 (4) | 6.2 (5) | 8.5 (2) | 4.0 (1) | 5.0 (5) | 6.0 (4) |
+| win, mean round (wins) | 5.5 (2) | 9.75 (4) | 9.0 (2) | - (0) | 2.5 (2) | 6.0 (2) |
+| own attempts: finished / stopped / broken off | 5: 2 / 2 / 1 | 6: 4 / 2 / 0 | 3: 2 / 1 / 0 | 2: 0 / 2 / 0 | 9: 2 / 2 / 5 | 4: 2 / 2 / 0 |
+| stopped ones: had a payable answer (used it) | 0 of 2 (0) | 1 of 2 (1) | 0 of 1 (0) | 0 of 2 (0) | 0 of 2 (0) | 0 of 2 (0) |
+| attempts with protection in play, cast first or held up | 1 of 5 | 2 of 6 | 1 of 3 | 1 of 2 | 4 of 9 | 0 of 4 |
+| protection payable, not cast | 0 | 0 | 0 | 0 | 0 | 1 |
+| opponents' attempts met (that won) | 15 (4) | 11 (3) | 11 (5) | 14 (8) | 12 (5) | 14 (3) |
+| held an answer that would stop it: used / missed | 2: 1 / 1 | 4: 3 / 1 | 1: 1 / 0 | 5: 4 / 1 | 0: 0 / 0 | 6: 4 / 2 |
+| used, did not stop it / cannot tell / held, not payable | 1 / 0 / 0 | 0 / 0 / 0 | 0 / 1 / 2 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 1 |
+| answers spent earlier (candidates) | 0 | 2 | 0 | 0 | 2 | 1 |
+| undone casts | 0 | 6 | 1 | 1 | 10 | 6 |
+| lost to its own Pact | 0 | 1 | 0 | 0 | 0 | 1 |
+| certain missed wins, rounds without an attempt | 0 | 4 | 0 | 3 | 0 | 1 |
+
+Baseline, round 15b (`tr-r15b`, four decks, 12 seats a deck):
+
+| | Blue Farm | Kinnan | RogThras | Sisay |
+|---|---|---|---|---|
+| seats, interactive (goldfish) | 12 (12) | 12 (12) | 12 (12) | 12 (12) |
+| goldfish win, mean round (wins) | 3.33 (3) | 3.29 (7) | - (0) | 4.5 (2) |
+| first attempt, mean round (seats) | 4.67 (6) | 3.75 (4) | 5.6 (5) | 5.33 (3) |
+| win, mean round (wins) | 5.0 (3) | 5.33 (3) | 6.0 (4) | 6.0 (2) |
+| own attempts: finished / stopped / broken off | 6: 3 / 2 / 1 | 7: 3 / 3 / 1 | 6: 4 / 2 / 0 | 3: 2 / 0 / 1 |
+| stopped ones: had a payable answer (used it) | 1 of 2 (0) | 0 of 3 (0) | 2 of 2 (0) | 0 of 0 (0) |
+| attempts with protection in play, cast first or held up | 3 of 6 | 3 of 7 | 2 of 6 | 1 of 3 |
+| protection payable, not cast | 1 | 0 | 0 | 1 |
+| opponents' attempts met (that won) | 16 (9) | 15 (9) | 16 (8) | 19 (10) |
+| held an answer that would stop it: used / missed | 2: 2 / 0 | 1: 1 / 0 | 2: 2 / 0 | 2: 2 / 0 |
+| used, did not stop it / cannot tell / held, not payable | 0 / 1 / 1 | 1 / 1 / 0 | 0 / 0 / 0 | 2 / 3 / 2 |
+| answers spent earlier (candidates) | 0 | 1 | 3 | 0 |
+| undone casts | 1 | 0 | 2 | 2 |
+| lost to its own Pact | 0 | 0 | 0 | 0 |
+| certain missed wins, rounds without an attempt | 0 | 2 | 1 | 1 |
+
+The five missed answers of round 16: Hashaton's Orim's Chant twice (ia-seen-02, ia-fresh-06), Sisay's Silence (ia-fresh-02), Kinnan's Endurance
+(ia-seen-06), Blue Farm's Force of Will (ia-seen-01). Round 15b shows none, but the reviewers of that round judged two of its "cannot tell" rows as
+missed (both Sisay: Force of Will in ia-fresh-03, Silence in ia-seen-06). The baseline is therefore not cleaner than round 16.
