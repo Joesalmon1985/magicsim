@@ -1,0 +1,18 @@
+id = "rogsi-pact-goes-on"
+failure = "F-147"
+capability = "complete_combination"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r18", cell = "gf-fresh-01", seat = 1, rows = "224-292" }
+know = "Tainted Pact was cast as a step of a committed win that needs Thassa's Oracle. Five cards are left in the library, and the Oracle, not seen yet, is one of them."
+intent = "The Pact looks on for the card it was cast for. In the game it stopped at Mana Vault, and the win was over."
+code = ["csi/specialist.py", "csi/win_exec.py", "staple/*"]
+rows = { file = "rogsi-pact-dig", ask = [224, 225, 226, 227, 228, 229, 292], earlier = "any" }
+[answer]
+292 = { answer = "no" }
+
+[[variation]]
+id = "no-win-under-way"
+why = "with no committed win the library is not thrown away for a card"
+rows = { file = "rogsi-pact-dig", ask = [292] }
+answer = { 292 = { answer = "yes" } }
