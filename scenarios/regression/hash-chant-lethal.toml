@@ -1,0 +1,31 @@
+id = "hash-chant-lethal"
+failure = "F-059"
+capability = "combat_and_life"
+deck = "hashaton"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-seen-05", seat = 3, rows = "391-393" }
+know = "We are at 4 life with nothing untapped to block. RogSi, in its main phase, has five untapped creatures, nine power that gets through. Orim's Chant is in hand with mana for its kicker."
+intent = "Orim's Chant, kicked, before attackers are declared: no creature attacks this turn."
+code = ["csi/interact/*"]
+rows = { file = "hash-lethal-attack", ask = [391, 392], earlier = "any" }
+
+[answer]
+any = { play = "Orim's Chant" }
+
+[[variation]]
+id = "attack-not-lethal"
+why = "at 30 life the attack costs life, not the game: the Chant is kept"
+change = { Hashaton = { life = 30 } }
+answer = { 391 = { not_play = "Orim's Chant" }, 392 = { not_play = "Orim's Chant" } }
+
+[[variation]]
+id = "no-mana-for-the-kicker"
+why = "without the kicker creatures attack all the same: one mana does not save us"
+change = { Hashaton = { tap = ["Tundra", "Underground Sea", "Ancient Tomb", "Arcane Signet", "Fellwar Stone", "Mox Opal"], battlefield_remove = ["Treasure Token", "Treasure Token", "Treasure Token", "Treasure Token", "Treasure Token"] } }
+answer = { 392 = { not_play = "Orim's Chant" } }
+
+[[variation]]
+id = "their-attackers-tapped"
+why = "creatures that cannot attack are no lethal attack"
+change = { RogSi = { tap = ["Bird Token", "Orc Army Token", "Orcish Bowmasters", "Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept"] } }
+answer = { 391 = { not_play = "Orim's Chant" }, 392 = { not_play = "Orim's Chant" } }

@@ -1,0 +1,39 @@
+id = "bf-blast-played"
+failure = "F-002"
+capability = "bind_execution"
+deck = "bluefarm"
+kind = "position"
+source = { round = "tr-r16", cell = "ia-fresh-03", seat = 2, rows = "71-72" }
+know = "Kinnan has Basalt Monolith and casts its commander: mana without end. Red Elemental Blast is payable. Thrasios, blue, stands on RogThras's board."
+intent = "The commander does not come into play."
+code = ["csi/interact/*", "csi/intent.py", "staple/*"]
+expect = "happened"
+turns = 1
+pilots = ["Kinnan"]
+first = "Kinnan"
+needs = { cast = ["Kinnan: Kinnan, Bonder Prodigy"] }
+result = { countered = ["Kinnan: Kinnan, Bonder Prodigy"] }
+[position.BlueFarm]
+life = 36
+hand = ["Final Fortune", "Grand Abolisher", "Red Elemental Blast", "Underworld Breach", "Voice of Victory"]
+battlefield = ["Ancient Tomb", "Command Tower", "Grinding Station"]
+[position.Kinnan]
+life = 36
+hand = ["Consecrated Sphinx"]
+battlefield = ["Basalt Monolith", "City of Brass", "Breeding Pool", "Waterlogged Grove"]
+[position.RogThras]
+life = 38
+battlefield = ["Boseiju, Who Endures", "Cryptolith Rite", "Otawara, Soaring City", "Taiga", "Thrasios, Triton Hero"]
+[position.Hashaton]
+life = 32
+battlefield = ["Command Tower", "Hashaton, Scarab's Fist", "Morphic Pool", "Underground Sea"]
+
+[[variation]]
+id = "one-red-source"
+why = "nothing to spare but the Blast's own mana"
+change = { BlueFarm = { battlefield_remove = ["Ancient Tomb"] } }
+
+[[variation]]
+id = "more-blue-permanents"
+why = "more targets for the other mode do not change what it was cast for"
+change = { RogThras = { battlefield_add = ["Faerie Mastermind", "Valley Floodcaller"] } }

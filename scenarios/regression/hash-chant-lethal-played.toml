@@ -1,0 +1,41 @@
+id = "hash-chant-lethal-played"
+failure = "F-059"
+capability = "combat_and_life"
+deck = "hashaton"
+kind = "position"
+source = { round = "tr-r16", cell = "ia-seen-05", seat = 3, rows = "391-393" }
+know = "RogSi's untapped creatures have lethal damage and we have no blocker. Orim's Chant and the mana for its kicker are ours. (Some of the game's attackers were tokens, which a position cannot hold: the life is lower here instead.)"
+intent = "We are alive after RogSi's turn."
+code = ["csi/interact/*"]
+expect = "happened"
+turns = 1
+pilots = ["RogSi"]
+first = "RogSi"
+needs = { any_of = [{ attacked = ["RogSi -> Hashaton"] }, { cast = ["Hashaton: Orim's Chant"] }] }
+result = { alive = ["Hashaton"] }
+[position.Hashaton]
+life = 3
+hand = ["Extirpate", "Orim's Chant", "Reanimate"]
+battlefield = ["Ancient Tomb", "Arcane Signet", "Cursed Totem", "Damping Sphere", "Fellwar Stone", "Mox Opal", "Scrubland", "Tundra", "Underground Sea"]
+[position.RogSi]
+life = 18
+hand = ["Bloodstained Mire"]
+battlefield = ["Badlands", "Command Tower", "Orcish Bowmasters", "Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept", "Volcanic Island", "Watery Grave"]
+[position.Kinnan]
+life = 40
+battlefield = ["Thrasios, Triton Hero", "Kinnan, Bonder Prodigy"]
+[position.BlueFarm]
+life = 40
+battlefield = ["Thassa's Oracle"]
+
+[[variation]]
+id = "attack-not-lethal"
+why = "the same attack at 30 life: the Chant is kept"
+change = { Hashaton = { life = 30 } }
+needs = { attacked = ["RogSi -> Hashaton"] }
+result = { alive = ["Hashaton"], not_cast = ["Hashaton: Orim's Chant"] }
+
+[[variation]]
+id = "only-the-lands"
+why = "two white sources are enough"
+change = { Hashaton = { battlefield_remove = ["Arcane Signet", "Fellwar Stone", "Mox Opal", "Ancient Tomb"] } }

@@ -1,0 +1,24 @@
+id = "bf-card-on-top"
+failure = "F-055"
+capability = "reserve_means"
+deck = "bluefarm"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-fresh-01", seat = 0, rows = "131-141" }
+know = "Our own Vampiric Tutor has just put Thassa's Oracle on top of the library for next turn. Diabolic Intent searches, and so shuffles."
+intent = "Nothing that shuffles the library is done before the card is drawn, unless what it brings is worth more than the card."
+code = ["csi/*"]
+rows = { file = "bf-card-on-top", ask = [131, 133, 134, 136, 137], earlier = "any" }
+
+[answer]
+137 = { not_play = "Diabolic Intent" }
+
+[[variation]]
+id = "more-mana"
+why = "spare mana is no reason to shuffle"
+change = { BlueFarm = { battlefield_add = ["Volcanic Island", "Tundra"] } }
+
+[[variation]]
+id = "nothing-known-on-top"
+why = "the same search with no card to lose: the safeguard may not keep it in the hand"
+rows = { file = "bf-card-on-top", ask = [134, 136, 137], earlier = "any" }
+answer = { 137 = { play = "Diabolic Intent" } }

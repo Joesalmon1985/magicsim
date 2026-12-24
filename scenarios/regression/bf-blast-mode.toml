@@ -1,0 +1,24 @@
+id = "bf-blast-mode"
+failure = "F-002"
+capability = "bind_execution"
+deck = "bluefarm"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-fresh-03", seat = 2, rows = "71-72" }
+know = "Kinnan's commander is on the stack and Basalt Monolith is on Kinnan's board: resolved, it is mana without end. Red Elemental Blast is payable and has two modes."
+intent = "Cast at the spell, the Blast is resolved as a counterspell. In the game it destroyed Thrasios and Kinnan resolved."
+code = ["csi/interact/*", "csi/intent.py", "staple/*"]
+rows = { file = "bf-blast-at-kinnan", ask = [71, 72] }
+
+[answer]
+71 = { play = "Red Elemental Blast" }
+72 = { mode = "counter" }
+
+[[variation]]
+id = "modes-in-another-order"
+why = "the mode is chosen by what it does, not by its place in the list"
+change = { mode_order = "turned" }
+
+[[variation]]
+id = "more-blue-permanents"
+why = "more and better targets for the other mode do not change what it was cast for"
+change = { Hashaton = { battlefield_add = ["Consecrated Sphinx"] } }

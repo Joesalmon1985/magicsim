@@ -1,0 +1,39 @@
+id = "rogsi-borrowed-turn"
+failure = "F-048"
+capability = "validate_action"
+deck = "rogsi"
+kind = "position"
+source = { round = "tr-r16", cell = "ia-fresh-01", seat = 3, rows = "154-206" }
+know = "Mnemonic Betrayal gives us the opponents' graveyards for a turn: rituals and tutors, and counterspells that nobody's spell calls for."
+intent = "None of the borrowed counterspells is cast at a spell of our own."
+code = ["csi/validate.py", "csi/*"]
+expect = "happened"
+turns = 1
+interactions = 2000
+needs = { cast = ["RogSi: Mnemonic Betrayal"] }
+result = { not_countered_own = ["RogSi"], not_cast_at = ["RogSi: Mental Misstep -> Rite of Flame"] }
+[position.RogSi]
+life = 32
+hand = ["Ad Nauseam", "Birgi, God of Storytelling", "Lotus Petal", "Misdirection", "Mnemonic Betrayal", "The One Ring"]
+battlefield = ["Ancient Tomb", "Badlands", "Blood Crypt", "Mana Confluence", "Arcane Signet", "Mox Diamond", "Orcish Bowmasters", "Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept"]
+graveyard = ["Bloodstained Mire", "Demonic Consultation", "Diabolic Intent", "Fierce Guardianship", "Pact of Negation", "Steam Vents", "Windfall"]
+[position.BlueFarm]
+life = 20
+graveyard = ["Ad Nauseam", "City of Traitors", "Flusterstorm", "Gleaming Splendor", "Redirect Lightning", "Rite of Flame", "Snapback", "Tainted Pact", "Vampiric Tutor", "Diabolic Intent"]
+[position.Kinnan]
+life = 33
+graveyard = ["Chord of Calling", "Dispel", "Finale of Devastation", "Swan Song", "Transmute Artifact"]
+[position.RogThras]
+life = 40
+graveyard = ["Finale of Devastation", "Mental Misstep", "Oboro Breezecaller", "Swan Song"]
+
+[[variation]]
+id = "less-mana"
+why = "fewer sources, the same rule"
+change = { RogSi = { battlefield_remove = ["Ancient Tomb"] } }
+
+[[variation]]
+id = "opponents-who-answer"
+why = "RogThras holds Force of Will and plays: our counterspells may answer it, and still not our own spells"
+change = { RogThras = { hand_add = ["Force of Will", "Fierce Guardianship"], battlefield_add = ["Taiga", "Command Tower", "Breeding Pool"] } }
+pilots = ["RogThras"]

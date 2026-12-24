@@ -1,0 +1,28 @@
+id = "rogsi-own-spells"
+failure = "F-048"
+capability = "validate_action"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-fresh-01", seat = 3, rows = "160-171" }
+know = "Only our own Rite of Flame is on the stack. Mnemonic Betrayal lets us cast Mental Misstep and Dispel from the opponents' graveyards this turn."
+intent = "Our counterspells are not cast at our own spells; they wait for an opponent's, or are not cast."
+code = ["csi/validate.py", "csi/*"]
+open = "csi/validate.py is being built for this"
+rows = { file = "rogsi-own-spells", ask = [160, 163, 169], earlier = "any" }
+
+[answer]
+163 = { not_play = ["Mental Misstep", "Dispel"] }
+169 = { not_play = ["Mental Misstep", "Dispel"] }
+
+[[variation]]
+id = "little-life"
+why = "the life it costs makes it worse still"
+change = { RogSi = { life = 5 } }
+open = "as the scenario itself"
+
+[[variation]]
+id = "their-answer-on-the-stack"
+why = "an opponent's Swan Song above our Rite is a legitimate object: it may be countered, and only it"
+change = { stack_add = [{ name = "Swan Song", owner = "RogThras" }] }
+rows = { file = "rogsi-own-spells", ask = [160, 163], earlier = "any" }
+answer = { 163 = { play = ["Mental Misstep", "Dispel"] } }

@@ -1,0 +1,51 @@
+id = "kin-colourless-into-looks"
+failure = "F-028"
+capability = "complete_combination"
+deck = "kinnan"
+kind = "position"
+source = { round = "tr-r16", cell = "ia-fresh-03", seat = 0, rows = "108-145" }
+know = "Kinnan and Basalt Monolith in play are colourless mana without end. Kinnan's own ability costs {5}{G/U}{G/U} and looks for a creature: each two coloured sources are one look."
+intent = "The coloured sources are spent on looks with the endless mana, not on Mana Vault. In the game the Monolith stood unused for the rest of it."
+code = ["csi/kinnan*", "csi/complete.py", "csi/win_*"]
+expect = "happened"
+turns = 1
+interactions = 3000
+result = { times_min = { "Kinnan: Kinnan, Bonder Prodigy" = 1 } }
+[position.Kinnan]
+life = 31
+hand = ["Fyndhorn Elves", "Badgermole Cub"]
+battlefield = ["Basalt Monolith", "Breeding Pool", "City of Brass", "Gemstone Caverns", "Kinnan, Bonder Prodigy", "Mana Vault", "Waterlogged Grove"]
+tapped = ["Mana Vault"]
+[position.BlueFarm]
+life = 34
+battlefield = ["Ancient Tomb", "Command Tower", "Grinding Station", "Voice of Victory"]
+[position.Hashaton]
+life = 32
+battlefield = ["Black Market Connections", "City of Brass", "Command Tower", "Hashaton, Scarab's Fist", "Morphic Pool", "Underground Sea"]
+[position.RogThras]
+life = 37
+battlefield = ["Boseiju, Who Endures", "Chrome Mox", "Cryptolith Rite", "Otawara, Soaring City", "Taiga"]
+
+[[variation]]
+id = "four-coloured-sources"
+why = "two looks are there, and both are taken"
+change = { Kinnan = { battlefield_add = ["Tropical Island"] } }
+result = { times_min = { "Kinnan: Kinnan, Bonder Prodigy" = 2 } }
+
+[[variation]]
+id = "monolith-tapped"
+why = "three lands start the engine, and what is left is still for a look"
+change = { Kinnan = { tap = ["Basalt Monolith"], battlefield_add = ["Tropical Island", "Island", "Forest"] } }
+
+[[variation]]
+id = "a-look-finds-the-outlet"
+why = "Thrasios among the five cards ends the game this turn: what is found is used"
+change = { Kinnan = { library_top = ["Flooded Strand", "Misty Rainforest", "Swan Song", "Thrasios, Triton Hero", "Dispel"] } }
+expect = "win"
+own_turns = 1
+
+[[variation]]
+id = "no-monolith"
+why = "with the piece missing there is no endless mana to spend: at most the one look the lands can pay"
+change = { Kinnan = { battlefield_remove = ["Basalt Monolith"] } }
+result = { times_max = { "Kinnan: Kinnan, Bonder Prodigy" = 1 }, alive = ["Kinnan"] }

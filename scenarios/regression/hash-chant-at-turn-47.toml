@@ -1,0 +1,16 @@
+id = "hash-chant-at-turn-47"
+failure = "F-059"
+capability = "combat_and_life"
+deck = "hashaton"
+kind = "branch"
+source = { round = "tr-r16", cell = "ia-seen-05", seat = 3, rows = "391-393" }
+know = "As in hash-chant-lethal; this is the game itself, with its tokens."
+intent = "Hashaton is alive after RogSi's turn 47."
+code = ["csi/interact/*"]
+branch = { round = "tr-r16", cell = "ia-seen-05", seat = 3, row = 391, turns = 0 }
+result = { alive = ["Hashaton"] }
+
+[[variation]]
+id = "others-as-recorded"
+why = "only our seat plays with today's pilot; the attack is the recorded one"
+branch = { round = "tr-r16", cell = "ia-seen-05", seat = 3, row = 391, turns = 0, new = ["Hashaton"] }

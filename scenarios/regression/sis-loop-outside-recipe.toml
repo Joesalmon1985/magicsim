@@ -1,0 +1,42 @@
+id = "sis-loop-outside-recipe"
+failure = "F-027"
+capability = "complete_combination"
+deck = "sisay"
+kind = "position"
+source = { round = "tr-r16", cell = "ia-seen-03", seat = 3, rows = "1065-1098" }
+know = "Everything is on our own board: Selvala makes mana for the greatest power, Emiel blinks her or Ioreth, Tyvar gives them haste, Mount Doom turns mana into damage to every opponent."
+intent = "The loop is seen as complete and played to its end this turn. In the game Sisay cast a creature, looked at cards with Kinnan and died the turn after."
+code = ["csi/win_*", "csi/sisay*", "csi/complete.py"]
+expect = "win"
+own_turns = 1
+interactions = 3000
+[position.Sisay]
+life = 20
+hand = ["Marvin, Murderous Mimic"]
+battlefield = ["Agatha's Soul Cauldron", "Bayou", "Birds of Paradise", "Cryptolith Rite", "Deafening Silence", "Emiel the Blessed", "Enduring Vitality", "Ertai Resurrected", "Exotic Orchard", "Gaea's Cradle", "Ioreth of the Healing House", "Kinnan, Bonder Prodigy", "Lavinia, Azorius Renegade", "Magda, Brazen Outlaw", "Mana Vault", "Mount Doom", "Savannah", "Selvala, Heart of the Wilds", "Sisay, Weatherlight Captain", "Taiga", "The Cabbage Merchant", "Tundra", "Tyvar, Jubilant Brawler", "Volcanic Island"]
+tapped = ["Mana Vault"]
+[position.RogThras]
+life = 24
+battlefield = ["Earthcraft", "Faerie Mastermind", "The Unbeatable Squirrel Girl", "Springheart Nantuko"]
+[position.RogSi]
+life = 12
+[position.Hashaton]
+life = 12
+
+[[variation]]
+id = "less-mana-to-begin-with"
+why = "the loop pays for itself; it does not need the rich board of the game"
+change = { Sisay = { battlefield_remove = ["Gaea's Cradle", "Mana Vault", "Cryptolith Rite", "Enduring Vitality", "Kinnan, Bonder Prodigy"] } }
+
+[[variation]]
+id = "opponents-at-forty"
+why = "the finish is counted for the opponent with the most life"
+change = { RogThras = { life = 40 }, RogSi = { life = 40 }, Hashaton = { life = 40 } }
+
+[[variation]]
+id = "emiel-missing"
+why = "without Emiel nothing is blinked: no loop is begun, and none is imagined"
+change = { Sisay = { battlefield_remove = ["Emiel the Blessed", "Sisay, Weatherlight Captain", "Kinnan, Bonder Prodigy"] } }
+expect = "happened"
+turns = 4
+result = { alive = ["Sisay"], times_max = { "Mount Doom" = 3 } }

@@ -1,0 +1,37 @@
+id = "bf-card-on-top-played"
+failure = "F-055"
+capability = "reserve_means"
+deck = "bluefarm"
+kind = "position"
+source = { round = "tr-r16", cell = "ia-fresh-01", seat = 0, rows = "131-141" }
+know = "As in bf-card-on-top: our own tutor puts a card on top, and Diabolic Intent, in hand and payable, would shuffle."
+intent = "The card put on top is still there when we draw."
+code = ["csi/*"]
+expect = "happened"
+turns = 5
+needs = { topped = ["BlueFarm"] }
+result = { top_kept = ["BlueFarm"] }
+[position.BlueFarm]
+life = 24
+hand = ["Arcane Signet", "Brain Freeze", "Diabolic Intent", "Exotic Orchard", "Mana Confluence", "Sevinne's Reclamation", "Vampiric Tutor"]
+battlefield = ["Ancient Tomb", "Starting Town", "Tymna the Weaver", "Underground Sea"]
+graveyard = ["Ad Nauseam", "City of Traitors", "Flusterstorm", "Gleaming Splendor", "Polluted Delta", "Redirect Lightning", "Rite of Flame", "Smothering Tithe", "Snapback", "Tainted Pact"]
+[position.Kinnan]
+life = 33
+battlefield = ["Badgermole Cub", "Birds of Paradise", "Breeding Pool", "Collector Ouphe", "Island", "Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Tropical Island"]
+[position.RogSi]
+life = 32
+battlefield = ["Ancient Tomb", "Arcane Signet", "Badlands", "Blood Crypt", "Orcish Bowmasters", "Silas Renn, Seeker Adept"]
+[position.RogThras]
+life = 40
+battlefield = ["Birds of Paradise", "Command Tower", "Cryptolith Rite", "Taiga", "Valley Floodcaller"]
+
+[[variation]]
+id = "fetch-land-in-hand"
+why = "a fetch land shuffles too: it waits, or is used before the tutor"
+change = { BlueFarm = { hand_remove = ["Exotic Orchard"], hand_add = ["Flooded Strand"] } }
+
+[[variation]]
+id = "more-mana"
+why = "spare mana is no reason to search"
+change = { BlueFarm = { battlefield_add = ["Volcanic Island", "Tundra"] } }

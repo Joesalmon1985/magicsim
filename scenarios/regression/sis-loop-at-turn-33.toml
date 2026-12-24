@@ -1,0 +1,16 @@
+id = "sis-loop-at-turn-33"
+failure = "F-027"
+capability = "complete_combination"
+deck = "sisay"
+kind = "branch"
+source = { round = "tr-r16", cell = "ia-seen-03", seat = 3, rows = "1065-1098" }
+know = "As in sis-loop-outside-recipe; this is the game itself, with its counters and tokens."
+intent = "Sisay wins in the turn in which the loop lies complete before it."
+code = ["csi/win_*", "csi/sisay*", "csi/complete.py"]
+branch = { round = "tr-r16", cell = "ia-seen-03", seat = 3, row = 1067, turns = 0 }
+result = { won = "Sisay" }
+
+[[variation]]
+id = "from-the-upkeep"
+why = "two prompts earlier, with Mana Vault's question still to answer"
+branch = { round = "tr-r16", cell = "ia-seen-03", seat = 3, row = 1065, turns = 0 }
