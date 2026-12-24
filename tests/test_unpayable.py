@@ -106,3 +106,16 @@ def test_a_card_with_a_use_from_the_hand_stays_allowed(name):
     ctx.view.hand[0].name = name
     ctx.req.legal.choices.append(c)
     assert not unpayable.reason(ctx, next(x for x in ctx.choices if x.get("name") == name))
+
+
+def test_creatures_that_may_help_count_once_the_bridge_can_tap_them():
+    """RogThras's Chord of Calling with its lands tapped and fifteen Insects untapped (tr-r16 ia-seen-03 row 1887, undone there)."""
+    row = json.loads((ROOT / "tests/fixtures/convoke.json").read_text(encoding="utf-8"))["chord"]
+    c = next(c for c in row["legal"]["choices"] if str(c.get("id")) == row["decision"]["choice"])
+    p = _pilot("Hashaton")
+    ctx = _ctx(p, row)
+    ctx.memory = p.memory
+    p.on_engine(convoke=False)
+    assert unpayable.reason(ctx, c)
+    p.on_engine(convoke=True)
+    assert not unpayable.reason(ctx, c)

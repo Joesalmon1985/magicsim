@@ -7,8 +7,9 @@ the exact payer (resources.py), the taxes on the table added, from everything th
 
 The payer has the last word only where it knows the whole price and every source. Where it does not, the cast stays allowed: another
 way to pay (a pitch, evoke, a cost made less), a use from the hand that is offered as the same choice, a split cost, a permanent whose
-mana it cannot read. Colours count for nothing where mana may be spent as any type (a card that is not ours) or a filter can be used again and again. Convoke is no way to pay: the bridge
-never tells the engine to tap creatures for a spell (four casts of that round needed it, all four were undone).
+mana it cannot read. Colours count for nothing where mana may be spent as any type (a card that is not ours) or a filter can be used again and again. The creatures that
+may help to pay count as soon as the bridge can tell the engine to tap them (convoke.py); until then they are no way to pay (four casts of
+that round needed them, all four were undone).
 """
 
 from __future__ import annotations
@@ -56,9 +57,9 @@ def tax(ctx: Any, card: dict) -> int:
     return spelltax.read((_rules(p), pl is v.me) for pl in table for p in pl.battlefield).on(casts, "Creature" in (card.get("types") or []), v.my_turn)
 
 
-def _sources(ctx: Any, name: str, card: dict) -> tuple[list, bool] | None:
+def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] | None:
     """(what can pay for the spell now, whether colours count for nothing); None: a permanent of ours makes mana we cannot count."""
-    from . import payment, resources
+    from . import convoke, payment, resources
     have = resources.read(ctx, exclude=[name], hand=True, relic=True)
     legal, known, free = payment.legal_sources(ctx, card, have), {s.id for s in have}, False
     # Kinnan's extra mana from a source that casts only some spells is free of that limit
@@ -82,6 +83,7 @@ def _sources(ctx: Any, name: str, card: dict) -> tuple[list, bool] | None:
                 free = True                                                 # Stonework Packbeast: {2} for any colour, as often as we like
             elif not p.tapped and str(p.id) not in known and resources.can_tap_now(ctx.view, p) and p.name != "Chrome Mox":
                 return None
+    legal += convoke.sources(ctx, card, price)
     # a legend's colour need not stand in its cost (Rograkh)
     return [replace(s, units=(resources.ANY,)) if s.name == "Mox Amber" else s for s in legal], free
 
@@ -112,7 +114,7 @@ def reason(ctx: Any, c: dict) -> str:
     if any(CHEAPER.search(r) and (pl is v.me or not re.search(r"\byou\b", r, re.I)) for pl in [v.me, *v.opponents] for p in pl.battlefield
            for r in _rules(p) if "this spell" not in r.lower()):
         return ""
-    got = _sources(ctx, name, card)
+    got = _sources(ctx, name, card, price)
     if got is None or resources.pay("{%d}" % total if got[1] else price, got[0], pool) is not None:
         return ""
     return f"nothing of ours can pay {cost or '{0}'}" + (f" and the {{{more}}} it costs more now" if more else "")
