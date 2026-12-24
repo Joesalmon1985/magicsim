@@ -25,7 +25,7 @@ from .port import NOBODY
 from .knowledge import knowledge
 from . import ability_named, turbo
 from . import kinnan as kn
-from . import coordinator
+from . import borrowed_dig, coordinator
 from .decks import new_deck_of
 from . import kinnan_dev
 from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
@@ -597,7 +597,7 @@ class CsiSpecialist(Specialist):
         m = SHOCK.match(msg)
         if m:
             return self._shock(ctx, m.group(1))
-        return []
+        return borrowed_dig.answer(ctx, self, _resolving_source(ctx))
 
     def _shock(self, ctx: Context, name: str) -> list[Recommendation]:
         """A shockland's 2 life when this turn's verified win was found with the land in it: the search counted its mana (tr-r10
@@ -1010,7 +1010,7 @@ class CsiSpecialist(Specialist):
             why = f"{above[-1].get('name')} would resolve before our Oracle trigger"
         else:
             if not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in stack):
-                return []
+                return borrowed_dig.guard(ctx, self)
             why = "an opposing spell is on the stack"
         return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would {'empty' if _name(c) == FREEZE_CARD else 'exile'} our library: {why}", csi_level=2)
                 for c in ctx.choices if c.get("action") in ("cast", "escape", "flashback", "activate")
