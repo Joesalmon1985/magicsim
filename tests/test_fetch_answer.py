@@ -13,12 +13,18 @@ MINE = [TYMNA, *LANDS[:4]]
 DECK = {"Boseiju, Who Endures": 1, "Thassa's Oracle": 1, "Swan Song": 1, "Demonic Consultation": 1, "Pongify": 1, "Birds of Paradise": 1}
 
 
+def mana_value(cost):
+    """"{1}{U}" as a number."""
+    return sum(int(x) if x.isdigit() else 1 for x in cost.strip("{}").split("}{") if x)
+
+
 @pytest.fixture(autouse=True)
 def pays(monkeypatch):
     """Mana as a number: a tutor's and an answer's mana value from the lands."""
     def cost(n, cat):
         return 2 if "Boseiju" in n else int((CAT.get(n) or {}).get("mana_value") or 0)
     monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.card_cost", cost)
+    monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.parse", mana_value)
     monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.pay", lambda s, c: s - c if s >= c else None)
 
 

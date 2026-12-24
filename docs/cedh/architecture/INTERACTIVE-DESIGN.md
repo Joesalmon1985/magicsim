@@ -169,6 +169,18 @@ its caster's graveyard, for our searches and for the opponents' clocks.
 **A new hand.** Windfall and the like throw our hand away. With an opponent about to win and an answer in the hand that buys turns, such a
 spell waits, unless it brings our own win nearer by more than that. A step of a line (levels 1 to 3) is not held.
 
+**An answer we can pay for.** Louisoix's Sacrifice costs {U} and a legendary creature or {2}: with such a creature it is payable for {U}, and
+the price counts what our own clock loses with that creature, unless the spell wins the game now. Removal that is paid for by exiling another
+answer must be worth both cards.
+
+**A spell that cannot be countered.** The ledger (`seen.py`) notes a spell whose colours could not be paid without Delighted Halfling or
+Cavern of Souls; plain counters are not aimed at it, exiling or bouncing ones are. It says so only when it was the caster's one new spell since
+the last look and the other sources tapped since then, or gone, cannot have made the colour.
+
+**What is not a win.** A second mana engine beside one that runs already adds nothing (`runs_already`): the answer is for the spell they win
+with. A fetch land finds no spell, and Entomb's card is in the graveyard, not in the hand. A graveyard card is exiled only if the win fails
+without it, so never "against" the spell that guards the win.
+
 **Overload.** The engine lists Cyclonic Rift once, for {1}{U}, and asks which cast is meant; with a payment the bridge takes the first unless the
 action names the other (`"text": "overload"`). The large cast is used when the active opponent wins this turn and no single permanent stops
 it; instead of a small one that is cast anyway, if the mana is there and no held answer needs it; and at the end of the turn before ours

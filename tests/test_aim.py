@@ -53,7 +53,7 @@ def position(boards, stack=(), mine=(), hand=(), kind="target", goldfish=False):
     items = [{"owner": "Us", "name": s} if isinstance(s, str) else {"owner": "Us", "name": s[0], "ability_text": s[1]} for s in stack]
     seqs = iter(range(1000))
     view = build_view(NS(observation={"board": board, "stack": items}, player_name="Us", turn=4, step="", active_player="Us"), CAT)
-    player = NS(goldfish=goldfish, info=NS(opponents=[{"name": s, "commander": OPP[s]} for s in boards]),
+    player = NS(goldfish=goldfish, _plan_state=lambda ctx: None, info=NS(opponents=[{"name": s, "commander": OPP[s]} for s in boards]),
                 csi=NS(rec=lambda a, s, r, **f: Recommendation(a, s, r, "csi", features=f)))
     ctx = NS(view=view, catalogue=CAT, kind=kind, choices=legal, memory=Mem(), req=NS(seq=next(seqs)))
     return Interaction(player), ctx

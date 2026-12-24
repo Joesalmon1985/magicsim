@@ -74,7 +74,8 @@ def read_spell(rules: tuple[str, ...], permanent: bool) -> Spell:
     text = " | ".join(rules)
     found, cards, refill = [], 0, False
     m = re.search(r"search your library(?: and/or graveyard)? for (.+?)(?:,|\.| and put| and reveal|$)", text)
-    if m and not re.search(r"\bland|\bplains|\bforest|\bisland", m.group(1)) and not (permanent and not re.search(r"when \{this\} enters[^|]*search your library", text)):
+    if m and not re.search(r"\b(?:land|basic|plains|island|swamp|mountain|forest)", m.group(1)) and not (
+            "into your graveyard" in text[m.end():] and "into your hand" not in text[m.end():]) and not (permanent and not re.search(r"when \{this\} enters[^|]*search your library", text)):
         found.append((Search(m.group(1)), "onto the battlefield" in text[m.start():m.start() + 220]))
     elif re.search(r"(choose|name) a card(?: name)?\b|exile the top card of your library\. you may put that card into your hand", text) and "into your hand" in text:
         found.append((Search(ANY), False))

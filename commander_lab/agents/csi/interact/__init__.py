@@ -47,7 +47,7 @@ from .moment import Moment
 from .overload import Overloading
 from .protect import Protection
 from .reply import Replying
-from .seen import Ledger, Shown
+from .seen import Ledger, Shown, item_key
 from .spare import Sparing
 
 PART = "interact"
@@ -77,11 +77,14 @@ class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Ho
                       tuple((x.id, x.name, x.power, x.toughness, len(x.rules or ())) for x in p.battlefield)) for p in [v.me, *v.opponents])
 
     def look(self, ctx: Any) -> None:
-        """Every prompt's stack goes into the ledger; the number of spells seen this turn is left for a tax with storm (answers.tax_share)."""
+        """Every prompt's stack goes into the ledger; the spells on it that no counter stops are left for ``answers.beyond``, the number of
+        spells seen this turn for a tax with storm (``answers.tax_share``)."""
         v = ctx.view
-        self.ledger.note(v, handled)
+        self.ledger.note(v, handled, ctx.catalogue)
         if getattr(ctx, "memory", None) is None:
             return
+        ctx.memory.__dict__["csi_firm"] = frozenset(item_key(it, v.turn) for it in v.stack or [] if it.get("name") and not it.get("ability_text")
+                                                    and not _ours_item(ctx, it) and self.ledger.stands(v, it, ctx.catalogue))
         turn, casts = ctx.memory.__dict__.get("csi_casts") or (None, 0)
         ours = max(casts if v.my_turn and turn == v.turn else 0, sum(1 for it in v.stack or [] if _ours_item(ctx, it) and not it.get("ability_text")))
         ctx.memory.__dict__["csi_storm"] = (v.turn, v.active_player, self.ledger.cast_now(v) + ours)

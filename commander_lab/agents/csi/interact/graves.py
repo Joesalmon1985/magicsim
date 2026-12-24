@@ -63,6 +63,9 @@ class Graves:
         opp = next((o for o in ctx.view.opponents if o.name == (case.item.get("controller") or case.item.get("owner"))), None)
         if opp is None or case.ours or case.turns >= 0 or case.item.get("ability_text"):
             return ""
+        whole = self._opposing(ctx, case.item, False, opp)
+        if whole is None or whole.turns >= 0:
+            return ""                       # it only guards the winning spell: no card of the graveyard is what it wins with
         names = sorted({str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)})
         for n in names:
             if "Basic" in ((ctx.catalogue.get(n) if ctx.catalogue is not None else None) or {}).get("supertypes", ()):

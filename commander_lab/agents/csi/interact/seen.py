@@ -1,17 +1,69 @@
 """What an opponent has shown: the spells this seat saw on the stack, kept for the length of one game.
 
 A search of the caster's choice leaves a card in the hand that is worth more than an unknown one, until a card it could have found
-is cast; a commander cast before costs more the next time. Only what the seat itself was shown counts.
+is cast; a commander cast before costs more the next time. A spell that needed the mana which keeps it from being countered (Delighted
+Halfling, Cavern of Souls) stays known as one. Only what the seat itself was shown counts.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .lines import clean
 from .resolve import Search, read_spell
 
+FIRM_MANA = re.compile(r"spend this mana only to cast an? (\w+) spell[^.]*, and that spell can't be countered")
+FIRM_BOARD = re.compile(r"(?:^|\| )(?:(\w+) )?spells you control can't be countered\.?(?: \||$)")
+ANY_COLOUR = re.compile(r"any (?:one )?(?:color|type)|color identity|could produce|combination of")
+MORE_MANA = re.compile(r"\btap(?:ped)?\b[^.|]*\bfor mana, (?:add|its controller adds)")
+MANY = 9                         # a source of an unknown amount
 FRESH = 1                        # rounds: later on the card is taken for one that did not fit
+
+
+def _text(p: Any, catalogue: Any) -> str:
+    printed = ((catalogue.get(p.name) if catalogue is not None else None) or {}).get("rules") or ()
+    return " | ".join(clean([*printed, *(r for r in getattr(p, "rules", None) or () if r not in printed)])).replace("\u2019", "'")
+
+
+def _is(name: str, kind: str | None, catalogue: Any) -> bool:
+    """The spell is of that kind: a word of its type line; None: any spell."""
+    c = (catalogue.get(name) if catalogue is not None else None) or {}
+    return kind is None or kind.capitalize() in [*(c.get("types") or []), *(c.get("supertypes") or [])]
+
+
+def item_key(it: dict[str, Any], turn: Any) -> str:
+    return str(it.get("id") or f"{it.get('controller') or it.get('owner')}:{it['name']}:{turn}")
+
+
+def _makes(p: Any, catalogue: Any, more: bool) -> tuple[frozenset[str], int]:
+    """(colours, how much mana) a tapped permanent may have given: more rather than less."""
+    out, n = set(), 0
+    for add in re.findall(r"\badd ([^|]*)", _text(p, catalogue)):
+        signs = re.findall(r"\{([wubrg])\}", add)
+        out |= set("wubrg") if ANY_COLOUR.search(add) else set(signs)
+        n = max(n, MANY if re.search(r"for each|equal to|amount|\bx\b", add) else 2 if "two" in add else 3 if "three" in add else len(signs) or 1)
+    if not n:                               # tapped for something else's ability (Springleaf Drum, Cryptolith Rite)
+        return frozenset("wubrg"), 1
+    return frozenset(out), n * (2 if more else 1)
+
+
+def short_of_colour(cost: str, sources: list[tuple[frozenset[str], int]]) -> bool:
+    """The coloured part of the cost cannot all come from these sources."""
+    pips = [set(s.lower()) & set("wubrg") for s in re.findall(r"\{([^}]+)\}", cost) if set(s.lower()) & set("wubrg") and "/P" not in s]
+    units = [c for c, n in sources for _ in range(min(n, len(pips)))]
+    owner: dict[int, int] = {}
+
+    def give(i: int, tried: set[int]) -> bool:
+        for j, c in enumerate(units):
+            if j not in tried and pips[i] & c:
+                tried.add(j)
+                if j not in owner or give(owner[j], tried):
+                    owner[j] = i
+                    return True
+        return False
+    return not all(give(i, set()) for i in range(len(pips)))
 
 
 @dataclass(frozen=True)
@@ -35,19 +87,48 @@ class Ledger:
     def __init__(self) -> None:
         self.casts: dict[str, Cast] = {}
         self.stack: frozenset[str] = frozenset()
+        self.board: dict[str, tuple[str, bool]] = {}         # every opposing permanent at the last look: whose, and whether tapped
+        self.firm: set[str] = set()                          # spells no counter stops, for the mana that paid for them
 
-    def note(self, view: Any, answered: Any) -> None:
+    def note(self, view: Any, answered: Any, catalogue: Any = None) -> None:
         """``answered(i, stack)``: whether an answer stands against the spell."""
         stack, here = list(view.stack or []), set()
+        self._paid_firm(view, stack, catalogue)
         for i, it in enumerate(stack):
             who = it.get("controller") or it.get("owner")
             if it.get("ability_text") or not it.get("name") or who in (None, view.me.name):
                 continue
-            key = str(it.get("id") or f"{who}:{it['name']}:{view.turn}")
+            key = item_key(it, view.turn)
             here.add(key)
             c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"]), during=str(getattr(view, "active_player", ""))))
             c.answered = bool(answered(i, stack))
         self.stack = frozenset(here)
+
+    def _paid_firm(self, view: Any, stack: list[dict[str, Any]], catalogue: Any) -> None:
+        """A spell whose colours could not be paid without a source that keeps it from being countered. Read only when it is the caster's one
+        new spell since the last look: with two, the source may have paid for the other."""
+        for o in getattr(view, "opponents", None) or []:
+            new = [it for it in stack if it.get("name") and not it.get("ability_text") and (it.get("controller") or it.get("owner")) == o.name
+                   and item_key(it, view.turn) not in self.casts]
+            tapped = [p for p in o.battlefield if p.tapped and not self.board.get(str(p.id), ("", False))[1]]
+            if len(new) != 1 or not self.board:
+                continue
+            name, cost = str(new[0]["name"]), str(((catalogue.get(new[0]["name"]) if catalogue is not None else None) or {}).get("mana_cost") or "")
+            firm = [p for p in tapped if str(p.id) in self.board and (m := FIRM_MANA.search(_text(p, catalogue))) and _is(name, m.group(1), catalogue)]
+            if not firm:
+                continue
+            here = {str(p.id) for p in o.battlefield}
+            more = any(MORE_MANA.search(_text(p, catalogue)) for p in o.battlefield)
+            others = [_makes(p, catalogue, more) for p in tapped if p not in firm] + [(frozenset("wubrg"), 3) for i, (who, _t) in self.board.items() if who == o.name and i not in here]
+            if short_of_colour(cost, others):
+                self.firm.add(item_key(new[0], view.turn))
+        self.board = {str(p.id): (o.name, bool(p.tapped)) for o in getattr(view, "opponents", None) or [] for p in o.battlefield}
+
+    def stands(self, view: Any, it: dict[str, Any], catalogue: Any) -> bool:
+        """No counter stops the opposing spell, for what paid for it or for what its caster has in play (Hexing Squelcher)."""
+        who = it.get("controller") or it.get("owner")
+        return item_key(it, view.turn) in self.firm or any((m := FIRM_BOARD.search(_text(p, catalogue))) and _is(it["name"], m.group(1), catalogue)
+                                                           for o in view.opponents if o.name == who for p in o.battlefield)
 
     def cast_now(self, view: Any) -> int:
         """The opposing spells of the turn under way that this seat saw: at least so many were cast."""

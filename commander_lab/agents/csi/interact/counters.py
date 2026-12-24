@@ -18,7 +18,7 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from . import clock, tonight
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, STOP, answer_options, price, still_to_come, tax_share
+from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, still_to_come, tax_share
 from .graves import PRICE as GRAVE
 from .hold import upkeep_payable
 from .lines import read
@@ -54,6 +54,15 @@ class Countering:
     def _our_seat(self, ctx: Any) -> clock.Seat:
         me = ctx.view.me
         return replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand))
+
+    def given_up(self, ctx: Any, name: str) -> float:
+        """What our clock loses with the permanent it costs least to sacrifice for the answer (Louisoix's Sacrifice)."""
+        ours = fodder(ctx.view, name, ctx.catalogue)
+        if not ours:
+            return 0.0
+        seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
+        now = clock.read_seat(seat, ctx.catalogue, locked).pressure
+        return round(min(max(0.0, now - clock.read_seat(clock.without(seat, str(p.id)), ctx.catalogue, locked).pressure) for p in ours), 3)
 
     def cases(self, ctx: Any) -> list[Case]:
         """Every opposing spell on the stack that no answer stands against, the one most worth stopping first."""
@@ -204,6 +213,8 @@ class Countering:
                     opts.append((GRAVE, len(opts), c, _name(c), f"exiles {hit}"))
             if not opts:
                 continue
+            if not case.finish and not (case.now and case.turns < 0):          # the creature given up for it is a piece of ours too
+                opts = [(p + (self.given_up(ctx, cn) if how == "sacrifice" else 0.0), i, c, cn, how) for p, i, c, cn, how in opts]
             cost, _i, c, cn, how = min(opts, key=lambda o: o[:2])
             caster = case.item.get("controller") or case.item.get("owner")
             wide = [h.name for h in ctx.view.hand if h.name != cn and stops_spells(h.name) and price(h.name, "") >= PRICE and h.name not in REDIRECTS]

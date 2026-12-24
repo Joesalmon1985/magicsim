@@ -12,7 +12,9 @@ from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNT
 from ..model import card_types
 from ..specialist import _name, _ours_item
 from ..stackread import handled
-from .aim import card_effect
+from .aim import card_effect, may_hit
+from .lines import clean
+from .seen import item_key
 from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
 
 TURN = re.compile(r"Change this \d+ of (?:[2-9]|\d\d+) target: (.+?)\?$")
@@ -48,10 +50,20 @@ def is_counter(name: str, catalogue: Any) -> bool:
     return name in COUNTERS or name in COUNTER_BODIES or name in ABILITY_COUNTERS or role_of(name, catalogue).adviser == "counterspell"
 
 
+def beyond(ctx: Any, name: str, item: dict) -> bool:
+    """The spell cannot be countered, for the mana that paid for it or for what its caster has in play (seen.Ledger), and this answer
+    counters: one that exiles, bounces or turns it still works."""
+    memory = getattr(getattr(ctx, "memory", None), "__dict__", {})
+    return bool(item.get("name")) and not item.get("ability_text") and item_key(item, ctx.view.turn) in memory.get("csi_firm", ()) \
+        and "counter target" in (_text(getattr(ctx, "catalogue", None), {"name": name}) or "counter target")
+
+
 def applies(ctx: Any, name: str, item: dict) -> bool:
     """The counter can be aimed at the stack item: the table's scopes, since the frozen roles take a card they do not list for one that
     hits every spell (Spell Snare, Pyroblast)."""
     from ...competitive.specialists import counter_applies
+    if beyond(ctx, name, item):
+        return False
     if item.get("ability_text"):
         return name in ABILITY_COUNTERS
     if name in COUNTERS or name in COUNTER_BODIES:
@@ -63,6 +75,36 @@ def spare_land(view: Any, name: str) -> bool:
     """A land of ours pays for the answer (Daze returns an Island)."""
     kind = LAND_COST.get(name)
     return kind is not None and any(kind in ((p.card or {}).get("subtypes") or []) for p in view.me.battlefield)
+
+
+CHANNEL = re.compile(r"\bchannel \u2014 ((?:\{[^}]+\})+), discard this card")
+OR_PAY = re.compile(r"as an additional cost to cast this spell, sacrifice an? ([a-z ]+?) or pay ((?:\{[^}]+\})+)")
+
+
+def fodder(view: Any, name: str, cat: Any) -> list[Any] | None:
+    """Our permanents that can be given up for the spell in place of the mana it also asks for (Louisoix's Sacrifice: a legendary creature
+    or {2}); None for a spell without such a choice."""
+    m = OR_PAY.search(_text(cat, {"name": name}))
+    if m is None:
+        return None
+    words = set(m.group(1).split())
+    return [p for p in view.me.battlefield if words <= {str(x).lower() for k in ("types", "supertypes", "subtypes") for x in ((cat.get(p.name) or p.card or {}).get(k) or [])}]
+
+
+def full_cost(view: Any, name: str, cat: Any) -> str:
+    """The mana the answer needs: its printed cost, or a land's channel, and what it asks for in place of a sacrifice we have nothing for."""
+    channel = CHANNEL.search(" | ".join(clean(((cat.get(name) if cat is not None else None) or {}).get("rules") or ())))
+    printed = str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or (channel.group(1).upper() if channel else ""))
+    return printed + OR_PAY.search(_text(cat, {"name": name})).group(2).upper() if fodder(view, name, cat) == [] else printed
+
+
+def runs_already(view: Any, who: str, spell: str) -> bool:
+    """Its caster has an engine of a known line complete in play, and the spell only adds another: stopping it stops nothing, and the
+    answer is for the spell they win with. Whether the clock wants it stopped is another question (counters.py)."""
+    opp = next((o for o in view.opponents if o.name == who), None)
+    have = {p.name for p in opp.battlefield} if opp is not None else set()
+    return any(len(pieces) >= 2 and set(pieces) <= have for _lid, pieces, _out in combo_lines()) \
+        and not any(out == "win" and spell in pieces and set(pieces) <= have | {spell} for _lid, pieces, out in combo_lines())
 
 
 def free_now(ctx: Any, name: str) -> bool:
@@ -165,6 +207,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
             ok, how = True, "land"          # payable with mana too: the prompt that follows takes the land
         if not ok and pool_pays(ctx, st, role.get("cost") or (cat.get(cn) or {}).get("mana_cost") or "{9}"):
             ok, how = True, "mana"
+        if not ok and fodder(ctx.view, cn, cat) and st.mana.can_pay(parse_cost((cat.get(cn) or {}).get("mana_cost") or "{9}")):
+            ok, how = True, "sacrifice"     # its printed cost is there, and a legendary creature stands in for the rest
         if not ok and cn in COPIES:
             ok, how = True, "sacrifice"     # offered without the mana for it: a red creature of ours pays
         if not ok and role.get("free") == "trap":
@@ -193,7 +237,7 @@ def price(name: str, how: str, rules: str = "") -> float:
     if not kinds and (name in ABILITY_COUNTERS or name in COPIES):
         narrow = [NARROW["Instant"]]
     cards = 2 if "exile two blue cards" in rules else 1 if "exile a blue card" in rules else 0
-    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke", "piece")) + UPKEEP * (how == "pact") + LAND * (how == "land") + PITCHED * (how == "sacrifice" and name in COPIES) \
+    return (max(narrow) if narrow else PRICE) + PITCHED * cards * (how in ("pitch", "free", "evoke", "piece")) + UPKEEP * (how == "pact") + LAND * (how == "land") + PITCHED * (how == "sacrifice" and (name in COPIES or OR_PAY.search(rules.lower()) is not None)) \
         + GIFT * ("its controller creates two treasure" in rules)
 
 
@@ -286,8 +330,10 @@ class Answers:
             if self.enough(ctx, t.target, t.score >= 1.0):
                 return []
             item = next((it for it in ctx.view.stack or [] if str(it.get("name")) == t.target and not _ours_item(ctx, it)), {})
+            if t.score < 1.0 and runs_already(ctx.view, t.opponent, t.target):
+                return []
             hows = {cn: how for _c, cn, how in answer_options(ctx, item, False)} if item else {}
-            ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and can_counter(_name(c), t.target, cat)),
+            ranked = sorted((c for c in ctx.choices if c.get("action") == "cast" and can_counter(_name(c), t.target, cat) and not beyond(ctx, _name(c), item)),
                             key=lambda c: (_name(c) == "Pact of Negation", payable_tax(ctx, _name(c), item),
                                            price(_name(c), hows.get(_name(c), "mana"), _text(cat, c)), _name(c)))
             for i, c in enumerate(ranked):
@@ -312,12 +358,19 @@ class Answers:
         engine = next((t for t in st.threats if t.score >= 1.0 and not t.on_stack), None)
         if engine is not None:
             for c in ctx.choices:
-                if c.get("action") in ("cast", "activate") and _name(c) in ENGINE_ANSWERS:
+                if c.get("action") in ("cast", "activate") and _name(c) in ENGINE_ANSWERS and self._reaches(ctx, _name(c), engine):
                     ctx.memory.__dict__["csi_engine_target"] = (ctx.view.turn, engine.opponent, engine.why)
                     out.append(self.rec({"choice": choice_key(c)}, 400.0, f"stop a win: {engine.opponent}'s {engine.why}: "
                                         f"{_name(c)} at a piece", purpose=STOP, csi_level=2))
                     break
         return out
+
+    def _reaches(self, ctx: Context, name: str, engine: Any) -> bool:
+        """The answer can hit a piece of the engine on its owner's side (Snapback: a creature, and a Breach loop has none)."""
+        e = card_effect(name, getattr(ctx, "catalogue", None), hand=True)
+        pieces = next((pc for i, pc, _o in combo_lines() if i == engine.why.split()[0]), None)
+        opp = next((o for o in ctx.view.opponents if o.name == engine.opponent), None)
+        return e is None or pieces is None or opp is None or any(p.name in pieces and may_hit(e, p) for p in opp.battlefield)
 
     def enough(self, ctx: Context, spell: str, wins: bool) -> bool:
         """An answer already stands against every such spell. One that wins as it resolves gets a second while an opponent
@@ -352,13 +405,14 @@ class Answers:
         if not found:
             return []
         spell, owner, lid = found
-        if self.enough(ctx, spell, False):
+        if self.enough(ctx, spell, False) or runs_already(ctx.view, owner, spell):
             return []
+        item = next((it for it in ctx.view.stack or [] if str(it.get("name")) == spell and not _ours_item(ctx, it)), {})
         cat = getattr(ctx, "catalogue", None)
         out = []
         for c in ctx.choices:
             n = _name(c)
-            if can_counter(n, spell, cat):
+            if can_counter(n, spell, cat) and not beyond(ctx, n, item):
                 out.append(self.rec({"choice": choice_key(c)}, 500.0 - len(out),
                                     f"stop {owner}'s {lid}: counter {spell} with {n}", purpose=STOP, csi_level=2, target=spell))
         if out:

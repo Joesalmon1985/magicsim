@@ -15,6 +15,7 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ...staple.combos import COMBOS
 from ..cardfacts import helps_target, stops_spells
+from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
 from . import clock
 from .clock import GONE, HAND, TAKEN
@@ -271,10 +272,22 @@ class Aiming:
                        default=(0.0, "nothing"))
             # announced for one permanent and going to another by our aim: then it has to be worth the card there
             said = {p.name for o in ctx.view.opponents for p in o.battlefield if any(p.name in r.reason for r in asks)}
-            if best[0] < (WORTH if not said or best[1] in said else ELSEWHERE):
+            if best[0] < (WORTH if not said or best[1] in said else ELSEWHERE) + self._exiles(ctx, name):
                 out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: the most it can hit is {best[1]} (danger {best[0]:.2f})",
                                     purpose="keep an answer", csi_level=4))
         return out
+
+    def _exiles(self, ctx: Any, name: str) -> float:
+        """What the removal costs besides itself: with no mana for it a blue card is exiled, and where every other one is an answer too, that is
+        the price of the cheapest (tr-r17 ia-seen-05 rows 71 to 73: Snapback, for Force of Negation)."""
+        from .answers import PITCHED, price
+        if "exile a blue card from your hand rather than pay" not in self._rules(ctx, name):
+            return 0.0
+        state = self.player._plan_state(ctx)
+        if state is None or pay(state, card_cost(name, ctx.catalogue)) is not None:
+            return 0.0
+        blue = [h.name for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or [])]
+        return PITCHED + min((price(n, "") if stops_spells(n) else 0.0 for n in blue), default=0.0)
 
     @staticmethod
     def _rules(ctx: Any, name: str) -> str:

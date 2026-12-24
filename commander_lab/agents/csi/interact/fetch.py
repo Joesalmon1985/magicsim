@@ -14,11 +14,11 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ..cardfacts import REDIRECTS, can_counter, stops_spells
-from ..model import card_cost, pay
+from ..model import card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
-from .answers import free_now
+from .answers import free_now, full_cost
 from .lines import clean, read
 from .resolve import ANY, Search, delirious, read_spell
 
@@ -74,7 +74,7 @@ class Fetching:
         if gone is not None:
             hand.remove(gone)
         later = SimpleNamespace(view=SimpleNamespace(hand=hand, me=v.me, my_turn=False), catalogue=ctx.catalogue)
-        return free_now(later, name) or state is not None and pay(state, card_cost(name, ctx.catalogue)) is not None
+        return free_now(later, name) or state is not None and pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None
 
     def _best(self, ctx: Any, names: set[str], race: list, state: Any, less: str = "") -> tuple[float, str]:
         """(turns bought, card) of the best answer among these."""

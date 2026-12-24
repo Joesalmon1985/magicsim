@@ -7,6 +7,7 @@ import pytest
 from commander_lab.agents.csi.interact import clock, keep
 from commander_lab.agents.generalist.core import Recommendation
 from tests.test_aim import CAT, KINNAN, LANDS, SISAY, TYMNA, position
+from tests.test_fetch_answer import mana_value
 
 NEAR = [(SISAY, 5, 5), *LANDS, "Sol Ring", "Birds of Paradise", "Bloom Tender"]
 FAR = [TYMNA, *LANDS[:2]]
@@ -29,6 +30,7 @@ def pays(monkeypatch):
     for m in ("fetch", "keep"):
         monkeypatch.setattr(f"commander_lab.agents.csi.interact.{m}.card_cost", cost)
         monkeypatch.setattr(f"commander_lab.agents.csi.interact.{m}.pay", pay)
+    monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.parse", mana_value)
     monkeypatch.setattr("commander_lab.agents.csi.interact.keep.both", lambda a, b: a + b)
     monkeypatch.setattr("commander_lab.agents.csi.interact.keep.actions", lambda *a: [])
     monkeypatch.setattr("commander_lab.agents.csi.interact.keep._acts_for_choice", lambda *a: [])
