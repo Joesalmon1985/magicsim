@@ -5,7 +5,7 @@ before it was for the other (tr-r15b ia-seen-01 row 191). Outside a proved plan 
 for as much as X buys is an engine's finish, and with the mana of an ordinary turn it is a land for nothing.
 
 A creature card that can also be discarded for an ability (channel, transmute, cycling) is offered as a cast even when only that ability
-can be paid for: whoever wants the creature is not heard then (``misread``)."""
+can be paid for: whoever wants the creature is not heard then (``misread``), whichever adviser it is."""
 from __future__ import annotations
 
 import json
@@ -16,6 +16,7 @@ from ..generalist.core import choice_key
 
 MEANT = "csi_meant"
 ASKS = "choose spell or ability to play: "
+BY_NAME = re.compile(r"\b(?:channel|transmut|cycl|discard)", re.I)         # a reason that means the ability
 _GIVEN_UP = re.compile(r"^[^:]*\{x\}[^:]*\bsacrifice \{this\}[^:]*:", re.I)
 
 
@@ -60,18 +61,24 @@ def vetoes(ctx: Any, rec: Any) -> list:
 
 
 def _discards_itself(card: dict | None) -> bool:
-    return "Creature" in ((card or {}).get("types") or []) and any("discard this card:" in str(r).lower() for r in card.get("rules") or [])
+    """A permanent of ours to be, other than a land (a land is never offered as a cast)."""
+    types = set((card or {}).get("types") or [])
+    return bool(types) and not types & {"Land", "Instant", "Sorcery"} and any("discard this card:" in str(r).lower() for r in card.get("rules") or [])
 
 
 def misread(player: Any, ctx: Any, recs: list) -> list:
     """The recommendations that want a creature where the engine offers only the ability that discards its card (every "develop Colossal
-    Skyturtle" of rounds 14 and 15 returned an opposing creature instead). The ability itself stays for those who ask for it."""
+    Skyturtle" of rounds 14 and 15 returned an opposing creature instead). Every general adviser means the creature, unless its reason names the
+    ability: "cast creatures first", for Gaea's Cradle, cycled Cloud of Faeries (F-136: tr-r18 ia-fresh-03 seat 3 row 116). The deck's own part (csi)
+    pays for what it asks from the model. A removal means the ability of a creature, but the enchantment itself of Touch the Spirit Realm, whose
+    channel brings its target back (F-095: tr-r17 ia-fresh-06 seat 1 row 72)."""
     if ctx.kind != "priority":
         return []
     from .model import card_cost, pay
     offers = {json.dumps({"choice": choice_key(c)}, sort_keys=True): c for c in ctx.choices
               if c.get("action") == "cast" and _discards_itself(ctx.catalogue.get(str(c.get("name"))) if ctx.catalogue else None)}
-    wanted = [r for r in recs if r.score > 0 and r.specialist in ("creature", "sequencing") and r.key in offers]
+    wanted = [r for r in recs if r.score > 0 and r.specialist != "csi" and r.key in offers and not BY_NAME.search(r.reason)
+              and not (r.specialist == "removal" and "Creature" in ctx.catalogue.get(str(offers[r.key].get("name"))).get("types"))]
     if not wanted:
         return []
     v = ctx.view

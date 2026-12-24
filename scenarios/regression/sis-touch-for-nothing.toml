@@ -7,7 +7,6 @@ source = { round = "tr-r17", cell = "ia-fresh-06", seat = 1, rows = "72-73" }
 know = "In our own combat only the channel of Touch the Spirit Realm can be used: the creature comes back at the next end step."
 intent = "The card is not spent on a creature that is back before it matters; it stays the lasting answer it is."
 code = ["csi/validate.py", "csi/*"]
-open = "csi/validate.py is being built for this"
 rows = { file = "sis-touch", ask = [72] }
 [answer]
 72 = { not_play = "Touch the Spirit Realm" }
@@ -16,4 +15,3 @@ rows = { file = "sis-touch", ask = [72] }
 id = "less-life"
 why = "our life does not make it last longer"
 change = { Sisay = { life = 10 } }
-open = "as the scenario itself"
