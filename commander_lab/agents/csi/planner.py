@@ -233,6 +233,7 @@ NO_LANDS = 0.3               # further turns it takes when the failed win sacrif
 NECRO_DEALS = 10             # hands Necropotence's payments are dealt out to beside a card we know (`Valuer._dealt`)
 SEVEN = 7                    # what cleanup leaves of them
 EXPOSED = 0.02               # a card on top of the library may be milled, exiled or shuffled away before we draw it; one in hand is ours
+OUTLOOKS = 2                 # of these, how many may be played out into our next turn as well (`Valuer.dug_next`), some 15000 nodes each
 DIGS = 3                     # positions with Ad Nauseam on the stack each allowance may deal out (`Valuer.dig_chance`), some 4000 nodes each
 # nodes each allowance may spend on second searches (`search_win`), beside its own: for a win this turn (True), for the next
 # turn's, asked for every card we might draw (False)
@@ -484,6 +485,8 @@ class Valuer:
         self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
         self.pile_mean = 0.0           # share of the mean over an opponent's splits in a pile's worth, beside the worst one
         self.wide = dict(WIDE_NODES)   # nodes left for second searches, without the cheap gate
+        self.nauseam_floor: float | None = None      # against opponents: the life our reveals leave us; None: the race's, as ever
+        self.outlooks = OUTLOOKS
         self.digs, self.dug_nodes = DIGS, 0        # Ad Nauseams still to be dealt out, and the nodes they took
         self.exhausted = 0             # searches cut short by the decision budget
         self.late_cuts = 0             # of those, cut by wall time alone (the node budget not yet spent)
@@ -496,7 +499,7 @@ class Valuer:
         self.mark = self.nodes
         self.strict = whole
         self.wide = dict(WIDE_NODES)
-        self.digs = DIGS
+        self.digs, self.outlooks = DIGS, OUTLOOKS
         if whole:
             self.t_mark = time.perf_counter()
 
@@ -589,13 +592,16 @@ class Valuer:
         waited for (`_better_later`) stays at the formula's."""
         x = bf_dig.on_the_stack(s, (a,), self.catalogue, apply) if LED not in s.hand else None      # the Diamond goes first
         p = self.dig_chance(x) if x is not None else None
-        if p is None or p[0] <= 0.0:
+        later = self.dug_next(x) if x is not None and p is not None and self.nauseam_floor is not None else 0.0
+        if p is None or p[0] <= 0.0 and later <= 0.0:
             return val
         w = SearchResult(won="ad_nauseam", risk=round(1.0 - p[0] * (1.0 - s.risk), 3),
-                         fail_next=val.win_now.fail_next if val.win_now.won else val.p_next)
+                         fail_next=max(later, val.win_now.fail_next if val.win_now.won else val.p_next))
         if w.risk > RISKY and self._better_later(s, w):
             return val
         fail = w.risk * w.fail_next
+        if p[0] <= 0.0:
+            return Valuation(self.p.win_next * fail, SearchResult(), round(fail, 3), 0.0, {"after": "ad_nauseam"})
         return Valuation(self.p.win_now * (1.0 - w.risk) + self.p.win_next * fail, w, round(1.0 - w.risk + fail, 3), 0.0,
                          {"win": w.won, "sequence": [], "risk": w.risk})
 
@@ -605,7 +611,7 @@ class Valuer:
         asked for DIGS already."""
         k = ("dig", x.pool, tuple(sorted((y.amount, "".join(sorted(y.colours)), y.one_shot) for y in x.sources)), x.life, x.land_drop,
              tuple(sorted(h for h in x.hand if (n := knowledge(h)) is not None and n.fx not in ("", "none"))),
-             frozenset({LED, BREACH, STATION}) & x.battlefield, x.creatures > 0)
+             frozenset({LED, BREACH, STATION}) & x.battlefield, x.creatures > 0, self.nauseam_floor)
         if k not in self.cache:
             if self.digs <= 0:
                 return None
@@ -614,7 +620,22 @@ class Valuer:
             def spend(n: int) -> None:
                 self.dug_nodes += n
             self.cache[k] = bf_dig.chance(x, self.catalogue, lambda y, b: search_win(y, self.catalogue, self.p, b, memo=self.cache, sure=True),
-                                          spend)
+                                          spend, self.nauseam_floor or bf_dig.FLOOR)
+        return self.cache[k]
+
+    def dug_next(self, x: AState) -> float:
+        """The chance that the seven cards we keep of what Ad Nauseam, on the stack in `x`, reveals win on our next turn. Dealt out like
+        `dig_chance`, on an allowance of its own. By the formula it was 32%, played out 49 to 72% (tr-r17 ia-fresh-03 rows 52 and 83)."""
+        k = ("dug next", x.key(), x.sources, x.life, self.nauseam_floor)
+        if k not in self.cache:
+            if self.outlooks <= 0:
+                return 0.0
+            self.outlooks -= 1
+
+            def spend(n: int) -> None:
+                self.dug_nodes += n
+            self.cache[k] = bf_dig.next_turn_share(x, self.catalogue, lambda y, b: search_win(y, self.catalogue, self.p, b, memo=self.cache, sure=True),
+                                                   lambda y: next_turn(self._end_of_turn(y), None), spend, self.nauseam_floor or bf_dig.FLOOR)
         return self.cache[k]
 
     def p_next(self, s: AState) -> tuple[float, dict[str, Any]]:

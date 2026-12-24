@@ -20,6 +20,7 @@ AD_NAUSEAM = "Ad Nauseam"
 DEALS = 18                      # orders dealt; for the Diamond's colour, the first LOOK of them
 LOOK = 6
 SEARCH = 400                    # nodes for one dealt hand
+NEXT_SEARCH = 1500              # nodes for the next turn of one dealt hand
 FLOOR = 10                      # life at which the reveals stop (specialist._ad_nauseam)
 
 
@@ -96,4 +97,23 @@ def chance(s: AState, catalogue: Any, search: Callable, spend: Callable[[int], N
     return (first[best] + wins(ways[best], rest)) / len(orders), best
 
 
-__all__ = ["AD_NAUSEAM", "chance", "cracked", "deals", "drawn", "on_the_stack"]
+def next_turn_share(s: AState, catalogue: Any, search: Callable, turn: Callable, spend: Callable[[int], None], floor: float = FLOOR) -> float:
+    """The chance that the hand Ad Nauseam leaves wins on our next turn: of the dealt orders, each revealed to ``floor``, those whose cards
+    hold a win of at most seven, the hand that cleanup leaves. ``turn`` ends the turn: the land drop and the rocks of the new cards are
+    played before it."""
+    if s.life <= floor or not s.library:
+        return 0.0
+    got = 0.0
+    for o in deals(s.library, DEALS):
+        end = drawn(s, o, catalogue, floor)
+        if end.life <= 0:
+            continue
+        x = turn(end)
+        r = search(x, NEXT_SEARCH)
+        spend(r.nodes)
+        if r.won and r.won != "ad_nauseam" and len({a.card for a in r.acts} & set(x.hand)) <= 7:
+            got += 1.0 - r.risk
+    return got / DEALS
+
+
+__all__ = ["AD_NAUSEAM", "next_turn_share", "chance", "cracked", "deals", "drawn", "on_the_stack"]

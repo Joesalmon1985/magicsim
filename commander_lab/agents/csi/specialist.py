@@ -378,7 +378,7 @@ class CsiSpecialist(Specialist):
             if free:
                 return free
             wheel = self._wheel_escape(ctx, csi.state)
-            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + (nauseam.waits(self, ctx, csi.state) if csi.state.kit else []) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
+            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + (nauseam.waits(self, ctx, csi.state) if not csi.state.deck else []) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -2752,6 +2752,9 @@ class CsiSpecialist(Specialist):
             work.NOW.limit = max(work.NOW.limit, PLANNER_WORK * work.LIMIT)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         V.pile_mean = 0.5 if self.p("csi_goldfish", 0) else 0.0
+        V.nauseam_floor = None if self.p("csi_goldfish", 0) or s.kit or s.deck else max(self.p("csi_adn_life_floor", 10), life.floor(ctx))
+        if V.nauseam_floor is not None and not ctx.view.stack:
+            ctx.memory.__dict__.pop(nauseam.MEM, None)       # it says what the cast on the stack is for
         cat = ctx.catalogue
         # tutor casts branch on the search's relevant targets and the context's best what-if targets, not the whole
         # library (csi-dev40a g36: ~70 Diabolic Intent targets spent the decision budget before the Consultation win)
@@ -2957,10 +2960,12 @@ class CsiSpecialist(Specialist):
                 # the game ended on one land)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} sacrifices lands for a win with "
                                     f"risk {val.win_now.risk:.2f}", csi_level=4, csi_value=round(v, 1)))
-            elif s.kit and _speculative_nauseam(a) and (why := nauseam.worth(ctx, s)):
+            elif _speculative_nauseam(a) and (s.kit or V.nauseam_floor is not None and max(base.p_next, val.p_next, *(x[3].p_next for x in scored)) < DUG_ENOUGH) \
+                    and (why := nauseam.worth(ctx, s)):
+                # for its cards; Blue Farm's only while neither they nor any other play wins often enough by our next turn
                 out.append(self.rec(key, 60.0, f"{a.label()} for its cards: {why} (next-turn win p={val.p_next:.2f} vs {base.p_next:.2f})",
                                     csi_level=3, csi_value=round(v, 1)))
-            elif _speculative_nauseam(a) and not skip and val.p_next < self.p("csi_adn_dig_p", 0.6):
+            elif _speculative_nauseam(a) and not skip and val.p_next < (self.p("csi_adn_dig_p", 0.6) if V.nauseam_floor is None else DUG_ENOUGH):
                 # Ad Nauseam with no win this turn reveals to the life floor, taps out, and cleanup bins all but
                 # seven of what it drew: against live opponents only for a likely next-turn win (tr-r05 g03-116d
                 # row 182 p=0.04, g03-bf73 row 198 p=0.15, e592 BlueFarm2 row 89 p=0.56: life 37 to 10, fourteen
@@ -3237,6 +3242,8 @@ class CsiSpecialist(Specialist):
         dearest = max((card_cost(n, ctx.catalogue).total for n in s.library), default=0)
         floor = self.p("csi_adn_life_floor", 10)
         least = self.p("csi_adn_life_min", 3)
+        if not self.p("csi_goldfish", 0):
+            floor, least = max(floor, life.floor(ctx)), max(least, life.coming(ctx.view) + 1)      # their creatures attack before our next turn
         if s.life - dearest < least:
             return [self.rec({"choice": "no"}, 40.0, f"Ad Nauseam: stop at {s.life} life (the next card could cost "
                              f"{dearest}; minimum {least:g})", csi_level=4)]
@@ -3546,16 +3553,21 @@ class CsiSpecialist(Specialist):
     def _keep_seven(self, ctx: Context, csi) -> list[Recommendation]:
         """Cleanup in a race: the cards kept are chosen together (bf_keep), once for the whole discard."""
         s: AState = csi.state
-        if not (self.p("csi_goldfish", 0) or s.kit) or s.deck or (ctx.view.step or "") != "CLEANUP" or not ctx.view.my_turn or len(s.hand) <= 7:
+        race = self.p("csi_goldfish", 0) or s.kit
+        if s.deck or (ctx.view.step or "") != "CLEANUP" or not ctx.view.my_turn or len(s.hand) <= 7:
             return []
-        from .bf_keep import keep
+        from .bf_keep import keep, winning
         from .goldfish import interaction_cards, shield_cards
         key = (ctx.view.turn, tuple(sorted(s.hand)))
         held = ctx.memory.__dict__.get("csi_keep_seven")
         if held is None or held[0] != key:
-            idle = interaction_cards() | shield_cards()
+            idle = interaction_cards() | shield_cards() if race else frozenset()
             held = (key, keep(ctx.csi_valuer, s, s.hand, 7, idle) if s.table is None else turbo.cleanup(ctx.csi_valuer, s, idle))  # type: ignore[attr-defined]
+            if not race and winning(ctx.csi_valuer, s, held[1]) < DUG_ENOUGH:      # type: ignore[attr-defined]
+                held = (key, ())                         # no win next turn to keep together: against opponents the general rule chooses
             ctx.memory.__dict__["csi_keep_seven"] = held
+        if not held[1]:
+            return []
         if ctx.view.stack:
             return []                                    # an effect's discard, not the one to hand size
         out, kept, offered = [], [], [_name(c) for c in ctx.choices]
@@ -3937,6 +3949,9 @@ def _temporary_mana(a: Act) -> bool:
     k = knowledge(a.card)
     return bool(k and k.fx in ("ritual", "ritual_cabal", "ritual_culling", "rain_of_filth") or
                 (k and k.fx == "led" and a.kind != "cast"))
+
+
+DUG_ENOUGH = 0.5          # against opponents: Ad Nauseam is cast when its cards, dealt out, win this turn or the next this often
 
 
 def _speculative_nauseam(a: Act) -> bool:
