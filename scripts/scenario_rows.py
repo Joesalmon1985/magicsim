@@ -236,7 +236,8 @@ def ask(doc: dict, rows: list[int], what: dict | None = None, mode: str | None =
         if d.is_pass:
             p.skip_for(req)
         old = doc["prompts"][str(n)]
-        out.append({"row": n, "said": _said(r, d.params), "same": _said(r, d.params) == _said(old, old["decision"]), "why": d.rationale or "", "params": d.params})
+        out.append({"row": n, "said": _said(r, d.params), "same": _said(r, d.params) == _said(old, old["decision"]), "why": d.rationale or "", "params": d.params,
+                    "offered": sorted({str(c["name"]) for c in r["legal"].get("choices") or [] if c.get("name")})})
     return out
 
 
@@ -282,9 +283,15 @@ def judge(sc: dict) -> tuple[str, str]:
             return "PASS", f"row {hit['row']}: {next(iter(hit['said'].items()))}"
         return "FAIL", f"at none of the prompts {some}: " + "; ".join(f"row {g['row']} {wrong(g['said'], some)}" for g in got)
     bad = []
-    for g in got:
+    for before, g in zip([None, *got], got):
         if g["row"] in want:
-            w = wrong(g["said"], want[g["row"]])
+            w = want[g["row"]]
+            if w.get("as_cast"):                         # the target is the one the pilot itself gave as its reason, one prompt before
+                named = [n for n in g["offered"] if before and n in before["why"]]
+                if not named:
+                    return "NOT RUN", f"row {g['row']}: the reason given one prompt before names none of the targets ({(before or {}).get('why', '')[:160]})"
+                w = {**{k: v for k, v in w.items() if k != "as_cast"}, "target": named}
+            w = wrong(g["said"], w)
             if w:
                 bad.append(f"row {g['row']}: {w} | {g['why'][:200]}")
         elif not g["same"] and spec.get("earlier", "same") == "same":

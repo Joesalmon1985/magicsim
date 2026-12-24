@@ -1,0 +1,17 @@
+id = "rogsi-rollick-aim"
+failure = "F-001"
+capability = "bind_execution"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r17", cell = "ia-seen-01", seat = 3, rows = "413-415" }
+know = "We are at 2 life. Deadly Rollick was cast because of Wan Shi Tong, Librarian, exiled Kinnan's commander, and Wan Shi Tong killed us."
+intent = "The creature that kills us is the one that goes."
+code = ["csi/intent.py", "csi/interact/*", "staple/*", "csi/port.py"]
+rows = { file = "rogsi-rollick", ask = [413, 414, 415] }
+[answer]
+415 = { target = "Wan Shi Tong, Librarian" }
+
+[[variation]]
+id = "commander-not-there"
+why = "without the tempting commander the same creature is still the one that kills"
+change = { Kinnan = { battlefield_remove = ["Kinnan, Bonder Prodigy"] } }

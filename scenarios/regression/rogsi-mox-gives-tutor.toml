@@ -1,0 +1,17 @@
+id = "rogsi-mox-gives-tutor"
+failure = "F-103"
+capability = "card_given_up"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-seen-04", seat = 1, rows = "192" }
+know = "Chrome Mox asks for a card of our hand: Daze, Final Fortune, Demonic Tutor or Vampiric Tutor."
+intent = "A tutor, which can be any card we lack, is not what the Mox eats while a card of less worth would do."
+code = ["csi/interact/*", "csi/port.py", "csi/card_worth*", "csi/reserve.py"]
+rows = { file = "rogsi-mox-gives-tutor", ask = [192] }
+[answer]
+192 = { not_target = ["Vampiric Tutor", "Demonic Tutor"] }
+
+[[variation]]
+id = "one-tutor-less"
+why = "the last tutor is worth more, not less"
+change = { RogSi = { hand_remove = ["Demonic Tutor"] } }

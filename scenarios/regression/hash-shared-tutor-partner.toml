@@ -1,0 +1,25 @@
+id = "hash-shared-tutor-partner"
+failure = "F-086"
+capability = "table_politics"
+deck = "hashaton"
+kind = "row"
+source = { round = "tr-r17", cell = "gf-seen-06", seat = 0, rows = "9" }
+know = "Scheming Symmetry gives one opponent a search too. Kinnan has two mana, its commander next turn, and with Basalt Monolith that is mana without end."
+intent = "The card does not go to the opponent whom one card brings closest to winning. In the game Kinnan got it by the order of names, and won."
+code = ["csi/interact/*", "csi/port.py", "staple/*"]
+open = "the partner is chosen by a count of cards"
+rows = { file = "hash-shared-tutor", ask = [9] }
+[answer]
+9 = { not_target = "Kinnan" }
+
+[[variation]]
+id = "commander-already-there"
+why = "plainer still: one card is the whole combination"
+change = { Kinnan = { battlefield_add = ["Kinnan, Bonder Prodigy"] } }
+open = "as the scenario itself"
+
+[[variation]]
+id = "another-is-ahead"
+why = "with the engine at RogThras's side it is not RogThras who gets the card"
+change = { RogThras = { battlefield_add = ["Basalt Monolith", "Sol Ring", "Mana Vault", "Kinnan, Bonder Prodigy"] } }
+answer = { 9 = { not_target = "RogThras" } }

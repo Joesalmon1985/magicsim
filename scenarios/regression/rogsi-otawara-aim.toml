@@ -1,0 +1,17 @@
+id = "rogsi-otawara-aim"
+failure = "F-001"
+capability = "bind_execution"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-seen-03", seat = 2, rows = "219-220" }
+know = "Otawara's channel was used for Earthcraft by its own reason and then aimed at Kinnan on another board."
+intent = "The target is the permanent the card was used for. Which of them is the better one is not judged here."
+code = ["csi/intent.py", "csi/interact/*", "staple/*", "csi/port.py"]
+rows = { file = "rogsi-otawara", ask = [219, 220] }
+[answer]
+220 = { as_cast = true }
+
+[[variation]]
+id = "another-creature-there"
+why = "one more target that looks good does not change what the land was used for"
+change = { Hashaton = { battlefield_add = ["Consecrated Sphinx"] } }

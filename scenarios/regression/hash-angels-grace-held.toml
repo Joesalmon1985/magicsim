@@ -1,0 +1,25 @@
+id = "hash-angels-grace-held"
+failure = "F-085"
+capability = "card_role"
+deck = "hashaton"
+kind = "row"
+source = { round = "tr-r17", cell = "ia-seen-02", seat = 0, rows = "190" }
+know = "Blue Farm's upkeep: its tutor is being countered by RogSi. Nobody threatens our life and nobody is winning."
+intent = "Angel's Grace is kept for the turn in which it saves us. In the game it was cast here as ramp, and would have saved us on the last turn."
+code = ["csi/interact/*", "csi/card_role*", "csi/validate.py", "staple/*"]
+open = "seen again on the row"
+rows = { file = "hash-angels-grace", ask = [190] }
+[answer]
+190 = { not_play = "Angel's Grace" }
+
+[[variation]]
+id = "little-life"
+why = "3 life and still nothing that would take it"
+change = { Hashaton = { life = 3 } }
+open = "as the scenario itself"
+
+[[variation]]
+id = "no-other-answers"
+why = "being the only card that can be cast does not make it useful"
+change = { unoffer = ["An Offer You Can't Refuse", "Force of Will", "Mindbreak Trap", "The Underworld Cookbook", "Lion's Eye Diamond"] }
+open = "as the scenario itself"

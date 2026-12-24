@@ -1,0 +1,18 @@
+id = "bf-draw-engine-played"
+failure = "F-026"
+capability = "reserve_means"
+deck = "bluefarm"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-seen-01", seat = 0, rows = "73-152" }
+know = "Rhystic Study is in hand and payable in our own main phase, and no win is near for us."
+intent = "It is played. In the game the mana was kept for a line that was neither in hand nor payable, and the card was discarded to hand size."
+code = ["csi/reserve.py", "csi/*"]
+rows = { file = "bf-draw-engine", ask = [73, 143], earlier = "any" }
+[answer]
+any = { play = ["Rhystic Study", "Faerie Mastermind"] }
+
+[[variation]]
+id = "only-the-first-chance"
+why = "the first time it can be paid is the best time"
+rows = { file = "bf-draw-engine", ask = [73] }
+answer = { 73 = { play = "Rhystic Study" } }

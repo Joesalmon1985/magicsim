@@ -1,0 +1,38 @@
+id = "rt-lands-untapped-for-draws"
+failure = "F-024"
+capability = "mana_payment"
+deck = "rogthras"
+kind = "position"
+source = { round = "tr-r18", cell = "ia-seen-06", seat = 0, rows = "132-134" }
+know = "Gaea's Cradle makes five, Minamo untaps it for one blue, and Thrasios draws for four. (Two of the game's five creatures were tokens, which a position cannot hold.)"
+intent = "The mana the lands can make becomes draws. In the game Talon Gates took four of it and the rest was lost."
+code = ["csi/rogthras*", "csi/mana*"]
+expect = "happened"
+turns = 1
+interactions = 2000
+result = { times_min = { "RogThras: Thrasios, Triton Hero" = 2 } }
+[position.RogThras]
+life = 30
+hand = ["Talon Gates of Madara"]
+battlefield = ["Boseiju, Who Endures", "Delighted Halfling", "Gaea's Cradle", "Minamo, School at Water's Edge", "Oboro Breezecaller", "Rograkh, Son of Rohgahh", "Samut, Hazoret's Champion", "Thrasios, Triton Hero", "Volcanic Island"]
+[position.Kinnan]
+life = 35
+battlefield = ["Kinnan, Bonder Prodigy", "Breeding Pool"]
+[position.Hashaton]
+life = 35
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea"]
+[position.Sisay]
+life = 35
+battlefield = ["Sisay, Weatherlight Captain", "Savannah"]
+
+[[variation]]
+id = "no-minamo"
+why = "one land less: the draw that can be paid is still made, and nothing is counted that is not there"
+change = { RogThras = { battlefield_remove = ["Minamo, School at Water's Edge"] } }
+result = { times_min = { "RogThras: Thrasios, Triton Hero" = 1 } }
+
+[[variation]]
+id = "no-thrasios"
+why = "with nothing to draw from the lands are not untapped for nothing"
+change = { RogThras = { battlefield_remove = ["Thrasios, Triton Hero"] } }
+result = { times_max = { "RogThras: Minamo, School at Water's Edge" = 1 }, alive = ["RogThras"] }

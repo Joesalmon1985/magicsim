@@ -1,0 +1,39 @@
+id = "bf-led-over-tutor"
+failure = "F-031"
+capability = "win_planning"
+deck = "bluefarm"
+kind = "position"
+source = { round = "tr-r17", cell = "gf-fresh-06", seat = 1, rows = "14-18" }
+know = "Lion's Eye Diamond, Demonic Tutor and Brain Freeze in hand and two lands. Cracked in response to the tutor the Diamond pays for Underworld Breach, and the hand it throws away is what Breach needs."
+intent = "The win is found and played this turn. It was counted by hand; the first engine run that wins is its proof."
+code = ["csi/win_*", "csi/bluefarm*"]
+expect = "win"
+own_turns = 1
+interactions = 3000
+[position.BlueFarm]
+life = 38
+hand = ["Arcane Signet", "Beseech the Mirror", "Brain Freeze", "Demonic Tutor", "Into the Flood Maw", "Lion's Eye Diamond", "Starting Town"]
+battlefield = ["Scrubland", "Underground Sea"]
+graveyard = ["Scalding Tarn", "Verdant Catacombs"]
+[position.RogSi]
+life = 39
+battlefield = ["Badlands", "Gemstone Caverns", "Rograkh, Son of Rohgahh"]
+[position.RogThras]
+life = 39
+battlefield = ["Rograkh, Son of Rohgahh", "Tropical Island", "Wild Growth"]
+[position.Sisay]
+life = 39
+battlefield = ["Mana Vault", "Taiga"]
+
+[[variation]]
+id = "diamond-in-play"
+why = "the same with the Diamond already down"
+change = { BlueFarm = { hand_remove = ["Lion's Eye Diamond"], battlefield_add = ["Lion's Eye Diamond"] } }
+
+[[variation]]
+id = "no-brain-freeze"
+why = "with the finisher missing the hand is not thrown away for nothing"
+change = { BlueFarm = { hand_remove = ["Brain Freeze"] } }
+expect = "happened"
+turns = 1
+result = { alive = ["BlueFarm"], times_max = { "BlueFarm: Lion's Eye Diamond" = 2 } }

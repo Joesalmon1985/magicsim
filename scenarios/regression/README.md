@@ -48,7 +48,8 @@ the prompts of `ask` in this order. `earlier = "same"` (the default): when a pro
 the later ones do not follow and the case is NOT RUN; `"any"` where they stand on their own.
 
 Wishes: `play`, `not_play` (a card, or several: any of them), `pass`, `target`, `not_target`, `owner`, `not_owner` (of the target), `mode`, `not_mode` (words of the
-option), `answer` (`"yes"`, `"no"`), `amount_min`, `amount_max`. `any = {..}` in place of prompt numbers: at one of the prompts, whichever.
+option), `answer` (`"yes"`, `"no"`), `amount_min`, `amount_max`. `as_cast = true`: the target is one that the pilot named in its reason for the cast, one prompt
+before; it asks that reason and target agree, not which target is best. `any = {..}` in place of prompt numbers: at one of the prompts, whichever.
 
 ## `position`: a board in XMage (engine patch 0011)
 
