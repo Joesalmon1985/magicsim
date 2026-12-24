@@ -1,0 +1,388 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index 45bd402..1bb68d9 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -415,10 +415,10 @@ public final class BridgeDecisionFlowService {
+                                     } catch (IllegalArgumentException e) {
+                                         return chooseActionDone(buildChooseActionError(result, "invalid_mana_plan",
+                                             "Invalid mana_plan: " + e.getMessage()
+-                                                + ". Expected: [\"p1\",\"p2:0\",\"RED\"]", true, action));
++                                                + ". Expected: [\"p1\",\"p2:0\",\"RED\",\"convoke:p3:G\"]", true, action));
+                                     }
+                                     for (BridgeManaPlanEntry entry : parsedPlan) {
+-                                        if ("tap".equals(entry.type()) && processorServices.shortIds().tryResolve(entry.value()) == null) {
++                                        if (!"pool".equals(entry.type()) && processorServices.shortIds().tryResolve(entry.value()) == null) {
+                                             return chooseActionDone(buildChooseActionError(result, "invalid_mana_plan",
+                                                 "Mana plan references unknown permanent '" + entry.value()
+                                                     + "'. Check the board state for correct permanent IDs.", true, action));
+@@ -1148,6 +1148,9 @@ public final class BridgeDecisionFlowService {
+                 || action.method() == ClientCallbackMethod.GAME_PLAY_XMANA) {
+             return maybeAutoHandlePendingManaAction(action, source);
+         }
++        if (processorState.interactionState().convoke() != null) {
++            return maybeAnswerConvoke(action, source);
++        }
+         if (action.method() != ClientCallbackMethod.GAME_TARGET
+                 && action.method() != ClientCallbackMethod.GAME_CHOOSE_ABILITY) {
+             return NonDecisionActionStatus.NOT_HANDLED;
+@@ -1158,6 +1161,74 @@ public final class BridgeDecisionFlowService {
+         return maybeAutoHandleGameChooseAbility(action, source);
+     }
+ 
++    /**
++     * commander-lab patch 0023: the questions the engine asks after "special" at a payment prompt, answered from the
++     * plan's convoke entry: which special payment, which creature, which of its colours. An answer that does not fit is
++     * given in a way that ends the question, and the payment is cancelled at its next prompt, which undoes the taps.
++     * Any other question is not ours and goes to the player as always.
++     */
++    private NonDecisionActionStatus maybeAnswerConvoke(PendingAction action, String source) {
++        BridgeInteractionState state = processorState.interactionState();
++        BridgeManaPlanEntry entry = state.convoke();
++        UUID uuid = null;
++        String text = null;
++        boolean fits = false;
++        boolean refuse = false;
++
++        if (action.method() == ClientCallbackMethod.GAME_CHOOSE_ABILITY) {
++            Map<UUID, String> choices = ((AbilityPickerView) action.data()).getChoices();
++            if (choices != null) {
++                for (Map.Entry<UUID, String> choice : choices.entrySet()) {
++                    if (choice.getValue() != null && choice.getValue().toLowerCase(java.util.Locale.ROOT).contains("convoke")) {
++                        uuid = choice.getKey();
++                        fits = true;
++                        break;
++                    }
++                }
++            }
++        } else if (action.method() == ClientCallbackMethod.GAME_TARGET) {
++            GameClientMessage targetMsg = (GameClientMessage) action.data();
++            Set<UUID> targets = findValidTargets(targetMsg);
++            uuid = processorServices.shortIds().tryResolve(entry.value());
++            fits = uuid != null && targets != null && targets.contains(uuid);
++            if (!fits) {
++                refuse = !targetMsg.isFlag() || targets == null || targets.isEmpty();
++                uuid = refuse ? null : selectDeterministicTarget(targets, null,
++                    targetMsg.getGameView() != null ? targetMsg.getGameView() : processorState.gameState().lastGameView());
++            }
++        } else if (action.method() == ClientCallbackMethod.GAME_CHOOSE_CHOICE) {
++            Choice choice = ((GameClientMessage) action.data()).getChoice();
++            String wanted = entry.colour() == null ? "Colorless" : entry.colour();
++            if (choice != null && !choice.isKeyChoice() && choice.getChoices() != null && !choice.getChoices().isEmpty()) {
++                fits = choice.getChoices().contains(wanted);
++                text = fits ? wanted : choice.getChoices().iterator().next();
++            }
++        }
++        if (uuid == null && text == null && !refuse && action.method() != ClientCallbackMethod.GAME_CHOOSE_ABILITY) {
++            state.dropConvoke();
++            return NonDecisionActionStatus.NOT_HANDLED;
++        }
++
++        if (!clearPendingActionIfCurrent(action)) {
++            return processorState.decisionState().pendingAction() != action
++                ? NonDecisionActionStatus.CHANGED
++                : NonDecisionActionStatus.NOT_HANDLED;
++        }
++        if (!fits) {
++            logger.warn("[" + username + "] " + source + ": convoke with " + entry.value() + " does not fit \""
++                + action.message() + "\", giving the payment up");
++            state.failConvoke();
++        }
++        if (text != null) {
++            sendStringOrDie(action.gameId(), text, "convoke:colour");
++        } else if (refuse) {
++            sendBooleanOrDie(action.gameId(), false, "convoke:refuse");
++        } else {
++            sendUuidOrDie(action.gameId(), uuid, "convoke:" + action.method().name());
++        }
++        return NonDecisionActionStatus.AUTO_HANDLED;
++    }
++
+     private NonDecisionActionStatus maybeAutoHandleGameTarget(PendingAction action, String source) {
+         GameClientMessage targetMsg = (GameClientMessage) action.data();
+         Set<UUID> targets = findValidTargets(targetMsg);
+@@ -1636,7 +1707,14 @@ public final class BridgeDecisionFlowService {
+     private List<BridgeManaPlanEntry> parseManaPlan(String[] arr) {
+         var plan = new ArrayList<BridgeManaPlanEntry>();
+         for (String entry : arr) {
+-            if (isPoolColor(entry)) {
++            if (entry.startsWith(CONVOKE)) {
++                String[] parts = entry.substring(CONVOKE.length()).split(":", -1);
++                String colour = parts.length == 2 ? CONVOKE_COLOURS.get(parts[1]) : null;
++                if (parts.length > 2 || parts[0].isEmpty() || parts.length == 2 && colour == null) {
++                    throw new IllegalArgumentException("'" + entry + "'");
++                }
++                plan.add(new BridgeManaPlanEntry("convoke", parts[0], null, colour));
++            } else if (isPoolColor(entry)) {
+                 plan.add(new BridgeManaPlanEntry("pool", entry));
+             } else {
+                 int colonIdx = entry.indexOf(':');
+@@ -1652,6 +1730,10 @@ public final class BridgeDecisionFlowService {
+         return plan;
+     }
+ 
++    private static final String CONVOKE = "convoke:";
++    private static final Map<String, String> CONVOKE_COLOURS =
++        Map.of("W", "White", "U", "Blue", "B", "Black", "R", "Red", "G", "Green");
++
+     private static boolean isPoolColor(String value) {
+         try {
+             ManaType.valueOf(value);
+@@ -1713,6 +1795,10 @@ public final class BridgeDecisionFlowService {
+ 
+         // the ability index of the last tap was for that permanent's own picker only
+         processorState.interactionState().consumeManaPlanAbilityIndex();
++        if (processorState.interactionState().convoke() != null
++                && !processorState.interactionState().endConvoke(messageText)) {
++            return cancelSpellFromBadManaPlan(gameId, payingForId, messageText, "a creature tapped for convoke did not pay");
++        }
+         List<BridgeManaPlanEntry> plan = processorState.interactionState().manaPlan();
+         while (plan != null && !plan.isEmpty()) {
+             BridgeManaPlanEntry entry = plan.remove(0);
+@@ -1740,6 +1826,22 @@ public final class BridgeDecisionFlowService {
+                 continue;
+             }
+ 
++            if ("convoke".equals(entry.type())) {
++                UUID creatureId = processorServices.shortIds().tryResolve(entry.value());
++                PlayerView me = gameView != null ? gameView.getMyPlayer() : null;
++                PermanentView creature = creatureId != null && me != null && me.getBattlefield() != null
++                    ? me.getBattlefield().get(creatureId) : null;
++                if (creature == null || creature.isTapped() || processorState.interactionState().payingForSource(payingForId)) {
++                    return cancelSpellFromBadManaPlan(gameId, payingForId, messageText,
++                        "the mana plan's creature " + entry.value() + " cannot be tapped for convoke");
++                }
++                logger.info("[" + username + "] Mana plan: \"" + messageText + "\" -> convoke with " + entry.value());
++                processorState.interactionState().beginConvoke(entry, messageText);
++                processorState.interactionState().resetPoolManaTracking();
++                sendStringOrDie(gameId, "special", "manaAuto:plan_convoke");
++                return true;
++            }
++
+             if ("pool".equals(entry.type())) {
+                 ManaType manaType = ManaType.valueOf(entry.value());
+                 UUID manaPlayerId = getManaPoolPlayerId(gameId, gameView);
+@@ -1756,7 +1858,8 @@ public final class BridgeDecisionFlowService {
+         }
+ 
+         if (plan != null) {
+-            if (processorState.interactionState().manaPlanAutoTapFallback()) {
++            // after convoke the engine takes no mana ability for this spell, so there is nothing to auto-tap
++            if (processorState.interactionState().manaPlanAutoTapFallback() && !processorState.interactionState().convoked()) {
+                 logger.info("[" + username + "] Mana plan: exhausted, falling through to auto-tap for remaining pips");
+                 processorState.interactionState().clearManaPlan();
+             } else {
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+index 4673bf6..6649313 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+@@ -28,6 +28,10 @@ public final class BridgeInteractionState {
+     private List<BridgeManaPlanEntry> manaPlan = null;
+     private Integer manaPlanAbilityIndex = null;
+     private boolean manaPlanAutoTapFallback = true;
++    private BridgeManaPlanEntry convoke = null;         // the creature being tapped for convoke, until the next payment prompt
++    private String convokePrompt = null;                // the payment prompt it was sent for
++    private boolean convokeFailed = false;
++    private boolean convoked = false;                   // this plan has tapped a creature: the engine takes no mana ability now
+     private String abilityText = null;
+     private int lastTurnNumber = -1;
+     private int interactionsThisTurn = 0;
+@@ -188,12 +192,55 @@ public final class BridgeInteractionState {
+         this.manaPlan = manaPlan == null ? null : new ArrayList<>(manaPlan);
+         this.manaPlanAutoTapFallback = autoTapFallback;
+         this.manaPlanAbilityIndex = null;
++        resetConvoke();
+     }
+ 
+     public void clearManaPlan() {
+         manaPlan = null;
+         manaPlanAbilityIndex = null;
+         manaPlanAutoTapFallback = true;
++        resetConvoke();
++    }
++
++    // -- convoke: "special" at the payment prompt, then the engine asks which creature and, when it can pay several, which colour
++
++    private void resetConvoke() {
++        dropConvoke();
++        convoked = false;
++    }
++
++    public void beginConvoke(BridgeManaPlanEntry entry, String prompt) {
++        convoke = entry;
++        convokePrompt = prompt;
++        convokeFailed = false;
++        convoked = true;
++    }
++
++    /** The creature whose questions are open, or null. */
++    public BridgeManaPlanEntry convoke() {
++        return convoke;
++    }
++
++    /** A question could not be answered as planned: the payment is given up at its next prompt. */
++    public void failConvoke() {
++        convokeFailed = true;
++    }
++
++    public void dropConvoke() {
++        convoke = null;
++        convokePrompt = null;
++        convokeFailed = false;
++    }
++
++    /** The payment goes on: whether the creature paid, that is, the questions went as planned and less is owed now. */
++    public boolean endConvoke(String prompt) {
++        boolean paid = !convokeFailed && prompt != null && !prompt.equals(convokePrompt);
++        dropConvoke();
++        return paid;
++    }
++
++    public boolean convoked() {
++        return convoked;
+     }
+ 
+     public Integer manaPlanAbilityIndex() {
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeManaPlanEntry.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeManaPlanEntry.java
+index a92ab2e..2ea19af 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeManaPlanEntry.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeManaPlanEntry.java
+@@ -1,7 +1,12 @@
+ package mage.client.bridge.processor;
+ 
+-public record BridgeManaPlanEntry(String type, String value, Integer abilityIndex) {
++/** @param colour the colour a creature tapped for convoke pays (the engine's word, "Green"), or null: generic */
++public record BridgeManaPlanEntry(String type, String value, Integer abilityIndex, String colour) {
++    public BridgeManaPlanEntry(String type, String value, Integer abilityIndex) {
++        this(type, value, abilityIndex, null);
++    }
++
+     public BridgeManaPlanEntry(String type, String value) {
+-        this(type, value, null);
++        this(type, value, null, null);
+     }
+ }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
+index 2dfd85c..4edf33c 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
+@@ -59,6 +59,8 @@ public class ChooseActionTool {
+             @Param(description = "Comma-separated permanent IDs to tap for mana (e.g. \"p1,p5:1\"). "
+                 + ":N selects ability on multi-ability lands. "
+                 + "Pool colors (RED, BLUE, etc.) only SPEND existing pool mana, not produce. "
++                + "\"convoke:p7\" taps a creature for a spell with convoke and pays {1}, \"convoke:p7:G\" its color; "
++                + "put these last, no mana ability works after them. "
+                 + "Auto-tap fills remaining pips.") String mana_plan,
+             @Param(description = "Auto-tap mana (default true). "
+                 + "Set false with mana_plan to require complete plan.") Boolean auto_tap,
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index 2a92af8..dc40089 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -4930,6 +4930,107 @@ class BridgeCallbackHandlerTest {
+         return new BridgeManaPlanEntry("tap", shortId, index);
+     }
+ 
++    // -- commander-lab patch 0023: convoke ---------------------------------------------------------------------------------
++
++    private static BridgeManaPlanEntry convoke(String shortId, String colour) {
++        return new BridgeManaPlanEntry("convoke", shortId, null, colour);
++    }
++
++    /** The question "which creature?", as the engine asks it after "special". */
++    private static String askCreature(Payment p, boolean required, UUID... legal) throws Exception {
++        Map<String, Serializable> options = new HashMap<>();
++        options.put("possibleTargets", new java.util.HashSet<>(List.of(legal)));
++        GameClientMessage message = new GameClientMessage(p.view(), options, "Select creature to tap for convoke");
++        setField(message, "flag", required);
++        return p.ask(new PendingAction(p.gameId, ClientCallbackMethod.GAME_TARGET, message, "Select creature", p.seq));
++    }
++
++    private static String askColour(Payment p, String... colours) throws Exception {
++        mage.choices.ChoiceImpl choice = new mage.choices.ChoiceImpl(true);
++        choice.setChoices(new java.util.LinkedHashSet<>(List.of(colours)));
++        GameClientMessage message = new GameClientMessage(p.view(), Collections.<String, Serializable>emptyMap(), "Choose mana color");
++        setField(message, "choice", choice);
++        return p.ask(new PendingAction(p.gameId, ClientCallbackMethod.GAME_CHOOSE_CHOICE, message, "Choose mana color", p.seq));
++    }
++
++    @Test
++    void creaturesOfThePlanPayByConvokeAfterTheLands() throws Exception {
++        Payment p = new Payment();
++        UUID chord = UUID.randomUUID();
++        p.permanent("Forest", manaStats("{T}: Add {G}."), "p1");
++        UUID elf = p.permanent("Elf", manaStats(), "p2");
++        UUID token = p.permanent("Token", manaStats(), "p3");
++        p.choose(chord);
++        p.plan(tap("p1", null), convoke("p2", "Green"), convoke("p3", null));
++        assertThat(p.pay("{1}{G}{G}", chord)).isEqualTo("UUID:Forest");
++        assertThat(p.pay("{1}{G}", chord)).isEqualTo("String:special");
++        assertThat(p.pick("Convoke (Your creatures can help cast this spell.)")).startsWith("UUID:Convoke");
++        assertThat(askCreature(p, true, elf, token)).isEqualTo("UUID:Elf");
++        assertThat(askColour(p, "Green", "White", "Colorless")).isEqualTo("String:Green");
++        assertThat(p.pay("{1}", chord)).isEqualTo("String:special");
++        assertThat(p.pick("Convoke (Your creatures can help cast this spell.)")).startsWith("UUID:Convoke");
++        assertThat(askCreature(p, true, elf, token)).isEqualTo("UUID:Token");
++        assertThat(p.cancel()).isNull();
++    }
++
++    @Test
++    void aConvokeThatPaysNothingCancelsThePayment() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.permanent("Forest", manaStats("{T}: Add {G}."), "p1");
++        p.permanent("Elf", manaStats(), "p2");
++        p.choose(spell);
++        p.plan(convoke("p2", null));
++        assertThat(p.pay("{1}", spell)).isEqualTo("String:special");
++        assertThat(p.pay("{1}", spell)).isEqualTo("Boolean:false");         // the spell has no convoke: the same prompt again
++        assertThat(p.cancel()).containsEntry("reason", "a creature tapped for convoke did not pay");
++        assertThat(p.blocked(spell)).isTrue();
++    }
++
++    @Test
++    void aCreatureTheEngineRefusesEndsTheQuestionAndThePayment() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.permanent("Elf", manaStats(), "p2");
++        UUID other = p.permanent("Other", manaStats(), "p3");
++        p.choose(spell);
++        p.plan(convoke("p2", "Green"));
++        assertThat(p.pay("{2}", spell)).isEqualTo("String:special");
++        assertThat(askCreature(p, true, other)).isEqualTo("UUID:Other");       // required: the cancel below undoes the tap
++        assertThat(p.pay("{1}", spell)).isEqualTo("Boolean:false");
++        p.choose(spell);
++        p.plan(convoke("p2", "Green"));
++        assertThat(p.pay("{2}", spell)).isEqualTo("String:special");
++        assertThat(askCreature(p, false, other)).isEqualTo("Boolean:false");
++        assertThat(p.pay("{2}", spell)).isEqualTo("Boolean:false");
++    }
++
++    @Test
++    void afterConvokeNothingIsAutoTapped() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        p.permanent("Forest", manaStats("{T}: Add {G}."), "p1");
++        UUID elf = p.permanent("Elf", manaStats(), "p2");
++        p.choose(spell);
++        p.plan(convoke("p2", null));
++        assertThat(p.pay("{2}", spell)).isEqualTo("String:special");
++        assertThat(askCreature(p, true, elf)).isEqualTo("UUID:Elf");
++        assertThat(p.pay("{1}", spell)).isEqualTo("Boolean:false");
++        assertThat(p.cancel()).containsEntry("reason", "the mana plan did not pay the whole cost");
++    }
++
++    @Test
++    void questionsWithoutAConvokePlanAreThePlayersAsBefore() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        UUID elf = p.permanent("Elf", manaStats(), "p2");
++        UUID other = p.permanent("Other", manaStats(), "p3");
++        p.choose(spell);
++        assertThat(askCreature(p, true, elf, other)).isEqualTo("READY");
++        assertThat(askColour(p, "Green", "White")).isEqualTo("READY");
++        assertThat(p.sent).isEmpty();
++    }
++
+     @Test
+     void aPlanIndexAppliesOnlyToItsOwnPermanent() throws Exception {
+         Payment p = new Payment();
