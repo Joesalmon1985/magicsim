@@ -412,7 +412,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             elif watch.stalled(controllers, time.monotonic() - last_progress):
                 why = watch.why
                 errors.append({"ts": time.time(), "where": "engine", "message": f"{why} (turn {last_turns})"})
-                rec.event("engine_error", seat=None, where="stall_watchdog", kind=watch.kind,
+                rec.event("engine_error", seat=None, where="stall_watchdog", stall=watch.kind,
                           message=f"{why} at turn {last_turns}")
                 status_final, reason = "failed", "engine_stall"
                 break
