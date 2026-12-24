@@ -119,7 +119,7 @@ In play: Breeding Pool, Gemstone Caverns, Tropical Island, Kinnan, Bonder Prodig
 
 RogThras counters the Monolith with **Fierce Guardianship**, one of the five cards from Will of the Jeskai. The search also gave RogThras a card.
 
-There was a safer way. The pilot's own estimate had Sisay winning on the next turn, before Kinnan's plan could finish. The other half of the mana could have been kept for **Colossal Skyturtle**, which can be discarded for two mana to return a creature to its owner's hand. Returning Bloom Tender on turn 13 would have ended Sisay's winning turn. The Monolith could have been cast one turn later. While a plan of its own is under way, though, the pilot does not ask what the others are about to do.
+There was a safer way. The pilot's own estimate had Sisay a little more than one turn from winning (1.2 turns; about one such reading in ten is followed by a win on the next turn), so a win on turn 13 was possible but did not look likely. Being careful would have cost no time: the other half of the mana could have been kept for **Colossal Skyturtle**, which can be discarded for two mana to return a creature to its owner's hand. Returning Bloom Tender on turn 13 would have ended Sisay's winning turn. The Monolith could have been cast one turn later. While a plan of its own is under way, though, the pilot does not ask what the others are about to do.
 
 Kinnan attacks RogSi for 2.
 
@@ -146,5 +146,5 @@ Kinnan dies first, then RogSi, then RogThras. **Sisay wins.**
 |---|---|---|---|---|---|
 | 1 | 11 | RogSi does not see that Silas Renn's attack brings back Lotus Petal and makes Ad Nauseam payable at 37 life | certain that it was payable; that it would have won is on odds | s0:84 to s0:96 | no: F-038, open |
 | 2 | 11 | RogSi casts Will of the Jeskai, keeps its own hand, and gives two opponents five new cards each | certain | s0:85, s0:87 | no: F-077, open |
-| 3 | 12 | Kinnan spends all its mana on a plan that wins next turn, although its estimate has Sisay winning first, and keeps nothing for Colossal Skyturtle | certain that the others were not looked at; that it would have saved the game is likely | s3:94 to s3:104 | no: new |
+| 3 | 12 | Kinnan spends all its mana on a plan that wins next turn, although its estimate has Sisay little more than a turn from winning, and keeps nothing for Colossal Skyturtle at no cost in time | certain that the others were not looked at; that it would have saved the game is likely | s3:94 to s3:104 | no: new |
 | 4 | 6 | RogThras spends its last mana while its own Crop Rotation is still waiting, before it knows what Gaea's Cradle could pay for | unsure: the creature it cast later drew two cards | s1:42 | no: new |
