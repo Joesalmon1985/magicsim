@@ -29,6 +29,7 @@ master controller that balances which aspect is in charge at any point.
 | `tonight.py` | the clock for the turn under way: what its player still wins with, from the mana that is left |
 | `moment.py` | removal on the turn an opponent wins, once every piece of its line is there; Silence while a spell is still to come; no attack when it would kill us |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
+| `reply.py` | a search at instant speed that brings the answer to what is on the stack now |
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `spare.py` | an answer discarded, exiled for a free spell or played as a land |
 | `locks.py` | what a lock on the table costs a spell of ours |
@@ -155,6 +156,11 @@ wins, than our own plan loses without the piece. Not when we win this turn: veri
 A committed plan or set-up of ours is not interrupted. A permanent of ours that searches into play (Sisay) does the same with a creature
 that removes something as it enters; whether we win this turn without it is read from the mana left after its price. X searches (Green
 Sun's Zenith, Chord of Calling) are not weighed.
+
+**Fetching it in reply.** At instant speed a search answers what is on the stack now (`reply.py`): an opposing answer aimed at our winning
+spell, or a spell that wins for an opponent on this turn. Wishclaw Talisman and Eladamri's Call bring a card that is free or payable from
+what is left, Sisay one that counters as it enters (Ertai Resurrected). Only with nothing in the hand that does it, and only once the spell is on
+top of the stack. The answer it finds is then cast by the protection rules, or picks its own target as it enters.
 
 **What pays for an answer.** The frozen mana plan, and beside it (`answers.pool_pays`) the mana in our pool and the abilities that tap several
 other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine pays a cast from the Foods: seen in

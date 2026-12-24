@@ -14,6 +14,7 @@
   moment.py    removal at the last useful moment: on the turn an opponent wins, once every piece of its line is there
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   fetch.py     a search of ours that brings an answer instead of a piece
+  reply.py     a search at instant speed that brings the answer to what is on the stack
   locks.py     what a lock on the table costs a spell of ours
   keep.py      mana for an answer we hold while an opponent is about to win
   hold.py      keeping an answer payable, and answers not worth what they cost
@@ -43,13 +44,14 @@ from .keep import Keeping
 from .locks import Locks
 from .moment import Moment
 from .protect import Protection
+from .reply import Replying
 from .seen import Ledger, Shown
 from .spare import Sparing
 
 PART = "interact"
 
 
-class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Keeping, Sparing, Moment, NoInteraction):
+class Interaction(Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Keeping, Sparing, Moment, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):
