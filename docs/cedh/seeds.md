@@ -85,6 +85,7 @@ Rules:
 | 1725 | 48 | loss-driven round (registered 17 Dec, 22:45, before any use) | held-out |
 | 1717 (A-G) | 48 | loss-driven round 5 with varied tables (brief addendum 2): composition k (A=1 ... G=7) uses run seed 1717*100+k, scripts/pod_round.py; later rounds the same from their seed | held-out |
 | 7100, 7200, 7300, 7400 | 24 each | goldfish regression seeds (brief addendum 4): the gate's per-deck seeds, games 1-24, reused every round | regression |
+| 7100, 7200, 7300, 7400, 7500, 7600 (games 1-12 each) | 72 | goldfish benchmark (`scripts/goldfish_gate.py --benchmark`): Blue Farm, Kinnan, Sisay, RogThras, RogSi, Hashaton, each alone against three inert seats; game i = draw i of Random(base seed), written seat order rotated left by i-1; replayed for every build | regression |
 | 181701-181712 | 24 a deck | fresh goldfish seeds, one per round in order (registered 17 Dec, 22:58, before any use) | held-out |
 | 1716 (games 1-6), 171701 (games 1-6) | 6 each | training-round regression games, one of each deck: goldfish on 1716, interactive on 171701 (continuous-training brief, 18 Dec; `docs/cedh/training/PROGRAMME.md`), replayed every round | regression |
 | 180001-180006 | 1 each | training-round regression games, duplicated pairings, active goldfish (registered 18 Dec before any use) | regression |
