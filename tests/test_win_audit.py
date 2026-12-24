@@ -314,6 +314,44 @@ def test_squirrel_girl_with_two_more_lands_does_win():
     assert r["win_this_turn"]
 
 
+# ------------------------------------------------------------------ round 17: a finisher in the graveyard
+
+def _row383():
+    """tr-r17 ia-seen-01 seat 2 row 383: RogThras passed the turn with this in play, against one opponent at 28 life."""
+    d = json.loads((ROOT / "tests" / "fixtures" / "rog-round17.json").read_text(encoding="utf-8"))["squirrels383"]
+    return d, next(b for b in d["observation"]["board"] if b.get("is_you"))
+
+
+def test_shifting_woodland_as_samut_is_the_haste_of_the_squirrels():
+    d, me = _row383()
+    me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Thrasios, Triton Hero"]          # no draws
+    r = cr.solve(cr.load("rogthras"), *cr.from_row(d))
+    assert r["win_this_turn"] and r["certain"] and {"R-E1", "R-H3", "R-F2"} <= set(r["used"])
+    me["graveyard"] = [c for c in me["graveyard"] if (c if isinstance(c, str) else c["name"]) not in ("Finale of Devastation", "Gamble")]
+    me["exile"] = ["Finale of Devastation", "Gamble", "Eternal Witness"]
+    assert not cr.solve(cr.load("rogthras"), *cr.from_row(d))["win_this_turn"]          # three card types: no delirium
+
+
+def test_eternal_witness_drawn_with_the_library_returns_finale():
+    cat = cr.load("rogthras")
+    d, me = _row383()
+    me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Shifting Woodland"]
+    r = cr.solve(cat, *cr.from_row(d))
+    assert r["win_this_turn"] and {"R-R1", "R-R2"} & set(r["used"])
+    me["graveyard"] = [c for c in me["graveyard"] if (c if isinstance(c, str) else c["name"]) not in ("Finale of Devastation", "Samut, Hazoret's Champion")]
+    me["exile"] = ["Finale of Devastation", "Samut, Hazoret's Champion"]
+    assert not cr.solve(cat, *cr.from_row(d))["win_this_turn"]
+
+
+def test_untapped_squirrels_pay_through_earthcraft_and_tapped_ones_do_not():
+    d, me = _row383()
+    assert cr.S(cr.load("rogthras"), *cr.from_row(d)).num("sg_runs_basic") == 1
+    for c in me["battlefield"]:
+        if "Squirrel" in c["name"]:
+            c["tapped"] = True
+    assert cr.S(cr.load("rogthras"), *cr.from_row(d)).num("sg_runs_basic") == 0
+
+
 # ------------------------------------------------------------------ round 13: opposing pieces that limit casting
 
 BREACH = dict(hand=["Brain Freeze", "Lion's Eye Diamond"], board=["City of Brass", "Scrubland", "Volcanic Island", "Underworld Breach"],

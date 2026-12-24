@@ -444,14 +444,15 @@ class S:
         if name == "creatures": return len(s.creatures())
         if name == "squirrels": return sum("Squirrel" in p["name"] for p in s.bf)
         if name == "reducer": return int(has("Training Grounds") or has("Biomancer's Familiar"))
+        if name == "grave_types": return len({t for n in s.gy for t in s.types(n)} & {"artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"})
         if name == "blue_lands": return sum("land" in s.types(p["name"]) and blue(s, p["name"]) for p in s.bf)
         if name == "cradle": return len(s.creatures()) + (2 if cub else 0)
         if name == "cradle_reduced": return s.num("cradle") + s.num("reducer")
         if name == "witness_cradle": return s.num("cradle") + 1
         if name == "sg_runs_basic":
             basics = [n for n in ("Forest", "Island") if has(n)]; wg = has("Wild Growth")
-            # Earthcraft taps any untapped creature, sick or not: those that make no mana themselves add the basic's
-            idle = sum(not p["tapped"] and not p.get("new") and "Squirrel" not in p["name"] and not s.out(p) for p in s.creatures())
+            # Earthcraft taps any untapped creature, sick or not, Squirrels too: those that make no mana themselves add the basic's
+            idle = sum(not p["tapped"] and not p.get("new") and not s.out(p) for p in s.creatures())
             return sg_runs(s, 1 + wg, idle * (1 + wg)) if "Forest" in basics or (basics and wg) else 0
         if name == "sg_runs_any": return sg_runs(s, 1 + has("Kinnan, Bonder Prodigy") + cub)
         if name == "arbor_yield":

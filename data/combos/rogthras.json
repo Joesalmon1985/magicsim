@@ -34,6 +34,7 @@
   "blue_lands": "lands in play that make {U}",
   "arbor_yield": "mana one fresh Dryad Arbor gives at once: 0 without ability haste, else 1, +1 Badgermole Cub; or through Earthcraft: 1, +1 Wild Growth on the basic",
   "attackers": "creatures that can attack once all have haste, +1 for Finale's own find",
+  "grave_types": "card types among the cards in the own graveyard",
   "blockers": "untapped opposing creatures",
   "opponents": "living opponents"
  },
@@ -1766,6 +1767,77 @@
    "net": "",
    "broken_by": [],
    "notes": "True haste: {T} mana and attacks."
+  },
+  {
+   "id": "R-H3",
+   "kind": "haste",
+   "name": "Shifting Woodland becomes Samut",
+   "req": [
+    "bf:Shifting Woodland",
+    "gy:Samut, Hazoret's Champion",
+    "num:grave_types>=4"
+   ],
+   "pay": "{2}{G}{G}",
+   "gives": [
+    "fact:HASTE_ABIL",
+    "fact:ARMY_HASTE"
+   ],
+   "timing": "instant",
+   "net": "",
+   "broken_by": [],
+   "notes": "Delirium: four card types in the own graveyard. Until end of turn; Woodland need not be untapped."
+  },
+  {
+   "id": "R-H4",
+   "kind": "haste",
+   "name": "Finale of Devastation puts Samut from the graveyard into play",
+   "req": [
+    "hand:Finale of Devastation",
+    "gy:Samut, Hazoret's Champion"
+   ],
+   "pay": "{2}{G}{G}",
+   "gives": [
+    "fact:HASTE_ABIL",
+    "fact:ARMY_HASTE"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [],
+   "notes": "X = 2. It searches the library or the graveyard."
+  },
+  {
+   "id": "R-R1",
+   "kind": "converter",
+   "name": "Eternal Witness returns Finale of Devastation",
+   "req": [
+    "hand:Eternal Witness",
+    "gy:Finale of Devastation"
+   ],
+   "pay": "{1}{G}{G}",
+   "gives": [
+    "hand:Finale of Devastation"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [],
+   "notes": "With unbounded mana and a draw outlet every card of the library is in hand, and so what she brings back."
+  },
+  {
+   "id": "R-R2",
+   "kind": "converter",
+   "name": "Eternal Witness returns Samut",
+   "req": [
+    "hand:Eternal Witness",
+    "gy:Samut, Hazoret's Champion"
+   ],
+   "pay": "{1}{G}{G}",
+   "gives": [
+    "hand:Samut, Hazoret's Champion"
+   ],
+   "timing": "sorcery",
+   "net": "",
+   "broken_by": [],
+   "notes": "As R-R1."
   },
   {
    "id": "R-E1",
