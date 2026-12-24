@@ -31,6 +31,7 @@ def test_the_words_say_what_a_spell_does():
     assert green[1] and green[0].finds(CAT.get(KINNAN)) and not green[0].finds(CAT.get("Thassa's Oracle"))
     assert not read("Crop Rotation").found and not read("Scalding Tarn").found       # lands
     assert read("Necropotence").cards > read("Rhystic Study").cards > 0 and read("Wheel of Fortune").refill
+    assert read("Consecrated Sphinx").cards == 6 > read("Rhystic Study").cards       # two for each draw step of the others
     assert not read("Dispel").found and read("Dispel").cards == 0
     finale = read("Finale of Devastation").found[0]                                  # "your library and/or graveyard"
     assert finale[1] and finale[0].finds(CAT.get(KINNAN)) and not finale[0].finds(CAT.get("Basalt Monolith"))

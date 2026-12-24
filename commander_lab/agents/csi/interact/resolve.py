@@ -22,6 +22,7 @@ WHOLE = 10                       # cards from an engine that turns life into car
 TAXED = 4                        # from one that draws whenever an opponent casts (Rhystic Study, Mystic Remora)
 SET_BACK = 0.5                   # turns: from here on the pressure counts in full
 SOURCE = 2                       # mana from the best source a search can find instead of a piece
+OTHERS = 3                       # draw steps of the others in a round, for one that draws whenever an opponent does (Consecrated Sphinx)
 TRICKLE = 2                      # from any other repeated draw
 NUMBERS = WORDS | {"a": 1, "six": 6, "seven": 7}
 
@@ -86,6 +87,8 @@ def read_spell(rules: tuple[str, ...], permanent: bool) -> Spell:
         cards = WHOLE
     elif re.search(r"whenever an? (?:opponent|player) casts[^|]*draw a card", text):
         cards = TAXED
+    elif permanent and (m := re.search(r"whenever an opponent draws a card, (?:you may )?draw (a|two|three) cards?", text)):
+        cards = OTHERS * WORDS.get(m.group(1), 1)
     elif permanent and re.search(r"whenever [^|]*draw (a card|two cards|that many cards)", text):
         cards = TRICKLE
     else:

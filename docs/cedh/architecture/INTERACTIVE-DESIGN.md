@@ -102,7 +102,8 @@ the frozen roles are asked only about cards it does not hold. `ABILITY_COUNTERS`
 `LAND_COST` names an answer paid with a land of ours (Daze: its price has the Island in it).
 
 **Which spell to answer.** The clock is read twice, with the spell resolved and with it countered; the difference in pressure is what
-an answer buys. A search brings the card of its caster's choice, cards drawn make the pieces likelier, mana alone counts half (a search may bring mana instead). A spell
+an answer buys. A search brings the card of its caster's choice, cards drawn make the pieces likelier, mana alone counts half (a search may bring mana instead). A permanent
+that draws whenever an opponent does (Consecrated Sphinx) counts for its cards over the three other draw steps of a round. A spell
 that sets them back by less than half a turn counts only in that part. A spell
 aimed at ours counts by what we would lose. The price of the answer: how much it could still stop, the cards or the upkeep paid for it,
 Treasures given away, and for our last broad answer a part of the nearest other opponent's pressure. An answer waits when the spell is
