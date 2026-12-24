@@ -282,8 +282,26 @@ def _dig_payment(ctx: Context) -> Any:
     three digs of two seats were paid with it and rolled back."""
     from . import win_search
     pos = _pos(ctx)
-    ways = win_search.pays(pos, "{5}{G}{U}", ability=True) if pos is not None else []
+    ways = win_search.pays(pos, DIG_COST, ability=True) if pos is not None else []
+    me = _digger(pos)
+    if ways and me in ways[0].used:         # the engine takes no mana from a permanent whose own ability is being paid
+        ways = win_search.pays(pos, DIG_COST, ability=True, exclude=[me]) or (ways if _own_mana_first(pos, ways[0]) is not None else [])
     return ways[0] if ways else None
+
+
+DIG_COST = "{5}{G}{U}"
+
+
+def _digger(pos: Any) -> str:
+    return next((str(p.id) for p in getattr(pos, "bf", None) or () if p.name == kn.KINNAN), "")
+
+
+def _own_mana_first(pos: Any, pay: Any) -> Any:
+    """Kinnan's own mana (Enduring Vitality, Cryptolith Rite), wanted for his own look, is floated before the look is activated: the tap,
+    or None when the payment does without it. tr-r16 ia-seen-05 rows 525 and 530: the looks were undone with 9 mana in him."""
+    from . import win_exec
+    from .win_search import Step
+    return win_exec._own_tap(pos, Step("activate", kn.KINNAN, pid=_digger(pos), cost=DIG_COST, pay=pay)) if pay is not None else None
 
 
 def dig_affordable(ctx: Context, s) -> bool:
@@ -666,6 +684,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if not is_kinnan(ctx) or ctx.kind != "priority":
         return []
     v = ctx.view
+    _mem(ctx).pop("float", None)
     if not (v.my_turn and v.is_main_phase) or v.stack:
         return []
     s = _state(ctx)
@@ -706,6 +725,11 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 m["way"] = {"turn": ctx.view.turn, "card": tut, "x": way.x, "give": way.give}
         elif p["next"].startswith("activate Kinnan's dig"):
             pay = _dig_payment(ctx)
+            own = _own_mana_first(_pos(ctx), pay)
+            if own is not None:
+                from .win_loops import action
+                _mem(ctx)["float"] = (ctx.view.turn, own.act)
+                return [spec.rec(action(ctx, own.act), STEP, f"kinnan dev: {own.label()} before his own look, which cannot tap him", csi_level=5)]
         if pay is not None:
             from .resources import plan_of
             if plan_of(pay):
@@ -827,6 +851,11 @@ def _paid_look(spec: Any, ctx: Context) -> list[Recommendation]:
 def prompt(spec: Any, ctx: Context) -> list[Recommendation]:
     """The prompts of the plan's steps: Tezzeret's -X (ability, X, target), a tutor's search (nearest missing
     piece), Finale's search during the Kinnan loop (an evasive creature)."""
+    float_of = _mem(ctx).get("float") if is_kinnan(ctx) and not ctx.view.stack else None
+    if float_of is not None and re.search(r"mana color|color of mana|distribute mana", (ctx.req.message or "").lower()):
+        from .win_loops import answer
+        got = answer(ctx, float_of[1], _pos(ctx))
+        return [spec.rec(got[0], STEP, f"kinnan dev: {got[1]} ({float_of[1].label()})", csi_level=3)] if got is not None else []
     if ctx.kind == "ask" and is_kinnan(ctx):
         return _what_to_copy(spec, ctx) or _vault_offer(spec, ctx) or _paid_look(spec, ctx)
     if not is_kinnan(ctx) or not ctx.choices and ctx.kind != "amount":
