@@ -30,6 +30,7 @@ master controller that balances which aspect is in charge at any point.
 | `moment.py` | removal on the turn an opponent wins, once every piece of its line is there; Silence while a spell is still to come; no attack when it would kill us |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `reply.py` | a search at instant speed that brings the answer to what is on the stack now |
+| `overload.py` | Cyclonic Rift for its overload cost: all their nonland permanents instead of one |
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `spare.py` | an answer discarded, exiled for a free spell or played as a land |
 | `locks.py` | what a lock on the table costs a spell of ours |
@@ -161,6 +162,11 @@ Sun's Zenith, Chord of Calling) are not weighed.
 spell, or a spell that wins for an opponent on this turn. Wishclaw Talisman and Eladamri's Call bring a card that is free or payable from
 what is left, Sisay one that counters as it enters (Ertai Resurrected). Only with nothing in the hand that does it, and only once the spell is on
 top of the stack. The answer it finds is then cast by the protection rules, or picks its own target as it enters.
+
+**Overload.** The engine lists Cyclonic Rift once, for {1}{U}, and asks which cast is meant; with a payment the bridge takes the first unless the
+action names the other (`"text": "overload"`). The large cast is used when the active opponent wins this turn and no single permanent stops
+it; instead of a small one that is cast anyway, if the mana is there and no held answer needs it; and at the end of the turn before ours
+with an opponent about to win. On our own turn it must slow them by 0.5 more than the best single target.
 
 **What pays for an answer.** The frozen mana plan, and beside it (`answers.pool_pays`) the mana in our pool and the abilities that tap several
 other permanents of ours (`answers.crowd_mana`, The Cabbage Merchant: two Foods). The engine pays a cast from the Foods: seen in
