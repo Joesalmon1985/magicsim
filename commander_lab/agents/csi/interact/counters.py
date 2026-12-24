@@ -16,11 +16,11 @@ from ..cardfacts import ABILITY_COUNTERS, COPIES, COUNTER_BODIES, REDIRECTS, can
 from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
+from .. import pact
 from . import clock, tonight
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, still_to_come, tax_share
 from .graves import PRICE as GRAVE
-from .hold import upkeep_payable
 from .lines import read
 from .resolve import worth
 
@@ -146,8 +146,8 @@ class Countering:
         out = answer_options(ctx, item, False, pieces)
         if item.get("ability_text") or any(cn == PACT for _c, cn, _how in out) or not can_counter(PACT, str(item.get("name")), ctx.catalogue):
             return out
-        pact = next((c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT), None)
-        return out + [(pact, PACT, "pact")] if pact is not None and upkeep_payable(self.player, ctx) else out
+        c = next((c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT), None)
+        return out + [(c, PACT, "pact")] if c is not None and pact.payable(ctx, PACT) else out
 
     def comes_back(self, ctx: Any, name: str, case: Case) -> bool:
         """Its caster can cast it again at once from the graveyard (Underworld Breach in play): the mana for it is left, three other cards are

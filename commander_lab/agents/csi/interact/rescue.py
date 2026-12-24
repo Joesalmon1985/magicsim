@@ -17,12 +17,12 @@ from ...competitive.roles import role_of
 from ...generalist.core import Context, Recommendation, choice_key
 from ..card_use import PACT
 from ..cardfacts import COUNTER_BODIES, REDIRECTS, hushes, stops_spells
-from ..model import card_cost, parse, pay
+from ..model import SACRIFICE, card_cost, parse, pay, replace
 from ..specialist import _name, _ours_item
+from .. import pact
 from . import clock, tonight
 from .aim import card_effect, may_hit
 from .answers import applies
-from .hold import upkeep_payable
 from .lines import activated, clean
 from .resolve import ANY, NUMBERS, Search, arrive, read_spell
 from .threats import _untapped_mana
@@ -67,13 +67,21 @@ class Rescuing:
         if "Instant" not in (card.get("types") or []) and not re.search(r"(?:^|\| )(?:flash\b|channel\b)", text) \
                 or not (state is None or self._sprung(ctx, name) or self._payable(ctx, state, name, less)):
             return False
-        if stops_spells(name) and name not in REDIRECTS and name not in COUNTER_BODIES and (name != PACT or upkeep_payable(self.player, ctx, state)) \
+        if stops_spells(name) and name not in REDIRECTS and name not in COUNTER_BODIES and (name != PACT or self._debt(ctx, state)) \
                 and (applies(ctx, name, item) if item is not None else casts):
             return True
         if item is None and casts and hushes(card.get("rules")):
             return True
         e = card_effect(name, cat, hand=True)
         return e is not None and not e.damage and any(may_hit(e, p) and read(clock.without(seat, str(p.id), e.to)).turns >= 0 for p in opp.battlefield)
+
+    @staticmethod
+    def _debt(ctx: Any, state: Any) -> bool:
+        """Our next upkeep pays for Pact of Negation, also without the Treasures that the search itself takes (``state``: what is left)."""
+        if state is not None:
+            untaps = tuple(x for x in state.tapped if not x.one_shot and not x.name.endswith(SACRIFICE))
+            state = replace(state, sources=tuple(x for x in state.sources if not x.name.endswith(SACRIFICE)) + untaps, tapped=(), pool=())
+        return pact.payable(ctx, PACT) and (state is None or pay(state, parse(pact._card_price(ctx, PACT))) is not None)
 
     def _sprung(self, ctx: Any, name: str) -> bool:
         """A trap whose condition we have seen met: it costs nothing this turn (Mindbreak Trap: three spells of one opponent)."""

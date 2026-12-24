@@ -29,7 +29,7 @@ def turn_of(seat, boards, stack, hand, pool=0, tapped=(), sick=(), mine=(), acti
     if monkey is not None:
         monkey.setattr("commander_lab.agents.csi.interact.counters.answer_options",
                        lambda ctx, it, win, pieces=False: [(c, c["name"], "free") for c in ctx.choices if c["name"] != "Pact of Negation" and (c["name"] in REDIRECTS or can_counter(c["name"], it["name"], CAT))])
-        monkey.setattr("commander_lab.agents.csi.interact.counters.upkeep_payable", lambda player, ctx: payable)
+        monkey.setattr("commander_lab.agents.csi.interact.counters.pact.payable", lambda ctx, name: payable)
     return part, ctx
 
 
