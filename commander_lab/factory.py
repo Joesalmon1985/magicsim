@@ -29,6 +29,10 @@ def make_provider(cfg: LabConfig, seat: SeatConfig, workdir: Path, seed: int | N
 
 
 def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Path, seed: int | None) -> Player | None:
+    if seat.build is not None:
+        from .agents.frozen import make_frozen   # an older build's pilot in a process of its own
+
+        return make_frozen(seat, seat_index, game_dir, seed)
     if seat.type == "llm":
         provider = make_provider(cfg, seat, game_dir / "privileged" / "claude", seed)
         return LLMPlayer(provider, session_max_decisions=cfg.llm.session_max_decisions,

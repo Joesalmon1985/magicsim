@@ -506,6 +506,9 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                     agent_stats[str(i)] = p.game_stats()
             except Exception:  # noqa: BLE001 - never mask the outcome
                 pass
+        if any(s.build for s in seats):                # old pilots at the table: every seat says which build played it
+            for i in players:
+                agent_stats.setdefault(str(i), {})["build"] = seats[i].build or f"this tree, {app_version()}"
         if agent_stats:
             (game_dir / "agents.json").write_text(json.dumps(agent_stats, indent=1, default=str), encoding="utf-8")
         try:

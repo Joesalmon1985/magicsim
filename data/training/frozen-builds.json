@@ -1,0 +1,17 @@
+{
+ "about": "Older pilots kept to play against (docs/cedh/training/METHOD.md, section 5; commander_lab/agents/frozen.py). A build is a commit; it is exported on first use and never changes. Add one for each tournament.",
+ "builds": [
+  {
+   "name": "r16",
+   "commit": "762fc89e1543bc67fd9df08066304bacfee3c363",
+   "played": "tr-r16, interactive games",
+   "note": "the first six-deck round"
+  },
+  {
+   "name": "r18",
+   "commit": "363928fd2088834bcb039a7f6f11cc6fb31c4acb",
+   "played": "tr-r18",
+   "note": "the last round before method v8"
+  }
+ ]
+}

@@ -34,6 +34,7 @@ class SeatConfig:
     native_ai: str = "COMPUTER_MAD"
     seed: int | None = None
     agent_config: Path | None = None   # generalist seats: weights/params file (default configs/agents/generalist-v1.toml)
+    build: str | None = None           # an older build plays this seat (data/training/frozen-builds.json, agents/frozen.py)
 
 
 @dataclass
@@ -214,6 +215,15 @@ def validate_config(cfg: LabConfig) -> None:
             raise ConfigError(f"seat {s.name}: deck file not found: {s.deck}")
         if s.type == "native" and s.native_ai not in NATIVE_AIS:
             raise ConfigError(f"seat {s.name}: native_ai must be one of {sorted(NATIVE_AIS)}")
+        if s.build is not None:
+            from .agents.frozen import frozen_build
+
+            if s.type != "competitive" or s.agent_config is None:
+                raise ConfigError(f"seat {s.name}: 'build' is for competitive seats with an agent_config")
+            try:
+                frozen_build(s.build)
+            except ValueError as exc:
+                raise ConfigError(f"seat {s.name}: {exc}") from None
         if s.type == "human":
             humans += 1
         if s.type == "llm":
