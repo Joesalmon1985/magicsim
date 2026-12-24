@@ -1117,7 +1117,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             return out
     if ctx.kind in ("amount", "ask", "choose_ability"):
         from . import payment
-        return sis_ahead.upkeep_pay(spec, ctx) or sis_ahead.answer(spec, ctx) or payment.clone_answer(spec, ctx)          # X of a tutor the plan cast (coordinator._chain must ask for these)
+        return sis_ahead.upkeep_pay(spec, ctx) or sis_ahead.answer(spec, ctx) or payment.clone_answer(spec, ctx) or _counter_can_wait(spec, ctx)          # X of a tutor the plan cast (coordinator._chain must ask for these)
     if ctx.kind == "choose_choice":
         return _colour_answer(spec, ctx)
     if ctx.kind == "multi_amount":
@@ -1393,6 +1393,17 @@ def _plan_pieces(ctx: Context) -> set[str]:
         if len(parts) == 3:
             keep.add(parts[2])
     return keep - {SISAY}
+
+
+def _counter_can_wait(spec: Any, ctx: Context) -> list[Recommendation]:
+    """Emiel's counter is not paid with mana that a spell of our hand needs in this main phase. (tr-r16 ia-seen-01 row 140: {G/W} from three
+    lands, and Rhystic Study stayed in hand for a turn.)"""
+    m = re.match(r"pay \{(\d+|[wubrg/]+)\} and put (a|one) \+1/\+1 counter", (ctx.req.message or "").lower())
+    if ctx.kind != "ask" or m is None or not str(ctx.view.step or "").endswith("MAIN"):
+        return []
+    have, price = ctx.view.available_mana(), int(m[1]) if m[1].isdigit() else 1
+    lost = [h.name for h in ctx.view.hand if not h.is_land and have - price < h.mana_value <= have]
+    return [spec.rec({"choice": "no"}, 60.0, f"sisay dev: the mana is for {lost[0]}, not for a counter", csi_level=5)] if lost else []
 
 
 def _loot_in_a_win(spec: Any, ctx: Context) -> list[Recommendation]:

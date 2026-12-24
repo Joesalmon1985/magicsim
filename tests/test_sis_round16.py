@@ -237,3 +237,26 @@ def test_a_bounce_sent_to_stop_a_win_keeps_its_target(monkeypatch):
     assert [r.action["choice"] for r in was(spec, ctx)] == [TOTEM]
     ctx.memory.__dict__["csi_moment"] = (ctx.view.turn, "Otawara, Soaring City", EARTHCRAFT)
     assert was(spec, ctx) == []
+
+
+# ---- a counter for mana a spell needs ------------------------------------------------------------------------------------------------
+
+def _one_more_land(row):
+    _plains(row)
+    row["observation"]["untapped_lands"] = int(row["observation"]["untapped_lands"]) + 1
+
+
+def _another_step(row):
+    row["step"] = "END_TURN"
+
+
+def _no_study(row):
+    _me(row)["hand"] = [c for c in _me(row)["hand"] if c["name"] != "Rhystic Study"]
+
+
+@pytest.mark.parametrize("change,waits", [(None, True), (_one_more_land, False), (_another_step, False), (_no_study, False)])
+def test_a_counter_is_not_paid_with_the_mana_of_a_spell(change, waits):
+    """Emiel's {G/W} came from three lands, and Rhystic Study stayed in hand for a turn. Near misses: a fourth land; no main phase, so no
+    Study either; no Study."""
+    got = _asks("counter", change)
+    assert ("the mana is for Rhystic Study" in got.rationale) is waits and (not waits or got.params["choice"] == "no")
