@@ -12,8 +12,10 @@ from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNT
 from ..model import card_types
 from ..specialist import _name, _ours_item
 from ..stackread import handled
+from .aim import card_effect
 from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
 
+TURN = re.compile(r"Change this \d+ of (?:[2-9]|\d\d+) target: (.+?)\?$")
 PRICE = 0.5                      # the pressure an answer of ours that hits nearly everything is worth
 NARROW = {"mv1": 0.15, "mv2": 0.2, "Instant": 0.3, "blue": 0.3}      # one that hits little finds few better targets later
 # what stopping a spell must bring before the answer goes to one that does not win this turn: with three opponents a better one comes. Read
@@ -33,6 +35,11 @@ AT_A_SPELL = re.compile(r"\btarget (?:[\w-]+ )?spell\b", re.I)      # a mode tha
 
 def _text(cat: Any, item: dict) -> str:
     return " ".join(str(r) for r in ((cat or {}).get(str(item.get("name"))) or {}).get("rules") or []).lower().replace("\u2019", "'")
+
+
+def _plain(target: dict) -> str:
+    """A target's name without the state the engine writes behind it: 'Sisay, Weatherlight Captain (4/4) [tapped] (yours)'."""
+    return re.split(r" [(\[]", str(target.get("name")))[0]
 
 
 def is_counter(name: str, catalogue: Any) -> bool:
@@ -121,8 +128,8 @@ def _pitches_a_piece(ctx: Any, name: str, free: str) -> bool:
 
 def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = False) -> list[tuple[dict, str, str]]:
     """(choice, card, how) for every offered cast that answers the opposing stack `item`, best first: counters whose
-    scope covers it, bounce-as-counter (Sink into Stupor), theft (Commandeer) and redirects of a spell with a single
-    target (Misdirection, Deflecting Swat). Card knowledge is the competitive role table (roles.COUNTERS and
+    scope covers it, bounce-as-counter (Sink into Stupor), theft (Commandeer) and redirects of a spell with a target
+    (Misdirection: a single one, Deflecting Swat). Card knowledge is the competitive role table (roles.COUNTERS and
     REDIRECTS: scope, free alternative, cost) and its payability check (counter_castable: the seat's untapped mana,
     a pitch card, the commander out, life); the engine's offer is the legality check. Pact of Negation only when the
     win completes this turn or its upkeep is payable now (the competitive rule). ``pieces``: with no other way, a card of a line of ours may
@@ -148,8 +155,9 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
             if not copy_stops(ctx, item):
                 continue
         elif role.adviser == "redirect":
-            if role.get("body") or len(item.get("targets") or []) != 1:
-                continue                    # Spellskite's cast is a body; a redirect needs a single-target spell
+            n = len(item.get("targets") or [])
+            if role.get("body") or not n or n > 1 and "single target" in _text(cat, {"name": cn}):
+                continue                    # Spellskite's cast is a body; Misdirection needs a single target, Deflecting Swat takes any number
         else:
             continue
         ok, how = counter_castable(ctx, st, cn)
@@ -427,7 +435,7 @@ class Answers:
                 and not {str(choice_key(c)) for c in ctx.choices} & {str(h.id) for h in ctx.view.hand}:
             # the redirect's new target: never ours, never the old target (our spell), an opponent's object first
             ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
-            old = {str(tg.get("name")) for it in stack if str(it.get("name")) == tname for tg in it.get("targets") or []}
+            old = {_plain(tg) for it in stack if str(it.get("name")) == tname for tg in it.get("targets") or []}
             cands = [c for c in ctx.choices if str(choice_key(c)) not in mine and _name(c) not in ours | old
                      and _name(c) != tname and not str(_name(c)).endswith("(you)") and _name(c) != ctx.view.me.name]
             if not cands:
@@ -436,10 +444,23 @@ class Answers:
                              key=lambda c: spare.index(_name(c)))
                 return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (ours, nothing is lost)",
                                  purpose=AIM, csi_level=2) for c in own[:1]]
-            c = cands[0]
+            e = card_effect(tname, ctx.catalogue)
+            worth = self._values(ctx, e.to) if e is not None else {}
+            c = max(cands, key=lambda c: worth.get(str(choice_key(c)), 0.0))          # the first of the best
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (not ours)",
                              purpose=AIM, csi_level=2)]
         return []
+
+    def turn_which(self, ctx: Context) -> list[Recommendation]:
+        """A spell with several targets, turned by our redirect: only what is ours gets a new target, the rest stays where it is."""
+        mem = ctx.memory.__dict__.get("csi_answer_intent")
+        m = TURN.match(str(ctx.req.message or "")) if ctx.kind == "ask" else None
+        if not m or not mem or not mem.get("redirect") or mem["turn"] != ctx.view.turn:
+            return []
+        ours = {p.name for p in ctx.view.me.battlefield} | {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
+        if m.group(1) in ours or m.group(1).split(" (")[0] == ctx.view.me.name:
+            return []                               # the general rule accepts
+        return [self.rec({"choice": "no"}, 500.0, f"{mem['card']}: {m.group(1)} is not ours and stays the target", purpose=AIM, csi_level=2)]
 
     def answer_mode(self, ctx: Context) -> list[Recommendation]:
         """The mode of an answer cast for a stack object is one that reaches a spell, read from the options' own words (tr-r16

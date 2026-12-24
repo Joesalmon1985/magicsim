@@ -125,7 +125,7 @@ cast that piece again, or have another way, it waits.
 own words (`abilities.py`): does its win condition hold now (Thassa's Oracle), what does its search find, which creature does it bring
 (Hashaton's trigger, and only if the mana it asks for is there), is it a step of a line in play. Trickbind also shuts the permanent's
 abilities for the turn. An instant that exiles a card from a graveyard waits for the spell that wins with that card (`graves.py`).
-A piece of our own line is exiled for Force of Will only when the spell wins now and nothing else answers it (`answers._pitches_a_piece`).
+Deflecting Swat also takes a spell with several targets: only ours are changed, to the opposing permanent the clock values most. A piece of our own line is exiled for Force of Will only when the spell wins now and nothing else answers it (`answers._pitches_a_piece`).
 Endurance answers Thassa's Oracle's trigger once the library is gone, when the graveyard it puts back is larger than the devotion; while
 the spell that exiles the library is still on the stack it waits, as those cards would go too (`graves.emptied`).
 
