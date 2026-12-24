@@ -2,9 +2,13 @@
 
 "Choose spell or ability to play: Treasure Vault" was answered with the first in the list, "{T}: Add {C}", although the priority decision
 before it was for the other (tr-r15b ia-seen-01 row 191). Outside a proved plan that other one is not wanted either: a permanent given up
-for as much as X buys is an engine's finish, and with the mana of an ordinary turn it is a land for nothing."""
+for as much as X buys is an engine's finish, and with the mana of an ordinary turn it is a land for nothing.
+
+A creature card that can also be discarded for an ability (channel, transmute, cycling) is offered as a cast even when only that ability
+can be paid for: whoever wants the creature is not heard then (``misread``)."""
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -53,3 +57,31 @@ def vetoes(ctx: Any, rec: Any) -> list:
     """A permanent is given up for X only by a plan that has the mana (win_search's treasure step)."""
     return [rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} is given up for X only when a plan has the mana for it", csi_level=2)
             for c in ctx.choices if c.get("action") == "activate" and _texts(c) and all(_GIVEN_UP.match(t) for t in _texts(c))]
+
+
+def _discards_itself(card: dict | None) -> bool:
+    return "Creature" in ((card or {}).get("types") or []) and any("discard this card:" in str(r).lower() for r in card.get("rules") or [])
+
+
+def misread(player: Any, ctx: Any, recs: list) -> list:
+    """The recommendations that want a creature where the engine offers only the ability that discards its card (every "develop Colossal
+    Skyturtle" of rounds 14 and 15 returned an opposing creature instead). The ability itself stays for those who ask for it."""
+    if ctx.kind != "priority":
+        return []
+    from .model import card_cost, pay
+    offers = {json.dumps({"choice": choice_key(c)}, sort_keys=True): c for c in ctx.choices
+              if c.get("action") == "cast" and _discards_itself(ctx.catalogue.get(str(c.get("name"))) if ctx.catalogue else None)}
+    wanted = [r for r in recs if r.score > 0 and r.specialist in ("creature", "sequencing") and r.key in offers]
+    if not wanted:
+        return []
+    v = ctx.view
+    sorcery = v.my_turn and v.is_main_phase and not v.stack
+    state, out = None, []
+    for r in wanted:
+        name = str(offers[r.key].get("name"))
+        now = sorcery or "flash" in {str(k).lower() for k in ctx.catalogue.get(name).get("keywords") or []}
+        if now and state is None:
+            state = player._plan_state(ctx)
+        if not now or pay(state, card_cost(name, ctx.catalogue)) is None:
+            out.append(r)
+    return out

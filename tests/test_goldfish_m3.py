@@ -71,6 +71,7 @@ def test_the_unguarded_pilot_channelled_skyturtle(key, monkeypatch):
     from commander_lab.agents.csi.interact import Interaction
     # without the interaction part's own rule that an instant answer waits for a target worth it (interact/aim.py)
     monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
+    monkeypatch.setattr("commander_lab.agents.csi.ability_named.misread", lambda *a: [])       # nor the rule that a creature it cannot cast is not developed
     picked = _decide(key, "csi-001-basic", csi_goldfish=0, csi_sisay_dev=0)[2]
     assert picked == "Colossal Skyturtle"
 

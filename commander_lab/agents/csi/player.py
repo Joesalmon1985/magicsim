@@ -446,8 +446,9 @@ class CsiPlayer(CompetitivePlayer):
             from .goldfish import goldfish_channel_vetoes
             recs = recs + goldfish_channel_vetoes(self, ctx, recs, kind)
         if plan_rec is None:
+            from . import ability_named
             from .card_use import card_use_vetoes       # Rain of Filth, channel lands (card_use.py); Pact, evoke (interact)
-            wrong = {id(r) for r in self.csi.interact.misread(ctx, recs)}
+            wrong = {id(r) for r in self.csi.interact.misread(ctx, recs) + ability_named.misread(self, ctx, recs)}
             recs = [r for r in recs if id(r) not in wrong] if wrong else recs
             recs = recs + card_use_vetoes(self, ctx, recs, kind) + self.csi.interact.hold_back(ctx, recs, kind)
         weights = dict(self.config.weights)
