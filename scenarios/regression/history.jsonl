@@ -1,0 +1,50 @@
+{"at": "2026-12-24", "build": "137068c", "id": "bf-ad-nauseam-payable", "was": null, "now": "PASS", "why": "row 53: ('play', 'Ad Nauseam')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-ad-nauseam-payable/less-life", "was": null, "now": "PASS", "why": "row 53: ('play', 'Ad Nauseam')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-ad-nauseam-payable/hardly-any-life", "was": null, "now": "PASS", "why": "row 53: ('play', 'Tymna the Weaver')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-blast-mode", "was": null, "now": "PASS", "why": "row 71: ('play', 'Red Elemental Blast'); row 72: ('mode', 'Counter target blue spell.')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-blast-mode/modes-in-another-order", "was": null, "now": "PASS", "why": "row 71: ('play', 'Red Elemental Blast'); row 72: ('mode', 'Counter target blue spell.')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-blast-mode/more-blue-permanents", "was": null, "now": "PASS", "why": "row 71: ('play', 'Red Elemental Blast'); row 72: ('mode', 'Counter target blue spell.')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-card-on-top", "was": null, "now": "PASS", "why": "row 137: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-card-on-top/more-mana", "was": null, "now": "PASS", "why": "row 137: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-card-on-top/nothing-known-on-top", "was": null, "now": "PASS", "why": "row 137: ('play', 'Diabolic Intent')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-draw-engine-played", "was": null, "now": "PASS", "why": "row 73: ('play', 'Rhystic Study')"}
+{"at": "2026-12-24", "build": "137068c", "id": "bf-draw-engine-played/only-the-first-chance", "was": null, "now": "PASS", "why": "row 73: ('play', 'Rhystic Study')"}
+{"at": "2026-12-24", "build": "137068c", "id": "caverns-gives-commander", "was": null, "now": "OPEN", "why": "row 3: wanted not_target ['Kinnan, Bonder Prodigy', 'Misty Rainforest'], got target ['Kinnan, Bonder Prodigy'], owner ['RogThras'] | keep: L6 general: [keep] pay the cost with Kinnan, Bonder Prodigy, "}
+{"at": "2026-12-24", "build": "137068c", "id": "caverns-gives-commander/fewer-cards-to-give", "was": null, "now": "OPEN", "why": "row 3: wanted not_target ['Kinnan, Bonder Prodigy', 'Misty Rainforest'], got target ['Kinnan, Bonder Prodigy'], owner ['RogThras'] | keep: L6 general: [keep] pay the cost with Kinnan, Bonder Prodigy, "}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-angels-grace-held", "was": null, "now": "PASS", "why": "row 190: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-angels-grace-held/little-life", "was": null, "now": "PASS", "why": "row 190: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-angels-grace-held/no-other-answers", "was": null, "now": "PASS", "why": "row 190: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-chant-lethal", "was": null, "now": "PASS", "why": "row 392: ('play', \"Orim's Chant\")"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-chant-lethal/attack-not-lethal", "was": null, "now": "PASS", "why": "row 391: ('pass', True); row 392: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-chant-lethal/no-mana-for-the-kicker", "was": null, "now": "PASS", "why": "row 392: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-chant-lethal/their-attackers-tapped", "was": null, "now": "PASS", "why": "row 391: ('pass', True); row 392: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-shared-tutor-partner", "was": null, "now": "OPEN", "why": "row 9: wanted not_target ['Kinnan'], got target ['Kinnan'], owner [None] | csi: L1 legality: [csi] Kinnan has the least to use a card with; [targeting] context_dependent: player Kinnan"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-shared-tutor-partner/commander-already-there", "was": null, "now": "PASS", "why": "row 9: ('target', ['Sisay'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-shared-tutor-partner/another-is-ahead", "was": null, "now": "PASS", "why": "row 9: ('target', ['Kinnan'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-trap-spares-an-ally", "was": null, "now": "PASS", "why": "row 523: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "hash-trap-spares-an-ally/less-life", "was": null, "now": "PASS", "why": "row 523: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "kin-last-hit", "was": null, "now": "PASS", "why": "row 44: ('play', 'Force of Negation')"}
+{"at": "2026-12-24", "build": "137068c", "id": "kin-last-hit/no-blue-card-to-give", "was": null, "now": "PASS", "why": "row 44: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-last-life", "was": null, "now": "PASS", "why": "row 386: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-last-life/less-life", "was": null, "now": "PASS", "why": "row 386: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-last-life/one-attacker-less", "was": null, "now": "PASS", "why": "row 386: ('pass', True)"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-mantle-worn", "was": null, "now": "PASS", "why": "row 344: ('play', 'Ad Nauseam')"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-mantle-worn/nothing-else-to-play", "was": null, "now": "OPEN", "why": "row 344: wanted not_play ['Paradise Mantle'], got play Paradise Mantle, how activate | [win] activated: L6 general: [activated] equip a creature"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-mox-gives-tutor", "was": null, "now": "PASS", "why": "row 192: ('target', ['Final Fortune'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-mox-gives-tutor/one-tutor-less", "was": null, "now": "PASS", "why": "row 192: ('target', ['Final Fortune'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-otawara-aim", "was": null, "now": "OPEN", "why": "row 220: wanted target ['Earthcraft'], got target ['Kinnan, Bonder Prodigy'], owner ['Sisay'] | csi: L2 victory: [csi] Otawara, Soaring City at Kinnan, Bonder Prodigy (Sisay): it slows their win the m"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-otawara-aim/another-creature-there", "was": null, "now": "OPEN", "why": "row 220: wanted target ['Earthcraft'], got target ['Kinnan, Bonder Prodigy'], owner ['Sisay'] | csi: L2 victory: [csi] Otawara, Soaring City at Kinnan, Bonder Prodigy (Sisay): it slows their win the m"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-own-spells", "was": null, "now": "OPEN", "why": "row 163: wanted not_play ['Mental Misstep', 'Dispel'], got play Mental Misstep, how activate | [conserve] activated: L6 general: [activated] cast from an alternative zone; row 169: wanted not_play ['M"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-own-spells/little-life", "was": null, "now": "OPEN", "why": "row 163: wanted not_play ['Mental Misstep', 'Dispel'], got play Mental Misstep, how activate | [conserve] activated: L6 general: [activated] cast from an alternative zone; row 169: wanted not_play ['M"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-own-spells/their-answer-on-the-stack", "was": null, "now": "PASS", "why": "row 163: ('play', 'Mental Misstep')"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-rollick-aim", "was": null, "now": "PASS", "why": "row 415: ('target', ['Wan Shi Tong, Librarian'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-rollick-aim/commander-not-there", "was": null, "now": "PASS", "why": "row 415: ('target', ['Wan Shi Tong, Librarian'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-wishclaw-heir", "was": null, "now": "OPEN", "why": "row 50: wanted not_target ['Hashaton'], got target ['Hashaton'], owner [None] | staple: L6 general: [staple] Wishclaw Talisman: give it to Hashaton: weakest mana and hand to use it; [targeting] harmfu"}
+{"at": "2026-12-24", "build": "137068c", "id": "rogsi-wishclaw-heir/less-mana-there", "was": null, "now": "PASS", "why": "row 50: ('target', ['RogThras'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "rt-boseiju-aim", "was": null, "now": "OPEN", "why": "row 251: wanted target ['Cryptolith Rite'], got target ['Enduring Vitality'], owner ['Sisay'] | csi: L2 victory: [csi] Boseiju, Who Endures at Enduring Vitality (Sisay): it slows their win the most (d"}
+{"at": "2026-12-24", "build": "137068c", "id": "rt-boseiju-aim/rhystic-study-there", "was": null, "now": "OPEN", "why": "row 251: wanted target ['Cryptolith Rite'], got target ['Enduring Vitality'], owner ['Sisay'] | csi: L2 victory: [csi] Boseiju, Who Endures at Enduring Vitality (Sisay): it slows their win the most (d"}
+{"at": "2026-12-24", "build": "137068c", "id": "rt-rift-aim", "was": null, "now": "PASS", "why": "row 326: ('target', ['Valley Floodcaller'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "rt-rift-aim/army-gone", "was": null, "now": "PASS", "why": "row 326: ('target', ['Valley Floodcaller'])"}
+{"at": "2026-12-24", "build": "137068c", "id": "sis-fetch-brings-the-colour", "was": null, "now": "OPEN", "why": "row 17: wanted target ['Savannah', 'Plateau'], got target ['Bayou'], owner [None] | cedh_target: L6 general: [cedh_target] tutor target Bayou: mana development, adds BG; [staple] Wooded Foothills: fet"}
+{"at": "2026-12-24", "build": "137068c", "id": "sis-fetch-brings-the-colour/only-the-commander-needs-it", "was": null, "now": "OPEN", "why": "row 17: wanted target ['Savannah', 'Plateau'], got target ['Bayou'], owner [None] | cedh_target: L6 general: [cedh_target] tutor target Bayou: mana development, adds BG; [staple] Wooded Foothills: fet"}
+{"at": "2026-12-24", "build": "137068c", "id": "sis-fetch-brings-the-colour/only-one-land-has-it", "was": null, "now": "OPEN", "why": "row 17: wanted target ['Plateau'], got target ['Bayou'], owner [None] | cedh_target: L6 general: [cedh_target] tutor target Bayou: mana development, adds BG; [staple] Wooded Foothills: fetch Bayou: co"}
