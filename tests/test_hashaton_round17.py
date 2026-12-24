@@ -141,3 +141,35 @@ def test_nothing_is_put_on_top_while_a_search_of_ours_waits_to_shuffle():
 def test_angels_grace_is_no_ramp():
     row = _row("grace")
     assert _name(row, _pilot("Hashaton").decide(_request(row))) != "Angel's Grace"
+
+
+def test_the_mox_exiles_the_card_whose_loss_leaves_the_win_nearest():
+    """tr-r17 gf-fresh-01 row 10: Oracle, Lim-Dul's Vault and Shallow Grave in hand; the Vault finds the Consultation, the Grave raises nothing."""
+    row = _row("imprint")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Shallow Grave"
+
+
+def test_without_a_piece_beside_it_the_vault_is_no_better_than_before():
+    """Two pieces short the Vault finds one of them only: the card that opens the most lines stays, Oracle above all."""
+    row = _row("imprint", "Shallow Grave")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Lim-Dul's Vault"
+
+
+def test_a_search_this_turn_can_pay_for_goes_before_the_spell_that_takes_its_mana():
+    """tr-r17 gf-fresh-04 row 20: Sol Ring untapped, Marsh Flats still in hand: with it Intuition is paid for, a win next turn."""
+    row = _row("first")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Marsh Flats"
+    row = _row("first", "Intuition")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "The Underworld Cookbook"
+
+
+def test_with_mana_for_both_nothing_waits():
+    row = _row("first")
+    _me(row)["battlefield"].append({"id": "p961", "name": "Island", "tapped": False, "types": ["Land"], "rules": ["{T}: Add {U}."]})
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "The Underworld Cookbook"
+
+
+def test_a_search_does_not_wait_for_a_search():
+    """hash-gf-live1 row 98: Scheming Symmetry finds Lion's Eye Diamond for a win next turn; another search in hand takes nothing from it."""
+    row = _row("symmetry")
+    assert _name(row, _pilot("Hashaton").decide(_request(row))) == "Scheming Symmetry"

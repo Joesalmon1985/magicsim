@@ -285,7 +285,7 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
         elif gold and any(t in " ".join(map(str, (cat.get(name) or {}).get("rules") or [])).lower() for t in
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
-    return out + _saga_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
+    return out + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
 
 
 def _held(player: Any, ctx: Any, pos: E.Table) -> float:
@@ -337,6 +337,47 @@ def _hold_hand(spec: Any, ctx: Any, player: Any) -> list:
             if _lines(next_turn(q)) < 0.5:
                 continue                    # with it in play the main phase of that turn wins
         out.append(spec.rec({"choice": choice_key(c)}, VETO, f"{name} stays: the discard to hand size wins {'tonight' if tonight else 'next turn'}", csi_level=2))
+    return out
+
+
+def _search_first(spec: Any, ctx: Any, player: Any) -> list:
+    """A search that this turn's mana can still pay for, the land drop counted, goes before a spell that would take that mana, where it
+    leaves the win nearer (tr-r17 gf-fresh-04 rows 18 to 27: The Underworld Cookbook with Sol Ring's mana, before the land that would
+    have paid for Intuition). The engine offers the search only once the land is there."""
+    view = ctx.view
+    if view.stack or not view.my_turn or not view.is_main_phase:
+        return []
+    now = enters_exec.position(player, ctx)
+
+    def paid(*names: str) -> bool:
+        return E._fund(now, tuple(E.W.Step("cast", n, cost=E.W.cost_of(now, n)) for n in names), set()) is not None
+    best = None
+    for n in sorted(set(now.hand)):
+        r = E.role(now.card(n))
+        if r.kind != "pile" and (r.kind != "tutor" or r.shared) or not paid(n):
+            continue
+        if r.kind == "pile":
+            got = _pile(ctx, player, n)
+            d = got[0] if got is not None else FAR
+        else:
+            pos = next_turn(now)
+            got = ranked(pos, [x for x in pos.lib if not r.types or set(r.types) & set(pos.card(x).get("types") or [])], n)
+            d = got[0][0] if got else FAR
+        if d < FAR and (best is None or d < best[0]):
+            best = (d, n)
+    out: list = []
+    for c in ctx.choices if best is not None else []:
+        name = str(c.get("name") or "")
+        r = E.role(now.card(name))
+        if c.get("action") != "cast" or name == best[1] or name not in now.hand or r.mana or r.kind in ("tokens", "pile", "tutor", "top", "bury", "wish", "transmute", "walker") \
+                or not E._total(E.W.cost_of(now, name)) or paid(name, best[1]):
+            continue
+        q = now.copy()
+        q.drop(name)
+        if not {"Instant", "Sorcery"} & set(now.card(name).get("types") or []):
+            q.add(name)
+        if distance(next_turn(q)) >= best[0] + 0.4:
+            out.append(spec.rec({"choice": choice_key(c)}, VETO, f"{name} waits: its mana is for {best[1]}, {_say(best[0])}", csi_level=4))
     return out
 
 
@@ -456,6 +497,25 @@ def _missed(ctx: Any, name: str) -> tuple:
     return (*out[:2], True, *out[3:]) if not out[3] and lands <= 4 or engine else out
 
 
+def _stacks(cat: Any, name: str) -> bool:
+    """A search for any card that the line search does not count as one: Lim-Dul's Vault, over a pile on top of the library."""
+    e = cat.get(name) or {}
+    return not E.role(e).kind and "Creature" not in (e.get("types") or []) and bool(vault.ON_TOP.search(re.sub(r"<[^>]+>", "", " ".join(map(str, e.get("rules") or [])))))
+
+
+def _without(ctx: Any, pos: E.Table, name: str) -> float:
+    """How far next turn's win is once ``name`` has left the hand, with what the searches we keep can bring (tr-r17 gf-fresh-01 row 10:
+    Chrome Mox exiled Lim-Dul's Vault, one card from Oracle's win, and kept a Shallow Grave with nothing to raise)."""
+    q = pos.copy()
+    q.drop(name)
+    best = reach(q)
+    for n in sorted(set(q.hand)):
+        if best >= 1 and _stacks(ctx.catalogue, n):
+            got = ranked(q, q.lib, n)
+            best = min(best, got[0][0] + 0.1) if got else best
+    return best
+
+
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
     """The card a search takes: the one that leaves the win nearest."""
     low = (ctx.req.message or "").lower()
@@ -490,7 +550,8 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     if not names <= pos.lib:
         if low.startswith("select a") and names <= {h.name for h in ctx.view.hand} and not names & pos.lib:
             # a card from the hand as a cost (Gemstone Caverns, Chrome Mox): never the piece of a line
-            c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: _missed(ctx, str(c.get("name"))))
+            left = {n: _without(ctx, pos, n) for n in names} if len(names) > 1 and "bottom" not in low else {}
+            c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: (round(left.get(str(c.get("name")), 0.0), 1), _missed(ctx, str(c.get("name")))))
             return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]
         return []
     kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
