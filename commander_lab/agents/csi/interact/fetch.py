@@ -38,6 +38,23 @@ class Fetching:
                 out.append((o, seat, clock.read_seat(seat, cat, clock._locked(v))))
         return sorted(out, key=lambda x: (x[2].turns, x[0].name))
 
+    def helped(self, ctx: Any, names: Any, cost: int = 0) -> list[tuple[float, str]]:
+        """(turns, opponent) of each of these with one more card of their choice from their library, who is furthest from winning first:
+        whom a search of ours that serves an opponent too should serve. ``cost``: the mana they pay for it. A reading only, so goldfish
+        has it as well (without what the others have shown, which is not followed there)."""
+        try:
+            v, cat, out = ctx.view, ctx.catalogue, []
+            shown = {} if self.player.goldfish else self.shown(ctx)
+            for o in v.opponents:
+                if o.name in names and getattr(o, "alive", True):
+                    seat = clock.seat_of(o, cat, self.commanders().get(o.name, ()), shown.get(o.name), clock.away(v, o))
+                    more = replace(seat, found=(*seat.found, (Search(ANY, cost=cost), False)))
+                    out.append((clock.read_seat(more, cat, clock._locked(v)).turns, o.name))
+            return sorted(out, key=lambda x: (-x[0], x[1]))
+        except Exception as e:  # noqa: BLE001 - a reading never costs a decision
+            ctx.memory.unsupported[f"helped_error:{type(e).__name__}"] += 1
+            return []
+
     @staticmethod
     def _enters(name: str, cat: Any) -> Effect | None:
         """What the card removes as it enters the battlefield."""

@@ -55,6 +55,14 @@ class NoInteraction:
         """The held answers whose mana a payment should leave, the best first."""
         return ()
 
+    def worth_keeping(self, ctx: Any, within: float = 2.0) -> tuple:
+        """((worth, held answer, the mana it needs), ...) against a win ``within`` so many turns, for a choice among ways to the same end."""
+        return ()
+
+    def helped(self, ctx: Any, names: Any, cost: int = 0) -> list:
+        """(turns, opponent) of each named one with one more card of its choice, the furthest from winning first."""
+        return []
+
     def misread(self, ctx: Any, recs: list) -> list:
         """The recommendations of others that misread a lock on the table: they are left out."""
         return []

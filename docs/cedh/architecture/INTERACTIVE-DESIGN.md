@@ -231,6 +231,12 @@ without the mark leaves the paid cast open to a plan that has a use of its own f
 (`answers.storm_share`) a counter of ours is worth one part of them all; of a tax (Flusterstorm) everything, if we can pay what the copies ask, and else
 nothing. A copy of a creature ({X}, Mockingbird) is no spell that endless mana wins with (`resolve.pays_out`).
 
+**A card for an opponent too.** `port.helped` says who of the named opponents gains least from one more card of its choice (Wishclaw Talisman,
+Scheming Symmetry): each one's clock with that search, the furthest from winning first.
+
+**Set-ups of equal length.** `port.worth_keeping` lists the held answers payable now against a win within so many turns, with their mana,
+taxes included, and their worth: a search among set-ups that win on the same turn can take the one that leaves the best of them payable.
+
 **The answer as a card.** When a card has to go (a discard, a free spell's price, an imprint), every card in the hand has a price in
 turns by the same clock: what our own win loses without it (a search or a draw: what it brings), and what it takes from the nearest opposing win by the chance that it comes,
 a second answer for half. The planners' pick stands unless it is an answer and another card costs less (`spare.py`: `LESS` 0.1 turns, `LIKE` 0.05 between two answers), is no redirect and nobody asks to keep it.

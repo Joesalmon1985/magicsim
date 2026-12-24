@@ -21,15 +21,16 @@ from ..model import Cost, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from . import clock
 from .aim import card_effect
-from .answers import channel_cost
+from .answers import channel_cost, full_cost
 from .fetch import WORKS
-from .lines import lines
+from .lines import clean, lines
 from .resolve import ANY, Search, arrive
 
 KEEP = "keep an answer"
 
 
 NEW_HAND = re.compile(r"\beach player (?:discards|shuffles) their hand\b|\b(?:discard|shuffle) your hand\b[^|:]*\bdraw")
+SILENT = re.compile(r"during your turn, your opponents can't cast|opponents can't cast spells during your turn")
 PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card, while
                                  # our win is the nearer one: a win that comes after the opponent's is worth no turn
 
@@ -80,6 +81,39 @@ class Keeping:
         if self.player.goldfish:
             return ()
         return tuple(n for _b, n in self._held(ctx, self.player._plan_state(ctx))[0])
+
+    def worth_keeping(self, ctx: Any, within: float = 2.0) -> tuple[tuple[float, str, str], ...]:
+        """((worth, answer, its mana), ...) of what we hold and can pay now against the nearest opponent's win, the best first; worth: the turns it
+        takes from that win times the chance that it comes on their next turn. For a plan that chooses among ways to the same end: the
+        one that leaves the most worth payable costs nothing. Cards in hand only, castable on that opponent's turn, their mana with the
+        taxes in play. () when an answer that works needs no mana, or no win is ``within`` so many turns."""
+        if self.player.goldfish:
+            return ()
+        try:
+            state, race = self.player._plan_state(ctx), self._race(ctx)
+            if state is None or not race or race[0][2].turns >= within:
+                return ()
+            from ..win_search import read_hate
+            state, out, cat, hate = without_floating(state), [], ctx.catalogue, read_hate(ctx.view)
+            silent = any(SILENT.search(" | ".join(clean(tuple(p.rules or ())))) for p in race[0][0].battlefield)
+            for n in sorted({h.name for h in ctx.view.hand}):
+                if not stops_spells(n) and card_effect(n, cat, hand=True) is None or (buys := self._works(ctx, n, race)) < WORKS:
+                    continue
+                text = full_cost(ctx.view, n, cat)
+                if not channel_cost(n, cat):             # a channel is no spell: nothing taxes or forbids it
+                    noncreature = "Creature" not in ((cat.get(n) or {}).get("types") or [])
+                    if silent or noncreature and int((cat.get(n) or {}).get("mana_value") or 0) > hate.mv_cap:
+                        continue
+                    if self._payable(ctx, None, n):
+                        return ()
+                    tax = int(hate.spell_tax or 0) + int(hate.noncreature_tax or 0) * noncreature
+                    text += f"{{{tax}}}" * bool(tax)
+                if pay(state, parse(text)) is not None:
+                    out.append((round(buys * clock.chance(race[0][2].turns), 3), n, text))
+            return tuple(sorted(out, key=lambda x: (-x[0], x[1])))
+        except Exception as e:  # noqa: BLE001 - a reading never costs a decision
+            ctx.memory.unsupported[f"worth_keeping_error:{type(e).__name__}"] += 1
+            return ()
 
     def _gains(self, ctx: Any, c: dict[str, Any]) -> float:
         """The turns a cast or an ability brings our own win nearer."""
