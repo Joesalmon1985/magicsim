@@ -138,7 +138,7 @@ def config_of(script: Any, run_dir: Path) -> Any:
     return cfg
 
 
-def concede_all(session: Any, names: list[str], log: Any) -> None:
+def concede_all(session: Any, names: list[str], log: Any, in_turn: bool = False) -> None:
     """End the running game so that the engine can play the next one. Its record is marked as stopped afterwards."""
     from commander_lab.bridge import BridgeClient
 
@@ -150,8 +150,22 @@ def concede_all(session: Any, names: list[str], log: Any) -> None:
     threads = [threading.Thread(target=one, args=(n,), daemon=True) for n in names]
     for t in threads:
         t.start()
+        if in_turn:
+            t.join(10)
     for t in threads:
         t.join(70)
+
+
+def end_game(session: Any, names: list[str], new_dir: Path, log: Any, wait: float = 10.0) -> bool:
+    """Ends the running game; says whether the engine ended it. Four concessions at once can leave it standing (v8-live, `up-sisay-goldfish`:
+    all four were logged and no end followed), so they are given again one by one. Without an end the seats are let go all the same: the
+    caller then throws the session away instead of waiting out the seats' 180 s."""
+    for in_turn in (False, True):
+        concede_all(session, names, log, in_turn)
+        if game_ended(new_dir, wait):
+            return True
+    log("the engine did not end the conceded game: its session is replaced")
+    return False
 
 
 def game_ended(game_dir: Path, wait: float = 30.0) -> bool:
@@ -231,12 +245,12 @@ def _play(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: 
     seed = int(script.meta["game_seed"])
     players = {i: scripted.ScriptedPlayer(i, script, branch, None if seat is None else make_player(cfg, s, i, new_dir, seed + i))
                for i, s in enumerate(cfg.seats)}
-    over = threading.Event()
+    over, still_on = threading.Event(), threading.Event()
 
     def end() -> None:
-        concede_all(session, names, log)
-        if game_ended(new_dir):
-            over.set()
+        if not end_game(session, names, new_dir, log):
+            still_on.set()
+        over.set()
     branch.on_stop = end
     log(f"{spec['id']}: {_rel(game)} from its record" + ("" if seat is None else f" to {seat}:{spec['row']}"))
     watch, runner.OutcomeTracker = runner.OutcomeTracker, tracker(runner.OutcomeTracker, over)
@@ -246,7 +260,7 @@ def _play(spec: dict[str, Any], run_dir: Path, store: Any, engine: Any, number: 
         runner.OutcomeTracker = watch
     left = {names[i]: n for i in range(len(names)) if (n := script.left(i))} if seat is None else {}
     script.close()
-    if out.status == "completed" and session.alive():
+    if out.status == "completed" and session.alive() and not still_on.is_set():
         store.give_back(cfg, session)
     else:
         session.stop()

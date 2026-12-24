@@ -347,3 +347,13 @@ def test_the_runner_hears_of_an_end_by_concession(tmp_path):
     assert br.game_ended(tmp_path, wait=0) is False
     log.write_text('{"seq":1,"type":"game_action"}\n{"seq":2,"type":"game_end","winner":"X"}\n', encoding="utf-8")
     assert br.game_ended(tmp_path, wait=0) is True
+
+
+def test_a_conceded_game_that_does_not_end_is_conceded_again_one_by_one(tmp_path, monkeypatch):
+    asked, log = [], []
+    monkeypatch.setattr(br, "concede_all", lambda session, names, log, in_turn=False: asked.append(in_turn))
+    assert br.end_game(None, ["A"], tmp_path, log.append, wait=0) is False and asked == [False, True] and "replaced" in log[0]
+    (tmp_path / "privileged").mkdir()
+    (tmp_path / "privileged" / "server_game_events.jsonl").write_bytes(b'{"seq":9,"type":"game_end"}\n')
+    asked.clear()
+    assert br.end_game(None, ["A"], tmp_path, log.append, wait=0) is True and asked == [False]
