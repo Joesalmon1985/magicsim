@@ -2,7 +2,8 @@
 
     python scripts/undone_casts.py "runs/tr-r11-gf24-*" [--rows]
 
-Counts, per deck and card, the engine's "cancelled" notices in the seats' decision logs. Exit code 0; the report is the output.
+Counts, per deck and card, the engine's "cancelled" notices in the seats' decision logs. An argument is a cell folder or a game folder,
+or a pattern of either. The report is the output; when an argument leads to no decision log that is said, and the exit code is 2.
 """
 from __future__ import annotations
 
@@ -40,23 +41,34 @@ def undone(path: Path) -> list[dict]:
     return out
 
 
-def main() -> int:
+def logs(arg: str) -> list[Path]:
+    """The decision logs of a cell folder, or of a game folder; `arg` may be a pattern."""
+    return sorted({Path(f) for d in ("", "20[0-9][0-9]*/") for f in glob.glob(f"{arg.rstrip('/')}/{d}decisions/seat*.jsonl")})
+
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("games", nargs="+")
     ap.add_argument("--rows", action="store_true")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
+    read = {g: logs(g) for g in a.games}
+    empty = [g for g, fs in read.items() if not fs]
     n, first = collections.Counter(), {}
-    for g in a.games:
-        for f in sorted(glob.glob(f"{g}/20[0-9][0-9]*/decisions/seat*.jsonl")):
-            for u in undone(Path(f)):
-                k = (u["player"], u["card"])
-                n[k] += 1
-                first.setdefault(k, []).append((Path(f).parts[-4], u))
-    print(f"{sum(n.values())} undone:", dict(collections.Counter(p for (p, _c), k in n.items() for _ in range(k))))
+    files = sorted({f for fs in read.values() for f in fs})
+    for f in files:
+        for u in undone(f):
+            k = (u["player"], u["card"])
+            n[k] += 1
+            first.setdefault(k, []).append((f.resolve().parts[-4], u))
+    for g in empty:
+        print(f"no decision log read under {g}")
+    if not files:
+        return 2
+    print(f"{sum(n.values())} undone in {len(files)} logs:", dict(collections.Counter(p for (p, _c), k in n.items() for _ in range(k))))
     for k, v in n.most_common():
         for g, u in first[k] if a.rows else first[k][:1]:
             print(f"{v:3} {k[0]:9} {k[1]:32} {g} row {u['row']} T{u['turn']} plan={u['plan']} | {u['notice'][:170]}")
-    return 0
+    return 2 if empty else 0
 
 
 if __name__ == "__main__":
