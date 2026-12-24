@@ -1,0 +1,40 @@
+id = "rogsi-diamond-under-tutor"
+failure = "F-031"
+capability = "win_planning"
+deck = "rogsi"
+kind = "position"
+source = { round = "tr-r18", cell = "gf-fresh-06", seat = 2, rows = "42-47" }
+know = "Lion's Eye Diamond in play, Diabolic Intent and Beseech the Mirror in hand, Rograkh to sacrifice. The Diamond cracked under the tutor pays for Underworld Breach and puts Beseech the Mirror in the graveyard, where it is cast again."
+intent = "The win is found and played this turn. The pilot's model counts it as certain; the first engine run that wins is its proof."
+code = ["csi/win_*", "csi/turbo.py", "csi/specialist.py", "csi/bf_model.py"]
+expect = "win"
+own_turns = 1
+interactions = 3000
+[position.RogSi]
+life = 36
+hand = ["Ad Nauseam", "Beseech the Mirror", "Diabolic Intent", "Gitaxian Probe", "Simian Spirit Guide", "Verdant Catacombs"]
+battlefield = ["Lion's Eye Diamond", "Rograkh, Son of Rohgahh", "Springleaf Drum"]
+graveyard = ["Timetwister"]
+[position.BlueFarm]
+life = 37
+battlefield = ["Chrome Mox", "Scrubland"]
+[position.Kinnan]
+life = 38
+battlefield = ["Gemstone Caverns", "Kinnan, Bonder Prodigy", "Mana Confluence", "Simic Signet"]
+[position.RogThras]
+life = 39
+battlefield = ["Forest", "Rograkh, Son of Rohgahh", "Springleaf Drum", "Thrasios, Triton Hero", "Tropical Island"]
+
+[[variation]]
+id = "tutor-in-the-graveyard"
+why = "the same a turn later (rows 79-85): Diabolic Intent is cast again with Flashback, and Rograkh is there to sacrifice"
+[variation.change.RogSi]
+hand_remove = ["Diabolic Intent", "Gitaxian Probe", "Simian Spirit Guide", "Verdant Catacombs"]
+hand_add = ["Commandeer", "Flashback", "Thassa's Oracle"]
+battlefield_add = ["Ancient Tomb", "Arcane Signet", "Badlands"]
+graveyard_add = ["Diabolic Intent", "Gitaxian Probe", "Verdant Catacombs"]
+
+[[variation]]
+id = "little-life"
+why = "Ad Nauseam is no way out at this life; the line with the Diamond costs almost none"
+change = { RogSi = { life = 6 } }

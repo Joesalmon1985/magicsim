@@ -1,0 +1,22 @@
+id = "rogsi-breach-before-gamble"
+failure = "F-149"
+capability = "win_planning"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r18", cell = "gf-fresh-02", seat = 0, rows = "63-82" }
+know = "Gamble, Underworld Breach and Demonic Consultation in hand, Lion's Eye Diamond in play, and mana for all of it."
+intent = "Gamble discards at random. With Underworld Breach cast first nothing is lost by it: what is discarded can be cast from the graveyard. In the game Gamble came first."
+code = ["csi/win_*", "csi/specialist.py", "csi/turbo.py", "csi/progress*"]
+rows = { file = "rogsi-breach-before-gamble", ask = [63, 82], earlier = "any" }
+[answer]
+82 = { not_play = "Gamble" }
+
+[[variation]]
+id = "smaller-hand"
+why = "with one card fewer in hand the discard hits Underworld Breach more often"
+change = { RogSi = { hand_remove = ["Demonic Consultation"] } }
+
+[[variation]]
+id = "no-diamond"
+why = "without the Diamond the order is the same, whatever line follows"
+change = { RogSi = { battlefield_remove = ["Lion's Eye Diamond"] } }

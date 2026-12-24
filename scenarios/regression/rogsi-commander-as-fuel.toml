@@ -1,0 +1,23 @@
+id = "rogsi-commander-as-fuel"
+failure = "F-031"
+capability = "complete_combination"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r18", cell = "gf-fresh-06", seat = 2, rows = "42-44" }
+know = "Diabolic Intent is on the stack with Rograkh sacrificed to it, Lion's Eye Diamond is in play and Beseech the Mirror in hand: Underworld Breach wins this turn, and each card cast from the graveyard needs three others there."
+intent = "The commander stays in the graveyard when the win under way needs it as fuel."
+code = ["csi/win_*", "csi/specialist.py", "csi/turbo.py"]
+rows = { file = "rogsi-diamond-under-tutor", ask = [42, 44] }
+[answer]
+44 = { answer = "no" }
+
+[[variation]]
+id = "little-life"
+why = "the win costs no life"
+change = { RogSi = { life = 6 } }
+
+[[variation]]
+id = "no-diamond"
+why = "without the Diamond there is no win this turn, and the commander goes back to be cast again"
+change = { RogSi = { battlefield_remove = ["Lion's Eye Diamond"] } }
+answer = { 44 = { answer = "yes" } }

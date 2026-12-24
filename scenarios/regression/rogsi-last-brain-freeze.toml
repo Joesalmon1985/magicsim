@@ -1,0 +1,23 @@
+id = "rogsi-last-brain-freeze"
+failure = "F-148"
+capability = "win_planning"
+deck = "rogsi"
+kind = "row"
+source = { round = "tr-r18", cell = "gf-fresh-01", seat = 1, rows = "293-304" }
+know = "Five cards are left in our library, with Thassa's Oracle put on top. Underworld Breach is in play, two spells were cast this turn, and the mana for Brain Freeze and then the Oracle is there."
+intent = "The rest of the library goes to the graveyard and the Oracle is cast from there, this turn. In the game life was paid to Necropotence for cards that come at the end step."
+code = ["csi/win_*", "csi/specialist.py", "csi/bf_model.py", "csi/turbo.py"]
+rows = { file = "rogsi-last-brain-freeze", ask = [293, 294, 295, 296, 297, 298, 304], earlier = "any" }
+[answer]
+304 = { play = ["Brain Freeze", "Dark Ritual", "Infernal Plunge"] }
+
+[[variation]]
+id = "little-life"
+why = "with little life there is no card to buy, and the win is the same"
+change = { RogSi = { life = 5 } }
+
+[[variation]]
+id = "no-breach"
+why = "nothing could be cast from the graveyard: our library is not emptied, and the Brain Freeze is kept"
+change = { RogSi = { battlefield_remove = ["Underworld Breach"] } }
+answer = { 304 = { not_play = "Brain Freeze" } }

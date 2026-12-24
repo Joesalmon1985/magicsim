@@ -3,7 +3,7 @@ failure = "F-031"
 capability = "win_planning"
 deck = "bluefarm"
 kind = "position"
-source = { round = "tr-r17", cell = "gf-fresh-06", seat = 1, rows = "14-18" }
+source = { round = "tr-r17", cell = "gf-fresh-06", seat = 1, rows = "14-18" }      # seen again: tr-r18 gf-seen-06 seat 1 rows 14-18
 know = "Lion's Eye Diamond, Demonic Tutor and Brain Freeze in hand and two lands. Cracked in response to the tutor the Diamond pays for Underworld Breach, and the hand it throws away is what Breach needs."
 intent = "The win is found and played this turn. It was counted by hand; the first engine run that wins is its proof."
 code = ["csi/win_*", "csi/bluefarm*"]
