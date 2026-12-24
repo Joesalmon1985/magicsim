@@ -1,0 +1,223 @@
+"""The turn an opponent wins, and nothing we hold stops it: every instant tutor, dig and draw we can use now, by the chance that it brings
+an answer in time that we can then pay.
+
+``reply.py`` has the search of our own choice for one winning spell. This has the rest: a pile an opponent splits (Intuition, Gifts
+Ungiven), a card put on top with a draw behind it (Vampiric Tutor), plain draws (Thrasios, Brainstorm, The One Ring), and all of them
+against a line that stands complete in play, where no one spell is the win. What they cost our own plan does not count here: that plan has
+no next turn. The digs that exile our library (Demonic Consultation, Tainted Pact) stay with the Oracle: specialist.py forbids them here.
+"""
+
+from __future__ import annotations
+
+import re
+from math import comb
+from typing import Any
+
+from ...competitive.roles import role_of
+from ...generalist.core import Context, Recommendation, choice_key
+from ..card_use import PACT
+from ..cardfacts import COUNTER_BODIES, REDIRECTS, hushes, stops_spells
+from ..model import card_cost, parse, pay
+from ..specialist import _name, _ours_item
+from . import clock, tonight
+from .aim import card_effect, may_hit
+from .answers import applies
+from .hold import upkeep_payable
+from .lines import activated, clean
+from .resolve import ANY, NUMBERS, Search, arrive, read_spell
+from .threats import _untapped_mana
+
+RESCUE = "find an answer in time"
+MEM = "csi_rescue"               # (turn, our card, the names it is for)
+ONCE = "csi_rescue_for"          # (turn, player, spell) of the last search
+TOP = "csi_rescue_top"           # (turn, the card we put on top)
+PILE = re.compile(r"search your library for (?:up to )?(three|four) cards\b.*opponent chooses")
+DRAW = re.compile(r"(?:^|[,.] |then |may |otherwise, )draw (\w+) cards?\b(?! if)")
+TAX = re.compile(r"unless that player pays \{(\d+)\}")
+FEEDS = re.compile(r"^whenever an opponent casts a (?:noncreature )?spell, (?:you may )?draw a card")
+LIFE = 3                         # what a card from Ad Nauseam costs in these decks, rounded up
+RISK = 0.2                       # below this chance a card of our hand is kept: one in three of these wins is not one (resolve.DOUBT)
+
+
+class Rescuing:
+    def _danger(self, ctx: Any) -> tuple[Any, dict | None, clock.Seat, Any, bool] | None:
+        """(the player who wins on this turn of theirs, the spell on the stack it takes, their seat, the reading, whether they still
+        have to cast something)."""
+        v, cat = ctx.view, ctx.catalogue
+        opp = next((o for o in v.opponents if o.name == v.active_player and getattr(o, "alive", True)), None)
+        if opp is None:
+            return None
+        seat, read = self.tonight(ctx, opp)
+        case = next((c for c in self.cases(ctx) if not c.ours and c.now and (c.finish or c.turns < 0)), None)
+        if case is not None:
+            if not case.item.get("ability_text"):
+                seat = arrive(seat, str(case.item.get("name")), cat)
+            return opp, case.item, seat, read, True
+        wins = read(seat)
+        if wins.turns >= 0 or wins.missing:
+            return None
+        raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
+        again = any(ln.id == wins.line and ln.from_graveyard for ln in clock.lines(cat))
+        return opp, None, seat, read, again or not tonight.quiet_outlet(seat, cat, tonight.tonight_of(opp, seat, raw))
+
+    def _saves(self, ctx: Any, name: str, danger: tuple, state: Any, less: str = "") -> bool:
+        """This card in our hand stops them, paid from what is left (``state``; None: the engine offers it, so it can be paid)."""
+        opp, item, seat, read, casts = danger
+        cat, card = ctx.catalogue, ctx.catalogue.get(name) or {}
+        text = " | ".join(clean(tuple(str(r) for r in card.get("rules") or ())))
+        if "Instant" not in (card.get("types") or []) and not re.search(r"(?:^|\| )(?:flash\b|channel\b)", text) \
+                or not (state is None or self._sprung(ctx, name) or self._payable(ctx, state, name, less)):
+            return False
+        if stops_spells(name) and name not in REDIRECTS and name not in COUNTER_BODIES and (name != PACT or upkeep_payable(self.player, ctx, state)) \
+                and (applies(ctx, name, item) if item is not None else casts):
+            return True
+        if item is None and casts and hushes(card.get("rules")):
+            return True
+        e = card_effect(name, cat, hand=True)
+        return e is not None and not e.damage and any(may_hit(e, p) and read(clock.without(seat, str(p.id), e.to)).turns >= 0 for p in opp.battlefield)
+
+    def _sprung(self, ctx: Any, name: str) -> bool:
+        """A trap whose condition we have seen met: it costs nothing this turn (Mindbreak Trap: three spells of one opponent)."""
+        return role_of(name, ctx.catalogue).get("free") == "trap" and self.ledger.cast_now(ctx.view) >= 3
+
+    def _draws(self, ctx: Any, state: Any, less: str = "") -> list[tuple[dict, int, Any]]:
+        """(choice, cards, what is left to pay with) of each draw we can use at once."""
+        v, cat, out = ctx.view, ctx.catalogue, []
+        for c in ctx.choices:
+            name = _name(c)
+            if name == less or c.get("action") not in ("cast", "activate"):
+                continue
+            if c["action"] == "cast":
+                rules = clean(tuple(str(r) for r in (cat.get(name) or {}).get("rules") or ()))
+                if "Instant" not in ((cat.get(name) or {}).get("types") or []):
+                    continue
+                n = max([NUMBERS.get(m.group(1), 0) for r in rules if not r.startswith("when") for m in [DRAW.search(r)] if m] or [0])
+                if any("you may repeat this process any number of times" in r for r in rules):
+                    n = int(v.me.life or 0) // LIFE                       # none, where the first card may kill us
+                uses = [(n, card_cost(name, cat))]
+            else:
+                p = next((p for p in v.me.battlefield if p.name == name), None)
+                uses = [(NUMBERS.get(m.group(1), 0), parse("".join(re.findall(r"\{[0-9wubrgc]\}", cost)).upper()))
+                        for cost, effect in activated(clean(tuple(str(r) for r in (p.rules or (p.card or {}).get("rules") or ()) if p is not None))) if p is not None
+                        for m in [DRAW.search(effect)] if m and "activate only" not in effect]
+            for n, cost in uses:
+                left = pay(state, cost) if n and state is not None else None
+                if left is not None:
+                    out.append((c, n, left))
+        return out
+
+    def _fed(self, ctx: Any, danger: tuple) -> bool:
+        """A card comes to us without mana of ours: a draw of ours waits on the stack, or their next spell gives one and they cannot pay."""
+        opp, _item, _seat, _read, casts = danger
+        raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
+        mana = _untapped_mana(opp) + sum(int(n or 0) for n in (raw.get("mana_pool") or {}).values())
+
+        def free(text: str) -> bool:
+            m = TAX.search(text)
+            return m is None or int(m.group(1)) > mana
+        waits = [clean((str(it.get("ability_text") or ""),))[0] for it in ctx.view.stack or [] if _ours_item(ctx, it) and it.get("ability_text")]
+        feeds = [r for p in ctx.view.me.battlefield for r in clean(tuple(str(r) for r in p.rules or (p.card or {}).get("rules") or ()))] if casts else []
+        return any(re.search(r"\bdraw a card", t) and free(t) for t in waits) or any(FEEDS.search(r) and free(r) for r in feeds)
+
+    def _chance(self, k: int, n: int, size: int) -> float:
+        return 1.0 - comb(max(0, size - k), n) / comb(size, n) if 0 < n <= size else 0.0
+
+    def rescue(self, ctx: Context, recs: list[Recommendation], out: list[Recommendation]) -> list[Recommendation]:
+        """``out``: what this part has said so far. An answer it already gives goes first, and so does a line of ours that has its next step
+        (``recs``). One tutor or dig for each threat; a draw may follow a draw."""
+        if self.player.goldfish or ctx.view.my_turn:
+            return []
+        if ctx.kind == "target":
+            return self._rescue_picks(ctx)
+        v, cat, mem, stack = ctx.view, ctx.catalogue, ctx.memory.__dict__, list(ctx.view.stack or [])
+        if ctx.kind != "priority" or stack and _ours_item(ctx, stack[-1]) and not stack[-1].get("ability_text") \
+                or any(r.score > 0 and int((r.features or {}).get("csi_level") or 9) <= 2 for r in out) or self._runs(recs):
+            return []
+        offered = [c for c in ctx.choices if c.get("action") in ("cast", "activate") and self._brings(ctx, c)]
+        removal = [c for c in ctx.choices if c.get("action") == "cast" and (e := card_effect(_name(c), cat, hand=True)) is not None and not e.damage]
+        danger = self._danger(ctx) if offered or removal else None
+        state = self.player._plan_state(ctx) if danger is not None else None
+        if state is None:
+            return []
+        now = {_name(c) for c in ctx.choices if c.get("action") == "cast"}
+        # removal that does not stop them is not spent on somebody else while they win
+        idle = [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} does not stop {danger[0].name}, who wins this turn", purpose=RESCUE, csi_level=4,
+                         any_payment=True) for c in removal if not self._saves(ctx, _name(c), danger, None)]
+        if not offered or any(self._saves(ctx, h.name, danger, None if h.name in now else state) for h in v.hand):
+            return idle
+        raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("is_you")), {})
+        deck = set(self.player.deck_cards) - {str(g.get("name") if isinstance(g, dict) else g) for g in raw.get("exile") or []} - {h.name for h in v.hand} \
+            - {p.name for p in v.me.battlefield} - {str(g.get("name")) for g in v.me.graveyard or [] if isinstance(g, dict)} - {str(it.get("name")) for it in stack}
+        size = max(1, int(v.me.library_size or 0))
+
+        def saving(left: Any, less: str) -> list[str]:
+            return sorted((n for n in deck if self._saves(ctx, n, danger, left, less)), key=lambda n: (n == PACT, int((cat.get(n) or {}).get("mana_value") or 0), n))
+        top = mem.get(TOP) or (None, "")
+        threat = (v.turn, danger[0].name, str(danger[1].get("name")) if danger[1] else "")
+        spent = mem.get(ONCE) == threat
+        ways: list[tuple[float, float, str, dict, tuple[str, ...], str]] = []
+        for c in offered:
+            name = _name(c)
+            if c["action"] == "cast" and not spent:
+                left = pay(state, card_cost(name, cat))
+                if left is None:
+                    continue
+                cost = float((cat.get(name) or {}).get("mana_value") or 0)
+                rules = tuple(str(r) for r in (cat.get(name) or {}).get("rules") or ())
+                text = " | ".join(clean(rules))
+                good = saving(left, name)
+                if PILE.search(text):
+                    if len(good) >= 3:
+                        ways.append((1.0, -cost, name, c, tuple(good[:4]), "whichever card we are left with"))
+                elif (s := self._to_hand(name, cat)) is not None:
+                    if got := [n for n in good if s.finds(cat.get(n))]:
+                        ways.append((1.0, -cost, name, c, tuple(got), got[0]))
+                elif (s := self._to_top(text, rules)) is not None and top[0] != v.turn:
+                    got = [n for n in good if s.finds(cat.get(n))] if self._fed(ctx, danger) else []
+                    for _c, _n, rest in [] if got else self._draws(ctx, left, name):
+                        got = got or [n for n in saving(rest, name) if s.finds(cat.get(n))]
+                    if got:
+                        ways.append((1.0, -cost, name, c, tuple(got), f"{got[0]}, drawn at once"))
+        for c, n, left in self._draws(ctx, state):
+            good = saving(left, _name(c))
+            known = top[0] == v.turn and top[1] in good
+            p = 1.0 if known else self._chance(len(good), min(n, size - 1), size)
+            if p >= (RISK if c["action"] == "cast" else 0.001):
+                ways.append((p, 0.0, _name(c), c, (), f"{top[1]} on top" if known else f"one of {len(good)} answers in {size} cards"))
+        if not ways:
+            return idle
+        p, _cost, name, c, names, what = max(ways, key=lambda w: w[:3])
+        mem[MEM] = (v.turn, name, names)
+        if names:
+            mem[ONCE] = threat
+        return [self.rec({"choice": choice_key(c)}, 460.0, f"{name} for {what} ({p:.0%}): {danger[0].name} wins this turn"
+                         + (f" with {danger[1].get('name')}" if danger[1] else "") + " and nothing we hold stops it", purpose=RESCUE, csi_level=2, target=what)] + idle
+
+    def _brings(self, ctx: Any, c: dict) -> bool:
+        """The choice looks at or moves cards of our library: worth the reading that follows."""
+        if c["action"] == "cast" and "Instant" not in ((ctx.catalogue.get(_name(c)) or {}).get("types") or []):
+            return False
+        return bool(re.search(r"\bdraw |your library", self._rules(ctx, _name(c)).lower()))
+
+    @staticmethod
+    def _to_top(text: str, rules: tuple[str, ...]) -> Search | None:
+        """The search of a card that puts what it finds on top of the library."""
+        if not re.search(r"search your library for .*put (?:it|that card) on top", text):
+            return None
+        s = read_spell(rules, False)
+        return s.found[0][0] if s.found else Search(ANY)
+
+    def _rescue_picks(self, ctx: Context) -> list[Recommendation]:
+        """The prompts of a card cast for this carry it out: a piece for a win on our next turn is no use (level 1)."""
+        turn, card, names = ctx.memory.__dict__.get(MEM) or (None, "", ())
+        top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
+        if turn != ctx.view.turn or not names or top is None or str(top.get("name")) != card:
+            return []
+        by = {_name(c): c for c in ctx.choices if c.get("target_type") == "card"}
+        name = next((n for n in names if n in by), None)
+        if name is None:
+            return []
+        text = " | ".join(clean(tuple(str(r) for r in (ctx.catalogue.get(card) or {}).get("rules") or ())))
+        if self._to_top(text, ()) is not None:
+            ctx.memory.__dict__[TOP] = (turn, name)
+        return [self.rec({"choice": choice_key(by[name])}, 1100.0, f"{card} finds {name}: it stops the win of this turn", purpose=RESCUE, csi_level=1, target=name)]

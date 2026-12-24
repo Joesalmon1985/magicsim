@@ -30,6 +30,7 @@ master controller that balances which aspect is in charge at any point.
 | `moment.py` | removal on the turn an opponent wins, once every piece of its line is there; Silence while a spell is still to come; no attack when it would kill us |
 | `fetch.py` | a search of ours that brings an answer instead of a piece |
 | `reply.py` | a search at instant speed that brings the answer to what is on the stack now |
+| `rescue.py` | the turn an opponent wins with nothing in our hand to stop it: every instant tutor, pile and draw, by the chance of an answer in time |
 | `overload.py` | Cyclonic Rift for its overload cost: all their nonland permanents instead of one |
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `spare.py` | an answer discarded, exiled for a free spell or played as a land |
@@ -183,6 +184,14 @@ the last look and the other sources tapped since then, or gone, cannot have made
 **What is not a win.** A second mana engine beside one that runs already adds nothing (`runs_already`): the answer is for the spell they win
 with. A fetch land finds no spell, and Entomb's card is in the graveyard, not in the hand. A graveyard card is exiled only if the win fails
 without it, so never "against" the spell that guards the win.
+
+**An answer in time.** On the turn an opponent wins, by a spell on the stack or with a line complete in play (an Underworld Breach loop
+counts as one), and with nothing in the hand that stops it, `rescue.py` looks at every instant tutor and draw we can use: a pile counts when
+every card of it would do (Intuition: three), a card on top when a draw follows at once, a draw by the share of answers in our library. The
+answer must be payable from what is then left. A line of ours with a next step goes first, and each threat gets one search. Removal that
+does not stop the winner is not spent on somebody else in that moment. Not covered: Chord of Calling, Lim-Dul's Vault, Kinnan's
+ability, and Demonic Consultation and Tainted Pact, which `specialist.py` keeps for the Oracle. A card of our hand is not spent on a
+chance below 0.2 (one in three of these wins is not one), and Ad Nauseam not where its first card may kill us.
 
 **Overload.** The engine lists Cyclonic Rift once, for {1}{U}, and asks which cast is meant; with a payment the bridge takes the first unless the
 action names the other (`"text": "overload"`). The large cast is used when the active opponent wins this turn and no single permanent stops

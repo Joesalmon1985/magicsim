@@ -122,7 +122,7 @@ def killers(ctx: Any) -> dict[str, float]:
         return out
     ours = [p for p in view.me.battlefield if p.is_creature and not p.tapped and not p.has("can't block")]
     fighting = [(g, str(a.get("id"))) for g in view.combat or [] for a in g.get("attackers") or []]
-    ours_next = not view.my_turn and _last_turn_before_ours(ctx.memory, ctx.req)
+    ours_next = not view.my_turn and (not getattr(ctx.req, "observation", None) or _last_turn_before_ours(ctx.memory, ctx.req))
     for o in view.opponents:
         if o.name != view.active_player and ours_next:
             continue

@@ -135,8 +135,12 @@ class Moment:
         seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
         now = tonight.tonight_of(opp, seat, raw)
 
+        graves = [ln for ln in clock.lines(cat) if ln.from_graveyard]
+
         def read(s: clock.Seat) -> clock.Clock:
-            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now))
+            # an engine that casts from the graveyard mills its own library into it: what ends the game lies there
+            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now)
+                                        or any(tonight._in_play(s, ln) for ln in graves))
         return seat, read
 
     def strike(self, ctx: Context) -> list[Recommendation]:
