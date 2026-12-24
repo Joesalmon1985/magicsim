@@ -114,7 +114,7 @@ class Fetching:
             now = tonight.tonight_of(me, seat, next((b for b in board if b.get("is_you")), {}))
             now = replace(now, pool=now.pool - search.cost * (ctx.kind == "priority"))
             wins = tonight.read_tonight(with_it, ctx.catalogue, now, locked, not tonight.endless(with_it, ctx.catalogue, locked)
-                                        or tonight.outlet(with_it, ctx.catalogue, now)).turns < 0
+                                        or tonight.outlet(with_it, ctx.catalogue, now, locked)).turns < 0
         else:
             wins = best <= 0
         return 99.0 if wins else max(0.0, clock.read_seat(seat, ctx.catalogue, locked).turns - best)

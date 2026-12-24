@@ -14,6 +14,7 @@
   moment.py    removal at the last useful moment: on the turn an opponent wins, once every piece of its line is there
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   fetch.py     a search of ours that brings an answer instead of a piece
+  departs.py   a lock that holds an opponent, and who is released when it or its player leaves
   overload.py  Cyclonic Rift for all of their nonland permanents instead of one
   rescue.py    every instant tutor, dig and draw on the turn an opponent wins, by the chance of an answer in time
   reply.py     a search at instant speed that brings the answer to what is on the stack
@@ -40,6 +41,7 @@ from .abilities import Abilities
 from .aim import Aiming
 from .answers import Answers, answer_options
 from .counters import Countering
+from .departs import Departing
 from .fetch import Fetching
 from .graves import Graves
 from .hold import Holding
@@ -57,7 +59,7 @@ from .spare import Sparing
 PART = "interact"
 
 
-class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Moment, NoInteraction):
+class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Moment, Departing, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

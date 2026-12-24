@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any
 
-from .clock import Clock, Seat, _line, mana, produced, read_seat, uses_again
+from .clock import Clock, Seat, _line, mana, produced, read_seat, stilled, uses_again
 from .lines import lines
 
 PIP = re.compile(r"\{[WUBRG][^}]*\}")
@@ -74,9 +74,10 @@ def quiet_outlet(seat: Seat, catalogue: Any, now: Tonight) -> bool:
     return outlet(replace(seat, pieces=[p if quiet(p) else replace(p, card=replace(p.card, dig=None)) for p in seat.pieces], command=[]), catalogue, now)
 
 
-def outlet(seat: Seat, catalogue: Any, now: Tonight) -> bool:
+def outlet(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozenset()) -> bool:
     """An ability that turns endless mana into the win, on the table or on a commander that can still be cast this turn. Mana without
     colour does not pay for the colours in its cost."""
+    seat = stilled(seat, locked)
     grey = all(_grey(seat, ln) for ln in lines(catalogue) if ln.outcome != "win" and _in_play(seat, ln))
     own = now.coloured + sum(1 for _n, p in produced(seat) if not p.card.grey and _ready(p, seat, now))
     for p in [*seat.pieces, *seat.command]:
@@ -102,14 +103,15 @@ def _grey(seat: Seat, ln: Any) -> bool:
     return any(p.card.grey for p in seat.pieces for s in ln.slots if s.fits(p.name, p.card))
 
 
-def endless(seat: Seat, catalogue: Any, locked: bool = False) -> bool:
+def endless(seat: Seat, catalogue: Any, locked: Any = frozenset()) -> bool:
     return any(ln.outcome != "win" and _in_play(seat, ln) and (r := _line(seat, ln, 1.0, catalogue, locked)) is not None and r[0] < 0
                for ln in lines(catalogue))
 
 
-def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: bool = False, out: bool = True, slow: int = 0) -> Clock:
+def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozenset(), out: bool = True, slow: int = 0) -> Clock:
     """The seat's clock while its own turn runs. ``out``: an endless engine has its outlet. ``slow``: the cards of the hand that
     come after this turn."""
+    seat = stilled(seat, locked)
     m, left, haste = mana(seat), mana_left(seat, now), _haste(seat)
     today, best, total = replace(seat, hand=seat.hand - slow, found=tuple(f for f in seat.found if not f[0].by or f[0].by in now.up or f[0].by.startswith("stack:"))), None, 0.0
     for ln in lines(catalogue):

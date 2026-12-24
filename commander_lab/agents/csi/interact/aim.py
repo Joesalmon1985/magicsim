@@ -155,7 +155,12 @@ class Aiming:
     def _values(self, ctx: Any, to: str) -> dict[str, float]:
         key = (to, self.table_key(ctx))
         if key != self._worth[0]:
-            self._worth = (key, values(ctx, to, self.commanders(), self.shown(ctx)))
+            worth = values(ctx, to, self.commanders(), self.shown(ctx))
+            for o in ctx.view.opponents:                 # a lock that holds the others more than us is better left alone
+                for p in o.battlefield:
+                    if (frees := self.frees(ctx, str(p.id))) is not None:
+                        worth[str(p.id)] = worth.get(str(p.id), 0.0) + frees
+            self._worth = (key, worth)
         return self._worth[1] | {i: max(self._worth[1].get(i, 0.0), v) for i, v in killers(ctx).items()}       # the step decides these
 
     def aim(self, ctx: Context) -> list[Recommendation]:

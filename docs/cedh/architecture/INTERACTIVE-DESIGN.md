@@ -35,6 +35,7 @@ master controller that balances which aspect is in charge at any point.
 | `keep.py` | the mana an answer in hand needs, against what a play of ours brings |
 | `spare.py` | an answer discarded, exiled for a free spell or played as a land |
 | `locks.py` | what a lock on the table costs a spell of ours |
+| `departs.py` | a lock that holds an opponent, and who is released when it or its player leaves |
 | `seen.py` | what an opponent's spells have shown: a searched card still held, a commander cast before |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
 | `answers.py` | which card stops a win, and its target |
@@ -193,6 +194,13 @@ does not stop the winner is not spent on somebody else in that moment. Not cover
 ability, and Demonic Consultation and Tainted Pact, which `specialist.py` keeps for the Oracle. A card of our hand is not spent on a
 chance below 0.2 (one in three of these wins is not one). Ad Nauseam is not one of these draws: it goes on down to the cost of the next card
 and does not look at the damage that can come before our next turn.
+
+**What a departure releases.** Collector Ouphe and Null Rod stop the abilities of artifacts, Cursed Totem those of creatures (`clock.locks_of`). While
+one is in play the clock leaves out the mana, the searches and the untapping that such permanents have to be activated for (`clock.stilled`), and
+a line with a piece that must be activated is two turns further off. The lock leaves with its permanent or with its player. Removal of a lock is worth what our
+own lines gain by it, less what the others gain (`departs.frees`); below zero it is left alone. An attack that would knock a player out
+goes to another one when that one, freed of the lock, would win before us and before the player knocked out would have (`departs.spare_player`).
+A second lock of the same kind holds on, and then nothing is released. We gave up no lock of our own in rounds 14 to 18, so there is no rule for it.
 
 **Overload.** The engine lists Cyclonic Rift once, for {1}{U}, and asks which cast is meant; with a payment the bridge takes the first unless the
 action names the other (`"text": "overload"`). The large cast is used when the active opponent wins this turn and no single permanent stops

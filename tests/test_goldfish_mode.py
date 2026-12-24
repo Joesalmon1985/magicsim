@@ -65,6 +65,8 @@ KEYS = sorted(ROWS)
 # instant answers recorded at Rograkh, a mana creature, a Signet or a Kinnan far from a win on turns 1 and 2: interactive play keeps
 # them now for what is close to a win
 WAITS = {"bluefarm-chain-of-vapor", "bluefarm-snapback", "kinnan-pongify", "rogthras-cyclonic-rift", "sisay-dismember",
+         # Collector Ouphe holds the opponents' artifacts, and every one of them is over three turns from a win
+         "sisay-abrupt-decay",
          # it removes nothing: it protects the creature it targets
          "kinnan-legolas-s-quick-reflexes", "sisay-legolas-s-quick-reflexes",
          # counters recorded at a Mystic Remora on turn 1 and at Kinnan on turn 2: worth less by the clock than the answer (interact/counters.py)

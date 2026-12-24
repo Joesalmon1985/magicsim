@@ -24,7 +24,7 @@ COMMANDERS = {"sisay": ("Sisay, Weatherlight Captain",), "bluefarm": ("Kraum, Lu
 
 def pilot(deck="bluefarm", goldfish=False):
     cmd = COMMANDERS[deck]
-    text = (ROOT / f"decks/benchmark/cedh-{'six' if deck == 'hashaton' else 'pod'}-v1/{deck}.txt").read_text(encoding="utf-8")
+    text = (ROOT / f"decks/benchmark/cedh-{'six' if deck in ('hashaton', 'rogsi') else 'pod'}-v1/{deck}.txt").read_text(encoding="utf-8")
     cards = [x.strip() for x in text.splitlines() if x[:1].isdigit() and x.strip().partition(" ")[2] not in cmd]
     config = ("csi-001" if deck == "bluefarm" else "csi-001-basic") + ("-goldfish" if goldfish else "")
     p = CsiPlayer(config=AgentConfig.load(ROOT / f"configs/agents/{config}.toml"), catalogue=_catalogue())

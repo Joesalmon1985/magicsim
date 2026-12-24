@@ -55,7 +55,7 @@ class Abilities:
         return any(c.get("action") == "cast" and _name(c) in ABILITY_COUNTERS and "can't be activated this turn"
                    in " ".join(clean(((ctx.catalogue.get(_name(c)) or {}).get("rules") or ()))) for c in ctx.choices)
 
-    def ability_worth(self, ctx: Any, it: dict, locked: bool) -> tuple[float, float, float, str, tuple[str, ...]] | None:
+    def ability_worth(self, ctx: Any, it: dict, locked: Any) -> tuple[float, float, float, str, tuple[str, ...]] | None:
         """(pressure it brings, the clock once it resolves, the clock if it does not, the line, what that still needs) of an opposing
         ability on the stack."""
         v, cat = ctx.view, ctx.catalogue
@@ -71,7 +71,7 @@ class Abilities:
         def read(s: clock.Seat) -> clock.Clock:
             if v.active_player != opp.name:
                 return clock.read_seat(s, cat, locked)
-            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now))
+            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now, locked))
         if wins_as_it_resolves(text, opp):
             after = clock.read_seat(replace(seat, graveyard=seat.graveyard | {source}), cat, locked)
             return FINISH, -1.0, max(0.0, after.turns), f"{source} wins the game", ()

@@ -114,7 +114,7 @@ class Countering:
         out = [replace(c, gain=round(c.gain * share, 3)) if (share := storm_share(ctx, c.item)) < 1.0 else c for c in out]
         return sorted(out, key=lambda c: (-c.gain, c.frees, str(c.item.get("name"))))
 
-    def _opposing(self, ctx: Any, it: dict, locked: bool, seen: Any = None) -> Case | None:
+    def _opposing(self, ctx: Any, it: dict, locked: Any, seen: Any = None) -> Case | None:
         """What the spell brings its caster: this turn, while that is the caster's own. ``seen``: the caster as it would be, with less."""
         v = ctx.view
         opp = next((o for o in v.opponents if o.name == (it.get("controller") or it.get("owner"))), None)
@@ -125,7 +125,7 @@ class Countering:
         w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp))
         return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, finish=w.finish, now=raw is not None)
 
-    def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: bool) -> Case | None:
+    def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: Any) -> Case | None:
         """``stack[i]`` is an opposing answer to an answer: what it guards is an opposing spell, and worth what that spell is."""
         if not stops_spells(str(stack[i].get("name"))):
             return None

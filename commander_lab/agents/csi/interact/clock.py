@@ -20,12 +20,14 @@ from typing import Any
 from ...competitive.plans import deck_of
 from ..cardfacts import identity
 from ..decks import new_deck_of
-from .lines import Card, Line, fillers, hand_mana, lines, read
+from .lines import Card, Line, activated, clean, fillers, hand_mana, lines, read
 
+NONE: frozenset[str] = frozenset()
 GONE, HAND, TAKEN = "gone", "hand", "taken"      # where a permanent goes; taken: we have it
 HAND_MISS = 0.85            # the chance one unknown card neither is a given piece nor finds it
 WAIT = 3.0                  # turns to find a piece with an empty hand
 FIND_COST = 2               # mana of the tutor or the draw that finds a piece in the hand
+LOCKED = 2.0                # turns to be rid of a lock that stops a piece of the line
 OUTLET = 0.3                # an endless engine still needs something to win with
 OTHER_DECK = 1.5            # a line these commanders are not known for, while a piece of it is still to be found
 RECAST = 2                  # what a commander costs more the next time
@@ -178,6 +180,31 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
     return replace(seat, pieces=rest, graveyard=yard, hand=seat.hand + (to == HAND), known=known, debt=debt)
 
 
+STATIC = frozenset({"multiplies mana", "triples mana", "creatures make mana", "abilities at once", "escape", "untaps on entering"})
+
+
+def stilled(seat: Seat, locks: Any) -> Seat:
+    """The seat while the activated abilities of ``locks`` ("artifact", "creature") cannot be used: such a permanent makes no mana,
+    searches, looks and untaps nothing. What it does without being activated stays."""
+    def still(p: Piece) -> Piece:
+        if not ("artifact" in locks and p.artifact or "creature" in locks and p.creature):
+            return p
+        return replace(p, card=replace(p.card, output="", fetch=None, dig=None, again=None))
+    if not locks:
+        return seat
+    ways = {p.id for p in seat.pieces if still(p) is not p}
+    return replace(seat, pieces=[still(p) for p in seat.pieces], command=[still(p) for p in seat.command],
+                   found=tuple(f for f in seat.found if not f[0].by or f[0].by not in ways))
+
+
+def _stops(locks: Any, s: Any, name: str, catalogue: Any) -> bool:
+    """A lock stops this piece of a line: an artifact, or a creature whose part in the line is an ability it activates."""
+    c = (catalogue.get(name) if catalogue is not None else None) or {}
+    types = c.get("types") or []
+    return "artifact" in locks and "Artifact" in types or "creature" in locks and "Creature" in types and not s.jobs & STATIC \
+        and bool(activated(clean(tuple(str(r) for r in c.get("rules") or ()))))
+
+
 def mana(seat: Seat) -> float:
     """Mana on their next turn: every source once, one that does not come back for half, and the land drop."""
     each = produced(seat)
@@ -215,7 +242,7 @@ def produced(seat: Seat) -> list[tuple[float, Piece]]:
     return each
 
 
-def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple[float, tuple[str, ...], str] | None:
+def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[float, tuple[str, ...], str] | None:
     """(turns, missing pieces, how) of one line, or None when these colours cannot play it."""
     if ln.only and (seat.deck != ln.deck or seat.life < ln.life) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
         return None
@@ -234,8 +261,9 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
             left.append(s)
     if not ln.colours <= seat.colours and any(not fillers(catalogue, s, seat.colours) for s in left):
         return None
+    stopped = bool(locked) and any(_stops(locked, s, s.name, catalogue) for s in ln.slots)
     if all(s.yard for s in left):                       # (those lie where they have to: the spell has resolved)
-        return (-1.0 if not locked or not any(p.artifact for p in seat.pieces if p.id in used) else 1.0), (), "in play"
+        return (LOCKED - 1.0 if stopped else -1.0), (), "in play"
     fetchers = [p for p in seat.pieces + seat.command if p.card.fetch]
     diggers = [p for p in seat.pieces + seat.command if p.card.dig]
     less = sum(p.card.cheaper for p in seat.pieces)
@@ -311,13 +339,14 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: bool) -> tuple
         how.append(f"{unknown} to find")
     if ln.outcome != "win" and not fetchers and not diggers:
         wait += OUTLET
-    if locked and any("Artifact" in ((catalogue.get(s.name) or {}).get("types") or []) for s in ln.slots):
-        wait += 2.0
+    if stopped:
+        wait += LOCKED
     return wait + max(0.0, cost / max(1.0, m) - 1.0), tuple(Fetched(s.name) if s.name in uncast else s.name for s in left if not s.free and not s.yard), ", ".join(how)
 
 
-def read_seat(seat: Seat, catalogue: Any, locked: bool = False) -> Clock:
-    """The seat's clock: its closest line and the pressure of them all."""
+def read_seat(seat: Seat, catalogue: Any, locked: Any = NONE) -> Clock:
+    """The seat's clock: its closest line and the pressure of them all. ``locked``: the locks in play (``_locked``)."""
+    seat = stilled(seat, locked)
     m = mana(seat)
     best, total, rank = None, 0.0, 0.0
     for ln in lines(catalogue):
@@ -333,9 +362,15 @@ def read_seat(seat: Seat, catalogue: Any, locked: bool = False) -> Clock:
     return Clock(seat.name, best[0], best[3], best[1], f"{best[2]}; {m:g} mana", total, rank)
 
 
-def _locked(view: Any) -> bool:
-    return any("artifact lock" in read(tuple(str(r) for r in p.rules or ())).jobs
-               for pl in [view.me, *view.opponents] for p in pl.battlefield)
+def locks_of(player: Any, but: str = "") -> frozenset[str]:
+    """The kinds of permanent whose abilities this player's permanents stop. ``but``: without this permanent."""
+    return frozenset(k for p in player.battlefield if str(p.id) != but for k in ("artifact", "creature")
+                     if f"{k} lock" in read(tuple(str(r) for r in p.rules or ())).jobs)
+
+
+def _locked(view: Any, but: str = "", leaves: str = "") -> frozenset[str]:
+    """The locks in play. ``but``: without this permanent; ``leaves``: without this player."""
+    return frozenset().union(*(locks_of(pl, but) for pl in [view.me, *view.opponents] if pl.name != leaves))
 
 
 def clocks(view: Any, catalogue: Any, commanders: dict[str, tuple[str, ...]] | None = None, shown: dict[str, Any] | None = None) -> list[Clock]:

@@ -189,7 +189,7 @@ class Worth:
     finish: bool = False                 # it is what its caster means to win with this turn, whatever the clock says of the rest
 
 
-def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: bool = False, shown: Any = None,
+def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: Any = frozenset(), shown: Any = None,
           raw: dict[str, Any] | None = None, taken: frozenset[str] = frozenset()) -> Worth:
     """``player``: the caster as the view shows it; ``known``: the hand, where it is ours. ``raw``: the caster's row on the board while
     its own turn runs: a spell it wins with now is worth the turn it takes to try again, near as the next turn's win may be."""
@@ -211,7 +211,7 @@ def pays_out(name: str, catalogue: Any) -> bool:
     return "{X}" in str(card.get("mana_cost") or "") and "enter as a copy" not in " | ".join(clean(tuple(str(r) for r in card.get("rules") or ())))
 
 
-def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: bool, raw: dict[str, Any] | None) -> Worth:
+def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: Any, raw: dict[str, Any] | None) -> Worth:
     without, there = stopped(seat, name), arrive(seat, name, catalogue)
     now = tonight.tonight_of(player, seat, raw)
     slow = there.hand - seat.hand if draws_later(name, catalogue) else 0
@@ -224,8 +224,8 @@ def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: boo
     # an engine that ran before this spell wins through its outlet: the spell, when it takes the mana or finds a card, or an ability in play
     ran = raw is not None and tonight.endless(without, catalogue, locked)
     fires = pays_out(name, catalogue) or len(there.found) > len(seat.found) or there.hand - slow > seat.hand
-    no = read_as(without, not ran or tonight.outlet(without, catalogue, now))
-    yes = read_as(there, not ran or fires or tonight.outlet(there, catalogue, now))
+    no = read_as(without, not ran or tonight.outlet(without, catalogue, now, locked))
+    yes = read_as(there, not ran or fires or tonight.outlet(there, catalogue, now, locked))
     if any(w.brings_mana() for w, _free in there.found[len(seat.found):]):         # a mana source instead of a piece, when that is nearer
         source = clock.Piece("stack:source", "a mana source", Card(frozenset(), output=str(SOURCE)), 0, 1, False, False, False, False)
         yes = min(yes, read_as(replace(there, found=seat.found, pieces=there.pieces + [source]), True), key=lambda c: (c.turns, -c.pressure))

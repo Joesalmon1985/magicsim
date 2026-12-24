@@ -70,7 +70,7 @@ class Moment:
 
         def read(s: clock.Seat) -> clock.Clock:
             # an engine that casts from the graveyard mills its own library into it: what ends the game lies there
-            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now)
+            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now, locked)
                                         or any(tonight._in_play(s, ln) for ln in graves))
         wins = read(seat)
         if wins.turns >= 0:
@@ -142,7 +142,7 @@ class Moment:
 
         def read(s: clock.Seat) -> clock.Clock:
             # an engine that casts from the graveyard mills its own library into it: what ends the game lies there
-            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now)
+            return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now, locked)
                                         or any(tonight._in_play(s, ln) for ln in graves))
         return seat, read
 

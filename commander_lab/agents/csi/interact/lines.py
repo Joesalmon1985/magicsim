@@ -179,6 +179,8 @@ def read(rules: tuple[str, ...]) -> Card:
         jobs.add("escape")
     if re.search(r"activated abilities of artifacts can't be activated", text):
         jobs.add("artifact lock")
+    if re.search(r"activated abilities of creatures can't be activated", text):
+        jobs.add("creature lock")
     less = re.search(r"activated abilities of creatures you control cost \{(\d)\} less", text)
     out, burst = _output(rules)
     if (out in ("creatures", "colours", "power") or out.isdigit() and int(out) >= 3) and "sacrifice" not in " ".join(c for c, _ in activated(rules)):

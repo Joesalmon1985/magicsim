@@ -700,7 +700,8 @@ class Answers:
         if not any(w in rules for w in ("destroy target", "exile target", "return target", "destroy up to")):
             return []
         mine = {str(p.id) for p in ctx.view.me.battlefield}
-        locks = [c for c in ctx.choices if _name(c) in ARTIFACT_LOCKS and str(choice_key(c)) not in mine]
+        locks = [c for c in ctx.choices if _name(c) in ARTIFACT_LOCKS and str(choice_key(c)) not in mine
+                 and ((frees := self.frees(ctx, str(choice_key(c)))) is None or frees > 0)]
         if not locks:
             return []
         c = locks[0]
