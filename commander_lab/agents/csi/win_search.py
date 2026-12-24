@@ -309,10 +309,11 @@ class Pos:
     def _read(self, skip: Any) -> list:
         """The sources of our permanents but those of ``skip``."""
         v = SimpleNamespace(me=SimpleNamespace(battlefield=self.bf, name=self.name), opponents=self.opps)
-        got = R.read(SimpleNamespace(view=v, catalogue=self.cat, cedh=None), exclude=[self.rock] if self.rock else (), skip=skip, memo=self._seen)
+        got = R.read(SimpleNamespace(view=v, catalogue=self.cat, cedh=None), exclude=[self.rock] if self.rock else (), skip=skip, memo=self._seen,
+                     multiplied=False)
         m = self.multiplier
         if m > 1:
-            got = [s if s.cost.total else replace(s, units=s.units[:len(s.units) - s.plus] * m + s.units[len(s.units) - s.plus:]) for s in got]
+            got = [R.times(s, m) for s in got]
         return got
 
     def key(self) -> tuple:

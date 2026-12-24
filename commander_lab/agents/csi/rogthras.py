@@ -337,20 +337,27 @@ _COUNT = re.compile(r"creatures you control: (\d+)")
 
 
 def correct_view(ctx: Context) -> None:
-    """Three things the seat's view shows wrongly, put right before anything here counts mana:
+    """Four things the seat's view shows wrongly, put right before anything here counts mana:
 
     * a phased-out permanent is still listed (tr-r11b fresh-09: Rograkh, phased out by Talon Gates; a loop that nets nothing was
       planned at one mana an iteration). Gaea's Cradle's own line says how many creatures we control;
     * "haste" in a reminder text is not haste (fresh-03: Badgermole Cub's earthbend; the engine refused the sick Cub's tap);
     * an earthbent land is a creature "that's still a land" (tr-tryrog-30 fresh-08): untaps, returns and land counts see it.
-      Not Dryad Arbor: worth one mana, and as one more land to untap or return it cost tr-r11e fresh-12 row 84 its line of this turn."""
+      Not Dryad Arbor: worth one mana, and as one more land to untap or return it cost tr-r11e fresh-12 row 84 its line of this turn;
+    * the land an Aura is on is not named: we remember where we put it (Wild Growth on Taiga, and Thrasios's {4} was called unpayable
+      with four mana in play: tr-r17 ia-seen-03 row 143)."""
     me = ctx.view.me
     for p in me.battlefield:
         printed = (getattr(p, "card", None) or {}).get("types") or []
         if p.is_creature and "Land" in printed and "Creature" not in printed:
             p.is_land = True
-    from .resources import own_haste
+    from .resources import grow, own_haste
     own_haste(ctx.view)
+    grown = (getattr(getattr(ctx, "memory", None), "__dict__", {}).get(MEM) or {}).get("grown") or {}
+    for a in [q for q in me.battlefield if q.name in grown]:
+        for p in me.battlefield:
+            if p.is_land and str(p.id) == grown[a.name]:
+                grow(p, a)
     said = [int(m.group(1)) for p in me.battlefield for r in p.rules or [] for m in [_COUNT.fullmatch(str(r).strip().lower())] if m]
     ours = [p for p in me.battlefield if p.is_creature]
     gone = len(ours) - said[0] if said else 0
@@ -1089,6 +1096,36 @@ def untap_step(b: Board, line: str = "") -> Step | None:
     return None
 
 
+def oboro_step(b: Board, line: str = "") -> Step | None:
+    """Oboro Breezecaller as mana for Thrasios's draws: '{2}, Return a land: Untap target land' on the land that makes most, when that is
+    more than the ability costs and the draw is payable after it. The land returned makes one mana less next turn, for a card now:
+    a tapped one, no piece of a line, not our only blue land while the line needs it; what stays pays for a draw next turn too."""
+    o, c = b.perm(OBORO), b.choice(OBORO, "activate")
+    lands = [p for p in b.perms.values() if p.is_land]
+    if o is None or c is None or len(lands) < 2:
+        return None
+    made = {str(p.id): _land_yield(b, p) for p in lands}
+    land = max(lands, key=lambda p: (made[str(p.id)], str(p.id)))
+    cost = "{1}" if reduced(b) else "{2}"
+    if made[str(land.id)] <= int(cost[1]):
+        return None
+    pieces = {x for ln in table()[0].values() for pc in ln.pieces if pc not in ("blue land", "basic land") for x in ln.slot_cards(pc)}
+    blue = _blue_land(b) if line == "witness_snap_cradle" else None
+    rest = sum(max((len(t.units) for t in opts), default=0) for sid, opts in b.taps.items() if sid not in made)
+    back = [p for p in lands if p is not land and p is not blue and p.name not in pieces and not (p.is_creature and p.power)
+            and sum(made.values()) - made[str(p.id)] + rest >= int(draw_ability(b)[1])]
+    for p in sorted(back, key=lambda p: (not p.tapped, made[str(p.id)], p.name))[:2]:
+        forced = [str(q.id) for q in (p, land) if str(q.id) in b.taps]
+        paid = pay_forced(b, cost, forced, creature_ability=True, by=OBORO)
+        if paid is None:
+            continue
+        after = replace(b, pool=paid.pool + Counter({"G": made[str(land.id)]}), taps={s: t for s, t in b.taps.items() if s not in paid.used})
+        if pay(after, draw_ability(b), creature_ability=True, by=THRASIOS) is not None:
+            return Step("oboro", c, paid, f"Oboro: return {p.name}, untap {land.name} (+{made[str(land.id)] - int(cost[1])} mana)",
+                        targets=[str(land.id), str(p.id)], ability="untap target land", x=made[str(land.id)] - int(cost[1]))
+    return None
+
+
 # ---- the turn simulation ------------------------------------------------------------------------------------------------
 
 @dataclass
@@ -1114,6 +1151,8 @@ class Plan:
             return f"{head}: {self.line or 'attack'} + {self.then or self.finisher}; {self.reason}"
         if self.kind == "dig" and self.then:
             head = f"digs the deck first, then wins this turn ({self.then} verified)"
+        elif self.kind == "dig" and self.finisher == "army":
+            head = "prepares an attack for next turn"
         elif self.kind == "dig" and self.finisher == "assemble":
             head = "digs (not a verified win): assembles a finisher"
         elif self.kind == "setup" and "mana source" in self.reason:
@@ -1212,7 +1251,52 @@ def finisher_in_library(b: Board) -> list[str]:
         out += red_sources(b, lib)          # Samut waits for her {R}
     if GSZ in lib and GIRL in lib and samut_ready(b) and ok(GSZ, GIRL):
         out.append(GSZ)
+    if WITNESS in lib and WITNESS not in out and returned_finisher(b):
+        out.append(WITNESS)                 # she returns the finisher that is in the graveyard
     return out
+
+
+def returned_finisher(b: Board) -> str:
+    """The card in our graveyard that Eternal Witness returns to finish: Finale, or the half of Samut and Squirrel Girl we lack."""
+    if FINALE in b.gy and not finale_ok(b):
+        return FINALE
+    if b.has(GIRL) and SAMUT in b.gy and not samut_ready(b):
+        return SAMUT
+    return GIRL if GIRL in b.gy and samut_ready(b) and not b.has(GIRL) else ""
+
+
+def colours_of(b: Board, card: str) -> set[str]:
+    """The colours of mana ``card`` in hand makes this turn once it is cast: its own abilities, or what it grants a creature that can tap."""
+    from types import SimpleNamespace
+    from ..generalist.view import Perm
+    from . import resources
+    e = (b.catalogue.get(card) if b.catalogue is not None else None) or {}
+    if "Land" in (e.get("types") or []):
+        return set()
+    rules = [str(r) for r in e.get("rules") or []]
+    if any(CREATURE_MANA.search(r.lower()) for r in rules) and any(
+            q.is_creature and not q.tapped and (b.ability_haste or not q.summoning_sick or q.has("haste")) for q in b.perms.values()):
+        return set("WUBRG")
+    if "Creature" in (e.get("types") or []):
+        return set()
+    p = Perm(id="new", name=card, controller="", rules=rules, card=e)
+    ctx = SimpleNamespace(view=SimpleNamespace(me=SimpleNamespace(battlefield=[*b.perms.values(), p], name=""), opponents=b.opps),
+                          catalogue=b.catalogue, cedh=None)
+    out = {c for s in resources.perm_sources(ctx, p, creatures=b.creatures) if not s.cost.total and not s.spend for c in s.colours}
+    return out | ({"R"} if card == "Mox Amber" and b.has(ROGRAKH) else set())
+
+
+def colour_card(b: Board, need: str) -> str:
+    """A card in hand that makes the colours ``need`` this turn, the cheapest."""
+    got = [h for h in b.hand if need and set(need) <= colours_of(b, h) and not noncreature_ok(b, h)]
+    return min(got, key=lambda h: (_mv(b, h), h), default="")
+
+
+def army_ready(b: Board, spare: int = 0) -> bool:
+    """Whether our untapped creatures but ``spare`` Squirrels would kill every opponent if they could all attack."""
+    gone = {str(p.id) for p in [p for p in b.perms.values() if p.is_creature and not p.tapped and is_squirrel(p) and p.name != GIRL][:spare]}
+    left = {n: [p for p in ps if str(p.id) not in gone] for n, ps in b.bf.items()}
+    return lethal_now(replace(b, bf=left, haste_all=True), True)
 
 
 def red_sources(b: Board, names) -> list[str]:
@@ -1364,7 +1448,7 @@ HASTE_ATTACK = "haste_attack"
 class Way:
     """A cast that puts ``want`` where it is wanted: the card itself, or a creature tutor onto the battlefield (``x``)."""
     name: str
-    zone: str                               # "hand", "graveyard", "command"
+    zone: str                               # "hand", "graveyard", "command"; "copy": a permanent of ours becomes it
     cost: str
     want: str
     x: int = 0
@@ -1385,11 +1469,30 @@ def own_way(b: Board, name: str) -> Way | None:
     return None
 
 
+COPIES_GRAVE = re.compile(r"((?:\{[^}]+\})+): \{this\} becomes a copy of target permanent card in your graveyard", re.I)
+
+
+def copiers(b: Board) -> list[tuple[Any, str]]:
+    """(permanent, cost) of ours that can become a copy of a permanent card in our graveyard now (Shifting Woodland, with delirium)."""
+    types = {t for n in b.gy for t in ((b.catalogue.get(n) if b.catalogue is not None else None) or {}).get("types") or []}
+    out = []
+    for p in b.perms.values():
+        for r in p.rules or []:
+            m = COPIES_GRAVE.search(str(r))
+            if m and ("four or more card types" not in str(r) or len(types) >= 4) and \
+                    not any("can't use activated abilities" in str(q).lower() for q in p.rules):
+                out.append((p, m.group(1)))
+    return out
+
+
 def ways(b: Board, want: str) -> list[Way]:
     """Every way to get creature ``want`` onto the battlefield from the cards we know we have, the cheapest first: itself, then
-    the creature tutors that find it, from the hand or the graveyard. Finale of Devastation last: it is a finisher too."""
+    the creature tutors that find it, from the hand or the graveyard, and a permanent that becomes a copy of it in the graveyard
+    (tr-r17 ia-seen-01 row 383: Samut in the graveyard beside Shifting Woodland). Finale of Devastation last: it is a finisher too."""
     own = own_way(b, want)
     out = [own] if own is not None and own.zone != "graveyard" else []
+    if want in b.gy:
+        out += [Way(p.name, "copy", cost, want, ability="becomes a copy") for p, cost in copiers(b)]
     if want in b.library and not (b.locks or {}).get("agent"):
         x = _mv(b, want)
         for t, tt in sorted(table()[1].items()):
@@ -1475,7 +1578,7 @@ def bodies_short(b: Board, power: int, gone: Any = frozenset(), most: int = 512)
 def haste_cards(b: Board) -> list[str]:
     """Creatures of ours, not in play, whose own text gives our creatures haste."""
     out = []
-    for n in sorted(set(b.hand) | set(b.library) | set(b.command)):
+    for n in sorted(set(b.hand) | set(b.library) | set(b.command) | (set(b.gy) if copiers(b) else set())):
         e = (b.catalogue.get(n) if b.catalogue is not None else None) or {}
         if "Creature" in (e.get("types") or []) and any(HASTE_ALL.match(str(r)) for r in e.get("rules") or []):
             out.append(n)
@@ -1494,6 +1597,8 @@ def haste_way(b: Board, line: str) -> Way | None:
 
 
 def way_choice(b: Board, w: Way) -> dict[str, Any] | None:
+    if w.zone == "copy":
+        return b.choice(w.name, "activate")
     if w.zone != "graveyard":
         return b.castable(w.name)
     return next((c for c in b.choices if str(c.get("name")) == w.name and any(
@@ -1507,6 +1612,8 @@ def way_step(b: Board, line: str, w: Way, why: str) -> Step | None:
         return None
     if w.name == w.want:
         return Step("cast", c, p, f"cast {w.name} ({why})")
+    if w.zone == "copy":
+        return Step("copy", c, p, f"{w.name} becomes {w.want} ({why})", names=[w.want], ability=w.ability)
     return Step("harmonize" if w.zone == "graveyard" else "tutor", c, p, f"{w.name} X={w.x} "
                 + (f"from the graveyard ({w.ability}) " if w.zone == "graveyard" else "") + f"for {w.want} ({why})",
                 names=[w.want], x=w.x, ability=w.ability)
@@ -1715,6 +1822,16 @@ def assemble(b: Board, line: str) -> Plan | None:
         want = GIRL
     elif b.has(GIRL) and not samut_ready(b) and SAMUT in b.library:
         want = SAMUT
+    if b.has(GIRL) and not b.haste_all and line and not (b.locks or {}).get("creatures_off"):
+        # Samut wherever she is, paid by the engine; the colour the engine does not make from a card in hand (tr-r16 ia-seen-03 row
+        # 1821: Samut and Lotus Petal in hand, 255 Squirrels, "no finisher left")
+        for w in ways(b, SAMUT):
+            miss = colours_missing(b, line, w.cost)
+            if w.name != FINALE and (not miss or colour_card(b, miss)) and (w.name in (SAMUT,) or w.zone == "copy"):
+                how = f"{w.name} becomes {SAMUT}" if w.zone == "copy" else f"cast {SAMUT}"
+                return Plan("dig", line, "assemble", how + (f" with {colour_card(b, miss)}" if miss else "") + " (haste for the Squirrels)", route=w.name)
+    if WITNESS in b.hand and line and line != "witness_snap_cradle" and returned_finisher(b) and not colours_missing(b, line, _cost_of(b, WITNESS)):
+        return Plan("dig", line, "assemble", f"Eternal Witness returns {returned_finisher(b)}", route=WITNESS)
     if not want:
         return None
     if want in b.hand:
@@ -1726,6 +1843,10 @@ def assemble(b: Board, line: str) -> Plan | None:
 
 
 def simulate(b: Board) -> Plan:
+    return later_army(b, _simulate(b))
+
+
+def _simulate(b: Board) -> Plan:
     """What this turn can reach from here (see the module docstring). Mana from an engine that nets at least one
     an iteration is limited only by the interactions left, so the checks are on attackers, colours and budget."""
     if not b.lives:
@@ -2303,6 +2424,9 @@ def assemble_step(b: Board, plan: Plan) -> Step | str:
     """Cast the missing half of Samut + Squirrel Girl, or the creature tutor that finds it (X = its mana value), from
     the loop's mana; while it cannot be paid, Candelabra or the loop makes the mana."""
     line = plan.line
+    if plan.route == WITNESS or plan.route and b.has(GIRL) and not b.haste_all and any(
+            w.name == plan.route and (w.name == SAMUT or w.zone == "copy") for w in ways(b, SAMUT)):
+        return engine_paid(b, line, plan)
     if plan.route in (GIRL, SAMUT):
         c = b.castable(plan.route)
         p = pay_outside(b, line, _cost_of(b, plan.route)) if c is not None else None
@@ -2318,6 +2442,50 @@ def assemble_step(b: Board, plan: Plan) -> Step | str:
         return u
     step = engine_step(b, line)
     return step if isinstance(step, Step) else f"{plan.reason}: cannot be paid ({step})"
+
+
+def engine_paid(b: Board, line: str, plan: Plan) -> Step | str:
+    """A finisher's last card, paid by the running engine. The Squirrel engine's mana is its attackers: they are doubled until they kill
+    without those that pay, then Earthcraft or their own taps make the mana, a missing colour first from a card in hand."""
+    if plan.route == WITNESS:
+        w, names = Way(WITNESS, "hand", _cost_of(b, WITNESS), WITNESS), [returned_finisher(b)]
+    else:
+        w, names = next(w for w in ways(b, SAMUT) if w.name == plan.route), None
+    miss = colours_missing(b, line, w.cost)
+    card = colour_card(b, miss) if miss else ""
+    due = _cost_mv(w.cost) + (_mv(b, card) if card else 0)
+    own = line == "squirrel_vitality_shangchi"
+    if own and not army_ready(b, max(0, due - sum(b.pool.values()))):
+        s = squirrel_step(b, line)
+        if s is not None:
+            return s
+    if card:
+        c, p = b.castable(card), pay_any(b, line, _cost_of(b, card))
+        if c is not None and p is not None:
+            return Step("cast", c, p, f"cast {card}: the {'/'.join(miss)} for {names[0] if names else SAMUT}")
+        w = Way(card, "hand", _cost_of(b, card), card)
+    st = way_step(b, line, w, "haste for the Squirrels" if names is None else f"returns {names[0]}")
+    if st is not None:
+        if names:
+            st = replace(st, kind="witness", names=names)
+        return st
+    if pay_any(b, line, w.cost) is None:
+        s = (untap_step(b, line) or earth_step(b)) if own else engine_step(b, line)
+        if isinstance(s, Step):
+            return s
+        return f"{plan.reason}: cannot be paid ({s or 'nothing makes the mana'})"
+    return f"{plan.reason}: {w.name} is not offered"
+
+
+def later_army(b: Board, plan: Plan) -> Plan:
+    """No finisher this turn, and the Squirrel engine runs: the army is made for the next attack, half of it to spare for what blocks or
+    dies until then. Not when it is that large already, and not beyond the interactions left."""
+    if plan.kind != "none" or not b.has(GIRL) or not squirrel_runs(b)[0] or tokens_enter_tapped(b) or \
+            next((e for e in engines(b) if e.id == "squirrel_vitality_shangchi" and e.ready), None) is None:
+        return plan
+    if army_ready(b, b.squirrels // 2) or b.squirrels >= 4 * ARMY or 200 > b.budget:
+        return plan
+    return Plan("dig", "squirrel_vitality_shangchi", "army", f"{plan.reason}; the Squirrels are doubled for the next turn's attack")
 
 
 def loop_survives(b: Board, line: str, p: Payment | None) -> bool:
@@ -2426,6 +2594,8 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
     prot = protect_step(b, plan)
     if prot is not None:
         return prot
+    if plan.finisher == "army":
+        return squirrel_step(b, line) or "Squirrel Girl's {1}{G}{G}{G} cannot be paid"
     if plan.finisher == "assemble":
         return assemble_step(b, plan)
     if plan.finisher == HASTE_ATTACK:
@@ -2697,6 +2867,12 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.view.my_turn or not int(ctx.view.me.library_size or 0):
         never = empty_library(spec, ctx)
         recs = never if ctx.kind == "ask" and never else list(recs) + never
+    if ctx.p("rog_lines", 1) and ctx.kind == "priority" and any(
+            c.get("name") == FINALE and c.get("action") == "cast" and all(str(r.action.get("choice")) != str(choice_key(c)) for r in recs)
+            for c in ctx.choices or []):
+        # at every prompt, not our main phase alone: Valley Floodcaller lets it be cast over our own Sol Ring (tr-r17 ia-seen-01 row 121:
+        # X=0 for Dryad Arbor, and the only finisher was gone)
+        recs = with_finale_veto(spec, ctx, read_board(ctx, 0), list(recs))
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
         recs = list(recs) + x_vetoes(spec, ctx) + unpaid_vetoes(spec, ctx, recs) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx) + \
             clone_vetoes(spec, ctx, recs)
@@ -3082,6 +3258,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
 
 ORDER = "rog_order"
 OFFTURN_STEPS = ("UPKEEP", "DRAW", "PRECOMBAT_MAIN", "POSTCOMBAT_MAIN", "END_TURN", "END", "END_STEP", "CLEANUP")
+PING_LIFE = 20                  # above this one damage a draw is worth the card
 LATE_STEPS = ("POSTCOMBAT_MAIN", "END_TURN", "END", "END_STEP", "CLEANUP")
 
 
@@ -3104,6 +3281,8 @@ def draw_punisher(ctx: Context) -> str:
         for p in o.battlefield:
             if any(re.search(r"opponent draws|player draws a card except", str(r), re.I) for r in p.rules or []) or \
                     p.name == "Orcish Bowmasters":
+                if p.name == "Orcish Bowmasters" and int(ctx.view.me.life or 0) > PING_LIFE:
+                    continue            # a card for one damage, as on our own turn (tr-r17 ia-seen-01: four draws under it, 34 life left)
                 return p.name
     return ""
 
@@ -3115,11 +3294,15 @@ def offturn_dig(spec: Any, ctx: Context) -> list[Recommendation]:
     (nothing of ours wants the mana: interaction is not cast). Interactive: only on the turn of the player just
     before us, after their combat, and only while no interaction card of ours is castable (its mana is held).
     Never with a draw punisher on the table, never with the library at DIG_RESERVE, never during our own turn."""
-    if not ctx.p("rog_eot_dig", 1) or ctx.kind != "priority" or ctx.view.my_turn or ctx.view.stack:
+    if not ctx.p("rog_eot_dig", 1) or ctx.kind != "priority" or ctx.view.my_turn:
         return []
     view = ctx.view
     step = str(view.step or "").upper()
     goldfish = bool(ctx.p("csi_goldfish", 0))
+    # interactive: over a spell of theirs we have no answer to, too, as there may be no later prompt before our untap (tr-r17
+    # ia-seen-01 rows 233-234: RogSi's Lotus Petal after combat, Sol Ring for a {2} draw, and our turn came next)
+    if view.stack and (goldfish or any(str(x.get("owner") or x.get("controller") or "") in ("", view.me.name) for x in view.stack)):
+        return []
     if step not in (OFFTURN_STEPS if goldfish else LATE_STEPS):
         return []
     if not goldfish:
@@ -3439,6 +3622,8 @@ def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] |
         if OWN_AURAS[name] == "land":
             planned = [mem.get("grows")]           # the land ``growth`` left untapped to make the Aura's cost again
         best = next((c for c in own if str(c.get("id")) in planned), None) or max(own, key=fit)
+        if OWN_AURAS[name] == "land":
+            mem.setdefault("grown", {})[name] = str(best.get("id"))
         if name == NANTUKO:
             mem["nantuko"] = str(best.get("id"))
         return _pick(ctx, spec, best, f"{name} goes on our {best.get('name')}: its gain is ours")
@@ -3478,8 +3663,9 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
         if kind == "target" and ("land" in msg or "permanent" in msg) and ctx.choices:
             c = next((c for c in ctx.choices if str(c.get("id") or "") == un.get("target")), None)
             if c is not None:
-                un["done"] = True
-                return _pick(ctx, spec, c, f"{un.get('card')} untaps Gaea's Cradle")
+                un["done"] = not un.get("back")
+                un["target"], back = un.get("back") or un["target"], un.pop("back", None)       # Oboro's cost is asked after her target
+                return _pick(ctx, spec, c, f"{un.get('card')} {'untaps' if back or not un.get('cost') else 'returns'} {c.get('name')}")
     # Mox Diamond's land, settled before the cast (tr-r13 fresh-05 row 20: declined, and the Mox was gone)
     mox, st = mem.get("mox") or {}, mem.get("step") or {}
     if "discard land?" in msg and kind == "ask" and st.get("kind") == "setup" and str(st.get("card")).lower() in msg and mem.get("active"):
@@ -3619,6 +3805,9 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
                         st["targets"] = [st["targets"][0]] + [x for x in st["targets"][1:] if x != t]
                         return _pick(ctx, spec, ids[t], f"Snap untaps our {ids[t].get('name')}")
                 return [spec.rec({"choice": "no"}, SCORE, "rog lines: Snap's untaps are chosen", csi_level=3)]
+        if k == "copy":
+            c = next((c for c in ctx.choices if str(c.get("name") or "") in st.get("names", [])), None)
+            return _pick(ctx, spec, c, f"{st.get('card')} becomes {(c or {}).get('name')}")
         if k in ("witness", "tutor", "harmonize") and "graveyard" in msg:
             c = next((c for c in ctx.choices if str(c.get("name") or "") in st.get("names", [])), None)
             return _pick(ctx, spec, c, f"Witness returns {(c or {}).get('name')}")
@@ -4540,7 +4729,7 @@ RETURNS = re.compile(r"when \{this\} enters, (you may )?return target card from 
 CREATURE_MANA = re.compile(r"creatures you control have \"\{t\}: add one mana")
 
 
-GROWS = re.compile(r"whenever enchanted land is tapped for mana, its controller adds an additional \{g\}")
+from .resources import GROWS  # noqa: E402  (an Aura that adds to its land's mana)
 
 
 def growth(b: Board) -> tuple | None:
@@ -4864,7 +5053,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                     return done(act_of(c, None), f"play {x} before Gamble (its random discard could take it)",
                                 f"land {x}")
     lc = land_choice(b, want_blue=bool(best and "blue land" in best.missing))
-    if lc is not None:
+    if lc is not None and not held_for_gamble(b, sorted(acts, key=act_key)):
         return done(act_of(lc[0], None), lc[1], f"land {lc[0].get('name')}")
     # 2. rocks that pay for themselves this turn, and Rograkh (free)
     c = b.castable(ROGRAKH)
@@ -5057,7 +5246,9 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                     # cost; an explicit full-cost plan took the mana of one dig and the win moved from T5 to T7)
                     return done(act_of(x, None), f"cast {n} (development before the digs; not {stray[0].get('name')})",
                                 f"cast {n}")
-    if c is not None and others:
+    # Oboro's untap pays for a draw the engine does not list yet, too (tr-r17 ia-fresh-06 row 147: two mana left, {4} a draw, Cradle for six)
+    ob = oboro_step(b, best.line) if best is not None and best.missing and b.has(THRASIOS) and ctx.p("rog_dig_first", 1) else None
+    if (c is not None or ob is not None) and others:
         # a card held for its own moment does not hold the draws back: Finale (the finisher), Snap (the loop's),
         # Chatterstorm (the storm count) and, in goldfish, interaction that is never cast (round 10 fresh-04 T4-T6:
         # Finale in hand, nine mana and Thrasios at {2} a draw, and three turns passed without one)
@@ -5066,7 +5257,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             from .goldfish import interaction_cards
             held |= set(interaction_cards())
         others = [x for x in others if str(x.get("name")) not in held or x.get("action") == "land"]
-    if c is not None and not others:
+    if (c is not None or ob is not None) and not others:
         u = untap_step(b) if best is not None and best.missing and b.creatures >= 3 and \
             ctx.p("rog_dig_first", 1) else None
         if u is not None:
@@ -5077,15 +5268,48 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
             return done(act_of(u.choice, u.payment), f"{u.text}: more mana for Thrasios draws", "untap for digs")
         # the target line's reserve kept where possible (M1 replay of tr-r08fix-int g03-29e9 row 189: the shared
         # payer's narrow-first order tapped Island, the Witness loop's only blue land, with Snap cast seven rows later)
-        p = pay_outside(b, best.line, draw_ability(b), creature_ability=True, by=THRASIOS) if best is not None else \
+        p = None if c is None else pay_outside(b, best.line, draw_ability(b), creature_ability=True, by=THRASIOS) if best is not None else \
             pay(b, draw_ability(b), creature_ability=True, by=THRASIOS)
-        if p is None and best is not None and best.deficit > 0:
+        if p is None and c is not None and best is not None and best.deficit > 0:
             # short of creatures, the loop does not run this turn whatever is drawn: its blue land pays too (tr-r16 gf-seen-03 row 29)
             p = pay(b, draw_ability(b), creature_ability=True, by=THRASIOS)
+        # Oboro's untap when no draw is payable without it; before the draw only when the draw would leave too little for it, and it
+        # makes one draw more
+        if ob is not None and (p is None or (b.mana_total(creature_ability=True) + ob.x) // int(draw_ability(b)[1]) > b.mana_total(
+                creature_ability=True) // int(draw_ability(b)[1]) and oboro_step(replace(b, pool=p.pool, taps={
+                    s: t for s, t in b.taps.items() if s not in p.used}), best.line) is None):
+            mem["untap"] = {"turn": ctx.view.turn, "target": ob.targets[0], "back": ob.targets[1], "cost": True, "card": OBORO, "done": False}
+            return done(act_of(ob.choice, ob.payment), f"{ob.text}: more mana for Thrasios draws", "untap for digs")
         if p is not None:
             return done(act_of(c, p), "Thrasios: dig for the missing pieces with spare mana", "Thrasios draw")
+        own = own_float(b, THRASIOS, draw_ability(b)) if c is not None else None
+        if own is not None and mem.get("own_float") != ctx.view.turn:
+            # his own mana, which the bridge does not tap for his ability, is the last of it (tr-r17 ia-seen-03 row 143); asked once a turn
+            mem["own_float"] = ctx.view.turn
+            mem["step"] = {"kind": "float", "targets": [], "names": [], "x": 0, "colours": own.payment.colours, "ability": own.ability, "card": "",
+                           "n": 0}
+            return done(own.action(), "Thrasios's own mana first: it pays for his draw", "Thrasios draw")
     _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next="nothing in hand advances a line")))
     return []
+
+
+def held_for_gamble(b: Board, acts: list[tuple]) -> bool:
+    """Whether the land drop waits until Gamble has resolved: what this turn casts before it and Gamble itself are paid without the land,
+    which is then one more card for the random discard to take instead of what was searched for (tr-r17 ia-fresh-06 row 84: Windswept
+    Heath went first, and Talon Gates was lost at one in two instead of one in three). The land comes down after it."""
+    if GAMBLE not in b.hand or not any(a[0] == "tutor" and a[1] == GAMBLE for a in acts):
+        return False
+    q, spent = b, set()
+    for a in acts:
+        if a[1] == GAMBLE or a[1] in spent or a[0] not in ("cast", "tutor"):
+            continue
+        spent.add(a[1])
+        tutor = a[0] == "tutor"
+        p = pay(q, table()[1][a[1]].cost if tutor else _cost_of(b, a[1]), x=(a[5] or 0) if tutor else 0)
+        if p is None:
+            return False
+        q = replace(q, pool=Counter(p.pool), taps={s: t for s, t in q.taps.items() if s not in p.used})
+    return pay(q, _cost_of(b, GAMBLE)) is not None
 
 
 def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):

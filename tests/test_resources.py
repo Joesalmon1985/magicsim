@@ -319,3 +319,26 @@ def test_every_deck_reads_its_own_tower():
         c = tower(commanders, [TOWER], [n for n, _k in cards] if not isinstance(cards[0], str) else [re.sub(r"^\d+ ", "", n) for n in cards])
         c.catalogue = cat
         assert rs.read(c)[0].units == (frozenset(cols),), deck
+
+
+NYX = P("n", "Nyxbloom Ancient", ["If you tap a permanent for mana, it produces three times as much of that mana instead."], is_creature=True)
+
+
+def test_a_tripled_tap_and_what_triggers_add_to_it():
+    assert rs.pay("{6}", rs.read(ctx([NYX, SOL]))).entries == ["sol"]
+    assert rs.pay("{4}", rs.read(ctx([NYX, TROP]))) is None and rs.pay("{G}{G}{G}", rs.read(ctx([NYX, TROP]))) is not None
+    assert rs.pay("{2}{G}{U}", rs.read(ctx([NYX, TROP]))) is None                   # three of the one colour tapped for
+    kinnan = P("k", "Kinnan, Bonder Prodigy", [BONUS], is_creature=True)
+    assert [s.amount for s in rs.read(ctx([NYX, kinnan, SOL]))] == [7]              # Kinnan's one more is not tripled
+    signet = P("sg", "Simic Signet", ["{1}, {T}: Add {G}{U}."])
+    assert [s.amount for s in rs.read(ctx([NYX, signet]))] == [2]                   # a filter keeps its printed count
+    assert [s.amount for s in rs.read(ctx([NYX, SOL]), multiplied=False)] == [2]
+
+
+def test_an_aura_on_a_land_adds_its_mana_once():
+    growth = P("w", "Wild Growth", ["Enchant land", "Whenever enchanted land is tapped for mana, its controller adds an additional {G}."])
+    trop = P("t", "Tropical Island", TROP.rules, is_land=True)
+    rs.grow(trop, growth), rs.grow(trop, growth), rs.grow(trop, SOL)
+    assert [s.amount for s in rs.read(ctx([trop, growth]))] == [2, 2] and len(TROP.rules) == 2
+    assert rs.pay("{G}{U}", rs.read(ctx([trop, growth]))) is not None and rs.pay("{U}{U}", rs.read(ctx([trop, growth]))) is None
+    assert [s.amount for s in rs.read(ctx([trop, growth, NYX]))] == [4, 4]

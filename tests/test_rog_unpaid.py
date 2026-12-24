@@ -24,7 +24,8 @@ def chosen(key, monkeypatch, untap=()):
             p["tapped"] = False
     assert not left
     monkeypatch.setitem(rounds.ROWS, key, rows)
-    return rounds.play(key)[0][0]
+    name, d = rounds.play(key)[0]
+    return "his own mana" if str(d.params.get("choice")).startswith("mana:") else name          # floated first: no start of the ability
 
 
 @pytest.mark.parametrize("key, card, more", [

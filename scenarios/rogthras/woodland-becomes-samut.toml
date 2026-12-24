@@ -1,0 +1,19 @@
+# tr-r17 ia-seen-01 row 383: Squirrel Girl and Earthcraft beside a Forest make Squirrels without end, Samut, Hazoret's Champion and
+# Finale of Devastation lie in the graveyard, and the pilot passed ("no finisher left in the library or hand"). Shifting Woodland
+# ({2}{G}{G}, four card types in the graveyard) becomes Samut: haste for all of them. Unit test: tests/test_rog_round17.py.
+line = "squirrel_vitality_shangchi"
+level = 0
+expect = "win"
+own_turns = 1
+note = "Earthcraft pays Squirrel Girl; Shifting Woodland becomes Samut from the graveyard once the army kills"
+[position.RogThras]
+hand = ["Flare of Duplication"]
+battlefield = ["The Unbeatable Squirrel Girl", "Earthcraft", "Forest", "Shifting Woodland", "Taiga", "Tropical Island", "Breeding Pool", "City of Brass", "Command Tower", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+graveyard = ["Samut, Hazoret's Champion", "Finale of Devastation", "Swan Song", "Misty Rainforest"]
+life = 12
+[position.Kinnan]
+life = 28
+[position.Sisay]
+life = 5
+[position.BlueFarm]
+life = 5

@@ -136,9 +136,10 @@ def test_a_copy_is_not_a_legend_we_control():
 # ---- what the engine boards showed (r11rog) ----------------------------------------------------------------------------------
 
 def test_an_ability_is_paid_without_its_own_creature():
-    """Thrasios's {2} from Tropical Island and Thrasios himself: the bridge never taps the payer, and the cast was undone."""
+    """Thrasios's {2} from Tropical Island and Thrasios himself: the bridge never taps the payer, and the cast was undone. His own mana
+    is floated first (tr-r17 ia-seen-03 row 143)."""
     name, d = play("r11-fresh-10-54")[0]
-    assert name != "Thrasios, Triton Hero", d.rationale
+    assert name != "Thrasios, Triton Hero" or d.params["choice"].startswith("mana:"), d.rationale
 
 
 def test_a_filter_is_fed_with_colourless():

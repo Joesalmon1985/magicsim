@@ -438,6 +438,19 @@ def _cubs(view: Any) -> int:
     return sum(CUB_RE.search(" ".join(_rules(q)).lower()) is not None for q in view.me.battlefield)
 
 
+# an Aura on a land of ours: "Whenever enchanted land is tapped for mana, its controller adds an additional {G}" (Wild Growth). The seat
+# is not told which land it is on, so whoever chose the land says so with a line on it (``grow``).
+GROWS = re.compile(r"whenever enchanted land is tapped for mana, its controller adds an additional \{(\w)\}")
+GROWN = re.compile(r"an aura on this land adds an additional \{(\w)\}")
+
+
+def grow(p: Any, aura: Any) -> None:
+    """Land ``p`` carries ``aura``: its taps make the Aura's mana too. Said once."""
+    got = [m.group(1).upper() for r in _rules(aura) for m in [GROWS.search(r.lower())] if m]
+    if got and not any(GROWN.search(r.lower()) for r in _rules(p)):
+        p.rules = [*(p.rules or []), *(f"An Aura on this land adds an additional {{{c}}} when it is tapped for mana." for c in got)]
+
+
 def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool | None = None,
                  ouphe: bool | None = None, check_tap: bool = True, cubs: int | None = None) -> list[Source]:
     """Every mana ability of our permanent ``p`` as a Source (tapped or not; empty when it makes no usable mana)."""
@@ -469,6 +482,7 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
         cubs = 0
     elif cubs is None:
         cubs = _cubs(view)
+    aura = tuple(frozenset(m.group(1).upper()) for r in rules for m in [GROWN.search(r.lower())] if m)
     out: list[Source] = []
     for i, line in enumerate(lines):
         cost_part, eff = line.split(":", 1)
@@ -479,8 +493,9 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
             continue
         units, prompt = got
         cl = cost_part.lower()
-        if creature and "{t}" in cl:
-            units = tuple(units) + (frozenset("G"),) * cubs      # Badgermole Cub: an additional {G} for each creature tapped
+        # Badgermole Cub: an additional {G} for each creature tapped; an Aura's on the land
+        more = ((frozenset("G"),) * cubs if creature else ()) + aura
+        units = tuple(units) + more
         crew = None
         if "tap an untapped creature you control" in cl:
             crew = frozenset(str(q.id) for q in view.me.battlefield if q.is_creature and not q.tapped and q is not p)
@@ -493,7 +508,7 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
                           sac="sacrifice" in cl, spend=_spend(eff), prompt=prompt, extra=kinnan and not land,
                           land=land, creature=bool(getattr(p, "is_creature", False)), artifact=artifact,
                           index=i, rank=(1,) if crew else (), crew=crew, one=prompt,        # Drum: its crew last
-                          plus=cubs if creature and "{t}" in cl else 0))
+                          plus=len(more)))
     return out
 
 
@@ -569,11 +584,12 @@ def _alone(name: str, rules: tuple) -> bool:
 
 
 def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: bool = False,
-         fetch: bool = False, skip: Callable[[Any], bool] | None = None, hand: bool = False, memo: dict | None = None) -> list[Source]:
+         fetch: bool = False, skip: Callable[[Any], bool] | None = None, hand: bool = False, memo: dict | None = None,
+         multiplied: bool = True) -> list[Source]:
     """Our usable mana sources now: untapped permanents (``tapped``: tapped ones too, for next-turn counts), the
     facts above applied. ``exclude``: permanent ids or names left out (the permanent being paid for). ``hand``:
     spirit guides in hand too (hand_sources). ``memo``: a search's own: a permanent that makes the same whatever else is in play
-    is read once there."""
+    is read once there. ``multiplied``: "it produces three times as much" (Nyxbloom Ancient) counted, what triggers add not."""
     view = ctx.view
     ex = {str(x) for x in exclude}
     creatures = sum(1 for q in view.me.battlefield if q.is_creature)
@@ -599,11 +615,24 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
             f = fetch_source(ctx, p)
             got = [f] if f is not None else []
         out += got
+    if multiplied:
+        from .modules import tap_multiplier
+        m = 1
+        for q in view.me.battlefield:
+            m *= tap_multiplier(_rules(q))
+        if m > 1:
+            out = [times(s, m) for s in out]
     if relic:
         out += relic_sources(ctx, now=not tapped, ouphe=ouphe)
     if hand and not tapped:
         out += hand_sources(ctx, exclude=ex)
     return out
+
+
+def times(s: Source, m: int) -> Source:
+    """``s`` when its tap makes ``m`` times as much; a filter keeps its count, a trigger's own mana is added once."""
+    n = len(s.units) - s.plus
+    return s if s.cost.total or not s.units else replace(s, units=s.units[:n] * m + s.units[n:])
 
 
 def floating(ctx: Any) -> Counter:

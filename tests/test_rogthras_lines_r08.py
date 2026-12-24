@@ -86,7 +86,8 @@ LANDS_59FB = ("Gaea's Cradle", "Island", "Tropical Island", "Shifting Woodland")
 def test_59fb_mana_left_open_on_an_opponents_turn_becomes_thrasios_draws_in_goldfish():
     """59fb seat 0 row 183 (BlueFarm's T5 main phase), the same board in goldfish with our lands untapped: tp-b9's
     planner looked only at our own turn, so the mana went unused until our untap step. Now Thrasios digs. With an
-    opposing Orcish Bowmasters (extra draws ping us, F-009) it does not."""
+    opposing Orcish Bowmasters (extra draws ping us, F-009) it does not once our life is low; above that a card is worth one damage,
+    as it is on our own turn."""
     row = _untapped(ROWS["59fb-183"], LANDS_59FB)
     _, d, _ = _decide("", row=row)
     assert _name(row, d) == "Thrasios, Triton Hero", d.rationale
@@ -98,6 +99,7 @@ def test_59fb_mana_left_open_on_an_opponents_turn_becomes_thrasios_draws_in_gold
                                "toughness": "1", "rules": ["Flash", "Whenever an opponent draws a card except the "
                                                                     "first one they draw in each of their draw steps, "
                                                                     "Orcish Bowmasters deals 1 damage to any target."]})
+    next(s for s in bow["observation"]["board"] if s.get("is_you"))["life"] = 20
     _, d, _ = _decide("", row=bow)
     assert _name(bow, d) != "Thrasios, Triton Hero", d.rationale
 
