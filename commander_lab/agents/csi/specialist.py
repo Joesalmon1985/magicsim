@@ -241,8 +241,8 @@ class CsiSpecialist(Specialist):
         if meant:
             return meant
         if (ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
-            from . import pact, payment
-            alt = pact.unmana(self, ctx) or payment.alternative_cost(self, ctx)
+            from . import pact, payment, unpayable
+            alt = pact.unmana(self, ctx) or payment.alternative_cost(self, ctx) or unpayable.other_way(self, ctx)
             if alt:
                 return alt
         if ctx.req.action_type == "GAME_PLAY_MANA":
@@ -1094,9 +1094,10 @@ class CsiSpecialist(Specialist):
 
     def _barred_guard(self, ctx: Context) -> list[Recommendation]:
         """A spell only mana that is not for it could pay is not cast (payment.barred_mana): for every deck and restriction. Nor one
-        that nothing we have can pay (unpayable.py)."""
-        from . import payment, unpayable
-        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only mana that may not be spent on it could pay its cost",
+        that nothing we have can pay (unpayable.py), nor one that puts a card on top of the library before our own shuffle (vault.py)."""
+        from . import payment, unpayable, vault
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: {why}", csi_level=2) for c in ctx.choices if (why := vault.shuffled_away(ctx, c))] + \
+            [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: only mana that may not be spent on it could pay its cost",
                          csi_level=2, any_payment=True) for c in ctx.choices if payment.barred_mana(ctx, c)] + \
             [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)}: {why}", csi_level=2, any_payment=True)
              for c in ctx.choices if (why := unpayable.reason(ctx, c))]
