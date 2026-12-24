@@ -100,3 +100,66 @@ def test_the_commander_comes_before_the_tutor_that_can_wait():
     assert got.params["choice"] == "p9" and "cast Sisay, Weatherlight Captain; next turn; cast Worldly Tutor for" in got.rationale
     more = _asks("worldly", _plains)                # near miss: mana for both, and neither waits
     assert "next turn; cast Worldly Tutor" not in more.rationale
+
+
+# ---- mana without end: the outlet untapped by a blinked Ioreth ------------------------------------------------------------------------
+
+IORETH, TYVAR, SAMUT = "Ioreth of the Healing House", "Tyvar, Jubilant Brawler", "Samut, Hazoret's Champion"
+
+
+def _exiled(*names):
+    """These cards of ours are in exile, whether they were in play or in the library."""
+    def change(row):
+        me = _me(row)
+        gone = {p["id"] for p in me["battlefield"] if p["name"] in names}
+        me["battlefield"] = [p for p in me["battlefield"] if p["id"] not in gone]
+        me["exile"] = list(me.get("exile") or []) + [{"name": n, "id": f"x{i}"} for i, n in enumerate(names)]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if str(c["id"]).split(":")[-1] not in gone]
+    return change
+
+
+def _ia(change=None, key="ioreth-doom"):
+    from commander_lab.agents.csi import win_loops, win_search
+    row, seen = copy.deepcopy(ROWS[key]), []
+    if change:
+        change(row)
+    real = win_search.position
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(win_search, "position", lambda *a, **k: seen.append(real(*a, **k)) or seen[-1])
+        got = ask(row, pilot(row, "csi-001-basic"))
+    win_loops._ROLES.pop(("chain", "Sisay"), None)
+    return got, seen[0]
+
+
+def test_a_blinked_ioreth_untaps_the_outlet():
+    """Derevi was in exile: Emiel returns Ioreth, who untaps Mount Doom, 24 times (the pilot dug with Kinnan and lost)."""
+    from commander_lab.agents.csi import win_loops
+    got, pos = _ia()
+    assert "[win] committed: (24 times Mount Doom" in got.rationale
+    acts = win_loops.solve(pos).acts
+    doom = next(str(p.id) for p in pos.bf if p.name == "Mount Doom")
+    turns = [a for a in acts if a.kind == "twiddle" and a.text == "untap another target permanent"]
+    assert sum(a.kind == "outlet" for a in acts) == 24 and sum(a.targets == (doom,) for a in turns) == 23
+    ready = True                                    # she turns only untapped: the start, or a blink since
+    ioreth = turns[0].pid
+    for a in acts:
+        ready = ready or a.kind == "blink" and a.target == ioreth
+        if a.pid == ioreth:
+            assert ready
+            ready = False
+
+
+def test_the_same_win_from_the_searches_of_turn_eight():
+    """Two rounds before, with Emiel in hand: Selvala, haste, Ioreth and Mount Doom are found by the search, and Mount Doom kills."""
+    got, _pos = _ia(key="ioreth-turn8")
+    assert "[win] committed: (27 times the outlet still to come" in got.rationale and "cast Emiel the Blessed" in got.rationale
+    got, _pos = _ia(_exiled(IORETH), "ioreth-turn8")        # near miss: without Ioreth there is no such kill
+    assert "[win]" not in got.rationale
+
+
+def test_without_a_way_to_untap_the_outlet_it_is_no_win():
+    """Near misses: no Ioreth to be had; no haste to be had, so what is blinked cannot tap."""
+    from commander_lab.agents.csi import win_loops
+    for change in (_exiled(IORETH), _exiled(TYVAR, SAMUT, "Shang-Chi, Master of Kung Fu")):
+        got, pos = _ia(change)
+        assert "[win]" not in got.rationale and win_loops.solve(pos) is None

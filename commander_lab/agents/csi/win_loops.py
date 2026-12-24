@@ -59,7 +59,7 @@ def roles(card: dict | None) -> frozenset:
     for role, test in (("blinker", M.blinker), ("untapper", M.enter_untapper), ("outlet", M.outlet), ("search", M.legend_search),
                        ("twiddler", M.legend_twiddler), ("haste", M.ability_haste), ("crew", M.legend_crew),
                        ("borrower", M.borrows_abilities), ("wild", M.creature_ability_wild), ("tribute", M.draw_tribute),
-                       ("bonus", M.tap_bonus)):
+                       ("bonus", M.tap_bonus), ("turner", _turner)):
         if test(r):
             out.add(role)
     if _several(r):
@@ -67,6 +67,11 @@ def roles(card: dict | None) -> frozenset:
     if key:
         _ROLES[key] = frozenset(out)
     return frozenset(out)
+
+
+def _turner(rules: Iterable[Any]) -> bool:
+    """'{T}: Untap another target permanent' (Ioreth): blinked with haste, it untaps an outlet that taps as an enter trigger would."""
+    return any(a.tap and not a.mana and not a.sac and a.effect.lower().startswith("untap another target permanent") for a in M.abilities(rules))
 
 
 def _several(rules: list[str]) -> bool:
@@ -169,7 +174,7 @@ def _does(rules: tuple) -> SimpleNamespace:
     return SimpleNamespace(haste=M.ability_haste(rules), wild=M.creature_ability_wild(rules), bonus=M.tap_bonus(rules), tribute=M.draw_tribute(rules),
                            orb=M.no_enter_triggers(rules), untapper=M.enter_untapper(rules), blinker=M.blinker(rules), outlet=M.outlet(rules),
                            search=M.legend_search(rules), twiddler=M.legend_twiddler(rules), crew=M.legend_crew(rules), grave=M.grave_mana(rules),
-                           lines=R.mana_lines(rules))
+                           turner=_turner(rules), lines=R.mana_lines(rules))
 
 
 @lru_cache(maxsize=4096)
@@ -215,6 +220,7 @@ class Board:
         self.search: tuple | None = None    # (id, cost, power)
         self.crew = ""
         self.twiddlers: list = []
+        self.turners: list = []
         self.grave: list = []
         self.legends: list = []             # legendary creatures (they crew, and are untapped by a twiddler)
         view = SimpleNamespace(me=SimpleNamespace(battlefield=bf, name=pos.name), opponents=pos.opps)
@@ -250,6 +256,8 @@ class Board:
                 self.search = (i, _parse(c), int(p.power or 0))
             if d.twiddler:
                 self.twiddlers.append(i)
+            if d.turner and p.is_creature and not p.is_token:
+                self.turners.append(i)
             if d.crew:
                 self.crew = i
             if d.grave and sum(1 for n in pos.graves if "Land" in (pos.card(n).get("types") or [])) > len(self.grave):
@@ -331,6 +339,17 @@ class Board:
     def pair(self) -> tuple | None:
         """(the blinker, the untapper it blinks)."""
         return next(((b, u) for b in self.blinkers for u in self.untappers if u != b[0]), None)
+
+    def way(self) -> tuple | None:
+        """(the blinker, whom it blinks, whether that one's own ability does the untapping) for an outlet that taps: its enter trigger,
+        else a creature with haste for its abilities that untaps a permanent (tr-r16 ia-seen-03 row 1066: Derevi was exiled, Selvala and
+        Emiel made mana without end, and Mount Doom was thought to tap once with Ioreth in play)."""
+        got = self.pair()
+        if got is not None:
+            return (*got, False)
+        if not self.haste or self.pos.hate.enter_tapped:
+            return None
+        return next(((b, u, True) for b in self.blinkers for u in self.turners if u != b[0]), None)
 
     def boost(self, lib: Iterable[str]) -> tuple[int, str]:
         """(mana a turn gained, the legend) of the search that makes the engine's turns worth more: new colours for the
@@ -693,6 +712,24 @@ class Sim:
                             untap=untap, untap_name=self.b.names.get(untap or target, "")), sig)
         return True
 
+    def fresh(self, i: str, res: Counter, keep: R.Cost | None = None) -> bool:
+        """One step that untaps ``i``, or one towards it."""
+        who, u, own = self.b.way()
+        if not own:
+            return self.blink(who, u, i, res, keep)
+        if u == i:
+            return False
+        if u in self.tapped or u in self.sick:
+            return self.blink(who, u, "", res, keep) and self._turn(u, i)
+        return self._turn(u, i)
+
+    def _turn(self, u: str, i: str) -> bool:
+        sig = self.sig()
+        self.tapped.add(u)
+        self.tapped.discard(i)
+        self.record(LoopAct("twiddle", u, self.b.names[u], text="untap another target permanent", targets=(i,), untap_name=self.b.names.get(i, "")), sig)
+        return True
+
     def use(self, i: str, o: M.Outlet, res: Counter) -> bool:
         who: list = []
         if not o.damage:
@@ -887,7 +924,11 @@ class Sim:
             if not self.b.blinkers:
                 out.append(self.find("blinker"))
             if not any(u != b[0] for u in self.b.untappers for b in self.b.blinkers or [("", None)]):
-                out.append(self.find("untapper"))
+                m = self.find("untapper")
+                if m is not None:
+                    out.append(m)
+                else:                               # none to be had: a creature that untaps by its own ability, and haste for it
+                    out += ([] if self.b.turners else [self.find("turner")]) + ([] if self.b.haste else [self.find("haste")])
         if any(m is not None and m.how == "later" for m in out):
             out = [m for m in out if m is None or m.how != "later"] + [self.grower()] + [m for m in out if m and m.how == "later"]
         return [m for m in out if m is not None] if None not in out else [Piece("none", "none", "", R.Cost((), 10 ** 6))]
@@ -1067,7 +1108,7 @@ class Sim:
         i, o = s.outlet()
         if not i or o is None:
             return None
-        pair = s.b.pair()
+        way = s.b.way()
         for _ in range(MAX_STEPS):
             if s.won():
                 return s
@@ -1079,14 +1120,14 @@ class Sim:
             if not o.tap or i not in s.tapped:
                 if not s.use(i, o, res) and not s.colour(_cost(o.cost), res, i):
                     return None
-            elif pair is None or not s.blink(pair[0], pair[1], i, res):
+            elif way is None or not s.fresh(i, res):
                 return None
         return None
 
     def colour(self, cost: R.Cost, res: Counter, avoid: str = "") -> bool:
         """``cost`` lacks a colour: a tapped source of that colour is untapped by the blinked untapper and tapped again."""
-        pair = self.b.pair()
-        if pair is None or self.mana < pair[0][1].total + cost.total - 1:
+        way = self.b.way()
+        if way is None or self.mana < way[0][1].total + cost.total - 1:
             return False
         units = [frozenset(c) for c, n in self.tot.items() for _ in range(min(n, 5))]
         by: dict = {}
@@ -1106,11 +1147,11 @@ class Sim:
                         and all(any(self.tot[c] for c in q) or self.b.wild and t.creature for q in t.src.cost.pips)),
                        key=lambda t: (t.net, t.name), default=None)
             if more is not None:
-                return self.blink(pair[0], pair[1], more.id, res, more.src.cost)
+                return self.fresh(more.id, res, more.src.cost)
             if not srcs:
                 return self.enrich(res)
             s = min(srcs, key=lambda s: (s.life, len(s.colours), s.name))
-            if not self.blink(pair[0], pair[1], s.group, res):
+            if not self.fresh(s.group, res):
                 return False
             self.one(s, min(s.colours & p))
             return True

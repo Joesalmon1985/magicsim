@@ -1,0 +1,15 @@
+line = "ioreth_doom"
+level = 1
+expect = "win"
+own_turns = 1
+note = "tr-r16-ia-seen-03 seat 3 row 1066: Selvala, Emiel and Tyvar (haste for abilities) make mana without end, Mount Doom is in play and Derevi is in exile. Emiel blinks Ioreth, who untaps Mount Doom for its next activation."
+[position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Selvala, Heart of the Wilds", "Emiel the Blessed", "Ioreth of the Healing House", "Tyvar, Jubilant Brawler", "Kinnan, Bonder Prodigy", "Mount Doom", "Gaea's Cradle", "Birds of Paradise", "Tundra", "Volcanic Island", "Bayou"]
+exile = ["Derevi, Empyrial Tactician"]
+life = 20
+[position.BlueFarm]
+life = 12
+[position.Kinnan]
+life = 10
+[position.RogThras]
+life = 24
