@@ -39,6 +39,9 @@ def _agent(deck, name, cfg_name, goldfish=None, components=True):
     # the rows probe the goldfish guard: Sisay's development planner (sisay_dev.py) is off, or it casts Sisay
     # first on sisay-abrupt-decay (she is affordable there), which says nothing about the guard
     cfg.params["csi_sisay_dev"] = 0
+    # likewise RogThras's plan, which casts its free Rograkh before rogthras-collector-ouphe since 396ec8a: here it is silent, as
+    # it was, while an answer can be cast
+    cfg.params["rog_plan_with_answers"] = 0
     a = CsiPlayer(config=cfg, catalogue=_catalogue())
     a.csi_params.decision_ms = 0
     cmd, decklist = deck_lines(deck)

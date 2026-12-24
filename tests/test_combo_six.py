@@ -20,9 +20,9 @@ LED, DACK, LEV, ORACLE = "Lion's Eye Diamond", "Dack Fayden, Helping Hand", "Lev
 HASH = "Hashaton, Scarab's Fist"
 # bench positions the reader does not see as a win: Ad Nauseam and wheels are odds; Rograkh is not cast only to be given up,
 # int-sentinel-tax (Breach, then Wishclaw Talisman for Lion's Eye Diamond) is won in the engine, 24 Dec 2026, but not read;
-# Phyrexian Tower's sacrifice, Jeska's Will, a tutor under Lion's Eye Diamond and Dramatic Reversal are not read;
+# Phyrexian Tower's sacrifice, Jeska's Will and Dramatic Reversal are not read;
 # a position that wins only on a later turn is not a win now
-NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "int-sentinel-tax", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower", "tutor-under-led"},
+NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "int-sentinel-tax", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower"},
             "hashaton": {"regain-oracle"}}
 # positions the pilot wins only on a later turn (a draw, an end step or a Saga chapter lies between): the audit judges one turn,
 # so the reader must claim no win on them
