@@ -222,7 +222,8 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
-        out = self._evaluate(ctx)
+        from . import extra_cost
+        out = (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first

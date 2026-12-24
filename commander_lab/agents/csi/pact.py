@@ -145,6 +145,12 @@ def hold(ctx: Any) -> Hold | None:
     return Hold(ctx, [], frozenset(s.id for s in srcs if s.sac and s.id not in once))
 
 
+def kept(ctx: Any) -> list[str]:
+    """The prices another payment must leave payable now."""
+    h = hold(ctx)
+    return h.keep if h is not None else []
+
+
 def _loses(ctx: Any, c: dict, text: str) -> list[str]:
     """The ids of our permanents an ability's cost taps, sacrifices, exiles or returns: its own."""
     cost = text.split(":", 1)[0].lower()
@@ -278,4 +284,4 @@ def unmana(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": choice_key(other)}, 1000.0, f"the mana is for the debt that loses the game ({' and '.join(h.keep)})", csi_level=2)]
 
 
-__all__ = ["price", "waiting", "note", "next_upkeep", "wins_this_turn", "hold", "vetoes", "spare", "optional", "unmana"]
+__all__ = ["price", "waiting", "note", "next_upkeep", "wins_this_turn", "hold", "kept", "vetoes", "spare", "optional", "unmana"]

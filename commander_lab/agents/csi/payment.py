@@ -734,8 +734,9 @@ def another_way(ctx: Any, action: dict[str, Any], plan: str | None) -> str | Non
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair``, what the hand still needs left untapped and our last life unspent, with the colour-asking sources last. A debt that
     loses the game (pact.py) comes before what the hand needs."""
-    from . import pact
+    from . import extra_cost, pact
     plan = pact.spare(ctx, action, another_way(ctx, action, spare_life(ctx, action, keep_hand(ctx, action, _repair(ctx, st, action, plan)))))
+    plan = extra_cost.plan(ctx, action, plan)
     return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
 
 
