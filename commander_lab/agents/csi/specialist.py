@@ -2965,7 +2965,7 @@ class CsiSpecialist(Specialist):
                 # for its cards; Blue Farm's only while neither they nor any other play wins often enough by our next turn
                 out.append(self.rec(key, 60.0, f"{a.label()} for its cards: {why} (next-turn win p={val.p_next:.2f} vs {base.p_next:.2f})",
                                     csi_level=3, csi_value=round(v, 1)))
-            elif _speculative_nauseam(a) and not skip and val.p_next < (self.p("csi_adn_dig_p", 0.6) if V.nauseam_floor is None else DUG_ENOUGH):
+            elif _speculative_nauseam(a) and not skip and val.p_next < min(self.p("csi_adn_dig_p", 0.6), 1.0 if V.nauseam_floor is None else DUG_ENOUGH):
                 # Ad Nauseam with no win this turn reveals to the life floor, taps out, and cleanup bins all but
                 # seven of what it drew: against live opponents only for a likely next-turn win (tr-r05 g03-116d
                 # row 182 p=0.04, g03-bf73 row 198 p=0.15, e592 BlueFarm2 row 89 p=0.56: life 37 to 10, fourteen

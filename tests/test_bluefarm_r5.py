@@ -146,10 +146,20 @@ def test_b6_gemstone_caverns_with_luck_counter_makes_any_colour():
 
 
 def test_b7_speculative_ad_nauseam_is_not_cast():
-    for key in ("116d-182", "bf73-198", "e592-89", "075f-85"):
+    for key in ("116d-182", "bf73-198", "e592-89"):
         assert _recorded(key) == "Ad Nauseam"
         pick, d = _one(key)
         assert pick != "Ad Nauseam", (key, d.rationale)
+
+
+def test_b7_an_ad_nauseam_that_finds_the_one_missing_card_is_cast():
+    """075f row 85 was judged a mistake by its formula (0.51, the cards lost to cleanup). Turn 4, 36 life, five mana, Demonic Consultation
+    in hand, and nothing else wins next turn (0.00): only Thassa's Oracle or a tutor for it is missing. Dealt out over 132 other
+    orders of the library, down to 10 life, the seven cards kept win next turn in 69%, nearly always with a counterspell or a silence
+    beside them; the opponents' creatures there deal five damage at most. So it is cast; the other three rows still are not."""
+    assert _recorded("075f-85") == "Ad Nauseam"
+    pick, d = _one("075f-85")
+    assert pick == "Ad Nauseam", d.rationale
 
 
 def test_b7_cleanup_keeps_cheap_protection_with_the_oracle():
