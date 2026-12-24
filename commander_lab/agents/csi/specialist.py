@@ -378,7 +378,7 @@ class CsiSpecialist(Specialist):
             if free:
                 return free
             wheel = self._wheel_escape(ctx, csi.state)
-            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
+            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):

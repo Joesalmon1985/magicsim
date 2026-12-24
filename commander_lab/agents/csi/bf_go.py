@@ -11,7 +11,7 @@ from ..generalist.core import choice_key
 from . import bf_dig
 from .knowledge import knowledge
 from .planner import RISKY
-from .model import dear, BREACH, CONSULT, LED, ORACLE, PACT, TYMNA, replace
+from .model import dear, BREACH, CONSULT, LED, ORACLE, PACT, TYMNA, card_cost, card_types, pay, replace, taxed
 
 COLOURS = {"U": "blue", "B": "black", "R": "red"}
 TAKE = ("tutor", "pile_tutor", "ad_nauseam", "necro", "wheel")
@@ -83,6 +83,31 @@ def too_few_spells(spec: Any, ctx: Any, csi: Any) -> list:
             and knowledge(_name(c)) is not None]
 
 
+THEIR_YARDS = re.compile(r"exile all opponents' graveyards\. you may cast spells from among those cards this turn", re.I)
+
+
+def nothing_to_borrow(spec: Any, ctx: Any, csi: Any) -> list:
+    """A spell that lets us cast from the opponents' graveyards this turn, with mana left for none of the cards there, does nothing: they
+    go back at the end step. (tr-r17 ia-seen-02 row 160: Mnemonic Betrayal took the last three lands after combat, read as a board wipe.)"""
+    if ctx.kind != "priority":
+        return []
+    out = []
+    for c in ctx.choices:
+        n = _name(c)
+        if c.get("action") != "cast" or not any(THEIR_YARDS.search(str(r)) for r in (ctx.catalogue.get(n) or {}).get("rules") or []):
+            continue
+        x = pay(csi.state, taxed(csi.state, card_cost(n, ctx.catalogue)))
+        if x is None:
+            continue
+        left = sum(y.amount for y in x.sources) + sum(v for _k, v in x.pool) + ("Lotus Petal" in x.hand) + (
+            2 * (x.land_drop and any("Land" in card_types(h, ctx.catalogue) for h in x.hand)))
+        there = [str(g.get("name") if isinstance(g, dict) else getattr(g, "name", g)) for o in ctx.view.opponents for g in o.graveyard or []]
+        prices = [card_cost(g, ctx.catalogue).total for g in there if "Land" not in card_types(g, ctx.catalogue)]
+        if min(prices, default=99) > left:
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"{n}: no mana is left to cast anything from their graveyards", csi_level=2))
+    return out
+
+
 def after_combat(ctx: Any, scored: list, floor: float) -> list:
     """The choices that wait for the second main phase: the best play sacrifices a creature and wins nothing yet, and Tymna draws a
     card for an attack that creature, or she, can still make. The card comes first, and the play with it (tr-r13b gf-fresh-03 row
@@ -122,4 +147,4 @@ def answers(spec: Any, ctx: Any, csi: Any) -> list:
     return diamond(spec, ctx, csi) or pact(spec, ctx, csi)
 
 
-__all__ = ["after_combat", "answers", "next_step", "too_few_spells"]
+__all__ = ["after_combat", "answers", "next_step", "nothing_to_borrow", "too_few_spells"]
