@@ -769,6 +769,8 @@ def odd_seats(cells: list[dict]) -> dict[str, int]:
         score = (sum(v * v for v in decks.values()), sum(v * v for v in where.values()), sum(v * v for v in seats.values()))
         if best is None or score < best[0]:
             best = (score, pick)
+        if score == (6 * 5**2, 18 + 6 * 2**2, 2 * 7**2 + 2 * 8**2):          # 30 games cannot be spread more evenly
+            break
     return best[1]
 
 
