@@ -85,9 +85,10 @@ def line_cards(cat: dict | None) -> tuple[frozenset, frozenset]:
 
 class Watch:
     """The part of one seat's rows the scorecard needs."""
-    def __init__(self, me: str, seat: int, pact_payable=lambda row: True, untapped=lambda row, cards: set()):
-        """`untapped`: those of the cards that the seat could cast for mana if all its permanents were untapped."""
-        self.me, self.seat, self.pact_payable, self.untapped, self.rows, self.completed = me, seat, pact_payable, untapped, [], []
+    def __init__(self, me: str, seat: int, pact_payable=lambda row: True, untapped=lambda row, cards: set(), hollow=lambda row, cards: ()):
+        """`untapped`: those of the cards that the seat could cast for mana if all its permanents were untapped;
+        `hollow`: those of the offered cards that could not in fact be cast, or would be countered for being free."""
+        self.me, self.seat, self.pact_payable, self.untapped, self.hollow, self.rows, self.completed = me, seat, pact_payable, untapped, hollow, [], []
 
     def see(self, row: dict, i: int) -> None:
         obs = row.get("observation") or {}
@@ -104,6 +105,8 @@ class Watch:
                  board={b.get("name"): frozenset(p["name"] for p in b.get("battlefield") or []) for b in boards},
                  casts={c.get("name") for c in choices if c.get("action") == "cast"},
                  acts={c.get("name") for c in choices if c.get("action") == "activate"}, picked=picked)
+        if r["casts"]:
+            r["casts"] -= set(self.hollow(row, r["casts"])) - {picked}
         if stack:
             r["zones"] = {b.get("name"): (b.get("library_size"), len(b.get("graveyard") or [])) for b in boards}
             r["open"] = {b.get("name"): bool(any((b.get("mana_pool") or {}).values()) or any(

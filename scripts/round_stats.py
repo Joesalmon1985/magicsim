@@ -177,8 +177,48 @@ class Untapped:
         return {c for c, k in cost.items() if k and combo_reader.spend(self.units[key], k) is not None}
 
 
-def unusable(answer: str, item: dict, row: dict, cats: dict) -> str | None:
+PITCH = re.compile(r"exile (a|an|two|three) (white|blue|black|red|green) cards? from your hand", re.I)      # Force of Will; the evoke of Subtlety
+FREE_COUNTERED = re.compile(r"no mana was spent to cast (?:it|them), counter", re.I)      # Vexing Bauble; it counters its controller's free spells too
+COLOUR = dict(white="W", blue="U", black="B", red="R", green="G")
+
+
+def hollow(row: dict, cards, cats: dict, catalogue) -> dict[str, str]:
+    """Those of the offered cards that are no spell in fact, with the reason. The engine offers a card with a free cost without asking whether
+    that cost can be paid, or whether a permanent counters what is cast for nothing. The mana cost, from what is untapped now, is always a way."""
+    rules = lambda c: " ".join(map(str, (catalogue.get(c) or {}).get("rules") or []))      # noqa: E731
+    cost = lambda c: str((catalogue.get(c) or {}).get("mana_cost") or "")                  # noqa: E731
+    boards = (row.get("observation") or {}).get("board") or []
+    taxed = next((p["name"] for b in boards for p in b.get("battlefield") or [] if FREE_COUNTERED.search(rules(p["name"]))), None)
+    out = {}
+    for c in cards:
+        pitch = PITCH.search(rules(c))
+        if not pitch and not (taxed and (cost(c) == "{0}" or "/P}" in cost(c) or re.search(r"without paying|rather than pay|pay \{0\}", rules(c), re.I))):
+            continue
+        mine = next((b for b in boards if b.get("is_you")), {})
+        if pitch:
+            hand = [x if isinstance(x, str) else x.get("name") for x in mine.get("hand") or []]
+            if c in hand:
+                hand.remove(c)
+            need = {"two": 2, "three": 3}.get(pitch[1].lower(), 1)
+            short = sum(COLOUR[pitch[2].lower()] in re.sub(r"[^WUBRG]", "", cost(x)) for x in hand) < need
+        if not (taxed or short):
+            continue
+        cat = cats.get(win_audit.deck_of(row.get("commander")))
+        if cat is None:
+            continue
+        me, opp, turn = combo_reader.from_row(row)
+        units = combo_reader.S(cat, dict(me, hand=[]), opp, dict(turn, land_drop=False)).pay_units
+        printed = cost(c).replace("/P}", "}").replace("{X}", "")
+        if printed != "{0}" and combo_reader.spend(units, printed) is not None:
+            continue
+        out[c] = f"{taxed} counters it when it is free" if taxed else f"no {pitch[2].lower()} card to exile"
+    return out
+
+
+def unusable(answer: str, item: dict, row: dict, cats: dict, catalogue=None) -> str | None:
     """Why an offered answer is no answer: the engine offers it, but using it would not have helped."""
+    if catalogue is not None and (why := hollow(row, [answer], cats, catalogue)):
+        return why[answer]
     if answer in roles.REDIRECTS and item.get("ability_text"):
         return "redirect against an ability"
     if answer == "Pact of Negation" and not pact_payable(row, cats):
@@ -219,7 +259,7 @@ class Disruption:
                 e["held"].add(c["name"])
                 if str(c.get("id")) == picked and not row.get("is_pass"):
                     e["used"].add(c["name"])
-                elif why := unusable(c["name"], item, row, self.cats):
+                elif why := unusable(c["name"], item, row, self.cats, self.catalogue):
                     e["void"].add(f"{c['name']}: {why}")
                 else:
                     e["offered"].add(c["name"])
@@ -356,7 +396,8 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         audit = fed[n] = win_audit.SeatAudit(cats, {}, win_audit.seat_order(game), name)
         answers = Disruption(winner, r["round"], lines, decks, catalogue, cats) if g["mode"] == "ia" and name != winner else None
         # a goldfish game has attempts too, but nobody to answer them: what a seat could have cast is not asked there
-        watch = None if ev is None else scorecard.Watch(name, n, lambda row: pact_payable(row, cats), Untapped(cats, catalogue)) if g["mode"] == "ia" else \
+        watch = None if ev is None else scorecard.Watch(name, n, lambda row: pact_payable(row, cats), Untapped(cats, catalogue),
+                                                              lambda row, cards: hollow(row, cards, cats, catalogue)) if g["mode"] == "ia" else \
             scorecard.Watch(name, n)
         note = notes[name] = quality.Seat(name, n)
         said, cancelled = [], Undone()                             # said: what kept_promises needs of each row

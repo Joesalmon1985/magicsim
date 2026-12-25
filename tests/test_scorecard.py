@@ -364,3 +364,13 @@ def test_a_deck_card_counts_each_attempt_once_and_adds_up():
     md = "\n".join(sc.markdown(cards, [g]))
     assert "| ia-01 | Foe | s1:1 | 3 | Force of Will |" in md
     assert cards["Me"]["setups_stopped"] == 0 and "| set-ups for a later turn that were countered (no attempts) | 0 | 0 |" in md
+
+
+def test_an_offer_that_is_no_spell_is_not_held_against_the_seat():
+    row = dict(turn=1, active_player="B", decision_type="GAME_SELECT", is_pass=True,
+               legal=dict(choices=[dict(id="p1", name="Force of Will", action="cast"), dict(id="p2", name="Swan Song", action="cast")]),
+               observation=dict(board=[dict(name="A", is_you=True, hand=[dict(name="Force of Will"), dict(name="Swan Song")], battlefield=[])]))
+    w = sc.Watch("A", 0, hollow=lambda row, cards: {c: "why" for c in cards if c == "Force of Will"})
+    w.see(row, 0)
+    w.see(dict(row, is_pass=False, decision=dict(choice="p1")), 1)
+    assert [r["casts"] for r in w.rows] == [{"Swan Song"}, {"Force of Will", "Swan Song"}]        # what it did cast stays

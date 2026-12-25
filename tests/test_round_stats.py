@@ -73,7 +73,7 @@ def build(tmp_path: Path, monkeypatch) -> tuple[dict, list]:
               action("Kinnan reveals Kinnan, Bonder Prodigy"),
               decision("Kinnan", "PICK_TARGET", dict(type="uuid", name="Not A Tutor Choice")),
               action("Kinnan activates: untap Basalt Monolith [c3]. from Basalt Monolith [c3]")]
-    payable = [row("BlueFarm", ["Force of Negation"], stack=[MONOLITH], choices=[FORCE])]
+    payable = [row("BlueFarm", ["Force of Negation", "Brainstorm"], stack=[MONOLITH], choices=[FORCE])]
     broke = [row("BlueFarm", ["Force of Negation"], stack=[MONOLITH], choices=[])]
     man = dict(round="t1", cells=[dict(id=c, mode=m, seeds=s, game_seed=i, games=1) for i, (c, m, s) in enumerate(
         [("gf-seen", "gf", "seen"), ("ia-seen", "ia", "seen"), ("ia-fresh", "ia", "fresh"), ("ia-late", "ia", "fresh")])])
@@ -217,3 +217,29 @@ def test_rogsi_is_not_audited_as_rogthras():
     name = "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"
     assert rs.win_audit.deck_of(name) == "rogsi" and rs.DECK_NAMES["rogsi"] == "RogSi"
     assert rs.win_audit.deck_of("Rograkh, Son of Rohgahh + Thrasios, Triton Hero") == "rogthras"
+
+
+def test_a_free_answer_that_cannot_be_cast_for_free_is_none():
+    """tr-r19 ia-fresh-02 rows 157 and 172: Force of Will offered without a blue card beside it. ia-fresh-04 row 100: Mindbreak Trap offered for
+    nothing under Vexing Bauble, with two mana for its four."""
+    cards = {"Force of Will": ("{3}{U}{U}", "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost."),
+             "Mindbreak Trap": ("{2}{U}{U}", "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost."),
+             "Swan Song": ("{U}", "Counter target enchantment, instant, or sorcery spell."), "Silence": ("{W}", ""),
+             "Vexing Bauble": ("{1}", "Whenever a player casts a spell, if no mana was spent to cast it, counter that spell.")}
+    cat = {k: dict(mana_cost=c, rules=[t]) for k, (c, t) in cards.items()}
+    def of(offered, hand, lands, theirs=()):
+        perm = lambda names: [dict(name=n, tapped=False) for n in names]      # noqa: E731
+        board = [dict(name="Me", is_you=True, life=40, hand=[dict(name=h) for h in hand], battlefield=perm(lands), library_size=80),
+                 dict(name="You", life=40, battlefield=perm(theirs), library_size=80)]
+        r = dict(player="Me", active_player="You", turn=4, step="PRECOMBAT_MAIN", commander="Sisay, Weatherlight Captain", observation=dict(board=board))
+        return rs.hollow(r, [offered], CATS, cat)
+    assert of("Force of Will", ["Force of Will", "Silence"], ["Underground Sea"]) == {"Force of Will": "no blue card to exile"}
+    assert not of("Force of Will", ["Force of Will", "Swan Song"], ["Underground Sea"])                     # a blue card beside it
+    assert of("Force of Will", ["Force of Will", "Force of Will"], []) == {}                                # the second copy is one
+    assert not of("Force of Will", ["Force of Will", "Silence"], ["Underground Sea", "Tundra", "Island", "Plateau", "Badlands"])     # five mana pay it
+    bauble = ["Vexing Bauble"]
+    assert of("Mindbreak Trap", ["Mindbreak Trap"], ["Underground Sea", "Tundra"], bauble) == {"Mindbreak Trap": "Vexing Bauble counters it when it is free"}
+    assert of("Force of Will", ["Force of Will", "Swan Song"], ["Island"], bauble)
+    assert not of("Mindbreak Trap", ["Mindbreak Trap"], ["Underground Sea", "Tundra"])
+    assert not of("Mindbreak Trap", ["Mindbreak Trap"], ["Underground Sea", "Tundra", "Island", "Plateau"], bauble)
+    assert not of("Swan Song", ["Swan Song"], ["Island"], bauble)
