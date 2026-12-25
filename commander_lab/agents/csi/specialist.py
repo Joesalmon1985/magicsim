@@ -2907,8 +2907,10 @@ class CsiSpecialist(Specialist):
         # Thassa's Oracle, passing was valued without the Seal and Vampiric Tutor was cast for the same Oracle)
         own_stack = bool(stack) and any(_ours_item(ctx, it) and not it.get("ability_text") for it in stack) \
             and all(_ours_item(ctx, it) or it.get("ability_text") for it in stack) and not s.oracle_trigger and \
-            ctx.view.my_turn and ctx.view.is_main_phase
+            ctx.view.my_turn and (ctx.view.is_main_phase or s.closing)
         if own_stack:
+            # in our end step (s.closing, F-146) as well: with Underworld Breach on the stack the win was no longer seen, and Will of the
+            # Jeskai took its mana (branch-v12-endstep seat 1 row 171)
             # passing lets our own spells resolve and gives us the main phase back; a response resolves before them
             # and cannot use what they bring (csi-dev40a g35: with Mox Diamond on the stack 'pass' was valued as
             # ending the turn; csi-dev40c g01: Rain of Filth's mana was missing and Intuition was cast with the
@@ -2921,7 +2923,7 @@ class CsiSpecialist(Specialist):
             paid = frozenset([bg[1]]) if bg and bg[0] == ctx.view.turn else frozenset()
 
             def after_stack(x: AState) -> AState:
-                return replace(resolve_stack(x, names, cat, targets, paid), sorcery=True)
+                return replace(resolve_stack(x, names, cat, targets, paid), sorcery=x.sorcery or ctx.view.is_main_phase)
             base = V.value(after_stack(s), horizon=not csi.base.win_now.won)
         else:
             base = V.value(_passive(s, V), horizon=not csi.base.win_now.won)
