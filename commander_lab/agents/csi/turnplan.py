@@ -30,7 +30,7 @@ from typing import Any
 
 from . import own_draws
 from .bf_model import apply as as_searched
-from .model import LED, ORACLE, Act, AState, apply, pile_in, random_discard
+from .model import LED, ORACLE, Act, AState, actions, apply, pile_in, random_discard
 from .cardfacts import LIBRARY_EXILERS
 from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
@@ -138,6 +138,26 @@ def committable(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) -
             return False
         cur = nxt
     return bool(cur.won) and risk <= cur.risk + 1e-3
+
+
+def land_ahead(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) -> tuple[Act, ...]:
+    """``acts`` behind the land drop, when the win plays no land, still goes through with it and ends with more mana to spare: for a counter
+    that asks for one or two (F-144: Culling the Weak with City of Traitors in hand, which Lion's Eye Diamond then discarded:
+    tr-r20 ia-fresh-07 s0 row 77)."""
+    if not s.land_drop or not s.sorcery or any(a.kind in ("land", "fetch") for a in acts):
+        return acts
+
+    def spare(line: tuple[Act, ...]) -> int:
+        cur = s
+        for a in line:
+            cur = as_searched(cur, a, catalogue)
+        return sum(n for _c, n in cur.pool) + sum(x.amount for x in cur.sources)
+    best, most = acts, spare(acts)
+    for a in actions(s, catalogue, set()):
+        line = (a, *acts)
+        if a.kind == "land" and committable(s, line, risk, catalogue) and (n := spare(line)) > most:
+            best, most = line, n
+    return best
 
 
 def _to_come(plan: "TurnPlan") -> list[Act]:

@@ -310,3 +310,42 @@ def test_no_loop_of_creatures_abilities_under_cursed_totem():
                 p["rules"] = [r for r in p.get("rules") or [] if "Cursed Totem" not in r]
     assert "oboro" not in ask("totem")[1]
     assert "oboro" in ask("totem", gone)[1]
+
+
+def test_ad_nauseam_from_a_ritual_in_our_upkeep_has_the_whole_turn_before_it():
+    def no_pool(_row, me):
+        me["mana_pool"] = {}
+        for p in me["battlefield"]:
+            p["tapped"] = False
+    assert ask("nauseam")[0] == "Ad Nauseam"
+    assert ask("nauseam", no_pool)[0] != "Ad Nauseam"                    # without floating mana it waits for the main phase
+
+
+def test_mana_vault_is_not_untapped_with_the_mana_of_ad_nauseam():
+    """{4} in the upkeep took both black sources; Ad Nauseam at 28 life was payable in the main phase."""
+    def untapped(row, me):
+        for p in me["battlefield"]:
+            p["tapped"] = p["name"] == "Mana Vault"
+        have = {c["name"]: c["id"] for c in me["hand"]}
+        row["legal"]["choices"] += [dict(row["legal"]["choices"][0], id=have[n], name=n, mana_cost=k)
+                                    for n, k in (("Ad Nauseam", "{3}{B}{B}"), ("Diabolic Intent", "{1}{B}"))]
+    assert ask("vault paid")[0] == "no"
+    assert ask("vault left", untapped)[0] in ("Ad Nauseam", "Diabolic Intent")
+
+
+def test_the_land_goes_down_before_a_win_that_does_not_need_it():
+    """Lion's Eye Diamond discarded City of Traitors, whose two mana would have paid for a counter."""
+    assert ask("city")[0] == "City of Traitors"
+
+    def dropped(row, _me):
+        row["observation"]["land_drops_used"] = 1
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["action"] != "land"]
+    pick, why = ask("city", dropped)
+    assert pick == "Culling the Weak" and "verified win" in why
+
+
+def test_a_free_loyalty_ability_is_used_after_combat():
+    def before(row, _me):
+        row["step"] = "PRECOMBAT_MAIN"
+    assert ask("tyvar")[0] == "Tyvar, Jubilant Brawler"
+    assert ask("tyvar", before)[0] == "no"                              # until then a plan may still want it

@@ -12,6 +12,7 @@ rest of the attack goes on as planned. Combat tricks and flash blockers are not 
 
 from __future__ import annotations
 
+import re
 from itertools import combinations
 from typing import Any
 
@@ -21,6 +22,7 @@ from ..generalist.core import Context, Recommendation, choice_key
 GROUP = 3                       # attackers sent at one planeswalker
 POOL = 12                       # attackers looked at
 MEM = "csi_walkers"
+FREE_PLUS = re.compile(r"\+\d+: ((?:untap up to|you gain|draw a card|scry|surveil)[^.]*)", re.I)
 
 
 def loyalty(p: Any) -> int:
@@ -32,6 +34,29 @@ def targets(ctx: Context) -> list[tuple[Any, Any]]:
     out = [(o, p) for o in ctx.view.opponents if o.alive for p in o.battlefield
            if "Planeswalker" in ((p.card or {}).get("types") or []) and not p.is_creature and loyalty(p) > 0]
     return sorted(out, key=lambda t: (-ctx.valuer.permanent(t[1], ctx.view), loyalty(t[1]), str(t[1].id)))
+
+
+def spare_loyalty(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The loyalty ability no plan of this turn used, when it costs nothing and gives something: at the end of the main phase after combat
+    (F-100: Tyvar, Jubilant Brawler stood at three loyalty with his +1 unused, tr-r20 ia-seen-07 s1 row 79)."""
+    from ..competitive.combo import intent
+    if not ctx.view.my_turn or ctx.view.stack or "POSTCOMBAT" not in str(ctx.view.step or "").upper():
+        return []
+    for c in ctx.choices:
+        text = next((str(t) for t in c.get("playable_abilities") or [] if FREE_PLUS.match(str(t))), "")
+        if not text or c.get("action") != "activate":
+            continue
+        kind = "artifact" if "artifact" in text.lower() else "creature"
+        mine = [p for p in ctx.view.me.battlefield if p.tapped and (p.is_creature if kind == "creature" else p.name in _artifacts(ctx))]
+        mine.sort(key=lambda p: -ctx.valuer.permanent(p, ctx.view))
+        name = str(c.get("name"))
+        return [spec.rec({"choice": choice_key(c)}, 1.0, f"{name}: its loyalty ability is free, and nothing else used it", csi_level=6,
+                         combo_intent=intent(name, FREE_PLUS.match(text)[1], targets=[p.name for p in mine[:2]]))]
+    return []
+
+
+def _artifacts(ctx: Context) -> set[str]:
+    return {p.name for p in ctx.view.me.battlefield if "Artifact" in ((p.card or {}).get("types") or [])}
 
 
 def _kills_a_player(ctx: Context, sent: dict[str, str]) -> bool:

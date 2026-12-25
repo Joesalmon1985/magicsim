@@ -58,7 +58,8 @@ def worth(ctx: Any, s: Any) -> str:
     mana value of the cards that can still come: no order of the library is read."""
     ctx.memory.__dict__.pop(MEM, None)
     late = before_us(ctx)
-    if ctx.p("csi_goldfish", 0) or ctx.view.stack or not (ctx.view.my_turn or late) or shield_first(ctx, s):
+    ours = ctx.view.my_turn and all(it.get("ability_text") and (it.get("controller") or it.get("owner")) == ctx.view.me.name for it in ctx.view.stack or [])
+    if ctx.p("csi_goldfish", 0) or ctx.view.stack and not ours or not (ctx.view.my_turn or late) or shield_first(ctx, s):
         return ""
     values = _values(s, ctx.catalogue)
     if not values:
@@ -68,11 +69,16 @@ def worth(ctx: Any, s: Any) -> str:
         return ""                                   # one life a card and two mana less: that one first
     drawn = min(len(values), int((s.life - floor) / max(0.5, sum(values) / len(values))))
     held = max(0, len(s.hand) - 1)
-    gain = drawn if late else min(KEEP, held + drawn) - min(KEEP, held)
+    # before our main phase the land drop, the free mana and the cheap spells leave the hand before cleanup counts it (F-039: Dark Ritual
+    # and Ad Nauseam in our upkeep at 38 life, every opponent tapped out, refused: tr-r20 ia-fresh-01 s2 row 88)
+    early = ctx.view.my_turn and any(x in str(ctx.view.step or "").upper() for x in ("UPKEEP", "DRAW"))
+    if early and not s.pool:
+        return ""                                   # the same mana pays for it in the main phase, one card and a land later
+    gain = drawn if late or early else min(KEEP, held + drawn) - min(KEEP, held)
     if gain < GAIN:
         return ""
     ctx.memory.__dict__[MEM] = ctx.view.turn
-    return f"about {drawn} cards at {s.life} life with a floor of {floor}, {gain} of them " + ("for our own turn, which is next" if late else "kept")
+    return f"about {drawn} cards at {s.life} life with a floor of {floor}, {gain} of them " + ("for our own turn, which is next" if late else "for the turn before us" if early else "kept")
 
 
 def waits(spec: Any, ctx: Any, s: Any) -> list:

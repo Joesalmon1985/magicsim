@@ -248,6 +248,9 @@ class CsiSpecialist(Specialist):
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
+        if ctx.kind == "priority":
+            from . import walkers
+            out = out + walkers.spare_loyalty(self, ctx)
         return out + last_life.prompt(self, ctx)
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:

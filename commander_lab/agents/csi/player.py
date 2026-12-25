@@ -47,7 +47,7 @@ from .handcost import ours_only
 from .interact import Interaction
 from .strategy import choose as choose_strategy
 from .decks import new_deck_of
-from .turnplan import TurnPlan, committable, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick
+from .turnplan import TurnPlan, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
 from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, resolve_stack
 from . import validate
@@ -988,6 +988,8 @@ class CsiPlayer(CompetitivePlayer):
             acts, res = shielded
         elif (guard := self.csi.interact.guard_commander(ctx, csi, acts)) is not None:
             acts, res, csi.state = guard
+        if not self.goldfish and committable(csi.state, acts, res.risk, self.catalogue):
+            acts = land_ahead(csi.state, acts, res.risk, self.catalogue)
         plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn,
                          f"verified win ({res.won})" + (f" {self.win_mode_note}" if self.win_mode_note else ""))
         if plan is None:
