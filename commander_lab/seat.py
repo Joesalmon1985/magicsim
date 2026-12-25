@@ -111,6 +111,7 @@ class SeatController(threading.Thread):
         self.last_board: Any = None
         self.log_cursor: int | None = None
         self.shown_hands: ShownHands | None = None    # cards everybody saw go to a hand, for a pilot that asks
+        self.table_log, self.table_from = False, 0    # whether the engine gives the public messages; the next one to read
         self.finished_reason: str | None = None
         self.error: str | None = None
         self.paused = False
@@ -162,12 +163,14 @@ class SeatController(threading.Thread):
             raise
 
     def _tell_abilities(self) -> None:
-        """What this engine build can do beyond the common ground, for a pilot that asks: creatures tapped for convoke (patch 0023)."""
+        """What this engine build can do beyond the common ground, for a pilot that asks: creatures tapped for convoke (patch 0023);
+        and whether it hands out the public game messages (patch 0024)."""
         told, names = getattr(self.player, "on_engine", None), getattr(self.bridge, "names", None)
         if told is None or names is None:
             return
         try:
             told(convoke=names("choose_action", "convoke:"))
+            self.table_log = names("get_game_log", "public game messages")
         except BridgeError as exc:                          # the game goes on without it
             self.rec.event("bridge_error", seat=self.info.seat, error=f"tools/list: {exc}"[:500])
 
@@ -317,15 +320,15 @@ class SeatController(threading.Thread):
 
     def _attach_shown_hands(self, req: DecisionRequest) -> None:
         """``shown_hands``: the cards the public log says went to each opponent's hand (public_log.py), only when there are any."""
-        if not getattr(self.player, "wants_shown_hands", False):
+        if not self.table_log or not getattr(self.player, "wants_shown_hands", False):
             return
         try:
             if self.shown_hands is None:
                 cards = getattr(self.player, "catalogue", None)
                 names = [self.info.name, *(str(o.get("name")) for o in self.info.opponents or [])]
                 self.shown_hands = ShownHands(names, (lambda n: cards.get(n) is not None) if cards is not None else (lambda n: False))
-            log = self.bridge.call("get_game_log", {"cursor": self.log_cursor or 0}, timeout=15)
-            self.log_cursor = log.get("cursor", self.log_cursor)
+            log = self.bridge.call("get_game_log", {"table_from": self.table_from}, timeout=15)
+            self.table_from = log.get("cursor", self.table_from)
             self.shown_hands.read(log.get("log") or "")
         except BridgeError:
             return

@@ -230,10 +230,11 @@ def test_a_pilot_that_asks_gets_the_cards_the_table_saw_go_to_a_hand(tmp_path):
     rec = recorder(tmp_path)
     me = info()
     me.opponents = [{"name": "Bob"}]
-    for wants in (False, True):
+    for wants, engine in ((False, True), (True, False), (True, True)):       # an engine without patch 0024 is not asked
         ctl = SeatController(me, {"seat": 0, "name": "Alice"}, NS(kind="csi", wants_shown_hands=wants), Bridge(), rec, threading.Event())
+        ctl.table_log = engine
         for _ in range(2):
             req = NS(observation={})
             ctl._attach_shown_hands(req)
-            assert req.observation == ({"shown_hands": {"Bob": ["Mana Vault"]}} if wants else {})
-    assert asked == [{"cursor": 0}, {"cursor": 7}]
+            assert req.observation == ({"shown_hands": {"Bob": ["Mana Vault"]}} if wants and engine else {})
+    assert asked == [{"table_from": 0}, {"table_from": 7}]

@@ -1,0 +1,123 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+index fc5c6fa..6a56123 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+@@ -614,6 +614,15 @@ public class BridgeCallbackHandler {
+         }
+     }
+ 
++    /** The public game messages from an index on; the cursor is the index after the last of them. */
++    public GetGameLogTool.Result getTableLog(int from) {
++        List<String> lines = processorState.gameLogState().tableMessagesSince(from);
++        var result = new GetGameLogTool.Result();
++        result.log = String.join("\n", lines);
++        result.cursor = Math.max(0, from) + lines.size();
++        return result;
++    }
++
+     public GetGameLogTool.Result getGameLogChunk(int maxChars, Integer cursor) {
+         return mcpQueryApi.getGameLogChunk(maxChars, cursor);
+     }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
+index 61cc425..fb48997 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
+@@ -336,6 +336,7 @@ public final class BridgeCallbackProcessorService
+         if (data instanceof ChatMessage chatMessage) {
+             if (chatMessage.getMessageType() == ChatMessage.MessageType.GAME) {
+                 String message = chatMessage.getMessage();
++                processorState.gameLogState().recordTableMessage(message);
+                 if (!processorState.gameState().playerDead()
+                         && message != null
+                         && message.contains("has lost the game")
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
+index 7db2a82..dbe1dbe 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
+@@ -16,6 +16,7 @@ public final class BridgeGameLogState {
+ 
+     private final List<String> unseenChat = new ArrayList<>();
+     private final List<BridgePublishedLogEntry> publishedLog = new ArrayList<>();
++    private final List<String> tableLog = new ArrayList<>();
+     private final Set<Integer> publishedBridgeEventIndexes = new HashSet<>();
+     private final ArrayDeque<PendingOutgoingChat> pendingOutgoingChatEchoes = new ArrayDeque<>();
+     private String lastChatMessage = null;
+@@ -26,6 +27,9 @@ public final class BridgeGameLogState {
+     public void reset() {
+         unseenChat.clear();
+         publishedLog.clear();
++        synchronized (tableLog) {
++            tableLog.clear();
++        }
+         publishedBridgeEventIndexes.clear();
+         pendingOutgoingChatEchoes.clear();
+         lastChatMessage = null;
+@@ -61,6 +65,23 @@ public final class BridgeGameLogState {
+         }
+     }
+ 
++    /** A message the server sends to everybody at the table; kept apart, so the published log stays as it was. */
++    public void recordTableMessage(String message) {
++        if (message == null || message.isEmpty()) {
++            return;
++        }
++        synchronized (tableLog) {
++            tableLog.add(message);
++        }
++    }
++
++    /** The table's messages from this index on; read by callers outside the processor thread. */
++    public List<String> tableMessagesSince(int from) {
++        synchronized (tableLog) {
++            return List.copyOf(tableLog.subList(Math.max(0, Math.min(from, tableLog.size())), tableLog.size()));
++        }
++    }
++
+     public void addSystemMessage(String message) {
+         appendRenderedEntry(message);
+         unseenChat.add(message);
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/GetGameLogTool.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/GetGameLogTool.java
+index 41c5a57..401668c 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/GetGameLogTool.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/GetGameLogTool.java
+@@ -46,7 +46,12 @@ public class GetGameLogTool {
+             @Param(description = "Max chars to return (0 or omit for all)") Integer max_chars,
+             @Param(description = "Cursor from previous call for incremental updates. Mutually exclusive with since_turn.") Integer cursor,
+             @Param(description = "Get log from this turn number onward. Mutually exclusive with cursor.") Integer since_turn,
+-            @Param(description = "Player for since_turn filter (defaults to you)") String since_player) {
++            @Param(description = "Player for since_turn filter (defaults to you)") String since_player,
++            @Param(description = "The public game messages everybody at the table gets, from this index on (0: all), instead of the log above. Used alone.") Integer table_from) {
++
++        if (table_from != null) {
++            return handler.getTableLog(table_from);
++        }
+ 
+         if (since_turn != null && cursor != null) {
+             throw new RuntimeException("since_turn and cursor are mutually exclusive — provide one or neither");
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
+index 0e0fb18..9ec3e87 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
+@@ -79,4 +79,22 @@ class BridgeGameLogStateTest {
+             true
+         );
+     }
++
++    @Test
++    void tableMessagesAreKeptApartAndReadFromAnIndex() {
++        BridgeGameLogState state = new BridgeGameLogState();
++
++        state.recordTableMessage("Alice searches their library");
++        state.recordTableMessage("Alice reveals Sol Ring");
++        state.recordTableMessage("");
++
++        assertThat(state.tableMessagesSince(0)).containsExactly("Alice searches their library", "Alice reveals Sol Ring");
++        assertThat(state.tableMessagesSince(1)).containsExactly("Alice reveals Sol Ring");
++        assertThat(state.tableMessagesSince(2)).isEmpty();
++        assertThat(state.tableMessagesSince(99)).isEmpty();
++        assertThat(state.publishedGameLog().entries()).isEmpty();
++
++        state.reset();
++        assertThat(state.tableMessagesSince(0)).isEmpty();
++    }
+ }
