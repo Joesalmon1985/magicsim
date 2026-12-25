@@ -6,15 +6,14 @@ the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code b
 
 ## Resume here (25 Dec 2026, evening)
 
-Read `METHOD.md` (method v8), then `ROUND-21.md` and `FIX-GUIDE.md`. The owner's orders of 25 Dec: at most three agents at a time; 48 games a round; no round
+Read `METHOD.md` (method v8), then `ROUND-22.md` and `FIX-GUIDE.md`. The owner's orders of 25 Dec: at most three agents at a time; 48 games a round; no round
 before every earlier mistake is dealt with; every game examined; nothing solved before may break.
 
-* **Round 21** (seed 1738, 48 games) is closed: all 241 recorded failures are settled. `main` = `bdfd5d3` (5638 tests passed, 83 of 83 row scenarios, 88 changed decisions on
-  round 20's games, none in a goldfish game).
-* **Round 22** (seed 1739, `--layout dev48`, on `bdfd5d3`) is played from `CommanderAILab-perfbase`; see `runs/tr-r22/round.out`. If it was cut off, the same command goes on with the
-  games that are missing. Reports to write: ia-fresh-10, ia-fresh-16, ia-fresh-18, ia-seen-12. To watch: RogSi's Ad Nauseam stops above an opponent's attack (F-235); interaction
-  repairs were checked on recorded rows only.
-* Then: audit, statistics, incidents, reviews of all 48 games, ledger, repairs (`FIX-GUIDE.md`), full checks, `main`, round 23 (seed 1740).
+* **Round 22** (seed 1739, 48 games, on `bdfd5d3`) is played and every game is reviewed: `ROUND-22.md`, four reports in `reports/r22-*`. It left 70 open failures in
+  `FAILURES.md` (35 new, 35 seen again). `main` = `bdfd5d3`.
+* **Repairs under way** (`FIX-GUIDE.md`), three agents: winning lines (`tests/test_r22_lines.py`), answers to opponents (`tests/test_r22_interact.py`), mana and development
+  (`tests/test_r22_develop.py`); F-275 and F-276 are done (`tests/test_r22_wins.py`).
+* Then: ledger, full suite, row scenarios, replay of round 20, the check that old mistakes stay repaired (all four finished before `main` moves), `main`, round 23 (seed 1740).
 * After round 23: tournament 1 (seed 1761); after round 28: tournament 2 (seed 1762). Both are held out.
 
 ## Before that (24 Dec 2026, about 14:25)
