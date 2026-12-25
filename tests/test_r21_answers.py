@@ -183,3 +183,16 @@ def test_a_full_hand_beside_hashaton_is_on_the_clock():
     seat = lambda h: clock.seat_of(SimpleNamespace(name="H", battlefield=board, graveyard=[], hand_size=h, library_size=88, commanders=[], life=38), CAT,
                                    (names[0],))
     assert clock.read_seat(seat(7), CAT).turns < clock.NEAR < clock.read_seat(seat(6), CAT).turns
+
+
+def test_the_untap_that_gives_a_spent_winner_its_mana_is_turned_away():
+    # F-160: Magus of the Candelabra at the tapped Gaea's Cradle, everything else of theirs tapped
+    name, why, _ = ask("swat")
+    assert name == "Deflecting Swat" and "Magus" in why
+
+
+def test_the_untap_is_let_go_while_no_line_of_theirs_is_there():
+    def bare(_row, _me, board):
+        b = next(q for q in board if q["name"] == "RogThras")
+        b["battlefield"] = [c for c in b["battlefield"] if c["name"] in ("Gaea's Cradle", "Magus of the Candelabra", "Command Tower")]
+    assert ask("swat", bare)[0] == "pass"

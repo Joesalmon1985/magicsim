@@ -20,6 +20,7 @@ from .redirects import turns_abilities
 from .resolve import FINISH, SET_BACK, arrive, read_spell
 
 AIM = "aim an answer"
+UNTAPS = re.compile(r"\buntap (?:x|\w+)? ?(?:other )?target\b")
 AGAIN = 0.5                      # of a line in play that is still there on the next turn when one step of it is stopped
 
 
@@ -88,6 +89,17 @@ class Abilities:
             grown = [w if "less than" not in w.what or src is None else replace(w, most=src.power - 1 + ("or equal" in w.what)) for w, _free in found]
             yes = read(replace(seat, found=seat.found + tuple((w, free) for w, (_w, free) in zip(grown, found))))
             no = clock.read_seat(seat, cat, locked) if self._shuts(ctx) and v.active_player == opp.name and re.match(r"[^\".]*:", text) else read(seat)
+            kept = no.pressure
+        elif UNTAPS.search(text) and v.active_player == opp.name and tonight.mana_left(seat, now) <= 0:
+            # their sources are used up: what it untaps is the mana the turn goes on with (tr-r20 ia-seen-01 row 87: Magus of the Candelabra
+            # at the tapped Gaea's Cradle, nothing else of theirs untapped, and Deflecting Swat in our hand)
+            back = frozenset(str(t.get("id")) for t in it.get("targets") or []) & {p.id for p in seat.pieces}
+            then = replace(now, up=now.up | back)
+            if not back or tonight.mana_left(seat, then) <= 0:
+                return None
+            yes = tonight.read_tonight(seat, cat, then, locked, not tonight.endless(seat, cat, locked) or tonight.outlet(seat, cat, then, locked))
+            no = clock.read_seat(seat, cat, locked)
+            no = replace(no, turns=max(0.0, no.turns), pressure=min(no.pressure, AGAIN * yes.pressure))
             kept = no.pressure
         elif src is not None:                               # a step of a line that is in play: stopped, the line waits for the next turn
             yes, no = read(seat), read(clock.without(seat, src.id))
