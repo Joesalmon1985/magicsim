@@ -314,3 +314,19 @@ def test_the_creatures_that_pay_for_the_step_after_the_attack_stay_home():
 
 def test_they_attack_when_no_plan_needs_them():
     assert ask("home", only=[1])[2].get("attackers") == "all"
+
+
+def test_a_permanent_with_another_cards_text_is_played_as_that_card():
+    # F-180: Deadpool, Trading Card took the text of our Kinnan
+    assert ask("swapped", only=[0])[2]["choice"] == "no"            # {4} for Mana Vault, "106 against 6" with Kinnan's engine
+    assert ask("swapped")[0] == "pass"                              # {3}: each OTHER player draws a card
+
+
+def test_kinnan_with_its_own_text_makes_mana_again():
+    from commander_lab.agents.csi import textswap
+    from commander_lab.agents.generalist.view import build_view
+    row = copy.deepcopy(ROWS["swapped"]["rows"][0])
+    assert "Kinnan, Bonder Prodigy" not in [p.name for p in textswap.as_read(build_view(_replay(row), CAT), CAT).me.battlefield]
+    mine = next(b for b in row["observation"]["board"] if b.get("is_you"))
+    next(c for c in mine["battlefield"] if c["name"].startswith("Kinnan"))["rules"] = [*CAT.get("Kinnan, Bonder Prodigy")["rules"], "Haste"]
+    assert "Kinnan, Bonder Prodigy" in [p.name for p in textswap.as_read(build_view(_replay(row), CAT), CAT).me.battlefield]

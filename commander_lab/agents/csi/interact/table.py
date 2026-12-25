@@ -17,6 +17,7 @@ from ..stackread import handled
 from . import clock
 from .aim import SEEN, card_effect, may_hit
 from .keep import NEW_HAND, mana_of, permanent
+from .lines import activated, clean
 
 OPEN = "keep the table's answers"
 READY = "mana for an answer"
@@ -139,3 +140,16 @@ class Table:
                 return [self.rec({"choice": choice_key(c)}, 30.0, f"{p.name}: {n} card{'s' * (n > 1)} for {n} life at our upkeep, their attacks take {hits} of {v.me.life}",
                                  purpose="cards for life", csi_level=5)]
         return []
+
+    def gives_cards(self, ctx: Context) -> list[Recommendation]:
+        """An ability of ours that draws for the others and not for us is no draw of ours (Deadpool's text: "each other player draws a card")."""
+        if self.player.goldfish or ctx.kind != "priority":
+            return []
+        ours = {str(p.id): p for p in ctx.view.me.battlefield}
+        out = []
+        for c in ctx.choices:
+            p = ours.get(str(choice_key(c))) if c.get("action") == "activate" else None
+            uses = [e for _cost, e in activated(clean(tuple(str(r) for r in p.rules or ())))] if p is not None else []
+            if uses and all(re.search(r"\beach (?:other player|opponent) draws\b", e) and "you draw" not in e for e in uses):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{p.name}: the cards go to the others", purpose=OPEN, csi_level=4, any_payment=True))
+        return out

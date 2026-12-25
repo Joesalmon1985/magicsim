@@ -35,7 +35,7 @@ from . import silenced, top_card, turbo, vault
 from . import coordinator
 from . import intent
 from .arbiter import decided_level
-from . import copies
+from . import copies, textswap
 from .context import StrategicContext, build_context
 from .controller import Controller, add_record
 from .knowledge import knowledge
@@ -351,7 +351,7 @@ class CsiPlayer(CompetitivePlayer):
     def decide(self, req: DecisionRequest) -> Decision:
         t0 = time.perf_counter()
         req = ours_only(req)
-        view = build_view(req, self.catalogue)
+        view = textswap.as_read(build_view(req, self.catalogue), self.catalogue)
         view.stack = list(reversed(view.stack or []))
         me = next((pl for pl in (req.observation or {}).get("board") or [] if pl.get("is_you")), None)
         view.me.graveyard = [_Card(c) if isinstance(c, dict) else c for c in view.me.graveyard or []]
@@ -719,7 +719,7 @@ class CsiPlayer(CompetitivePlayer):
             asked["turn"], asked["keys"] = req.turn, set()
         if key in asked["keys"]:
             return False
-        view = build_view(req, self.catalogue)
+        view = textswap.as_read(build_view(req, self.catalogue), self.catalogue)
         if not view.my_turn or not view.is_main_phase or view.stack:
             return False
         from . import resources

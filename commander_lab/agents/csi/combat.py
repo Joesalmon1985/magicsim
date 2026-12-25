@@ -393,7 +393,7 @@ def sources_home(spec, ctx) -> list[Recommendation]:
         return []
     go = [k for k in keys if k not in home and int(getattr(ours.get(k), "power", 0) or 0) > 0]
     names = ", ".join(sorted(ours[k].name.split(",")[0] for k in home))
-    why = f"{names} stay home: {after.kind} {after.name} is paid after the attack"
+    why = f"{names} stay{'s' if len(home) == 1 else ''} home: {after.kind} {after.name} is paid after the attack"
     return [spec.rec({"attackers": ",".join(go)} if go else {"choice": "no"}, SCORE, why, csi_level=5)] \
         + [spec.rec({"attackers": "all"}, -100.0, why, csi_level=4)]
 

@@ -97,3 +97,19 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
 
 
 __all__ = ["evaluate", "best", "worth"]
+
+
+def as_read(view: Any, catalogue: Any) -> Any:
+    """Our permanents under the names of the cards whose text they have now. After Deadpool, Trading Card took Kinnan's text box, "Kinnan,
+    Bonder Prodigy" makes no mana and loses us 3 life: every plan knows a card by its name, so the view gives it Deadpool's
+    (tr-r20 ia-seen-02 Kinnan rows 173 to 189: Mana Vault and Basalt Monolith were played for an engine that was not there)."""
+    def text(n: str) -> frozenset[str]:
+        return frozenset(str(r) for r in ((catalogue.get(n) if catalogue is not None else None) or {}).get("rules") or ())
+    for p in view.me.battlefield:
+        now, printed = {str(r) for r in p.rules or ()}, text(p.name)
+        if not now or not printed or printed & now:
+            continue
+        name = next((q.name for o in (view.me, *view.opponents) for q in o.battlefield if q is not p and (t := text(q.name)) and t <= now), None)
+        if name is not None:
+            p.name, p.card = name, catalogue.get(name)
+    return view
