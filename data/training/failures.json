@@ -6585,7 +6585,7 @@
    ],
    "first_seen": "tr-r21",
    "seen": [
-    "tr-r21 ia-fresh-02 s2 r557-591 (replay branch-v13-f200)"
+    "tr-r21 ia-fresh-02 s2 r557-591"
    ],
    "status": "fixed",
    "commits": [
@@ -6597,7 +6597,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Found in an engine replay."
+   "note": "Found in an engine replay (branch-v13-f200 row 596)."
   },
   {
    "id": "F-241",
@@ -6609,7 +6609,7 @@
    ],
    "first_seen": "tr-r21",
    "seen": [
-    "tr-r21 ia-seen-16 s3 (replay branch-v13-f147b, row 192)"
+    "tr-r21 ia-seen-16 s3 r85-171"
    ],
    "status": "fixed",
    "commits": [
@@ -6621,7 +6621,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "The clock checks colours before it reads a search as a win this turn. In the engine the winner did not change."
+   "note": "Found in an engine replay (branch-v13-f147b row 192). The clock checks colours before it reads a search as a win this turn. In the engine the winner did not change."
   }
  ]
 }
