@@ -1567,17 +1567,20 @@ def _plain_spell(pos: Pos, name: str) -> bool:
     return bool(aims) and there(aims[0])
 
 
-def _rock_copies(pos: Pos, name: str, cl: Any) -> list[tuple[Step, Pos]]:
-    """A clone cast for its cast (tr-r11b fresh-02: Mirrormade): it becomes the rock in play that makes most, never a legend."""
+def _own_rocks(pos: Pos, cl: Any) -> list[Perm]:
+    """Our rocks in play that a clone may enter as, the one that makes most first, never a legend."""
     ours = [] if cl.theirs else [p for p in pos.bf if may_copy(pos, cl, p) and "mana" in roles(p.card)
                                  and "Legendary" not in ((p.card or {}).get("supertypes") or [])]
-    ours = sorted(ours, key=lambda p: (-_rock_mana(pos, p.name)[0], p.name))
-    out = []
-    for st, q in _cast(pos, name) if ours else []:
-        q.add(ours[0].name, card=ours[0].card, rules=list(pos.rules(ours[0])), tapped=pos.hate.enter_tapped)
-        st.picks = (ours[0].name,)
-        out.append((st, q))
-    return out
+    return sorted(ours, key=lambda p: (-_rock_mana(pos, p.name)[0], p.name))
+
+
+def _enter_as_rock(q: Pos, st: Step, cl: Any) -> None:
+    """A clone cast for its cast (tr-r11b fresh-02: Mirrormade) enters once the cast has returned a rock, as the best of those still there (tr-r16
+    ia-seen-04 played on: Phyrexian Metamorph was planned as the Sol Ring its own cast returned, and the promised win stopped)."""
+    st.picks = ()
+    for t in _own_rocks(q, cl)[:1]:
+        q.add(t.name, card=t.card, rules=list(q.rules(t)), tapped=q.hate.enter_tapped)
+        st.picks = (t.name,)
 
 
 def starts_loop(pos: Pos, name: str) -> bool:
@@ -1637,7 +1640,7 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
         if "Land" in types or cl and cl.cost or not (
                 untap or _plain_spell(pos, n) if spell else {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(types)):
             continue
-        paid = (_rock_copies(pos, n, cl) if cl else _untaps(pos, n) if untap else _cast(pos, n) if spell else _permanent(pos, n) or _for_its_cast(pos, n))[:2]
+        paid = ((_cast(pos, n) if _own_rocks(pos, cl) else []) if cl else _untaps(pos, n) if untap else _cast(pos, n) if spell else _permanent(pos, n) or _for_its_cast(pos, n))[:2]
         for st, q in paid or _evoked(pos, n):               # a second card only when mana does not do it
             back = min((inplay[got[0]], inplay[got[1]]), key=lambda p: (
                 p.is_creature,                      # the one whose cast untaps the others first
@@ -1645,6 +1648,8 @@ def _start_loop(pos: Pos) -> list[tuple[Step, Pos]]:
             st.clear = str(back.id)
             q.leave(str(back.id))
             q.hand = q.hand + (back.name,)
+            if cl:
+                _enter_as_rock(q, st, cl)
             for p, free in _forbidders(pos)[:1] if spell and _digger_off(pos) else ():
                 if _removes(pos.card(n), p):                # its own target is what forbids the look (Sink into Stupor at Cursed Totem)
                     st.picks, q.opps = (p.name,), free.opps

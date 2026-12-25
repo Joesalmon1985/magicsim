@@ -120,3 +120,13 @@ def test_the_loop_returns_the_rock_and_not_its_copy():
     ctx = SimpleNamespace(choices=[{"id": "a", "name": RING, "tapped": True}, {"id": "b", "name": RING, "tapped": False}],
                           view=SimpleNamespace(me=SimpleNamespace(name="Kinnan")), req=SimpleNamespace(observation={"board": [side]}))
     assert X._ours_by_name(ctx, [RING])["id"] == "b"
+
+
+def test_a_clone_enters_as_a_rock_that_its_own_cast_left_in_play():
+    """tr-r16 ia-seen-04 played on, row 89: "cast Phyrexian Metamorph -> Sol Ring" returned Sol Ring, and Metamorph had only Faerie Mastermind to copy."""
+    p = board([KINNAN, HORROR, RING, SIGNET, "Island", "Island", "Tropical Island", "Forest"], ["Phyrexian Metamorph"])
+    got = W._start_loop(p)
+    assert got
+    for st, q in got:
+        back = next(b.name for b in p.bf if str(b.id) == st.clear)
+        assert back in q.hand and st.picks and st.picks[0] != back and st.picks[0] in {b.name for b in q.bf}
