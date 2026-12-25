@@ -65,7 +65,7 @@ def _added(deck: str) -> tuple[Line, ...]:
     shared = {ln.id: Line(ln.id, tuple(ln.pieces), mana=ln.mana) for ln in load_lines() if ln.id in also}
     return (*shared.values(), *(Line(r["id"], tuple(r["pieces"]), frozenset(r.get("free", ())), frozenset(r.get("yard", ())),
                                      mana="{%d}" % r["mana"] if r.get("mana") else "", life=r.get("life", 0))
-                                for r in data["lines"] if r["deck"] == deck and r["outcome"] == "win"))
+                                for r in data["lines"] if r["deck"] == deck and r["outcome"] == "win" and not r.get("hand")))
 
 
 def lines(ctx: Any) -> tuple[Line, ...]:

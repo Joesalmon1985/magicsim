@@ -244,7 +244,7 @@ def produced(seat: Seat) -> list[tuple[float, Piece]]:
 
 def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[float, tuple[str, ...], str] | None:
     """(turns, missing pieces, how) of one line, or None when these colours cannot play it."""
-    if ln.only and (seat.deck != ln.deck or seat.life < ln.life) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
+    if ln.only and (seat.deck != ln.deck or seat.life < ln.life or seat.hand < ln.hand) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
         return None
     m += hand_mana(catalogue, seat.deck) * seat.hand
     if not ln.colours <= seat.colours and not any(

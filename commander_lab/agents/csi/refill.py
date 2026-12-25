@@ -78,6 +78,8 @@ def _known() -> tuple[Line, ...]:
     out = [Line(p, worth=WIN if kind == "win" else 0.6 * WIN) for _id, p, kind in combo_lines()]
     with SIX.open("rb") as f:
         for ln in tomllib.load(f).get("lines", []):
+            if ln.get("hand"):
+                continue                    # a full hand discards at the end of the turn: no card of it is an outlet
             out.append(Line(tuple(ln["pieces"]), frozenset(ln.get("yard", ())), frozenset(ln.get("free", ())), int(ln.get("mana", 0)),
                             int(ln.get("life", 0))))
     return tuple(out)

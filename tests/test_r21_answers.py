@@ -152,3 +152,34 @@ def test_a_white_card_with_blue_abilities_pays_for_no_force_of_will():
     assert not free_now(ctx, "Force of Will")
     hand.append(SimpleNamespace(name="Mystic Remora", is_land=False, card=CAT.get("Mystic Remora")))
     assert free_now(ctx, "Force of Will")
+
+
+def discarding(hand):
+    def change(row, _me, board):
+        row["step"], row["active_player"] = "END_TURN", "Hashaton"
+        for b in board:
+            b["is_active"] = b["name"] == "Hashaton"
+            if b["name"] == "Hashaton":
+                b["hand_size"] = hand
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] in ("Into the Flood Maw", "Mindbreak Trap")]
+    return change
+
+
+def test_the_commander_leaves_before_its_player_discards_to_hand_size():
+    # F-170: three untapped lands, Hashaton in play and a card too many: the discard makes Dack Fayden's token, and that wins
+    assert ask("discard", discarding(8))[0] == "Into the Flood Maw"
+
+
+def test_a_player_who_discards_nothing_is_left_alone():
+    assert ask("discard", discarding(5))[0] == "pass"
+
+
+def test_a_full_hand_beside_hashaton_is_on_the_clock():
+    from types import SimpleNamespace
+    from commander_lab.agents.csi.interact import clock
+    names = ["Hashaton, Scarab's Fist", "Scrubland", "Sea of Clouds", "Cavern of Souls"]
+    board = [SimpleNamespace(id=str(i), name=n, card=CAT.get(n), rules=(CAT.get(n) or {}).get("rules"), power=1, is_commander=not i, is_creature=not i,
+                             is_land=bool(i), counters={}, summoning_sick=False) for i, n in enumerate(names)]
+    seat = lambda h: clock.seat_of(SimpleNamespace(name="H", battlefield=board, graveyard=[], hand_size=h, library_size=88, commanders=[], life=38), CAT,
+                                   (names[0],))
+    assert clock.read_seat(seat(7), CAT).turns < clock.NEAR < clock.read_seat(seat(6), CAT).turns

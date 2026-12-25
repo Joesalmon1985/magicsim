@@ -8,6 +8,7 @@
 # [[lines]]      pieces     as in lines.toml; free: pieces that are not cast (discarded), so that their mana value costs nothing
 #                mana       what the line takes besides its pieces
 #                life       the life it needs at least
+#                hand       the cards it needs in hand at least (at the end of the turn it discards down to seven)
 #                yard       pieces that have to lie in the graveyard already
 
 [decks.hashaton]
@@ -41,6 +42,16 @@ outcome = "win"
 pieces = ["Hashaton, Scarab's Fist", "Careful Study", "Dack Fayden, Helping Hand"]
 free = ["Dack Fayden, Helping Hand"]
 mana = 3
+
+# No other card: the hand is kept full, and the discard to hand size at the end of its turn is the outlet (tr-r20 ia-seen-06, round 3).
+[[lines]]
+id = "hashaton_cleanup"
+deck = "hashaton"
+outcome = "win"
+pieces = ["Hashaton, Scarab's Fist", "Dack Fayden, Helping Hand"]
+free = ["Dack Fayden, Helping Hand"]
+mana = 3
+hand = 7
 
 [[lines]]
 id = "dack_entomb_reanimate"

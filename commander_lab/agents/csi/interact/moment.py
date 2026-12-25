@@ -18,10 +18,12 @@ from .aim import card_effect, may_hit
 from .answers import PRICE, STILL, STOP, price
 from .counters import WINS_NOW
 from .keep import both
+from .lines import lines
 from .resolve import arrive, read_spell
 from .threats import combat_threats
 
 
+HAND_SIZE = 7
 HUSH = "no more spells"
 CALMS = "creatures can't attack this turn"
 
@@ -184,6 +186,25 @@ class Moment:
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
         return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: it finds {opp.name}'s last piece as its turn begins "
                          f"({wins.line}: {wins.turns:.1f} turns, {then.turns:.1f} without it)", purpose=STOP, csi_level=2, target=p.name)]
+
+    def before_discard(self, ctx: Context) -> list[Recommendation]:
+        """The end of the turn of an opponent who is about to discard down to seven with the permanent in play that makes a win of it, and the
+        mana for it untapped (Hashaton, Scarab's Fist and {2}{U}): it leaves now, and is not back before the discard (tr-r20 ia-seen-06)."""
+        v, cat = ctx.view, ctx.catalogue
+        opp = next((o for o in v.opponents if o.name == v.active_player), None)
+        if self.player.goldfish or ctx.kind != "priority" or opp is None or v.stack or v.step != "END_TURN" or int(opp.hand_size or 0) <= HAND_SIZE:
+            return []
+        seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
+        up = sum(n for n, p in clock.produced(replace(seat, pieces=[p for p in seat.pieces if not next(x for x in opp.battlefield if str(x.id) == p.id).tapped])))
+        spots = [p for ln in lines(cat) if ln.hand and ln.only and ln.deck == seat.deck and up >= ln.mana for p in opp.battlefield if any(s.name == p.name for s in ln.slots)]
+        shots = [(c, p) for c in ctx.choices if (c.get("action") == "cast" or any("hannel" in str(a) for a in c.get("playable_abilities") or []))
+                 and (e := card_effect(_name(c), cat, hand=True)) is not None and not e.damage for p in spots if may_hit(e, p)]
+        if not shots:
+            return []
+        c, p = min(shots, key=lambda x: (price(_name(x[0]), "land" if x[0].get("action") != "cast" else "", self._rules(ctx, _name(x[0]))), _name(x[0])))
+        ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
+        return [self.rec({"choice": choice_key(c)}, 30.0, f"{_name(c)} at {p.name}: {opp.name} discards to hand size with the mana for its ability up",
+                         purpose=STOP, csi_level=2, target=p.name)]
 
     def last_call(self, ctx: Context) -> list[Recommendation]:
         """The end of the turn before ours: our mana comes back before anyone else acts, so removal costs its card alone. It goes to the permanent

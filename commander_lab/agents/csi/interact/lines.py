@@ -211,6 +211,7 @@ class Line:
     mana: int = 0                    # what it takes besides its pieces
     life: int = 0                    # the life it needs at least
     only: bool = False               # it counts for its deck alone
+    hand: int = 0                    # the cards its player needs in hand at least
 
     def of(self, deck: str) -> bool:
         return deck == self.deck or deck in self.also
@@ -260,7 +261,7 @@ def _build(cat: Any) -> tuple[Line, ...]:
     for row in added["lines"]:
         slots = tuple(Slot(n, frozenset(), n in row.get("free", ()), n in row.get("yard", ())) for n in row["pieces"])
         col = {x for n in row["pieces"] for x in ((cat.get(n) if cat is not None else None) or {}).get("color_identity") or []}
-        out.append(Line(row["id"], row["outcome"], slots, frozenset(col), row["deck"], mana=row.get("mana", 0), life=row.get("life", 0), only=True))
+        out.append(Line(row["id"], row["outcome"], slots, frozenset(col), row["deck"], mana=row.get("mana", 0), life=row.get("life", 0), only=True, hand=row.get("hand", 0)))
     return tuple(out)
 
 

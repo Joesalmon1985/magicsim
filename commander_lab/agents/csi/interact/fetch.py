@@ -19,7 +19,7 @@ from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
 from .answers import free_now, full_cost
-from .lines import clean, read
+from .lines import clean, lines, read
 from .resolve import ANY, Search, delirious, read_spell
 
 FETCH = "fetch an answer"
@@ -79,6 +79,9 @@ class Fetching:
             after = now.turns + COUNTERED
         e = self._enters(name, cat) if play else card_effect(name, cat, hand=True)
         if e is not None:
+            if any(ln.id == now.line and ln.hand and any(s.fits(p.name, clock._card(p.name, cat)) and may_hit(e, p) for s in ln.slots for p in o.battlefield)
+                   for ln in lines(cat)):
+                after = now.turns + 1.0     # used in their end step: a commander is not cast again before the discard to hand size
             after = max([after] + [clock.read_seat(clock.without(seat, str(p.id), e.to), cat, clock._locked(ctx.view)).turns
                                    for p in o.battlefield if may_hit(e, p)])
         return round(min(after, rest) - now.turns, 2)
