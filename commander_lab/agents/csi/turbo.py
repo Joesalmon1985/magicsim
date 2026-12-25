@@ -764,6 +764,14 @@ def digs(s: Any, cat: Any) -> list:
     return out
 
 
+def by_pact(s: Any, acts: Any, cat: Any) -> bool:
+    """The win found goes through Tainted Pact as a search. The search for wins may cast it so (planner.py), and the list of our plays did not
+    hold it: the pilot saw the win at every step and never cast the Pact (branch-v12-endstep2 seat 1 row 200)."""
+    from .model import replace
+    finds = {(a.kind, a.card, a.target) for a in digs(replace(s, main=True, breach=True, pact=True), cat)} if acts else set()
+    return any((a.kind, a.card, a.target) in finds for a in acts or ())
+
+
 def pact_near(s: Any, cat: Any) -> bool:
     """Whether `digs` may start a win this turn: the Pact, a castable Breach and mana for what is missing (generously, as `may_win`)."""
     from .model import BREACH, replace

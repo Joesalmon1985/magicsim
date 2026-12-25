@@ -2900,6 +2900,8 @@ class CsiSpecialist(Specialist):
         # library (csi-dev40a g36: ~70 Diabolic Intent targets spent the decision budget before the Consultation win)
         from .planner import _tutor_relevance
         relevant = _tutor_relevance(s, cat) | {n for n, _v in csi.tutor_targets}
+        if s.kit and csi.base.win_now.won and turbo.by_pact(s, csi.base.win_now.acts, cat):
+            s = replace(s, pact=True)            # the plays below hold the one that win needs
         opts = actions(s, cat, relevant)
         stack = ctx.view.stack or []
         # an opponent's triggered ability above our spells (Rhystic Study's trigger) does not change what passing does:
