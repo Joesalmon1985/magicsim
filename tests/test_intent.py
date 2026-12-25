@@ -202,3 +202,19 @@ def test_an_ability_is_aimed_at_what_it_was_used_for():
 def test_what_goes_before_the_ability_s_own_target(kw):
     """A win of this turn, our life, a target that is gone, no named one, a spell (the interaction part's to aim), a second prompt."""
     assert used(**kw) == []
+
+
+@pytest.mark.parametrize("reason,others,want", [
+    ("L5 progress: [csi] progress: cast Enlightened Tutor -> Sol Ring (+3.2; next-turn win p=0.04 vs 0.00); [staple] tutor for Chrome Mox", "Chrome Mox", "Sol Ring"),
+    ("L1 legality: [csi] verified win (x): plan step 3/3 cast Beseech the Mirror -> Gifts Ungiven [free, Brain Freeze]", "", "Gifts Ungiven"),
+    ("L3 execution: [csi] progress: cast Intuition -> pile [Thassa's Oracle, Demonic Tutor] (+51.3)", "Thassa's Oracle", ""),
+    ("L6 general: [csi] value; [staple] remove Kraum", "Kraum, Ludevic's Opus", "")])
+def test_whoever_decides_says_what_it_is_for(reason, others, want):
+    """tr-r19 ia-seen-09 seat 2 row 7: the search was for Sol Ring; the record named the card another adviser would have taken."""
+    ctx = SimpleNamespace(kind="priority", choices=[{"id": "p1", "name": "Any Card", "action": "cast"}], memory=SimpleNamespace(),
+                          view=SimpleNamespace(turn=1, me=SimpleNamespace(battlefield=[]), opponents=[], stack=[]))
+    said = [{"specialist": "csi", "score": 5.0, "level": 5, "features": {}}, {"specialist": "staple", "score": 5.0, "features": {"target": others}}]
+    v = SimpleNamespace(action={"choice": "p1"}, reason=reason, lead="csi", contributions=said)
+    assert intent.note_verdict(ctx, v).target == want
+    said[0]["features"] = {"target": "Its Own"}
+    assert intent.note_verdict(ctx, v).target == "Its Own"

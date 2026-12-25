@@ -28,6 +28,7 @@ NOTES = ("csi_answer_intent", "csi_removal_for", "csi_moment", "csi_engine_targe
          "csi_grave_target", "csi_hush", "csi_kicker")
 FREE = re.compile(r"\((free|pitch|life|sacrifice|land|commander|evoke)\)", re.I)
 STRONGER = re.compile(r"do not win this turn|live through their attack|stop a win", re.I)
+FINDS = re.compile(r"\bcast [^>\[]* -> (?!pile)([^(\[]+?)(?: \[| \(|$)")        # "cast Enlightened Tutor -> Sol Ring (+3.2; ..."
 X = re.compile(r"\bX=(\d+)")
 WINNING = 3                     # a step of a verified win, or the answer that keeps one alive
 MOST = 12
@@ -105,10 +106,13 @@ def note(ctx: Any, action: dict[str, Any], reason: str, by: str, level: int, tar
 def note_verdict(ctx: Any, verdict: Any) -> Intent | None:
     if ctx.kind != "priority" or verdict.action.get("choice") in (None, "no"):
         return None
-    named = next((str(c["features"]["target"]) for c in verdict.contributions if c.get("score", 0) > 0 and isinstance(c.get("features"), dict)
-                  and c["features"].get("target")), "")
+    # whoever decided it says what for: others who would have used it otherwise do not (tr-r19 ia-seen-09 seat 2 row 7: a search for Sol Ring)
+    named = next((str(c["features"]["target"]) for c in verdict.contributions if c.get("specialist") == verdict.lead and c.get("score", 0) > 0
+                  and isinstance(c.get("features"), dict) and c["features"].get("target")), "")
+    why = str(verdict.reason).split("; [", 1)[0]
+    if not named and (m := FINDS.search(why)):
+        named = m[1]
     if not named:                               # else the opposing permanent that the first reason names
-        why = str(verdict.reason).split("; [", 1)[0]
         named = max((p.name for o in ctx.view.opponents for p in o.battlefield if re.search(rf"(?<!\w){re.escape(p.name)}(?!\w)", why)), key=len, default="")
     return note(ctx, verdict.action, verdict.reason, verdict.lead, decided_level(verdict), named)
 
