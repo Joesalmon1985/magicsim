@@ -137,7 +137,7 @@ class Sparing:
         liked = {k: (min(level_of(r) for r in rs if r.score > 0), -sum(r.score for r in rs)) for k, rs in said.items()
                  if any(r.score > 0 for r in rs) and not any(r.score <= -100 for r in rs)}
         pick = min(liked, key=liked.get, default=None)
-        if pick not in land or card_effect(hand[pick], cat, hand=True) is None:
+        if pick not in land or card_effect(hand[pick], cat, hand=True) is None or self.spare_answer(ctx, recs):
             return []
         made = frozenset().union(*(makes(p.name, cat) or frozenset() for p in ctx.view.me.battlefield if p.is_land))
         other = min((k for k in land if card_effect(hand[k], cat, hand=True) is None and k in liked
@@ -168,14 +168,15 @@ class Sparing:
         keys = [choice_key(c) for c in ctx.choices]
         if len(keys) < 2 or not all(k in hand for k in keys):
             return []
-        liked = {k: (min(level_of(r) for r in rs), -sum(r.score for r in rs)) for k in keys
+        kept = {str(r.action.get("choice")) for r in recs if r.score <= -100}
+        liked = {k: (min(level_of(r) for r in rs), -sum(r.score for r in rs)) for k in keys if k not in kept or kept >= set(keys)
                  if (rs := [r for r in recs if r.score > 0 and str(r.action.get("choice")) == k])}
         pick = min(liked, key=liked.get, default=None)
         race, state, cat = self._race(ctx), self.player._plan_state(ctx), ctx.catalogue
         answers = [k for k in keys if is_answer(hand[k], cat)]
         near = bool(back and race and race[0][2].turns < clock.NEAR)       # then a card of ours goes back before the answer to their win
-        if pick not in answers or len(answers) < 2 and not near or not race:
-            return []
+        if pick not in answers or len(answers) < 2 and not near or not race or self.spare_answer(ctx, recs):
+            return []                                   # spare_answer has a cheaper card
         state, odds = replace(state, pool=()) if state is not None else None, clock.chance(race[0][2].turns)
 
         def stays(n: str) -> float:

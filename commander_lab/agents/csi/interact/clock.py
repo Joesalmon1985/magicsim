@@ -93,6 +93,7 @@ class Seat:
     debt: int = 0                    # mana they need first, to play a source again
     life: int = 40
     done: frozenset[str] = frozenset()       # a spell of theirs that has just resolved and is no permanent
+    full: int | None = None          # the hand a line at the discard to hand size counts, where a spell on the stack is weighed: a draw is no step of it
     found: tuple[tuple[Any, bool], ...] = ()      # cards of their choice a search brings: (which, whether straight into play)
 
 
@@ -262,7 +263,7 @@ def produced(seat: Seat) -> list[tuple[float, Piece]]:
 
 def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[float, tuple[str, ...], str] | None:
     """(turns, missing pieces, how) of one line, or None when these colours cannot play it."""
-    if ln.only and (seat.deck != ln.deck or seat.life < ln.life or seat.hand < ln.hand) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
+    if ln.only and (seat.deck != ln.deck or seat.life < ln.life or (seat.hand if seat.full is None else seat.full) < ln.hand) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
         return None
     m += hand_mana(catalogue, seat.deck) * seat.hand
     if not ln.colours <= seat.colours and not any(
@@ -343,6 +344,8 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
             wait += times - 1
         if fetcher in seat.command:
             cost += fetcher.mana_value
+    if unknown and ln.hand and seat.full is not None:
+        return None                     # nor is a card they may draw: Swan Song went at a Brainstorm of turn 2 (tr-r20 ia-fresh-02 Blue Farm row 30)
     if unknown:
         seen = float(seat.hand)
         for d in diggers:

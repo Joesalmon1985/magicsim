@@ -225,6 +225,7 @@ def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = 
     """``player``: the caster as the view shows it; ``known``: the hand, where it is ours. ``raw``: the caster's row on the board while
     its own turn runs: a spell it wins with now is worth the turn it takes to try again, near as the next turn's win may be."""
     seat = clock.seat_of(player, catalogue, commanders, shown, taken)
+    seat = replace(seat, full=seat.hand)            # Brainstorm is not Hashaton's outlet at cleanup, and stopping it stops nothing there
     if known:
         seat = replace(seat, known=known)
     w = _worth(seat, player, name, catalogue, locked, raw)

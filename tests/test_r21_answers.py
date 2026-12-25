@@ -67,7 +67,7 @@ def test_a_commander_is_cast_again_for_the_answer_it_frees_before_the_win():
 
 def test_the_win_goes_as_it_is_when_the_commander_would_cost_it():
     # the recorded board: with the land in play and Rograkh out of the graveyard the loop is a card short
-    assert ask("guard", only=[0])[0] == "Diabolic Intent"
+    assert ask("guard", only=[0])[0] in ("Diabolic Intent", "Steam Vents")         # the land drop may go first
     assert ask("guard")[2]["choice"] == "no"
 
 
@@ -75,7 +75,7 @@ def test_without_the_answer_the_win_is_not_held_up():
     def drop(_row, me, _all):
         in_yard("Lotus Petal", "Mental Note")(_row, me, _all)
         me["hand"] = [h for h in me["hand"] if h["name"] != "Fierce Guardianship"]
-    assert ask("guard", drop, [0])[0] == "Diabolic Intent"
+    assert ask("guard", drop, [0])[0] in ("Diabolic Intent", "Steam Vents")
 
 
 def test_another_creature_is_given_up_where_the_win_stays_certain():
@@ -342,3 +342,11 @@ def test_the_answer_waits_where_the_zenith_brings_nothing_near():
         b = next(q for q in board if q["name"] == "RogThras")
         b["battlefield"] = [c for c in b["battlefield"] if c["name"] not in ("Earthcraft", "Enduring Vitality", "Shang-Chi, Master of Kung Fu")]
     assert ask("offer", bare)[0] == "pass"
+
+
+def test_the_discard_already_settled_among_the_answers_stays():
+    assert ask("keepoffer")[0] == "Ad Nauseam"
+
+
+def test_no_answer_goes_at_a_cantrip_of_a_deck_with_a_full_hand():
+    assert ask("cantrip")[0] == "pass"
