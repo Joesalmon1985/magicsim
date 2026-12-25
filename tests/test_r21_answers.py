@@ -330,3 +330,15 @@ def test_kinnan_with_its_own_text_makes_mana_again():
     mine = next(b for b in row["observation"]["board"] if b.get("is_you"))
     next(c for c in mine["battlefield"] if c["name"].startswith("Kinnan"))["rules"] = [*CAT.get("Kinnan, Bonder Prodigy")["rules"], "Haste"]
     assert "Kinnan, Bonder Prodigy" in [p.name for p in textswap.as_read(build_view(_replay(row), CAT), CAT).me.battlefield]
+
+
+def test_an_answer_is_not_kept_for_an_engine_it_cannot_touch():
+    name, why, _ = ask("offer")                             # F-199: Kinnan beside Basalt Monolith; Green Sun's Zenith on the stack
+    assert name == "An Offer You Can't Refuse" and "Green Sun's Zenith" in why
+
+
+def test_the_answer_waits_where_the_zenith_brings_nothing_near():
+    def bare(_row, _me, board):
+        b = next(q for q in board if q["name"] == "RogThras")
+        b["battlefield"] = [c for c in b["battlefield"] if c["name"] not in ("Earthcraft", "Enduring Vitality", "Shang-Chi, Master of Kung Fu")]
+    assert ask("offer", bare)[0] == "pass"

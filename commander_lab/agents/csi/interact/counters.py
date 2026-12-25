@@ -186,9 +186,17 @@ class Countering:
         turn without the spell as well is not stopped by the answer, so all of the price stays, but for the spell they finish with."""
         if case.finish:
             return WINS_NOW
-        if case.ours or case.now and case.before < 0 or case.turns >= clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing if not isinstance(m, clock.Fetched)):
+        if case.ours or case.now and case.before < 0 or case.turns > clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing if not isinstance(m, clock.Fetched)):
             return 1.0
         return WINS_NOW if case.now and case.turns < 0 else 1.0 - clock.chance(case.turns)
+
+    def past_countering(self, ctx: Any, name: str) -> set[str]:
+        """The opponents whose engine is in play with an ability that wins with its mana: a counterspell stops nothing there and is not kept for
+        them (tr-r20 ia-seen-08 RogSi row 126: An Offer waited for Kinnan beside Basalt Monolith while Squirrel Girl was fetched)."""
+        if card_effect(name, ctx.catalogue, hand=True) is not None or name in ABILITY_COUNTERS:
+            return set()
+        return {o.name for o, seat, c in self._race(ctx) if c.turns < 0 and any(ln.id == c.line and ln.outcome != "win" for ln in clock.lines(ctx.catalogue))
+                and tonight.quiet_outlet(seat, ctx.catalogue, tonight.Tonight(frozenset(p.id for p in seat.pieces)))}
 
     def only_stop(self, ctx: Any, name: str) -> float:
         """The chance of the win that comes next at the table, where this answer is all we hold against it; 0 where it does not stop that one, or
@@ -245,7 +253,8 @@ class Countering:
             caster = case.item.get("controller") or case.item.get("owner")
             wide = [h.name for h in ctx.view.hand if h.name != cn and stops_spells(h.name) and price(h.name, "") >= PRICE and h.name not in REDIRECTS]
             if not case.ours and not wide and cost >= PRICE:
-                others = max((r["pressure"] for r in self.read_clock(ctx) if r["seat"] != caster), default=0.0)
+                past = self.past_countering(ctx, cn)
+                others = max((r["pressure"] for r in self.read_clock(ctx) if r["seat"] != caster and r["seat"] not in past), default=0.0)
                 cost = max(cost, LATER * others)
             cost *= self.later(ctx, cn, case)
             if case.ours and case.own >= 0 and (soon := self.only_stop(ctx, cn)) > 0:
