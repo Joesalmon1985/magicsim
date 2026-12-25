@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..generalist.core import choice_key
 from .model import ORACLE, PACT, blue_pips
 
 FORCED = re.compile(r"^whenever (?:an|another) (?:opponent|player) [^.]*?, (?:you )?draw (?:a|one|two|three|\w+) cards?", re.I)
@@ -84,3 +85,25 @@ def last_cards(spec: Any, ctx: Any) -> list:
     if left > n or any(c.name == ORACLE for c in (*ctx.view.hand, *ctx.view.me.battlefield)):
         return []
     return [spec.rec({"choice": "no"}, 900.0, f"{left} card(s) left in our library: no draw of {m.group(1).lower()}", csi_level=1)]
+
+
+THREAT = re.compile(r"counter target (?:[^.]*\b)?(?:activated|triggered|ability)|target player draws|each player draws|end the turn|wins? the game|loses the game", re.I)
+
+
+def won_already(spec: Any, ctx: Any) -> list:
+    """Thassa's Oracle's trigger waits and our library is small enough: passing wins. Nothing more is cast, unless something above the
+    trigger can stop it (tr-r21 ia-seen-07 row 335: Mental Misstep at a Demonic Consultation, their reply was their second spell, and
+    Kraum drew from our empty library)."""
+    v = ctx.view
+    if ctx.kind != "priority" or not waits(ctx):
+        return []
+    blue = sum(blue_pips(p.name, ctx.catalogue) for p in v.me.battlefield)
+    if int(v.me.library_size or 0) > blue:
+        return []
+    at = max(i for i, it in enumerate(v.stack) if ours(ctx, it) and str(it.get("name")) == ORACLE and (it.get("ability_text") or it.get("source_card")))
+    for it in v.stack[at + 1:]:
+        rules = [str(it.get("ability_text") or "")] if it.get("ability_text") else (ctx.catalogue.get(str(it.get("name"))) or {}).get("rules") or []
+        if not ours(ctx, it) and any(THREAT.search(str(r)) for r in rules):
+            return []
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} is not needed: our Oracle's trigger wins when we pass", csi_level=1)
+            for c in ctx.choices if c.get("action") in ("cast", "activate", "escape", "flashback")]

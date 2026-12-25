@@ -253,7 +253,7 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "priority":
             from . import walkers
             out = out + walkers.spare_loyalty(self, ctx)
-        return out + last_life.prompt(self, ctx) + own_draws.last_cards(self, ctx)
+        return out + last_life.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx)
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
         count_plays(ctx)

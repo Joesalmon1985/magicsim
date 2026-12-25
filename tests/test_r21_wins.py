@@ -6,6 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from commander_lab.agents.csi import win_search as W
+from commander_lab.agents.csi.model import LED, Act, AState, apply
 from tests import test_r21_planning as planning
 from tests.test_aim import CAT
 
@@ -55,3 +56,21 @@ def test_a_draw_we_may_decline_does_not_take_our_last_cards():
     def more(row, me):
         me["library_size"] = 30
     assert ask("tymna", more)[0] == "yes"
+
+
+def test_nothing_more_is_cast_while_our_win_waits_on_the_stack():
+    assert ask("oracle waits")[0] == "no"                                          # ia-seen-07 row 335: Mental Misstep, and Kraum drew from the empty library
+
+
+def test_mana_that_enters_tapped_pays_for_nothing_this_turn():
+    # ia-fresh-16 rows 164 to 185: Lotus Petal and a Treasure under Spider-Woman, and Thassa's Oracle stayed in hand
+    s = AState(hand=("Lotus Petal", LED), sources=(), slow=True, sorcery=True, main=True, library=frozenset({"Snap"}), library_size=50)
+    petal = apply(s, Act("cast", "Lotus Petal"), CAT)
+    assert not petal.sources and [x.name for x in petal.tapped] == ["Lotus Petal"]
+    assert apply(apply(s, Act("cast", LED), CAT), Act("crack", LED, "U"), CAT) is None
+    awake = AState(hand=("Lotus Petal",), sources=(), sorcery=True, main=True, library=frozenset({"Snap"}), library_size=50)
+    assert [x.name for x in apply(awake, Act("cast", "Lotus Petal"), CAT).sources] == ["Lotus Petal"]
+
+
+def test_the_win_under_spider_woman_uses_the_mana_that_is_there():
+    assert "verified win" in ask("slow petal")[1]                                  # played in the engine: branch-v13-spider, won that turn

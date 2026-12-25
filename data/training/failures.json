@@ -59,9 +59,12 @@
     "tr-r20 ia-seen-02 s2 r238-246",
     "tr-r20 ia-fresh-09 s1 r227-229",
     "tr-r20 ia-seen-08 s2 r170-171",
-    "tr-r20 ia-seen-08 s3 r224-226"
+    "tr-r20 ia-seen-08 s3 r224-226",
+    "tr-r21 ia-fresh-03 s3 r55-60",
+    "tr-r21 ia-fresh-11 s2 r144-146",
+    "tr-r21 ia-fresh-15 s1 r71-72"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "ea103bd",
     "a1ac52f",
@@ -79,7 +82,7 @@
     "scenarios/regression/rt-rift-aim.toml",
     "scenarios/regression/hash-trap-spares-an-ally.toml"
    ],
-   "played": "no: seen again in round 17, whose build had ea103bd",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-03 s3 certain, ia-fresh-11 s2 on odds, ia-fresh-15 s1 on odds)",
    "cost": "decided",
    "note": "a1ac52f: the attacker that kills; 00ad7ec: no gift of a creature when the spell is for an attack. The other rows of round 20 take a better target by the clock than the one the reason names.",
    "signatures": [
@@ -169,13 +172,15 @@
    "class": "resources",
    "capability": "reserve_means",
    "decks": [
-    "RogSi"
+    "RogSi",
+    "BlueFarm"
    ],
    "first_seen": "tr-r16",
    "seen": [
-    "tr-r16 ia-fresh-02 s2 r259"
+    "tr-r16 ia-fresh-02 s2 r259",
+    "tr-r21 ia-fresh-02 s2 r301-338"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "6c51763"
    ],
@@ -185,7 +190,7 @@
    "scenarios": [
     "scenarios/rogsi/int-sentinel-tax.toml"
    ],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-02 s2 certain)",
    "cost": "decided",
    "note": "Won in the engine from the position (scenario)."
   },
@@ -375,9 +380,11 @@
     "tr-r19 ia-seen-04 s1 r94",
     "tr-r20 ia-fresh-01 s0 r105",
     "tr-r20 ia-fresh-01 s3 r68",
-    "tr-r20 ia-seen-03 s2 r107-109"
+    "tr-r20 ia-seen-03 s2 r107-109",
+    "tr-r21 ia-fresh-04 s2 r149-158",
+    "tr-r21 ia-fresh-04 s1 r61-138"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "2c23372",
     "635ea5a",
@@ -391,7 +398,7 @@
     "tests/test_r21_planning.py"
    ],
    "scenarios": [],
-   "played": "yes: tr-r18 ia-seen-06 s2 r95",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-04 s1 certain, ia-fresh-04 s2 certain)",
    "cost": "small",
    "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet.",
    "signatures": [
@@ -921,9 +928,10 @@
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 ia-fresh-01 s2 r121-122",
-    "tr-r17 ia-seen-01 s2 r121-122"
+    "tr-r17 ia-seen-01 s2 r121-122",
+    "tr-r21 ia-seen-02 s3 r146-151"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "b1a43f3"
    ],
@@ -931,7 +939,7 @@
     "tests/test_rog_round17.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-02 s3 on odds)",
    "cost": "tempo",
    "note": "'The last finisher is kept at every priority prompt'; not replayed at row 121 by the ledger's author.",
    "signatures": [
@@ -1056,7 +1064,8 @@
    "decks": [
     "RogSi",
     "Hashaton",
-    "Kinnan"
+    "Kinnan",
+    "BlueFarm"
    ],
    "first_seen": "tr-r16",
    "seen": [
@@ -1066,9 +1075,10 @@
     "tr-r19 ia-fresh-02 s2 r43",
     "tr-r19 ia-seen-05 s3 r143-146",
     "tr-r20 ia-fresh-09 s2 r47-48",
-    "tr-r20 ia-fresh-09 s3 r67"
+    "tr-r20 ia-fresh-09 s3 r67",
+    "tr-r21 ia-fresh-16 s1 r32"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "6524a9e",
     "fde058a",
@@ -1080,7 +1090,7 @@
    "scenarios": [
     "scenarios/regression/rogsi-ritual-for-necropotence.toml"
    ],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-16 s1 on odds)",
    "cost": "decided",
    "note": "Work in csi/turbo_far.py, not committed when this was written."
   },
@@ -1177,9 +1187,10 @@
     "tr-r17 ia-seen-01 s3 r320-336",
     "tr-r18 ia-seen-03 s2 r51-84",
     "tr-r20 ia-fresh-01 s2 r88",
-    "tr-r20 ia-fresh-06 s2 r119"
+    "tr-r20 ia-fresh-06 s2 r119",
+    "tr-r21 ia-seen-06 s2 r102"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "e1d0ded"
    ],
@@ -1190,7 +1201,7 @@
    "scenarios": [
     "scenarios/regression/bf-ad-nauseam-payable.toml"
    ],
-   "played": "yes: tr-r19 ia-seen-09 s2 r53",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-06 s2 on odds)",
    "cost": "decided",
    "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py.",
    "signatures": [
@@ -1364,13 +1375,17 @@
    "class": "shared_planner",
    "capability": "borrowed_cards",
    "decks": [
-    "Sisay"
+    "Sisay",
+    "RogSi",
+    "RogThras"
    ],
    "first_seen": "tr-r16",
    "seen": [
-    "tr-r16 ia-fresh-02 s1 r209-282"
+    "tr-r16 ia-fresh-02 s1 r209-282",
+    "tr-r21 ia-seen-01 s1 r109",
+    "tr-r21 ia-fresh-18 s0 r216"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "965bcc7"
    ],
@@ -1378,7 +1393,7 @@
     "tests/test_shared_prompts.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-18 s0 certain, ia-seen-01 s1 on odds)",
    "cost": "decided",
    "note": "",
    "signatures": [
@@ -1459,16 +1474,19 @@
    "decks": [
     "Sisay",
     "Hashaton",
-    "BlueFarm"
+    "BlueFarm",
+    "RogSi"
    ],
    "first_seen": "tr-r16",
    "seen": [
     "tr-r16 ia-seen-03 s1 r99-112",
     "tr-r17 ia-fresh-06 s1 r138",
     "tr-r17 ia-seen-02 s1 r168",
-    "tr-r20 ia-fresh-09 s0 r204-209"
+    "tr-r20 ia-fresh-09 s0 r204-209",
+    "tr-r21 ia-fresh-12 s3 r105-109",
+    "tr-r21 ia-fresh-18 s3 r315-447"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "8eca31e"
    ],
@@ -1476,7 +1494,7 @@
     "tests/test_win_shield.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-12 s3 certain, ia-fresh-18 s3 unsure)",
    "cost": "tempo",
    "note": "Hashaton's case (Grand Abolisher) is arguable: the mana for both may not have been there.",
    "signatures": [
@@ -1987,13 +2005,18 @@
    "class": "shared_planner",
    "capability": "validate_action",
    "decks": [
-    "Hashaton"
+    "Hashaton",
+    "RogSi",
+    "Sisay"
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-seen-03 s3 r182-183"
+    "tr-r17 ia-seen-03 s3 r182-183",
+    "tr-r21 ia-fresh-09 s3 r135-137",
+    "tr-r21 ia-seen-07 s0 r264",
+    "tr-r21 ia-seen-15 s1 r44-45"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "e9a836f",
     "bc5197c"
@@ -2002,7 +2025,7 @@
     "tests/test_rescue.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-09 s3 certain, ia-seen-07 s0 certain, ia-seen-15 s1 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -2012,13 +2035,15 @@
    "class": "threat_assessment",
    "capability": "answer_choice",
    "decks": [
-    "Hashaton"
+    "Hashaton",
+    "Kinnan"
    ],
    "first_seen": "tr-r17",
    "seen": [
-    "tr-r17 ia-seen-03 s3 r211"
+    "tr-r17 ia-seen-03 s3 r211",
+    "tr-r21 ia-seen-08 s0 r110"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "bc5197c"
    ],
@@ -2026,7 +2051,7 @@
     "tests/test_rescue.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-08 s0 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -2036,15 +2061,17 @@
    "class": "shared_planner",
    "capability": "find_answer",
    "decks": [
-    "Hashaton"
+    "Hashaton",
+    "BlueFarm"
    ],
    "first_seen": "tr-r17",
    "seen": [
     "tr-r17 ia-seen-03 s3 r193-210",
     "tr-r19 ia-fresh-04 s1 r97-98",
-    "tr-r20 ia-seen-04 s1 r108"
+    "tr-r20 ia-seen-04 s1 r108",
+    "tr-r21 ia-seen-06 s1 r107"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "bc5197c",
     "ca132b7",
@@ -2055,7 +2082,7 @@
     "tests/test_r21_answers.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r19 ia-fresh-04 s1 r97-98 on b0806b5, which has the fix",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-06 s1 on odds)",
    "cost": "decided",
    "note": ""
   },
@@ -2068,7 +2095,8 @@
     "RogSi",
     "Hashaton",
     "Kinnan",
-    "Sisay"
+    "Sisay",
+    "RogThras"
    ],
    "first_seen": "tr-r17",
    "seen": [
@@ -2076,9 +2104,10 @@
     "tr-r17 ia-seen-02 s0 r168-177",
     "tr-r17 ia-fresh-05 s2 r44",
     "tr-r17 ia-seen-04 s0 r84",
-    "tr-r18 ia-seen-05 s2 r44"
+    "tr-r18 ia-seen-05 s2 r44",
+    "tr-r21 ia-fresh-13 s2 r45-46"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "5a6f627"
    ],
@@ -2088,7 +2117,7 @@
    "scenarios": [
     "scenarios/regression/kin-last-hit.toml"
    ],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-13 s2 unsure)",
    "cost": "decided",
    "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124. Checked again: Force of Will stays for Hashaton, who moves next and reads 0.0 turns; Sisay's chance falls only from 0.50 to 0.46 and 0.42."
   },
@@ -2159,7 +2188,9 @@
     "RogSi",
     "BlueFarm",
     "RogThras",
-    "Kinnan"
+    "Kinnan",
+    "Sisay",
+    "Hashaton"
    ],
    "first_seen": "tr-r16",
    "seen": [
@@ -2175,9 +2206,21 @@
     "tr-r19 ia-seen-07 s3 r61",
     "tr-r19 ia-fresh-08 s1 r496-508",
     "tr-r20 ia-seen-09 s1 r27-34",
-    "tr-r20 ia-seen-01 s1 r66"
+    "tr-r20 ia-seen-01 s1 r66",
+    "tr-r21 ia-fresh-06 s0 r80-105",
+    "tr-r21 ia-fresh-06 s1 r65",
+    "tr-r21 ia-fresh-09 s3 r190",
+    "tr-r21 ia-seen-04 s3 r183",
+    "tr-r21 ia-seen-09 s3 r109",
+    "tr-r21 ia-seen-10 s1 r66",
+    "tr-r21 ia-fresh-15 s2 r86-95",
+    "tr-r21 ia-fresh-16 s2 r172-199",
+    "tr-r21 ia-seen-15 s2 r142",
+    "tr-r21 ia-seen-16 s1 r157-160",
+    "tr-r21 ia-seen-17 s3 r133",
+    "tr-r21 ia-seen-18 s3 r41-44"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "4d49670",
     "680dfe4",
@@ -2191,7 +2234,7 @@
    "scenarios": [
     "scenarios/regression/bf-only-answer-kept.toml"
    ],
-   "played": "no: for round 20",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-06 s0 certain, ia-fresh-06 s1 certain, ia-fresh-09 s3 certain, ia-fresh-15 s2 certain, ia-fresh-16 s2 on odds, ia-seen-04 s3 on odds, ia-seen-09 s3 on odds, ia-seen-10 s1 on odds, ia-seen-15 s2 on odds, ia-seen-16 s1 on odds, ia-seen-17 s3 on odds, ia-seen-18 s3 unsure)",
    "cost": "tempo",
    "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today."
   },
@@ -2285,13 +2328,15 @@
    "class": "game_state",
    "capability": "answer_choice",
    "decks": [
-    "RogThras"
+    "RogThras",
+    "Sisay"
    ],
    "first_seen": "tr-r16",
    "seen": [
-    "tr-r16 ia-seen-02 s1 r166-185"
+    "tr-r16 ia-seen-02 s1 r166-185",
+    "tr-r21 ia-seen-11 s3 r64-66"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "d56249a"
    ],
@@ -2299,7 +2344,7 @@
     "tests/test_storm_tax.py"
    ],
    "scenarios": [],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-11 s3 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -2336,7 +2381,9 @@
    "capability": "answer_choice",
    "decks": [
     "RogThras",
-    "Kinnan"
+    "Kinnan",
+    "Sisay",
+    "Hashaton"
    ],
    "first_seen": "tr-r16",
    "seen": [
@@ -2351,9 +2398,12 @@
     "tr-r19 ia-fresh-05 s2 r37",
     "tr-r20 ia-seen-05 s2 r37",
     "tr-r20 ia-fresh-07 s2 r27",
-    "tr-r20 ia-seen-04 s3 r91-93"
+    "tr-r20 ia-seen-04 s3 r91-93",
+    "tr-r21 ia-fresh-05 s3 r70",
+    "tr-r21 ia-fresh-07 s3 r124",
+    "tr-r21 ia-fresh-10 s1 r67"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "b53d497",
     "eac4781",
@@ -2366,7 +2416,7 @@
     "tests/test_r21_bluefarm_answers.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-05 s3 certain, ia-fresh-07 s3 certain, ia-fresh-10 s1 certain)",
    "cost": "tempo",
    "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74. tr-r16 ia-fresh-03 r74: Rite is cast and Boseiju kept with its channel payable.",
    "signatures": [
@@ -2580,16 +2630,19 @@
    "capability": "tutor_choice",
    "decks": [
     "BlueFarm",
-    "RogThras"
+    "RogThras",
+    "RogSi"
    ],
    "first_seen": "tr-r17",
    "seen": [
     "tr-r17 ia-fresh-02 s3 r104",
     "tr-r18 ia-seen-02 s3 r104",
     "tr-r19 ia-seen-08 s3 r104-106",
-    "tr-r20 ia-fresh-08 s2 r133-137"
+    "tr-r20 ia-fresh-08 s2 r133-137",
+    "tr-r21 ia-seen-05 s2 r171-182",
+    "tr-r21 ia-fresh-14 s1 r67-84"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "52c402e"
    ],
@@ -2597,7 +2650,7 @@
     "tests/test_r21_answers.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-14 s1 on odds, ia-seen-05 s2 on odds)",
    "cost": "tempo",
    "note": "Chord of Calling puts an answer into play when an opponent wins first."
   },
@@ -2655,9 +2708,12 @@
     "tr-r19 ia-fresh-03 s1 r12-18",
     "tr-r20 ia-seen-03 s1 r14-16",
     "tr-r20 ia-fresh-07 s3 r52-56",
-    "tr-r20 ia-fresh-03 s2 r40-42"
+    "tr-r20 ia-fresh-03 s2 r40-42",
+    "tr-r21 gf-fresh-05 s1 r43",
+    "tr-r21 ia-fresh-11 s2 r190-191",
+    "tr-r21 ia-seen-12 s1 r99"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "ca36705",
     "6524a9e"
@@ -2670,7 +2726,7 @@
     "scenarios/regression/hash-ritual-wrong-colour.toml",
     "scenarios/regression/hash-ritual-takes-its-own-source.toml"
    ],
-   "played": "no",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (gf-fresh-05 s1 certain, ia-fresh-11 s2 on odds, ia-seen-12 s1 certain)",
    "cost": "tempo",
    "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open.",
    "signatures": [
@@ -3000,7 +3056,8 @@
     "RogThras",
     "Sisay",
     "Hashaton",
-    "RogSi"
+    "RogSi",
+    "Kinnan"
    ],
    "first_seen": "tr-r16",
    "seen": [
@@ -3019,9 +3076,11 @@
     "tr-r18 gf-seen-01 s3 r10",
     "tr-r19 ia-seen-02 s0 r21",
     "tr-r19 ia-seen-04 s3 r14",
-    "tr-r20 ia-fresh-01 s0 r87"
+    "tr-r20 ia-fresh-01 s0 r87",
+    "tr-r21 ia-seen-03 s1 r113",
+    "tr-r21 ia-fresh-14 s3 r59-61"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "00ad7ec",
     "18f666d",
@@ -3037,7 +3096,7 @@
     "scenarios/regression/caverns-gives-commander.toml",
     "scenarios/regression/rogsi-mox-gives-tutor.toml"
    ],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-14 s3 certain, ia-seen-03 s1 certain)",
    "cost": "decided",
    "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts."
   },
@@ -3234,7 +3293,8 @@
     "Sisay",
     "RogSi",
     "Hashaton",
-    "RogThras"
+    "RogThras",
+    "BlueFarm"
    ],
    "first_seen": "tr-r16",
    "seen": [
@@ -3255,9 +3315,12 @@
     "tr-r20 ia-fresh-08 s1 r15",
     "tr-r20 gf-fresh-01 s0 r20-22",
     "tr-r20 gf-fresh-03 s2 r13-15",
-    "tr-r20 gf-seen-01 s3 r23-26"
+    "tr-r20 gf-seen-01 s3 r23-26",
+    "tr-r21 ia-fresh-04 s3 r36-70",
+    "tr-r21 ia-seen-01 s1 r64",
+    "tr-r21 ia-seen-07 s0 r40"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "2d707d6",
     "e9a1a64",
@@ -3272,7 +3335,7 @@
    "scenarios": [
     "scenarios/regression/sis-fetch-brings-the-colour.toml"
    ],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-04 s3 certain, ia-seen-01 s1 on odds, ia-seen-07 s0 certain)",
    "cost": "decided",
    "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed."
   },
@@ -3803,7 +3866,8 @@
     "Kinnan",
     "Hashaton",
     "BlueFarm",
-    "RogSi"
+    "RogSi",
+    "RogThras"
    ],
    "first_seen": "tr-r18",
    "seen": [
@@ -3817,9 +3881,12 @@
     "tr-r20 ia-fresh-06 s1 r174-176",
     "tr-r20 ia-fresh-02 s0 r151-152",
     "tr-r20 ia-seen-07 s3 r252",
-    "tr-r20 ia-seen-07 s2 r137"
+    "tr-r20 ia-seen-07 s2 r137",
+    "tr-r21 ia-fresh-02 s1 r335-336",
+    "tr-r21 ia-fresh-02 s3 r289-290",
+    "tr-r21 ia-fresh-08 s0 r140-141"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "926764b",
     "b53d497",
@@ -3831,7 +3898,7 @@
     "tests/test_r21_older_planning.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-02 s1 on odds, ia-fresh-02 s3 on odds, ia-fresh-08 s0 on odds)",
    "cost": "tempo",
    "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay."
   },
@@ -4102,9 +4169,10 @@
     "tr-r18 ia-fresh-04 s0 r169",
     "tr-r19 ia-fresh-04 s0 r167",
     "tr-r20 ia-fresh-01 s1 r11",
-    "tr-r20 ia-seen-04 s0 r169"
+    "tr-r20 ia-seen-04 s0 r169",
+    "tr-r21 ia-fresh-08 s0 r54-201"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "087659f"
    ],
@@ -4112,7 +4180,7 @@
     "tests/test_r21_answers.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-08 s0 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -4125,7 +4193,8 @@
     "RogThras",
     "RogSi",
     "BlueFarm",
-    "Hashaton"
+    "Hashaton",
+    "Sisay"
    ],
    "first_seen": "tr-r18",
    "seen": [
@@ -4134,9 +4203,11 @@
     "tr-r19 ia-fresh-01 s1 r62",
     "tr-r19 ia-fresh-04 s3 r88-89",
     "tr-r19 ia-seen-05 s3 r143-144",
-    "tr-r19 play-20261224-230858 s1 r55-56"
+    "tr-r19 play-20261224-230858 s1 r55-56",
+    "tr-r21 ia-fresh-07 s2 r161-164",
+    "tr-r21 ia-seen-13 s3 r95-96"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "5a6f627"
    ],
@@ -4144,7 +4215,7 @@
     "tests/test_r21_older_answers.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-07 s2 on odds, ia-seen-13 s3 unsure)",
    "cost": "tempo",
    "note": ""
   },
@@ -4261,16 +4332,19 @@
    "class": "card_specialist",
    "capability": "complete_combination",
    "decks": [
-    "RogSi"
+    "RogSi",
+    "BlueFarm"
    ],
    "first_seen": "tr-r18",
    "seen": [
     "tr-r18 gf-fresh-01 s1 r292",
     "tr-r19 ia-fresh-04 s0 r162",
     "tr-r19 gf-seen-01 s1 r292",
-    "tr-r20 ia-seen-04 s0 r166"
+    "tr-r20 ia-seen-04 s0 r166",
+    "tr-r21 ia-seen-13 s0 r77-166",
+    "tr-r21 ia-seen-16 s3 r85-171"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "6e51586"
    ],
@@ -4280,7 +4354,7 @@
    "scenarios": [
     "scenarios/regression/rogsi-pact-goes-on.toml"
    ],
-   "played": "no: for round 20",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-13 s0 certain, ia-seen-16 s3 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -4477,9 +4551,10 @@
     "tr-r19 ia-fresh-02 s1 r114-115",
     "tr-r19 play-20261224-232022 s2 r69-80",
     "tr-r19 play-20261224-232022 s2 r109-120",
-    "tr-r20 ia-fresh-06 s2 r115-119"
+    "tr-r20 ia-fresh-06 s2 r115-119",
+    "tr-r21 ia-seen-06 s2 r103"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "e1d0ded"
    ],
@@ -4487,7 +4562,7 @@
     "tests/test_r21_planning.py"
    ],
    "scenarios": [],
-   "played": "yes: tr-r20 ia-seen-02 s1 r113-117",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-06 s2 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -4974,9 +5049,10 @@
    "first_seen": "tr-r20",
    "seen": [
     "tr-r20 ia-fresh-04 s1 r163-173",
-    "tr-r20 ia-fresh-04 s3 r212-214"
+    "tr-r20 ia-fresh-04 s3 r212-214",
+    "tr-r21 ia-fresh-10 s2 r266"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "13dc8aa"
    ],
@@ -4984,7 +5060,7 @@
     "tests/test_r20_turns.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-10 s2 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -5022,9 +5098,10 @@
    ],
    "first_seen": "tr-r20",
    "seen": [
-    "tr-r20 ia-fresh-04 s3 r111"
+    "tr-r20 ia-fresh-04 s3 r111",
+    "tr-r21 ia-seen-01 s0 r124"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "19100f7",
     "abc100f"
@@ -5033,7 +5110,7 @@
     "tests/test_r21_planning.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-01 s0 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -5043,13 +5120,15 @@
    "class": "game_state",
    "capability": "validate_action",
    "decks": [
-    "RogThras"
+    "RogThras",
+    "Sisay"
    ],
    "first_seen": "tr-r20",
    "seen": [
-    "tr-r20 ia-fresh-01 s0 r127-137"
+    "tr-r20 ia-fresh-01 s0 r127-137",
+    "tr-r21 ia-fresh-08 s2 r155-171"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "19100f7"
    ],
@@ -5057,7 +5136,7 @@
     "tests/test_r21_planning.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-08 s2 certain)",
    "cost": "tempo",
    "note": ""
   },
@@ -5356,13 +5435,17 @@
    "class": "shared_planner",
    "capability": "card_given_up",
    "decks": [
-    "Hashaton"
+    "Hashaton",
+    "RogThras",
+    "Sisay"
    ],
    "first_seen": "tr-r20",
    "seen": [
-    "tr-r20 ia-fresh-08 s1 r105-113"
+    "tr-r20 ia-fresh-08 s1 r105-113",
+    "tr-r21 ia-fresh-13 s2 r66-70",
+    "tr-r21 ia-fresh-16 s3 r131"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "00ad7ec"
    ],
@@ -5370,7 +5453,7 @@
     "tests/test_r21_answers.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-13 s2 certain, ia-fresh-16 s3 on odds)",
    "cost": "tempo",
    "note": ""
   },
@@ -5560,6 +5643,822 @@
    ],
    "tests": [
     "tests/test_r21_answers.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-200",
+   "title": "With the win one draw away (the tutor cast in our own upkeep takes the last piece), a second tutor and the defence of that second tutor spend all the mana the win needs in the same turn",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-02 s2 r557-591"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-201",
+   "title": "A rock is escaped again and again although under a draw tax each round returns no mana, until the fuel is gone; the land in hand and the bigger rock in the graveyard that would pay for the finisher are not used",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-02 s2 r297-369"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-202",
+   "title": "A counterspell with a debt at our next upkeep protects a set-up spell first, though a payable counterspell is in hand and the debt eats the mana of the turn that was to win",
+   "class": "shared_planner",
+   "capability": "win_protection",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-02 s2 r101-136"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-203",
+   "title": "A pile search at instant speed is not cast at the end of the turn before ours, although every card of the pile would complete the win with the cards in hand and next turn's mana",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-02 s1 r388-392"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-204",
+   "title": "The colour prompt of a burst rock is answered by an older specialist with a fixed colour and not with the colour the running line announced, so its next spell cannot be paid",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-03 s2 r72-88"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-205",
+   "title": "With endless mana and an endless draw outlet the turn is passed because the finisher lies in our graveyard; the card that brings it back is not looked for",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-03 s3 r93-1374"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-206",
+   "title": "A card that makes our spells uncounterable for the turn is not cast in reply to a counterspell on our own spell, and is cast a moment later for its card",
+   "class": "shared_planner",
+   "capability": "win_protection",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-05 s1 r66-68"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-207",
+   "title": "A hand without a land drop for several turns keeps a payable new hand (wheel) unused, though an untap spell has just been spent that makes exactly its mana",
+   "class": "shared_planner",
+   "capability": "development",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-05 s0 r137-146"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-208",
+   "title": "A two-mana card that replaces itself is never cast while the hand has no land and the mana would go unused",
+   "class": "shared_planner",
+   "capability": "development",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-08 s0 r54-179"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-209",
+   "title": "A win that waits for its creature's trigger before the closing spell does not cast that spell in reply when an opponent's Silence would forbid it",
+   "class": "execution",
+   "capability": "complete_combination",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-09 s0 r246-248"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-210",
+   "title": "The general attack taps the last creatures whose mana pays for the answer the seat is holding",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-09 s1 r225-235"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-211",
+   "title": "A finisher that wins on entering stands in play, and the bounce spell that would return it to hand is not seen as part of the win",
+   "class": "deck_planner",
+   "capability": "complete_combination",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-10 s3 r383-391"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-212",
+   "title": "The optional copy of a spell inside a verified win takes its target from the general rules and removes the finisher from the graveyard, where the line needs it",
+   "class": "execution",
+   "capability": "complete_combination",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-10 s3 r205-224"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-213",
+   "title": "With a graveyard line open, a tutor is escaped by exiling the line's own mana piece",
+   "class": "execution",
+   "capability": "complete_combination",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-10 s3 r239-242"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-214",
+   "title": "A second spell is cast at 1 life while a permanent takes 1 life from each player for a second spell",
+   "class": "card_specialist",
+   "capability": "combat_and_life",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-10 s1 r481-483"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-215",
+   "title": "A dig that can reach the card that wins this turn stops at a tutor that wins only next turn",
+   "class": "deck_planner",
+   "capability": "tutor_choice",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-12 s1 r136-138"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-216",
+   "title": "A clone copies a plain token although a mana creature or a card engine can be copied",
+   "class": "card_specialist",
+   "capability": "card_role",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-12 s0 r146-147"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-217",
+   "title": "Plays are held back to keep mana for one commander's draw after combat, and then the other commander spends that mana (Tymna the Weaver and Kraum, Ludevic's Opus)",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-01 s2 r122",
+    "tr-r21 ia-seen-05 s3 r146"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-218",
+   "title": "The rising upkeep of a draw enchantment is paid with all our mana turn after turn, so a better card engine in hand is never cast and no answer can be paid for (Mystic Remora before Necropotence)",
+   "class": "resources",
+   "capability": "reserve_means",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-02 s0 r64-144"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-219",
+   "title": "A stolen commander is bounced back to its owner, the player nearest to winning with it, because the clock credits the thief with the owner's lines (Gilded Drake on Sisay)",
+   "class": "threat_assessment",
+   "capability": "threat_clock",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-05 s1 r108-110"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-220",
+   "title": "With our library empty and the winning trigger on the stack we go on fighting over a spell that cannot stop it, and the forced draw of our own commander kills us (Kraum, Ludevic's Opus)",
+   "class": "shared_planner",
+   "capability": "win_protection",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-07 s3 r335"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-221",
+   "title": "An untap spell is paid with lands it does not untap although a rock it does untap could pay, and the big spell it was cast for is then not offered (Dramatic Reversal before Consecrated Sphinx)",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-09 s3 r70-72"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-222",
+   "title": "A rock that needs three artifacts is not counted, or is paid with after our own Treasure is sacrificed and has switched it off, so a spell that could be paid is undone or never cast (Mox Opal)",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "Hashaton"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-09 s2 r139-141",
+    "tr-r21 ia-seen-09 s2 r152-157"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-223",
+   "title": "The copies of a storm counterspell are turned from the spell it was cast against onto the counterspell it was meant to protect (Flusterstorm)",
+   "class": "card_specialist",
+   "capability": "answer_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-11 s0 r57-63"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-224",
+   "title": "A one-mana tutor is discarded to hand size in a turn that ends with the mana for it unused (Enlightened Tutor)",
+   "class": "shared_planner",
+   "capability": "card_given_up",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-11 s3 r49-52"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-225",
+   "title": "A one-use mana source pays for a spell although a land that untaps next turn could pay and stays unused (Lotus Petal beside City of Brass)",
+   "class": "resources",
+   "capability": "mana_payment",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-12 s1 r15"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-226",
+   "title": "A tutor takes a ritual although the hand holds nothing it could pay for (Mystical Tutor for Dark Ritual)",
+   "class": "deck_planner",
+   "capability": "tutor_choice",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-12 s1 r17"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-227",
+   "title": "A permanent that forbids or counters only the opponents' spells is held back as if it shielded them (Lavinia, Azorius Renegade)",
+   "class": "shared_planner",
+   "capability": "card_role",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-13 s3 r56-58"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-228",
+   "title": "A spell that counters or destroys is held for a spell to counter although its other mode removes the commander of the nearest opponent (Red Elemental Blast at Kinnan)",
+   "class": "card_specialist",
+   "capability": "answer_choice",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-14 s1 r43"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-229",
+   "title": "A mana source that an opponent's permanent makes enter tapped is counted as mana at once, so a verified win runs out of mana for its last spells (Spider-Woman, Stunning Savior)",
+   "class": "game_state",
+   "capability": "win_planning",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-16 s0 r164-185"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-230",
+   "title": "An optional draw is accepted for more cards than the library still holds, and the player decks itself (Tymna's draw with one card left)",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-18 s3 r473-484"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-231",
+   "title": "With one land and rocks in hand a land search at instant speed is not planned as mana: a land that makes two would pay for the rocks and the commander the same turn (Crop Rotation into Ancient Tomb, Grim Monolith, a Signet)",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-18 s1 r31-180"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-232",
+   "title": "A discard outlet cast while the commander that turns discarded creatures into tokens is in play is not read as the winning piece, and free counterspells stay in hand (Lion's Eye Diamond with Hashaton)",
+   "class": "threat_assessment",
+   "capability": "threat_clock",
+   "decks": [
+    "Sisay",
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-15 s1 r165",
+    "tr-r21 ia-seen-15 s0 r163"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-233",
+   "title": "A win counted by the search is dropped halfway: after one Squirrel Girl activation two fresh Squirrels could make four more mana, the engine did not list the ability, and no Squirrel's mana was floated first",
+   "class": "execution",
+   "capability": "complete_combination",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-16 s0 r155-162"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-234",
+   "title": "The land after a big draw enters tapped (Steam Vents at 3 life) with untapped blue dual lands and Chain of Vapor in hand, so the next attack is lethal",
+   "class": "shared_planner",
+   "capability": "reserve_means",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-16 s2 r175-205"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-235",
+   "title": "Ad Nauseam goes on without a win in hand below the damage an opponent's creatures can deal before our next turn",
+   "class": "card_specialist",
+   "capability": "combat_and_life",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-16 s2 r173"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-236",
+   "title": "Demonic Consultation is cast to look for an answer with fewer than seven cards in the library: its first six exiles take everything, the chance is 0%, and the seat loses at its next draw",
+   "class": "card_specialist",
+   "capability": "answer_choice",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-16 s3 r204-206"
+   ],
+   "status": "open",
+   "commits": [],
+   "tests": [],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-237",
+   "title": "One big draw empties our library while a permanent of ours must draw when an opponent searches: out before the attack (Wan Shi Tong)",
+   "class": "rules_execution",
+   "capability": "win_execution",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 gf-fresh-02 s1 r777-789"
+   ],
+   "status": "fixed",
+   "commits": [
+    "8cf0791"
+   ],
+   "tests": [
+    "tests/test_r21_wins.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Played again in the engine: Kinnan wins that turn."
+  },
+  {
+   "id": "F-238",
+   "title": "A discard outlet is cast from the only land before the land drop, and the commander no longer fits (The Underworld Cookbook)",
+   "class": "sequencing",
+   "capability": "mana_sequencing",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 gf-fresh-05 s0 r22"
+   ],
+   "status": "fixed",
+   "commits": [
+    "df14d61"
+   ],
+   "tests": [
+    "tests/test_r21_wins.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": ""
+  },
+  {
+   "id": "F-239",
+   "title": "The pilot stops with an error when an ability is offered from a card that is not on the battlefield, and the game ends",
+   "class": "rules_execution",
+   "capability": "engine_link",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-04 s2 r164"
+   ],
+   "status": "fixed",
+   "commits": [
+    "8cf0791"
+   ],
+   "tests": [
+    "tests/test_rescue.py"
    ],
    "scenarios": [],
    "played": "",
