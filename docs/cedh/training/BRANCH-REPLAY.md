@@ -66,4 +66,4 @@ over by pilots of a later commit; every one reached its row with the record's ow
 minutes and the engine session; they are now repeated one by one, and the next cut game ended at once.
 
 Without an engine, all 24 games of tr-r17 (30,531 prompts) ran through the scripted seats against their own records with no difference. Not yet seen in the
-engine by this page's author: a false record caught, `--keep`, a replayed game played on again.
+engine by this page's author: a false record caught. Seen on 25 December: `--keep` (a kept seat leaves its record at the first question that differs) and a replayed game played on again.
