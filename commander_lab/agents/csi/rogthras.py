@@ -1096,10 +1096,11 @@ def untap_step(b: Board, line: str = "") -> Step | None:
     return None
 
 
-def oboro_step(b: Board, line: str = "") -> Step | None:
+def oboro_step(b: Board, line: str = "", kill: frozenset[str] | None = None) -> Step | None:
     """Oboro Breezecaller as mana for Thrasios's draws: '{2}, Return a land: Untap target land' on the land that makes most, when that is
     more than the ability costs and the draw is payable after it. The land returned makes one mana less next turn, for a card now:
-    a tapped one, no piece of a line, not our only blue land while the line needs it; what stays pays for a draw next turn too."""
+    a tapped one, no piece of a line, not our only blue land while the line needs it; what stays pays for a draw next turn too.
+    With ``kill`` (what a payment may not tap) the mana is for a win this turn: any land may go, and no draw has to follow."""
     o, c = b.perm(OBORO), b.choice(OBORO, "activate")
     lands = [p for p in b.perms.values() if p.is_land]
     if o is None or c is None or len(lands) < 2:
@@ -1112,15 +1113,15 @@ def oboro_step(b: Board, line: str = "") -> Step | None:
     pieces = {x for ln in table()[0].values() for pc in ln.pieces if pc not in ("blue land", "basic land") for x in ln.slot_cards(pc)}
     blue = _blue_land(b) if line == "witness_snap_cradle" else None
     rest = sum(max((len(t.units) for t in opts), default=0) for sid, opts in b.taps.items() if sid not in made)
-    back = [p for p in lands if p is not land and p is not blue and p.name not in pieces and not (p.is_creature and p.power)
-            and sum(made.values()) - made[str(p.id)] + rest >= int(draw_ability(b)[1])]
-    for p in sorted(back, key=lambda p: (not p.tapped, made[str(p.id)], p.name))[:2]:
+    back = [p for p in lands if p is not land and (kill is not None or p is not blue and p.name not in pieces and not (p.is_creature and p.power)
+            and sum(made.values()) - made[str(p.id)] + rest >= int(draw_ability(b)[1]))]
+    for p in sorted(back, key=lambda p: (kill is not None and p.is_creature, not p.tapped, made[str(p.id)], p.name))[:2]:
         forced = [str(q.id) for q in (p, land) if str(q.id) in b.taps]
-        paid = pay_forced(b, cost, forced, creature_ability=True, by=OBORO)
+        paid = pay_forced(b, cost, forced, creature_ability=True, by=OBORO, avoid=kill or frozenset())
         if paid is None:
             continue
         after = replace(b, pool=paid.pool + Counter({"G": made[str(land.id)]}), taps={s: t for s, t in b.taps.items() if s not in paid.used})
-        if pay(after, draw_ability(b), creature_ability=True, by=THRASIOS) is not None:
+        if kill is not None or pay(after, draw_ability(b), creature_ability=True, by=THRASIOS) is not None:
             return Step("oboro", c, paid, f"Oboro: return {p.name}, untap {land.name} (+{made[str(land.id)] - int(cost[1])} mana)",
                         targets=[str(land.id), str(p.id)], ability="untap target land", x=made[str(land.id)] - int(cost[1]))
     return None
@@ -1129,7 +1130,7 @@ def oboro_step(b: Board, line: str = "") -> Step | None:
 LAND_UNTAP = re.compile(r"^(\{[1-9WUBRG]\}), \{T\}: Untap target (land|legendary permanent)\.", re.I)
 
 
-def land_untap_step(b: Board) -> Step | None:
+def land_untap_step(b: Board, avoid: frozenset[str] = frozenset()) -> Step | None:
     """A permanent of ours that untaps a land for one mana and its own tap (Deserted Temple; Minamo for a legendary land), on the land
     that makes most, when that is more than the ability takes (tr-r18 ia-seen-06 row 133). A land's other ability is sent without a
     mana plan (the bridge would take its mana ability), so the target's mana floats first, in an action of its own."""
@@ -1142,13 +1143,51 @@ def land_untap_step(b: Board) -> Step | None:
         if land is None or made[str(land.id)] <= 1 + made.get(str(u.id), 0):
             continue
         after = replace(b, taps={s: t for s, t in b.taps.items() if s != str(u.id)})       # its own tap is the cost
-        paid = pay_forced(after, m[1], [str(land.id)] if str(land.id) in b.taps else [], by=u.name)
+        paid = pay_forced(after, m[1], [str(land.id)] if str(land.id) in b.taps else [], by=u.name, avoid=avoid)
         if paid is not None:
             gain = made[str(land.id)] - 1 - made.get(str(u.id), 0)
             if str(land.id) in b.taps:
                 return Step("float", {"id": f"mana:{land.id}", "name": land.name}, None, f"float {land.name}'s mana before {u.name} untaps it",
                             x=gain)
             return Step("untap", c, paid, f"{u.name}: untap {land.name} (+{gain} mana)", targets=[str(land.id)], ability="untap target", x=gain)
+    return None
+
+
+def _after_untap(b: Board, s: Step) -> Board:
+    """The board once a step of ``oboro_step`` or ``land_untap_step`` is done, the land's new mana floating."""
+    land = b.perms[s.choice["id"].split(":", 1)[1] if s.kind == "float" else s.targets[0]]
+    pool = Counter(b.pool if s.kind == "float" else s.payment.pool) + Counter({"G" if land.name == CRADLE else "C": _land_yield(b, land)})
+    used = {str(land.id)} | (set() if s.kind == "float" else set(s.payment.used))
+    perms, gone = dict(b.perms), None
+    if s.kind == "oboro":
+        gone = perms.pop(s.targets[1])
+        used.add(s.targets[1])
+    elif s.kind == "untap":
+        u = str(s.choice["id"])
+        perms[u] = replace(perms[u], tapped=True)
+        used.add(u)
+    bf: dict[str, list] = {}
+    for p in perms.values():
+        bf.setdefault(p.name, []).append(p)
+    return replace(b, pool=pool, perms=perms, bf=bf, taps={i: t for i, t in b.taps.items() if i not in used},
+                   creatures=b.creatures - (gone is not None and bool(gone.is_creature)))
+
+
+def finale_mana(b: Board) -> tuple[Step, int] | None:
+    """The first step, and X, of a finite chain of land untaps after which Finale of Devastation kills this turn, no engine needed
+    (tr-r19 ia-seen-03 s3 row 188: Gaea's Cradle for 19, twice through Oboro, X = 35 for four attackers against three opponents without
+    an untapped creature; the mana went into Squirrels that could not attack). None when it kills already or never does."""
+    x_min, first, now = max([10] + list(b.lives)), None, b
+    for _ in range(8):
+        keep = frozenset(attacker_ids(now) | x_suspects(now))
+        s = land_untap_step(now, keep) or oboro_step(now, kill=keep)
+        if s is None:
+            return None
+        first, now = first or s, _after_untap(now, s)
+        if attackers_now(now, True) + 1 >= finale_need(now):
+            got = finale_payment(now, x_min)
+            if got is not None:
+                return first, got[0]
     return None
 
 
@@ -1390,9 +1429,16 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
             if got is not None and (unbounded or got == 0):
                 chat, storm, s_iters = True, short - 1, got
         if short <= 0 or d or chat:
-            mana = 2 + x + 4 * d + (2 if chat else 0)
             have = b.mana_total() + untap_bonus(b)
-            if not unbounded and have >= mana and not d and not chat and finale_payment(b, x) is None:
+            if not unbounded and not d and not chat and have < 2 + x:
+                # below every life total X still kills with several attackers for one opponent (combat.py's assignment), and lands that
+                # untap make more mana before it
+                got = finale_payment(b, x)
+                more = finale_mana(b) if got is None else None
+                x = got[0] if got is not None else more[1] if more is not None else x
+                have = 2 + x if more is not None else have
+            mana = 2 + x + 4 * d + (2 if chat else 0)
+            if not unbounded and have >= mana and not d and not chat and finale_payment(b, x) is None and finale_mana(b) is None:
                 # the mana is there only by tapping the attackers (tr-r07 d0d9 row 375): counted after the payment
                 reasons.append(f"Finale X={x}: {have} mana only by tapping attackers it needs "
                                f"({finale_need(b)} needed past blockers)")
@@ -2685,6 +2731,10 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
             u = untap_step(b, line)
             if u is not None:
                 return u
+            more = finale_mana(b) if not (line or engine_line(b)) else None
+            if more is not None:
+                more[0].text += f": Finale of Devastation kills at X={more[1]}"
+                return more[0]
         eline = line or engine_line(b)
         if eline:
             # the plan counted 0 iterations (its mana included the attackers': bench rog-routes-4 g01 row 614 abandoned
@@ -2907,6 +2957,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         # at every prompt, not our main phase alone: Valley Floodcaller lets it be cast over our own Sol Ring (tr-r17 ia-seen-01 row 121:
         # X=0 for Dryad Arbor, and the only finisher was gone)
         recs = with_finale_veto(spec, ctx, read_board(ctx, 0), list(recs))
+    if ctx.p("rog_lines", 1) and ctx.kind == "priority":
+        recs = list(recs) + held_back(spec, ctx, recs)
     if ctx.p("rog_lines", 1) and ctx.kind == "priority" and ctx.view.my_turn:
         recs = list(recs) + x_vetoes(spec, ctx) + unpaid_vetoes(spec, ctx, recs) + early_vetoes(spec, ctx) + legend_vetoes(spec, ctx) + \
             clone_vetoes(spec, ctx, recs) + talon_vetoes(spec, ctx, recs)
@@ -3496,6 +3548,25 @@ def land_order(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
     why = f"rog lines: {c.get('name')} enters untapped ({', '.join(sorted(wants)[:3])} castable this turn); " \
           f"{', '.join(str(t.get('name')) for t in tapped)} would enter tapped"
     return [spec.rec({"choice": choice_key(c)}, 60.0, why, csi_level=5, rog_lines=why)]
+
+
+SHARED_DRAW = re.compile(r"^(\{[^:]*\}): Each player draws a card\.", re.I)
+
+
+def held_back(spec: Any, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+    """Two plays a general reason would make at no gain, at every prompt. Veil of Summer with nothing of an opponent on the stack: it
+    draws only once an opponent has cast a blue or black spell, and it is the protection of a win (tr-r19 ia-fresh-07 row 14: turn 1,
+    no card). A draw for every player beside Thrasios, who takes no more mana and draws for us alone (ia-fresh-08 rows 472 to 476)."""
+    chosen, me = {str(r.action.get("choice")) for r in recs if r.score > 0}, str(ctx.view.me.name)
+    theirs = any(isinstance(e, dict) and str(e.get("owner") or "") not in ("", me) for e in ctx.view.stack or [])
+    ours = {str(p.id): p for p in ctx.view.me.battlefield}
+    offers = [c for c in ctx.choices or [] if choice_key(c) not in chosen]
+    out = [(c, "Veil of Summer is kept to protect a win or to answer a spell") for c in offers
+           if c.get("name") == "Veil of Summer" and c.get("action") == "cast" and not theirs]
+    if any(c.get("name") == THRASIOS and c.get("action") == "activate" for c in ctx.choices or []):
+        out += [(c, f"Thrasios draws for us alone, {c.get('name')} for every player") for c in offers if c.get("action") == "activate"
+                and any(SHARED_DRAW.match(str(x)) for x in getattr(ours.get(str(c.get("id"))), "rules", None) or [])]
+    return [spec.rec({"choice": choice_key(c)}, -SCORE, f"rog lines: {why}", csi_level=4, any_payment=True, rog_lines=why) for c, why in out]
 
 
 def with_finale_veto(spec: Any, ctx: Context, b: Board, recs: list[Recommendation]) -> list[Recommendation]:
