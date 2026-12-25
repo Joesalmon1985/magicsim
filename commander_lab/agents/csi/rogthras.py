@@ -437,6 +437,8 @@ def read_locks(ctx: Context) -> dict:
     out["spells_left"], out["free_off"], out["creatures_off"] = hate.spells_left, hate.free_off, hate.creatures_off
     if out["deafening"] is not None:
         out["noncreature_left"] = max(0, 1 - (nc[1] if nc[0] == view.turn else 0))
+    # Ranger-Captain of Eos sacrificed (F-274, the replay of tr-r22 ia-seen-13): the set-up went on to find Snap for a loop that could not start
+    out["hushed"] = bool(hate.hushed) and view.my_turn
     return out
 
 
@@ -453,6 +455,8 @@ def noncreature_ok(b: Board, card: str, x: int = 0) -> str:
         return "a spell no mana is spent on is countered"
     if "Creature" in (e.get("types") or []):
         return ""
+    if lk.get("hushed"):
+        return "no noncreature spells this turn"
     if lk.get("kept") and lk.get("noncreature_left", 99) < 2 and card not in lk["kept"]:
         return f"the one noncreature spell this turn is for {' or '.join(lk['kept'])}"
     if lk.get("deafening") and lk.get("noncreature_left", 99) < 1:
@@ -888,6 +892,8 @@ def engines(b: Board) -> list[Engine]:
     lock = ""
     if lk.get("deafening"):
         lock = f"Deafening Silence ({lk['deafening'][1]}): Snap is a noncreature spell, one a turn"
+    elif lk.get("hushed"):
+        lock = "no noncreature spells this turn: Snap is one"
     elif lk.get("spells_left", 99) < 2:         # (without a limit the count starts at 99 and the search takes its casts off)
         lock = "one spell a turn: Snap and Eternal Witness are two"
     elif lk.get("lavinia") is not None and lk["lavinia"] < 2:
@@ -3418,6 +3424,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if step.kind == "setup" and _x_cost(ctx, str((step.choice or {}).get("name") or "")):
         mem["xcast"] = {"card": step.choice["name"], "x": step.x, "target": (step.names or ["its own body"])[0], "tries": 1,
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "min_x": step.x, "by": "setup"}
+    if step.kind == "setup" and step.give and mem["step"]["card"] in COPIERS:           # the clone enters as a creature that searches
+        mem["tutor"] = {"by": mem["step"]["card"], "want": list(step.names)[1:], "line": "the set-up", "turn": view.turn}
     if step.kind == "crack":
         mem["tutor"] = {"by": mem["step"]["card"], "want": list(step.names), "line": "the set-up", "turn": view.turn}
     if step.kind == "untap":

@@ -91,3 +91,18 @@ def test_the_card_that_empties_the_library_is_not_spent_as_the_tutor(monkeypatch
     assert f"cast Demonic Tutor -> {ORACLE}" in plans[-1] and not any("Tainted Pact" in x for x in plans[-1]), plans
     ask("pact as searcher", without("Demonic Tutor"))
     assert f"cast Tainted Pact -> {ORACLE}" in plans[-1], plans
+
+
+def test_a_copy_of_a_searching_creature_searches():
+    name, why = ask("chord for samut")                                             # F-274: Phantasmal Image as Formidable Speaker for Spellseeker, Snap
+    assert name == "Phantasmal Image" and "tutor Spellseeker -> Snap" in why, why
+
+
+def test_without_the_copy_the_line_is_not_there():
+    name, why = ask("chord for samut", without("Phantasmal Image"))
+    assert "Formidable Speaker giving" not in why, why
+
+
+def test_no_loop_with_a_spell_the_turn_forbids():
+    why = ask("hushed setup")[1]                                                   # F-274, the replay: Ranger-Captain of Eos sacrificed over the Image
+    assert "sets up an engine that runs this turn" not in why, why

@@ -503,6 +503,36 @@ def _clones(q: Any, name: str) -> list[tuple[Move, Any]]:
             for g, v in backs:
                 out.append((Move("cast", name, cost=W.cost_of(q, name), x=x, picks=((t.name, g) if g else (t.name,)) if t is not None else (),
                                  targets=(str(t.id),) if t is not None else (), pay=p), v))
+    return out + _clone_searches(q, name)
+
+
+def _searcher(q: Any) -> Any:
+    """A Formidable Speaker on any battlefield: a copy of it searches as it enters."""
+    return next((p for p in list(q.bf) + _theirs(q) if p.name == rog.SPEAKER and p.card), None)
+
+
+def _clone_searches(q: Any, name: str) -> list[tuple[Move, Any]]:
+    """The clone as Formidable Speaker, for the card a discard then finds. (F-274, tr-r22 ia-seen-13 row 162: Squirrel Girl and Phantasmal
+    Image in hand, the Speaker and mana for all of it in play, and Samut, Hazoret's Champion in the library; Chord of Calling was too dear
+    under Lavinia.)"""
+    t = _searcher(q)
+    give = min((h for h in q.hand if h != name and h not in PIECES), key=lambda h: (h in rog.table()[1], *_spared(q, h), h), default="")
+    if t is None or not give or q.hate.no_search or not q.lib:
+        return []
+    x = max(0, int(t.card.get("mana_value") or 0) - 1) if name == MOCKINGBIRD else 0
+    finds, out = [w for w in sorted(wanted(q)) if rog.tutor_finds(rog.table()[1][rog.SPEAKER], w, q.cat)], []
+    for p in _payments(q, W.cost_of(q, name), x) if finds else []:
+        s = _after(q, p)
+        s.drop(name)
+        s.spent(name)
+        s.add(t.name, card=dict(t.card), tapped=s.hate.enter_tapped)
+        _effects(s, t.name)
+        s.drop(give)
+        s.gy = s.gy | {give}
+        for w in finds:
+            u = s.copy()
+            u.lib, u.lib_size, u.hand = u.lib - {w}, u.lib_size - 1, u.hand + (w,)
+            out.append((Move("cast", name, cost=W.cost_of(q, name), x=x, picks=(t.name, w), targets=(str(t.id),), give=give, pay=p), u))
     return out
 
 
@@ -1097,7 +1127,7 @@ def army(pos: Any, b: Any, hint: tuple = (), max_nodes: int = ARMY_NODES) -> tup
     if pos.hate.unknown or pos.hate.creatures_off or not b.lives:
         return [], "", 0
     held = set(pos.hand) | set(pos.command)
-    supply = sum(n in ARMY or n in rog.table()[1] for n in held) + (rog.RHYTHM in pos.gy)
+    supply = sum(n in ARMY or n in rog.table()[1] for n in held) + (rog.RHYTHM in pos.gy) + (_searcher(pos) is not None and any(n in rog.COPIERS for n in held))
     if lacks_army(pos) > supply or not (rog.SAMUT in held | pos.lib | pos.gy or lacks_army(pos) == 0):
         return [], "", 0
     pos = SetupPos.of(pos)
