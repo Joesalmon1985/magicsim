@@ -1273,7 +1273,9 @@ class CsiSpecialist(Specialist):
         from . import cushion
         # opposing taxes (Rhystic Study on each cast, Tithe on a draw) are paid from the loop's pool beyond Thassa's
         # Oracle's {U}{U} (c145 parity, Joe 19 Dec 2026)
-        cushion.loop_running(ctx, "bluefarm", {"U": 2})
+        # once the Diamond is to be escaped again anyway, its three blue pay for the Oracle and nothing floating is kept
+        again = LED in s.graveyard and len(s.graveyard - {LED, FREEZE_CARD, ORACLE}) + min(s.library_size, 3 * s.storm) - 1 >= 6
+        cushion.loop_running(ctx, "bluefarm", {"U": 0 if again else 2})
         out = []
         for c in ctx.choices:
             if c.get("action") == "cast" or _escape(c):
@@ -2302,7 +2304,12 @@ class CsiSpecialist(Specialist):
                                  "above it)", csi_level=1)]
             return []
         up = any(p.name == STATION and not p.tapped for p in ctx.view.me.battlefield)
-        pos = bf_station.under_tax(s, up, _cast_tax(ctx))
+        tax = _cast_tax(ctx)
+        pos = bf_station.under_tax(s, up, tax)
+        if tax and pos is not None and bf_model.freeze_first(s, bf_station.casts_left(pos), mem.get("freeze") == ctx.view.turn):
+            mem.clear()
+            mem["freeze"] = ctx.view.turn       # the Breach loop's own executor and plan take each step
+            return []
         nxt = bf_station.step(pos) if pos is not None else None
         if getattr(ctx, "csi_valuer", None) is not None:
             ctx.csi_valuer.led = bool(nxt and pos.tax)

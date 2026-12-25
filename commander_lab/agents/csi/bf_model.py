@@ -279,6 +279,25 @@ def mills_out(s: AState, a: Act | None = None) -> bool:
     return led_loop(s, cast) or last_freeze(s, cast)
 
 
+def freeze_casts(s: AState) -> int:
+    """The spells the Brain Freeze loop still casts, Thassa's Oracle left out: each time round Lion's Eye Diamond, unless it waits in
+    play, and Brain Freeze, whose copies grow with every spell."""
+    n, size, storm, led = 0, s.library_size, s.storm, LED in s.battlefield
+    while size > 0:
+        n, storm = n + 2 - led, storm + 2 - led
+        size, led = size - 3 * storm, False
+    return n
+
+
+def freeze_first(s: AState, station: int, begun: bool = False) -> bool:
+    """An opponent draws from each spell we cast (Rhystic Study), and the Brain Freeze loop wins with fewer of them than the Station
+    loop's ``station``, which mills three cards for each. ``begun``: it is under way, and stays so while the Diamond's mana waits for
+    the next Brain Freeze. (tr-r17 ia-seen-03 row 259: the third card Hashaton drew off the Station loop was Silence.)"""
+    if begun and s.pool and FREEZE in s.graveyard and len(s.graveyard - LOOP_KEEPS) >= 3 and pay(s, parse("{1}{U}")) is not None:
+        return True
+    return led_loop(s) and (begun or freeze_casts(s) < station)
+
+
 def station_ready(s: AState) -> str | None:
     """The first artifact the Station loop runs on, when the loop started now wins more often than not (bf_station)."""
     if not s.breach or STATION not in s.battlefield or bf_station.chance(s) < bf_station.LEAST:

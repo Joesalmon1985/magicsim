@@ -146,6 +146,11 @@ def _loops_left(p: Pos) -> int:
     return next(n for n in range(p.size + 1) if p.size - 3 * n <= 3 * (p.storm + n + 1))
 
 
+def casts_left(p: Pos) -> int:
+    """The spells the loop still casts, Thassa's Oracle left out: one for every three cards, unless Brain Freeze ends it (`tax`)."""
+    return _loops_left(p) if p.tax else p.size // 3
+
+
 def pays(p: Pos) -> bool:
     """A spell is cast: its tax is paid when the floating mana covers it and the finish keeps its own, out of what the rest of the
     loop still makes. The engine pays {1} with blue before colourless."""

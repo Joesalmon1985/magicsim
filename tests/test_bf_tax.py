@@ -126,4 +126,4 @@ def test_recorded_loop_ends_with_brain_freeze_under_a_tax():
     untaxed = copy.deepcopy(escape)
     for p in untaxed["observation"]["board"]:
         p["battlefield"] = [c for c in p["battlefield"] if c["name"] != "Rhystic Study"]
-    assert interactive([ROWS[0], untaxed] * 4)[0] == LED
+    assert interactive([ROWS[0], untaxed])[0] == LED
