@@ -74,3 +74,32 @@ def test_mox_opal_with_two_artifacts_pays_nothing():
     def bare(row, me):
         me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "The Underworld Cookbook"]
     assert ask("opal-force", bare)[0] == "no"
+
+
+def test_an_untap_spell_is_paid_with_what_it_untaps():
+    # ia-seen-09 row 70: with both lands tapped for Dramatic Reversal, Consecrated Sphinx was not offered after it
+    assert plan("untap-sphinx") == ("Dramatic Reversal", ["p28"])                  # Mox Opal, and Kinnan's second mana
+
+    def tapped(row, me):
+        next(c for c in me["battlefield"] if c["name"] == "Mox Opal")["tapped"] = True
+    assert "p28" not in plan("untap-sphinx", tapped)[1]
+
+
+def test_the_card_engine_in_hand_comes_before_a_look_at_five_cards():
+    assert ask("sphinx-dig")[0] == "Consecrated Sphinx"                            # the engine's row 72, once Reversal was paid with the Opal
+    assert ask("sphinx-dig", without("Consecrated Sphinx"))[0] == "Kinnan, Bonder Prodigy"
+
+
+@pytest.mark.parametrize("key,land", [("boseiju-tundra", "Tundra"), ("otawara-vault", "Vault of Champions"), ("otawara-taiga", "Taiga")])
+def test_a_land_that_is_an_answer_stays_in_hand(key, land):
+    assert ask(key)[0] == land
+
+
+def test_a_land_that_is_an_answer_goes_down_for_the_colour_only_it_makes():
+    def no_green(row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] not in ("Tropical Island", "Deathrite Shaman")]
+        without("Gran-Gran")(row, me)
+        for c in me["hand"] + row["legal"]["choices"]:                           # a creature for {G} in place of the instant
+            if c["name"] == "Legolas's Quick Reflexes":
+                c["name"] = "Birds of Paradise"
+    assert ask("boseiju-tundra", no_green)[0] == "Boseiju, Who Endures"

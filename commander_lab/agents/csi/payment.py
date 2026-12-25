@@ -14,6 +14,7 @@ activate abilities of creatures you control') turns the cost's coloured pips int
 from __future__ import annotations
 
 import re
+from itertools import combinations
 from typing import Any
 
 from ..competitive.combo import cost_of_text
@@ -749,11 +750,38 @@ def another_way(ctx: Any, action: dict[str, Any], plan: str | None) -> str | Non
     return plan
 
 
+UNTAPS = re.compile(r"^untap all (nonland permanents|artifacts|creatures|artifacts and creatures) you control", re.I)
+
+
+def untapped_after(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """A spell that untaps our rocks is paid with them, and the lands it leaves tapped are kept for what follows (tr-r21 ia-seen-09 s3 row
+    70: Dramatic Reversal paid with both lands beside Mox Opal; Consecrated Sphinx, the six mana's use, was not offered after it)."""
+    from . import resources
+    sent = spell_sent(ctx, action)
+    if sent is None or not sent[1] or "{X}" in sent[1].upper() or any(e in resources.WORD_COLOUR for e in (plan or "").split(",")):
+        return plan                                  # (mana that floats already is spent first)
+    what = next((m[1].lower() for r in _card(ctx, sent[0]).get("rules") or [] if (m := UNTAPS.match(re.sub(r"<[^>]+>", "", str(r)).strip()))), None)
+    if what is None or +resources.floating(ctx):
+        return plan
+    back = {str(p.id) for p in ctx.view.me.battlefield if what.startswith("nonland") and not p.is_land or "creatures" in what and p.is_creature
+            or "artifacts" in what and "Artifact" in ((p.card or {}).get("types") or [])}
+    legal = legal_sources(ctx, _card(ctx, sent[0]), resources.read(ctx, exclude=[sent[0]]))
+    rest = sorted({s.id for s in legal if s.id not in back and not s.sac})
+    for n in range(min(len(rest), 2) + 1):
+        for some in combinations(rest, n):
+            p = _pay(ctx, sent[1], [s for s in legal if not s.sac and (s.id in back or s.id in some)], resources.floating(ctx))
+            new = _written(ctx, p) if p is not None else None
+            if new:
+                return new
+    return plan
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair``, what the hand still needs left untapped and our last life unspent, with the colour-asking sources last. A debt that
     loses the game (pact.py) comes before what the hand needs."""
     from . import extra_cost, pact
-    plan = pact.spare(ctx, action, another_way(ctx, action, spare_life(ctx, action, keep_hand(ctx, action, _repair(ctx, st, action, plan)))))
+    plan = pact.spare(ctx, action, another_way(ctx, action, spare_life(ctx, action, untapped_after(ctx, action, keep_hand(
+        ctx, action, _repair(ctx, st, action, plan))))))
     plan = extra_cost.plan(ctx, action, plan)
     return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
 

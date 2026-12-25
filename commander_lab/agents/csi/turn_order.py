@@ -96,6 +96,26 @@ def with_land(ctx: Any, land: str) -> list:
         view.me.battlefield = was
 
 
+ANSWER_LAND = re.compile(r"discard (?:\{this\}|this card)[^:]*:\s*(?:destroy|return|exile) target", re.I)
+
+
+def answer_kept(player: Any, ctx: Any, name: str) -> dict | None:
+    """The land that goes down in place of ``name``, whose channel answers a permanent from the hand: one that enters untapped and pays for all
+    that ``name`` pays for this turn (F-080, tr-r21: Boseiju with Tundra in hand, Otawara with Vault of Champions and with Taiga)."""
+    from .model import land_cost_rank
+    if player.goldfish or not any(ANSWER_LAND.search(r) for r in _rules(ctx, name)):
+        return None
+    mine = set(uses(ctx, name))
+    others = [x for x in lands(ctx) if (n := str(x.get("name"))) != name and not any(ANSWER_LAND.search(r) for r in _rules(ctx, n))
+              and not enters_tapped(ctx, n) and not _idle(ctx, n) and _makes_mana(ctx, n) and mine <= set(uses(ctx, n))]
+    return min(others, key=lambda x: (land_cost_rank(str(x.get("name")), ctx.catalogue), str(x.get("name"))), default=None)
+
+
+def _makes_mana(ctx: Any, name: str) -> bool:
+    """A land that makes mana by itself, or a fetch land."""
+    return makes(ctx, name) > 0 or any("search your library" in r.lower() and "land" in r.lower() for r in _rules(ctx, name))
+
+
 def engine_kept(ctx: Any, name: str) -> str:
     """The permanent in hand that draws cards, paid for this turn with the land in hand, that casting ``name`` first leaves unpaid, or ''."""
     from . import payment, resources
@@ -247,6 +267,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
         return [], [], ""
     name = str(c.get("name"))
     if c.get("action") == "land":
+        if (other := answer_kept(player, ctx, name)) is not None:
+            return [c], [other], f"{name} stays in hand as an answer: {other.get('name')} pays for the same"
         who = combat_draws(ctx)
         drops = lands(ctx)
         if who and len({str(x.get("name")) for x in drops}) > 1 and not any(uses(ctx, str(x.get("name"))) for x in drops):

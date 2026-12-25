@@ -259,7 +259,10 @@ def plan(ctx: Context, s) -> dict[str, Any]:
             nxt = (f"activate {_name(free)}", free, "a card that costs no mana comes before a look that does")
     if nxt[1] is None and missing and kn.KINNAN in bf:
         dig = kinnan_dig_choice(ctx)
-        if dig is not None and dig_affordable(ctx, s):
+        held = _held_engine(ctx)
+        if held is not None:
+            nxt = (f"cast {_name(held)}", held, "it draws from now on, and a look at five cards may find nothing")
+        elif dig is not None and dig_affordable(ctx, s):
             nxt = ("activate Kinnan's dig", dig, "nothing better: Kinnan's dig for a non-Human creature (Thrasios, "
                    "Nyxbloom Ancient)")
     unreachable = [m for m in missing if m not in reach]
@@ -275,6 +278,19 @@ def _free_draw(ctx: Context) -> dict | None:
         return None
     ids = {str(p.id) for p in pos.bf if not p.tapped and not pos.off(p) and _drawer(pos, p.card) is not None}
     return next((c for c in ctx.choices or [] if c.get("action") == "activate" and str(c.get("id")) in ids), None)
+
+
+DRAWS_ON = re.compile(r"^(?:whenever an opponent|at the beginning of)\b.*\bdraws? (?:a|one|two|three) ", re.I | re.S)
+
+
+def _held_engine(ctx: Context) -> dict | None:
+    """A permanent offered from our hand that draws again and again, against opponents who act (tr-r21 ia-seen-09 s3 row 72: Consecrated
+    Sphinx, for which Dramatic Reversal was cast, waited while the mana went into a dig)."""
+    if ctx.p("csi_goldfish", 0) or not ctx.view.my_turn:
+        return None
+    hand = {h.name for h in ctx.view.hand}
+    return next((c for c in ctx.choices or [] if c.get("action") == "cast" and _name(c) in hand
+                 and any(DRAWS_ON.match(str(r)) for r in (ctx.catalogue.get(_name(c)) or {}).get("rules") or [])), None)
 
 
 def _dig_payment(ctx: Context) -> Any:
@@ -1587,7 +1603,9 @@ def _untapped_for(pos: Any) -> Any:
             continue
         big = [m for m in sorted(set(pos.hand)) if {"Creature", "Artifact", "Enchantment"} & set(pos.card(m).get("types") or [])
                and float(pos.card(m).get("mana_value") or 0) >= 5 and not W.pays(pos, W.cost_of(pos, m))]
-        for st, q in W._untaps(pos, n) if big else []:
+        # paid with what it untaps again where that can be: the engine offers the big spell by the printed mana, without Kinnan's (tr-r21
+        # ia-seen-09 s3 row 72: Reversal paid with both lands, and Sphinx with Grim Monolith and Mox Opal up was never offered)
+        for st, q in sorted(W._untaps(pos, n), key=lambda w: -sum(p.is_land and not p.tapped for p in w[1].bf)) if big else []:
             for m in big:
                 for last, end in W._cast(q, m):
                     if not pos.answer or W.still_pays(end, *pos.answer):
