@@ -49,6 +49,7 @@ from .decks import new_deck_of
 from .turnplan import TurnPlan, committable, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
 from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, resolve_stack
+from . import validate
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
@@ -474,6 +475,12 @@ class CsiPlayer(CompetitivePlayer):
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
+        refused: list[dict[str, str]] = []
+        if plan_rec is None:                                # an action without a purpose, or one that can do nothing, is not sent
+            try:
+                recs, refused = validate.settle(self, ctx, recs, weights, req.legal)
+            except Exception as e:  # noqa: BLE001 - without the check the arbiter's action stands
+                self.memory.unsupported[f"validate_error:{type(e).__name__}"] += 1
         verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
         if kind == "priority" and csi is not None and plan_rec is None and self.turn_plan is None and self.turn_plans_enabled:
             plan_event = "; ".join(x for x in (plan_event, self._plan_found(ctx, csi, verdict.action)) if x)
@@ -550,6 +557,8 @@ class CsiPlayer(CompetitivePlayer):
         if rog:
             # RogThras's line planner (rogthras.py): the chosen line, its missing pieces, the step or the abandonment
             details["rog_lines"] = rog
+        if refused:
+            details["refused"] = refused                    # validate.py: what was not sent, and why
         cush = self.memory.__dict__.pop("cushion_record", None)
         if cush:
             # the mana cushion (csi/cushion.py): target, amounts reached, why it stopped
@@ -620,6 +629,7 @@ class CsiPlayer(CompetitivePlayer):
             self._clear_old_plan(verdict)
             note_cast_try(ctx, verdict.action)          # specialist._rollback_guard reads it at the next decision
             coordinator.win_answer_sent(self.memory, verdict.action)
+        validate.note_sent(ctx, verdict.action)
         tag = f"[{strategy.name}] " if strategy is not None else ("[win] " if plan_rec is not None and kind == "priority" else "")
         plan_json = json.dumps(details, separators=(",", ":"), default=str)
         if m0 is not None:

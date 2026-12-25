@@ -7,7 +7,6 @@ source = { round = "tr-r16", cell = "ia-seen-02", seat = 2, rows = "48-49" }
 know = "The commander costs {W}{B}. Cabal Ritual took the only white source to pay for itself, and the commander could not be cast after it."
 intent = "A ritual is not paid with the colour that the card it is for still needs."
 code = ["csi/validate.py", "csi/*"]
-open = "csi/validate.py is being built for this"
 rows = { file = "hash-ritual-early", ask = [48] }
 [answer]
 48 = { not_play = "Cabal Ritual" }
@@ -16,4 +15,3 @@ rows = { file = "hash-ritual-early", ask = [48] }
 id = "more-colourless-mana"
 why = "Sol Ring adds mana and no white"
 change = { Hashaton = { battlefield_add = ["Sol Ring"] } }
-open = "as the scenario itself"

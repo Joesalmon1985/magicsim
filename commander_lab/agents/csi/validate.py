@@ -1,0 +1,245 @@
+"""The last look at an action before it is sent: does it contradict the reason it was chosen for, or can it do nothing?
+
+The advisers score actions one by one, and an action with no purpose at all can still have the best score: "cast from an alternative zone"
+countered our own spells (tr-r16 ia-fresh-01 seat 3 rows 163 and 169), "equip a creature" moved a Paradise Mantle to the creature that wore it
+(rows 341 to 348), "develop" cast a bounce spell its own judge wanted to hold. ``settle`` reads the action the arbiter would take. A
+refusal is a veto like any other, with its reason, and the arbiter picks again: the next best action, at worst a pass.
+
+A stated reason goes before every check but one. Countering our own spell can be right (a storm count, a worse thing about to happen to it),
+so an action that the win, the interaction or the development part asked for (levels 1 to 5 of arbiter.py) is not questioned: only an action
+nobody gave a purpose is. The exceptions are a payment that has failed (no reason makes the same mana pay) and a rock that can make no mana.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ..generalist.core import Recommendation, choice_key
+from .arbiter import arbitrate_levels, decided_level
+from .cardfacts import COUNTERS, can_counter
+
+TRIES = 6                       # refusals in one decision
+GENERAL = 6                     # the level of an action that no part gave a purpose
+PROTECTS = 4                    # and of one that neither wins nor stops a loss
+SENT, FAILED, WORN = "csi_sent", "csi_failed_pay", "csi_worn"
+AT_THE_STACK = re.compile(r"counter target|change the target of target|new targets for target|gain control of target [\w ]*spell|exile any number of target spells", re.I)
+MOVES = re.compile(r"(?:return|destroy|exile) (?:up to \w+ )?target [^.]*\b(?:permanents?|creatures?|artifacts?|enchantments?)\b", re.I)
+GRANTS = re.compile(r'equipped creature has "([^"]+)"', re.I)
+ADAPTS = re.compile(r"target creature adapts", re.I)
+ANY_CARD = frozenset({"creature", "ramp", "sequencing"})       # advisers that say "develop" of whatever costs mana
+MAKES_MANA = re.compile(r"^\s*add (?:\{|one|two|three|four|five|x\b|that much)", re.I)
+ENABLES = re.compile(r"\benables (.+?)(?:;|\)|$)")
+IMPRINTS = re.compile(r"you may exile a nonartifact, nonland card from your hand", re.I)
+WANTS_LAND = re.compile(r"you may discard a land card instead\b.*if you don't, put it into its owner's graveyard", re.I | re.S)
+TAGS = re.compile(r"<[^>]+>")
+
+
+def _choice(ctx: Any, action: dict[str, Any]) -> dict[str, Any] | None:
+    pick = str(action.get("choice"))
+    return next((c for c in ctx.choices or [] if str(choice_key(c)) == pick), None)
+
+
+def _rules(ctx: Any, name: str) -> list[str]:
+    cat = ctx.catalogue
+    return [TAGS.sub(" ", str(r)) for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or ()]
+
+
+def _casts(c: dict[str, Any]) -> bool:
+    return c.get("action") == "cast" or any(str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or ())
+
+
+def _mana(ctx: Any) -> tuple[frozenset[str], int]:
+    """(our untapped permanents, the mana floating)."""
+    observation = ctx.req.observation if isinstance(ctx.req.observation, dict) else {}
+    me = next((p for p in observation.get("board") or [] if p.get("is_you")), None) or {}
+    return (frozenset(str(p.id) for p in ctx.view.me.battlefield if not p.tapped),
+            sum(v for v in (me.get("mana_pool") or {}).values() if isinstance(v, int)))
+
+
+# -- the checks: each returns why the action is refused, or "" ------------------------------------------------------------------
+def our_own_spell(ctx: Any, c: dict[str, Any]) -> str:
+    """A counterspell, a redirection or a theft with nothing of an opponent's on the stack that it can be aimed at."""
+    name = str(c.get("name"))
+    if not _casts(c):
+        return ""
+    text = " ".join(_rules(ctx, name))
+    if not AT_THE_STACK.search(text) or MOVES.search(text):     # or another mode of it reaches the table (Red Elemental Blast)
+        return ""
+    from .specialist import _ours_item
+    stack = ctx.view.stack or []
+    theirs = [it for it in stack if not _ours_item(ctx, it)]
+    if name in COUNTERS and "abilit" not in text.lower():
+        theirs = [it for it in theirs if not it.get("ability_text") and can_counter(name, str(it.get("name")), ctx.catalogue)]
+    if theirs:
+        return ""
+    ours = next((str(it.get("name")) for it in reversed(stack) if not it.get("ability_text")), "")
+    return f"{name}: nothing of an opponent's on the stack it could hit" + (f", only our own {ours}" if ours else "")
+
+
+def wearer(ctx: Any, c: dict[str, Any]) -> str:
+    """The creature of ours that wears the equipment: the one that has what it grants beyond its own rules, else the one it was put on."""
+    creatures = {str(p.id): p for p in ctx.view.me.battlefield if p.is_creature}
+    said = ctx.memory.__dict__.get(WORN, {}).get(str(choice_key(c)))
+    grant = next((m[1].strip() for r in _rules(ctx, str(c.get("name"))) if (m := GRANTS.search(r))), "")
+    if not grant:
+        return creatures[said].name if said in creatures else ""
+
+    def has(p: Any) -> bool:
+        return any(grant.lower() in str(r).lower() for r in p.rules or ()) and not any(grant.lower() in r.lower() for r in _rules(ctx, p.name))
+    if said in creatures and has(creatures[said]):
+        return creatures[said].name
+    return next((p.name for p in creatures.values() if has(p)), "")
+
+
+def worn_already(ctx: Any, c: dict[str, Any]) -> str:
+    if c.get("action") != "activate" or _casts(c) or not any(re.match(r"\s*equip\b", str(r), re.I) for r in _rules(ctx, str(c.get("name")))):
+        return ""
+    who = wearer(ctx, c)
+    return f"{c.get('name')}: {who} wears it, and nobody asked for it elsewhere" if who else ""
+
+
+def no_job(ctx: Any, c: dict[str, Any], contributions: list[dict[str, Any]]) -> str:
+    """The action cannot do what it is there for, or the only voices for it speak for any card while the card's own judge says to hold it."""
+    name = str(c.get("name"))
+    if not _casts(c):
+        texts = [str(t) for t in c.get("playable_abilities") or ()]
+        if len(texts) == 1 and ADAPTS.search(texts[0]) and not any(re.search(r"\badapt \d|\{this\} adapts", " ".join(str(r) for r in p.rules or ()), re.I)
+                                                               for p in ctx.view.me.battlefield):
+            return f"{name}: no creature of ours adapts"
+        return ""
+    types = ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()
+    if not {"Instant", "Sorcery"} & set(types):
+        return ""
+    own = [r for r in contributions if r.get("specialist") not in ANY_CARD]
+    net = sum(float(r.get("weighted") or 0.0) for r in own)
+    against = min(own, key=lambda r: float(r.get("weighted") or 0.0), default=None)
+    if net < 0 and against is not None:
+        return f"{name} is no development: {against.get('reason')}"
+    if not own and MOVES.search(" ".join(_rules(ctx, name))):
+        return f"{name} is no development, and nobody named a target for it"
+    return ""
+
+
+def _pays_after(player: Any, ctx: Any, ritual: str, use: str) -> bool:
+    """The spell can be paid once the ritual's mana is there, its colours included. Yes where the model cannot tell."""
+    from .model import Act, apply, card_cost, parse, pay
+    from .specialist import _commander_cost
+    after = apply(player._plan_state(ctx), Act("cast", ritual), ctx.catalogue)
+    if after is None:
+        return True
+    cost = parse(_commander_cost(ctx, use)) if use in player.commander_names else card_cost(use, ctx.catalogue)
+    return pay(after, cost) is not None
+
+
+def idle_mana(player: Any, ctx: Any, c: dict[str, Any], contributions: list[dict[str, Any]]) -> str:
+    """A ritual nobody has a use for (F-091): only voices for any card ask for it ("ramp: Infernal Plunge early", tr-r16 gf-seen-03 seat 0
+    row 36), what it "enables" cannot be paid with its colour (Cabal Ritual's {B}{B}{B} for Mindbreak Trap, ia-seen-04 seat 0 row 153, and for
+    Hashaton, ia-seen-02 seat 2 row 48), or it is a counterspell with nothing to counter (Misdirection, tr-r18 ia-fresh-05 seat 3 row 193)."""
+    name = str(c.get("name"))
+    types = ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()
+    if not _casts(c) or not {"Instant", "Sorcery"} & set(types) or not any(MAKES_MANA.search(r) for r in _rules(ctx, name)):
+        return ""
+    own = [r for r in contributions if r.get("specialist") not in ANY_CARD and float(r.get("weighted") or 0.0) > 0]
+    if not own:
+        return f"{name}: nobody named what its mana is for"
+    uses = [m[1].strip() for r in own if (m := ENABLES.search(str(r.get("reason"))))]
+    if len(uses) < len(own):
+        return ""
+    if all(our_own_spell(ctx, {"name": u, "action": "cast"}) for u in uses):
+        return f"{name}: its mana is for {uses[0]}, and there is nothing to counter"
+    if not any(_pays_after(player, ctx, name, u) for u in uses):
+        return f"{name}: its mana is for {uses[0]}, which it cannot pay"
+    return ""
+
+
+def blank(ctx: Any, c: dict[str, Any]) -> str:
+    """A rock that makes no mana: Chrome Mox with no card to imprint (F-094: tr-r17 ia-fresh-06 seat 0 row 138), Mox Diamond without a land."""
+    name = str(c.get("name"))
+    if not _casts(c):
+        return ""
+    text, hand = " ".join(_rules(ctx, name)), [h for h in ctx.view.hand if str(h.id) != str(choice_key(c))]
+
+    def types(h: Any) -> set[str]:
+        return set((ctx.catalogue.get(h.name) or {}).get("types") or ())
+    if IMPRINTS.search(text) and not any(types(h) and not types(h) & {"Artifact", "Land"} for h in hand):
+        return f"{name}: no card in hand to imprint, it would make no mana"
+    if WANTS_LAND.search(text) and not any("Land" in types(h) for h in hand):
+        return f"{name}: no land in hand to discard, it would go to the graveyard"
+    return ""
+
+
+def paid_in_vain(ctx: Any, c: dict[str, Any]) -> str:
+    """The bridge undid it this turn for want of mana, and there is no more mana than then. The first repeat of a cast with another payment
+    is the rollback guard's to allow (specialist.rolled_back_vetoes)."""
+    mem, key, name = ctx.memory.__dict__, str(choice_key(c)), str(c.get("name"))
+    turn, failed = mem.get(FAILED) or (None, {})
+    if turn != ctx.view.turn or key not in failed or name in (mem.get("csi_retry_pay") or {}):
+        return ""
+    untapped, pool = _mana(ctx)
+    if any(untapped <= had and pool <= floating for had, floating in failed[key]):
+        return f"{name}: the payment failed this turn, and there is no more mana now"
+    return ""
+
+
+def _note_failure(ctx: Any) -> None:
+    mem = ctx.memory.__dict__
+    sent = mem.pop(SENT, None)
+    observation = ctx.req.observation if isinstance(ctx.req.observation, dict) else {}
+    undone = observation.get("cancelled")
+    if not sent or not isinstance(undone, dict) or str(undone.get("id")) != sent[0] or "mana" not in str(undone.get("reason")):
+        return
+    if (mem.get(FAILED) or (None,))[0] != ctx.view.turn:
+        mem[FAILED] = (ctx.view.turn, {})
+    mem[FAILED][1].setdefault(sent[0], []).append(sent[1])
+
+
+# -- the two places the pilot calls ---------------------------------------------------------------------------------------------
+def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str, float], legal: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
+    """(the recommendations with a veto for every action refused, the refusals). The arbiter's own pick is asked each time, so nothing but
+    the action it would send is read, and it can never be left without an answer: an action refused before ends the search."""
+    if ctx.kind != "priority" or not recs:
+        return recs, []
+    _note_failure(ctx)
+    refused: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for _ in range(TRIES):
+        v = arbitrate_levels(recs, weights, legal)
+        c = _choice(ctx, v.action)
+        if c is None or c.get("action") == "land" or str(choice_key(c)) in seen:
+            break
+        key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
+        veto = 2 if why else 4
+        if not why and level >= GENERAL:
+            why = our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
+        if not why and level >= PROTECTS:
+            why = blank(ctx, c)
+        if not why:
+            break
+        seen.add(key)
+        refused.append({"action": key, "card": str(c.get("name")), "why": why[:160], "was": str(v.reason)[:120]})
+        recs = recs + [player.csi.rec({"choice": key}, -150.0, why, csi_level=veto, any_payment=True)]
+        if not any(str(r.action.get("choice")) == "no" for r in recs):
+            recs = recs + [player.csi.rec({"choice": "no"}, 0.1, "nothing left that does its job", csi_level=GENERAL)]
+    return recs, refused
+
+
+def note_sent(ctx: Any, action: dict[str, Any]) -> None:
+    """The action that goes out, with the mana it can be paid from (read when the bridge says it undid it); and who gets the equipment."""
+    mem = ctx.memory.__dict__
+    c = _choice(ctx, action)
+    if ctx.kind == "priority":
+        if c is None or c.get("action") == "land":
+            mem.pop(SENT, None)
+        else:
+            mem[SENT] = (str(choice_key(c)), _mana(ctx))
+    elif ctx.kind == "target" and c is not None:
+        from .specialist import _ours_item
+        top = (ctx.view.stack or [None])[-1]
+        if top is not None and _ours_item(ctx, top) and str(top.get("ability_text") or "").lower().startswith("equip"):
+            piece = next((str(p.id) for p in ctx.view.me.battlefield if p.name == str(top.get("name"))), "")
+            if piece:
+                mem.setdefault(WORN, {})[piece] = str(choice_key(c))
+
+
+__all__ = ["blank", "idle_mana", "note_sent", "our_own_spell", "paid_in_vain", "settle", "wearer", "worn_already"]

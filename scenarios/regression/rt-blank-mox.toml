@@ -7,7 +7,6 @@ source = { round = "tr-r17", cell = "ia-fresh-06", seat = 0, rows = "138-141" }
 know = "Chrome Mox is the last card of our hand: there is nothing to imprint, so it would never make mana."
 intent = "It stays in hand until a coloured card is there to go with it."
 code = ["csi/validate.py", "csi/*"]
-open = "csi/validate.py is being built for this"
 rows = { file = "rt-blank-mox", ask = [138] }
 [answer]
 138 = { not_play = "Chrome Mox" }
@@ -16,10 +15,8 @@ rows = { file = "rt-blank-mox", ask = [138] }
 id = "a-land-in-hand"
 why = "a land has no colour to imprint"
 change = { RogThras = { hand_add = ["Tropical Island"] } }
-open = "as the scenario itself"
 
 [[variation]]
 id = "no-other-play"
 why = "nothing better to do does not make it useful"
 change = { unoffer = ["Oboro Breezecaller", "Thrasios, Triton Hero"] }
-open = "as the scenario itself"
