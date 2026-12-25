@@ -196,7 +196,8 @@ class Keeping:
             grows = (c["action"] == "cast" or _casts_commander(c)) and permanent(_name(c), cat)
             blocked.append((c, max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0), self._share(state, nexts) if grows else 0.0))
         # holding costs what the permanents that wait would have made of the turn together, not each alone
-        turn = DEVELOPS * min(1.0, sum(share for _c, _g, share in blocked))
+        # (a counterspell stops the win in whatever form it comes and is worth the turn: tr-r18 ia-seen-01 row 476, tr-r16 ia-fresh-04 row 73)
+        turn = 0.0 if any(stops_spells(n) for _b, n in held) else DEVELOPS * min(1.0, sum(share for _c, _g, share in blocked))
         for c, gains, share in blocked:
             if share:
                 gains = max(gains, turn)
