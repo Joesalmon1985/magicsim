@@ -14,7 +14,7 @@ from typing import Any
 
 from .bf_model import actions, apply
 from .knowledge import knowledge
-from .model import BREACH, NECRO, AState, card_types, next_turn
+from .model import BREACH, HAND_GUIDES, NECRO, AState, card_types, next_turn
 from .planner import colour_fit, search_win
 
 AGAIN = frozenset({BREACH, "Flashback", "Will of the Jeskai"})      # they cast what lies in our graveyard
@@ -39,7 +39,10 @@ def _turn(s: AState, hand: tuple[str, ...]) -> AState:
     go lie in the graveyard then, for Underworld Breach and Flashback (Necropotence exiles them)."""
     if s.kit and s.table is not None and NECRO not in s.battlefield and AGAIN & (s.battlefield | set(hand)):
         s = replace(s, graveyard=s.graveyard | (set(s.hand) - set(hand)))
-    return next_turn(replace(s, hand=hand, top=()), None)
+    # a Guide makes mana from the hand only: discarded, it paid for a win none of the seven had (tr-r19 ia-seen-08 rows 123-130: Underground
+    # Sea, the fourth land for Thassa's Oracle and Tainted Pact, was discarded)
+    held = tuple(x for x in s.sources if x.name not in HAND_GUIDES or x.name in hand)
+    return next_turn(replace(s, hand=hand, top=(), sources=held), None)
 
 
 def _less(hand: tuple[str, ...], c: str) -> tuple[str, ...]:

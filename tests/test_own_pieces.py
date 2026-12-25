@@ -14,7 +14,7 @@ from tests.rogsi_rows import ROOT, me
 
 ROWS = json.loads((ROOT / "tests/fixtures/own-pieces.json").read_text(encoding="utf-8"))
 FORCE, ORACLE, PACT, NECRO = "Force of Will", "Thassa's Oracle", "Tainted Pact", "Necropotence"
-SEVEN = {"Arcane Signet", "Gamble", "Infernal Plunge", PACT, ORACLE, "Underworld Breach", FORCE}
+SEVEN = {"Force of Will", "Gamble", "Simian Spirit Guide", "Tainted Pact", "Thassa's Oracle", "Underground Sea", "Underworld Breach"}
 
 
 def cards(names, tag="h"):

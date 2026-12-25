@@ -344,7 +344,7 @@ def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
         hand = list(s.hand)
         hand.remove(n)
         y = replace(s, hand=tuple(hand), exile=s.exile | {n}, sources=(*s.sources, Src(MOX, colours_of(n, ctx.catalogue))))
-        return -round(ctx.csi_valuer.value(y).value, 1), _free_answer(replace(s, hand=(n,)), ctx.catalogue) is not None, n
+        return -round(ctx.csi_valuer.value(y).value, 1), _free(n, ctx.catalogue), n
     n = min(fuel, key=left)
     c = next(c for c in ctx.choices if str(c.get("name")) == n)
     return [spec.rec({"choice": choice_key(c)}, 200.0, f"Chrome Mox: {n}, the card of our hand we miss least", csi_level=4)]
@@ -363,27 +363,56 @@ def cleanup(V: Any, s: Any, idle: frozenset[str], n: int = 7) -> tuple[str, ...]
     """The cards kept at our cleanup, chosen together (bf_keep), against opponents who play: an answer that costs no mana has a
     place among them, unless the win next turn needs every card."""
     from .bf_keep import keep, winning
-    free = _free_answer(s, V.catalogue)
     whole = keep(V, s, s.hand, n, idle)
-    if free is None or free in whole:
-        return whole
-    rest = list(s.hand)
-    rest.remove(free)
-    six = keep(V, s, tuple(rest), n - 1, idle)
-    return whole if winning(V, s, whole) > winning(V, s, six) + 0.05 else (*six, free)
+    for free in _answers(s, V.catalogue):
+        if free in whole:
+            if _affords(s, free, whole, V.catalogue):
+                return whole
+            continue
+        rest = list(s.hand)
+        rest.remove(free)
+        got = (*keep(V, s, tuple(rest), n - 1, idle), free)
+        if _affords(s, free, got, V.catalogue):
+            return whole if winning(V, s, whole) > winning(V, s, got[:-1]) + 0.05 else got
+    return whole
 
 
 COSTS_NOTHING = ("pact", "commander", "pitch", "trap", "phyrexian", "pitch2")       # how an answer is free, the surest on the turn we win first
 
 
-def _free_answer(s: Any, cat: Any) -> str | None:
+def _free(name: str, cat: Any) -> bool:
+    """An answer that costs no mana."""
     from ..competitive.roles import role_of
+    r = role_of(name, cat)
+    return r.adviser in ("counterspell", "redirect") and r.get("free", "none") in COSTS_NOTHING
+
+
+PITCHED = {"pitch": 1, "pitch2": 2}      # the other blue cards it takes from the hand
+
+
+def _answers(s: Any, cat: Any) -> list[str]:
+    """The answers in hand worth a place among the seven, the best first: those that cost no mana, then a counterspell of one mana."""
+    from ..competitive.roles import role_of
+    from .model import card_cost, pay as m_pay, replace
     got = []
-    for h in s.hand:
+    for h in dict.fromkeys(s.hand):
         r = role_of(h, cat)
-        if r.adviser in ("counterspell", "redirect") and r.get("free", "none") in COSTS_NOTHING:
+        if r.adviser not in ("counterspell", "redirect"):
+            continue
+        cost = card_cost(h, cat)
+        if r.get("free", "none") in COSTS_NOTHING:
             got.append((COSTS_NOTHING.index(r.get("free")), r.adviser != "counterspell", h))
-    return min(got)[2] if got else None
+        elif cost is not None and cost.total <= 1 and m_pay(replace(s, sources=s.sources + s.tapped, tapped=()), cost) is not None:
+            got.append((len(COSTS_NOTHING), r.adviser != "counterspell", h))
+    return [h for _how, _what, h in sorted(got)]
+
+
+def _affords(s: Any, answer: str, kept: tuple[str, ...], cat: Any) -> bool:
+    """Whether the cards kept beside it pay for it (tr-r17 ia-fresh-02 row 217: Commandeer was kept with no other blue card, and An
+    Offer You Can't Refuse discarded)."""
+    from ..competitive.roles import role_of
+    need = PITCHED.get(role_of(answer, cat).get("free", "none"), 0)
+    return sum(int(((cat.get(h) or {}).get("pips") or {}).get("U", 0) or 0) > 0 for h in kept if h != answer) >= need
 
 
 MODES = {"jeska's will": ("add {r}", "exile the top"), "will of the jeskai": ("graveyard",)}      # as the model plays them, in order
