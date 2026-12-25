@@ -199,7 +199,8 @@ class Sparing:
             return []
         cat = ctx.catalogue
         lands = [(c, makes(_name(c), cat)) for c in ctx.choices if c.get("action") == "land"]
-        out = []
+        out, by = [], {choice_key(c): [r for r in recs if r.action.get("choice") == choice_key(c)] for c, _m in lands}
+        first = min(((min(map(level_of, rs), default=9), -sum(r.score for r in rs)) for rs in by.values()), default=None)
         for c, m in lands:
             other = min((d for d, k in lands if m and k and k >= m and card_effect(_name(d), cat, hand=True) is None),
                         key=lambda d: (bool(_SHOCK.search(" | ".join(clean(tuple(str(r) for r in (cat.get(_name(d)) or {}).get("rules") or ()))))), len(makes(_name(d), cat))),
@@ -207,6 +208,8 @@ class Sparing:
             if other is None or card_effect(_name(c), cat, hand=True) is None:
                 continue
             said = [r for r in recs if r.action.get("choice") == choice_key(c)]
+            if (min(map(level_of, said), default=9), -sum(r.score for r in said)) != first:
+                continue                                 # another land goes anyway
             if any(level_of(r) <= 3 for r in said) or any(r.score <= -100 for r in recs if r.action.get("choice") == choice_key(other)):
                 continue                                 # a step of a win, or a land that must not be played
             why = f"{_name(c)} is an answer too: {_name(other)} makes the same mana"
