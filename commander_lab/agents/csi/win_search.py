@@ -1828,7 +1828,12 @@ def _sacrifices(pos: Pos, what: str) -> list[str]:
         if str(p.id) == pos.rock or part - {"treasures"}:
             continue
         (last if part else out).append((not p.tapped, -p.mana_value, p.name, str(p.id)))
-    return [x[3] for x in sorted(out) or sorted(last)]
+    # a tapped second copy of a rock that stays tapped goes before all else: it gives nothing, and Simic Signet made our only colours
+    # (F-103, tr-r21 ia-seen-03 s1 row 113: the Signet went for Reshape, with two tapped Grim Monoliths there)
+    names = [p.name for p in pos.bf]
+    twin = [str(p.id) for p in pos.bf if what == "artifact" and p.tapped and str(p.id) != pos.rock and names.count(p.name) > 1
+            and "rock" in roles(p.card) and what.capitalize() in pos.types(p)][-1:]
+    return twin + [x[3] for x in sorted(out) or sorted(last)]
 
 
 def _copies(pos: Pos, wanted: set, colours: bool = False, grants: bool = False) -> list[tuple[Step, Pos]]:

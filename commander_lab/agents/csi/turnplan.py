@@ -30,7 +30,7 @@ from typing import Any
 
 from . import own_draws, silenced
 from .bf_model import apply as as_searched
-from .model import CONSULT, LED, ORACLE, Act, AState, actions, apply, pile_in, random_discard
+from .model import CAVERN, CONSULT, LED, ORACLE, Act, AState, actions, apply, card_cost, kinds_of, pay, pay_typed, pile_in, random_discard, taxed
 from .cardfacts import LIBRARY_EXILERS
 from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
@@ -301,6 +301,25 @@ def _last_chance(plan: TurnPlan, choices: list[dict], ours: list[dict], theirs: 
     return next((c for c in choices if acts_for_choice(c, [st.act], s)), None)
 
 
+def uncounterable(s: AState, card: str, catalogue: Any) -> bool:
+    """Cast now, the spell needs Cavern of Souls' colour, and no counterspell stops it."""
+    if not any(x.name == CAVERN for x in s.sources) or not (kinds := kinds_of(s, card, catalogue)):
+        return False
+    cost = taxed(s, card_cost(card, catalogue), True)
+    return pay(s, cost) is None and pay_typed(s, cost, kinds) is not None
+
+
+def _counters_nothing(plan: TurnPlan, it: dict, ours: list[dict], catalogue: Any) -> bool:
+    """An opponent's counterspell aimed at a spell of ours that needed Cavern of Souls' colour, which cannot be countered (tr-r21 ia-fresh-04 s3,
+    replayed from row 70: Daze at Thassa's Oracle ended the plan, and Tainted Pact's mana went into Opposition Agent)."""
+    names = {str(x.get("name") if isinstance(x, dict) else x) for x in it.get("targets") or []}
+    text = " ".join(str(r) for r in ((catalogue.get(it.get("name")) if catalogue is not None else None) or {}).get("rules") or []).lower()
+    if it.get("ability_text") or "counter target" not in text or len(names) != 1 or not names <= {str(o.get("name")) for o in ours}:
+        return False
+    st = next((x for x in reversed(plan.steps[:plan.idx]) if x.act.kind == "cast" and x.act.card in names), None)
+    return st is not None and uncounterable(st.before, st.act.card, catalogue)
+
+
 def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict], me: str, catalogue: Any,
                 acts_for_choice, opp_permanents: frozenset[str] = frozenset(),
                 players: frozenset[str] = frozenset()) -> Move:
@@ -309,7 +328,7 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
     or ability, not a spell: the observation does not mark abilities)."""
     ours = [it for it in stack if (it.get("controller") or it.get("owner")) in (None, me)]
     theirs = [it for it in stack if it not in ours]
-    harmless = [it for it in theirs if _harmless_trigger(it, opp_permanents, players)]
+    harmless = [it for it in theirs if _harmless_trigger(it, opp_permanents, players) or _counters_nothing(plan, it, ours, catalogue)]
 
     on_stack = {str(it.get("name")) for it in ours}
     a = plan.issued

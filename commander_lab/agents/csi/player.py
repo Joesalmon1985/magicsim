@@ -47,7 +47,7 @@ from .handcost import ours_only
 from .interact import Interaction
 from .strategy import choose as choose_strategy
 from .decks import new_deck_of
-from .turnplan import TurnPlan, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick
+from .turnplan import TurnPlan, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick, uncounterable
 from .state import build_state, fingerprint
 from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, petal_loop, resolve_stack
 from . import validate
@@ -1138,6 +1138,8 @@ class CsiPlayer(CompetitivePlayer):
             key = choice_key(mv.choice)
             if a.kind in ("cast", "escape", "flashback", "activate"):
                 _note_payment(ctx, key, s, a)          # the step's own payment, from the model's allocation
+            if a.kind == "cast" and uncounterable(s, a.card, self.catalogue):
+                ctx.memory.__dict__["csi_uncounterable"] = (ctx.view.turn, a.card)
             pend = ctx.memory.__dict__.setdefault("csi_pending", {})
             pend.pop(a.card, None)                     # this step's target, not one an earlier look at the turn wanted
             if a.target:

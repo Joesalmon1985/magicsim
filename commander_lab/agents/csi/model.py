@@ -967,6 +967,8 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             # Pact's {B}; it entered tapped and the Oracle's trigger resolved with Pact still in hand)
             src = None
         src, life = _entering(a.card, src, s2.life, catalogue, s.dearer)
+        if a.card == CAVERN and not s2.cavern and ORACLE in s2.hand:
+            s2 = replace(s2, cavern=UNNAMED)
         return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=life, trail=trail)
     if a.kind == "guide":
         s2 = _move(s, a.card, "exile")
@@ -1060,15 +1062,24 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
 
 
 CAVERN = "Cavern of Souls"
+UNNAMED = "?"                     # a Cavern played in the search with Thassa's Oracle in hand: the first spell that needs its colour names the type
 
 
 def kinds_of(s: AState, name: str, catalogue: Any) -> tuple:
-    """The creature types of a spell, asked only while a Cavern of ours names one."""
+    """The creature types of a spell, asked only while a Cavern of ours names one. For a Cavern still to be named only the Oracle's count: they
+    are what bf_board.names_type names (F-111, tr-r21 ia-fresh-04 s3 row 70: Scrubland was played, and Cavern of Souls was the Oracle's {U}{U})."""
+    if s.cavern == UNNAMED and name != ORACLE:
+        return ()
     return tuple(((catalogue.get(name) if catalogue is not None else None) or {}).get("subtypes") or ()) if s.cavern else ()
 
 
 def pay_typed(s: AState, cost: Cost, kinds: Any, **how: Any) -> AState | None:
     """``pay`` for a creature spell of these types: Cavern of Souls makes any colour for the type it names, {C} for all else."""
+    if s.cavern == UNNAMED and kinds:
+        plain = pay(s, cost, **how)
+        if plain is not None:
+            return plain
+        return pay_typed(replace(s, cavern=kinds[-1]), cost, kinds, **how)
     if s.cavern not in kinds or not any(x.name == CAVERN for x in s.sources):
         return pay(s, cost, **how)
     paid = pay(replace(s, sources=tuple(_dc_replace(x, colours="WUBRG") if x.name == CAVERN else x for x in s.sources)), cost, **how)
@@ -1851,7 +1862,7 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
         out = cast_from_command(replace(s, sources=tuple(x for x in s.sources if x.name != VAULT)), name, cost)
         if out is not None:
             return replace(out, sources=out.sources + tuple(vault))
-    paid = pay_typed(s, taxed(s, parse(cost), True), ("", "Human", "Cleric") if name == TYMNA else ())
+    paid = pay_typed(s, taxed(s, parse(cost), True), ("", "Cleric", "Human") if name == TYMNA else ())
     if paid is None:
         return None
     out = replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1, storm=paid.storm + bool(paid.dearer),

@@ -253,7 +253,8 @@ def names_type(spec: Any, ctx: Context) -> list[Recommendation]:
     cat = ctx.catalogue
     if s is None or cat is None or not (ORACLE in s.hand or ORACLE in s.top or ORACLE in s.library and not spec.p("csi_goldfish", 0)):
         return []
-    if TYMNA in s.hand or TYMNA in (ctx.view.me.commanders or []) and TYMNA not in s.battlefield:
+    planned = ORACLE in (getattr(ctx, "csi_reserved", None) or ())          # the win under way casts her: Tymna waits (F-111)
+    if not planned and (TYMNA in s.hand or TYMNA in (ctx.view.me.commanders or []) and TYMNA not in s.battlefield):
         rest = tuple(h for h in s.hand if h != CAVERN)
         if not _ever_pays(replace(s, hand=rest, sources=s.sources + (Src(CAVERN, "C", land=True),)), "{1}{W}{B}", cat):
             return []

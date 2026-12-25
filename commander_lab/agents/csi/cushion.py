@@ -291,6 +291,10 @@ def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
         # with Chrome Mox and Mox Amber untapped): the spell is already paid for, so the tax is paid whenever our
         # untapped sources cover it. Counted from the untapped sources, not the floating pool.
         from . import optional_pay
+        firm = ctx.memory.__dict__.get("csi_uncounterable") or (None, "")
+        if firm[0] == ctx.view.turn and {str(t.get("name") if isinstance(t, dict) else t) for t in top.get("targets") or []} == {firm[1]}:
+            # Cavern of Souls paid for it: the mana is for the rest of the win (tr-r21 ia-fresh-04 s3, replayed from row 70: Daze's {1} was Tainted Pact's)
+            return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} is not paid: {firm[1]} cannot be countered", csi_level=1)]
         avail = int(s.mana_total) if s is not None else optional_pay.untapped_total(ctx)
         if avail >= n:
             return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} (counter unless paid) from "

@@ -314,3 +314,78 @@ def test_lotus_petal_is_spared_while_an_untapped_land_pays(monkeypatch):
 def test_a_cheap_tutor_is_cast_before_it_is_discarded():
     assert ask("overhand")[0] == "Enlightened Tutor"                               # ia-seen-11 row 49: eight cards in hand, {W} idle
     assert ask("overhand", _no_card("Silence"))[0] == "no"                         # seven: it can wait
+
+
+def test_a_tapped_twin_of_a_rock_pays_for_a_search_before_the_only_colours():
+    assert ask("twin")[0] == "Grim Monolith"                                       # ia-seen-03 row 113: Simic Signet went, two tapped Monoliths there
+
+    def one_monolith(row, me):
+        gone = [c for c in me["battlefield"] if c["name"] == "Grim Monolith"][1:]
+        me["battlefield"] = [c for c in me["battlefield"] if c not in gone]
+        ids = {str(c["id"]) for c in gone}
+        row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if str(c.get("id")) not in ids]
+    assert ask("twin", one_monolith)[0] == "Simic Signet"                          # the one Monolith is kept for the loop
+
+
+def test_cavern_of_souls_is_played_for_the_oracle_of_this_turns_win():
+    card, why = ask("cavern")
+    assert card == "Cavern of Souls" and "verified win (oracle_pact)" in why       # ia-fresh-04 row 70: Scrubland, and one blue source
+    assert ask("cavern", _no_card("Tainted Pact"))[0] != "Cavern of Souls"         # no win: the land that develops
+
+
+def test_a_cavern_still_to_be_named_makes_colour_for_the_oracle_or_tymna_only():
+    from dataclasses import replace
+
+    from commander_lab.agents.csi.model import CAVERN, ORACLE, TYMNA, UNNAMED, Act, Src, apply, cast_from_command
+    from tests.test_bf_cavern import CAT, state
+    s = replace(state((), hand=(CAVERN, ORACLE, "Brain Freeze", "Opposition Agent")), sources=(Src("Mistrise Village", "U", land=True), Src("Sol Ring", "C", 2)),
+                land_drop=True)
+    down = apply(s, Act("land", CAVERN), CAT)
+    assert down.cavern == UNNAMED
+    out = apply(down, Act("cast", ORACLE), CAT)
+    assert out is not None and out.cavern == "Wizard"
+    only = replace(down, sources=tuple(x for x in down.sources if x.name != "Mistrise Village"))
+    assert apply(only, Act("cast", "Brain Freeze"), CAT) is None and apply(only, Act("cast", "Opposition Agent"), CAT) is None
+    tymna = cast_from_command(replace(down, sources=(*only.sources, Src("Plains", "W", land=True))), TYMNA, "{1}{W}{B}")
+    assert tymna is not None and tymna.cavern == "Human"
+    assert apply(replace(tymna, sources=(*tymna.sources, *down.sources)), Act("cast", ORACLE), CAT) is None    # one type only
+    assert not apply(replace(s, hand=(CAVERN, "Brain Freeze")), Act("land", CAVERN), CAT).cavern
+
+
+def _daze_at_the_oracle(cavern):
+    """The executor's move with our Oracle on the stack under an opponent's Daze, Cavern of Souls among the lands that paid or not."""
+    from dataclasses import replace
+
+    from commander_lab.agents.csi.model import CAVERN, ORACLE, Act, Src, apply
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan, next_action
+    from tests.test_bf_cavern import CAT, state
+    lands = (Src("Mistrise Village", "U", land=True), Src(CAVERN, "C", land=True) if cavern else Src("Island", "U", land=True))
+    s = replace(state((), hand=(ORACLE, "Tainted Pact")), sources=(*lands, Src("Badlands", "BR", land=True), Src("Sol Ring", "C", 2)), cavern="Wizard" * cavern)
+    cast = Act("cast", ORACLE)
+    after = apply(s, cast, CAT)
+    pact = Act("cast", "Tainted Pact")
+    plan = TurnPlan(turn=3, objective="verified win (oracle_pact)", kind="victory", steps=[Step(act=cast, before=s, after=after), Step(act=pact, before=after, after=after)],
+                    idx=1, issued=cast)
+    stack = [{"owner": "B", "name": "Daze", "targets": [{"name": ORACLE, "id": "p1"}]}, {"owner": "A", "name": ORACLE}]
+    return next_action(plan, after, [], stack, "A", CAT, lambda *_a: False, frozenset(), frozenset("AB"))
+
+
+def test_a_counterspell_at_a_spell_paid_by_cavern_of_souls_ends_no_plan():
+    assert _daze_at_the_oracle(True).kind == "pass"
+    assert _daze_at_the_oracle(False).kind == "defend"
+
+
+def test_no_tax_is_paid_for_a_spell_that_cannot_be_countered():
+    assert ask("daze")[0] == "no"                                                  # the game from row 70 on: Daze's {1} was Tainted Pact's mana
+
+    def island(row, me):                                                           # paid without Cavern of Souls: the tax saves the spell
+        for c in me["battlefield"]:
+            if c["name"] == "Cavern of Souls":
+                c.update(name="Island", rules=["({T}: Add {U}.)"])
+        for h in me.get("hand") or []:
+            if h["name"] == "Cavern of Souls":
+                h["name"] = "Island"
+        for c in row["legal"].get("choices") or []:
+            if c.get("name") == "Cavern of Souls":
+                c["name"] = "Island"
+    assert ask("daze", island)[0] == "yes"
