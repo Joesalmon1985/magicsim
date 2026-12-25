@@ -29,7 +29,7 @@ from . import kinnan as kn
 from . import borrowed_dig, coordinator, fetch_colours
 from .decks import new_deck_of
 from . import kinnan_dev
-from .model import (replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source, pile_in)
 
@@ -2937,6 +2937,8 @@ class CsiSpecialist(Specialist):
                 val = self._without_long_shot(V, nxt, V.value(nxt, horizon=horizon), a, horizon)
                 if _speculative_nauseam(a) and not s.deck and not stack and s.my_turn and s.sorcery:
                     val = V.dug_value(s, a, val)
+                elif a.card == NECRO and a.kind == "cast" and horizon and not (s.deck or s.kit) and not stack and s.my_turn and s.sorcery:
+                    val = V.necro_value(nxt, val)
             valued.append((i, c, a, nxt, val, val.value))
             if i not in best_of or val.value > best_of[i][0]:
                 best_of[i] = (val.value, a, val, c)

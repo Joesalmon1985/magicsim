@@ -740,6 +740,23 @@ class Valuer:
                 got += 1.0 - r.risk
         return got / NECRO_DEALS
 
+    def necro_value(self, x: AState, val: Valuation) -> Valuation:
+        """What casting Necropotence is worth, `x` the position it leaves: the hands its cards make are dealt out, as for Ad Nauseam,
+        since the formula knows the Oracle's routes alone. (tr-r19 ia-fresh-05 row 44: 18% by the formula, 32% over sixty hands; Tymna
+        was cast before it.) The search nodes are its own, not the decision's."""
+        e = self._end_of_turn(x)
+        n = self._bought(e)
+        if val.win_now.won or "Necropotence" not in e.battlefield or not n or e.dug:
+            return val
+        k = ("necro", e.key(), e.sources, n)
+        if k not in self.cache:
+            spent = self.nodes - self.mark
+            self.mark = self.nodes
+            self.cache[k] = self._dealt(e, n)
+            self.mark = self.nodes - spent
+        p = self.cache[k]
+        return val if p <= val.p_next else replace(val, value=val.value + self.p.win_next * (p - val.p_next), p_next=p)
+
     def progress(self, s: AState) -> float:
         """A small term for early turns: route pieces held, tutors held, mana sources, cards in hand."""
         if s.deck == "kinnan":
