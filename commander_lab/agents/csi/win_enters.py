@@ -41,6 +41,7 @@ from . import win_search as W
 
 LEAST = 0.85                    # a line that rests on unseen cards is played from this chance on
 MAX_WAYS = 700                  # sets of steps looked at
+MAX_WAYS_LIVE = 2400            # against opponents: a tutor, its copy and both cards they find (F-049) come after about 1100, in 0.04 s
 MAX_FUND = 40                   # ways handed to the mana search
 MAX_TRIES = 250                 # positions of one mana search
 MAX_STEPS = 13
@@ -421,7 +422,7 @@ class Search:
             elif r.kind == "wish" and sorc and not hate.no_search and not hate.artifacts_off:
                 for t in self.wanted(k):
                     out.append(self.step(k, W.Step("activate", n, picks=(t,), text=r.text), r.cost, hand=k.hand + (t,), lib=k.lib - {t}, left=k.left - 1,
-                                         known=(), bf=k.bf - {n}, chance=k.chance * self.present(k), found=k.found + 1))
+                                         known=(), bf=k.bf - {n}, chance=k.chance * self.present(k), found=k.found + (self.role(t).kind != "tutor")))
             elif r.kind == "walker" and sorc and not hate.no_search:
                 for t in self.wanted(k):
                     if "Artifact" in (self.cat(t).get("types") or []) and int(self.cat(t).get("mana_value") or 0) <= r.mv:
@@ -436,7 +437,9 @@ class Search:
                        stack=k.stack + (tuple(("token", c) for c in cards) if maker else ()))
 
     def wanted(self, k: K) -> list[str]:
-        """Library cards a search may be made for: a part of a line that we do not hold yet."""
+        """Library cards a search may be made for: a part of a line that we do not hold yet. With a card in hand that copies a spell, a
+        tutor is one too: it and its copy bring both halves (F-049, tr-r22 ia-fresh-12 row 77: Wishclaw Talisman for Demonic Tutor, Twincast
+        over it, seven mana of eight; the Talisman was cast as development instead)."""
         if k.found >= self.tutors:
             return []
         have = {self.role(n).kind for n in k.hand} | {self.role(n).kind for n in k.bf}
@@ -444,7 +447,8 @@ class Search:
         out = []
         for n in sorted(k.lib):
             r = self.role(n)
-            if r.enters and r.enters not in ent or r.kind in ("outlet", "diamond", "exiler", "raise", "raise_top", "bury") and r.kind not in have:
+            if r.enters and r.enters not in ent or r.kind in ("outlet", "diamond", "exiler", "raise", "raise_top", "bury") and r.kind not in have \
+                    or r.kind == "tutor" and "copy" in have and "tutor" not in have and not r.types and not self.pos.goldfish:
                 out.append(n)
         return out
 
@@ -979,7 +983,7 @@ def piled(pos: Table, banned: Iterable[tuple] = ()) -> W.Route | None:
 
 def _solve(s: Search, pos: Table, banned: set, note: dict | None) -> tuple[float, W.Route] | None:
     tried, best = 0, None
-    for k in s.ways():
+    for k in s.ways(MAX_WAYS if pos.goldfish else MAX_WAYS_LIVE):
         if any(x.key in banned for x in k.steps):
             continue
         if best is not None and k.chance <= best[0]:

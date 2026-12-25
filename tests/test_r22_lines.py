@@ -141,3 +141,13 @@ def test_the_summoning_sick_wearer_pays_nothing():
         for p in me["battlefield"]:
             p["summoning_sick"] = p["name"].startswith("Rograkh")
     assert "for its cards" not in ask("nauseam", sick)[1]
+
+
+def test_a_search_and_its_copy_bring_both_halves():
+    name, why = ask("talisman and twincast")                                       # F-049: Wishclaw Talisman for Demonic Tutor, Twincast over it
+    assert name == "Wishclaw Talisman" and "committed win" in why, why
+    assert ask("offer at the talisman")[0] in ("Twincast", "Force of Negation")    # and the Talisman is protected
+
+
+def test_the_talisman_waits_with_nothing_to_copy_its_search():
+    assert "committed win" not in ask("talisman and twincast", without("Twincast"))[1]
