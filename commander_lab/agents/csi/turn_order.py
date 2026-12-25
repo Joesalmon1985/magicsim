@@ -306,7 +306,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     """(what waits, what goes first, why): nothing where the action chosen comes at its time. ``held``: the best play of this moment that
     waits until after combat already."""
     v = ctx.view
-    if c.get("action") == "land" and level >= EXECUTION and (twin := untapped_twin(player, ctx, str(c.get("name")))) is not None:
+    if c.get("action") == "land" and level >= EXECUTION and (twin := untapped_twin(player, ctx, str(c.get("name")))) is not None \
+            and (not enters_tapped(ctx, str(c.get("name"))) or uses(ctx, str(twin.get("name")))):      # a tapped one goes down when no mana has a use (F-112)
         return [c], [twin], f"{twin.get('name')} makes the same colours and is untapped at no cost"
     if level < PROGRESS or not v.my_turn or not v.is_main_phase or v.stack:
         return [], [], ""

@@ -58,3 +58,8 @@ def test_a_card_turned_over_is_played_before_the_next():
         row["step"] = "POSTCOMBAT_MAIN"
         row["observation"]["step"] = "POSTCOMBAT_MAIN"
     assert ask("cards turned over", after)[0] == "Diabolic Intent"
+
+
+def test_a_tapped_land_goes_down_on_the_turn_that_needs_no_mana():
+    # F-112 again: round 21's rule for an untapped twin put Underground Sea before Mistrise Village with nothing to cast
+    assert ask("tapped land first")[0] == "Mistrise Village"
