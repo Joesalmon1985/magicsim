@@ -32,6 +32,21 @@ def test_a_board_pump_in_hand_wins_with_the_mana_of_a_land_untapped_again():
     assert chosen(pilot(), r) == FINALE, d.rationale
 
 
+def test_a_land_that_the_pool_leaves_untapped_is_floated_before_oboro_untaps_it():
+    """The engine branch of tr-r19 ia-seen-03 from row 180: {G} and {C} floating paid Oboro's {2}, the Cradle named after them was never
+    tapped, and its untap made nothing."""
+    p, r = pilot(), row("temple184")
+    cid = ours(r, CRADLE)["id"]
+    assert p.decide(_request(r)).params["choice"] == f"mana:{cid}" and "kills at X=32" in why(r)
+    ours(r, CRADLE)["tapped"] = True
+    _me(r)["mana_pool"] = {"C": 1, "G": 15}
+    assert chosen(pilot(), r) == OBORO
+    r = row("temple184")                                                  # the pool does not pay it: the Cradle's mana is in the payment
+    _me(r)["mana_pool"] = {"C": 1}
+    d = pilot().decide(_request(r))
+    assert chosen(pilot(), r) != OBORO or cid in d.params["mana_plan"]
+
+
 def test_no_pump_that_would_not_kill():
     r = row("cradle188")
     ours(r, OBORO)["tapped"] = False

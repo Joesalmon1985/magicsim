@@ -1122,6 +1122,15 @@ def oboro_step(b: Board, line: str = "", kill: frozenset[str] | None = None) -> 
             continue
         after = replace(b, pool=paid.pool + Counter({"G": made[str(land.id)]}), taps={s: t for s, t in b.taps.items() if s not in paid.used})
         if kill is not None or pay(after, draw_ability(b), creature_ability=True, by=THRASIOS) is not None:
+            from .rog_setup import _float_step
+            have = sum(b.pool.values())
+            for sid in forced:
+                if have >= int(cost[1]):                    # the pool pays it all: the engine would never tap this land, and its mana is lost
+                    t = max(b.taps[sid], key=lambda t: len(t.units))
+                    colours = t.units[0].colors
+                    return _float_step(b, sid, f"{t.source_id}:{t.index}" if t.n_abilities > 1 else str(t.source_id),
+                                       "G" if "G" in colours else sorted(colours)[0], "Oboro untaps or returns it")
+                have += made[sid]
             return Step("oboro", c, paid, f"Oboro: return {p.name}, untap {land.name} (+{made[str(land.id)] - int(cost[1])} mana)",
                         targets=[str(land.id), str(p.id)], ability="untap target land", x=made[str(land.id)] - int(cost[1]))
     return None
@@ -1178,7 +1187,7 @@ def finale_mana(b: Board) -> tuple[Step, int] | None:
     (tr-r19 ia-seen-03 s3 row 188: Gaea's Cradle for 19, twice through Oboro, X = 35 for four attackers against three opponents without
     an untapped creature; the mana went into Squirrels that could not attack). None when it kills already or never does."""
     x_min, first, now = max([10] + list(b.lives)), None, b
-    for _ in range(8):
+    for _ in range(16):
         keep = frozenset(attacker_ids(now) | x_suspects(now))
         s = land_untap_step(now, keep) or oboro_step(now, kill=keep)
         if s is None:
