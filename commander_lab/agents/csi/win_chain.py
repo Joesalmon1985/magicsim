@@ -425,7 +425,8 @@ class Payer:
         st = self.st
         st.tapped = st.tapped | {s.gid}
         st.life -= s.life
-        st.yard -= s.grave
+        if s.grave:
+            st.yard -= 1
         us: list = list(s.units)
         if self.log is not None:
             us = []

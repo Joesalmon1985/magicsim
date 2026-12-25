@@ -428,3 +428,13 @@ def test_final_fortune_follows_necropotences_cards():
         have = next(c for c in me["hand"] if c["name"] == "Final Fortune")
         row["legal"]["choices"].append(dict(row["legal"]["choices"][0], id=have["id"], name="Final Fortune", mana_cost="{R}{R}", action="cast"))
     assert ask("fortune end", red)[0] == "Final Fortune"
+
+
+def test_the_ritual_is_kept_where_the_land_drop_pays_for_the_engine():
+    """Godless Shrine is the third mana for Necropotence; without a land the ritual is what pays (the case beside it)."""
+    assert ask("shrine pays")[0] == "Godless Shrine"
+
+    def dry(row, me):
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Godless Shrine"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") != "Godless Shrine"]
+    assert ask("shrine pays", dry)[0] == "Cabal Ritual"

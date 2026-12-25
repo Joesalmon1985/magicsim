@@ -504,6 +504,12 @@ def _ritual_for_engine(spec: Any, ctx: Any, player: Any) -> list:
     cost = {n: str(T._card(ctx, n)["mana_cost"]) for n in engines}
     if not engines or any(resources.pay(cost[n], payment.legal_sources(ctx, T._card(ctx, n), have), none) is not None for n in engines):
         return []
+    now = enters_exec.position(player, ctx)
+    for land in {str(c.get("name")) for c in ctx.choices or [] if c.get("action") in ("play", "land")}:
+        q = now.copy()                           # the land drop pays for it alone: the ritual is kept (tr-r20 ia-fresh-02 s0 row 60)
+        q.add(land, tapped=bool(_TAPPED.search(" ".join(T._rules(ctx, land)))))
+        if any(_paid(q, n) for n in engines):
+            return []
     for c in ctx.choices or []:
         name = str(c.get("name"))
         made = next((m for r in T._rules(ctx, name) if (m := re.match(r"add ((?:\{[WUBRGC]\})+)", r, re.I))), None)

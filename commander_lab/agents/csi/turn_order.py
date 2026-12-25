@@ -139,6 +139,10 @@ def uses(ctx: Any, land: str) -> list[str]:
     return [n for n, _c in wanted]
 
 
+# a permanent that keeps opponents from casting in our own turn does its work from the moment it is there: combat and what it draws come after it
+QUIET = re.compile(r"^(?:during your turn, )?your opponents can't cast spells\b(?!.*this turn)", re.I)
+
+
 def combat_draws(ctx: Any) -> str:
     """The permanent of ours that draws once a creature of ours connects, with one that can attack this turn, or ''. Whether it connects is
     not asked: a main phase comes after combat in any case, and there the mana and the land are worth no less."""
@@ -244,7 +248,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list
     who = combat_draws(ctx)
     text = " ".join(_rules(ctx, name))
     adds = makes(ctx, name)
-    if who and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
+    quiet = bool({"Creature", "Artifact", "Enchantment", "Planeswalker"} & _types(ctx, name)) and any(QUIET.search(r) for r in _rules(ctx, name))
+    if who and not quiet and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
         return [c], [], f"the mana waits for what {who} draws after combat"
     rock = _rock_first(ctx, c, liked)
     if rock is not None:
