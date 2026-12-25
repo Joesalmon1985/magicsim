@@ -105,6 +105,32 @@ def delirious(rules: tuple[str, ...], yard: Any, catalogue: Any) -> bool:
     return len({t for n in yard for t in ((catalogue.get(n) if catalogue is not None else None) or {}).get("types") or []}) >= 4
 
 
+BACK = re.compile(r"return target (?:permanent|artifact|enchantment|creature) card with mana value (\d+) or less from your graveyard to the battlefield")
+
+
+def takes_back(text: str, price: int, yard: Any) -> tuple[tuple[Search, bool], ...]:
+    """A spell that returns a permanent card from its caster's graveyard to the battlefield, as a search among the cards there."""
+    b = BACK.search(text)
+    if not b:
+        return ()
+    return ((Search(re.sub(r"^return target | from your.*", "", b.group(0)).replace("permanent ", ""), int(b.group(1)), price, frozenset(yard)), True),)
+
+
+def from_hand(seat: clock.Seat, catalogue: Any) -> tuple[tuple[Search, bool], ...]:
+    """What the cards known to be in the hand search for or take back."""
+    out: list[tuple[Search, bool]] = []
+    m = int(clock.mana(seat))
+    for name in sorted(seat.known):
+        card = (catalogue.get(name) if catalogue is not None else None) or {}
+        if not {"Instant", "Sorcery"} & set(card.get("types") or []):
+            continue
+        rules, price = tuple(str(r) for r in card.get("rules") or ()), int(card.get("mana_value") or 0)
+        x = "{X}" in str(card.get("mana_cost") or "")
+        out += [(replace(w, cost=price, most=min(w.most, m - price) if x else w.most), free) for w, free in read_spell(rules, False).found]
+        out += takes_back(" | ".join(clean(rules)), price, seat.graveyard)
+    return tuple(out)
+
+
 def from_graveyard(seat: clock.Seat, catalogue: Any) -> tuple[tuple[Search, bool], ...]:
     """The searches and returns among the spells the seat can cast again from its graveyard with the mana it has."""
     out: list[tuple[Search, bool]] = []
@@ -119,10 +145,10 @@ def from_graveyard(seat: clock.Seat, catalogue: Any) -> tuple[tuple[Search, bool
         if price > m:
             continue
         out += [(replace(w, cost=price, most=m - price if x else w.most), free) for w, free in read_spell(rules, False).found]
-        b = re.search(r"return target (?:permanent|artifact|enchantment|creature) card with mana value (\d+) or less from your graveyard to the battlefield", text)
-        if b:
-            back = Search(re.sub(r"^return target | from your.*", "", b.group(0)).replace("permanent ", ""), int(b.group(1)), price, seat.graveyard)
-            out += [(back, True), (replace(back, cost=0), True)] if "cast from a graveyard, you may copy" in text else [(back, True)]
+        back = takes_back(text, price, seat.graveyard)
+        out += back
+        if back and "cast from a graveyard, you may copy" in text:
+            out.append((replace(back[0][0], cost=0), True))
     return tuple(out)
 
 
@@ -148,6 +174,8 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     s = read_spell(rules, permanent)
     if s.found and delirious(rules, seat.graveyard, catalogue):
         s = replace(s, found=((Search(ANY), False),))
+    if not permanent:
+        s = replace(s, found=s.found + takes_back(" | ".join(clean(rules)), 0, seat.graveyard))
     pieces, zone = list(seat.pieces), list(seat.command)
     most = int(clock.mana(seat)) if "{X}" in str(card.get("mana_cost") or "") else 99
     found = tuple((replace(w, most=min(most, int(m.group(1)) if (m := re.search(r"mana value (\d+)", w.what)) else 99)), free) for w, free in s.found)

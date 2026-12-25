@@ -15,6 +15,7 @@
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   fetch.py     a search of ours that brings an answer instead of a piece
   departs.py   a lock that holds an opponent, and who is released when it or its player leaves
+  open_hand.py cards that everybody saw go to an opponent's hand
   overload.py  Cyclonic Rift for all of their nonland permanents instead of one
   rescue.py    every instant tutor, dig and draw on the turn an opponent wins, by the chance of an answer in time
   reply.py     a search at instant speed that brings the answer to what is on the stack
@@ -87,6 +88,10 @@ class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protecti
         spells seen this turn for a tax with storm (``answers.tax_share``)."""
         v = ctx.view
         self.ledger.note(v, handled, ctx.catalogue)
+        board = (getattr(getattr(ctx, "req", None), "observation", None) or {}).get("board") or []
+        if getattr(ctx, "kind", "") == "target":
+            self.ledger.open.choose(list(v.stack or []), list(ctx.choices or []), v.me.name, ctx.catalogue)
+        self.ledger.open.look(board, list(v.stack or []), frozenset(n for names in self.commanders().values() for n in names))
         if getattr(ctx, "memory", None) is None:
             return
         ctx.memory.__dict__["csi_firm"] = frozenset(item_key(it, v.turn) for it in v.stack or [] if it.get("name") and not it.get("ability_text")
@@ -98,7 +103,7 @@ class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protecti
     def shown(self, ctx: Any) -> dict[str, Shown]:
         """What each opponent's spells so far have told us."""
         self.look(ctx)
-        return self.ledger.shown(int(ctx.view.turn or 0), ctx.catalogue)
+        return self.ledger.shown(int(ctx.view.turn or 0), ctx.catalogue, self.commanders())
 
     def table_key(self, ctx: Any) -> tuple:
         self.look(ctx)

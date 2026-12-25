@@ -135,7 +135,7 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
     """``commanders``: the seat's commanders as announced before the game (the board lists only those in the command zone);
     ``shown``: what its spells so far have told us (seen.Shown);
     ``taken``: the names of commanders another player holds (``away``)."""
-    from .resolve import from_board, from_graveyard
+    from .resolve import from_board, from_graveyard, from_hand
     names = {*commanders, *(opp.commanders or [])}
     pieces = [_piece(p, names, catalogue) for p in opp.battlefield]
     if commanders:                                      # one it holds of another player's is a card of its board like any other
@@ -151,8 +151,8 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
             zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c) + RECAST * (shown.casts.get(n, 0) if shown else 0), True, False, True))
     seat = Seat(opp.name, pieces, zone, frozenset(str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)),
                 int(opp.hand_size or 0), int(opp.library_size or 0), frozenset(colours),
-                _deck(names | {p.name for p in pieces if p.commander}, catalogue), life=int(opp.life or 0))
-    return replace(seat, found=tuple((replace(w, sure=False), False) for w in (shown.held if shown else ())) + from_graveyard(seat, catalogue)
+                _deck(names | {p.name for p in pieces if p.commander}, catalogue), life=int(opp.life or 0), known=getattr(shown, "known", None) or frozenset())
+    return replace(seat, found=from_hand(seat, catalogue) + tuple((replace(w, sure=False), False) for w in (shown.held if shown else ())) + from_graveyard(seat, catalogue)
                    + from_board(seat.pieces, catalogue))
 
 

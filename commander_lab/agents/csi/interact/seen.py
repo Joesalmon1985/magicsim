@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .lines import clean
+from .open_hand import OpenHand, is_pile
 from .resolve import Search, read_spell
 
 FIRM_MANA = re.compile(r"spend this mana only to cast an? (\w+) spell[^.]*, and that spell can't be countered")
@@ -19,6 +20,7 @@ FIRM_BOARD = re.compile(r"(?:^|\| )(?:(\w+) )?spells you control can't be counte
 ANY_COLOUR = re.compile(r"any (?:one )?(?:color|type)|color identity|could produce|combination of")
 MORE_MANA = re.compile(r"\btap(?:ped)?\b[^.|]*\bfor mana, (?:add|its controller adds)")
 MANY = 9                         # a source of an unknown amount
+PILE_FRESH = 3                   # rounds for the card of a pile, which was chosen to fit what lies in the graveyard
 FRESH = 1                        # rounds: later on the card is taken for one that did not fit
 
 
@@ -70,6 +72,7 @@ def short_of_colour(cost: str, sources: list[tuple[frozenset[str], int]]) -> boo
 class Shown:
     held: tuple[Search, ...] = ()                                # searches whose card is still in the hand
     casts: dict[str, int] = field(default_factory=dict)          # how often each spell was cast
+    known: frozenset[str] = frozenset()                          # cards that everybody saw go to the hand
 
 
 @dataclass
@@ -90,6 +93,7 @@ class Ledger:
         self.board: dict[str, tuple[str, bool]] = {}         # every opposing permanent at the last look: whose, and whether tapped
         self.firm: set[str] = set()                          # spells no counter stops, for the mana that paid for them
         self.active = ""
+        self.open = OpenHand()                               # the cards that went to a hand in the open
         self.after: dict[str, str] = {}                      # whose turn came after whose, as the game has gone so far
 
     def note(self, view: Any, answered: Any, catalogue: Any = None) -> None:
@@ -140,9 +144,11 @@ class Ledger:
         return sum(1 for c in self.casts.values() if c.turn == int(view.turn or 0) and c.during == str(view.active_player))
 
     def key(self) -> tuple:
-        return len(self.casts), self.stack, sum(c.answered for c in self.casts.values())
+        return len(self.casts), self.stack, sum(c.answered for c in self.casts.values()), tuple(sorted((w, *sorted(h.values())) for w, h in self.open.held.items() if h))
 
-    def shown(self, turn: int, catalogue: Any) -> dict[str, Shown]:
+    def shown(self, turn: int, catalogue: Any, commanders: dict[str, tuple[str, ...]] | None = None) -> dict[str, Shown]:
+        """``commanders``: cast from the command zone, so none of them is the card a search left in the hand. The card of a pile fits with those
+        that went to the graveyard, so it is waited for longer."""
         out: dict[str, Shown] = {}
         done = [c for k, c in self.casts.items() if k not in self.stack]
         for who in {c.owner for c in done}:
@@ -150,10 +156,11 @@ class Ledger:
             for i, c in enumerate(mine):
                 casts[c.name] = casts.get(c.name, 0) + 1
                 card = (catalogue.get(c.name) if catalogue is not None else None) or {}
-                if c.answered or turn - c.turn > FRESH or not {"Instant", "Sorcery"} & set(card.get("types") or []):
+                pile = is_pile(c.name, catalogue)
+                if c.answered or turn - c.turn > (PILE_FRESH if pile else FRESH) or pile and self.open.of(who) or not {"Instant", "Sorcery"} & set(card.get("types") or []):
                     continue
-                later = [catalogue.get(x.name) for x in mine[i + 1:]]
+                later = [cast for x in mine[i + 1:] if x.name not in (commanders or {}).get(who, ()) and (cast := catalogue.get(x.name))]
                 held += [w for w, free in read_spell(tuple(str(r) for r in card.get("rules") or ()), False).found
                          if not free and not any(w.finds(x) for x in later)]
-            out[who] = Shown(tuple(held), casts)
-        return out
+            out[who] = Shown(tuple(held), casts, self.open.of(who))
+        return out | {who: Shown(known=self.open.of(who)) for who, h in self.open.held.items() if h and who not in out}

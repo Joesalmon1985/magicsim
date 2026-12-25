@@ -37,6 +37,7 @@ master controller that balances which aspect is in charge at any point.
 | `locks.py` | what a lock on the table costs a spell of ours |
 | `departs.py` | a lock that holds an opponent, and who is released when it or its player leaves |
 | `seen.py` | what an opponent's spells have shown: a searched card still held, a commander cast before |
+| `open_hand.py` | cards everybody saw go to an opponent's hand |
 | `threats.py` | opposing wins on the stack, the board and in combat: the score that calls for an answer |
 | `answers.py` | which card stops a win, and its target |
 | `protect.py`, `hold.py` | protecting our win; answers kept payable |
@@ -49,7 +50,12 @@ record holds it (`plan["controller"]["clock"]`). `scripts/threat_clock.py` measu
 
 It also reads what was shown and what else a board can do. A card an opponent searched for is in the hand until one the search could
 have found is cast (`seen.py`; a round later it counts as unknown again), at half the wait of an unknown card, since it may be an
-answer. A spell with flashback or harmonize counts while its mana is there. A permanent that untaps others gives their mana once more,
+answer. A commander cast is not that card. The card of a pile (Intuition) is waited for three rounds, since it was chosen for what went to the
+graveyard with it. A card seen going to the hand is known until it is seen again (`open_hand.py`): a permanent returned there, a card taken
+back from the graveyard, and the card of a pile we chose from ourselves. A known card, or a spell on the stack, that takes a permanent back
+from the graveyard counts as a search among what lies there, for its mana. For the next engine build: the engine shows a pile only to the
+player who chooses from it, although the search reveals it to all, so the other two players know that one card is held but not which.
+A spell with flashback or harmonize counts while its mana is there. A permanent that untaps others gives their mana once more,
 abilities made cheaper cost less, and a commander seen cast before costs its tax. Underworld Breach in the graveyard does not bring
 itself back. `turns` says when a win may come; `rank`, all lines together, says who is the most dangerous. An endless engine in play
 ranks as one that still has to find its outlet: Kinnan with Basalt Monolith stood through 33 looks without a win and 8 with one.
