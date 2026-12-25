@@ -93,3 +93,19 @@
 {"at": "2026-12-25", "build": "266a742", "id": "rt-cloud-is-not-a-creature-now/no-other-play", "was": null, "now": "PASS", "why": "row 116: ('pass', True)"}
 {"at": "2026-12-25", "build": "266a742", "id": "sis-touch-for-nothing", "was": null, "now": "PASS", "why": "row 72: ('pass', True)"}
 {"at": "2026-12-25", "build": "266a742", "id": "sis-touch-for-nothing/less-life", "was": null, "now": "PASS", "why": "row 72: ('pass', True)"}
+{"at": "2026-12-25", "build": "e19512d", "id": "hash-ritual-takes-its-own-source", "was": "OPEN", "now": "PASS", "why": "row 48: ('play', \"Urza's Saga\")"}
+{"at": "2026-12-25", "build": "e19512d", "id": "hash-ritual-takes-its-own-source/more-colourless-mana", "was": "OPEN", "now": "PASS", "why": "row 48: ('play', \"Urza's Saga\")"}
+{"at": "2026-12-25", "build": "e19512d", "id": "hash-ritual-wrong-colour", "was": "OPEN", "now": "PASS", "why": "row 153: ('pass', True)"}
+{"at": "2026-12-25", "build": "e19512d", "id": "hash-ritual-wrong-colour/less-life", "was": "OPEN", "now": "PASS", "why": "row 153: ('pass', True)"}
+{"at": "2026-12-25", "build": "e19512d", "id": "hash-ritual-wrong-colour/no-other-answer", "was": "OPEN", "now": "PASS", "why": "row 153: ('pass', True)"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rogsi-mantle-worn/nothing-else-to-play", "was": "OPEN", "now": "PASS", "why": "row 344: ('pass', True)"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rogsi-otawara-aim", "was": "OPEN", "now": "PASS", "why": "row 220: ('target', ['Earthcraft'])"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rogsi-otawara-aim/another-creature-there", "was": "OPEN", "now": "PASS", "why": "row 220: ('target', ['Earthcraft'])"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rogsi-own-spells", "was": "OPEN", "now": "PASS", "why": "row 163: ('play', 'Snapback'); row 169: ('play', 'Snapback')"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rogsi-own-spells/little-life", "was": "OPEN", "now": "PASS", "why": "row 163: ('play', 'Snapback'); row 169: ('play', 'Snapback')"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rt-blank-mox", "was": "OPEN", "now": "PASS", "why": "row 138: ('play', 'Thrasios, Triton Hero')"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rt-blank-mox/a-land-in-hand", "was": "OPEN", "now": "PASS", "why": "row 138: ('play', 'Thrasios, Triton Hero')"}
+{"at": "2026-12-25", "build": "e19512d", "id": "rt-blank-mox/no-other-play", "was": "OPEN", "now": "PASS", "why": "row 138: ('pass', True)"}
+{"at": "2026-12-25", "build": "e19512d", "id": "sis-boseiju-aim", "was": null, "now": "PASS", "why": "row 162: ('target', ['Grinding Station'])"}
+{"at": "2026-12-25", "build": "e19512d", "id": "sis-boseiju-aim/rhystic-study-there", "was": null, "now": "PASS", "why": "row 162: ('target', ['Grinding Station'])"}
+{"at": "2026-12-25", "build": "e19512d", "id": "sis-boseiju-aim/less-life", "was": null, "now": "PASS", "why": "row 162: ('target', ['Grinding Station'])"}
