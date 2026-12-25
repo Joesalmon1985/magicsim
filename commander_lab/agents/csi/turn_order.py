@@ -139,8 +139,9 @@ def uses(ctx: Any, land: str) -> list[str]:
     return [n for n, _c in wanted]
 
 
-# a permanent that keeps opponents from casting in our own turn does its work from the moment it is there: combat and what it draws come after it
-QUIET = re.compile(r"^(?:during your turn, )?your opponents can't cast spells\b(?!.*this turn)", re.I)
+# a permanent that keeps opponents from casting in our own turn, or draws from what they cast, does its work from the moment it is there: combat
+# and what it draws come after it (Grand Abolisher; Rhystic Study, for the answers they cast in our combat)
+QUIET = re.compile(r"^(?:during your turn, )?your opponents can't cast spells\b(?!.*this turn)|^whenever an opponent casts\b.*\bdraw", re.I)
 
 
 def combat_draws(ctx: Any) -> str:
@@ -217,6 +218,8 @@ def _rock_first(ctx: Any, c: dict, liked: set[str]) -> dict | None:
         return None
     for x in ctx.choices or []:
         n = str(x.get("name"))
+        if any(re.search(r"\bamong\b|activate (?:this ability )?only if", r, re.I) for r in _rules(ctx, n)):
+            continue                                 # Mox Amber, Mox Opal: what they make asks for more than being there (tr-r16: two rows)
         if x.get("action") == "cast" and str(choice_key(x)) in liked and _untaps(ctx, n) and "Artifact" in _types(ctx, n) and \
                 makes(ctx, n) >= resources.parse(str(_card(ctx, name).get("mana_cost") or "")).total and "sacrifice" not in " ".join(_rules(ctx, n)).lower():
             return x
