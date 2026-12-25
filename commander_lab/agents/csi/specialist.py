@@ -3847,6 +3847,11 @@ class CsiSpecialist(Specialist):
                         tier[n] = 2
                     elif rich and tier[n] == 1:
                         tier[n] = 0
+            dead = _of_no_use(ctx, csi.state, ev, [t[2] for t in cands]) if "discard" in (ctx.req.message or "").lower() else {}
+            if dead:                                            # before anything that still does something, whatever its kind
+                most = max(t[0] for t in cands)
+                cands = [(max(t[0], most) if t[2] in dead else t[0], *t[1:]) for t in cands]
+                tier.update({n: -3 if why == "legend" else -2 for n, why in dead.items()})
             cands.sort(key=lambda t: (-t[0], tier[t[2]], -t[1], worth[t[2]], role_worth(t[2], ctx.catalogue), t[2]))
         else:
             cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
@@ -3945,6 +3950,30 @@ def _cheap_protection(name: str, catalogue) -> bool:
 
 
 DISPOSE_TOP = re.compile(r"put (?:on the bottom of your library|into your graveyard) \((?:scry|surveil)\)")
+
+
+RICH = 10                       # mana sources in play from which one more rock changes nothing
+
+
+def _of_no_use(ctx: Context, s: AState, ev: dict, names: list[str]) -> dict[str, str]:
+    """Cards in hand that do nothing on this board (F-130: tr-r18 ia-seen-01 row 1303, both Forces went and these two stayed): a second
+    copy of a legend we have in play, and a rock beside plenty of mana. A blue one stays while a free counter could need it to exile,
+    a rock while it is half of a win we have not got."""
+    ours, out = {p.name for p in ctx.view.me.battlefield}, {}
+    cat = ctx.catalogue
+    blue = [n for n in s.hand if "{U}" in str(((cat.get(n) if cat else None) or {}).get("mana_cost"))]
+    pitches = sum(n in FREE_PROTECTION or n in ("Force of Will", "Force of Negation") for n in s.hand)
+    plenty = len(s.sources) + len(s.tapped) >= RICH
+    for n in names:
+        e = (cat.get(n) if cat else None) or {}
+        if n in ours and "Legendary" in (e.get("supertypes") or []):
+            if n not in blue or not pitches or len(blue) > 2 * pitches:
+                out[n] = "legend"
+        elif plenty and "Artifact" in (e.get("types") or []) and "Creature" not in (e.get("types") or []) and rock_source(n) is not None:
+            half = s.deck == "kinnan" and n in kn.PIECES or n in ev and ev[n].victory > 0
+            if not half or kn.KINNAN in ours and kn.BASALT in ours:
+                out[n] = "rock"
+    return out
 
 
 def _keep_tier(name: str, s: AState, e, land_drop: bool) -> int:

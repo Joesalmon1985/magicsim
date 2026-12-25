@@ -4895,11 +4895,67 @@ def land_choice(b: Board, want_blue: bool = False) -> tuple[dict[str, Any], str]
                 name == CRADLE and b.creatures >= 2, not pain, len(cols - {"C"}), name)
 
     best = max(lands, key=score)
+    name = str(best.get("name"))
+    gates = next((c for c in b.choices if c.get("action") == "land" and str(c.get("name")) == TALON), None)
+    if gates is not None and b.interactive and _answers_from_hand(b, name) and not (land_colours(b, name) - have) & set(need):
+        # an answer stays in hand: Talon Gates in play saves its own {4}, and Oboro returns it all the same (tr-r18 ia-seen-06 row 97)
+        return gates, f"land drop {TALON} ({name} is kept for its channel)"
     cols = land_colours(b, str(best.get("name")))
     new = sorted((cols - have) & set(need))
     why = f"land drop {best.get('name')}" + (f" (adds {''.join(new)} for the hand)" if new else "") + \
         ("" if not enters_tapped(b, str(best.get("name"))) else " (enters tapped: no untapped choice)")
     return best, why
+
+
+def _drop_makes(b: Board, name: str) -> list[Counter]:
+    """What land ``name`` pays with this turn once it is dropped: one way a colour, none when it enters tapped."""
+    if name == CRADLE:
+        return [Counter({"G": b.creatures + (ROGRAKH in b.command and not b.has(ROGRAKH))})]
+    if enters_tapped(b, name):
+        return []
+    rules = _rules(b, name)
+    cols, m = land_colours(b, name), re.search(r"search your library for an? (\w+) or (\w+) card", rules)
+    if m:
+        kinds = {m[1].capitalize(), m[2].capitalize()}
+        found = [n for n in b.library if "Land" in _types(b, n) and kinds & set((b.catalogue.get(n) or {}).get("subtypes") or [])
+                 and not enters_tapped(b, n)]
+        cols = {c for n in found for c in land_colours(b, n)}
+    return [Counter({c: 1}) for c in sorted(cols)]
+
+
+def casting_land(b: Board, first: str) -> tuple[dict[str, Any], str] | None:
+    """(the land, why) when the land chosen, ``first``, casts nothing of ours this turn and another in hand casts Thrasios or a creature:
+    that one goes now and ``first`` next turn (F-111: tr-r18 gf-fresh-05 row 17, Gaea's Cradle with one creature; F-112: tr-r17 gf-fresh-02
+    row 5, Forest with Ragavan and Flooded Strand)."""
+    costs = {h: _cost_of(b, h) for h in b.hand if "Land" not in _types(b, h) and _cost_of(b, h) and "{X}" not in _cost_of(b, h)
+             and not noncreature_ok(b, h)}                      # an {X} spell for 0 is no use of the turn
+    if THRASIOS in b.command and not b.has(THRASIOS):
+        costs[THRASIOS] = _commander_cost(b, THRASIOS)
+    costs = {n: k for n, k in costs.items() if parse_mv(k)}
+
+    def casts(name: str) -> set[str]:
+        ways = [replace(b, pool=Counter(b.pool) + w) for w in _drop_makes(b, name)]
+        return {n for n, k in costs.items() if any(pay(w, k) is not None for w in ways)}
+    now = {n for n, k in costs.items() if pay(b, k) is not None}
+    if casts(first) - now or now:
+        return None
+    found = []
+    for c in b.choices:
+        name = str(c.get("name"))
+        if c.get("action") != "land" or name in (first, CRADLE, TALON):
+            continue
+        new = {n for n in casts(name) if n == THRASIOS or _is_creature(b, n)}
+        if new and not (b.interactive and _answers_from_hand(b, name)):
+            found.append((THRASIOS not in new, -len(new), name, c, min(new, key=lambda n: (n != THRASIOS, n))))
+    if not found:
+        return None
+    *_rank, name, c, spell = min(found, key=lambda f: f[:3])
+    return c, f"land drop {name}: it casts {spell} this turn, {first} casts nothing"
+
+
+def parse_mv(cost: str) -> int:
+    from .resources import parse
+    return parse(cost).total
 
 
 def mana_card(b: Board, name: str) -> str:
@@ -5244,6 +5300,9 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
     other_land = any(c.get("action") == "land" and str(c.get("name")) not in (CRADLE, TALON) for c in b.choices)
     for a in acts:
         if a[0] == "land" and a[1] not in BLUE_LANDS and not (a[1] == CRADLE and b.creatures == 0 and other_land):
+            sooner = casting_land(b, a[1])
+            if sooner is not None:
+                return done(act_of(sooner[0], None), sooner[1], f"land {sooner[0].get('name')}")
             if a[1] in (CRADLE, TALON):
                 mem["tutor"] = None
             return done(act_of(a[3], None), f"play {a[1]}", f"land {a[1]}")
@@ -5258,6 +5317,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                                 f"land {x}")
     lc = land_choice(b, want_blue=bool(best and "blue land" in best.missing))
     if lc is not None and not held_for_gamble(b, sorted(acts, key=act_key)):
+        lc = casting_land(b, str(lc[0].get("name"))) or lc
         return done(act_of(lc[0], None), lc[1], f"land {lc[0].get('name')}")
     # 2. rocks that pay for themselves this turn, and Rograkh (free)
     c = b.castable(ROGRAKH)

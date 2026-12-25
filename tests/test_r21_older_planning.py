@@ -200,3 +200,44 @@ def test_simian_spirit_guide_pays_from_the_hand():
     pick, _, plan = ask("guide pays")                                                      # F-119: the engine takes it (round 20's logs)
     me = next(q for q in ROWS["guide pays"]["rows"][0]["observation"]["board"] if q.get("is_you"))
     assert pick == "Rite of Flame" and plan == next(c["id"] for c in me["hand"] if c["name"] == "Simian Spirit Guide")
+
+
+def test_the_land_that_casts_something_now_goes_first():
+    assert ask("strand for ragavan")[0] == "Flooded Strand"                                # F-112: Forest, and Ragavan was never cast
+    pick, why, _ = ask("cradle waits")                                                     # F-111: Gaea's Cradle with one creature
+    assert pick == "Otawara, Soaring City" and "Thrasios" in why
+
+
+def test_the_line_keeps_its_land_when_no_other_casts_more():
+    def no_ragavan(_row, me):
+        me["hand"] = [c for c in me["hand"] if not c["name"].startswith("Ragavan")]
+    assert ask("strand for ragavan", no_ragavan)[0] == "Forest"
+
+    def no_otawara(row, me):
+        me["hand"] = [c for c in me["hand"] if not c["name"].startswith("Otawara")]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if not str(c.get("name")).startswith("Otawara")]
+    assert ask("cradle waits", no_otawara)[0] == "Gaea's Cradle"
+
+
+def test_talon_gates_is_the_land_and_boseiju_stays_an_answer():
+    assert ask("gates for boseiju")[0] == "Talon Gates of Madara"                          # F-080
+
+
+def test_ancient_tomb_opens_three_rocks():
+    assert ask("tomb first")[0] == "Ancient Tomb"                                          # F-112: Boseiju, two rocks, Kinnan a round late
+
+
+def test_at_cleanup_what_does_nothing_goes_before_the_free_counters():
+    def without(*names):
+        def change(row, me):
+            me["hand"] = [c for c in me["hand"] if c["name"] not in names]
+            row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") not in names]
+        return change
+    thrasios = "Thrasios, Triton Hero"
+    assert ask("cleanup")[0] == thrasios                                                   # F-130: a second copy of a legend in play
+    assert ask("cleanup", without(thrasios))[0] == "Grim Monolith"                         # a rock beside endless mana
+    assert not ask("cleanup", without(thrasios, "Grim Monolith"))[0].startswith("Force of")
+
+    def gone(_row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] != thrasios]
+    assert ask("cleanup", gone)[0] != thrasios
