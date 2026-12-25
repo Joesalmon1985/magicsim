@@ -58,7 +58,10 @@ def grid(view: Any) -> int:
 
 def mana_of(view: Any, name: str, cat: Any) -> Cost:
     """The mana of an answer from the hand: the price of its channel, where that is what answers."""
-    return parse(channel) if (channel := channel_price(view, name, cat)) else both(card_cost(name, cat), parse(f"{{{grid(view)}}}"))
+    if channel := channel_price(view, name, cat):
+        return parse(channel)
+    cost, more = card_cost(name, cat), grid(view)
+    return both(cost, parse(f"{{{more}}}")) if more else cost
 
 
 def permanent(name: str, cat: Any) -> bool:
