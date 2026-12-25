@@ -70,3 +70,14 @@ def test_unreadable_lines_are_named(tmp_path):
     p.write_text(json.dumps(finding()) + "\n{not json}\n" + json.dumps({"failure": "new"}) + "\n", encoding="utf-8")
     good, bad = F.read_findings([p])
     assert len(good) == 1 and len(bad) == 2
+
+
+def test_what_was_judged_no_mistake_needs_its_evidence_and_opens_again_when_seen_again():
+    e = {"id": "F-001", "title": "t", "class": next(iter(F.CLASSES)), "capability": next(iter(F.CAPABILITIES)), "decks": ["Sisay"], "first_seen": "tr-r20",
+         "seen": ["tr-r20 ia-seen-01 s0 r5"], "status": "no_mistake", "commits": [], "scenarios": [], "note": ""}
+    led = {"about": "", "rounds": {}, "failures": [e]}
+    assert any("evidence" in p for p in F.problems(led))
+    e["note"] = "the other play costs a turn"
+    assert not F.problems(led)
+    F.add(led, "tr-r21", [{"cell": "ia-seen-02", "seat": 1, "rows": [7], "failure": "F-001", "deck": "Sisay"}])
+    assert e["status"] == "open" and len(e["seen"]) == 2

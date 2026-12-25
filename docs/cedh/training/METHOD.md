@@ -39,7 +39,7 @@ Metrics: `win_available`, `win_recognised`, `win_attempted` (each the earliest o
 `{id, cell, seat, deck, kind, turn, rows, sure, signature, failure}`. A `signature` names the behaviour (prompt kind, card, reason), never the deal.
 
 `data/training/failures.json` is the ledger: one entry for each **distinct underlying failure**, `{id: "F-001", title, class, capability, decks, first_seen, seen: [..],
-status: open|in_work|fixed|accepted_limit, commits, scenarios, note}`. Incidents with a known signature are only counted against their entry; time goes to new
+status: open|in_work|fixed|accepted_limit|no_mistake, commits, scenarios, note}`. Incidents with a known signature are only counted against their entry; time goes to new
 ones. A fixed entry seen again is reopened. `docs/cedh/training/FAILURES.md` is generated from it.
 
 `class` is one of: `engine`, `game_state`, `card_specialist`, `deck_planner`, `shared_planner`, `execution`, `threat_assessment`, `resources`.

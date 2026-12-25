@@ -61,14 +61,16 @@
     "tr-r20 ia-seen-08 s2 r170-171",
     "tr-r20 ia-seen-08 s3 r224-226"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "ea103bd",
-    "a1ac52f"
+    "a1ac52f",
+    "00ad7ec"
    ],
    "tests": [
     "tests/test_answer_mode.py",
-    "tests/test_live_through.py"
+    "tests/test_live_through.py",
+    "tests/test_r21_answers.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-otawara-aim.toml",
@@ -79,7 +81,7 @@
    ],
    "played": "no: seen again in round 17, whose build had ea103bd",
    "cost": "decided",
-   "note": "a1ac52f repairs the case of the attacker that kills. The general binding of target to purpose is csi/intent.py.",
+   "note": "a1ac52f: the attacker that kills; 00ad7ec: no gift of a creature when the spell is for an attack. The other rows of round 20 take a better target by the clock than the one the reason names.",
    "signatures": [
     "wrong_target_or_mode | aimed at another permanent than its reason | *",
     "wrong_target_or_mode | wrong_target_or_mode: target against the reason | *"
@@ -141,7 +143,7 @@
     "tr-r20 ia-seen-05 s0 r49",
     "tr-r20 ia-fresh-06 s1 r144-146"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "6c51763"
    ],
@@ -154,7 +156,7 @@
    ],
    "played": "no: seen again at tr-r18 gf-fresh-01 s1 r218-224 on 363928f, which has the fix",
    "cost": "decided",
-   "note": "",
+   "note": "Not seen since: Gifts Ungiven at tr-r20 ia-fresh-06 s1 r144 gives a win next turn; ia-seen-05 s0 r49 is a harmless fetch.",
    "signatures": [
     "abandoned_win | verified win broken off | *",
     "abandoned_win | win_abandoned: left its line | *",
@@ -1848,17 +1850,20 @@
     "tr-r20 ia-fresh-07 s2 r40",
     "tr-r20 ia-seen-07 s3 r58"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "e9a836f"
+    "e9a836f",
+    "f33ac57",
+    "09fe9dd"
    ],
    "tests": [
-    "tests/test_sacrifice_or_pay.py"
+    "tests/test_sacrifice_or_pay.py",
+    "tests/test_spare_answer.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-r19 ia-fresh-07 s3 r55-58 on b0806b5, which has the fix",
    "cost": "tempo",
-   "note": ""
+   "note": "Both rows of round 20 are right with these."
   },
   {
    "id": "F-066",
@@ -1974,12 +1979,15 @@
     "tr-r19 ia-fresh-04 s1 r97-98",
     "tr-r20 ia-seen-04 s1 r108"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "bc5197c"
+    "bc5197c",
+    "ca132b7",
+    "1bce16a"
    ],
    "tests": [
-    "tests/test_rescue.py"
+    "tests/test_rescue.py",
+    "tests/test_r21_answers.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-r19 ia-fresh-04 s1 r97-98 on b0806b5, which has the fix",
@@ -2035,9 +2043,13 @@
     "tr-r19 ia-seen-06 s2 r176-177",
     "tr-r20 ia-seen-07 s3 r179"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "79cf2d4"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -2178,9 +2190,13 @@
     "tr-r20 ia-fresh-04 s0 r42-49",
     "tr-r20 ia-fresh-05 s3 r166"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "7af40de"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -2263,13 +2279,18 @@
     "tr-r20 ia-fresh-07 s2 r27",
     "tr-r20 ia-seen-04 s3 r91-93"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "b53d497",
+    "eac4781"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "On odds each time.",
+   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs.",
    "signatures": [
     "wasted_action | land that is an answer is played with another land in hand | *"
    ]
@@ -2469,13 +2490,17 @@
     "tr-r19 ia-seen-08 s3 r104-106",
     "tr-r20 ia-fresh-08 s2 r133-137"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "52c402e"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Unsure: no better play is shown."
+   "note": "Chord of Calling puts an answer into play when an opponent wins first."
   },
   {
    "id": "F-090",
@@ -2800,13 +2825,13 @@
     "tr-r16 ia-seen-03 s1 r308",
     "tr-r20 ia-fresh-04 s3 r113-119"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "decided",
-   "note": "33 Treasures unused; it died that turn. The better plays are on odds."
+   "note": "tr-r20 ia-fresh-04 s3 r113-119: each draw feeds Orcish Bowmasters, and the turn was lost before by a payment that failed (another entry). Not found again since round 17."
   },
   {
    "id": "F-102",
@@ -2866,9 +2891,13 @@
     "tr-r19 ia-seen-04 s3 r14",
     "tr-r20 ia-fresh-01 s0 r87"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "00ad7ec"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [
     "scenarios/regression/caverns-gives-commander.toml",
     "scenarios/regression/rogsi-mox-gives-tutor.toml"
@@ -2940,13 +2969,13 @@
     "tr-r19 ia-fresh-08 s1 r398-424",
     "tr-r20 ia-fresh-04 s1 r195-197"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": "Arguable.",
+   "note": "tr-r20: digging for the only answer at two life; the pieces put back were the price of living.",
    "signatures": [
     "wasted_action | win piece given up: put on the bottom | *"
    ]
@@ -3583,11 +3612,15 @@
     "tr-r20 ia-seen-07 s3 r252",
     "tr-r20 ia-seen-07 s2 r137"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "926764b"
+    "926764b",
+    "b53d497",
+    "ac1afa9"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3798,9 +3831,13 @@
     "tr-r19 ia-fresh-07 s2 r49-50",
     "tr-r20 ia-seen-07 s2 r49"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "087659f"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3844,9 +3881,13 @@
     "tr-r20 ia-fresh-01 s1 r11",
     "tr-r20 ia-seen-04 s0 r169"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "087659f"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4110,9 +4151,13 @@
     "tr-r19 ia-fresh-02 s3 r135-172",
     "tr-r20 ia-seen-02 s3 r90-219"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ae0a705"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4136,13 +4181,17 @@
     "tr-r20 ia-seen-02 s2 r259",
     "tr-r20 ia-seen-02 s3 r169-180"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "9a60f09"
+   ],
+   "tests": [
+    "tests/test_public_log.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Each seat reads from the public log what a search showed the table; the seat that chooses knew already."
   },
   {
    "id": "F-155",
@@ -4270,11 +4319,14 @@
     "tr-r19 ia-fresh-07 s3 r145-149",
     "tr-r20 ia-seen-01 s1 r87"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "f35ae12"
+    "f35ae12",
+    "45f7eb5"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "yes: tr-r20 ia-seen-07 s3 r150-157",
    "cost": "tempo",
@@ -4499,9 +4551,14 @@
     "tr-r19 ia-fresh-06 s2 r60-61",
     "tr-r20 ia-seen-06 s2 r61-62"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e556004",
+    "ac1afa9"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4629,9 +4686,13 @@
    "seen": [
     "tr-r20 ia-fresh-04 s3 r222-224"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ae0a705"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4709,9 +4770,13 @@
    "seen": [
     "tr-r20 ia-seen-02 s1 r173-189"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "fbb8c54"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4773,9 +4838,13 @@
    "seen": [
     "tr-r20 ia-fresh-06 s1 r158-173"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "087659f"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4793,9 +4862,13 @@
    "seen": [
     "tr-r20 ia-fresh-06 s3 r64-65"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "087659f"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4833,9 +4906,13 @@
    "seen": [
     "tr-r20 ia-fresh-07 s3 r58"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "087659f"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4893,9 +4970,13 @@
    "seen": [
     "tr-r20 ia-fresh-05 s0 r137-140"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0feb148"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4937,9 +5018,13 @@
    "seen": [
     "tr-r20 ia-fresh-08 s1 r105-113"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "00ad7ec"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5021,9 +5106,13 @@
    "seen": [
     "tr-r20 gf-fresh-03 s0 r63-66"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "087659f"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5041,9 +5130,13 @@
    "seen": [
     "tr-r20 ia-fresh-09 s1 r158-168"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "42a364e"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5061,9 +5154,13 @@
    "seen": [
     "tr-r20 ia-seen-08 s2 r246-305"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "68aa6ad"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5101,9 +5198,13 @@
    "seen": [
     "tr-r20 ia-seen-08 s2 r126"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ccb7e92"
+   ],
+   "tests": [
+    "tests/test_r21_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
