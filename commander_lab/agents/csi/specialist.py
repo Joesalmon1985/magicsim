@@ -3066,6 +3066,10 @@ class CsiSpecialist(Specialist):
                 # the game ended on one land)
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} sacrifices lands for a win with "
                                     f"risk {val.win_now.risk:.2f}", csi_level=4, csi_value=round(v, 1)))
+            elif _speculative_nauseam(a) and not self.p("csi_goldfish", 0) and nauseam.shield_first(ctx, s):
+                # however likely the win next turn: the life is paid behind the shield, and the cards come all the same
+                out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} waits for the permanent that protects us until our next turn; both can be paid",
+                                    csi_level=4, csi_value=round(v, 1)))
             elif _speculative_nauseam(a) and (s.kit or V.nauseam_floor is not None and max(base.p_next, val.p_next, *(x[3].p_next for x in scored)) < DUG_ENOUGH) \
                     and (why := nauseam.worth(ctx, s)):
                 # for its cards; Blue Farm's only while neither they nor any other play wins often enough by our next turn

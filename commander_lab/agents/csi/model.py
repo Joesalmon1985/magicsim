@@ -437,6 +437,15 @@ def only_trigger_mana(rules: Any) -> bool:
     return any(_TRIGGER.search(r) for r in rs) and not any(_TAPPED_FOR.search(r) for r in rs)
 
 
+_PER_SPELL = re.compile(r"^whenever you cast a spell, add ((?:\{[wubrgc]\})+)", re.I)
+
+
+def mana_per_spell(rules: Any) -> tuple[tuple[str, int], ...]:
+    """What a permanent adds to our pool for each spell of ours, whatever it is (Birgi, God of Storytelling: one red)."""
+    got = Counter(x for r in rules or [] for m in [_PER_SPELL.search(str(r))] if m for x in m[1].upper() if x in "WUBRGC")
+    return tuple(sorted(got.items()))
+
+
 def source_for_permanent(name: str, card: dict | None = None, opp: str = "", catalogue: Any = None) -> Src | None:
     """The mana source an untapped permanent of ours is, in this model."""
     k = knowledge(name)

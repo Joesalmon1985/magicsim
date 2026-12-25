@@ -32,15 +32,22 @@ def before_us(ctx: Any) -> bool:
     return bool((ctx.memory.__dict__.get(SKIPS) or {}).get("before_us")) and _last_turn_before_ours(ctx.memory, ctx.req)
 
 
-def _shield_first(ctx: Any, s: Any) -> bool:
+def shield_first(ctx: Any, s: Any) -> bool:
     """A permanent that protects us until our next turn (The One Ring) can be cast before it and both can be paid: the life is then
     paid behind it (tr-r17 ia-seen-01 row 267)."""
-    from .model import card_cost, pay
+    from collections import Counter
+
+    from .model import card_cost, mana_per_spell, pay, replace
+    each: Counter = Counter()                       # Birgi adds one for the first of the two spells
+    for p in ctx.view.me.battlefield:
+        each.update(dict(mana_per_spell((ctx.catalogue.get(p.name) or {}).get("rules"))))
     for c in ctx.choices:
         name = str(c.get("name"))
         text = " ".join(str(r) for r in (ctx.catalogue.get(name) or {}).get("rules") or ()).lower()
         if c.get("action") == "cast" and "you gain protection from everything until your next turn" in text:
             left = pay(s, card_cost(name, ctx.catalogue))
+            if left is not None and each:
+                left = replace(left, pool=tuple(sorted((Counter(dict(left.pool)) + each).items())))
             if left is not None and pay(left, card_cost("Ad Nauseam", ctx.catalogue)) is not None:
                 return True
     return False
@@ -51,7 +58,7 @@ def worth(ctx: Any, s: Any) -> str:
     mana value of the cards that can still come: no order of the library is read."""
     ctx.memory.__dict__.pop(MEM, None)
     late = before_us(ctx)
-    if ctx.p("csi_goldfish", 0) or ctx.view.stack or not (ctx.view.my_turn or late) or _shield_first(ctx, s):
+    if ctx.p("csi_goldfish", 0) or ctx.view.stack or not (ctx.view.my_turn or late) or shield_first(ctx, s):
         return ""
     values = _values(s, ctx.catalogue)
     if not values:

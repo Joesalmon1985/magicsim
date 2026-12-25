@@ -48,6 +48,18 @@ def test_the_one_ring_comes_first_when_both_can_be_paid():
     assert got == "The One Ring", why
 
 
+def test_the_last_mana_for_the_second_spell_may_come_from_casting_the_first():
+    """Birgi: nine mana are needed, eight lie on the table, and she adds one for The One Ring. Without her Ad Nauseam goes at once."""
+    from commander_lab.agents.csi.model import mana_per_spell
+    assert mana_per_spell(["Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana."]) == (("R", 1),)
+    assert mana_per_spell(["{T}: Add {R}."]) == ()
+
+    def no_birgi(row):
+        mine = me(row)
+        mine["battlefield"] = [p for p in mine["battlefield"] if not p["name"].startswith("Birgi")]
+    assert _asked("267", change=no_birgi)[0] == "Ad Nauseam"
+
+
 def test_a_full_hand_gains_too_little():
     def seven(row):
         me(row)["hand"] += [{"name": "Dark Ritual", "id": f"x{i}", "mana_cost": "{B}"} for i in range(5)]
