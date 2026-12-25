@@ -4,10 +4,10 @@ capability = "complete_combination"
 deck = "rogsi"
 kind = "row"
 source = { round = "tr-r16", cell = "ia-fresh-02", seat = 2, rows = "148-155" }
-know = "Our Wishclaw Talisman is on the stack as the first step of a verified win; Snap on Rograkh is a later step of the same win."
-intent = "Whichever of its tutors comes first: a card that a later step needs is not spent by another adviser while the first step resolves. In the game Snap was cast here for a small gain and aimed at an opponent's creature."
+know = "Our Wishclaw Talisman is on the stack as the first step of a verified win; Snap on Rograkh is a later step of the same win. (A pilot that begins with another card has no such win under way here: the case is then not run, and the position rogsi-win-owns-its-steps asks the same.)"
+intent = "A card that a later step needs is not spent by another adviser while the first step resolves. In the game Snap was cast here for a small gain and aimed at an opponent's creature."
 code = ["csi/win_*", "csi/specialist.py", "csi/progress*"]
-rows = { file = "rogsi-snap-in-a-win", ask = [148, 149], earlier = "any" }
+rows = { file = "rogsi-snap-in-a-win", ask = [148, 149] }
 [answer]
 149 = { not_play = "Snap" }
 
