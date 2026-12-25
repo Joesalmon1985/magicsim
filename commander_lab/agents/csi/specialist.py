@@ -239,7 +239,7 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
-        from . import extra_cost, gift, last_life, offered_pay, refill
+        from . import extra_cost, gift, idle_land, last_life, offered_pay, refill
         out = (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
@@ -257,7 +257,7 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "amount":
             from . import payment
             out = out + payment.clone_answer(self, ctx)
-        return out + last_life.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx) + own_draws.blind_search(self, ctx)
+        return out + last_life.prompt(self, ctx) + idle_land.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx) + own_draws.blind_search(self, ctx)
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
         count_plays(ctx)
