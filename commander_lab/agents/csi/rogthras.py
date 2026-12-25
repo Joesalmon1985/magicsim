@@ -2875,6 +2875,8 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
                 return u
             if isinstance(step, Step):
                 return step
+        if line == "witness_snap_cradle" and isinstance(step, Step) and shot_piece(b, line) == WITNESS:
+            return step             # back to our hand before the draw that an opponent answers with damage (F-166, tr-r19 ia-fresh-08 row 357)
         c = b.choice(THRASIOS, "activate")
         if c is not None:
             p = loop_payment(b, line, draw_ability(b), fin_held, creature_ability=True, by=THRASIOS)

@@ -1214,7 +1214,11 @@ class CsiSpecialist(Specialist):
         v = ctx.view
         cat = ctx.catalogue or {}
         count_plays(ctx)
-        if str(c.get("mana_cost") or (cat.get(_name(c)) or {}).get("mana_cost") or "") != "{0}" or ctx.memory.__dict__.get("csi_cmd_tax", {}).get(_name(c)):
+        from .card_use import coloured
+        cost = str(c.get("mana_cost") or (cat.get(_name(c)) or {}).get("mana_cost") or "")
+        plain = coloured(cost)              # Gitaxian Probe with no blue mana for it: life alone pays
+        s = getattr(getattr(ctx, "csi", None), "state", None) if plain else None
+        if cost != "{0}" and (s is None or pay(s, parse(plain)) is not None) or ctx.memory.__dict__.get("csi_cmd_tax", {}).get(_name(c)):
             return False                    # a commander cast again pays its tax
         h = read_hate(v)
         if h.spell_tax or h.noncreature_tax and "Creature" not in ((cat.get(_name(c)) or {}).get("types") or []):

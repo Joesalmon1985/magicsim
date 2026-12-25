@@ -25,6 +25,7 @@ the same action; the level-2 vetoes (channel, Pact) override level-2 support too
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
@@ -39,6 +40,9 @@ PITCH_CREATURES = ("Endurance", "Subtlety")
 CHANNEL_LANDS = ("Otawara, Soaring City", "Boseiju, Who Endures")
 UPKEEP_COST = "{3}{U}{U}"
 LINE_SPECIALISTS = frozenset({"win_planner", "breach_loop", "loop"})
+SEARCHES_TAKEN = re.compile(r"control your opponents while they're searching their libraries", re.I)
+PHYREXIAN = re.compile(r"Pay \d+ life instead of (\{\w\}) \(phyrexian cost\)\?")
+SEARCH = re.compile(r"\bsearch your library for\b")
 REAL_THREAT_WORDS = ("stop a win", "remove_now", "imminent", "verified win")
 
 
@@ -166,10 +170,75 @@ def json_key(action: dict[str, Any]) -> str:
 
 # ---- B4: Pact of Negation --------------------------------------------------------------------------------------
 # ---- B2b: Endurance and Subtlety evoked in the interactive configs ---------------------------------------------
+def _text(ctx, name: str) -> str:
+    return " | ".join(str(r) for r in ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or ()).lower()
+
+
+def search_vetoes(player, ctx) -> list[Recommendation]:
+    """What an opponent's Opposition Agent takes is not searched for: the fetch land and the tutor go, and their card is that player's to play
+    (F-159, tr-r19 ia-seen-03 Hashaton row 113: Bloodstained Mire for the only black source). A win of this turn goes first (level 1)."""
+    lock = next((p.name for o in ctx.view.opponents if getattr(o, "alive", True) for p in o.battlefield
+                 if any(SEARCHES_TAKEN.search(str(r)) for r in p.rules or ())), "")
+    if not lock:
+        return []
+    out = []
+    for c in ctx.choices:
+        name = _name(c)
+        types = (ctx.catalogue.get(name) or {}).get("types") or []
+        fetch = c.get("action") == "activate" and "Land" in types and SEARCH.search(_text(ctx, name)) and "sacrifice" in _text(ctx, name)
+        tutor = c.get("action") == "cast" and {"Instant", "Sorcery"} & set(types) and SEARCH.search(_text(ctx, name))
+        if fetch or tutor:
+            out.append(player.csi.rec({"choice": choice_key(c)}, -1000.0, f"{name}: {lock} takes the card we would find", csi_level=2, purpose="cannot do anything"))
+    return out
+
+
+def coloured(cost: str) -> str:
+    """The mana of a cost that is Phyrexian alone ({U/P}: {U}), '' for any other: with life for it, nothing is spent on the spell."""
+    pips = re.findall(r"\{([^}]*)\}", cost)
+    return cost.replace("/P", "") if pips and all(x.endswith("/P") for x in pips) else ""
+
+
+def pays_mana(player, ctx) -> list[Recommendation]:
+    """A Phyrexian symbol is paid with mana where a spell that no mana was spent on is countered (F-092, tr-r18 ia-fresh-01 RogSi rows 220 and
+    221: Gitaxian Probe for two life into Lavinia, Azorius Renegade, with two blue sources untapped)."""
+    from .win_search import read_hate
+    m = PHYREXIAN.match(str(ctx.req.message or ""))
+    top = next(iter(reversed(ctx.view.stack or [])), None)
+    if m is None or top is None or not read_hate(ctx.view).free_off:
+        return []
+    price = coloured(str((ctx.catalogue.get(str(top.get("name"))) or {}).get("mana_cost") or ""))
+    if not price or pay(player._plan_state(ctx), parse(price)) is None:
+        return []
+    return [player.csi.rec({"choice": "no"}, 900.0, f"{m.group(1)} for {top.get('name')}: a spell that no mana was spent on is countered", csi_level=1)]
+
+
+def copy_vetoes(player, ctx) -> list[Recommendation]:
+    """A copy has the printed size and none of the counters: a copy of an Orc Army of seven counters is a 0/0 and dies at once
+    (tr-r20 ia-fresh-06 Sisay row 126)."""
+    top = next(iter(reversed(ctx.view.stack or [])), None)
+    if top is None or top.get("ability_text") or " as a copy of " not in _text(ctx, str(top.get("name"))):
+        return []
+    field = {str(p.id): p for pl in [ctx.view.me, *ctx.view.opponents] for p in pl.battlefield}
+
+    def dies(c: dict[str, Any]) -> bool:
+        p = field.get(str(choice_key(c)))
+        n = sum(int(v or 0) * (1 if k.startswith("+") else -1) for k, v in (p.counters or {}).items() if k in ("+1/+1", "-1/-1")) if p is not None else 0
+        return p is not None and p.is_creature and n > 0 and int(p.toughness or 0) - n <= 0
+    small = [c for c in ctx.choices if dies(c)]
+    if len(small) == len(ctx.choices) and not ctx.req.legal.can_pass:
+        return []
+    return [player.csi.rec({"choice": choice_key(c)}, -1000.0, f"a copy of {_name(c)} has none of its counters and dies at once", csi_level=2, purpose="cannot do anything") for c in small]
+
+
 def card_use_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[Recommendation]:
     """Rain of Filth, the channel lands and a tutor to the top in our upkeep. Pact of Negation and evoke are the interaction part's (interact/hold.py), asked right after."""
     out: list[Recommendation] = []
+    if kind == "ask":
+        out += pays_mana(player, ctx)
+    if kind == "target":
+        out += copy_vetoes(player, ctx)
     if kind == "priority":
+        out += search_vetoes(player, ctx)
         out += rain_vetoes(player, ctx, recs)
         out += channel_vetoes(player, ctx, recs)
         out += upkeep_tutor.advise(player, ctx)
