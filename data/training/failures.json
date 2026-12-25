@@ -3527,15 +3527,19 @@
     "tr-r16 gf-seen-04 s1 r6",
     "tr-r18 gf-fresh-06 s1 r55"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "a3125ff"
+    "a3125ff",
+    "913627a"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_planning.py",
+    "tests/test_r21_bluefarm_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Sisay's rows: fixed. Blue Farm's are left."
+   "note": "Sisay's rows: fixed.  Blue Farm: Sol Ring instead of Mana Vault, 0.4 turns sooner over 800 draw orders; tr-r18 gf-fresh-06 r55 was marked unsure by its reviewer and shows no better card."
   },
   {
    "id": "F-122",
