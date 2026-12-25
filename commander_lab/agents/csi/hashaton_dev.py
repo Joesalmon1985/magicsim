@@ -294,6 +294,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 out += [spec.rec(act, VETO, f"{name} waits: one card lies on top of the library, and {other[1]} brings the win nearer ({_say(other[0])})", csi_level=3),
                         *(spec.rec({"choice": choice_key(x)}, 7.0, f"{x['name']}: it pays for {other[1]}", csi_level=4) for x in mine if x["name"] in other[2][:1] and not paying)]
                 paying = True
+            elif r.kind == "top" and not gold and r.types and not {"Land", "Artifact"} & set(r.types) and got[0][0] >= 1 and not E.role(cat.get(got[0][2])).mana and _one_land(ctx) and not _castable(ctx, got[0][2]):
+                # tr-r19 ia-seen-03 row 32: Mystical Tutor for Reanimate, four mana short, in place of the draw that could be the second land
+                out.append(spec.rec(act, VETO, f"{name} waits: with one land and none in hand the next draw may be a land, not {got[0][2]}", csi_level=3))
             elif r.kind == "wish" and not gold:
                 # tr-r16 ia-seen-05 row 258: Reanimate "for a win next turn", and RogSi had the Talisman first; a win this turn is enters_exec's
                 out.append(spec.rec(act, VETO, f"{name} goes to an opponent, who searches before our next turn: only for a win this turn", csi_level=3))
@@ -306,7 +309,44 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
         elif gold and any(t in " ".join(map(str, (cat.get(name) or {}).get("rules") or [])).lower() for t in
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
-    return out + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _engine_first(spec, ctx, player) + _ritual_for_engine(spec, ctx, player) + _hold_hand(spec, ctx, player)
+    return _land_ahead(spec, ctx, player, out) + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _engine_first(spec, ctx, player) + _ritual_for_engine(spec, ctx, player) + _hold_hand(spec, ctx, player)
+
+
+def _castable(ctx: Any, name: str) -> bool:
+    """Whether next turn's mana pays for the card with what we have: the permanents, and the free artifacts of the hand that ask for nothing more."""
+    card = ctx.catalogue.get(name) or {}
+    text = lambda n: " ".join(map(str, (ctx.catalogue.get(n) or {}).get("rules") or []))        # noqa: E731
+    free = [h.name for h in ctx.view.hand if str((ctx.catalogue.get(h.name) or {}).get("mana_cost")) == "{0}" and re.search(r"\{T\}, Sacrifice \{this\}: Add", text(h.name))
+            and "discard your hand" not in text(h.name).lower()]
+    makes = [t for t in (text(n) for n in [*(p.name for p in ctx.view.me.battlefield), *free]) if re.search(r"\{T\}[^:]*: Add", t)]
+    pips = {c for c, k in (card.get("pips") or {}).items() if k and c in "WUBRG"}
+    return len(makes) >= int(card.get("mana_value") or 0) and all(any("any color" in t or "{" + c + "}" in t for t in makes) for c in pips)
+
+
+def _one_land(ctx: Any) -> bool:
+    return sum(1 for p in ctx.view.me.battlefield if p.is_land) <= 1 and not any(h.is_land for h in ctx.view.hand)
+
+
+def _land_ahead(spec: Any, ctx: Any, player: Any, out: list) -> list:
+    """The land drop goes before a search of ours: a counter that asks for one mana can then be paid (tr-r18 ia-fresh-05 row 44: Demonic Tutor
+    from both lands with two more in hand, and RogSi's Daze). Only a land that makes mana at once; the one of most colours we lack."""
+    v = ctx.view
+    best = max((x for x in out if x.score >= 7.0), key=lambda x: x.score, default=None)
+    if best is None or player.goldfish or not v.my_turn or v.stack or not getattr(v, "is_main_phase", True):
+        return out
+    c = next((c for c in ctx.choices if choice_key(c) == best.action.get("choice")), None)
+    if c is None or c.get("action") != "cast" or E.role(ctx.catalogue.get(str(c["name"]))).kind not in ("tutor", "top", "bury", "transmute"):
+        return out
+    from . import handplan
+    plan = handplan.plan_for(ctx.catalogue, player.deck_cards, player.commander_names or [])
+    rules = lambda n: " ".join(map(str, (ctx.catalogue.get(n) or {}).get("rules") or []))        # noqa: E731
+    have = set().union(*(handplan._land_units(plan, p.name) for p in v.me.battlefield if p.is_land), set())
+    lands = [x for x in ctx.choices if x.get("action") in ("play", "land") and plan.is_land(str(x.get("name"))) and not _TAPPED.search(rules(str(x["name"])))
+             and "search your library" not in rules(str(x["name"])).lower()]
+    if not lands:
+        return out
+    x = max(lands, key=lambda x: (len(set(handplan._land_units(plan, str(x["name"]))) - {"C"} - have), len(handplan._land_units(plan, str(x["name"]))), str(x["name"])))
+    return [*out, spec.rec({"choice": choice_key(x)}, best.score + 1.0, f"{x['name']} before {c['name']}: a counter that asks for mana can be paid", csi_level=4)]
 
 
 def _better_top(ctx: Any, player: Any, at: E.Table, name: str, mine: float) -> tuple | None:
