@@ -1,0 +1,88 @@
+"""A new target for an opposing ability (Deflecting Swat, Redirect Lightning): an answer to the step of a line that is aimed at a permanent of
+its own, when another legal target leaves the line without that step.
+
+What the step brings is ``abilities.ability_worth``'s to say. Which targets there are is read from the ability's words, and what it would do
+to each from the same words: untap it, take it, or send it away and back.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ...generalist.core import Recommendation, choice_key
+from ..cardfacts import REDIRECTS
+from ..specialist import _name, _ours_item
+from . import clock, tonight
+from .lines import clean
+
+AIMED = re.compile(r"\b(another |other )?target (creature|permanent|artifact|enchantment|land)( you control| you don't control| an opponent controls)?")
+BLINK = re.compile(r"\bexile\b[^|]*\breturn (?:it|that card|them) to the battlefield")
+ENTERS = re.compile(r"\bwhen(?:ever)? \{?this\}?[^|,]* enters|\benters?\b[^|]* as a copy")
+AIM = "aim an answer"
+USELESS = 1.0                    # below it the new target leaves the line without its step
+
+
+def turns_abilities(name: str, catalogue: Any) -> bool:
+    text = " ".join(clean(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ())))
+    return name in REDIRECTS and "target spell or ability" in text
+
+
+class Redirecting:
+    def redirects_offered(self, ctx: Any) -> bool:
+        return any(c.get("action") == "cast" and turns_abilities(_name(c), ctx.catalogue) for c in ctx.choices)
+
+    def elsewhere(self, ctx: Any, it: dict[str, Any]) -> list[tuple[float, str, str]]:
+        """(what it brings its controller there, id, name) of every other target the ability could have, the most useless first. Empty for
+        one that is not aimed at a single permanent of its controller's."""
+        text = clean((str(it.get("ability_text") or ""),))[0]
+        m, aimed = AIMED.search(text), it.get("targets") or []
+        who = str(it.get("controller") or it.get("owner"))
+        owner = next((o for o in ctx.view.opponents if o.name == who), None)
+        if m is None or len(aimed) != 1 or owner is None or str(aimed[0].get("id")) not in {str(p.id) for p in owner.battlefield}:
+            return []
+        blink, steals = bool(BLINK.search(text)), "gain control of" in text
+        if not blink and "untap" not in text:
+            return []
+        source = str(it.get("source_card") or it.get("name"))
+        worth = self._values(ctx, clock.GONE)
+        haste = tonight._haste(clock.seat_of(owner, ctx.catalogue, self.commanders().get(owner.name, ())))
+        out = []
+        for o in ctx.view.opponents:
+            for p in o.battlefield:
+                own = o is owner
+                kinds = {t.lower() for t in (p.card or {}).get("types") or []} | {"permanent"} | ({"creature"} if p.is_creature else set())
+                if str(p.id) == str(aimed[0]["id"]) or m.group(2) not in kinds or m.group(1) and p.name == source \
+                        or m.group(3) and (m.group(3) == " you control") != own:
+                    continue
+                piece = clock._piece(p, set(), ctx.catalogue)
+                rules = " | ".join(clean(tuple(str(r) for r in p.rules or (p.card or {}).get("rules") or ())))
+                if blink:
+                    # a creature that comes back is untapped, but cannot be tapped this turn
+                    use = 1.0 if ENTERS.search(rules) or haste and piece.card.output else 0.0
+                elif piece.card.output or p.is_land:
+                    use = (1.0 if own or steals else 0.2) if p.tapped or steals else 0.0
+                else:
+                    use = 0.5 if steals and not own else 0.4 if p.tapped else 0.0
+                danger = worth.get(str(p.id), 0.0)
+                out.append((use, -danger if blink else danger, str(p.id), p.name))
+        return [(use, i, n) for use, _d, i, n in sorted(out)]
+
+    def turns_away(self, ctx: Any, it: dict[str, Any]) -> bool:
+        """Another target makes the ability useless to its controller, and it is the only one of its source: a target prompt does not say which
+        of two it means."""
+        source = str(it.get("source_card") or it.get("name"))
+        same = [o for o in ctx.view.stack or [] if o.get("ability_text") and not _ours_item(ctx, o) and str(o.get("source_card") or o.get("name")) == source]
+        there = self.elsewhere(ctx, it)
+        return len(same) == 1 and bool(there) and there[0][0] < USELESS
+
+    def new_target(self, ctx: Any, card: str, source: str) -> list[Recommendation]:
+        """The target our redirect gives the ability it took."""
+        it = next((it for it in reversed(ctx.view.stack or []) if it.get("ability_text") and not _ours_item(ctx, it)
+                   and source in (it.get("name"), it.get("source_card"))), None)
+        offered = {str(choice_key(c)): c for c in ctx.choices}
+        for use, i, name in self.elsewhere(ctx, it) if it is not None else []:
+            if i in offered and use < USELESS:
+                return [self.rec({"choice": choice_key(offered[i])}, 800.0, f"{card}: {source}'s ability goes to {name}, where it does least",
+                                 purpose=AIM, csi_level=2)]
+        return []

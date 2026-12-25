@@ -15,6 +15,7 @@
   protect.py   protecting our own win: the answer to what is aimed at it, a shield first or going now
   fetch.py     a search of ours that brings an answer instead of a piece
   departs.py   a lock that holds an opponent, and who is released when it or its player leaves
+  redirects.py a new target for an opposing ability that is a step of a line
   open_hand.py cards that everybody saw go to an opponent's hand
   overload.py  Cyclonic Rift for all of their nonland permanents instead of one
   rescue.py    every instant tutor, dig and draw on the turn an opponent wins, by the chance of an answer in time
@@ -52,6 +53,7 @@ from .moment import Moment
 from .ours import Ours
 from .overload import Overloading
 from .protect import Protection
+from .redirects import Redirecting
 from .reply import Replying
 from .rescue import Rescuing
 from .seen import Ledger, Shown, item_key
@@ -60,7 +62,7 @@ from .spare import Sparing
 PART = "interact"
 
 
-class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Moment, Departing, NoInteraction):
+class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Moment, Departing, Redirecting, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

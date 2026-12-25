@@ -16,6 +16,7 @@ from ..stackread import handled, names_target
 from . import clock
 from .aim import card_effect, effect_of, may_hit
 from .lines import clean
+from .redirects import turns_abilities
 from .seen import item_key
 from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
 
@@ -211,6 +212,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
             n = len(item.get("targets") or [])
             if role.get("body") or not n or n > 1 and "single target" in _text(cat, {"name": cn}):
                 continue                    # Spellskite's cast is a body; Misdirection needs a single target, Deflecting Swat takes any number
+            if item.get("ability_text") and not turns_abilities(cn, cat):
+                continue                    # Misdirection turns spells only
         else:
             continue
         ok, how = counter_castable(ctx, st, cn)
@@ -541,6 +544,8 @@ class Answers:
                     for c in ctx.choices if _name(c) == tname and str(choice_key(c)) not in mine][:1]
         if mem.get("redirect") and (mem.get("picked") or top.get("targets")) \
                 and not {str(choice_key(c)) for c in ctx.choices} & {str(h.id) for h in ctx.view.hand}:
+            if there := self.new_target(ctx, mem["card"], tname):
+                return there
             # the redirect's new target: never ours, never the old target (our spell), an opponent's object first
             ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
             old = {_plain(tg) for it in stack if str(it.get("name")) == tname for tg in it.get("targets") or []}

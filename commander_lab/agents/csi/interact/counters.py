@@ -22,6 +22,7 @@ from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, still_to_come, storm_share, tax_share
 from .graves import PRICE as GRAVE
 from .lines import read
+from .redirects import turns_abilities
 from .resolve import worth
 
 KEEP = "keep an answer"
@@ -72,7 +73,7 @@ class Countering:
         mine = {i for i, it in enumerate(stack) if _ours_item(ctx, it)}
         spells = [str(stack[i].get("name")) for i in mine if not stack[i].get("ability_text")]
         perms = {str(p.id): p for p in v.me.battlefield}
-        locked, out, abilities = clock._locked(v), [], self.stops_abilities(ctx)
+        locked, out, abilities = clock._locked(v), [], self.stops_abilities(ctx) or self.redirects_offered(ctx)
         for i, it in enumerate(stack):
             if i in mine or it.get("ability_text") and not abilities or handled(i, stack):
                 continue
@@ -140,9 +141,11 @@ class Countering:
                         return replace(case, why=f"it guards {spell.get('name')} from {whose} {it.get('name')}: {case.why}", frees=True)
         return None
 
-    @staticmethod
-    def _turns_on(ctx: Any, redirect: str, case: Case) -> bool:
-        """The redirect has another target for the answer it takes: the spell it guards, or the redirect itself."""
+    def _turns_on(self, ctx: Any, redirect: str, case: Case) -> bool:
+        """The redirect has another target for the answer it takes: the spell it guards, or the redirect itself. Or it takes an ability that
+        does nothing for its controller elsewhere (redirects.py)."""
+        if case.item.get("ability_text"):
+            return turns_abilities(redirect, ctx.catalogue) and self.turns_away(ctx, case.item)
         name = str(case.item.get("name"))
         return case.frees and any(can_counter(name, n, ctx.catalogue) for n in
                                   [redirect, *(str(it.get("name")) for it in ctx.view.stack or [] if not it.get("ability_text") and it is not case.item
@@ -200,11 +203,11 @@ class Countering:
         one, goes first (level 2 and above)."""
         if ctx.kind != "priority" or self.player.goldfish or not ctx.view.stack:
             return []
-        abilities = self.stops_abilities(ctx)
+        abilities, turns = self.stops_abilities(ctx), self.redirects_offered(ctx)
         offered = [c for c in ctx.choices if c.get("action") == "cast" and (stops_spells(_name(c)) or _name(c) in ABILITY_COUNTERS
                                                                                       or self.takes_from_graveyard(ctx, _name(c)))]
         copies = any(c.get("action") == "cast" and _name(c) in COPIES for c in ctx.choices)
-        if not offered and not copies or not any(not _ours_item(ctx, it) and (abilities or not it.get("ability_text")) for it in ctx.view.stack):
+        if not offered and not copies or not any(not _ours_item(ctx, it) and (abilities or turns or not it.get("ability_text")) for it in ctx.view.stack):
             return []
         out, best, cases = [], "", self.cases(ctx)
         if cases:
@@ -243,6 +246,8 @@ class Countering:
             ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, name)
             offered = [o for o in offered if o is not c]
             break
+        if not copies and not abilities and all(it.get("ability_text") or _ours_item(ctx, it) for it in ctx.view.stack):
+            return out                                      # only a redirect could answer here: what else it is cast for is for its own rules
         useless = {_name(c) for c in offered if cases and all(self.comes_back(ctx, _name(c), case) for case in cases)}
         return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: " + ("they cast it again from the graveyard" if _name(c) in useless else best
                                 or "nothing here needs an answer"), purpose=KEEP, csi_level=2 if _name(c) in useless else 6)

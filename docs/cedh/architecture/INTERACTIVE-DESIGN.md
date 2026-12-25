@@ -25,6 +25,7 @@ master controller that balances which aspect is in charge at any point.
 | `resolve.py` | what a spell on the stack brings its caster when it resolves, in the clock's pressure |
 | `counters.py` | which of those spells is worth an answer, and which answer |
 | `abilities.py` | the same for an ability on the stack, and which one our answer is aimed at |
+| `redirects.py` | a new target for an opposing ability that is a step of a line |
 | `graves.py` | a card exiled from a graveyard in answer to the spell that wins with it; a graveyard put back against a win with an empty library |
 | `tonight.py` | the clock for the turn under way: what its player still wins with, from the mana that is left |
 | `moment.py` | removal on the turn an opponent wins, once every piece of its line is there; Silence while a spell is still to come; no attack when it would kill us |
@@ -136,6 +137,10 @@ cast that piece again, or have another way, it waits.
 own words (`abilities.py`): does its win condition hold now (Thassa's Oracle), what does its search find, which creature does it bring
 (Hashaton's trigger, and only if the mana it asks for is there), is it a step of a line in play. Trickbind also shuts the permanent's
 abilities for the turn. An instant that exiles a card from a graveyard waits for the spell that wins with that card (`graves.py`).
+A redirect that says "spell or ability" (Deflecting Swat, Redirect Lightning) is such an answer too (`redirects.py`), when the ability is
+aimed at one permanent of its controller's and another legal target leaves the line without the step: an untap goes to what is untapped or
+makes no mana, a blink to a creature without an ability as it enters, which cannot tap this turn. Two abilities of the same source on the
+stack are left alone, as the prompt does not tell them apart.
 A tax with storm (Flusterstorm) counts the spells of the turn that this seat saw, not only those still on the stack. Deflecting Swat also takes a spell with several targets: only ours are changed, to the opposing permanent the clock values most. A piece of our own line is exiled for Force of Will only when the spell wins now and nothing else answers it (`answers._pitches_a_piece`).
 Endurance answers Thassa's Oracle's trigger once the library is gone, when the graveyard it puts back is larger than the devotion; while
 the spell that exiles the library is still on the stack it waits, as those cards would go too (`graves.emptied`).

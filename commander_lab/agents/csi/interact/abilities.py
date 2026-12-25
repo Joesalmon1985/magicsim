@@ -16,6 +16,7 @@ from ..cardfacts import ABILITY_COUNTERS
 from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .lines import clean, mana_cost
+from .redirects import turns_abilities
 from .resolve import FINISH, SET_BACK, arrive, read_spell
 
 AIM = "aim an answer"
@@ -107,12 +108,16 @@ class Abilities:
             return []
         stack = list(ctx.view.stack or [])
         top = next((it for it in reversed(stack) if _ours_item(ctx, it)), None)
-        if top is None or top.get("ability_text") or str(top.get("name")) not in ABILITY_COUNTERS or top.get("targets"):
+        name = str((top or {}).get("name"))
+        meant = (ctx.memory.__dict__.get("csi_answer_intent") or {}).get("target")
+        turn = turns_abilities(name, ctx.catalogue)
+        if turn and (any(str(it.get("name")) == meant and not it.get("ability_text") for it in stack) or top.get("targets")):
+            return []
+        if top is None or top.get("ability_text") or not turn and name not in ABILITY_COUNTERS or top.get("targets"):
             return []
         locked = clock._locked(ctx.view)
         theirs = [(w[0] if (w := self.ability_worth(ctx, it, locked)) is not None else 0.0, i, it) for i, it in enumerate(stack)
-                  if it.get("ability_text") and not _ours_item(ctx, it)]
-        meant = (ctx.memory.__dict__.get("csi_answer_intent") or {}).get("target")
+                  if it.get("ability_text") and not _ours_item(ctx, it) and (not turn or self.turns_away(ctx, it))]
         for gain, _i, it in sorted(theirs, key=lambda x: (-x[0], x[2].get("name") != meant, -x[1])):
             source, text = str(it.get("source_card") or it.get("name")), clean((str(it.get("ability_text")),))[0]
             named = [c for c in ctx.choices if (c.get("source_card") == source or _name(c) == source) and c.get("target_type") != "permanent"
