@@ -262,6 +262,16 @@ def own_haste(view: Any) -> None:
                 p.keywords = set(p.keywords) - {"haste"}
 
 
+def token_cards(view: Any) -> None:
+    """A Treasure or a Food of ours is an artifact, for whose name the catalogue has no card (tr-r21 ia-seen-09 s2 row 139: Mox Opal, The
+    Underworld Cookbook and a Treasure read as two artifacts; the Opal's mana was not counted and Praetor's Grasp was undone)."""
+    from .state import ARTIFACT_TOKENS
+    for p in view.me.battlefield:
+        if p.card is None and p.name in ARTIFACT_TOKENS:
+            p.card = {"name": p.name, "mana_cost": "", "mana_value": 0, "types": ["Artifact"], "subtypes": [p.name.split()[0]], "supertypes": [],
+                      "rules": list(p.rules or []), "pips": {}, "color_identity": [], "classes": [], "keywords": [], "abilities": []}
+
+
 def can_tap_now(view: Any, p: Any) -> bool:
     """Not summoning sick, or hasted, or under Samut / Shang-Chi / Tyvar (their abilities as though they had haste)."""
     return not (p.is_creature and p.summoning_sick and not (p.has("haste") or haste_for_abilities(view)))

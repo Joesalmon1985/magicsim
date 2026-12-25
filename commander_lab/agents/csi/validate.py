@@ -254,12 +254,15 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
     _note_failure(ctx)
     refused: list[dict[str, str]] = []
     seen: set[str] = set()
+    held = ""
     for _ in range(TRIES):
         v = arbitrate_levels(recs, weights, legal)
         c = _choice(ctx, v.action)
         if c is None or str(choice_key(c)) in seen:
             break
-        waits, first, why = turn_order.better(player, ctx, c, decided_level(v), recs)
+        waits, first, why = turn_order.better(player, ctx, c, decided_level(v), recs, held)
+        if waits and not held and c.get("action") == "cast":
+            held = str(c.get("name"))
         if waits or first:                          # right, but not now (turn_order.py)
             seen |= {str(choice_key(x)) for x in waits or [c]}
             refused.append({"action": str(choice_key(c)), "card": str(c.get("name")), "why": why[:160], "was": str(v.reason)[:120]})

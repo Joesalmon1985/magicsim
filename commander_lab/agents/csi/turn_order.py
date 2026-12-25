@@ -226,8 +226,22 @@ def _rock_first(ctx: Any, c: dict, liked: set[str]) -> dict | None:
     return None
 
 
-def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list[dict], list[dict], str]:
-    """(what waits, what goes first, why): nothing where the action chosen comes at its time."""
+def _price(ctx: Any, name: str) -> str:
+    from .specialist import _commander_cost
+    return _commander_cost(ctx, name) if name in (ctx.view.me.commanders or []) else str(_card(ctx, name).get("mana_cost") or "")
+
+
+def takes_held(ctx: Any, name: str, held: str) -> bool:
+    """Our mana does not pay for ``name`` and for the better play that waits until after combat."""
+    from . import resources
+    if not held or held == name:
+        return False
+    return resources.pay(_price(ctx, held) + _price(ctx, name), resources.read(ctx, hand=True, relic=True), resources.floating(ctx)) is None
+
+
+def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "") -> tuple[list[dict], list[dict], str]:
+    """(what waits, what goes first, why): nothing where the action chosen comes at its time. ``held``: the best play of this moment that
+    waits until after combat already."""
     v = ctx.view
     if level < PROGRESS or not v.my_turn or not v.is_main_phase or v.stack:
         return [], [], ""
@@ -256,7 +270,10 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list
     # with the cards of the attack in hand, and its mana answers in combat (tr-r20 ia-fresh-06 s3 row 144: Demonic Tutor)
     seeks = player.goldfish and level <= PROGRESS and bool({"Instant", "Sorcery"} & _types(ctx, name)) and re.search(r"search your library", text, re.I) is not None
     from . import resources
-    if who and not quiet and not seeks and not resources.floating(ctx) and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
+    if who and not seeks and not resources.floating(ctx) and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and \
+            (takes_held(ctx, name, held) or not quiet and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I))):
+        # (a creature with haste, or one that draws from their spells, is for this combat, but not with the mana a better play waits with: tr-r21 ia-seen-01 s2 row 122, Dark Ritual
+        # and Ad Nauseam held for Tymna's cards, and Kraum took every source)
         return [c], [], f"the mana waits for what {who} draws after combat"         # (mana that floats already would be gone by then)
     rock = _rock_first(ctx, c, liked)
     if rock is not None:

@@ -40,7 +40,7 @@ from .context import StrategicContext, build_context
 from .controller import Controller, add_record
 from .knowledge import knowledge
 from .planner import Params, Valuer
-from .resources import own_haste
+from .resources import own_haste, token_cards
 from .payment import same_payment
 from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
 from .handcost import ours_only
@@ -369,6 +369,7 @@ class CsiPlayer(CompetitivePlayer):
                                 rationale=f"mulligan trial: answer '{forced}' set by {FORCED_HANDS}")
         copies.put_right(view, req, self.catalogue)
         own_haste(view)
+        token_cards(view)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
                       config=self.config, memory=self.memory, seat_name=req.player_name)
         ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
@@ -730,6 +731,7 @@ class CsiPlayer(CompetitivePlayer):
         from . import resources
         copies.put_right(view, req, self.catalogue)
         own_haste(view)
+        token_cards(view)
         ctx = SimpleNamespace(view=view, catalogue=self.catalogue, req=req, cedh=None)
         full = [s for s in resources.read(ctx) if s.units]
         thrice = any(TRIPLES.search(r) for r in text)

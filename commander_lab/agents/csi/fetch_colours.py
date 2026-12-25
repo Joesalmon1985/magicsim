@@ -65,6 +65,22 @@ def goal(ctx: Any) -> set:
     return set().union(*(asked(ctx, c) for c in ctx.csi_deck[1]))
 
 
+def _matched(cost: list, have: list) -> int:
+    """How many of the symbols can be paid at once, one source for each."""
+    taken: dict = {}
+
+    def seat(i: int, seen: set) -> bool:
+        for j, c in enumerate(have):
+            if j not in seen and cost[i] & c:
+                seen.add(j)
+                if j not in taken or seat(taken[j], seen):
+                    taken[j] = i
+                    return True
+        return False
+
+    return sum(seat(i, set()) for i in range(len(cost)))
+
+
 class Need:
     """What our hand and the commanders still to be cast ask for, and what makes it without the land searched for."""
 
@@ -94,6 +110,17 @@ class Need:
             for n in more:
                 have |= left.pop(n)[1]
         return {p for p in (self.wanted if of is None else of) if p & have}
+
+    def short(self, land: str) -> int:
+        """The coloured symbols of our hand and the commanders still to be cast that our lands and rocks with ``land`` leave unpaid when
+        each gives one of its colours: Necropotence's {B}{B}{B} waits for the second black source as well as the first."""
+        ctx, view = self.ctx, self.ctx.view
+        have = [c for p in view.me.battlefield if (c := _colours(ctx, p))] + [c for h in view.hand if h.is_land and (c := makes(ctx, h.name))]
+        have.append(makes(ctx, land))
+        here = {p.name for p in view.me.battlefield}
+        costs = [[set(s.split("/")) for s in PIP.findall(str(_card(ctx, n).get("mana_cost") or "")) if not set(s.split("/")) & {"P", "2", "C"}]
+                 for n in [h.name for h in view.hand if not h.is_land] + [c for c in view.me.commanders or [] if c not in here]]
+        return sum(len(c) - _matched(c, have) for c in costs)
 
     def plays(self, land: str) -> int:
         """The mana sources of our hand that ``land`` lets us cast this turn, a spell that makes a Treasure among them."""
@@ -133,7 +160,12 @@ def among(ctx: Any, best: str, near: list[str], close: list[str] = ()) -> str:
         return max(more, key=lambda x: (need.plays(x), len(need.paid(x)), -close.index(x)))
     n, plays = len(need.paid(best)), need.plays(best)
     if n == len(need.wanted):
-        return best
+        # every colour comes either way: the land with which more of the symbols are paid at once, if it costs no play of this turn. tr-r21
+        # ia-seen-01 row 64: Volcanic Island at 4.5 before Badlands at 4.4 with Necropotence in hand and one black source in play
+        short, stays, rank = need.short(best), need.stays(best), land_cost_rank(best, ctx.catalogue)
+        more = [x for x in close if need.short(x) < short and need.plays(x) >= plays and need.stays(x) >= stays and
+                len(need.paid(x)) == n and land_cost_rank(x, ctx.catalogue) <= rank]
+        return min(more, key=lambda x: (need.short(x), close.index(x))) if more else best
     better = [x for x in near if need.plays(x) >= plays and len(need.paid(x)) > n]
     return max(better, key=lambda x: (len(need.paid(x)), -land_cost_rank(x, ctx.catalogue), -near.index(x))) if better else best
 
