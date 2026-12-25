@@ -89,6 +89,7 @@ CRADLE, BLOOM, CAULDRON = "Gaea's Cradle", "Bloom Tender", "Agatha's Soul Cauldr
 SELVALA = "Selvala, Heart of the Wilds"
 OUPHE, AGENT = "Collector Ouphe", "Opposition Agent"
 LOOP = (DEREVI, EMIEL)
+RELIC = "Relic of Legends"
 WUBRG = "WUBRG"
 ANY = frozenset(WUBRG)
 COLOURLESS = frozenset("C")
@@ -127,6 +128,9 @@ class Card:
     @property
     def permanent(self) -> bool:
         return any(t in self.types for t in ("Creature", "Artifact", "Enchantment", "Land", "Planeswalker", "Battle"))
+
+
+_NONE = Card("", "", 0, frozenset(), (), False)
 
 
 def card(ctx: Context, name: str) -> Card | None:
@@ -927,6 +931,87 @@ def mana_sources_in_hand(ctx: Context) -> list[tuple[Any, Card, list[Unit], bool
     return out
 
 
+ROCK_TURNS = 4                      # how far ahead a fetched mana source's place is looked for
+
+
+def rock_with_a_place(ctx: Context, names: list[str], top: bool) -> tuple[str, str] | None:
+    """(mana source, why) among what a tutor offers: the one with which Sisay's five-colour search is payable soonest, with the lands
+    and permanents we hold now and no draw counted; None when none makes it sooner than without (F-121: tr-r17 ia-seen-05 row 22, Mana
+    Vault was found on turn 1 and never cast, all its mana colourless; Relic of Legends pays the search two turns later). ``top``: it
+    is our next draw, else it comes to hand now. A tutor that can find a loop piece is left to the win's own order."""
+    b = read_board(ctx)
+    if b.agent or CRADLE in b.hand or set(LOOP) & set(names):
+        return None
+    hand = [h.name for h in ctx.view.hand]
+    out_now = {p.name for p in ctx.view.me.battlefield}
+    ready = sum(1 for p in ctx.view.me.battlefield if p.is_creature and p.name != SISAY)
+    legends = 0 if RELIC in out_now else sum(1 for p in ctx.view.me.battlefield if p.is_creature and (card(ctx, p.name) or _NONE).legendary and p.name != SISAY)
+    ours = ctx.view.my_turn and ctx.view.is_main_phase
+    sisay_pay, search_pay, ouphe = parse_cost(b.sisay_cost), [Unit(c) for c in WUBRG], ouphe_out(ctx)
+
+    def lands(t: int) -> list:
+        k = min(len(b.lands), t + (1 if ours and b.land_drop else 0))
+        return [u for land in b.lands[:k] for u in land]
+
+    def first(cd: Card | None, own: list, granted: bool, tapped: bool) -> int:
+        """The first turn the search is payable, over the turns Sisay and ``cd`` can be cast on."""
+        best = ROCK_TURNS + 1
+        start = 0 if ours else 1
+        for s in [-1] if b.sisay_out else range(start, ROCK_TURNS + 1):
+            for r in [ROCK_TURNS + 9] if cd is None else range(1 if top or not ours else 0, ROCK_TURNS + 1):
+                for t in range(start, best):
+                    left = tuple(_sorted_units((b.now if t == 0 else b.nxt) + tuple(lands(t))))
+                    sisay_in = 1 if b.sisay_out or s <= t else 0
+
+                    def made(at: int) -> list:
+                        if at < r or cd is None:
+                            return []
+                        if granted:
+                            return [ANY] * (ready + (1 if b.sisay_out or s < at else 0))
+                        return list(own) + ([ANY] * (legends + sisay_in) if tapped else [])
+                    for due, cost, here in sorted(((s, sisay_pay, 0), (r, parse_cost(cd.cost) if cd else ([], 0), 1)), key=lambda x: -x[2]):
+                        if due == t:
+                            got = pay(left, *cost)
+                            if got is None:
+                                break
+                            left = got
+                            if here:
+                                left = tuple(_sorted_units(left + tuple(made(t))))
+                    else:
+                        if t > r:
+                            left = tuple(_sorted_units(left + tuple(made(t))))
+                        if (b.sisay_out or s <= t) and pay(left, search_pay, 0, any_colour=b.cauldron) is not None:
+                            best = t
+                            break
+                        continue
+                    break                                               # this turn's cast cannot be paid
+        return best
+
+    base = first(None, [], False, False)
+    found = None
+    for n in sorted(names):
+        cd = card(ctx, n)
+        if cd is None or "Land" in cd.types or n in hand or n in out_now and cd.legendary:
+            continue
+        rules = [str(r) for r in (ctx.catalogue.get(n) or {}).get("rules") or []]
+        text = " ".join(rules).lower()
+        granted = re.search(r"creatures you control have [\"']\{t\}: add one mana of any color", text) is not None
+        if "Artifact" in cd.types and ouphe or not granted and ("you may discard" in text or "you may exile a" in text or cd.creature):
+            continue
+
+        class _P:
+            id, name, counters, tapped = "h", n, {}, False
+            card = {"types": list(cd.types)}
+        _P.rules = rules
+        own, sac = ([], False) if granted else perm_units(ctx, _P, ouphe=ouphe)
+        if not own and not granted or sac or "doesn't untap during your untap step" in text:
+            continue                                            # once is not a search a turn
+        t = first(cd, own, granted, "tap an untapped legendary creature you control: add" in text)
+        if t < base and (found is None or (t, cd.mv, n) < found[:3]):
+            found = (t, cd.mv, n)
+    return None if found is None else (found[2], f"it pays Sisay's search {found[0]} turn(s) from now")
+
+
 # ---- the executor ---------------------------------------------------------------------------------------------------
 
 def _choice(ctx: Context, name: str, cast: bool) -> dict[str, Any] | None:
@@ -1445,10 +1530,36 @@ def _discard_guard(spec: Any, ctx: Context) -> list[Recommendation]:
         return during
     keep = _plan_pieces(ctx)
     pieces = [c for c in ctx.choices if str(c.get("name") or "") in keep]
-    if not pieces or len(pieces) == len(ctx.choices):
+    if len(pieces) == len(ctx.choices):
         return []
     return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: keep {c.get('name')} (a plan piece)",
-                     csi_level=4) for c in pieces]
+                     csi_level=4) for c in pieces] + _land_to_spare(spec, ctx, keep)
+
+
+def _land_to_spare(spec: Any, ctx: Context, keep: set[str]) -> list[Recommendation]:
+    """One land is played a turn: a land no turn has room for before the one after next goes before a spell that next turn's mana
+    casts (F-105: tr-r17 gf-seen-01 rows 36 and 57, Rhystic Study and Spider-Woman went with two lands in hand)."""
+    from .goldfish import interaction_cards
+    v = ctx.view
+    open_drop = v.my_turn and v.is_main_phase and not int(getattr(v, "land_drops_used", 0) or 0)
+    offered = {str(c.get("name") or "") for c in ctx.choices}
+    lands = [h for h in v.hand if h.is_land]
+    if len(lands) < 2 + open_drop or not any(h.name in offered - keep for h in lands):
+        return []
+    here = {p.name for p in v.me.battlefield}
+    units, drops = units_next(ctx), hand_land_units(ctx) or [[]]
+    if len(units) + 1 < 4:
+        return []                           # short of lands: every one is still needed
+    out = []
+    for c in ctx.choices:
+        cd = card(ctx, str(c.get("name") or ""))
+        if cd is None or cd.name in keep or "Land" in cd.types or not cd.cost or cd.legendary and cd.name in here or \
+                ctx.p("csi_goldfish", 0) and cd.name in interaction_cards():
+            continue
+        if any(pay(tuple(units + u), *parse_cost(cd.cost)) is not None for u in drops):
+            out.append(spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: keep {cd.name}: next turn's mana casts it, and a land in hand "
+                                "has no turn to be played before the one after", csi_level=4))
+    return out
 
 
 def _sisay_rule(ctx: Context, b: Board, plan: Plan) -> tuple[Any, Card, str] | None:

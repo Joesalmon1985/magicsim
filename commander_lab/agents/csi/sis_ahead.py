@@ -648,8 +648,13 @@ def tutor_pick(spec: Any, ctx: Context) -> list:
         reach = {n: _reach(pos, n) for n in mana}
         best = max(mana, key=lambda n: (reach[n] > base, -ch.price_of(n), reach[n], n), default=None)
         if best is None or onto or reach[best] <= base:
-            return []
-        why = "the colour our hand waits for"
+            from .sisay_dev import rock_with_a_place
+            place = None if onto else rock_with_a_place(ctx, sorted(offered), top is not None)
+            if place is None:
+                return []
+            best, why = place
+        else:
+            why = "the colour our hand waits for"
     return [spec.rec({"choice": choice_key(offered[best])}, 455.0, f"sisay dev: {name} finds {best}: {why}", csi_level=3)]
 
 
