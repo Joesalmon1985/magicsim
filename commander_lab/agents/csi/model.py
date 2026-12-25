@@ -1566,6 +1566,9 @@ def mills_them_out(theirs: tuple[int, ...], mine: int, fuel: int, storm: int, st
     return False
 
 
+MILLS = 30                       # cards of our own library that feed the loop while it empties the opponents' three
+
+
 def _breach_loop(s: AState) -> AState:
     """Underworld Breach + Lion's Eye Diamond + Brain Freeze: escape LED, crack it for blue, escape Brain Freeze,
     repeat; the copies mill our library to 0, then Thassa's Oracle (cast or escaped) wins. Needs the three pieces
@@ -1592,7 +1595,7 @@ def _breach_loop(s: AState) -> AState:
         # two cycles). Each cycle nets {U} and two storm, so the mills grow 9, 15, 21, ...; about nine cycles
         # empty three libraries, and our own library pays the fuel
         need = 3 if LED in kept or LED in s.battlefield else 6
-        if fuel >= need and s.library_size >= 30:
+        if fuel >= need and s.library_size >= MILLS:
             # a long loop through three libraries, its targets chosen copy by copy: an Oracle finish is preferred
             return replace(s, won="breach_mill_opponents", risk=1 - (1 - s.risk) * 0.95)
         return s

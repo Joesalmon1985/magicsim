@@ -783,13 +783,17 @@ def pact_near(s: Any, cat: Any) -> bool:
 def dug_for(s: Any, nxt: Any, card: str) -> Any:
     """`nxt`, our Pact resolved with `card` found: what lay above it is exiled. Of two cards sought the first one comes after a third of the
     library, the other still below; Thassa's Oracle is the third card of the draw, and without her the line is counted as lost."""
-    from .model import FREEZE, LED, ORACLE, replace
+    from .model import FREEZE, LED, MILLS, ORACLE, replace
     other = ({LED, FREEZE} - {card}) & s.library if card in (LED, FREEZE) else set()
     rest = max(1, s.library_size - 1)
     left = max(1, rest * 2 // 3 if other else rest // 2)
     held = ORACLE in s.library and not s.closing
+    # without her the loop mills the opponents, and our own library feeds it: the piece lies deep enough to leave too little of it in so many
+    # games (branch-v12-endstep3 seat 1 row 232: Lion's Eye Diamond was card 63 of 69, and four cards were left)
+    short = min(1.0, MILLS / rest)
+    fed = 1 - short * short if other else 1 - short
     return replace(nxt, hand=nxt.hand + (card,), library_gone=False, library=frozenset(other | ({ORACLE} if held else set())), library_size=left,
-                   maybe=s.library - {card}, gone=rest - left, top=(), risk=1 - (1 - nxt.risk) * ((2 / 3 if other else 1 / 2) if held else 1))
+                   maybe=s.library - {card}, gone=rest - left, top=(), risk=1 - (1 - nxt.risk) * ((2 / 3 if other else 1 / 2) if held else fed))
 
 
 PACT_FOR = "csi_pact_for"                # (turn, the cards our Pact stops at)
