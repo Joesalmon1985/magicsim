@@ -148,6 +148,8 @@ class FrozenPlayer(Player):
         return d
 
     # -- the player interface (seat.py) --------------------------------------------------------------------------------
+    wants_shown_hands = True                           # a build older than that does not read it
+
     def describe(self) -> dict[str, Any]:
         return {**self._ask("describe"), "build": self.build["name"], "commit": self.build["commit"]}
 

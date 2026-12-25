@@ -96,3 +96,13 @@ def test_a_search_whose_card_the_table_saw_is_not_counted_a_second_time():
     assert led.shown(5, CAT)["A"].held
     led.open.tell({"A": ["Birds of Paradise"]}, [row(3)], [])
     assert not led.shown(5, CAT)["A"].held and led.shown(5, CAT)["A"].known == {"Birds of Paradise"}
+
+
+def test_a_pilot_behind_a_replay_or_in_its_own_process_gets_them_too():
+    """A replay from round 20 ran twice without them: the wrapper did not say that its pilot asks."""
+    from commander_lab.agents.frozen import FrozenPlayer
+    from commander_lab.agents.scripted import ScriptedPlayer
+    assert FrozenPlayer.wants_shown_hands
+    for wants in (True, False):
+        p = ScriptedPlayer(0, None, NS(seat=None, warm={}), NS(kind="csi", wants_shown_hands=wants))
+        assert p.wants_shown_hands is wants

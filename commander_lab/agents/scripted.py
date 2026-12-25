@@ -322,6 +322,10 @@ class ScriptedPlayer(Player):
     def on_engine(self, **kw: Any) -> None:
         self._call("on_engine", **kw)
 
+    @property
+    def wants_shown_hands(self) -> bool:
+        return bool(getattr(self.pilot, "wants_shown_hands", False))
+
     def on_game_end(self, result: dict[str, Any]) -> None:
         self._call("on_game_end", result)
 
