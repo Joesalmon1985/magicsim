@@ -35,7 +35,7 @@ from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_mana, bf_model, bf_station, life, nauseam, work
+from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, life, nauseam, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -3695,6 +3695,8 @@ class CsiSpecialist(Specialist):
             held = (key, keep(ctx.csi_valuer, s, s.hand, 7, idle) if s.table is None else turbo.cleanup(ctx.csi_valuer, s, idle))  # type: ignore[attr-defined]
             if not race and winning(ctx.csi_valuer, s, held[1]) < DUG_ENOUGH:      # type: ignore[attr-defined]
                 held = (key, ())                         # no win next turn to keep together: against opponents the general rule chooses
+            elif not race:
+                held = (key, bf_shields.beside(ctx, ctx.csi_valuer, s, held[1]))      # type: ignore[attr-defined]
             ctx.memory.__dict__["csi_keep_seven"] = held
         if not held[1]:
             return []
