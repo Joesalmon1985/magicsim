@@ -233,9 +233,12 @@ class Moment:
     def not_yet(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """On our own turn nobody else can win: an instant that returns an opponent's permanent to a hand does more on its owner's turn, against the
         win or before it is cast again (F-142, F-156: Into the Flood Maw at a tapped Sisay, Chain of Vapor at Kinnan). What stops our own
-        plays goes now."""
+        plays goes now, and so does an overload that is worth it: the mana for one alone does not send the card at one permanent (tr-r21 ia-fresh-07
+        Sisay row 163: Cyclonic Rift at Rhystic Study)."""
         v = ctx.view
-        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack:
+        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn \
+                or v.stack and all(_ours_item(ctx, it) for it in v.stack) \
+                or any(not _ours_item(ctx, it) and not it.get("ability_text") for it in v.stack or []):       # a trigger of theirs is no reason
             return []
         out, now = [], {str(r.action.get("choice")) for r in self.engine_out(ctx)}
         for c in ctx.choices:
@@ -244,7 +247,7 @@ class Moment:
                 continue
             e = card_effect(name, ctx.catalogue, hand=True) if c.get("action") == "cast" or any("hannel" in str(a) for a in c.get("playable_abilities") or []) else None
             asks = [r for r in recs if str(r.action.get("choice")) == str(choice_key(c)) and r.score > 0]
-            if e is None or e.to != clock.HAND or not asks or any(level_of(r) <= 5 for r in asks) or "overload" in self._rules(ctx, name) and v.available_mana() >= 7 \
+            if e is None or e.to != clock.HAND or not asks or any(level_of(r) <= 5 for r in asks) or "overload" in self._rules(ctx, name) and self.overload(ctx, recs, []) \
                     or any(may_hit(e, p) and STOPS.search(" | ".join(clean(tuple(p.rules or ())))) for o in v.opponents for p in o.battlefield):
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} waits for the turn of whose permanent it returns", purpose="keep an answer", csi_level=4))
@@ -271,6 +274,12 @@ class Moment:
             _w, _n, p, o = max(spots, key=lambda x: x[:2])                 # where ``aim`` sends it
             killing = killers(ctx) if killing is None else killing
             if str(p.id) in killing or STOPS.search(" | ".join(clean(tuple(p.rules or ())))):
+                continue
+            theirs = any((it.get("controller") or it.get("owner")) == v.active_player and not it.get("ability_text") for it in stack)
+            # in reply to a spell of the player whose turn it is, at a permanent of another one: it answers nothing now
+            if e.to == clock.HAND and o.name != v.active_player and theirs and not any(str(r.action.get("choice")) == str(choice_key(c)) for r in self.last_call(ctx)):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits for the turn of {o.name}, whose {p.name} it returns", purpose="keep an answer",
+                                    csi_level=4))
                 continue
             seat = clock.seat_of(o, cat, self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o))
             for i, it in enumerate(stack):
