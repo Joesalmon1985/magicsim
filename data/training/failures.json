@@ -388,23 +388,26 @@
     "tr-r21 ia-fresh-04 s2 r149-158",
     "tr-r21 ia-fresh-04 s1 r61-138"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "2c23372",
-    "635ea5a",
+    "054b5d5",
+    "19100f7",
     "1ba7486",
-    "c69fb45",
-    "19100f7"
+    "2c23372",
+    "43082d2",
+    "635ea5a",
+    "c69fb45"
    ],
    "tests": [
-    "tests/test_unpayable.py",
     "tests/test_payment_r15.py",
-    "tests/test_r21_planning.py"
+    "tests/test_r21_develop.py",
+    "tests/test_r21_planning.py",
+    "tests/test_unpayable.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-04 s1 certain, ia-fresh-04 s2 certain)",
+   "played": "repaired again after round 21",
    "cost": "small",
-   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet.",
+   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet. Confirmed in the engine after round 21.",
    "signatures": [
     "failed_payment | * | *"
    ]
@@ -935,7 +938,7 @@
     "tr-r17 ia-seen-01 s2 r121-122",
     "tr-r21 ia-seen-02 s3 r146-151"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "b1a43f3"
    ],
@@ -943,9 +946,9 @@
     "tests/test_rog_round17.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-02 s3 on odds)",
+   "played": "",
    "cost": "tempo",
-   "note": "'The last finisher is kept at every priority prompt'; not replayed at row 121 by the ledger's author.",
+   "note": "'The last finisher is kept at every priority prompt'; not replayed at row 121 by the ledger's author. tr-r21 ia-seen-02: no mistake, Nature's Rhythm added mana and could be cast again by harmonize.",
    "signatures": [
     "wasted_action | cast for X = 0 | Finale of Devastation",
     "wasted_action | wasted_action: X = 0 | Finale of Devastation"
@@ -1082,21 +1085,23 @@
     "tr-r20 ia-fresh-09 s3 r67",
     "tr-r21 ia-fresh-16 s1 r32"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "1ed26f1",
     "6524a9e",
-    "fde058a",
-    "1ed26f1"
+    "8089f71",
+    "fde058a"
    ],
    "tests": [
+    "tests/test_r21_develop.py",
     "tests/test_r21_planning.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-ritual-for-necropotence.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-16 s1 on odds)",
+   "played": "repaired again after round 21",
    "cost": "decided",
-   "note": "Work in csi/turbo_far.py, not committed when this was written."
+   "note": "Work in csi/turbo_far.py, not committed when this was written. Confirmed in the engine after round 21."
   },
   {
    "id": "F-036",
@@ -1391,15 +1396,17 @@
     "tr-r21 ia-seen-01 s1 r109",
     "tr-r21 ia-fresh-18 s0 r216"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "965bcc7"
+    "965bcc7",
+    "a06dcd5"
    ],
    "tests": [
+    "tests/test_r21_develop.py",
     "tests/test_shared_prompts.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-18 s0 certain, ia-seen-01 s1 on odds)",
+   "played": "repaired again after round 21",
    "cost": "decided",
    "note": "",
    "signatures": [
@@ -2421,20 +2428,22 @@
     "tr-r21 ia-fresh-07 s3 r124",
     "tr-r21 ia-fresh-10 s1 r67"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "b53d497",
-    "eac4781",
-    "205c49d",
     "1b2b825",
-    "1fb5328"
+    "1fb5328",
+    "205c49d",
+    "b53d497",
+    "df811ae",
+    "eac4781"
    ],
    "tests": [
     "tests/test_r21_answers.py",
-    "tests/test_r21_bluefarm_answers.py"
+    "tests/test_r21_bluefarm_answers.py",
+    "tests/test_r21_develop.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-05 s3 certain, ia-fresh-07 s3 certain, ia-fresh-10 s1 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74. tr-r16 ia-fresh-03 r74: Rite is cast and Boseiju kept with its channel payable.",
    "signatures": [
@@ -2733,20 +2742,22 @@
     "tr-r21 ia-fresh-11 s2 r190-191",
     "tr-r21 ia-seen-12 s1 r99"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "ca36705",
-    "6524a9e"
+    "6524a9e",
+    "a06dcd5",
+    "ca36705"
    ],
    "tests": [
     "tests/test_bf_r16.py",
+    "tests/test_r21_develop.py",
     "tests/test_r21_planning.py"
    ],
    "scenarios": [
     "scenarios/regression/hash-ritual-wrong-colour.toml",
     "scenarios/regression/hash-ritual-takes-its-own-source.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (gf-fresh-05 s1 certain, ia-fresh-11 s2 on odds, ia-seen-12 s1 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open.",
    "signatures": [
@@ -3906,19 +3917,22 @@
     "tr-r21 ia-fresh-02 s3 r289-290",
     "tr-r21 ia-fresh-08 s0 r140-141"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "205c49d",
+    "59eb11f",
     "926764b",
-    "b53d497",
     "ac1afa9",
-    "205c49d"
+    "b53d497",
+    "f818613"
    ],
    "tests": [
     "tests/test_r21_answers.py",
+    "tests/test_r21_develop.py",
     "tests/test_r21_older_planning.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-02 s1 on odds, ia-fresh-02 s3 on odds, ia-fresh-08 s0 on odds)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay."
   },
@@ -4580,15 +4594,17 @@
     "tr-r20 ia-fresh-06 s2 r115-119",
     "tr-r21 ia-seen-06 s2 r103"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "672ee4e",
     "e1d0ded"
    ],
    "tests": [
+    "tests/test_r21_develop.py",
     "tests/test_r21_planning.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-06 s2 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -5078,7 +5094,7 @@
     "tr-r20 ia-fresh-04 s3 r212-214",
     "tr-r21 ia-fresh-10 s2 r266"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "13dc8aa"
    ],
@@ -5086,9 +5102,9 @@
     "tests/test_r20_turns.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-10 s2 certain)",
+   "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "tr-r21 ia-fresh-10 r266: no mistake, the damage came from fliers."
   },
   {
    "id": "F-176",
@@ -5127,18 +5143,21 @@
     "tr-r20 ia-fresh-04 s3 r111",
     "tr-r21 ia-seen-01 s0 r124"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "054b5d5",
     "19100f7",
+    "43082d2",
     "abc100f"
    ],
    "tests": [
+    "tests/test_r21_develop.py",
     "tests/test_r21_planning.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-01 s0 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": ""
+   "note": "Confirmed in the engine after round 21."
   },
   {
    "id": "F-178",
@@ -5154,15 +5173,17 @@
     "tr-r20 ia-fresh-01 s0 r127-137",
     "tr-r21 ia-fresh-08 s2 r155-171"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "19100f7"
+    "19100f7",
+    "99ba45a"
    ],
    "tests": [
+    "tests/test_r21_develop.py",
     "tests/test_r21_planning.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-08 s2 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -5757,13 +5778,17 @@
    "seen": [
     "tr-r21 ia-fresh-02 s1 r388-392"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1779caa"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Confirmed in the engine after round 21."
   },
   {
    "id": "F-204",
@@ -5850,9 +5875,14 @@
    "seen": [
     "tr-r21 ia-fresh-05 s0 r137-146"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "4154df1",
+    "fa9f4d4"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5870,9 +5900,13 @@
    "seen": [
     "tr-r21 ia-fresh-08 s0 r54-179"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "054b5d5"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6010,9 +6044,13 @@
    "seen": [
     "tr-r21 ia-fresh-10 s1 r481-483"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "fa9f4d4"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6050,9 +6088,13 @@
    "seen": [
     "tr-r21 ia-fresh-12 s0 r146-147"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "3ad8b35"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6071,9 +6113,13 @@
     "tr-r21 ia-seen-01 s2 r122",
     "tr-r21 ia-seen-05 s3 r146"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "38a5899"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6091,13 +6137,18 @@
    "seen": [
     "tr-r21 ia-seen-02 s0 r64-144"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "d9248b4",
+    "e136324"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Confirmed in the engine after round 21."
   },
   {
    "id": "F-219",
@@ -6159,13 +6210,17 @@
    "seen": [
     "tr-r21 ia-seen-09 s3 r70-72"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "df811ae"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Confirmed in the engine after round 21."
   },
   {
    "id": "F-222",
@@ -6180,9 +6235,14 @@
     "tr-r21 ia-seen-09 s2 r139-141",
     "tr-r21 ia-seen-09 s2 r152-157"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "38a5899",
+    "4154df1"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6224,9 +6284,13 @@
    "seen": [
     "tr-r21 ia-seen-11 s3 r49-52"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "34ebc56"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6244,13 +6308,17 @@
    "seen": [
     "tr-r21 ia-seen-12 s1 r15"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "34ebc56"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Confirmed in the engine after round 21."
   },
   {
    "id": "F-226",
@@ -6264,13 +6332,17 @@
    "seen": [
     "tr-r21 ia-seen-12 s1 r17"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "34ebc56"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Confirmed in the engine after round 21."
   },
   {
    "id": "F-227",
@@ -6376,13 +6448,17 @@
    "seen": [
     "tr-r21 ia-fresh-18 s1 r31-180"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "3ad8b35"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Confirmed in the engine after round 21."
   },
   {
    "id": "F-232",
@@ -6447,9 +6523,13 @@
    "seen": [
     "tr-r21 ia-seen-16 s2 r175-205"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8089f71"
+   ],
+   "tests": [
+    "tests/test_r21_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
