@@ -277,3 +277,13 @@ def test_it_protects_the_draw_engine_while_no_win_is_near():
             if b is not me:
                 b["battlefield"], b["commanders"] = [], []
     assert ask("reb", bare)[0] == "Red Elemental Blast"
+
+
+def test_wheel_of_fortune_goes_with_our_own_bowmasters_in_play():
+    assert ask("ourwheel")[0] == "Wheel of Fortune"         # F-077: twenty-one hits
+
+
+def test_wheel_of_fortune_stays_without_them():
+    def without(_row, me, _all):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Orcish Bowmasters"]
+    assert ask("ourwheel", without)[0] == "pass"

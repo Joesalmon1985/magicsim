@@ -23,6 +23,10 @@ READY = "mana for an answer"
 LAST = "before the hand goes"
 # what stands in the way of a spell cast on another player's turn, or of one no mana was spent on: answers, ours and theirs alike
 SHUTS = re.compile(r"spells? costs? \{\d+\} more to cast except during (?:its|their) controller's turn|if no mana was spent to cast (?:it|that spell), counter that spell")
+HURT = "damage for their draws"
+HURTS = re.compile(r"whenever an opponent draws a card\b[^|]*?\bdeals (\d+) damage to (?:any target|that player|them)")
+EACH = re.compile(r"\beach player (?:discards|shuffles) their hand\b[^|]*\bdraws (?:(seven) )?cards")
+MANY_HITS = 9                    # three cards for each of three opponents
 
 
 class Table:
@@ -88,3 +92,23 @@ class Table:
         if worth == 3.0:
             self._waits(ctx, c, v.active_player, False)
         return [self.rec({"choice": choice_key(c)}, 20.0 + 5.0 * worth, f"{_name(c)} before {wheel} takes it: {why}", purpose=LAST, csi_level=5)]
+
+    def our_wheel(self, ctx: Context) -> list[Recommendation]:
+        """A new hand for each player while a permanent of ours deals damage for every card an opponent draws (Orcish Bowmasters): the hits clear
+        their creatures or end a player, whatever the opponents find (tr-r20 ia-fresh-04 row 49: Wheel of Fortune, paid and passed over)."""
+        v = ctx.view
+        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack:
+            return []
+        there = sum(int(m.group(1)) for p in v.me.battlefield for m in [HURTS.search(" | ".join(str(r).lower() for r in p.rules or (p.card or {}).get("rules") or ()))] if m)
+        if not there:
+            return []
+        alive = [o for o in v.opponents if getattr(o, "alive", True)]
+        most = max([len(v.hand) - 1, *(int(o.hand_size or 0) for o in alive)], default=0)
+        for c in ctx.choices:
+            text = self._rules(ctx, _name(c)).lower()
+            if c.get("action") != "cast" or not (m := EACH.search(text)):
+                continue
+            hits = there * len(alive) * (7 if m.group(1) else most)
+            if hits >= MANY_HITS:
+                return [self.rec({"choice": choice_key(c)}, 40.0, f"{_name(c)}: {hits} damage from what the opponents draw", purpose=HURT, csi_level=5)]
+        return []
