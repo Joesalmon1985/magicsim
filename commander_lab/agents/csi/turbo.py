@@ -111,6 +111,16 @@ def guarded(ctx: Any) -> str:
     return how if turn is not None and turn == ctx.view.turn and "Underworld Breach" not in {p.name for p in ctx.view.me.battlefield} else ""
 
 
+_FLASH = re.compile(r"cast noncreature spells as though they had flash", re.I)
+
+
+def closing(view: Any) -> bool:
+    """Our own end step with noncreature spells at instant speed (Valley Floodcaller): the Underworld Breach loop runs here as well, but
+    Thassa's Oracle cannot be cast, so that it ends with the opponents' libraries (tr-r18 gf-fresh-01 row 166)."""
+    return bool(getattr(view, "my_turn", False)) and "END" in str(getattr(view, "step", "") or "").upper() and \
+        any(_FLASH.search(str(r)) for p in view.me.battlefield for r in p.rules or (p.card or {}).get("rules") or ())
+
+
 def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
     """`s`, just built from the game, with what a kit state holds besides."""
     from .model import ANY, Src, _Same, replace
@@ -138,6 +148,8 @@ def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
         # used: it goes to an opponent once its search has resolved (tr-r16 ia-seen-05 rows 250 and 352: the card it was to find was
         # taken for a win that used it once more)
         s = replace(s, battlefield=s.battlefield - {WISHCLAW}, artifacts=max(0, s.artifacts - 1))
+    if s.flash == 1 and closing(ctx.view):
+        s = replace(s, main=True, closing=True)
     bodies = [p for p in me.battlefield if p.is_creature]
     hands = [int(o.hand_size) for o in ctx.view.opponents if getattr(o, "alive", True)]
     s = replace(s, kit=kit_of(commanders), cards=_Same(cat), sources=tuple(sources), tapped=tuple(tapped), spent=tuple(spent),
@@ -221,7 +233,7 @@ def _regrown(ctx: Any, s: Any) -> frozenset:
 
 def key(s: Any) -> tuple:
     """What tells two kit states apart beside AState.key()."""
-    return (s.command, s.bodies, s.tapped_bodies, s.regrown, s.spent, min(s.storm, 12), s.artifacts >= 3, s.guard)
+    return (s.command, s.bodies, s.tapped_bodies, s.regrown, s.spent, min(s.storm, 12), s.artifacts >= 3, s.guard, s.pact, s.closing)
 
 
 def _colours(name: str, cat: Any) -> Any:
@@ -718,13 +730,21 @@ def digs(s: Any, cat: Any) -> list:
     """Tainted Pact for the one piece the loop misses, or for Lion's Eye Diamond and Brain Freeze, whichever comes first: Breach casts it
     again for the other, which is still below (tr-r18 ia-fresh-04 row 131: both in the library, and the Pact stayed in hand)."""
     from .model import BREACH, FREEZE, LED, PACT, Act
-    want = _loop_missing(s)
+    want = _loop_missing(s) if s.pact else []
     if not s.main or not want or len(want) > 1 and set(want) != {LED, FREEZE} or BREACH in s.graveyard and not s.breach:
         return []
     out = [Act("cast", PACT, want[0])] if PACT in s.hand else []
     if s.breach and PACT in s.graveyard and len(s.graveyard) > 3:
         out.append(Act("escape", PACT, want[0]))
     return out
+
+
+def pact_near(s: Any, cat: Any) -> bool:
+    """Whether `digs` may start a win this turn: the Pact, a castable Breach and mana for what is missing (generously, as `may_win`)."""
+    from .model import BREACH, replace
+    breach = s.breach or BREACH in s.hand
+    return bool(digs(replace(s, main=s.main or s.sorcery, breach=breach, pact=True), cat)) and \
+        most_mana(s, cat) >= 2 * (not s.breach) + 2 * len(_loop_missing(replace(s, breach=breach)))
 
 
 def dug_for(s: Any, nxt: Any, card: str) -> Any:
@@ -734,7 +754,7 @@ def dug_for(s: Any, nxt: Any, card: str) -> Any:
     other = ({LED, FREEZE} - {card}) & s.library if card in (LED, FREEZE) else set()
     rest = max(1, s.library_size - 1)
     left = max(1, rest * 2 // 3 if other else rest // 2)
-    held = ORACLE in s.library
+    held = ORACLE in s.library and not s.closing
     return replace(nxt, hand=nxt.hand + (card,), library_gone=False, library=frozenset(other | ({ORACLE} if held else set())), library_size=left,
                    maybe=s.library - {card}, gone=rest - left, top=(), risk=1 - (1 - nxt.risk) * ((2 / 3 if other else 1 / 2) if held else 1))
 
@@ -1014,7 +1034,7 @@ def may_win(s: Any, cat: Any) -> bool:
     """A necessary condition for a win this turn, counted generously: the pieces of a finish in hand, castable from the
     graveyard, or a tutor each away, and mana for them."""
     from .bf_model import freeze_near
-    from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, replace
+    from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT
     if s.won:
         return True
     hand, lib = set(s.hand), s.library
@@ -1045,8 +1065,7 @@ def may_win(s: Any, cat: Any) -> bool:
     return gap(("Ad Nauseam",), 5, bool(again)) or gap((*oracle, CONSULT), owed + 1, bool(again)) \
         or gap((*oracle, PACT), owed + 2, bool(again)) or gap((*breach, *oracle, CONSULT), owed + 1 + 2 * len(breach), True) \
         or gap((*breach, LED, FREEZE), 2 * len(breach), True) or gap((*breach, "Lotus Petal", FREEZE), 2 * len(breach), True) \
-        or freeze_near(s, mm) or bool(digs(replace(s, main=True, breach=s.breach or BREACH in hand), cat)) \
-        and mm >= 2 * len(breach) + 2 * len(_loop_missing(s))
+        or freeze_near(s, mm) or s.pact and pact_near(s, cat)
 
 
 def turned(s: Any) -> Any:

@@ -304,6 +304,12 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, 
         p, budget = turbo.widened(p, budget)
     budget = p.budget if budget is None else budget
     first = _search(s, catalogue, p, budget, relevant, memo, look, deep, sure=sure)
+    if s.kit and not first.won and not s.pact and turbo.pact_near(s, catalogue):
+        # Tainted Pact as a search costs half the library: only where nothing else wins, and with nodes of its own
+        out = _search(replace(s, pact=True), catalogue, p, budget, relevant, memo, look, deep, sure=sure)
+        if out.won:
+            out.nodes = first.nodes
+            return out
     left = budget - first.nodes if wide is None else min(wide, budget - first.nodes)
     if first.won or s.deck or left <= 1 or not in_reach(s, catalogue):
         return first

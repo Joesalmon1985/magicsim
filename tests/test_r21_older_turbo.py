@@ -138,14 +138,6 @@ def test_city_of_traitors_is_tapped_while_its_trigger_waits():
     assert not ask("traitors", tapped)[0].startswith("mana:")
 
 
-def test_the_search_counts_that_mana():
-    s = AState(hand=("Plateau", "Sol Ring"), sources=(Src("City of Traitors", "C", 2, land=True),), battlefield=frozenset({"City of Traitors"}),
-               library_size=60, life=30)
-    x = bf_model.apply(s, Act("land", "Plateau"), CAT)
-    assert dict(x.pool) == {"C": 2} and "City of Traitors" in x.graveyard
-    assert not dict(bf_model.apply(replace(s, sources=()), Act("land", "Plateau"), CAT).pool)       # tapped before: nothing more
-
-
 # ---- Necropotence ------------------------------------------------------------------------------------------------------
 def test_no_life_is_paid_over_necropotences_own_trigger():
     name, _d, why = ask("necro-trigger")                                           # F-099, F-163: nine life, "card 2 of 11"
@@ -269,9 +261,13 @@ def test_a_brain_freeze_after_breach_starts_the_loop_that_mills_opponents():
     assert bf_model.apply(lives, Act("cast", FREEZE), CAT).won != "breach_mill_opponents"
 
 
-def test_demonic_tutor_finds_breach_beside_the_diamond_and_the_pact():
-    name, _d, why = ask("dt")                                                      # F-031: 40% next turn; Necropotence off the Diamond's {B}{B}{B} 11%
-    assert name == "Demonic Tutor" and BREACH in why
+def test_a_tutor_is_worth_more_than_necropotence_off_the_diamond():
+    assert ask("dt")[0] == "Demonic Tutor"                                         # F-031: the Diamond cracked in reply for {B}{B}{B} was asked for
+    a, ctx, s = weighed("dt")
+    v = planner.Valuer(CAT, ctx.csi_valuer.p)
+    intent = v.value(bf_model.apply(s, Act("cast", "Demonic Tutor", "Diabolic Intent"), CAT))
+    necro = bf_model.apply(bf_model.apply(s, Act("cast", "Demonic Tutor", "Necropotence", ("led", "B")), CAT), Act("cast", "Necropotence"), CAT)
+    assert intent.p_next > 2 * v.necro_value(necro, v.value(necro)).p_next         # 30% to 11%
 
 
 def test_a_search_shuffles_the_card_on_top_away():
@@ -280,3 +276,32 @@ def test_a_search_shuffles_the_card_on_top_away():
     x = _after_pick(s, "Badlands", "direct")
     assert not x.top and "Diabolic Intent" in x.library
     assert _after_pick(s, "Snap", "top").top == ("Snap",)
+
+
+def test_the_loop_runs_in_our_end_step_with_flash():
+    name, _d, why = ask("endstep")                                                 # F-146: Valley Floodcaller, Necropotence's cards in hand
+    assert name == "Dark Ritual" and "verified win (breach_mill_opponents)" in why
+
+    def no_flash(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Valley Floodcaller"]
+    assert ask("endstep", no_flash)[0] == "no"
+
+
+def test_no_oracle_comes_in_our_end_step():
+    s = weighed("endstep")[2]
+    assert s.closing and s.main and not planner.next_turn(s).closing
+    x = replace(s, breach=True, library_size=9, storm=5, hand=(FREEZE,), pool=(("U", 4),))
+    assert not bf_model.last_freeze(x) and bf_model.last_freeze(replace(x, closing=False))
+
+
+def test_the_mill_loop_takes_its_steps_there():
+    def running(row, me):
+        lib = {"id": "x1", "name": LED, "tapped": False, "types": ["Artifact"]}
+        me["battlefield"] += [lib, {"id": "x2", "name": BREACH, "tapped": False, "types": ["Enchantment"]}]
+        me["graveyard"].append({"id": "x3", "name": FREEZE})
+        me["hand"] = [h for h in me["hand"] if h["name"] not in (FREEZE, BREACH)]
+        row["observation"]["stack"] = []
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] not in (FREEZE, BREACH)] + [
+            {"id": "x1", "name": LED, "action": "activate", "playable_abilities": ["{T}, Sacrifice Lion's Eye Diamond, Discard your hand: Add three mana of any one color."]}]
+    name, _d, why = ask("endstep", running)
+    assert name == LED and "mill loop" in why

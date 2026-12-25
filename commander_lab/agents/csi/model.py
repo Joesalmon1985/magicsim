@@ -136,6 +136,8 @@ class AState:
     walls: tuple[int, ...] = ()       # untapped creatures of each living opponent, most first (kinnan.finale_reaches)
     artifacts: int = 0
     land_drop: bool = True
+    pact: bool = False                # Tainted Pact may be cast as a search for the Breach loop (turbo.digs)
+    closing: bool = False             # our end step, noncreature spells at instant speed: the Breach loop runs, no Oracle comes (turbo.closing)
     life: int = 40
     sorcery: bool = True              # our main phase with an empty stack
     my_turn: bool = True
@@ -907,11 +909,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         if CITY in s.battlefield and a.card != CITY:
             # City of Traitors is sacrificed when we play another land (csi-fresh100 g86: the plan played Verdant
             # Catacombs with City's {C}{C} still meant for Borne Upon a Wind; the trigger took City and the Oracle's
-            # trigger resolved unanswered). The pilot taps it while that trigger waits (turbo.leaving): its mana floats from then on
-            if s.main and any(x.name == CITY for x in s2.sources):
-                pool = s2.pool_counter()
-                pool["C"] += 2
-                s2 = s2.with_pool(pool)
+            # trigger resolved unanswered). Mana from City before the land drop is already spent or floating
             s2 = replace(s2, battlefield=s2.battlefield - {CITY}, graveyard=s2.graveyard | {CITY},
                          sources=tuple(x for x in s2.sources if x.name != CITY),
                          tapped=tuple(x for x in s2.tapped if x.name != CITY))
@@ -1517,7 +1515,7 @@ def petal_loop(s: AState) -> bool:
     petal = "Lotus Petal"
     where = "bf" if petal in s.battlefield else "hand" if petal in s.hand else "gy" if petal in s.graveyard else ""
     if not where or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or not s.library_size \
-            or not (FREEZE in s.hand or FREEZE in s.graveyard) or ORACLE in s.exile | s.battlefield:
+            or not (FREEZE in s.hand or FREEZE in s.graveyard) or ORACLE in s.exile | s.battlefield or s.closing:
         return False
     fuel = len(s.graveyard - {petal, FREEZE, ORACLE, LED})
     lib, storm, first, cost = s.library_size, s.storm, FREEZE in s.hand, "{1}{U}"
@@ -1588,7 +1586,7 @@ def _breach_loop(s: AState) -> AState:
     if not {LED, FREEZE} <= reach:
         return replace(s, won="breach_petal_brainfreeze") if petal_loop(s) else s
     fuel = len(s.graveyard | kept) - len({LED, FREEZE, ORACLE} & (s.graveyard | kept))
-    if ORACLE in s.exile or ORACLE in s.battlefield:
+    if ORACLE in s.exile or ORACLE in s.battlefield or s.closing:
         # no Oracle to finish: the copies mill the three opponents instead, enough of them milling us to keep
         # the escapes fuelled (lines.md B1 variant; bench bf-l7: all copies at one opponent ran out of fuel after
         # two cycles). Each cycle nets {U} and two storm, so the mills grow 9, 15, 21, ...; about nine cycles
@@ -1864,7 +1862,7 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
     vault = "Mana Vault" in s.battlefield and all(x.name != "Mana Vault" for x in s.sources)      # tapped: 1 damage at our draw step
     nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
-                   my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
+                   my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, closing=False, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - (step or len(top) < len(s.top))), trail=(), later=True,
                    # Deafening Silence allows one noncreature spell in every turn (tr-r14 ia-seen-01 row 235: the spell of this
                    # turn was cast, the next turn was read as allowing none, and every pile was worth nothing)

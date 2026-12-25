@@ -2370,7 +2370,7 @@ class CsiSpecialist(Specialist):
         # g74 T10: the Oracle was in play, the step never ran, LED was cracked for white without Brain Freeze)
         there = any(str(it.get("name")) == ORACLE for it in (v.stack or []))
         lost = there and not still_comes(ORACLE, list(v.stack or []), v.me.name)       # it is being countered
-        if not (v.my_turn and v.is_main_phase) or not s.breach or not (ORACLE in s.exile or ORACLE in s.battlefield or lost):
+        if not (v.my_turn and (v.is_main_phase or s.closing)) or not s.breach or not (ORACLE in s.exile or ORACLE in s.battlefield or lost or s.closing):
             return []
         if s.oracle_trigger or there and not lost:
             # the Oracle or its trigger still to resolve: that line is not spent, and Demonic Consultation or Tainted
@@ -2669,7 +2669,8 @@ class CsiSpecialist(Specialist):
         low = msg.lower()
         change = ctx.kind == "ask" and low.startswith("change this") and "target" in low
         pick = ctx.kind == "target" and low.startswith("select a player")
-        if not (change or pick) or not (v.my_turn and v.is_main_phase):
+        closing = turbo.closing(v)                    # no Oracle comes in our end step: the opponents are milled
+        if not (change or pick) or not (v.my_turn and (v.is_main_phase or closing)):
             return []
         me = v.me
         hand = {h.name for h in v.hand}
@@ -2677,7 +2678,7 @@ class CsiSpecialist(Specialist):
         breach = any(p.name == BREACH_CARD for p in me.battlefield)
         countered = any(str(it.get("name")) == ORACLE and _ours_item(ctx, it) for it in v.stack or []) \
             and not still_comes(ORACLE, list(v.stack or []), me.name)
-        if breach and not countered and not _oracle_exiled(ctx) and not any(p.name == ORACLE for p in me.battlefield) \
+        if breach and not closing and not countered and not _oracle_exiled(ctx) and not any(p.name == ORACLE for p in me.battlefield) \
                 and (LED in hand or LED in gy or any(p.name == LED for p in me.battlefield)) \
                 and any(str(it.get("name")) == FREEZE_CARD and _ours_item(ctx, it) for it in v.stack or []):
             # the loop that ends with the Oracle: each copy mills us (a Brain Freeze that Beseech the Mirror casts free asks here too)
@@ -2685,8 +2686,8 @@ class CsiSpecialist(Specialist):
                 return [self.rec({"choice": "no"}, 900.0, "Brain Freeze stays on ourselves: the Breach loop", csi_level=1)]
             c = next((c for c in ctx.choices if _name(c) == me.name), None)
             return [self.rec({"choice": choice_key(c)}, 900.0, "Brain Freeze on ourselves: the Breach loop", csi_level=1)] if c is not None else []
-        if ORACLE in hand or ORACLE in gy or not (countered or breach and (
-                _oracle_exiled(ctx) or any(p.name == ORACLE for p in me.battlefield))):
+        if not closing and (ORACLE in hand or ORACLE in gy) or not (countered or breach and (
+                closing or _oracle_exiled(ctx) or any(p.name == ORACLE for p in me.battlefield))):
             return []
         opp = {o.name: o.library_size for o in v.opponents}
         if not opp:
