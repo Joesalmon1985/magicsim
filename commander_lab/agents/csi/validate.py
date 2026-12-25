@@ -156,7 +156,7 @@ def idle_mana(player: Any, ctx: Any, c: dict[str, Any], contributions: list[dict
     Hashaton, ia-seen-02 seat 2 row 48), or it is a counterspell with nothing to counter (Misdirection, tr-r18 ia-fresh-05 seat 3 row 193)."""
     name = str(c.get("name"))
     types = ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()
-    if not player.goldfish and _casts(c) and {"Instant", "Sorcery"} & set(types) and any(UNTAPS_ALL.search(r) for r in _rules(ctx, name)) and \
+    if not getattr(player, "goldfish", False) and _casts(c) and {"Instant", "Sorcery"} & set(types) and any(UNTAPS_ALL.search(r) for r in _rules(ctx, name)) and \
             not any(ENABLES.search(str(r.get("reason"))) for r in contributions):
         return f"{name}: nobody named what the untapped mana is for"     # F-207, tr-r21 ia-fresh-05 s0 row 141: Dramatic Reversal, then nothing
     if not _casts(c) or not {"Instant", "Sorcery"} & set(types) or not any(MAKES_MANA.search(r) for r in _rules(ctx, name)):

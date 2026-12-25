@@ -112,7 +112,7 @@ class Need:
         return {p for p in (self.wanted if of is None else of) if p & have}
 
     def short(self, land: str) -> int:
-        """The coloured symbols of our hand and the commanders still to be cast that our lands and rocks with ``land`` leave unpaid when
+        """The coloured symbols of our hand and the commanders still to be cast, in costs with one colour twice, that our lands and rocks with ``land`` leave unpaid when
         each gives one of its colours: Necropotence's {B}{B}{B} waits for the second black source as well as the first."""
         ctx, view = self.ctx, self.ctx.view
         have = [c for p in view.me.battlefield if (c := _colours(ctx, p))] + [c for h in view.hand if h.is_land and (c := makes(ctx, h.name))]
@@ -120,7 +120,8 @@ class Need:
         here = {p.name for p in view.me.battlefield}
         costs = [[set(s.split("/")) for s in PIP.findall(str(_card(ctx, n).get("mana_cost") or "")) if not set(s.split("/")) & {"P", "2", "C"}]
                  for n in [h.name for h in view.hand if not h.is_land] + [c for c in view.me.commanders or [] if c not in here]]
-        return sum(len(c) - _matched(c, have) for c in costs)
+        # only a cost that asks for one colour twice: of two colours once each the planner's own land counts (tr-r20 gf-seen-02 row 12)
+        return sum(len(c) - _matched(c, have) for c in costs if any(c.count(s) > 1 for s in c))
 
     def plays(self, land: str) -> int:
         """The mana sources of our hand that ``land`` lets us cast this turn, a spell that makes a Treasure among them."""
