@@ -70,8 +70,8 @@ KNOWN = (
     _w("Infernal Plunge", "ritual", "ritual_culling", "{R}, sacrifice a creature: {R}{R}{R}", gives="RRR"),
     _w("Mystical Tutor", "tutor", "tutor", "an instant or sorcery on top", kind="top", speed="instant", restrict=("Instant", "Sorcery")),
     _w("Demonic Counsel", "tutor", "tutor", "any card to hand with delirium", kind="direct", speed="sorcery"),
-    _w("Timetwister", "wheel", "wheel", "hands and graveyards shuffled away, draw seven"),
-    _w("Windfall", "wheel", "wheel", "discard hands, draw the largest"),
+    _w("Timetwister", "wheel", "wheel", "hands and graveyards shuffled away, draw seven", deals="shuffled"),
+    _w("Windfall", "wheel", "wheel", "discard hands, draw the largest", deals="largest"),
     _w("Blood Crypt", "dual_land", "land", "{B} or {R}", colours="BR", types=("Swamp", "Mountain")),
     _w("Steam Vents", "dual_land", "land", "{U} or {R}", colours="UR", types=("Island", "Mountain")),
 )

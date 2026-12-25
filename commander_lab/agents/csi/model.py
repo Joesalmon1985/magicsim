@@ -1152,6 +1152,8 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                                fail_next=dig_probability(s, 0, catalogue, mana_now=False))
         return s
     if fx == "wheel":
+        if s.kit:
+            return _wheeled(s, a.card, str(k.params.get("deals") or ""))
         if NECRO in s.battlefield:
             # Necropotence exiles every discarded card: the hand is lost to Breach and Reclamation (research note 4)
             s = replace(s, exile=s.exile | set(s.hand), hand=(), dug=7, library_size=max(0, s.library_size - 7))
@@ -1160,6 +1162,29 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                         library_size=max(0, s.library_size - 7))
         return _tithe_treasures(s, 21)
     return s
+
+
+def _wheeled(s: AState, card: str, deals: str) -> AState | None:
+    """Every hand for new cards, as the card says it: seven for a hand discarded (Wheel of Fortune); as many as the largest hand discarded
+    (Windfall: with three cards our most and an opponent's four, four); hand and graveyard into the library first (Timetwister), which
+    leaves Underworld Breach nothing to escape and the used pieces to be found again. Cards known on top are drawn as what they are.
+    None when the library holds fewer cards than we must draw: that loses the game."""
+    held = len(s.hand) + s.dug
+    n = max(held, s.opp_hand) if deals == "largest" else 7
+    if deals == "shuffled":
+        back = (set(s.hand) | s.graveyard | set(s.top)) - {card}
+        s = replace(s, hand=(), top=(), library=s.library | back, graveyard=s.graveyard & {card},
+                    library_gone=False,
+                    library_size=s.library_size + held + len(s.graveyard - {card}))
+    elif NECRO in s.battlefield:
+        s = replace(s, exile=s.exile | set(s.hand), hand=())        # it exiles every discarded card (research note 4)
+    else:
+        s = replace(s, graveyard=s.graveyard | set(s.hand), hand=())
+    if n > s.library_size:
+        return None
+    known = min(n, len(s.top))
+    s = _draw(s, known)
+    return _tithe_treasures(replace(s, dug=n - known, library_size=max(0, s.library_size - (n - known)), opp_hand=n), 3 * n)
 
 
 TITHE = "Smothering Tithe"
