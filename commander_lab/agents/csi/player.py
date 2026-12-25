@@ -33,6 +33,7 @@ from ..generalist.player import _pattern
 from ..generalist.view import build_view
 from . import silenced, turbo
 from . import coordinator
+from . import intent
 from .arbiter import decided_level
 from . import copies
 from .context import StrategicContext, build_context
@@ -372,6 +373,8 @@ class CsiPlayer(CompetitivePlayer):
         view.hushed = silenced.held(self.memory, view)      # type: ignore[attr-defined]
         self._count_free_cast(ctx)
         self._count_commanders(ctx)                   # before a committed win or set-up answers and nothing else is asked
+        self._intent(intent.sweep, ctx)
+        meant = self._intent(intent.recall, ctx)      # what the object that asks was cast for
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
             return won
@@ -481,6 +484,8 @@ class CsiPlayer(CompetitivePlayer):
                 recs, refused = validate.settle(self, ctx, recs, weights, req.legal)
             except Exception as e:  # noqa: BLE001 - without the check the arbiter's action stands
                 self.memory.unsupported[f"validate_error:{type(e).__name__}"] += 1
+        if meant is not None and plan_rec is None:
+            recs = recs + (self._intent(intent.answers, self, ctx, recs) or [])
         verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
         if kind == "priority" and csi is not None and plan_rec is None and self.turn_plan is None and self.turn_plans_enabled:
             plan_event = "; ".join(x for x in (plan_event, self._plan_found(ctx, csi, verdict.action)) if x)
@@ -511,6 +516,7 @@ class CsiPlayer(CompetitivePlayer):
                          if verdict.lead == "csi" and words in str(verdict.reason)[:40]), None)
             self.memory.__dict__["csi_loop_lead"] = (view.turn, lead) if lead else None
             self.csi.interact.note_answer(ctx, verdict)
+            made = self._intent(intent.note_verdict, ctx, verdict)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
             if ch is not None and ch.get("action") == "cast" and decided_level(verdict) == 1 and verdict.lead == "csi":
                 # a win step's cast (a plan step, the Kinnan loop's Finale ...): defended if an opponent aims at it
@@ -559,6 +565,9 @@ class CsiPlayer(CompetitivePlayer):
             details["rog_lines"] = rog
         if refused:
             details["refused"] = refused                    # validate.py: what was not sent, and why
+        heard = self._intent(intent.heard, ctx, verdict, meant) or []
+        if heard or kind == "priority" and made is not None:
+            details["intent"] = heard + ([dict(made.record(), made=True)] if kind == "priority" and made is not None else [])
         cush = self.memory.__dict__.pop("cushion_record", None)
         if cush:
             # the mana cushion (csi/cushion.py): target, amounts reached, why it stopped
@@ -801,6 +810,7 @@ class CsiPlayer(CompetitivePlayer):
             self.memory.__dict__["csi_loop_lead"] = None
             if action.get("mana_plan") or action.get("auto_tap"):
                 self.memory.__dict__["csi_plan_held"] = bool(action.get("mana_plan"))
+            self._intent(intent.note, ctx, action, why, "csi", 1)
             ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
             if ch is not None and _casts(ch):
                 self._count_cast(ctx, str(ch.get("name")))
@@ -825,6 +835,14 @@ class CsiPlayer(CompetitivePlayer):
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=add_record(json.dumps(details, separators=(",", ":"), default=str)[:24000],
                                         self.controller.committed(action, why)))
+
+    def _intent(self, ask: Any, *args: Any) -> Any:
+        """intent.py's part of a decision. Without it the decision stands."""
+        try:
+            return ask(*args)
+        except Exception as e:  # noqa: BLE001 - the record never costs a decision
+            self.memory.unsupported[f"intent_error:{ask.__name__}:{type(e).__name__}"] += 1
+            return None
 
     @staticmethod
     def _retry_payment(ctx: Context, action: dict[str, Any]) -> dict[str, Any] | None:

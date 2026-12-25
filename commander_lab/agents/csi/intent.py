@@ -1,0 +1,210 @@
+"""What each spell and ability of ours on the stack was chosen for, until it has left the stack.
+
+The prompts that follow a cast (mode, target, price, a new target at the resolution) are answered from notes: what an answer was cast at, which
+permanent a removal is for. There was one note of each kind for the whole turn. Kinnan cast Misdirection at a Daze, then Flusterstorm at a
+Mindbreak Trap; when Misdirection resolved, the note spoke of Flusterstorm, nobody knew what the new target was for, and the prompt was
+answered "no" eleven times (tr-r16 ia-seen-04 seat 2 rows 264 to 316).
+
+``note`` makes one ``Intent`` for each cast or activation, from the reasons that decided it, and keeps the notes left for it. ``recall`` puts them back
+when that object asks. ``heard`` compares the answer to every prompt with the intention: an answer against it goes into the record of the decision with the
+adviser that gave it (``details["intent"]``), and so do a prompt of a winning step that no part of that step answered, and the end of an intention that
+did not run its course (undone, its target gone).
+``answers`` holds an ability to the permanent it was used for, and a price to what was announced. The other prompts are read where they were: by the
+deck's executors, the interaction part and the general advisers.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..generalist.core import Recommendation, choice_key
+from .arbiter import decided_level, level_of
+
+OPEN, ENDED = "csi_intents", "csi_intents_ended"
+# the notes other parts leave for the card just cast; one that is not of this turn, or names another card, is not kept
+NOTES = ("csi_answer_intent", "csi_removal_for", "csi_moment", "csi_engine_target", "csi_combat_target", "csi_shield_target", "csi_counter_target",
+         "csi_grave_target", "csi_hush", "csi_kicker")
+FREE = re.compile(r"\((free|pitch|life|sacrifice|land|commander|evoke)\)", re.I)
+STRONGER = re.compile(r"do not win this turn|live through their attack|stop a win", re.I)
+X = re.compile(r"\bX=(\d+)")
+WINNING = 3                     # a step of a verified win, or the answer that keeps one alive
+MOST = 12
+
+
+@dataclass
+class Intent:
+    turn: Any
+    card: str
+    key: str                                    # the choice it was
+    purpose: str                                # the reason that decided it
+    by: str                                     # and whose it was
+    level: int
+    ability: bool = False
+    target: str = ""                            # the name of what it is for, where the reason or a note gives one
+    target_id: str = ""
+    how: str = ""                               # paid otherwise than with its mana
+    x: int | None = None
+    notes: dict[str, Any] = field(default_factory=dict)
+    told: set[str] = field(default_factory=set)
+    seen: bool = False                          # it has been on the stack
+
+    def record(self) -> dict[str, Any]:
+        out = {"for": self.card, "purpose": self.purpose[:140], "by": self.by, "level": self.level}
+        return out | {k: v for k, v in (("target", self.target), ("how", self.how), ("x", self.x)) if v not in ("", None)}
+
+
+def _items(ctx: Any) -> list[dict]:
+    from .specialist import _ours_item
+    return [it for it in ctx.view.stack or [] if _ours_item(ctx, it)]
+
+
+def _open(ctx: Any) -> list[Intent]:
+    return ctx.memory.__dict__.setdefault(OPEN, [])
+
+
+def _is(i: Intent, it: dict) -> bool:
+    name = str(it.get("source_card") or it.get("name")) if i.ability else str(it.get("name"))
+    return i.card == name and bool(it.get("ability_text")) == i.ability
+
+
+def _note_fits(note: Any, turn: Any, card: str) -> bool:
+    if isinstance(note, dict):
+        return note.get("turn") == turn and note.get("card", card) == card
+    return isinstance(note, tuple) and bool(note) and note[0] == turn
+
+
+def note(ctx: Any, action: dict[str, Any], reason: str, by: str, level: int, target: str = "") -> Intent | None:
+    """The action that goes out at a priority prompt, with what it is for."""
+    c = next((c for c in ctx.choices or [] if str(choice_key(c)) == str(action.get("choice"))), None)
+    if c is None or c.get("action") == "land" or str(action.get("choice")).startswith("mana:"):
+        return None
+    casts = c.get("action") == "cast" or any(str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or ())
+    card, mem = str(c.get("name")), ctx.memory.__dict__
+    notes = {k: mem[k] for k in NOTES if k in mem and _note_fits(mem[k], ctx.view.turn, card)}
+    said = notes.get("csi_answer_intent") or {}
+    removal = notes.get("csi_removal_for") or (None, "", "")
+    if removal[1] != card:
+        notes.pop("csi_removal_for", None)
+    i = Intent(ctx.view.turn, card, str(choice_key(c)), re.sub(r"^L\d \w+: ", "", str(reason)), by, level, not casts,
+               str(said.get("target") or (removal[2] if removal[1] == card else "") or target or ""), notes=notes)
+    if m := FREE.search(str(reason)):
+        i.how = m[1].lower()
+    if m := X.search(str(reason)):
+        i.x = int(m[1])
+    held = {**{str(p.id): p.name for pl in [ctx.view.me, *ctx.view.opponents] for p in pl.battlefield}}
+    ids = [k for k, n in held.items() if n == i.target]
+    i.target_id = ids[0] if len(ids) == 1 and not said else ""
+    out = _open(ctx)
+    out.append(i)
+    del out[:-MOST]
+    return i
+
+
+def note_verdict(ctx: Any, verdict: Any) -> Intent | None:
+    if ctx.kind != "priority" or verdict.action.get("choice") in (None, "no"):
+        return None
+    named = next((str(c["features"]["target"]) for c in verdict.contributions if c.get("score", 0) > 0 and isinstance(c.get("features"), dict)
+                  and c["features"].get("target")), "")
+    if not named:                               # else the opposing permanent that the first reason names
+        why = str(verdict.reason).split("; [", 1)[0]
+        named = max((p.name for o in ctx.view.opponents for p in o.battlefield if re.search(rf"(?<!\w){re.escape(p.name)}(?!\w)", why)), key=len, default="")
+    return note(ctx, verdict.action, verdict.reason, verdict.lead, decided_level(verdict), named)
+
+
+def of(ctx: Any) -> Intent | None:
+    """The intention of the object on top of the stack, where it is ours."""
+    top = (ctx.view.stack or [None])[-1]
+    if top is None or not any(top is it for it in _items(ctx)):
+        return None
+    return next((i for i in reversed(_open(ctx)) if _is(i, top)), None)
+
+
+def sweep(ctx: Any) -> None:
+    """Ends the intentions whose object has left the stack. A decision starts with it."""
+    mem = ctx.memory.__dict__
+    kept: list[Intent] = []
+    ended: list[dict[str, Any]] = []
+    items = _items(ctx)
+    undone = (ctx.req.observation or {}).get("cancelled") if isinstance(ctx.req.observation, dict) else None
+    ids = {str(p.id) for pl in [ctx.view.me, *ctx.view.opponents] for p in pl.battlefield}
+    for i in reversed(_open(ctx)):
+        at = next((n for n, it in enumerate(items) if _is(i, it)), None)
+        if at is not None:
+            items.pop(at)
+            i.seen = True
+            if i.target_id and i.target_id not in ids and "gone" not in i.told:
+                i.told.add("gone")
+                ended.append(i.record() | {"change": f"{i.target} has left: it is aimed again"})
+            kept.append(i)
+        elif isinstance(undone, dict) and str(undone.get("id")) == i.key and i.turn == ctx.view.turn:
+            ended.append(i.record() | {"change": f"undone: {undone.get('reason')}"})
+        elif not i.seen and i.turn == ctx.view.turn and ctx.kind != "priority":
+            kept.append(i)                      # asked for a price or a target before the engine shows it on the stack
+    mem[OPEN] = kept[::-1]
+    mem[ENDED] = [*(mem.get(ENDED) or []), *ended][-MOST:]     # told with the next decision that keeps a record
+
+
+def recall(ctx: Any) -> Intent | None:
+    """The notes of the object that asks now, put back where the readers of the prompt look for them."""
+    if ctx.kind == "priority":
+        return None
+    i = of(ctx)
+    if i is not None:
+        ctx.memory.__dict__.update(i.notes)
+    return i
+
+
+def _used_for(player: Any, ctx: Any, i: Intent, recs: Any) -> list[Recommendation]:
+    """The target of an ability is the permanent it was used for (F-001: tr-r16 ia-seen-03, Otawara for Earthcraft took Kinnan, Boseiju for
+    Cryptolith Rite took Enduring Vitality). What stops a win of this turn, or keeps us alive, goes before it."""
+    if not i.ability or not i.target or "aimed" in i.told or (_items(ctx) or [{}])[-1].get("targets"):
+        return []
+    theirs = {str(p.id) for o in ctx.view.opponents for p in o.battlefield}
+    hits = [c for c in ctx.choices if str(c.get("name")) == i.target and str(choice_key(c)) in theirs]
+    if not hits or any(r.score > 0 and level_of(r) <= 2 and STRONGER.search(str(r.reason)) for r in recs):
+        return []
+    c = next((c for c in hits if str(choice_key(c)) == i.target_id), hits[0])
+    return [player.csi.rec({"choice": choice_key(c)}, 700.0, f"{i.card} was used for {i.target}", csi_level=2)]
+
+
+def answers(player: Any, ctx: Any, recs: Any = ()) -> list[Recommendation]:
+    """What the intention itself answers: the target of an ability, and the price. An answer that keeps a win of ours alive, announced as free,
+    leaves the win its mana (tr-r17 ia-fresh-01 seat 1 row 1360: Force of Will was announced as free and paid with {3}{U}{U}). On another
+    player's turn our mana comes back before we need it, and the card or the land is worth more (tr-r19 ia-fresh-08 seat 2 rows 278, 429)."""
+    i = of(ctx)
+    if i is not None and ctx.kind == "target":
+        return _used_for(player, ctx, i, recs)
+    if i is None or not i.how or i.level > WINNING or not ctx.view.my_turn or not str(ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
+        return []
+    other = [c for c in ctx.choices if "no alternative cost" not in str(c.get("description", "")).lower()]
+    if len(other) != 1 or len(ctx.choices) != 2:
+        return []
+    return [player.csi.rec({"choice": choice_key(other[0])}, 60.0, f"{i.card} was announced as {i.how}: the mana is kept", csi_level=4)]
+
+
+def _of_a_win(i: Intent) -> bool:
+    return i.level <= 1 or "verified win" in i.purpose or "committed" in i.purpose
+
+
+def heard(ctx: Any, verdict: Any, i: Intent | None) -> list[dict[str, Any]]:
+    """For the record: the change of plan since the last decision, an answer that goes against what the object was for, and a prompt of a
+    winning step that its executor left to somebody else (Tainted Pact for Thassa's Oracle stopped at Mana Vault, tr-r18 gf-fresh-01 seat 0
+    row 291)."""
+    out = list(ctx.memory.__dict__.pop(ENDED, None) or [])
+    if i is None or ctx.kind == "priority":
+        return out
+    names = {str(choice_key(c)): str(c.get("name") or c.get("description")) for c in ctx.choices or []}
+    took = names.get(str(verdict.action.get("choice")), str(verdict.action.get("choice", "no")))
+    against = ctx.kind == "target" and i.target in names.values() and took != i.target and "aimed" not in i.told
+    if ctx.kind == "target" and i.target in names.values():
+        i.told.add("aimed")
+    if against:
+        out.append(i.record() | {"against": took, "who": verdict.lead, "why": str(verdict.reason)[:140]})
+    elif _of_a_win(i) and verdict.lead != "csi" and len(ctx.choices or []) != 1:
+        out.append(i.record() | {"unanswered": str(ctx.req.message or "")[:80], "took": took, "who": verdict.lead, "why": str(verdict.reason)[:140]})
+    return out
+
+
+__all__ = ["Intent", "answers", "heard", "note", "note_verdict", "of", "recall", "sweep"]
