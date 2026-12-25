@@ -404,6 +404,7 @@ class Board:
     need: int = 40                  # Mount Doom pings that kill every living opponent (highest life)
     budget: int = 2990              # sisay_convert's interaction budget a turn
     conv_model: Any = None          # sisay_convert's model of the real board (M2: planned boards are checked with it)
+    still: bool = False             # no creature's ability can be activated (Cursed Totem): Sisay finds nothing and no loop runs
     memo: dict = field(default_factory=dict)    # planned-board checks already made (key -> converts)
 
     def power(self, colours: frozenset) -> int:
@@ -500,7 +501,7 @@ def read_board(ctx: Context) -> Board:
         cauldron=any(p.name == CAULDRON for p in me.battlefield) and not ouphe_out(ctx),
         agent=agent_out(ctx), perm_colours=_perm_colours(ctx), srcs=tuple(_sorted_units(source_units(ctx))),
         doom_fetch=_doom_fetchable(ctx), doom_hand=any(h.name == DOOM for h in ctx.view.hand),
-        selvala=sel_turn, max_power=max_power, need=max(lives, default=0), budget=budget,
+        selvala=sel_turn, max_power=max_power, still=_creatures_still(ctx), need=max(lives, default=0), budget=budget,
         conv_model=_real_model(ctx, budget), **convert_checks(ctx))
 
 
@@ -649,7 +650,7 @@ def _goal(b: Board, n: Node) -> bool:
 def _goal_via(b: Board, n: Node) -> str:
     """'' (no loop board), 'real' (the executor's own simulation), 'proven' (Gaea's Cradle or Bloom Tender) or
     'selvala' (Selvala is the only net-positive source on the planned board)."""
-    if not set(LOOP) <= n.legends:
+    if b.still or not set(LOOP) <= n.legends:
         return ""
     if not n.changed and b.conv:
         return "real" if b.conv.get(0 if n.t == 0 else 1) else ""
@@ -743,7 +744,39 @@ def _value(n: Node) -> tuple:
     return (n.sisay, pieces, len(n.colours), -n.t)
 
 
+def _creatures_still(ctx: Context) -> bool:
+    """tr-r21 ia-fresh-08 s2 rows 155 and 162 (F-178): Sisay's fetches were planned, and the turn's mana spent for them, under Cursed Totem."""
+    from .win_search import read_hate
+    return bool(read_hate(ctx.view).creatures_off)
+
+
+REACHES = re.compile(r"(?:destroy|exile|return) (?:up to one )?target (?:[\w ,]*\bartifact\b|(?:nonland )?permanent)", re.I)
+
+
+def _frees_sisay(spec: Any, ctx: Context) -> list[Recommendation]:
+    """What a tutor finds while an opponent's artifact stops every creature's ability and no card in hand reaches it: one that does, a land before a
+    spell (F-178, tr-r21 ia-fresh-08 s2 row 171: Derevi for the loop under Cursed Totem)."""
+    from .turn_order import ANSWER_LAND
+    if spec.p("csi_goldfish", 0) or not (ctx.req.message or "").lower().startswith("select a card") or not _creatures_still(ctx):
+        return []
+
+    def reach(name: str) -> bool:
+        return any(REACHES.search(str(r)) for r in ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or [])
+    here = {str(p.id) for p in ctx.view.me.battlefield} | {str(h.id) for h in ctx.view.hand}
+    offered = [c for c in ctx.choices if reach(str(c.get("name"))) and str(choice_key(c)) not in here]
+    if not offered or any(reach(h.name) for h in ctx.view.hand):
+        return []
+
+    def order(c: dict) -> tuple:
+        e = ctx.catalogue.get(str(c.get("name"))) or {}
+        return not any(ANSWER_LAND.search(str(r)) for r in e.get("rules") or []), e.get("mana_value") or 0, str(c.get("name"))
+    c = min(offered, key=order)
+    return [spec.rec({"choice": choice_key(c)}, 200.0, f"{c.get('name')} reaches what stops Sisay's ability", csi_level=4)]
+
+
 def _fetch_candidates(b: Board, n: Node) -> list[Card]:
+    if b.still:
+        return []
     p = b.power(n.colours)
     legal = [b.library[x] for x in sorted(n.library) if b.library[x].mv < p]
     out = [c for c in legal if c.name in LOOP or (c.name == CRADLE and not n.cradle)
@@ -1186,7 +1219,7 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.kind == "target" and "discard" in (ctx.req.message or "").lower():
         return _discard_guard(spec, ctx)            # any turn: loots, cleanup, opposing discard effects
     if ctx.kind == "target" and SEARCH_PROMPT not in (ctx.req.message or "").lower():
-        out = (sis_ahead.answer(spec, ctx) if view.my_turn else []) or sis_ahead.imprint(spec, ctx) or sis_ahead.tutor_pick(spec, ctx) or sis_ahead.unlock(spec, ctx)
+        out = (sis_ahead.answer(spec, ctx) if view.my_turn else []) or sis_ahead.imprint(spec, ctx) or _frees_sisay(spec, ctx) or sis_ahead.tutor_pick(spec, ctx) or sis_ahead.unlock(spec, ctx)
         if out:
             return out
     if not view.my_turn:

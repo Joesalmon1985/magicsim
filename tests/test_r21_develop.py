@@ -243,3 +243,15 @@ def test_idle_mana_draws_a_card_before_our_turn_while_lands_are_few():
         me["battlefield"] += [dict(one, id="p998"), dict(one, id="p999")]
     assert ask("borne", earlier)[0] == "no"
     assert "few lands" not in ask("borne", lands)[1]
+
+
+def _no_totem(row, me):
+    for seat in row["observation"]["board"]:
+        seat["battlefield"] = [c for c in seat["battlefield"] if c["name"] != "Cursed Totem"]
+
+
+def test_no_fetch_of_sisay_is_planned_while_no_creature_ability_can_be_activated():
+    assert "loop board in" not in ask("totem")[1]                                  # ia-fresh-08 row 162, Cursed Totem in play
+    assert "loop board in" in ask("totem", _no_totem)[1]
+    assert ask("totem-tutor")[0] == "Derevi, Empyrial Tactician"                   # Touch the Spirit Realm in hand takes the Totem away
+    assert ask("totem-tutor", _no_card("Touch the Spirit Realm"))[0] == "Boseiju, Who Endures"
