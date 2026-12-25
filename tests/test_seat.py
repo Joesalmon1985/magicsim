@@ -215,3 +215,25 @@ def test_a_brief_game_over_without_its_flag_still_ends_normally(tmp_path, monkey
     monkeypatch.setattr(seat, "LOST_GAME_POLL_S", 0.0)
     ctl, _, _ = run_seat(tmp_path, LLMPlayer(MockProvider()), [dict(LOST), dict(LOST), GAME_OVER])
     assert ctl.finished_reason == "game_over" and ctl.error is None
+
+
+def test_a_pilot_that_asks_gets_the_cards_the_table_saw_go_to_a_hand(tmp_path):
+    from commander_lab.seat import DecisionRequest  # noqa: F401 - the request the seat fills
+    from types import SimpleNamespace as NS
+    asked = []
+
+    class Bridge:
+        def call(self, tool, arguments=None, timeout=None):
+            asked.append(arguments)
+            return {"cursor": 7, "log": "Bob searches their library (source: X [111])\nBob reveals Mana Vault\nBob casts Silence [55a] from hand"} if len(asked) == 1 else {"cursor": 7, "log": ""}
+
+    rec = recorder(tmp_path)
+    me = info()
+    me.opponents = [{"name": "Bob"}]
+    for wants in (False, True):
+        ctl = SeatController(me, {"seat": 0, "name": "Alice"}, NS(kind="csi", wants_shown_hands=wants), Bridge(), rec, threading.Event())
+        for _ in range(2):
+            req = NS(observation={})
+            ctl._attach_shown_hands(req)
+            assert req.observation == ({"shown_hands": {"Bob": ["Mana Vault"]}} if wants else {})
+    assert asked == [{"cursor": 0}, {"cursor": 7}]

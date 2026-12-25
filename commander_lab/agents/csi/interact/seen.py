@@ -144,7 +144,7 @@ class Ledger:
         return sum(1 for c in self.casts.values() if c.turn == int(view.turn or 0) and c.during == str(view.active_player))
 
     def key(self) -> tuple:
-        return len(self.casts), self.stack, sum(c.answered for c in self.casts.values()), tuple(sorted((w, *sorted(h.values())) for w, h in self.open.held.items() if h))
+        return len(self.casts), self.stack, sum(c.answered for c in self.casts.values()), tuple(sorted((w, *sorted(h.values())) for w, h in self.open.held.items() if h)), tuple(sorted(self.open.told.items()))
 
     def shown(self, turn: int, catalogue: Any, commanders: dict[str, tuple[str, ...]] | None = None) -> dict[str, Shown]:
         """``commanders``: cast from the command zone, so none of them is the card a search left in the hand. The card of a pile fits with those
@@ -159,8 +159,10 @@ class Ledger:
                 pile = is_pile(c.name, catalogue)
                 if c.answered or turn - c.turn > (PILE_FRESH if pile else FRESH) or pile and self.open.of(who) or not {"Instant", "Sorcery"} & set(card.get("types") or []):
                     continue
+                if self.open.told.get(who) and "reveal" in " ".join(clean(tuple(str(r) for r in card.get("rules") or ()))):
+                    continue                                # the table saw the card itself
                 later = [cast for x in mine[i + 1:] if x.name not in (commanders or {}).get(who, ()) and (cast := catalogue.get(x.name))]
                 held += [w for w, free in read_spell(tuple(str(r) for r in card.get("rules") or ()), False).found
                          if not free and not any(w.finds(x) for x in later)]
             out[who] = Shown(tuple(held), casts, self.open.of(who))
-        return out | {who: Shown(known=self.open.of(who)) for who, h in self.open.held.items() if h and who not in out}
+        return out | {who: Shown(known=self.open.of(who)) for who in dict.fromkeys([*self.open.held, *self.open.told]) if who not in out and self.open.of(who)}

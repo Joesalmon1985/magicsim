@@ -92,10 +92,12 @@ class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protecti
         spells seen this turn for a tax with storm (``answers.tax_share``)."""
         v = ctx.view
         self.ledger.note(v, handled, ctx.catalogue)
-        board = (getattr(getattr(ctx, "req", None), "observation", None) or {}).get("board") or []
+        seen = getattr(getattr(ctx, "req", None), "observation", None) or {}
+        board = seen.get("board") or []
         if getattr(ctx, "kind", "") == "target":
             self.ledger.open.choose(list(v.stack or []), list(ctx.choices or []), v.me.name, ctx.catalogue)
         self.ledger.open.look(board, list(v.stack or []), frozenset(n for names in self.commanders().values() for n in names))
+        self.ledger.open.tell(seen.get("shown_hands"), board, list(v.stack or []))
         if getattr(ctx, "memory", None) is None:
             return
         ctx.memory.__dict__["csi_firm"] = frozenset(item_key(it, v.turn) for it in v.stack or [] if it.get("name") and not it.get("ability_text")

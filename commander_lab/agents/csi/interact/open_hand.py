@@ -1,5 +1,5 @@
 """Cards of an opponent's hand that everybody saw go there: a permanent returned to it, a card taken back from the graveyard, and the card of
-a pile we were asked to choose from (Intuition, Gifts Ungiven).
+a pile we were asked to choose from (Intuition, Gifts Ungiven). What a search revealed to the table comes from the public log (``tell``).
 
 A card is known by the id under which it lay in the open. It counts as in the hand from the moment it is gone from every open zone while
 the hand grew, until it is seen again. A card that may have gone to the library instead is not counted.
@@ -25,6 +25,7 @@ class OpenHand:
         self.last: dict[str, tuple[dict[str, str], int]] = {}       # each player's open cards and hand size at the last look
         self.pile: tuple[str, str, dict[str, str]] | None = None    # (whose, the spell, the cards) of a search that showed us its cards
         self.held: dict[str, dict[str, str]] = {}
+        self.told: dict[str, tuple[str, ...]] = {}                  # what the public log says of each hand (commander_lab/public_log.py)
 
     def choose(self, stack: list[dict[str, Any]], choices: list[dict[str, Any]], me: str, catalogue: Any) -> None:
         """We are asked for a card of an opponent's pile."""
@@ -59,5 +60,11 @@ class OpenHand:
                 mine.clear()
             self.last[who] = (here, hand)
 
+    def tell(self, shown: dict[str, list[str]] | None, board: list[dict[str, Any]], stack: list[dict[str, Any]]) -> None:
+        """The cards that searches revealed. A list longer than the hand is out of date, and a spell on the stack is in no hand."""
+        size = {str(b.get("name")): int(b.get("hand_size") or 0) for b in board if isinstance(b, dict) and not b.get("is_you")}
+        cast = {(str(it.get("controller") or it.get("owner")), str(it.get("name"))) for it in stack if not it.get("ability_text")}
+        self.told = {w: tuple(n for n in h if (w, n) not in cast) for w, h in (shown or {}).items() if len(h) <= size.get(w, 0)}
+
     def of(self, who: str) -> frozenset[str]:
-        return frozenset(self.held.get(who, {}).values())
+        return frozenset(self.held.get(who, {}).values()) | frozenset(self.told.get(who, ()))

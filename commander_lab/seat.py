@@ -17,6 +17,7 @@ from typing import Any
 from .bridge import BridgeClient, BridgeError
 from .decisions import Decision, DecisionRequest, build_request, fallback_decision, validate
 from .deterministic import try_resolve
+from .public_log import ShownHands
 from .llm.base import InferencePaused
 from .players.base import Player, SeatInfo
 from .recorder import GameRecorder
@@ -109,6 +110,7 @@ class SeatController(threading.Thread):
         self.on_pause = on_pause
         self.last_board: Any = None
         self.log_cursor: int | None = None
+        self.shown_hands: ShownHands | None = None    # cards everybody saw go to a hand, for a pilot that asks
         self.finished_reason: str | None = None
         self.error: str | None = None
         self.paused = False
@@ -212,6 +214,7 @@ class SeatController(threading.Thread):
             dec = self._plan_auto(req)
         if dec is None:
             self._attach_public_log(req)
+            self._attach_shown_hands(req)
             dec = self._ask(req)
         t3 = time.perf_counter()
         dec = self._loop_guard(req, dec)
@@ -311,6 +314,24 @@ class SeatController(threading.Thread):
                 req.observation["recent_log"] = text[-2500:]
         except BridgeError:
             pass
+
+    def _attach_shown_hands(self, req: DecisionRequest) -> None:
+        """``shown_hands``: the cards the public log says went to each opponent's hand (public_log.py), only when there are any."""
+        if not getattr(self.player, "wants_shown_hands", False):
+            return
+        try:
+            if self.shown_hands is None:
+                cards = getattr(self.player, "catalogue", None)
+                names = [self.info.name, *(str(o.get("name")) for o in self.info.opponents or [])]
+                self.shown_hands = ShownHands(names, (lambda n: cards.get(n) is not None) if cards is not None else (lambda n: False))
+            log = self.bridge.call("get_game_log", {"cursor": self.log_cursor or 0}, timeout=15)
+            self.log_cursor = log.get("cursor", self.log_cursor)
+            self.shown_hands.read(log.get("log") or "")
+        except BridgeError:
+            return
+        known = {w: h for w, h in self.shown_hands.known().items() if w != self.info.name}
+        if known:
+            req.observation["shown_hands"] = known
 
     def _ask(self, req: DecisionRequest) -> Decision:
         budget = self.limits.llm_budget_requests

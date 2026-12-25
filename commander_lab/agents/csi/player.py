@@ -292,6 +292,11 @@ class CsiPlayer(CompetitivePlayer):
     def goldfish(self) -> bool:
         return bool(self._param("csi_goldfish", 0))
 
+    @property
+    def wants_shown_hands(self) -> bool:
+        """The seat reads the public log for the cards that searches showed (public_log.py); without opponents to answer there is no use for it."""
+        return not self.goldfish
+
     # -- server-side skips (I-047, skips.py) ---------------------------------------------------------------------
     def on_prompt(self, req: DecisionRequest) -> None:
         """Every prompt the seat receives, the ones the deterministic layer answers included."""
