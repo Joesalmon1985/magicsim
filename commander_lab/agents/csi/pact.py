@@ -27,6 +27,8 @@ from collections import Counter
 from itertools import combinations
 from typing import Any
 
+from .cardfacts import is_blue
+
 DUE = re.compile(r"at the beginning of your next upkeep, pay ((?:\{[^{}]+\})+)\. if you don't, you lose the game", re.I)
 MEM = "csi_debts"               # ((turn, whose turn), [prices]) of the debt spells of ours seen on the stack
 TAP_CHOICES = 3000
@@ -258,7 +260,7 @@ def _free(ctx: Any, name: str) -> bool:
     """The spell has a price without mana that we can pay now: our commander in play, blue cards to exile, life, an Island."""
     from ..competitive.roles import role_of
     how, me = role_of(name, getattr(ctx, "catalogue", None)).get("free", "none"), ctx.view.me
-    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or []))
+    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and is_blue(h.card))
     if "return an island you control to its owner's hand rather than pay" in " ".join(
             str(x) for x in ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or []).lower():
         return any("Island" in ((p.card or {}).get("subtypes") or []) for p in me.battlefield)

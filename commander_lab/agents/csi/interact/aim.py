@@ -14,7 +14,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ...staple.combos import COMBOS
-from ..cardfacts import helps_target, stops_spells
+from ..cardfacts import helps_target, is_blue, stops_spells
 from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
 from . import clock
@@ -349,7 +349,7 @@ class Aiming:
         state = self.player._plan_state(ctx)
         if state is None or pay(state, card_cost(name, ctx.catalogue)) is not None:
             return 0.0
-        blue = [h.name for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or [])]
+        blue = [h.name for h in ctx.view.hand if h.name != name and not h.is_land and is_blue(h.card)]
         return PITCHED + min((price(n, "") if stops_spells(n) else 0.0 for n in blue), default=0.0)
 
     @staticmethod

@@ -22,6 +22,13 @@ def identity(name: str, catalogue: Any) -> frozenset[str]:
     c = (catalogue.get(name) if catalogue is not None else None) or {}
     return frozenset(c.get("color_identity") or ()) | frozenset(INDICATOR.get(name, ""))
 
+def is_blue(card: Any) -> bool:
+    """A blue card, for what exiles one: by its mana cost, as the colour of its abilities does not count (Sisay, Weatherlight Captain is
+    white; tr-r20 ia-seen-02 row 219). One without a mana cost by its identity."""
+    c = card or {}
+    return "U" in (c.get("mana_cost") or c.get("color_identity") or ())
+
+
 ORACLE = "Thassa's Oracle"
 LIBRARY_EXILERS = ("Demonic Consultation", "Tainted Pact")
 # bounce and removal that stop an assembled engine (Kinnan + Basalt Monolith, a Breach loop's artifact)

@@ -8,7 +8,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from .. import own_pieces
-from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST,
+from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST, is_blue,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
 from ..port import win_played
@@ -130,7 +130,7 @@ def free_now(ctx: Any, name: str) -> bool:
         return ctx.view.me.life > 10
     if spare_land(ctx.view, name):
         return True
-    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or []))
+    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and is_blue(h.card))
     return how == "pact" or how == "pitch" and blue >= 1 or how == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn \
         or how == "pitch2" and blue >= 2
 
@@ -177,7 +177,7 @@ def copy_stops(ctx: Any, item: dict) -> bool:
 
 def _pitches_a_piece(ctx: Any, name: str, free: str) -> bool:
     """A blue card is there to exile for it, though only pieces of a line of ours (the frozen check keeps those)."""
-    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and "U" in ((h.card or {}).get("color_identity") or []))
+    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and is_blue(h.card))
     return free == "pitch" and blue >= 1 and ctx.view.me.life > 1 or free == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn or free == "pitch2" and blue >= 2
 
 
@@ -218,7 +218,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
         else:
             continue
         ok, how = counter_castable(ctx, st, cn)
-        if ok and how == "pitch" and own_pieces.pitch_takes_a_piece(ctx, cn):
+        if ok and how == "pitch" and (own_pieces.pitch_takes_a_piece(ctx, cn) or sum(1 for h in ctx.view.hand if h.name != cn and not h.is_land and is_blue(h.card))
+                                      < (2 if role.get("free") == "pitch2" else 1)):
             ok, how = False, ""             # as counter_castable does by the lines of the four older decks
         if spare_land(ctx.view, cn):
             ok, how = True, "land"          # payable with mana too: the prompt that follows takes the land
@@ -230,7 +231,7 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
             ok, how = True, "sacrifice"     # offered without the mana for it: a red creature of ours pays
         if not ok and role.get("free") == "trap":
             ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
-        if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and "U" in ((h.card or {}).get("color_identity") or []) and not h.is_land for h in ctx.view.hand):
+        if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and is_blue(h.card) and not h.is_land for h in ctx.view.hand):
             ok, how = True, "evoke"
         if not ok and pieces and _pitches_a_piece(ctx, cn, str(role.get("free"))):
             ok, how = True, "piece"
@@ -245,6 +246,17 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
     out.sort(key=lambda t: (t[0], t[1], t[2]))
     out = [o for o in out if o[4] != "piece"] or out
     return [(c, cn, how) for _o, _cost, cn, c, how in out]
+
+
+def takes_attacker(name: str, cat: Any) -> bool:
+    """An instant answer to a creature that attacks: of the list, or by what the card says (tr-r20 ia-fresh-04 row 223: This Town Ain't Big
+    Enough and the mana for it, and a 16/16 Orc Army was let through)."""
+    if name in COMBAT_ANSWERS:
+        return True
+    from .aim import card_effect
+    e = card_effect(name, cat, hand=True)
+    return e is not None and not e.damage and e.max_mv is None and "if it's blue" not in _text(cat, {"name": name}) and "blue" not in e.kinds and \
+        ("creature" in e.kinds and "noncreature" not in e.kinds or "permanent" in e.kinds)
 
 
 def price(name: str, how: str, rules: str = "") -> float:
@@ -331,7 +343,7 @@ def mana_answers(view: Any) -> list[str]:
         if sum(1 for x in names if x != n and _blue(x, view)) >= {"Force of Will": 1, "Commandeer": 2}.get(n, 99):
             return []
         if n == "Flare of Denial" and any(p.is_creature and not p.is_token and not p.is_commander
-                                          and "U" in ((p.card or {}).get("color_identity") or []) for p in view.me.battlefield):
+                                          and is_blue(p.card) for p in view.me.battlefield):
             return []
         if n in COUNTERS:
             out.append(n)
@@ -446,7 +458,7 @@ class Answers:
             return []
         out = []
         for c in ctx.choices:
-            if c.get("action") in ("cast", "activate") and _name(c) in COMBAT_ANSWERS:
+            if c.get("action") in ("cast", "activate") and takes_attacker(_name(c), ctx.catalogue):
                 ctx.memory.__dict__["csi_combat_target"] = (ctx.view.turn, t.opponent)
                 out.append(self.rec({"choice": choice_key(c)}, 400.0 - len(out), f"stop a win: {t.opponent}'s {t.why}: "
                                     f"{_name(c)} at {t.target}", purpose=STOP, csi_level=2))
@@ -666,7 +678,7 @@ class Answers:
         mem = ctx.memory.__dict__.get("csi_combat_target")
         if not mem or mem[0] != ctx.view.turn:
             return []
-        if not any(_ours_item(ctx, it) and str(it.get("name")) in COMBAT_ANSWERS for it in ctx.view.stack or []):
+        if not any(_ours_item(ctx, it) and takes_attacker(str(it.get("name")), ctx.catalogue) for it in ctx.view.stack or []):
             return []
         opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
         if opp is None:

@@ -128,3 +128,27 @@ def test_free_mana_stays_in_hand_without_an_answer_to_pay():
     def drop(_row, me, _all):
         me["hand"] = [h for h in me["hand"] if h["name"] not in ("An Offer You Can't Refuse", "Redirect Lightning")]
     assert ask("petal", drop)[0] == "pass"
+
+
+def test_a_bounce_spell_answers_a_lethal_attack():
+    assert ask("town")[0] == "This Town Ain't Big Enough"       # F-176
+
+
+def test_a_bounce_spell_is_kept_when_the_attack_does_not_kill():
+    def healthy(_row, me, _all):
+        me["life"] = 40
+    assert ask("town", healthy)[0] == "pass"
+
+
+def test_a_white_card_with_blue_abilities_pays_for_no_force_of_will():
+    # F-153: Sisay, Weatherlight Captain in hand counted as the blue card, and Force of Will as an answer held
+    from commander_lab.agents.csi.interact.answers import free_now
+    from types import SimpleNamespace
+    row = ROWS["white"]["rows"][0]
+    hand = [SimpleNamespace(name=h["name"], is_land="Land" in ((CAT.get(h["name"]) or {}).get("types") or []), card=CAT.get(h["name"]))
+            for h in next(q for q in row["observation"]["board"] if q.get("is_you"))["hand"]]
+    view = SimpleNamespace(hand=hand, my_turn=False, me=SimpleNamespace(life=35, battlefield=[]))
+    ctx = SimpleNamespace(view=view, catalogue=CAT)
+    assert not free_now(ctx, "Force of Will")
+    hand.append(SimpleNamespace(name="Mystic Remora", is_land=False, card=CAT.get("Mystic Remora")))
+    assert free_now(ctx, "Force of Will")

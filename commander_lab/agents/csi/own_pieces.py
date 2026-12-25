@@ -28,6 +28,7 @@ from ..competitive.plans import BLOCKED, BREACH, load_lines, tutor_can_find
 from ..competitive.roles import role_of
 from ..generalist.core import Recommendation, choice_key
 from ..generalist.specialists import target_intent
+from .cardfacts import is_blue
 from .decks import new_deck_of
 
 SIX = Path(__file__).resolve().parents[3] / "data/csi/six-lines.toml"
@@ -88,7 +89,7 @@ def fuel(ctx: Any, name: str) -> tuple[int, list[str]]:
     for h in ctx.view.hand:
         if h.name == name and not itself:
             itself = True
-        elif not h.is_land and "U" in ((h.card or {}).get("color_identity") or ()):
+        elif not h.is_land and is_blue(h.card):
             blue.append(h.name)
     return (2 if m[1].lower() == "two" else 1), blue
 
@@ -248,7 +249,7 @@ def _already(ctx: Any) -> tuple[str, ...]:
     for h in ctx.view.hand:
         if h.name in offered:
             offered.remove(h.name)
-        elif "blue" not in msg.lower() or "U" in ((h.card or {}).get("color_identity") or ()):
+        elif "blue" not in msg.lower() or is_blue(h.card):
             out.append(h.name)
     return tuple(out[:int(SELECTED.search(msg)[1])])
 
