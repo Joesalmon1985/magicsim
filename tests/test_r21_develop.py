@@ -193,3 +193,21 @@ def test_an_untapped_dual_goes_down_before_a_shock_land_of_the_same_colours(monk
     assert [x["name"] for x in asked["lands"][1]] == ["Volcanic Island"] and not asked["dual"][1]
     ask("vents", _no_card("Volcanic Island"))
     assert not asked["lands"][1]                                                   # no other land in hand makes blue and red
+
+
+def test_a_borrowed_ability_counter_is_not_cast_because_it_can_be():
+    assert ask("trickbind")[0] != "Trickbind"                                      # ia-fresh-18 row 216: at the untap of a Grinding Station
+
+    def mill(row, me):
+        row["observation"]["stack"][0]["ability_text"] = "{T}, Sacrifice an artifact: Target player mills three cards."
+    assert ask("trickbind", mill)[0] == "Trickbind"
+
+
+def test_a_ritual_waits_for_the_main_phase_and_for_a_use():
+    assert ask("upkeep")[0] == "no"                                                # ia-fresh-11 row 190: Dark Ritual under The One Ring's trigger
+
+    def main(row, me):
+        row["step"] = row["observation"]["step"] = "PRECOMBAT_MAIN"
+        row["observation"]["stack"] = []
+    assert ask("upkeep", main)[0] != "no"
+    assert ask("rite")[0] == "no"                                                  # ia-seen-12 row 99: Rite of Flame for nothing in hand

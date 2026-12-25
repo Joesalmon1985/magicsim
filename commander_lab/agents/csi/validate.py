@@ -104,9 +104,19 @@ def worn_already(ctx: Any, c: dict[str, Any]) -> str:
     return f"{c.get('name')}: {who} wears it, and nobody asked for it elsewhere" if who else ""
 
 
+ABILITY_ONLY = re.compile(r"counter target (?:activated or triggered|triggered or activated|activated|triggered) ability", re.I)
+UNTAPS = re.compile(r"^when(?:ever)? [^,.]*, (?:you may )?untap [^,.]*\.?$", re.I)
+
+
 def no_job(ctx: Any, c: dict[str, Any], contributions: list[dict[str, Any]]) -> str:
     """The action cannot do what it is there for, or the only voices for it speak for any card while the card's own judge says to hold it."""
     name = str(c.get("name"))
+    # a card of another zone, cast because it can be (F-046, tr-r21 ia-fresh-18 s0 row 216: Trickbind, exiled by Ragavan, at Grinding Station's
+    # untap, and Thrasios had no mana left)
+    if c.get("action") != "cast" and _casts(c) and ABILITY_ONLY.search(" ".join(_rules(ctx, name))) and \
+            not any(r.get("specialist") not in ANY_CARD | {"activated"} for r in contributions) and \
+            all(UNTAPS.match(str(it.get("ability_text") or "")) or str(it.get("owner") or "") == ctx.view.me.name for it in ctx.view.stack or []):
+        return f"{name}: no ability on the stack that is worth countering"
     if not _casts(c):
         texts = [str(t) for t in c.get("playable_abilities") or ()]
         if len(texts) == 1 and ADAPTS.search(texts[0]) and not any(re.search(r"\badapt \d|\{this\} adapts", " ".join(str(r) for r in p.rules or ()), re.I)
@@ -160,6 +170,18 @@ def idle_mana(player: Any, ctx: Any, c: dict[str, Any], contributions: list[dict
     if not any(_pays_after(player, ctx, name, u) for u in uses):
         return f"{name}: its mana is for {uses[0]}, which it cannot pay"
     return ""
+
+
+def before_main(player: Any, ctx: Any, c: dict[str, Any]) -> str:
+    """A ritual or a permanent cast in our own upkeep or draw step, for no more than progress: the main phase casts it as well, knows the card drawn and keeps
+    the mana for all of it (F-091, tr-r21 ia-fresh-11 s2 rows 190-191: Dark Ritual and Valley Floodcaller under The One Ring's trigger)."""
+    v, name = ctx.view, str(c.get("name"))
+    if player.goldfish or not v.my_turn or str(v.step or "").upper() not in ("UPKEEP", "DRAW") or not _casts(c):
+        return ""
+    types = set(((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ())
+    if {"Instant", "Sorcery"} & types and not any(MAKES_MANA.search(r) for r in _rules(ctx, name)):
+        return ""
+    return f"{name} waits for our main phase"
 
 
 def blank(ctx: Any, c: dict[str, Any]) -> str:
@@ -279,7 +301,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         if not why and level >= GENERAL:
             why = arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
-            why = blank(ctx, c)
+            why = blank(ctx, c) or (before_main(player, ctx, c) if level >= PROTECTS + 1 else "")
         if not why:
             break
         seen.add(key)
