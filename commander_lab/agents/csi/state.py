@@ -53,6 +53,17 @@ def _named_type(me: Any) -> str:
                  if (m := re.match(r"\s*Chosen type:\s*(\w[\w' -]*)", str(r)))), "")
 
 
+GRANTED = re.compile(r"^\{t\}: add (?:one mana of any colou?r|\{([wubrg])\})\.?$")
+
+
+def granted_mana(p: Any) -> str:
+    """The colours of a mana ability a creature of ours was given and does not print. (F-039, tr-r22 ia-fresh-02 row 105: Rograkh wears Paradise
+    Mantle and paid for Silas Renn; the model saw four mana of five, and Ad Nauseam at 36 life was never weighed.)"""
+    printed = {str(r).lower().strip() for r in (p.card or {}).get("rules") or ()}
+    got = [m for r in p.rules or () if (t := str(r).lower().strip()) not in printed and (m := GRANTED.match(t))]
+    return "" if not got else "WUBRG" if any(m.group(1) is None for m in got) else "".join(sorted({m.group(1).upper() for m in got}))
+
+
 def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[str, ...] = (),
                 pool: dict[str, int] | None = None) -> AState:
     view = ctx.view
@@ -105,6 +116,8 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         # g36: the catalogue's rules hid a white imprint and Chrome Mox made nothing in the model
         card["rules"] = list(p.rules or []) + list(card.get("rules") or [])
         src = source_for_permanent(p.name, card, opp, ctx.catalogue)
+        if src is None and p.is_creature and not ctx.p("csi_goldfish", 0) and (made := granted_mana(p)):
+            src = Src(p.name, made)
         if src is None or not model_source(p.rules):   # a no-tap filter is no source (tr-r05 g06-7d1f, kinnan.py)
             continue
         if k is not None and k.params.get("luck") and any("luck" in str(c).lower() and n

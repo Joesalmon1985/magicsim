@@ -129,3 +129,15 @@ def test_the_spell_itself_is_protected_when_no_copies_come(running):
     def alone(row, me):
         row["observation"]["stack"] = [i for i in row["observation"]["stack"] if not i.get("ability_text")]
     assert ask("copies do the work", alone)[0] == "Mindbreak Trap"
+
+
+def test_a_creature_that_wears_a_mana_ability_pays():
+    name, why = ask("nauseam")                                                     # F-039: Rograkh under Paradise Mantle is the fifth mana
+    assert name == "Ad Nauseam" and "for its cards" in why, why
+
+
+def test_the_summoning_sick_wearer_pays_nothing():
+    def sick(row, me):
+        for p in me["battlefield"]:
+            p["summoning_sick"] = p["name"].startswith("Rograkh")
+    assert "for its cards" not in ask("nauseam", sick)[1]

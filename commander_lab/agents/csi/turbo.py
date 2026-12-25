@@ -290,6 +290,8 @@ def _gone(s: Any, name: str, cat: Any, to: str) -> Any:
         more["command"] = tuple(sorted((*s.command, (name, cost))))
     elif not name.endswith("Token"):
         more["graveyard"] = s.graveyard | {name}
+    if name not in left:            # the mana it made goes with it (Rograkh under Paradise Mantle)
+        more["sources"], more["tapped"] = (tuple(x for x in xs if x.name != name) for xs in (s.sources, s.tapped))
     return replace(s, bodies=tuple(left), creatures=len(left), tapped_bodies=max(0, s.tapped_bodies - 1),
                    battlefield=s.battlefield if name in left else s.battlefield - {name},
                    artifacts=s.artifacts - ("Artifact" in card_types(name, cat)), devotion=s.devotion - blue_pips(name, cat), **more)
