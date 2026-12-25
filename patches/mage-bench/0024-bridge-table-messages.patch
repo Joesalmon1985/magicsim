@@ -1,22 +1,30 @@
 diff --git a/Mage/src/main/java/mage/game/BridgeLogEntry.java b/Mage/src/main/java/mage/game/BridgeLogEntry.java
-index 0c5128e..a4d5501 100644
+index 0c5128e..8a9d5ad 100644
 --- a/Mage/src/main/java/mage/game/BridgeLogEntry.java
 +++ b/Mage/src/main/java/mage/game/BridgeLogEntry.java
 @@ -28,6 +28,9 @@ public record BridgeLogEntry(
  
      private static final long serialVersionUID = 1L;
  
-+    /** A public game message; its text is in cardName. No game event has this name. */
++    /** A public game message, or what one player was shown (not visible to all); its text is in cardName. No game event has this name. */
 +    public static final String TABLE_MESSAGE = "TABLE_MESSAGE";
 +
      /**
       * Return a copy with cardName redacted (set to null).
       * Used for visibility filtering when delivering to non-owning players.
 diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
-index 8b13bb1..d3e9947 100644
+index 8b13bb1..888be9d 100644
 --- a/Mage/src/main/java/mage/game/GameImpl.java
 +++ b/Mage/src/main/java/mage/game/GameImpl.java
-@@ -3349,6 +3349,7 @@ public abstract class GameImpl implements Game {
+@@ -3190,6 +3190,7 @@ public abstract class GameImpl implements Game {
+ 
+         Player player = this.getPlayer(playerId);
+         playerQueryEventSource.select(player.getTurnControlledBy(), message);
++        bufferLookedAtHands();
+         getState().clearLookedAt();
+         getState().clearRevealed();
+     }
+@@ -3349,6 +3350,7 @@ public abstract class GameImpl implements Game {
          if (simulation) {
              return;
          }
@@ -24,10 +32,41 @@ index 8b13bb1..d3e9947 100644
          fireInformEvent(message);
      }
  
-@@ -4560,6 +4561,17 @@ public abstract class GameImpl implements Game {
+@@ -3382,6 +3384,7 @@ public abstract class GameImpl implements Game {
+         }
+         makeSureCalledOutsideLayerEffects();
+         tableEventSource.fireTableEvent(EventType.UPDATE, null, this);
++        bufferLookedAtHands();
+         getState().clearLookedAt();
+         getState().clearRevealed();
+     }
+@@ -4560,6 +4563,40 @@ public abstract class GameImpl implements Game {
          bridgeEventBuffer.add(entry);
      }
  
++    /** A whole hand of another player that somebody looks at now (Gitaxian Probe). The window is cleared as soon as it is sent, so a client that is asked
++     *  nothing about it never had it. Private: everybody else gets the entry without its text. */
++    private void bufferLookedAtHands() {
++        if (bridgeEventBuffer == null) {
++            return;
++        }
++        for (Player looker : getPlayers().values()) {
++            for (Cards cards : getState().getLookedAt(looker.getId()).values()) {
++                Set<Card> seen = cards.getCards(this);
++                Player owner = seen.isEmpty() ? null : getPlayer(seen.iterator().next().getOwnerId());
++                if (owner == null || owner == looker || owner.getHand().size() != seen.size()
++                        || !seen.stream().allMatch(card -> owner.getHand().contains(card.getId()))) {
++                    continue;
++                }
++                String text = owner.getName() + " has in hand: " + seen.stream().map(Card::getName).collect(Collectors.joining(" | "));
++                synchronized (bridgeEventBuffer) {
++                    bridgeEventBuffer.add(new BridgeLogEntry(bridgeEventBuffer.size(), getGameSeq(), BridgeLogEntry.TABLE_MESSAGE, getTurnNum(),
++                            null, null, null, looker.getName(), text, null, 0, false));
++                }
++            }
++        }
++    }
++
 +    /** The message everybody at the table gets, in the ordered event buffer as well: by chat it may arrive late or out of order. */
 +    private void bufferTableMessage(String message, int seq) {
 +        if (bridgeEventBuffer == null || message == null || message.isEmpty()) {

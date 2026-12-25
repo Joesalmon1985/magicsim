@@ -5,7 +5,7 @@ shows only a larger hand. The log every player gets has the rest: what of it wen
 or to exile, and later when a card leaves the hand. Nothing here is hidden information: a line that names no card teaches nothing.
 
 A card counts from the moment the search is over until the log says that it left the hand. When an unnamed card leaves (Brainstorm, a
-hand shuffled away), nothing is known any more.
+hand shuffled away), nothing is known any more. A hand this seat itself looked at (Gitaxian Probe) comes the same way, to it alone.
 """
 
 from __future__ import annotations
@@ -39,6 +39,9 @@ class ShownHands:
                 self._line(*who)
 
     def _line(self, who: str, does: str) -> None:
+        if does.startswith("has in hand: "):                    # a hand this seat looked at (engine patch 0024): only its own client gets the line
+            self.held[who] = does[len("has in hand: "):].split(" | ")
+            return
         if does.startswith("searches their library"):
             self._settle()
             self.searching, self.found = who, None

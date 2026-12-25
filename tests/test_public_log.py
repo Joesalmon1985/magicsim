@@ -133,3 +133,11 @@ def test_the_pilots_catalogue_tells_a_comma_in_a_name():
     s = ShownHands(TABLE, lambda n: cards.get(n) is not None)
     s.read("Sisay searches their library (source: X [111])\nSisay reveals Dack Fayden, Helping Hand, Demonic Tutor, Shang-Chi, Master of Kung Fu\nSisay casts Silence [55a] from hand")
     assert s.known() == {"Sisay": ["Dack Fayden, Helping Hand", "Demonic Tutor", "Shang-Chi, Master of Kung Fu"]}
+
+
+def test_a_hand_we_looked_at_is_known_until_its_cards_leave():
+    look = "BlueFarm has in hand: Dack Fayden, Helping Hand | Swan Song | Swan Song"
+    assert read(look) == {"BlueFarm": ["Dack Fayden, Helping Hand", "Swan Song", "Swan Song"]}
+    assert read(PILE, look) == read(look), "the look tells all there is"
+    assert read(look, "BlueFarm casts Swan Song [111] targeting Silence [55a] from hand") == {"BlueFarm": ["Dack Fayden, Helping Hand", "Swan Song"]}
+    assert read(look, PILE)["BlueFarm"] == ["Dack Fayden, Helping Hand", "Sevinne's Reclamation", "Swan Song", "Swan Song"]
