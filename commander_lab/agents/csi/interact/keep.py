@@ -129,7 +129,7 @@ class Keeping:
 
     def _held(self, ctx: Any, state: Any) -> tuple[list[tuple[float, str]], list]:
         """((turns bought, answer) of what we hold, can pay and need the mana for, the best first; the opponents by their clocks).
-        Nothing when no opponent is about to win, or an answer that works needs no mana."""
+        Nothing when no opponent is about to win, or an answer that buys as much needs no mana."""
         race = self._race(ctx)
         if not race or race[0][2].turns >= clock.NEAR or state is None:
             return [], race
@@ -143,12 +143,14 @@ class Keeping:
             buys = self._works(ctx, n, race)
             if buys < WORKS or not self._payable(ctx, state, n):
                 continue
-            if pay(state, mana_of(ctx.view, n, ctx.catalogue)) is None:
-                return [], race                          # it is cast without mana
             got.append((buys, n))
-        if any(self._payable(ctx, None, n) for _b, n in got):
+        # one that is cast without mana frees it where it buys as much as the best: Mental Misstep does not stop Kinnan's monolith, and Snap's mana
+        # went on Silas Renn (tr-r22 ia-fresh-14 RogSi row 74)
+        free = {n for _b, n in got if self._payable(ctx, None, n) or (stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None)
+                and pay(state, mana_of(ctx.view, n, ctx.catalogue)) is None}
+        if any(n in free for b, n in got if b >= max(x[0] for x in got)):
             return [], race
-        return sorted(got, key=lambda x: (-x[0], x[1])), race
+        return sorted((x for x in got if x[1] not in free), key=lambda x: (-x[0], x[1])), race
 
     def _finds_one(self, ctx: Any, name: str, race: list, state: Any) -> float:
         """The turns that an instant which finds a card buys, by the answer that it finds and that we can still pay for: ``rescue`` casts it on their
@@ -178,7 +180,7 @@ class Keeping:
         """((worth, answer, its mana), ...) of what we hold and can pay now against the nearest opponent's win, the best first; worth: the turns it
         takes from that win times the chance that it comes on their next turn. For a plan that chooses among ways to the same end: the
         one that leaves the most worth payable costs nothing. Cards in hand only, castable on that opponent's turn, their mana with the
-        taxes in play. () when an answer that works needs no mana, or no win is ``within`` so many turns."""
+        taxes in play. () when an answer that buys as much needs no mana, or no win is ``within`` so many turns."""
         if self.player.goldfish:
             return ()
         try:
@@ -186,7 +188,7 @@ class Keeping:
             if state is None or not race or race[0][2].turns >= within:
                 return ()
             from ..win_search import read_hate
-            state, out, cat, hate = without_floating(state), [], ctx.catalogue, read_hate(ctx.view)
+            state, out, cat, hate, free = without_floating(state), [], ctx.catalogue, read_hate(ctx.view), 0.0
             theirs = grid(ctx.view) if ctx.view.my_turn else 0
             silent = any(SILENT.search(" | ".join(clean(tuple(p.rules or ())))) for p in race[0][0].battlefield)
             for n in sorted({h.name for h in ctx.view.hand}):
@@ -198,11 +200,14 @@ class Keeping:
                     if silent or noncreature and int((cat.get(n) or {}).get("mana_value") or 0) > hate.mv_cap:
                         continue
                     if self._payable(ctx, None, n):
-                        return ()
+                        free = max(free, buys)
+                        continue
                     tax = theirs + int(hate.spell_tax or 0) + int(hate.noncreature_tax or 0) * noncreature
                     text += f"{{{tax}}}" * bool(tax)
                 if pay(state, parse(text)) is not None:
                     out.append((round(buys * clock.chance(race[0][2].turns), 3), n, text))
+            if free and out and free * clock.chance(race[0][2].turns) >= max(x[0] for x in out) - 0.001:
+                return ()                                # one that needs no mana does as much
             return tuple(sorted(out, key=lambda x: (-x[0], x[1])))
         except Exception as e:  # noqa: BLE001 - a reading never costs a decision
             ctx.memory.unsupported[f"worth_keeping_error:{type(e).__name__}"] += 1

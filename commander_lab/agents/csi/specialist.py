@@ -3189,10 +3189,10 @@ class CsiSpecialist(Specialist):
                 level = 3 if val.p_next >= self.p("csi_next_turn_execution", 0.6) and base.p_next < val.p_next - 0.2 else 5
                 score = min(80.0, 25.0 + 4.0 * gain)
                 out.append(self.rec(key, score, f"progress: {a.label()} (+{gain:.1f}; next-turn win p="
-                                    f"{val.p_next:.2f} vs {base.p_next:.2f})", csi_level=level, csi_value=round(v, 1)))
+                                    f"{val.p_next:.2f} vs {base.p_next:.2f})", csi_level=level, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3)))
             elif v - base_v >= margin:
                 out.append(self.rec(key, min(20.0, 4.0 + 2.0 * (v - base_v)), f"progress: {a.label()} "
-                                    f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1)))
+                                    f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3)))
             elif s.top and a.kind == "cast" and _shuffles(a) and v <= base_v:
                 # the card on top is next turn's draw: a search has to bring more than it, however little less it brings (tr-r17
                 # ia-seen-01 row 136: Vampiric Tutor had put Thassa's Oracle there, Diabolic Intent for Intuition was worth 106 to

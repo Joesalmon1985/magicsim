@@ -165,6 +165,17 @@ def from_board(pieces: list[Any], catalogue: Any) -> tuple[tuple[Search, bool], 
     return tuple(out)
 
 
+LOYAL = re.compile(r"^[-\u2212](x|\d+): (search your library[^|]*)")
+
+
+def loyal(card: dict[str, Any]) -> tuple[tuple[Search, bool], ...]:
+    """The searches of a planeswalker that has just come: it uses one at once, for as much as it enters with (Tezzeret the Seeker found
+    Treasure Vault for Kinnan's endless mana with two Forces in our hand: F-071, tr-r22 ia-fresh-18 row 69)."""
+    has = int(card["loyalty"]) if str(card.get("loyalty") or "").isdigit() else 0
+    uses = [(m.group(1), m.group(2)) for r in card.get("rules") or () if (m := LOYAL.match(clean((str(r),))[0]))] if "Planeswalker" in (card.get("types") or ()) else []
+    return tuple((replace(w, most=min(w.most, has)) if n == "x" else w, free) for n, text in uses if n == "x" or int(n) <= has for w, free in read_spell((text,), False).found)
+
+
 def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     """The seat with the spell resolved."""
     card = (catalogue.get(name) if catalogue is not None else None) or {}
@@ -186,6 +197,7 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
                                   "Artifact" in types, "Creature" in types, "Land" in types))
         zone = [p for p in zone if p is not mine]
         found += from_board(pieces[-1:], catalogue)
+        found += loyal(card)
     return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found,
                    done=seat.done if permanent else seat.done | {name})
 

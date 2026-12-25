@@ -15,7 +15,7 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
-from .aim import STOPS, card_effect, killers, may_hit
+from .aim import STOPS, WORTH, card_effect, killers, may_hit
 from .answers import PRICE, STILL, STOP, price
 from .counters import WINS_NOW
 from .fetch import WORKS
@@ -27,6 +27,7 @@ from .threats import combat_threats
 
 HAND_SIZE = 7
 DEAR = 5                         # the mana value from which casting a returned permanent again takes most of a turn
+P_GAIN = 0.1                     # a step of our plan that adds less to our chance to win next turn is not worth an answer
 HUSH = "no more spells"
 CALMS = "creatures can't attack this turn"
 
@@ -234,10 +235,10 @@ class Moment:
         """On our own turn nobody else can win: an instant that returns an opponent's permanent to a hand does more on its owner's turn, against the
         win or before it is cast again (F-142, F-156: Into the Flood Maw at a tapped Sisay, Chain of Vapor at Kinnan). What stops our own
         plays goes now, and so does an overload that is worth it: the mana for one alone does not send the card at one permanent (tr-r21 ia-fresh-07
-        Sisay row 163: Cyclonic Rift at Rhystic Study)."""
+        Sisay row 163: Cyclonic Rift at Rhystic Study). Our own spell on the stack is no reason either, nor a step of a plan that hardly raises our
+        chance to win next turn (tr-r22 ia-seen-06 RogSi row 69), nor the general adviser's level for a danger: it is stopped on their turn."""
         v = ctx.view
         if self.player.goldfish or ctx.kind != "priority" or not v.my_turn \
-                or v.stack and all(_ours_item(ctx, it) for it in v.stack) \
                 or any(not _ours_item(ctx, it) and not it.get("ability_text") for it in v.stack or []):       # a trigger of theirs is no reason
             return []
         out, now = [], {str(r.action.get("choice")) for r in self.engine_out(ctx)}
@@ -246,11 +247,13 @@ class Moment:
             if str(choice_key(c)) in now or c.get("action") == "land":      # Otawara as the land of the turn, its channel only listed with it
                 continue
             e = card_effect(name, ctx.catalogue, hand=True) if c.get("action") == "cast" or any("hannel" in str(a) for a in c.get("playable_abilities") or []) else None
-            asks = [r for r in recs if str(r.action.get("choice")) == str(choice_key(c)) and r.score > 0]
-            if e is None or e.to != clock.HAND or not asks or any(level_of(r) <= 5 for r in asks) or "overload" in self._rules(ctx, name) and self.overload(ctx, recs, []) \
+            asks = [r for r in recs if str(r.action.get("choice")) == str(choice_key(c)) and r.score > 0 and r.specialist != "land"]
+            strong = [r for r in asks if level_of(r) <= 5 and float((r.features or {}).get("p_gain", 1.0)) >= P_GAIN]
+            if e is None or e.to != clock.HAND or not asks or any(r.specialist != "staple" for r in strong) or "overload" in self._rules(ctx, name) and self.overload(ctx, recs, []) \
                     or any(may_hit(e, p) and STOPS.search(" | ".join(clean(tuple(p.rules or ())))) for o in v.opponents for p in o.battlefield):
                 continue
-            out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} waits for the turn of whose permanent it returns", purpose="keep an answer", csi_level=4))
+            out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} waits for the turn of whose permanent it returns", purpose="keep an answer",
+                                csi_level=2 if strong else 4))
         return out
 
     def no_slower(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
@@ -275,12 +278,16 @@ class Moment:
             killing = killers(ctx) if killing is None else killing
             if str(p.id) in killing or STOPS.search(" | ".join(clean(tuple(p.rules or ())))):
                 continue
-            theirs = any((it.get("controller") or it.get("owner")) == v.active_player and not it.get("ability_text") for it in stack)
-            # in reply to a spell of the player whose turn it is, at a permanent of another one: it answers nothing now
-            if e.to == clock.HAND and o.name != v.active_player and theirs and not any(str(r.action.get("choice")) == str(choice_key(c)) for r in self.last_call(ctx)):
-                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits for the turn of {o.name}, whose {p.name} it returns", purpose="keep an answer",
-                                    csi_level=4))
-                continue
+            # at a permanent of a player whose turn it is not: it answers nothing now, whatever lies on the stack (tr-r22 ia-seen-15 row 92: Snapback
+            # at Kinnan in Hashaton's upkeep). The player whose turn it is may have one worth it too: then it is aimed there
+            if e.to == clock.HAND and o.name != v.active_player and not any(str(r.action.get("choice")) == str(choice_key(c)) for r in self.last_call(ctx)):
+                here = [x for x in spots if x[3].name == v.active_player and x[0] >= WORTH + self._exiles(ctx, name)]
+                if not here:
+                    out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits for the turn of {o.name}, whose {p.name} it returns", purpose="keep an answer",
+                                        csi_level=4))
+                    continue
+                _w, _n, p, o = max(here, key=lambda x: x[:2])
+                ctx.memory.__dict__["csi_moment"] = (v.turn, name, str(p.id))
             seat = clock.seat_of(o, cat, self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o))
             for i, it in enumerate(stack):
                 if (it.get("controller") or it.get("owner")) == o.name and not it.get("ability_text") and not handled(i, stack):
