@@ -69,6 +69,7 @@ class SetupPos(W.Pos):
     paid_for: dict | None = None    # payments worked out in this search (``_pays``)
     army = False                    # the second search's position (``army``)
     host = ""                       # our creature that Springheart Nantuko enchants
+    basics = False                  # every basic counts for Earthcraft, not the Forest alone (``crowd``: no engine asks for {G})
 
     @classmethod
     def of(cls, pos: Any, pool: Any = None, apool: Any = None) -> "SetupPos":
@@ -134,12 +135,23 @@ def earth_basic(q: Any) -> Any:
                  and any("{G}" in str(r) for r in p.rules or [])), None)
 
 
+def earth_colours(q: Any) -> frozenset:
+    """What the basics Earthcraft untaps make."""
+    if earth_basic(q) is not None and not getattr(q, "basics", False):
+        return frozenset("G")
+    if not getattr(q, "basics", False) or not any(p.name == rog.EARTHCRAFT for p in q.bf):
+        return frozenset()
+    return frozenset(m for p in q.bf if p.is_land and "Basic" in ((p.card or {}).get("supertypes") or [])
+                     for r in p.rules or [] for m in re.findall(r"\{T\}: Add \{([WUBRG])\}", str(r)))
+
+
 def earth_sources(q: Any, others: list) -> list:
     """An untapped creature that makes no mana itself, tapped for Earthcraft (no {T}: summoning sickness does not matter)."""
-    if earth_basic(q) is None:
+    makes = earth_colours(q)
+    if not makes:
         return []
     own = {s.key for s in others}
-    return [R.Source(id=str(p.id), name=p.name, entry=f"earth:{p.id}", units=(frozenset("G"),), group=str(p.id),
+    return [R.Source(id=str(p.id), name=p.name, entry=f"earth:{p.id}", units=(makes,), group=str(p.id),
                      creature=True, rank=(2,)) for p in q.bf if p.is_creature and not p.tapped and str(p.id) not in own]
 
 
@@ -248,7 +260,8 @@ def returns(q: Any, name: str) -> list[tuple[str, Any]]:
             u.lib, u.lib_size, u.hand = u.lib - {g}, u.lib_size - 1, u.hand + (g,)
             out.append((g, u))
         return out or [("", q)]
-    backs = [g for g in sorted(q.gy) if g == rog.SNAP or g in rog.table()[1] or g in PIECES][:4] if name == rog.WITNESS else []
+    backs = [g for g in sorted(q.gy) if g == rog.SNAP or g in rog.table()[1] or g in PIECES or g == rog.CHATTERSTORM and at_once(q)
+             ][:4] if name == rog.WITNESS else []
     out = []
     for g in backs:
         t = q.copy()
@@ -415,6 +428,8 @@ def wanted(q: Any) -> set:
         out |= {rog.SPELLSEEKER} - have                         # put onto the battlefield, she finds Snap, which returns her
     if q.land_drop and rog.CRADLE in {p.name for p in q.bf} and not q.hate.no_search:
         out |= {n for n in UNTAPS if "Land" in (q.card(n).get("types") or [])} - have           # a land that untaps Gaea's Cradle
+    if getattr(q, "basics", False) and "Forest" not in have:
+        out |= {"Forest"}
     if getattr(q, "host", ""):
         out |= {CLOUD} - have                                   # it untaps two lands that Badgermole Cub's copies made worth more
     return out & set(q.lib)
@@ -523,6 +538,13 @@ def _casts(q: Any) -> list[tuple[Move, Any]]:
     return out
 
 
+def _spared(q: Any, h: str) -> tuple:
+    """What a discard takes last: what raises our mana or makes bodies. A goldfish game gives up what answers opponents first (F-037:
+    tr-r17 gf-fresh-01 row 33, Formidable Speaker took Biomancer's Familiar for its cost with Swan Song in hand)."""
+    from .goldfish import interaction_cards
+    return h in HELP or h in (CLOUD, rog.CHATTERSTORM), not (getattr(q, "goldfish", False) and h in interaction_cards())
+
+
 def _tutors(q: Any) -> list[tuple[Move, Any]]:
     if q.hate.no_search or not q.lib:
         return []
@@ -550,7 +572,7 @@ def _tutors(q: Any) -> list[tuple[Move, Any]]:
                                    key=lambda l: (not l.tapped, l.name in PIECES, l.name))
                     gives = [str(l.id) for l in lands[:2]]
                 elif "discard" in t.extra:
-                    cards = sorted((h for h in s.hand if h not in PIECES), key=lambda h: (h in rog.table()[1], h))
+                    cards = sorted((h for h in s.hand if h not in PIECES), key=lambda h: (h in rog.table()[1], *_spared(q, h), h))
                     gives = cards[:1]
                 for g in gives:
                     u = s.copy()
@@ -607,10 +629,17 @@ def _towns(q: Any) -> list[tuple[Move, Any]]:
     return out
 
 
+def at_once(q: Any) -> bool:
+    """A creature that enters taps for mana the same turn: a grant of the ability, and haste for it."""
+    names = {p.name for p in q.bf}
+    return bool(names & {rog.VITALITY, rog.RITE} and names & {rog.SHANGCHI, rog.SAMUT})
+
+
 def _storm(q: Any) -> list[tuple[Move, Any]]:
-    """Chatterstorm: a Squirrel, and one more for each spell cast before it this turn."""
+    """Chatterstorm: a Squirrel, and one more for each spell cast before it this turn. Without The Unbeatable Squirrel Girl where each
+    Squirrel taps for mana as it enters (F-037)."""
     n = rog.CHATTERSTORM
-    if n not in q.hand or not W.castable_now(q, n) or q.storm < 1 or not any(p.name == rog.GIRL for p in q.bf):
+    if n not in q.hand or not W.castable_now(q, n) or q.storm < 1 or not (any(p.name == rog.GIRL for p in q.bf) or at_once(q)):
         return []
     out = []
     for p in _payments(q, "{1}{G}")[:2]:
@@ -1176,15 +1205,19 @@ def plan_ahead(pos: Any, b: Any, visited: list, budget: int) -> tuple[list, tupl
         if k not in best or len(n.moves) < len(best[k][1].moves):
             best[k] = (_worth(q), n, q)
     ends = sorted(best.values(), key=lambda e: (e[0], len(e[1].moves)))[:AHEAD_ENDS]
-    used = 0
+    used, second = 0, None
     for _w, n, q in ends:
         if used >= budget:
             break
         plan, line, nodes = solve(q, b, (), min(AHEAD_NODES, budget - used))
         used += nodes
         if plan or live(q, b):
-            return n.moves, tuple(m.key for m in plan), line or live(q, b), used
-    return [], (), "", used
+            got = n.moves, tuple(m.key for m in plan), line or live(q, b)
+            if "snap" in got[2] and rog.SNAP in pos.hand and rog.SNAP not in q.hand:
+                second = second or got              # the loop's own Snap is spent now: only when no end holds it (29e9 row 305)
+                continue
+            return *got, used
+    return (*second, used) if second else ([], (), "", used)
 
 
 LATER_ENDS, LATER_MID, LATER_NODES = 5, 60, 120    # the same for the turn after next, once a position and only where the turn would be passed
@@ -1260,6 +1293,117 @@ def later(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any)
             st["moves"] = st["moves"][1:]
         step.text += f" [the turn after next turn: {line}]"
     return step
+
+
+RUSH, RUSH_LAST = 0.6, 5        # the chance to find the last piece this turn worth the cards spent on it; the mana that piece takes
+
+
+def _finds(q: Any) -> float:
+    """The chance that Thrasios's draws, paid by all this position's mana, find the one piece its engine lacks with its cost left over.
+    Our own list, never the order; his scry shows nearly a second card."""
+    if not any(p.name == rog.THRASIOS for p in q.bf) or q.hate.no_draw or missing(q) != 1 or not q.lib_size:
+        return 0.0
+    names = {p.name for p in q.bf}
+    if rog.GIRL in names or not at_once(q):
+        return 0.0
+    outs = sum(n == rog.GIRL or n in rog.table()[1] and n != rog.GAMBLE and rog.tutor_finds(rog.table()[1][n], rog.GIRL, q.cat) for n in q.lib)
+    n = 1.9 * max(0, (_mana(q) - RUSH_LAST) // (2 if _reduced(q) else 4))
+    return 1 - (1 - min(1.0, outs / q.lib_size)) ** n
+
+
+def rush(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
+    """Creatures' mana with haste for the whole board makes every creature and Squirrel token a mana at once: the next move (a
+    rogthras.Step) of the turn whose draws most likely find The Unbeatable Squirrel Girl now, or None below RUSH (F-037: tr-r17
+    gf-fresh-01 row 33, about 8 in 10 on turn 3, and one draw was paid). Only positions the set-up search saw are looked at."""
+    st = mem.setdefault("rush", {"moves": (), "bad": set()})
+    if not st["moves"] and not any(_mana(n.pos) > 10 for n in getattr(ctx, "rog_seen", None) or []):
+        return None
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm, pos.host = b.storm, b.host
+    _grant(pos)
+    if pos.hate.unknown:
+        return None
+    pos.paid_for = {}
+    plan = _walk(pos, st["moves"])
+    if not plan:
+        now = _finds(pos)
+        best = max(((_finds(n.pos), -len(n.moves), i, n) for i, n in enumerate(ctx.rog_seen or []) if n.moves), default=None)
+        plan = best[3].moves if best is not None and best[0] >= RUSH and best[0] > now + 0.05 else []
+    k = pos.key()
+    s = _as_step(b, plan[0], pos) if plan else None
+    if s is None or (plan[0].key, k) in st["bad"]:
+        st["moves"] = ()
+        return None
+    st["bad"].add((plan[0].key, k))
+    st["moves"] = tuple(m.key for m in (plan if s.kind in ("earth", "float") and plan[0].kind != "float" else plan[1:]))
+    s.text += " [mana for the draws: " + "; ".join(m.label() for m in plan) + "]"
+    return s
+
+
+CROWD_NODES = 120
+
+
+def _own_growth(q: Any) -> list[tuple[Move, Any]]:
+    """What stays on our board: creatures that answer nothing and are not kept for what they do as they enter, mana, and a creature that
+    brings a land."""
+    from .goldfish import interaction_cards
+    inter = interaction_cards()
+    out = [(m, s) for m, s in _casts(q) if m.name not in inter and m.name not in ("Chrome Mox", rog.SPELLSEEKER) and (m.name != rog.WITNESS or m.picks)]
+    return out + [(m, s) for m, s in _tutors(q) if "Creature" in (q.card(m.name).get("types") or []) and "Land" in (q.card(m.picks[0]).get("types") or [])]
+
+
+def crowd(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
+    """No engine is near and Earthcraft is in play: every creature is a mana as it enters, so the casts of the turn are planned together,
+    the dear one first where it pays for the cheap one (F-024: tr-r17 gf-seen-04 row 31, Birds of Paradise took the only green mana, and
+    Sowing Mycospawn, Birds and Thrasios were all payable). The next move (a rogthras.Step), or None where Earthcraft pays for nothing."""
+    st = mem.setdefault("crowd", {"moves": (), "none": set(), "bad": set()})
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm, pos.host, pos.basics = b.storm, b.host, True
+    _grant(pos)
+    k = pos.key()
+    if pos.hate.unknown or k in st["none"]:
+        return None
+    pos.paid_for = {}
+    plan: list = []
+    q = pos
+    for key in st["moves"]:
+        got = next(((m, s) for m, s in _own_growth(q) if m.key == key), None)
+        if got is None:
+            plan = []
+            break
+        plan, q = plan + [got[0]], got[1]
+    if not plan:
+        base = _worth(next_turn(pos, pos))
+        best: tuple = (base - 0.2, 0, None)
+        heap: list = [(base, 0, Node(pos))]
+        seen, nodes, pushed = Seen(), 0, 0
+        while heap and nodes < CROWD_NODES:
+            _f, _i, n = heapq.heappop(heap)
+            if seen.known(n.pos, add=True):
+                continue
+            nodes += 1
+            for m, s in _own_growth(n.pos):
+                if seen.known(s):
+                    continue
+                pushed += 1
+                w = _worth(next_turn(s, pos))
+                node = Node(s, n.moves + [m])
+                best = min(best, (w, len(node.moves), node), key=lambda t: t[:2])
+                heapq.heappush(heap, (w, pushed, node))
+        plan = best[2].moves if best[2] is not None else []
+        if not any(m.pay is not None and _earth_colours_of(m.pay) for m in plan):
+            plan = []
+    s = _as_step(b, plan[0], pos) if plan else None
+    if s is None or (plan[0].key, k) in st["bad"]:
+        st["none"].add(k)
+        st["moves"] = ()
+        return None
+    st["bad"].add((plan[0].key, k))
+    st["moves"] = tuple(m.key for m in (plan if s.kind in ("earth", "float") else plan[1:]))
+    s.text += " [Earthcraft pays: " + "; ".join(m.label() for m in plan) + "]"
+    return s
 
 
 GATHER = 2                      # pieces one turn's moves must bring for the turn to be planned as a whole
@@ -1488,8 +1632,9 @@ def _as_step(b: Any, m: Move, pos: Any) -> Any:
     if m.first:
         pid, entry, colour = m.first[0]
         return _float_step(b, pid, entry, colour, f"{m.name}'s ability")
-    if m.pay is not None and any(str(e).startswith("earth:") for e in m.pay.entries):
-        return rog.earth_step(b)
+    if m.pay is not None and (earth := _earth_colours_of(m.pay)):
+        have = rog.earth_lands(b)
+        return rog.earth_step(b, next((c for c in earth if c in have), "" if "G" in have else min(have, default="")))
     words, entries, colours = rog.fed(m.pay) if m.pay is not None else ([], [], [])
     pay = rog.Payment(words, [e for e in entries if e], Counter(m.pay.left), set(m.pay.used), colours) if m.pay is not None else None
     if m.pay is not None:
@@ -1539,6 +1684,12 @@ def _as_step(b: Any, m: Move, pos: Any) -> Any:
     kind = "witness" if m.name == rog.WITNESS and m.picks or m.name in rog.COPIERS and m.picks[:1] == (rog.WITNESS,) else {"cast": "setup", "girl": "squirrel"}.get(m.kind, m.kind)
     return rog.Step(kind, c, pay, m.label(), targets=list(m.targets), names=[n for n in m.picks if n], x=m.x, ability=ability,
                     give=m.give, copy=m.copy, tail=rog._copy_words(m.pay.left if m.pay is not None else b.pool) if m.copy else ())
+
+
+def _earth_colours_of(pay: Any) -> list[str]:
+    """The colour of each mana a payment takes from Earthcraft, '' where any does; a named one first."""
+    got = [str(c or "") for s, c in pay.taps if str(s.entry).startswith("earth:")]
+    return sorted(got or [""] * any(str(e).startswith("earth:") for e in pay.entries), reverse=True)
 
 
 def _float_step(b: Any, pid: str, entry: str, colour: str, why: str) -> Any:

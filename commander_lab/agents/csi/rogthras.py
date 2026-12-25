@@ -783,6 +783,18 @@ def earth_basic(b: Board):
     return None
 
 
+def earth_lands(b: Board) -> dict[str, Any]:
+    """The basics Earthcraft untaps, by the colour each makes (tr-r17 gf-seen-04 row 31: an Island and two creatures were {U}{U}, and
+    Sowing Mycospawn stayed in hand)."""
+    out: dict[str, Any] = {}
+    if b.has(EARTHCRAFT):
+        for p in (q for ps in b.bf.values() for q in ps):
+            if p.is_land and "Basic" in ((p.card or {}).get("supertypes") or []):
+                for m in re.findall(r"\{T\}: Add \{([WUBRG])\}", " ".join(str(r) for r in p.rules or [])):
+                    out.setdefault(m, p)
+    return out
+
+
 def earth_crew(b: Board) -> list:
     """Untapped creatures Earthcraft may tap: those that make no mana themselves first (summoning sickness does not
     matter: the ability has no {T})."""
@@ -832,9 +844,9 @@ def own_float(b: Board, name: str, cost: str) -> "Step | None":
                 f"float {q.name}'s own mana before its ability", ability="add one mana")
 
 
-def earth_step(b: Board) -> "Step | None":
-    """One {G} into the pool: the Forest tapped at priority, else untapped by Earthcraft for a creature."""
-    f = earth_basic(b)
+def earth_step(b: Board, colour: str = "") -> "Step | None":
+    """One {G} into the pool: the Forest tapped at priority, else untapped by Earthcraft for a creature. ``colour``: another basic's."""
+    f = earth_lands(b).get(colour) if colour else earth_basic(b)
     if f is None:
         return None
     crew = earth_crew(b)
@@ -1223,6 +1235,8 @@ def _legendary(b: Board, p: Any) -> bool:
 # ---- the turn simulation ------------------------------------------------------------------------------------------------
 
 GATHERED = "all pieces this turn's mana finds"
+RUSHED = "mana for the draws that find the last piece this turn"
+CROWDED = "the most this turn's mana casts, Earthcraft's with it"
 
 
 @dataclass
@@ -1252,7 +1266,7 @@ class Plan:
             head = "prepares an attack for next turn"
         elif self.kind == "dig" and self.finisher == "assemble":
             head = "digs (not a verified win): assembles a finisher"
-        elif self.kind == "setup" and ("mana source" in self.reason or self.reason == GATHERED):
+        elif self.kind == "setup" and ("mana source" in self.reason or self.reason in (GATHERED, CROWDED, RUSHED)):
             head = "develops"
         elif self.kind == "setup" and "next turn" in self.reason:
             head = "prepares an engine for next turn"
@@ -3252,12 +3266,16 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
             from . import rog_setup
             from .specialist import _commander_cost as cost_of
             setup = rog_setup.step(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+            if setup is None:
+                setup = rog_setup.rush(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
             if setup is None and ctx.p("rog_ahead", 1) and not _answers_held(ctx):
                 setup = rog_setup.ahead(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
                 if isinstance(setup, str):          # this turn's part is done: the draws keep the hand, nothing else is cast
                     return _idle(spec, ctx, b, setup)
             if setup is None and ctx.p("rog_gather", 1):
                 setup = rog_setup.gather(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
+            if setup is None and earth_lands(b):
+                setup = rog_setup.crowd(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
         if setup is None and b.host and not plan.line and ctx.p("rog_setup", 1):
             from . import rog_setup
             from .specialist import _commander_cost as cost_of
@@ -3279,6 +3297,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         plan = Plan("setup", "", "", "a mana source from now on" if "[mana:" in step_text(setup) else
                     "another Badgermole Cub" if "[landfall]" in step_text(setup) else
                     GATHERED if "[pieces this turn:" in step_text(setup) else
+                    RUSHED if "[mana for the draws:" in step_text(setup) else
+                    CROWDED if "[Earthcraft pays:" in step_text(setup) else
                     "every step of it is payable now" if "[next turn:" not in step_text(setup) else
                     "with the cards now in hand the engine runs next turn")
         mem["plan"] = plan.summary()
@@ -3348,7 +3368,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if plan.kind == "setup":
         mem["step"]["paying"] = [str(e).split(":")[0] for e in (step.payment.entries if step.payment else [])]
     # pieces without an engine this turn or next are development: a veto that keeps an answer's mana (level 4) goes before them
-    feats = {"csi_level": 5 if plan.reason == GATHERED else 3, "rog_lines": plan.summary()}
+    feats = {"csi_level": 5 if plan.reason in (GATHERED, CROWDED, RUSHED) else 3, "rog_lines": plan.summary()}
     rec = {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line, "finisher": plan.finisher}
     if latched:
         rec["latched"] = latched
