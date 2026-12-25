@@ -402,6 +402,7 @@ def main() -> int:
     rows = settle(cases, raw, history())
     text = table(rows)
     out = RUNS / f"scenarios-{a.label}"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".md").write_text(text + "\n", encoding="utf-8")
     out.with_suffix(".json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     print(text)

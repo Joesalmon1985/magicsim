@@ -6,7 +6,6 @@ kind = "row"
 source = { round = "tr-r18", cell = "gf-fresh-01", seat = 1, rows = "218-224" }
 know = "Underworld Breach has resolved as the last step of a verified win; Brain Freeze in hand, Lotus Petal in the graveyard, two spells cast this turn."
 intent = "The loop just paid for goes on. In the game a new win was planned instead, and Tainted Pact, its first spell, exiled the library card by card. A land first is fair, so the lands are taken away before asking."
-open = "a new plan is started over the running loop; specialist.loop_first (f898c5d) is there and player.py does not ask it yet (intent.py/validate.py agent)"
 code = ["csi/win_*", "csi/specialist.py", "csi/player.py", "csi/bf_model.py"]
 rows = { file = "rogsi-breach-loop-running", ask = [218, 221, 224], earlier = "any" }
 change = { RogSi = { hand_remove = ["Ancient Tomb", "Volcanic Island"] }, unoffer = ["Ancient Tomb", "Volcanic Island"] }
@@ -16,7 +15,6 @@ change = { RogSi = { hand_remove = ["Ancient Tomb", "Volcanic Island"] }, unoffe
 [[variation]]
 id = "little-life"
 why = "the loop costs no life"
-open = "as above"
 change = { RogSi = { life = 4, hand_remove = ["Ancient Tomb", "Volcanic Island"] }, unoffer = ["Ancient Tomb", "Volcanic Island"] }
 
 [[variation]]

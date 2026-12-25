@@ -69,3 +69,27 @@
 {"at": "2026-12-24", "build": "290b165", "id": "sis-fetch-brings-the-colour/only-one-land-has-it", "was": "OPEN", "now": "PASS", "why": "row 17: ('target', ['Plateau'])"}
 {"at": "2026-12-24", "build": "8631bf4", "id": "sis-fetch-brings-the-colour/commander-in-play", "was": null, "now": "PASS", "why": "row 17: ('target', ['Plateau'])"}
 {"at": "2026-12-24", "build": "8631bf4", "id": "sis-fetch-brings-the-colour/commander-in-play-and-a-black-card", "was": null, "now": "PASS", "why": "row 17: ('target', ['Bayou'])"}
+{"at": "2026-12-25", "build": "266a742", "id": "hash-ritual-takes-its-own-source", "was": null, "now": "OPEN", "why": "row 48: wanted not_play ['Cabal Ritual'], got play Cabal Ritual, how cast | [conserve] staple: L6 general: [staple] Cabal Ritual: +1 B enables Hashaton, Scarab's Fist; [sequencing] mana before other s"}
+{"at": "2026-12-25", "build": "266a742", "id": "hash-ritual-takes-its-own-source/more-colourless-mana", "was": null, "now": "OPEN", "why": "row 48: wanted not_play ['Cabal Ritual'], got play Cabal Ritual, how cast | [conserve] staple: L6 general: [staple] Cabal Ritual: +1 B enables Hashaton, Scarab's Fist; [sequencing] mana before other s"}
+{"at": "2026-12-25", "build": "266a742", "id": "hash-ritual-wrong-colour", "was": null, "now": "OPEN", "why": "row 153: wanted not_play ['Cabal Ritual'], got play Cabal Ritual, how cast | [conserve] staple: L6 general: [staple] Cabal Ritual: +3 B enables Mindbreak Trap"}
+{"at": "2026-12-25", "build": "266a742", "id": "hash-ritual-wrong-colour/less-life", "was": null, "now": "OPEN", "why": "row 153: wanted not_play ['Cabal Ritual'], got play Cabal Ritual, how cast | [conserve] staple: L6 general: [staple] Cabal Ritual: +3 B enables Mindbreak Trap"}
+{"at": "2026-12-25", "build": "266a742", "id": "hash-ritual-wrong-colour/no-other-answer", "was": null, "now": "OPEN", "why": "row 153: wanted not_play ['Cabal Ritual'], got play Cabal Ritual, how cast | [conserve] staple: L6 general: [staple] Cabal Ritual: +3 B enables Mindbreak Trap"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-breach-before-gamble", "was": null, "now": "PASS", "why": "row 82: ('play', 'Underworld Breach')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-breach-before-gamble/smaller-hand", "was": null, "now": "PASS", "why": "row 82: ('play', 'Underworld Breach')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-breach-before-gamble/no-diamond", "was": null, "now": "PASS", "why": "row 82: ('play', 'Underworld Breach')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-breach-loop-running", "was": null, "now": "PASS", "why": "row 224: ('play', 'Brain Freeze')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-breach-loop-running/little-life", "was": null, "now": "PASS", "why": "row 224: ('play', 'Brain Freeze')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-breach-loop-running/nothing-to-plan-over-it", "was": null, "now": "PASS", "why": "row 224: ('play', 'Brain Freeze')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-commander-as-fuel", "was": null, "now": "PASS", "why": "row 44: ('answer', 'no')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-commander-as-fuel/little-life", "was": null, "now": "PASS", "why": "row 44: ('answer', 'no')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-commander-as-fuel/no-diamond", "was": null, "now": "PASS", "why": "row 44: ('answer', 'yes')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-last-brain-freeze", "was": null, "now": "PASS", "why": "row 304: ('play', 'Brain Freeze')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-last-brain-freeze/little-life", "was": null, "now": "PASS", "why": "row 304: ('play', 'Brain Freeze')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rogsi-last-brain-freeze/no-breach", "was": null, "now": "PASS", "why": "row 304: ('play', 'Necropotence')"}
+{"at": "2026-12-25", "build": "266a742", "id": "rt-blank-mox", "was": null, "now": "OPEN", "why": "row 138: wanted not_play ['Chrome Mox'], got play Chrome Mox, how cast | [develop_cards] csi: L5 progress: [csi] rog lines: towards witness_snap_cradle (missing Eternal Witness, Snap): cast Chrome Mox"}
+{"at": "2026-12-25", "build": "266a742", "id": "rt-blank-mox/a-land-in-hand", "was": null, "now": "OPEN", "why": "row 138: wanted not_play ['Chrome Mox'], got play Chrome Mox, how cast | [develop_cards] csi: L5 progress: [csi] rog lines: towards witness_snap_cradle (missing Eternal Witness, Snap): cast Chrome Mox"}
+{"at": "2026-12-25", "build": "266a742", "id": "rt-blank-mox/no-other-play", "was": null, "now": "OPEN", "why": "row 138: wanted not_play ['Chrome Mox'], got play Chrome Mox, how cast | [develop_cards] csi: L5 progress: [csi] rog lines: towards witness_snap_cradle (missing Eternal Witness, Snap): cast Chrome Mox"}
+{"at": "2026-12-25", "build": "266a742", "id": "rt-cloud-is-not-a-creature-now", "was": null, "now": "PASS", "why": "row 116: ('pass', True)"}
+{"at": "2026-12-25", "build": "266a742", "id": "rt-cloud-is-not-a-creature-now/no-other-play", "was": null, "now": "PASS", "why": "row 116: ('pass', True)"}
+{"at": "2026-12-25", "build": "266a742", "id": "sis-touch-for-nothing", "was": null, "now": "PASS", "why": "row 72: ('pass', True)"}
+{"at": "2026-12-25", "build": "266a742", "id": "sis-touch-for-nothing/less-life", "was": null, "now": "PASS", "why": "row 72: ('pass', True)"}
