@@ -20,10 +20,11 @@ from . import resources
 from .model import land_cost_rank
 
 COST = re.compile(r"^((?:\{[^}]+\})+)(?:, [^:]*)?:")          # what an activated ability costs, at the start of its line
+TREASURE = re.compile(r"^create a treasure token", re.I)
 PIP = re.compile(r"\{([WUBRG](?:/[WUBRGP2C])*)\}")
 ON = 0.1                        # planner's values closer than this say nothing about which land is better
-NEAR = -1.0                     # parameter csi_fetch_near, off (below 0) until the engine has compared both ways: ON switches the rule on
-MANY = 3                        # a commander whose own ability costs this many colours (Sisay's five) has the rule on: compared for it alone
+PLAY = 0.5                      # what a colour for later may be worth more than a play this turn that brings its own mana back
+NEAR = -1.0                     # parameter csi_fetch_near for a deck with a planner, off (below 0) until the engine has compared both ways
 
 
 def _card(ctx: Any, name: str) -> dict:
@@ -81,6 +82,9 @@ class Need:
             if h.is_land:
                 self.have |= makes(ctx, h.name)
         self.makers = {n: (pips(ctx, n), m) for n in spells if int(_card(ctx, n).get("mana_value") or 0) <= 2 and (m := makes(ctx, n))}
+        self.back = [n for n in spells if TREASURE.search(" ".join(str(r) for r in _card(ctx, n).get("rules") or [])) and
+                     {"Sorcery", "Instant"} & set(_card(ctx, n).get("types") or []) and int(_card(ctx, n).get("mana_value") or 0) <= 1]
+        self.on_board = [n for n in spells if n not in self.makers and not {"Sorcery", "Instant"} & set(_card(ctx, n).get("types") or [])]
         self.mana = view.available_mana() + 1
 
     def paid(self, land: str, of: set | None = None) -> set:
@@ -92,17 +96,24 @@ class Need:
         return {p for p in (self.wanted if of is None else of) if p & have}
 
     def plays(self, land: str) -> int:
-        """The mana sources of our hand that ``land`` lets us cast this turn."""
+        """The mana sources of our hand that ``land`` lets us cast this turn, a spell that makes a Treasure among them."""
+        return self._cast(land, [*self.makers, *self.back])
+
+    def stays(self, land: str) -> bool:
+        """``land`` lets us cast another permanent of our hand this turn."""
+        return self._cast(land, self.on_board) > 0
+
+    def _cast(self, land: str, names: Iterable[str]) -> int:
         if not self.ctx.view.my_turn or land_cost_rank(land, self.ctx.catalogue) > 1:
             return 0
         have = self.now | makes(self.ctx, land)
-        return sum(int(_card(self.ctx, n).get("mana_value") or 0) <= self.mana and all(p & have for p in cost)
-                   for n, (cost, _m) in self.makers.items())
+        return sum(int(_card(self.ctx, n).get("mana_value") or 0) <= self.mana and all(p & have for p in pips(self.ctx, n)) for n in names)
 
 
 def switch(spec: Any, ctx: Any) -> float:
-    """The parameter where it is given, else on for a commander whose ability asks for MANY colours."""
-    return spec.p("csi_fetch_near", ON if len(goal(ctx)) >= MANY else NEAR)
+    """The parameter where it is given, else on: without a planner nothing else asks what a colour is for (tr-r20 ia-fresh-08 row 15: Tundra
+    with Sea of Clouds in hand, and no black all game for the commander, Grim Tutor and Necropotence)."""
+    return spec.p("csi_fetch_near", ON)
 
 
 def lands_only(ctx: Any, names: Iterable[str]) -> bool:
@@ -110,11 +121,16 @@ def lands_only(ctx: Any, names: Iterable[str]) -> bool:
     return len(names) > 1 and all("Land" in (_card(ctx, n).get("types") or []) for n in names)
 
 
-def among(ctx: Any, best: str, near: list[str]) -> str:
-    """The planner's land, or the first of those worth the same to it (``near``, best first) that pays for more of what we need."""
-    if not lands_only(ctx, [best, *near]):
+def among(ctx: Any, best: str, near: list[str], close: list[str] = ()) -> str:
+    """The planner's land, or the first of those worth the same to it (``near``, best first) that pays for more of what we need. Of those
+    worth a little less (``close``) one that casts more of our mana this turn: tr-r20 gf-fresh-01 row 22, Underground Sea with black there
+    and Strike It Rich in hand; no red came, and two turns passed with two mana unused."""
+    if not lands_only(ctx, [best, *near]) and not lands_only(ctx, [best, *close]):
         return best
     need = Need(ctx)
+    more = [x for x in close if need.plays(x) > need.plays(best)]
+    if more:
+        return max(more, key=lambda x: (need.plays(x), len(need.paid(x)), -close.index(x)))
     n, plays = len(need.paid(best)), need.plays(best)
     if n == len(need.wanted):
         return best
@@ -130,7 +146,7 @@ def pick(spec: Any, ctx: Context) -> list[Recommendation]:
             or not re.search(r"\b(forest|plains|island|swamp|mountain)\b.*\bcard", msg):
         return []                                   # a search for any land may be for what the land does (Gaea's Cradle)
     need = Need(ctx)
-    worth = {n: (need.plays(n), len(need.paid(n)), len(need.paid(n, need.goal))) for n in names}
+    worth = {n: (need.plays(n), len(need.paid(n)), need.stays(n), len(need.paid(n, need.goal))) for n in names}
     best = max(worth.values())
     if len({w[1:] for w in worth.values()}) < 2:
         return []

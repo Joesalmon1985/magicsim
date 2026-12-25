@@ -16,6 +16,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
+from . import turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter
 
@@ -206,7 +207,18 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
     for _ in range(TRIES):
         v = arbitrate_levels(recs, weights, legal)
         c = _choice(ctx, v.action)
-        if c is None or c.get("action") == "land" or str(choice_key(c)) in seen:
+        if c is None or str(choice_key(c)) in seen:
+            break
+        waits, first, why = turn_order.better(player, ctx, c, decided_level(v), recs)
+        if waits or first:                          # right, but not now (turn_order.py)
+            seen |= {str(choice_key(x)) for x in waits or [c]}
+            refused.append({"action": str(choice_key(c)), "card": str(c.get("name")), "why": why[:160], "was": str(v.reason)[:120]})
+            recs = recs + [player.csi.rec({"choice": choice_key(x)}, -150.0, why, csi_level=4, any_payment=True) for x in waits] + \
+                [player.csi.rec({"choice": choice_key(x)}, 60.0, why, csi_level=4) for x in first]
+            if waits and not any(str(r.action.get("choice")) == "no" for r in recs):
+                recs = recs + [player.csi.rec({"choice": "no"}, 0.1, why, csi_level=GENERAL)]
+            continue
+        if c.get("action") == "land":
             break
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4

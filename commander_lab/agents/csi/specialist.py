@@ -3591,10 +3591,10 @@ class CsiSpecialist(Specialist):
                 full.setdefault(mana, V.value(_after_pick(s, mana, kind), horizon=True))
                 best, ranked = mana, [mana] + [n for n in ranked if n != mana]
         near = self.p("csi_fetch_near", fetch_colours.NEAR)
-        if near >= 0 and not full[best].win_now.won and not mana:
+        if not full[best].win_now.won and not mana:
             # lands worth the same to the plan: the one that brings a colour we need and do not make (fetch_colours.py)
-            best = fetch_colours.among(ctx, best, [n for n in ranked if n != best and full[n].value >= full[best].value - near
-                                                   and full[n].p_next >= full[best].p_next - 0.005])
+            as_good = [n for n in ranked if n != best and full[n].p_next >= full[best].p_next - 0.005]
+            best = fetch_colours.among(ctx, best, *([n for n in as_good if full[n].value >= full[best].value - m] for m in (near, fetch_colours.PLAY)))
             ranked = [best] + [n for n in ranked if n != best]
         bv = full[best]
         second = full[ranked[1]].value if len(ranked) > 1 else 0.0

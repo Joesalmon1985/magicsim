@@ -724,7 +724,7 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         generic_order: Callable[[Counter, set], list[str]] | None = None,
         fresh: Counter | dict | None = None, gone: Iterable[str] = ()) -> Payment | None:
     """``_pay``; a source that taps a creature besides (Springleaf Drum) may stand in the way of the creatures' own mana, so
-    without a payment it is tried without those."""
+    without a payment it is tried without those; and once more with every permanent making the most it can."""
     srcs = list(sources)
     kw: dict = dict(keep=keep, exclude=exclude, ability=ability, legendary=legendary, creature_ability=creature_ability,
                     any_colour=any_colour, unbounded=unbounded, life=life, floor=floor, prefer=prefer, x=x, pool_first=pool_first,
@@ -732,6 +732,14 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
     got = _pay(cost, srcs, pool, **kw)
     if got is None and any(s.crew is not None for s in srcs):
         got = _pay(cost, [s for s in srcs if s.crew is None], pool, **kw)
+    if got is None:
+        # the generic part takes a permanent's cheap ability first (Phyrexian Tower's {C}, its {B}{B} costs a creature): each at its most
+        most: dict[str, int] = {}
+        for s in srcs:
+            most[s.key] = max(most.get(s.key, 0), s.amount - s.cost.total)
+        rich = [s for s in srcs if s.amount - s.cost.total == most[s.key]]
+        if any(s.sac and most[s.key] > 1 for s in rich) and len(rich) < len(srcs):
+            got = _pay(cost, rich, pool, **kw)
     return got
 
 

@@ -432,6 +432,12 @@ def _engine_goes_first(player: Any) -> bool:
     return player._param("csi_engine_first", 0.0) > 0
 
 
+def _commander_waits(player: Any) -> bool:
+    """csi_engine_commander: the commander alone waits for it. On where opponents answer: a hand of cards is what outlasts them (tr-r20
+    ia-fresh-02 row 62: the commander on turn 3, Necropotence on turn 5)."""
+    return player._param("csi_engine_commander", 0.0 if player.goldfish else 1.0) > 0
+
+
 def _engine(ctx: Any) -> str | None:
     """The permanent in our hand that turns life into cards, with life to pay."""
     if ctx.view.me.life < ENGINE_LIFE:
@@ -447,14 +453,15 @@ def _engine_first(spec: Any, ctx: Any, player: Any) -> list:
     """The permanent that turns life into cards (Necropotence), paid for now, goes before another spell whose mana it needs, a mana rock
     as well: a turn earlier is a hand of cards earlier. A win paid for next turn needs no new cards, nor does a search that brings one."""
     view = ctx.view
-    engine = _engine(ctx) if _engine_goes_first(player) and not view.stack and view.my_turn and view.is_main_phase else None
+    spells = _engine_goes_first(player)
+    engine = _engine(ctx) if (spells or _commander_waits(player)) and not view.stack and view.my_turn and view.is_main_phase else None
     if engine is None:
         return []
     now = enters_exec.position(player, ctx)
     if not _paid(now, engine) or distance(next_turn(now)) < 1:
         return []
     return [spec.rec({"choice": choice_key(c)}, VETO, f"{c.get('name')} waits: its mana is for {engine}", csi_level=4) for c in ctx.choices
-            if c.get("action") == "cast" and c.get("name") != engine and str(c.get("name")) in now.hand and E._total(E.W.cost_of(now, str(c.get("name"))))
+            if c.get("name") != engine and (spells and c.get("action") == "cast" and str(c.get("name")) in now.hand or str(c.get("name")) in now.command) and E._total(E.W.cost_of(now, str(c.get("name"))))
             and not _paid(now, str(c.get("name")), engine)
             and not (E.role(now.card(str(c.get("name")))).kind in ("tutor", "top", "pile") and _brings(ctx, player, now, str(c.get("name"))) < 0.5)]
 
