@@ -65,3 +65,22 @@ def stop(spec: Any, ctx: Any) -> list:
         return []
     return [spec.rec({"choice": "yes"}, 950.0, f"Tainted Pact: {left} card(s) stay for the draw {' or '.join(forced(ctx))} may force; "
                      "the Oracle wins with them", csi_level=2)]
+
+
+COUNT = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "seven": 7}
+OPTIONAL = re.compile(r"(?:^|\byou may\b.*?\b)draws? (a|one|two|three|four|five|seven|x|that many) (?:additional )?cards?\b", re.I | re.S)
+
+
+def last_cards(spec: Any, ctx: Any) -> list:
+    """A draw we may decline is declined when it takes the last cards of the library: at once, or at our next draw step, we would lose
+    (tr-r21 ia-fresh-18 row 484: Tymna the Weaver for two cards with one left). Not while Thassa's Oracle is there to win with it."""
+    if ctx.kind != "ask" or ctx.view.stack and not ours(ctx, ctx.view.stack[-1]):
+        return []
+    m = OPTIONAL.search(ctx.req.message or "")
+    if m is None:
+        return []
+    n = COUNT.get(m.group(1).lower()) or max(1, sum(1 for o in ctx.view.opponents if o.life > 0))      # X: at most one for each opponent (Tymna)
+    left = int(ctx.view.me.library_size or 0)
+    if left > n or any(c.name == ORACLE for c in (*ctx.view.hand, *ctx.view.me.battlefield)):
+        return []
+    return [spec.rec({"choice": "no"}, 900.0, f"{left} card(s) left in our library: no draw of {m.group(1).lower()}", csi_level=1)]

@@ -47,3 +47,11 @@ def test_the_land_and_the_commander_come_before_a_discard_outlet():
 
 def test_an_untap_with_nothing_to_cast_stays_in_hand():
     assert ask("reversal")[0] != "Dramatic Reversal"                               # gf-fresh-05 row 43: Grim Monolith's three mana, unused
+
+
+def test_a_draw_we_may_decline_does_not_take_our_last_cards():
+    assert ask("tymna")[0] == "no"                                                 # ia-fresh-18 row 484: two cards of Tymna's, one left
+
+    def more(row, me):
+        me["library_size"] = 30
+    assert ask("tymna", more)[0] == "yes"

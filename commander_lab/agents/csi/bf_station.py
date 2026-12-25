@@ -78,7 +78,7 @@ def from_state(s: AState, running: bool = False, up: bool = True, tax: int = 0) 
     """The loop's position, or None when Breach, Station, an artifact or the Oracle is out of its reach. A loop under way may
     have sacrificed Station itself, and milled the last card."""
     if not s.breach or not s.main or s.deck or not running and (STATION not in s.battlefield or s.library_size <= 0) \
-            or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or s.artifact_lock:
+            or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or s.artifact_lock or s.slow:
         return None
     lib = s.library | set(s.top) | s.maybe
     if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in lib):

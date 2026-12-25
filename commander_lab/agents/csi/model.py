@@ -157,6 +157,8 @@ class AState:
                                       # Renegade: our land count); read by the Kinnan win check (kinnan.check_win)
     artifact_lock: bool = False       # an opponent's Collector Ouphe, Null Rod or Stony Silence: artifacts' activated
                                       # abilities (mana rocks, Basalt Monolith's untap) cannot be activated
+    slow: bool = False                # an opponent's permanent makes our artifacts enter tapped (Spider-Woman, Stunning Savior)
+    asleep: frozenset = frozenset()   # our artifacts that entered so this turn: Lion's Eye Diamond, Wishclaw Talisman
     top: tuple[str, ...] = ()         # known cards on top of the library (Vampiric Tutor, Imperial Seal)
     opp_colours: str = ""             # colours opponents' lands could produce (Exotic Orchard, Fellwar Stone)
     won: str = ""                     # the winning line, once the model reaches a win
@@ -881,13 +883,32 @@ def shuffled(s: AState) -> AState:
 
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
+    if s.asleep and (a.kind in ("crack", "activate") and a.card in s.asleep or a.extra[:1] == ("led",) and LED in s.asleep):
+        return None
     nxt = turbo.apply(s, a, catalogue, _apply) if s.kit else _apply(s, a, catalogue)
+    if s.slow and nxt is not None and a.kind not in ("land", "fetch"):
+        nxt = _slowed(s, nxt)
     if nxt is not None and nxt.life <= 0 < s.life:
         return None                     # a fetch land, a tutor's life: it was our last, and no win comes before that
     if nxt is not None and nxt.deck == "kinnan" and not nxt.won:
         # Kinnan's engines: a win once an engine and an outlet are in place, whatever action completed them
         nxt = kn.check_win_cached(nxt, catalogue)
     return nxt
+
+
+def _slowed(s: AState, nxt: AState) -> AState:
+    """What entered with ``nxt`` is tapped: its mana comes with our next turn (tr-r21 ia-fresh-16 rows 164 to 185: a verified win counted
+    Lotus Petal and a Treasure, both tapped under Spider-Woman, and Thassa's Oracle could not be paid for)."""
+    had = Counter((*s.sources, *s.tapped, *s.spent))
+    up, down = [], list(nxt.tapped)
+    for x in nxt.sources:
+        if x.land or had[x] > 0:
+            had[x] -= 1
+            up.append(x)
+        else:
+            down.append(x)
+    new = frozenset(n for n in (LED, "Wishclaw Talisman") if n in nxt.battlefield and n not in s.battlefield)
+    return replace(nxt, sources=tuple(up), tapped=tuple(down), asleep=nxt.asleep | new) if new or len(up) < len(nxt.sources) else nxt
 
 
 def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
@@ -1514,7 +1535,7 @@ def petal_loop(s: AState) -> bool:
     from the storm there is; the hand is not discarded and pays nothing."""
     petal = "Lotus Petal"
     where = "bf" if petal in s.battlefield else "hand" if petal in s.hand else "gy" if petal in s.graveyard else ""
-    if not where or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or not s.library_size \
+    if not where or s.artifact_lock or s.slow or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or not s.library_size \
             or not (FREEZE in s.hand or FREEZE in s.graveyard) or ORACLE in s.exile | s.battlefield or s.closing:
         return False
     fuel = len(s.graveyard - {petal, FREEZE, ORACLE, LED})
@@ -1863,7 +1884,7 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
         hand.append(draw)
         lib.discard(draw)
     vault = "Mana Vault" in s.battlefield and all(x.name != "Mana Vault" for x in s.sources)      # tapped: 1 damage at our draw step
-    nxt = replace(s, hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
+    nxt = replace(s, asleep=frozenset(), hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, closing=False, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - (step or len(top) < len(s.top))), trail=(), later=True,

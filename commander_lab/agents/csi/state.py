@@ -19,6 +19,9 @@ from .silenced import ALL, ban
 from .stackread import still_comes
 from .model import ANY, AState, NO_NONCREATURE, NO_SPELL, GUIDE_PAYS, HAND_GUIDES, SACRIFICE, Src, blue_pips, card_types, source_for_permanent
 
+ENTER_TAPPED = re.compile(r"artifacts\b[^.]*\byour opponents control enter tapped", re.I)
+
+
 
 # opposing permanents that stop artifacts' activated abilities (mana rocks included)
 # an opposing permanent that lets us cast spells only at sorcery speed (the only such card in the pod's lists: sisay.txt)
@@ -64,6 +67,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     devotion = 0
     teferi = any(p.name == TEFERI for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield)
     lock = any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield)
+    slow = any(ENTER_TAPPED.search(str(r)) for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield for r in p.rules or ())
     # Deafening Silence anywhere: one noncreature spell a turn; the player counts ours (memory csi_noncreature)
     # our spells cast this turn are storm already (a floor: the others' are not counted). bench bp03: read as 0, the Petal
     # loop looked too small once Demonic Tutor and Breach had resolved, and the verified line was dropped
@@ -165,7 +169,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
     out = AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
-                  artifact_lock=lock, storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
+                  artifact_lock=lock, slow=slow, storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
                   dearer=price, cavern=_named_type(me),
                   creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts,
                   walls=tuple(sorted((sum(1 for p in o.battlefield if p.is_creature and not p.tapped) for o in view.opponents
