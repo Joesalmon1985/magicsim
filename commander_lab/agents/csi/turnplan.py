@@ -142,21 +142,22 @@ def committable(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) -
 
 def land_ahead(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) -> tuple[Act, ...]:
     """``acts`` behind the land drop, when the win plays no land, still goes through with it and ends with more mana to spare: for a counter
-    that asks for one or two (F-144: Culling the Weak with City of Traitors in hand, which Lion's Eye Diamond then discarded:
-    tr-r20 ia-fresh-07 s0 row 77)."""
+    that asks for one or two, and no life is paid for it (F-144: Culling the Weak with City of Traitors in hand, which Lion's Eye Diamond then discarded:
+    tr-r20 ia-fresh-07 s0 row 77). A tutor that opens the line goes first all the same: what it finds may ask for another land."""
     if not s.land_drop or not s.sorcery or any(a.kind in ("land", "fetch") for a in acts):
         return acts
 
-    def spare(line: tuple[Act, ...]) -> int:
+    def spare(line: tuple[Act, ...]) -> tuple[int, int]:
         cur = s
         for a in line:
             cur = as_searched(cur, a, catalogue)
-        return sum(n for _c, n in cur.pool) + sum(x.amount for x in cur.sources)
-    best, most = acts, spare(acts)
+        return sum(n for _c, n in cur.pool) + sum(x.amount for x in cur.sources), cur.life
+    lead = next((k for k, a in enumerate(acts) if a.kind != "cast" or a.target not in s.library), len(acts))
+    best, (most, life) = acts, spare(acts)
     for a in actions(s, catalogue, set()):
-        line = (a, *acts)
-        if a.kind == "land" and committable(s, line, risk, catalogue) and (n := spare(line)) > most:
-            best, most = line, n
+        line = (*acts[:lead], a, *acts[lead:])
+        if a.kind == "land" and committable(s, line, risk, catalogue) and (n := spare(line))[0] > most and n[1] >= life:
+            best, most = line, n[0]
     return best
 
 

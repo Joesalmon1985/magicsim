@@ -252,8 +252,9 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list
     text = " ".join(_rules(ctx, name))
     adds = makes(ctx, name)
     quiet = bool({"Creature", "Artifact", "Enchantment", "Planeswalker"} & _types(ctx, name)) and any(QUIET.search(r) for r in _rules(ctx, name))
-    # a search the plan counts is not the mana's rival: it brings a card as well, and what the attack draws is played beside it (tr-r09 3416: Intuition)
-    seeks = level <= PROGRESS and bool({"Instant", "Sorcery"} & _types(ctx, name)) and re.search(r"search your library", text, re.I) is not None
+    # in goldfish a search the plan counts is made at once, as it always was (tr-r09 3416: Intuition); against opponents it is chosen better
+    # with the cards of the attack in hand, and its mana answers in combat (tr-r20 ia-fresh-06 s3 row 144: Demonic Tutor)
+    seeks = player.goldfish and level <= PROGRESS and bool({"Instant", "Sorcery"} & _types(ctx, name)) and re.search(r"search your library", text, re.I) is not None
     if who and not quiet and not seeks and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
         return [c], [], f"the mana waits for what {who} draws after combat"
     rock = _rock_first(ctx, c, liked)

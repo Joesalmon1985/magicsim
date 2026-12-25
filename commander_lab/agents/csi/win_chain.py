@@ -284,7 +284,7 @@ def _echo(us: tuple) -> int:
 # ---- states ----------------------------------------------------------------------------------------------------------
 
 class State:
-    __slots__ = ("info", "tapped", "sick", "used", "pool", "hand", "gone", "command", "drop", "life", "casts", "main", "steps", "turn", "top", "hit", "new", "yard", "up", "log")
+    __slots__ = ("info", "tapped", "sick", "used", "pool", "hand", "gone", "command", "drop", "life", "casts", "main", "steps", "turn", "top", "hit", "new", "yard", "green", "up", "log")
 
     def copy(self) -> "State":
         s = State.__new__(State)
@@ -474,7 +474,7 @@ class Payer:
         if got is None:
             return False
         own = next((i for i in range(n) if units[i] & RES and not units[i] & ECHO and units[i] & BIT["G"]), None) if creature and BIT["G"] in pips[:1] else None
-        if own is not None and got[0] != own:
+        if own is not None and (self.log is None or getattr(self.st, "green", True)) and got[0] != own:
             # what pays for creatures' abilities alone pays the {G} where the lands can pay the rest: matched pip by pip, it was moved on to
             # {B} and its other half could not start Selvala (tr-r20 ia-fresh-04)
             rest = _seats(units[:own] + [0] + units[own + 1:], pips[1:])
@@ -588,6 +588,7 @@ class Chain:
         s.drop = bool(pos.land_drop and pos.main)
         s.life, s.casts, s.main, s.steps, s.turn, s.top, s.up, s.log = pos.life, (0, 0), bool(pos.main), 0, 0, "", None, None
         s.yard = s.info.b.yard
+        s.green = False                         # a line written down: which half of such mana pays the {G} (Payer.pay)
         s.hit = True                            # no attack to plan (ahead looks at this turn's)
         self.nodes = self.proofs = 0
         self.draws: tuple = ()                  # what our next turns draw, in a search that tries a deal (sis_ahead.sampled)
@@ -1074,6 +1075,7 @@ class Chain:
     def run(self, max_states: int) -> tuple[Any, list] | None:
         heap: list = [(self.far(self.start), 0, self.start)]
         seen: set = set()
+        halves: list = []
         dead: set = set()                   # states whose payments cannot be written down: nothing after them is possible either
         pushed = 0
         while heap and self.nodes < max_states:
@@ -1085,15 +1087,20 @@ class Chain:
             self.nodes += 1
             if self.proofs < MAX_PROOFS and self.engine_ready(st):
                 line = _line(st)
-                if self.write(line) is None:    # no board to prove: the kill's proofs are kept for lines that can be paid
+                paid, wrote = self.write(line), self.wrote
+                if paid is None and len(halves) < MAX_PROOFS and self.other(self.write, line) is not None:
+                    halves.append(line)         # payable the other way: asked when nothing else wins
+                elif paid is None:              # no board to prove: the kill's proofs are kept for lines that can be paid
+                    self.wrote = wrote
                     after = _back(st)[:len(line) - self.wrote]
                     dead.add(after[-1])
                     seen.difference_update(x.key() for x in after)      # another way there may be payable
                     continue
-                self.proofs += 1
-                got = self.prove(line)
-                if got is not None:
-                    return got, line
+                else:
+                    self.proofs += 1
+                    got = self.prove(line)
+                    if got is not None:
+                        return got, line
             if st.steps >= MAX_STEPS:
                 continue
             for m in self.moves(st):
@@ -1103,7 +1110,7 @@ class Chain:
                 q.log = m
                 pushed += 1
                 heapq.heappush(heap, (self.far(q) + 0.3 * q.steps, pushed, q))
-        return None
+        return next(((got, line) for line in halves if (got := self.other(self.prove, line)) is not None), None)
 
     # -- the turns ahead
     def ahead(self, turns: int, max_states: int) -> list | None:
@@ -1143,12 +1150,12 @@ class Chain:
         """These plays, over the turns they name, are possible from here and end in a proved kill."""
         k = max((i for i, m in enumerate(line) if m.kind in LATER), default=-1)
         ch = self.at(line[:k + 1]) if k >= 0 else self
-        return ch is not None and ch.prove(line[k + 1:]) is not None
+        return ch is not None and ch.proved(line[k + 1:]) is not None
 
     def acts(self, line: list) -> list:
         """This turn's plays of a line as ``win_loops.LoopAct``s, each tap for mana its own; [] when they are not possible."""
         k = next((i for i, m in enumerate(line) if m.kind in LATER), len(line))
-        got = self.write(line[:k])
+        got = self.write(line[:k]) or self.other(self.write, line[:k])
         if not k or got is None:
             return []
         logs, states = got
@@ -1180,6 +1187,19 @@ class Chain:
         return ch
 
     # -- the proof
+    def other(self, do: Any, line: list) -> Any:
+        """``write`` or ``prove`` with a creature's own mana on the {G} of its search. Which half pays it shows only later in the line, so a
+        line not payable one way is tried the other (Selvala started by the other half, tr-r20 ia-fresh-04; a {B} it still owed,
+        tests/test_relic_crew.py)."""
+        self.start.green = True
+        try:
+            return do(line)
+        finally:
+            self.start.green = False
+
+    def proved(self, line: list) -> Any:
+        return self.prove(line) or self.other(self.prove, line)
+
     def write(self, line: list) -> tuple[list, list] | None:
         """The line's payments with every unit's colour settled by what it pays, or None when a play is not possible (``wrote``:
         how many plays before it are)."""
@@ -1359,7 +1379,7 @@ def find(pos: Any, banned: Iterable[tuple] = (), max_states: int | None = None, 
         rest = [_there(ch, m) for m in line[k:]]
         if any(m.key() in ch.banned for m in rest):
             continue
-        got = ch.prove(rest)
+        got = ch.proved(rest)
         if got is not None:
             last[key] = rest
             return got

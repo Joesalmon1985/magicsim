@@ -438,3 +438,25 @@ def test_the_ritual_is_kept_where_the_land_drop_pays_for_the_engine():
         me["hand"] = [c for c in me["hand"] if c["name"] != "Godless Shrine"]
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") != "Godless Shrine"]
     assert ask("shrine pays", dry)[0] == "Cabal Ritual"
+
+
+def test_a_tutor_that_opens_the_win_goes_before_the_land(monkeypatch):
+    """The land still goes down before Lion's Eye Diamond discards the hand, and no life is paid for it (tests/test_r20_turns.py, Birgi)."""
+    from commander_lab.agents.csi import player
+    from tests import test_r20_turns as birgi
+    seen, plain = [], player.land_ahead
+    monkeypatch.setattr(player, "land_ahead", lambda s, *a: seen.append((s, plain(s, *a))) or seen[-1][1])
+    assert birgi.ask("birgi")[0] == "Diabolic Intent"
+    s, line = seen[-1]
+    kinds = [a.kind for a in line]
+    assert line[0].card == "Diabolic Intent" and kinds.index("land") < kinds.index("crack")
+    assert line[kinds.index("land")].card == "Volcanic Island"          # Steam Vents would cost two life
+
+
+def test_the_tutor_waits_for_tymnas_cards_where_opponents_answer():
+    """F-099 beside the goldfish rule (tests/test_m1_r09_payments.py): Demonic Tutor after combat knows what the attack drew."""
+    assert ask("Tymna, tutor")[0] != "Demonic Tutor"
+
+    def after(row, _me):
+        row["step"] = "POSTCOMBAT_MAIN"
+    assert ask("Tymna, tutor", after)[0] == "Demonic Tutor"
