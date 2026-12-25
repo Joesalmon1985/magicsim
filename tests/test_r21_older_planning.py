@@ -241,3 +241,16 @@ def test_at_cleanup_what_does_nothing_goes_before_the_free_counters():
     def gone(_row, me):
         me["battlefield"] = [c for c in me["battlefield"] if c["name"] != thrasios]
     assert ask("cleanup", gone)[0] != thrasios
+
+
+def test_a_set_up_plays_the_plain_land_and_keeps_boseiju():
+    from commander_lab.agents.csi import kinnan_dev as K
+
+    class Pos:
+        def __init__(self, *hand):
+            self.hand = hand
+
+        def card(self, n):
+            return CAT.get(n) or {}
+    assert K._spared_lands(Pos("Boseiju, Who Endures", "Yavimaya Coast", "Birds of Paradise")) == {"Boseiju, Who Endures"}       # F-080
+    assert K._spared_lands(Pos("Boseiju, Who Endures", "Island", "Birds of Paradise")) == set()     # nothing else makes the green

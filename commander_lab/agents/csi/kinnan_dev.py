@@ -1343,7 +1343,24 @@ def _setup_moves(pos: Any, ramp: set[str], find: set[str]) -> list[tuple[Any, An
     if half:
         out += W._copies(pos, half)
     out += W._spell_mana(pos)
-    return out + _look_moves(pos) + W._land_moves(pos)
+    lands = W._land_moves(pos)
+    if not pos.goldfish:
+        spared = _spared_lands(pos)
+        lands = [m for m in lands if m[0].name not in spared]
+    return out + _look_moves(pos) + lands
+
+
+_ANSWERS = re.compile(r"discard \{?this[^:]*:\s*(?:destroy|return|exile) target", re.I)
+
+
+def _spared_lands(pos: Any) -> set[str]:
+    """Lands in hand whose channel answers a permanent, while another land there makes the same mana at once: they stay in hand (F-080:
+    Boseiju went for Birds of Paradise with Yavimaya Coast beside it)."""
+    from . import resources as R
+    lands = {n: (pos.card(n).get("rules") or []) for n in pos.hand if "Land" in (pos.card(n).get("types") or [])}
+    answers = {n for n, r in lands.items() if any(_ANSWERS.search(str(x)) for x in r)}
+    plain = [R._produced(r) for n, r in lands.items() if n not in answers and not any("enters tapped" in str(x).lower() for x in r)]
+    return {n for n in answers if any(R._produced(lands[n]) <= p for p in plain)}
 
 
 _MEMO: list = [None, None, 0.0]     # the last position compared, its answer (all that the comparison reads is in the key) and the
