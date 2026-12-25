@@ -199,16 +199,22 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
     return replace(seat, pieces=rest, graveyard=yard, hand=seat.hand + (to == HAND), known=known, debt=debt)
 
 
+SEARCH = "search: "
 STATIC = frozenset({"multiplies mana", "triples mana", "creatures make mana", "abilities at once", "escape", "untaps on entering"})
 
 
 def stilled(seat: Seat, locks: Any) -> Seat:
     """The seat while the activated abilities of ``locks`` ("artifact", "creature") cannot be used: such a permanent makes no mana,
-    searches, looks and untaps nothing. What it does without being activated stays."""
+    searches, looks and untaps nothing. What it does without being activated stays. Where another player takes what is searched for, a
+    permanent finds nothing."""
     def still(p: Piece) -> Piece:
         if not ("artifact" in locks and p.artifact or "creature" in locks and p.creature):
             return p
         return replace(p, card=replace(p.card, output="", fetch=None, dig=None, again=None))
+    if any(str(k).startswith(SEARCH) and k != f"{SEARCH}{seat.name}" for k in locks or ()):
+        seat = replace(seat, pieces=[replace(p, card=replace(p.card, fetch=None)) for p in seat.pieces], found=tuple(f for f in seat.found if not f[0].by),
+                       command=[replace(p, card=replace(p.card, fetch=None)) for p in seat.command])
+    locks = frozenset(k for k in locks or () if not str(k).startswith(SEARCH))
     if not locks:
         return seat
     ways = {p.id for p in seat.pieces if still(p) is not p}
@@ -384,9 +390,11 @@ def read_seat(seat: Seat, catalogue: Any, locked: Any = NONE) -> Clock:
 
 
 def locks_of(player: Any, but: str = "") -> frozenset[str]:
-    """The kinds of permanent whose abilities this player's permanents stop. ``but``: without this permanent."""
-    return frozenset(k for p in player.battlefield if str(p.id) != but for k in ("artifact", "creature")
-                     if f"{k} lock" in read(tuple(str(r) for r in p.rules or ())).jobs)
+    """The kinds of permanent whose abilities this player's permanents stop; "search: <player>": every other player's searches (Opposition
+    Agent). ``but``: without this permanent."""
+    held = [read(tuple(str(r) for r in p.rules or ())).jobs for p in player.battlefield if str(p.id) != but]
+    return frozenset(k for jobs in held for k in ("artifact", "creature") if f"{k} lock" in jobs) \
+        | frozenset(f"{SEARCH}{player.name}" for jobs in held if "search lock" in jobs)
 
 
 def _locked(view: Any, but: str = "", leaves: str = "") -> frozenset[str]:

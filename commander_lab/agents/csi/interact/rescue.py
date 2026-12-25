@@ -38,6 +38,9 @@ TAX = re.compile(r"unless that player pays \{(\d+)\}")
 FEEDS = re.compile(r"^whenever an opponent casts a (?:noncreature )?spell, (?:you may )?draw a card")
 NAMED = re.compile(r"choose a card name\. exile the top (\w+) cards of your library, then reveal .*put that card into your hand")
 ONE_COST = re.compile(r"counter target (?:[\w-]+ )?spell with mana value \d+\b(?! or)")    # Mental Misstep, Spell Snare: no answer to a spell we do not see yet
+REVEALS = re.compile(r"reveals? cards from the top of (?:your|their) library until")
+MILLS = re.compile(r"(?:^|\| )target player mills (\w+) cards?")
+MILL = "csi_mill"                # (turn, our card, the player)
 RISK = 0.2                       # below this chance a card of our hand is kept: one in three of these wins is not one (resolve.DOUBT)
 
 
@@ -208,6 +211,37 @@ class Rescuing:
                 mem.setdefault("csi_pending", {})[name] = (v.turn, names[0])          # what the prompt will name (specialist._consultation_name)
         return [self.rec({"choice": choice_key(c)}, 460.0, f"{name} for {what} ({p:.0%}): {danger[0].name} wins this turn"
                          + (f" with {danger[1].get('name')}" if danger[1] else "") + " and nothing we hold stops it", purpose=RESCUE, csi_level=2, target=what)] + idle
+
+    def mill_reply(self, ctx: Context) -> list[Recommendation]:
+        """An opponent wins with the cards that a trigger of theirs reveals from the top of their library (Dack Fayden, Helping Hand), and nothing we hold
+        stops it: a spell that mills them takes one of those cards away by the share of the library that goes (F-171, tr-r19
+        play-20261224-230553 RogSi rows 90-94: Brain Freeze stayed in the hand). There is no next turn to keep it for."""
+        v, stack = ctx.view, list(ctx.view.stack or [])
+        mem = ctx.memory.__dict__
+        if self.player.goldfish or ctx.kind not in ("priority", "target") or not stack or v.my_turn:
+            return []
+        if ctx.kind == "target":
+            mine = mem.get(MILL) or (None, "", "")
+            c = next((c for c in ctx.choices if mine[0] == v.turn and _ours_item(ctx, stack[-1]) and str(stack[-1].get("name")) == mine[1] and _name(c) == mine[2]), None)
+            return [self.rec({"choice": choice_key(c)}, 460.0, f"{mine[1]} mills {mine[2]}", purpose=RESCUE, csi_level=2)] if c is not None else []
+        if _ours_item(ctx, stack[-1]) or not REVEALS.search(str(stack[-1].get("ability_text") or "").lower()):
+            return []
+        mills = [(c, m, text) for c in ctx.choices if c.get("action") == "cast"
+                 for text in [" | ".join(clean(tuple(str(r) for r in (ctx.catalogue.get(_name(c)) or {}).get("rules") or ())))] for m in [MILLS.search(text)] if m]
+        danger = self._danger(ctx) if mills else None
+        if danger is None:
+            return []
+        if any(self._saves(ctx, _name(c), danger, None) for c in ctx.choices):
+            return []
+        turn, active, cast = mem.get("csi_storm") or (None, "", 0)
+        before = max(cast if (turn, active) == (v.turn, v.active_player) else 0, self.ledger.cast_now(v))
+        n, c = max(((NUMBERS.get(m.group(1), 0) * (1 + before * bool(re.search(r"(?:^|\| )storm\b", text))), c) for c, m, text in mills), key=lambda x: x[0])
+        opp = danger[0]
+        if not n:
+            return []
+        mem[MILL] = (v.turn, _name(c), opp.name)
+        return [self.rec({"choice": choice_key(c)}, 460.0, f"{_name(c)} at {opp.name}: {n} of {opp.library_size} cards go before {stack[-1].get('name')} reveals what wins, "
+                         "and nothing we hold stops it", purpose=RESCUE, csi_level=2, target=opp.name)]
 
     def _brings(self, ctx: Any, c: dict) -> bool:
         """The choice looks at or moves cards of our library: worth the reading that follows."""

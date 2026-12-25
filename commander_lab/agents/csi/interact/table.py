@@ -15,7 +15,7 @@ from ..model import ANY, Src, pay, replace
 from ..specialist import _ours_item
 from ..stackread import handled
 from . import clock
-from .aim import SEEN, card_effect, may_hit
+from .aim import SEEN, card_effect, effect_of, may_hit
 from .keep import NEW_HAND, mana_of, permanent
 from .lines import activated, clean
 
@@ -64,6 +64,29 @@ class Table:
             name = next((n for n in held if pay(then, mana_of(n, cat)) is not None), "")
             if name:
                 return [self.rec({"choice": choice_key(c)}, 20.0, f"{_name(c)} now: it pays for {name} on their turns", purpose=READY, csi_level=3)]      # above "a line needs it": in play it still pays there
+        return []
+
+    def last_use(self, ctx: Context) -> list[Recommendation]:
+        """A permanent of ours that an opposing spell or ability is about to take, and whose own ability gives it up: used in answer it costs
+        nothing (F-084, tr-r16 ia-fresh-02 Blue Farm row 201: Ranger-Captain of Eos was exiled by Deadly Rollick with its Silence unused). What
+        keeps opponents from casting is of use on their turn, a card always."""
+        v, cat = ctx.view, ctx.catalogue
+        stack = list(v.stack or [])
+        if self.player.goldfish or ctx.kind != "priority" or not stack or _ours_item(ctx, stack[-1]) or handled(len(stack) - 1, stack):
+            return []
+        top = stack[-1]
+        text = str(top.get("ability_text") or "")
+        e = effect_of(text) if text else card_effect(str(top.get("name")), cat)
+        hit = {str(t.get("id")) for t in top.get("targets") or []}
+        if e is None or e.to == clock.HAND:
+            return []
+        for c in ctx.choices:
+            p = next((p for p in v.me.battlefield if str(p.id) == str(choice_key(c)) and str(p.id) in hit), None)
+            if c.get("action") != "activate" or p is None or e.damage and int(p.toughness or 0) > e.damage:
+                continue
+            for cost, effect in activated(clean(tuple(str(r) for r in p.rules or ()))):
+                if "sacrifice {this}" in cost and "discard" not in cost and (hushes([effect]) and not v.my_turn or re.match(r"draw (?:a|two|three) cards?\b", effect)):
+                    return [self.rec({"choice": choice_key(c)}, 45.0, f"{p.name} is about to go to {top.get('name')}: it is used first", purpose=LAST, csi_level=4)]
         return []
 
     def before_wheel(self, ctx: Context) -> list[Recommendation]:

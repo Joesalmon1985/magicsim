@@ -7,6 +7,7 @@ the one it would release instead, when that one would then win before us and bef
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
@@ -14,6 +15,8 @@ from ..combat import through
 from ..specialist import _name
 from . import clock
 
+TAKES_ONE = re.compile(r"as an additional cost to cast (?:this spell|\{this\}), sacrifice a creature")
+HOLDS = 0.5                      # the pressure of theirs that a lock of ours holds back from which it is not given up
 FREED = 0.5                      # turns by which a win must come nearer to count as released
 PURPOSE = "a lock holds them"
 
@@ -33,6 +36,32 @@ class Departing:
             return None
         a, b = self._table(ctx, now), self._table(ctx, then)
         return sum((b[n].pressure - a[n].pressure) * (1 if n == ctx.view.me.name else -1) for n in a)
+
+    def keep_lock(self, ctx: Context) -> list[Recommendation]:
+        """Our own permanent that holds an opponent's win is not what a cost takes (F-158, tr-r19 ia-seen-03 Blue Farm rows 167 to 171: Opposition
+        Agent, our only creature, for Diabolic Intent, with Sisay two searches from its win): another one goes, or the spell waits."""
+        v = ctx.view
+        if self.player.goldfish or ctx.kind not in ("priority", "target"):
+            return []
+        mine = {str(p.id): p for p in v.me.battlefield if p.is_creature}
+        if ctx.kind == "target":
+            asks = [c for c in ctx.choices if str(choice_key(c)) in mine] if "to sacrifice" in str(getattr(ctx.req, "message", "") or "").lower() else []
+        else:
+            asks = [c for c in ctx.choices if c.get("action") == "cast" and TAKES_ONE.search(self._rules(ctx, _name(c)).lower())] if mine else []
+        if not asks:
+            return []
+        held = {i: -(self.frees(ctx, i) or 0.0) for i in mine}
+        if max(held.values()) < HOLDS or ctx.kind == "priority" and min(held.values()) < HOLDS:
+            return []
+        if ctx.kind == "target":
+            if all(held[str(choice_key(c))] >= HOLDS for c in asks):
+                return []
+            asks = [c for c in asks if held[str(choice_key(c))] >= HOLDS]
+            return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} holds an opponent's win (worth {held[str(choice_key(c))]:.2f}): another one goes",
+                             purpose=PURPOSE, csi_level=3) for c in asks]
+        i = min(held, key=lambda i: (held[i], i))
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would take {mine[i].name}, which holds an opponent's win (worth {held[i]:.2f})",
+                         purpose=PURPOSE, csi_level=4) for c in asks]
 
     def released(self, ctx: Any, name: str) -> tuple[str, float, float] | None:
         """(opponent, its turns now, its turns then) when this player's departure lets another opponent win before us and before them."""

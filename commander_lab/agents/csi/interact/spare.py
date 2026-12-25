@@ -16,7 +16,7 @@ from ...competitive.combo import hand_cost_prompt
 from ...generalist.core import Context, Recommendation, choice_key
 from ...generalist.specialists import pending_source, target_intent
 from ..arbiter import level_of
-from ..cardfacts import REDIRECTS, stops_spells
+from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
 from ..specialist import _name, _ours_item
 from . import clock
 from .aim import card_effect
@@ -28,6 +28,7 @@ SPARE = "keep the answer card"
 LIKE = 0.05                      # turns by which another answer must cost less: there the clock compares like with like
 LESS = 0.1                      # turns by which another card must cost less
 ANY = 0.5                       # turns, for each unit of its price (answers.py), that a counterspell is worth while nobody is near: some win is stopped with it
+LANDS = 3                       # a deck of cheap spells plays from three
 AGAIN = 0.5                      # a second answer to the same win is worth half of the first, and so on
 
 
@@ -121,6 +122,37 @@ class Sparing:
             return []
         return [self.rec({"choice": k}, -150.0, f"keep {hand[k]}: worth {p:.2f} turns, {race[0][0].name} wins in {race[0][2].turns:.1f}",
                          purpose=SPARE, csi_level=4) for k, p in price.items() if k not in less]
+
+    def spare_free(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A free counterspell is not discarded to a spell of ours while a land past the third lies beside it, nor the one that stops more of the known
+        wins before the one that stops less. A deck's own search counts what its win needs, not what the opponents do (F-051, tr-r18 ia-fresh-05
+        Hashaton rows 6 and 7: Careful Study on turn 1 discarded Force of Will and Mental Misstep with three more lands in hand)."""
+        if self.player.goldfish or ctx.kind != "target" or not ctx.view.my_turn or ctx.view.step == "CLEANUP" or target_intent(ctx)[0] != "discard":
+            return []
+        cat, hand = ctx.catalogue, {str(h.id): h for h in ctx.view.hand}
+        keys = [choice_key(c) for c in ctx.choices]
+        said = [r for r in recs if r.score > 0 and str(r.action.get("choice")) in keys]
+        if not said or not all(k in hand for k in keys):
+            return []
+        top = min(said, key=lambda r: (level_of(r), -r.score))
+        name = hand[str(top.action.get("choice"))].name
+
+        def free(n: str) -> bool:
+            return stops_spells(n) and self._payable(ctx, None, n)
+        if not free(name):
+            return []
+        lands = sum(1 for p in ctx.view.me.battlefield if p.is_land) + sum(1 for k in keys if hand[k].is_land)      # offered: not chosen already
+        go = {k for k in keys if hand[k].is_land and card_effect(hand[k].name, cat, hand=True) is None} if lands > LANDS else set()
+        if not go:
+            wins = {n for _lid, pieces, out in combo_lines() if out == "win" for n in pieces if cat.get(n)}
+            wide = {k: sum(can_counter(hand[k].name, n, cat) for n in wins) for k in keys if free(hand[k].name)}
+            least = min(wide.values())
+            go = {k for k, n in wide.items() if n == least}
+            if str(top.action.get("choice")) in go:
+                return []
+        least = max(sorted(go), key=lambda k: sum(r.score for r in recs if str(r.action.get("choice")) == k and level_of(r) > 1))
+        return [self.rec({"choice": least}, 2 * sum(r.score for r in said) + 1.0, f"discard {hand[least].name}: it is missed less than {name}, a free counterspell",
+                         purpose=SPARE, csi_level=level_of(top))]
 
     def spare_channel(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """A land goes from the hand (a discard, a cost): one that is no answer goes before one that is, where our lands make that one's mana

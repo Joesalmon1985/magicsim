@@ -20,6 +20,7 @@ from .resolve import worth
 from .threats import stack_threats
 
 ONE_A_TURN = re.compile(r"(?:each player|players|your opponents) can't cast more than one noncreature spell each turn")
+THEIR_TOKEN = re.compile(r"(?:its controller|that player|they|target opponent) creates? (?:a|two)\b[^.]*\btokens?\b")
 MARGIN = 0.1                     # the pressure by which another spell must be better
 
 
@@ -35,10 +36,14 @@ def one_a_turn(view: Any) -> str:
 
 class Locks:
     def misread(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """And an instant whose token is an opponent's (Into the Flood Maw, Strix Serenade) is no creature of ours to develop (F-156, F-048)."""
         if self.player.goldfish:
             return []
-        lock = one_a_turn(ctx.view)
-        return [r for r in recs if lock and r.specialist == "staple" and (r.features or {}).get("restricted_by") == lock]
+        lock, name = one_a_turn(ctx.view), {str(choice_key(c)): _name(c) for c in ctx.choices}
+        cat = ctx.catalogue
+        theirs = {k for k, n in name.items() if {"Instant", "Sorcery"} & set((cat.get(n) or {}).get("types") or ()) and THEIR_TOKEN.search(self._rules(ctx, n).lower())}
+        return [r for r in recs if lock and r.specialist == "staple" and (r.features or {}).get("restricted_by") == lock
+                or r.specialist == "creature" and str(r.action.get("choice")) in theirs]
 
     def one_spell(self, ctx: Context, recs: list[Recommendation] = ()) -> list[Recommendation]:
         """On our turn the one noncreature spell is the one that brings our win nearest; the others wait. ``recs``: what the parts

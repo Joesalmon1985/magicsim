@@ -8,22 +8,24 @@ from dataclasses import replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from ..arbiter import level_of
 from ..cardfacts import LIBRARY_EXILERS, ORACLE, hushes
 from ..model import card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
-from .aim import card_effect, may_hit
+from .aim import STOPS, card_effect, may_hit
 from .answers import PRICE, STILL, STOP, price
 from .counters import WINS_NOW
 from .keep import both
-from .lines import lines
+from .lines import clean, lines
 from .resolve import arrive, read_spell
 from .threats import combat_threats
 
 
 HAND_SIZE = 7
+DEAR = 5                         # the mana value from which casting a returned permanent again takes most of a turn
 HUSH = "no more spells"
 CALMS = "creatures can't attack this turn"
 
@@ -186,6 +188,66 @@ class Moment:
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
         return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: it finds {opp.name}'s last piece as its turn begins "
                          f"({wins.line}: {wins.turns:.1f} turns, {then.turns:.1f} without it)", purpose=STOP, csi_level=2, target=p.name)]
+
+    def comes_again(self, ctx: Any, name: str, who: str) -> bool:
+        """Our answer only returns its target to a hand, it is not that player's turn, and they win on it with any one of their permanents cast
+        again: the mana it costs them is lost only when it goes on their turn (``strike``)."""
+        v, cat = ctx.view, ctx.catalogue
+        e, opp = card_effect(name, cat, hand=True), next((o for o in v.opponents if o.name == who), None)
+        if e is None or e.to != clock.HAND or opp is None or v.active_player == who:
+            return False
+        seat = clock.seat_of(opp, cat, self.commanders().get(who, ()), self.shown(ctx).get(who), clock.away(v, opp))
+        return all(clock.read_seat(clock.without(seat, str(p.id), e.to), cat, clock._locked(v)).turns < clock.NEAR for p in opp.battlefield if may_hit(e, p))
+
+    def engine_out(self, ctx: Context) -> list[Recommendation]:
+        """An opposing permanent that draws cards on every player's turn (Consecrated Sphinx) goes on ours, where its loss is worth more than the answer:
+        each turn that we wait brings its cards. One that is only returned must be dear enough to cost its owner a turn (F-131, tr-r18
+        ia-fresh-02 RogThras row 45: Snap stayed in the hand and a clone was cast)."""
+        v, best = ctx.view, None
+        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack or not v.is_main_phase:
+            return []
+        csi = getattr(ctx, "csi", None)
+        if csi is not None and csi.base.win_now.won or clock.read_seat(self._our_seat(ctx), ctx.catalogue, clock._locked(v)).turns < clock.NEAR:
+            return []
+        for c in ctx.choices:
+            name = _name(c)
+            e = card_effect(name, ctx.catalogue, hand=True) if c.get("action") == "cast" else None
+            if e is None or e.damage:
+                continue
+            cost = price(name, "", self._rules(ctx, name)) + self._exiles(ctx, name)
+            for o in v.opponents:
+                for p in o.battlefield:
+                    dear = int((p.card or {}).get("mana_value") or 0) >= DEAR
+                    if clock._card(p.name, ctx.catalogue).draws and may_hit(e, p) and (e.to != clock.HAND or dear):
+                        gain = self._values(ctx, e.to).get(str(p.id), 0.0)
+                        if gain >= cost and (best is None or gain - cost > best[0]):
+                            best = (gain - cost, c, p, o, gain, cost)
+        if best is None:
+            return []
+        _net, c, p, o, gain, cost = best
+        ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
+        return [self.rec({"choice": choice_key(c)}, 62.0, f"{_name(c)} at {p.name} ({o.name}): it draws on every turn, worth {gain:.2f} against {cost:.2f}",
+                         purpose=STOP, csi_level=5, target=p.name)]
+
+    def not_yet(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """On our own turn nobody else can win: an instant that returns an opponent's permanent to a hand does more on its owner's turn, against the
+        win or before it is cast again (F-142, F-156: Into the Flood Maw at a tapped Sisay, Chain of Vapor at Kinnan). What stops our own
+        plays goes now."""
+        v = ctx.view
+        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack:
+            return []
+        out, now = [], {str(r.action.get("choice")) for r in self.engine_out(ctx)}
+        for c in ctx.choices:
+            name = _name(c)
+            if str(choice_key(c)) in now or c.get("action") == "land":      # Otawara as the land of the turn, its channel only listed with it
+                continue
+            e = card_effect(name, ctx.catalogue, hand=True) if c.get("action") == "cast" or any("hannel" in str(a) for a in c.get("playable_abilities") or []) else None
+            asks = [r for r in recs if str(r.action.get("choice")) == str(choice_key(c)) and r.score > 0]
+            if e is None or e.to != clock.HAND or not asks or any(level_of(r) <= 5 for r in asks) or "overload" in self._rules(ctx, name) and v.available_mana() >= 7 \
+                    or any(may_hit(e, p) and STOPS.search(" | ".join(clean(tuple(p.rules or ())))) for o in v.opponents for p in o.battlefield):
+                continue
+            out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} waits for the turn of whose permanent it returns", purpose="keep an answer", csi_level=4))
+        return out
 
     def before_discard(self, ctx: Context) -> list[Recommendation]:
         """The end of the turn of an opponent who is about to discard down to seven with the permanent in play that makes a win of it, and the

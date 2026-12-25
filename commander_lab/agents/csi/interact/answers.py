@@ -13,7 +13,7 @@ from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNT
 from ..model import card_types
 from ..port import win_played
 from ..specialist import _name, _ours_item
-from ..stackread import handled, names_target
+from ..stackread import handled, names_target, open_threats
 from . import clock
 from .aim import card_effect, effect_of, may_hit
 from .lines import clean
@@ -424,7 +424,8 @@ class Answers:
         engine = next((t for t in st.threats if t.score >= 1.0 and not t.on_stack), None)
         if engine is not None:
             for c in ctx.choices:
-                if c.get("action") in ("cast", "activate") and _name(c) in ENGINE_ANSWERS and self._reaches(ctx, _name(c), engine):
+                if c.get("action") in ("cast", "activate") and _name(c) in ENGINE_ANSWERS and self._reaches(ctx, _name(c), engine) \
+                        and not self.comes_again(ctx, _name(c), engine.opponent):
                     ctx.memory.__dict__["csi_engine_target"] = (ctx.view.turn, engine.opponent, engine.why)
                     out.append(self.rec({"choice": choice_key(c)}, 400.0, f"stop a win: {engine.opponent}'s {engine.why}: "
                                         f"{_name(c)} at a piece", purpose=STOP, csi_level=2))
@@ -620,6 +621,34 @@ class Answers:
             return []
         return [self.rec({"choice": choice_key(hits[0])}, 800.0, f"{mem['card']} was cast for {mem['target']}: the mode that reaches a spell",
                          purpose=AIM, csi_level=2)]
+
+    def cast_trigger(self, ctx: Context) -> list[Recommendation]:
+        """The free return that our own spell sets off (Hullbreaker Horror): the opposing spell that is aimed at one of ours and that nothing of ours
+        answers yet, else the opposing permanent whose loss costs its owner the most. The general rule answered "no further mode", and the
+        trigger did nothing (tr-r16 ia-seen-04 Kinnan rows 151 to 823, branch-v9-kinnan row 105 with Mental Misstep at our Sol Ring)."""
+        stack = list(ctx.view.stack or [])
+        if self.player.goldfish or ctx.kind not in ("choose_ability", "target") or not stack or not _ours_item(ctx, stack[-1]):
+            return []
+        text = clean((str(stack[-1].get("ability_text") or ""),))[0]
+        if not text.startswith("whenever you cast a") or "return target spell you don't control" not in text:
+            return []
+        threats = open_threats(stack, ctx.view.me.name)
+        if ctx.kind == "target":
+            if not any(c.get("target_type") in ("spell", "stack") or _name(c) in {str(t.get("name")) for t in threats} for c in ctx.choices):
+                return []                                    # a permanent: aim.py
+            c = next((c for t in reversed(threats) for c in ctx.choices if _name(c) == str(t.get("name")) and not any(str(p.id) == str(choice_key(c))
+                      for o in ctx.view.opponents for p in o.battlefield)), None)
+            return [self.rec({"choice": choice_key(c)}, 500.0, f"{_name(c)} goes back: it is aimed at our spell", purpose=AIM, csi_level=2)] if c is not None else []
+        texts = {str(c.get("description") or c.get("text") or "").lower(): c for c in ctx.choices}
+        spell = next((c for t, c in texts.items() if AT_A_SPELL.search(t)), None)
+        thing = next((c for t, c in texts.items() if "return target nonland permanent" in t), None)
+        if threats and spell is not None:
+            return [self.rec({"choice": choice_key(spell)}, 500.0, f"{threats[-1].get('name')} goes back: it is aimed at our spell", purpose=AIM, csi_level=2)]
+        worth = self._values(ctx, clock.HAND) if thing is not None else {}
+        best = max(((worth.get(str(p.id), 0.0), p.name, o.name) for o in ctx.view.opponents for p in o.battlefield if not p.is_land), default=None)
+        if best is None or best[0] <= 0:
+            return []
+        return [self.rec({"choice": choice_key(thing)}, 40.0, f"the free return takes {best[1]} ({best[2]}, danger {best[0]:.2f})", purpose=AIM, csi_level=4)]
 
     def stop_target(self, ctx: Context) -> list[Recommendation]:
         """Our answer's target: the piece of the opposing engine the strategy named (Basalt Monolith over Kinnan:

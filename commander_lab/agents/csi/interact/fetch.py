@@ -8,13 +8,15 @@ A permanent of ours that searches (Sisay) brings an answer into play: a creature
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, stops_spells
-from ..model import card_cost, parse, pay
+from ..model import Src, card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
@@ -23,6 +25,9 @@ from .lines import clean, lines, read
 from .resolve import ANY, Search, delirious, read_spell
 
 FETCH = "fetch an answer"
+BASIC = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
+CHEAPER = re.compile(r"costs \{1\} less to activate for each legendary creature you control")
+UNTAPS_BASIC = re.compile(r"tap an untapped creature you control: untap target basic land")
 WORKS = 0.5                      # turns an answer must buy to be one
 COUNTERED = 1.0                  # turns a countered piece costs its caster
 
@@ -95,6 +100,54 @@ class Fetching:
             hand.remove(gone)
         later = SimpleNamespace(view=SimpleNamespace(hand=hand, me=v.me, my_turn=False), catalogue=ctx.catalogue)
         return free_now(later, name) or state is not None and pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None
+
+    def _payable_at_all(self, ctx: Any, state: Any, name: str) -> bool:
+        """``_payable``, with what a channel costs less for our legendary creatures and the basic land that Earthcraft untaps for each creature
+        of ours that is up."""
+        if self._payable(ctx, state, name):
+            return True
+        mine, price = ctx.view.me.battlefield, parse(full_cost(ctx.view, name, ctx.catalogue))
+        if state is None:
+            return False
+        if CHEAPER.search(self._rules(ctx, name)):
+            legends = sum(1 for p in mine if p.is_creature and "Legendary" in ((p.card or {}).get("supertypes") or ()))
+            price = replace(price, generic=max(0, price.generic - legends))
+        basics = [p for p in mine if p.is_land and "Basic" in ((p.card or {}).get("supertypes") or ())]
+        if basics and any(UNTAPS_BASIC.search(" | ".join(clean(tuple(p.rules or ())))) for p in mine):
+            up = sum(1 for p in mine if p.is_creature and not p.tapped)
+            colours = "".join(sorted({BASIC[t] for p in basics for t in (p.card or {}).get("subtypes") or () if t in BASIC}))
+            state = replace(state, sources=(*state.sources, *(Src("Earthcraft", colours, 1) for _ in range(up)))) if colours else state
+        return pay(state, price) is not None
+
+    def take_back(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A card that comes back from our graveyard (Eternal Witness) with nothing of ours to ask for one: an answer that we cannot pay for before
+        our next turn stays there while one that we can pay for, and that hits what the nearest win needs, lies beside it (F-143, tr-r18
+        ia-fresh-05 RogThras row 206)."""
+        if self.player.goldfish or ctx.kind != "target" or not ctx.view.my_turn or "card from your graveyard" not in str(getattr(ctx.req, "message", "") or ""):
+            return []
+        cat, by = ctx.catalogue, {_name(c): c for c in ctx.choices}
+        lead = max((r for r in recs if r.score > 0), key=lambda r: r.score, default=None)
+        want = next((n for n, c in by.items() if lead is not None and str(choice_key(c)) == str(lead.action.get("choice"))), "")
+
+        def answers(n: str) -> bool:
+            return stops_spells(n) or card_effect(n, cat, hand=True) is not None
+        if not want or not answers(want) or any(r.score > 0 and level_of(r) <= 5 for r in recs):
+            return []
+        race, state = self._race(ctx), self.player._plan_state(ctx)
+        if not race or race[0][2].turns >= 2 * clock.NEAR or self._payable_at_all(ctx, state, want):
+            return []
+        o, _seat, now = race[0]
+
+        def hits(n: str) -> bool:
+            e = card_effect(n, cat, hand=True)
+            coming = [SimpleNamespace(card=cat.get(m) or {}, is_creature="Creature" in ((cat.get(m) or {}).get("types") or ()), is_land=False, toughness=9)
+                      for m in now.missing if cat.get(m)]
+            return stops_spells(n) and any(can_counter(n, m, cat) for m in now.missing) or e is not None and any(may_hit(e, p) for p in coming)
+        for n in sorted(by):
+            if n != want and answers(n) and hits(n) and self._payable_at_all(ctx, state, n):
+                return [self.rec({"choice": choice_key(by[n])}, 60.0, f"{n} comes back: we can pay for it before our next turn, not for {want}, and {o.name} wins in "
+                                 f"{now.turns:.1f} turns", purpose=FETCH, csi_level=4, target=n)]
+        return []
 
     def _best(self, ctx: Any, names: set[str], race: list, state: Any, less: str = "") -> tuple[float, str]:
         """(turns bought, card) of the best answer among these."""
