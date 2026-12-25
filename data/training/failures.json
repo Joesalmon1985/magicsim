@@ -1155,7 +1155,7 @@
     "tr-r20 ia-fresh-01 s2 r88",
     "tr-r20 ia-fresh-06 s2 r119"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "e1d0ded"
    ],
@@ -1167,7 +1167,7 @@
    ],
    "played": "yes: tr-r19 ia-seen-09 s2 r53",
    "cost": "decided",
-   "note": "Payable is certain, the win is on odds.",
+   "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320.",
    "signatures": [
     "missed_win | castable in our own turn at 20 life or more and not cast | Ad Nauseam"
    ]
@@ -2045,7 +2045,7 @@
     "tr-r17 ia-seen-04 s0 r84",
     "tr-r18 ia-seen-05 s2 r44"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "5a6f627"
    ],
@@ -2057,7 +2057,7 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn."
+   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124."
   },
   {
    "id": "F-072",
@@ -2079,7 +2079,7 @@
     "tr-r19 ia-seen-06 s2 r176-177",
     "tr-r20 ia-seen-07 s3 r179"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "79cf2d4"
    ],
@@ -2089,7 +2089,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Arguable. The reason named a third creature: see F-001."
+   "note": "Arguable. The reason named a third creature: see F-001. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-fresh-06 s2 r80."
   },
   {
    "id": "F-073",
@@ -2226,7 +2226,7 @@
     "tr-r20 ia-fresh-04 s0 r42-49",
     "tr-r20 ia-fresh-05 s3 r166"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "7af40de"
    ],
@@ -2236,7 +2236,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r109, tr-r18 ia-seen-04 s0 r85.",
    "signatures": [
     "wasted_action | wheel throws away our own answers | *"
    ]
@@ -2315,7 +2315,7 @@
     "tr-r20 ia-fresh-07 s2 r27",
     "tr-r20 ia-seen-04 s3 r91-93"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "b53d497",
     "eac4781"
@@ -2326,7 +2326,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs.",
+   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76.",
    "signatures": [
     "wasted_action | land that is an answer is played with another land in hand | *"
    ]
@@ -2841,7 +2841,7 @@
     "tr-r20 ia-fresh-02 s2 r67-77",
     "tr-r20 gf-fresh-03 s0 r53-72"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "64ffe6c",
     "0ee4f14",
@@ -2860,7 +2860,7 @@
    "scenarios": [],
    "played": "yes: tr-r20 gf-seen-02 s2 r34",
    "cost": "small",
-   "note": "Switched on for RogThras only (csi/waiting.py)."
+   "note": "Switched on for RogThras only (csi/waiting.py). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-02 s1 r172."
   },
   {
    "id": "F-100",
@@ -2971,9 +2971,11 @@
     "tr-r19 ia-seen-04 s3 r14",
     "tr-r20 ia-fresh-01 s0 r87"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
-    "00ad7ec"
+    "00ad7ec",
+    "18f666d",
+    "e867371"
    ],
    "tests": [
     "tests/test_r21_answers.py"
@@ -2984,7 +2986,7 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01)."
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10."
   },
   {
    "id": "F-104",
@@ -3193,7 +3195,7 @@
     "tr-r20 gf-fresh-03 s2 r13-15",
     "tr-r20 gf-seen-01 s3 r23-26"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "2d707d6",
     "e9a1a64"
@@ -3207,7 +3209,7 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own."
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17."
   },
   {
    "id": "F-112",
@@ -3234,7 +3236,7 @@
     "tr-r20 ia-fresh-07 s2 r5",
     "tr-r20 ia-fresh-08 s0 r64"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "2d707d6",
     "cc61a3a"
@@ -3245,7 +3247,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds."
+   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18."
   },
   {
    "id": "F-113",
@@ -3512,7 +3514,7 @@
     "tr-r20 gf-fresh-01 s0 r24-26",
     "tr-r20 ia-fresh-09 s0 r11-15"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "162b40f",
     "6524a9e"
@@ -3523,7 +3525,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost."
+   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-03 s2 r18, tr-r19 ia-seen-03 s0 r32."
   },
   {
    "id": "F-123",
@@ -3560,7 +3562,7 @@
     "tr-r18 gf-seen-05 s1 r15",
     "tr-r20 gf-fresh-03 s3 r66-70"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "2d707d6"
    ],
@@ -3570,7 +3572,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Gitaxian Probe after Hexing Squelcher; Vexing Bauble kept with mana floating."
+   "note": "Gitaxian Probe after Hexing Squelcher; Vexing Bauble kept with mana floating. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-05 s1 r15."
   },
   {
    "id": "F-125",
@@ -3720,7 +3722,7 @@
     "tr-r20 ia-seen-07 s3 r252",
     "tr-r20 ia-seen-07 s2 r137"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "926764b",
     "b53d497",
@@ -3732,7 +3734,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303."
   },
   {
    "id": "F-131",
@@ -4076,7 +4078,7 @@
     "tr-r19 ia-seen-05 s2 r44-48",
     "tr-r20 ia-fresh-07 s0 r77"
    ],
-   "status": "fixed",
+   "status": "in_work",
    "commits": [
     "e1d0ded",
     "9757ac3"
@@ -4087,7 +4089,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-05 s2 r44."
   },
   {
    "id": "F-145",
