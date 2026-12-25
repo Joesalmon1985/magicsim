@@ -6,11 +6,12 @@ the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code b
 
 ## Resume here (25 Dec 2026, evening)
 
-Read `METHOD.md` (method v8), then `ROUND-20.md` and `ROUND-21-QUEUE.md`. The owner's orders of 25 Dec: at most three agents at a time; 48 games a round; no round
+Read `METHOD.md` (method v8), then `ROUND-21.md` and `FIX-GUIDE.md`. The owner's orders of 25 Dec: at most three agents at a time; 48 games a round; no round
 before every earlier mistake is dealt with; every game examined; nothing solved before may break.
 
-* **Round 20** is closed and all 199 recorded mistakes are settled. `main` = `75e7a77` (round 20's version) until the full suite, the row scenarios and the
-  replays pass on the head of `wip/arch-mig`; then `main` moves there and **round 21** (seed 1738, `--layout dev48`) is played from `CommanderAILab-perfbase`.
+* **Round 21** (seed 1738, 48 games, on `1166795` = `main`) is played, reviewed and reported. Its open failures in `FAILURES.md` are being repaired by three agents: winning lines
+  (`tests/test_r21_lines.py`), interaction (`tests/test_r21_interact.py`), mana and development (`tests/test_r21_develop.py`).
+* Then: ledger, full suite on a clean export, row scenarios, replays of tr-r20 and tr-r21, `main` forward, and **round 22** (seed 1739, `--layout dev48`) from `CommanderAILab-perfbase`.
 * After round 23: tournament 1 (seed 1761); after round 28: tournament 2 (seed 1762). Both are held out.
 
 ## Before that (24 Dec 2026, about 14:25)
