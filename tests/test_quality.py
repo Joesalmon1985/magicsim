@@ -156,6 +156,10 @@ def test_payments_and_losses_come_from_the_older_tools():
                    losses=[dict(player="Me", cls="own", cause="its own Pact of Negation: lose the game", card="Pact of Negation", row=0)])
     assert of(items, "payment_failed") == [("confirmed", "undone", [1])] and n["Me|payment_failed"] == 1
     assert of(items, "unforced_loss") == [("confirmed", "own card", [1])] and n["Me|unforced_loss"] == 1
+    late = [dict(player="Me", cls="own", cause="its own Ancient Tomb took the last life", card="Ancient Tomb", row=0)]
+    t.look("Me")
+    t.rows["Me"][-1]["turn"] = 5
+    assert of(run(t, losses=late)[0], "unforced_loss") == [("confirmed", "own card", [2])]        # its last use, not the turn it was played
 
 
 def test_a_target_or_mode_against_the_reason():
@@ -172,6 +176,7 @@ def test_a_target_or_mode_against_the_reason():
     assert aimed(why.replace("[staple] Chain", "[staple] value of the specialists SCS supersedes on this card (SCS agrees); [staple] Chain"), "Bear")
     assert not aimed(why, "Mox Amber")
     assert not aimed(why, "Bear", offered=("Bear",))                                  # what it was cast for is gone
+    assert aimed("csi: L2 victory: [csi] counter Mox Amber with Extirpate (exiles Bear): it slows them", "Bear")[0][0] == "suspected"      # tr-r19 ia-seen-09 row 140
     assert not aimed(why, "Bear", message="Select a blue card from your hand")        # the price, not the target
 
 

@@ -382,7 +382,7 @@ class Game:
                 x = MEANT.search(first)                                      # the leading reason names what the card is cast for
                 offered = {str(o[1]) for o in aim["offered"]}
                 if x and got != "None" and x[1] not in got and got not in x[1] and (x[1] in offered or first[x.start():].startswith("counter ")):
-                    self.add(name, "wrong_target_or_mode", r["turn"], [r["i"] + 1, aim["i"] + 1], SURE, "target against the reason", f"{card}: cast for {x[1]}, aimed at {got}", card)
+                    self.add(name, "wrong_target_or_mode", r["turn"], [r["i"] + 1, aim["i"] + 1], MAYBE if got in first else SURE, "target against the reason", f"{card}: cast for {x[1]}, aimed at {got}", card)
 
     def waste(self, name, s, done) -> None:
         worn: dict = {}                                                      # equipment id -> creature id
@@ -492,6 +492,8 @@ class Game:
             self.count(n, "unforced_loss")
             rows = self.seats[n].rows
             t, row = rows[-1]["turn"], [None if e["row"] is None else e["row"] + 1]
+            if "last life" in e["cause"] and e["row"] is not None and next((r["turn"] for r in rows if r["i"] == e["row"]), t) != t:      # the card came down rounds ago: its last use ended the game
+                row = [rows[-1]["i"] + 1]
             if e["cls"] == self_losses.OWN:
                 self.add(n, "unforced_loss", t, row, SURE, "own card", e["cause"], e["card"])
             elif e["cls"] == self_losses.UNKNOWN:
@@ -584,7 +586,8 @@ METRICS = {
                       "the log does not say enough, or life paid since its last turn made the last blow deadly", "whether it was lost anyway"),
     "payment_failed": ("Casts and activations begun and undone by the engine for want of a payment.", "own casts and activations", "always", "never", "-"),
     "wrong_target_or_mode": ("Targets and modes that contradict the seat's own reason or cannot work.", "own casts and activations with a target",
-                             "own spell countered, an uncounterable spell countered, or target or mode against the leading reason", "never",
+                             "own spell countered, an uncounterable spell countered, or target or mode against the leading reason",
+                             "the reason names both the card it is cast for and the target (Extirpate: whether taking the second stops the first is not judged)",
                              "a poor target that fits a poor reason; a second or third target of one spell; a choice where two advisers disagree counts even if the second was wiser"),
     "wasted_action": ("Actions that could do nothing: equipped again, tutored card shuffled away, cast into a permanent that counters it, a ritual that paid for nothing.",
                       "own casts and activations", "the log or the board shows it", "a scaling spell for X = 0", "actions of small value, clones, imprints, wipes without a plan"),
