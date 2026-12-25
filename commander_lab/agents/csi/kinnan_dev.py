@@ -830,8 +830,6 @@ def _vault_offer(spec: Any, ctx: Context) -> list[Recommendation]:
             best[x.key] = max(best.get(x.key, 0), x.amount - x.cost.total)
         return sum(best.values())
     more = now(paid) - now(pos)
-    if more <= 0:
-        return []
     from . import win_search as W
 
     def worth(q: Any) -> float:
@@ -839,8 +837,15 @@ def _vault_offer(spec: Any, ctx: Context) -> list[Recommendation]:
     with work.share(2):                 # as much work for the one answer as for the other
         kept = worth(pos)
     spent = worth(paid)
+    if more <= 0 and min(kept, spent) >= WIN_NEXT:
+        # the next turn wins either way, and the plays of this one are made now (tr-r19 ia-fresh-02 row 114: two lands and a Talisman went
+        # into the Vault, four mana came back without a colour, and nothing was cast that turn)
+        return [spec.rec({"choice": "no"}, 300.0, "kinnan dev: Mana Vault stays tapped, the next turn wins without it", csi_level=2)]
+    if spent < kept - 0.3:
+        return [spec.rec({"choice": "no"}, 300.0, f"kinnan dev: Mana Vault stays tapped, its price is worth more this turn ({kept:.1f} "
+                         f"to {spent:.1f})", csi_level=2)]
     # the same plays either way: more mana for the card about to be drawn
-    if spent <= kept + 0.3 and not (more > 1 and spent >= kept):
+    if more <= 0 or spent <= kept + 0.3 and not (more > 1 and spent >= kept):
         return []
     return [spec.rec({"choice": "yes"}, 300.0, f"kinnan dev: untap Mana Vault, {more} more mana this turn", csi_level=2)]
 
