@@ -131,6 +131,7 @@ LOOP_LOOK = 150              # nodes spent, once a sure win by the loop is found
 DISCARD_NODES = 400          # nodes one search may spend on finding another win after a random discard
 DISCARD_LOOK = 60            # ... of them for one state
 DISCARD_LINES = 30           # winning lines with a random discard weighed in one search
+DISCARD_STEPS = 2000         # positions one search may open to weigh them, once it has a win: a safer order of it is not worth more
 
 
 def _known(memo: dict, k: tuple) -> Any:
@@ -139,11 +140,25 @@ def _known(memo: dict, k: tuple) -> Any:
     return memo.get((*k[:-1], 0)) if r is None and k[-1] else r
 
 
+class _Node:
+    """One position the lines of a decision pass through, with what has been asked of it: compared once, then known by itself."""
+    __slots__ = ("s", "nexts", "states", "rests")
+
+    def __init__(self, s: AState):
+        self.s = s
+        self.nexts: dict[Act, _Node | None] = {}                       # an act -> the position after it, None when it is not to be had
+        self.states: list[tuple[float, _Node]] | None = None           # after the random discard it waits for
+        self.rests: dict[tuple, float] = {}                            # (the rest of a line, depth) -> how often it, or another, wins
+
+
 class _Chances:
     """The chance that a line with a random discard in it (Gamble) wins: over the whole hand at that moment, the share of
     discards after which the rest of the line, or else another short one, still does. (tr-trybf-16 fresh-10 row 158:
     'Gamble for Brain Freeze, 14% to fail' counted the found card alone; the discard took Demonic Tutor, the line's next
-    card, and six discards of the seven would have ended it.)"""
+    card, and six discards of the seven would have ended it.)
+
+    With two Gambles in a line (one cast again from the graveyard) the same rest of it is asked for after twenty times twenty discards,
+    for every line and order of a search: each is played once a decision (tr-r20 ia-fresh-01 row 104 took 300 s)."""
 
     def __init__(self, catalogue: Any, p: Params, rel: set[str], memo: dict | None, deep: bool):
         self.catalogue, self.p, self.rel = catalogue, p, rel
@@ -151,31 +166,53 @@ class _Chances:
         self.left = DISCARD_NODES if deep else 0
         self.lines = DISCARD_LINES
         self.nodes = 0
-        # (state, act) -> the state after it: the lines weighed share most of their steps, and so do a decision's searches
-        self.played: dict = self.memo.setdefault(("played", frozenset(rel), bf_station.FEW.orders), {})
+        self.steps = 0                   # positions opened
+        # the lines weighed share most of their steps, and so do a decision's searches
+        self.known: dict[AState, _Node] = self.memo.setdefault(("played", frozenset(rel), bf_station.FEW.orders), {})
+        self.refused = 0                 # searches for another win that were due and not made ...
+        self.short: dict = {}            # ... and what was found without them, which holds here alone
 
-    def after(self, s: AState, acts: tuple[Act, ...], depth: int, floor: float = 0.0) -> float:
+    def node(self, s: AState) -> _Node:
+        n = self.known.get(s)
+        if n is None:
+            n = self.known[s] = _Node(s)
+        return n
+
+    def after(self, n: _Node, acts: tuple[Act, ...], depth: int, floor: float = 0.0) -> float:
         """``floor``: a line already found wins this often; 0 as soon as the discards still to be read cannot bring this one to it."""
         got, rest = 0.0, 1.0
-        for q, x in discards(s):
-            got += q * (self.line(x, acts, depth) or self.other(x, depth))
+        if n.states is None:
+            n.states = [(q, self.node(x)) for q, x in discards(n.s)]
+        k = (acts, depth)
+        for q, x in n.states:
+            r = x.rests.get(k)
+            if r is None:
+                r = self.short.get((x, k))
+            if r is None:
+                was = self.refused
+                r = self.line(x, acts, depth) or self.other(x.s, depth)
+                if self.refused == was:
+                    x.rests[k] = r
+                else:
+                    self.short[(x, k)] = r
+            got += q * r
             rest -= q
             if got + rest < floor - 1e-9:
                 return 0.0
         return got
 
-    def line(self, s: AState, acts: tuple[Act, ...], depth: int, floor: float = 0.0) -> float:
+    def line(self, s: AState | _Node, acts: tuple[Act, ...], depth: int, floor: float = 0.0) -> float:
+        n: _Node | None = s if isinstance(s, _Node) else self.node(s)
         for i, a in enumerate(acts):
             if pile_in(a) is not None:
-                return self.other(s, depth - i)           # proved against the opponent's splits, by a search
-            nxt = self._play(s, a)
-            if nxt is None:
+                return self.other(n.s, depth - i)         # proved against the opponent's splits, by a search
+            n = self._step(n, a)
+            if n is None:
                 return 0.0
-            if nxt.won:
-                return 1.0 - nxt.risk
-            if random_discard(a) and pending(nxt):
-                return self.after(nxt, acts[i + 1:], depth - i - 1, floor)
-            s = nxt
+            if n.s.won:
+                return 1.0 - n.s.risk
+            if random_discard(a) and pending(n.s):
+                return self.after(n, acts[i + 1:], depth - i - 1, floor)
         return 0.0
 
     def other(self, s: AState, depth: int) -> float:
@@ -185,6 +222,7 @@ class _Chances:
         r = _known(self.memo, k)
         if r is None:
             if self.left <= 0:
+                self.refused += 1
                 return 0.0
             out = search_win(s, self.catalogue, replace(self.p, depth=depth), min(DISCARD_LOOK, self.left), self.rel, self.memo,
                              look=False, deep=False, wide=0, sure=True)
@@ -198,37 +236,42 @@ class _Chances:
         has left the hand cannot be discarded. ``now``: the discard comes before the line's first act.
         ``floor``: a line that wins less often than this is not wanted, and reads as none."""
         self.lines -= 1
-        depth = self.p.depth
+        depth, n = self.p.depth, self.node(s)
         if now:
-            return path, 1.0 - self.after(s, path, depth, floor)
-        out, p = path, self.line(s, path, depth, floor)
+            return path, 1.0 - self.after(n, path, depth, floor)
+        out, p = path, self.line(n, path, depth, floor)
         i = next(i for i, a in enumerate(path) if random_discard(a))
         for j in range(len(path) - 1, i, -1):
             later = path[:i] + path[i + 1:j + 1] + (path[i],) + path[j + 1:]
-            if any(a.card == path[i].target for a in path[i + 1:j + 1]) or not self._wins(s, later):
+            if any(a.card == path[i].target for a in path[i + 1:j + 1]) or not self._wins(n, later):
                 continue
-            q = self.line(s, later, depth, floor)
+            q = self.line(n, later, depth, floor)
             if q > p + 1e-9:
                 out, p = later, q
             break
         return out, 1.0 - p
 
-    def _wins(self, s: AState, acts: tuple[Act, ...]) -> bool:
+    def _wins(self, n: _Node, acts: tuple[Act, ...]) -> bool:
         for a in acts:
             if pile_in(a) is not None:
                 return True                               # as proved as before: `line` proves it again
-            s = self._play(s, a)
-            if s is None or s.won:
-                return s is not None
+            n = self._step(n, a)
+            if n is None or n.s.won:
+                return n is not None
         return False
 
     def _play(self, s: AState, a: Act) -> AState | None:
+        n = self._step(self.node(s), a)
+        return None if n is None else n.s
+
+    def _step(self, n: _Node, a: Act) -> _Node | None:
         """`a` applied, or None when it is not to be had any more (its card, or the card it imprints, was discarded)."""
-        k = (s, a)
-        if k not in self.played:
+        if a not in n.nexts:
             work.spend(work.STATE)
-            self.played[k] = apply(s, a, self.catalogue) if a in actions(s, self.catalogue, self.rel) else None
-        return self.played[k]
+            self.steps += 1
+            nxt = apply(n.s, a, self.catalogue) if a in actions(n.s, self.catalogue, self.rel) else None
+            n.nexts[a] = None if nxt is None else self.node(nxt)
+        return n.nexts[a]
 
 
 RISKY = 0.35                 # a win this turn that fails more often is weighed against waiting (`Valuer._better_later`)
@@ -309,7 +352,7 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
             n = len(path) + tails.get(id(st), 0)
             risk = st.risk
             if now or any(random_discard(a) for a in path):
-                if chances.lines <= 0 or best.won and best.risk == 0 and n >= best.steps():
+                if chances.lines <= 0 or best.won and (best.risk == 0 and n >= best.steps() or chances.steps > DISCARD_STEPS):
                     return
                 path, risk = chances.best(s, path, now, 1.0 - best.risk if best.won else 0.0)
                 if risk >= 1.0:
