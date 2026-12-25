@@ -56,6 +56,7 @@ class Piece:
     land: bool = False
     counters: frozenset[str] | None = None       # the kinds of counter on it; None: it has just entered, with those it enters with
     spent: bool = False              # it wins as it enters, and it entered before this turn
+    lent: tuple[tuple[str, Card], ...] = ()      # (another creature's id, what this one is without the abilities it has from that one)
 
 
 class Fetched(str):
@@ -106,6 +107,7 @@ def _card(name: str, catalogue: Any) -> Card:
     return read(tuple(((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
 
 
+BORROWS = re.compile(r"\{this\} has all activated abilities of creatures you control")
 WINS_ENTERING = re.compile(r"when [^,]{1,40} enters\b.*you win the game")
 
 
@@ -116,6 +118,22 @@ def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
                  "Artifact" in (c.get("types") or []), bool(getattr(p, "is_creature", False)), bool(getattr(p, "is_land", False)),
                  frozenset(k for k, n in (getattr(p, "counters", None) or {}).items() if n),
                  bool(getattr(p, "is_creature", False)) and not getattr(p, "summoning_sick", True) and any(WINS_ENTERING.match(r.lower()) for r in rules))
+
+
+def _lent(p: Any, battlefield: list[Any], catalogue: Any) -> tuple[tuple[str, Card], ...]:
+    """Marvin, Murderous Mimic has the abilities of the creatures beside it only while they are there: with Emiel gone it blinks nothing
+    (tr-r20 ia-seen-04 row 112: no answer to a piece of Sisay's engine looked like one, Marvin stood in for each)."""
+    rules = tuple(str(r) for r in p.rules or ())
+    if not any(BORROWS.search(r) for r in rules):
+        return ()
+    others = [(str(o.id), {str(r) for r in o.rules or (getattr(o, "card", None) or {}).get("rules") or ()}) for o in battlefield
+              if o is not p and getattr(o, "is_creature", False) and o.name != p.name]
+    out = []
+    for i, texts in others:
+        gone = (texts - set().union(*(t for j, t in others if j != i))) & set(rules)
+        if gone:
+            out.append((i, read(tuple(r for r in rules if r not in gone))))
+    return tuple(out)
 
 
 def _deck(commanders: set[str], catalogue: Any) -> str:
@@ -137,7 +155,7 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
     ``taken``: the names of commanders another player holds (``away``)."""
     from .resolve import from_board, from_graveyard, from_hand
     names = {*commanders, *(opp.commanders or [])}
-    pieces = [_piece(p, names, catalogue) for p in opp.battlefield]
+    pieces = [replace(x, lent=lent) if (lent := _lent(p, opp.battlefield, catalogue)) else x for p in opp.battlefield for x in [_piece(p, names, catalogue)]]
     if commanders:                                      # one it holds of another player's is a card of its board like any other
         pieces = [replace(p, commander=p.name in names) for p in pieces]
     here = {p.name for p in pieces}
@@ -161,7 +179,7 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
     p = next((x for x in seat.pieces if x.id == pid), None)
     if p is None:
         return seat
-    rest = [x for x in seat.pieces if x is not p]
+    rest = [replace(x, card=card) if (card := dict(x.lent).get(pid)) is not None else x for x in seat.pieces if x is not p]
     seat = replace(seat, found=tuple(f for f in seat.found if f[0].by != pid))
     if to == TAKEN:
         return replace(seat, pieces=rest)

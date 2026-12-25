@@ -252,3 +252,16 @@ def test_no_gift_for_the_creature_whose_attack_the_answer_was_to_stop():
 
 def test_the_gift_is_given_where_no_attack_was_to_be_stopped():
     assert ask("gift", only=[1])[2]["choice"] == "yes"
+
+
+def test_consultation_names_an_answer_when_nothing_else_stops_the_win_of_this_turn():
+    # F-070: Emiel and Derevi stand beside Bloom Tender and Sisay, whose endless mana has all colours; Marvin only borrows Emiel's blink
+    name, why, _ = ask("consult")
+    assert name == "Demonic Consultation" and "wins this turn" in why
+
+
+def test_consultation_stays_with_the_oracle_while_the_engine_is_not_there():
+    def bare(_row, _me, board):
+        for b in board:
+            b["battlefield"] = [c for c in b["battlefield"] if c["name"] not in ("Emiel the Blessed", "Marvin, Murderous Mimic")]
+    assert ask("consult", bare)[0] == "pass"

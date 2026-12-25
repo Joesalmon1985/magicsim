@@ -4,7 +4,8 @@ an answer in time that we can then pay.
 ``reply.py`` has the search of our own choice for one winning spell. This has the rest: a pile an opponent splits (Intuition, Gifts
 Ungiven), a card put on top with a draw behind it (Vampiric Tutor), plain draws (Thrasios, Brainstorm, The One Ring), and all of them
 against a line that stands complete in play, where no one spell is the win. What they cost our own plan does not count here: that plan has
-no next turn. The digs that exile our library (Demonic Consultation, Tainted Pact) stay with the Oracle: specialist.py forbids them here.
+no next turn. Demonic Consultation names an answer when nothing surer is there: all but a few cards of the library may hold it. Tainted Pact
+stays with the Oracle: which of its cards comes first we cannot say.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ PILE = re.compile(r"search your library for (?:up to )?(three|four) cards\b.*opp
 DRAW = re.compile(r"(?:^|[,.] |then |may |otherwise, )draw (\w+) cards?\b(?! if)")
 TAX = re.compile(r"unless that player pays \{(\d+)\}")
 FEEDS = re.compile(r"^whenever an opponent casts a (?:noncreature )?spell, (?:you may )?draw a card")
+NAMED = re.compile(r"choose a card name\. exile the top (\w+) cards of your library, then reveal .*put that card into your hand")
 RISK = 0.2                       # below this chance a card of our hand is kept: one in three of these wins is not one (resolve.DOUBT)
 
 
@@ -175,6 +177,9 @@ class Rescuing:
                 if PILE.search(text):
                     if len(good) >= 3:
                         ways.append((1.0, -cost, name, c, tuple(good[:4]), "whichever card we are left with"))
+                elif m := NAMED.search(text):
+                    if good:                    # lost only when it is among the cards exiled first (tr-r20 ia-seen-04 Hashaton row 108)
+                        ways.append((1.0 - min(1.0, NUMBERS.get(m.group(1), size) / size), -cost, name, c, (good[0],), good[0]))
                 elif (s := self._to_hand(name, cat)) is not None:
                     if got := [n for n in good if s.finds(cat.get(n))]:
                         ways.append((1.0, -cost, name, c, tuple(got), got[0]))
@@ -196,6 +201,8 @@ class Rescuing:
         mem[MEM] = (v.turn, name, names)
         if names:
             mem[ONCE] = threat
+            if p < 1.0:
+                mem.setdefault("csi_pending", {})[name] = (v.turn, names[0])          # what the prompt will name (specialist._consultation_name)
         return [self.rec({"choice": choice_key(c)}, 460.0, f"{name} for {what} ({p:.0%}): {danger[0].name} wins this turn"
                          + (f" with {danger[1].get('name')}" if danger[1] else "") + " and nothing we hold stops it", purpose=RESCUE, csi_level=2, target=what)] + idle
 

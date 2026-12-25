@@ -100,7 +100,8 @@ def _in_play(seat: Seat, ln: Any) -> bool:
 
 
 def _grey(seat: Seat, ln: Any) -> bool:
-    return any(p.card.grey for p in seat.pieces for s in ln.slots if s.fits(p.name, p.card))
+    """Its endless mana has no colour: a slot of it has only sources without one (Bloom Tender beside Gaea's Cradle makes all five)."""
+    return any(got and all(got) for got in ([p.card.grey for p in seat.pieces if s.fits(p.name, p.card)] for s in ln.slots))
 
 
 def endless(seat: Seat, catalogue: Any, locked: Any = frozenset()) -> bool:
