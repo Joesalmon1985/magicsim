@@ -50,7 +50,7 @@ from .decks import new_deck_of
 from .turnplan import TurnPlan, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick, uncounterable
 from .state import build_state, fingerprint
 from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, petal_loop, resolve_stack
-from . import validate
+from . import validate, win_order
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "agents" / "csi-001.toml"
@@ -490,7 +490,7 @@ class CsiPlayer(CompetitivePlayer):
             recs = recs + card_use_vetoes(self, ctx, recs, kind)
             recs = recs + own_pieces.guard(self, ctx, kind)     # no card of a win of ours that is near pays for something smaller
             recs = recs + waiting.guard(self, ctx, kind)        # mana waits for the card our own draw or search on the stack brings
-            recs = recs + self.csi.interact.hold_back(ctx, recs, kind) + own_draws.before_draw(self, ctx, csi)
+            recs = recs + self.csi.interact.hold_back(ctx, recs, kind) + own_draws.before_draw(self, ctx, csi) + self.csi.interact.shield_found(ctx, csi, recs)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
@@ -1000,7 +1000,9 @@ class CsiPlayer(CompetitivePlayer):
         elif (behind := turbo.tax_first(self, ctx, csi, res)) is not None:
             acts, res = behind
         if not self.goldfish and committable(csi.state, acts, res.risk, self.catalogue):
-            acts = land_ahead(csi.state, acts, res.risk, self.catalogue)
+            lean = win_order.partner_kept(csi.state, acts, res.risk, self.catalogue)
+            lean = win_order.leaner(csi.state, lean, res.risk, self.catalogue)
+            acts = land_ahead(csi.state, lean, res.risk, self.catalogue)
         plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn,
                          f"verified win ({res.won})" + (f" {self.win_mode_note}" if self.win_mode_note else ""))
         if plan is None:

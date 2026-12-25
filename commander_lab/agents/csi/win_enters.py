@@ -993,7 +993,7 @@ def _solve(s: Search, pos: Table, banned: set, note: dict | None) -> tuple[float
         if got is None:
             continue
         route = W.Route(got, why="" if k.chance >= 1 else f"{k.chance:.0%}: unseen cards leave the library on the way", nodes=tried)
-        route.chance, route.named = k.chance, k.named
+        route.chance, route.named, route.line = k.chance, k.named, k.steps
         best = (k.chance, route)
         if k.chance >= 1:
             break

@@ -18,7 +18,7 @@ from . import trigger_order
 from . import win_deckout
 from . import win_enters as E
 from . import win_exec as X
-from . import win_loops
+from . import win_loops, win_order
 from . import win_search as W
 
 SEEN = "csi_enters"             # {'turn', 'flash', 'top', 'grave', 'blind', 'asked'}
@@ -473,7 +473,7 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         if shield == "quiet":                   # it resolves before the win starts
             route = W.Route([W.Step("resolve", pos.stack[-1][-1], text="other")] + [s for s in route.steps if s.text != "other"], why=route.why)
         else:
-            route = E.shielded(pos, route, banned) or route
+            route = E.shielded(pos, route, banned) or win_order.commander_first(pos, route, player.commander_names, banned)
     if plan is None:
         plan = mem[C.WIN] = C.WinPlan(view.turn, route)
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})

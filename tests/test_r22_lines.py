@@ -1,0 +1,93 @@
+"""Winning lines round 22's games missed, dropped or played in the wrong order, asked again as they were recorded."""
+import json
+from pathlib import Path
+
+import pytest
+
+from tests import test_r21_planning as planning
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "r22-wins.json").read_text(encoding="utf-8"))
+ORACLE = "Thassa's Oracle"
+
+
+@pytest.fixture(autouse=True)
+def fixed(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    monkeypatch.setattr(planning, "ROWS", ROWS)
+
+
+ask = planning.ask
+
+
+def without(*names):
+    """The same position with these cards in hand gone."""
+    def change(row, me):
+        gone = {c["id"] for c in me["hand"] if c["name"] in names}
+        me["hand"] = [c for c in me["hand"] if c["name"] not in names]
+        row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if c["name"] not in names and c.get("id") not in gone]
+    return change
+
+
+def test_a_ritual_cast_free_still_needs_its_creature():
+    assert "verified win" not in ask("culling free")[1]                            # F-244: Beseech the Mirror for Culling the Weak, no creature
+
+
+def test_a_ritual_cast_free_takes_the_creature_there():
+    from commander_lab.agents.csi import model
+    from tests.test_bf_payoff import CAT
+    s = model.AState(hand=("Culling the Weak",), sources=(), creatures=1)
+    got = model.beseech_free(s, "Culling the Weak", CAT)
+    assert got.creatures == 0 and dict(got.pool)["B"] == 4
+    assert model.beseech_free(model.replace(s, creatures=0), "Culling the Weak", CAT) is None
+
+
+def test_the_third_spell_is_left_out_of_a_win():
+    name, why = ask("amber or land")                                               # F-262: Mindbreak Trap is free at three spells
+    assert name in (ORACLE, "Watery Grave") and "verified win" in why, why
+
+
+def test_the_mox_the_win_needs_is_cast():
+    def poor(row, me):
+        for p in me["battlefield"]:
+            if p["name"] == "City of Brass":
+                p["tapped"] = True
+        without("Watery Grave")(row, me)
+    name, why = ask("amber or land", poor)
+    assert name == "Mox Amber" and "verified win" in why, why
+
+
+def test_a_win_planned_step_by_step_goes_behind_silence():
+    name, why = ask("silence first")                                               # F-264: two free Mindbreak Traps met the third spell
+    assert name == "Silence" and "verified win" in why, why
+
+
+def test_silence_waits_when_the_win_needs_its_mana():
+    def poor(row, me):
+        next(p for p in me["battlefield"] if p["name"] == "Treasure Token")["tapped"] = True
+    assert ask("silence first", poor)[0] != "Silence"
+
+
+def test_the_commander_first_with_an_answer_that_is_free_beside_it():
+    why = ask("commander before diamond")[1]                                       # F-255: Commandeer took Lion's Eye Diamond
+    assert why.index("cast Hashaton") < why.index("cast Lion's Eye Diamond"), why
+
+
+def test_the_diamond_first_without_such_an_answer():
+    why = ask("commander before diamond", without("Fierce Guardianship"))[1]
+    assert why.index("cast Hashaton") > why.index("cast Lion's Eye Diamond"), why
+
+
+def test_the_card_that_empties_the_library_is_not_spent_as_the_tutor(monkeypatch):
+    plans = []
+    from commander_lab.agents.csi.player import CsiPlayer
+    plain = CsiPlayer._plan_start
+
+    def watch(self, ctx, csi):
+        out = plain(self, ctx, csi)
+        plans.append(self.turn_plan.labels() if self.turn_plan else [])
+        return out
+    monkeypatch.setattr(CsiPlayer, "_plan_start", watch)
+    ask("pact as searcher")                                                        # F-252: Mental Misstep on Demonic Consultation
+    assert f"cast Demonic Tutor -> {ORACLE}" in plans[-1] and not any("Tainted Pact" in x for x in plans[-1]), plans
+    ask("pact as searcher", without("Demonic Tutor"))
+    assert f"cast Tainted Pact -> {ORACLE}" in plans[-1], plans

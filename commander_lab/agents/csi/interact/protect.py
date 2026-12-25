@@ -7,7 +7,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ..cardfacts import (ALL_IN_LINES, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines, hushes, stops_spells)
-from ..model import replace
+from ..model import Act, actions, apply, replace
 from ..specialist import _name, _ours_item
 from ..stackread import aimed_elsewhere, answered, open_threats, win_spell_defence
 from .answers import answer_options, free_now
@@ -191,6 +191,44 @@ class Protection:
                 mem["csi_win_shield"] = view.turn
                 return route
         return None
+
+    def shield_found(self, ctx: Context, csi: Any, recs: list) -> list:
+        """The same for a certain win that no plan holds, each step planned afresh (its pile is split by an opponent): the shield goes
+        before the step recommended when every step still goes after it. (F-264, tr-r22 ia-seen-10 row 139: Culling the Weak, Rain of Filth
+        and Demonic Tutor before Gifts Ungiven, Silence in hand with its mana to spare; two free Mindbreak Traps met the third spell.)"""
+        view, found = ctx.view, getattr(ctx, "csi_found", None)
+        if ctx.kind != "priority" or csi is None or not found or self.player.goldfish or not view.my_turn or view.stack or \
+                any(p.name in SHIELDS or shield_kind(p.rules) == 2 for p in view.me.battlefield) or \
+                not any(getattr(o, "alive", True) and o.hand_size > 0 for o in view.opponents):
+            return []
+        steps = [r for r in recs if str(r.action.get("choice")) in found and str(r.reason).startswith("verified win")]
+        if not steps:
+            return []
+        lead = max(steps, key=lambda r: r.score)
+        first, res = found[str(lead.action["choice"])]
+        if not res.won or res.risk > 0 or any(a.card in SHIELDS | PROTECT_SPELLS for a in (first, *res.acts)):
+            return []
+        line = (getattr(ctx, "csi_found_after", None) or {}).get(str(lead.action["choice"])) or (first.label(),)
+        s, cat, won = csi.state, ctx.catalogue, self.player.csi_valuer
+        drops = {_name(c): c for c in ctx.choices if c.get("action") == "land"} if s.land_drop else {}
+        for c in ctx.choices:
+            if c.get("action") != "cast" or _name(c) not in SHIELDS | PROTECT_SPELLS:
+                continue
+            for land in (None, *(a for a in actions(s, cat, set()) if a.kind == "land" and a.card in drops)):     # the land that pays for it
+                after = s if land is None else apply(s, land, cat)
+                after = apply(after, Act("cast", _name(c)), cat) if after is not None else None
+                for label in line:
+                    after = next((x for a in actions(after, cat) if a.label() == label and (x := apply(after, a, cat)) is not None), None) \
+                        if after is not None else None
+                if after is None:
+                    continue
+                won.start_decision(whole=False)              # the look that found the win may have spent it all
+                got = won.win(after)
+                if got.won and got.risk <= 0:
+                    pick = c if land is None else drops[land.card]
+                    return [self.rec({"choice": choice_key(pick)}, lead.score + 25.0, f"verified win ({res.won}) behind {_name(c)}: its mana is "
+                                     "to spare, and nothing answers the steps after it", purpose=PROTECT, csi_level=3)]
+        return []
 
     def guard_commander(self, ctx: Context, csi: Any, acts: tuple):
         """A verified win whose pieces are cast with no commander of ours in play, while we hold an answer that is free with one: another

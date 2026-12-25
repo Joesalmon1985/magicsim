@@ -1533,7 +1533,12 @@ def beseech_free(s: AState, card: str, catalogue: Any, target: str | None = None
     it has resolved the stack is as before: sorcery speed comes back in our main phase (lel-dev40a g20: a free
     Demonic Consultation left Thassa's Oracle uncastable in the model for the rest of the turn, so the bargain was
     declined and the win waited a turn)."""
+    gives_up = turbo._sacrifices(card)
+    if gives_up and (s.creatures < 1 or s.kit and not s.bodies):
+        return None                   # its mana cost is free, its creature is not (F-244, tr-r22 ia-fresh-03: Culling the Weak on an empty board)
     out = _resolve_cast(replace(s, sorcery=False), Act("cast", card, target, extra), catalogue, s.trail)
+    if gives_up and out is not None:
+        out = turbo.sacrificed(out, catalogue) if s.kit else replace(out, creatures=s.creatures - 1)
     return replace(out, sorcery=s.sorcery) if out is not None and not out.oracle_trigger else out
 
 

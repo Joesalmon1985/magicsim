@@ -1,0 +1,95 @@
+"""The order and the number of the spells of a win already found: what costs the win nothing and leaves an answer less to do.
+
+No function here looks for a win. Each takes the line the search found, tries it another way and keeps that only when it is paid
+for to its end; the line as it was found otherwise."""
+from __future__ import annotations
+
+from typing import Any, Iterable
+
+from ..competitive.roles import role_of
+from .cardfacts import LIBRARY_EXILERS
+from .knowledge import knowledge
+from .model import AState, Act, actions, card_cost
+from .turnplan import committable
+
+THIRD = 3                       # Mindbreak Trap costs nothing once an opponent has cast three spells in the turn
+MANA = frozenset({"rock", "petal", "mox_opal", "mox_diamond", "mox_chrome", "ritual", "ritual_cabal", "t_amber", "t_drum", "t_treasure"})
+
+
+def _casts(acts: Iterable[Act]) -> int:
+    return sum(a.kind in ("cast", "commander", "escape", "flashback") for a in acts)
+
+
+def leaner(s: AState, acts: tuple[Act, ...], risk: float, cat: Any) -> tuple[Act, ...]:
+    """``acts`` without the mana spell the win does not need, the land drop in its place where that is what pays, when it brings the
+    turn under three spells. (F-262, tr-r22 ia-seen-06 row 59: Mox Amber, Thassa's Oracle, Demonic Consultation with Watery Grave in
+    hand; the third spell made Mindbreak Trap free.) Life is paid for the land only when no other land will do."""
+    from .turbo import entry
+    if _casts(acts) + s.storm < THIRD:
+        return acts
+    free = s.land_drop and s.sorcery and not any(a.kind in ("land", "fetch") for a in acts)
+    lands = [a for a in actions(s, cat, set()) if a.kind == "land"] if free else []
+    best: tuple | None = None
+    for k, a in enumerate(acts):
+        known = entry(a.card) or knowledge(a.card)
+        if a.kind != "cast" or known is None or known.fx not in MANA:
+            continue
+        rest = acts[:k] + acts[k + 1:]
+        if _casts(rest) + s.storm >= THIRD:
+            continue
+        for lead in ((), *((x,) for x in lands)):
+            line = (*lead, *rest)
+            if committable(s, line, risk, cat):
+                end = _end(s, line, cat)
+                got = (end.life, -len(line))
+                if best is None or got > best[0]:
+                    best = (got, line)
+    return best[1] if best is not None else acts
+
+
+def partner_kept(s: AState, acts: tuple[Act, ...], risk: float, cat: Any) -> tuple[Act, ...]:
+    """``acts`` with a plain tutor of the hand where Tainted Pact or Demonic Consultation is cast to find a card: either one can empty the
+    library, and the one kept is the second try when the first is countered. (F-252, tr-r22 ia-seen-03 row 206: the Pact for Thassa's
+    Oracle with Demonic Tutor in hand, and Mental Misstep on Demonic Consultation ended the attempt.)"""
+    for k, a in enumerate(acts):
+        if a.kind != "cast" or a.card not in LIBRARY_EXILERS or not a.target:
+            continue
+        cur = _end(s, acts[:k], cat)
+        ways = [x for x in actions(cur, cat, {a.target}) if x.kind == "cast" and x.target == a.target and x.card not in LIBRARY_EXILERS and not x.extra
+                and (kn := knowledge(x.card)) is not None and kn.fx == "tutor" and not kn.params.get("sacrifice")]
+        for x in sorted(ways, key=lambda x: (card_cost(x.card, cat).total, x.card)):
+            line = (*acts[:k], x, *acts[k + 1:])
+            if committable(s, line, risk, cat):
+                return line
+    return acts
+
+
+def _end(s: AState, line: tuple[Act, ...], cat: Any) -> AState:
+    from .bf_model import apply
+    for a in line:
+        s = apply(s, a, cat)
+    return s
+
+
+def commander_first(pos: Any, route: Any, commanders: Iterable[str], banned: Iterable[tuple] = ()) -> Any:
+    """The line with our commander cast before the other spells it holds, when a counterspell or a redirection in hand is free with a
+    commander in play and none is. (F-255, tr-r22 ia-seen-02 rows 51 to 57: Lion's Eye Diamond first, and Fierce Guardianship could
+    not answer the Commandeer on it.) ``route`` as it is when the mana does not go that way round."""
+    from . import win_enters as E, win_search as W
+    line, names = tuple(getattr(route, "line", ()) or ()), set(commanders)
+    if not line or pos.stack or any(p.name in names for p in pos.bf):
+        return route
+    held = {n for n in pos.hand if (r := role_of(n, pos.cat)).get("free", "none") == "commander" and r.adviser in ("counterspell", "redirect")}
+    at = next((k for k, st in enumerate(line) if st.kind == "cast" and st.name in names), None)
+    if not held or not at or held & {st.name for st in line} or not any(st.kind == "cast" for st in line[:at]):
+        return route
+    for j in range(at):                                 # as early as it can be paid for, everything else in its order
+        if not any(st.kind == "cast" for st in line[j:at]):
+            break
+        turned = (*line[:j], line[at], *line[j:at], *line[at + 1:])
+        got = E._fund(pos, turned, set(banned))
+        if got is not None:
+            out = W.Route(got, why=route.why, nodes=route.nodes)
+            out.chance, out.named, out.line = getattr(route, "chance", 1.0), getattr(route, "named", None), turned
+            return out
+    return route

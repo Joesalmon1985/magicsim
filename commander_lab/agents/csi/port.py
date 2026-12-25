@@ -115,6 +115,10 @@ class NoInteraction:
         is free with one, or None: go as planned."""
         return None
 
+    def shield_found(self, ctx: Any, csi: Any, recs: list) -> list:
+        """A shield before the first step of a win that is certain and planned afresh at every step (an opponent splits a pile of it)."""
+        return []
+
     def shield_win(self, ctx: Any, behind: Any) -> Any:
         """A win found by the search, about to be committed, with a spell of ours put before it that keeps opponents from answering
         it, or None: go now. ``behind(card name)``: the route that casts that card first and still wins, or None."""
