@@ -59,7 +59,11 @@ From Python: `from branch_replay import run; run(specs, label, port_base, code=N
 | its own pilots from Hashaton's row 30 | the same game: 228 of 228; from Kinnan's row 25 too |
 | one answer changed: no copy of Dack Fayden (row 62) | another game: Kinnan wins on turn 19 |
 | one answer changed: Lion's Eye Diamond held (row 55) | cast later in the same turn: other prompts from row 55 on, the same winner on the same turn |
-| cut off two turns after row 30 | stopped there, no winner; it also cost the engine session, mended since, and that not yet seen in the engine |
+| cut off two turns after row 30 | stopped there, no winner |
+
+Played since with other games and later builds (24 and 25 Dec, `runs/branch-v8-*`): interactive and goldfish games of rounds 17 and 18, taken
+over by pilots of a later commit; every one reached its row with the record's own prompts before it. Four concessions at once left one cut game standing, which cost three
+minutes and the engine session; they are now repeated one by one, and the next cut game ended at once.
 
 Without an engine, all 24 games of tr-r17 (30,531 prompts) ran through the scripted seats against their own records with no difference. Not yet seen in the
-engine: a long game, a false record caught, pilots of a later commit, `--keep`.
+engine by this page's author: a false record caught, `--keep`, a replayed game played on again.
