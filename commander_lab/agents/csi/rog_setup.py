@@ -543,7 +543,8 @@ def _spared(q: Any, h: str) -> tuple:
     tr-r17 gf-fresh-01 row 33, Formidable Speaker took Biomancer's Familiar for its cost with Swan Song in hand); against opponents that play, an
     answer goes last (F-191: tr-r21 ia-fresh-13 row 70, Force of Negation given up with Phantasmal Image in hand)."""
     from .goldfish import interaction_cards
-    answers, alone = h in interaction_cards(), getattr(q, "goldfish", False)
+    alone = getattr(q, "goldfish", False)
+    answers = h in interaction_cards() and (alone or "Land" not in (q.card(h).get("types") or []))      # a land that answers has a rule of its own (F-103)
     return h in HELP or h in (CLOUD, rog.CHATTERSTORM) or answers and not alone, answers != alone
 
 

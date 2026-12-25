@@ -178,7 +178,7 @@ def spell_pool(ctx: Any) -> Any:
 def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
     """(name, mana cost) when ``action`` casts a card from hand or our commander, its tax counted."""
     from ..generalist.core import choice_key
-    c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
+    c = next((c for c in getattr(ctx, "choices", None) or [] if choice_key(c) == str(action.get("choice", ""))), None)
     if c is None:
         return None
     name = str(c.get("name") or "")

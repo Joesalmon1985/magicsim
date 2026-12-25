@@ -772,22 +772,30 @@ def _given(ctx: Any, name: str, race: bool) -> tuple:
     return enters, kind, mana, spell, not race and not is_land and bool(_free(name, ctx.catalogue)), colours if is_land else 0, *rest
 
 
+DEAR = 3                        # mana above our lands in play: no turn that is near casts it
+
+
 def _discarded(ctx: Any, player: Any) -> Any:
-    """The order in which cards are discarded against opponents who play: first what leaves next turn's win as near as it was, with a creature
-    to raise as good in the graveyard; an answer that our untapped mana casts before our next turn goes after what does nothing until then
-    (F-130, tr-r21 ia-fresh-02 s1 row 335: Chain of Vapor and Silence went with three lands up, and Mox Amber stayed without a legend)."""
+    """``_missed`` for a discard against opponents who play: an answer that our untapped mana casts before our next turn goes after what does
+    nothing until then, and a creature far too dear to cast is as good in the graveyard, where next turn's win stays as near (F-130, tr-r21
+    ia-fresh-02 s1 row 335: Chain of Vapor and Silence went with three lands up, and Dack Fayden for six mana stayed)."""
     from .given_up import ANSWERS, castable_now, role_of
+    lands = sum(p.is_land for p in ctx.view.me.battlefield)
+    up = any(p.is_land and not p.tapped for p in ctx.view.me.battlefield)
     pos = next_turn(enters_exec.position(player, ctx), drawn=False)
-    left: dict[str, float] = {}
+
+    def spare(name: str) -> bool:
+        if (ctx.catalogue.get(name) or {}).get("mana_value", 0) < lands + DEAR or player.commander_names and any(p.name in player.commander_names for p in ctx.view.me.battlefield):
+            return False
+        q = pos.copy()
+        q.drop(name)
+        q.gy = q.gy | {name}
+        return min(reach(q), FAR) <= min(reach(pos), FAR) + 0.05
 
     def key(name: str) -> tuple:
-        if name not in left:
-            q = pos.copy()
-            q.drop(name)
-            q.gy = q.gy | {name}
-            left[name] = min(reach(q), FAR)
         enters, kind, *rest = _missed(ctx, name)
-        return round(left[name], 1), kind or role_of(name, ctx.catalogue).adviser in ANSWERS and castable_now(ctx, name), enters and castable_now(ctx, name), *rest
+        live = up and role_of(name, ctx.catalogue).adviser in ANSWERS and castable_now(ctx, name)
+        return enters and not spare(name), kind or live, *rest
     return key
 
 
