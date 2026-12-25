@@ -685,7 +685,24 @@ def _pile(ctx: Any, player: Any, name: str) -> tuple[float, tuple] | None:
         pos.drop(name)
         mem[key] = (distance(pos), E.piles(pos, name, distance, 0.4))
     base, got = mem[key]
-    return got if got is not None and got[0] < base - 0.4 else None
+    # at the end of the turn before ours the mana is free: a pile that wins with two of its cards and leaves the third no worse than we stand
+    # is made then (F-203, tr-r21 ia-fresh-02 s1 row 390: Reanimate, Shallow Grave and Thassa's Oracle beside Demonic Consultation at 3 life)
+    free = got is not None and got[0] < base and not getattr(player, "goldfish", False) and _last_moment(ctx) and \
+        sum(distance(E.given(_piled(pos, name), name, c, [n for n in got[1] if n != c])) < 0.5 for c in got[1]) >= 2
+    return got if got is not None and (got[0] < base - 0.4 or free) else None
+
+
+def _piled(pos: E.Table, name: str) -> E.Table:
+    q = pos.copy()
+    if name in q.hand:
+        q.drop(name)
+    return q
+
+
+def _last_moment(ctx: Any) -> bool:
+    """The end of the turn before ours."""
+    from .skips import _last_turn_before_ours
+    return not ctx.view.my_turn and str(ctx.view.step or "").upper() in ("END_TURN", "END") and _last_turn_before_ours(ctx.memory, ctx.req)
 
 
 def _say(d: float) -> str:

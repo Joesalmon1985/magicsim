@@ -222,3 +222,11 @@ def test_a_discard_keeps_the_answer_that_can_be_cast_before_our_next_turn():
     # ia-fresh-02 rows 335-336: three lands up for Chain of Vapor and Silence; Dack Fayden for six mana is as good in the graveyard
     assert ask("cleanup")[0] == "Dack Fayden, Helping Hand"
     assert ask("cleanup2", _no_card("Dack Fayden, Helping Hand"))[0] not in ("Chain of Vapor", "Silence")
+
+
+def test_a_pile_is_made_at_the_end_of_the_turn_before_ours_when_two_of_its_cards_win():
+    assert ask("intuition")[0] == "Intuition"                                      # ia-fresh-02 row 390: Demonic Consultation in hand, three lands up
+
+    def earlier(row, me):
+        row["step"] = row["observation"]["step"] = "POSTCOMBAT_MAIN"
+    assert ask("intuition", earlier)[0] != "Intuition"
