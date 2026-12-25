@@ -35,7 +35,7 @@ from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_model, bf_station, life, nauseam, work
+from . import bf_board, bf_go, bf_mana, bf_model, bf_station, life, nauseam, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -3560,8 +3560,14 @@ class CsiSpecialist(Specialist):
             plain = [n for n in ranked if not full[n].detail.get("random") and full[n].p_next >= full[best].p_next - 0.005]
             best = next((n for n in plain if not _is_tutor(n)), plain[0] if plain else best)
             ranked = [best] + [n for n in ranked if n != best]
+        mana = None
+        if not (s.deck or s.kit) and kind in ("direct", "top") and not full[best].win_now.won and max(v.p_next for v in full.values()) < bf_mana.SOON:
+            mana = bf_mana.sooner(V, {n: _after_pick(s, n, kind) for n in cheap}, ranked)
+            if mana is not None:
+                full.setdefault(mana, V.value(_after_pick(s, mana, kind), horizon=True))
+                best, ranked = mana, [mana] + [n for n in ranked if n != mana]
         near = self.p("csi_fetch_near", fetch_colours.NEAR)
-        if near >= 0 and not full[best].win_now.won:
+        if near >= 0 and not full[best].win_now.won and not mana:
             # lands worth the same to the plan: the one that brings a colour we need and do not make (fetch_colours.py)
             best = fetch_colours.among(ctx, best, [n for n in ranked if n != best and full[n].value >= full[best].value - near
                                                    and full[n].p_next >= full[best].p_next - 0.005])
