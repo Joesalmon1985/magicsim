@@ -144,6 +144,36 @@ def test_only_a_limit_without_a_win_holds_the_pieces(states):
     assert bf_go.too_few_spells(*_ctx(replace(s, noncreature_left=99, noncreature_mv_cap=1)))
 
 
+def test_the_diamond_waits_in_a_turn_without_spells(states):
+    """Its mana pays for a spell; under Deafening Silence there may still be one."""
+    for left, names in ((M.NO_SPELL, ["a", "c"]), (0, ["a"])):
+        spec, ctx, csi = _ctx(replace(states["silence"], noncreature_left=left))
+        ctx.choices.append({"name": M.LED, "action": "activate", "id": "c"})
+        assert [r.action["choice"] for r in bf_go.too_few_spells(spec, ctx, csi)] == names
+
+
+@pytest.mark.parametrize("resolved", [True, False])
+def test_the_breach_loop_stops_under_silence(monkeypatch, resolved):
+    """tr-r17 ia-seen-03 replayed, row 301: Hashaton's Silence resolved in the middle of the loop, and Lion's Eye Diamond was cracked for
+    a Brain Freeze that could not be cast. Without Silence on the stack before it, the same board cracks it."""
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.generalist.core import AgentConfig
+    from commander_lab.players.base import SeatInfo
+    from tests.test_bf_payoff import ROOT, _replay, deck_lines
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    rows = json.loads((ROOT / "tests/fixtures/bf-silenced.json").read_text(encoding="utf-8"))["silence"]
+    ag = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents/csi-001.toml"))
+    cmd, dl = deck_lines("bluefarm")
+    ag.on_game_start(SeatInfo(game_id="t", seat=2, name="BlueFarm", commander=" + ".join(cmd), decklist=dl))
+    for k, r in enumerate(rows if resolved else rows[-1:]):
+        q = _replay(r)
+        q.player_name, q.seq = "BlueFarm", k
+        ag.on_prompt(q)
+        d = ag.decide(q)
+    diamond = next(c["id"] for c in rows[-1]["legal"]["choices"] if c.get("name") == M.LED)
+    assert (d.params.get("choice") == diamond) is not resolved, d.rationale
+
+
 def test_lavinia_counters_what_no_mana_was_spent_on(states):
     s = replace(states["nauseam"], noncreature_mv_cap=9)
     assert M.LED in s.hand and M.apply(s, Act("cast", M.LED), CAT) is None

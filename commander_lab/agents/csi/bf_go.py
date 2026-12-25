@@ -11,7 +11,7 @@ from ..generalist.core import choice_key
 from . import bf_dig
 from .knowledge import knowledge
 from .planner import RISKY
-from .model import dear, BREACH, CONSULT, LED, ORACLE, PACT, TYMNA, card_cost, card_types, pay, replace, taxed
+from .model import dear, BREACH, CONSULT, LED, NO_SPELL, ORACLE, PACT, TYMNA, card_cost, card_types, pay, replace, taxed
 
 COLOURS = {"U": "blue", "B": "black", "R": "red"}
 TAKE = ("tutor", "pile_tutor", "ad_nauseam", "necro", "wheel")
@@ -72,14 +72,16 @@ def too_few_spells(spec: Any, ctx: Any, csi: Any) -> list:
     """Deafening Silence lets us cast one noncreature spell a turn, and an opposing Lavinia none above our land count and none for
     free; Damping Sphere makes each dearer than the last. The planner counts that (AState.noncreature_left, noncreature_mv_cap, dearer) and finds no win; the general win plan does not
     count it and spent Underworld Breach and Thassa's Oracle on a line whose Consultation could not be cast (tr-r13 fresh-01).
-    So without a win of the planner's the pieces of a line stay where they are."""
+    So without a win of the planner's the pieces of a line stay where they are. In a turn in which we may cast nothing that is Lion's
+    Eye Diamond as well, whose mana would pay for a spell (tr-r17 ia-seen-03 replayed, row 301: cracked for Brain Freeze under Silence)."""
     s = csi.state
     if s.noncreature_left > 90 and s.noncreature_mv_cap > 90 and not dear(s) or csi.base.win_now.won or s.oracle_trigger or ctx.kind != "priority":
         return []
-    why = "one noncreature spell a turn" if s.noncreature_left < 90 else f"no noncreature spell above mana value {s.noncreature_mv_cap}, none free" \
+    silent = s.noncreature_left == NO_SPELL
+    why = "Silence: no spell at all" if silent else "one noncreature spell a turn" if s.noncreature_left < 90 else f"no noncreature spell above mana value {s.noncreature_mv_cap}, none free" \
         if s.noncreature_mv_cap < 90 else "each spell costs more than it says"
     return [spec.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} is a piece of a win we cannot cast this turn ({why})", csi_level=2)
-            for c in ctx.choices if _name(c) in (BREACH, ORACLE, CONSULT, PACT) and c.get("action") in ("cast", "activate")
+            for c in ctx.choices if _name(c) in (BREACH, ORACLE, CONSULT, PACT, *((LED,) if silent else ())) and c.get("action") in ("cast", "activate")
             and knowledge(_name(c)) is not None]
 
 
