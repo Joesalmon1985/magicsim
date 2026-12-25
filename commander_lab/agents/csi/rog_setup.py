@@ -540,9 +540,11 @@ def _casts(q: Any) -> list[tuple[Move, Any]]:
 
 def _spared(q: Any, h: str) -> tuple:
     """What a discard takes last: what raises our mana or makes bodies. A goldfish game gives up what answers opponents first (F-037:
-    tr-r17 gf-fresh-01 row 33, Formidable Speaker took Biomancer's Familiar for its cost with Swan Song in hand)."""
+    tr-r17 gf-fresh-01 row 33, Formidable Speaker took Biomancer's Familiar for its cost with Swan Song in hand); against opponents that play, an
+    answer goes last (F-191: tr-r21 ia-fresh-13 row 70, Force of Negation given up with Phantasmal Image in hand)."""
     from .goldfish import interaction_cards
-    return h in HELP or h in (CLOUD, rog.CHATTERSTORM), not (getattr(q, "goldfish", False) and h in interaction_cards())
+    answers, alone = h in interaction_cards(), getattr(q, "goldfish", False)
+    return h in HELP or h in (CLOUD, rog.CHATTERSTORM) or answers and not alone, answers != alone
 
 
 def _tutors(q: Any) -> list[tuple[Move, Any]]:

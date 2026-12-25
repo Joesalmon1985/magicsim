@@ -76,3 +76,8 @@ def test_mana_that_enters_tapped_pays_for_nothing_this_turn():
 
 def test_the_win_under_spider_woman_uses_the_mana_that_is_there():
     assert "verified win" in ask("slow petal")[1]                                  # played in the engine: branch-v13-spider, won that turn
+
+
+def test_an_answer_is_given_up_last_against_opponents_that_play():
+    why = ask("speaker keeps the answer")[1]                                       # ia-fresh-13 row 66: Formidable Speaker's cost took Force of Negation
+    assert "giving Force of Negation" not in why and "giving" in why
