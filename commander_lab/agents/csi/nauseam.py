@@ -23,6 +23,12 @@ def _values(s: Any, cat: Any) -> list[int]:
     return [card_cost(n, cat).total for n in s.library]
 
 
+def _free(s: Any, cat: Any) -> set[str]:
+    """Our cards that cost nothing and make mana."""
+    from .model import card_cost, rock_source
+    return {n for n in set(s.library) if card_cost(n, cat).total == 0 and rock_source(n) is not None}
+
+
 def before_us(ctx: Any) -> bool:
     """After the combat of the player whose turn comes before ours: what we draw we keep, and all our permanents untap first. The
     bridge seldom offers the end step itself, so the main phase after combat counts too."""
@@ -74,7 +80,12 @@ def worth(ctx: Any, s: Any) -> str:
     early = ctx.view.my_turn and any(x in str(ctx.view.step or "").upper() for x in ("UPKEEP", "DRAW"))
     if early and not s.pool:
         return ""                                   # the same mana pays for it in the main phase, one card and a land later
-    gain = drawn if late or early else min(KEEP, held + drawn) - min(KEEP, held)
+    # in our main phase the free mana among them and a land leave the hand before cleanup as well (F-039, tr-r21 ia-seen-06 s2: refused
+    # with four cards in hand at 34 life, for three kept)
+    out = 0
+    if getattr(ctx.view, "precombat", False):
+        out = int(drawn * sum(n in _free(s, ctx.catalogue) for n in s.library) / len(values)) + (1 if s.land_drop else 0)
+    gain = drawn if late or early else min(KEEP, max(0, held + drawn - out)) - min(KEEP, held) + min(out, drawn)
     if gain < GAIN:
         return ""
     ctx.memory.__dict__[MEM] = ctx.view.turn

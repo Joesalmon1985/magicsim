@@ -28,9 +28,9 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import own_draws
+from . import own_draws, silenced
 from .bf_model import apply as as_searched
-from .model import LED, ORACLE, Act, AState, actions, apply, pile_in, random_discard
+from .model import CONSULT, LED, ORACLE, Act, AState, actions, apply, pile_in, random_discard
 from .cardfacts import LIBRARY_EXILERS
 from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
@@ -65,6 +65,7 @@ class TurnPlan:
     issued_gy: int = -1                 # our graveyard's size when it was handed over (an escape exiles fuel)
     picking: Act | None = None          # the last step with a target or pile: its prompts follow the plan
     under_pick: Act | None = None       # the search still on the stack when an `under` step was taken: its pick comes after
+    early: bool = False                 # the library went in reply to a Silence, before the Oracle's trigger: nothing is left but to pass
     log: list[str] = field(default_factory=list)
 
     def labels(self) -> list[str]:
@@ -179,7 +180,7 @@ def library_goes(plan: "TurnPlan") -> tuple[str, ...]:
     a name, the search that says so is over (specialist._consultation_name reads it from ``csi_stack_win``)."""
     st = plan.steps[plan.idx - 1] if plan.idx else None
     return (st.act.card,) if st is not None and st.after.library_gone and not st.before.library_gone \
-        and not st.before.oracle_trigger and not st.act.target else ()
+        and (plan.early or not st.before.oracle_trigger) and not st.act.target else ()
 
 
 def still_wins(plan: "TurnPlan", s: AState, catalogue: Any) -> bool:
@@ -285,6 +286,21 @@ def _defence(plan: TurnPlan, stack: list[dict], ours: list[dict], threats: list[
     return defence_of(issued, stack, ours, threats)
 
 
+def _last_chance(plan: TurnPlan, choices: list[dict], ours: list[dict], theirs: list[dict], me: str, catalogue: Any, acts_for_choice,
+                 s: AState) -> dict | None:
+    """The choice that exiles the library now, with our Oracle still a spell under an opponent's Silence: once that resolves nothing can
+    answer her trigger. She resolves afterwards and finds the library gone (tr-r21 ia-fresh-09 row 248: 'waiting for the trigger', and the
+    win came a round later or never). Tainted Pact asks for cards by the trigger it sees, so there only the trigger lets it go."""
+    st = plan.steps[plan.idx] if plan.idx < len(plan.steps) else None
+    if st is None or not st.before.oracle_trigger or st.act.card not in LIBRARY_EXILERS or plan.idx != len(plan.steps) - 1:
+        return None
+    hers = [it for it in ours if str(it.get("name")) == ORACLE]
+    if not hers or st.act.card != CONSULT and not any(it.get("ability_text") for it in hers) \
+            or not any(silenced.reaches(it, me, catalogue) for it in theirs):
+        return None
+    return next((c for c in choices if acts_for_choice(c, [st.act], s)), None)
+
+
 def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict], me: str, catalogue: Any,
                 acts_for_choice, opp_permanents: frozenset[str] = frozenset(),
                 players: frozenset[str] = frozenset()) -> Move:
@@ -318,6 +334,10 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         return Move("pass", reason=f"our own draw comes first ({first}): with the library exiled it would lose the game")
     if theirs:
         reason = f"opponent interaction: {theirs[0].get('name')} on the stack"
+        now = _last_chance(plan, choices, ours, theirs, me, catalogue, acts_for_choice, s)
+        if now is not None:
+            plan.early = True
+            return Move("choice", choice=now, act=plan.steps[plan.idx].act, reason=f"step {plan.idx + 1}/{len(plan.steps)}, before {theirs[0].get('name')} resolves:")
         guard = _defence(plan, stack, ours, [it for it in theirs if it not in harmless])
         if guard is not None:
             kind, threat, guarded = guard
@@ -326,6 +346,8 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
                 return Move("pass", reason=f"waiting for our answer to {threat.get('name')} to resolve")
             return Move("defend", reason=f"{threat.get('name')} on the stack aimed at our {guarded}", threat=threat,
                         guarded=guarded, fallback=reason)
+        if plan.early and plan.idx >= len(plan.steps) and ours:
+            return Move("pass", reason=f"waiting for {', '.join(sorted(on_stack))} to resolve")
         return Move("abandon", reason=reason)
     if plan.idx >= len(plan.steps):
         if ours:

@@ -49,7 +49,7 @@ from .strategy import choose as choose_strategy
 from .decks import new_deck_of
 from .turnplan import TurnPlan, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick
 from .state import build_state, fingerprint
-from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, resolve_stack
+from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, petal_loop, resolve_stack
 from . import validate
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -990,11 +990,15 @@ class CsiPlayer(CompetitivePlayer):
             return None, ""
         acts = tuple(res.acts)
         self.win_mode_note = ""
+        if not self.goldfish:       # the search that found the win may have spent it all: what goes before the win is searched for afresh (F-049)
+            self.csi_valuer.start_decision(whole=False)
         shielded = self.csi.interact.shield_first(ctx, csi, acts)
         if shielded is not None:
             acts, res = shielded
         elif (guard := self.csi.interact.guard_commander(ctx, csi, acts)) is not None:
             acts, res, csi.state = guard
+        elif (behind := turbo.tax_first(self, ctx, csi, res)) is not None:
+            acts, res = behind
         if not self.goldfish and committable(csi.state, acts, res.risk, self.catalogue):
             acts = land_ahead(csi.state, acts, res.risk, self.catalogue)
         plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn,
@@ -1044,6 +1048,12 @@ class CsiPlayer(CompetitivePlayer):
             x = replace(resolve_stack(x, names, self.catalogue, {}, frozenset()), sorcery=True)
             return live is not None and still_wins(live, x, self.catalogue) or bool(self.csi_valuer.win(x).won)
         s = self._plan_state(ctx)
+        after = replace(resolve_stack(s, names, self.catalogue, {}, frozenset()), sorcery=True)
+        if after.breach and petal_loop(after) and v.me.library_size:
+            # every spell of the loop asks again, and each of its rounds makes one mana (F-004, tr-r21 ia-fresh-02 rows 301 to 338: the
+            # Petal's blue went to Rhystic Study four times, until the graveyard was empty)
+            return self.csi.rec({"choice": "no"}, 1000.0, f"tax: {top.get('name')}'s {cost} is not paid, each spell of the Petal loop would ask again",
+                                csi_level=1)
         paid = pay(s, parse(cost))
         if (paid is None or not wins(paid)) and wins(s):
             return self.csi.rec({"choice": "no"}, 1000.0, f"tax: {top.get('name')}'s {cost} is not paid, the verified win needs that mana",

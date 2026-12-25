@@ -632,7 +632,7 @@ class CsiSpecialist(Specialist):
         m = SHOCK.match(msg)
         if m:
             return self._shock(ctx, m.group(1))
-        return borrowed_dig.answer(ctx, self, _resolving_source(ctx))
+        return self._upkeep_or_engine(ctx) or borrowed_dig.answer(ctx, self, _resolving_source(ctx))
 
     def _shock(self, ctx: Context, name: str) -> list[Recommendation]:
         """A shockland's 2 life when this turn's verified win was found with the land in it: the search counted its mana (tr-r10
@@ -2275,6 +2275,34 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": "no"}, 300.0, f"Mystic Remora: no opponent noncreature spell seen since it came in "
                          f"(turn {since}): its upkeep buys no cards", csi_level=4)]
 
+    def _upkeep_or_engine(self, ctx: Context) -> list[Recommendation]:
+        """A cumulative upkeep is not paid with the mana of a better card engine (F-218, tr-r21 ia-seen-02 s0 rows 64, 99, 144: {2}, {3} and {4}
+        for Mystic Remora from the lands that cast Necropotence, which stayed in hand)."""
+        msg = (ctx.req.message or "").strip().lower()
+        if ctx.kind != "ask" or self.p("csi_goldfish", 0) or not msg.startswith("pay {") or not any(
+                "cumulative upkeep" in str(it.get("ability_text") or "").lower() for it in ctx.view.stack or []):
+            return []
+        better = self._upkeep_takes_engine(ctx, msg)
+        return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {better}, which draws more", csi_level=4)] if better else []
+
+    def _upkeep_takes_engine(self, ctx: Context, msg: str) -> str:
+        """The permanent of our hand that draws again and again, payable this turn with the land drop, that the upkeep of `msg` leaves unpaid."""
+        from . import payment, resources
+        from .turn_order import enters_tapped, with_land
+        n = re.match(r"pay ((?:\{\d+\})+)", msg)
+        mine = [h.name for h in ctx.view.hand if draws_on(ctx.catalogue, h.name)]
+        if n is None or not mine:
+            return ""
+        ways, pool = [resources.read(ctx, hand=True, relic=True)], resources.floating(ctx)
+        ways += [with_land(ctx, x) for x in sorted({h.name for h in ctx.view.hand if h.is_land}) if not enters_tapped(ctx, x)]
+        for name in mine:
+            card = ctx.catalogue.get(name) or {}
+            cost = str(card.get("mana_cost") or "")
+            got = [resources.pay(c, payment.legal_sources(ctx, card, w), pool) for w in ways for c in (cost, cost + n.group(1))]
+            if any(got[::2]) and not any(got[1::2]):
+                return name
+        return ""
+
     def _upkeep_costs_a_play(self, ctx: Context, msg: str) -> bool:
         """Paying the {N} of `msg` now leaves a play of this turn (a card in hand, a commander, the land drop counted) unpaid."""
         s = getattr(getattr(ctx, "csi", None), "state", None)
@@ -2473,6 +2501,12 @@ class CsiSpecialist(Specialist):
             if rest is not None and pay(rest, parse(cost), trace=trace) is not None and trace:
                 _book_payment(ctx, choice_key(c), trace)            # what is left pays for Thassa's Oracle
             return rec({"choice": choice_key(c)}, "Brain Freeze on ourselves", combo_intent=it)
+        if s.land_drop and pay(s, parse(cost)) is None and not self.p("csi_goldfish", 0):
+            # a land of ours that pays for it costs no card of the graveyard (F-201, tr-r21 ia-fresh-02 row 307: Ancient Tomb stayed in the hand
+            # while the Petal took twelve cards)
+            for c in ctx.choices:
+                if c.get("action") == "land" and (nxt := apply(s, Act("land", _name(c)), ctx.catalogue)) is not None and pay(nxt, parse(cost)) is not None:
+                    return rec({"choice": choice_key(c)}, f"{_name(c)} pays for {want}")
         up = next((p for p in v.me.battlefield if p.name == petal and not p.tapped), None)
         if up is not None:
             mem["colour"] = "blue"
@@ -3115,6 +3149,10 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec(key, 250.0, f"{a.label()}: {csi.base.win_now.won} this turn fails {csi.base.win_now.risk:.0%}, and is still "
                                     "sooner on average than waiting", csi_level=3, csi_value=round(v, 1),
                                     sequence=list(val.win_now.sequence[:6])))
+                # the graveyard pays for this chance once (F-204, tr-r21 ia-fresh-03 row 85: the reference's Breach executor escaped Lion's Eye
+                # Diamond with Brain Freeze still in the library, and no card was left to exile for Tainted Pact)
+                out += [self.rec({"choice": choice_key(c2)}, -150.0, f"{x.label()} spends the graveyard {a.label()} needs, and wins nothing", csi_level=2)
+                        for _, c2, x, w in scored if x.kind == "escape" and c2 is not c and x.card != a.card and not w.win_now.won and not self.p("csi_goldfish", 0)]
             elif _rain_long_shot(a, val, self._rain_limit()):
                 # Rain of Filth's mana sacrifices our lands: never for a long shot (held-out 70711 g01: Rain for an
                 # Ad Nauseam 'win' with risk 0.76; the risk rose to 0.85, Necropotence took three lands instead and
@@ -4331,6 +4369,14 @@ def _note_plays(mem: dict, commanders: Any, battlefield: list) -> None:
             m = PLAYED.search(str(r))
             if m:
                 tax[name] = int(m[1])
+
+
+def draws_on(cat: Any, name: str) -> bool:
+    """A permanent that draws again and again: Necropotence, Rhystic Study, Consecrated Sphinx."""
+    from .kinnan_dev import DRAWS_ON
+    from .turn_order import ENGINE
+    card = (cat.get(name) if cat is not None else None) or {}
+    return not {"Instant", "Sorcery"} & set(card.get("types") or []) and any(ENGINE.match(str(r)) or DRAWS_ON.match(str(r)) for r in card.get("rules") or [])
 
 
 def _commander_cost(ctx: Context, name: str) -> str:

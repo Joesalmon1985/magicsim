@@ -457,6 +457,31 @@ def upkeep_win(V: Any, s: Any, cat: Any) -> float:
     return best
 
 
+_DEARER = re.compile(r"\beach spell costs \{\d+\} more to cast except during its controller's turn", re.I)
+
+
+def tax_first(player: Any, ctx: Any, csi: Any, res: Any) -> tuple | None:
+    """A permanent that makes the opponents' answers dearer in our turn (Defense Grid) goes before a win that still pays for it: the search
+    finds the win again after it, no less certain (tr-r21 ia-fresh-12 row 105: Swan Song from one open land took Underworld Breach, the Grid
+    in hand). (acts, result), or None."""
+    from .model import Act, apply as m_apply
+    taxes = lambda rules: any(_DEARER.search(str(r)) for r in rules or ())
+    v, cat = ctx.view, ctx.catalogue
+    if player.goldfish or not v.my_turn or v.stack or any(taxes(p.rules or (p.card or {}).get("rules")) for o in (v.me, *v.opponents) for p in o.battlefield) \
+            or not any(getattr(o, "alive", True) and o.hand_size > 0 for o in v.opponents):
+        return None
+    for c in ctx.choices:
+        name = str(c.get("name"))
+        if c.get("action") != "cast" or not taxes((cat.get(name) or {}).get("rules")):
+            continue
+        first = Act("cast", name)
+        after = m_apply(csi.state, first, cat)
+        behind = player.csi_valuer.win(after) if after is not None else None
+        if behind is not None and behind.won and behind.risk <= res.risk:
+            return (first, *behind.acts), behind
+    return None
+
+
 def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
     """The card Chrome Mox exiles against opponents who play: no piece of a win, and of the rest the one whose loss leaves the best
     position with its colours, an answer that costs no mana last among equals. The next best follow, for where the best is an answer

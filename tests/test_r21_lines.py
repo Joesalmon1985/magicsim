@@ -82,3 +82,71 @@ def test_nothing_is_floated_where_the_engine_counts_the_mana_as_we_do():
     def no_kinnan(row, me):
         me["battlefield"] = [c for c in me["battlefield"] if not c["name"].startswith("Kinnan")]
     assert "not offered yet" not in ask("squirrel", no_kinnan)[1]
+
+
+def test_the_diamond_is_cracked_for_the_colour_the_win_counts_on():
+    assert ask("led_colour")[0] == "2"                                             # F-204: black, for Tainted Pact
+
+
+def test_the_graveyard_pays_for_the_card_that_finds_the_finisher():
+    name, why = ask("pact_chance")                                                 # F-204, played on: the Diamond first left nothing to exile
+    assert name == "Tainted Pact" and "breach_led_brainfreeze" in why, why
+
+
+def test_the_loop_pays_no_tax_its_every_spell_would_ask_for():
+    name, why = ask("tax_loop")                                                    # F-004
+    assert name == "no" and "loop would ask again" in why, why
+
+
+def test_without_the_loop_the_tax_is_paid():
+    def alone(row, me):
+        me["graveyard"] = [c for c in me["graveyard"] if c["name"] != "Brain Freeze"]
+    assert "loop would ask again" not in ask("tax_loop", alone)[1]
+
+
+def test_a_land_pays_for_the_finisher_before_the_graveyard_does():
+    name, why = ask("land_loop")                                                   # F-201
+    assert name == "Ancient Tomb" and "pays for Brain Freeze" in why, why
+
+
+def test_a_permanent_that_makes_answers_dearer_comes_before_a_sure_win():
+    name, why = ask("grid")                                                        # F-049
+    assert name == "Defense Grid" and "verified win" in why, why
+
+
+def test_it_does_not_when_the_win_needs_its_mana():
+    def poor(row, me):
+        for p in me["battlefield"]:
+            if p["name"] in ("Badlands", "Underground Sea"):
+                p["tapped"] = True
+    assert ask("grid", poor)[0] != "Defense Grid"
+
+
+def test_the_library_goes_in_reply_to_a_silence():
+    name, why = ask("silence")                                                     # F-209
+    assert name == "Demonic Consultation", why
+
+
+def test_it_waits_for_the_trigger_when_the_reply_is_no_silence():
+    def other(row, me):
+        for it in row["observation"].get("stack") or []:
+            if it["name"] == "Silence":
+                it["name"] = "Brainstorm"
+    assert ask("silence", other)[0] == "no"
+
+
+def _main(row, me):
+    row.update(step="PRECOMBAT_MAIN", message="Play spells and abilities")
+    row["observation"].update(stack=[])
+    for k in ("step", "phase"):
+        if k in row["observation"]:
+            row["observation"][k] = "PRECOMBAT_MAIN"
+
+
+def test_ad_nauseam_in_our_main_phase_counts_what_leaves_the_hand_at_once():
+    name, why = ask("adn_main", _main)                                             # F-039
+    assert name == "Ad Nauseam" and "for its cards" in why, why
+
+
+def test_in_our_upkeep_it_waits_for_the_same_mana_in_the_main_phase():
+    assert ask("adn_main")[0] == "no"
