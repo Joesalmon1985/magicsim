@@ -141,3 +141,15 @@ def test_a_hand_we_looked_at_is_known_until_its_cards_leave():
     assert read(PILE, look) == read(look), "the look tells all there is"
     assert read(look, "BlueFarm casts Swan Song [111] targeting Silence [55a] from hand") == {"BlueFarm": ["Dack Fayden, Helping Hand", "Swan Song"]}
     assert read(look, PILE)["BlueFarm"] == ["Dack Fayden, Helping Hand", "Sevinne's Reclamation", "Swan Song", "Swan Song"]
+
+
+def test_the_tags_of_the_live_messages_tell_the_names_apart_without_a_catalogue():
+    f = "<font color='#B0C4DE'>%s</font>"
+    who = "<font color='#20B2AA'>Sisay</font>"
+    s = ShownHands(TABLE)
+    s.read(f"{who} searches their library (source: {f % 'X'} [111])\n{who} reveals {f % 'Dack Fayden, Helping Hand'}, {f % 'Demonic Tutor'}, {f % 'Shang-Chi, Master of Kung Fu'}\n"
+           f"{who} puts {f % 'Shang-Chi, Master of Kung Fu'} [abc] from library into their graveyard\n{who} casts {f % 'Silence'} [55a] from hand")
+    assert s.known() == {"Sisay": ["Dack Fayden, Helping Hand", "Demonic Tutor"]}
+    s = ShownHands(TABLE)
+    s.read(f"{who} searches their library (source: {f % 'X'} [111])\n{who} reveals {f % 'Dack Fayden, Helping Hand'}\n{who} casts {f % 'Silence'} [55a] from hand")
+    assert s.known() == {"Sisay": ["Dack Fayden, Helping Hand"]}

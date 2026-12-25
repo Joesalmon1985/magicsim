@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+BETWEEN = re.compile(r"</font>(?: \[[0-9a-f]+\])?,\s*<font[^>]*>")      # two names in a list: each stands in a tag of its own
 TAG, MARK, SOURCE = re.compile(r"<[^>]+>"), re.compile(r" ?\[[0-9a-f]{3,}\]"), re.compile(r" \(source: .*\)$")
 
 
@@ -23,15 +24,17 @@ class ShownHands:
         self.players = sorted((p for p in players if p), key=len, reverse=True)
         self.is_card = is_card
         self.held: dict[str, list[str]] = {}
+        self.tagged = False                                     # the line under way came with its tags
         self.searching: str | None = None                       # whose search is under way
-        self.found: str | None = None                           # its revealed cards, as the log wrote them
+        self.found: list[str] | None = None                     # its revealed cards
 
     def _who(self, line: str) -> tuple[str, str] | None:
         return next(((p, line[len(p) + 1:]) for p in self.players if line.startswith(p + " ")), None)
 
     def read(self, text: str) -> None:
         for raw in text.splitlines():
-            line = MARK.sub("", TAG.sub("", raw)).strip()
+            line = MARK.sub("", TAG.sub("", BETWEEN.sub(" | ", raw))).strip()
+            self.tagged = "<font" in raw
             if line.startswith(tuple(p + "'s library is shuffled" for p in self.players)):
                 continue
             who = self._who(line)
@@ -47,7 +50,8 @@ class ShownHands:
             self.searching, self.found = who, None
             return
         if who == self.searching and self.found is None and does.startswith("reveals "):
-            self.found = SOURCE.sub("", does[len("reveals "):])
+            said = SOURCE.sub("", does[len("reveals "):])
+            self.found = said.split(" | ") if self.tagged else _names(said, self.is_card)
             return
         if who == self.searching and does.startswith("puts a card from library into their hand"):
             return                                              # an ability's search says so before it reveals the card
@@ -57,14 +61,15 @@ class ShownHands:
                 return
             m = re.match(r"(?:puts|moves) (.+) from (?:library|graveyard) (?:into their graveyard|onto the |to the exile)", does)
             if m:
-                self.found = _without(self.found, m.group(1))
+                if m.group(1) in self.found:
+                    self.found.remove(m.group(1))
                 return
         self._settle()
         self._leaves(who, does)
 
     def _settle(self) -> None:
         if self.searching and self.found:
-            self.held.setdefault(self.searching, []).extend(_names(self.found, self.is_card))
+            self.held.setdefault(self.searching, []).extend(self.found)
         self.searching = self.found = None
 
     def _leaves(self, who: str, does: str) -> None:
@@ -88,14 +93,10 @@ class ShownHands:
 
 
 def _names(said: str, is_card: Callable[[str], bool]) -> list[str]:
-    """The cards of a list. A comma may belong to a name ("Kinnan, Bonder Prodigy"): the longest known card first."""
+    """The cards of a list whose tags are gone (the server's own file). A comma may belong to a name ("Kinnan, Bonder Prodigy"): the longest known card first."""
     parts, out = said.split(", "), []
     while parts:
         n = next((n for n in (3, 2) if n <= len(parts) and is_card(", ".join(parts[:n]))), 1)
         out.append(", ".join(parts[:n]))
         parts = parts[n:]
     return out
-
-
-def _without(said: str, card: str) -> str:
-    return re.sub(r"^, |, $", "", re.sub(r"(^|, )" + re.escape(card) + r"(?=, |$)", "", said, count=1))
