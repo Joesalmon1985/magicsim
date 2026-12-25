@@ -645,7 +645,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig):
             return None, event, None
         pos = position()
-        route = win_search.prove(pos)
+        route = win_search.way_first(pos, win_search.prove(pos), win_search.prove)
         if route is not None and view.my_turn and view.is_main_phase and not player.goldfish:
             route = player.csi.interact.shield_win(ctx, lambda name: win_behind(pos, name)) or route
         route = route or look(pos)

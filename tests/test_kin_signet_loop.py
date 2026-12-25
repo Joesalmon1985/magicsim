@@ -60,9 +60,8 @@ def plain(me):
 
 
 def test_the_recorded_board_begins_the_loop():
-    """Row 85: Sol Ring is floated for the first cast, and the loop ends in the win of this turn."""
-    d = ask(pilot(), ROWS[0], plain)
-    assert d.params["choice"] == "mana:p23" and "committed: bounce Simic Signet -> Sol Ring" in d.rationale and "finish Finale" in d.rationale, d.rationale
+    d = ask(pilot(), ROWS[0])
+    assert "[win] committed: " in d.rationale and "Sol Ring -> Simic Signet" in d.rationale and "finish Finale" in d.rationale, d.rationale
 
 
 def test_the_rounds_run_and_the_pool_grows():
@@ -99,9 +98,16 @@ def test_a_clone_of_a_rock_comes_back_as_the_clone():
     p = board([KINNAN, HORROR, SIGNET])
     q = p.copy()
     q.add(RING, card=dict(p.card(RING)))
-    assert W.rock_loop(q) is None and RING not in W.returning(q) and RING not in W.returning(p)
+    assert W.rock_loop(q) is None and W.returning(q)[RING] == 4 and RING not in W.returning(p)
     q.add(RING)
-    assert W.rock_loop(q) is not None and p.copies == frozenset()
+    assert W.rock_loop(q) is not None and W.returning(q)[RING] == 1 and p.copies == {}
+
+
+def test_a_clone_that_makes_more_than_the_clone_costs_still_turns_over():
+    """Nyxbloom Ancient triples what it makes: the loop is worth what it was."""
+    q = board([KINNAN, HORROR, RING, "Nyxbloom Ancient"])
+    q.add("Mana Vault", card=dict(q.card("Mana Vault")))
+    assert set(W.rock_loop(q)[:2]) == {RING, "Mana Vault"}
 
 
 def test_no_clone_is_fetched_for_a_loop_it_cannot_make():

@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
+from commander_lab.agents.csi import win_search as W
 from tests.test_kin_r16ia import ROOT, ask, pilot
 
 ROWS = json.loads((ROOT / "tests/fixtures/kin-totem.json").read_text(encoding="utf-8"))
@@ -11,8 +14,31 @@ ROWS = json.loads((ROOT / "tests/fixtures/kin-totem.json").read_text(encoding="u
 def test_kinnans_extra_mana_is_no_activated_ability():
     """Hullbreaker Horror, Sol Ring and a second rock under an opponent's Cursed Totem: Sol Ring still makes three and pays for the loop,
     another spell returns the Totem, and Kinnan's ability is there again: the win of this turn."""
+    p, route = found(ROWS["totem"][0])
+    assert "bounce Simic Signet -> Sol Ring" in route.labels() and any(st.clear for st in route.steps) and "finish" in {st.kind for st in route.steps}
+
+
+def found(row):
+    """(the position, the win proved from it before the order of its first spell is looked at)."""
+    seen = []
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(W, "way_first", lambda pos, route, again: seen.append((pos, route)) or route)
+        ask(pilot(), row)
+    return seen[0]
+
+
+def test_the_totem_goes_back_with_the_first_spell():
+    """Played on from row 85 with Sol Ring returned first, Mental Misstep countered it, Cursed Totem stayed and the turn was over."""
     d = ask(pilot(), ROWS["totem"][0])
-    assert d.params["choice"] == "mana:p23" and "committed: bounce Simic Signet -> Sol Ring; cast Mirage Mirror (returns a permanent); dig Kinnan" in d.rationale
+    assert "committed: cast Simic Signet (returns a permanent);" in d.rationale and "finish Finale" in d.rationale
+    pos, route = found(ROWS["totem"][0])
+    got = W.way_first(pos, route, W.prove)
+    assert got.steps[0].clear and W._digger_off(pos)
+
+
+def test_the_order_stays_where_no_win_follows_the_other_way():
+    pos, route = found(ROWS["totem"][0])
+    assert W.way_first(pos, route, lambda q: None) is route and W.way_first(pos, None, W.prove) is None
 
 
 def test_with_the_drum_alone_the_first_spell_starts_the_loop():
