@@ -162,7 +162,10 @@ def library_goes(plan: "TurnPlan") -> tuple[str, ...]:
 def still_wins(plan: "TurnPlan", s: AState, catalogue: Any) -> bool:
     """Whether the steps left take `s` to the win, each paid from what the ones before leave."""
     for a in _to_come(plan):
-        s = as_searched(s, a, catalogue)
+        try:
+            s = as_searched(s, a, catalogue)
+        except ValueError:              # the card of the step has left our hand
+            return False
         if s is None:
             return False
     return bool(s.won)

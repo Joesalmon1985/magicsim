@@ -804,6 +804,10 @@ class CsiPlayer(CompetitivePlayer):
             if why:
                 ctx.csi_win_event = why  # type: ignore[attr-defined]
             return None
+        if "committed set-up" in why and self._win_goes_on(ctx, kind):
+            self.memory.__dict__[coordinator.WIN] = None
+            ctx.csi_win_event = f"no set-up: {self.turn_plan.objective} still wins this turn"  # type: ignore[attr-defined]
+            return None
         if self.turn_plan is not None:
             self.turn_plan = None                       # one plan holds the turn
         if kind == "priority":
@@ -835,6 +839,13 @@ class CsiPlayer(CompetitivePlayer):
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=add_record(json.dumps(details, separators=(",", ":"), default=str)[:24000],
                                         self.controller.committed(action, why)))
+
+    def _win_goes_on(self, ctx: Context, kind: str) -> bool:
+        """The win under way can still be carried out: every step left, paid from what the ones before it leave. Only when it cannot is
+        it given up for a set-up (F-003)."""
+        plan = self.turn_plan
+        return plan is not None and kind == "priority" and plan.turn == ctx.view.turn and plan.kind == "victory" and plan.idx < len(plan.steps) \
+            and still_wins(plan, self._plan_state(ctx), self.catalogue)
 
     def _intent(self, ask: Any, *args: Any) -> Any:
         """intent.py's part of a decision. Without it the decision stands."""
