@@ -50,3 +50,19 @@ def test_the_squirrels_double_on_when_the_new_ones_pay_the_next_activation_exact
     for name in ("Sokenzan, Crucible of Defiance", "Enduring Vitality", rog.ROGRAKH, rog.THRASIOS):
         ours(r, name)["tapped"] = True
     assert "wins this turn" not in pilot().decide(_request(r)).rationale
+
+
+def test_veil_of_summer_still_draws_after_their_blue_spell_has_left_the_stack():
+    """tr-r20 ia-fresh-05 row 141: Swan Song had been cast and was gone; the Veil draws a card for the rest of the turn."""
+    from types import SimpleNamespace as NS
+    from commander_lab.agents.csi import rogthras as R
+    offer = [{"id": "v", "name": VEIL, "action": "cast"}]
+    song = {"owner": "Sisay", "name": "Swan Song", "id": "s"}
+    spec = NS(rec=lambda action, score, reason, **f: NS(action=action, score=score, reason=reason))
+    memory = NS()
+
+    def kept(turn, stack):
+        view = NS(me=NS(name="RogThras", battlefield=[]), stack=stack, turn=turn, active_player="RogThras")
+        ctx = NS(view=view, choices=offer, memory=memory, catalogue={"Swan Song": {"mana_cost": "{U}"}})
+        return bool(R.held_back(spec, ctx, []))
+    assert kept(4, []) and not kept(4, [song]) and not kept(4, []) and kept(5, [])

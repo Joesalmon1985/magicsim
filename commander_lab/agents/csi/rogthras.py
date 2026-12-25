@@ -3592,7 +3592,11 @@ def held_back(spec: Any, ctx: Context, recs: list[Recommendation]) -> list[Recom
     draws only once an opponent has cast a blue or black spell, and it is the protection of a win (tr-r19 ia-fresh-07 row 14: turn 1,
     no card). A draw for every player beside Thrasios, who takes no more mana and draws for us alone (ia-fresh-08 rows 472 to 476)."""
     chosen, me = {str(r.action.get("choice")) for r in recs if r.score > 0}, str(ctx.view.me.name)
-    needed = any(isinstance(e, dict) and str(e.get("owner") or "") not in ("", me) and _veil_answers(ctx, e) for e in ctx.view.stack or [])
+    theirs = [e for e in ctx.view.stack or [] if isinstance(e, dict) and str(e.get("owner") or "") not in ("", me)]
+    needed, now, mem = any(_veil_answers(ctx, e) for e in theirs), (ctx.view.turn, ctx.view.active_player), ctx.memory.__dict__
+    if any(not e.get("ability_text") and _veil_answers(ctx, e) for e in theirs):
+        mem["rog_veil_draws"] = now
+    needed = needed or mem.get("rog_veil_draws") == now         # it draws for the rest of a turn in which they cast such a spell
     ours = {str(p.id): p for p in ctx.view.me.battlefield}
     offers = [c for c in ctx.choices or [] if choice_key(c) not in chosen]
     out = [(c, "Veil of Summer is kept to protect a win or to answer a spell") for c in offers

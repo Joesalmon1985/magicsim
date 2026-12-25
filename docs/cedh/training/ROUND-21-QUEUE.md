@@ -3,18 +3,17 @@
 Written 25 December 2026, when work changed from many agents at once to one at a time.
 Verdicts and findings: `CommanderAILab-perfbase/runs/tr-r20/verdicts`. Row = seat:row.
 
-## Do before round 21 (in this order)
+## In for round 21 (done by the lead on 25 December, each with a test and its recorded row asked again)
 
-1. **Birgi read as a tap source** (`source_for_permanent`, `csi/model.py`): tr-r20-ia-fresh-06 s2:67-70. Certain missed win. A trigger is not a tap source.
-2. **Fetch land held for a card already drawn**: tr-r20-ia-fresh-03 s2:39, tr-r20-gf-seen-01 s3:23-26. The frozen staple code takes last turn's top tutor for a new one. New `csi/top_card.py`, one call in `player.py`; the hold stays while the card is on top.
-3. **Lavinia vetoed in goldfish mode** (a step of the own plan is never interaction): tr-r20-gf-fresh-01 s1:29-42. Started, uncommitted: `csi/goldfish.py`, `csi/sis_ahead.py`, `tests/test_plan_step.py`, `tests/fixtures/sis-plan-step-rows.json`.
-4. **Bargained Beseech the Mirror** takes a card for the hand, not the one cast free: tr-r20-ia-fresh-05 s3:67-71.
-5. **What pays for or goes with an answer**: Mindbreak Trap exiled to Force of Negation (ia-fresh-07 s2:40), Force of Will put back by Brainstorm (ia-fresh-08 s1:105-113), Lotus Petal kept beside An Offer You Can't Refuse (ia-fresh-06 s1:158, 173). One shared ranking; `spare.py` in the scratchpad is a start.
-6. **Pact of Negation for a win found by the development search**: ia-fresh-05 s0:137-140.
-7. **The reserve for a held answer blocks the whole own turn** (F-175): tr-r20-ia-fresh-04 s1:163-173 (The One Ring and eight mana unused at 2 life), s3:212-214. A play that other mana pays, or that saves us, goes. Do this one early: it is the round's most harmful rule.
-8. **Payment spares the answer's colour**, and what the strategy holds is what the payment leaves: ia-seen-09 s1:27-34.
-9. **One graveyard land counted twice** for Deathrite Shaman (F-172): ia-fresh-04 s2:116-126, a certain missed win.
-10. **RogThras**, started, uncommitted: `csi/rogthras.py`, `tests/test_rog_round20.py`, `tests/fixtures/rog-round20.json` (Veil of Summer released by a Treasure trigger, ia-seen-07 s0:125).
+Birgi as a tap source (F-180), the fetch land held for a drawn card (F-186), a step of the own plan in goldfish (F-192), bargained Beseech (F-189), what is
+given up for a free spell (F-190, F-065), the reserve that blocked whole turns (F-175), The One Ring before a lethal attack (F-174), RogThras's Veil and
+Otawara (F-161). Compare builds with `scripts/pilot_replay.py --dump` and `--against`.
+
+## Left out of round 21, first for round 22
+
+- Pact of Negation for a win found by the development search (F-188): tr-r20-ia-fresh-05 s0:137-140, Into the Flood Maw at our commander.
+- One graveyard land counted twice for Deathrite Shaman (F-172): ia-fresh-04 s2:116-126, a certain missed win.
+- The payment leaves what the strategy holds (ia-seen-09 s1:27-34, Boseiju); Lotus Petal beside An Offer You Can't Refuse (ia-fresh-06 s1:158, 173).
 
 ## Later rounds
 
