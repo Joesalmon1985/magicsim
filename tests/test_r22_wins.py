@@ -25,3 +25,21 @@ def test_no_life_is_paid_for_a_land_that_pays_for_nothing():
     def cheap(row, me):
         me["hand"] = [*me["hand"], {**me["hand"][-1], "name": "Demonic Tutor", "mana_cost": "{1}{B}", "is_land": False, "rules": []}]
     assert ask("idle shock", cheap)[0] == "yes"
+
+
+def test_a_treasure_nothing_needs_becomes_a_card():
+    assert "Face-Breaker" in ask("spare treasures")[0]                             # r21 ia-fresh-10 row 422: five Treasures, nothing to cast
+
+    def poor(row, me):
+        for p in me["battlefield"]:
+            p["tapped"] = p["name"] != "Treasure Token"
+    assert "Face-Breaker" not in ask("spare treasures", poor)[0]                   # the card could not be paid: it would be lost
+
+    def dear(row, me):
+        # two lands and the Treasures: a card for five in hand waits for three of the five Treasures
+        lands = [p for p in me["battlefield"] if p["name"] in ("Scrubland", "Tundra")]
+        me["battlefield"] = lands + [p for p in me["battlefield"] if p["name"] in ("Treasure Token", "Professional Face-Breaker")]
+        for p in me["battlefield"]:
+            p["tapped"] = False
+        me["hand"] = [{"name": "Kraum, Ludevic's Opus", "id": "k1", "mana_cost": "{3}{U}{R}", "is_land": False, "rules": []}]
+    assert "(2 to spare)" in ask("spare treasures", dear)[1]                       # Kraum costs five: three of the Treasures are his

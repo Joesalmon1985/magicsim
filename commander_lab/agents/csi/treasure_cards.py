@@ -1,0 +1,65 @@
+"""A permanent that turns Treasures into cards ("Sacrifice a Treasure: Exile the top card of your library. You may play that card this turn"),
+used when nothing better is left to do with the turn.
+
+tr-r22 gf-fresh-06 s1 rows 162-171 and tr-r21 ia-fresh-10 s1 rows 402-464: Professional Face-Breaker's ability was offered every turn and nobody
+weighed it; Blue Farm passed four turns with four to seven Treasures and nothing in hand to cast. The card is lost if it is not played this turn, so
+other mana must be there for it."""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+SPENDS = re.compile(r"sacrifice a treasure: exile the top card of your library\. you may play that card this turn", re.I)
+SCORE = 3.0                    # above passing, below every play somebody recommends
+MANA = 2                       # other mana that must be left for the card: half of a deck costs no more
+AHEAD = 0.5                    # a next turn that wins this often keeps its Treasures
+CARDS = 12                     # a library this small is counted by the win that empties it
+
+
+def spare(ctx: Any, goldfish: bool = False) -> int:
+    """How many Treasures may go now; 0 where the mana, the plan or a card in hand needs them."""
+    from . import resources
+    from ..competitive.roles import role_of
+    v, cat = ctx.view, ctx.catalogue
+    treasures = sum("Treasure" in p.name and not p.tapped for p in v.me.battlefield)
+    if not treasures or v.me.library_size <= CARDS:
+        return 0
+    made: dict = {}
+    for x in resources.read(ctx, tapped=True):
+        if "Treasure" not in x.name:
+            made[x.group or x.id] = max(made.get(x.group or x.id, 0), len(x.units))
+    now: dict = {}
+    for x in resources.read(ctx):
+        if "Treasure" not in x.name:
+            now[x.group or x.id] = max(now.get(x.group or x.id, 0), len(x.units))
+    need = MANA
+    costs = [int((cat.get(h.name) or {}).get("mana_value") or 0) for h in v.hand if not h.is_land]
+    held = [c for h, c in zip([h for h in v.hand if not h.is_land], costs) if role_of(h.name, cat).adviser == "counterspell" and c]
+    if held and not goldfish:
+        need += min(held)                                   # an answer stays payable on their turns
+    if sum(now.values()) + sum(resources.floating(ctx).values()) < need:
+        return 0
+    short = [c - sum(made.values()) for c in costs if 0 < c - sum(made.values()) <= treasures]
+    return max(0, treasures - max(short, default=0))        # what a card in hand still waits for is kept
+
+
+def play(spec: Any, ctx: Any) -> list:
+    v = ctx.view
+    if ctx.kind != "priority" or not (v.my_turn and v.is_main_phase) or v.stack or getattr(ctx, "csi_reserved", None):
+        return []
+    from ..generalist.core import choice_key
+    ways = [c for c in ctx.choices if c.get("action") == "activate" and
+            any(SPENDS.search(str(r)) for p in v.me.battlefield if p.id == str(c.get("id")) for r in p.rules or [])]
+    if not ways:
+        return []
+    n = spare(ctx, bool(spec.p("csi_goldfish", 0)))
+    V, s = getattr(ctx, "csi_valuer", None), getattr(getattr(ctx, "csi", None), "state", None)
+    if n and V is not None and s is not None and V.value(s).p_next >= AHEAD:
+        n = 0
+    if not n:
+        return []
+    return [spec.rec({"choice": choice_key(ways[0])}, SCORE, f"{ways[0]['name']}: a Treasure nothing needs for a card to play this turn "
+                     f"({n} to spare)", csi_level=5)]
+
+
+__all__ = ["play", "spare"]

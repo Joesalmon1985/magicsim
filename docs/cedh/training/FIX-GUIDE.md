@@ -1,9 +1,9 @@
-# Guide for a repair agent (round 21 on)
+# Guide for a repair agent (round 21 on; `NN` is the round being repaired)
 
 Several agents work in this one checkout on `wip/arch-mig`. Never another branch, never `git stash`, `checkout`, `reset` or `add -A`: commit your own files by path
 (`git commit -m ... -- <paths>`), and look at `git diff -- <file>` first when a file is shared.
 
-**For each failure on your list** (entry in `data/training/failures.json`, the reviewers' lines in `runs/tr-r21/verdicts/findings-*.jsonl` and `games-*.md`):
+**For each failure on your list** (entry in `data/training/failures.json`, the reviewers' lines in `runs/tr-rNN/verdicts/findings-*.jsonl` and `games-*.md`):
 
 1. Look at the recorded rows yourself. A reviewer can be wrong: then the answer is `no_mistake` with the evidence.
 2. A repeat of a repaired failure means the first repair was too narrow. Find out why it did not act here (read its commit) and widen the rule; do not add a second one beside it.
