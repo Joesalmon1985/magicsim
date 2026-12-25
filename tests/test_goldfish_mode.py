@@ -80,6 +80,7 @@ def _without_the_waiting(monkeypatch):
     monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
     monkeypatch.setattr(Interaction, "replaces", lambda *a: frozenset(), raising=False)
     monkeypatch.setattr(Interaction, "counter_by_clock", lambda *a: [])
+    monkeypatch.setattr(Interaction, "not_yet", lambda self, ctx, recs: recs)           # bounce waits for its owner's turn (interact/moment.py)
 
 
 def test_fixture_covers_all_four_decks_and_all_kinds():

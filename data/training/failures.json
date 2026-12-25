@@ -255,9 +255,13 @@
     "tr-r19 gf-fresh-01 s0 r3-13",
     "tr-r20 gf-seen-01 s0 r3-6"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "fde058a"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -369,16 +373,18 @@
     "tr-r20 ia-fresh-01 s3 r68",
     "tr-r20 ia-seen-03 s2 r107-109"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "2c23372",
     "635ea5a",
     "1ba7486",
-    "c69fb45"
+    "c69fb45",
+    "19100f7"
    ],
    "tests": [
     "tests/test_unpayable.py",
-    "tests/test_payment_r15.py"
+    "tests/test_payment_r15.py",
+    "tests/test_r21_planning.py"
    ],
    "scenarios": [],
    "played": "yes: tr-r18 ia-seen-06 s2 r95",
@@ -534,9 +540,13 @@
     "tr-r19 gf-fresh-03 s1 r25-28",
     "tr-r20 ia-seen-08 s3 r95-129"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "fde058a"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "yes: tr-r20 gf-seen-03 s1 r25-28",
    "cost": "tempo",
@@ -1042,9 +1052,15 @@
     "tr-r20 ia-fresh-09 s2 r47-48",
     "tr-r20 ia-fresh-09 s3 r67"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6524a9e",
+    "fde058a",
+    "1ed26f1"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [
     "scenarios/regression/rogsi-ritual-for-necropotence.toml"
    ],
@@ -1070,13 +1086,13 @@
     "tr-r19 gf-seen-01 s2 r30",
     "tr-r20 ia-seen-09 s3 r12"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "tr-r20 ia-seen-09 s3 r12: 5.11 turns after The Underworld Cookbook, 5.12 after Mana Vault; neither stops the loss on turn 8. "
   },
   {
    "id": "F-037",
@@ -1139,9 +1155,13 @@
     "tr-r20 ia-fresh-01 s2 r88",
     "tr-r20 ia-fresh-06 s2 r119"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e1d0ded"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [
     "scenarios/regression/bf-ad-nauseam-payable.toml"
    ],
@@ -2593,12 +2613,14 @@
     "tr-r20 ia-fresh-07 s3 r52-56",
     "tr-r20 ia-fresh-03 s2 r40-42"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "ca36705"
+    "ca36705",
+    "6524a9e"
    ],
    "tests": [
-    "tests/test_bf_r16.py"
+    "tests/test_bf_r16.py",
+    "tests/test_r21_planning.py"
    ],
    "scenarios": [
     "scenarios/regression/hash-ritual-wrong-colour.toml",
@@ -2819,14 +2841,21 @@
     "tr-r20 ia-fresh-02 s2 r67-77",
     "tr-r20 gf-fresh-03 s0 r53-72"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "64ffe6c",
     "0ee4f14",
-    "fd44b21"
+    "fd44b21",
+    "2d707d6",
+    "1ed26f1",
+    "abc100f",
+    "cc61a3a",
+    "9757ac3",
+    "cf4b2f5"
    ],
    "tests": [
-    "tests/test_waiting.py"
+    "tests/test_waiting.py",
+    "tests/test_r21_planning.py"
    ],
    "scenarios": [],
    "played": "yes: tr-r20 gf-seen-02 s2 r34",
@@ -2850,9 +2879,13 @@
     "tr-r19 ia-fresh-07 s1 r65-74",
     "tr-r20 ia-seen-07 s1 r77-79"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e1d0ded"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "small",
@@ -3160,9 +3193,15 @@
     "tr-r20 gf-fresh-03 s2 r13-15",
     "tr-r20 gf-seen-01 s3 r23-26"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2d707d6",
+    "e9a1a64"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py",
+    "tests/test_top_card.py"
+   ],
    "scenarios": [
     "scenarios/regression/sis-fetch-brings-the-colour.toml"
    ],
@@ -3195,9 +3234,14 @@
     "tr-r20 ia-fresh-07 s2 r5",
     "tr-r20 ia-fresh-08 s0 r64"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2d707d6",
+    "cc61a3a"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3364,9 +3408,13 @@
     "tr-r19 ia-seen-05 s3 r63-109",
     "tr-r20 ia-fresh-01 s1 r114-148"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6524a9e"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3464,15 +3512,18 @@
     "tr-r20 gf-fresh-01 s0 r24-26",
     "tr-r20 ia-fresh-09 s0 r11-15"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "162b40f"
+    "162b40f",
+    "6524a9e"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost."
   },
   {
    "id": "F-123",
@@ -3509,9 +3560,13 @@
     "tr-r18 gf-seen-05 s1 r15",
     "tr-r20 gf-fresh-03 s3 r66-70"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2d707d6"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3531,12 +3586,14 @@
     "tr-r19 ia-fresh-09 s3 r40",
     "tr-r20 ia-seen-09 s3 r41"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "4c7618e"
+    "4c7618e",
+    "fde058a"
    ],
    "tests": [
-    "tests/test_hashaton_round17.py"
+    "tests/test_hashaton_round17.py",
+    "tests/test_r21_planning.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-r19 ia-fresh-09 s3 r40 on b0806b5, which has the fix",
@@ -3606,9 +3663,13 @@
     "tr-r19 ia-seen-07 s2 r40",
     "tr-r20 ia-seen-07 s2 r79-83"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2d707d6"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4015,9 +4076,14 @@
     "tr-r19 ia-seen-05 s2 r44-48",
     "tr-r20 ia-fresh-07 s0 r77"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e1d0ded",
+    "9757ac3"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4272,9 +4338,13 @@
     "tr-r19 play-20261224-232022 s2 r109-120",
     "tr-r20 ia-fresh-06 s2 r115-119"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e1d0ded"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "yes: tr-r20 ia-seen-02 s1 r113-117",
    "cost": "tempo",
@@ -4493,9 +4563,13 @@
     "tr-r20 ia-seen-05 s1 r44-46",
     "tr-r20 ia-fresh-02 s0 r62"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2d707d6"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4679,9 +4753,16 @@
    "seen": [
     "tr-r20 ia-fresh-04 s2 r116-126"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5bcb0b1",
+    "4e3d539",
+    "1ed26f1",
+    "0ba8bcc"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4699,9 +4780,14 @@
    "seen": [
     "tr-r20 ia-fresh-04 s2 r126"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5bcb0b1",
+    "9757ac3"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4793,9 +4879,14 @@
    "seen": [
     "tr-r20 ia-fresh-04 s3 r111"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "19100f7",
+    "abc100f"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4813,9 +4904,13 @@
    "seen": [
     "tr-r20 ia-fresh-01 s0 r127-137"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "19100f7"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4833,9 +4928,13 @@
    "seen": [
     "tr-r20 ia-fresh-01 s1 r149-154"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6524a9e"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4901,9 +5000,14 @@
    "seen": [
     "tr-r20 ia-fresh-06 s2 r6-8"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6524a9e",
+    "abc100f"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4969,9 +5073,13 @@
    "seen": [
     "tr-r20 ia-fresh-02 s0 r32-37"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "19100f7"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5013,9 +5121,13 @@
    "seen": [
     "tr-r20 ia-fresh-03 s2 r39"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e9a1a64"
+   ],
+   "tests": [
+    "tests/test_top_card.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5033,9 +5145,13 @@
    "seen": [
     "tr-r20 ia-seen-07 s3 r174-245"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "fde058a"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5125,9 +5241,13 @@
    "seen": [
     "tr-r20 ia-fresh-08 s1 r60"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6524a9e"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5169,9 +5289,13 @@
    "seen": [
     "tr-r20 gf-fresh-01 s2 r47-50"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6524a9e"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5261,9 +5385,13 @@
    "seen": [
     "tr-r20 ia-seen-08 s2 r210-213"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "fde058a"
+   ],
+   "tests": [
+    "tests/test_r21_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
