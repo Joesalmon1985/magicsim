@@ -6062,9 +6062,13 @@
    "seen": [
     "tr-r21 ia-seen-07 s3 r335"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ea1a027"
+   ],
+   "tests": [
+    "tests/test_r21_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6243,13 +6247,17 @@
    "seen": [
     "tr-r21 ia-fresh-16 s0 r164-185"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ea1a027"
+   ],
+   "tests": [
+    "tests/test_r21_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Played in the engine (branch-v13-spider): RogSi wins that turn with the mana that is there."
   },
   {
    "id": "F-230",
@@ -6263,9 +6271,13 @@
    "seen": [
     "tr-r21 ia-fresh-18 s3 r473-484"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1359331"
+   ],
+   "tests": [
+    "tests/test_r21_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
