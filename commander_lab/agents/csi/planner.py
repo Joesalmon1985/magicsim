@@ -121,6 +121,7 @@ PILE_PROOFS = 3          # piles proved against every split per search position 
 
 
 STATION_LOOP = "breach_grinding_station"
+FREEZE_LOOP = "breach_led_brainfreeze"
 LOOP_STEPS = 60              # its length, the same for every library: lines into the loop differ by their casts alone
 LOOP_LOOK = 150              # nodes spent, once a sure win by the loop is found, on a shorter one
 
@@ -286,6 +287,8 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
     tails: dict[int, int] = {}       # a won state -> the steps still to play: a pile's worst split, a loop's cycles
     found = 0                        # the node at which a sure win by the loop was first found
     chances = _Chances(catalogue, p, rel, memo, deep)
+    # the loops counted as one step but played act by act (RogSi's own searches are tuned to its Brain Freeze loop as one step)
+    loops = (STATION_LOOP,) if s.kit else (STATION_LOOP, FREEZE_LOOP)
     now = pending(s)                 # a random discard comes before anything this search plays
 
     def done() -> bool:
@@ -312,7 +315,7 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
             if not best.won or (risk, n) < (best.risk, best.steps()):
                 best = SearchResult(st.won, tuple(a.label() for a in path), path, risk, fail_next=st.fail_next,
                                     length=n)
-                if best.risk or best.won != STATION_LOOP:
+                if best.risk or best.won not in loops:
                     found = 0
                 elif look and not found:
                     found = nodes
@@ -368,17 +371,17 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
                     dfs(won, path + (a,), depth - 1)
                     tails.pop(id(won), None)
                 continue
-            if nxt.won == STATION_LOOP and not st.won:
+            if nxt.won in loops and not st.won:
                 # the loop is played act by act: a line of a few casts that wins as surely gives the opponents less to answer (g01-5190:
                 # a tutor was spent on Brain Freeze to begin the loop with Demonic Consultation in the library)
                 tails[id(nxt)] = LOOP_STEPS
             dfs(nxt, path + (a,), depth - 1, past)
             tails.pop(id(nxt), None)
-            if found and nxt.won == STATION_LOOP:
+            if found and nxt.won in loops and FREEZE not in (a.card, a.target):
                 on = apply(st, a, catalogue, False)
                 if on is not None and not on.won:
                     dfs(on, path + (a,), depth - 1, True)
-            if sure and done() or best.won and best.risk == 0 and best.steps() <= (2 if look or best.won != STATION_LOOP else LOOP_STEPS + 2):
+            if sure and done() or best.won and best.risk == 0 and best.steps() <= (2 if look or best.won not in loops else LOOP_STEPS + 2):
                 return
 
     dfs(s, (), p.depth)

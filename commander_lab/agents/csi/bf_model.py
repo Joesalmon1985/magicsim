@@ -345,7 +345,7 @@ def _discarded(nxt: AState, a: Act) -> AState:
 
 def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None:
     """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won. Without
-    ``loop`` a Station loop already in place is not taken as the end: the state as it is, to search on for a shorter win."""
+    ``loop`` a loop already in place is not taken as the end: the state as it is, to search on for a shorter win."""
     dig = a.kind == "cast" and a.target and (a.card == CONSULT or a.card == PACT and a.target != ORACLE)
     nxt = _consulted(s, a, catalogue) if dig else model.apply(s, a, catalogue)
     if nxt is not None and not s.deck and not nxt.won:
@@ -358,7 +358,7 @@ def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None
         # a second tutor to the top shuffles the first one's card away
         nxt = _dc_replace(nxt, top=(a.target,), library=nxt.library | set(s.top))
     # (Blue Farm's look at later turns counts the loop from Breach on, as its tutors and piles were tuned)
-    if nxt is not None and not nxt.won and nxt.breach and (s.kit or not s.later or not s.breach) and mills_out(nxt, a):
+    if nxt is not None and not nxt.won and nxt.breach and (s.kit or loop and (not s.later or not s.breach)) and mills_out(nxt, a):
         return replace(nxt, won="breach_led_brainfreeze")
     if loop and nxt is not None and not nxt.won and nxt.breach and STATION in nxt.battlefield:
         nxt = model._station_loop(nxt)          # an artifact, mana or fuel that came after Breach and Station

@@ -848,8 +848,17 @@ def test_a_plan_step_paid_from_floating_mana_names_the_pool():
         req = _replay(rows[k])
         req.player_name = "BlueFarm"
         d = agent.decide(req)
-    assert _pick(rows["175"], d) == "Thassa's Oracle"
+    # the plan made while Lotus Petal was on the stack is the Brain Freeze loop, and it wins: {U}{U}{U} floats, seven cards to exile. Three
+    # are exiled for Brain Freeze (storm 2: three copies, nine cards milled), then three for the Diamond and three for the next Brain
+    # Freeze each time, which mills 15, 21, 27 and the rest of the 76; {U}{U} of the last Diamond pays for the escaped Oracle
+    assert _pick(rows["175"], d) == "Brain Freeze", d.rationale
     assert d.params.get("mana_plan") == "BLUE,BLUE"
+    # asked afresh, the two spells that win are preferred to a loop of ten
+    req = _replay(rows["175"])
+    req.player_name = "BlueFarm"
+    d = csi_agent().decide(req)
+    assert _pick(rows["175"], d) in ("Thassa's Oracle", "Demonic Consultation"), d.rationale
+    assert "verified win (oracle" in d.rationale
 
 
 def test_the_last_step_offered_by_the_engine_is_taken_when_the_model_cannot_pay():
@@ -979,12 +988,18 @@ def test_the_wheel_loop_takes_red_and_escapes_wheel_of_fortune():
     raw = json.loads(json.dumps(fx["g41h:146"]))
     me = next(b for b in raw["observation"]["board"] if b.get("is_you"))
     me["mana_pool"] = {"R": 3}
-    # with Grinding Station in the library Demonic Tutor's escape (Mox Diamond's black) finds a certain win first
+    # Demonic Tutor's escape ({R} and Mox Diamond's black) finds a certain win first: Brain Freeze, paid with {R}{U}. Eight cards to exile
+    # beside the tutor, the Diamond and the Oracle: three go for the tutor, and Brain Freeze mills six (storm 1); the Diamond, blue, and
+    # Brain Freeze again cost six and mill 12, then 18, 24 and the rest of the 75, and the Oracle escapes on the last Diamond's blue
     req = _replay(raw)
     req.player_name = "BlueFarm"
-    assert "verified win (breach_grinding_station)" in agent.decide(req).rationale
-    # without it the Wheel is the way
-    me["exile"] = list(me.get("exile") or []) + [{"name": "Grinding Station"}]
+    assert "verified win (breach_led_brainfreeze)" in agent.decide(req).rationale
+    # without it Grinding Station wins, and without either the Wheel is the way
+    me["exile"] = list(me.get("exile") or []) + [{"name": "Brain Freeze"}]
+    req = _replay(raw)
+    req.player_name = "BlueFarm"
+    assert "verified win (breach_grinding_station)" in csi_agent().decide(req).rationale
+    me["exile"] = me["exile"] + [{"name": "Grinding Station"}]
     agent = csi_agent()
     for r in (fx["g41h:145"], raw):
         req = _replay(r)
