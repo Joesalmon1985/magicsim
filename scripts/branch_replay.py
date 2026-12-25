@@ -374,6 +374,7 @@ def against(old: Path, new: Path, names: list[str]) -> dict[str, Any]:
     """The new record beside the old one, prompt and answer, in strict order; read row by row (records can be large)."""
     compare_games.STRICT = True
     rows, first = {}, None
+    told = any('"shown_hands"' in line for f in (old / "decisions").glob("seat*.jsonl") for line in f.open(encoding="utf-8"))      # a record from before engine patch 0024 never has it
     for i, name in enumerate(names):
         a, b = (g / "decisions" / f"seat{i}.jsonl" for g in (old, new))
         same = n = m = 0
@@ -387,6 +388,8 @@ def against(old: Path, new: Path, names: list[str]) -> dict[str, Any]:
                 continue
             if n == 1:
                 x, y = compare_games._first_decision(x), compare_games._first_decision(y)
+            if not told and "shown_hands" in (y.get("observation") or {}):
+                y = {**y, "observation": {k: v for k, v in y["observation"].items() if k != "shown_hands"}}
             sx, sy = compare_games.signature(x), compare_games.signature(y)
             if sx == sy:
                 same += 1

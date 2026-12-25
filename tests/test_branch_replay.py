@@ -367,3 +367,15 @@ def test_a_replayed_game_is_played_with_the_config_of_its_record(tmp_path, monke
     (tmp_path / "tr-r1-a" / "run.json").write_text(json.dumps({"config": "a.toml"}))
     assert br.config_file(tmp_path / "branch-y" / "g", {"branch_of": {"source": "branch-x/g"}}) == "a.toml"
     assert br.config_file(tmp_path / "tr-r1-a" / "g", {}) == "a.toml"
+
+
+def test_a_record_without_what_searches_showed_is_the_same_game_still(tmp_path):
+    def game(name, *shown):
+        (tmp_path / name / "decisions").mkdir(parents=True)
+        rows = [{"turn": 1, "game_seq": i, "message": "m", "observation": {"board": [], **({"shown_hands": s} if s else {})}, "decision": {"choice": "no"}} for i, s in enumerate(shown)]
+        (tmp_path / name / "decisions" / "seat0.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        return tmp_path / name
+    b = {"B": ["Sol Ring"]}
+    old, new, late = game("old", None, None, None), game("new", None, b, b), game("late", None, None, b)
+    assert br.against(old, new, ["A"])["identical"]
+    assert not br.against(new, late, ["A"])["identical"], "with the field in both it must agree"
