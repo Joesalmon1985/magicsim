@@ -3155,7 +3155,7 @@ class CsiSpecialist(Specialist):
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
         out.extend(self._deploy_rock(ctx, base, base_v, scored, margin, own_stack))
         if s.kit:
-            out.extend(turbo.mox_waits(self, ctx, s))
+            out.extend(turbo.mox_waits(self, ctx, s) + turbo.search(self, ctx, s) + turbo.after_combat(self, ctx, s, scored))
         if not base.win_now.won and not own_stack and not any(v - base_v >= margin for v, *_ in scored):
             out.extend(bf_board.tutor_land(self, ctx, s, scored))
         if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6:

@@ -294,6 +294,31 @@ def _hits(ctx: Any) -> set[str]:
             and any(o.name not in away and not any(_can_block(b, p) for b in blockers_of(o)) for o in v.opponents if getattr(o, "alive", True))}
 
 
+_RETURNS = re.compile(r"deals combat damage to a player, choose target artifact card in your graveyard\. you may cast that card", re.I)
+
+
+def after_combat(spec: Any, ctx: Any, s: Any, scored: list) -> list:
+    """What an attacker that connects brings back (Silas Renn: an artifact of our graveyard) makes this turn's win: the mana waits for it (tr-r17
+    ia-fresh-04 row 85: four lands and rocks, Ad Nauseam in hand, Lotus Petal in the graveyard, and Will of the Jeskai was cast first)."""
+    from ..generalist.core import choice_key
+    from .model import card_cost, card_types, replace
+    if not s.kit or ctx.csi.base.win_now.won or not s.graveyard or ctx.view.stack:
+        return []
+    hits = _hits(ctx)
+    if not any(p.name in hits and any(_RETURNS.search(str(r)) for r in p.rules or (p.card or {}).get("rules") or ()) for p in ctx.view.me.battlefield):
+        return []
+    top = max([ctx.csi.base.value, *(v for v, *_ in scored)])
+    for n in sorted(s.graveyard):
+        if "Artifact" not in card_types(n, ctx.catalogue) or (k := entry(n)) is None or k.fx == "none":
+            continue
+        then = ctx.csi_valuer.value(replace(s, hand=(*s.hand, n), graveyard=s.graveyard - {n}))
+        if then.win_now.won and then.value > top + spec.p("csi_progress_margin", 1.0):
+            return [spec.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {c.get('name')} waits, an attack brings {n} back and {then.win_now.won} "
+                             "follows after combat", csi_level=4) for c in ctx.choices if c.get("action") == "cast"
+                    and card_cost(str(c.get("name")), ctx.catalogue).total]
+    return []
+
+
 def give_up(spec: Any, ctx: Any, names: list[str]) -> list:
     """The answer to 'sacrifice a creature' as the model took it: the one with the least left to do. An attacker that will connect has its
     attack left, unless the turn is a win already (tr-r20 ia-seen-07 row 49: Ragavan for Diabolic Intent before combat, Rograkh beside it)."""
@@ -497,6 +522,8 @@ def prompt(spec: Any, ctx: Any) -> list:
     if not kit_of((getattr(ctx, "csi_deck", None) or ((), ()))[1]):
         return []
     if ctx.kind == "ask":
+        if took := take(spec, ctx):
+            return took
         m = re.match(r"pay 2 life\? \(otherwise (.*) becomes? tapped", msg)
         found = {str(v[1]).lower() for v in ctx.memory.__dict__.get("csi_pending", {}).values() if v[0] == ctx.view.turn}
         life = ctx.view.me.life
@@ -663,6 +690,7 @@ def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
                                                             else _cast_options(s, n, k, cat, relevant)) if "free" not in a.extra]
     if s.breach and len(s.graveyard) > 3:
         out += [Act("escape", n) for n in sorted(s.graveyard) if (k := entry(n)) is not None and k.fx in MANA_FX[1:] and _timing_ok(s, n, cat)]
+    out += [a for a in digs(s, cat) if _timing_ok(s, a.card, cat) and a not in out]
     if s.breach and s.main and FREEZE in s.hand:
         out.append(Act("cast", FREEZE))
     if s.breach and s.main and _BESEECH in s.graveyard and FREEZE in s.library and _timing_ok(s, _BESEECH, cat):
@@ -675,6 +703,93 @@ def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
                 if a.kind in ("cast", "flashback") and not a.extra and a.target in s.library and (k := entry(a.card)) is not None and k.fx == "tutor"
                 and k.params.get("kind") in ("direct", "random") or a.kind == "activate" and a.card == WISHCLAW]
     return list(dict.fromkeys(out))
+
+
+# ---- Tainted Pact as a search for the Breach loop --------------------------------------------------------------------------
+def _loop_missing(s: Any) -> list[str]:
+    """What the Underworld Breach loop still misses, when all of it is in the library: every name is there once, so Tainted Pact reaches it."""
+    from .model import BREACH, FREEZE, LED
+    here = {*s.hand, *s.battlefield, *s.graveyard} | ({BREACH} if s.breach else set())       # (from the graveyard once Breach is there)
+    out = [c for c in (BREACH, LED, FREEZE) if c not in here]
+    return out if set(out) <= s.library and not s.oracle_trigger else []
+
+
+def digs(s: Any, cat: Any) -> list:
+    """Tainted Pact for the one piece the loop misses, or for Lion's Eye Diamond and Brain Freeze, whichever comes first: Breach casts it
+    again for the other, which is still below (tr-r18 ia-fresh-04 row 131: both in the library, and the Pact stayed in hand)."""
+    from .model import BREACH, FREEZE, LED, PACT, Act
+    want = _loop_missing(s)
+    if not s.main or not want or len(want) > 1 and set(want) != {LED, FREEZE} or BREACH in s.graveyard and not s.breach:
+        return []
+    out = [Act("cast", PACT, want[0])] if PACT in s.hand else []
+    if s.breach and PACT in s.graveyard and len(s.graveyard) > 3:
+        out.append(Act("escape", PACT, want[0]))
+    return out
+
+
+def dug_for(s: Any, nxt: Any, card: str) -> Any:
+    """`nxt`, our Pact resolved with `card` found: what lay above it is exiled. Of two cards sought the first one comes after a third of the
+    library, the other still below; Thassa's Oracle is the third card of the draw, and without her the line is counted as lost."""
+    from .model import FREEZE, LED, ORACLE, replace
+    other = ({LED, FREEZE} - {card}) & s.library if card in (LED, FREEZE) else set()
+    rest = max(1, s.library_size - 1)
+    left = max(1, rest * 2 // 3 if other else rest // 2)
+    held = ORACLE in s.library
+    return replace(nxt, hand=nxt.hand + (card,), library_gone=False, library=frozenset(other | ({ORACLE} if held else set())), library_size=left,
+                   maybe=s.library - {card}, gone=rest - left, top=(), risk=1 - (1 - nxt.risk) * ((2 / 3 if other else 1 / 2) if held else 1))
+
+
+PACT_FOR = "csi_pact_for"                # (turn, the cards our Pact stops at)
+FINDERS = ("tutor", "ad_nauseam", "necro", "wheel")
+
+
+def search(spec: Any, ctx: Any, s: Any) -> list:
+    """Thassa's Oracle is exiled, so that Tainted Pact wins nothing any more: it is a search for what finds or draws the most (tr-r18 ia-fresh-06
+    rows 86-199: kept for the Oracle for ten turns after Mindbreak Trap had taken her). It stops at the first card that brings at least
+    half of what the best one would; those further down may lie below it."""
+    from ..generalist.core import choice_key
+    from .model import ORACLE, PACT, card_cost, pay as m_pay, replace
+    if not s.kit or ORACLE not in s.exile or PACT not in s.hand or not s.main or ctx.view.stack or ctx.csi.base.win_now.won:
+        return []
+    c = next((c for c in ctx.choices if str(c.get("name")) == PACT and c.get("action") == "cast"), None)
+    paid = m_pay(s, card_cost(PACT, ctx.catalogue)) if c is not None else None
+    if paid is None:
+        return []
+    hand = list(paid.hand)
+    hand.remove(PACT)
+    V, base = ctx.csi_valuer, ctx.csi_valuer.value(s).value
+    gain = {n: V.value(replace(paid, hand=(*hand, n), graveyard=paid.graveyard | {PACT}, library=s.library - {n},
+                               library_size=max(1, s.library_size // 2))).value - base
+            for n in sorted(s.library) if (k := entry(n)) is not None and k.fx in FINDERS and k.params.get("kind") != "top"}
+    best = max(gain, key=lambda n: gain[n], default="")
+    if not best or gain[best] < 2 * spec.p("csi_progress_margin", 1.0):
+        return []
+    want = tuple(n for n in gain if 2 * gain[n] >= gain[best])
+    ctx.memory.__dict__[PACT_FOR] = (ctx.view.turn, want)
+    return [spec.rec({"choice": choice_key(c)}, 30.0, f"{PACT}: the Oracle is exiled, it is a search for {' or '.join(want)} (+{gain[best]:.1f})", csi_level=3)]
+
+
+_PUT = re.compile(r"Put (.+) into your hand\?$", re.I)
+
+
+def take(spec: Any, ctx: Any) -> list:
+    """The answer to such a Pact: either of the two pieces, or a card `search` cast it for."""
+    from .model import FREEZE, LED, PACT
+    m = _PUT.match(ctx.req.message or "")
+    turn, want = ctx.memory.__dict__.get(PACT_FOR) or (None, ())
+    if m is not None and turn == ctx.view.turn and any(str(i.get("name")) == PACT and (i.get("controller") or i.get("owner")) in (None, ctx.view.me.name)
+                                                       for i in ctx.view.stack or []):
+        end = int(ctx.view.me.library_size or 0) <= 5
+        yes = m[1].strip() in want or end
+        return [spec.rec({"choice": "yes" if yes else "no"}, 950.0, f"Tainted Pact: {m[1].strip()}" + (", what it was cast for" if yes and not end else
+                         ", before the library is gone" if yes else f", on to {' or '.join(want)}"), csi_level=2)]
+    pend = ctx.memory.__dict__.get("csi_pending", {}).get(PACT)
+    if m is None or not pend or pend[0] != ctx.view.turn or pend[1] not in (LED, FREEZE) or m[1].strip() not in (LED, FREEZE):
+        return []
+    v = ctx.view
+    if m[1].strip() in {*(h.name for h in v.hand), *(p.name for p in v.me.battlefield), *(str(getattr(g, "name", g)) for g in v.me.graveyard)}:
+        return []
+    return [spec.rec({"choice": "yes"}, 950.0, f"Tainted Pact: {m[1].strip()}, a piece of the loop", csi_level=2)]
 
 
 def _wants(card: str, cat: Any) -> str:
@@ -899,7 +1014,7 @@ def may_win(s: Any, cat: Any) -> bool:
     """A necessary condition for a win this turn, counted generously: the pieces of a finish in hand, castable from the
     graveyard, or a tutor each away, and mana for them."""
     from .bf_model import freeze_near
-    from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT
+    from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, replace
     if s.won:
         return True
     hand, lib = set(s.hand), s.library
@@ -930,7 +1045,8 @@ def may_win(s: Any, cat: Any) -> bool:
     return gap(("Ad Nauseam",), 5, bool(again)) or gap((*oracle, CONSULT), owed + 1, bool(again)) \
         or gap((*oracle, PACT), owed + 2, bool(again)) or gap((*breach, *oracle, CONSULT), owed + 1 + 2 * len(breach), True) \
         or gap((*breach, LED, FREEZE), 2 * len(breach), True) or gap((*breach, "Lotus Petal", FREEZE), 2 * len(breach), True) \
-        or freeze_near(s, mm)
+        or freeze_near(s, mm) or bool(digs(replace(s, main=True, breach=s.breach or BREACH in hand), cat)) \
+        and mm >= 2 * len(breach) + 2 * len(_loop_missing(s))
 
 
 def turned(s: Any) -> Any:

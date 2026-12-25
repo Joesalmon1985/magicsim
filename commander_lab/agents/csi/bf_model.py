@@ -318,7 +318,7 @@ def _consulted(s: AState, a: Act, catalogue: Any) -> AState | None:
     nxt = model.apply(s, _dc_replace(a, target=""), catalogue)
     if nxt is None or a.target not in s.library:
         return None
-    got = _pacted(s, nxt, a.target) if a.card == PACT else _found(s, nxt, a.target)
+    got = turbo.dug_for(s, nxt, a.target) if s.kit and a.card == PACT else _pacted(s, nxt, a.target) if a.card == PACT else _found(s, nxt, a.target)
     return _dc_replace(got, trail=(*s.trail, a.label()))
 
 
@@ -374,7 +374,7 @@ def _discarded(nxt: AState, a: Act) -> AState:
 def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None:
     """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won. Without
     ``loop`` a loop already in place is not taken as the end: the state as it is, to search on for a shorter win."""
-    dig = a.kind == "cast" and a.target and (a.card == CONSULT or a.card == PACT and a.target != ORACLE)
+    dig = (a.kind == "cast" or s.kit and a.kind == "escape" and a.card == PACT) and a.target and (a.card == CONSULT or a.card == PACT and a.target != ORACLE)
     nxt = _consulted(s, a, catalogue) if dig else model.apply(s, a, catalogue)
     if nxt is not None and not s.deck and not nxt.won:
         nxt = _discarded(_spared(s, nxt) if a.kind == "escape" else nxt, a)

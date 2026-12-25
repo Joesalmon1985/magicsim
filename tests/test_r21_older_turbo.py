@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from commander_lab.agents.csi import bf_model, planner, work
+from commander_lab.agents.csi import bf_model, planner, turbo, work
 from commander_lab.agents.csi.model import Act, AState, Src
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
@@ -185,3 +185,69 @@ def test_the_bauble_is_cashed_for_mana_that_would_be_lost():
     def nothing_floats(row, me):
         me["mana_pool"] = {}
     assert ask("bauble", nothing_floats)[0] != "Vexing Bauble"
+
+
+# ---- Tainted Pact as a search --------------------------------------------------------------------------------------------
+LED, FREEZE, BREACH, PACT = "Lion's Eye Diamond", "Brain Freeze", "Underworld Breach", "Tainted Pact"
+
+
+def put(card, memory, stack=(PACT,), hand=()):
+    from types import SimpleNamespace as N
+    view = N(turn=5, hand=[N(name=h) for h in hand], stack=[{"name": n, "owner": "me"} for n in stack],
+             me=N(name="me", library_size=60, battlefield=[], graveyard=[]))
+    ctx = N(kind="ask", req=N(message=f"Put {card} into your hand?"), view=view, memory=N(**memory))
+    spec = N(rec=lambda act, score, why, csi_level: act["choice"])
+    return next(iter(turbo.take(spec, ctx)), "")
+
+
+def test_the_pact_finds_both_pieces_of_the_breach_loop():
+    name, _d, why = ask("pact")                                                    # F-140: 1% next turn, a third of the libraries at once
+    assert name == BREACH and "breach_led_brainfreeze" in why
+
+    def no_diamond(row, me):                                                       # exiled: the loop has no first piece
+        me.setdefault("exile", []).append({"id": "x1", "name": LED})
+    assert ask("pact", no_diamond)[0] != BREACH
+
+
+def test_either_piece_is_taken_and_the_other_after_it():
+    cast = {"csi_pending": {PACT: (5, LED, ())}}
+    assert put(LED, cast) == put(FREEZE, cast) == "yes"
+    assert put("Mana Vault", cast) == "" == put(FREEZE, cast, hand=(FREEZE,))      # (left to the rule for a named card)
+    assert put(FREEZE, {"csi_pending": {PACT: (4, LED, ())}}) == ""                # another turn's
+
+
+def test_without_an_oracle_the_pact_is_a_search():
+    name, _d, why = ask("pact-hold")                                               # F-145: held for ten turns
+    assert name == PACT and "Ad Nauseam" in why
+
+    def not_exiled(row, me):
+        me["exile"] = [x for x in me["exile"] if x["name"] != "Thassa's Oracle"]
+    assert ask("pact-hold", not_exiled)[0] != PACT                                 # it wins with her: kept, as before
+    cast = {"csi_pact_for": (5, ("Ad Nauseam", "Demonic Counsel"))}
+    assert put("Ad Nauseam", cast) == "yes" and put("Snap", cast) == "no" and put("Snap", cast, stack=()) == ""
+
+
+# ---- combat first ------------------------------------------------------------------------------------------------------------
+def test_the_mana_waits_for_what_an_attack_brings_back():
+    name, d, _why = ask("silas")                                                   # F-038: Will of the Jeskai, and Ad Nauseam was a mana short
+    assert name == "no"
+    a, ctx, s = weighed("silas")
+    held = turbo.after_combat(a, ctx, s, [])
+    assert {r.action["choice"] for r in held} >= {str(c["id"]) for c in ctx.choices if c["name"] in ("Windfall", "Will of the Jeskai")}
+    assert "Lotus Petal" in held[0].reason and "ad_nauseam" in held[0].reason
+
+    def no_petal(row, me):
+        me["graveyard"] = [c for c in me["graveyard"] if c["name"] != "Lotus Petal"]
+    a, ctx, s = weighed("silas", no_petal)
+    assert not turbo.after_combat(a, ctx, s, [])
+
+
+def weighed(key, change=None):
+    """The specialist, its context and the position it weighs at the row."""
+    seen, plain = [], turbo.mox_waits
+    turbo.mox_waits = lambda *a: seen.append(a) or plain(*a)
+    try:
+        ask(key, change)
+    finally:
+        turbo.mox_waits = plain
+    return seen[-1]
