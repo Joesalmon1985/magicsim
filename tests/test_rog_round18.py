@@ -159,3 +159,12 @@ def test_kinnans_extra_mana_is_a_trigger_and_goes_on_under_cursed_totem():
             rog_setup.solve = real
         assert seen and seen[0] == 2, (bool(note), seen[:3])
         assert birds[0] is not bool(note)            # an activated ability of a creature does stop
+
+
+def test_veil_of_summer_leaves_the_mana_of_the_loops_next_step():
+    r = row("veil304")                           # {G} floating and Talon Gates' {C} are Oboro's next {2} (played on in the engine: the loop stopped)
+    d = pilot().decide(_request(r))
+    assert "Oboro: return Talon Gates, untap Gaea's Cradle" in d.rationale, d.rationale
+    _me(r)["mana_pool"] = {"G": 2}               # one more: the protection goes first, and the loop goes on
+    d = pilot().decide(_request(r))
+    assert "Veil of Summer before the kill" in d.rationale, d.rationale

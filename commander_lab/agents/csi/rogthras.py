@@ -2402,7 +2402,7 @@ def protect_step(b: Board, plan: Plan) -> Step | None:
             continue
         c = b.castable(name)
         p = pay_outside(b, eline, _cost_of(b, name) or "{G}") if c is not None else None
-        if p is not None:
+        if p is not None and sum(p.pool.values()) >= engine_reserve(b, eline):      # not with the mana of the loop's next step
             return Step("protect", c, p, f"{name} before the kill (interactive: protection first)")
     return None
 
