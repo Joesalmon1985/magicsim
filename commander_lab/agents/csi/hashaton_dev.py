@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.core import choice_key
-from . import enters_exec, vault
+from . import enters_exec, one_top, vault
 from . import win_enters as E
 
 FAR = 20.0
@@ -218,6 +218,7 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
     todo = [(c, E.role(cat.get(str(c["name"])))) for c in mine]
     gold = player.goldfish
     pos = base = None
+    paying = False
     ability = ctx.memory.__dict__["csi_enters_ability"] = {}
     for c, r in todo:
         name, act = str(c["name"]), {"choice": choice_key(c)}
@@ -271,7 +272,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 lib = [n for n in lib if E.role(cat.get(n)).enters == "reveal"]
             asked = ctx.memory.__dict__.setdefault("csi_enters_ranked", {})
             sig = (name, view.turn, pos.key())
-            left = next_turn(enters_exec.position(player, ctx), drawn=False) if getattr(player, "csi_top", None) else pos       # it shuffles
+            at = enters_exec.position(player, ctx)
+            spent = one_top.paid(at, name) if c.get("action") == "cast" and not view.stack else None       # a Lotus Petal that pays is gone
+            left = next_turn(spent[0], drawn=False) if spent else next_turn(at, drawn=False) if at.known_top else pos       # it shuffles
             if sig not in asked:
                 asked.clear() if len(asked) > 40 else None
                 asked[sig] = ranked(left, lib, name if r.kind not in ("wish", "walker") else "", r.kind == "bury")
@@ -284,6 +287,10 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             elif r.kind == "bury" and got[0][0] >= FAR and (not gold or _rock(ctx, todo)):
                 # tr-r17 ia-fresh-01 row 19: Entomb for Dack on the first turn, nothing in hand to bring them back, and Sol Ring not cast
                 out.append(spec.rec(act, VETO, f"{name}: nothing at hand brings back what it buries", csi_level=3))
+            elif r.kind == "top" and (other := _better_top(ctx, player, at, name, got[0][0])) is not None:
+                out += [spec.rec(act, VETO, f"{name} waits: one card lies on top of the library, and {other[1]} brings the win nearer ({_say(other[0])})", csi_level=3),
+                        *(spec.rec({"choice": choice_key(x)}, 7.0, f"{x['name']}: it pays for {other[1]}", csi_level=4) for x in mine if x["name"] in other[2][:1] and not paying)]
+                paying = True
             elif r.shared and not gold and got[0][0] >= 0.5:
                 out.append(spec.rec(act, VETO, f"{name} gives an opponent a card too: only for a win next turn", csi_level=3))
             elif view.my_turn or r.kind in ("top", "bury"):
@@ -294,6 +301,24 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
     return out + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _engine_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
+
+
+def _better_top(ctx: Any, player: Any, at: E.Table, name: str, mine: float) -> tuple | None:
+    """Another search in hand that puts its card on top, payable this turn, and leaves the win nearer than ``name`` does."""
+    if ctx.view.stack or not ctx.view.my_turn:
+        return None
+    asked = ctx.memory.__dict__.setdefault("csi_enters_top", {})
+    sig = (ctx.view.turn, at.key())
+
+    def worth(after: E.Table, n: str) -> float:
+        r, left = E.role(at.card(n)), next_turn(after, drawn=False)
+        got = ranked(left, [x for x in left.lib if not r.types or set(r.types) & set(at.card(x).get("types") or [])], n)
+        return got[0][0] if got else FAR + 10
+    if sig not in asked:
+        asked.clear() if len(asked) > 40 else None
+        asked[sig] = one_top.best(at, worth)
+    got = asked[sig]
+    return got if got is not None and got[1] != name and got[0] < mine - one_top.NEARER else None
 
 
 def _held(player: Any, ctx: Any, pos: E.Table) -> float:
