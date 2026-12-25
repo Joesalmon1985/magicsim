@@ -1,0 +1,22 @@
+id = "sis-boseiju-aim"
+failure = "F-001"
+capability = "bind_execution"
+deck = "sisay"
+kind = "row"
+source = { round = "tr-r16", cell = "ia-seen-01", seat = 1, rows = "161-162" }
+know = "Boseiju's channel is used for Grinding Station, by its own reason. In the game it was then aimed at Gaea's Cradle."
+intent = "The target is the permanent the card was used for. Which of them is the better one is not judged here."
+code = ["csi/intent.py", "csi/interact/*", "staple/*", "csi/port.py"]
+rows = { file = "boseiju-for-a-station", ask = [161, 162] }
+[answer]
+162 = { as_cast = true }
+
+[[variation]]
+id = "rhystic-study-there"
+why = "a good target on another board does not draw the answer to it by itself"
+change = { BlueFarm = { battlefield_add = ["Rhystic Study"] } }
+
+[[variation]]
+id = "less-life"
+why = "being behind changes nothing in what it is for"
+change = { Sisay = { life = 8 } }
