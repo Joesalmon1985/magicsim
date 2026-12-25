@@ -156,3 +156,16 @@ def tapped(*names):
         for c in me["battlefield"]:
             c["tapped"] = c.get("tapped") or c["name"] in names
     return change
+
+
+def test_a_rock_that_untaps_when_there_is_nothing_to_spend_a_burst_on():
+    # F-121, tr-r16 gf-seen-04 s1 row 6: over 800 draw orders Sol Ring wins 0.4 turns sooner than Mana Vault
+    assert ask("nothing to spend a burst on")[0] == "Sol Ring"
+
+
+def test_only_a_burst_is_compared_and_only_with_a_rock_near_the_top():
+    from types import SimpleNamespace as NS
+    from commander_lab.agents.csi import bf_mana
+    V = NS(catalogue=CAT)
+    assert bf_mana.steadier(V, {}, ["Sol Ring", "Mana Vault"]) is None
+    assert bf_mana.steadier(V, {}, ["Mana Vault", "Underworld Breach", "Brain Freeze"]) is None

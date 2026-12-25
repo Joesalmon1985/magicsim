@@ -67,4 +67,36 @@ def sooner(V: Any, after: dict[str, AState], ranked: list[str]) -> str | None:
     return best if first[best] < first[piece] and turn(best, DEALS) + SOONER <= turn(piece, DEALS) else None
 
 
-__all__ = ["kinds", "makes", "sooner"]
+BURST = 160                     # draw orders for two rocks, and the turns by which the one that untaps must win earlier on average
+STEADY = 0.2
+
+
+def _stays_tapped(name: str, catalogue: Any) -> bool:
+    return "doesn't untap during your untap step" in " ".join(map(str, (catalogue.get(name) or {}).get("rules") or ())).lower()
+
+
+def steadier(V: Any, after: dict[str, AState], ranked: list[str]) -> str | None:
+    """A rock that untaps instead of ``ranked[0]``, one that gives its mana once (Mana Vault), where it wins sooner over the same draws. The planner
+    counts a burst like mana of every turn (F-121: tr-r16 gf-seen-04 s1 row 6, Mana Vault 6.2 and Sol Ring 6.1; played out over 800 orders, turn 6.35 and 5.92)."""
+    from .planner import _Shuffler, rollout_turns
+    cat = V.catalogue
+    if not ranked or not _stays_tapped(ranked[0], cat):
+        return None
+    rocks = [n for n in ranked[1:PIECES + 2] if (k := knowledge(n)) is not None and k.fx == "rock" and not _stays_tapped(n, cat)
+             and (src := source_for_permanent(n, None, "", cat)) is not None and src.amount > 1]
+    if not rocks:
+        return None
+    library, rng, orders = sorted(after[ranked[0]].library | {ranked[0]}), _Shuffler(len(after[ranked[0]].library)), []
+    for _ in range(BURST):
+        orders.append(list(library))
+        rng.shuffle(orders[-1])
+
+    def turn(n: str) -> float:
+        s = next_turn(V._end_of_turn(after[n]))
+        if n not in s.hand and n not in s.battlefield:
+            s = replace(s, hand=(*s.hand, n), library=s.library - {n}, top=tuple(x for x in s.top if x != n))
+        return sum(rollout_turns(V, s, [m for m in order if m != n], 1, TURNS + 1, seed=k)[0] or TURNS + 2 for k, order in enumerate(orders)) / BURST
+    return rocks[0] if turn(rocks[0]) + STEADY <= turn(ranked[0]) else None
+
+
+__all__ = ["kinds", "makes", "sooner", "steadier"]
