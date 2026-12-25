@@ -1,13 +1,15 @@
-"""Joe against the three pilots that win fastest, on a deal nobody has played, with every action recorded.
+"""Joe against the three best pilots, each on its own deck: a new deal at every launch, with every action recorded.
 
-    python scripts/race.py play rogthras [--interactive]
+    python scripts/race.py [play] [deck] [--no-mirror] [--goldfish]
     python scripts/race.py deal tr-r14-ia-seen-05 sisay     # a recorded training game again, you in that deck's seat
     python scripts/race.py review [game folder]      # default: the newest game
     python scripts/race.py list
 
-The opponents are the goldfish pilots of the training rounds: they race and do not try to stop anybody. --interactive gives them their
-answers. While the game runs, a line typed into the console window is kept as a note with the time, and the review puts it at the
-move it belongs to. The review numbers every move (12.3 = the third entry of game turn 12), so a remark can name one."""
+The deck is one of the lab's six, or any list in your XMage deck folder by its name or a part of it; without one you are asked. The
+same three pilots always sit down, also when you bring one of their decks (--no-mirror: the next best one plays instead of it). They
+have their answers; --goldfish makes them race and stop nobody. While the game runs, a line typed into the console window is kept as
+a note with the time, and the review puts it at the move it belongs to. The review numbers every move (12.3 = the third entry of
+game turn 12), so a remark can name one."""
 from __future__ import annotations
 
 import argparse
@@ -24,17 +26,89 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "runs" / "human-race"
-# by interactive games won in rounds 17 to 19 (42 games): Hashaton 12, Kinnan 11, Sisay 10, RogSi 5, Blue Farm 3, RogThras 1
-PILOTS = [("Hashaton", "hashaton", "csi-001-basic"), ("Kinnan", "kinnan", "csi-001"), ("Sisay", "sisay", "csi-001-basic"),
-          ("RogSi", "rogsi", "csi-001"), ("BlueFarm", "bluefarm", "csi-001"), ("RogThras", "rogthras", "csi-001-basic")]
-DECKS = ("rogthras", "sisay", "bluefarm", "kinnan", "rogsi", "hashaton")
-SIX = ("rogsi", "hashaton")   # their lists are in cedh-six-v1
+# by interactive games won in rounds 21 and 22 (48 seats each): Hashaton 16, Sisay 15, Kinnan 15, Blue Farm 11, RogSi 8, RogThras 6
+PILOTS = [("Hashaton", "hashaton", "csi-001-basic"), ("Sisay", "sisay", "csi-001-basic"), ("Kinnan", "kinnan", "csi-001"),
+          ("BlueFarm", "bluefarm", "csi-001"), ("RogSi", "rogsi", "csi-001"), ("RogThras", "rogthras", "csi-001-basic")]
+LAB = {d: f"decks/benchmark/cedh-{'six' if d in ('rogsi', 'hashaton') else 'pod'}-v1/{d}.txt"
+       for d in ("bluefarm", "kinnan", "sisay", "rogthras", "rogsi", "hashaton")}
+CEDH = re.compile(r"(0|B5(\.\d+)?)\b", re.I)   # how Joe names his own cEDH lists ("0 Sisay V2", "B5.0 Ral V2")
 YOU = "Joe"
 TAG = re.compile(r"<[^>]+>")
 SEED = re.compile(r'"(?:game_|engine_|run_)?seeds?":\s*\[?\s*(\d{4,})')
 
 
+# ---- your deck -------------------------------------------------------------------------------------------------------
+
+def my_folder() -> Path | None:
+    """The folder your own XMage last took a deck from."""
+    from commander_lab.xmage_local import discover
+    found = discover(None)
+    return found.deck_folder if found and found.deck_folder and found.deck_folder.is_dir() else None
+
+
+def own_decks(folder: Path | None) -> list[Path]:
+    return sorted((p for p in folder.iterdir() if p.suffix.lower() in (".dck", ".txt")), key=lambda p: p.name.lower()) if folder else []
+
+
+def read(deck: Path) -> tuple[str, frozenset[str]]:
+    """The commanders in words, and every card of the list."""
+    from commander_lab.decks import parse_deck_file
+    d = parse_deck_file(deck)
+    return " + ".join(d.commanders), frozenset(n.casefold() for n in [*d.commanders, *(n for _q, n in d.cards)])
+
+
+def menu(folder: Path | None) -> list[tuple[str, Path, str]]:
+    """The lab's six, then your own cEDH lists that are no copy of one already there: name, file, commanders."""
+    out, seen = [], set()
+    for name, p in [*((d, ROOT / f) for d, f in LAB.items()), *((p.stem, p) for p in own_decks(folder) if CEDH.match(p.stem))]:
+        who, cards = read(p)
+        if cards not in seen:
+            seen.add(cards)
+            out.append((name, p, who))
+    return out
+
+
+def find_deck(text: str, folder: Path | None) -> Path:
+    """One of the lab's six, a file, or the one deck of yours with this name or with this in its name."""
+    def plain(s: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", s.casefold())
+    if text.lower() in LAB:
+        return ROOT / LAB[text.lower()]
+    if Path(text).is_file():
+        return Path(text).resolve()
+    own, want = own_decks(folder), plain(text)
+    hits = [p for p in own if plain(p.stem) == want] or [p for p in own if want and want in plain(p.stem)]
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        raise ValueError(f"{len(hits)} of your decks fit '{text}': " + ", ".join(p.stem for p in hits) + ". Give more of the name.")
+    raise ValueError(f"No deck is called '{text}'. The lab's are {', '.join(LAB)}; yours are in {folder or 'no folder I could find'}.")
+
+
+def ask(folder: Path | None) -> Path:
+    found = menu(folder)
+    print("Which deck do you play?\n")
+    for i, (name, _p, who) in enumerate(found, 1):
+        print(f"  {i:2}  {name:24} {who}")
+    print(f"\nType its number, or the name of any other deck in {folder}." if folder else "\nType its number.", flush=True)
+    while True:
+        try:
+            text = input("> ").strip()
+        except EOFError:
+            raise ValueError("No deck chosen.") from None
+        if text.isdigit() and 1 <= int(text) <= len(found):
+            return found[int(text) - 1][1]
+        try:
+            if text:
+                return find_deck(text, folder)
+        except ValueError as e:
+            print(e, flush=True)
+
+
 # ---- a new deal ------------------------------------------------------------------------------------------------------
+
+TRAINED_BELOW = 2 ** 31   # every training, test, tournament and reserved deal was drawn with randrange(2**31)
+
 
 def used_seeds(runs: Path) -> set[int]:
     files = [*runs.glob("*/manifest.json"), *runs.glob("human-race/configs/*.json")]
@@ -42,18 +116,25 @@ def used_seeds(runs: Path) -> set[int]:
 
 
 def new_seed(runs: Path, rng: random.Random | None = None) -> int:
+    """A deal no pilot has met: yours lie above every number the training can draw, and each launch leaves its own in human-race/configs
+    before the game starts, so none comes twice."""
     rng, used = rng or random.SystemRandom(), used_seeds(runs)
     while True:
-        s = rng.randrange(10 ** 8, 2 ** 31 - 1)
+        s = TRAINED_BELOW + rng.randrange(2 ** 40)
         if s not in used:
             return s
 
 
-def config_text(deck: str, seed: int, interactive: bool, out: Path) -> str:
-    seats = [(YOU, "human", deck, None)]
-    seats += [(name, "competitive", d, f"configs/agents/{cfg}{'' if interactive else '-goldfish'}.toml") for name, d, cfg in [p for p in PILOTS if p[1] != deck][:3]]
+def opponents(deck: Path, mirror: bool = True) -> list[tuple[str, str, str]]:
+    """The three best pilots; without mirrors, the three best that do not play your list."""
+    return [p for p in PILOTS if mirror or read(ROOT / LAB[p[1]])[1] != read(deck)[1]][:3]
+
+
+def config_text(deck: Path, seed: int, interactive: bool, out: Path, mirror: bool = True) -> str:
+    seats = [(YOU, "human", deck.as_posix(), None)]
+    seats += [(name, "competitive", LAB[d], f"configs/agents/{cfg}{'' if interactive else '-goldfish'}.toml") for name, d, cfg in opponents(deck, mirror)]
     random.Random(seed).shuffle(seats)
-    return table_text([(n, k, f"decks/benchmark/cedh-{'six' if d in SIX else 'pod'}-v1/{d}.txt", c) for n, k, d, c in seats], seed, out)
+    return table_text(seats, seed, out)
 
 
 def deal_text(run: str, deck: str, runs: Path, out: Path) -> tuple[str, int]:
@@ -119,8 +200,10 @@ def own_port(rng: random.Random | None = None) -> int:
     return 33200 + 20 * (rng or random.SystemRandom()).randrange(30)
 
 
-def play(deck: str, interactive: bool, run: str | None = None) -> int:
+def play(deck: Path | str, interactive: bool, run: str | None = None, mirror: bool = True) -> int:
+    """``deck``: your list, or with ``run`` the name of the seat you take in that recorded game."""
     from commander_lab.cli import main as lab
+    from commander_lab.decks import DeckRejected
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (OUT / "configs").mkdir(parents=True, exist_ok=True)
     if run:
@@ -128,16 +211,25 @@ def play(deck: str, interactive: bool, run: str | None = None) -> int:
         interactive = "-gf-" not in run
     else:
         seed = new_seed(ROOT / "runs")
-        text = config_text(deck, seed, interactive, OUT.resolve())
+        text = config_text(deck, seed, interactive, OUT.resolve(), mirror)
     cfg = OUT / "configs" / f"{stamp}.toml"
     cfg.write_text(text, encoding="utf-8")
-    (OUT / "configs" / f"{stamp}.json").write_text(json.dumps({"seed": seed, "deck": deck, "interactive": interactive, "deal_of": run}), encoding="utf-8")
+    (OUT / "configs" / f"{stamp}.json").write_text(json.dumps({"seed": seed, "deck": deck if run else deck.stem, "interactive": interactive, "deal_of": run}), encoding="utf-8")
     before, notes = set(games()), OUT / "configs" / f"{stamp}-notes.jsonl"
-    print(("A recorded deal, you in the seat of " + deck if run else "A new deal") + ". Type a remark here at any time and press Enter: it is kept with the time and shows up in the review.\n", flush=True)
+    if run:
+        print(f"A recorded deal, you in the seat of {deck}.")
+    else:
+        print(f"\nYou play {deck.stem} ({read(deck)[0]}) against {', '.join(n for n, _d, _c in opponents(deck, mirror))}{'' if interactive else ', who only race'}."
+              f"\nA new deal, number {seed}: no pilot has met it.")
+    print("Type a remark here at any time and press Enter: it is kept with the time and shows up in the review.\n", flush=True)
     threading.Thread(target=take_notes, args=(notes, sys.stdin), daemon=True).start()
     os.environ.setdefault("COMMANDER_LAB_PORT_BASE", str(own_port()))
     end_with_me()
-    code = lab(["play", "--config", str(cfg)]) or 0
+    try:
+        code = lab(["play", "--config", str(cfg)]) or 0
+    except DeckRejected as e:
+        print(f"\nXMage does not accept a deck, so there is no game:\n{e}")
+        return 2
     for g in set(games()) - before:
         if notes.exists():
             (g / "notes.jsonl").write_bytes(notes.read_bytes())
@@ -274,17 +366,28 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("play")
-    p.add_argument("deck", choices=DECKS)
-    p.add_argument("--interactive", action="store_true")
+    p.add_argument("deck", nargs="?")
+    p.add_argument("--no-mirror", action="store_true")
+    p.add_argument("--goldfish", action="store_true")
+    p.add_argument("--interactive", action="store_true", help="the usual now, so it changes nothing")
     p = sub.add_parser("deal")
     p.add_argument("run")
     p.add_argument("deck")
     p = sub.add_parser("review")
     p.add_argument("game", nargs="?")
     sub.add_parser("list")
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv or argv[0] not in (*sub.choices, "-h", "--help"):
+        argv = ["play", *argv]
     a = ap.parse_args(argv)
     if a.cmd == "play":
-        return play(a.deck, a.interactive)
+        try:
+            folder = my_folder()
+            deck = find_deck(a.deck, folder) if a.deck else ask(folder)
+        except ValueError as e:
+            print(e)
+            return 2
+        return play(deck, not a.goldfish, mirror=not a.no_mirror)
     if a.cmd == "deal":
         return play(a.deck.lower(), True, a.run)
     if a.cmd == "list":

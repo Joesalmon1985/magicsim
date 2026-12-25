@@ -285,8 +285,9 @@ def snapshot_tree(path: Path, max_entries: int = 2_000_000) -> dict[str, tuple[i
 
 
 def prepare_client_profile(inst: XMageInstall | None, out_dir: Path, server_port: int, user: str,
-                           private_dir: Path = PRIVATE_CLIENT_DIR) -> dict[str, Any]:
-    """Private images folder + preference seed for Commander Lab's GUI client. Returns JVM properties."""
+                           private_dir: Path = PRIVATE_CLIENT_DIR, deck_folder: Path | None = None) -> dict[str, Any]:
+    """Private images folder + preference seed for Commander Lab's GUI client. Returns JVM properties.
+    deck_folder: where its deck window opens (default: where the owner's own client left it)."""
     images = private_dir / "images"
     images.mkdir(parents=True, exist_ok=True)
     jvm: dict[str, str] = {}
@@ -310,6 +311,8 @@ def prepare_client_profile(inst: XMageInstall | None, out_dir: Path, server_port
     seed["mage/client|cardImagesSaveToZip"] = "false"
     seed["mage/client|serverAddress"] = "localhost"
     seed["mage/client|serverPort"] = str(server_port)
+    if deck_folder is not None:
+        seed["mage/client|lastDeckFolder"] = str(deck_folder)
     out_dir.mkdir(parents=True, exist_ok=True)
     seed_file = out_dir / "client-prefs.properties"
     lines = ["# Commander Lab GUI client preferences (private copy; the owner's registry is never written)"]

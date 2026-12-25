@@ -8,37 +8,120 @@ import time
 import tomllib
 from pathlib import Path
 
+import pytest
+
+from commander_lab import held_out
+from commander_lab.cli import deck_to_pick
+from commander_lab.xmage_local import prepare_client_profile
+
 ROOT = Path(__file__).parents[1]
 spec = importlib.util.spec_from_file_location("race", ROOT / "scripts" / "race.py")
 race = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(race)
 
 
-def test_the_seed_is_one_no_recorded_game_used(tmp_path):
-    first = random.Random(5).randrange(10 ** 8, 2 ** 31 - 1)
-    (tmp_path / "tr-x").mkdir()
-    (tmp_path / "tr-x" / "manifest.json").write_text(json.dumps({"cells": [{"game_seed": first}]}), encoding="utf-8")
+def test_your_deal_is_one_no_training_can_draw_and_none_comes_twice(tmp_path):
+    first = race.new_seed(tmp_path, random.Random(5))
+    assert first >= race.TRAINED_BELOW == 2 ** 31
+    assert all(g < race.TRAINED_BELOW for g in held_out.tournament_deals(1761))
+    configs = tmp_path / "human-race" / "configs"          # what an earlier launch leaves there, also when its game never began
+    configs.mkdir(parents=True)
+    (configs / "20261225-233000.json").write_text(json.dumps({"seed": first, "deck": "sisay"}), encoding="utf-8")
     got = race.new_seed(tmp_path, random.Random(5))
-    assert got != first and got not in race.used_seeds(tmp_path)
+    assert got != first and got >= race.TRAINED_BELOW and race.used_seeds(tmp_path) == {first}
 
 
-def test_the_table_is_you_and_the_three_fastest_pilots_racing(tmp_path):
-    for interactive in (False, True):
-        cfg = tomllib.loads(race.config_text("rogthras", 123456789, interactive, tmp_path))
-        seats = {s["name"]: s for s in cfg["seats"]}
-        assert set(seats) == {"Joe", "Hashaton", "Kinnan", "Sisay"} and seats["Joe"]["type"] == "human"
-        assert cfg["sim"]["seed"] == 123456789 and cfg["game"]["engine_seed"] and cfg["perf"]["recording"] == "full"
-        for s in seats.values():
-            assert (ROOT / s["deck"]).exists()
-            if s["name"] != "Joe":
-                assert (ROOT / s["agent_config"]).exists() and ("goldfish" in s["agent_config"]) != interactive
+def table(deck: Path, tmp_path, interactive=True, mirror=True) -> dict:
+    return tomllib.loads(race.config_text(deck, race.TRAINED_BELOW + 7, interactive, tmp_path, mirror))
 
 
-def test_nobody_plays_your_deck_against_you(tmp_path):
-    for deck in race.DECKS:
-        cfg = tomllib.loads(race.config_text(deck, 123456789, True, tmp_path))
-        decks = [s["deck"] for s in cfg["seats"]]
-        assert len(decks) == len(set(decks)) == 4 and [s["deck"] for s in cfg["seats"] if s["type"] == "human"][0].endswith(f"{deck}.txt")
+def test_the_table_is_you_and_the_three_best_pilots_on_their_decks(tmp_path):
+    for name, f in race.LAB.items():                       # the same three, whatever you bring
+        for interactive in (True, False):
+            cfg = table(ROOT / f, tmp_path, interactive)
+            seats = {s["name"]: s for s in cfg["seats"]}
+            assert set(seats) == {"Joe", "Hashaton", "Sisay", "Kinnan"} and seats["Joe"]["type"] == "human"
+            assert Path(seats["Joe"]["deck"]).stem == name
+            assert cfg["sim"]["seed"] == race.TRAINED_BELOW + 7 and cfg["game"]["engine_seed"] and cfg["perf"]["recording"] == "full"
+            for s in seats.values():
+                assert (ROOT / s["deck"]).exists()
+                if s["name"] != "Joe":
+                    assert Path(s["deck"]).stem == s["name"].lower()
+                    assert (ROOT / s["agent_config"]).exists() and ("goldfish" in s["agent_config"]) != interactive
+
+
+def test_the_pilots_play_with_the_settings_of_the_training_rounds():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from train_round import AGENT
+    assert {n: f"configs/agents/{cfg}.toml" for n, _d, cfg in race.PILOTS} == {n: f for (mode, n), f in AGENT.items() if mode == "ia"}
+
+
+def test_without_mirrors_the_next_best_pilot_plays_instead_of_your_deck(tmp_path):
+    want = {"sisay": {"Hashaton", "Kinnan", "BlueFarm"}, "rogsi": {"Hashaton", "Sisay", "Kinnan"}}
+    for name, others in want.items():
+        copy = tmp_path / f"0 my {name}.txt"               # your own copy of the list counts as that deck
+        copy.write_text((ROOT / race.LAB[name]).read_text(encoding="utf-8"), encoding="utf-8")
+        assert {s["name"] for s in table(copy, tmp_path, mirror=False)["seats"]} == {"Joe", *others}
+
+
+@pytest.fixture
+def folder(tmp_path):
+    d = tmp_path / "Decks"
+    d.mkdir()
+    sisay = (ROOT / race.LAB["sisay"]).read_text(encoding="utf-8")
+    for name, text in (("0 Sisay.dck", sisay), ("0 Sisay V2.dck", sisay.replace("1 Sol Ring", "1 Mind Stone")), ("B5.0 Ral V1.dck", "SB: 1 [MH3:1] Ral, Monsoon Mage\n1 [LEA:1] Island"),
+                       ("B5.0 Ral V2.dck", "SB: 1 [MH3:1] Ral, Monsoon Mage\n2 [LEA:1] Mountain"), ("B3.0 Oloro V1.dck", "SB: 1 [C13:1] Oloro, Ageless Ascetic\n1 [LEA:1] Plains")):
+        (d / name).write_text(text, encoding="utf-8")
+    (d / "notes.pdf").write_text("no deck", encoding="utf-8")
+    return d
+
+
+def test_the_menu_is_the_six_and_your_own_cedh_lists_without_copies(folder):
+    got = race.menu(folder)
+    assert [n for n, _p, _w in got] == [*race.LAB, "0 Sisay V2", "B5.0 Ral V1", "B5.0 Ral V2"]
+    assert dict((n, w) for n, _p, w in got)["rogsi"] == "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"
+    assert [n for n, _p, _w in race.menu(None)] == list(race.LAB)
+
+
+def test_a_deck_by_its_name_or_a_part_of_it(folder):
+    find = lambda text: race.find_deck(text, folder)
+    assert find("Sisay") == ROOT / race.LAB["sisay"] and find("ral v2").name == "B5.0 Ral V2.dck" and find("oloro").name == "B3.0 Oloro V1.dck"
+    assert find("0 sisay").name == "0 Sisay.dck" and find(str(folder / "B5.0 Ral V1.dck")).name == "B5.0 Ral V1.dck"
+    with pytest.raises(ValueError, match="2 of your decks fit 'ral': B5.0 Ral V1, B5.0 Ral V2"):
+        find("ral")
+    with pytest.raises(ValueError, match="No deck is called 'najeela'"):
+        find("najeela")
+
+
+def test_asked_for_a_deck_you_may_answer_wrong_first(folder, monkeypatch, capsys):
+    said = iter(["99", "", "ral", "8"])
+    monkeypatch.setattr("builtins.input", lambda _prompt: next(said))
+    assert race.ask(folder).name == "B5.0 Ral V1.dck"
+    shown = capsys.readouterr().out
+    assert " 7  0 Sisay V2" in shown and "2 of your decks fit 'ral'" in shown and "No deck is called '99'" in shown
+
+
+def test_the_commands_he_types(folder, monkeypatch):
+    calls = []
+    monkeypatch.setattr(race, "my_folder", lambda: folder)
+    monkeypatch.setattr(race, "ask", lambda _f: folder / "0 Sisay.dck")
+    monkeypatch.setattr(race, "play", lambda deck, interactive, run=None, mirror=True: calls.append((Path(deck).name, interactive, run, mirror)) or 0)
+    for argv in ([], ["rogsi"], ["rogthras", "--interactive"], ["play", "Ral V2", "--no-mirror"], ["--goldfish"], ["deal", "tr-x-ia-seen-01", "Sisay"]):
+        assert race.main(argv) == 0
+    assert calls == [("0 Sisay.dck", True, None, True), ("rogsi.txt", True, None, True), ("rogthras.txt", True, None, True),
+                     ("B5.0 Ral V2.dck", True, None, False), ("0 Sisay.dck", False, None, True), ("sisay", True, "tr-x-ia-seen-01", True)]
+    assert race.main(["najeela"]) == 2 and len(calls) == 6
+
+
+def test_the_window_opens_at_the_deck_you_chose(tmp_path):
+    (tmp_path / "decks").mkdir()
+    made = tmp_path / "decks" / "rogsi.resolved.dck"
+    made.write_text("NAME:rogsi", encoding="utf-8")
+    pick = deck_to_pick(made, tmp_path)
+    assert pick == tmp_path / "your-deck" / "rogsi.dck" and [p.name for p in pick.parent.iterdir()] == ["rogsi.dck"]
+    prepare_client_profile(None, tmp_path, 33200, "Joe", private_dir=tmp_path / "private", deck_folder=pick.parent)
+    line = next(x for x in (tmp_path / "client-prefs.properties").read_text(encoding="latin-1").splitlines() if "lastDeckFolder" in x)
+    assert line.split("=", 1)[1].replace("\\\\", "\\") == str(pick.parent)
 
 
 def test_a_recorded_deal_again_with_you_in_one_seat(tmp_path):

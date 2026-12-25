@@ -206,6 +206,15 @@ def _pod_with_human(args):
     return cfg
 
 
+def deck_to_pick(deck: Path, run_dir: Path) -> Path:
+    """The person's deck alone in a folder, where the client's deck window opens: there is one file to pick, and the record names
+    the deck that is really played."""
+    import shutil
+    folder = run_dir / "your-deck"
+    folder.mkdir(parents=True, exist_ok=True)
+    return Path(shutil.copyfile(deck, folder / deck.name.replace(".resolved.", ".")))
+
+
 def cmd_play(args) -> int:
     from .config import load_config
     from .engine import Engine, ProcessGroup, start_gui_client
@@ -236,6 +245,7 @@ def cmd_play(args) -> int:
     engine = Engine()
     cfg.seats = prepare_seats(cfg, run_dir, log=_print)
     human = next(s for s in cfg.seats if s.type == "human")
+    your_deck = deck_to_pick(human.deck, run_dir)
     _print("Starting the XMage server (first start builds the card database: a few minutes)...")
     server = make_server(cfg, engine, run_dir).start()
     gui = ProcessGroup()
@@ -246,7 +256,7 @@ def cmd_play(args) -> int:
         from .xmage_local import discover, prepare_client_profile
 
         owner = discover(getattr(args, "xmage_home", None))
-        profile = prepare_client_profile(owner, run_dir, server.port, human.name)
+        profile = prepare_client_profile(owner, run_dir, server.port, human.name, deck_folder=your_deck.parent)
         jvm_properties = profile["jvm_properties"]
         if owner is not None:
             _print(f"Using your XMage install's card images read-only: {owner.images_dir}")
@@ -270,10 +280,8 @@ def cmd_play(args) -> int:
             print("=" * 72)
             print(f" Your table is ready. In the XMage client (connected as {seat.name}):")
             print("  1. In the lobby, find the table 'AI Puppeteer' (Commander Free For All, 4 seats).")
-            print("  2. Click Join, and choose your deck file:")
-            print(f"       {seat.deck}")
-            if owner is not None and owner.deck_folder:
-                print(f"     (or one of your own decks from {owner.deck_folder})")
+            print(f"  2. Click Join, then the '...' button beside Deck, and pick {your_deck.name}: the window opens at it.")
+            print(f"     ({your_deck})")
             print("  3. The game starts as soon as you join (join within 10 minutes).")
             print(" Opponents: " + ", ".join(f"{s.name} ({s.type})" for s in cfg.seats if s is not seat))
             print(" Press Ctrl+C here to abandon the game.")

@@ -77,12 +77,26 @@ Joe replays reviewed AI goldfish losses on the same deal: see `docs/cedh/HUMAN-G
 (`scripts/human_goldfish.py`, play worktree `..\CommanderAILab-hgold` at tp-b8, `Play Sisay Goldfish Benchmark.exe`).
 Its key (`runs\human-goldfish\<deck>\key.json`) is private: do not show it to Joe.
 
-## Racing the three fastest pilots (22 Dec 2026)
+## Playing the three best pilots (`race.cmd`, 22 Dec 2026; asks for a deck and always a new deal since 25 Dec)
 
-`race.cmd <deck>` in the play worktree `..\CommanderAILab-race` (detached at a tested commit; `upstream` -> `mage-bench-b16-up`, the engine the
-rounds use, so no setup.ps1): Joe against Kinnan, Blue Farm and Sisay on their goldfish settings (they race and stop nobody;
-`--interactive` gives them their answers), on a seed no recorded game used, in a random seat. `scripts/race.py`.
+In the play worktree `..\CommanderAILab-race-tested` (detached at a build that passed the full checks, with the launcher files of the
+newest commit; `upstream` -> `mage-bench-b16-up`, the engine the rounds use, so no setup.ps1):
 
+| Command | What it does |
+|---|---|
+| `.\race.cmd` | Asks which deck: the lab's six and Joe's own cEDH lists from his XMage deck folder |
+| `.\race.cmd rogsi`, `.\race.cmd "Ral V2"` | One of the six, or any list in that folder by its name or a part of it |
+| `--no-mirror` | If he brings one of the pilots' decks, the next best pilot plays instead of that one |
+| `--goldfish` | The pilots race and stop nobody |
+| `.\race.cmd review`, `.\race.cmd list` | The newest game's review again; every game |
+| `.\race.cmd deal <training cell> <deck>` | A recorded training game again, Joe in that deck's seat |
+
+- Against Joe: the three pilots with the most interactive wins in the last two rounds, each on its own deck, with the settings of the
+  rounds and their answers. The order stands in `PILOTS` (`scripts/race.py`) with the counts; update it after a round.
+- The deal: every training, test, tournament and reserved deal has a number below 2^31, because all of them are drawn with
+  `randrange(2**31)`. Joe's lie above it, so no pilot can have met one, and each launch leaves its number in
+  `runs/human-race/configs` before the game starts, so none comes twice. Do not take his numbers for a round.
+- The client's deck window opens in `play-*/your-deck`, which holds only the chosen deck.
 - Records: `runs/human-race/play-*/<game>/`. Joe's own decisions, hands and boards are in `privileged/server_game_events.jsonl`.
 - A line typed into the console while the game runs is a note (`notes.jsonl`), placed at its move in `review.md`.
 - `race.cmd review` rewrites the newest game's review; every entry has a number (`12.3`) that a remark can name.
