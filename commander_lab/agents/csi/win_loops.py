@@ -222,6 +222,7 @@ class Board:
         self.twiddlers: list = []
         self.turners: list = []
         self.grave: list = []
+        self.yard = sum(1 for n in pos.graves if "Land" in (pos.card(n).get("types") or []))      # land cards in all graveyards: each pays once
         self.legends: list = []             # legendary creatures (they crew, and are untapped by a twiddler)
         view = SimpleNamespace(me=SimpleNamespace(battlefield=bf, name=pos.name), opponents=pos.opps)
         ctx = SimpleNamespace(view=view, catalogue=pos.cat, cedh=None)
@@ -260,7 +261,7 @@ class Board:
                 self.turners.append(i)
             if d.crew:
                 self.crew = i
-            if d.grave and sum(1 for n in pos.graves if "Land" in (pos.card(n).get("types") or [])) > len(self.grave):
+            if d.grave and self.yard > len(self.grave):
                 self.grave.append(i)
             if got is None:
                 got = self._mana(p if not f.borrows else replace(p, rules=self.rules[i]), f.legend, d, R.perm_sources(
@@ -479,6 +480,7 @@ class Sim:
         self.sick = {str(p.id) for p in pos.bf if p.is_creature and p.summoning_sick and not p.has("haste")} \
             if not self.b.haste else set()
         self.life = pos.life
+        self.yard = self.b.yard             # an untap brings the creature back, not the card its mana ability exiled
         # an opponent with protection from everything is not reached by damage and cannot be a target: its kill waits
         opps = [o for o in pos.opps if getattr(o, "alive", True) and o.life > 0 and o.name not in pos.shield]
         self.lives = max((int(o.life) for o in opps), default=0)
@@ -603,7 +605,11 @@ class Sim:
 
     # -- one-shot mana
     def ones(self) -> list:
-        return [s for s in self.b.ones if s.group not in self.tapped and s.group not in self.busy and not (s.creature and s.group in self.sick)] + self.extra
+        out = [s for s in self.b.ones if s.group not in self.tapped and s.group not in self.busy and not (s.creature and s.group in self.sick)]
+        if self.b.grave:
+            spare = [s for s in out if s.entry == "grave"][max(0, self.yard):]
+            out = [s for s in out if s not in spare]
+        return out + self.extra
 
     def cover(self, cost: R.Cost, creature: bool, res: Counter, keep: R.Cost | None = None, avoid: str = "") -> list | None:
         """``cost`` from the pool, tapping one-shot sources (each its own action) for what the pool lacks."""
@@ -642,6 +648,7 @@ class Sim:
         self.life -= s.life
         self.add(Counter({colour: s.amount}) if len(s.units) == 1 else Counter(min(u) for u in s.units))
         if s.entry == "grave":
+            self.yard -= 1
             act = LoopAct("grave", s.id, s.name, text="exile target land card from a graveyard", colour=colour)
         elif s.entry == "crew":
             act = LoopAct("crew", s.id, self.b.names[s.id], text="tap an untapped legendary creature", target=s.group, colour=colour)

@@ -46,7 +46,6 @@ def position(ctx: Context) -> Any:
     cast = ctx.memory.__dict__.get("csi_casts") or (None, 0)
     p.casts_now = cast[1] if cast[0] == ctx.view.turn else 0        # our second spell makes a Treasure (Lotho)
     p.precombat = bool(ctx.view.my_turn and ctx.view.is_main_phase and ctx.view.precombat)
-    p.used = _walkers_used(ctx, p)
     return p
 
 
@@ -111,19 +110,6 @@ def unlock(spec: Any, ctx: Context) -> list[Recommendation]:
             return [spec.rec({"choice": choice_key(offered[str(p.id)])}, 600.0, f"sisay dev: {top.get('name')} at {p.name}: without it we win this turn "
                              f"({got.why})", csi_level=2)]
     return []
-
-
-def _walkers_used(ctx: Context, p: Any) -> frozenset:
-    """Our planeswalkers whose loyalty was activated this turn: the engine offers them no more, and shows it nowhere else. A line that
-    began with "untap Ignoble Hierarch" was followed from its start again and nothing after it was played (tr-r16 gf-seen-04 row 28)."""
-    from ..generalist.core import choice_key
-    turn, used = ctx.memory.__dict__.get("csi_walkers_used") or (None, frozenset())
-    if ctx.kind == "priority" and p.main and not ctx.view.stack:
-        offered = {choice_key(c).split(":")[0] for c in ctx.choices}
-        used = frozenset(str(x.id) for x in p.bf if "Planeswalker" in p.types(x) and str(x.id) not in offered)
-        turn = ctx.view.turn
-        ctx.memory.__dict__["csi_walkers_used"] = turn, used
-    return used if turn == ctx.view.turn else frozenset()
 
 
 def memory(ctx: Context) -> dict:

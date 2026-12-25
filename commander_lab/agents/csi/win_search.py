@@ -512,6 +512,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     if p.loops:
         from .sisay_convert import protected_opponents
         p.shield = tuple(sorted(protected_opponents(ctx)))
+        p.used = walkers_used(ctx, p)
     sd = mem.get("csi_shared_draws") or (None, 0)
     p.shared_draws = sd[1] if sd[0] == v.turn else 0
     p.casts_now = unpayable.casts_now(ctx) if mem else 0
@@ -520,6 +521,19 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
         from .kinnan_dev import kill_on_the_board
         p.kill = kill_on_the_board(ctx) is not None
     return p
+
+
+def walkers_used(ctx: Any, p: Any) -> frozenset:
+    """Our planeswalkers whose loyalty was activated this turn: the engine offers them no more, and shows it nowhere else. A line that
+    began with "untap Ignoble Hierarch" was followed from its start again and nothing after it was played (tr-r16 gf-seen-04 row 28)."""
+    from ..generalist.core import choice_key
+    turn, used = ctx.memory.__dict__.get("csi_walkers_used") or (None, frozenset())
+    if ctx.kind == "priority" and p.main and not ctx.view.stack:
+        offered = {choice_key(c).split(":")[0] for c in ctx.choices}
+        used = frozenset(str(x.id) for x in p.bf if "Planeswalker" in p.types(x) and str(x.id) not in offered)
+        turn = ctx.view.turn
+        ctx.memory.__dict__["csi_walkers_used"] = turn, used
+    return used if turn == ctx.view.turn else frozenset()
 
 
 # ---- engines -------------------------------------------------------------------------------------------------------

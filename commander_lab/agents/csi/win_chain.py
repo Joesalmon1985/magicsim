@@ -134,6 +134,7 @@ class Src:
     ones: tuple = ()                # win_loops' one-mana sources behind it
     net: int = 1
     first: int = 0                  # the order among equals
+    grave: bool = False             # each tap exiles a land card from a graveyard
 
 
 @lru_cache(maxsize=8192)
@@ -189,7 +190,7 @@ class Info:
                         m |= _mask(u)
                 units = (m,) if len(ss[0].units) == 1 else tuple(_mask(u) for u in ss[0].units)
                 seen[k] = Src(g, units + ((_echo(units),) if ss[0].extra else ()), life=max(s.life for s in ss), sac=ss[0].sac,
-                              creature=any(s.creature for s in ss), ones=tuple(ss), net=ss[0].amount,
+                              creature=any(s.creature for s in ss), ones=tuple(ss), net=ss[0].amount, grave=ss[0].entry == "grave",
                               first=(4 if ss[0].entry == "crew" else 3 if ss[0].rank == (5,) else 2 if ss[0].sac else 1 if ss[0].creature else 0))
             self.src[g] = seen[k]
         for t in b.tappers:
@@ -283,7 +284,7 @@ def _echo(us: tuple) -> int:
 # ---- states ----------------------------------------------------------------------------------------------------------
 
 class State:
-    __slots__ = ("info", "tapped", "sick", "used", "pool", "hand", "gone", "command", "drop", "life", "casts", "main", "steps", "turn", "top", "hit", "new", "up", "log")
+    __slots__ = ("info", "tapped", "sick", "used", "pool", "hand", "gone", "command", "drop", "life", "casts", "main", "steps", "turn", "top", "hit", "new", "yard", "up", "log")
 
     def copy(self) -> "State":
         s = State.__new__(State)
@@ -293,11 +294,11 @@ class State:
         return s
 
     def key(self) -> tuple:
-        return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command), self.turn, self.top, self.hit, self.new,
+        return (id(self.info), self.tapped, self.sick, self.used, tuple(self.pool), self.hand, self.drop, len(self.command), self.turn, self.top, self.hit, self.new, self.yard,
                 self.casts if self.info.counted else self.casts[0] if self.info.second else 0)
 
     def ready(self, s: Src) -> bool:
-        return s.gid not in self.tapped and not (s.creature and s.gid in self.sick) and self.life - s.life > 3
+        return s.gid not in self.tapped and not (s.creature and s.gid in self.sick) and self.life - s.life > 3 and not (s.grave and self.yard < 1)
 
     def have(self, creature: bool = False) -> int:
         """The mana there may be: the pool and every source still to be tapped. ``creature``: for a creature's ability."""
@@ -424,6 +425,7 @@ class Payer:
         st = self.st
         st.tapped = st.tapped | {s.gid}
         st.life -= s.life
+        st.yard -= s.grave
         us: list = list(s.units)
         if self.log is not None:
             us = []
@@ -470,6 +472,13 @@ class Payer:
         got = _seats(units, pips) if pips else []
         if got is None:
             return False
+        own = next((i for i in range(n) if units[i] & RES and not units[i] & ECHO and units[i] & BIT["G"]), None) if creature and BIT["G"] in pips[:1] else None
+        if own is not None and got[0] != own:
+            # what pays for creatures' abilities alone pays the {G} where the lands can pay the rest: matched pip by pip, it was moved on to
+            # {B} and its other half could not start Selvala (tr-r20 ia-fresh-04)
+            rest = _seats(units[:own] + [0] + units[own + 1:], pips[1:])
+            if rest is not None and sum(i < n for i in rest) + 1 >= sum(i < n for i in got):
+                got = [own] + rest
         used = set(got)
         rest = [i for i in range(len(units)) if i not in used]
         if len(rest) < generic:
@@ -541,6 +550,8 @@ def fund(st: State, pips: tuple, generic: int, big: bool, must: tuple = (), busy
             if not (big and more):
                 return False
             big = False
+    if st.yard < 0:
+        return False                            # two of them for the last land card
     if log is not None:
         log.append(paid)
     return True
@@ -575,6 +586,7 @@ class Chain:
         s.command = tuple(sorted(pos.command))
         s.drop = bool(pos.land_drop and pos.main)
         s.life, s.casts, s.main, s.steps, s.turn, s.top, s.up, s.log = pos.life, (0, 0), bool(pos.main), 0, 0, "", None, None
+        s.yard = s.info.b.yard
         s.hit = True                            # no attack to plan (ahead looks at this turn's)
         self.nodes = self.proofs = 0
         self.draws: tuple = ()                  # what our next turns draw, in a search that tries a deal (sis_ahead.sampled)
@@ -919,6 +931,7 @@ class Chain:
                 if m.pid in q.tapped or m.pick not in self.lib - q.gone:
                     return None
                 q.tapped, q.gone, q.life = q.tapped | {m.pid}, q.gone | {m.pick}, q.life - 1
+                q.yard += 1
                 return self._enter(q, m, m.pick, "")
             if m.name not in q.hand or not q.drop:
                 return None
@@ -1250,6 +1263,7 @@ class Chain:
         sim.lib_size = self.pos.lib_size - len(z.gone)
         sim.command = {n: c for n, c in sim.command.items() if n in z.command}
         sim.tapped, sim.sick, sim.land_drop, sim.life = set(z.tapped), set(z.sick), z.drop, z.life
+        sim.yard = z.yard
         if len(sim.items) > 1 and not sim.b.wild:
             sim.items = [sim.tot]
         sim.record(act, sig)
@@ -1294,7 +1308,7 @@ def _tap(L: Any, sim: Any, t: Tap) -> bool:
     if s.big is None:
         c = t.units[0].made[0]
         one = next((o for o in sorted(s.ones, key=lambda o: (o.life, len(o.colours))) if c in o.colours), None)
-        if one is None:
+        if one is None or s.grave and sim.yard < 1:
             return False
         sim.one(one, c)
         return True
