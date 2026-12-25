@@ -84,7 +84,8 @@ newest commit; `upstream` -> `mage-bench-b16-up`, the engine the rounds use, so 
 
 | Command | What it does |
 |---|---|
-| `Play the 3 best pilots.cmd` | The one to double-click: `race.cmd` in a window that stays open afterwards |
+| `Play the 3 best pilots.exe` | The one to double-click, from anywhere (built by `launcher\build-three-best.cmd`, not in git): opens the next one |
+| `Play the 3 best pilots.cmd` | `race.cmd` in a window that stays open afterwards |
 | `.\race.cmd` | Asks which deck: the lab's six and Joe's own cEDH lists from his XMage deck folder |
 | `.\race.cmd rogsi`, `.\race.cmd "Ral V2"` | One of the six, or any list in that folder by its name or a part of it |
 | `--no-mirror` | If he brings one of the pilots' decks, the next best pilot plays instead of that one |
