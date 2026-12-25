@@ -1,0 +1,614 @@
+{
+ "tr-r19 ia-fresh-01 s0 row 100": {
+  "player": "Kinnan",
+  "active_player": "Kinnan",
+  "turn": 4,
+  "step": "PRECOMBAT_MAIN",
+  "commander": "Kinnan, Bonder Prodigy",
+  "observation": {
+   "board": [
+    {
+     "name": "Kinnan",
+     "life": 34,
+     "is_you": true,
+     "library_size": 88,
+     "hand": [
+      "Basalt Monolith",
+      "Chord of Calling",
+      "Pact of Negation",
+      "Rhystic Study",
+      "Thrasios, Triton Hero"
+     ],
+     "graveyard": [
+      "Drift of Phantasms",
+      "Lotus Petal"
+     ],
+     "exile": [
+      "Wan Shi Tong, Librarian"
+     ],
+     "battlefield": [
+      {
+       "name": "Chrome Mox",
+       "tapped": false,
+       "rules": [
+        "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+        "{T}: Add one mana of any of the exiled card's colors.",
+        "[Imprinted card - Wan Shi Tong, Librarian]"
+       ]
+      },
+      {
+       "name": "Kinnan, Bonder Prodigy",
+       "tapped": false,
+       "summoning_sick": false,
+       "power": "2"
+      },
+      {
+       "name": "Rograkh, Son of Rohgahh",
+       "tapped": false
+      },
+      {
+       "name": "Treasure Vault",
+       "tapped": false
+      }
+     ]
+    },
+    {
+     "name": "BlueFarm",
+     "life": 36,
+     "is_you": false,
+     "library_size": 85,
+     "commanders": [
+      "Kraum, Ludevic's Opus",
+      "Tymna the Weaver"
+     ],
+     "hand": [],
+     "graveyard": [
+      "Chain of Vapor",
+      "Enlightened Tutor",
+      "Flooded Strand",
+      "Scalding Tarn",
+      "Swan Song"
+     ],
+     "exile": [],
+     "battlefield": [
+      {
+       "name": "Grinding Station",
+       "tapped": false
+      },
+      {
+       "name": "Mox Opal",
+       "tapped": false
+      },
+      {
+       "name": "Plateau",
+       "tapped": false
+      },
+      {
+       "name": "Tundra",
+       "tapped": true
+      },
+      {
+       "name": "Underground Sea",
+       "tapped": false
+      }
+     ]
+    },
+    {
+     "name": "RogSi",
+     "life": 38,
+     "is_you": false,
+     "library_size": 87,
+     "commanders": [
+      "Silas Renn, Seeker Adept"
+     ],
+     "hand": [],
+     "graveyard": [
+      "Deadly Rollick",
+      "Imperial Seal"
+     ],
+     "exile": [],
+     "battlefield": [
+      {
+       "name": "Badlands",
+       "tapped": false
+      },
+      {
+       "name": "City of Traitors",
+       "tapped": false
+      },
+      {
+       "name": "Gemstone Caverns",
+       "tapped": false
+      },
+      {
+       "name": "Grim Monolith",
+       "tapped": false
+      },
+      {
+       "name": "Rograkh, Son of Rohgahh",
+       "tapped": false,
+       "summoning_sick": false,
+       "power": "0"
+      }
+     ]
+    },
+    {
+     "name": "RogThras",
+     "life": 38,
+     "is_you": false,
+     "library_size": 85,
+     "hand": [],
+     "graveyard": [
+      "Chord of Calling",
+      "Fierce Guardianship"
+     ],
+     "exile": [],
+     "battlefield": [
+      {
+       "name": "Ancient Tomb",
+       "tapped": true
+      },
+      {
+       "name": "Bird Token",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "2"
+      },
+      {
+       "name": "Command Tower",
+       "tapped": true
+      },
+      {
+       "name": "Enduring Vitality",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "3"
+      },
+      {
+       "name": "Gaea's Cradle",
+       "tapped": true,
+       "rules": [
+        "{T}: Add {G} for each creature you control.",
+        ": ",
+        "Creatures you control: 7"
+       ]
+      },
+      {
+       "name": "Kinnan, Bonder Prodigy",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "2",
+       "counters": {
+        "time": 3
+       }
+      },
+      {
+       "name": "Rograkh, Son of Rohgahh",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "0"
+      },
+      {
+       "name": "Samut, Hazoret's Champion",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "2"
+      },
+      {
+       "name": "Taiga",
+       "tapped": false
+      },
+      {
+       "name": "Thrasios, Triton Hero",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "1"
+      },
+      {
+       "name": "Wan Shi Tong, Librarian",
+       "tapped": false,
+       "summoning_sick": false,
+       "power": "5",
+       "counters": {
+        "+1/+1": 4
+       }
+      }
+     ]
+    }
+   ],
+   "land_drops_used": 0
+  }
+ },
+ "tr-r19 ia-fresh-02 s2 row 208": {
+  "player": "Hashaton",
+  "active_player": "Hashaton",
+  "turn": 5,
+  "step": "PRECOMBAT_MAIN",
+  "commander": "Hashaton, Scarab's Fist",
+  "observation": {
+   "board": [
+    {
+     "name": "Hashaton",
+     "life": 23,
+     "is_you": true,
+     "library_size": 78,
+     "hand": [
+      "Chrome Mox",
+      "Dack Fayden, Helping Hand",
+      "Fellwar Stone",
+      "Lion's Eye Diamond",
+      "Rhystic Study",
+      "Tolaria West",
+      "Twincast"
+     ],
+     "graveyard": [
+      "Cursed Totem",
+      "Dark Ritual",
+      "Enlightened Tutor"
+     ],
+     "exile": [
+      "Ancient Tomb",
+      "Commandeer",
+      "Damping Sphere",
+      "Dispel",
+      "Extirpate",
+      "Polluted Delta",
+      "Scrubland",
+      "Starting Town"
+     ],
+     "battlefield": [
+      {
+       "name": "Gilded Drake",
+       "tapped": false,
+       "summoning_sick": false,
+       "power": "3"
+      },
+      {
+       "name": "Necropotence",
+       "tapped": false
+      },
+      {
+       "name": "Tundra",
+       "tapped": false
+      },
+      {
+       "name": "Watery Grave",
+       "tapped": false
+      }
+     ]
+    },
+    {
+     "name": "BlueFarm",
+     "life": 10,
+     "is_you": false,
+     "library_size": 60,
+     "commanders": [
+      "Kraum, Ludevic's Opus"
+     ],
+     "hand": [],
+     "graveyard": [
+      "Arid Mesa",
+      "Dark Ritual",
+      "Intuition",
+      "Scalding Tarn",
+      "Silence",
+      "Tataru Taru",
+      "Thassa's Oracle",
+      "Underworld Breach",
+      "Verdant Catacombs"
+     ],
+     "exile": [
+      "Bloodstained Mire",
+      "Delney, Streetwise Lookout",
+      "Faerie Mastermind",
+      "Fierce Guardianship",
+      "Final Fortune",
+      "Flooded Strand",
+      "Flusterstorm",
+      "Force of Negation",
+      "Into the Flood Maw",
+      "Marsh Flats",
+      "Mental Misstep",
+      "Pact of Negation",
+      "Redirect Lightning",
+      "Sol Ring",
+      "Voice of Victory",
+      "Volcanic Island"
+     ],
+     "battlefield": [
+      {
+       "name": "Badlands",
+       "tapped": true
+      },
+      {
+       "name": "Fellwar Stone",
+       "tapped": true
+      },
+      {
+       "name": "Necropotence",
+       "tapped": false
+      },
+      {
+       "name": "Scrubland",
+       "tapped": true
+      },
+      {
+       "name": "Tymna the Weaver",
+       "tapped": false,
+       "summoning_sick": true,
+       "power": "2"
+      },
+      {
+       "name": "Underground Sea",
+       "tapped": true
+      },
+      {
+       "name": "Watery Grave",
+       "tapped": true
+      }
+     ]
+    },
+    {
+     "name": "Kinnan",
+     "life": 36,
+     "is_you": false,
+     "library_size": 85,
+     "hand": [],
+     "graveyard": [],
+     "exile": [
+      "Elvish Spirit Guide"
+     ],
+     "battlefield": [
+      {
+       "name": "Breeding Pool",
+       "tapped": true
+      },
+      {
+       "name": "Command Tower",
+       "tapped": true
+      },
+      {
+       "name": "Faerie Mastermind",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "2"
+      },
+      {
+       "name": "Hashaton, Scarab's Fist",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "1"
+      },
+      {
+       "name": "Kinnan, Bonder Prodigy",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "2"
+      },
+      {
+       "name": "Mana Vault",
+       "tapped": false
+      },
+      {
+       "name": "Talisman of Curiosity",
+       "tapped": true
+      }
+     ]
+    },
+    {
+     "name": "Sisay",
+     "life": 34,
+     "is_you": false,
+     "library_size": 87,
+     "hand": [],
+     "graveyard": [
+      "Enlightened Tutor",
+      "Mystic Remora"
+     ],
+     "exile": [],
+     "battlefield": [
+      {
+       "name": "Bayou",
+       "tapped": true
+      },
+      {
+       "name": "Deadpool, Trading Card",
+       "tapped": false,
+       "summoning_sick": true,
+       "power": "5"
+      },
+      {
+       "name": "Exotic Orchard",
+       "tapped": true
+      },
+      {
+       "name": "Mana Confluence",
+       "tapped": true
+      },
+      {
+       "name": "Mana Vault",
+       "tapped": false
+      },
+      {
+       "name": "Sisay, Weatherlight Captain",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "4"
+      },
+      {
+       "name": "Starting Town",
+       "tapped": true
+      }
+     ]
+    }
+   ],
+   "land_drops_used": 0
+  }
+ },
+ "tr-r19 ia-seen-04 s3 row 66": {
+  "player": "Hashaton",
+  "active_player": "Hashaton",
+  "turn": 3,
+  "step": "PRECOMBAT_MAIN",
+  "commander": "Hashaton, Scarab's Fist",
+  "observation": {
+   "board": [
+    {
+     "name": "Hashaton",
+     "life": 38,
+     "is_you": true,
+     "library_size": 87,
+     "hand": [
+      "Command Tower",
+      "Dack Fayden, Helping Hand",
+      "Otawara, Soaring City",
+      "Tainted Pact",
+      "Verdant Catacombs",
+      "Watery Grave"
+     ],
+     "graveyard": [
+      "Scalding Tarn"
+     ],
+     "exile": [
+      "Force of Will"
+     ],
+     "battlefield": [
+      {
+       "name": "Chrome Mox",
+       "tapped": true,
+       "rules": [
+        "Imprint &mdash; When {this} enters, you may exile a nonartifact, nonland card from your hand.",
+        "{T}: Add one mana of any of the exiled card's colors.",
+        "[Imprinted card - Force of Will]"
+       ]
+      },
+      {
+       "name": "Hashaton, Scarab's Fist",
+       "tapped": false,
+       "summoning_sick": false,
+       "power": "1"
+      },
+      {
+       "name": "Mystic Remora",
+       "tapped": false,
+       "counters": {
+        "age": 2
+       }
+      },
+      {
+       "name": "Starting Town",
+       "tapped": true
+      },
+      {
+       "name": "Tundra",
+       "tapped": false
+      }
+     ]
+    },
+    {
+     "name": "BlueFarm",
+     "life": 37,
+     "is_you": false,
+     "library_size": 86,
+     "commanders": [
+      "Tymna the Weaver",
+      "Kraum, Ludevic's Opus"
+     ],
+     "hand": [],
+     "graveyard": [
+      "Verdant Catacombs"
+     ],
+     "exile": [],
+     "battlefield": [
+      {
+       "name": "Mistrise Village",
+       "tapped": true
+      },
+      {
+       "name": "Scrubland",
+       "tapped": false
+      },
+      {
+       "name": "Underground Sea",
+       "tapped": false
+      }
+     ]
+    },
+    {
+     "name": "RogSi",
+     "life": 38,
+     "is_you": false,
+     "library_size": 87,
+     "commanders": [
+      "Silas Renn, Seeker Adept"
+     ],
+     "hand": [],
+     "graveyard": [
+      "Marsh Flats",
+      "Wooded Foothills"
+     ],
+     "exile": [],
+     "battlefield": [
+      {
+       "name": "Badlands",
+       "tapped": true
+      },
+      {
+       "name": "Esper Sentinel",
+       "tapped": false,
+       "summoning_sick": true,
+       "power": "1"
+      },
+      {
+       "name": "Gemstone Caverns",
+       "tapped": false
+      },
+      {
+       "name": "Rograkh, Son of Rohgahh",
+       "tapped": true,
+       "summoning_sick": false,
+       "power": "0"
+      },
+      {
+       "name": "Underground Sea",
+       "tapped": true
+      }
+     ]
+    },
+    {
+     "name": "RogThras",
+     "life": 39,
+     "is_you": false,
+     "library_size": 87,
+     "commanders": [
+      "Thrasios, Triton Hero"
+     ],
+     "hand": [],
+     "graveyard": [
+      "Gamble",
+      "Wild Growth",
+      "Windswept Heath"
+     ],
+     "exile": [],
+     "battlefield": [
+      {
+       "name": "Forest",
+       "tapped": false
+      },
+      {
+       "name": "Rograkh, Son of Rohgahh",
+       "tapped": false,
+       "summoning_sick": false,
+       "power": "0"
+      },
+      {
+       "name": "Taiga",
+       "tapped": true
+      }
+     ]
+    }
+   ],
+   "land_drops_used": 0
+  }
+ }
+}

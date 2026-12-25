@@ -97,7 +97,7 @@ def from_row(d):
                  battlefield=[dict(name=p["name"], tapped=bool(p.get("tapped")), sick=bool(p.get("summoning_sick")), power=p.get("power"),
                                    counters=p.get("counters", {}), loyalty=p.get("loyalty"), modified=bool(p.get("modified")),
                                    imprint=imprint_of(p)) for p in present(b.get("battlefield", []))])
-        if b.get("is_you"): me = s
+        if b.get("is_you"): me = dict(s, command=[nm(x) for x in b.get("commanders") or []])      # the row names the command zone; nothing there: no name
         elif b["life"] > 0: seats.append(s)
     step = d.get("step") or ""
     return me, seats, dict(mine=d["active_player"] == d["player"], active=d["active_player"], phase={"PRECOMBAT_MAIN": "main1"}.get(step, step.lower()),
@@ -203,7 +203,8 @@ class S:
         s.cards = cat["all_cards"]
         s.bf = [dict(p) for p in me["battlefield"]]
         s.hand = list(me["hand"]); s.gy = list(me["graveyard"]); s.exile = list(me.get("exile", []))
-        s.command = [c for c in cat["commander"] if c not in [p["name"] for p in s.bf] + s.hand + s.gy + s.exile]
+        # a scenario file does not say who is in the command zone; a row does, and a commander an opponent controls is not there
+        s.command = list(me["command"]) if "command" in me else [c for c in cat["commander"] if c not in [p["name"] for p in s.bf] + s.hand + s.gy + s.exile]
         s.facts, s.line, s.used, s.spells = set(), [], set(), 0
         s.library = me.get("library") or 80
         s.life = me["life"]
@@ -218,6 +219,7 @@ class S:
                 if h and (owner == "opp" or p["name"] in ("Deafening Silence", "Collector Ouphe")): s.tags |= set(h["tags"])
         # "the active player" of a position without one (a scenario file) is nobody: its turn restrictions do not apply
         s.locks = [LOCKS[p["name"]] for o in opp if o.get("name") == turn.get("active") for p in o["battlefield"] if p["name"] in LOCKS]
+        s.drop_spare = None
         s.pay_units = s.sources() + ["*"] * bonus
         s.extra_gy = sum(p["name"] in FETCH and not p["tapped"] for p in s.bf) + (s.land_drop_pick()[0] in FETCH) + s.ritual_gy    # fetch lands and rituals used land in the graveyard
 
@@ -397,10 +399,39 @@ class S:
 
     def reserve(s, p):
         """p is tapped for its other ability, so its mana is not spent as well: that many units go (C first, then the least
-        flexible: one spent in their place paid the same generic mana). False when too few are left."""
+        flexible: one spent in their place paid the same generic mana). False when it had to be tapped for mana."""
+        if not s.idle(p): return False
         n = len(s.out(p, free=True))
-        if len(s.pay_units) < n: return False
         s.pay_units = sorted(s.pay_units, key=lambda u: (u != "C", u == "*", len(u)))[n:]
+        if "spare" in p:
+            for q in s.bf:
+                if "spare" in q: q["spare"] -= n
+            if s.drop_spare is not None: s.drop_spare -= n
+        return True
+
+    def idle(s, p):
+        """p can still be untapped: enough other mana paid for everything so far, before each later source came (note_spare) and now."""
+        return len(s.pay_units) >= len(s.out(p, free=True)) and p.get("spare", 0) >= 0
+
+    def note_spare(s, old):
+        """New mana arrives. What was paid before was paid by the sources there were: `spare` of a source is the least that was left then
+        beyond its own mana. Below 0 it was tapped to pay, however much mana comes later."""
+        left = len(s.pay_units)
+        for p, was in old: p["spare"] = min(p.get("spare", left), left - len(was))
+        if s.turn.get("land_drop"):
+            n = len(s.land_drop_unit())
+            s.drop_spare = left - n if s.drop_spare is None else min(s.drop_spare, left - n)
+
+    def play_outlet(s, n):
+        """The land n is played for its ability: the mana counted for this turn's land is not there as well."""
+        if n not in s.hand or not s.turn.get("land_drop"): return False
+        k = len(s.land_drop_unit())
+        if len(s.pay_units) < k or (s.drop_spare or 0) < 0: return False
+        s.pay_units = sorted(s.pay_units, key=lambda u: (u != "C", u == "*", len(u)))[k:]
+        if s.drop_spare is not None:
+            for q in s.bf:
+                if "spare" in q: q["spare"] -= k
+        s.hand.remove(n); s.bf.append(dict(name=n, tapped=True, sick=True, new=True)); s.turn = dict(s.turn, land_drop=False)
         return True
 
     def under_the_diamond(s):
@@ -414,6 +445,7 @@ class S:
         del u.bf[k]
         u.gy += [c for c in u.hand if c != "Underworld Breach"] + [led]
         u.hand = ["Underworld Breach"]
+        u.note_spare([(p, u.out(p, free=True)) for p in u.bf if not p["tapped"]])
         u.pay_units += ["R"] * 3
         return u
 
@@ -450,6 +482,7 @@ class S:
             now = s.out(p, free=True)
             if was and len(now) > len(was) and len(s.pay_units) < len(was):      # fewer units left than it gave: it was tapped
                 gained -= collections.Counter(now) - collections.Counter(was)
+        if gained: s.note_spare(old)
         s.gain(gained)
 
     def gain(s, units):
@@ -462,8 +495,11 @@ class S:
         if fact != "HASTE_ABIL" or fact in s.facts:
             s.facts.add(fact); return
         before = collections.Counter(s.bf_units())
+        old = [(p, s.out(p, free=True)) for p in s.bf if not p["tapped"]]
         s.facts.add(fact)
-        s.gain(collections.Counter(s.bf_units()) - before)
+        gained = collections.Counter(s.bf_units()) - before
+        if gained: s.note_spare(old)
+        s.gain(gained)
 
     def num(s, name):
         A = lambda n: s.has(n) or n in s.hand
@@ -545,7 +581,6 @@ class S:
                 for u in s.out(q):
                     c |= set("WUBRG") if "*" in u else set(u) & set("WUBRG")
             return len(c)
-        if name.startswith("hand_land:"): return int(name[10:] in s.hand and s.turn["land_drop"])
         raise KeyError(name)
 
     def cyc(s, rule):
@@ -585,10 +620,10 @@ class S:
         k, _, v = a.partition(":")
         if k == "bf": return s.has(v)
         if k == "refresh":              # a tapped rock that untaps for mana (Basalt {3}, Grim {4}): paid once, to start the engine
-            return any(p["name"] == v and p["tapped"] for p in s.bf) and s.pay({"Basalt Monolith": "{3}", "Grim Monolith": "{4}"}[v])
+            return any(p["name"] == v and (p["tapped"] or not s.idle(p)) for p in s.bf) and s.pay({"Basalt Monolith": "{3}", "Grim Monolith": "{4}"}[v])
         if k in ("untapped", "ready"):
             p = next((p for p in s.bf if p["name"] == v and (not p["tapped"] if k == "untapped" else s.ready(p))), None)
-            return p is not None and (rule["kind"] == "engine" or s.reserve(p))
+            return p is not None and (s.idle(p) if rule["kind"] == "engine" else s.reserve(p))      # an engine starts with its own mana
         if k == "hand": return v in s.hand
         if k == "gy": return v in s.gy
         if k == "lib": return v in s.lib
@@ -600,6 +635,7 @@ class S:
         if k == "inplay_or_castable": return s.has(v) or s.cast(v)
         if k == "num":
             m = re.match(r"(.+?)(>=|>)(.+)$", v)
+            if m[1].startswith("hand_land:"): return s.play_outlet(m[1][10:])
             val = s.cyc(rule)[0] if m[1] == "cycle" else s.num(m[1])
             rhs = sum(int(t) if t.isdigit() else s.num(t) for t in m[3].split("+"))
             return val >= rhs if m[2] == ">=" else val > rhs

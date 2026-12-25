@@ -528,3 +528,44 @@ def test_own_spells_of_the_turn_are_counted_from_the_stack():
     ours = lambda k: dict(id=k, name=k, owner="Me")      # noqa: E731
     got = [a.as_it_is(row(*r)).get("own_spells") for r in ((1, ours("a")), (1, ours("a")), (1, dict(ours("b"), ability_text="x")), (1, ours("c")), (1,), (2,))]
     assert got == [1, 1, 1, 2, 2, None]
+
+
+VAULT_HAND = ["Basalt Monolith", "Chord of Calling", "Pact of Negation", "Rhystic Study", "Thrasios, Triton Hero"]
+
+
+def test_a_land_tapped_for_the_engine_is_no_outlet_later():
+    """tr-r19 ia-fresh-01 row 100: three mana in all, Treasure Vault's among them, pay for Basalt Monolith. Its own mana comes too late to
+    leave the Vault untapped."""
+    def won(board, hand=VAULT_HAND, tapped=()):
+        return cr.solve(*position("kinnan", hand, board, tapped=tapped))["win_this_turn"]
+    board = ["Chrome Mox", "Kinnan, Bonder Prodigy", "Rograkh, Son of Rohgahh"]
+    assert not won(board + ["Treasure Vault"])
+    assert won(board + ["Treasure Vault", "Island"])                                              # the Island pays in its place
+    assert won(["Kinnan, Bonder Prodigy", "Basalt Monolith", "Treasure Vault"])                   # nothing had to be paid
+    assert not won(["Kinnan, Bonder Prodigy", "Basalt Monolith", "Treasure Vault"], tapped=["Treasure Vault"])
+    # the same with the Vault still in hand: this turn's land pays or converts, not both
+    turn = dict(mine=True, active="me", phase="main1", land_drop=True, round=5)
+    def from_hand(board):
+        c, me, opp, _ = position("kinnan", VAULT_HAND + ["Treasure Vault"], board)
+        return cr.solve(c, me, opp, turn)["win_this_turn"]
+    assert not from_hand(board) and from_hand(board + ["Island"])
+
+
+def test_a_commander_an_opponent_controls_is_not_cast():
+    """tr-r19 ia-fresh-02 row 208: Gilded Drake took Hashaton; the row's command zone names nobody."""
+    def won(**kw):
+        nm = lambda *names: [dict(name=n) for n in names]       # noqa: E731
+        me = dict(name="me", is_you=True, life=23, hand=nm("Dack Fayden, Helping Hand", "Lion's Eye Diamond", "Chrome Mox", "Twincast"), graveyard=[], exile=[],
+                  library_size=78, battlefield=nm("Tundra", "Watery Grave"), **kw)
+        them = [dict(name=f"o{k}", life=36, battlefield=nm("Hashaton, Scarab's Fist") if not k else [], library_size=80) for k in range(3)]
+        row = dict(player="me", active_player="me", step="PRECOMBAT_MAIN", turn=5, observation=dict(board=[me, *them]))
+        return cr.solve(cat("hashaton"), *cr.from_row(row))["win_this_turn"]
+    assert not won() and won(commanders=["Hashaton, Scarab's Fist"])
+
+
+def test_the_claims_of_round_19():
+    """The rows themselves: two wins that were none, and one that rests on the order of the library."""
+    rows = json.loads((pathlib.Path(__file__).parent / "fixtures" / "win-audit-rows.json").read_text(encoding="utf-8"))
+    got = {k: cr.solve(cat(wa.deck_of(r["commander"])), *cr.from_row(r)) for k, r in rows.items()}
+    assert {k: (v["win_this_turn"], v["certain"]) for k, v in got.items()} == {
+        "tr-r19 ia-fresh-01 s0 row 100": (False, False), "tr-r19 ia-fresh-02 s2 row 208": (False, False), "tr-r19 ia-seen-04 s3 row 66": (True, False)}
