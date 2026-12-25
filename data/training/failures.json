@@ -64,16 +64,18 @@
     "tr-r21 ia-fresh-11 s2 r144-146",
     "tr-r21 ia-fresh-15 s1 r71-72"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "ea103bd",
+    "00ad7ec",
+    "8c7b224",
     "a1ac52f",
-    "00ad7ec"
+    "ea103bd"
    ],
    "tests": [
     "tests/test_answer_mode.py",
     "tests/test_live_through.py",
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_interact.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-otawara-aim.toml",
@@ -82,7 +84,7 @@
     "scenarios/regression/rt-rift-aim.toml",
     "scenarios/regression/hash-trap-spares-an-ally.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-03 s3 certain, ia-fresh-11 s2 on odds, ia-fresh-15 s1 on odds)",
+   "played": "repaired again after round 21",
    "cost": "decided",
    "note": "a1ac52f: the attacker that kills; 00ad7ec: no gift of a creature when the spell is for an attack. The other rows of round 20 take a better target by the clock than the one the reason names.",
    "signatures": [
@@ -180,17 +182,19 @@
     "tr-r16 ia-fresh-02 s2 r259",
     "tr-r21 ia-fresh-02 s2 r301-338"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "6c51763"
+    "6c51763",
+    "e136324"
    ],
    "tests": [
+    "tests/test_r21_lines.py",
     "tests/test_win_commit.py"
    ],
    "scenarios": [
     "scenarios/rogsi/int-sentinel-tax.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-02 s2 certain)",
+   "played": "repaired again after round 21",
    "cost": "decided",
    "note": "Won in the engine from the position (scenario)."
   },
@@ -1190,18 +1194,20 @@
     "tr-r20 ia-fresh-06 s2 r119",
     "tr-r21 ia-seen-06 s2 r102"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "e136324",
     "e1d0ded"
    ],
    "tests": [
-    "tests/test_r21_planning.py",
-    "tests/test_nauseam.py"
+    "tests/test_nauseam.py",
+    "tests/test_r21_lines.py",
+    "tests/test_r21_planning.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-ad-nauseam-payable.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-06 s2 on odds)",
+   "played": "repaired again after round 21",
    "cost": "decided",
    "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py.",
    "signatures": [
@@ -1486,17 +1492,19 @@
     "tr-r21 ia-fresh-12 s3 r105-109",
     "tr-r21 ia-fresh-18 s3 r315-447"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "8eca31e"
+    "8eca31e",
+    "e136324"
    ],
    "tests": [
+    "tests/test_r21_lines.py",
     "tests/test_win_shield.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-12 s3 certain, ia-fresh-18 s3 unsure)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": "Hashaton's case (Grand Abolisher) is arguable: the mana for both may not have been there.",
+   "note": "Hashaton's case (Grand Abolisher) is arguable: the mana for both may not have been there. Engine: RogSi wins T14 (recorded: Sisay T19).",
    "signatures": [
     "missed_protection | * | *"
    ]
@@ -2016,16 +2024,18 @@
     "tr-r21 ia-seen-07 s0 r264",
     "tr-r21 ia-seen-15 s1 r44-45"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "e9a836f",
-    "bc5197c"
+    "8c7b224",
+    "bc5197c",
+    "e9a836f"
    ],
    "tests": [
+    "tests/test_r21_interact.py",
     "tests/test_rescue.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-09 s3 certain, ia-seen-07 s0 certain, ia-seen-15 s1 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -2043,15 +2053,17 @@
     "tr-r17 ia-seen-03 s3 r211",
     "tr-r21 ia-seen-08 s0 r110"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "35b0265",
     "bc5197c"
    ],
    "tests": [
+    "tests/test_r21_interact.py",
     "tests/test_rescue.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-08 s0 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -2071,18 +2083,20 @@
     "tr-r20 ia-seen-04 s1 r108",
     "tr-r21 ia-seen-06 s1 r107"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "1566639",
+    "1bce16a",
     "bc5197c",
-    "ca132b7",
-    "1bce16a"
+    "ca132b7"
    ],
    "tests": [
-    "tests/test_rescue.py",
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_interact.py",
+    "tests/test_rescue.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-06 s1 on odds)",
+   "played": "repaired again after round 21",
    "cost": "decided",
    "note": ""
   },
@@ -2107,7 +2121,7 @@
     "tr-r18 ia-seen-05 s2 r44",
     "tr-r21 ia-fresh-13 s2 r45-46"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "5a6f627"
    ],
@@ -2117,9 +2131,9 @@
    "scenarios": [
     "scenarios/regression/kin-last-hit.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-13 s2 unsure)",
+   "played": "",
    "cost": "decided",
-   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124. Checked again: Force of Will stays for Hashaton, who moves next and reads 0.0 turns; Sisay's chance falls only from 0.50 to 0.46 and 0.42."
+   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124. Checked again: Force of Will stays for Hashaton, who moves next and reads 0.0 turns; Sisay's chance falls only from 0.50 to 0.46 and 0.42. tr-r21 ia-fresh-13 r45: no mistake, Gamble gained less than the two cards of Force of Negation."
   },
   {
    "id": "F-072",
@@ -2220,23 +2234,25 @@
     "tr-r21 ia-seen-17 s3 r133",
     "tr-r21 ia-seen-18 s3 r41-44"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "1566639",
     "4d49670",
     "680dfe4",
     "6d953fe"
    ],
    "tests": [
-    "tests/test_new_hand.py",
     "tests/test_keep_answer.py",
+    "tests/test_new_hand.py",
+    "tests/test_r21_interact.py",
     "tests/test_two_clocks.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-only-answer-kept.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-06 s0 certain, ia-fresh-06 s1 certain, ia-fresh-09 s3 certain, ia-fresh-15 s2 certain, ia-fresh-16 s2 on odds, ia-seen-04 s3 on odds, ia-seen-09 s3 on odds, ia-seen-10 s1 on odds, ia-seen-15 s2 on odds, ia-seen-16 s1 on odds, ia-seen-17 s3 on odds, ia-seen-18 s3 unsure)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today."
+   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today. Of 12 places of round 21 four changed; the others are judged right: a set-up that starts an engine or wins next turn outweighs one held answer (ia-fresh-16 s2 r172, ia-seen-17 s3 r133, ia-seen-09 s3 r109)."
   },
   {
    "id": "F-075",
@@ -2336,15 +2352,17 @@
     "tr-r16 ia-seen-02 s1 r166-185",
     "tr-r21 ia-seen-11 s3 r64-66"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "8c7b224",
     "d56249a"
    ],
    "tests": [
+    "tests/test_r21_interact.py",
     "tests/test_storm_tax.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-11 s3 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -2642,15 +2660,17 @@
     "tr-r21 ia-seen-05 s2 r171-182",
     "tr-r21 ia-fresh-14 s1 r67-84"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "52c402e"
+    "52c402e",
+    "8c7b224"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_interact.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-14 s1 on odds, ia-seen-05 s2 on odds)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": "Chord of Calling puts an answer into play when an opponent wins first."
   },
@@ -4172,15 +4192,17 @@
     "tr-r20 ia-seen-04 s0 r169",
     "tr-r21 ia-fresh-08 s0 r54-201"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "087659f"
+    "087659f",
+    "668233c"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_interact.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-08 s0 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -4207,15 +4229,17 @@
     "tr-r21 ia-fresh-07 s2 r161-164",
     "tr-r21 ia-seen-13 s3 r95-96"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
+    "1e4fc9c",
     "5a6f627"
    ],
    "tests": [
+    "tests/test_r21_interact.py",
     "tests/test_r21_older_answers.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-07 s2 on odds, ia-seen-13 s3 unsure)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -4344,19 +4368,21 @@
     "tr-r21 ia-seen-13 s0 r77-166",
     "tr-r21 ia-seen-16 s3 r85-171"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "6e51586"
+    "6e51586",
+    "93b8f07"
    ],
    "tests": [
-    "tests/test_pact_dig.py"
+    "tests/test_pact_dig.py",
+    "tests/test_r21_lines.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-pact-goes-on.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-seen-13 s0 certain, ia-seen-16 s3 certain)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": ""
+   "note": "Engine: goes on to the Oracle; the winner did not change."
   },
   {
    "id": "F-148",
@@ -5445,15 +5471,17 @@
     "tr-r21 ia-fresh-13 s2 r66-70",
     "tr-r21 ia-fresh-16 s3 r131"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "00ad7ec"
+    "00ad7ec",
+    "bc224ce"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_wins.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-13 s2 certain, ia-fresh-16 s3 on odds)",
+   "played": "repaired again after round 21",
    "cost": "tempo",
    "note": ""
   },
@@ -5661,9 +5689,13 @@
    "seen": [
     "tr-r21 ia-fresh-02 s2 r557-591"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "492935a"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5681,13 +5713,17 @@
    "seen": [
     "tr-r21 ia-fresh-02 s2 r297-369"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e136324"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Engine: Blue Farm wins T35 (recorded: Kinnan T44)."
   },
   {
    "id": "F-202",
@@ -5701,13 +5737,13 @@
    "seen": [
     "tr-r21 ia-fresh-02 s2 r101-136"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Breach needed both remaining mana that turn, so the payable counterspell was not payable."
   },
   {
    "id": "F-203",
@@ -5741,9 +5777,14 @@
    "seen": [
     "tr-r21 ia-fresh-03 s2 r72-88"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "93b8f07",
+    "e136324"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5761,13 +5802,17 @@
    "seen": [
     "tr-r21 ia-fresh-03 s3 r93-1374"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "492935a"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Engine: wins T12 (recorded T16)."
   },
   {
    "id": "F-206",
@@ -5781,9 +5826,13 @@
    "seen": [
     "tr-r21 ia-fresh-05 s1 r66-68"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "35b0265"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5841,13 +5890,17 @@
    "seen": [
     "tr-r21 ia-fresh-09 s0 r246-248"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e136324"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Engine: wins T14 (recorded T18)."
   },
   {
    "id": "F-210",
@@ -5861,9 +5914,13 @@
    "seen": [
     "tr-r21 ia-fresh-09 s1 r225-235"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1566639"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5881,13 +5938,17 @@
    "seen": [
     "tr-r21 ia-fresh-10 s3 r383-391"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "93b8f07"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Engine: Blue Farm wins T31 (recorded T40)."
   },
   {
    "id": "F-212",
@@ -5901,13 +5962,17 @@
    "seen": [
     "tr-r21 ia-fresh-10 s3 r205-224"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "93b8f07"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Engine: wins T21 (recorded T40)."
   },
   {
    "id": "F-213",
@@ -5921,9 +5986,13 @@
    "seen": [
     "tr-r21 ia-fresh-10 s3 r239-242"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "492935a"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -5961,13 +6030,13 @@
    "seen": [
     "tr-r21 ia-fresh-12 s1 r136-138"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Only Lion's Eye Diamond would win at once; the chance of it before Thassa's Oracle and Leveler is about 1 in 3."
   },
   {
    "id": "F-216",
@@ -6042,9 +6111,13 @@
    "seen": [
     "tr-r21 ia-seen-05 s1 r108-110"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1566639"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6127,9 +6200,13 @@
    "seen": [
     "tr-r21 ia-seen-11 s0 r57-63"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8c7b224"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6207,9 +6284,13 @@
    "seen": [
     "tr-r21 ia-fresh-13 s3 r56-58"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "668233c"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6227,13 +6308,13 @@
    "seen": [
     "tr-r21 ia-fresh-14 s1 r43"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Red Elemental Blast countered Mystic Remora one turn later."
   },
   {
    "id": "F-229",
@@ -6317,9 +6398,13 @@
     "tr-r21 ia-seen-15 s1 r165",
     "tr-r21 ia-seen-15 s0 r163"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "35b0265"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -6337,13 +6422,18 @@
    "seen": [
     "tr-r21 ia-seen-16 s0 r155-162"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "492935a",
+    "93b8f07"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Engine: wins T14 (recorded T18)."
   },
   {
    "id": "F-234",
@@ -6377,13 +6467,17 @@
    "seen": [
     "tr-r21 ia-seen-16 s2 r173"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "492935a"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Benefit not proven: watch for wins given up when the draw stops early."
   },
   {
    "id": "F-236",
@@ -6397,9 +6491,13 @@
    "seen": [
     "tr-r21 ia-seen-16 s3 r204-206"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "93b8f07"
+   ],
+   "tests": [
+    "tests/test_r21_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
