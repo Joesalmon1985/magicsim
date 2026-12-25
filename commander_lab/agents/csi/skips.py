@@ -40,8 +40,8 @@ change on the table hands the priority back.
 
 Parameters: ``csi_skips`` (1), ``csi_end_step`` (end-step windows and our upkeep). The environment variable
 ``COMMANDER_LAB_PARAMS`` ("csi_skips=0,csi_end_step=0") overrides them for an A/B run on one build; ``csi_end_step_ia=0`` there takes
-the end step from interactive seats alone. ``csi_upkeep=1`` there asks our upkeep, for all: off by default since 24 December, until a
-game with every search in it is clean in the engine (v8-live, up-sisay).
+the end step from interactive seats alone. ``csi_upkeep=0`` takes our upkeep from all (four moments of Sisay's, Blue Farm's and RogSi's games played in the
+engine: runs branch-v8-live and branch-v8-again2; a window named in OFF is asked only when the variable names it).
 """
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def wanted(req: Any, goldfish: bool) -> list[str]:
             if not (goldfish and forbidden_choice(c))]
 
 
-OFF = frozenset({"csi_upkeep"})                                                # asked only when COMMANDER_LAB_PARAMS names it
+OFF: frozenset[str] = frozenset()                                               # asked only when COMMANDER_LAB_PARAMS names it
 
 
 def _on(name: str) -> bool:
