@@ -338,7 +338,9 @@
    "commits": [
     "583bfcf"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_kin_silenced.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -749,7 +751,8 @@
     "d6c383e"
    ],
    "tests": [
-    "tests/test_rog_round16.py"
+    "tests/test_rog_round16.py",
+    "tests/test_r21_older_planning.py"
    ],
    "scenarios": [
     "scenarios/regression/rt-lands-untapped-for-draws.toml",
@@ -866,7 +869,8 @@
    ],
    "tests": [
     "tests/test_kin_r16ia.py",
-    "tests/test_kin_r16.py"
+    "tests/test_kin_r16.py",
+    "tests/test_r21_older_planning.py"
    ],
    "scenarios": [
     "scenarios/regression/kin-colourless-into-looks.toml"
@@ -1115,7 +1119,9 @@
    "commits": [
     "d6c383e"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -2714,8 +2720,12 @@
     "tr-r17 ia-fresh-06 s0 r138-141"
    ],
    "status": "fixed",
-   "commits": [],
-   "tests": [],
+   "commits": [
+    "49c1d8b"
+   ],
+   "tests": [
+    "tests/test_validate_uses.py"
+   ],
    "scenarios": [
     "scenarios/regression/rt-blank-mox.toml"
    ],
@@ -2985,7 +2995,8 @@
     "e867371"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_given_up.py"
    ],
    "scenarios": [
     "scenarios/regression/caverns-gives-commander.toml",
@@ -3168,7 +3179,9 @@
    "commits": [
     "a81baa1"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "small",
@@ -3282,7 +3295,9 @@
     "a81baa1",
     "a6d6668"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3453,8 +3468,12 @@
     "tr-r17 ia-fresh-05 s3 r33"
    ],
    "status": "fixed",
-   "commits": [],
-   "tests": [],
+   "commits": [
+    "49c1d8b"
+   ],
+   "tests": [
+    "tests/test_r21_older_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "small",
@@ -3664,7 +3683,9 @@
    "commits": [
     "49c1d8b"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "small",
@@ -3753,7 +3774,8 @@
     "205c49d"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_older_planning.py"
    ],
    "scenarios": [],
    "played": "",
@@ -3927,7 +3949,9 @@
    "commits": [
     "a81baa1"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_planning.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4111,7 +4135,8 @@
     "31c5ef5"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r21_hashaton_land.py"
    ],
    "scenarios": [],
    "played": "",
@@ -4288,7 +4313,9 @@
    "commits": [
     "49c1d8b"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_planning.py"
+   ],
    "scenarios": [],
    "played": "yes: tr-r20 ia-seen-02 s3 r91",
    "cost": "tempo",
