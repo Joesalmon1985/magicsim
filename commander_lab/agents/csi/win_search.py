@@ -2367,11 +2367,14 @@ _REFILLS = re.compile(r"when \{this\} enters, (?:(?:up to one )?target player pu
 _RETURNS = re.compile(r"when \{this\} enters, (?:you may )?return target card from your graveyard to your hand", re.I)
 
 
+_FROM_HAND = re.compile(r"((?:\{[^}]+\})+), discard [^:]*: (return target card from your graveyard to your hand)", re.I)
+
+
 def gives_back(card: dict | None) -> str:
     """How a permanent's own trigger gives us back a card we have used: "library" (our whole graveyard: Endurance), "hand" (one card:
-    Eternal Witness), or "" for not at all."""
+    Eternal Witness), "channel" (one card, by an ability of the card in hand: Colossal Skyturtle), or "" for not at all."""
     text = " ".join(str(r) for r in (card or {}).get("rules") or [])
-    return "library" if _REFILLS.search(text) else "hand" if _RETURNS.search(text) else ""
+    return "library" if _REFILLS.search(text) else "hand" if _RETURNS.search(text) else "channel" if _FROM_HAND.search(text) else ""
 
 
 def _used_finishers(pos: Pos) -> list[str]:
@@ -2387,7 +2390,7 @@ def _again(pos: Pos) -> list[tuple[Step, Pos]]:
     out = []
     for n in sorted(set(pos.hand)):
         how = gives_back(pos.card(n))
-        for st, q in _permanent(pos, n)[:2] if how else ():
+        for st, q in _permanent(pos, n)[:2] if how in ("hand", "library") else ():
             if how == "hand":
                 st.picks, q.hand, q.gy = (gone[0],), q.hand + (gone[0],), q.gy - {gone[0]}
             else:
@@ -2396,6 +2399,15 @@ def _again(pos: Pos) -> list[tuple[Step, Pos]]:
                     continue
             q.again = True
             out.append((st, q))
+        # an ability of the card in hand (F-205, tr-r21 ia-fresh-03 s3 row 89: Finale of Devastation found Thrasios for X=2, the library was his to
+        # draw, and Colossal Skyturtle's channel was never looked at)
+        m = next((m for r in pos.card(n).get("rules") or [] if (m := _FROM_HAND.search(str(r)))), None)
+        for p in pays(pos, m[1], ability=True, keeps=("", "{G}{G}"))[:2] if m is not None else ():
+            q = pos.copy()
+            q.paid(p)
+            q.drop(n)
+            q.hand, q.gy, q.again = q.hand + (gone[0],), (q.gy | {n}) - {gone[0]}, True
+            out.append((Step("transmute", n, cost=m[1], picks=(gone[0],), pay=p, text=m[2]), q))
     return out
 
 

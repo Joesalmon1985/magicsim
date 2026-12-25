@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace as _dc
+from types import SimpleNamespace
 from functools import cached_property, lru_cache
 from typing import Any
 
@@ -412,15 +413,18 @@ def reveal(spec: Any, ctx: Any, s: Any) -> list:
     from .model import card_cost
     values = [card_cost(n, ctx.catalogue).total for n in s.library]
     left = max(1, s.library_size)
-    deadly = sum(v >= s.life for v in values)
-    if deadly == 0 and s.life > max(values, default=0) + 2:
+    # with a full hand the next turn wins most often, if we see it: a card that leaves us what one opponent's creatures deal is as bad as one
+    # that kills (F-235, tr-r21 ia-seen-16 s2 rows 169 to 173: on from 8 life to 3 with 23 cards in hand)
+    hit = 0 if ctx.p("csi_goldfish", 0) or len(s.hand) < 7 else max((life.coming(SimpleNamespace(me=ctx.view.me, opponents=[o])) for o in ctx.view.opponents), default=0)
+    deadly = sum(v >= s.life - hit for v in values)
+    if deadly == 0 and s.life - hit > max(values, default=0) + 2:
         return [spec.rec({"choice": "yes"}, 60.0, f"Ad Nauseam: reveal on at {s.life} life, no card left costs that much", csi_level=3)]
     won = ctx.csi_valuer.win(s)
     if won.won and won.won != "ad_nauseam" and 1.0 - won.risk >= (GOOD if deadly else 0.95):
         return [spec.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, a win is in hand ({won.won}) " + " ; ".join(won.sequence[:4]), csi_level=3)]
     go = deadly / left <= DEATH
     return [spec.rec({"choice": "yes" if go else "no"}, 50.0, f"Ad Nauseam: {'reveal on' if go else 'stop'} at {s.life} life, {deadly} of {left} "
-                     "cards would kill us, no win in hand", csi_level=3)]
+                     "cards would kill us" + (f" or leave us to an attack for {hit}" if hit else "") + ", no win in hand", csi_level=3)]
 
 
 PIECES = frozenset({"Ad Nauseam", "Necropotence", "Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Underworld Breach", "Brain Freeze"})

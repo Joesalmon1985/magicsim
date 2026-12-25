@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import silenced, top_card, turbo, vault
+from . import own_draws, silenced, top_card, turbo, vault
 from . import coordinator
 from . import intent
 from .arbiter import decided_level
@@ -490,7 +490,7 @@ class CsiPlayer(CompetitivePlayer):
             recs = recs + card_use_vetoes(self, ctx, recs, kind)
             recs = recs + own_pieces.guard(self, ctx, kind)     # no card of a win of ours that is near pays for something smaller
             recs = recs + waiting.guard(self, ctx, kind)        # mana waits for the card our own draw or search on the stack brings
-            recs = recs + self.csi.interact.hold_back(ctx, recs, kind)
+            recs = recs + self.csi.interact.hold_back(ctx, recs, kind) + own_draws.before_draw(self, ctx, csi)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v

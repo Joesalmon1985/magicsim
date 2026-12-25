@@ -3922,7 +3922,11 @@ class CsiSpecialist(Specialist):
                 tier.update({n: -3 if why == "legend" else -2 for n, why in dead.items()})
             cands.sort(key=lambda t: (-t[0], tier[t[2]], -t[1], worth[t[2]], role_worth(t[2], ctx.catalogue), t[2]))
         else:
-            cands.sort(key=lambda t: (-t[0], -t[1], role_worth(t[2], ctx.catalogue), t[2]))
+            # what Underworld Breach still casts this turn goes last, a land first (F-213, tr-r21 ia-fresh-10 s3 row 242: Lotus Petal was exiled for a
+            # tutor's escape beside four lands, with Brain Freeze in hand)
+            again = {} if self.p("csi_goldfish", 0) or not csi.state.breach else \
+                {t[2]: 2 if t[2] in (LED, "Lotus Petal", FREEZE_CARD, ORACLE) else 0 if "Land" in card_types(t[2], ctx.catalogue) else 1 for t in cands}
+            cands.sort(key=lambda t: (-t[0], again.get(t[2], 0), -t[1], role_worth(t[2], ctx.catalogue), t[2]))
         opening = self._opening_exile(ctx, csi.state, [t[2] for t in cands]) if zone == "hand" and cands else None
         if opening:
             cands.sort(key=lambda t: opening[t[2]])

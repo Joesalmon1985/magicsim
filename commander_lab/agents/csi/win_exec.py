@@ -483,7 +483,7 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         return (a, "") if a is not None else (None, "the engine cannot be turned over")
     if kind in ("cast", "cycle", "drawx", "finish", "copy", "transmute", "bounce"):
         c = _choice(ctx, name=step.name, actions=("cast", "commander")) or _choice(ctx, name=step.name)
-        text = "transmute" if kind == "transmute" else "cast"
+        text = (step.text.lower() or "transmute") if kind == "transmute" else "cast"        # an ability of a card in hand, by its words
     else:
         c = _choice(ctx, pid=step.pid)
         text = step.text
@@ -605,7 +605,7 @@ def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None,
             return Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {step.label()})", tap, spared=_used(step)), ""
     if c is None:
         return None, f"{step.label()}: the engine does not offer it"
-    text = {"transmute": "transmute", "cast": "cast"}.get(step.kind, step.text)
+    text = {"transmute": step.text.lower() or "transmute", "cast": "cast"}.get(step.kind, step.text)
     plan = R.plan_of(step.pay) if step.pay is not None and not _own_mana(pos, step) else None
     action = _send(c, plan)
     if step.kind == "transmute":

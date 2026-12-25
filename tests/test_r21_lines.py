@@ -150,3 +150,58 @@ def test_ad_nauseam_in_our_main_phase_counts_what_leaves_the_hand_at_once():
 
 def test_in_our_upkeep_it_waits_for_the_same_mana_in_the_main_phase():
     assert ask("adn_main")[0] == "no"
+
+
+def test_nothing_more_is_cast_before_the_draw_that_wins():
+    name, why = ask("seal")                                                        # F-200
+    assert name == "no", why
+
+
+def test_without_the_other_half_of_the_win_the_second_tutor_is_cast():
+    def half(row, me):
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Tainted Pact"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Tainted Pact"]
+    assert "comes with this turn's draw" not in ask("seal", half)[1]
+
+
+def test_the_loops_mana_piece_is_not_the_fuel_of_a_tutor():
+    name, why = ask("fuel")                                                        # F-213
+    assert name in ("Badlands", "Gemstone Caverns", "Plateau", "Underground Sea", "Watery Grave"), why
+
+
+def test_with_nothing_else_in_the_graveyard_it_is():
+    def bare(row, me):
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] == "Lotus Petal"]
+    assert ask("fuel", at("fuel", bare))[0] == "Lotus Petal"
+
+
+def test_a_card_in_hand_gives_the_used_finisher_back():
+    name, why = ask("finale_back")                                                 # F-205
+    assert name == "Finale of Devastation" and "committed win" in why, why
+
+
+def test_without_that_card_the_same_cast_is_a_look():
+    def alone(case):
+        return {**case, "decklist": [n for n in case["decklist"] if not n.endswith("Colossal Skyturtle")]}
+    ROWS["finale alone"] = alone(ROWS["finale_back"])
+    assert "committed win" not in ask("finale alone")[1]
+
+
+def test_ad_nauseam_stops_where_one_opponents_creatures_could_finish_us():
+    name, why = ask("adn_life")                                                    # F-235
+    assert name == "no" and "an attack for" in why, why
+
+
+def test_it_goes_on_where_nothing_attacks():
+    def empty(row, me):
+        for p in row["observation"]["board"]:
+            if not p.get("is_you"):
+                p["battlefield"] = [x for x in p.get("battlefield") or [] if x.get("power") is None]
+    assert ask("adn_life", empty)[0] == "yes"
+
+
+def test_the_army_loop_goes_on_while_the_squirrels_grow():
+    from commander_lab.agents.csi.rogthras import army_stands_still
+    assert not army_stands_still((0, 2), (0, 4))                                   # F-233: blockers stop them all so far
+    assert not army_stands_still(None, (0, 2)) and not army_stands_still((6, 8), (14, 16))
+    assert army_stands_still((6, 8), (6, 8))

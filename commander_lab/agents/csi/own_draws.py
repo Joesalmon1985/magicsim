@@ -19,6 +19,11 @@ from .model import ORACLE, PACT, blue_pips
 FORCED = re.compile(r"^whenever (?:an|another) (?:opponent|player) [^.]*?, (?:you )?draw (?:a|one|two|three|\w+) cards?", re.I)
 
 
+SURE = 0.05                     # the win our draw brings may fail this often and still be worth waiting for
+HUSH = ("your opponents can't cast", "each opponent can't cast", "players can't cast")
+NECRO = "Necropotence"          # it skips our draw step
+
+
 def ours(ctx: Any, it: dict) -> bool:
     return (it.get("controller") or it.get("owner")) in (None, ctx.view.me.name)
 
@@ -111,6 +116,48 @@ def won_already(spec: Any, ctx: Any) -> list:
 
 BLIND = re.compile(r"choose a card name\. exile the top (\w+) cards of your library, then reveal", re.I)
 NUMBERS = {"five": 5, "six": 6, "seven": 7, "ten": 10}
+
+
+def before_draw(player: Any, ctx: Any, csi: Any) -> list:
+    """In our upkeep, when the card on top (the one a tutor of ours on the stack puts there) wins this turn: nothing more is cast before the
+    draw but answers and what the win can spare (F-200, tr-r21 ia-fresh-02 s2 rows 558 to 591: Imperial Seal for Thassa's Oracle with Tainted
+    Pact in hand and ten mana; Gamble in reply, and three counters for it, took all ten, and Kinnan won the next turn)."""
+    from .bf_model import resolve_stack
+    from .model import card_cost, pay, replace
+    from .validate import AT_THE_STACK
+    v, s = ctx.view, getattr(csi, "state", None)
+    if ctx.kind != "priority" or s is None or s.deck or ctx.p("csi_goldfish", 0) or player.csi_valuer is None or not v.my_turn \
+            or not any(x in str(v.step or "").upper() for x in ("UPKEEP", "DRAW")) or NECRO in s.battlefield:
+        return []
+    casts = [c for c in ctx.choices if c.get("action") in ("cast", "escape", "flashback")]
+    names = [str(it.get("name")) for it in reversed(v.stack or []) if ours(ctx, it) and not it.get("ability_text")]
+    if not casts or not (names or s.top):
+        return []
+    targets = {k: x[1] for k, x in (ctx.memory.__dict__.get("csi_pending") or {}).items() if x[0] == v.turn}
+    after = resolve_stack(s, names, ctx.catalogue, targets, frozenset())
+    if not after.top or after.top[0] in after.hand:
+        return []
+    card = after.top[0]
+    main = replace(after, hand=after.hand + (card,), top=after.top[1:], library=after.library - {card}, library_size=after.library_size - 1,
+                   main=True, sorcery=True)
+
+    def wins(x: Any) -> bool:
+        r = player.csi_valuer.win(x, sure=True)
+        return bool(r.won) and r.risk <= SURE
+    player.csi_valuer.start_decision(whole=False)
+    if wins(replace(main, hand=after.hand)) or not wins(main):
+        return []                       # not this draw's win
+    out = []
+    for c in casts:
+        name = str(c.get("name"))
+        text = " ".join(str(r) for r in (ctx.catalogue.get(name) or {}).get("rules") or ())
+        if AT_THE_STACK.search(text):
+            continue
+        left = pay(main, card_cost(name, ctx.catalogue))
+        if any(w in text.lower() for w in HUSH) and left is not None and wins(replace(left, hand=tuple(h for h in left.hand if h != name))):
+            continue
+        out.append(player.csi.rec({"choice": choice_key(c)}, -1000.0, f"{name} waits: {card} comes with this turn's draw and wins", csi_level=2, any_payment=True))
+    return out
 
 
 def blind_search(spec: Any, ctx: Any) -> list:

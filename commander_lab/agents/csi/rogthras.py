@@ -3190,6 +3190,12 @@ def _idle(spec: Any, ctx: Context, b: Board, why: str) -> list[Recommendation]:
     return [spec.rec({"choice": "no"}, SCORE, f"rog lines: {why}: pass", csi_level=3)]
 
 
+def army_stands_still(last: tuple | None, power: tuple) -> bool:
+    """The same activation twice must raise the hasty power (`lethal_now` is what it feeds) or the number of Squirrels: few of them do not get
+    past the blockers at all (F-233, tr-r21 ia-seen-16: a power of 0 and 0 on the way from two to 64 ended a won turn)."""
+    return last is not None and power[0] <= last[0] and power[1] <= last[1]
+
+
 def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if not ctx.p("rog_lines", 1):
         return []
@@ -3367,12 +3373,10 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                           **dig_rec))
         return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan))
     if step.kind == "squirrel" and plan.finisher == "samut_squirrel_army":
-        # the same activation twice must raise the hasty power: the goal test (lethal_now) is what it feeds. Few Squirrels do not get past
-        # the blockers at all: then their number has to grow (tr-r21 ia-seen-16: 0 -> 0 on the way from two to 64 ended a won turn)
         power = (attack_power(b, True), b.squirrels)
         last = mem.get("army_power")
         mem["army_power"] = power
-        if last is not None and power[0] <= last[0] and power[1] <= last[1]:
+        if army_stands_still(last, power):
             coordinator.end_loop(ctx, "rogthras", mem, "a Squirrel Girl activation did not raise the hasty power")
             mem["log"].append(f"T{view.turn} abandoned: a Squirrel Girl activation did not raise the hasty power "
                               f"({last} -> {power})")
