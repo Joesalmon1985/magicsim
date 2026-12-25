@@ -17,14 +17,14 @@ from ...generalist.core import Context, Recommendation, choice_key
 from ...generalist.specialists import pending_source, target_intent
 from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
-from ..model import card_cost, pay
-from ..specialist import _name, _ours_item
+from ..model import card_cost, parse, pay
+from ..specialist import _commander_cost, _name, _ours_item
 from ..win_search import grants_mana
 from . import clock
 from .aim import card_effect
 from .answers import price
 from .fetch import WORKS
-from .keep import with_creatures
+from .keep import both, mana_of, with_creatures
 from .lines import clean
 from .resolve import arrive
 
@@ -240,20 +240,22 @@ class Sparing:
         race, state = self._race(ctx), self.player._plan_state(ctx)
         if not race or race[0][2].turns >= clock.NEAR or state is None:
             return {}
-        spells = {h.name for h in ctx.view.hand if "Land" not in (cat.get(h.name) or {}).get("types", ())}
+        costs = {h.name: card_cost(h.name, cat) for h in ctx.view.hand if "Land" not in (cat.get(h.name) or {}).get("types", ())}
         mana = sum(x.amount for x in state.sources) + len(state.pool) + 1
-        spells -= {n for n in spells if "{X}" in str((cat.get(n) or {}).get("mana_cost") or "") and mana - card_cost(n, cat).total < SMALL_X}
-        now = {n for n in spells if self._payable(ctx, state, n)}
-        if spells - now and any(grants_mana((cat.get(n) or {}).get("rules")) for n in now):
+        costs = {n: k for n, k in costs.items() if "{X}" not in str((cat.get(n) or {}).get("mana_cost") or "") or mana - k.total >= SMALL_X}
+        costs |= {n: parse(_commander_cost(ctx, n)) for n in ctx.view.me.commanders or []}
+        now = {n for n, k in costs.items() if pay(state, k) is not None or self._payable(ctx, state, n)}
+        if costs.keys() - now and any(grants_mana((cat.get(n) or {}).get("rules")) for n in now):
             more = with_creatures(state, ctx.view.me)                   # Cryptolith Rite
-            now |= {n for n in spells if self._payable(ctx, more, n)}
-        if spells - now:
+            now |= {n for n, k in costs.items() if pay(more, k) is not None}
+        if costs.keys() - now:
             return {}                                    # its mana may cast one of these, now or next turn
         for n in now:                                    # and what we cast this turn leaves the channel payable
-            if "Instant" in ((cat.get(n) or {}).get("types") or ()) or (left := pay(state, card_cost(n, cat))) is None:
+            if "Instant" in ((cat.get(n) or {}).get("types") or ()) or (left := pay(state, costs[n])) is None:
                 continue
-            left = with_creatures(left, ctx.view.me) if grants_mana((cat.get(n) or {}).get("rules")) else left
-            lands = {x for x in lands if self._payable(ctx, left, x)}
+            gives = grants_mana((cat.get(n) or {}).get("rules"))
+            lands = {x for x in lands if pay(state, both(costs[n], mana_of(ctx.view, x, cat))) is not None
+                     or gives and self._payable(ctx, with_creatures(left, ctx.view.me), x)}
         return {n: race[0][0].name for n in lands if self._works(ctx, n, race) >= WORKS and self._payable(ctx, state, n)}
 
     def spare_land(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:

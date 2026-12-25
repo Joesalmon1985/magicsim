@@ -144,3 +144,15 @@ def test_a_channel_costs_less_for_each_legendary_creature():
     legend = P(is_creature=True, card={"supertypes": ["Legendary"]})
     seen = [channel_price(P(me=P(battlefield=[legend] * n)), "Otawara, Soaring City", CAT) for n in (0, 1, 4)]
     assert seen == ["{3}{U}", "{2}{U}", "{U}"]
+
+
+def test_the_land_is_played_when_the_commander_and_the_channel_need_the_same_mana():
+    # one source fewer: Rite and the channel cannot both be paid, and the land's mana has a use
+    assert ask("rite", tapped("Chrome Mox", "Otawara, Soaring City", "Thrasios, Triton Hero"))[0] == "Boseiju, Who Endures"
+
+
+def tapped(*names):
+    def change(_row, me, _all):
+        for c in me["battlefield"]:
+            c["tapped"] = c.get("tapped") or c["name"] in names
+    return change
