@@ -134,7 +134,7 @@ def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
             (tapped if p.tapped else sources).append(Src(p.name, "C" if p.name == TOWER else ANY, land=p.name == TOWER))
         elif p.name in KEPT_TAPPED and p.tapped:
             spent.append(Src(p.name, "C", 3, one_shot=True))
-    if ctx.view.my_turn and any(p.name == WISHCLAW for p in me.battlefield) and all(p.tapped for p in me.battlefield if p.name == WISHCLAW):
+    if any(p.name == WISHCLAW for p in me.battlefield) and ctx.view.my_turn and all(p.tapped for p in me.battlefield if p.name == WISHCLAW):
         # used: it goes to an opponent once its search has resolved (tr-r16 ia-seen-05 rows 250 and 352: the card it was to find was
         # taken for a win that used it once more)
         s = replace(s, battlefield=s.battlefield - {WISHCLAW}, artifacts=max(0, s.artifacts - 1))
@@ -332,7 +332,29 @@ def first(spec: Any, ctx: Any, s: Any, acts_for_choice: Any) -> list:
                          csi_level=2)]
     a = free_play(s, ctx.catalogue) if s.kit and not ctx.view.stack else None
     c = next((c for c in ctx.choices if acts_for_choice(c, [a], s)), None) if a is not None else None
-    return [spec.rec({"choice": choice_key(c)}, 900.0, f"{a.label()}: it costs nothing", csi_level=2)] if c is not None else []
+    if c is not None:
+        return [spec.rec({"choice": choice_key(c)}, 900.0, f"{a.label()}: it costs nothing", csi_level=2)]
+    return cash(spec, ctx, s) if s.kit else []
+
+
+_CASH = re.compile(r"^((?:\{\d+\})?)(?:, )?\{T\}, Sacrifice \{this\}: Draw a card\.$", re.I)
+
+
+def cash(spec: Any, ctx: Any, s: Any) -> list:
+    """Goldfish, our main phase: mana floats that nothing offered can spend, except a permanent that is worth the card it draws
+    (tr-r17 gf-fresh-05 row 15: {C} was lost beside Vexing Bauble, which only stops our own free spells there)."""
+    from ..generalist.core import choice_key
+    from .model import parse
+    v = ctx.view
+    if not spec.p("csi_goldfish", 0) or v.stack or not v.my_turn or not v.is_main_phase or not s.pool or not ctx.choices \
+            or any(c.get("action") != "activate" for c in ctx.choices):
+        return []
+    for c in ctx.choices:
+        rules = [str(r) for r in (ctx.catalogue.get(str(c.get("name"))) or {}).get("rules") or ()]
+        m = next((m for m in map(_CASH.match, rules) if m), None)
+        if m and len(ctx.choices) == 1 and parse(m[1] or "").total <= sum(n for _k, n in s.pool):
+            return [spec.rec({"choice": choice_key(c)}, 30.0, f"{c.get('name')} draws its card for the mana that would be lost", csi_level=5)]
+    return []
 
 
 LIFE_LEFT = 6               # where that leaves RogSi's list, for the odds worked out before the cast (bf_dig)

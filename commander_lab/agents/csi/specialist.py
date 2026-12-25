@@ -2769,7 +2769,10 @@ class CsiSpecialist(Specialist):
         s: AState = csi.state
         me = ctx.view.me.name
         stack = ctx.view.stack or []
-        queued = sum(1 for it in stack if it.get("source_card") == "Necropotence" and _ours_item(ctx, it))
+        # its other ability, the exile of a discard, is no payment: it resolves first like a spell (tr-r18 ia-seen-02 rows 172-180: nine life
+        # over that trigger, and the same hand was a win once it had resolved)
+        queued = sum(1 for it in stack if it.get("source_card") == "Necropotence" and _ours_item(ctx, it)
+                     and not str(it.get("ability_text") or "").lower().startswith("when"))
         exiled = 0
         for pl in (ctx.req.observation or {}).get("board") or []:
             if isinstance(pl, dict) and pl.get("name") == me:

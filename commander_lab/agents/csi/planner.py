@@ -847,13 +847,21 @@ class Valuer:
             + sum(1 for h in hand if "Land" in card_types(h, self.catalogue)) \
             + sum(_rock_in_hand(h) for h in s.hand)
         score += 3.0 * best_route + 1.2 * min(tutors, 2) + 1.0 * min(digs, 1) + 0.5 * min(mana, 6) + 0.05 * len(hand)
-        score += 1.5 * colour_fit(s)
+        colours, stuck = colour_fit(s), min(uncastable_next(s, self.catalogue), 3)
+        if s.kit and not s.land_drop and "City of Traitors" not in s.battlefield:      # (which that land would cost us)
+            # the drop is made: next turn brings a land of our hand, and its colours need no other source (tr-r16 gf-seen-06 row 8: Arid
+            # Mesa found Volcanic Island beside Steam Vents, and Vampiric Tutor stayed in hand)
+            for h in sorted(set(s.hand)):
+                x = apply(replace(s, land_drop=True, sorcery=True), Act("land", h), self.catalogue) if "Land" in card_types(h, self.catalogue) else None
+                if x is not None:
+                    colours, stuck = max((colours, stuck), (colour_fit(x), min(uncastable_next(x, self.catalogue), 3)), key=lambda t: 1.5 * t[0] - 0.6 * t[1])
+        score += 1.5 * colours
         # Tymna's draws each turn: p_next counts them only when one draw can already win, so with no piece in hand
         # she was worth nothing (lel-dev40a g02 turn 3: Voice of Victory was cast and Tymna came a turn late)
         score += self.p.tymna_draw * tymna_draws(s)
         # setup spells in hand next turn's sources could not cast: a small cost per card, so a land or fetch choice
         # covers them, while a castable card found by a tutor changes nothing
-        score -= 0.6 * min(uncastable_next(s, self.catalogue), 3)
+        score -= 0.6 * stuck
         return score * self.p.progress_weight
 
     def value(self, s: AState, *, horizon: bool = True, sure: bool = False) -> Valuation:

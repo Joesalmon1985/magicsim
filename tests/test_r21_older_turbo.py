@@ -144,3 +144,44 @@ def test_the_search_counts_that_mana():
     x = bf_model.apply(s, Act("land", "Plateau"), CAT)
     assert dict(x.pool) == {"C": 2} and "City of Traitors" in x.graveyard
     assert not dict(bf_model.apply(replace(s, sources=()), Act("land", "Plateau"), CAT).pool)       # tapped before: nothing more
+
+
+# ---- Necropotence ------------------------------------------------------------------------------------------------------
+def test_no_life_is_paid_over_necropotences_own_trigger():
+    name, _d, why = ask("necro-trigger")                                           # F-099, F-163: nine life, "card 2 of 11"
+    assert name == "no", why
+    assert "verified win" in ask("necro-after")[2]                                 # the same hand, the trigger resolved
+
+    def payment(row, me):                                                          # payments of our own do stack
+        row["observation"]["stack"][0]["ability_text"] = "Pay 1 life: Exile the top card of your library face down."
+    assert ask("necro-trigger", payment)[0] == "Necropotence"
+
+
+def test_cleanup_keeps_the_blue_land():
+    name, _d, why = ask("cleanup")                                                 # F-105
+    assert name == "Arcane Signet" and "Underground Sea" in why.split("cleanup: keep ")[1]
+
+
+# ---- lands and mana that is left -----------------------------------------------------------------------------------------
+def test_a_fetch_brings_the_colour_that_no_land_of_the_hand_has():
+    name, _d, why = ask("mesa")                                                    # F-111: Volcanic Island beside Steam Vents, no {B}
+    assert name == "Arid Mesa" and "Badlands" in why
+
+    def black(row, me):                                                            # with a black land in hand blue comes first, as before
+        next(h for h in me["hand"] if h["name"] == "Steam Vents")["name"] = "Swamp"
+    assert "Volcanic Island" in ask("mesa", black)[2]
+
+
+def test_city_of_traitors_is_no_first_land_beside_others():
+    s = AState(hand=("Watery Grave",), sources=(Src("City of Traitors", "C", 2, land=True),), battlefield=frozenset({"City of Traitors"}),
+               land_drop=False, kit="RogSi", library_size=80, life=40)
+    v = planner.Valuer(CAT, planner.Params())
+    assert v.progress(s) < v.progress(replace(s, battlefield=frozenset()))
+
+
+def test_the_bauble_is_cashed_for_mana_that_would_be_lost():
+    assert ask("bauble")[0] == "Vexing Bauble"                                     # F-124
+
+    def nothing_floats(row, me):
+        me["mana_pool"] = {}
+    assert ask("bauble", nothing_floats)[0] != "Vexing Bauble"
