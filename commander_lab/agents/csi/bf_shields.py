@@ -17,8 +17,8 @@ ANSWERS = ("counterspell", "redirect", "silence")
 PIECES = (ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, STATION)
 MOST = 3                        # answers kept beside the win
 # how an answer is paid in place of mana, and what that is worth: with the commander out, with a debt due after we have won, with a blue card,
-# with one on an opponent's turn alone, with life
-FREE = {"commander": 6, "pact": 5, "pitch": 4, "pitch_off_turn": 3, "phyrexian": 2}
+# once an opponent has cast three spells in the turn (Mindbreak Trap, tr-r20 ia-fresh-06 row 174), with a blue card on their turn alone, with life
+FREE = {"commander": 6, "pact": 5, "pitch": 4, "trap": 4, "pitch_off_turn": 3, "phyrexian": 2}
 
 
 def rank(ctx: Any, name: str, blue: bool) -> int:

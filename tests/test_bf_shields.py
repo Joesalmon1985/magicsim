@@ -35,7 +35,7 @@ def ctx(commander=True):
 
 @pytest.mark.parametrize("name, commander, blue, at_least", [
     ("Fierce Guardianship", True, True, 6), ("Fierce Guardianship", False, True, 0), ("Pact of Negation", False, False, 5),
-    ("Force of Will", False, True, 4), ("Force of Will", False, False, 0), ("Flusterstorm", False, False, 1), ("Wheel of Fortune", True, True, 0),
+    ("Mindbreak Trap", False, False, 4), ("Force of Will", False, True, 4), ("Force of Will", False, False, 0), ("Flusterstorm", False, False, 1), ("Wheel of Fortune", True, True, 0),
     ("Voice of Victory", True, True, 0)])
 def test_an_answer_counts_by_how_it_is_paid(name, commander, blue, at_least):
     assert B.rank(ctx(commander), name, blue) == at_least
