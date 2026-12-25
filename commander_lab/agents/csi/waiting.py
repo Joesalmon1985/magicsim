@@ -28,6 +28,8 @@ OTHERS = re.compile(r"each (?:player|opponent)|target (?:player|opponent)", re.I
 LATER = re.compile(r"at the beginning of (?:your|the) next", re.I)            # Necropotence: its card comes in the end step
 ON_TOP = re.compile(r"\bon top\b", re.I)                                    # Vampiric Tutor: a later shuffle loses the card
 WHEN = re.compile(r"^when(?:ever)? [^,]*, ", re.I)                             # Orcish Bowmasters: a draw that sets it off is no draw of ours
+PERHAPS = re.compile(r"\bif (?!you do\b)|\bunless (?:that|its|their) ", re.I)       # Veil of Summer, Selvala, Rhystic Study
+GREATEST = re.compile(r"if its power is greater than each other creature's power", re.I)      # Selvala, Heart of the Wilds
 MANA = re.compile(r"\{(?:\d+|[WUBRGCXS])(?:/[^}]+)?\}")
 
 
@@ -51,7 +53,21 @@ def finds(ctx: Context, item: dict[str, Any]) -> bool:
         spell = {"Instant", "Sorcery"} & set(card.get("types") or [])
         text = " ".join(WHEN.sub("", r) for r in rules if spell or ARRIVES.match(r))
     # Thassa's Oracle looks, and what we add wins
-    return bool(FINDS.search(text)) and not LATER.search(text) and "win the game" not in text.lower()
+    if LATER.search(text) or "win the game" in text.lower():
+        return False
+    # a draw on a condition counts only when the board as it is meets it
+    return any(FINDS.search(s) and (not PERHAPS.search(s) or _met(ctx, item, s)) for s in re.split(r"(?<=\.)\s+", text))
+
+
+def _met(ctx: Context, item: dict[str, Any], sentence: str) -> bool:
+    """Whether a draw's condition is met: only one that the board answers can be."""
+    if not GREATEST.search(sentence):
+        return False
+    came = {str(t.get("id")) for t in item.get("targets") or [] if isinstance(t, dict)}
+    seats = [ctx.view.me, *ctx.view.opponents]
+    powers = {str(p.id): int(p.power or 0) for s in seats for p in s.battlefield if p.is_creature}
+    mine = {str(p.id) for p in ctx.view.me.battlefield}
+    return any(i in mine and i in powers and all(powers[i] > v for j, v in powers.items() if j != i) for i in came)
 
 
 def costs_mana(c: dict[str, Any]) -> bool:

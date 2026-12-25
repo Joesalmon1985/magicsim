@@ -119,5 +119,39 @@ def test_a_draw_that_sets_a_trigger_off_is_no_draw_of_ours():
             "{this} deals 1 damage to any target. Then amass Orcs 1."]}}
     text = C.catalogue["Orcish Bowmasters"]["rules"][1]
     assert not waiting.finds(C, {"name": "Orcish Bowmasters", "ability_text": text}) and not waiting.finds(C, {"name": "Orcish Bowmasters"})
-    assert waiting.finds(C, {"name": "Rhystic Study", "ability_text": "Whenever an opponent casts a spell, you may draw a card unless that "
-                                                                      "player pays {1}."})
+    assert waiting.finds(C, {"name": "Aetherflux", "ability_text": "Whenever you cast an artifact spell, draw a card."})
+
+
+SELVALA = {"name": "Selvala, Heart of the Wilds", "targets": [{"id": "p94"}], "ability_text":
+           "Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."}
+
+
+@pytest.mark.parametrize("power, other, drawn", [(2, 7, False), (7, 7, False), (8, 7, True)])
+def test_a_draw_on_a_condition_counts_only_when_the_board_meets_it(power, other, drawn):
+    """tr s4-492 (Sisay): Selvala's trigger over a 2/2 Lavinia, beside a 7/7, brings nothing."""
+    from types import SimpleNamespace as N
+
+    def side(i, n):
+        return N(battlefield=[N(id=i, power=n, is_creature=True)])
+    ctx = N(catalogue={}, view=N(me=side("p94", power), opponents=[side("p517", other)]))
+    assert waiting.finds(ctx, SELVALA) == drawn
+    assert not waiting.finds(ctx, {"name": "Rhystic Study", "ability_text": "Whenever an opponent casts a spell, you may draw a card unless "
+                                                                            "that player pays {1}."})
+    assert not waiting.finds(ctx, {"name": "Veil of Summer", "ability_text": "Draw a card if an opponent has cast a blue or black spell this "
+                                                                             "turn."})
+    assert waiting.finds(ctx, {"name": "Transmute Artifact", "ability_text": "Sacrifice an artifact. If you do, search your library for an "
+                                                                             "artifact card."})
+
+
+def test_a_step_of_a_win_goes_before_the_wait(monkeypatch):
+    seen, guard = [], waiting.guard
+
+    def with_win(player, ctx, kind):
+        out = guard(player, ctx, kind)
+        seen.extend(out)
+        shi = next(c for c in ctx.choices if c["name"] == SHI)
+        return out + [player.csi.rec({"choice": waiting.choice_key(shi)}, 100.0, "a step of a verified win", csi_level=3)]
+    monkeypatch.setattr(waiting, "guard", with_win)
+    r = row("crop42")
+    d = pilot().decide(_request(r))
+    assert seen and d.params["choice"] == next(str(c["id"]) for c in r["legal"]["choices"] if c["name"] == SHI)
