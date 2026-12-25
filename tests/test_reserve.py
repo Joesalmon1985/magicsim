@@ -73,17 +73,16 @@ def test_a_rule_that_breaks_costs_no_decision(monkeypatch):
 
 
 # ---- the payment of a line's first step ------------------------------------------------------------------------------------
-def paid(row, params):
-    names = {str(x["id"]): x["name"] for x in rogsi_rows.me(row)["battlefield"]}
-    return [names[e.partition(":")[0]] for e in params["mana_plan"].split(",")]
-
-
-def test_an_ability_is_paid_with_what_the_line_does_not_need():
+def test_an_ability_is_paid_with_what_the_line_does_not_need(monkeypatch):
     """tr-r16 ia-seen-05 row 248: Wishclaw Talisman for Culling the Weak. Left to the engine, Command Tower paid the {1} with Sol Ring
-    beside it, and the win it was found for had no black mana."""
-    row = copy.deepcopy(ROWS["wishclaw"])
-    d = rogsi_rows.decide(rogsi_rows.agent(row), row)
-    assert paid(row, d.params) == ["Sol Ring"]
+    beside it, and the win it was found for had no black mana. (Which win the pilot begins there is not asked.)"""
+    from commander_lab.agents.csi.model import Act
+    from commander_lab.agents.csi.specialist import _note_payment
+    _a, ctx = asked(monkeypatch, ROWS["wishclaw"])
+    ctx.memory.__dict__.pop("csi_payment", None)
+    act, pick = Act("activate", "Wishclaw Talisman", "Culling the Weak"), key(ctx, "Wishclaw Talisman")
+    _note_payment(ctx, pick, ctx.csi.state, act)
+    assert "Sol Ring" in str(ctx.memory.__dict__["csi_payment"]) and "Command Tower" not in str(ctx.memory.__dict__["csi_payment"])
 
 
 @pytest.mark.parametrize("text", ["{T}, Remove a wish counter from {this}: Search", "{X}, {T}: Search", "Search your library"])

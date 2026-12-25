@@ -75,6 +75,46 @@ def takes(player: Any, ctx: Any, choice: Any, plan: str | None = None) -> Taken 
     return None
 
 
+LIFE_FLOOR = 10            # below this no life is paid to keep an answer payable
+
+
+def held_answers(ctx: Any) -> list[tuple[str, str]]:
+    """(name, mana cost) of the answers in our hand, the cheapest first; none in a goldfish game."""
+    from . import payment
+    from .goldfish import interaction_cards
+    if ctx.p("csi_goldfish", 0):
+        return []
+    known = interaction_cards()
+    return [(str(card.get("name")), k) for card, k in payment.wanted(ctx, "")
+            if card.get("name") in known and any(h.name == card.get("name") for h in ctx.view.hand) and not payment.parse_cost(k).x]
+
+
+def spared(ctx: Any, cost: str, sources: list, pool: Any, **how: Any) -> frozenset[str]:
+    """The permanents that keep the answers we hold payable, the cheapest answer first, while ``cost`` is still paid without them. A source
+    that costs life pays the cost in their place only while enough life is left. A legend tapped for Relic of Legends keeps no answer: she
+    attacks, and the opponent's turn finds her tapped (tr-r18 ia-fresh-03, after row 134)."""
+    from . import resources
+    out: frozenset[str] = frozenset()
+    room = {"life": int(ctx.view.me.life), "floor": LIFE_FLOOR}
+    for _n, k in held_answers(ctx):
+        mine = [s for s in sources if s.id and s.key not in out]
+        for ban in (None, *dict.fromkeys(s.key for s in mine)):         # another source for the answer, where the first is needed
+            q = resources.pay(k, [s for s in mine if s.key != ban], None)
+            gone = out | {s.key for s, _c in q.taps} if q is not None else None
+            if gone and resources.pay(cost, [s for s in sources if s.key not in gone], pool, **room, **how) is not None:
+                out = gone
+                break
+    return out
+
+
+def pay_beside(ctx: Any, cost: str, sources: list, pool: Any, **how: Any) -> Any:
+    """``resources.pay`` of a play that leaves the answers we hold payable where it can (tr-r18 ia-seen-06 row 106: Forbidden Orchard paid
+    Sisay's search beside an untapped Mount Doom, and Silence could not be cast)."""
+    from . import resources
+    gone = spared(ctx, cost, sources, pool, **how)
+    return resources.pay(cost, [s for s in sources if s.key not in gone], pool, **how)
+
+
 def ability_payment(ctx: Any, choice: str, s: Any, a: Any) -> list:
     """[(source, colour)]: how the card model pays the mana of an ability that a line of ours begins with. What the line does next was found
     on the mana this payment leaves, whatever card it is spent on, one still to be searched for included (tr-r17 gf-fresh-05 row 37:
@@ -95,4 +135,4 @@ def ability_payment(ctx: Any, choice: str, s: Any, a: Any) -> list:
     return trace
 
 
-__all__ = ["Taken", "ability_payment", "takes"]
+__all__ = ["Taken", "ability_payment", "held_answers", "pay_beside", "spared", "takes"]

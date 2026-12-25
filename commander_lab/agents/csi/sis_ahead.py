@@ -248,7 +248,7 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
         return [], False
     why = describe(line, pos.shield)
     if line[0].kind not in win_chain.LATER:
-        acts = ch.acts(line) or ch.acts(line[:1])       # an early land is read as tapped by the search: it alone is sent
+        acts = _beside(ctx, ch, line) or ch.acts(line) or ch.acts(line[:1])       # an early land is read as tapped by the search: it alone is sent
         out = _send(spec, ctx, pos, acts, why) if acts else []
         if out:
             return out, True
@@ -256,6 +256,28 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
         memory(ctx)["line"] = None
         return [], False
     return _spare(spec, ctx, ch, line, why), False
+
+
+def _beside(ctx: Context, ch: win_chain.Chain, line: list) -> list | None:
+    """The plays of the line found with what pays the answers we hold left untapped this turn, where the whole line holds that way too;
+    else None. The search for the line knows nothing of it, so no win is found or lost by it (tr-r19 ia-fresh-02 row 135: four lands paid
+    for Deadpool beside an untapped Mana Vault, and Silence could not be cast)."""
+    from . import reserve, resources, win_search
+    from .sisay_dev import SISAY
+    first = next((m for m in line if m.kind != "land"), None)
+    if first is None or first.kind not in ("cast", "search") or not ctx.view.my_turn or not reserve.held_answers(ctx):
+        return None
+    own = tuple(str(p.id) for p in ctx.view.me.battlefield if p.name == SISAY) if first.kind == "search" else ()
+    cost = "{W}{U}{B}{R}{G}" if own else win_search.cost_of(ch.pos, first.name)
+    keep = reserve.spared(ctx, cost, resources.read(ctx, exclude=own, relic=True), resources.floating(ctx), ability=bool(own),
+                          legendary="Legendary" in (ch.pos.card(first.name).get("supertypes") or []))
+    if not keep:
+        return None
+    pos = ch.pos.copy()
+    pos.bf = [replace(p, tapped=True) if str(p.id) in keep else p for p in pos.bf]
+    other = win_chain.Chain(pos, ch.banned)
+    other.hope = ch.hope
+    return other.acts(line) if other.holds(line) else None
 
 
 def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:

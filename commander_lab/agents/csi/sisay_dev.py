@@ -1554,7 +1554,7 @@ def search_payment(ctx: Context, b: Board) -> tuple[str, list[str]] | None:
     herself (the bridge never taps the object it pays for) nor spell-only mana, Mount Doom's painful mana only while
     the Derevi + Emiel loop is not on the battlefield (it is the outlet then). Returns the mana_plan and the colours
     the prompting taps must be answered with, in tap order; None when no exact payment exists (the bridge pays)."""
-    from . import resources
+    from . import reserve, resources
     if b.cauldron:
         return None
     bf = ctx.view.me.battlefield
@@ -1562,7 +1562,7 @@ def search_payment(ctx: Context, b: Board) -> tuple[str, list[str]] | None:
     if set(LOOP) <= {q.name for q in bf}:
         ex += [str(q.id) for q in bf if q.name == DOOM]
     try:
-        p = resources.pay("{W}{U}{B}{R}{G}", resources.read(ctx, exclude=ex), resources.floating(ctx), ability=True)
+        p = reserve.pay_beside(ctx, "{W}{U}{B}{R}{G}", resources.read(ctx, exclude=ex), resources.floating(ctx), ability=True)
     except Exception:  # noqa: BLE001 - unreadable board: leave the payment to the bridge
         return None
     plan = resources.plan_of(p) if p is not None else None
