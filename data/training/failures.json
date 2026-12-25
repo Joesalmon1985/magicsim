@@ -4183,15 +4183,18 @@
    ],
    "status": "fixed",
    "commits": [
-    "9a60f09"
+    "9a60f09",
+    "987f708",
+    "94b9b00",
+    "e28f530"
    ],
    "tests": [
     "tests/test_public_log.py"
    ],
    "scenarios": [],
-   "played": "",
+   "played": "yes: runs/branch-v11-log4, all three opponents hold Sevinne's Reclamation as known, the same game twice",
    "cost": "tempo",
-   "note": "Each seat reads from the public log what a search showed the table; the seat that chooses knew already."
+   "note": "Each seat reads from the public messages (engine patch 0024) what a search showed the table. Checked against the true hands of rounds 18 to 20: 20,247 of 20,248."
   },
   {
    "id": "F-155",
