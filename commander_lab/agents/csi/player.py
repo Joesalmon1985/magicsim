@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import own_draws, silenced, top_card, turbo, vault
+from . import own_draws, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import intent
 from .arbiter import decided_level
@@ -1045,19 +1045,23 @@ class CsiPlayer(CompetitivePlayer):
         live = plan if plan is not None and plan.turn == v.turn and plan.kind == "victory" else None
         self.csi_valuer.start_decision()            # this question comes before the decision's own reset: the last one's search is spent
         names = [str(it.get("name")) for it in v.stack if (it.get("controller") or it.get("owner")) == v.me.name and not it.get("ability_text")]
+        # what a spell of ours on the stack was cast for (tr-r22 ia-seen-09 row 252 and ia-seen-16 row 135: Sevinne's Reclamation for Underworld
+        # Breach and Tainted Pact for the Oracle resolved without their cards, so no win was seen and the tax took its last mana)
+        targets = {k: x[1] for k, x in (self.memory.__dict__.get("csi_pending") or {}).items() if x[0] == v.turn}
 
         def wins(x: Any) -> bool:
-            x = replace(resolve_stack(x, names, self.catalogue, {}, frozenset()), sorcery=True)
+            x = replace(resolve_stack(x, names, self.catalogue, targets, frozenset()), sorcery=True)
             return live is not None and still_wins(live, x, self.catalogue) or bool(self.csi_valuer.win(x).won)
         s = self._plan_state(ctx)
-        after = replace(resolve_stack(s, names, self.catalogue, {}, frozenset()), sorcery=True)
+        after = replace(resolve_stack(s, names, self.catalogue, targets, frozenset()), sorcery=True)
         if after.breach and petal_loop(after) and v.me.library_size:
             # every spell of the loop asks again, and each of its rounds makes one mana (F-004, tr-r21 ia-fresh-02 rows 301 to 338: the
             # Petal's blue went to Rhystic Study four times, until the graveyard was empty)
             return self.csi.rec({"choice": "no"}, 1000.0, f"tax: {top.get('name')}'s {cost} is not paid, each spell of the Petal loop would ask again",
                                 csi_level=1)
-        paid = pay(s, parse(cost))
-        if (paid is None or not wins(paid)) and wins(s):
+        # with a win under way the payment has to leave it whole; where the model cannot replay the rest from here (our answers and theirs
+        # still on the stack), the mana stays (tr-r22 ia-fresh-13 rows 132 to 155: four taxes, and Underworld Breach was never cast)
+        if not tax_ways.survives(s, parse(cost), wins) and (live is not None or wins(s)):
             return self.csi.rec({"choice": "no"}, 1000.0, f"tax: {top.get('name')}'s {cost} is not paid, the verified win needs that mana",
                                 csi_level=1)
         return None

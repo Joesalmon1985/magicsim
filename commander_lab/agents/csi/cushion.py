@@ -233,7 +233,7 @@ def planned_plays(ctx: Any, s: Any, avail: int) -> list[tuple[int, str, str]]:
     an opponent's turn the largest instant-speed one), a Thrasios draw. ``s`` (the card model's state) may be None
     (RogThras and Sisay play without it): then Kinnan's dig is not counted. Shared with optional_pay.py, which pays
     the same plays in colour."""
-    from .model import card_cost, card_types
+    from .model import card_cost, card_types, parse
     cat = getattr(ctx, "catalogue", None)
     mine = bool(getattr(ctx.view, "my_turn", False))
     perms = list(getattr(ctx.view.me, "battlefield", []) or [])
@@ -251,6 +251,14 @@ def planned_plays(ctx: Any, s: Any, avail: int) -> list[tuple[int, str, str]]:
                 plays.append((KINNAN_DIG, "Kinnan's dig", "{5}{G}{U}"))
         if "Sisay, Weatherlight Captain" in bf:
             plays.append((SISAY_SEARCH, "Sisay's search", "{W}{U}{B}{R}{G}"))
+    if mine and not (hasattr(ctx, "p") and ctx.p("csi_goldfish", 0)):
+        # a commander waiting in the command zone is a play of this turn as much as a card in hand (tr-r22 ia-seen-18 row 163: Smothering Tithe's
+        # {2} was paid out of four mana in the draw step, with Kinnan still to be cast, and his dig came to nothing)
+        from .specialist import _commander_cost
+        waiting = [(cost.generic + len(cost.pips), n, text) for n in getattr(ctx.view.me, "commanders", None) or [] if n not in bf
+                   for text in [_commander_cost(ctx, n)] for cost in [parse(text)]]
+        if fits := [w for w in waiting if 0 < w[0] <= avail]:
+            plays.append(max(fits))
     best, best_name = 0, ""
     for h in getattr(ctx.view, "hand", []) or []:
         name = getattr(h, "name", "") or ""
