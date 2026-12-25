@@ -9,7 +9,10 @@ Usage:
     python scripts/pilot_replay.py perf-base                              every game of a round, all four seats
     python scripts/pilot_replay.py perf-base --only fresh-03,seen-01 --seat Kinnan [--turns 5] [--procs 6]
 
-Exit code 0 when every answer is the same.
+    python scripts/pilot_replay.py tr-r20 --runs ../CommanderAILab-perfbase/runs --dump old.json     every answer, by row
+    python scripts/pilot_replay.py tr-r20 --runs ../CommanderAILab-perfbase/runs --against old.json  each row two builds answer differently
+
+Exit code 0 when every answer is the same (as recorded, or with --against as in that file).
 """
 
 from __future__ import annotations
@@ -44,9 +47,9 @@ def replay(job: tuple[str, int, int]) -> dict:
                                   opponents=[{"name": o["name"], "commander": o.get("commander")}
                                              for j, o in enumerate(game["seats"]) if j != i]))
     n = same = 0
-    first, slow, t0 = "", 0.0, time.perf_counter()
+    first, slow, t0, answers = "", 0.0, time.perf_counter(), {}
     with open(gdir / "decisions" / f"seat{i}.jsonl", encoding="utf-8") as f:
-        for line in f:
+        for k, line in enumerate(f, 1):
             row = json.loads(line)
             if turns and (row.get("turn") or 0) > turns:
                 break
@@ -58,6 +61,7 @@ def replay(job: tuple[str, int, int]) -> dict:
             if dec.is_pass:
                 player.skip_for(req)
             slow = max(slow, time.perf_counter() - t1)
+            answers[k] = [row.get("turn"), dec.params, (dec.rationale or "")[:200]]
             if row.get("source") in ("fallback", "loop_guard") or row.get("invalid_attempts"):
                 continue                                   # the controller or the engine changed the answer
             n += 1
@@ -66,7 +70,7 @@ def replay(job: tuple[str, int, int]) -> dict:
             elif not first:
                 first = (f"T{row.get('turn')} {row['decision_id'].rsplit(':', 1)[1]}: {row['decision']} -> {dec.params} "
                          f"| {(dec.rationale or '')[:160]}")
-    return {"game": gdir.parent.name, "seat": s["name"], "n": n, "same": same, "first": first,
+    return {"game": gdir.parent.name, "seat": s["name"], "n": n, "same": same, "first": first, "answers": answers,
             "s": round(time.perf_counter() - t0, 1), "slowest": round(slow, 1)}
 
 
@@ -84,11 +88,14 @@ def main() -> int:
     ap.add_argument("--only", help="cells whose name contains one of these (comma-separated)")
     ap.add_argument("--seat", help="one deck's seat (default: all four)")
     ap.add_argument("--turns", type=int, default=0, help="stop after this turn")
+    ap.add_argument("--runs", type=Path, default=ROOT / "runs", help="where the round lies")
+    ap.add_argument("--dump", type=Path, help="write every answer to this file")
+    ap.add_argument("--against", type=Path, help="name each row answered differently than in this dump")
     ap.add_argument("--procs", type=int, default=6)
     a = ap.parse_args()
     os.environ.update(PYTHONHASHSEED="0", COMMANDER_LAB_DETERMINISTIC="1")
     jobs = []
-    for g in sorted(ROOT.glob(f"runs/{a.round}-*/20*/game.json")):
+    for g in sorted(a.runs.glob(f"{a.round}-*/20*/game.json")):
         if a.only and not any(x in g.parent.parent.name for x in a.only.split(",")):
             continue
         for s in json.loads(g.read_text(encoding="utf-8"))["seats"]:
@@ -105,8 +112,21 @@ def main() -> int:
             if r["s"] > 20:
                 print(f"  {time.perf_counter() - t0:5.0f} s: {r['game']} {r['seat']} done, {r['same']} of {r['n']}", flush=True)
     for r in res:
-        if r["n"] != r["same"]:
+        if r["n"] != r["same"] and not a.against:
             print(f"{r['game']} {r['seat']}: {r['same']} of {r['n']} the same; first: {r['first']}")
+    dump = {f"{r['game']} {r['seat']}": r["answers"] for r in res}
+    if a.dump:
+        a.dump.write_text(json.dumps(dump), encoding="utf-8")
+    if a.against:
+        old, changed = json.loads(a.against.read_text(encoding="utf-8")), 0
+        for seat, now in sorted(dump.items()):
+            for k, (turn, params, why) in now.items():
+                was = old.get(seat, {}).get(str(k))
+                if was is not None and was[1] != params:
+                    changed += 1
+                    print(f"{seat} row {k} T{turn}: {was[1]} | {was[2]}\n    -> {params} | {why}")
+        print(f"{changed} rows answered differently than in {a.against.name}")
+        return 0 if dump and not changed else 1
     for r in sorted(res, key=lambda r: -r["s"])[:5]:
         print(f"  {r['s']:6.1f} s  {r['game']} {r['seat']} ({r['n']} prompts, slowest {r['slowest']} s)")
     n, same = sum(r["n"] for r in res), sum(r["same"] for r in res)

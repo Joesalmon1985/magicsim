@@ -25,3 +25,9 @@ Verdicts and findings: `CommanderAILab-perfbase/runs/tr-r20/verdicts`. Row = sea
 - Opponents' clock: attempts follow 30% of looks at 1.0 to 1.25 turns and 17% at 1.25 to 1.75, so the cut at 1.0 is wrong; no price tried for holding beat today's rule. 138 of 1,175 turns tapped out with an answer in hand, 510 had no counter at all.
 - Primers, measured without opponents: P-18 and P-19 no change.
 - `csi/turbo_far.py` with `tests/fixtures/rogsi-round16-rows.json` (ritual into Necropotence, F-035): draft, unreviewed, not called.
+
+## From the engine replays of 25 December (runs/branch-v9-*, commit 60f977d)
+
+- Every fix replayed did what it promised at its moment. `p239:1,GREEN` pays Training Grounds through Talon Gates; `mana:p239:1` floated first is refused.
+- **Hullbreaker Horror's trigger got no mode** when Mental Misstep stood against Kinnan's Sol Ring (branch-v9-kinnan, row 105, "no further mode"): its first mode returns a spell we do not control. RogSi then turned Kinnan's Force of Negation onto the Sol Ring. Before or with round 21 if small.
+- Open: whether RogThras still wins tr-r17-gf-fresh-03 on its turn 4 (a better RogSi wins first).

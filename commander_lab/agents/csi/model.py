@@ -425,6 +425,18 @@ def colours_of(name: str, catalogue: Any) -> str:
 TREASURES = ("Treasure Token", "Treasure")
 
 
+_TRIGGER = re.compile(r"^(when|whenever|at)\b.*\badd\b", re.I | re.S)
+_TAPPED_FOR = re.compile(r":.*\badd\b", re.I | re.S)
+
+
+def only_trigger_mana(rules: Any) -> bool:
+    """A permanent that makes mana by a trigger alone (Birgi, God of Storytelling: 'Whenever you cast a spell, add {R}') is no source to
+    pay from. Taken for one, she 'paid' for Underworld Breach, the only black land went, and a win in hand was left
+    (tr-r20 ia-fresh-06 s2 row 67). Her mana for each spell cast is counted where the spell is (turbo.py)."""
+    rs = [str(r) for r in rules or []]
+    return any(_TRIGGER.search(r) for r in rs) and not any(_TAPPED_FOR.search(r) for r in rs)
+
+
 def source_for_permanent(name: str, card: dict | None = None, opp: str = "", catalogue: Any = None) -> Src | None:
     """The mana source an untapped permanent of ours is, in this model."""
     k = knowledge(name)
@@ -447,7 +459,7 @@ def source_for_permanent(name: str, card: dict | None = None, opp: str = "", cat
         # planned Demonic Consultation looked unpayable and the plan was abandoned with the Oracle trigger waiting)
         return Src(name, ANY, one_shot=True)
     prod = (card or {}).get("produces") or []
-    if prod:
+    if prod and not only_trigger_mana((card or {}).get("rules")):
         cols = ANY if "any" in prod else "".join(c for c in prod if c in ANY) or "C"
         return Src(name, cols, land="Land" in ((card or {}).get("types") or []))
     return None

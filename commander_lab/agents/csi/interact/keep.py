@@ -34,6 +34,10 @@ SILENT = re.compile(r"during your turn, your opponents can't cast|opponents can'
 PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card, while
                                  # our win is the nearer one: a win that comes after the opponent's is worth no turn
 
+DEVELOPS = 0.45                  # the turns that a whole turn's mana spent on permanents is worth, less for a part of it. An opponent the clock
+                                 # calls next tried to win in 105 of 252 turns (rounds 16 to 20), and 102 of our 138 tap-outs met no attempt:
+                                 # a certain answer is worth a turn unused, one that may miss is not (tr-r20 ia-fresh-04 s3 row 212)
+
 
 def both(a: Cost, b: Cost) -> Cost:
     return Cost(a.pips + b.pips, a.generic + b.generic, a.life_pips + b.life_pips)
@@ -42,6 +46,10 @@ def both(a: Cost, b: Cost) -> Cost:
 def mana_of(name: str, cat: Any) -> Cost:
     """The mana of an answer from the hand: the price of its channel, where that is what answers."""
     return parse(channel) if (channel := channel_cost(name, cat)) else card_cost(name, cat)
+
+
+def permanent(name: str, cat: Any) -> bool:
+    return not {"Instant", "Sorcery"} & set((cat.get(name) or {}).get("types") or ["Sorcery"])
 
 
 def without_floating(state: Any) -> Any:
@@ -133,6 +141,14 @@ class Keeping:
         return now - clock.read_seat(then, cat, locked).turns
 
     @staticmethod
+    def _share(state: Any, left: list) -> float:
+        """The share of this turn's mana that a cast uses."""
+        def mana(x: Any) -> int:
+            return sum(src.amount for src in x.sources) + len(x.pool)
+        have = mana(state)
+        return max((have - mana(x) for x in left), default=0) / have if have else 0.0
+
+    @staticmethod
     def _spends(ctx: Any, c: dict[str, Any]) -> bool:
         """The choice is no answer itself. A card with a channel answers from the hand, not as the creature it is cast as."""
         if c.get("action") not in ("cast", "activate") or stops_spells(_name(c)):
@@ -161,19 +177,29 @@ class Keeping:
         opts = actions(state, cat, _tutor_relevance(state, cat))
         costs = [mana_of(n, cat) for _b, n in held]
         buys, name = held[0]
-        who, turns = race[0][0].name, race[0][2].turns
+        who, turns, blocked = race[0][0].name, race[0][2].turns, []
         for c in spend:
             if c["action"] == "cast" and not state.pool and any(pay(state, both(card_cost(_name(c), cat), k)) is not None for k in costs):
                 continue
             nexts = [x for x in (apply(state, a, cat) for a in _acts_for_choice(c, opts, state)) if x is not None]
             if not nexts and _casts_commander(c):               # one the model does not play: its price with the tax
                 nexts = [x for x in (pay(state, parse(_commander_cost(ctx, _name(c)))),) if x is not None]
+            elif not nexts and c["action"] == "cast":           # a spell the model does not play: its price
+                nexts = [x for x in (pay(state, card_cost(_name(c), cat)),) if x is not None]
             elif not nexts and c["action"] == "activate":       # an ability the model does not play: its price as printed
                 prices = [parse(str(a).split(":")[0]) for a in c.get("playable_abilities") or [] if ":" in str(a)]
                 nexts = [x for x in (pay(state, k) for k in prices if k.total) if x is not None]
             if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
                 continue
-            gains = max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0)
+            if any(r.score > 0 and str(r.action.get("choice")) == str(choice_key(c)) and level_of(r) <= 3 for r in self.shelter(ctx)):
+                continue
+            grows = (c["action"] == "cast" or _casts_commander(c)) and permanent(_name(c), cat)
+            blocked.append((c, max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0), self._share(state, nexts) if grows else 0.0))
+        # holding costs what the permanents that wait would have made of the turn together, not each alone
+        turn = DEVELOPS * min(1.0, sum(share for _c, _g, share in blocked))
+        for c, gains, share in blocked:
+            if share:
+                gains = max(gains, turn)
             if gains >= clock.chance(turns) * buys:
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and needs "

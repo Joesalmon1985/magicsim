@@ -87,6 +87,9 @@ def evoke_vetoes(player, ctx, rec, recs: list[Recommendation]) -> list[Recommend
     return out
 
 
+PROTECTS_US = re.compile(r"\byou gain protection from everything\b", re.I)
+
+
 class Holding:
     """What the part keeps back; ``self.rec`` is Interaction's."""
 
@@ -121,6 +124,19 @@ class Holding:
                                     f"{', '.join(need[:2])} unpayable ({st.reason})", purpose=HOLD, csi_level=4, any_payment=True))
         return out
 
+    def shelter(self, ctx: Context) -> list[Recommendation]:
+        """An opponent's attack can kill us before our next turn: the card that protects us from everything until then goes first, before
+        the mana is kept for one answer to one creature (The One Ring; tr-r20 ia-fresh-04 s1 rows 163 to 173: two life, two lethal attacks,
+        eight mana unused)."""
+        st = getattr(ctx, "csi_strategy", None)
+        if self.player.goldfish or ctx.kind != "priority" or ctx.view.stack or not ctx.view.my_turn or st is None:
+            return []
+        why = next((t.why for t in getattr(st, "threats", None) or () if str(t.why).startswith("combat lethal")), "")
+        if not why:
+            return []
+        return [self.rec({"choice": choice_key(c)}, 70.0, f"{_name(c)} protects us until our next turn ({why})", purpose=HOLD, csi_level=3)
+                for c in ctx.choices if c.get("action") == "cast" and any(PROTECTS_US.search(str(r)) for r in (ctx.catalogue.get(_name(c)) or {}).get("rules") or [])]
+
     def pact_guard(self, ctx: Context) -> list[Recommendation]:
         """Pact of Negation's upkeep costs {3}{U}{U} or the game: cast it only to stop a win or to protect ours (pod
         round 2 g43-59f7: the staple rule Pacted Kinnan's commander cast, the upkeep went unpaid and RogThras lost).
@@ -139,6 +155,6 @@ class Holding:
             return []
         out = (evoke_vetoes(self.player, ctx, self.rec, recs)
                       + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.early(ctx) + self.last_call(ctx) + self.gift(ctx) + self.hush(ctx) + self.calm(ctx) + self.refill(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.reply(ctx, recs) + self.keep_mana(ctx, recs) + self.keep_hand(ctx, recs) + self.keep_home(ctx, recs)
-                      + self.ours_only(ctx, recs) + self.spare_answer(ctx, recs) + self.spare_land(ctx, recs) + self.answer_mode(ctx) + self.turn_which(ctx) + self.spare_player(ctx))
+                      + self.ours_only(ctx, recs) + self.shelter(ctx) + self.spare_answer(ctx, recs) + self.spare_land(ctx, recs) + self.answer_mode(ctx) + self.turn_which(ctx) + self.spare_player(ctx))
         out = out + self.overload(ctx, recs, out)
         return out + self.rescue(ctx, recs, out)
