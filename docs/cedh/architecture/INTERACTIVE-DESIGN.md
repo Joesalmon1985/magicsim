@@ -105,7 +105,7 @@ answer. A copy of an instant or sorcery (`cardfacts.COPIES`: Flare of Duplicatio
 
 **What stops a spell.** One table (`cardfacts.COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`) for our answers and for what opponents answer
 us with, checked against every card's own words (`tests/test_counter_table.py`). The table decides what an answer can be aimed at;
-the frozen roles are asked only about cards it does not hold. `ABILITY_COUNTERS` (Trickbind, Louisoix's Sacrifice) stop an ability,
+the frozen roles are asked only about cards it does not hold. `ABILITY_COUNTERS` (Trickbind, Louisoix's Sacrifice, Ertai Resurrected as it enters) stop an ability,
 `LAND_COST` names an answer paid with a land of ours (Daze: its price has the Island in it).
 
 **Which spell to answer.** The clock is read twice, with the spell resolved and with it countered; the difference in pressure is what
@@ -172,7 +172,7 @@ A committed plan or set-up of ours is not interrupted. A permanent of ours that 
 that removes something as it enters; whether we win this turn without it is read from the mana left after its price. X searches (Green
 Sun's Zenith, Chord of Calling) are not weighed.
 
-**Fetching it in reply.** At instant speed a search answers what is on the stack now (`reply.py`): an opposing answer aimed at our winning
+**Fetching it in reply.** At instant speed a search answers what is on the stack now, a spell or an ability (`reply.py`): an opposing answer aimed at our winning
 spell, or a spell that wins for an opponent on this turn. Wishclaw Talisman and Eladamri's Call bring a card that is free or payable from
 what is left, Sisay one that counters as it enters (Ertai Resurrected). Only with nothing in the hand that does it, and only once the spell is on
 top of the stack. The answer it finds is then cast by the protection rules, or picks its own target as it enters.

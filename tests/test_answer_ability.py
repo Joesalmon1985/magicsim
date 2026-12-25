@@ -98,6 +98,26 @@ def test_the_answer_is_aimed_at_the_ability_that_matters(offered, at):
     assert [r.action["choice"] for r in part.answer_target(ctx)] == ([at] if at else [])
 
 
+@pytest.mark.parametrize("hand, yard, casts", [(["Ertai Resurrected"], [DACK], True), (["Subtlety"], [DACK], False), (["Ertai Resurrected"], ["Grand Abolisher"], False)])
+def test_a_creature_that_stops_an_ability_as_it_enters(hand, yard, casts):
+    """The owner's games of 24 Dec: Ertai Resurrected counted as an answer to spells only."""
+    part, ctx = table("Hashaton", [HASHATON, *SEA], [ability("Hashaton", HASHATON, COPY)], hand, yard)
+    assert cast(part, ctx)[0] == (hand if casts else [])
+
+
+def test_ertais_own_ability_is_aimed_at_the_one_that_matters():
+    remora = ability("Hashaton", "Mystic Remora", "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}.")
+    ertai = ability("Us", "Ertai Resurrected", "When Ertai enters, counter target spell, activated ability, or triggered ability.")
+    ertai["targets"] = []
+    part, ctx = table("Hashaton", [HASHATON, *SEA], [ability("Hashaton", HASHATON, COPY), remora, ertai], [], [DACK], kind="target")
+    ctx.choices = [{"id": "a1", "name": "Mystic Remora", "target_type": "card"}, {"id": "a2", "name": HASHATON, "target_type": "card"}]
+    assert [r.action["choice"] for r in part.answer_target(ctx)] == ["a2"]
+    ctx.view.stack = [item("Hashaton", "Reanimate"), *ctx.view.stack]                       # it was cast for the spell
+    ctx.memory.csi_answer_intent = {"turn": ctx.view.turn, "card": "Ertai Resurrected", "target": "Reanimate", "redirect": False, "copy": False, "picked": False}
+    ctx.choices.append({"id": "s1", "name": "Reanimate", "target_type": "card"})
+    assert [r.action["choice"] for r in part.answer_target(ctx)] == ["s1"]
+
+
 def test_one_nameless_ability_is_the_one():
     part, ctx = table("Hashaton", [HASHATON, *SEA], [ability("Hashaton", HASHATON, COPY), item("Us", "Trickbind")], [], [DACK], kind="target")
     ctx.choices = [{"id": "a1", "name": "Ability", "target_type": "card"}]

@@ -57,7 +57,7 @@ COUNTERS: dict[str, tuple[str, ...]] = {
     "Daze": ("any",), "Pyroblast": ("blue",), "Spell Snare": ("mv2",), "Strix Serenade": ("Artifact", "Creature", "Planeswalker"),
 }
 # what stops an activated or triggered ability on the stack: no spell for a card that is not in COUNTERS as well
-ABILITY_COUNTERS = frozenset({"Trickbind", "Louisoix's Sacrifice"})
+ABILITY_COUNTERS = frozenset({"Trickbind", "Louisoix's Sacrifice", "Ertai Resurrected"})
 # cast for a land of ours instead of its mana cost: (the type it returns)
 LAND_COST = {"Daze": "Island"}
 # creatures that do it as they enter: cast as a body too, so never read as interaction in a goldfish game

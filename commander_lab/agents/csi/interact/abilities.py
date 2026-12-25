@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import ABILITY_COUNTERS
+from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES
 from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .lines import clean, mana_cost
@@ -110,10 +110,10 @@ class Abilities:
         top = next((it for it in reversed(stack) if _ours_item(ctx, it)), None)
         name = str((top or {}).get("name"))
         meant = (ctx.memory.__dict__.get("csi_answer_intent") or {}).get("target")
-        turn = turns_abilities(name, ctx.catalogue)
-        if turn and (any(str(it.get("name")) == meant and not it.get("ability_text") for it in stack) or top.get("targets")):
+        turn, body = turns_abilities(name, ctx.catalogue), name in COUNTER_BODIES       # a creature's own ability answers as it enters
+        if (turn or body) and (any(str(it.get("name")) == meant and not it.get("ability_text") for it in stack) or top.get("targets")):
             return []
-        if top is None or top.get("ability_text") or not turn and name not in ABILITY_COUNTERS or top.get("targets"):
+        if top is None or bool(top.get("ability_text")) != body or not turn and name not in ABILITY_COUNTERS or top.get("targets"):
             return []
         locked = clock._locked(ctx.view)
         theirs = [(w[0] if (w := self.ability_worth(ctx, it, locked)) is not None else 0.0, i, it) for i, it in enumerate(stack)

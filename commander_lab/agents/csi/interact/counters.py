@@ -66,14 +66,15 @@ class Countering:
         now = clock.read_seat(seat, ctx.catalogue, locked).pressure
         return round(min(max(0.0, now - clock.read_seat(clock.without(seat, str(p.id)), ctx.catalogue, locked).pressure) for p in ours), 3)
 
-    def cases(self, ctx: Any) -> list[Case]:
-        """Every opposing spell on the stack that no answer stands against, the one most worth stopping first."""
+    def cases(self, ctx: Any, abilities: bool = False) -> list[Case]:
+        """Every opposing spell on the stack that no answer stands against, the one most worth stopping first. ``abilities``: those too, whether
+        or not an answer to one is offered."""
         v, cat = ctx.view, ctx.catalogue
         stack = list(v.stack or [])
         mine = {i for i, it in enumerate(stack) if _ours_item(ctx, it)}
         spells = [str(stack[i].get("name")) for i in mine if not stack[i].get("ability_text")]
         perms = {str(p.id): p for p in v.me.battlefield}
-        locked, out, abilities = clock._locked(v), [], self.stops_abilities(ctx) or self.redirects_offered(ctx)
+        locked, out, abilities = clock._locked(v), [], abilities or self.stops_abilities(ctx) or self.redirects_offered(ctx)
         for i, it in enumerate(stack):
             if i in mine or it.get("ability_text") and not abilities or handled(i, stack):
                 continue

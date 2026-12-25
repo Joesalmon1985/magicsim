@@ -57,7 +57,7 @@ def test_the_missing_cards_stop_what_they_can(card, spell, stops):
 
 
 def test_what_stops_an_ability_says_so():
-    assert ABILITY_COUNTERS == {c["name"] for c in CAT.cards.values() if re.search(r"[Cc]ounter target (?:noncreature spell or )?activated|counter target [^.]*\bability", words(c))}
+    assert ABILITY_COUNTERS == {c["name"] for c in CAT.cards.values() if re.search(r"[Cc]ounter target [^.]*\bability", words(c))}
 
 
 def test_a_land_pays_only_where_the_card_says_it():

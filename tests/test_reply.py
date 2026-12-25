@@ -90,6 +90,21 @@ def test_the_searches_are_read_from_the_words():
     assert got["Scalding Tarn"] is None and got["Thrasios, Triton Hero"] is None
 
 
+def test_a_search_brings_what_stops_an_ability(monkeypatch):
+    """An opponent's trigger that wins: Sisay finds Ertai, a search to the hand finds Trickbind, and neither Subtlety nor a counter for spells."""
+    from types import SimpleNamespace as NS
+
+    from tests.test_aim import SISAY, position
+    from tests.test_answer_ability import COPY, HASHATON, ability
+    part, ctx = position({"Kinnan": []}, kind="priority", mine=[SISAY], hand=[(SISAY, "activate")])
+    it = ability("Kinnan", HASHATON, COPY)
+    everything = {"Ertai Resurrected", "Subtlety", "Trickbind", "Force of Will", "Misdirection"}
+    monkeypatch.setattr("commander_lab.agents.csi.interact.reply.pay", lambda s, c: s)
+    assert part._found(ctx, everything, it, False, NS(), True) == "Ertai Resurrected"
+    assert part._found(ctx, everything - {"Ertai Resurrected"}, it, False, NS(), True) == ""
+    assert part._found(ctx, everything, it, False, NS(), False) == "Trickbind"
+
+
 def test_a_search_into_play_brings_what_counters_as_it_enters(monkeypatch):
     """Sisay finds Ertai Resurrected (mana value 4) with power 5 or more, for the spell that wins the game for an opponent now."""
     from types import SimpleNamespace as NS
@@ -107,7 +122,7 @@ def test_a_search_into_play_brings_what_counters_as_it_enters(monkeypatch):
         part.player.deck_cards, part.player._plan_state = {"Ertai Resurrected": 1, "Kinnan, Bonder Prodigy": 1, "Force of Will": 1}, lambda c: NS()
         monkeypatch.setattr("commander_lab.agents.csi.interact.reply.pay", lambda s, c: s)
         monkeypatch.setattr("commander_lab.agents.csi.interact.reply.answer_options", lambda *a, **k: [])
-        part.cases = lambda c: [Case(spell, 3.0, "", turns=turns, now=True)]
+        part.cases = lambda c, abilities=False: [Case(spell, 3.0, "", turns=turns, now=True)]
         monkeypatch.setattr("commander_lab.agents.csi.interact.reply.our_win_under_counter", lambda *a: ("Ours", spell["name"], []) if who == "Us" else None)
         part.player.turn_plan = plan
         return [r.features["target"] for r in part.reply(ctx, recs)]

@@ -1,7 +1,7 @@
 """A search at instant speed that brings the answer to what is on the stack now (Wishclaw Talisman, Sisay, Eladamri's Call).
 
-Two things on the stack are worth it: an opposing answer to a spell of ours that wins the game, and a spell that wins it for an opponent
-on this turn. Nothing we hold may stop it, and what the search finds must be payable at once from what is left, or answer as it enters
+Two things on the stack are worth it: an opposing answer to a spell of ours that wins the game, and a spell or an ability that wins it for an
+opponent on this turn. Nothing we hold may stop it, and what the search finds must be payable at once from what is left, or answer as it enters
 the battlefield. A line of ours that has its next step goes on, and one item is searched for once. For anything less the search keeps its card for our own line (fetch.py weighs that on our own turn).
 """
 
@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
+from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES, REDIRECTS, stops_spells
 from ..model import card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from .answers import answer_options, applies, free_now
@@ -43,17 +43,17 @@ class Replying:
             return next((it for it in reversed(stack) if str(it.get("name")) == hit[1] and not _ours_item(ctx, it)), {}), True
         if ctx.view.my_turn:
             return None
-        case = next((c for c in self.cases(ctx) if not c.ours and not c.item.get("ability_text") and (c.finish or c.now and c.turns < 0)), None)
+        case = next((c for c in self.cases(ctx, True) if not c.ours and (c.finish or c.now and c.turns < 0)), None)
         return (case.item, False) if case is not None else None
 
     def _found(self, ctx: Any, names: set[str], item: dict, ours: bool, state: Any, play: bool) -> str:
         """The card among these that answers the item: a free one first, then the cheapest. Pact of Negation only where the win ends the game."""
         v, cat = ctx.view, ctx.catalogue
         if play:
-            return min((n for n in names if n in COUNTER_BODIES and can_counter(n, str(item.get("name")), cat)), default="")
+            return min((n for n in names if n in COUNTER_BODIES and applies(ctx, n, item)), default="")
         got = []
         for n in names:
-            if not stops_spells(n) or n in REDIRECTS or n in COUNTER_BODIES or not applies(ctx, n, item) or n == "Pact of Negation" and not ours:
+            if not (stops_spells(n) or n in ABILITY_COUNTERS) or n in REDIRECTS or n in COUNTER_BODIES or not applies(ctx, n, item) or n == "Pact of Negation" and not ours:
                 continue
             free = free_now(SimpleNamespace(view=v, catalogue=cat), n)
             if free or state is not None and pay(state, card_cost(n, cat)) is not None:

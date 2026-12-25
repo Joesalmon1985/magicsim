@@ -71,9 +71,9 @@ ACTIONS = ("cast", "activate")
 @lru_cache(maxsize=1)
 def interaction_cards() -> frozenset[str]:
     from ..staple import build_registry
-    from .cardfacts import ABILITY_COUNTERS, COMBAT_ANSWERS, COUNTERS, ENGINE_ANSWERS
+    from .cardfacts import ABILITY_COUNTERS, COMBAT_ANSWERS, COUNTER_BODIES, COUNTERS, ENGINE_ANSWERS
     from .knowledge import table
-    names: set[str] = set(SUPPLEMENT) | set(COUNTERS) | set(ABILITY_COUNTERS) | set(COMBAT_ANSWERS) | set(ENGINE_ANSWERS)
+    names: set[str] = set(SUPPLEMENT) | set(COUNTERS) | (set(ABILITY_COUNTERS) - set(COUNTER_BODIES)) | set(COMBAT_ANSWERS) | set(ENGINE_ANSWERS)
     reg = build_registry()
     for n in reg.names():
         r = reg.registration(n)
