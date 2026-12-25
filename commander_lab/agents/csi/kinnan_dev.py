@@ -945,7 +945,7 @@ def _own_rock_back(spec: Any, ctx: Context) -> list[Recommendation]:
     offered = {str(c.get("id")): c for c in ctx.choices}
     coming = [str(it.get("name")) for it in ctx.view.stack[:-1] if _ours_item(ctx, it) and not it.get("ability_text") and gain.get(str(it.get("name")), W.tap_yield(pos, str(it.get("name")))) > 0]
     for p in pos.bf:
-        if not p.tapped or str(p.id) not in offered or gain.get(p.name, 0) <= 0:
+        if not p.tapped or str(p.id) not in offered or str(p.id) in pos.copies or gain.get(p.name, 0) <= 0:
             continue
         q = pos.copy()
         q.leave(str(p.id))

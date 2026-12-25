@@ -161,6 +161,23 @@ def _pool_pay(pos: W.Pos, generic: int, pips: list, loop: tuple, reserve: int) -
     return LivePay(",".join(words), need, [], short, True)
 
 
+def _paid_tap(pos: W.Pos, up: Any, colour: str) -> W.Step | None:
+    """The tap of a loop rock that costs mana itself (Simic Signet), paid from the pool: colourless first, then what there is most of,
+    the colour we want last. None when the pool does not hold it: the rock is only returned then."""
+    s = next((s for s in sorted((s for s in pos.sources() if s.key == str(up.id) and W.paid_tap(s) and s.amount > s.cost.total),
+                                key=lambda s: (colour not in s.colours, -s.amount, s.index))), None)
+    have = pos.pool - pos.held()
+    order = sorted((c for c in have if have[c] > 0), key=lambda c: (c != "C", c == colour, -have[c], c))
+    words = [c for c in order for _ in range(have[c])][:s.cost.total if s is not None else 0]
+    if s is None or len(words) < s.cost.total:
+        return None
+    c = colour if colour in s.colours else min(s.colours & set(R.POOL_WORDS), default="C")
+    lines = R.mana_lines(pos.rules(up))
+    split = Counter(c if c in u else min(u) for u in s.units) + Counter([c] if s.extra else [])
+    return W.Step("loop", up.name, act=win_loops.LoopAct("tap", str(up.id), up.name, words=words, colour=c, split=dict(split),
+                                                         text=win_loops._wanted(lines[s.index]) if s.index < len(lines) else ""))
+
+
 def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
     """One action of the coloured rock loop: float the mana of the rock in play, else cast the one in hand (its trigger
     returns the other)."""
@@ -191,6 +208,9 @@ def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
         act = win_loops.LoopAct("tap", str(up.id), b, colour=c, split={c: src.amount},
                                 text=win_loops._wanted(lines[src.index]) if src.index < len(lines) else "")
         return Act(win_loops.action(ctx, act), f"engine: float {b} for {c}", W.Step("loop", b, act=act))
+    paid = _paid_tap(pos, up, colour) if up is not None and not up.tapped else None
+    if paid is not None:
+        return Act(win_loops.action(ctx, paid.act), f"engine: {paid.label()}", paid)
     ch = _choice(ctx, name=a, actions=("cast",))
     if ch is None:
         return None
@@ -616,11 +636,12 @@ def _by_name(ctx: Any, names: Any) -> dict | None:
 
 def _ours_by_name(ctx: Any, names: Any) -> dict | None:
     """A permanent of ours of one of ``names``, a tapped one first: an opponent has a Sol Ring too, and the loop's own stayed (bench
-    kw21). The engine names the controller of a permanent that is not ours."""
+    kw21), and a clone of the rock comes back as the clone. The engine names the controller of a permanent that is not ours."""
+    copies = W.copies_of(W.our_board(ctx))
     for n in names:
         same = [c for c in ctx.choices if _norm(c.get("name")) == _norm(n) and not c.get("controller")]
         if same:
-            return min(same, key=lambda c: not c.get("tapped"))
+            return min(same, key=lambda c: (str(c.get("id")) in copies, not c.get("tapped")))
     return None
 
 

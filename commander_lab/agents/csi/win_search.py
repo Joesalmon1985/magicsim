@@ -233,6 +233,7 @@ class Pos:
         self.ids: dict = {}             # hand card name -> id
         self.goldfish = False
         self.serial = 0
+        self.copies: frozenset = frozenset()    # our permanents that are copies: in hand again, each is the card it was
         self.main = True                # we may cast at sorcery speed
         self.instant = False            # another player's turn: only what can be done at instant speed (win_deckout)
         self.items: list = []           # the pool in the order it was made, oldest first (win_loops)
@@ -359,6 +360,7 @@ class Pos:
         p = build_perm(raw, self.name, self.cat, [])
         if card is not None:
             p.card = card
+            self.copies |= {str(p.id)}
         self.bf.append(p)
         self._src = None
         return p
@@ -458,6 +460,17 @@ def _in_command_zone(name: str, board: dict, opponents: Iterable[Any]) -> bool:
     return not any(q.name == name and q.is_commander and not q.is_token for o in opponents for q in o.battlefield)
 
 
+def our_board(ctx: Any) -> dict:
+    """Our side of the board as the engine sent it."""
+    return next((pl for pl in (getattr(getattr(ctx, "req", None), "observation", None) or {}).get("board") or []
+                 if isinstance(pl, dict) and (pl.get("is_you") or pl.get("name") == ctx.view.me.name)), {})
+
+
+def copies_of(board: dict) -> frozenset:
+    """The ids of its permanents that are copies."""
+    return frozenset(str(c.get("id")) for c in board.get("battlefield") or [] if isinstance(c, dict) and c.get("copy"))
+
+
 def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, commander_cost=None, goldfish: bool = False) -> Pos:
     """The position in front of the seat, from its own view only."""
     v = ctx.view
@@ -475,8 +488,8 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     exile = {str(c.get("name")) for c in (getattr(v, "my_exile", None) or []) if isinstance(c, dict)}
     out = {q.name for q in v.me.battlefield}
     # a clone is known by the name it copies: its own card is not in the library either
-    board = next((pl for pl in (getattr(getattr(ctx, "req", None), "observation", None) or {}).get("board") or []
-                  if isinstance(pl, dict) and (pl.get("is_you") or pl.get("name") == v.me.name)), {})
+    board = our_board(ctx)
+    p.copies = copies_of(board)
     out |= {str(c["original_card"]) for c in board.get("battlefield") or [] if isinstance(c, dict) and c.get("original_card")}
     stack = {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")}
     commanders = set(commanders)
@@ -540,10 +553,16 @@ def tap_yield(pos: Pos, name: str) -> int:
     return best * pos.multiplier + pos.bonus if best else 0
 
 
+def returning(pos: Pos) -> list[str]:
+    """The names a bounced permanent of ours can be cast again by, and what we hold: a clone returns as the clone, a token not at all
+    (tr-r16 ia-seen-05 row 154: Clever Impersonator as an opponent's Sol Ring, "an engine nearly up" beside Simic Signet)."""
+    return sorted(set(pos.hand) | {p.name for p in pos.bf if str(p.id) not in pos.copies and not p.is_token})
+
+
 def _gains(pos: Pos) -> dict:
     """What each rock of ours makes over its own cast, colourless ones only."""
     out = {}
-    for n in set(pos.hand) | {p.name for p in pos.bf}:
+    for n in returning(pos):
         y = tap_yield(pos, n)
         if y:
             out[n] = y - int(pos.card(n).get("mana_value") or 0) - pos.hate.spell_tax - pos.hate.noncreature_tax
@@ -617,21 +636,43 @@ def _rock_mana(pos: Pos, name: str, without: tuple = ()) -> tuple[int, frozenset
     return n, frozenset().union(*(s.colours for s in got if s.amount == n))
 
 
+def paid_tap(s: Any) -> bool:
+    """A source whose tap costs generic mana and nothing else (Simic Signet)."""
+    return bool(s.cost.total) and not s.cost.pips and not (s.sac or s.life or s.spend) and s.crew is None
+
+
+def _filter_mana(pos: Pos, name: str) -> tuple[int, int, frozenset]:
+    """What one tap of a rock makes that costs mana itself (Simic Signet), what it costs, and the colours. (0, 0, none): no such rock."""
+    c = pos.card(name)
+    types = c.get("types") or []
+    if "Artifact" not in types or "Creature" in types or "Land" in types or pos.hate.artifacts_off \
+            or "enters tapped" in " ".join(str(r) for r in c.get("rules") or []).lower():
+        return 0, 0, frozenset()
+    q = pos.copy()
+    q.rock = ""
+    new = q.add(name)
+    got = [s for s in q._read(lambda p: p is not new or q.off(p)) if paid_tap(s) and s.amount > s.cost.total]
+    s = max(got, key=lambda s: (s.amount - s.cost.total, -s.index), default=None)
+    return (s.amount, s.cost.total, s.colours) if s is not None else (0, 0, frozenset())
+
+
 _COUNTS = re.compile(r"only if you control|metalcraft", re.I)
 
 
 def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
     """Two rocks a spell-bounce creature returns to each other, any colour of mana counted: (one, the other, the colours the
-    loop makes). One tap pays the other's cast, and the two taps make more than the two casts cost."""
+    loop makes). One tap pays the other's cast, and the two taps make more than the two casts cost. One of the two may be a rock whose
+    own tap costs mana (Simic Signet): the other's tap pays its cast and leaves that mana, every round anew."""
     if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf) or pos.hate.counted or pos.hate.artifacts_off:
         return None
-    key = (pos.hand, tuple((p.name, p.is_creature, p.is_creature and p.summoning_sick) for p in pos.bf))
+    key = (pos.hand, tuple((p.name, p.is_creature, p.is_creature and p.summoning_sick, str(p.id) in pos.copies) for p in pos.bf))
     if ("loop", key) in pos._seen:
         return pos._seen["loop", key]
     if pos._loop is not None and pos._loop[0] == key:
         return pos._loop[1]
     made, asks = {}, set()
-    for n in sorted(set(pos.hand) | {p.name for p in pos.bf}):
+    ours = returning(pos)
+    for n in ours:
         y, cols = _rock_mana(pos, n)
         if y:
             made[n] = (y, int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax, cols)
@@ -641,6 +682,15 @@ def rock_loop(pos: Pos) -> tuple[str, str, frozenset] | None:
                 and "Artifact" in (pos.card(n).get("types") or []):
             made[n] = (0, int(pos.card(n).get("mana_value") or 0) + pos.hate.spell_tax + pos.hate.noncreature_tax, cols)
     best = None
+    for f in ours:
+        yf, kf, cf = _filter_mana(pos, f) if f not in made else (0, 0, frozenset())
+        price = R.parse(cost_of(pos, f))
+        yf, pf = 0 if price.pips else yf, price.total       # only generic mana: any mana of the other rock pays it
+        for n, (y, p, cols) in made.items() if yf else ():
+            if n not in asks and y >= pf + kf and yf >= p and y + yf > p + pf + kf:
+                a, b = sorted((f, n))
+                t = (len((cols | cf) & set("GU")), y + yf - p - pf - kf, a, b, cols | cf)
+                best = max(best, t, key=lambda t: t[:4]) if best else t
     for a in made:
         for b in made:
             if a >= b:
@@ -708,7 +758,7 @@ def _cast_loop(pos: Pos, made: dict, asks: set) -> tuple | None:
     tokens = {p.name for p in pos.bf if p.card is None or not (p.card or {}).get("mana_cost") or str(p.id) in up or p.is_commander}
     best = None
     can = {}
-    for n in sorted(set(pos.hand) | {p.name for p in pos.bf}):
+    for n in returning(pos):
         if n in asks or n in tokens and n not in made or n not in made and not _goes_round(pos, n):
             continue
         quick = "Creature" not in (pos.card(n).get("types") or [])
