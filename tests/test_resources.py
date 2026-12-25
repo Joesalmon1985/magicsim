@@ -120,6 +120,20 @@ def test_kinnan_extra_is_of_the_type_the_source_made():
     assert rs.pay("{4}", rs.read(ctx([kinnan, SOL]))) is None and rs.pay("{3}", rs.read(ctx([kinnan, SOL])))
 
 
+def test_kinnans_extra_is_any_of_the_types_a_two_type_source_made():
+    """Tropical Island for Simic Signet's {G}{U}, one more of either (tr-r17 ia-fresh-04 row 71: Force of Negation was paid so)."""
+    kinnan = P("k", "Kinnan, Bonder Prodigy", [BONUS], is_creature=True)
+    signet, forest = P("sg", "Simic Signet", ["{1}, {T}: Add {G}{U}."]), P("f", "Forest", ["{T}: Add {G}."], is_land=True)
+    ours = rs.read(ctx([kinnan, signet, forest]))
+    for cost in ("{1}{U}{U}", "{U}{U}{G}", "{G}{G}{U}", "{3}"):
+        assert set(rs.pay(cost, ours).entries) == {"f", "sg"}, cost
+    for cost in ("{U}{U}{U}", "{G}{G}{G}", "{W}{G}{U}", "{4}"):       # one of each at least, no third colour, no fourth mana
+        assert rs.pay(cost, ours) is None, cost
+    assert rs.pay("{1}{U}{U}", rs.read(ctx([signet, forest]))) is None
+    first = rs.pay("{G}", ours, keep=["{U}"])
+    assert first is not None and rs.pay("{G}{U}", ours, keep=["{U}"]) is not None and rs.pay("{G}{U}", ours, keep=["{U}{U}"]) is None
+
+
 def test_kinnans_extra_follows_his_words_not_his_name():
     pool = "{T}: Add {C}{C}."
     deadpool = P("d", "Deadpool, Trading Card", [BONUS], is_creature=True)         # it took his text box

@@ -830,7 +830,9 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
             st2.extras = list(s.units[len(s.units) - s.plus:]) + st2.extras + list(s.units[:len(s.units) - s.plus])
         else:
             st2.extras += list(s.units)
-        if s.extra and s.units:
+        if _any_made(s):
+            st2.extras.append(frozenset().union(*s.units))      # Kinnan: the engine asks which of the types it made
+        elif s.extra and s.units:
             st2.extras.append(("extra", at))     # Kinnan: a copy of the type the first unit made
         return st2
 
@@ -1220,6 +1222,11 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                    [(t[0], t[1]) for t in final.taps], order)
 
 
+def _any_made(s: Source) -> bool:
+    """Kinnan's one more from a tap that makes different types (Simic Signet's {G}{U}): one of any of them."""
+    return s.extra and len(set(s.units)) > 1 and all(len(u) == 1 for u in s.units)
+
+
 def _asked(s: Source, col: str) -> str:
     return col or ("G" if "G" in s.colours else sorted(s.colours - {"C"})[0] if s.colours - {"C"} else "C")
 
@@ -1235,7 +1242,7 @@ def _surplus_order(c: Cost, words: Counter, taps: list, left: Counter,
     made = []
     for i in first:
         s, col = taps[i]
-        if len(s.units) > 1 and not s.one and any(len(u) > 1 for u in s.units):
+        if _any_made(s) or len(s.units) > 1 and not s.one and any(len(u) > 1 for u in s.units):
             return None
         got = [col if col in u else "G" if "G" in u else "C" if "C" in u else min(u) for u in s.units]
         made.append("".join(got + got[:1] * bool(s.extra)))
