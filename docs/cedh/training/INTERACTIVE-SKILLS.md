@@ -65,8 +65,11 @@ What the new rules change on recorded prompts (interactive 2,472 of a sample and
 | the same | cb2d304 | r16 ia-fresh-03 Hashaton row 118 (r17 ia-seen-03 likewise) | Voice of Victory | Kinnan, Bonder Prodigy |
 | The gift for what only it reaches | cb2d304 | r18 ia-fresh-01 Kinnan row 86 | no Fish, Shang-Chi | Fish, Necropotence |
 | Removal in the end step before our turn | 83c2161 | r18 ia-seen-05 BlueFarm row 35, a made-up question | passes | Into the Flood Maw at Wishclaw Talisman |
+| Cards seen going to a hand | a07a0bb | r16 ia-seen-02 RogThras rows 185 to 187 | passes, and Blue Farm wins with the loop | Flusterstorm at Sevinne's Reclamation |
+| A redirect answers a step of a loop | f35ae12 | r19 ia-fresh-07 BlueFarm rows 147 to 155 | passes, and Sisay wins with the loop | Deflecting Swat |
 
-Consecrated Sphinx as a card engine (F-131, bed0434) changed none of these prompts.
+Consecrated Sphinx as a card engine (F-131, bed0434) changed none of these prompts. Neither did Ertai Resurrected as an answer to
+abilities (03e7ecf): it is only unit-tested. Round 19 is compared only where a redirect met an ability or a pile was shown (2,097 prompts).
 
 In r17 ia-seen-06 the mana kept in row 38 lets Boseiju destroy Hashaton's Wishclaw Talisman in the upkeep (row 54); in the recorded game Hashaton won
 that turn. The two Sisay rows were looked up one by one; round 14 is not in the comparison.
