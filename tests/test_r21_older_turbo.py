@@ -278,13 +278,49 @@ def test_a_search_shuffles_the_card_on_top_away():
     assert _after_pick(s, "Snap", "top").top == ("Snap",)
 
 
+def held(row, me):
+    """Lion's Eye Diamond is in our hand already."""
+    card = {"id": "x9", "name": LED}
+    me["hand"].append(card)
+    if row["legal"].get("choices"):
+        row["legal"]["choices"].append({**card, "action": "cast", "mana_cost": "{0}"})
+
+
 def test_the_loop_runs_in_our_end_step_with_flash():
-    name, _d, why = ask("endstep")                                                 # F-146: Valley Floodcaller, Necropotence's cards in hand
-    assert name == "Dark Ritual" and "verified win (breach_mill_opponents)" in why
+    # F-146: Valley Floodcaller, Necropotence's cards in hand. With the whole loop in hand it runs at once
+    name, _d, why = ask("endstep", held)
+    assert name != "no" and "verified win (breach_mill_opponents)" in why
 
     def no_flash(row, me):
+        held(row, me)
         me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Valley Floodcaller"]
-    assert ask("endstep", no_flash)[0] == "no"
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if "Instant" in CAT.get(c["name"])["types"] or c["action"] != "cast"]
+    assert "verified win" not in ask("endstep", no_flash)[2]
+
+
+def test_it_waits_for_our_turn_when_the_pact_would_have_to_find_the_diamond():
+    # played in the engine: the Pact exiled 63 cards and the mill ran dry; a turn later the win needs no luck (branch-v12-endstep3 and 4)
+    assert ask("endstep")[0] == "no"
+
+
+def test_our_spell_on_the_stack_resolves_before_the_plan_goes_on():
+    assert ask("endstep-stack")[0] == "no"                                         # Will of the Jeskai took the loop's mana
+
+
+def test_the_pact_risks_a_library_too_small_for_the_mill():
+    s = AState(hand=(PACT,), sources=(), exile=frozenset({"Thassa's Oracle"}), library=frozenset({LED, "Snap"}), library_size=69)
+    x = turbo.dug_for(s, replace(s, hand=()), LED)
+    assert x.risk == pytest.approx(model.MILLS / 68)
+    assert turbo.dug_for(s, replace(s, hand=(), library_size=20), LED).risk <= 1.0
+    assert turbo.dug_for(replace(s, library_size=25), replace(s, hand=()), LED).risk == 1.0
+    both = replace(s, library=s.library | {FREEZE})
+    assert turbo.dug_for(both, replace(both, hand=()), LED).risk < x.risk
+
+
+def test_a_win_through_the_pact_puts_it_among_our_plays():
+    s = AState(hand=(PACT, FREEZE), sources=(), breach=True, main=True, library=frozenset({LED}), library_size=60)
+    assert turbo.by_pact(s, (Act("cast", "Dark Ritual"), Act("cast", PACT, LED)), CAT)
+    assert not turbo.by_pact(s, (Act("cast", PACT, "Thassa's Oracle"),), CAT) and not turbo.by_pact(s, (), CAT)
 
 
 def test_no_oracle_comes_in_our_end_step():
