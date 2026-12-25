@@ -733,8 +733,14 @@ def _distance(plan: DeckPlan, st: _Seat) -> int:
 
 
 def _sample(plan: DeckPlan, hand: list[str], library: list[str], on_play: bool,
-            horizon: int) -> tuple[float, str, bool]:
+            horizon: int, start: Iterable[Any] = ()) -> tuple[float, str, bool]:
     st = _Seat(plan, hand, library, on_play)
+    for x in start:                                # what is on the battlefield already; (Mox, card) names the card it was given
+        name, given = x if isinstance(x, tuple) else (x, None)
+        if name in st.command:
+            st.command.remove(name)
+        rules = [*(plan.entry(name).get("rules") or []), f"[Imprinted card - {given}]"] if given and name == "Chrome Mox" else None
+        st.put(name, rules=rules, counters={"luck": 1} if name == "Gemstone Caverns" else None)
     if "Gemstone Caverns" in st.hand and not on_play:
         # it begins the game on the battlefield (any colour) for the least useful card; not for a piece or a tutor
         rest = list(st.hand)
@@ -790,22 +796,23 @@ def library_of(plan: DeckPlan, hand: Iterable[str]) -> list[str]:
 
 def hand_turns(plan: DeckPlan, hand: Iterable[str], on_play: bool = False, mode: str = "goldfish",
                samples: int = SAMPLES, horizon: int | None = None, library: list[str] | None = None,
-               salt: str = "", line: float | None = None) -> Estimate:
+               salt: str = "", line: float | None = None, start: Iterable[Any] = (), deal: str | None = None) -> Estimate:
     """The expected own turn at which this hand reaches the deck's first engine or win line (see the module
     docstring). ``mode`` is 'goldfish' (interaction worth nothing); other modes are not modelled here.
     With ``line`` the question is only which side of it the hand is on: sampling stops, checked every SAMPLES, once the
-    mean is four standard errors away."""
+    mean is four standard errors away. ``start`` is what stands on our battlefield before the first turn, and hands with one ``deal``
+    are played over the same draws, so that two of them can be compared closely."""
     hand = list(hand)
     horizon = horizon or HORIZONS.get(plan.deck, HORIZON)
     lib = library_of(plan, hand) if library is None else sorted(library)
-    rng = _Shuffler(_seed(hand, plan.deck + salt))
+    rng = _Shuffler(_seed(hand if deal is None else [deal], plan.deck + salt))
     firsts: list[float] = []
     goals: dict[str, int] = {}
     hits = 0
     for _ in range(samples):
         order = list(lib)
         rng.shuffle(order)
-        t, g, ok = _sample(plan, hand, order, on_play, horizon)
+        t, g, ok = _sample(plan, hand, order, on_play, horizon, start)
         firsts.append(t)
         if ok:
             hits += 1

@@ -244,7 +244,8 @@ class CsiSpecialist(Specialist):
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
         if ctx.kind == "target":
-            from . import top_card
+            from . import given_up, top_card
+            out = out or given_up.answer(self, ctx)
             out = out + top_card.put_back(self, ctx) + gift.answer(self, ctx)          # Wishclaw Talisman's next owner, every deck
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
