@@ -20,7 +20,7 @@ from ..model import Src, card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
-from .answers import TAXES, free_now, full_cost
+from .answers import TAXES, free_now, full_cost, stand_in
 from .lines import clean, lines, read
 from .resolve import ANY, Search, arrive, delirious, read_spell
 
@@ -99,7 +99,7 @@ class Fetching:
         if gone is not None:
             hand.remove(gone)
         later = SimpleNamespace(view=SimpleNamespace(hand=hand, me=v.me, my_turn=False), catalogue=ctx.catalogue)
-        return free_now(later, name) or state is not None and pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None
+        return free_now(later, name) or bool(stand_in(v, name, ctx.catalogue)) or state is not None and pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None
 
     def _payable_at_all(self, ctx: Any, state: Any, name: str) -> bool:
         """``_payable``, with the basic land that Earthcraft untaps for each creature of ours that is up."""

@@ -98,6 +98,19 @@ def fodder(view: Any, name: str, cat: Any) -> list[Any] | None:
     return [p for p in view.me.battlefield if words <= {str(x).lower() for k in ("types", "supertypes", "subtypes") for x in ((cat.get(p.name) or p.card or {}).get(k) or [])}]
 
 
+RATHER = re.compile(r"you may sacrifice an? (nontoken )?(white|blue|black|red|green) creature rather than pay this spell's mana cost")
+
+
+def stand_in(view: Any, name: str, cat: Any) -> list[Any]:
+    """Our creatures that can be given up for this answer instead of its whole mana cost (Flare of Denial: a nontoken blue one). A commander is one
+    too, and goes back to the command zone (F-267, tr-r22 ia-seen-14 RogThras row 79: Thrasios, with Transmute Artifact on the stack)."""
+    m = RATHER.search(_text(cat, {"name": name}))
+    if m is None:
+        return []
+    colour = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[m.group(2)]
+    return [p for p in view.me.battlefield if p.is_creature and not (m.group(1) and p.is_token) and colour in str((p.card or cat.get(p.name) or {}).get("mana_cost") or "")]
+
+
 def channel_cost(name: str, cat: Any) -> str:
     """The mana for the channel with which this card answers from the hand (Otawara; of Colossal Skyturtle's two the one that returns a
     creature), or ''."""
@@ -242,6 +255,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
             ok, how = True, "mana"
         if not ok and fodder(ctx.view, cn, cat) and st.mana.can_pay(parse_cost((cat.get(cn) or {}).get("mana_cost") or "{9}")):
             ok, how = True, "sacrifice"     # its printed cost is there, and a legendary creature stands in for the rest
+        if not ok and stand_in(ctx.view, cn, cat):
+            ok, how = True, "sacrifice"     # a commander too, which counter_castable leaves out
         if not ok and cn in COPIES:
             ok, how = True, "sacrifice"     # offered without the mana for it: a red creature of ours pays
         if not ok and role.get("free") == "trap":
@@ -357,8 +372,7 @@ def mana_answers(view: Any) -> list[str]:
             return []                 # a free answer is held: no mana needs keeping
         if sum(1 for x in names if x != n and _blue(x, view)) >= {"Force of Will": 1, "Commandeer": 2}.get(n, 99):
             return []
-        if n == "Flare of Denial" and any(p.is_creature and not p.is_token and not p.is_commander
-                                          and is_blue(p.card) for p in view.me.battlefield):
+        if n == "Flare of Denial" and any(p.is_creature and not p.is_token and is_blue(p.card) for p in view.me.battlefield):
             return []
         if n in COUNTERS:
             out.append(n)

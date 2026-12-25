@@ -19,7 +19,7 @@ from ..stackread import handled, names_target
 from .. import pact
 from . import clock, tonight
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, still_to_come, storm_share, tax_share
+from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, stand_in, still_to_come, storm_share, tax_share
 from .fetch import WORKS
 from .graves import PRICE as GRAVE
 from .lines import read
@@ -62,8 +62,8 @@ class Countering:
         return replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand))
 
     def given_up(self, ctx: Any, name: str) -> float:
-        """What our clock loses with the permanent it costs least to sacrifice for the answer (Louisoix's Sacrifice)."""
-        ours = fodder(ctx.view, name, ctx.catalogue)
+        """What our clock loses with the permanent it costs least to sacrifice for the answer (Louisoix's Sacrifice, Flare of Denial)."""
+        ours = fodder(ctx.view, name, ctx.catalogue) or stand_in(ctx.view, name, ctx.catalogue)
         if not ours:
             return 0.0
         seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
@@ -129,7 +129,8 @@ class Countering:
             return None
         board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
         raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
-        w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp))
+        w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp),
+                  back=next((str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict)), ""))
         return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, finish=w.finish, now=raw is not None)
 
     def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: Any) -> Case | None:

@@ -242,13 +242,17 @@ class Worth:
 
 
 def worth(player: Any, name: str, catalogue: Any, commanders: tuple[str, ...] = (), known: frozenset[str] = frozenset(), locked: Any = frozenset(), shown: Any = None,
-          raw: dict[str, Any] | None = None, taken: frozenset[str] = frozenset()) -> Worth:
+          raw: dict[str, Any] | None = None, taken: frozenset[str] = frozenset(), back: str = "") -> Worth:
     """``player``: the caster as the view shows it; ``known``: the hand, where it is ours. ``raw``: the caster's row on the board while
-    its own turn runs: a spell it wins with now is worth the turn it takes to try again, near as the next turn's win may be."""
+    its own turn runs: a spell it wins with now is worth the turn it takes to try again, near as the next turn's win may be. ``back``: the
+    card in the caster's graveyard that this spell is aimed at and puts into play: that permanent comes, as if it had been cast (F-256,
+    tr-r22 ia-seen-02 row 278: Sevinne's Reclamation for Underworld Breach passed two hands with a free counterspell)."""
     seat = clock.seat_of(player, catalogue, commanders, shown, taken)
     seat = replace(seat, full=seat.hand)            # Brainstorm is not Hashaton's outlet at cleanup, and stopping it stops nothing there
     if known:
         seat = replace(seat, known=known)
+    if back and back in seat.graveyard and BACK.search(" | ".join(clean(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ())))):
+        name = back
     w = _worth(seat, player, name, catalogue, locked, raw)
     if any(s.by for s, _free in seat.found):
         # a search in play (Wishclaw Talisman) makes a win likelier, it is none yet: it may be answered, or bring another card. So a

@@ -53,3 +53,35 @@ def test_a_weak_free_answer_does_not_release_the_mana_of_a_strong_one():
             if not b.get("is_you"):
                 b["battlefield"] = [p for p in b["battlefield"] if p["name"] in ("Breeding Pool", "Llanowar Elves", "City of Brass")]
     assert ask("snap mana", calm)[0] == "Silas Renn, Seeker Adept"     # nobody is near a win
+
+
+# F-071: endless mana in play and nothing to spend it on: what finds the outlet is the win
+def test_a_planeswalkers_search_is_the_missing_outlet():
+    assert ask("tezzeret for an outlet")[0] == "Force of Negation"
+
+    def harmless(row, me):
+        row["observation"]["stack"][0].update(name="Teferi, Time Raveler", rules=[])
+        kin = seat(row, "Kinnan")
+        kin["battlefield"] = [p for p in kin["battlefield"] if p["name"] not in ("Basalt Monolith", "Kinnan, Bonder Prodigy")]
+    assert ask("tezzeret for an outlet", harmless)[0] == "no"
+
+
+# F-256: the spell that brings the engine back is the engine
+@pytest.mark.parametrize("key,card", [("reclamation at breach", "Flusterstorm"), ("reclamation and flare", "Flare of Denial")])
+def test_the_return_of_the_engine_is_countered(key, card):
+    assert ask(key)[0] == card
+
+    def signet(row, me):
+        top = row["observation"]["stack"][-1]
+        gone = next(g for g in seat(row, "BlueFarm")["graveyard"] if g["name"] == "Arcane Signet")
+        top["targets"] = [{"name": "Arcane Signet", "id": gone["id"]}]
+    assert ask(key, signet)[0] == "no"
+
+
+# F-267: the blue creature may be our commander
+def test_flare_of_denial_is_free_with_a_commander():
+    assert ask("flare with thrasios")[0] == "Flare of Denial"
+
+    def red_only(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Thrasios, Triton Hero"]
+    assert ask("flare with thrasios", red_only)[0] == "no"
