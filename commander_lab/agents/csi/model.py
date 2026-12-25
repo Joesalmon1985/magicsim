@@ -907,7 +907,11 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         if CITY in s.battlefield and a.card != CITY:
             # City of Traitors is sacrificed when we play another land (csi-fresh100 g86: the plan played Verdant
             # Catacombs with City's {C}{C} still meant for Borne Upon a Wind; the trigger took City and the Oracle's
-            # trigger resolved unanswered). Mana from City before the land drop is already spent or floating
+            # trigger resolved unanswered). The pilot taps it while that trigger waits (turbo.leaving): its mana floats from then on
+            if s.main and any(x.name == CITY for x in s2.sources):
+                pool = s2.pool_counter()
+                pool["C"] += 2
+                s2 = s2.with_pool(pool)
             s2 = replace(s2, battlefield=s2.battlefield - {CITY}, graveyard=s2.graveyard | {CITY},
                          sources=tuple(x for x in s2.sources if x.name != CITY),
                          tapped=tuple(x for x in s2.tapped if x.name != CITY))

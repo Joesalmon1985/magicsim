@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from commander_lab.agents.csi import planner, work
+from commander_lab.agents.csi import bf_model, planner, work
 from commander_lab.agents.csi.model import Act, AState, Src
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
@@ -124,3 +124,23 @@ def test_the_search_sees_the_last_brain_freeze_without_a_diamond():
     r = planner.search_win(s, CAT, planner.Params())
     assert r.won and [a.card for a in r.acts][-1] == "Brain Freeze"
     assert not planner.search_win(replace(s, storm=0), CAT, planner.Params()).won  # one copy mills three
+
+
+# ---- a land that its own trigger sacrifices ----------------------------------------------------------------------------
+def test_city_of_traitors_is_tapped_while_its_trigger_waits():
+    name, d, why = ask("traitors")                                                 # F-151: City of Brass went down, {C}{C} was lost
+    assert name.startswith("mana:") and "City of Traitors" in why
+
+    def tapped(row, me):
+        for p in me["battlefield"]:
+            if p["name"] == "City of Traitors":
+                p["tapped"] = True
+    assert not ask("traitors", tapped)[0].startswith("mana:")
+
+
+def test_the_search_counts_that_mana():
+    s = AState(hand=("Plateau", "Sol Ring"), sources=(Src("City of Traitors", "C", 2, land=True),), battlefield=frozenset({"City of Traitors"}),
+               library_size=60, life=30)
+    x = bf_model.apply(s, Act("land", "Plateau"), CAT)
+    assert dict(x.pool) == {"C": 2} and "City of Traitors" in x.graveyard
+    assert not dict(bf_model.apply(replace(s, sources=()), Act("land", "Plateau"), CAT).pool)       # tapped before: nothing more

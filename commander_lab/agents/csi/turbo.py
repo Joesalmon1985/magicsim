@@ -306,9 +306,30 @@ def give_up(spec: Any, ctx: Any, names: list[str]) -> list:
     return [spec.rec({"choice": choice_key(c)}, 200.0, f"sacrifice {n}: the least left to do this turn", csi_level=2)]
 
 
+_GOES = re.compile(r"^when [^,]*, sacrifice (.+?)\.$", re.I)
+
+
+def leaving(ctx: Any) -> Any | None:
+    """Our untapped mana source whose own trigger, on top of the stack in our main phase, sacrifices it (City of Traitors)."""
+    v = ctx.view
+    top = v.stack[-1] if v.stack else None
+    if not isinstance(top, dict) or not v.my_turn or not v.is_main_phase or (top.get("controller") or top.get("owner")) not in (None, v.me.name):
+        return None
+    m = _GOES.match(" ".join(str(top.get("ability_text") or "").split()))
+    if m is None or m[1].lower() not in ("{this}", "this land", "it", str(top.get("name")).lower()):
+        return None
+    return next((p for p in v.me.battlefield if p.name == top.get("name") and not p.tapped and p.is_land), None)
+
+
 def first(spec: Any, ctx: Any, s: Any, acts_for_choice: Any) -> list:
-    """The free play at priority, before anything is weighed: `actions` offers nothing else until it is made."""
+    """The free play at priority, before anything is weighed: `actions` offers nothing else until it is made. A land that its own trigger
+    is about to sacrifice is tapped first: its mana lasts for the phase (tr-r19 ia-fresh-01 row 105)."""
     from ..generalist.core import choice_key
+    from .win_loops import MANA_TAP
+    land = leaving(ctx) if s.hand else None
+    if land is not None:
+        return [spec.rec({"choice": MANA_TAP + str(land.id), "auto_tap": True}, 900.0, f"tap {land.name}: it is sacrificed next, and its mana stays for this phase",
+                         csi_level=2)]
     a = free_play(s, ctx.catalogue) if s.kit and not ctx.view.stack else None
     c = next((c for c in ctx.choices if acts_for_choice(c, [a], s)), None) if a is not None else None
     return [spec.rec({"choice": choice_key(c)}, 900.0, f"{a.label()}: it costs nothing", csi_level=2)] if c is not None else []
