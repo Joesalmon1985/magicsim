@@ -136,3 +136,22 @@ def test_an_x_spell_at_instant_speed_has_one_payment_and_its_x():
 def test_a_filter_land_is_fed_and_pays_the_colour():
     name, paid = plan("image")                                                     # ia-seen-01 row 124: {1}{U}, red and green floating
     assert name == "Phantasmal Image" and paid[1] == "p39:1" and {paid[0], paid[2]} == {"RED", "GREEN"}
+
+
+def test_an_upkeep_does_not_take_the_mana_of_a_better_card_engine():
+    assert ask("remora")[0] == "no"                                                # ia-seen-02 row 64: {2} for Mystic Remora, Necropotence payable
+
+    def gone(name):
+        def change(row, me):
+            me["hand"] = [c for c in me["hand"] if c["name"] != name]
+        return change
+    assert "which draws more" not in ask("remora", gone("Necropotence"))[1]
+    assert "which draws more" not in ask("remora", gone("Godless Shrine"))[1]      # two lands cast no Necropotence this turn
+
+
+def test_the_answer_that_can_still_be_cast_is_not_exiled_for_another():
+    assert ask("pitch")[0] == "Louisoix's Sacrifice"                               # ia-fresh-14 row 61: Flare of Denial is free with Thrasios in play
+
+    def alone(row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Thrasios, Triton Hero"]
+    assert "can still be cast" not in ask("pitch", alone)[1]

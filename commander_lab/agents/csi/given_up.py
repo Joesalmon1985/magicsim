@@ -67,7 +67,39 @@ def _alike(plan: Any, name: str, answer: bool, race: bool) -> tuple:
     return 2 if used else 1, -plan.mv(name), 0
 
 
+BODY_PAYS = re.compile(r"you may sacrifice a nontoken (white|blue|black|red|green) creature rather than pay", re.I)
+FROM_HAND = re.compile(r"^select an? (?:white |blue |black |red |green )?card from your hand", re.I)
+LETTER = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def _castable_now(ctx: Context, name: str) -> bool:
+    """An answer that can still be cast before our lands untap: our untapped mana pays for it, or a creature of its colour does."""
+    from . import payment, resources
+    card = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+    if resources.pay(str(card.get("mana_cost") or "{99}"), payment.legal_sources(ctx, card, resources.read(ctx, hand=True)), resources.floating(ctx)) is not None:
+        return True
+    body = next((LETTER[m[1].lower()] for r in card.get("rules") or [] if (m := BODY_PAYS.search(str(r)))), None)
+    return body is not None and any(p.is_creature and not p.is_token and body in str((p.card or {}).get("mana_cost") or "") for p in ctx.view.me.battlefield)
+
+
+def pitched(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The card exiled to cast an answer without its mana (Force of Negation): of two answers the one that cannot be cast any more before our
+    next turn (tr-r21 ia-fresh-14 s3 row 61: Flare of Denial, free with Thrasios in play, went and Louisoix's Sacrifice stayed, no land up)."""
+    if ctx.kind != "target" or spec.p("csi_goldfish", 0) or ctx.view.my_turn or not FROM_HAND.match(ctx.req.message or ""):
+        return []
+    names = {str(choice_key(c)): str(c.get("name")) for c in ctx.choices}
+    if not set(names.values()) <= {h.name for h in ctx.view.hand} or any(role_of(n, ctx.catalogue).adviser not in ANSWERS for n in names.values()):
+        return []
+    live = {n for n in names.values() if _castable_now(ctx, n)}
+    if not live or live == set(names.values()):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, 60.0, f"exiles {c.get('name')}, which our mana cannot cast before our next turn; {sorted(live)[0]} can still be cast",
+                     csi_level=3) for c in ctx.choices if str(c.get("name")) not in live]
+
+
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:
+    if out := pitched(spec, ctx):
+        return out
     if ctx.kind != "target" or ctx.view.turn > EARLY:
         return []
     source = _source(ctx)

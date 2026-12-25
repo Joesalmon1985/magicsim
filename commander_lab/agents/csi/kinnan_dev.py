@@ -280,7 +280,7 @@ def _free_draw(ctx: Context) -> dict | None:
     return next((c for c in ctx.choices or [] if c.get("action") == "activate" and str(c.get("id")) in ids), None)
 
 
-DRAWS_ON = re.compile(r"^(?:whenever an opponent|at the beginning of)\b.*\bdraws? (?:a|one|two|three) ", re.I | re.S)
+DRAWS_ON = re.compile(r"^(?:whenever an opponent|at the beginning of)\b.*(?:\byou (?:may )?|[,;] )draw (?:a|one|two|three) ", re.I | re.S)
 
 
 def _held_engine(ctx: Context) -> dict | None:
