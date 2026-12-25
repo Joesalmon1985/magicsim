@@ -76,9 +76,6 @@ def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] |
     legal, known, free = payment.legal_sources(ctx, card, have), {s.id for s in have}, False
     # Kinnan's extra mana from a source that casts only some spells is free of that limit
     legal += [replace(s, units=s.units[:1], spend="", extra=False) for s in have if s.spend and s.extra]
-    # and is of any type that source made, not the first only (Simic Signet's {G}{U} with one {U} more: tr-r17 ia-fresh-04 row 71)
-    legal += [replace(s, units=(u, *s.units[:i], *s.units[i + 1:]), entry=f"{s.entry}/{i}") for s in legal if s.extra
-              for i, u in enumerate(s.units) if i and u != s.units[0]]
     ouphe = resources.ouphe_out(ctx.view)
     for p in ctx.view.me.battlefield:
         rules = _rules(p)
