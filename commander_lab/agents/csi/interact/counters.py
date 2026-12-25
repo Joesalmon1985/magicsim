@@ -31,6 +31,8 @@ WINS_NOW = 1 / 3                 # of an answer's later use when a spell wins th
 COMES = 0.5                      # of `clock.chance`: 23 of 100 clocks below half a turn won on the next turn (1,348 looks, rounds 14 to 17)
 ESCAPE = 3                       # other cards a spell cast from the graveyard under Underworld Breach exiles
 STEP = 1.0                       # what a spell of ours is worth that carries out a line under way: half a win of this turn, for one not proved
+FIRM = 0.2                       # the price of a card that makes our spells uncounterable for the turn: it stops nothing of theirs, and mostly draws a card
+FIRM_TURN = re.compile(r"spells you control can't be countered this turn")
 LATER = 0.25                     # of the nearest other opponent's pressure: what our last answer is kept for
 
 
@@ -231,13 +233,21 @@ class Countering:
         offered = [c for c in ctx.choices if c.get("action") == "cast" and (stops_spells(_name(c)) or _name(c) in ABILITY_COUNTERS
                                                                                       or self.takes_from_graveyard(ctx, _name(c)))]
         copies = any(c.get("action") == "cast" and _name(c) in COPIES for c in ctx.choices)
-        if not offered and not copies or not any(not _ours_item(ctx, it) and (abilities or turns or not it.get("ability_text")) for it in ctx.view.stack):
+        firm = [c for c in ctx.choices if c.get("action") == "cast" and "Instant" in ((ctx.catalogue.get(_name(c)) or {}).get("types") or [])
+                and FIRM_TURN.search(self._rules(ctx, _name(c)).lower())]
+        if not offered and not copies and not firm or not any(not _ours_item(ctx, it) and (abilities or turns or not it.get("ability_text")) for it in ctx.view.stack):
             return []
         out, best, cases = [], "", self.cases(ctx)
         if cases:
             top = cases[0]
             best = f"the most on the stack is {top.item.get('name')} ({top.gain:.2f}: {top.why})"
+        turn_of = next((c.turns for o, _s, c in self._race(ctx) if o.name == ctx.view.active_player), 9.0) if cases else 9.0
         for case in cases:
+            if not case.ours and not case.finish and turn_of < min(clock.NEAR, case.turns) and ctx.view.active_player != (
+                    case.item.get("controller") or case.item.get("owner")):
+                # another player's spell on the turn of the one who may win on it: it digs for an answer, and what we hold is for that turn (F-069,
+                # tr-r21 ia-seen-08 Kinnan row 110: Mental Misstep at Hashaton's Brainstorm, with Sisay's win under way)
+                continue
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
                     for i, (c, cn, how) in enumerate(self._options(ctx, case.item, not case.ours and (case.finish or case.now and case.turns < 0))) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
             opts = [o for o in opts if not self.comes_back(ctx, o[3], case)]
@@ -245,6 +255,10 @@ class Countering:
                 if self.takes_from_graveyard(ctx, _name(c)) and (hit := self.grave_answer(ctx, case)):
                     ctx.memory.__dict__["csi_grave_target"] = (ctx.view.turn, hit)
                     opts.append((GRAVE, len(opts), c, _name(c), f"exiles {hit}"))
+            if case.ours and not case.item.get("ability_text") and stops_spells(str(case.item.get("name"))):
+                # our spells can't be countered this turn (Veil of Summer): the counterspell resolves and does nothing (F-206, tr-r21 ia-fresh-05 RogThras
+                # row 66: Fierce Guardianship took Green Sun's Zenith, and Veil was cast for its card a moment later)
+                opts += [(FIRM, len(opts), c, _name(c), "our spells can't be countered") for c in firm]
             if not opts:
                 continue
             if not case.finish and not (case.now and case.turns < 0):          # the creature given up for it is a piece of ours too

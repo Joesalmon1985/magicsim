@@ -199,6 +199,15 @@ def one_turn(rules: tuple[str, ...]) -> bool:
     return any(re.search(r"at the beginning of the (?:next )?end step, sacrifice \{this\}", str(r).lower()) for r in rules)
 
 
+def turns_hand(name: str, seat: clock.Seat, catalogue: Any) -> bool:
+    """A permanent that gives up its caster's own hand for mana (Lion's Eye Diamond), while all else of a line of its caster's deck that wants
+    just that is in play: it is cast to win on this turn too (F-232, tr-r21 ia-seen-15 row 165: beside Hashaton, Scarab's Fist)."""
+    text = " | ".join(clean(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ())))
+    return "discard your hand, sacrifice {this}: add" in text and seat.hand > 0 and any(
+        ln.outcome == "win" and ln.only and ln.deck == seat.deck and any(s.name == name for s in ln.slots)
+        and all(s.free or s.name == name or any(s.fits(p.name, p.card) for p in seat.pieces) for s in ln.slots) for ln in clock.lines(catalogue))
+
+
 def draws_later(name: str, catalogue: Any) -> bool:
     """A permanent whose cards come with later events (Rhystic Study, Necropotence), not as it enters."""
     card = (catalogue.get(name) if catalogue is not None else None) or {}
@@ -274,6 +283,6 @@ def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: Any
     if raw is not None and yes.turns < 0 and no.turns < 0 and fires:
         # the clock says they win without it, and still they cast the spell that finds or pays for the win
         return Worth(round(max(gain, DOUBT * FINISH), 3), yes.turns, no.turns, yes.line, yes.missing, True)
-    if raw is not None and no.turns >= 0 and one_turn(tuple(card.get("rules") or ())):
+    if raw is not None and no.turns >= 0 and (one_turn(tuple(card.get("rules") or ())) or turns_hand(name, seat, catalogue)):
         return Worth(round(max(gain, (1 - DOUBT) * FINISH - no.pressure), 3), min(yes.turns, -DOUBT), no.turns, yes.line, yes.missing, True)
     return Worth(round(gain, 3), yes.turns, no.turns, yes.line, yes.missing)
