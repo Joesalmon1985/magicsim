@@ -438,9 +438,29 @@ def nothing_to_imprint(names: list[str], cat: Any) -> bool:
     return bool(fuel) and all(n in PIECES for n in fuel)
 
 
+def upkeep_win(V: Any, s: Any, cat: Any) -> float:
+    """The chance to win next turn with an instant that puts a card on top (Vampiric Tutor), cast in our upkeep and drawn that turn: the
+    look at next turn draws its card a turn later."""
+    from .bf_model import actions, apply
+    from .model import replace
+    from .planner import next_turn
+    best, n = 0.0, None
+    for t in ("Vampiric Tutor", "Mystical Tutor"):
+        if t not in s.hand:
+            continue
+        n = n or next_turn(V._end_of_turn(s))
+        for a in actions(n, cat, set(PIECES)):
+            z = apply(n, a, cat) if a.kind == "cast" and a.card == t and a.target in PIECES else None
+            if z is not None:
+                r = V.win(replace(z, hand=(*z.hand, a.target), top=(), library=z.library - {a.target}), V.p.draw_budget)
+                best = max(best, 1.0 - r.risk if r.won else 0.0)
+    return best
+
+
 def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
     """The card Chrome Mox exiles against opponents who play: no piece of a win, and of the rest the one whose loss leaves the best
-    position with its colours, an answer that costs no mana last among equals."""
+    position with its colours, an answer that costs no mana last among equals. The next best follow, for where the best is an answer
+    that the interaction part keeps (F-103: tr-r16 ia-seen-04 row 192 exiled Vampiric Tutor, which wins next turn from the upkeep)."""
     from ..generalist.core import choice_key
     from .model import Src, colours_of, replace
     fuel = [n for n in _fuel(names, ctx.catalogue) if n not in PIECES]
@@ -451,10 +471,15 @@ def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
         hand = list(s.hand)
         hand.remove(n)
         y = replace(s, hand=tuple(hand), exile=s.exile | {n}, sources=(*s.sources, Src(MOX, colours_of(n, ctx.catalogue))))
-        return -round(ctx.csi_valuer.value(y).value, 1), _free(n, ctx.catalogue), n
-    n = min(fuel, key=left)
-    c = next(c for c in ctx.choices if str(c.get("name")) == n)
-    return [spec.rec({"choice": choice_key(c)}, 200.0, f"Chrome Mox: {n}, the card of our hand we miss least", csi_level=4)]
+        V = ctx.csi_valuer
+        v = V.value(y)
+        more = max(0.0, upkeep_win(V, y, ctx.catalogue) - v.p_next)
+        return -round(v.value + V.p.win_next * more, 1), _free(n, ctx.catalogue), n
+    out = []
+    for k, n in enumerate(sorted(fuel, key=left)):
+        c = next(c for c in ctx.choices if str(c.get("name")) == n)
+        out.append(spec.rec({"choice": choice_key(c)}, 200.0 - 10 * k, f"Chrome Mox: {n}, the card of our hand we miss least", csi_level=4))
+    return out
 
 
 def mox_waits(spec: Any, ctx: Any, s: Any) -> list:

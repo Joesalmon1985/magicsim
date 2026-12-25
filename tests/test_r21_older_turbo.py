@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from commander_lab.agents.csi import bf_model, planner, turbo, work
+from commander_lab.agents.csi import bf_model, model, planner, turbo, work
 from commander_lab.agents.csi.model import Act, AState, Src
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
@@ -305,3 +305,25 @@ def test_the_mill_loop_takes_its_steps_there():
             {"id": "x1", "name": LED, "action": "activate", "playable_abilities": ["{T}, Sacrifice Lion's Eye Diamond, Discard your hand: Add three mana of any one color."]}]
     name, _d, why = ask("endstep", running)
     assert name == LED and "mill loop" in why
+
+
+# ---- what Chrome Mox exiles ----------------------------------------------------------------------------------------------------
+def test_chrome_mox_keeps_the_tutor_that_wins_from_the_upkeep(monkeypatch):
+    seen = []
+    plain = turbo.fill
+    monkeypatch.setattr(turbo, "fill", lambda s, ctx, commanders: seen.append((plain(s, ctx, commanders), ctx)) or seen[-1][0])
+    assert ask("mox")[0] == "Final Fortune"                                        # F-103: Vampiric Tutor was exiled
+    s, ctx = seen[-1]
+    v = ctx.csi_valuer
+
+    def after(name):
+        return replace(s, hand=tuple(c for c in s.hand if c != name), exile=s.exile | {name},
+                       sources=(*s.sources, Src(turbo.MOX, model.colours_of(name, CAT))))
+    assert turbo.upkeep_win(v, after("Daze"), CAT) == 1.0                          # Oracle from the upkeep, Consultation with Demonic Tutor
+    assert turbo.upkeep_win(v, after("Vampiric Tutor"), CAT) == 0.0
+
+    class Spec:
+        def rec(self, params, score, why, csi_level=None):
+            return params["choice"], score, why
+    got = turbo.imprint(Spec(), ctx, s, [str(c["name"]) for c in ctx.choices])
+    assert "Daze" in got[0][2] and [g[1] for g in got] == sorted((g[1] for g in got), reverse=True) and len(got) == 4
