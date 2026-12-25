@@ -4078,7 +4078,8 @@
    "status": "fixed",
    "commits": [
     "22b4dba",
-    "bea9d25"
+    "bea9d25",
+    "335d5ad"
    ],
    "tests": [
     "tests/test_r21_older_turbo.py"
@@ -4086,7 +4087,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "RogSi: 31 to 43% instead of 1% next turn. Hashaton tr-r19 ia-seen-04 r65 is no mistake: the line wins one time in three."
+   "note": "RogSi: 31 to 43% instead of 1% next turn. Hashaton tr-r19 ia-seen-04 r65 is no mistake: the line wins one time in three. Only the first play of the win was tested before: the Pact itself is cast since 335d5ad (engine: branch-v12-pact)."
   },
   {
    "id": "F-141",
@@ -4241,7 +4242,10 @@
    ],
    "status": "fixed",
    "commits": [
-    "bea9d25"
+    "bea9d25",
+    "d15e00b",
+    "335d5ad",
+    "1cf1946"
    ],
    "tests": [
     "tests/test_r21_older_turbo.py"
@@ -4249,7 +4253,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Checked in the model and by replay; not yet seen in a played game."
+   "note": "Played in the engine (branch-v12-endstep to -endstep4): our own spell on the stack was not seen in the end step, the Pact was never on the list of plays, and its risk left out a library too small for the mill (8% said, 49% true). RogSi now waits there and wins on its next turn with the whole loop; in the record it lost."
   },
   {
    "id": "F-147",
