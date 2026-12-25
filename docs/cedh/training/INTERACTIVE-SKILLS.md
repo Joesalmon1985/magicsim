@@ -16,9 +16,9 @@ each, from `runs/<round>/stats/summary.json` or read from the decision records w
 | Shield before the line | `shield_first`, `shield_win` | two rows in one game a round | - |
 | Unprotected attempt | `protect.win_mode` | never compared with results | the risk in it is a guess; the 63 attempts can test it |
 | Rebuilding | the planners alone | not measured | a figure first (`recovery` of the quality figures) |
-| Stax and casting limits | `one_spell` (one spell a turn), artifact locks in the clock | one kind of lock each | other limits, ours and theirs |
+| Stax and casting limits | `one_spell` (one spell a turn), artifact and creature locks in the clock | one kind of lock each | other limits, ours and theirs |
 | Lethal combat | `aim.killers`, `moment.calm` | 38 times an attack killed a seat or left it below 6 life (records); a payable card that prevents it was there twice, both have a rule since round 18 | Angel's Grace; blockers held back |
-| What a departure releases | nothing | round 16 ia-seen-05: RogSi killed Hashaton, whose Cursed Totem held Kinnan; Kinnan won | all of it |
+| What a departure releases | `departs.py` from round 20; the clock knows locks on artifacts and on creatures | round 16 ia-seen-05: RogSi killed Hashaton, whose Cursed Totem held Kinnan; Kinnan won | not played yet |
 
 ## Finding an answer: the 24 seats of round 18
 
@@ -37,7 +37,7 @@ the choice at the table (work on mulligans is paused).
 
 ## Order of work
 
-1. What a departure releases: a player knocked out, a lock removed, a lock of our own traded off.
+1. What a departure releases: done for round 20. A lock of our own was never given up by choice in rounds 14 to 18, so that has no rule.
 2. Who else can act, as a lower worth of our answer; never a reason to do nothing about a win on the stack.
 3. Set-up or imminent win, with the second line.
 4. `win_mode` compared with the 63 attempts: reported with its spread, changed only if it is clear.
@@ -53,9 +53,23 @@ What the new rules change on recorded prompts (interactive 2,472 of a sample and
 | the same | 680dfe4 | r16 ia-fresh-03 RogThras row 137 | The Unbeatable Squirrel Girl | waits, Flare kept |
 | the same | 680dfe4 | r14 ia-seen-06 Sisay row 104 | Teferi, Time Raveler | Avacyn's Pilgrim, Trap kept |
 | the same | 680dfe4 | r14 ia-seen-06 Sisay row 141 | Eladamri's Call | Sisay's ability, Trap kept |
+| the same, with the channel's own price | 680dfe4 | r17 ia-seen-06 RogThras row 38 | Thrasios, Triton Hero | Polluted Delta, mana kept for Boseiju |
+| the same, seen only in a replay of the whole game | 680dfe4 | r18 ia-seen-01 RogThras row 61 | Thrasios's ability | Mockingbird for X = 2, Louisoix's Sacrifice payable |
 | No counter at one storm copy of several (F-135) | 5d21b63 | r16 ia-seen-01 BlueFarm row 234 | Force of Negation at Flusterstorm | passes, Swan Song stands |
+| What a departure releases | 2a54ccb | r16 ia-seen-05 RogSi rows 470 and 472 | attack Hashaton | attack Kinnan |
+| the same: the lock that holds us goes first | 2a54ccb | r16 ia-seen-04 Kinnan rows 232, 249, 262, 323 | Rhystic Study, small creatures | Hashaton's Cursed Totem |
+| the same: a lock that holds its owner stays | 2a54ccb | r16 ia-fresh-01 RogSi rows 167, 185, 210 (r17 ia-seen-01 likewise) | Kinnan's Collector Ouphe | Kinnan, Bonder Prodigy |
+| the same: what is locked is no threat | 2a54ccb | r16 ia-seen-04 Hashaton row 205 | Trickbind at Formidable Speaker | passes |
+| the same | 2a54ccb | r16 ia-seen-05 BlueFarm row 246 | Bowmasters at Kinnan, Bonder Prodigy | at Silas Renn |
+| The answer is for who wins first (F-072) | cb2d304 | r18 ia-fresh-06 RogSi row 177 | Grand Abolisher | Sisay, Weatherlight Captain |
+| the same | cb2d304 | r16 ia-fresh-03 Hashaton row 118 (r17 ia-seen-03 likewise) | Voice of Victory | Kinnan, Bonder Prodigy |
+| The gift for what only it reaches | cb2d304 | r18 ia-fresh-01 Kinnan row 86 | no Fish, Shang-Chi | Fish, Necropotence |
+| Removal in the end step before our turn | 83c2161 | r18 ia-seen-05 BlueFarm row 35, a made-up question | passes | Into the Flood Maw at Wishclaw Talisman |
 
-The two Sisay rows were looked up one by one; round 14 is not in the comparison.
+Consecrated Sphinx as a card engine (F-131, bed0434) changed none of these prompts.
+
+In r17 ia-seen-06 the mana kept in row 38 lets Boseiju destroy Hashaton's Wishclaw Talisman in the upkeep (row 54); in the recorded game Hashaton won
+that turn. The two Sisay rows were looked up one by one; round 14 is not in the comparison.
 
 ## Seen in play
 
