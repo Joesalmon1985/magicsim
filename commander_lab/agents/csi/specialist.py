@@ -252,8 +252,8 @@ class CsiSpecialist(Specialist):
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
         if ctx.kind == "priority":
-            from . import walkers
-            out = out + walkers.spare_loyalty(self, ctx)
+            from . import turn_order, walkers
+            out = out + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx)
         if ctx.kind == "amount":
             from . import payment
             out = out + payment.clone_answer(self, ctx)

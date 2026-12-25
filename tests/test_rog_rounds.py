@@ -143,12 +143,13 @@ def test_an_ability_is_paid_without_its_own_creature():
 
 
 def test_a_filter_is_fed_with_colourless():
-    """Talon Gates's {1} took Dryad Arbor's green, and Sol Ring was left for Vibrance's {R/G}."""
+    """Talon Gates's {1} took Dryad Arbor's green, and Sol Ring was left for Vibrance's {R/G}. The filter comes after what pays {3}: while
+    generic mana is owed the engine takes its plain {C} (F-177, F-011, seen in the engine)."""
     name, d = play("board-rs03-0")[0]
     row = ROWS["board-rs03-0"][0]
     ids = {p["name"]: p["id"] for s in row["observation"]["board"] if s.get("is_you") for p in s["battlefield"]}
     plan = [e.split(":")[0] for e in d.params["mana_plan"].split(",")]
-    assert name == "Vibrance" and plan == [ids["Talon Gates of Madara"], ids["Sol Ring"], ids["Dryad Arbor"]], d.params
+    assert name == "Vibrance" and plan == [ids["Dryad Arbor"], ids["Sol Ring"], ids["Talon Gates of Madara"], ids["Minamo, School at Water's Edge"]], d.params
 
 
 def test_squirrel_girls_own_mana_floats_first():

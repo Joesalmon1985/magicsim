@@ -211,13 +211,13 @@ def next_colour(ctx: Any, mem: dict[str, Any]) -> str:
     return colours.pop(0)
 
 
-def _written(ctx: Any, p: Any) -> str | None:
+def _written(ctx: Any, p: Any, cost: Any = None) -> str | None:
     """The payment as a plan. The engine puts a source's mana wherever something is still owed, and takes a painless {C} ability of
     the same source while generic is: pool words, then what makes one colour, then what asks for one, such a source last."""
     from . import resources
     plan = resources.plan_of(p)
     if not plan or getattr(p, "order", None):
-        return filters_last(ctx, plan)
+        return filters_last(ctx, plan, cost)
     lands: dict[str, list] = {}
     for s in resources.read(ctx, hand=True):
         lands.setdefault(s.id, []).append(s)
@@ -232,11 +232,15 @@ def _written(ctx: Any, p: Any) -> str | None:
     return ",".join(sorted(plan.split(","), key=rank))
 
 
-def filters_last(ctx: Any, plan: str | None) -> str | None:
+def filters_last(ctx: Any, plan: str | None, cost: Any = None) -> str | None:
     """``plan`` with a land's ability that costs mana, and what feeds it, after everything else where the land has a plain ability too: while
     generic mana is owed the engine takes the plain one, whatever the plan names (Talon Gates of Madara for the {U} of {1}{U} or {6}{U}{U}:
-    F-177 and F-011, tr-r21 ia-seen-01 s0 row 124, ia-fresh-04 s2 row 149)."""
+    F-177 and F-011, tr-r21 ia-seen-01 s0 row 124, ia-fresh-04 s2 row 149). A cost without generic mana (``cost``) leaves the plan as it is. What
+    makes more than the filter asks pays the generic mana first, where a single mana feeds the filter as well (Sol Ring under Kinnan)."""
     from . import resources
+    k = resources.parse(cost) if isinstance(cost, str) else cost
+    if k is not None and not k.generic:
+        return plan
     entries = [e for e in (plan or "").split(",") if e]
     have = resources.read(ctx, hand=True, relic=True)
     by = {s.entry: s for s in have}
@@ -255,6 +259,18 @@ def filters_last(ctx: Any, plan: str | None) -> str | None:
             chain.append(entries[i])
             i += 1
         last += chain
+    if k is not None and len(last) == 2 and last[0] in by and last[1] in by:
+        gate, feed = by[last[0]], by[last[1]]
+        if feed.amount + feed.extra > gate.cost.total:
+            for e in first:
+                f = by.get(e)
+                rest = [x if x != e else last[1] for x in first]
+                if f is None or f.cost.total or f.amount != gate.cost.total or f.extra or f.life:
+                    continue
+                units = resources.plan_units(",".join(rest), have)
+                units = units and units + [frozenset().union(*s.units) for x in rest if (s := by.get(x)) is not None and s.extra and s.units] + list(gate.units)
+                if units and resources.pay_units(units, k.pips, k.generic) is not None:
+                    return ",".join(rest + [last[0], e])
     return ",".join(first + last) if last else plan
 
 
@@ -319,9 +335,9 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
                 # tr-r20 ia-fresh-04 s3 row 111)
                 feeds, fed = {s.id: s.cost.total for s in named if s.cost.total}, sum(e.isupper() for e in entries)
                 fed += sum({s.id: s.amount for s in named if s.id not in feeds}.values())
-                if (fed < sum(feeds.values()) or filters_last(ctx, plan) != plan or fed + sum(s.amount - s.cost.total for s in named if s.cost.total) < c.total) and \
+                if (fed < sum(feeds.values()) or filters_last(ctx, plan, cost) != plan or fed + sum(s.amount - s.cost.total for s in named if s.cost.total) < c.total) and \
                         (p := _pay(ctx, cost, legal, pool)) is not None:
-                    return _written(ctx, p) or plan
+                    return _written(ctx, p, cost) or plan
                 return plan
             if units is None or any(s.cost.total or s.crew is not None for s in named):
                 return plan
@@ -336,7 +352,7 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     elif not barred and (not c.pips or c.total < 2 and all(any(u & q for u in s.units) for s in legal for q in resources.parse(cost).pips)):
         return None                                     # one mana, and whatever the engine takes pays it
     p = _pay(ctx, cost, legal, pool)
-    new = _written(ctx, p) if p is not None else None
+    new = _written(ctx, p, cost) if p is not None else None
     return new or (None if wrong else plan)
 
 
@@ -441,7 +457,7 @@ def most_x(ctx: Any, name: str, cost: str) -> tuple[int, str] | None:
     legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx)
     for x in range(max(0, _plainly(legal, pool) + sum(s.amount for s in legal if s.cost.total) - resources.parse(cost).total), -1, -1):
         p = _pay(ctx, resources.parse(cost, x), legal, pool)
-        if p is not None and (new := _written(ctx, p)):
+        if p is not None and (new := _written(ctx, p, resources.parse(cost, x))):
             return x, new
     return None
 

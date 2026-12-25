@@ -230,3 +230,16 @@ def test_a_pile_is_made_at_the_end_of_the_turn_before_ours_when_two_of_its_cards
     def earlier(row, me):
         row["step"] = row["observation"]["step"] = "POSTCOMBAT_MAIN"
     assert ask("intuition", earlier)[0] != "Intuition"
+
+
+def test_idle_mana_draws_a_card_before_our_turn_while_lands_are_few():
+    assert ask("borne")[0] == "Borne Upon a Wind"                                  # ia-fresh-08 from row 54 on: two lands in play, none in hand
+
+    def earlier(row, me):
+        row["step"] = row["observation"]["step"] = "POSTCOMBAT_MAIN"
+
+    def lands(row, me):
+        one = next(c for c in me["battlefield"] if c["name"] == "Volcanic Island")
+        me["battlefield"] += [dict(one, id="p998"), dict(one, id="p999")]
+    assert ask("borne", earlier)[0] == "no"
+    assert "few lands" not in ask("borne", lands)[1]
