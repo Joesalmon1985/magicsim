@@ -75,6 +75,13 @@ def _agent_at(key):
     return _agent(row), row
 
 
+def _no_freeze(row):
+    """The row with Brain Freeze in exile. With it the search now finds Underworld Breach's loop on these boards, a certain win; the
+    test is about a win that only the look behind a play finds."""
+    _me(row).setdefault("exile", []).append({"name": "Brain Freeze"})
+    return row
+
+
 def test_a_consultation_for_one_card_is_not():
     """tr-r16 gf-seen-03, Blue Farm: Consultation for Underworld Breach, which may be among the six cards exiled first, then Breach."""
     lands = [Src(x, c, land=True) for x, c in (("Underground Sea", "UB"), ("Volcanic Island", "UR"), ("Badlands", "BR"))]
@@ -96,11 +103,18 @@ def test_a_line_through_an_opponents_split_is_not():
 
 
 def test_no_new_plan_replaces_a_loop_under_way():
+    # (a certain win may replace the lead of a loop's executor; the loop that still wins is kept by specialist.loop_first,
+    # tests/test_loop_keeps_turn.py)
     agent, row = _agent_at("tutor")
     agent.memory.__dict__["csi_loop_lead"] = (row["turn"], "mill")
     started = []
     was = agent._plan_start
-    agent._plan_start = lambda ctx, csi: started.append(was(ctx, csi)) or started[-1]
+
+    def start(ctx, csi):
+        csi.base.win_now.risk = max(csi.base.win_now.risk, 0.03)            # (the board's own win is certain since Brain Freeze's loop is seen there)
+        started.append(was(ctx, csi))
+        return started[-1]
+    agent._plan_start = start
     _decide(agent, row)
     assert started and all(rec is None for rec, _why in started)
 
@@ -121,11 +135,12 @@ def test_an_answer_that_saves_the_win_is_still_cast_and_aimed():
 
 def test_a_win_found_behind_a_play_is_committed_with_that_play():
     agent, row = _agent_at("wishclaw")
+    _no_freeze(row)
     assert _named("wishclaw", _decide(agent, row).params) == "Wishclaw Talisman"
     assert agent.turn_plan is not None and [x.act.card for x in agent.turn_plan.steps][:1] == ["Wishclaw Talisman"]
     snap = [x.act for x in agent.turn_plan.steps if x.act.card == "Snap"]
     assert snap and snap[0].target == "Rograkh, Son of Rohgahh"
-    assert _decide(agent, copy.deepcopy(ROWS["snap"])).params == {"choice": "no"}       # Snap waits: it was thrown at Tymna under the Wishclaw
+    assert _decide(agent, _no_freeze(copy.deepcopy(ROWS["snap"]))).params == {"choice": "no"}       # Snap waits: it was thrown at Tymna under the Wishclaw
 
 
 def test_the_plan_ends_when_the_board_no_longer_carries_the_win():

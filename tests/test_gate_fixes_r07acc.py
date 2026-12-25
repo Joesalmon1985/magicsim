@@ -213,10 +213,15 @@ def test_bluefarm_tutor_takes_the_target_its_cast_was_committed_to():
     """Rows 143-147: Diabolic Intent was cast for 'Intent -> Grinding Station' (breach_grinding_station). Grinding
     Station missed the search's shortlist, so Ad Nauseam ('verified win' at risk 0.975, value 40 against Grinding
     Station's 108) was taken, and the line lock then vetoed it at row 150. The committed target is always valued now:
-    row 147 takes Grinding Station, inside the line under way."""
+    row 147 takes Grinding Station, inside the line under way.
+
+    Brain Freeze is put in exile, so that the cast is committed to Grinding Station again: with it the line is Breach, Intent for Brain Freeze,
+    Intent escaped for the Diamond, and that wins with fewer spells (the test below)."""
     a = _bluefarm()
     for i in (143, 147):
         row = _row(f"gf-seen-single-g02-BlueFarm-{i}")
+        _me(row).setdefault("exile", []).append({"name": "Brain Freeze"})
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Brain Freeze"]
         d = _decide(row, a)
     assert _name_of(row, d) == "Grinding Station", d.rationale
     assert "Grinding Station" in a.memory.__dict__["csi_line"]["cards"]
@@ -224,7 +229,11 @@ def test_bluefarm_tutor_takes_the_target_its_cast_was_committed_to():
 
 def test_bluefarm_lock_moves_to_the_line_a_tutor_pick_verifies(monkeypatch):
     """The same rows with the cast's planned target forgotten: the lock moves to the line the pick verifies, whichever it is.
-    Until round 11 the pick was Ad Nauseam (risk 0.975); now it is Grinding Station's win this turn."""
+    Until round 11 the pick was Ad Nauseam (risk 0.975), then Grinding Station; now it is Brain Freeze, whose loop needs fewer spells.
+    Counted: Breach ({1}{R}) from the floating {B} and Command Tower; Intent escaped ({1}{B}) from two of the three lands left, exiling the
+    three cards that lie there, Tymna sacrificed, for the Diamond; the Diamond discards four cards, Brain Freeze among them, and Intent lies
+    there too: four to exile. Brain Freeze (storm 4) mills 15, then, for six cards each, 21, 27 and the rest of the 83; the Oracle escapes on the
+    last Diamond's blue."""
     # the Station line pays its Oracle here with a Petal or a Diamond it mills (bench bp02), so it needs no other line
     from commander_lab.agents.csi import model
     monkeypatch.setattr(model, "milled_blue", lambda *_a: 0.0)
@@ -235,9 +244,9 @@ def test_bluefarm_lock_moves_to_the_line_a_tutor_pick_verifies(monkeypatch):
         if i == 147:
             a.memory.__dict__.get("csi_pending", {}).pop("Diabolic Intent", None)
         d = _decide(row, a)
-    assert _name_of(row, d) == "Grinding Station" and "verified win this turn" in d.rationale, d.rationale
+    assert _name_of(row, d) == "Brain Freeze" and "verified win this turn" in d.rationale, d.rationale
     line = a.memory.__dict__["csi_line"]
-    assert line.get("win") == "breach_grinding_station" and line["found"] == "Grinding Station" in line["cards"], line
+    assert line.get("win") == "breach_led_brainfreeze" and line["found"] == "Brain Freeze" in line["cards"], line
 
 
 # ---- 3. Tax reserve -------------------------------------------------------------------------------------------------

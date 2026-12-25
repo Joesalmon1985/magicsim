@@ -64,8 +64,18 @@ def test_a_committed_win_waits_for_it_and_goes_on():
 
 
 def test_a_turn_plan_keeps_its_sorcery_for_after_it():
-    """tr-r13b fresh-04 Blue Farm: the second of five steps is Diabolic Intent."""
-    land, sorcery = ROWS["bluefarm-1"], ROWS["bluefarm-2"]
+    """tr-r13b fresh-04 Blue Farm: the second of five steps is Diabolic Intent.
+
+    Brain Freeze is put in exile: with it in the graveyard the Diamond in hand starts the loop at once, and no plan is made. That win is real:
+    the Diamond's {U}{U}{U}, eleven cards to exile once the hand is discarded, Brain Freeze for 6, 12, 18, 24 and the rest of the 77 cards, six
+    exiled for each further one, and the last Diamond's blue for Thassa's Oracle: twelve spells, against one for every three cards with
+    Grinding Station."""
+    land, sorcery = json.loads(json.dumps([ROWS["bluefarm-1"], ROWS["bluefarm-2"]]))
+    assert "breach_led_brainfreeze" in ask(pilot(land, "bluefarm"), land)[1].rationale
+    for row in (land, sorcery):
+        me = next(p for p in row["observation"]["board"] if p["name"] == row["player"])
+        me["graveyard"] = [c for c in me["graveyard"] if c["name"] != "Brain Freeze"]
+        me["exile"] = [*(me.get("exile") or []), {"name": "Brain Freeze"}]
     ag = pilot(land, "bluefarm")
     assert ask(ag, land)[0] == "Underground Sea"
     plan = ag.turn_plan
