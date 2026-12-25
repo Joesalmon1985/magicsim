@@ -294,6 +294,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 out += [spec.rec(act, VETO, f"{name} waits: one card lies on top of the library, and {other[1]} brings the win nearer ({_say(other[0])})", csi_level=3),
                         *(spec.rec({"choice": choice_key(x)}, 7.0, f"{x['name']}: it pays for {other[1]}", csi_level=4) for x in mine if x["name"] in other[2][:1] and not paying)]
                 paying = True
+            elif r.kind == "wish" and not gold:
+                # tr-r16 ia-seen-05 row 258: Reanimate "for a win next turn", and RogSi had the Talisman first; a win this turn is enters_exec's
+                out.append(spec.rec(act, VETO, f"{name} goes to an opponent, who searches before our next turn: only for a win this turn", csi_level=3))
             elif r.shared and not gold and got[0][0] >= 0.5:
                 out.append(spec.rec(act, VETO, f"{name} gives an opponent a card too: only for a win next turn", csi_level=3))
             elif view.my_turn or r.kind in ("top", "bury"):

@@ -272,6 +272,12 @@ def last_freeze(s: AState, cast: bool = False) -> bool:
     return pay(s, parse("{U}{U}" if cast else "{1}{U}{U}{U}")) is not None
 
 
+def freeze_near(s: AState, mana: int) -> bool:
+    """`last_freeze` may be reached this turn, for the cheap gates: no Diamond and no Petal is needed for it."""
+    return s.breach and FREEZE in {*s.hand, *s.graveyard} and mana >= 4 and 3 * (s.storm + 1 + len(s.hand)) >= s.library_size > 0 \
+        and ORACLE not in s.exile and ORACLE not in s.battlefield
+
+
 def mills_out(s: AState, a: Act | None = None) -> bool:
     """The Breach loop, or its last Brain Freeze, wins from here; ``a`` led here (a Brain Freeze it cast is on the stack)."""
     if a is not None and a.kind == "crack" and a.target != "U":
@@ -411,7 +417,7 @@ def may_win(s: AState, catalogue: Any) -> bool:
             return False
         return mana >= breach + (cost if missing or not artifact else 0)
     pieces = () if recast else (BREACH,)
-    if ORACLE in s.library and near((*pieces, LED, FREEZE), True):
+    if ORACLE in s.library and near((*pieces, LED, FREEZE), True) or freeze_near(s, mana):
         return True
     return mana >= breach + (0 if STATION in s.battlefield else 2) and \
         near((*pieces, STATION), any(a in reach for a in LOOP_ARTIFACTS))

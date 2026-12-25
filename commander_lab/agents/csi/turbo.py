@@ -134,6 +134,10 @@ def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
             (tapped if p.tapped else sources).append(Src(p.name, "C" if p.name == TOWER else ANY, land=p.name == TOWER))
         elif p.name in KEPT_TAPPED and p.tapped:
             spent.append(Src(p.name, "C", 3, one_shot=True))
+    if ctx.view.my_turn and any(p.name == WISHCLAW for p in me.battlefield) and all(p.tapped for p in me.battlefield if p.name == WISHCLAW):
+        # used: it goes to an opponent once its search has resolved (tr-r16 ia-seen-05 rows 250 and 352: the card it was to find was
+        # taken for a win that used it once more)
+        s = replace(s, battlefield=s.battlefield - {WISHCLAW}, artifacts=max(0, s.artifacts - 1))
     bodies = [p for p in me.battlefield if p.is_creature]
     hands = [int(o.hand_size) for o in ctx.view.opponents if getattr(o, "alive", True)]
     s = replace(s, kit=kit_of(commanders), cards=_Same(cat), sources=tuple(sources), tapped=tuple(tapped), spent=tuple(spent),
@@ -851,6 +855,7 @@ CANTRIPS = ("Gitaxian Probe", "Borne Upon a Wind")
 def may_win(s: Any, cat: Any) -> bool:
     """A necessary condition for a win this turn, counted generously: the pieces of a finish in hand, castable from the
     graveyard, or a tutor each away, and mana for them."""
+    from .bf_model import freeze_near
     from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT
     if s.won:
         return True
@@ -881,7 +886,8 @@ def may_win(s: Any, cat: Any) -> bool:
     breach = () if s.breach else (BREACH,)
     return gap(("Ad Nauseam",), 5, bool(again)) or gap((*oracle, CONSULT), owed + 1, bool(again)) \
         or gap((*oracle, PACT), owed + 2, bool(again)) or gap((*breach, *oracle, CONSULT), owed + 1 + 2 * len(breach), True) \
-        or gap((*breach, LED, FREEZE), 2 * len(breach), True) or gap((*breach, "Lotus Petal", FREEZE), 2 * len(breach), True)
+        or gap((*breach, LED, FREEZE), 2 * len(breach), True) or gap((*breach, "Lotus Petal", FREEZE), 2 * len(breach), True) \
+        or freeze_near(s, mm)
 
 
 def turned(s: Any) -> Any:
