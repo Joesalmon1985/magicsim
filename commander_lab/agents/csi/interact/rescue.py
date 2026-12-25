@@ -37,6 +37,7 @@ DRAW = re.compile(r"(?:^|[,.] |then |may |otherwise, )draw (\w+) cards?\b(?! if)
 TAX = re.compile(r"unless that player pays \{(\d+)\}")
 FEEDS = re.compile(r"^whenever an opponent casts a (?:noncreature )?spell, (?:you may )?draw a card")
 NAMED = re.compile(r"choose a card name\. exile the top (\w+) cards of your library, then reveal .*put that card into your hand")
+ONE_COST = re.compile(r"counter target (?:[\w-]+ )?spell with mana value \d+\b(?! or)")    # Mental Misstep, Spell Snare: no answer to a spell we do not see yet
 RISK = 0.2                       # below this chance a card of our hand is kept: one in three of these wins is not one (resolve.DOUBT)
 
 
@@ -70,7 +71,7 @@ class Rescuing:
                 or not (state is None or self._sprung(ctx, name) or self._payable(ctx, state, name, less)):
             return False
         if stops_spells(name) and name not in REDIRECTS and name not in COUNTER_BODIES and (name != PACT or self._debt(ctx, state)) \
-                and (applies(ctx, name, item) if item is not None else casts):
+                and (applies(ctx, name, item) if item is not None else casts and not ONE_COST.search(text)):
             return True
         if item is None and casts and hushes(card.get("rules")):
             return True
@@ -159,7 +160,9 @@ class Rescuing:
         size = max(1, int(v.me.library_size or 0))
 
         def saving(left: Any, less: str) -> list[str]:
-            return sorted((n for n in deck if self._saves(ctx, n, danger, left, less)), key=lambda n: (n == PACT, int((cat.get(n) or {}).get("mana_value") or 0), n))
+            blind = danger[1] is None               # with no spell to see, the counter that stops any of them first: many of these wins end on a creature
+            return sorted((n for n in deck if self._saves(ctx, n, danger, left, less)), key=lambda n: (
+                blind and stops_spells(n) and "counter target spell" not in " | ".join(clean(tuple(str(r) for r in (cat.get(n) or {}).get("rules") or ()))), n == PACT, int((cat.get(n) or {}).get("mana_value") or 0), n))
         top = mem.get(TOP) or (None, "")
         threat = (v.turn, danger[0].name, str(danger[1].get("name")) if danger[1] else "")
         spent = mem.get(ONCE) == threat

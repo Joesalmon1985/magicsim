@@ -362,3 +362,8 @@ def test_chord_finds_our_piece_while_no_win_is_near():
             if b["name"] == "Sisay":
                 b["battlefield"] = [c for c in b["battlefield"] if c["name"] not in ("Emiel the Blessed", "Sisay, Weatherlight Captain", "Kinnan, Bonder Prodigy")]
     assert ask("chord", bare)[0] == "The Unbeatable Squirrel Girl"
+
+
+def test_the_named_answer_stops_a_spell_we_do_not_see_yet():
+    name, why, _ = ask("misstep")                           # Kinnan's engine stands and the finish is still to be cast: of any mana value
+    assert name == "Demonic Consultation" and "Mental Misstep" not in why
