@@ -2389,6 +2389,21 @@ def _look_pays(q: Pos, d: M.Digger, keep: str, creature: bool) -> list:
     return got
 
 
+def _drawer_first(q: Pos, fin: str, dig: Any, order: tuple) -> Step | None:
+    """The finisher in hand, cast now for a permanent that draws the library, when the dig would take its colours or cannot be paid: the one is certain,
+    the other looks at a few cards and leaves the finisher in hand (Kinnan's two digs left Finale of Devastation there, and the next turn was
+    the opponent's; no win was proved, for our creatures entered tapped)."""
+    if not fin or q.any or outlets(q) or not castable_now(q, fin):
+        return None
+    if dig is not None:
+        z = q.copy()
+        z.paid(dig)
+        if castable_now(z, fin):
+            return None
+    ways = [st for st, x in moves(q) if st.name == fin and st.picks and outlets(x)]
+    return min(ways, key=lambda st: order.index(st.picks[0]) if st.picks[0] in order else len(order), default=None)
+
+
 def _engine_look(pos: Pos) -> Route | None:
     if pos.hate.cage or not pos.lib:
         return None
@@ -2404,6 +2419,8 @@ def _engine_look(pos: Pos) -> Route | None:
             if d is None or q.off(p):
                 continue
             got = _look_pays(q, d, keep, p.is_creature)
+            if steps[-1].kind == "engine" and (sure := _drawer_first(q, fin, got[0] if got else None, dig_picks(q, d))) is not None:
+                return Route([*steps, sure], why="a look, not a win (it finds what draws the library)")
             take = dig_takes(q, d)
             if not take:
                 continue
