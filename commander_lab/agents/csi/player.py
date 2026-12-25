@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import silenced, turbo
+from . import silenced, top_card, turbo
 from . import coordinator
 from . import intent
 from .arbiter import decided_level
@@ -292,6 +292,7 @@ class CsiPlayer(CompetitivePlayer):
         note_prompt(self.memory, req)
         note_plays(self.memory, req)
         silenced.note(self.memory, req, self.catalogue)
+        top_card.note(self.memory, req)
 
     def on_engine(self, *, convoke: bool = False) -> None:
         """What this engine build can do beyond the common ground (seat.py asks once a game)."""
