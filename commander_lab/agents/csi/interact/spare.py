@@ -17,7 +17,7 @@ from ...generalist.core import Context, Recommendation, choice_key
 from ...generalist.specialists import pending_source, target_intent
 from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, stops_spells
-from ..specialist import _name
+from ..specialist import _name, _ours_item
 from . import clock
 from .aim import card_effect
 from .answers import price
@@ -45,6 +45,7 @@ def free_late(name: str, cat: Any) -> bool:
 
 
 IDLE = 0.4                      # of an answer that nothing can pay for before our sources untap
+_BACK = re.compile(r"put (?:a|two|three|\w+) cards? from your hand on (?:the )?(?:top|bottom) of your library")
 _SHOCK = re.compile(r"as \{this\} enters, you may pay 2 life\. if you don't, it enters tapped\.?")
 
 
@@ -121,11 +122,47 @@ class Sparing:
         return [self.rec({"choice": k}, -150.0, f"keep {hand[k]}: worth {p:.2f} turns, {race[0][0].name} wins in {race[0][2].turns:.1f}",
                          purpose=SPARE, csi_level=4) for k, p in price.items() if k not in less]
 
+    def spare_channel(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A land goes from the hand (a discard, a cost): one that is no answer goes before one that is, where our lands make that one's mana
+        without it (tr-r20 ia-fresh-01 RogThras row 87: Boseiju was discarded to Formidable Speaker, Gemstone Caverns stayed)."""
+        if self.player.goldfish or ctx.kind != "target":
+            return []
+        cat, hand = ctx.catalogue, {str(h.id): h.name for h in ctx.view.hand}
+        keys = [choice_key(c) for c in ctx.choices]
+        if not keys or not all(k in hand for k in keys) or not (target_intent(ctx)[0] == "discard" or hand_cost_prompt(ctx, set(hand))
+                                                               or pending_source(ctx) == "Mox Diamond"):
+            return []
+        land = {k for k in keys if "Land" in ((cat.get(hand[k]) if cat is not None else None) or {}).get("types", [])}
+        said = {k: [r for r in recs if str(r.action.get("choice")) == k] for k in keys}
+        liked = {k: (min(level_of(r) for r in rs if r.score > 0), -sum(r.score for r in rs)) for k, rs in said.items()
+                 if any(r.score > 0 for r in rs) and not any(r.score <= -100 for r in rs)}
+        pick = min(liked, key=liked.get, default=None)
+        if pick not in land or card_effect(hand[pick], cat, hand=True) is None:
+            return []
+        made = frozenset().union(*(makes(p.name, cat) or frozenset() for p in ctx.view.me.battlefield if p.is_land))
+        other = min((k for k in land if card_effect(hand[k], cat, hand=True) is None and k in liked
+                     and (makes(hand[pick], cat) or frozenset()) <= made),
+                    key=lambda k: (len(makes(hand[k], cat) or ()), hand[k]), default=None)
+        if other is None:
+            return []
+        level, score = liked[pick]
+        return [self.rec({"choice": other}, 1.0 - score - sum(r.score for r in said[other] if r.score < 0), f"{hand[pick]} is an answer too: {hand[other]} goes instead",
+                         purpose=SPARE, csi_level=level)]
+
+    def _puts_back(self, ctx: Context) -> bool:
+        """Our own spell asks for cards of the hand to go back on the library (Brainstorm)."""
+        top = next(iter(reversed(ctx.view.stack or [])), None)
+        return top is not None and _ours_item(ctx, top) and bool(_BACK.search(" | ".join(clean((self._rules(ctx, str(top.get("name"))),)))))
+
     def spare_cleanup(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """The discard to hand size: an opponent's turn comes next, with our sources as they are now. Where the plan parts with an answer that
         can be used then, one that cannot, or that stops less, goes instead: which answers stay is no matter of the plan's (tr-r20 ia-seen-07
-        RogSi row 137: Daze went and Flusterstorm stayed, every land tapped; ia-seen-02 Hashaton row 142: Commandeer went, Dispel stayed)."""
-        if self.player.goldfish or ctx.kind != "target" or ctx.view.step != "CLEANUP" or "discard" not in str(ctx.req.message or "").lower():
+        RogSi row 137: Daze went and Flusterstorm stayed, every land tapped; ia-seen-02 Hashaton row 142: Commandeer went, Dispel stayed).
+        The same for the cards Brainstorm puts back (ia-fresh-08 Hashaton row 109: Force of Will, with Sisay a turn from its win)."""
+        if self.player.goldfish or ctx.kind != "target":
+            return []
+        back = self._puts_back(ctx)
+        if not back and (ctx.view.step != "CLEANUP" or "discard" not in str(ctx.req.message or "").lower()):
             return []
         hand = {str(h.id): h.name for h in ctx.view.hand}
         keys = [choice_key(c) for c in ctx.choices]
@@ -136,7 +173,8 @@ class Sparing:
         pick = min(liked, key=liked.get, default=None)
         race, state, cat = self._race(ctx), self.player._plan_state(ctx), ctx.catalogue
         answers = [k for k in keys if is_answer(hand[k], cat)]
-        if pick not in answers or len(answers) < 2 or not race:
+        near = bool(back and race and race[0][2].turns < clock.NEAR)       # then a card of ours goes back before the answer to their win
+        if pick not in answers or len(answers) < 2 and not near or not race:
             return []
         state, odds = replace(state, pool=()) if state is not None else None, clock.chance(race[0][2].turns)
 
@@ -144,11 +182,13 @@ class Sparing:
             got = odds * self._works(ctx, n, race) + ANY * (price(n, "") if stops_spells(n) else 0.0)
             return got if self._payable(ctx, state, n) or free_late(n, cat) else IDLE * got
         worth = {k: stays(hand[k]) for k in answers}
-        least = min(answers, key=lambda k: (worth[k], hand[k]))
+        if near:
+            worth |= {k: LESS + self._our_loss(ctx, hand[k]) for k in keys if k not in worth}
+        least = min(worth, key=lambda k: (worth[k], hand[k]))
         if worth[least] + LIKE >= worth[pick] or any(level_of(r) <= 2 and r.score < 0 for r in recs if str(r.action.get("choice")) == least):
             return []
         level = min(liked[pick][0], 3)
-        return [self.rec({"choice": least}, 1.0 - 2 * liked[pick][1], f"discard {hand[least]}, not {hand[pick]}: worth {worth[least]:.2f} against {worth[pick]:.2f} "
+        return [self.rec({"choice": least}, 1.0 - 2 * liked[pick][1], f"{'put back' if back else 'discard'} {hand[least]}, not {hand[pick]}: worth {worth[least]:.2f} against {worth[pick]:.2f} "
                          f"until our next turn, {race[0][0].name} wins in {race[0][2].turns:.1f}", purpose=SPARE, csi_level=level)]
 
     def spare_land(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:

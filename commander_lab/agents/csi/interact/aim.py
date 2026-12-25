@@ -293,6 +293,12 @@ class Aiming:
         plain, wide = (effect_of(m.group(1)), effect_of(m.group(2))) if m else (None, None)
         if plain is None or wide is None:
             return []
+        # a creature whose attack it was to stop needs no gift, and is what it will be aimed at (combat_target; tr-r20 ia-seen-08 Kinnan row 225)
+        mem = ctx.memory.__dict__.get("csi_combat_target")
+        body = next((p for o in ctx.view.opponents if mem and mem[0] == ctx.view.turn and mem[1] == o.name
+                     for p in o.battlefield if p.is_creature and may_hit(plain, p)), None)
+        if body is not None:
+            return [self.rec({"choice": "no"}, 40.0, f"{top.get('name')} is for {mem[1]}'s attack: a creature needs no gift", purpose=AIM, csi_level=5)]
         worth = self._values(ctx, wide.to)
 
         def best(e: Effect) -> tuple[float, str]:

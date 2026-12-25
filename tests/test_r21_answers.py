@@ -221,3 +221,34 @@ def test_the_answer_is_played_as_a_land_when_nothing_else_makes_the_mana():
         me["hand"] = [h for h in me["hand"] if h["name"] not in gone]
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] not in gone]
     assert ask("brass", alone)[0] == "Boseiju, Who Endures"
+
+
+def test_a_land_that_answers_nothing_is_discarded_before_boseiju():
+    assert ask("speaker")[0] == "Gemstone Caverns"          # F-103
+
+
+def test_boseiju_goes_when_it_is_the_only_land():
+    def alone(row, me, _all):
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Gemstone Caverns"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Gemstone Caverns"]
+    assert ask("speaker", alone)[0] == "Boseiju, Who Endures"
+
+
+def test_force_of_will_is_not_put_back_while_an_opponent_is_a_turn_from_its_win():
+    assert ask("putback")[0] == "Dispel"                    # F-191
+
+
+def test_the_card_the_win_misses_least_goes_back_while_no_opponent_is_near():
+    def far(_row, me, board):
+        for b in board:
+            if b is not me:
+                b["battlefield"], b["commanders"] = [], []
+    assert ask("putback", far)[0] in ("Force of Will", "Dispel")
+
+
+def test_no_gift_for_the_creature_whose_attack_the_answer_was_to_stop():
+    assert ask("gift")[2]["choice"] == "no"                 # F-001: at six life the 13/13 Army, not Rhystic Study
+
+
+def test_the_gift_is_given_where_no_attack_was_to_be_stopped():
+    assert ask("gift", only=[1])[2]["choice"] == "yes"
