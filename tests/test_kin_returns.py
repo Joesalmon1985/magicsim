@@ -40,7 +40,9 @@ def replayed(key: str, cfg: str = "csi-001") -> list:
 def test_a_used_finisher_is_put_back_and_drawn_again(key):
     (name, d), = replayed(key, "csi-001-basic-goldfish")
     assert name == BASALT and "cast Finale of Devastation X=2" in d.rationale
-    assert "cast Endurance -> Kinnan" in d.rationale and "finish Finale of Devastation" in d.rationale
+    # by Endurance and a draw, or by Colossal Skyturtle's channel (played in the engine: tr-r21 ia-fresh-03, F-205)
+    assert "cast Endurance -> Kinnan" in d.rationale or "transmute Colossal Skyturtle -> Finale of Devastation" in d.rationale
+    assert "finish Finale of Devastation" in d.rationale
 
 
 def test_what_gives_a_card_back_is_read_from_its_text():

@@ -178,7 +178,7 @@ class Spec:
 
 
 def ask(message, choices=(), kind="ask", **kw):
-    return SimpleNamespace(kind=kind, req=SimpleNamespace(message=message), choices=list(choices), catalogue=CAT, view=SimpleNamespace(stack=[]),
+    return SimpleNamespace(kind=kind, req=SimpleNamespace(message=message), choices=list(choices), catalogue=CAT, view=SimpleNamespace(stack=[], me=None, opponents=[]), p=lambda _k, d=0: d,
                            csi_valuer=Valuer(CAT, Params()), csi_deck=(DECK, [ROG, SILAS]), **kw)
 
 
