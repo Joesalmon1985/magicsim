@@ -3471,6 +3471,20 @@ class CsiSpecialist(Specialist):
         return [self.rec({"choice": "no"}, 1000.0, f"top of library: keep {kept} (a card we want to draw)",
                          csi_level=1)]
 
+    def _cast_free(self, ctx: Context, csi, V, held: AState, card: str, pend: Any) -> Any:
+        """The value of ``card``, found by a bargained Beseech the Mirror and cast for nothing, with the pile or target the Beseech was cast
+        for or the best of our tutor targets; None when it cannot be cast so."""
+        if knowledge(card) is None or "Land" in card_types(card, ctx.catalogue) or card_cost(card, ctx.catalogue).total > 4:
+            return None
+        ways: list[tuple] = [(None, ())]
+        if pend and pend[0] == ctx.view.turn and pend[1] == card and len(pend[2]) > 1:
+            pile = tuple(pend[2][1:])
+            ways = [("pile_any", pile[1:]) if pile[0] == "pile_any" else ("pile", pile)]
+        elif knowledge(card).fx == "tutor":
+            ways = [(t, ()) for t, _gain in csi.tutor_targets[:8] if t != card]
+        got = [V.value(f, horizon=True) for t, x in ways if (f := beseech_free(held, card, ctx.catalogue, t, x)) is not None]
+        return max(got, key=lambda v: v.value, default=None)
+
     def _library_pick(self, ctx: Context, csi) -> list[Recommendation]:
         s: AState = _after_resolution(ctx, csi.state)
         V = ctx.csi_valuer  # type: ignore[attr-defined]
@@ -3520,6 +3534,11 @@ class CsiSpecialist(Specialist):
             shortlist.append(planned)
         full = {n: self._without_long_shot(V, x, V.value(x, horizon=True), None, True)
                 for n, x in ((n, _after_pick(s, n, kind)) for n in shortlist)}
+        if source == "Beseech the Mirror" and (ctx.memory.__dict__.get("csi_bargained") or (None,))[0] == ctx.view.turn:
+            # bargained, it casts its card for nothing: each is worth what it does cast free, where that is more than the card in hand
+            # (tr-r20 ia-fresh-05 row 71: cast for a free Gifts Ungiven and a sure win next turn, it took Necropotence)
+            free = {n: v for n in full if (v := self._cast_free(ctx, csi, V, _after_pick(s, n, kind), n, pend)) is not None}
+            full.update({n: v for n, v in free.items() if v.value > full[n].value})
         if not s.deck and full and not any(v.win_now.won or v.p_next >= 0.5 for v in full.values()):
             far = _far_values(V, [(_after_pick(s, n, kind), v) for n, v in full.items()], self.p("csi_far_nodes_pick", 24000))
             if far is not None:

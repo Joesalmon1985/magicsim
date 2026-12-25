@@ -24,16 +24,19 @@ def fixed(monkeypatch):
 
 def ask(key, change=None):
     case = copy.deepcopy(ROWS[key])
-    row = case["row"]
+    rows = case.get("rows") or [case["row"]]
+    row = rows[0]
     if change:
         change(next(q for q in row["observation"]["board"] if q.get("is_you")))
     a = CsiPlayer(config=AgentConfig.load(ROOT / "configs/agents" / f"{case['agent']}.toml"), catalogue=CAT)
     a.csi_params.decision_ms = 0
     a.on_game_start(SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=case["commander"], decklist=case["decklist"],
                              opponents=case["opponents"]))
-    req = _replay(row)
-    req.player_name = row["player"]
-    d = a.decide(req)
+    for row in rows:
+        req = _replay(row)
+        req.player_name = row["player"]
+        a.on_prompt(req)
+        d = a.decide(req)
     return next((c["name"] for c in row["legal"]["choices"] if str(c.get("id")) == str(d.params.get("choice"))), "pass"), d.rationale or ""
 
 
@@ -82,3 +85,8 @@ def test_birgis_trigger_is_no_source_and_the_win_starts_with_the_tutor():
 def test_only_a_trigger(rules, trigger):
     assert only_trigger_mana(rules) is trigger
     assert (source_for_permanent("Some Permanent", {"produces": ["R"], "rules": rules}) is None) is trigger
+
+
+def test_a_bargained_beseech_takes_the_card_it_casts_free():
+    name, why = ask("beseech")
+    assert name == "Gifts Ungiven" and "next-turn win" in why
