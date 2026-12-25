@@ -4,9 +4,10 @@ capability = "bind_execution"
 deck = "rogthras"
 kind = "row"
 source = { round = "tr-r16", cell = "ia-seen-03", seat = 0, rows = "250-251" }
-know = "Boseiju's channel was used for Cryptolith Rite by its own reason and then aimed at Enduring Vitality."
+know = "Boseiju's channel was used for Cryptolith Rite by its own reason and then aimed at Enduring Vitality. (Valley Floodcaller is taken out of the hand: today's pilot casts it instead, which says nothing about Boseiju.)"
 intent = "The target is the permanent the card was used for. Which of them is the better one is not judged here."
 code = ["csi/intent.py", "csi/interact/*", "staple/*", "csi/port.py"]
+change = { RogThras = { hand_remove = ["Valley Floodcaller"] } }
 rows = { file = "rt-boseiju", ask = [250, 251] }
 [answer]
 251 = { as_cast = true }
@@ -14,4 +15,4 @@ rows = { file = "rt-boseiju", ask = [250, 251] }
 [[variation]]
 id = "rhystic-study-there"
 why = "a good target on a third board does not draw the answer to it by itself"
-change = { RogSi = { battlefield_add = ["Rhystic Study"] } }
+change = { RogThras = { hand_remove = ["Valley Floodcaller"] }, RogSi = { battlefield_add = ["Rhystic Study"] } }
