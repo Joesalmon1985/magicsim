@@ -445,6 +445,18 @@ def _nothing_to_copy(spec: Any, ctx: Context) -> list[Recommendation]:
     return out
 
 
+def _idle_copy(card: dict | None) -> bool:
+    return not [r for r in (card or {}).get("rules") or [] if len(str(r).split()) > 2]
+
+
+def _tap_use(card: dict | None) -> int:
+    """What a permanent's own tap gives: mana (0), a card (1), nothing (9)."""
+    text = [re.sub(r"<[^>]+>", "", str(r)).lower() for r in (card or {}).get("rules") or []]
+    if any(re.match(r"\{t\}: .*\badd ", r) for r in text):
+        return 0
+    return 1 if any(re.match(r"\{t\}: .*\bdraw|whenever \{this\} becomes tapped, draw", r) for r in text) else 9
+
+
 def _what_to_copy(spec: Any, ctx: Context) -> list[Recommendation]:
     """A copy card of ours asks what to be, whatever cast or found it: the card is on top of the stack, or the engine has just named
     it ("Use effect of Clever Impersonator?") when an ability or a tutor put it into play."""
@@ -474,6 +486,11 @@ def _what_to_copy(spec: Any, ctx: Context) -> list[Recommendation]:
     card = pos.card(name)
     cl = M.clone(card.get("rules")) if W._enters_as_copy(card) else None
     t = W.best_copy(pos, cl, card.get("rules"), {_name(c) for c in ctx.choices}) if cl is not None else None
+    if t is not None and not pos.goldfish and _idle_copy(t.card):
+        # a body that does nothing: rather one whose own tap adds mana or draws; a Vehicle's copy taps at once (F-216, tr-r21 ia-fresh-12 s0
+        # row 147: Imposter Mech became a Bird Token beside Deathrite Shaman and Gran-Gran)
+        offered = {_name(c) for c in ctx.choices}
+        t = min((p for o in pos.opps for p in o.battlefield if p.name in offered and _tap_use(p.card) < 9), key=lambda p: (_tap_use(p.card), p.name), default=t)
     c = next((c for c in ctx.choices if t is not None and _name(c) == t.name), None)
     return [spec.rec({"choice": choice_key(c)}, 900.0, f"kinnan dev: {name} copies {t.name}", csi_level=2)] if c is not None else []
 
@@ -1331,6 +1348,14 @@ def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
     return out
 
 
+def _burst_lands(pos: Any) -> set[str]:
+    """Lands of the library whose tap alone makes two mana: what Crop Rotation is for where our rocks wait for a second mana (F-231, tr-r21
+    ia-fresh-18 s1 rows 31, 56, 180: City of Brass alone for three rounds, with Grim Monolith and two Signets in hand)."""
+    return {n for n in pos.lib if "Land" in (pos.card(n).get("types") or []) and "Legendary" not in (pos.card(n).get("supertypes") or [])
+            and any(re.match(r"\{t\}: add \{\w\}\{\w\}", str(r), re.I) for r in pos.card(n).get("rules") or [])
+            and not any(re.search(r"enters tapped|sacrifice (?:it|\{this\})|when you control no", str(r), re.I) for r in pos.card(n).get("rules") or [])}
+
+
 def _setup_moves(pos: Any, ramp: set[str], find: set[str]) -> list[tuple[Any, Any]]:
     from . import modules as M
     from . import win_search as W
@@ -1345,6 +1370,8 @@ def _setup_moves(pos: Any, ramp: set[str], find: set[str]) -> list[tuple[Any, An
             wanted |= {"converter", "treasures"}
     if W._rocks(pos) >= 2:
         wanted.add("bounce")
+    if not pos.goldfish and any(t.give == "land" and t.dest == "battlefield" for n in pos.hand for t in M.tutors(pos.card(n))):
+        wanted |= _burst_lands(pos)
     for n in sorted(set(pos.hand) | set(pos.command)):
         r = W.roles(pos.card(n))
         types = pos.card(n).get("types") or []

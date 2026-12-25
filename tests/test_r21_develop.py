@@ -267,3 +267,16 @@ def test_no_second_spell_with_lotho_at_one_life():
     def two(row, me):
         me["life"] = 2
     assert "takes 1 life" not in ask("lotho", two)[1] and ask("lotho", two)[0] != "no"
+
+
+def test_crop_rotation_finds_the_land_that_pays_for_the_rocks():
+    assert ask("crop")[0] == "Crop Rotation" and "Ancient Tomb" in ask("crop")[1]  # ia-fresh-18 row 31: City of Brass, Grim Monolith and a Signet
+
+    def no_rocks(row, me):
+        for n in ("Grim Monolith", "Simic Signet"):
+            _no_card(n)(row, me)
+    assert ask("crop", no_rocks)[0] == "no"
+
+
+def test_a_copy_is_of_a_creature_whose_tap_gives_something():
+    assert ask("mech")[0] == "Deathrite Shaman"                                    # ia-fresh-12 row 147: Bird Token beside it
