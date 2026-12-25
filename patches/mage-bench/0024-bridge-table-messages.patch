@@ -1,3 +1,47 @@
+diff --git a/Mage/src/main/java/mage/game/BridgeLogEntry.java b/Mage/src/main/java/mage/game/BridgeLogEntry.java
+index 0c5128e..a4d5501 100644
+--- a/Mage/src/main/java/mage/game/BridgeLogEntry.java
++++ b/Mage/src/main/java/mage/game/BridgeLogEntry.java
+@@ -28,6 +28,9 @@ public record BridgeLogEntry(
+ 
+     private static final long serialVersionUID = 1L;
+ 
++    /** A public game message; its text is in cardName. No game event has this name. */
++    public static final String TABLE_MESSAGE = "TABLE_MESSAGE";
++
+     /**
+      * Return a copy with cardName redacted (set to null).
+      * Used for visibility filtering when delivering to non-owning players.
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index 8b13bb1..d3e9947 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -3349,6 +3349,7 @@ public abstract class GameImpl implements Game {
+         if (simulation) {
+             return;
+         }
++        bufferTableMessage(message, seq);
+         fireInformEvent(message);
+     }
+ 
+@@ -4560,6 +4561,17 @@ public abstract class GameImpl implements Game {
+         bridgeEventBuffer.add(entry);
+     }
+ 
++    /** The message everybody at the table gets, in the ordered event buffer as well: by chat it may arrive late or out of order. */
++    private void bufferTableMessage(String message, int seq) {
++        if (bridgeEventBuffer == null || message == null || message.isEmpty()) {
++            return;
++        }
++        synchronized (bridgeEventBuffer) {
++            bridgeEventBuffer.add(new BridgeLogEntry(bridgeEventBuffer.size(), seq, BridgeLogEntry.TABLE_MESSAGE, getTurnNum(),
++                    null, null, null, null, message, null, 0, true));
++        }
++    }
++
+     @Override
+     public List<BridgeLogEntry> getBridgeEventsSince(int cursor, UUID playerId) {
+         if (bridgeEventBuffer == null) {
 diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
 index fc5c6fa..6a56123 100644
 --- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
@@ -18,31 +62,22 @@ index fc5c6fa..6a56123 100644
      public GetGameLogTool.Result getGameLogChunk(int maxChars, Integer cursor) {
          return mcpQueryApi.getGameLogChunk(maxChars, cursor);
      }
-diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
-index 61cc425..fb48997 100644
---- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
-+++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
-@@ -336,6 +336,7 @@ public final class BridgeCallbackProcessorService
-         if (data instanceof ChatMessage chatMessage) {
-             if (chatMessage.getMessageType() == ChatMessage.MessageType.GAME) {
-                 String message = chatMessage.getMessage();
-+                processorState.gameLogState().recordTableMessage(message);
-                 if (!processorState.gameState().playerDead()
-                         && message != null
-                         && message.contains("has lost the game")
 diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
-index 7db2a82..dbe1dbe 100644
+index 7db2a82..81d6eed 100644
 --- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
 +++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
-@@ -16,6 +16,7 @@ public final class BridgeGameLogState {
+@@ -14,8 +14,10 @@ public final class BridgeGameLogState {
+     private record PendingOutgoingChat(String message, long sentAtMs) {
+     }
  
++    private static final String TABLE_MESSAGE = "TABLE_MESSAGE";     // BridgeLogEntry.TABLE_MESSAGE of the patched engine
      private final List<String> unseenChat = new ArrayList<>();
      private final List<BridgePublishedLogEntry> publishedLog = new ArrayList<>();
 +    private final List<String> tableLog = new ArrayList<>();
      private final Set<Integer> publishedBridgeEventIndexes = new HashSet<>();
      private final ArrayDeque<PendingOutgoingChat> pendingOutgoingChatEchoes = new ArrayDeque<>();
      private String lastChatMessage = null;
-@@ -26,6 +27,9 @@ public final class BridgeGameLogState {
+@@ -26,6 +28,9 @@ public final class BridgeGameLogState {
      public void reset() {
          unseenChat.clear();
          publishedLog.clear();
@@ -52,12 +87,13 @@ index 7db2a82..dbe1dbe 100644
          publishedBridgeEventIndexes.clear();
          pendingOutgoingChatEchoes.clear();
          lastChatMessage = null;
-@@ -61,6 +65,23 @@ public final class BridgeGameLogState {
+@@ -61,6 +66,24 @@ public final class BridgeGameLogState {
          }
      }
  
-+    /** A message the server sends to everybody at the table; kept apart, so the published log stays as it was. */
-+    public void recordTableMessage(String message) {
++    /** A message for everybody at the table, from the server's ordered events and not from the chat, which may be late or out of order.
++     *  Kept apart, so the published log stays as it was. */
++    private void recordTableMessage(String message) {
 +        if (message == null || message.isEmpty()) {
 +            return;
 +        }
@@ -76,6 +112,17 @@ index 7db2a82..dbe1dbe 100644
      public void addSystemMessage(String message) {
          appendRenderedEntry(message);
          unseenChat.add(message);
+@@ -130,6 +153,10 @@ public final class BridgeGameLogState {
+             }
+             publishedBridgeEventIndexes.add(event.index());
+             lastPublishedBridgeEventIndex = event.index();
++            if (TABLE_MESSAGE.equals(event.type())) {
++                recordTableMessage(event.cardName());
++                continue;
++            }
+             publishedLog.add(new BridgePublishedLogEntry(nextPublishedCursor++, event, null));
+         }
+     }
 diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/GetGameLogTool.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/GetGameLogTool.java
 index 41c5a57..401668c 100644
 --- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/GetGameLogTool.java
@@ -95,10 +142,10 @@ index 41c5a57..401668c 100644
          if (since_turn != null && cursor != null) {
              throw new RuntimeException("since_turn and cursor are mutually exclusive — provide one or neither");
 diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
-index 0e0fb18..9ec3e87 100644
+index 0e0fb18..9db1c89 100644
 --- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
 +++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
-@@ -79,4 +79,22 @@ class BridgeGameLogStateTest {
+@@ -79,4 +79,25 @@ class BridgeGameLogStateTest {
              true
          );
      }
@@ -107,9 +154,8 @@ index 0e0fb18..9ec3e87 100644
 +    void tableMessagesAreKeptApartAndReadFromAnIndex() {
 +        BridgeGameLogState state = new BridgeGameLogState();
 +
-+        state.recordTableMessage("Alice searches their library");
-+        state.recordTableMessage("Alice reveals Sol Ring");
-+        state.recordTableMessage("");
++        state.recordFetchedBridgeEvents(List.of(table(0, "Alice searches their library"), table(1, "Alice reveals Sol Ring"), table(2, "")));
++        state.recordFetchedBridgeEvents(List.of(table(1, "Alice reveals Sol Ring")));
 +
 +        assertThat(state.tableMessagesSince(0)).containsExactly("Alice searches their library", "Alice reveals Sol Ring");
 +        assertThat(state.tableMessagesSince(1)).containsExactly("Alice reveals Sol Ring");
@@ -119,5 +165,9 @@ index 0e0fb18..9ec3e87 100644
 +
 +        state.reset();
 +        assertThat(state.tableMessagesSince(0)).isEmpty();
++    }
++
++    private static BridgeLogEntry table(int index, String message) {
++        return new BridgeLogEntry(index, index, "TABLE_MESSAGE", 1, null, null, null, null, message, null, 0, true);
 +    }
  }
