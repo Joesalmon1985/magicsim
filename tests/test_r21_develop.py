@@ -164,3 +164,32 @@ def test_no_mana_untaps_what_is_untapped_already():
         row["message"] = row["message"].replace("ICON_GOOD", "ICON_BAD")
         next(c for c in me["battlefield"] if c["name"] == "Mana Vault")["tapped"] = True
     assert "untapped already" not in ask("vault", tapped)[1]
+
+
+def _no_card(name):
+    def change(row, me):
+        me["hand"] = [c for c in me["hand"] if c["name"] != name]
+        row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if c.get("name") != name]
+    return change
+
+
+def test_a_ritual_pays_for_the_card_engine_before_a_small_creature_takes_the_lands():
+    assert ask("ritual")[0] == "Cabal Ritual"                                      # ia-fresh-16 row 32: two lands, Necropotence in hand
+    assert ask("ritual", _no_card("Necropotence"))[0] != "Cabal Ritual"
+
+
+def test_an_untapped_dual_goes_down_before_a_shock_land_of_the_same_colours(monkeypatch):
+    # ia-seen-16 row 175: the plan (which needs the cards revealed before it) asked for Steam Vents at 3 life, with Volcanic Island in hand
+    from commander_lab.agents.csi import turn_order
+    asked, usual = {}, turn_order.better
+
+    def better(player, ctx, c, level, recs, held=""):
+        c = next((x for x in ctx.choices if x.get("name") == "Steam Vents"), c)
+        asked["lands"] = usual(player, ctx, c, 3, recs, held)
+        asked["dual"] = usual(player, ctx, next(x for x in ctx.choices if x.get("name") == "Underground Sea"), 3, recs, held)
+        return [], [], ""
+    monkeypatch.setattr(turn_order, "better", better)
+    ask("vents")
+    assert [x["name"] for x in asked["lands"][1]] == ["Volcanic Island"] and not asked["dual"][1]
+    ask("vents", _no_card("Volcanic Island"))
+    assert not asked["lands"][1]                                                   # no other land in hand makes blue and red

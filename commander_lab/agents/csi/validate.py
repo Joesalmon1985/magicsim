@@ -266,8 +266,9 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         if waits or first:                          # right, but not now (turn_order.py)
             seen |= {str(choice_key(x)) for x in waits or [c]}
             refused.append({"action": str(choice_key(c)), "card": str(c.get("name")), "why": why[:160], "was": str(v.reason)[:120]})
-            recs = recs + [player.csi.rec({"choice": choice_key(x)}, -150.0, why, csi_level=4, any_payment=True) for x in waits] + \
-                [player.csi.rec({"choice": choice_key(x)}, 60.0, why, csi_level=4) for x in first]
+            at = min(4, decided_level(v))
+            recs = recs + [player.csi.rec({"choice": choice_key(x)}, -150.0, why, csi_level=at, any_payment=True) for x in waits] + \
+                [player.csi.rec({"choice": choice_key(x)}, 60.0, why, csi_level=at) for x in first]
             if waits and not any(str(r.action.get("choice")) == "no" for r in recs):
                 recs = recs + [player.csi.rec({"choice": "no"}, 0.1, why, csi_level=GENERAL)]
             continue

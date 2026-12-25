@@ -23,7 +23,7 @@ from typing import Any
 from ..generalist.core import choice_key
 from ..generalist.view import build_perm
 
-GENERAL, PROGRESS = 6, 5
+GENERAL, PROGRESS, EXECUTION = 6, 5, 3
 DRAWS = re.compile(r"\bdraws? (?:a|an|one|two|three|four|five|x|that many|cards)\b", re.I)
 AFTER_COMBAT = re.compile(r"at the beginning of (?:your|each of your) postcombat main phase[^.]*\.?[^.]*\bdraw|"
                           r"deals combat damage to a player, (?:you may )?draw", re.I)
@@ -109,6 +109,20 @@ def answer_kept(player: Any, ctx: Any, name: str) -> dict | None:
     others = [x for x in lands(ctx) if (n := str(x.get("name"))) != name and not any(ANSWER_LAND.search(r) for r in _rules(ctx, n))
               and not enters_tapped(ctx, n) and not _idle(ctx, n) and _makes_mana(ctx, n) and mine <= set(uses(ctx, n))]
     return min(others, key=lambda x: (land_cost_rank(str(x.get("name")), ctx.catalogue), str(x.get("name"))), default=None)
+
+
+def untapped_twin(player: Any, ctx: Any, name: str) -> dict | None:
+    """The land that goes down in place of ``name``, which enters tapped or costs life: one that makes the same colours and asks for nothing (F-234,
+    tr-r21 ia-seen-16 s2 row 175: Steam Vents tapped at 3 life with Volcanic Island in hand, and Chain of Vapor had no mana)."""
+    def made(n: str) -> set[str]:
+        return {x for r in _rules(ctx, n) for m in re.finditer(r"\{T\}: Add ([^.]*)", r, re.I) for x in re.findall(r"\{([WUBRG])\}", m[1])}
+
+    def asks(n: str) -> bool:
+        return enters_tapped(ctx, n) or any(re.search(r"enters tapped unless|pay \d+ life|loses? \d+ life|deals? \d+ damage to you|you may pay", r, re.I) for r in _rules(ctx, n))
+    if player.goldfish or not made(name) or not any("enters" in r.lower() and "tapped" in r.lower() for r in _rules(ctx, name)):
+        return None
+    others = [x for x in lands(ctx) if (n := str(x.get("name"))) != name and made(name) <= made(n) and not asks(n)]
+    return min(others, key=lambda x: str(x.get("name")), default=None)
 
 
 def _makes_mana(ctx: Any, name: str) -> bool:
@@ -246,6 +260,35 @@ def _rock_first(ctx: Any, c: dict, liked: set[str]) -> dict | None:
     return None
 
 
+RITUAL = re.compile(r"^add ((?:\{[WUBRGC]\})+)\.", re.I)
+
+
+def _ritual_for_engine(player: Any, ctx: Any, c: dict, liked: set[str]) -> tuple[dict, str] | None:
+    """The ritual offered beside ``c`` whose mana casts the card engine in hand that our lands alone do not (F-035, tr-r21 ia-fresh-16 s1 row
+    32: Faerie Mastermind took both lands, with Cabal Ritual and Necropotence in hand), with the engine's name."""
+    from . import resources
+    from .specialist import draws_on
+    engines = sorted({h.name for h in ctx.view.hand if h.name != c.get("name") and draws_on(ctx.catalogue, h.name)})
+    if player.goldfish or not engines:
+        return None
+    have, pool = resources.read(ctx, hand=True, relic=True), resources.floating(ctx)
+    for x in ctx.choices or []:
+        n = str(x.get("name"))
+        made = next((m[1] for r in _rules(ctx, n) if (m := RITUAL.match(r))), "")
+        if x.get("action") != "cast" or str(choice_key(x)) not in liked or not made or "additional cost" in " ".join(_rules(ctx, n)).lower():
+            continue
+        for e in engines:
+            left, price = re.findall(r"\{([WUBRGC])\}", made), re.findall(r"\{([^}]+)\}", str(_card(ctx, e).get("mana_cost") or ""))
+            for k in [k for k in price if k in left]:
+                left.remove(k)
+                price.remove(k)
+            price = [str(max(0, int(k) - len(left))) if k.isdigit() else k for k in price]
+            cost = _price(ctx, n) + "".join("{%s}" % k for k in price if k != "0")
+            if resources.pay(cost, have, pool) is not None:
+                return x, e
+    return None
+
+
 def _price(ctx: Any, name: str) -> str:
     from .specialist import _commander_cost
     return _commander_cost(ctx, name) if name in (ctx.view.me.commanders or []) else str(_card(ctx, name).get("mana_cost") or "")
@@ -263,6 +306,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     """(what waits, what goes first, why): nothing where the action chosen comes at its time. ``held``: the best play of this moment that
     waits until after combat already."""
     v = ctx.view
+    if c.get("action") == "land" and level >= EXECUTION and (twin := untapped_twin(player, ctx, str(c.get("name")))) is not None:
+        return [c], [twin], f"{twin.get('name')} makes the same colours and is untapped at no cost"
     if level < PROGRESS or not v.my_turn or not v.is_main_phase or v.stack:
         return [], [], ""
     name = str(c.get("name"))
@@ -303,6 +348,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     if adds:
         return [], [], ""                       # what makes mana takes little from the plays after it
     drops = lands(ctx)
+    if level == GENERAL and (found := _ritual_for_engine(player, ctx, c, liked)) is not None:
+        return [], [found[0]], f"{found[0].get('name')} pays for {found[1]}, which draws again and again: before {name}, which takes its mana"
     if level == GENERAL and (engine := _engine(player, ctx, c, liked)) is not None:
         return [], [engine], f"{engine.get('name')} draws from this turn on: before {name}, which takes its mana"
     if {"Instant", "Sorcery"} & _types(ctx, name) and re.search(r"\b(?:destroy|exile|return) target\b", text, re.I):
