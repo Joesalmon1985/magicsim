@@ -256,6 +256,8 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             out.append(spec.rec(act, VETO, f"{name} is a part of the win, not spent before it", csi_level=3))
         elif r.kind == "tokens" and view.my_turn and not view.stack:
             out.append(spec.rec(act, 12.0, f"{name} first: every discarded creature is a token from then on", csi_level=4))
+        elif r.kind == "outlet" and view.my_turn and not view.stack and _commander_after_land(ctx, player, name):
+            out.append(spec.rec(act, VETO, f"{name} after the land: with it our commander can be cast first", csi_level=4))
         elif r.kind == "outlet" and view.my_turn and not view.stack:
             out.append(spec.rec(act, 8.0, f"{name}: a discard outlet", csi_level=4))
         elif r.kind in ("tutor", "top", "bury", "wish", "transmute", "walker"):
@@ -489,6 +491,23 @@ def _brings(ctx: Any, player: Any, now: E.Table, name: str) -> float:
 def _setup(player: Any) -> bool:
     """csi_setup_first (1): the commander waits for a search that has next turn's win paid; 0 for an A/B run."""
     return player._param("csi_setup_first", 1.0) > 0
+
+
+def _commander_after_land(ctx: Any, player: Any, outlet: str) -> bool:
+    """This turn's land pays for our commander, but not for the outlet beside it: the commander makes the outlet worth having
+    (tr-r21 gf-fresh-05 row 22: The Underworld Cookbook from the only land, then the second land and one mana left over)."""
+    now = enters_exec.position(player, ctx)
+    boss = next((n for n in now.command if E.role(now.card(n)).kind == "tokens"), None)
+    if boss is None or not any(c.get("action") in ("play", "land") for c in ctx.choices):
+        return False
+    after = []
+    for n in sorted({h.name for h in ctx.view.hand if h.is_land}):
+        q = now.copy()
+        q.drop(n)
+        q.land_drop = False
+        E.W._enter_land(q, n)
+        after.append(q)
+    return any(_paid(q, boss) for q in after) and not any(_paid(q, boss, outlet) for q in after)
 
 
 def _engine_goes_first(player: Any) -> bool:

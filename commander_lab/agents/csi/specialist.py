@@ -3133,6 +3133,10 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} with no win this turn (next-turn "
                                     f"win p={val.p_next:.2f}) pays life to the floor and loses the cards to cleanup",
                                     csi_level=4, csi_value=round(v, 1)))
+            elif a.kind == "cast" and a.card == "Dramatic Reversal" and not val.win_now.won and val.p_next < base.p_next + 0.1 and not _pays_for(V, s, a, nxt_of.get(i), cat, skip, base_v):
+                # tr-r21 gf-fresh-05 row 43: Grim Monolith untapped for three mana and nothing to cast with it
+                out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} untaps our mana with nothing to spend it on", csi_level=4,
+                                    csi_value=round(v, 1)))
             elif v - base_v >= margin and v >= top - 1e-6:
                 gain = v - base_v
                 level = 3 if val.p_next >= self.p("csi_next_turn_execution", 0.6) and base.p_next < val.p_next - 0.2 else 5
