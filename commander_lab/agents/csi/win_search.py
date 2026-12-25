@@ -85,7 +85,7 @@ _HARMLESS = re.compile(r"can't be countered|can't be blocked|can't block|can't b
 def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
     """The restrictions in force, from the rules text of every permanent this seat sees."""
     h = Hate()
-    lands = sum(1 for p in view.me.battlefield if p.is_land)
+    lands = sum(1 for p in view.me.battlefield if p.is_land or "Land" in ((getattr(p, "card", None) or {}).get("types") or []))   # earthbent too
     dear = []
     for mine, pl in [(True, view.me)] + [(False, o) for o in view.opponents]:
         for p in pl.battlefield:
@@ -513,6 +513,8 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
         from .sisay_convert import protected_opponents
         p.shield = tuple(sorted(protected_opponents(ctx)))
         p.used = walkers_used(ctx, p)
+    elif used := walkers_used(ctx, p):          # else a win by its second activation is planned and refused (tr-r18 gf-fresh-06 row 58)
+        p.bf = [replace(x, keywords=set(x.keywords) | {"used loyalty"}) if str(x.id) in used else x for x in p.bf]
     sd = mem.get("csi_shared_draws") or (None, 0)
     p.shared_draws = sd[1] if sd[0] == v.turn else 0
     p.casts_now = unpayable.casts_now(ctx) if mem else 0
@@ -1829,13 +1831,14 @@ def _sacrifices(pos: Pos, what: str) -> list[str]:
     return [x[3] for x in sorted(out) or sorted(last)]
 
 
-def _copies(pos: Pos, wanted: set, colours: bool = False) -> list[tuple[Step, Pos]]:
+def _copies(pos: Pos, wanted: set, colours: bool = False, grants: bool = False) -> list[tuple[Step, Pos]]:
     """A clone entering as a copy of a permanent on any battlefield that plays a wanted role (``colours``: that makes coloured
-    mana)."""
+    mana; ``grants``: that lets our creatures tap for it)."""
     out = []
 
     def fits(t: Perm) -> bool:
-        return bool(roles(t.card) & wanted) or colours and bool(R.mana_lines((t.card or {}).get("rules") or t.rules or []))
+        return bool(roles(t.card) & wanted) or colours and bool(R.mana_lines((t.card or {}).get("rules") or t.rules or [])) \
+            or grants and grants_mana((t.card or {}).get("rules") or t.rules)
     for n in sorted(set(pos.hand)):
         rules = pos.card(n).get("rules")
         cl = M.clone(rules)
@@ -2481,17 +2484,59 @@ def digs_paid(q: Pos, d: M.Digger, most: int = 5) -> int:
 
 
 def more_digs(q: Pos, d: M.Digger) -> Step | None:
-    """The coloured source from hand (a rock, a copy of a mana creature) that leaves mana for more digs than there are without."""
+    """The coloured source from hand (a rock, a copy of a mana creature, what lets our creatures tap for mana) that leaves mana for more digs than there are without."""
     ways = colour_copies(q)
     for n in sorted(set(q.hand)):
-        if "mana" in roles(q.card(n)) and castable_now(q, n):
+        if not castable_now(q, n):
+            continue
+        if grants_mana(q.card(n).get("rules")):
+            ways += [(st, granted(x)) for st, x in _permanent(q, n)]
+        elif "mana" in roles(q.card(n)):
             ways += _permanent(q, n)[:1]
+    ways += [(st, granted(x)) for st, x in _copies(q, set(), grants=True)]
     ways = [(st, x) for st, x in ways if coloured(x) > coloured(q)]
     if not ways:
         return None
     now = digs_paid(q, d)
     k, _i, st = max((digs_paid(x, d), -i, st) for i, (st, x) in enumerate(ways))
     return st if k > now else None
+
+
+def grants_mana(rules: Any) -> bool:
+    """'Creatures you control have "{T}: Add one mana of any color."' (Enduring Vitality, Cryptolith Rite)."""
+    return any(re.match(r"creatures you control have [\"']\{t\}: add ", str(r), re.I) for r in rules or [])
+
+
+def granted(q: Pos) -> Pos:
+    """The position with what our permanents give our creatures to tap for written on each of them."""
+    q = q.copy()
+    lines = [m[1] for p in q.bf for r in q.rules(p) if (m := re.match(r"creatures you control have [\"'](\{t\}: add .*)[\"']", str(r), re.I))]
+    q.bf = [replace(p, rules=[*q.rules(p), *(g for g in lines if not any(g.lower() in str(r).lower() for r in q.rules(p)))]) if p.is_creature else p
+            for p in q.bf]
+    q._src = None
+    return q
+
+
+def _spare_cards(q: Pos) -> Step | None:
+    """With an engine running and no look payable any more: what draws for its mana. A permanent in play that draws for a tap, one in hand
+    that needs no colour (The One Ring, F-028: tr-r17 gf-seen-01 rows 98-134, it stayed in hand), then what the colours left cast
+    (tr-r18 ia-fresh-01 row 191, Rhystic Study)."""
+    from .kinnan_dev import _drawer
+    if q.hate.no_draw or q.hate.draw_pain or not q.lib:
+        return None
+    for p in q.bf:
+        t = _drawer(q, p.card)
+        if t is not None and not p.tapped and not q.off(p) and not (p.is_creature and p.summoning_sick):
+            return Step("draw", p.name, pid=str(p.id), text=t.effect)
+    here, found = {p.name for p in q.bf}, []
+    for n in sorted(set(q.hand) - here):
+        c = q.card(n)
+        text = " ".join(str(r) for r in c.get("rules") or [])
+        if {"Land", "Instant", "Sorcery"} & set(c.get("types") or ["Land"]) or not castable_now(q, n):
+            continue
+        if _drawer(q, c) is not None or re.search(r"\b(you|you may|may) draw (a|two) cards?", text, re.I) and (not q.answer or still_pays(q, *q.answer)):
+            found += [(_drawer(q, c) is None, n, st) for st, _x in _permanent(q, n)[:1]]
+    return min(found, key=lambda f: f[:2])[2] if found else None
 
 
 def _look_pays(q: Pos, d: M.Digger, keep: str, creature: bool) -> list:
@@ -2553,6 +2598,9 @@ def _engine_look(pos: Pos) -> Route | None:
             if more is not None:
                 return Route([*steps, more], why="a look, not a win (its colours first)")
             if not got:
+                last = _spare_cards(q) if steps[-1].kind == "engine" and not fin else None
+                if last is not None:
+                    return Route([*steps, last], why="a look, not a win (the engine's mana casts what draws)")
                 continue
             n = digs_paid(q, d)
             if best is None or n > best[0]:
