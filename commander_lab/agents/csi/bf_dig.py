@@ -18,6 +18,8 @@ from .model import LED, Act, AState, card_cost, parse, pay
 
 AD_NAUSEAM = "Ad Nauseam"
 DEALS = 18                      # orders dealt; for the Diamond's colour, the first LOOK of them
+MORE = 60                       # orders dealt when the first ones leave open which side of one half the share is on
+OPEN = (0.35, 0.65)
 LOOK = 6
 SEARCH = 400                    # nodes for one dealt hand
 NEXT_SEARCH = 1500              # nodes for the next turn of one dealt hand
@@ -99,12 +101,14 @@ def chance(s: AState, catalogue: Any, search: Callable, spend: Callable[[int], N
 
 def next_turn_share(s: AState, catalogue: Any, search: Callable, turn: Callable, spend: Callable[[int], None], floor: float = FLOOR) -> float:
     """The chance that the hand Ad Nauseam leaves wins on our next turn: of the dealt orders, each revealed to ``floor``, those whose cards
-    hold a win of at most seven, the hand that cleanup leaves. ``turn`` ends the turn: the land drop and the rocks of the new cards are
+    hold a win of at most seven, the hand that cleanup leaves. More are dealt when it is a close call, as eighteen can be off by a fifth. ``turn`` ends the turn: the land drop and the rocks of the new cards are
     played before it."""
     if s.life <= floor or not s.library:
         return 0.0
     got = 0.0
-    for o in deals(s.library, DEALS):
+    for n, o in enumerate(deals(s.library, MORE)):
+        if n == DEALS and not OPEN[0] <= got / n <= OPEN[1]:
+            return got / n
         end = drawn(s, o, catalogue, floor)
         if end.life <= 0:
             continue
@@ -113,7 +117,7 @@ def next_turn_share(s: AState, catalogue: Any, search: Callable, turn: Callable,
         spend(r.nodes)
         if r.won and r.won != "ad_nauseam" and len({a.card for a in r.acts} & set(x.hand)) <= 7:
             got += 1.0 - r.risk
-    return got / DEALS
+    return got / MORE
 
 
 __all__ = ["AD_NAUSEAM", "next_turn_share", "chance", "cracked", "deals", "drawn", "on_the_stack"]

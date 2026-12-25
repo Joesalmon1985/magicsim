@@ -64,6 +64,7 @@ ROUTES: tuple[Route, ...] = (
           "exiled (recursion-assisted)", "{2}{U}{U}"),
 )
 ROUTE_BY_ID = {r.id: r for r in ROUTES}
+EMPTIES = (CONSULT, PACT, FREEZE, STATION)
 DIG = {"Ad Nauseam": "ad_nauseam", "Necropotence": "necro", "Wheel of Fortune": "wheel"}
 
 
@@ -749,8 +750,13 @@ class Valuer:
             have = sum(1 for x in r.pieces if x in reach or (s.breach and x in s.graveyard)
                        or (x == ORACLE and x in s.graveyard and RECLAIM in hand | s.graveyard))
             blocked = any(x in s.exile for x in r.pieces)
+            n = len(r.pieces)
+            if r.id == "breach_oracle_recursion" and have == n and not (s.deck or s.kit) and not any(x in reach or x in s.graveyard for x in EMPTIES):
+                # Breach and the Oracle win nothing until the library is gone: what empties it is still missing (tr-r18 gf-seen-04 row 13:
+                # with the Oracle in hand Vampiric Tutor took Breach over Demonic Consultation, which was all that was missing)
+                n += 1
             if not blocked:
-                fractions.append(have / len(r.pieces))
+                fractions.append(have / n)
         best_route = max(fractions, default=0.0)
         if not fractions:
             # no route can be completed any more: not a slower game but a lost one (lel-dev40e g40)
