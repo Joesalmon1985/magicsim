@@ -57,3 +57,13 @@ def test_what_stands_already_makes_mana_for_the_plan():
     plan = handplan.plan_for(CAT, r["cards"], r["commanders"])
     with_it, without = (handplan.hand_turns(plan, r["hand"], samples=60, start=s, deal="x").turn for s in (["Gemstone Caverns"], []))
     assert with_it < without
+
+
+def test_hashaton_keeps_the_free_answer_and_the_land_of_more_colours():
+    from commander_lab.agents.csi.hashaton_dev import _given
+    ctx = NS(catalogue=CAT, view=NS(me=NS(battlefield=[]), hand=[]))
+    first = lambda names, race: min(names, key=lambda n: _given(ctx, n, race))
+    # tr-r16 ia-seen-02 row 20, tr-r17 ia-seen-02 row 11; in a race the counterspell is still the first to go
+    assert first(["Force of Will", "Orim's Chant", "Swan Song", "Cabal Ritual"], False) == "Orim's Chant"
+    assert first(["Force of Will", "Orim's Chant", "Swan Song", "Cabal Ritual"], True) == "Force of Will"
+    assert first(["Command Tower", "Sea of Clouds"], False) == "Sea of Clouds"

@@ -681,6 +681,18 @@ def _without(ctx: Any, pos: E.Table, name: str) -> float:
     return min(best, FAR)               # with no line in reach the odds of one do not tell two cards apart (tr-r16 ia-seen-03 row 242)
 
 
+def _given(ctx: Any, name: str, race: bool) -> tuple:
+    """``_missed`` for a card given up as a cost. Against opponents who play, an answer that can be cast for no mana is missed more than one that
+    needs it (tr-r16 ia-seen-02 row 20: Force of Will under Chrome Mox beside Orim's Chant); of two lands the one of fewer colours goes
+    (tr-r17 ia-seen-02 row 11: Command Tower to Mox Diamond, Sea of Clouds kept)."""
+    from .turbo import _free
+    enters, kind, mana, spell, *rest = _missed(ctx, name)
+    text = " ".join(map(str, (ctx.catalogue.get(name) or {}).get("rules") or [])).lower()
+    colours = 5 if "one mana of any color" in text else len(set(re.findall(r"\{([wubrg])\}", text)))
+    is_land = "Land" in ((ctx.catalogue.get(name) or {}).get("types") or [])
+    return enters, kind, mana, spell, not race and not is_land and bool(_free(name, ctx.catalogue)), colours if is_land else 0, *rest
+
+
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
     """The card a search takes: the one that leaves the win nearest."""
     low = (ctx.req.message or "").lower()
@@ -718,7 +730,7 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
             if "nonartifact, nonland" in low:       # Chrome Mox makes the colours of the card it is given: Tezzeret has none (tr-r19 ia-fresh-04 row 44)
                 names = {n for n in names if any(v for k, v in ((ctx.catalogue.get(n) or {}).get("pips") or {}).items() if k in "WUBRG")} or names
             left = {n: _without(ctx, pos, n) for n in names} if len(names) > 1 and "bottom" not in low else {}
-            c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: (round(left.get(str(c.get("name")), 0.0), 1), _missed(ctx, str(c.get("name")))))
+            c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: (round(left.get(str(c.get("name")), 0.0), 1), _given(ctx, str(c.get("name")), bool(getattr(player, "goldfish", False)))))
             return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]
         return []
     kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
