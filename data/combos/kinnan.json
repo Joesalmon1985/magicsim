@@ -1642,7 +1642,8 @@
    "name": "Hullbreaker Horror + two cheap mana rocks",
    "req": [
     "inplay_or_castable:Hullbreaker Horror",
-    "num:rock_loop>0"
+    "num:rock_loop>0",
+    "first_spell:"
    ],
    "pay": "{1}",
    "gives": [
@@ -1695,7 +1696,8 @@
     "inplay_or_castable:Hullbreaker Horror",
     "bf:Valley Floodcaller",
     "ready:Birds of Paradise",
-    "num:free_rocks>=2"
+    "num:free_rocks>=2",
+    "first_spell:"
    ],
    "pay": "",
    "gives": [

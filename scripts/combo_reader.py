@@ -293,6 +293,11 @@ class S:
             u = []
             out_ = a["out"]
             if "luck counter" in a.get("note", ""): out_ = "*" if (p.get("counters") or {}).get("luck") else "C"      # Gemstone Caverns: any colour with its luck counter, which only an opening hand gives it
+            if n == "Springleaf Drum" and all(q["tapped"] for q in s.creatures()): continue      # it taps a creature
+            if n == "Mox Amber":      # the colours of the legendary creatures and planeswalkers there are, from their mana costs; none, no mana
+                col = "".join(sorted(s.colours([q for q in s.bf if s.legendary(q["name"]) and {"creature", "planeswalker"} & set(s.types(q["name"]))])))
+                if not col: continue
+                out_ = f"[{col}]"
             if a.get("note") == "imprinted colour" and p.get("imprint") is not None:      # Chrome Mox: only the exiled card's colours
                 col = s.cards.get(p["imprint"], {"colors": "*" if p["imprint"] else ""}).get("colors", "")      # a card we do not know: any
                 if not col: continue
@@ -449,6 +454,20 @@ class S:
         u.pay_units += ["R"] * 3
         return u
 
+    def first_spell(s, rule):
+        """A loop that runs on "whenever you cast a spell" needs a spell to begin with: a rock of the loop in hand (the rule pays for it), or
+        another card from hand or command zone, paid for here. A counterspell has nothing to aim at."""
+        rocks = rule.get("table", {}).get("without_kinnan") or ("Mox Amber", "Mox Opal", "Chrome Mox", "Lotus Petal")
+        if any(n in rocks and s.may_cast(n) for n in s.hand): return True
+        cards = [n for n in s.hand + s.command if "land" not in s.cards.get(n, {}).get("types", ["land"]) and s.cards[n].get("roles") != ["protection"]]
+        for n in sorted(cards, key=lambda n: (s.cards[n]["mv"], n)):
+            fast = "instant" in s.cards[n]["types"] or n in FLASH
+            if (fast or s.sorcery_window()) and s.may_cast(n) and s.pay(s.cards[n].get("cost", "")):
+                (s.hand if n in s.hand else s.command).remove(n)
+                s.spells += "creature" not in s.cards[n]["types"]
+                return True
+        return False
+
     # ---- atoms
     def cast(s, n):
         """Put n into play from hand or command zone, paying for it."""
@@ -482,6 +501,10 @@ class S:
             now = s.out(p, free=True)
             if was and len(now) > len(was) and len(s.pay_units) < len(was):      # fewer units left than it gave: it was tapped
                 gained -= collections.Counter(now) - collections.Counter(was)
+            elif was and len(now) == len(was) and now != was:                    # Mox Amber with one colour more: the same mana, not a second one
+                gained -= collections.Counter(now)
+                for a, b in zip(was, now):
+                    if a in s.pay_units: s.pay_units[s.pay_units.index(a)] = b
         if gained: s.note_spare(old)
         s.gain(gained)
 
@@ -629,6 +652,7 @@ class S:
         if k == "lib": return v in s.lib
         if k == "opp_bf": return any(p["name"] == v for o in s.opp for p in o["battlefield"])
         if k == "fact": return v in s.facts or (v == "INF_C" and False)
+        if k == "first_spell": return s.first_spell(rule)
         if k == "abil": return bool(s.holders(v)) or s.cast(v)
         if k == "holders_ready":
             n, _, m = v.rpartition(">="); return sum(bool(s.ready(p)) and s.legendary(p["name"]) for p in s.holders(n)) >= int(m)
@@ -774,7 +798,7 @@ def _solve(cat, me, opp, turn, limit=4000, bonus=0):
             stack += st.try_rule(r)[0]
         # casting a card a rule names is itself a move (haste enablers, untapped rocks)
         for c in set(st.hand + st.command):
-            if c in ("Samut, Hazoret's Champion", "Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler", "Selvala, Heart of the Wilds",
+            if c in ("Rograkh, Son of Rohgahh", "Springleaf Drum", "Samut, Hazoret's Champion", "Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler", "Selvala, Heart of the Wilds",
                      "Relic of Legends", "Cryptolith Rite", "Enduring Vitality", "Bloom Tender", "Kinnan, Bonder Prodigy", "Agatha's Soul Cauldron", "Sisay, Weatherlight Captain", "Mount Doom", "Mox Amber", "Lotus Petal"):
                 u = st.clone()
                 if u.cast(c): stack.append(u)

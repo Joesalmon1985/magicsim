@@ -569,3 +569,29 @@ def test_the_claims_of_round_19():
     got = {k: cr.solve(cat(wa.deck_of(r["commander"])), *cr.from_row(r)) for k, r in rows.items()}
     assert {k: (v["win_this_turn"], v["certain"]) for k, v in got.items()} == {
         "tr-r19 ia-fresh-01 s0 row 100": (False, False), "tr-r19 ia-fresh-02 s2 row 208": (False, False), "tr-r19 ia-seen-04 s3 row 66": (True, False)}
+
+
+def test_mox_amber_has_the_colours_of_our_legends():
+    """tr-r16 ia-fresh-04 row 61: Hashaton is white and black, so Morphic Pool is the only blue source of Careful Study's {U}{2}{U}."""
+    c, me, opp, turn = position("hashaton", [], ["Hashaton, Scarab's Fist", "Mox Amber"])
+    assert cr.S(c, me, opp, turn).pay_units == ["BW"] and not cr.S(c, dict(me, battlefield=me["battlefield"][1:]), opp, turn).pay_units
+    three = [dict(name=f"o{k}", life=40, hand=[], graveyard=[], exile=[], battlefield=[]) for k in range(3)]
+    c, me, _, turn = position("hashaton", ["Careful Study", "Dack Fayden, Helping Hand"], ["Hashaton, Scarab's Fist", "Mox Amber", "Morphic Pool", "Vault of Champions"])
+    assert not cr.solve(c, me, three, turn)["win_this_turn"]
+    assert cr.solve(c, dict(me, battlefield=me["battlefield"] + [dict(name="Island", tapped=False, sick=False)]), three, turn)["win_this_turn"]
+    # a second legend adds a colour, not a mana
+    s = cr.S(*position("rogsi", ["Swamp"], ["Rograkh, Son of Rohgahh", "Mox Amber"]))
+    s.enter("Silas Renn, Seeker Adept")
+    assert s.pay_units == ["BRU"]
+    drum = lambda *board, tapped=(): cr.S(*position("rogsi", [], ["Springleaf Drum", *board], tapped=tapped)).pay_units      # noqa: E731
+    rog = "Rograkh, Son of Rohgahh"
+    assert drum(rog) == ["*"] and not drum() and not drum(rog, tapped=[rog])
+
+
+def test_hullbreakers_loop_needs_a_first_spell():
+    """tr-r16 ia-seen-04 row 167: every rock in play and Dispel alone in hand, nothing to counter."""
+    board = ["Hullbreaker Horror", "Kinnan, Bonder Prodigy", "Sol Ring", "Simic Signet", "Forest", "Hedge Maze", "Tropical Island"]
+    live = lambda *hand, board=board: "INF_C" in cr.solve(*position("kinnan", list(hand), board))["unbounded_engine"]      # noqa: E731
+    assert not live("Dispel") and not live() and not live("Force of Negation", "Forest")
+    assert live("Sink into Stupor") and live("Delighted Halfling")
+    assert live("Sol Ring", board=[b for b in board if b != "Sol Ring"])
