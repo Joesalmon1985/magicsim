@@ -1142,7 +1142,8 @@ def test_lands_under_rain_of_filth_are_black_sources_the_mana_plan_names():
     sac = [x.name for x in agent.csi_last.state.sources if x.name.endswith(" (sacrifice)")]
     assert "Badlands (sacrifice)" in sac and len(sac) == 8, sac
     # dealt out (bf_dig), that Ad Nauseam wins none of the hands: the count formula priced it as certain and hid Flash Photography
-    assert "verified win (flash_photography_oracle)" in d.rationale, d.rationale
+    # (Snapback brings the Oracle in play back as well, F-211: as sure, and shorter)
+    assert re.search(r"verified win \((flash_photography_oracle|oracle_consultation)\)", d.rationale), d.rationale
 
 
 

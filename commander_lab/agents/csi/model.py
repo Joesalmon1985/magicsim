@@ -896,7 +896,7 @@ def shuffled(s: AState) -> AState:
 
 def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
-    if s.asleep and (a.kind in ("crack", "activate") and a.card in s.asleep or a.extra[:1] == ("led",) and LED in s.asleep):
+    if s.asleep and (a.kind in ("crack", "activate") and a.card in s.asleep):
         return None
     nxt = turbo.apply(s, a, catalogue, _apply) if s.kit else _apply(s, a, catalogue)
     if s.slow and nxt is not None and a.kind not in ("land", "fetch"):
@@ -910,7 +910,7 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
 
 
 def _slowed(s: AState, nxt: AState) -> AState:
-    """What entered with ``nxt`` is tapped: its mana comes with our next turn (tr-r21 ia-fresh-16 rows 164 to 185: a verified win counted
+    """What entered with ``nxt`` is tapped, and what taps for its mana has it with our next turn; Lion's Eye Diamond is only sacrificed (tr-r21 ia-fresh-16 rows 164 to 185: a verified win counted
     Lotus Petal and a Treasure, both tapped under Spider-Woman, and Thassa's Oracle could not be paid for)."""
     had = Counter((*s.sources, *s.tapped, *s.spent))
     up, down = [], list(nxt.tapped)
@@ -920,7 +920,7 @@ def _slowed(s: AState, nxt: AState) -> AState:
             up.append(x)
         else:
             down.append(x)
-    new = frozenset(n for n in (LED, "Wishclaw Talisman") if n in nxt.battlefield and n not in s.battlefield)
+    new = frozenset(n for n in ("Wishclaw Talisman",) if n in nxt.battlefield and n not in s.battlefield)
     return replace(nxt, sources=tuple(up), tapped=tuple(down), asleep=nxt.asleep | new) if new or len(up) < len(nxt.sources) else nxt
 
 

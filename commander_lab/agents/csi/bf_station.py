@@ -78,23 +78,27 @@ def from_state(s: AState, running: bool = False, up: bool = True, tax: int = 0) 
     """The loop's position, or None when Breach, Station, an artifact or the Oracle is out of its reach. A loop under way may
     have sacrificed Station itself, and milled the last card."""
     if not s.breach or not s.main or s.deck or not running and (STATION not in s.battlefield or s.library_size <= 0) \
-            or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or s.artifact_lock or s.slow:
+            or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) or s.artifact_lock:
         return None
     lib = s.library | set(s.top) | s.maybe
     if not (ORACLE in s.hand or ORACLE in s.graveyard or ORACLE in lib):
         return None
-    if not running and not any(a in s.battlefield or a in s.hand or a in s.graveyard for a in ARTS):
+    if not running and not any(a in s.battlefield or a in s.hand or a in s.graveyard for a in ARTS if not (s.slow and ARTS[a][0])):
         return None
     own = replace(s, sources=tuple(x for x in s.sources if x.name not in ARTS and not (tax and x.name == TREASURE)))
     u = next((n for n in ((6, 5, 4, 3, 2, 1) if tax else (2, 1)) if pay(own, parse("{U}" * n)) is not None), 0)
     c = next((n for n in range(8, 0, -1) if pay(own, parse("{%d}" % n + "{U}" * u)) is not None), 0)
     ready = {x.name for x in s.sources}
-    known = frozenset(ARTS) | {ORACLE} | ({FREEZE} if tax else set())
+    # where our artifacts enter tapped (Spider-Woman) the free ones still untap Station, and Thassa's Oracle is paid for by our lands
+    if s.slow and (tax or u < 2):
+        return None
+    arts = frozenset(a for a in ARTS if not (s.slow and ARTS[a][0]))
+    known = arts | {ORACLE} | ({FREEZE} if tax else set())
     return Pos(size=s.library_size, lib=frozenset(lib & known), grave=frozenset(s.graveyard & known),
                fuel=len(s.graveyard - known), hand=frozenset(set(s.hand) & known),
                spare=sum(1 for h in s.hand if h not in known),
                station=STATION in s.battlefield, up=up and STATION in s.battlefield,
-               field={a: a in CRACK or a in ready for a in ARTS if a in s.battlefield}, c=c, u=u, devotion=s.devotion,
+               field={a: a in CRACK or a in ready for a in arts if a in s.battlefield}, c=c, u=u, devotion=s.devotion,
                others=max(0, s.artifacts - 1 - sum(1 for a in ARTS if a in s.battlefield)),
                stone_blue="U" in s.opp_colours, gone=s.gone, tax=tax, storm=s.storm if tax else 0,
                tre=sum(1 for x in s.sources if x.name == TREASURE) if tax else 0)

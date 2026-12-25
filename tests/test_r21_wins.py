@@ -1,5 +1,6 @@
 """What round 21's games showed about our own wins and the turns before them."""
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -67,7 +68,8 @@ def test_mana_that_enters_tapped_pays_for_nothing_this_turn():
     s = AState(hand=("Lotus Petal", LED), sources=(), slow=True, sorcery=True, main=True, library=frozenset({"Snap"}), library_size=50)
     petal = apply(s, Act("cast", "Lotus Petal"), CAT)
     assert not petal.sources and [x.name for x in petal.tapped] == ["Lotus Petal"]
-    assert apply(apply(s, Act("cast", LED), CAT), Act("crack", LED, "U"), CAT) is None
+    # Lion's Eye Diamond is sacrificed and not tapped: it pays all the same
+    assert dict(apply(apply(replace(s, hand=(LED,)), Act("cast", LED), CAT), Act("crack", LED, "U"), CAT).pool) == {"U": 3}
     awake = AState(hand=("Lotus Petal",), sources=(), sorcery=True, main=True, library=frozenset({"Snap"}), library_size=50)
     assert [x.name for x in apply(awake, Act("cast", "Lotus Petal"), CAT).sources] == ["Lotus Petal"]
 

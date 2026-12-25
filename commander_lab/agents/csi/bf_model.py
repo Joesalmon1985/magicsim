@@ -221,7 +221,7 @@ def led_loop(s: AState, cast: bool = False) -> bool:
     replayed, row 349: a third Brain Freeze took the blue that paid for her). Mana of ours counts only for a first Brain Freeze from hand. ``cast``: that first
     Brain Freeze is cast and counted for storm, and its copies mill us now."""
     reach = set(s.hand) | s.graveyard | s.battlefield
-    if s.closing or not s.breach or not s.main or s.teferi or s.artifact_lock or s.slow or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) \
+    if s.closing or not s.breach or not s.main or s.teferi or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) \
             or not s.library_size or not {LED, FREEZE} <= reach or NECRO in s.battlefield or s.deck \
             or not (ORACLE in s.library or ORACLE in s.top or ORACLE in s.hand or ORACLE in s.graveyard):
         return False

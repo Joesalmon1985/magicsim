@@ -131,3 +131,13 @@ def test_a_few_casts_that_win_as_surely_come_before_the_loop():
     gone = {"Demonic Consultation", "Tainted Pact"}
     r = search_win(replace(s, library=s.library - gone, exile=s.exile | gone), ag.catalogue, ag.csi_params)
     assert r.won == STATION_LOOP and r.steps() > 5, r.sequence
+
+
+def test_where_our_artifacts_enter_tapped_the_loop_needs_our_lands_for_the_oracle():
+    """Spider-Woman is an opponent's in that row: a tapped artifact still untaps Station, and the Diamond is only sacrificed."""
+    from tests import test_oracle_under_teferi as T
+    ag = T._agent()
+    T._decide(ag, T._row("g01s-346"))
+    s = ag.csi_last.state
+    assert s.slow and B.chance(s) == 1.0
+    assert B.chance(replace(s, sources=tuple(x for x in s.sources if "U" not in x.colours))) == 0.0
