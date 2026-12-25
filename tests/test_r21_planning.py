@@ -249,3 +249,64 @@ def test_a_ritual_and_necropotence_are_one_play():
     """F-035: Vampiric Tutor took the {B} of Culling the Weak into Necropotence on turn 2."""
     assert ask("culling")[0] == "Culling the Weak"
     assert ask("culling", lambda _r, me: me.update(hand=[c for c in me["hand"] if c["name"] != "Necropotence"]))[0] != "Culling the Weak"
+
+
+def test_another_spells_colour_is_not_the_searchs():
+    """Spider-Woman's {W/U} was given the green Sisay's search had asked for, and her cast was undone."""
+    assert ask("colour")[0] in ("White", "Blue", "0", "1")
+
+
+def test_a_card_given_up_for_a_spells_cost_does_not_pay_defense_grid():
+    def no_grid(row, _me):
+        for q in row["observation"]["board"]:
+            q["battlefield"] = [p for p in q["battlefield"] if p["name"] != "Defense Grid"]
+
+    from commander_lab.agents.csi import unpayable
+    assert ask("pitch")[0] == "no"
+    seen = []
+    plain = unpayable.reason
+
+    def watch(ctx, c):
+        out = plain(ctx, c)
+        if c.get("name") == "Force of Negation":
+            seen.append(out)
+        return out
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(unpayable, "reason", watch)
+        ask("pitch")
+        assert seen and all("{3}" in x for x in seen)
+        seen.clear()
+        ask("pitch", no_grid)
+        assert seen and not any(seen)
+
+
+def test_a_filter_is_fed_by_the_payments_own_words():
+    """Talon Gates alone was named for Samut's {1}{R}; the engine had nothing for its {1}."""
+    case, sent = ROWS["filter"], []
+    plain = CsiPlayer.decide
+
+    def keep(self, req):
+        sent.append(plain(self, req))
+        return sent[-1]
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(CsiPlayer, "decide", keep)
+        assert ask("filter")[0] == "Samut, Hazoret's Champion"
+    assert len(str(sent[-1].params["mana_plan"]).split(",")) >= 3 and case["rows"]
+
+
+def test_mana_for_our_upkeep_is_not_spent_over_it():
+    def two_lands(_row, me):
+        land = next(p for p in me["battlefield"] if p["name"] == "Underground Sea")
+        me["battlefield"].append(dict(land, id="p990"))
+    assert ask("remora")[0] == "no"
+    assert ask("remora", two_lands)[0] == "Brainstorm"
+
+
+def test_no_loop_of_creatures_abilities_under_cursed_totem():
+    def gone(row, _me):
+        for q in row["observation"]["board"]:
+            q["battlefield"] = [p for p in q["battlefield"] if p["name"] != "Cursed Totem"]
+            for p in q["battlefield"]:
+                p["rules"] = [r for r in p.get("rules") or [] if "Cursed Totem" not in r]
+    assert "oboro" not in ask("totem")[1]
+    assert "oboro" in ask("totem", gone)[1]

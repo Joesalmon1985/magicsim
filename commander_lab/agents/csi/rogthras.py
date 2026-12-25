@@ -416,7 +416,7 @@ UNLOCKERS = (("Boseiju, Who Endures", "activate"), ("Cyclonic Rift", "cast"))
 def read_locks(ctx: Context) -> dict:
     """{'deafening': (id, owner) or None, 'noncreature_left': spells we may still cast this turn, 'lavinia': our land
     count (the mana-value cap for our noncreature spells) or None, 'agent': owner or None, 'enter_tapped': owner of
-    a permanent making our creatures enter tapped, or None}."""
+    a permanent making our creatures enter tapped, or None, 'creatures_off': activated abilities of creatures are switched off}."""
     out: dict = {"deafening": None, "noncreature_left": 99, "lavinia": None, "agent": None, "enter_tapped": None}
     view = ctx.view
     for o in view.opponents:
@@ -434,7 +434,7 @@ def read_locks(ctx: Context) -> dict:
     from .win_search import read_hate
     nc, al = (ctx.memory.__dict__.get(k) or (None, 0) for k in ("csi_noncreature", "csi_casts"))
     hate = read_hate(view, nc[1] if nc[0] == view.turn else 0, al[1] if al[0] == view.turn else 0)
-    out["spells_left"], out["free_off"] = hate.spells_left, hate.free_off
+    out["spells_left"], out["free_off"], out["creatures_off"] = hate.spells_left, hate.free_off, hate.creatures_off
     if out["deafening"] is not None:
         out["noncreature_left"] = max(0, 1 - (nc[1] if nc[0] == view.turn else 0))
     return out
@@ -877,6 +877,11 @@ def engines(b: Board) -> list[Engine]:
         out.append(Engine("witness_snap_cradle", False, 0, why="missing " + ", ".join(miss)))
     # Oboro + Talon Gates + Gaea's Cradle
     talon = b.has(TALON) or TALON in b.hand
+    # F-178: Kinnan and Thrasios were cast for Oboro's loop under Cursed Totem, and seven mana was lost (tr-r20 ia-fresh-01 s0 row 127)
+    off = "activated abilities of creatures are switched off" if lk.get("creatures_off") else ""
+    if off and (b.has(OBORO) or b.has(GIRL)):
+        out += [Engine("oboro_talon_cradle", False, 0, why=off), Engine("squirrel_vitality_shangchi", False, 0, why=off)]
+        return out
     if b.has(OBORO) and talon and b.has(CRADLE):
         k = 4 if any(b.has(r) for r in REDUCERS) else 5
         grows = b.has(NANTUKO)                  # landfall makes an Insect whether or not it is attached
@@ -1686,8 +1691,6 @@ def haste_cards(b: Board) -> list[str]:
 
 def haste_way(b: Board, line: str) -> Way | None:
     """The way to haste for all our creatures that can be paid now, or that the running engine will pay."""
-    if (b.locks or {}).get("creatures_off"):
-        return None
     all_ = [w for n in haste_cards(b) for w in ways(b, n)]
     for w in all_:
         if way_choice(b, w) is not None and pay_any(b, line, w.cost, x=w.x) is not None:
@@ -1812,7 +1815,7 @@ def draw_deck(b: Board, eng: Engine, line: str, per_iter: int, win: Plan) -> Pla
     if st is None or st.get("stop") or line not in CUSHION_LINES:
         # the Squirrel engine's mana is its attackers (Squirrels, Enduring Vitality): its kill goes now
         return None
-    if not (b.has(THRASIOS) or b.castable(THRASIOS) is not None):
+    if not (b.has(THRASIOS) or b.castable(THRASIOS) is not None) or (b.locks or {}).get("creatures_off"):
         return None
     from . import cushion
     per = draw_cost(b, eng, per_iter)
@@ -1998,6 +2001,8 @@ def _simulate(b: Board) -> Plan:
             return asm
         thr = b.has(THRASIOS) or THRASIOS in b.command or THRASIOS in b.hand
         fins = finisher_in_library(b)
+        if lk.get("creatures_off"):
+            return Plan("none", line, "", "engine assembled, but Thrasios's ability is switched off and no finisher is held")
         if not thr:
             return Plan("none", line, "", "engine assembled but Thrasios is not available and no finisher is held")
         out = outlet_missing(b, eng, line, per_iter)
@@ -4495,7 +4500,8 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
         if line.kind != "engine" or not line.steps:
             continue
         blocked = line.id == "witness_snap_cradle" and bool(lk.get("deafening") or (lk.get("lavinia") is not None
-                                                                                    and lk["lavinia"] < 2))
+                                                                                    and lk["lavinia"] < 2)) \
+            or line.id in ("oboro_talon_cradle", COPIES, "squirrel_vitality_shangchi") and bool(lk.get("creatures_off"))
         missing = [pc for pc in line.pieces if not _in_place(b, line, pc)]
         have = [pc for pc in line.pieces if pc not in missing]
         acts: list[tuple] = []
@@ -5365,7 +5371,7 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 return done(act_of(c, p), f"cast {h} (our {b.creatures} creatures make mana)", f"cast {h}")
     # 5. Thrasios onto the battlefield, then a Thrasios draw with mana no other spell of ours uses
     c = b.castable(THRASIOS)
-    if c is not None and not b.has(THRASIOS):
+    if c is not None and not b.has(THRASIOS) and not (b.locks or {}).get("creatures_off"):
         p = pay(b, _commander_cost(b, THRASIOS), legendary=True)
         if p is None:
             p = filter_pay(ctx, b, _commander_cost(b, THRASIOS), legendary=True)

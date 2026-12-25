@@ -141,9 +141,25 @@ def reason(ctx: Any, c: dict) -> str:
     name, cost = sent
     card = payment._card(ctx, name)
     rules = [TAGS.sub("", str(r)).strip() for r in card.get("rules") or []]
+    if card and (why := _pitch_tax(ctx, name, cost, card, rules)):
+        return why
     if not card or "*" in cost or "//" in name or any(OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r) for r in rules):
         return ""
     return _no_mana(ctx, name, cost, card)
+
+
+def _pitch_tax(ctx: Any, name: str, cost: str, card: dict, rules: list[str]) -> str:
+    """Why a spell with a card given up for its mana cost still cannot be paid: what the table adds is mana all the same (F-011: Force of
+    Will and Force of Negation under Defense Grid, a card exiled and the cast undone: tr-r20 ia-fresh-01 s0 row 105, s3 row 68)."""
+    from . import payment, resources
+    more = tax(ctx, card)
+    other = [r for r in rules if OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r)]
+    if not more or len(other) != 1 or not PITCH.match(other[0]) or _no_mana(ctx, name, cost, card) == "":
+        return ""
+    got = _sources(ctx, name, card, "{%d}" % more)
+    if got is None or resources.pay("{%d}" % more, got[0], payment.spell_pool(ctx)) is not None:
+        return ""
+    return f"nothing of ours can pay the {{{more}}} it costs more now, a card given up or not"
 
 
 def costs_a_card(ctx: Any, c: dict) -> str:

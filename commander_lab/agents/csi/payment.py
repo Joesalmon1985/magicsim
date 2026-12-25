@@ -280,6 +280,15 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
         wrong = any(e in barred or all(s.entry in barred for s in have if s.id == e) and any(s.id == e for s in have) for e in entries)
         if not wrong:
             units = resources.plan_units(plan, legal)
+            if any(s.cost.total for s in named) and not any(s.crew is not None for s in named):
+                # the bridge pays what a plan leaves, but it feeds no filter: Talon Gates of Madara named alone for {1}{R} (F-177:
+                # tr-r20 ia-fresh-04 s3 row 111)
+                net = {s.id: 0 for s in named}
+                for s in named:
+                    net[s.id] = max(net[s.id], s.amount - s.cost.total)
+                if sum(net.values()) + sum(e.isupper() for e in entries) < c.total and (p := _pay(ctx, cost, legal, pool)) is not None:
+                    return _written(ctx, p) or plan
+                return plan
             if units is None or any(s.cost.total or s.crew is not None for s in named):
                 return plan
             # what Kinnan adds to a tap is of a colour the tap made

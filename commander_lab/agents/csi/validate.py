@@ -28,6 +28,7 @@ AT_THE_STACK = re.compile(r"counter target|change the target of target|new targe
 MOVES = re.compile(r"(?:return|destroy|exile) (?:up to \w+ )?target [^.]*\b(?:permanents?|creatures?|artifacts?|enchantments?)\b", re.I)
 COPIES = re.compile(r"copy target [\w ,]*spell", re.I)
 CLONES = re.compile(r"enter as a copy of (?:any|an?|another|target) ([\w ]+?) (on the battlefield|an opponent controls|you control)", re.I)
+UPKEEP = re.compile(r"cumulative upkeep(?:&mdash;|\W)*((?:\{[^}]+\})+)", re.I)
 EXILES_TOP = re.compile(r"exile the top [\w ]*cards? of your library", re.I)
 GRANTS = re.compile(r'equipped creature has "([^"]+)"', re.I)
 ADAPTS = re.compile(r"target creature adapts", re.I)
@@ -198,6 +199,27 @@ def arranged(ctx: Any, c: dict[str, Any]) -> str:
     return f"{name}: it would exile {top[0]}, which we put on top to draw"
 
 
+def upkeep_due(ctx: Any, c: dict[str, Any]) -> str:
+    """It takes the mana of an upkeep of ours that waits on the stack: the spell can follow in the main phase, the permanent cannot (F-185:
+    Brainstorm with the one untapped land under Mystic Remora's upkeep, tr-r20 ia-fresh-02 seat 0 row 32)."""
+    due = next(((it, m) for it in reversed(ctx.view.stack or []) if (m := UPKEEP.match(str(it.get("ability_text") or "")))), None)
+    if due is None:
+        return ""
+    from . import payment, resources
+    from .specialist import _ours_item
+    sent = payment.spell_sent(ctx, {"choice": choice_key(c)})
+    if sent is None or not sent[1] or not _ours_item(ctx, due[0]):
+        return ""
+    what = next((p for p in ctx.view.me.battlefield if p.name == str(due[0].get("name"))), None)
+    if what is None:
+        return ""
+    cost = due[1][1] * (int((what.counters or {}).get("age", 0)) + 1)
+    have, pool = resources.read(ctx, hand=True), resources.floating(ctx)
+    if resources.pay(cost, have, pool) is None or resources.pay(cost + sent[1], have, pool) is not None:
+        return ""
+    return f"{sent[0]} waits: its mana is for the upkeep of {what.name}"
+
+
 def paid_in_vain(ctx: Any, c: dict[str, Any]) -> str:
     """The bridge undid it this turn for want of mana, and there is no more mana than then. The first repeat of a cast with another payment
     is the rollback guard's to allow (specialist.rolled_back_vetoes)."""
@@ -251,7 +273,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = arranged(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
+            why = arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
             why = blank(ctx, c)
         if not why:
@@ -282,4 +304,4 @@ def note_sent(ctx: Any, action: dict[str, Any]) -> None:
                 mem.setdefault(WORN, {})[piece] = str(choice_key(c))
 
 
-__all__ = ["arranged", "blank", "idle_mana", "note_sent", "our_own_spell", "paid_in_vain", "settle", "wearer", "worn_already"]
+__all__ = ["arranged", "blank", "idle_mana", "note_sent", "our_own_spell", "paid_in_vain", "settle", "upkeep_due", "wearer", "worn_already"]

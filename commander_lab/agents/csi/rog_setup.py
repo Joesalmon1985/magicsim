@@ -173,6 +173,8 @@ def live(pos: Any, b: Any) -> str:
     if b.lives and sum(p.is_creature for p in pos.bf) > 3 and rog.already_lethal(q):
         return "attack"
     finale = rog.FINALE in q.hand and not rog.finale_ok(q)
+    if not finale and pos.hate.creatures_off:
+        return ""                                   # neither Thrasios's draws nor Squirrel Girl's army
     if not (finale or q.has(rog.THRASIOS) or rog.THRASIOS in q.command or rog.THRASIOS in q.hand
             or q.has(rog.GIRL) and rog.samut_ready(q)):
         return ""
