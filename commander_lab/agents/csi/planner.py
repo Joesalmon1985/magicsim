@@ -466,10 +466,15 @@ def _chance_first(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any,
 
 def _ordered(acts: list[Act], s: AState) -> list[Act]:
     """Search order: win pieces, then mana, then tutors, then the rest (finds short wins first)."""
+    last = (turbo._loop_missing(s) or (FREEZE,)) if s.kit and s.breach else ()
+    last = last if len(last) == 1 else ()
+
     def rank(a: Act) -> tuple:
         k = turbo.entry(a.card) if s.kit else knowledge(a.card)
         fx = turbo.LIKE.get(k.fx, k.fx) if k else ""
-        if fx in ("oracle", "breach", "photo") or a.kind in ("escape", "crack", "flashback") \
+        if last and (a.target if fx == "tutor" else a.card) in last and a.kind in ("cast", "escape", "activate"):
+            r = -1                      # Breach is there, and this is the piece its loop still waits for
+        elif fx in ("oracle", "breach", "photo") or a.kind in ("escape", "crack", "flashback") \
                 or (fx == "reclamation" and a.target == ORACLE):
             r = 0
         elif fx == "oracle_partner":

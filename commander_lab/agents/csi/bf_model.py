@@ -388,6 +388,9 @@ def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None
     # (Blue Farm's look at later turns counts the loop from Breach on, as its tutors and piles were tuned)
     if nxt is not None and not nxt.won and nxt.breach and (s.kit or loop and (not s.later or not s.breach)) and mills_out(nxt, a):
         return replace(nxt, won="breach_led_brainfreeze")
+    if nxt is not None and s.kit and s.breach and nxt.breach and not nxt.won and a.card in (LED, FREEZE) and {LED, FREEZE} <= {*nxt.hand, *nxt.graveyard, *nxt.battlefield} \
+            and (ORACLE in nxt.exile or ORACLE in nxt.battlefield):
+        nxt = model._breach_loop(nxt)           # Brain Freeze came after Breach: the opponents are milled as well (tr-r19 ia-seen-08 row 169)
     if loop and nxt is not None and not nxt.won and nxt.breach and STATION in nxt.battlefield:
         nxt = model._station_loop(nxt)          # an artifact, mana or fuel that came after Breach and Station
     return nxt

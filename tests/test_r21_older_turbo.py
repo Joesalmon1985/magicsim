@@ -251,3 +251,32 @@ def weighed(key, change=None):
     finally:
         turbo.mox_waits = plain
     return seen[-1]
+
+
+# ---- the loop's last piece -----------------------------------------------------------------------------------------------------
+def test_breach_goes_down_before_the_gamble_for_its_last_piece():
+    name, _d, why = ask("gamble-late")                                             # F-149: Gamble first loses in 62%, after Breach in 37%
+    assert name == "Infernal Plunge" and "p=0.63" in why
+
+
+def test_a_brain_freeze_after_breach_starts_the_loop_that_mills_opponents():
+    _a, _ctx, s = weighed("gamble-late")                                           # the Oracle is exiled, the Diamond in play
+    for card in ("Infernal Plunge", BREACH):
+        s = bf_model.apply(s, Act("cast", card), CAT)
+    s = replace(s, hand=(FREEZE,), library=s.library - {FREEZE})
+    assert bf_model.apply(s, Act("cast", FREEZE), CAT).won == "breach_mill_opponents"
+    lives = replace(s, exile=s.exile - {"Thassa's Oracle"}, library=s.library | {"Thassa's Oracle"})
+    assert bf_model.apply(lives, Act("cast", FREEZE), CAT).won != "breach_mill_opponents"
+
+
+def test_demonic_tutor_finds_breach_beside_the_diamond_and_the_pact():
+    name, _d, why = ask("dt")                                                      # F-031: 40% next turn; Necropotence off the Diamond's {B}{B}{B} 11%
+    assert name == "Demonic Tutor" and BREACH in why
+
+
+def test_a_search_shuffles_the_card_on_top_away():
+    from commander_lab.agents.csi.specialist import _after_pick
+    s = AState(hand=(PACT,), sources=(), top=("Diabolic Intent",), library=frozenset({"Badlands", "Snap"}), library_size=80)
+    x = _after_pick(s, "Badlands", "direct")
+    assert not x.top and "Diabolic Intent" in x.library
+    assert _after_pick(s, "Snap", "top").top == ("Snap",)

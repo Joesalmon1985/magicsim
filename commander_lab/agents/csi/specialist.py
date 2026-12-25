@@ -31,7 +31,7 @@ from .decks import new_deck_of
 from . import kinnan_dev
 from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
-                    fetch_targets, land_source, pile_in)
+                    fetch_targets, land_source, pile_in, shuffled)
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
@@ -4451,6 +4451,7 @@ def _after_pick(s: AState, card: str, kind: str) -> AState:
     if kind == "top":
         # the search shuffles: a card put on top before goes back into the library
         return replace(s, top=(card,), library=(s.library | set(s.top)) - {card})
+    s = shuffled(s)
     if kind == "fetch":
         src = land_source(card)
         return replace(s, sources=s.sources + ((src,) if src else ()), library=s.library - {card},
