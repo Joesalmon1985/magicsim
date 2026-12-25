@@ -13,6 +13,7 @@ from typing import Any, Callable, Iterable
 QUESTION = "pay 1 life and look at the next"
 PILE = 5
 FLOOR = 10                      # life is not paid below this
+LIFE = 1.5                      # what the first life paid must bring, in the card model's value: 1.5% to win next turn
 LIKELY = 0.5                    # the least chance that the life we can spare finds the piece
 
 
@@ -85,4 +86,37 @@ def answer(ctx: Any, library: Iterable[str], good: Callable[[str], bool], floor:
     return {"choice": "yes"}, f"none of {', '.join(names)} is the piece; the life we can spare finds one with {p:.0%}"
 
 
-__all__ = ["answer", "asks", "chance", "looked_at", "shuffled_away"]
+def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
+    """The answer of a deck with the card model: whether these five stay, or a life buys the next. A pile is worth its best
+    card on top of the library. Paying loses it, so it is paid while the next pile, dealt from the cards we have not seen, is
+    better by more than the life; a life is worth more the fewer are left, and so a lesser pile stays as they go."""
+    from .model import relevant_cards, replace
+    names, life = looked_at(ctx), int(ctx.view.me.life)
+    if not names:
+        return [spec.rec({"choice": "no"}, 400.0, "these cards stay: the question does not show them", csi_level=2)]
+    mem = ctx.memory.__dict__.setdefault("csi_piles", {})
+    if mem.get("turn") != ctx.view.turn or mem.get("mana") != (s.hand, len(s.sources), s.pool):
+        s = replace(s, top=(), library=s.library | set(s.top))
+        plain = V.value(replace(s, top=())).value
+        rel = relevant_cards(s, V.catalogue) | set(names)
+        mem.update(turn=ctx.view.turn, mana=(s.hand, len(s.sources), s.pool), seen=set(), plain=plain,
+                   worth={n: V.value(replace(s, top=(n,), library=s.library - {n})).value for n in sorted(s.library) if n in rel})
+    worth, plain = mem["worth"], mem["plain"]
+    mem["seen"] |= set(names)
+    here = max(worth.get(n, plain) for n in names)
+    best = max(names, key=lambda n: worth.get(n, plain))
+    left = sorted((worth.get(n, plain) for n in s.library | set(s.top) if n not in mem["seen"]), reverse=True)
+    gain, miss = 0.0, 1.0                   # the mean of what the next five's best card is worth above this pile's
+    for i, v in enumerate(left):
+        if v <= here:
+            break
+        hit = min(1.0, PILE / (len(left) - i))
+        gain += miss * hit * (v - here)
+        miss *= 1.0 - hit
+    price = LIFE * max(1.0, 20.0 / max(1, life - FLOOR))
+    if life - 1 < FLOOR or gain <= price:
+        return [spec.rec({"choice": "no"}, 400.0, f"{best} is worth {here:.0f}: the next pile adds {gain:.0f}, not worth a life of {life}", csi_level=2)]
+    return [spec.rec({"choice": "yes"}, 400.0, f"{best} is worth {here:.0f}: the next pile adds {gain:.0f} on average ({life} life)", csi_level=2)]
+
+
+__all__ = ["answer", "asks", "chance", "looked_at", "next_five", "shuffled_away"]

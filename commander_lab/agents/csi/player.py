@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import silenced, top_card, turbo
+from . import silenced, top_card, turbo, vault
 from . import coordinator
 from . import intent
 from .arbiter import decided_level
@@ -253,6 +253,15 @@ class CsiPlayer(CompetitivePlayer):
     def _note_tutor_pick(self, ctx: Context, action: dict[str, Any]) -> None:
         if ctx.kind not in ("target", "choose_choice"):
             return
+        if "order to put on the top" in (ctx.req.message or "").lower():        # the last one named, or left over, is drawn next
+            named = [str(c.get("name")) for c in ctx.choices]
+            pick = next((str(c.get("name")) for c in ctx.choices if choice_key(c) == str(action.get("choice", ""))), None)
+            if pick:
+                under = self.csi_top if self.memory.__dict__.get("csi_ordering") == (ctx.view.turn, len(named) + 1) else []
+                self.memory.__dict__["csi_ordering"] = (ctx.view.turn, len(named))
+                named.remove(pick)
+                self.csi_top = (named if len(named) == 1 else []) + [pick] + under
+            return
         src = _resolving_source(ctx)
         k = knowledge(src) if src else None
         if k is None or k.fx not in ("tutor", "fetch"):
@@ -393,7 +402,7 @@ class CsiPlayer(CompetitivePlayer):
             self.csi_valuer.start_decision()
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
                                        (req.message or "").lower().startswith(("bargain", "discard land", "reveal the top card", "put ",
-                                                                               "pay {4} to untap mana vault")))
+                                                                               "pay {4} to untap mana vault", vault.QUESTION)))
         # an opposing tax prompt ('Pay {2} to prevent this effect?'): the tax rule reads the card model's untapped
         # mana and our hand (cushion.untapped_tax_answer; game 5 82bd, three Kinnan Tithe taxes declined)
         free_cast = free_cast or (kind == "ask" and (req.message or "").lower().startswith("pay {"))

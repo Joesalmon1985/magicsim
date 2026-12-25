@@ -11,6 +11,8 @@ The advisers rate one play at a time, and each play here was right and came at t
 * a land that enters tapped goes down on the turn that has no use for its mana (ia-fresh-07 s2 row 5: Shifting Woodland was left for the
   turn of the first two-mana play), and before a land that makes nothing yet (ia-fresh-08 s0 row 64: Gaea's Cradle with no creature).
 
+* a mana rock that untaps by itself goes before one that does not and which it pays for (ia-fresh-06 s2 row 6).
+
 A step of a win, of a line or of the interaction part (levels 1 to 4 of arbiter.py) is never asked.
 """
 from __future__ import annotations
@@ -82,6 +84,37 @@ def _useful(ctx: Any, name: str) -> bool:
     return not THEIRS.search(text) or any(not p.is_land for o in ctx.view.opponents for p in o.battlefield)
 
 
+def with_land(ctx: Any, land: str) -> list:
+    """Our mana sources with ``land`` in play untapped."""
+    from . import resources
+    view, was = ctx.view, ctx.view.me.battlefield
+    view.me.battlefield = [*was, build_perm({"id": "~land", "name": land, "tapped": False, "types": ["Land"], "rules": [str(r) for r in _card(ctx, land).get("rules") or []]},
+                                            view.me.name, ctx.catalogue, [])]
+    try:
+        return resources.read(ctx, hand=True, relic=True)
+    finally:
+        view.me.battlefield = was
+
+
+def engine_kept(ctx: Any, name: str) -> str:
+    """The permanent in hand that draws cards, paid for this turn with the land in hand, that casting ``name`` first leaves unpaid, or ''."""
+    from . import payment, resources
+    hand = [h.name for h in getattr(ctx.view, "hand", None) or []]
+    if not hand:
+        return ""
+    ways = [resources.read(ctx, hand=True, relic=True)] + [with_land(ctx, n) for n in sorted({h.name for h in ctx.view.hand if h.is_land}) if not enters_tapped(ctx, n)]
+    pool = resources.floating(ctx)
+    price = str(_card(ctx, name).get("mana_cost") or "")
+    for n in sorted(set(hand) - {name}):
+        cost = str(_card(ctx, n).get("mana_cost") or "")
+        if not cost or {"Instant", "Sorcery", "Land"} & _types(ctx, n) or not any(DRAWS.search(r) and re.match(r"at the beginning|[^:]*pay \d+ life[^:]*:", r, re.I) for r in _rules(ctx, n)):
+            continue
+        ways_n = [payment.legal_sources(ctx, _card(ctx, n), w) for w in ways]
+        if any(resources.pay(cost, w, pool) is not None for w in ways_n) and not any(resources.pay(cost + price, w, pool) is not None for w in ways_n):
+            return n
+    return ""
+
+
 def uses(ctx: Any, land: str) -> list[str]:
     """What the mana of ``land`` is for this turn: nothing where all we can cast with it in play is paid without it."""
     from . import payment, resources
@@ -90,17 +123,8 @@ def uses(ctx: Any, land: str) -> list[str]:
     here = {p.name for p in view.me.battlefield}
     pool = resources.floating(ctx)
 
-    def sources() -> list:
-        return resources.read(ctx, hand=True, relic=True)
-    without = sources()
-    was = view.me.battlefield
-    if not _idle(ctx, land):
-        view.me.battlefield = [*was, build_perm({"id": "~land", "name": land, "tapped": False, "types": ["Land"], "rules": [str(r) for r in _card(ctx, land).get("rules") or []]},
-                                                view.me.name, ctx.catalogue, [])]
-    try:
-        with_it = sources()
-    finally:
-        view.me.battlefield = was
+    without = resources.read(ctx, hand=True, relic=True)
+    with_it = without if _idle(ctx, land) else with_land(ctx, land)
     wanted = []
     for n in [h.name for h in view.hand if not h.is_land] + [c for c in view.me.commanders or [] if c not in here]:
         cost = _commander_cost(ctx, n) if n in (view.me.commanders or []) else str(_card(ctx, n).get("mana_cost") or "")
@@ -169,6 +193,32 @@ def _engine(player: Any, ctx: Any, c: dict, liked: set[str]) -> dict | None:
     return None
 
 
+def makes(ctx: Any, name: str) -> int:
+    """The mana a permanent's best {T} ability adds, a choice of colours counted as one."""
+    return max((len(re.findall(r"\{[WUBRGC]\}", m[1])) if " or " not in m[1] else 1 for r in _rules(ctx, name)
+                for m in re.finditer(r"\{T\}[^:]*: add ([^.]*)", r, re.I) if (m[1] or "")), default=0) or \
+        int(any(re.search(r"\{T\}[^:]*: add ", r, re.I) for r in _rules(ctx, name)))
+
+
+def _untaps(ctx: Any, name: str) -> bool:
+    return not any(re.search(r"doesn't untap during your untap step", r, re.I) for r in _rules(ctx, name))
+
+
+def _rock_first(ctx: Any, c: dict, liked: set[str]) -> dict | None:
+    """The mana rock that untaps by itself and pays for ``c``, one that does not, when it is cast first (tr-r20 ia-fresh-06 s2 row 6: Mana
+    Vault paid for Sol Ring and stayed tapped; Sol Ring pays for Mana Vault, and all of its mana is there next turn)."""
+    from . import resources
+    name = str(c.get("name"))
+    if _untaps(ctx, name) or not makes(ctx, name):
+        return None
+    for x in ctx.choices or []:
+        n = str(x.get("name"))
+        if x.get("action") == "cast" and str(choice_key(x)) in liked and _untaps(ctx, n) and "Artifact" in _types(ctx, n) and \
+                makes(ctx, n) >= resources.parse(str(_card(ctx, name).get("mana_cost") or "")).total and "sacrifice" not in " ".join(_rules(ctx, n)).lower():
+            return x
+    return None
+
+
 def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list[dict], list[dict], str]:
     """(what waits, what goes first, why): nothing where the action chosen comes at its time."""
     v = ctx.view
@@ -188,15 +238,18 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list
     if not _costs(ctx, c):
         return [], [], ""
     liked = {str(r.action.get("choice")) for r in recs if r.score > 0}
-    free = _free_draw(ctx, liked)
+    free = _free_draw(ctx, liked - {str(r.action.get("choice")) for r in recs if r.score < 0 and r.specialist in ("csi", "staple", "card_adviser")})
     if free is not None and free is not c:
         return [], [free], f"{free.get('name')} draws for no mana: before the mana is spent"
     who = combat_draws(ctx)
     text = " ".join(_rules(ctx, name))
-    makes = max((len(re.findall(r"\{[WUBRGC]\}", m[1])) or 1 for m in re.finditer(r"\{T\}[^:]*: add ([^.]*)", text, re.I)), default=0)
-    if who and makes < float(_card(ctx, name).get("mana_value") or 0) + (not makes) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
+    adds = makes(ctx, name)
+    if who and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
         return [c], [], f"the mana waits for what {who} draws after combat"
-    if makes:
+    rock = _rock_first(ctx, c, liked)
+    if rock is not None:
+        return [], [rock], f"{rock.get('name')} first: it pays for {name}, which would stay tapped"
+    if adds:
         return [], [], ""                       # what makes mana takes little from the plays after it
     drops = lands(ctx)
     if level == GENERAL and (engine := _engine(player, ctx, c, liked)) is not None:
@@ -209,4 +262,4 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list
     return [], [], ""
 
 
-__all__ = ["better", "combat_draws", "enters_tapped", "uses"]
+__all__ = ["better", "combat_draws", "engine_kept", "enters_tapped", "makes", "uses", "with_land"]

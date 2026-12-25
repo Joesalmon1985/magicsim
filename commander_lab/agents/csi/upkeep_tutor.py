@@ -19,6 +19,7 @@ import re
 from typing import Any, Iterable
 
 from ..generalist.core import Recommendation, choice_key
+from . import turn_order
 from .model import (AState, actions, apply, card_cost, card_types, never_drawn, pay, relevant_cards, replace, shuffled,
                     tutor_can_find)
 
@@ -110,6 +111,9 @@ def waits(player: Any, ctx: Any) -> list[Recommendation]:
         if to_top(rules):
             if under:
                 out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {under} would shuffle away what {name} finds", csi_level=4))
+            elif getattr(player, "deck", None) not in MODELLED and (kept := turn_order.engine_kept(ctx, name)):
+                # tr-r20 gf-fresh-01 s2 row 47: Vampiric Tutor took Watery Grave's {B}, and Black Market Connections stayed in hand
+                out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {name} takes the mana of {kept}, which draws from this turn on", csi_level=4))
         elif any(TO_HAND.search(TAGS.sub("", str(x))) for x in rules or []):
             out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {name} waits for the main phase, after the draw and the land", csi_level=4))
     return out

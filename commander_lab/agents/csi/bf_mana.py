@@ -1,9 +1,12 @@
-"""A tutor for the mana that is missing (Blue Farm).
+"""A tutor for the mana that is missing (Blue Farm), or for the draw engine as well (a kit deck: RogSi).
 
 Where no card on offer wins within the turns the planner looks at, the count of route pieces decides, and it always names a piece:
 Thassa's Oracle on two lands with no third in hand (tr-r19 gf-seen-01 row 13: the next land came on turn 5). So with that little mana
 the best pieces and the best mana are played out against each other over the same draws, dealt from the names left in the library, and
-mana is taken where it wins clearly sooner."""
+mana is taken where it wins clearly sooner.
+
+RogSi holds the fast mana, and what it lacks is cards: Imperial Seal took Thassa's Oracle with Grim Monolith and City of Traitors in hand,
+where Ad Nauseam wins three turns sooner over sixteen draw orders (F-122: tr-r20 ia-seen-01 s3 row 9). The engines are played out with it."""
 from __future__ import annotations
 
 from typing import Any
@@ -15,6 +18,7 @@ SHORT = 2                       # mana a turn, the land in hand counted: below w
 SOON = 0.1                      # a card that wins next turn this often needs no comparison
 PIECES = 3                      # the planner's best targets, against the best of each kind of mana
 LOOK, DEALS, TURNS = 8, 32, 7   # draw orders of the first look and of the second, and the turns each is played for
+ENGINES = ("Ad Nauseam", "Necropotence", "Dark Ritual")      # and the ritual that pays for them
 SOONER = 0.75                   # turns by which mana must win earlier on average
 
 
@@ -46,7 +50,7 @@ def sooner(V: Any, after: dict[str, AState], ranked: list[str]) -> str | None:
     """The mana to take instead of ``ranked[0]``, or None. ``after``: the position each target leaves."""
     from .planner import rollout_turns
     cat = V.catalogue
-    mana = [n for n in kinds(after, cat) if n not in ranked[:PIECES]]
+    mana = [n for n in kinds(after, cat) + [n for n in ENGINES if n in after and after[n].kit] if n not in ranked[:PIECES]]
     if not mana or makes(after[ranked[0]], cat) > SHORT:
         return None
     library = sorted(after[ranked[0]].library | {ranked[0]})

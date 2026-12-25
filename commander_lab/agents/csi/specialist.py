@@ -24,7 +24,7 @@ from .cardfacts import LIBRARY_EXILERS
 from .stackread import still_comes
 from .port import NOBODY
 from .knowledge import knowledge
-from . import ability_named, turbo
+from . import ability_named, turbo, turbo_far
 from . import kinnan as kn
 from . import borrowed_dig, coordinator, fetch_colours
 from .decks import new_deck_of
@@ -35,7 +35,7 @@ from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, life, nauseam, own_draws, work
+from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, life, nauseam, own_draws, vault, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -313,9 +313,9 @@ class CsiSpecialist(Specialist):
             if tax:
                 return tax
             from . import optional_pay
-            vault = optional_pay.vault_answer(self, ctx) or optional_pay.transmute_answer(self, ctx)
-            if vault:                                  # optional costs: surplus and untapped sources (tr-r08)
-                return vault
+            paid = optional_pay.vault_answer(self, ctx) or optional_pay.transmute_answer(self, ctx)
+            if paid:                                   # optional costs: surplus and untapped sources (tr-r08)
+                return paid
             m = SAC_OR_PAY.match(ctx.req.message or "")
             if m:
                 sac = self._sac_or_pay(ctx, m)
@@ -405,6 +405,8 @@ class CsiSpecialist(Specialist):
             return self._free_cast(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("bargain"):
             return self._bargain(ctx, csi)
+        if ctx.kind == "ask" and vault.asks(ctx) and csi.state.deck == "":
+            return vault.next_five(self, ctx, csi.state, ctx.csi_valuer)
         if ctx.kind == "ask" and (ctx.req.message or "").startswith("Pay {4} to untap Mana Vault"):
             return self._vault_untap(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("discard land"):
@@ -2959,6 +2961,15 @@ class CsiSpecialist(Specialist):
                 if floor > best_of[i][0]:
                     best_of[i] = (floor, a, then[0], c)
                     nxt_of[i] = then[1]
+            if s.kit and NECRO in s.hand:
+                # a ritual and the engine it pays for are one play, looked at beside whatever else its mana casts (F-035: tr-r16 gf-fresh-04
+                # row 23, Culling the Weak was worth the Vampiric Tutor it also pays for, and Necropotence stayed in hand)
+                for i, c, a, nxt, _val, _v in valued[:]:
+                    first = before.get(id(nxt)) or apply(s, a, cat)
+                    then = apply(first, Act("cast", NECRO), cat) if _temporary_mana(a) and first is not None and NECRO in first.hand else None
+                    if then is not None and apply(s, Act("cast", NECRO), cat) is None:
+                        val = V.value(then, horizon=True)
+                        valued.append((i, c, a, then, val, val.value))
         if horizon and not s.deck and not base.win_now.won and valued:
             if not ctx.view.my_turn:
                 # mana that empties before our turn wins nothing in it (tr-r11 fresh-08 row 85: Dark Ritual cast in Kinnan's
@@ -3585,7 +3596,7 @@ class CsiSpecialist(Specialist):
             best = next((n for n in plain if not _is_tutor(n)), plain[0] if plain else best)
             ranked = [best] + [n for n in ranked if n != best]
         mana = None
-        if not (s.deck or s.kit) and kind in ("direct", "top") and not full[best].win_now.won and max(v.p_next for v in full.values()) < bf_mana.SOON:
+        if not s.deck and kind in ("direct", "top") and not full[best].win_now.won and max(v.p_next for v in full.values()) < bf_mana.SOON:
             mana = bf_mana.sooner(V, {n: _after_pick(s, n, kind) for n in cheap}, ranked)
             if mana is not None:
                 full.setdefault(mana, V.value(_after_pick(s, mana, kind), horizon=True))
@@ -4057,7 +4068,8 @@ def _far_values(V, valued: list, nodes: float, splits: dict[int, list] | None = 
     leave us with, in `splits`) is worth its worst split in those turns too, not the later turns of the split that is worst next
     turn (tr-r18 ia-fresh-04 row 105: 70 for a pile of which the opponent's best choice leaves 10)."""
     from .bf_far import Far
-    far = Far(V, int(nodes))
+    kit = bool(valued and valued[0][0].kit)
+    far = (turbo_far.Look if kit else Far)(V, int(nodes))
     if splits:
         V.start_decision(whole=False)       # the first look read some splits with nothing left to read them with
     out = []
@@ -4075,7 +4087,9 @@ def _far_values(V, valued: list, nodes: float, splits: dict[int, list] | None = 
             out.append(val.value + (0.0 if val.win_now.won else far.worth(s, val.p_next)))
         if not far.fair:
             return None
-    return out
+    if kit:
+        out = turbo_far.delayed(far, valued, out)
+    return out if far.fair else None
 
 
 def _passive(s: AState, V=None) -> AState:

@@ -26,6 +26,9 @@ PROTECTS = 4                    # and of one that neither wins nor stops a loss
 SENT, FAILED, WORN = "csi_sent", "csi_failed_pay", "csi_worn"
 AT_THE_STACK = re.compile(r"counter target|change the target of target|new targets for target|gain control of target [\w ]*spell|exile any number of target spells", re.I)
 MOVES = re.compile(r"(?:return|destroy|exile) (?:up to \w+ )?target [^.]*\b(?:permanents?|creatures?|artifacts?|enchantments?)\b", re.I)
+COPIES = re.compile(r"copy target [\w ,]*spell", re.I)
+CLONES = re.compile(r"enter as a copy of (?:any|an?|another|target) ([\w ]+?) (on the battlefield|an opponent controls|you control)", re.I)
+EXILES_TOP = re.compile(r"exile the top [\w ]*cards? of your library", re.I)
 GRANTS = re.compile(r'equipped creature has "([^"]+)"', re.I)
 ADAPTS = re.compile(r"target creature adapts", re.I)
 ANY_CARD = frozenset({"creature", "ramp", "sequencing"})       # advisers that say "develop" of whatever costs mana
@@ -144,9 +147,13 @@ def idle_mana(player: Any, ctx: Any, c: dict[str, Any], contributions: list[dict
     own = [r for r in contributions if r.get("specialist") not in ANY_CARD and float(r.get("weighted") or 0.0) > 0]
     if not own:
         return f"{name}: nobody named what its mana is for"
+    if not getattr(ctx.view, "is_main_phase", True):              # tr-r20 ia-fresh-03 seat 2 row 40: {B}{B}{B} in combat, gone with the step
+        return f"{name}: its mana is gone before the main phase"
     uses = [m[1].strip() for r in own if (m := ENABLES.search(str(r.get("reason"))))]
     if len(uses) < len(own):
         return ""
+    if all(COPIES.search(" ".join(_rules(ctx, u))) for u in uses):
+        return f"{name}: its mana is for {uses[0]}, and there is no spell to copy"
     if all(our_own_spell(ctx, {"name": u, "action": "cast"}) for u in uses):
         return f"{name}: its mana is for {uses[0]}, and there is nothing to counter"
     if not any(_pays_after(player, ctx, name, u) for u in uses):
@@ -155,7 +162,8 @@ def idle_mana(player: Any, ctx: Any, c: dict[str, Any], contributions: list[dict
 
 
 def blank(ctx: Any, c: dict[str, Any]) -> str:
-    """A rock that makes no mana: Chrome Mox with no card to imprint (F-094: tr-r17 ia-fresh-06 seat 0 row 138), Mox Diamond without a land."""
+    """A rock that makes no mana: Chrome Mox with no card to imprint (F-094: tr-r17 ia-fresh-06 seat 0 row 138), Mox Diamond without a land.
+    A copy with nothing in play to be a copy of (F-192: Copy Enchantment, tr-r20 ia-fresh-08 seat 1 row 60)."""
     name = str(c.get("name"))
     if not _casts(c):
         return ""
@@ -167,7 +175,27 @@ def blank(ctx: Any, c: dict[str, Any]) -> str:
         return f"{name}: no card in hand to imprint, it would make no mana"
     if WANTS_LAND.search(text) and not any("Land" in types(h) for h in hand):
         return f"{name}: no land in hand to discard, it would go to the graveyard"
+    m = CLONES.search(text)
+    if m is not None:
+        v = ctx.view
+        there = [p for o in ([v.me] if m[2].lower().startswith("you") else v.opponents if "opponent" in m[2].lower() else [v.me, *v.opponents]) for p in o.battlefield]
+        kinds = {k for k in ("Artifact", "Creature", "Enchantment", "Land", "Planeswalker") if re.search(rf"\b{k}", m[1], re.I)}
+
+        def of(p: Any) -> set[str]:
+            return set((p.card or {}).get("types") or ()) | ({"Creature"} if p.is_creature else set())
+        if not any(of(p) & kinds if kinds else not p.is_land or "nonland" not in m[1].lower() for p in there):
+            return f"{name}: nothing in play for it to copy"
     return ""
+
+
+def arranged(ctx: Any, c: dict[str, Any]) -> str:
+    """It exiles the cards we put on top of the library to draw them (F-179: Jeska's Will after Lim-Dul's Vault, tr-r20 ia-fresh-01 seat 1
+    row 154)."""
+    name, state = str(c.get("name")), getattr(getattr(ctx, "csi", None), "state", None)
+    top = tuple(getattr(state, "top", ()) or ())
+    if not _casts(c) or not top or not any(EXILES_TOP.search(r) for r in _rules(ctx, name)):
+        return ""
+    return f"{name}: it would exile {top[0]}, which we put on top to draw"
 
 
 def paid_in_vain(ctx: Any, c: dict[str, Any]) -> str:
@@ -223,7 +251,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
+            why = arranged(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
             why = blank(ctx, c)
         if not why:
@@ -254,4 +282,4 @@ def note_sent(ctx: Any, action: dict[str, Any]) -> None:
                 mem.setdefault(WORN, {})[piece] = str(choice_key(c))
 
 
-__all__ = ["blank", "idle_mana", "note_sent", "our_own_spell", "paid_in_vain", "settle", "wearer", "worn_already"]
+__all__ = ["arranged", "blank", "idle_mana", "note_sent", "our_own_spell", "paid_in_vain", "settle", "wearer", "worn_already"]

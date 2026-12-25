@@ -178,3 +178,74 @@ def test_the_commander_waits_for_necropotence_where_opponents_answer():
         for i, n in enumerate(("Tundra", "Swamp")):
             me["battlefield"].append({"name": n, "id": f"p99{i}", "tapped": False, "types": ["Land"], "rules": ["{T}: Add {W} or {U}." if i == 0 else "{T}: Add {B}."]})
     assert "its mana is for Necropotence" not in ask("engine first", richer)[1]
+
+
+def test_a_rock_that_untaps_pays_for_the_one_that_does_not():
+    """F-182."""
+    assert ask("rocks")[0] == "Sol Ring"
+
+    def alone(row, me):
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Sol Ring"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Sol Ring"]
+    assert ask("rocks", alone)[0] == "Mana Vault"
+
+
+# ---- validate.py: nothing for it to do ---------------------------------------------------------------------------------------
+
+def test_a_ritual_for_a_copy_of_no_spell_is_not_cast():
+    """F-091."""
+    assert ask("copies")[0] not in ("Rite of Flame", "Infernal Plunge")
+
+
+def test_a_ritual_in_combat_is_gone_before_the_main_phase():
+    """F-091: Dark Ritual for Tainted Pact while attackers are declared."""
+    assert ask("combat ritual")[0] != "Dark Ritual"
+
+
+def test_a_copy_enchantment_waits_for_an_enchantment():
+    """F-192."""
+    assert ask("copy enchantment")[0] != "Copy Enchantment"
+
+    def study(row, _me):
+        q = next(q for q in row["observation"]["board"] if not q.get("is_you"))
+        q["battlefield"].append({"name": "Rhystic Study", "id": "p997", "tapped": False, "types": ["Enchantment"], "rules": []})
+    assert "nothing in play for it to copy" not in ask("copy enchantment", study)[1]
+    assert ask("copy enchantment", study)[0] == "Copy Enchantment"
+
+
+def test_the_cards_we_put_on_top_are_not_exiled_by_our_own_spell():
+    """F-179: Jeska's Will after Lim-Dul's Vault."""
+    assert ask("arranged")[0] != "Jeska's Will"
+
+
+# ---- searches ----------------------------------------------------------------------------------------------------------------
+
+def test_lim_duls_vault_stops_at_a_pile_with_a_win_and_passes_a_poor_one():
+    """F-118."""
+    choice, why = ask("pile kept")
+    assert choice == "no" and "Demonic Counsel" in why
+    assert ask("pile passed")[0] == "yes"
+
+    def low(_row, me):
+        me["life"] = 10
+    assert ask("pile passed", low)[0] == "no"
+
+
+def test_a_search_in_the_upkeep_leaves_the_mana_of_the_engine_in_hand():
+    """F-194: Black Market Connections with Watery Grave and the Ancient Tomb still in hand."""
+    assert ask("upkeep search")[0] == "no"
+
+    def without(_row, me):
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Black Market Connections"]
+    assert "draws from this turn on" not in ask("upkeep search", without)[1]
+
+
+def test_a_search_with_mana_and_no_cards_takes_the_draw_engine():
+    """F-122: Grim Monolith and City of Traitors in hand, Imperial Seal took Thassa's Oracle."""
+    assert ask("seal")[0] == "Ad Nauseam"
+
+
+def test_a_ritual_and_necropotence_are_one_play():
+    """F-035: Vampiric Tutor took the {B} of Culling the Weak into Necropotence on turn 2."""
+    assert ask("culling")[0] == "Culling the Weak"
+    assert ask("culling", lambda _r, me: me.update(hand=[c for c in me["hand"] if c["name"] != "Necropotence"]))[0] != "Culling the Weak"
