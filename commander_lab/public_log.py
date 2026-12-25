@@ -46,13 +46,13 @@ class ShownHands:
         if who == self.searching and self.found is None and does.startswith("reveals "):
             self.found = SOURCE.sub("", does[len("reveals "):])
             return
+        if who == self.searching and does.startswith("puts a card from library into their hand"):
+            return                                              # an ability's search says so before it reveals the card
         if who == self.searching and self.found is not None:
-            if does.startswith("puts a card from library into their hand"):
-                return
             if does.startswith("puts a card from library to "):  # on top or below: not in the hand
                 self.searching = self.found = None
                 return
-            m = re.match(r"(?:puts|moves) (.+) from library (?:into their graveyard|onto the |to the exile)", does)
+            m = re.match(r"(?:puts|moves) (.+) from (?:library|graveyard) (?:into their graveyard|onto the |to the exile)", does)
             if m:
                 self.found = _without(self.found, m.group(1))
                 return

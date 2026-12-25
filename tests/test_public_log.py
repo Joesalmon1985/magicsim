@@ -2,6 +2,7 @@
 From round 20, F-154: Blue Farm's Intuition put Thassa's Oracle in the graveyard and Sevinne's Reclamation in its hand on turn 15; the two
 players who were not asked to choose read on as if nothing had been found, and it won with both on turn 19."""
 
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 from commander_lab.agents.csi.interact import clock
@@ -106,3 +107,29 @@ def test_a_pilot_behind_a_replay_or_in_its_own_process_gets_them_too():
     for wants in (True, False):
         p = ScriptedPlayer(0, None, NS(seat=None, warm={}), NS(kind="csi", wants_shown_hands=wants))
         assert p.wants_shown_hands is wants
+
+
+def test_an_ability_reveals_after_the_card_went_to_the_hand():
+    text = """Kinnan searches their library (source: Moonsilver Key [120])
+Kinnan puts a card from library into their hand
+Kinnan reveals Basalt Monolith
+Kinnan's library is shuffled (source: Moonsilver Key [120])
+Kinnan attacks Hashaton with 3 creatures"""
+    assert read(text) == {"Kinnan": ["Basalt Monolith"]}
+    assert read(text.replace("Kinnan reveals Basalt Monolith\n", "")) == {}, "a search that shows nothing teaches nothing"
+
+
+def test_a_search_of_library_and_graveyard_that_puts_the_card_into_play():
+    text = """Kinnan searches their library (source: Finale of Devastation [1f8])
+Kinnan reveals Colossal Skyturtle
+Kinnan puts Colossal Skyturtle [191] from graveyard onto the Battlefield (source: Finale of Devastation [1f8])
+Kinnan attacks Sisay with 1 creature"""
+    assert read(text) == {}
+
+
+def test_the_pilots_catalogue_tells_a_comma_in_a_name():
+    from commander_lab.catalogue import Catalogue
+    cards = Catalogue.load(Path(__file__).parents[1] / "data/catalogue/lab-decks-v1.json")
+    s = ShownHands(TABLE, lambda n: cards.get(n) is not None)
+    s.read("Sisay searches their library (source: X [111])\nSisay reveals Dack Fayden, Helping Hand, Demonic Tutor, Shang-Chi, Master of Kung Fu\nSisay casts Silence [55a] from hand")
+    assert s.known() == {"Sisay": ["Dack Fayden, Helping Hand", "Demonic Tutor", "Shang-Chi, Master of Kung Fu"]}
