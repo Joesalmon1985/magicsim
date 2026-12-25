@@ -44,12 +44,19 @@ def free_late(name: str, cat: Any) -> bool:
     return any(_LATE.search(str(r)) for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or ())
 
 
+IDLE = 0.4                      # of an answer that nothing can pay for before our sources untap
+_SHOCK = re.compile(r"as \{this\} enters, you may pay 2 life\. if you don't, it enters tapped\.?")
+
+
 def makes(name: str, cat: Any) -> frozenset[str] | None:
     """The colours a land in the hand taps for at once; None when it enters tapped, needs a condition or is no plain mana land."""
     card = (cat.get(name) if cat is not None else None) or {}
     text = " | ".join(clean(tuple(str(r) for r in card.get("rules") or ())))
-    if "Land" not in (card.get("types") or []) or "Creature" in card["types"] or "tapped" in text:
+    text = _SHOCK.sub("", text)             # a shockland comes untapped for its 2 life
+    if "Land" not in (card.get("types") or []) or "Creature" in card["types"] or "enters tapped" in text:
         return None
+    if any(re.match(r"\{t\}(?:, pay 1 life)?: add one mana of any color(?: in your commander's color identity)?\.?$", r) for r in text.split(" | ")):
+        return frozenset("wubrg")           # City of Brass, Command Tower (tr-r20 ia-seen-05 row 37)
     got = frozenset(x for x in "wubrg" for r in text.split(" | ") if r.startswith("{t}: add") and "{" + x + "}" in r.split("add", 1)[1])
     return got or None
 
@@ -114,6 +121,36 @@ class Sparing:
         return [self.rec({"choice": k}, -150.0, f"keep {hand[k]}: worth {p:.2f} turns, {race[0][0].name} wins in {race[0][2].turns:.1f}",
                          purpose=SPARE, csi_level=4) for k, p in price.items() if k not in less]
 
+    def spare_cleanup(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """The discard to hand size: an opponent's turn comes next, with our sources as they are now. Where the plan parts with an answer that
+        can be used then, one that cannot, or that stops less, goes instead: which answers stay is no matter of the plan's (tr-r20 ia-seen-07
+        RogSi row 137: Daze went and Flusterstorm stayed, every land tapped; ia-seen-02 Hashaton row 142: Commandeer went, Dispel stayed)."""
+        if self.player.goldfish or ctx.kind != "target" or ctx.view.step != "CLEANUP" or "discard" not in str(ctx.req.message or "").lower():
+            return []
+        hand = {str(h.id): h.name for h in ctx.view.hand}
+        keys = [choice_key(c) for c in ctx.choices]
+        if len(keys) < 2 or not all(k in hand for k in keys):
+            return []
+        liked = {k: (min(level_of(r) for r in rs), -sum(r.score for r in rs)) for k in keys
+                 if (rs := [r for r in recs if r.score > 0 and str(r.action.get("choice")) == k])}
+        pick = min(liked, key=liked.get, default=None)
+        race, state, cat = self._race(ctx), self.player._plan_state(ctx), ctx.catalogue
+        answers = [k for k in keys if is_answer(hand[k], cat)]
+        if pick not in answers or len(answers) < 2 or not race:
+            return []
+        state, odds = replace(state, pool=()) if state is not None else None, clock.chance(race[0][2].turns)
+
+        def stays(n: str) -> float:
+            got = odds * self._works(ctx, n, race) + ANY * (price(n, "") if stops_spells(n) else 0.0)
+            return got if self._payable(ctx, state, n) or free_late(n, cat) else IDLE * got
+        worth = {k: stays(hand[k]) for k in answers}
+        least = min(answers, key=lambda k: (worth[k], hand[k]))
+        if worth[least] + LIKE >= worth[pick] or any(level_of(r) <= 2 and r.score < 0 for r in recs if str(r.action.get("choice")) == least):
+            return []
+        level = min(liked[pick][0], 3)
+        return [self.rec({"choice": least}, 1.0 - 2 * liked[pick][1], f"discard {hand[least]}, not {hand[pick]}: worth {worth[least]:.2f} against {worth[pick]:.2f} "
+                         f"until our next turn, {race[0][0].name} wins in {race[0][2].turns:.1f}", purpose=SPARE, csi_level=level)]
+
     def spare_land(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """The land drop: an answer that is also a land waits while another land in the hand taps for the same mana, and that one
         takes over what was said for it."""
@@ -123,7 +160,9 @@ class Sparing:
         lands = [(c, makes(_name(c), cat)) for c in ctx.choices if c.get("action") == "land"]
         out = []
         for c, m in lands:
-            other = next((d for d, k in lands if m and k and k >= m and card_effect(_name(d), cat, hand=True) is None), None)
+            other = min((d for d, k in lands if m and k and k >= m and card_effect(_name(d), cat, hand=True) is None),
+                        key=lambda d: (bool(_SHOCK.search(" | ".join(clean(tuple(str(r) for r in (cat.get(_name(d)) or {}).get("rules") or ()))))), len(makes(_name(d), cat))),
+                        default=None)
             if other is None or card_effect(_name(c), cat, hand=True) is None:
                 continue
             said = [r for r in recs if r.action.get("choice") == choice_key(c)]

@@ -196,3 +196,28 @@ def test_the_untap_is_let_go_while_no_line_of_theirs_is_there():
         b = next(q for q in board if q["name"] == "RogThras")
         b["battlefield"] = [c for c in b["battlefield"] if c["name"] in ("Gaea's Cradle", "Magus of the Candelabra", "Command Tower")]
     assert ask("swat", bare)[0] == "pass"
+
+
+def test_at_cleanup_the_answer_nothing_pays_for_goes_first():
+    # F-130: every land tapped, Daze and Commandeer free, Flusterstorm and Dispel not
+    assert ask("daze")[0] == "Flusterstorm"
+    assert ask("commandeer")[0] == "Dispel"
+
+
+def test_at_cleanup_an_island_that_is_up_pays_for_the_cheap_answer():
+    def up(_row, me, _all):
+        next(c for c in me["battlefield"] if c["name"] == "Tundra")["tapped"] = False
+        me["hand"] = [h for h in me["hand"] if h["name"] not in ("Rhystic Study", "Twincast")]       # no two blue cards for Commandeer
+    assert ask("commandeer", up)[0] != "Dispel"
+
+
+def test_a_land_of_any_colour_goes_before_the_land_that_answers():
+    assert ask("brass")[0] == "City of Brass"               # F-080
+
+
+def test_the_answer_is_played_as_a_land_when_nothing_else_makes_the_mana():
+    def alone(row, me, _all):
+        gone = ("City of Brass", "Breeding Pool", "Shifting Woodland")
+        me["hand"] = [h for h in me["hand"] if h["name"] not in gone]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] not in gone]
+    assert ask("brass", alone)[0] == "Boseiju, Who Endures"
