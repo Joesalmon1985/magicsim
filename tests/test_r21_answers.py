@@ -287,3 +287,16 @@ def test_wheel_of_fortune_stays_without_them():
     def without(_row, me, _all):
         me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Orcish Bowmasters"]
     assert ask("ourwheel", without)[0] == "pass"
+
+
+def test_the_ring_draws_while_our_blockers_hold_their_attack():
+    assert ask("ring")[0] == "The One Ring"                 # F-197
+
+
+def test_the_ring_stops_where_their_attack_takes_the_rest():
+    def low(_row, me, _all):
+        me["life"] = 9
+        for c in me["battlefield"]:
+            if c.get("power") is not None:
+                c["tapped"] = True
+    assert ask("ring", low)[0] == "pass"

@@ -26,6 +26,7 @@ SHUTS = re.compile(r"spells? costs? \{\d+\} more to cast except during (?:its|th
 HURT = "damage for their draws"
 HURTS = re.compile(r"whenever an opponent draws a card\b[^|]*?\bdeals (\d+) damage to (?:any target|that player|them)")
 EACH = re.compile(r"\beach player (?:discards|shuffles) their hand\b[^|]*\bdraws (?:(seven) )?cards")
+BURDEN = re.compile(r"\{t\}: put a (\w+) counter on [^|,]*, then draw a card for each \1 counter")
 MANY_HITS = 9                    # three cards for each of three opponents
 
 
@@ -111,4 +112,30 @@ class Table:
             hits = there * len(alive) * (7 if m.group(1) else most)
             if hits >= MANY_HITS:
                 return [self.rec({"choice": choice_key(c)}, 40.0, f"{_name(c)}: {hits} damage from what the opponents draw", purpose=HURT, csi_level=5)]
+        return []
+
+    def draws_for_life(self, ctx: Context) -> list[Recommendation]:
+        """A permanent that draws for a tap and takes life each upkeep after (The One Ring) is used while we live through the next round: what
+        the opponents' creatures get past our blockers counts, not their power on the table (tr-r20 ia-seen-08 RogSi row 246: 24 life, five
+        blockers, and the Ring stood untapped for two rounds)."""
+        v = ctx.view
+        if self.player.goldfish or ctx.kind != "priority" or v.stack:
+            return []
+        from ..combat import through
+        ours = {str(p.id): p for p in v.me.battlefield}
+        for c in ctx.choices:
+            p = ours.get(str(choice_key(c)))
+            text = " | ".join(str(r).lower() for r in p.rules or (p.card or {}).get("rules") or ()) if p is not None and c.get("action") == "activate" else ""
+            m = BURDEN.search(text)
+            if m is None or not re.search(rf"upkeep, you lose 1 life for each {m.group(1)} counter", text):
+                continue
+            n = int((p.counters or {}).get(m.group(1), 0) or 0) + 1
+            hurt = n * sum(int(h.group(1)) for o in v.opponents for q in o.battlefield
+                           for h in [HURTS.search(" | ".join(str(r).lower() for r in q.rules or (q.card or {}).get("rules") or ()))] if h)
+            block = [q for q in v.me.battlefield if q.is_creature and not q.tapped and not q.has("can't block")]
+            hits = sum(through(crs, block) for o in v.opponents if (crs := [q for q in o.battlefield if q.is_creature and not q.has("defender") and int(q.power or 0) > 0]))
+            left = int(v.me.life or 0) - hurt - hits - n - (n + 1)            # this upkeep, and the one after another use
+            if left > 0 and int(v.me.library_size or 0) > n + 1:
+                return [self.rec({"choice": choice_key(c)}, 30.0, f"{p.name}: {n} card{'s' * (n > 1)} for {n} life at our upkeep, their attacks take {hits} of {v.me.life}",
+                                 purpose="cards for life", csi_level=5)]
         return []
