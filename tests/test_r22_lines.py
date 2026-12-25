@@ -106,3 +106,26 @@ def test_without_the_copy_the_line_is_not_there():
 def test_no_loop_with_a_spell_the_turn_forbids():
     why = ask("hushed setup")[1]                                                   # F-274, the replay: Ranger-Captain of Eos sacrificed over the Image
     assert "sets up an engine that runs this turn" not in why, why
+
+
+@pytest.fixture
+def running(monkeypatch):
+    """Flusterstorm is a step of the line under way and the tenth spell, as it was in the game."""
+    from commander_lab.agents.csi.interact import counters
+    plain = counters.Countering.cases
+
+    def cases(self, ctx, *a, **k):
+        ctx.memory.__dict__["csi_steps"] = (ctx.view.turn, {"Flusterstorm"})
+        ctx.memory.__dict__["csi_storm"] = (ctx.view.turn, ctx.view.active_player, 10)
+        return plain(self, ctx, *a, **k)
+    monkeypatch.setattr(counters.Countering, "cases", cases)
+
+
+def test_the_original_is_let_go_while_the_storm_copies_win(running):
+    assert ask("copies do the work")[0] == "no"                                    # F-246: Mindbreak Trap for a counter on the original
+
+
+def test_the_spell_itself_is_protected_when_no_copies_come(running):
+    def alone(row, me):
+        row["observation"]["stack"] = [i for i in row["observation"]["stack"] if not i.get("ability_text")]
+    assert ask("copies do the work", alone)[0] == "Mindbreak Trap"

@@ -105,7 +105,10 @@ class Countering:
                 w = worth(v.me, hit, cat, tuple(v.me.commanders or ()), frozenset(h.name for h in v.hand), locked)
                 step = ctx.memory.__dict__.get("csi_steps")
                 runs = v.my_turn and step is not None and step[0] == v.turn and hit in step[1]
-                out.append(Case(it, max(w.gain, STEP) if runs else w.gain, f"our {hit} " + ("is a step of the line under way" if runs and w.gain < STEP else
+                # of our own storm spell only the original goes (F-246, tr-r22 ia-fresh-08 row 235: Mental Misstep took one of ten Flusterstorms, and
+                # the blue for Mindbreak Trap was the loop's)
+                left = storm_share(ctx, next(stack[i2] for i2 in sorted(mine) if str(stack[i2].get("name")) == hit and not stack[i2].get("ability_text")))
+                out.append(Case(it, round((max(w.gain, STEP) if runs else w.gain) * left, 3), f"our {hit} " + ("is a step of the line under way" if runs and w.gain < STEP else
                                                                                                 f"brings us from {w.before:.1f} to {w.turns:.1f} turns"), True,
                                 own=-1.0 if runs and w.gain < STEP else w.turns))
             elif taken is not None:
