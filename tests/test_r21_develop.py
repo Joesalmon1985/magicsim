@@ -211,3 +211,14 @@ def test_a_ritual_waits_for_the_main_phase_and_for_a_use():
         row["observation"]["stack"] = []
     assert ask("upkeep", main)[0] != "no"
     assert ask("rite")[0] == "no"                                                  # ia-seen-12 row 99: Rite of Flame for nothing in hand
+
+
+def test_a_discard_keeps_the_answer_that_can_be_cast_before_our_next_turn():
+    assert ask("speaker")[0] == "This Town Ain't Big Enough"                       # ia-fresh-02 row 290: Flare of Denial is free with Thrasios in play
+
+    def alone(row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Thrasios, Triton Hero"]
+    assert ask("speaker", alone)[0] == "Flare of Denial"
+    # ia-fresh-02 rows 335-336: three lands up for Chain of Vapor and Silence; Dack Fayden for six mana is as good in the graveyard
+    assert ask("cleanup")[0] == "Dack Fayden, Helping Hand"
+    assert ask("cleanup2", _no_card("Dack Fayden, Helping Hand"))[0] not in ("Chain of Vapor", "Silence")

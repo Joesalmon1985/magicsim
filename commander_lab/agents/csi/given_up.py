@@ -72,7 +72,7 @@ FROM_HAND = re.compile(r"^select an? (?:white |blue |black |red |green )?card fr
 LETTER = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 
 
-def _castable_now(ctx: Context, name: str) -> bool:
+def castable_now(ctx: Context, name: str) -> bool:
     """An answer that can still be cast before our lands untap: our untapped mana pays for it, or a creature of its colour does."""
     from . import payment, resources
     card = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
@@ -85,16 +85,29 @@ def _castable_now(ctx: Context, name: str) -> bool:
 def pitched(spec: Any, ctx: Context) -> list[Recommendation]:
     """The card exiled to cast an answer without its mana (Force of Negation): of two answers the one that cannot be cast any more before our
     next turn (tr-r21 ia-fresh-14 s3 row 61: Flare of Denial, free with Thrasios in play, went and Louisoix's Sacrifice stayed, no land up)."""
-    if ctx.kind != "target" or spec.p("csi_goldfish", 0) or ctx.view.my_turn or not FROM_HAND.match(ctx.req.message or ""):
+    if ctx.kind != "target" or spec.p("csi_goldfish", 0) or not FROM_HAND.match(ctx.req.message or "") or ctx.view.my_turn:
         return []
     names = {str(choice_key(c)): str(c.get("name")) for c in ctx.choices}
     if not set(names.values()) <= {h.name for h in ctx.view.hand} or any(role_of(n, ctx.catalogue).adviser not in ANSWERS for n in names.values()):
         return []
-    live = {n for n in names.values() if _castable_now(ctx, n)}
+    live = {n for n in names.values() if castable_now(ctx, n)}
     if not live or live == set(names.values()):
         return []
     return [spec.rec({"choice": choice_key(c)}, 60.0, f"exiles {c.get('name')}, which our mana cannot cast before our next turn; {sorted(live)[0]} can still be cast",
                      csi_level=3) for c in ctx.choices if str(c.get("name")) not in live]
+
+
+def discarded(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A discard as a cost keeps the answer that can still be cast before our next turn, where another cannot (F-130, tr-r21 ia-fresh-02 s3 row
+    290: Flare of Denial, free with Thrasios in play, went for Formidable Speaker, and This Town Ain't Big Enough stayed with no land up)."""
+    if ctx.kind != "target" or spec.p("csi_goldfish", 0) or (ctx.req.message or "").lower() != "select a card (discard cost)":
+        return []
+    names = {str(choice_key(c)): str(c.get("name")) for c in ctx.choices}
+    answers = {n for n in names.values() if role_of(n, ctx.catalogue).adviser in ANSWERS}
+    live = {n for n in answers if castable_now(ctx, n)}
+    if not live or live == answers:
+        return []
+    return [spec.rec({"choice": k}, -60.0, f"{n} can still be cast before our next turn, {sorted(answers - live)[0]} cannot", csi_level=4) for k, n in names.items() if n in live]
 
 
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:

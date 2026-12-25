@@ -755,6 +755,25 @@ def _given(ctx: Any, name: str, race: bool) -> tuple:
     return enters, kind, mana, spell, not race and not is_land and bool(_free(name, ctx.catalogue)), colours if is_land else 0, *rest
 
 
+def _discarded(ctx: Any, player: Any) -> Any:
+    """The order in which cards are discarded against opponents who play: first what leaves next turn's win as near as it was, with a creature
+    to raise as good in the graveyard; an answer that our untapped mana casts before our next turn goes after what does nothing until then
+    (F-130, tr-r21 ia-fresh-02 s1 row 335: Chain of Vapor and Silence went with three lands up, and Mox Amber stayed without a legend)."""
+    from .given_up import ANSWERS, castable_now, role_of
+    pos = next_turn(enters_exec.position(player, ctx), drawn=False)
+    left: dict[str, float] = {}
+
+    def key(name: str) -> tuple:
+        if name not in left:
+            q = pos.copy()
+            q.drop(name)
+            q.gy = q.gy | {name}
+            left[name] = min(reach(q), FAR)
+        enters, kind, *rest = _missed(ctx, name)
+        return round(left[name], 1), kind or role_of(name, ctx.catalogue).adviser in ANSWERS and castable_now(ctx, name), enters and castable_now(ctx, name), *rest
+    return key
+
+
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
     """The card a search takes: the one that leaves the win nearest."""
     low = (ctx.req.message or "").lower()
@@ -781,7 +800,8 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
             return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == got[0][2])}, 1000.0, f"takes {got[0][2]}: {_say(got[0][0])}", csi_level=1)]
         return []
     if "discard" in low:
-        c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: _missed(ctx, str(c.get("name"))))
+        order = (lambda n: _missed(ctx, n)) if getattr(player, "goldfish", False) or len(names) < 2 else _discarded(ctx, player)
+        c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: order(str(c.get("name"))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
     pos = next_turn(enters_exec.position(player, ctx), drawn=False)         # this search shuffles what we had put on top
     if len(names) >= 10 and len(names - pos.lib) <= 3:

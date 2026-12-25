@@ -246,6 +246,7 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "target":
             from . import given_up, top_card
             out = out or given_up.answer(self, ctx)
+            out = out if any(r.score > 0 for r in out) else out + given_up.discarded(self, ctx)
             out = out + top_card.put_back(self, ctx) + gift.answer(self, ctx)          # Wishclaw Talisman's next owner, every deck
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
