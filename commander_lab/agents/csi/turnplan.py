@@ -28,8 +28,10 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from . import own_draws
 from .bf_model import apply as as_searched
 from .model import LED, ORACLE, Act, AState, apply, pile_in, random_discard
+from .cardfacts import LIBRARY_EXILERS
 from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
 # the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
@@ -291,6 +293,8 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
         # pod round 2 g06/g12/g13: Kinnan's verified wins were dropped for an opponent's Mystic Remora, Rhystic
         # Study or The Queen of Dale trigger; let it resolve and go on with the plan
         return Move("pass", reason=f"waiting for {theirs[-1].get('name')}'s trigger to resolve")
+    if plan.idx < len(plan.steps) and plan.steps[plan.idx].act.card in LIBRARY_EXILERS and (first := own_draws.above_oracle(stack, me)):
+        return Move("pass", reason=f"our own draw comes first ({first}): with the library exiled it would lose the game")
     if theirs:
         reason = f"opponent interaction: {theirs[0].get('name')} on the stack"
         guard = _defence(plan, stack, ours, [it for it in theirs if it not in harmless])

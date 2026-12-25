@@ -12,7 +12,7 @@ import hashlib
 import re
 from typing import Any
 
-from . import model, spelltax, turbo
+from . import model, own_draws, spelltax, turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
 from .silenced import ALL, ban
@@ -174,7 +174,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,
                   devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches),
-                  tithe_rate=_tithe(ctx, bf), teferi=teferi)
+                  forced=len(own_draws.forced(ctx)), tithe_rate=_tithe(ctx, bf), teferi=teferi)
     return turbo.fill(out, ctx, commanders) if turbo.kit_of(commanders) else out
 
 

@@ -165,6 +165,7 @@ class AState:
     fail_next: float = 0.0            # when a risky win fails: the chance to win next turn instead (Ad Nauseam)
     fetches: tuple[str, ...] = ()     # our untapped fetch lands on the battlefield, not yet cracked
     sacrificed: frozenset = frozenset()   # lands sacrificed for Rain of Filth's {B} this turn (gone next turn)
+    forced: int = 0                   # permanents of ours that draw when an opponent acts, wanted or not (own_draws.py)
     tithe_rate: float = 0.0           # Treasures Smothering Tithe makes per opponent draw, as observed (state._tithe)
     deck: str = ""                    # "" Blue Farm (the default model), "kinnan": Kinnan's engines and outlets
     command: tuple = ()               # (commander, cost with tax) still in the command zone, castable by the search

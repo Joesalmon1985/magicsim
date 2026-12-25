@@ -85,6 +85,7 @@ class Params:
     decision_nodes: int = 15000        # search nodes one decision may spend before searches are cut short
     decision_ms: int = 0               # wall time (ms) a decision's next-turn searches may take (win-now: uncut);
                                        # 0: off (deterministic replays; csi-001.toml sets it)
+    goldfish: bool = False             # nobody answers us
     spent_budget: int = 40          # Ad Nauseam / Necropotence stop paying life here
 
     @classmethod
@@ -93,6 +94,7 @@ class Params:
         for f in ("depth", "budget", "draw_budget", "dig_life_floor", "necro_hand", "necro_life_floor", "decision_nodes", "spent_budget", "decision_ms"):
             setattr(p, f, int(get(f"csi_{f}", getattr(p, f))))
         if get("csi_goldfish", 0):
+            p.goldfish = True
             p.necro_hand = max(p.necro_hand, 20)            # what specialist._necro pays for in a race (NECRO_HAND_MAX)
         for f in ("progress_weight", "win_now", "win_next", "route_breadth", "tymna_draw", "no_route"):
             setattr(p, f, float(get(f"csi_{f}", getattr(p, f))))
@@ -564,7 +566,18 @@ class Valuer:
             # next turn's plan holds nothing back for a dig that fails more often than it wins (bf_station.LEAST)
             long = r.risk > 0.5 and any(a.card == PACT and a.target in (BREACH, STATION) for a in r.acts)
             return SearchResult(nodes=r.nodes, wide=r.wide) if long else r
-        return self._surer(s, self._dug(s, r)) if r.won == "ad_nauseam" else r
+        return self._surer(s, self._dug(s, r)) if r.won == "ad_nauseam" else self._kept(s, r)
+
+    def _kept(self, s: AState, r: SearchResult) -> SearchResult:
+        """`r`, or the same win with Tainted Pact in place of Demonic Consultation when a permanent of ours may be made to draw: the Pact
+        stops with a card left (own_draws.py). With no Pact to pay for the win goes on: in rounds 16 to 19 no opponent cast a spell
+        under an Oracle whose library was gone, in 24 such moments, and a turn's wait costs more than that."""
+        if not s.forced or self.p.goldfish or not any(a.card == CONSULT for a in r.acts) or not any(PACT in z for z in (s.hand, s.graveyard)):
+            return r
+        no = replace(s, hand=tuple(h for h in s.hand if h != CONSULT), graveyard=s.graveyard - {CONSULT}, library=s.library - {CONSULT})
+        w = search_win(no, self.catalogue, self.p, None, memo=self.cache, wide=0)
+        self.nodes += w.nodes
+        return w if w.won and w.risk <= r.risk and any(a.card == PACT for a in w.acts) else r
 
     def _surer(self, s: AState, r: SearchResult) -> SearchResult:
         """`r`, Ad Nauseam at its real odds, or the win without it that the formula's price kept the search from looking for."""

@@ -35,7 +35,7 @@ from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, life, nauseam, work
+from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, life, nauseam, own_draws, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -1012,7 +1012,8 @@ class CsiSpecialist(Specialist):
             # what won with an empty library is being countered: Brain Freeze waits for what is left to win with (_mill_step)
             names += (FREEZE_CARD,)
         if oracle is not None:
-            above = [it for it in stack[oracle + 1:] if not _ours_item(ctx, it)]
+            # a draw of our own (Kraum's, for an opponent's second spell) comes first too
+            above = [it for it in stack[oracle + 1:] if not _ours_item(ctx, it) or own_draws.draws(it)]
             if not above:
                 return []
             why = f"{above[-1].get('name')} would resolve before our Oracle trigger"

@@ -8,7 +8,7 @@ import re
 from typing import Any
 
 from ..generalist.core import choice_key
-from . import bf_dig
+from . import bf_dig, own_draws
 from .knowledge import knowledge
 from .planner import RISKY
 from .model import dear, BREACH, CONSULT, LED, NO_SPELL, ORACLE, PACT, TYMNA, card_cost, card_types, pay, replace, taxed
@@ -146,7 +146,7 @@ def answers(spec: Any, ctx: Any, csi: Any) -> list:
     """What this module has to say to a prompt that ends the matter; `too_few_spells` only takes choices away."""
     if csi is None or csi.state.deck or getattr(ctx, "csi_valuer", None) is None:
         return []
-    return diamond(spec, ctx, csi) or pact(spec, ctx, csi)
+    return diamond(spec, ctx, csi) or own_draws.stop(spec, ctx) or pact(spec, ctx, csi)
 
 
 __all__ = ["after_combat", "answers", "next_step", "nothing_to_borrow", "too_few_spells"]
