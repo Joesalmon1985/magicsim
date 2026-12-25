@@ -1427,6 +1427,10 @@ def _enter_land(q: Pos, name: str) -> Perm:
             tapped = True
     elif re.search(r"tapped unless you have two or more opponents", text):
         tapped = len(q.opps) < 2
+    elif (m := re.search(r"enters(?: the battlefield)? tapped unless you control (?:an? )([a-z ]+?)\.", text)) is not None:
+        ways = [set(w.split()) - {"a", "an"} for w in m[1].split(" or ")]              # Shifting Woodland: a Forest
+        have = [{str(t).lower() for k in ("types", "subtypes", "supertypes") for t in q.card(p.name).get(k) or []} for p in q.bf]
+        tapped = not any(w <= h for w in ways for h in have)
     elif re.search(r"enters( the battlefield)? tapped", text):
         tapped = True
     return q.add(name, tapped=tapped)

@@ -1125,7 +1125,7 @@ def _engine_looks(pos: Any) -> int:
 def _worth(pos: Any, nxt: Any) -> float:
     """How good a board is for the next turn, short of a proof: its mana, the pieces of the win on it, the cards kept."""
     from . import win_search as W
-    m = _output(nxt) + (1 if any("Land" in (pos.card(n).get("types") or []) for n in pos.hand) else 0)
+    m = _output(nxt) + _next_land(pos, nxt)
     out = min(m, 12) + 0.2 * max(0, m - 12) + getattr(pos, "looked", 0.0)
     out += 0.1 * any(p.is_land and p.tapped and str(p.id).startswith("~") for p in pos.bf)      # it enters tapped while its mana is not missed
     roles = [W.roles(p.card) for p in pos.bf]
@@ -1142,6 +1142,37 @@ def _worth(pos: Any, nxt: Any) -> float:
         r = W.roles(pos.card(n))
         out += 1.5 if r & {"tutor", "finisher", "rock", "outlet"} else 0.8 if r else 0.4
     return out
+
+
+def _next_land(pos: Any, nxt: Any) -> float:
+    """What our next land drop adds: a mana, and nearly all of what a land in hand makes beyond that. Ancient Tomb was played over Command
+    Tower and Llanowar Elves, as if the Tomb made one mana the turn after (F-007: tr-r20 gf-seen-01 s0 row 5)."""
+    from . import win_search as W
+    lands = {n for n in pos.hand if "Land" in (pos.card(n).get("types") or [])}
+    if not lands:
+        return 0
+    rich = [n for n in sorted(lands) if any("{T}: Add {C}{C}" in str(r) for r in pos.card(n).get("rules") or [])]
+    if not rich:
+        return 1
+    here = _output(nxt)
+    best = 1.0
+    for n in rich:
+        q = nxt.copy()
+        q.drop(n)
+        W._enter_land(q, n)
+        q._src = None
+        best = max(best, 1 + 0.9 * (_output(q) - here - 1))
+    return best
+
+
+def _still_casts(pos: Any) -> bool:
+    """With an engine running from here, the coloured mana left untapped still pays for a tutor or a finisher we hold: Basalt Monolith took
+    the one blue source and Fabricate stayed in hand, the land drop unused (F-016: tr-r20 ia-seen-08 s3 rows 95 and 129)."""
+    from . import win_search as W
+    held = [n for n in sorted(set(pos.hand)) if W.roles(pos.card(n)) & {"tutor", "finisher"}]
+    start = W._live(pos) if held and not pos.inf else []
+    q = start[0][1] if start and start[0][0].kind == "engine" else None
+    return q is not None and any(W.pays(q, W.cost_of(q, n)) for n in held if not re.search(r"\{X\}", W.cost_of(q, n)))
 
 
 def _commander_next(nxt: Any) -> bool:
@@ -1315,7 +1346,7 @@ def _setup(pos: Any, keep: tuple = ()) -> tuple[float, float, list, Any]:
         seen.add(k)
         n += 1
         nxt = next_turn(p)
-        w = _worth(p, nxt)
+        w = _worth(p, nxt) + 0.5 * _still_casts(p)
         if not steps:
             idle = (w, nxt)
         k = nxt.key()
@@ -1358,6 +1389,8 @@ def _setup(pos: Any, keep: tuple = ()) -> tuple[float, float, list, Any]:
             if route is not None and _spells(route) <= _spells(best[3]) + 1:       # the same turn, hardly more to counter, and the answer's mana is there on theirs
                 best = (w, base, steps, route)
                 break
+    if best[3] is None and best[0] >= ENGINE_UP and best[2] and not any(st.kind == "land" for st in best[2]):
+        best = _land_before(pos, best, ramp, find)
     if best[3] is None and best[0] < ENGINE_NEXT:
         best = _by_draws(pos, best, base, [(idle[0], [], idle[1])] + [b[:3] for b in order[:SETUP_PROOFS] if b[1]])
     if getattr(pos, "starts", 0.0) and best[3] is None and any(st.kind == "draw" for st in best[2]):
@@ -1367,6 +1400,23 @@ def _setup(pos: Any, keep: tuple = ()) -> tuple[float, float, list, Any]:
     have = {str(p.id) for p in pos.bf}
     free = [st for st in best[2] if st.kind == "draw" and st.pay is None and st.pid in have]        # a free card before anything is spent
     return best[0], best[1], free + [st for st in best[2] if st not in free], best[3]
+
+
+def _land_before(pos: Any, best: tuple, ramp: set[str], find: set[str]) -> tuple:
+    """The same steps behind the land drop, where its mana leaves a tutor or a finisher payable once the engine is up (F-016)."""
+    from . import win_search as W
+    for land, q in W._land_moves(pos):
+        steps = [land]
+        for st in best[2]:
+            same = [(s, t) for s, t in _setup_moves(q, ramp, find) if (s.kind, s.name, s.picks) == (st.kind, st.name, st.picks)]
+            if not same:
+                break
+            s, q = max(same, key=lambda x: _still_casts(x[1]))
+            steps.append(s)
+        else:
+            if _still_casts(q) and (w := _worth(q, next_turn(q)) + 0.5) > best[0]:
+                best = (w, best[1], steps, None)
+    return best
 
 
 def _spells(route: Any) -> int:
@@ -1466,6 +1516,23 @@ def _by_draws(pos: Any, best: tuple, base: float, boards: list) -> tuple:
     return (v, idle, steps, None) if v > best[0] or max(idle, base) > best[0] else best
 
 
+def _untapped_for(pos: Any) -> Any:
+    """The spell that untaps our rocks, cast for a big permanent we hold and cannot pay for without it: two lands for Dramatic Reversal, Mox
+    Opal and Grim Monolith under Kinnan for Consecrated Sphinx (F-035: tr-r20 ia-fresh-09 s3 row 67). None while an answer needs the mana."""
+    from . import win_search as W
+    for n in sorted(set(pos.hand)):
+        if "untap_all" not in W.roles(pos.card(n)):
+            continue
+        big = [m for m in sorted(set(pos.hand)) if {"Creature", "Artifact", "Enchantment"} & set(pos.card(m).get("types") or [])
+               and float(pos.card(m).get("mana_value") or 0) >= 5 and not W.pays(pos, W.cost_of(pos, m))]
+        for st, q in W._untaps(pos, n) if big else []:
+            for m in big:
+                for last, end in W._cast(q, m):
+                    if not pos.answer or W.still_pays(end, *pos.answer):
+                        return W.Route([st, last], why=f"a set-up: {n} pays for {m}")
+    return None
+
+
 def setup_route(pos: Any) -> Any:
     """The set-up worth a committed plan (win_search.Route), or None: a win of the next turn proved, an engine closer, or, where
     no mana is held for answers, a better use of what would stay idle once the mana maker is out."""
@@ -1474,11 +1541,9 @@ def setup_route(pos: Any) -> Any:
         return None                             # an engine and its outlet run now: the loop's executor plays on
     w, idle, steps, route = setup(pos, pos.answer)
     if not steps:
-        return None
-    if w < ENGINE_NEXT and not (pos.goldfish and w > idle + 0.3):
-        return None
-    if w <= idle + 0.05:
-        return None
+        return _untapped_for(pos)
+    if w < ENGINE_NEXT and not (pos.goldfish and w > idle + 0.3) or w <= idle + 0.05:
+        return _untapped_for(pos)
     first = next((i for i, st in enumerate(steps) if st.kind in ("dig", "draw")), len(steps))   # after a look, a new comparison
     why = "a set-up: " + ("the next turn wins with the cards known now, " + "; ".join(route.labels()[:5]) if route is not None else
                           "an engine is up" if w >= ENGINE_UP else "an engine nearly up" if w >= ENGINE_NEXT else "more mana and looks")

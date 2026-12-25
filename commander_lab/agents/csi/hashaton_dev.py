@@ -287,6 +287,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             elif r.kind == "bury" and got[0][0] >= FAR and (not gold or _rock(ctx, todo)):
                 # tr-r17 ia-fresh-01 row 19: Entomb for Dack on the first turn, nothing in hand to bring them back, and Sol Ring not cast
                 out.append(spec.rec(act, VETO, f"{name}: nothing at hand brings back what it buries", csi_level=3))
+            elif got[0][0] >= 1 and (rock := _rock_nearer(ctx, player, name, todo, got[0][0])) is not None:
+                out += [spec.rec(act, VETO, f"{name} waits: {rock['name']}'s mana brings the win as near ({_say(got[0][0])}) and more besides", csi_level=3),
+                        spec.rec({"choice": choice_key(rock)}, 7.5, f"{rock['name']}: its mana comes before {name}", csi_level=4)]
             elif r.kind == "top" and (other := _better_top(ctx, player, at, name, got[0][0])) is not None:
                 out += [spec.rec(act, VETO, f"{name} waits: one card lies on top of the library, and {other[1]} brings the win nearer ({_say(other[0])})", csi_level=3),
                         *(spec.rec({"choice": choice_key(x)}, 7.0, f"{x['name']}: it pays for {other[1]}", csi_level=4) for x in mine if x["name"] in other[2][:1] and not paying)]
@@ -300,7 +303,7 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
         elif gold and any(t in " ".join(map(str, (cat.get(name) or {}).get("rules") or [])).lower() for t in
                           ("activated abilities of creatures can't", "if a land is tapped for two or more mana")):
             out.append(spec.rec(act, VETO, f"{name} slows only us at this table", csi_level=3))
-    return out + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _engine_first(spec, ctx, player) + _hold_hand(spec, ctx, player)
+    return out + _saga_first(spec, ctx, player) + _search_first(spec, ctx, player) + _engine_first(spec, ctx, player) + _ritual_for_engine(spec, ctx, player) + _hold_hand(spec, ctx, player)
 
 
 def _better_top(ctx: Any, player: Any, at: E.Table, name: str, mine: float) -> tuple | None:
@@ -371,6 +374,25 @@ def _hold_hand(spec: Any, ctx: Any, player: Any) -> list:
                 continue                    # with it in play the main phase of that turn wins
         out.append(spec.rec({"choice": choice_key(c)}, VETO, f"{name} stays: the discard to hand size wins {'tonight' if tonight else 'next turn'}", csi_level=2))
     return out
+
+
+def _rock_nearer(ctx: Any, player: Any, name: str, todo: list, found: float) -> dict | None:
+    """A mana rock castable instead of the search, not beside it, after which the win is as near next turn as with what the search finds
+    (F-125: Entomb for Dack Fayden, four mana short, with Mana Vault in hand: tr-r20 ia-seen-09 s3 row 41)."""
+    now = enters_exec.position(player, ctx)
+    if ctx.view.stack or not ctx.view.my_turn or not ctx.view.is_main_phase:
+        return None
+    for c, r in todo:
+        rock = str(c["name"])
+        if not r.mana or c.get("action") != "cast" or rock not in now.hand or {"Instant", "Sorcery"} & set(now.card(rock).get("types") or []) \
+                or not (now.card(rock).get("mana_value") or 0) or any("sacrifice" in str(x).lower() for x in now.card(rock).get("rules") or []) or _paid(now, rock, name):
+            continue
+        q = now.copy()
+        q.drop(rock)
+        q.add(rock, tapped=False)
+        if reach(next_turn(q)) <= found + 0.1:                 # the same mana short, counted to a hundredth
+            return c
+    return None
 
 
 def _search_first(spec: Any, ctx: Any, player: Any) -> list:
@@ -464,6 +486,39 @@ def _engine_first(spec: Any, ctx: Any, player: Any) -> list:
             if c.get("name") != engine and (spells and c.get("action") == "cast" and str(c.get("name")) in now.hand or str(c.get("name")) in now.command) and E._total(E.W.cost_of(now, str(c.get("name"))))
             and not _paid(now, str(c.get("name")), engine)
             and not (E.role(now.card(str(c.get("name")))).kind in ("tutor", "top", "pile") and _brings(ctx, player, now, str(c.get("name"))) < 0.5)]
+
+
+def _ritual_for_engine(spec: Any, ctx: Any, player: Any) -> list:
+    """A ritual that pays this turn for the permanent that draws every turn, before a search takes its mana (F-035: Cabal Ritual from Urza's
+    Saga and City of Brass for Black Market Connections on turn 2; it came on turn 5, tr-r20 ia-fresh-09 s2 row 48). Against opponents only."""
+    from collections import Counter
+
+    from . import payment, resources, turn_order as T
+    view = ctx.view
+    if player.goldfish or view.stack or not view.my_turn or not view.is_main_phase or resources.floating(ctx):
+        return []
+    hand = sorted({h.name for h in view.hand})
+    engines = [n for n in hand if not {"Instant", "Sorcery", "Land"} & T._types(ctx, n) and T._card(ctx, n).get("mana_cost")
+               and any(_LIFE_CARDS.search(r) or re.match(r"at the beginning of your", r, re.I) and T.DRAWS.search(r) for r in T._rules(ctx, n))]
+    have, none = resources.read(ctx, hand=True, relic=True), Counter()
+    cost = {n: str(T._card(ctx, n)["mana_cost"]) for n in engines}
+    if not engines or any(resources.pay(cost[n], payment.legal_sources(ctx, T._card(ctx, n), have), none) is not None for n in engines):
+        return []
+    for c in ctx.choices or []:
+        name = str(c.get("name"))
+        made = next((m for r in T._rules(ctx, name) if (m := re.match(r"add ((?:\{[WUBRGC]\})+)", r, re.I))), None)
+        if c.get("action") != "cast" or made is None or not {"Instant", "Sorcery"} & T._types(ctx, name):
+            continue
+        paid = resources.pay(str(T._card(ctx, name).get("mana_cost") or ""), payment.legal_sources(ctx, T._card(ctx, name), have), none)
+        if paid is None:
+            continue
+        used = {s.id for s, _c in paid.taps}
+        left = [s for s in have if s.id not in used]
+        for n in engines:
+            if resources.pay(cost[n], payment.legal_sources(ctx, T._card(ctx, n), left), Counter(re.findall(r"\{(\w)\}", made[1]))) is not None \
+                    and distance(next_turn(enters_exec.position(player, ctx))) >= 1:
+                return [spec.rec({"choice": choice_key(c)}, 10.0, f"{name} pays for {n}: cards every turn from now on", csi_level=4)]
+    return []
 
 
 def _engine_land(spec: Any, ctx: Any, player: Any, names: set) -> list:

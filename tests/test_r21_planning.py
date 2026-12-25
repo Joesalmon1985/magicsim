@@ -349,3 +349,82 @@ def test_a_free_loyalty_ability_is_used_after_combat():
         row["step"] = "PRECOMBAT_MAIN"
     assert ask("tyvar")[0] == "Tyvar, Jubilant Brawler"
     assert ask("tyvar", before)[0] == "no"                              # until then a plan may still want it
+
+
+def test_an_engine_leaves_the_blue_source_for_the_tutor_we_hold():
+    """Basalt Monolith took Breeding Pool, Forest and Island; Fabricate stayed in hand, and once Shifting Woodland too."""
+    assert ask("basalt")[0] == "Shifting Woodland"
+    case, sent, plain = ROWS["basalt paid"], [], CsiPlayer.decide
+    me = next(q for q in case["rows"][0]["observation"]["board"] if q.get("is_you"))
+    blue = {p["id"] for p in me["battlefield"] if p["name"] in ("Island", "Breeding Pool")}
+
+    def keep(self, req):
+        sent.append(plain(self, req))
+        return sent[-1]
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(CsiPlayer, "decide", keep)
+        assert ask("basalt paid")[0] == "Basalt Monolith"
+    used = {e.split(":")[0] for e in str(sent[-1].params["mana_plan"]).split(",")}
+    assert blue - used
+    assert ask("basalt", hand(gone=("Fabricate", "Reshape")))[0] == "Basalt Monolith"       # nothing to keep blue for
+
+
+def test_dramatic_reversal_pays_for_the_big_permanent_we_hold():
+    """Two lands for Dramatic Reversal, then Mox Opal and Grim Monolith under Kinnan make Consecrated Sphinx's six."""
+    pick, why = ask("reversal")
+    assert pick == "Dramatic Reversal" and "Consecrated Sphinx" in why
+    assert ask("reversal", hand(gone=("Consecrated Sphinx",)))[0] == "no"
+
+
+def test_the_first_land_counts_what_the_second_makes():
+    """Ancient Tomb is worth its two mana next turn as well: Command Tower and the second elf come first."""
+    assert ask("two elves")[0] == "Command Tower"
+    assert ask("two elves", hand(gone=("Llanowar Elves",)))[0] == "Ancient Tomb"
+
+
+def test_a_mana_rock_comes_before_a_search_that_brings_the_win_no_nearer():
+    assert ask("vault first")[0] == "Mana Vault"
+    assert ask("vault first", hand(gone=("Mana Vault",)))[0] != "Mana Vault"
+
+
+def test_a_ritual_pays_for_the_permanent_that_draws_every_turn():
+    pick, why = ask("connections")
+    assert pick == "Cabal Ritual" and "Black Market Connections" in why
+    assert ask("connections", hand(gone=("Black Market Connections",)))[0] != "Cabal Ritual"
+
+
+def test_brainstorm_does_not_put_back_what_this_turn_casts():
+    """Mox Opal pays for the drawn Mana Vault, its mana and a Treasure for The One Ring."""
+    assert ask("put back")[0] not in ("The One Ring", "Mana Vault")
+
+    def no_treasure(_row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] not in ("Treasure Token", "Mox Opal")]
+    assert "stays in hand" not in ask("put back", no_treasure)[1]
+
+
+def test_final_fortunes_mana_is_kept_while_an_opponent_wins_before_our_next_turn(monkeypatch):
+    """Necropotence's cards come at our end step; the turn Final Fortune gives is the only one left to use them."""
+    from commander_lab.agents.csi.interact import Interaction
+    from commander_lab.agents.csi.specialist import CsiSpecialist
+    seen, plain = [], CsiSpecialist._keep_fortune
+    monkeypatch.setattr(CsiSpecialist, "_keep_fortune", lambda self, ctx, s: seen.append(plain(self, ctx, s)) or seen[-1])
+
+    def red(row, me):
+        row["step"] = "POSTCOMBAT_MAIN"
+        for p in me["battlefield"]:
+            p["tapped"] = p["tapped"] and p["name"] != "Plateau" or p["name"] == "Otawara, Soaring City"
+    pick, why = ask("fortune spent", red)
+    assert pick == "Necropotence" and "Final Fortune open" in why
+    assert any("Grinding Station" in r.reason for r in seen[-1])
+    monkeypatch.setattr(Interaction, "read_clock", lambda self, ctx: [])
+    ask("fortune spent", red)
+    assert not seen[-1]                                                 # nobody is about to win: the mana is free
+
+
+def test_final_fortune_follows_necropotences_cards():
+    def red(row, me):
+        for p in me["battlefield"]:
+            p["tapped"] = p["tapped"] and p["name"] != "Plateau"
+        have = next(c for c in me["hand"] if c["name"] == "Final Fortune")
+        row["legal"]["choices"].append(dict(row["legal"]["choices"][0], id=have["id"], name="Final Fortune", mana_cost="{R}{R}", action="cast"))
+    assert ask("fortune end", red)[0] == "Final Fortune"

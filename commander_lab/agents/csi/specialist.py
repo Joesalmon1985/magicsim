@@ -244,7 +244,8 @@ class CsiSpecialist(Specialist):
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
         if ctx.kind == "target":
-            out = out + gift.answer(self, ctx)          # Wishclaw Talisman's next owner, every deck
+            from . import top_card
+            out = out + top_card.put_back(self, ctx) + gift.answer(self, ctx)          # Wishclaw Talisman's next owner, every deck
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
@@ -401,7 +402,7 @@ class CsiSpecialist(Specialist):
             if free:
                 return free
             wheel = self._wheel_escape(ctx, csi.state)
-            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + (nauseam.waits(self, ctx, csi.state) if not csi.state.deck else []) + self._necro(ctx, csi) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
+            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + (nauseam.waits(self, ctx, csi.state) if not csi.state.deck else []) + self._necro(ctx, csi) + self._keep_fortune(ctx, csi.state) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):
@@ -2773,7 +2774,7 @@ class CsiSpecialist(Specialist):
         # research note 6 (Joe, 17 Dec): sized by the end-step window. With an instant-speed enabler held open (Borne
         # Upon a Wind, Valley Floodcaller, a Final Fortune whose extra turn wins) the cards are used at our end step
         # before cleanup: pay big. Without one, cleanup bins all but seven: a moderate hand, at most ~10 cards
-        enabler = _end_step_enabler(s, ctx.catalogue)
+        enabler = _end_step_enabler(s, ctx.catalogue) or self._fortune_open(ctx, s)
         if self.p("csi_goldfish", 0):
             # nobody waits for our tapped-out turn: the whole hand the owner allows, each card a better seven to keep (tr-r10b
             # seen-02 and fresh-05, tr-r11 seen-05: ten cards were an 8 to 20% win next turn, twenty about 50%)
@@ -2795,6 +2796,28 @@ class CsiSpecialist(Specialist):
         window = f"end-step window: {enabler}" if enabler else "no end-step window: cleanup keeps seven"
         return [self.rec(key, 22.0, f"Necropotence: pay 1 life for card {paid + 1} of {cap} (life {s.life}, floor "
                          f"{floor:g}; {window}); no win this turn, the cards arrive at our end step", csi_level=5)]
+
+    def _fortune_open(self, ctx: Context, s: AState) -> str:
+        """Final Fortune with its mana open while an opponent wins before our next turn: Necropotence's cards of this end step are used in the
+        turn it gives. '' when the next turn comes, or when it cannot be paid (F-188: Red Elemental Blast and Grinding Station took the red
+        mana, Demonic Tutor and Demonic Consultation came, and Sisay won: tr-r20 ia-seen-07 s3 rows 174 to 245)."""
+        if self.p("csi_goldfish", 0) or "Final Fortune" not in s.hand or pay(s, card_cost("Final Fortune", ctx.catalogue)) is None:
+            return ""
+        first = min(self.interact.read_clock(ctx), key=lambda c: c.get("turns", 99), default=None)
+        return f"Final Fortune open, {first['seat']} wins before our next turn" if first is not None and first.get("turns", 99) < 1 else ""
+
+    def _keep_fortune(self, ctx: Context, s: AState) -> list[Recommendation]:
+        """With Necropotence in play that mana is not spent on anything short of a win."""
+        if "Necropotence" not in s.battlefield or not ctx.view.my_turn or not ctx.view.is_main_phase or ctx.view.stack or not (why := self._fortune_open(ctx, s)):
+            return []
+        out = []
+        for c in ctx.choices:
+            if c.get("action") != "cast" or _name(c) == "Final Fortune" or not (cost := card_cost(_name(c), ctx.catalogue)).total:
+                continue
+            left = pay(s, cost)
+            if left is not None and pay(left, card_cost("Final Fortune", ctx.catalogue)) is None:
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {why}", csi_level=4))
+        return out
 
     def _pay_life(self, recs: list[Recommendation], ctx: Context) -> list[Recommendation]:
         """The staple module holds Necropotence above a floor of its own, a level-4 veto that no progress answers. Against opponents
