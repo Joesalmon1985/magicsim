@@ -8,6 +8,7 @@ A redirect is never offered instead: the clock has no price for it. Opening hand
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -30,8 +31,17 @@ ANY = 0.5                       # turns, for each unit of its price (answers.py)
 AGAIN = 0.5                      # a second answer to the same win is worth half of the first, and so on
 
 
+_LATE = re.compile(r"if an opponent cast (?:two|three|four) or more spells this turn, you may pay \{0\}", re.I)
+
+
 def is_answer(name: str, cat: Any) -> bool:
     return stops_spells(name) or card_effect(name, cat, hand=True) is not None
+
+
+def free_late(name: str, cat: Any) -> bool:
+    """A trap that costs nothing once an opponent has cast its number of spells in the turn: a win is such a turn, whatever our lands (Kinnan
+    exiled Mindbreak Trap for Force of Negation with two lands, and lost to a win of a dozen spells, tr-r20 ia-fresh-07 row 40)."""
+    return any(_LATE.search(str(r)) for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or ())
 
 
 def makes(name: str, cat: Any) -> frozenset[str] | None:
@@ -55,7 +65,7 @@ class Sparing:
         if not race:
             return {}
         state, odds = self._untapped(ctx), clock.chance(race[0][2].turns)
-        got = sorted(((self._works(ctx, n, race), n) for n in names if is_answer(n, ctx.catalogue) and self._payable(ctx, state, n)),
+        got = sorted(((self._works(ctx, n, race), n) for n in names if is_answer(n, ctx.catalogue) and (self._payable(ctx, state, n) or free_late(n, ctx.catalogue))),
                      key=lambda x: (-x[0], x[1]))
         return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) else 0.0)) > 0}
 
@@ -84,15 +94,21 @@ class Sparing:
         if pick is None or liked[pick][0] <= 3:
             return []
         name, also = hand[pick], {r.specialist: r.score for r in recs if str(r.action.get("choice")) == pick}
-        kept = {str(r.action.get("choice")) for r in recs if r.score < min(0.0, also.get(r.specialist, 0.0))}      # rather than the pick
+        asks = [r for r in recs if r.score < min(0.0, also.get(r.specialist, 0.0))]      # who asks to keep a card rather than the pick
         race = self._race(ctx)
         worth = self._answer_worth(ctx, sorted(hand.values()), race)
         if worth.get(name, 0.0) <= LIKE:
             return []
         price = {k: worth.get(hand[k], 0.0) + self._our_loss(ctx, hand[k]) for k in keys if k not in never}
         cost = price[pick]
-        less = {k for k, p in price.items() if k not in kept and hand[k] not in REDIRECTS
-                and p < cost - (LIKE if is_answer(hand[k], ctx.catalogue) else LESS)}
+
+        def cheaper(kept: set) -> set:
+            return {k for k, p in price.items() if k not in kept and hand[k] not in REDIRECTS
+                    and p < cost - (LIKE if is_answer(hand[k], ctx.catalogue) else LESS)}
+        less = cheaper({str(r.action.get("choice")) for r in asks})
+        if not less and hand_cost_prompt(ctx, set(hand)):
+            # as a price "a combination piece" of no line that lives may go then: the clock has priced what we lose with it (F-065)
+            less = cheaper({str(r.action.get("choice")) for r in asks if (r.features or {}).get("keep") != "piece"})
         if not less:
             return []
         return [self.rec({"choice": k}, -150.0, f"keep {hand[k]}: worth {p:.2f} turns, {race[0][0].name} wins in {race[0][2].turns:.1f}",

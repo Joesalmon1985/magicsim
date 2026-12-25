@@ -11,6 +11,7 @@ from tests.test_aim import CAT, KINNAN, LANDS, TYMNA, position
 NEAR = [KINNAN, "Basalt Monolith", *LANDS[:3]]                  # its loop is in play
 SLOW = [KINNAN, *LANDS[:2]]
 FAR = LANDS[:1]
+PRICE = "Exile a blue card from your hand"
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +22,7 @@ def pays(monkeypatch):
     monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.pay", lambda s, c: s)
 
 
-def give_up(hand, pick, kept=(), theirs=NEAR, message="Select card to discard", level=6, vetoed=(), goldfish=False, turn=4, step="CLEANUP", mine=(TYMNA, *LANDS), level_all=None, commanders=()):
+def give_up(hand, pick, kept=(), theirs=NEAR, message="Select card to discard", level=6, vetoed=(), goldfish=False, turn=4, step="CLEANUP", mine=(TYMNA, *LANDS), level_all=None, commanders=(), keep=""):
     """What the prompt takes: the first choice not taken off the list, ``pick`` before the others."""
     part, ctx = position({"Kinnan": theirs, "RogThras": FAR}, kind="priority", mine=list(mine), goldfish=goldfish, hand=[(h, "") for h in hand])
     ctx.memory.last_choice_name = ""
@@ -32,7 +33,7 @@ def give_up(hand, pick, kept=(), theirs=NEAR, message="Select card to discard", 
     key = {c["name"]: choice_key(c) for c in ctx.choices}
     recs = [Recommendation({"choice": key[n]}, 5.0 if n == pick else 3.0, "", "x", features={"csi_level": level}) for n in hand if n not in vetoed]
     recs += [Recommendation({"choice": key[n]}, -150.0, "", "x", features={"csi_level": 4}) for n in vetoed]
-    recs += [Recommendation({"choice": key[n]}, -10.0, "", "x", features={}) for n in kept]
+    recs += [Recommendation({"choice": key[n]}, -10.0, "", "x", features={"keep": keep} if keep else {}) for n in kept]
     recs += [Recommendation({"choice": key[n]}, level_all, "", "y", features={}) for n in hand if level_all is not None]
     off = {r.action["choice"] for r in part.spare_answer(ctx, recs)}
     return next((n for n in [pick, *hand] if key[n] not in off and n not in vetoed), None)
@@ -124,3 +125,26 @@ def test_a_search_is_worth_what_it_brings_our_own_win():
     hand, ours = ["Red Elemental Blast", "Enlightened Tutor"], dict(theirs=SLOW, commanders=[TYMNA, "Kraum, Ludevic's Opus"])
     assert give_up(hand, hand[0], **ours) == hand[0]
     assert give_up([*hand, "Final Fortune"], hand[0], **ours) == "Final Fortune"
+
+
+def test_a_piece_of_no_living_line_goes_before_the_counterspell(monkeypatch):
+    """tr-r19 ia-fresh-07 BlueFarm 58: Force of Will was exiled for Snapback, two turns before Ad Nauseam could come, and Brain Freeze kept as
+    "a combination piece" (F-065). The clock counts what our own win loses with the piece."""
+    from commander_lab.agents.csi.interact.spare import Sparing
+    hand, lost = ["Force of Will", "Brain Freeze"], {"Brain Freeze": 0.3}
+    monkeypatch.setattr(Sparing, "_our_loss", lambda self, ctx, name: lost.get(name, 0.0))
+    assert give_up(hand, hand[0], kept=["Brain Freeze"], keep="piece", message=PRICE) == "Brain Freeze"
+    assert give_up(hand, hand[0], kept=["Brain Freeze"], keep="line", message=PRICE) == hand[0]                          # the line lives
+    assert give_up(hand, hand[0], kept=["Brain Freeze"], message=PRICE) == hand[0]                                        # somebody else asks for it
+    assert give_up([*hand, "Final Fortune"], hand[0], kept=["Brain Freeze"], keep="piece", message=PRICE) == "Final Fortune"      # a card nobody asks for goes first
+    lost["Brain Freeze"] = 9.0
+    assert give_up(hand, hand[0], kept=["Brain Freeze"], keep="piece", message=PRICE) == hand[0]                          # our win needs it more
+    lost["Brain Freeze"] = 0.3
+    assert give_up(hand, hand[0], kept=["Brain Freeze"], keep="piece") == hand[0]                          # a discard: the planners' order stands
+
+
+def test_a_trap_that_is_free_in_a_winning_turn_is_not_the_price():
+    """tr-r20 ia-fresh-07 Kinnan 40: two lands, Mindbreak Trap exiled for Force of Negation with a bounce spell beside it."""
+    from commander_lab.agents.csi.interact.spare import free_late
+    assert free_late("Mindbreak Trap", CAT) and not free_late("Force of Will", CAT) and not free_late("Flusterstorm", CAT)
+    assert give_up(["Mindbreak Trap", "Brain Freeze"], "Mindbreak Trap", message=PRICE) == "Brain Freeze"
