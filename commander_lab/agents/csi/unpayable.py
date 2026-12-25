@@ -22,7 +22,8 @@ from dataclasses import replace
 from typing import Any
 
 OTHERWISE = re.compile(r"rather than pay|without paying|delve|improvise|affinity|emerge|assist|surge|spectacle|alternative cost|\bless to cast|costs? [^.]*\bless\b", re.I)
-KEYWORD = re.compile(r"^(?!kicker|multikicker|buyback|entwine|equip|ward|echo)[a-z' ]{3,25}(?:&mdash;|\u2014|-)? ?(?:\{[0-9WUBRGCXP/]+\})+", re.I)
+# ("Add {B}{B}{B}{B}." is what a ritual makes, no other way to pay for it: Culling the Weak on Volcanic Island alone, tr-r22 ia-fresh-16 rows 56 to 80)
+KEYWORD = re.compile(r"^(?!add |kicker|multikicker|buyback|entwine|equip|ward|echo)[a-z' ]{3,25}(?:&mdash;|\u2014|-)? ?(?:\{[0-9WUBRGCXP/]+\})+", re.I)
 CHEAPER = re.compile(r"spells?\b[^.]*\bless to cast|cast [^.]*(?:without paying|rather than pay)", re.I)      # said by a permanent of other spells
 # a use from the hand that the engine offers under the same choice (Colossal Skyturtle's channel, Cloud of Faeries' cycling, Subtlety's evoke)
 FROM_HAND = re.compile(r"\b(?:channel|evoke|\w*cycling|transmute|reinforce|ninjutsu|foretell|suspend|plot)\b|(?:discard|exile) (?:this card|\{this\})", re.I)

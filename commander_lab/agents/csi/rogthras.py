@@ -2994,7 +2994,8 @@ def _cushion_note(ctx: Context, b: Board) -> None:
 
 
 def _commander_tax(ctx: Context, b: Board, mem: dict[str, Any]) -> None:
-    """Times each commander was cast from the command zone, read from its permanent's hint and remembered."""
+    """Times each commander was cast from the command zone, read from its permanent's hint and remembered; one that was countered, or died before we
+    saw it, by the count of the command zone (tr-r22 ia-fresh-17 row 57: Rograkh was countered, and his {2} was called free)."""
     times = mem.setdefault("cmd_times", {})
     for name in (THRASIOS, ROGRAKH):
         p = b.perm(name)
@@ -3002,7 +3003,10 @@ def _commander_tax(ctx: Context, b: Board, mem: dict[str, Any]) -> None:
             m = re.search(r"Commander (\d+) times? played", str(r))
             if m:
                 times[name] = int(m.group(1))
-    b.tax = dict(times)
+    from .specialist import count_plays
+    count_plays(ctx)
+    counted = ctx.memory.__dict__.get("csi_cmd_tax") or {}
+    b.tax = {n: max(int(times.get(n, 0)), int(counted.get(n, 0))) for n in (THRASIOS, ROGRAKH)}
 
 
 def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:

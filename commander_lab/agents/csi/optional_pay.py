@@ -237,6 +237,10 @@ def vault_answer(spec: Any, ctx: Any) -> list:
         return []                                   # already untapped: the existing answer declines
     if not getattr(ctx.view, "my_turn", False):
         return []
+    from .resources import restricted
+    vaults = [p for p in ctx.view.me.battlefield if p.name == "Mana Vault"]
+    if vaults and all(restricted(p) for p in vaults):       # F-242, tr-r22 ia-fresh-02 row 277: every land tapped for a Vault that Collector Ouphe silences
+        return [spec.rec({"choice": "no"}, 1000.0, "optional payment: leave Mana Vault tapped: its ability cannot be activated", csi_level=1)]
     if getattr(ctx, "csi_model_enabled", True) and getattr(ctx, "csi", None) is not None:
         # a deck with the card model (Blue Farm, Kinnan): its valuation of the untapped Vault decides
         # (specialist._vault_untap, bench b1 adn-l1); this rule replaces the reference's '9 mana or more' for the

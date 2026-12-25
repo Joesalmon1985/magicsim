@@ -976,6 +976,13 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     base = mana(normal)
     if base is None:
         return []
+    # the way that asks for no mana, where our mana does not cover the normal cost and the cast has its target and its price (Snapback under
+    # Collector Ouphe, undone because Chrome Mox was counted for its {1}{U}: tr-r22 ia-fresh-02 row 133). One made by habit is undone
+    from . import unpayable
+    turn, card, _at = ctx.memory.__dict__.get("csi_moment") or (None, "", "")
+    other = None if turn != ctx.view.turn or card != source else next((c for c in ctx.choices if c is not normal and mana(c) is None), None)
+    if other is not None and source and (why := unpayable._no_mana(ctx, source, "".join(re.findall(r"\{[^}]+\}", str(normal.get("description")))), _card(ctx, source))):
+        return [spec.rec({"choice": choice_key(other)}, 460.0, f"alternative cost: {why}", csi_level=3)]
     srcs, pool = resources.read(ctx, hand=True), resources.floating(ctx)
     dearer = [c for c in ctx.choices if c is not normal and mana(c) is not None and mana(c).total > base.total
               and not resources.payable(mana(c), srcs, pool)]

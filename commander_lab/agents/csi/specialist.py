@@ -2286,8 +2286,35 @@ class CsiSpecialist(Specialist):
         if ctx.kind != "ask" or self.p("csi_goldfish", 0) or not msg.startswith("pay {") or not any(
                 "cumulative upkeep" in str(it.get("ability_text") or "").lower() for it in ctx.view.stack or []):
             return []
-        better = self._upkeep_takes_engine(ctx, msg)
-        return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {better}, which draws more", csi_level=4)] if better else []
+        if better := self._upkeep_takes_engine(ctx, msg):
+            return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {better}, which draws more", csi_level=4)]
+        lost, full = self._upkeep_takes_plays(ctx, msg)
+        return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {', '.join(lost[:3])}" + (", and the hand is full already" if full else ""), csi_level=4)] if lost else []
+
+    def _upkeep_takes_plays(self, ctx: Context, msg: str) -> tuple[list[str], bool]:
+        """(the plays of this turn that the upkeep of `msg` leaves unpaid, whether the hand stays full without them), where that is worse than what it draws: from {3} on, or
+        when seven cards are left in hand at the end of the turn all the same, so that what it draws is discarded (F-218, tr-r22 ia-fresh-02 s0 rows
+        96 and 137, ia-fresh-05 s3 rows 80 and 115, ia-fresh-09 s2 rows 101 and 139: {2}, {3} and {4} paid with every land and nothing cast)."""
+        from . import payment, resources
+        from .goldfish import interaction_cards, shield_cards
+        from .turn_order import enters_tapped, with_land
+        m = re.match(r"pay ((?:\{\d+\})+)", msg)
+        if m is None:
+            return [], False
+        cat, idle, lands = ctx.catalogue, interaction_cards() | shield_cards(), sorted({h.name for h in ctx.view.hand if h.is_land})
+        ways, pool = [resources.read(ctx, hand=True, relic=True)], resources.floating(ctx)
+        ways += [with_land(ctx, x) for x in lands if not enters_tapped(ctx, x)]
+        costs = {h.name: str((cat.get(h.name) or {}).get("mana_cost") or "") for h in ctx.view.hand if not h.is_land and h.name not in idle}
+        costs.update({n: _commander_cost(ctx, n) for n in ctx.view.me.commanders or []})
+
+        def castable(more: str) -> set[str]:
+            return {n for n, c in costs.items() if parse(c).total and any(
+                resources.pay(c + more, payment.legal_sources(ctx, cat.get(n) or {}, w), pool) is not None for w in ways)}
+        now, then = castable(""), castable(m.group(1))
+        lost = sorted(now - then, key=lambda n: (-parse(costs[n]).total, n))
+        full = len(ctx.view.hand) + 1 - bool(lands) - bool(then) >= 7                    # this turn's draw, a land and one spell
+        price = sum(int(x) for x in re.findall(r"\d+", m.group(1)))
+        return (lost, full) if lost and (full or price >= 3) else ([], full)
 
     def _upkeep_takes_engine(self, ctx: Context, msg: str) -> str:
         """The permanent of our hand that draws again and again, payable this turn with the land drop, that the upkeep of `msg` leaves unpaid."""

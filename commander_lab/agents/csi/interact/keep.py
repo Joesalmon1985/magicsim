@@ -232,11 +232,29 @@ class Keeping:
 
     @staticmethod
     def _share(state: Any, left: list) -> float:
-        """The share of this turn's mana that a cast uses."""
+        """The share of this turn's mana that a cast uses, what was spent before it counted in (tr-r22 ia-fresh-13 RogThras row 168: Rograkh had
+        taken half of it, and the other half was called the whole turn)."""
         def mana(x: Any) -> int:
             return sum(src.amount for src in x.sources) + len(x.pool)
         have = mana(state)
-        return max((have - mana(x) for x in left), default=0) / have if have else 0.0
+        turn = have + sum(src.amount for src in getattr(state, "tapped", ()))
+        return max((have - mana(x) for x in left), default=0) / turn if turn else 0.0
+
+    @staticmethod
+    def _crowded(ctx: Any, c: dict[str, Any], spend: list, state: Any, nexts: list, costs: list) -> str:
+        """The permanent in hand that this turn's mana pays beside the answer, and no longer once a commander that costs nothing but its tax is
+        cast ("" when there is none): Rograkh for {2} left Snap payable, and Springheart Nantuko then took it (F-074, tr-r22 ia-fresh-13 RogThras row
+        166; without him the turn paid for both)."""
+        cat = ctx.catalogue
+        if not _casts_commander(c) or (cat.get(_name(c)) or {}).get("mana_value") != 0 or not parse(_commander_cost(ctx, _name(c))).total:
+            return ""
+        for o in spend:
+            if o is c or o.get("action") != "cast" or _casts_commander(o) or not permanent(_name(o), cat):
+                continue
+            both_of = [both(card_cost(_name(o), cat), k) for k in costs]
+            if any(pay(state, k) is not None for k in both_of) and not any(pay(x, k) is not None for x in nexts for k in both_of):
+                return _name(o)
+        return ""
 
     @staticmethod
     def _spends(ctx: Any, c: dict[str, Any]) -> bool:
@@ -290,6 +308,9 @@ class Keeping:
             if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
                 continue
             if any(r.score > 0 and str(r.action.get("choice")) == str(choice_key(c)) and level_of(r) <= 3 for r in self.shelter(ctx)):
+                if nexts and (other := self._crowded(ctx, c, spend, state, nexts, costs)):
+                    out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} for its tax alone waits: {other} and {name} need that mana", purpose=KEEP,
+                                        csi_level=4 if first else 3, any_payment=True))
                 continue
             # what it makes of the turn's mana is what it costs, without the tax on a commander: Rograkh for {2} is no turn's development (F-074,
             # tr-r21 ia-seen-04 RogThras row 183)

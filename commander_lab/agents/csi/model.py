@@ -1411,6 +1411,8 @@ def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
     if kind == "top":
         return replace(s, top=(a.target,) + s.top, library=lib, life=life)
     if kind == "beseech":
+        if "free" in a.extra and not can_bargain(s):
+            return None                         # what it would have sacrificed has paid for it
         s2 = replace(s, hand=s.hand + (a.target,), library=lib, library_size=s.library_size - 1, life=life)
         if "free" in a.extra and can_bargain(s) and card_cost(a.target, catalogue).total <= 4:
             pile = a.extra[1:]
@@ -1474,8 +1476,11 @@ def bargain_victim(s: AState, allowed: frozenset[str] | None = None) -> str | No
     mana, a mana artifact already tapped (Beseech's mana is paid before the sacrifice), an expendable enchantment, and only then what
     can still pay for something: a Treasure (tr-r12 fresh-05: the second Treasure was Demonic Consultation's {B}, and the tapped
     Mox Diamond the bargain), an untapped mana artifact. Never a piece of a route (Underworld Breach)."""
-    names = [n for n in sorted(s.battlefield) if allowed is None or n in allowed]
     tapped, ready = {x.name for x in s.tapped}, {x.name for x in s.sources}
+    # a Treasure or Lotus Petal whose mana paid for the cast is gone and is no bargain (F-011, tr-r22 ia-fresh-03 BlueFarm rows 65 to 101: Beseech
+    # the Mirror with three lands and one Treasure, chosen four times and undone)
+    spent = set() if s.artifact_lock else {n for n in (*TREASURES, "Lotus Petal") if n not in ready and n not in tapped}
+    names = [n for n in sorted(s.battlefield) if (allowed is None or n in allowed) and n not in spent]
     tiers = (
         [n for n in names if n.endswith("Token") and n not in ready],
         [n for n in names if n in BARGAIN and n in tapped],
