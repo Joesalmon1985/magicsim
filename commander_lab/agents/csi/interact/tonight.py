@@ -14,6 +14,7 @@ from typing import Any
 
 from .clock import Clock, Seat, _line, mana, produced, read_seat, stilled, uses_again
 from .lines import lines
+from ..resources import _produced
 
 PIP = re.compile(r"\{[WUBRG][^}]*\}")
 SICK = 1.0                      # a creature that arrives now taps on the next turn
@@ -25,6 +26,7 @@ class Tonight:
     up: frozenset[str]
     pool: int = 0
     coloured: int = 0               # of that pool
+    tints: frozenset[str] = frozenset()      # its colours
 
 
 def tonight_of(opp: Any, seat: Seat, raw: dict[str, Any] | None = None) -> Tonight:
@@ -32,7 +34,7 @@ def tonight_of(opp: Any, seat: Seat, raw: dict[str, Any] | None = None) -> Tonig
     haste = _haste(seat)
     up = frozenset(str(p.id) for p in opp.battlefield if not p.tapped and (haste or not (p.is_creature and p.summoning_sick)))
     pool = {k: int(n or 0) for k, n in ((raw or {}).get("mana_pool") or {}).items()}
-    return Tonight(up, sum(pool.values()), sum(n for k, n in pool.items() if k in "WUBRG"))
+    return Tonight(up, sum(pool.values()), sum(n for k, n in pool.items() if k in "WUBRG"), frozenset(k for k, n in pool.items() if n and k in "WUBRG"))
 
 
 def _haste(seat: Seat) -> bool:
@@ -48,6 +50,31 @@ def mana_left(seat: Seat, now: Tonight) -> float:
     each = produced(seat)
     total = float(now.pool) + sum(n for n, p in each if _ready(p, seat, now))
     return total + sum(max(0.0, uses_again(u, each)) for u in seat.pieces if u.card.again is not None and _ready(u, seat, now))
+
+
+WUBRG = frozenset("WUBRG")
+
+
+def colours_left(seat: Seat, catalogue: Any, now: Tonight) -> frozenset[str]:
+    """The colours that what is left can make this turn; all five where a source does not say (creatures that tap for mana). While one that untaps
+    others can be used, a tapped source counts too."""
+    def card(p: Any) -> dict:
+        return (catalogue.get(p.name) if catalogue is not None else None) or {}
+    out = set(now.tints)
+    ready = [p for p in seat.pieces if _ready(p, seat, now)]
+    kinds = {k for p in ready if p.card.again is not None for k in p.card.again[2]}
+    turned = [p for p in seat.pieces if p not in ready and any(getattr(p, k, True) for k in kinds)]
+    for p in ready + turned:
+        if {"creatures make mana", "creatures untap a land"} & set(p.card.jobs):
+            return WUBRG
+        if not p.card.output or p.card.grey:
+            continue
+        rules = [str(r) for r in card(p).get("rules") or ()]
+        if any("each color among permanents you control" in r for r in rules):
+            out |= {c for q in seat.pieces for c in re.findall(r"[WUBRG]", str(card(q).get("mana_cost") or ""))}
+        else:
+            out |= _produced(rules) or WUBRG
+    return frozenset(out)
 
 
 INTO_PLAY = re.compile(r"creature card[^.]*onto the battlefield")
@@ -114,6 +141,10 @@ def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozens
     come after this turn."""
     seat = stilled(seat, locked)
     m, left, haste = mana(seat), mana_left(seat, now), _haste(seat)
+    tints = colours_left(seat, catalogue, now)
+    # a search whose cost asks for a colour that nothing left makes does not start this turn: Bloom Tender made four, Sisay asks for five, and Force of
+    # Will took Thassa's Oracle to stop a win that was not there (tr-r21 ia-seen-16 BlueFarm, played on: branch-v13-f147b row 192)
+    short = [p.name for p in seat.pieces if p.card.fetch is not None and not p.card.fetch.colours <= tints]
     today, best, total = replace(seat, hand=seat.hand - slow, found=tuple(f for f in seat.found if not f[0].by or f[0].by in now.up or f[0].by.startswith("stack:"))), None, 0.0
     for ln in lines(catalogue):
         r = _line(seat, ln, m, catalogue, locked)
@@ -125,7 +156,7 @@ def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozens
         else:
             q = _line(today, ln, max(1.0, left), catalogue, locked)
             late = 0.0 if haste else SICK * any("taps for many" in s.jobs and s.name in miss for s in ln.slots)
-            if q is not None and q[0] + late - 1.0 < t:
+            if q is not None and not any(f"{n} fetches " in q[2] for n in short) and q[0] + late - 1.0 < t:
                 t, miss, how = max(-1.0, q[0] + late - 1.0), q[1], q[2] + ", this turn"
         total += 2.0 ** -t
         if best is None or (t, ln.id) < (best[0], best[3]):

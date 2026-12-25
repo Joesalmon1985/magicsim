@@ -213,3 +213,39 @@ def test_it_finds_our_own_card_when_nobody_is_near():
 
 def test_a_bounce_waits_although_a_trigger_is_on_the_stack():
     assert ask("study")[0] == "no"
+
+
+# Two mistakes of round 21's engine replays
+
+def test_a_search_above_our_redirect_is_not_its_new_target():
+    # ia-fresh-02, played on: Gamble resolved above Redirect Lightning and "its new target" was Ad Nauseam
+    name, why, _ = ask("gamble")
+    assert name != "Ad Nauseam" and "Redirect Lightning" not in why
+
+
+def test_the_redirect_still_takes_the_spell_it_was_cast_for():
+    assert ask("turned")[0] == "Pact of Negation"
+
+
+def test_the_only_finisher_is_not_exiled_against_a_win_that_lacks_a_colour():
+    # ia-seen-16, played on: Bloom Tender makes four colours, Sisay asks for five; Thassa's Oracle was the only blue card
+    assert ask("tender")[0] != "Force of Will"
+
+
+def test_it_is_exiled_when_nothing_else_stops_the_win():
+    def red(_row, board, _me):
+        next(p for p in board["Sisay"]["battlefield"] if p["name"] == "Mox Diamond")["tapped"] = False
+    name, why, _ = ask("tender", red)
+    assert name == "Force of Will" and "piece" in why
+
+
+def test_another_blue_card_still_pays_for_it():
+    def study(_row, board, me):
+        card = next(h for h in board[me]["hand"] if h["name"] == "Thassa's Oracle")
+        card.update(name="Rhystic Study", types=["Enchantment"], mana_cost="{2}{U}", power=None, toughness=None, rules=CAT.get("Rhystic Study")["rules"])
+    assert ask("tender", study)[0] == "Force of Will"
+
+
+def test_the_finisher_is_not_exiled_against_a_spell_they_do_not_need():
+    # the same game, a turn on: RogThras read as near without Kinnan
+    assert ask("kinnan")[0] != "Force of Will"
