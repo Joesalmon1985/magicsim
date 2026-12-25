@@ -265,3 +265,15 @@ def test_consultation_stays_with_the_oracle_while_the_engine_is_not_there():
         for b in board:
             b["battlefield"] = [c for c in b["battlefield"] if c["name"] not in ("Emiel the Blessed", "Marvin, Murderous Mimic")]
     assert ask("consult", bare)[0] == "pass"
+
+
+def test_the_only_answer_to_the_win_that_comes_first_does_not_protect_a_draw_engine():
+    assert ask("reb")[0] == "pass"                          # F-072
+
+
+def test_it_protects_the_draw_engine_while_no_win_is_near():
+    def bare(_row, me, board):
+        for b in board:
+            if b is not me:
+                b["battlefield"], b["commanders"] = [], []
+    assert ask("reb", bare)[0] == "Red Elemental Blast"

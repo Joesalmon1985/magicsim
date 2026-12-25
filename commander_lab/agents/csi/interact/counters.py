@@ -20,6 +20,7 @@ from .. import pact
 from . import clock, tonight
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, still_to_come, storm_share, tax_share
+from .fetch import WORKS
 from .graves import PRICE as GRAVE
 from .lines import read
 from .redirects import turns_abilities
@@ -45,6 +46,7 @@ class Case:
     missing: tuple[str, ...] = ()     # the pieces the caster's line still needs then
     finish: bool = False         # its caster means to win with it this turn
     now: bool = False            # the caster's own turn runs: below 0 it wins this turn
+    own: float = -1.0            # our own clock once our spell it is aimed at resolves: below 0 that spell wins, or is a step of a win
     frees: bool = False          # an opposing answer: stopping it lets another answer through to the spell it guards
 
 
@@ -102,7 +104,8 @@ class Countering:
                 step = ctx.memory.__dict__.get("csi_steps")
                 runs = v.my_turn and step is not None and step[0] == v.turn and hit in step[1]
                 out.append(Case(it, max(w.gain, STEP) if runs else w.gain, f"our {hit} " + ("is a step of the line under way" if runs and w.gain < STEP else
-                                                                                                f"brings us from {w.before:.1f} to {w.turns:.1f} turns"), True))
+                                                                                                f"brings us from {w.before:.1f} to {w.turns:.1f} turns"), True,
+                                own=-1.0 if runs and w.gain < STEP else w.turns))
             elif taken is not None:
                 e = card_effect(name, cat)
                 if e is not None and not e.damage:
@@ -187,6 +190,18 @@ class Countering:
             return 1.0
         return WINS_NOW if case.now and case.turns < 0 else 1.0 - clock.chance(case.turns)
 
+    def only_stop(self, ctx: Any, name: str) -> float:
+        """The chance of the win that comes next at the table, where this answer is all we hold against it; 0 where it does not stop that one, or
+        another does (tr-r20 ia-seen-07 Blue Farm row 179: Red Elemental Blast saved Necropotence with Sisay's engine in play, Derevi blue)."""
+        race = self._race(ctx)
+        if not race or race[0][2].turns >= clock.NEAR or self._works(ctx, name, race) < WORKS:
+            return 0.0
+        state = self.player._plan_state(ctx)
+        if any(h.name != name and (stops_spells(h.name) or card_effect(h.name, ctx.catalogue, hand=True) is not None)
+               and self._works(ctx, h.name, race) >= WORKS and self._payable(ctx, state, h.name) for h in ctx.view.hand):
+            return 0.0
+        return min(1.0, clock.chance(race[0][2].turns))
+
     def note_step(self, ctx: Any, verdict: Any) -> None:
         """Remember this turn's casts that a line of ours carries out (levels 1 to 3 of the decision)."""
         from ..arbiter import decided_level
@@ -233,6 +248,9 @@ class Countering:
                 others = max((r["pressure"] for r in self.read_clock(ctx) if r["seat"] != caster), default=0.0)
                 cost = max(cost, LATER * others)
             cost *= self.later(ctx, cn, case)
+            if case.ours and case.own >= 0 and (soon := self.only_stop(ctx, cn)) > 0:
+                case = replace(case, gain=round(case.gain * (1.0 - soon), 3))          # our spell brings nothing in a game that ends before
+                cost = max(cost, LATER * max((r["pressure"] for r in self.read_clock(ctx)), default=0.0))
             if not case.ours and not case.finish and not (case.now and case.turns < 0):
                 cost = max(cost, still_to_come(cn, how, self._rules(ctx, cn), len(wide)) / tax_share(ctx, cn, case.item)
                            * (1.0 - COMES * (1.0 - self.later(ctx, cn, case))))
