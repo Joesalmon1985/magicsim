@@ -622,6 +622,8 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     if not names <= pos.lib:
         if low.startswith("select a") and names <= {h.name for h in ctx.view.hand} and not names & pos.lib:
             # a card from the hand as a cost (Gemstone Caverns, Chrome Mox): never the piece of a line
+            if "nonartifact, nonland" in low:       # Chrome Mox makes the colours of the card it is given: Tezzeret has none (tr-r19 ia-fresh-04 row 44)
+                names = {n for n in names if any(v for k, v in ((ctx.catalogue.get(n) or {}).get("pips") or {}).items() if k in "WUBRG")} or names
             left = {n: _without(ctx, pos, n) for n in names} if len(names) > 1 and "bottom" not in low else {}
             c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: (round(left.get(str(c.get("name")), 0.0), 1), _missed(ctx, str(c.get("name")))))
             return [spec.rec({"choice": choice_key(c)}, 1000.0, f"gives up {c.get('name')}: the win misses it least", csi_level=1)]

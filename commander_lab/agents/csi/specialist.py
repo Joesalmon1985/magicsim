@@ -239,7 +239,7 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
-        from . import extra_cost, gift, offered_pay, refill
+        from . import extra_cost, gift, last_life, offered_pay, refill
         out = (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
@@ -248,7 +248,7 @@ class CsiSpecialist(Specialist):
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
-        return out
+        return out + last_life.prompt(self, ctx)
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
         count_plays(ctx)
@@ -1054,11 +1054,11 @@ class CsiSpecialist(Specialist):
         """Our last life pays for nothing, in every deck: a spell only pain lands could pay for at that price, and what costs or
         loses us as much life as we have (a fetch land, Vampiric Tutor). A mana ability's damage is there before anything it pays
         for (tr-r13b ia-seen-04 row 193: at 1 life Kraum was cast with all five lands, Mana Confluence among them)."""
-        from . import payment, resources
+        from . import last_life, payment
         life = int(ctx.view.me.life)
         if life <= 0 or life > 10:
             return []
-        out, pool, never = [], None, "takes our last life"
+        out, never = [], "takes our last life"
         for c in ctx.choices:
             if c.get("action") not in ("cast", "activate", "commander", "land", "escape"):
                 continue
@@ -1069,17 +1069,7 @@ class CsiSpecialist(Specialist):
             what = " ".join(effect if c.get("action") == "cast" else [str(t) for t in c.get("playable_abilities") or []]).lower()
             price = max((int(a or b) for a, b in re.findall(r"(?<!may )(?<!unless you )pay (\d+) life|you lose (\d+) life", what)), default=0)
             why = f"{price} life of the {life} we have" if price >= life else ""
-            sent = payment.spell_sent(ctx, {"choice": choice_key(c)})
-            if not why and sent is not None and sent[1]:
-                k = payment.parse_cost(sent[1])
-                if k.total and not k.x and not k.phyrexian and not re.search(
-                        r"rather than pay|convoke|delve|improvise|affinity|without paying|costs? \{?\w+\}? less", " ".join(rules).lower()):
-                    if pool is None:
-                        pool, have = resources.floating(ctx), resources.read(ctx, hand=True)
-                        pains = sum(s.life for s in have)
-                    if pains >= life and resources.pay(sent[1], [s for s in have if s.name != name], pool, life=life, floor=0) is None \
-                            and resources.pay(sent[1], [s for s in have if s.name != name], pool) is not None:
-                        why = f"only lands that take the {life} life we have left could pay {sent[1]}"
+            why = why or last_life.mana(ctx, c, name, rules, life - price)
             if why:
                 out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} {never}: {why}", csi_level=2, any_payment=True))
         return out
