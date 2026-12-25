@@ -17,16 +17,21 @@ from ...generalist.core import Context, Recommendation, choice_key
 from ...generalist.specialists import pending_source, target_intent
 from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
+from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
+from ..win_search import grants_mana
 from . import clock
 from .aim import card_effect
 from .answers import price
+from .fetch import WORKS
+from .keep import with_creatures
 from .lines import clean
 from .resolve import arrive
 
 SPARE = "keep the answer card"
 LIKE = 0.05                      # turns by which another answer must cost less: there the clock compares like with like
 LESS = 0.1                      # turns by which another card must cost less
+SMALL_X = 2                     # an X spell cast for less is no use for the mana of a land
 ANY = 0.5                       # turns, for each unit of its price (answers.py), that a counterspell is worth while nobody is near: some win is stopped with it
 LANDS = 3                       # a deck of cheap spells plays from three
 AGAIN = 0.5                      # a second answer to the same win is worth half of the first, and so on
@@ -224,6 +229,33 @@ class Sparing:
         return [self.rec({"choice": least}, 1.0 - 2 * liked[pick][1], f"{'put back' if back else 'discard'} {hand[least]}, not {hand[pick]}: worth {worth[least]:.2f} against {worth[pick]:.2f} "
                          f"until our next turn, {race[0][0].name} wins in {race[0][2].turns:.1f}", purpose=SPARE, csi_level=level)]
 
+    def waiting_land(self, ctx: Context) -> dict[str, str]:
+        """The only land in hand is an answer (Boseiju, Otawara): it stays there while an opponent is about to win, it stops that win, what is
+        in play pays for its channel beside any one spell we cast, and no spell of ours needs its mana this turn; a planner's own step goes first (F-080: tr-r16 ia-fresh-03 s1 row
+        74, Boseiju for idle mana with Basalt Monolith in play across the table). With no win near, a land drop missed costs more."""
+        cat = ctx.catalogue
+        lands = {_name(c) for c in ctx.choices if c.get("action") == "land"}
+        if self.player.goldfish or not lands or any(card_effect(n, cat, hand=True) is None for n in lands):
+            return {}
+        race, state = self._race(ctx), self.player._plan_state(ctx)
+        if not race or race[0][2].turns >= clock.NEAR or state is None:
+            return {}
+        spells = {h.name for h in ctx.view.hand if "Land" not in (cat.get(h.name) or {}).get("types", ())}
+        mana = sum(x.amount for x in state.sources) + len(state.pool) + 1
+        spells -= {n for n in spells if "{X}" in str((cat.get(n) or {}).get("mana_cost") or "") and mana - card_cost(n, cat).total < SMALL_X}
+        now = {n for n in spells if self._payable(ctx, state, n)}
+        if spells - now and any(grants_mana((cat.get(n) or {}).get("rules")) for n in now):
+            more = with_creatures(state, ctx.view.me)                   # Cryptolith Rite
+            now |= {n for n in spells if self._payable(ctx, more, n)}
+        if spells - now:
+            return {}                                    # its mana may cast one of these, now or next turn
+        for n in now:                                    # and what we cast this turn leaves the channel payable
+            if "Instant" in ((cat.get(n) or {}).get("types") or ()) or (left := pay(state, card_cost(n, cat))) is None:
+                continue
+            left = with_creatures(left, ctx.view.me) if grants_mana((cat.get(n) or {}).get("rules")) else left
+            lands = {x for x in lands if self._payable(ctx, left, x)}
+        return {n: race[0][0].name for n in lands if self._works(ctx, n, race) >= WORKS and self._payable(ctx, state, n)}
+
     def spare_land(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """The land drop: an answer that is also a land waits while another land in the hand taps for the same mana, and that one
         takes over what was said for it."""
@@ -231,6 +263,10 @@ class Sparing:
             return []
         cat = ctx.catalogue
         lands = [(c, makes(_name(c), cat)) for c in ctx.choices if c.get("action") == "land"]
+        planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5}
+        if lands and not planned & {str(choice_key(c)) for c, _m in lands} and (stay := self.waiting_land(ctx)):
+            return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} stays in hand: it is an answer to {stay[_name(c)]}'s win, and its "
+                             "mana has no use this turn", purpose=SPARE, csi_level=4) for c, _m in lands if _name(c) in stay]
         out, by = [], {choice_key(c): [r for r in recs if r.action.get("choice") == choice_key(c)] for c, _m in lands}
         first = min(((min(map(level_of, rs), default=9), -sum(r.score for r in rs)) for rs in by.values()), default=None)
         for c, m in lands:

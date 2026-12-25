@@ -61,7 +61,7 @@ class Table:
             if not made:
                 continue
             then = replace(state, sources=(*state.sources, Src(_name(c), ANY if "" in made else "".join(sorted(made)))))
-            name = next((n for n in held if pay(then, mana_of(n, cat)) is not None), "")
+            name = next((n for n in held if pay(then, mana_of(v, n, cat)) is not None), "")
             if name:
                 return [self.rec({"choice": choice_key(c)}, 20.0, f"{_name(c)} now: it pays for {name} on their turns", purpose=READY, csi_level=3)]      # above "a line needs it": in play it still pays there
         return []

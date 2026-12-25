@@ -86,6 +86,10 @@ class NoInteraction:
         """((worth, held answer, the mana it needs), ...) against a win ``within`` so many turns, for a choice among ways to the same end."""
         return ()
 
+    def waiting_land(self, ctx: Any) -> dict:
+        """{land: whose win it answers}: the land drop a planner leaves out when no step of its own needs the mana."""
+        return {}
+
     def helped(self, ctx: Any, names: Any, cost: int = 0) -> list:
         """(turns, opponent) of each named one with one more card of its choice, the furthest from winning first."""
         return []

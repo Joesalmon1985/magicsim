@@ -5316,6 +5316,8 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                     return done(act_of(c, None), f"play {x} before Gamble (its random discard could take it)",
                                 f"land {x}")
     lc = land_choice(b, want_blue=bool(best and "blue land" in best.missing))
+    if lc is not None and lc[0].get("name") in spec.interact.waiting_land(ctx):
+        lc = None                                               # an answer to a win that is near: the turn goes on without it
     if lc is not None and not held_for_gamble(b, sorted(acts, key=act_key)):
         lc = casting_land(b, str(lc[0].get("name"))) or lc
         return done(act_of(lc[0], None), lc[1], f"land {lc[0].get('name')}")

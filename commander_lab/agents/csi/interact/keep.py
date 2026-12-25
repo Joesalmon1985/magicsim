@@ -17,11 +17,12 @@ from ..arbiter import level_of
 from ..bf_model import actions, apply
 from ..cardfacts import REDIRECTS, stops_spells
 from ..card_use import _name
-from ..model import Cost, card_cost, parse, pay
+from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
+from ..win_search import grants_mana
 from . import clock
 from .aim import card_effect
-from .answers import channel_cost, full_cost
+from .answers import channel_cost, channel_price, full_cost
 from .fetch import WORKS
 from .lines import clean, lines
 from .resolve import ANY, Search, arrive
@@ -45,9 +46,9 @@ def both(a: Cost, b: Cost) -> Cost:
     return Cost(a.pips + b.pips, a.generic + b.generic, a.life_pips + b.life_pips)
 
 
-def mana_of(name: str, cat: Any) -> Cost:
+def mana_of(view: Any, name: str, cat: Any) -> Cost:
     """The mana of an answer from the hand: the price of its channel, where that is what answers."""
-    return parse(channel) if (channel := channel_cost(name, cat)) else card_cost(name, cat)
+    return parse(channel) if (channel := channel_price(view, name, cat)) else card_cost(name, cat)
 
 
 def permanent(name: str, cat: Any) -> bool:
@@ -56,6 +57,12 @@ def permanent(name: str, cat: Any) -> bool:
 
 def without_floating(state: Any) -> Any:
     return replace(state, pool=())
+
+
+def with_creatures(state: Any, me: Any) -> Any:
+    """The state with a mana of any colour from each creature of ours that can tap for it: one that came this turn cannot before our next."""
+    up = [p for p in me.battlefield if p.is_creature and not p.tapped and not p.summoning_sick]
+    return replace(state, sources=(*state.sources, *(Src(p.name, "WUBRG") for p in up)))
 
 
 class Keeping:
@@ -79,7 +86,7 @@ class Keeping:
             buys = self._works(ctx, n, race)
             if buys < WORKS or not self._payable(ctx, state, n):
                 continue
-            if pay(state, mana_of(n, ctx.catalogue)) is None:
+            if pay(state, mana_of(ctx.view, n, ctx.catalogue)) is None:
                 return [], race                          # it is cast without mana
             got.append((buys, n))
         if any(self._payable(ctx, None, n) for _b, n in got):
@@ -177,7 +184,7 @@ class Keeping:
         if not held:
             return self._keep_card(ctx, spend, race, planned, first)
         opts = actions(state, cat, _tutor_relevance(state, cat))
-        costs = [mana_of(n, cat) for _b, n in held]
+        costs = [mana_of(ctx.view, n, cat) for _b, n in held]
         buys, name = held[0]
         who, turns, blocked = race[0][0].name, race[0][2].turns, []
         for c in spend:
@@ -191,6 +198,8 @@ class Keeping:
             elif not nexts and c["action"] == "activate":       # an ability the model does not play: its price as printed
                 prices = [parse(str(a).split(":")[0]) for a in c.get("playable_abilities") or [] if ":" in str(a)]
                 nexts = [x for x in (pay(state, k) for k in prices if k.total) if x is not None]
+            if c["action"] == "cast" and grants_mana((cat.get(_name(c)) or {}).get("rules")):      # Cryptolith Rite: our creatures pay from now on
+                nexts = [with_creatures(x, ctx.view.me) for x in nexts]
             if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
                 continue
             if any(r.score > 0 and str(r.action.get("choice")) == str(choice_key(c)) and level_of(r) <= 3 for r in self.shelter(ctx)):
@@ -296,7 +305,7 @@ class Keeping:
         held, race = self._held(ctx, state)
         if not held:
             return []
-        costs = [mana_of(n, ctx.catalogue) for _b, n in held]
+        costs = [mana_of(ctx.view, n, ctx.catalogue) for _b, n in held]
         mine = {str(p.id): p for p in ctx.view.me.battlefield}
 
         def pays(ids: list[str]) -> bool:

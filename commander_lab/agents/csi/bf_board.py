@@ -18,6 +18,7 @@ from .planner import colour_fit
 BODY = "a body for Tymna:"                 # goldfish.goldfish_vetoes keeps a cast that says so
 
 
+
 def tymna_soon(ctx: Context, s: AState, after: AState, cost: str) -> bool:
     """Tymna is in play, or our next turn's mana casts her from the command zone (or the hand) with this body out."""
     if TYMNA in s.battlefield:
@@ -194,10 +195,33 @@ def spread(spec: Any, ctx: Context) -> list[Recommendation]:
                      f"{len(order)} attackers", csi_level=5)]
 
 
+def _gains(V: Any, n: AState, name: str, margin: float) -> bool:
+    """Casting ``name`` from here is worth it to the planner."""
+    from .planner import _tutor_relevance
+    base = V.value(n).value
+    after = [x for a in actions(n, V.catalogue, _tutor_relevance(n, V.catalogue)) if a.card == name and a.kind == "cast"
+             and (x := apply(n, a, V.catalogue)) is not None]
+    return any(V.value(x).value - base >= margin for x in after)
+
+
+def tapped_first(spec: Any, ctx: Context, lands: list, idle: set[str]) -> list[Recommendation]:
+    """turn_order's rule, a land that enters tapped on the turn whose mana has no use, with the spells the plan does not cast left out, and a
+    spell that returns a permanent while no opponent is a threat (``csi_strategy``)."""
+    from .turn_order import enters_tapped, uses
+    if getattr(getattr(ctx, "csi_strategy", None), "name", "") == "develop_cards":
+        idle = idle | {h for h in ctx.csi.state.hand if (k := knowledge(h)) is not None and k.adviser == "bounce"}
+    slow = [(c, a) for _v, c, a, _got in lands if enters_tapped(ctx, a.card)]
+    fast = [a.card for _v, _c, a, _got in lands if not enters_tapped(ctx, a.card)]
+    if not slow or not fast or any(set(uses(ctx, n)) - idle for n in fast):
+        return []
+    c, a = min(slow, key=lambda t: t[1].card)
+    return [spec.rec({"choice": choice_key(c)}, 30.0, f"progress: {a.card} enters tapped, and nothing needs its mana this turn", csi_level=5)]
+
+
 def tutor_land(spec: Any, ctx: Context, s: AState, scored: list) -> list[Recommendation]:
     """The land that pays for a tutor in hand this turn, when another land on offer would strand it and the plan rates it no
-    lower (tr-r10b seen-06: Volcanic Island on turn 1 with Vampiric Tutor in hand and a fetch for Underground Sea)."""
-    from .knowledge import knowledge
+    lower (tr-r10b seen-06: Volcanic Island on turn 1 with Vampiric Tutor in hand and a fetch for Underground Sea). A tutor that discards at
+    random counts only where it is cast then: Mana Confluence went down for a Gamble that waited (F-112, tr-r17 ia-fresh-05 s1 row 18)."""
 
     def tutors(a: Any) -> frozenset[str]:
         n = apply(s, a, ctx.catalogue)
@@ -206,6 +230,12 @@ def tutor_land(spec: Any, ctx: Context, s: AState, scored: list) -> list[Recomme
     lands = [(v, c, a, tutors(a)) for v, c, a, _val in scored if a.kind == "land"]
     if len(lands) < 2 or s.deck:
         return []
+    V = getattr(ctx, "csi_valuer", None)
+    if V is not None and (loose := {h for *_x, got in lands for h in got if knowledge(h).params.get("kind") == "random"}):
+        kept = {h for h in loose if any(h in got and _gains(V, apply(s, a, ctx.catalogue), h, spec.p("csi_progress_margin", 1.0)) for _v, _c, a, got in lands)}
+        lands = [(v, c, a, got - (loose - kept)) for v, c, a, got in lands]
+        if not any(got for *_x, got in lands) and (slow := tapped_first(spec, ctx, lands, loose)):
+            return slow
     v, c, a, got = max(lands, key=lambda t: (t[0], len(t[3]), t[2].label()))
     if not any(got > other[3] and v > other[0] for other in lands):
         return []

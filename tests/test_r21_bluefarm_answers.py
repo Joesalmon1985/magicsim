@@ -88,3 +88,59 @@ def test_it_is_cast_from_a_land_that_stays():
 def test_it_goes_while_its_owner_can_still_use_it_this_turn():
     # tr-r20 ia-fresh-05 row 144: Into the Flood Maw at Sisay with six mana up, which stopped that turn
     assert ask("maw")[0] == "Into the Flood Maw"
+
+
+def test_the_tapped_land_goes_first_when_no_mana_is_used():
+    # F-112: Mana Confluence went down for a Gamble that was not cast, Mistrise Village came tapped a round later
+    assert ask("confluence")[0] == "Mistrise Village"
+
+
+def test_the_untapped_land_goes_first_for_a_spell():
+    def sentinel(_row, me, _all):
+        me["hand"].append({"name": "Esper Sentinel", "id": "p900"})
+    assert ask("confluence", sentinel)[0] == "Mana Confluence"
+
+
+def test_the_untapped_land_goes_first_for_a_counterspell(monkeypatch):
+    from commander_lab.agents.csi import turn_order
+    monkeypatch.setattr(turn_order, "uses", lambda ctx, land: ["Swan Song"])
+    assert ask("confluence")[0] == "Mana Confluence"
+
+
+def test_the_only_land_stays_an_answer_while_a_spell_is_cast_without_it():
+    # F-080: Boseiju as the land of the turn, its mana unused, with Kinnan's Basalt Monolith across the table
+    def taxed(row, _me, _all):          # Rograkh costs {2} by now, which the rows before this one say
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") != "Rograkh, Son of Rohgahh"]
+    assert ask("rite", taxed)[0] == "Cryptolith Rite"
+
+
+def rite_down(row, me, _all):
+    spell = next(h for h in me["hand"] if h["name"] == "Cryptolith Rite")
+    me["hand"].remove(spell)
+    me["battlefield"].append({"name": spell["name"], "id": spell.get("id", "p269"), "types": ["Enchantment"], "rules": ['Creatures you control have "{T}: Add one mana of any color."']})
+    for c in me["battlefield"]:
+        c["tapped"] = c["name"] in ("Taiga", "Otawara, Soaring City")
+        if c["name"] == "Thrasios, Triton Hero":
+            c["rules"].append("{T}: Add one mana of any color.")
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") != "Cryptolith Rite"]
+
+
+def test_and_after_it_with_the_creatures_paying_for_the_channel():
+    assert ask("rite", rite_down)[0] != "Boseiju, Who Endures"
+
+
+def test_the_land_is_played_when_no_win_is_near():
+    def far(_row, _me, board):
+        for b in board:
+            if not b.get("is_you"):
+                b["battlefield"] = [c for c in b["battlefield"] if c["name"] == "Command Tower"]
+                b["hand_size"] = 2
+    assert ask("rite", far)[0] == "Boseiju, Who Endures"
+
+
+def test_a_channel_costs_less_for_each_legendary_creature():
+    from types import SimpleNamespace as P
+    from commander_lab.agents.csi.interact.answers import channel_price
+    legend = P(is_creature=True, card={"supertypes": ["Legendary"]})
+    seen = [channel_price(P(me=P(battlefield=[legend] * n)), "Otawara, Soaring City", CAT) for n in (0, 1, 4)]
+    assert seen == ["{3}{U}", "{2}{U}", "{U}"]

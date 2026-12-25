@@ -105,9 +105,21 @@ def channel_cost(name: str, cat: Any) -> str:
     return ""
 
 
+CHEAPER = re.compile(r"costs \{1\} less to activate for each legendary creature you control")
+
+
+def channel_price(view: Any, name: str, cat: Any) -> str:
+    """``channel_cost`` as it is now: Boseiju's and Otawara's ask {1} less for each legendary creature we control."""
+    price = channel_cost(name, cat)
+    if not price or not CHEAPER.search(_text(cat, {"name": name})):
+        return price
+    less = sum(1 for p in view.me.battlefield if p.is_creature and "Legendary" in ((p.card or {}).get("supertypes") or ()))
+    return re.sub(r"\{(\d+)\}", lambda m: f"{{{n}}}" if (n := max(0, int(m.group(1)) - less)) else "", price)
+
+
 def full_cost(view: Any, name: str, cat: Any) -> str:
     """The mana the answer needs: its printed cost, or that of its channel, and what it asks for in place of a sacrifice we have nothing for."""
-    printed = channel_cost(name, cat) or str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or "")
+    printed = channel_price(view, name, cat) or str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or "")
     return printed + OR_PAY.search(_text(cat, {"name": name})).group(2).upper() if fodder(view, name, cat) == [] else printed
 
 

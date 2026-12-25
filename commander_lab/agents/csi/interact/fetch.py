@@ -26,7 +26,6 @@ from .resolve import ANY, Search, delirious, read_spell
 
 FETCH = "fetch an answer"
 BASIC = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
-CHEAPER = re.compile(r"costs \{1\} less to activate for each legendary creature you control")
 UNTAPS_BASIC = re.compile(r"tap an untapped creature you control: untap target basic land")
 WORKS = 0.5                      # turns an answer must buy to be one
 COUNTERED = 1.0                  # turns a countered piece costs its caster
@@ -102,16 +101,12 @@ class Fetching:
         return free_now(later, name) or state is not None and pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None
 
     def _payable_at_all(self, ctx: Any, state: Any, name: str) -> bool:
-        """``_payable``, with what a channel costs less for our legendary creatures and the basic land that Earthcraft untaps for each creature
-        of ours that is up."""
+        """``_payable``, with the basic land that Earthcraft untaps for each creature of ours that is up."""
         if self._payable(ctx, state, name):
             return True
         mine, price = ctx.view.me.battlefield, parse(full_cost(ctx.view, name, ctx.catalogue))
         if state is None:
             return False
-        if CHEAPER.search(self._rules(ctx, name)):
-            legends = sum(1 for p in mine if p.is_creature and "Legendary" in ((p.card or {}).get("supertypes") or ()))
-            price = replace(price, generic=max(0, price.generic - legends))
         basics = [p for p in mine if p.is_land and "Basic" in ((p.card or {}).get("supertypes") or ())]
         if basics and any(UNTAPS_BASIC.search(" | ".join(clean(tuple(p.rules or ())))) for p in mine):
             up = sum(1 for p in mine if p.is_creature and not p.tapped)
