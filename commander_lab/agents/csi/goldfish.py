@@ -6,7 +6,7 @@ disabled. Mandatory effects and every legal winning action stay available (a win
 
 The reference advisers (frozen: generalist, competitive, staple) still recommend such casts, so this layer vetoes
 them from CSI's side, at arbitration level 2 (a 'never': it overrides level-2 support too, see arbiter.py), unless a
-line step supports the very same action (a verified win or a loop: Chain of Vapor or Snapback on our own permanent,
+line step supports the very same action (a step of a plan proved to win, a verified win or a loop: Chain of Vapor or Snapback on our own permanent,
 Legolas's Quick Reflexes untapping our own creature inside a Kinnan line). A vetoed action leaves the pass available
 so the veto never leaves the pilot without a legal recommendation.
 
@@ -66,6 +66,9 @@ SUPPLEMENT = frozenset({
 LINE_SPECIALISTS = frozenset({"win_planner", "breach_loop", "loop"})
 VETO_REASON = "goldfish mode: no interaction against opponents"
 ACTIONS = ("cast", "activate")
+# a planner puts this feature on a step of a plan it proved to win. Lavinia, Azorius Renegade was such a step, the legend whose
+# colours Sisay's search needs, and was vetoed on two turns with her mana already made (tr-r20 gf-fresh-01 rows 28 and 41)
+PLAN_STEP = "plan_step"
 
 
 @lru_cache(maxsize=1)
@@ -105,13 +108,9 @@ def goldfish_vetoes(choices: list[dict[str, Any]], recs: list[Recommendation], s
     banned = {choice_key(c): c for c in choices if forbidden_choice(c)}
     if not banned:
         return []
-    supported: set[str] = set()
-    for r in recs:
-        if r.score > 0 and r.specialist != "stack" and (level_of(r) in (1, 3) or
-                                                         (level_of(r) == 2 and r.specialist in LINE_SPECIALISTS)):
-            supported.add(r.key)
-        elif r.score > 0 and r.specialist == "csi" and str(r.reason).startswith(BODY):
-            supported.add(r.key)                 # cast as a creature, not as interaction (bf_board.bodies)
+    supported = _supported_keys(recs)
+    # cast as a creature, not as interaction (bf_board.bodies)
+    supported |= {r.key for r in recs if r.score > 0 and r.specialist == "csi" and str(r.reason).startswith(BODY)}
     out: list[Recommendation] = []
     seen: set[str] = set()
     for r in recs:
@@ -129,9 +128,10 @@ PITCH_CREATURES = ("Endurance", "Subtlety")
 
 
 def _supported_keys(recs: list[Recommendation]) -> set[str]:
+    """The actions a line of ours asks for: a verified win, a loop, or a step of a plan whose win is proved (``PLAN_STEP``)."""
     out: set[str] = set()
     for r in recs:
-        if r.score > 0 and r.specialist != "stack" and (level_of(r) in (1, 3) or
+        if r.score > 0 and r.specialist != "stack" and (level_of(r) in (1, 3) or (r.features or {}).get(PLAN_STEP) or
                                                         (level_of(r) == 2 and r.specialist in LINE_SPECIALISTS)):
             out.add(r.key)
     return out

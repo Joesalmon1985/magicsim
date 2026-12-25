@@ -20,6 +20,7 @@ from typing import Any
 
 from ..generalist.core import Context, choice_key
 from . import win_chain, win_loops, work
+from .goldfish import PLAN_STEP
 
 MEM = "sis_ahead"
 TURNS = 3                       # how many turns after this one are looked at
@@ -310,7 +311,7 @@ def _send(spec: Any, ctx: Context, pos: Any, acts: list, why: str) -> list:
     rec = dict(record(memory(ctx).get("line") or []), ahead=why, act=act.label(), mana_plan=action.get("mana_plan"))
     memory(ctx)["record"] = ctx.sisay_dev = rec  # type: ignore[attr-defined]   (the decision's plan JSON, player.py)
     label = "land drop first: " + act.name if act.kind == "land" else act.label()
-    return [spec.rec(action, SCORE, f"sisay dev: {label} ({why})", csi_level=5, **kw)]
+    return [spec.rec(action, SCORE, f"sisay dev: {label} ({why})", csi_level=5, **{PLAN_STEP: True}, **kw)]
 
 
 def _direct(ctx: Context, pos: Any, act: Any, taps: list) -> tuple[dict, list] | None:
