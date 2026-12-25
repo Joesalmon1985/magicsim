@@ -258,3 +258,22 @@ def test_a_bounce_waits_for_the_winners_turn_and_comes_then():
                     c["tapped"] = False
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] == "Chain of Vapor"]
     assert ask("chain", theirs)[0] == "Chain of Vapor"
+
+
+def test_a_commander_back_in_the_hand_is_still_the_nearest_win(monkeypatch):
+    # F-165 (tr-r19 ia-seen-05 RogThras row 134): Kinnan was returned to its owner's hand; the clock counts it as a cast to come, first of the table
+    from commander_lab.agents.csi.interact import Interaction
+    hold, seen = Interaction.hold_back, []
+
+    def look(self, ctx, recs, kind):
+        seen[:] = [(o.name, c.missing) for o, _seat, c in self._race(ctx)]
+        return hold(self, ctx, recs, kind)
+    monkeypatch.setattr(Interaction, "hold_back", look)
+    ask("tohand")
+    assert seen[0][0] == "Kinnan" and "Kinnan, Bonder Prodigy" in seen[0][1]
+
+
+def test_the_free_return_has_a_purpose():
+    # F-098 (tr-r16 ia-seen-05 Kinnan row 292): the trigger on our Commandeer returned nothing
+    got = ask("freeturn")
+    assert got[2] == {"choice": "1"} and "the free return takes" in got[1]
