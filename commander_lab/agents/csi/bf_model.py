@@ -217,11 +217,12 @@ LOOP_KEEPS = frozenset({BREACH, LED, FREEZE, ORACLE, CONSULT, PACT, "Demonic Tut
 def led_loop(s: AState, cast: bool = False) -> bool:
     """Underworld Breach in play, Lion's Eye Diamond and Brain Freeze in reach, Thassa's Oracle in the library, the hand or the graveyard:
     counted cycle by cycle as the executor plays it, until the library is in the graveyard with enough
-    left to escape the Diamond and the Oracle. Mana of ours counts only for a first Brain Freeze from hand. ``cast``: that first
+    left to escape the Diamond and the Oracle. With no card left to mill there is no loop: the Oracle is what comes next (tr-r17 ia-seen-03
+    replayed, row 349: a third Brain Freeze took the blue that paid for her). Mana of ours counts only for a first Brain Freeze from hand. ``cast``: that first
     Brain Freeze is cast and counted for storm, and its copies mill us now."""
     reach = set(s.hand) | s.graveyard | s.battlefield
     if not s.breach or not s.main or s.teferi or s.artifact_lock or s.noncreature_left < 40 or s.noncreature_mv_cap < 99 or dear(s) \
-            or not {LED, FREEZE} <= reach or NECRO in s.battlefield or s.deck \
+            or not s.library_size or not {LED, FREEZE} <= reach or NECRO in s.battlefield or s.deck \
             or not (ORACLE in s.library or ORACLE in s.top or ORACLE in s.hand or ORACLE in s.graveyard):
         return False
     fuel = len(s.graveyard - LOOP_KEEPS)
@@ -292,7 +293,9 @@ def freeze_casts(s: AState) -> int:
 def freeze_first(s: AState, station: int, begun: bool = False) -> bool:
     """An opponent draws from each spell we cast (Rhystic Study), and the Brain Freeze loop wins with fewer of them than the Station
     loop's ``station``, which mills three cards for each. ``begun``: it is under way, and stays so while the Diamond's mana waits for
-    the next Brain Freeze. (tr-r17 ia-seen-03 row 259: the third card Hashaton drew off the Station loop was Silence.)"""
+    the next Brain Freeze, and when the library is gone and the Oracle comes. (tr-r17 ia-seen-03 row 259: the third card Hashaton drew off the Station loop was Silence.)"""
+    if begun and not s.library_size:
+        return True
     if begun and s.pool and FREEZE in s.graveyard and len(s.graveyard - LOOP_KEEPS) >= 3 and pay(s, parse("{1}{U}")) is not None:
         return True
     return led_loop(s) and (begun or freeze_casts(s) < station)

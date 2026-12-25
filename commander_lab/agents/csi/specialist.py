@@ -1273,8 +1273,8 @@ class CsiSpecialist(Specialist):
         from . import cushion
         # opposing taxes (Rhystic Study on each cast, Tithe on a draw) are paid from the loop's pool beyond Thassa's
         # Oracle's {U}{U} (c145 parity, Joe 19 Dec 2026)
-        # once the Diamond is to be escaped again anyway, its three blue pay for the Oracle and nothing floating is kept
-        again = LED in s.graveyard and len(s.graveyard - {LED, FREEZE_CARD, ORACLE}) + min(s.library_size, 3 * s.storm) - 1 >= 6
+        # where the Diamond is still to be cracked, or escaped again anyway, its three blue pay for the Oracle: nothing floating is kept
+        again = LED in ours or LED in s.battlefield or LED in s.graveyard and len(s.graveyard - {LED, FREEZE_CARD, ORACLE}) + min(s.library_size, 3 * s.storm) - 1 >= 6
         cushion.loop_running(ctx, "bluefarm", {"U": 0 if again else 2})
         out = []
         for c in ctx.choices:

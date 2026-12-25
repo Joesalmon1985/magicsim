@@ -42,6 +42,18 @@ def test_the_tax_is_paid_where_the_diamond_pays_for_the_rest():
     assert interactive(ROWS["tax"])[1].params["choice"] == "yes"
 
 
+def test_with_the_library_gone_the_oracle_comes_and_its_tax_is_paid():
+    """The same game replayed: the third Diamond's blue went into another Brain Freeze with no card left to mill, one blue floated unused
+    at the Study's {1}, and the card Hashaton drew for it was Silence."""
+    got, d, _ = interactive(ROWS["last"][:5])
+    assert got == ORACLE, d.rationale
+    assert interactive(ROWS["last"])[1].params["choice"] == "yes"
+
+
+def test_there_is_no_loop_without_a_card_to_mill():
+    assert M.led_loop(state()) and not M.led_loop(state(library=frozenset(), library_size=0))
+
+
 def state(**kw):
     s = AState(hand=(), battlefield=frozenset({"Underworld Breach", STATION, LED}),
                sources=(), breach=True, main=True)
