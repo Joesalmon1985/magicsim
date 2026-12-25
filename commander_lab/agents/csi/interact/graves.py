@@ -14,7 +14,8 @@ from ..cardfacts import LIBRARY_EXILERS, ORACLE
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from .abilities import _devotion, wins_as_it_resolves
-from .lines import clean
+from . import clock
+from .lines import clean, lines
 
 AIM = "aim an answer"
 PRICE = 0.3                      # it hits few things, and those late
@@ -54,9 +55,12 @@ class Graves:
         """A graveyard put back into the library of the player who is about to win without one (tr-r16 ia-seen-06 row 91), and that
         player as the target. The same for a graveyard that feeds a win: Endurance, evoked in reply to a Breach loop, went to another player's two
         cards (F-001, tr-r21 ia-fresh-03 Kinnan row 60)."""
-        if self.player.goldfish or ctx.kind not in ("priority", "target") or not (who := emptied(ctx) or ctx.kind == "target" and fed(ctx.view)):
+        if self.player.goldfish or ctx.kind not in ("priority", "target"):
             return []
         ours = [it for it in ctx.view.stack or [] if _ours_item(ctx, it) and self.refills(ctx, str(it.get("name")))]
+        who = emptied(ctx) or ctx.kind == "target" and fed(ctx.view)
+        if not who:
+            return self.pieces_in_yard(ctx, ours[0]) if ctx.kind == "target" and ours else []
         if ctx.kind == "target":
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{ours[0].get('name')} at {who}: " + (
             "their library is empty, the graveyard goes back into it" if emptied(ctx) else "their graveyard feeds a win"),
@@ -64,6 +68,28 @@ class Graves:
         return [] if ours else [self.rec({"choice": choice_key(c)}, 390.0, f"stop a win: {_name(c)} puts {who}'s graveyard back into the empty library",
                                          purpose=AIM, csi_level=2, target=who)
                                 for c in ctx.choices if c.get("action") == "cast" and self.refills(ctx, _name(c))][:1]
+
+    def pieces_in_yard(self, ctx: Context, item: dict) -> list[Recommendation]:
+        """Nobody wins from a graveyard yet: the one that goes back is the one whose loss sets its owner back the most, then the one with the most
+        pieces of its owner's lines (F-001, tr-r22 ia-seen-02 Kinnan row 124: Endurance took four cards of RogThras, and Blue Farm won with the
+        Underworld Breach and the Brain Freeze that lay in its own)."""
+        cat, v, best = ctx.catalogue, ctx.view, None
+        locked = clock._locked(v)
+        for o in v.opponents:
+            c = next((c for c in ctx.choices if _name(c) == o.name), None)
+            yard = {str(g.get("name")) for g in o.graveyard or [] if isinstance(g, dict)}
+            if c is None or not yard or not getattr(o, "alive", True):
+                continue
+            seat = clock.seat_of(o, cat, self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o))
+            bare = clock.seat_of(SimpleNamespace(**{k: getattr(o, k, None) for k in ("name", "battlefield", "commanders", "hand_size", "library_size", "life")}, graveyard=[]), cat,
+                                 self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o))
+            lost = round(clock.read_seat(seat, cat, locked).pressure - clock.read_seat(bare, cat, locked).pressure, 1)
+            held = sorted(yard & {s.name for ln in lines(cat) if ln.of(seat.deck) for s in ln.slots})
+            if (lost > 0 or held) and (best is None or (lost, len(held), o.name) > best[:3]):
+                best = (lost, len(held), o.name, c, held)
+        if best is None:
+            return []
+        return [self.rec({"choice": choice_key(best[3])}, 60.0, f"{item.get('name')} at {best[2]}: {', '.join(best[4]) or 'what it casts again'} in that graveyard", purpose=AIM, csi_level=5)]
 
     def takes_from_graveyard(self, ctx: Any, name: str) -> bool:
         text = self._rules(ctx, name).lower()

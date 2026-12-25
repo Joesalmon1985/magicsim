@@ -867,6 +867,7 @@ class Answers:
         if ch is None or ch.get("action") != "cast":
             return
         self.note_removal(ctx, ch, verdict)
+        self.note_search(ctx, ch, verdict)
         card = str(ch.get("name") or "")
         role = role_of(card, ctx.catalogue)
         if card not in COPIES and role.adviser != "redirect" and not is_counter(card, ctx.catalogue):

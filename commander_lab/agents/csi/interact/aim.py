@@ -221,6 +221,27 @@ class Aiming:
                     return
         ctx.memory.__dict__.pop("csi_removal_for", None)
 
+    def note_search(self, ctx: Any, ch: dict[str, Any], verdict: Any) -> None:
+        """Remember the card that our search was cast to find, where no plan of ours but a general adviser's reason decided it."""
+        from ..arbiter import decided_level
+        ctx.memory.__dict__.pop("csi_search_for", None)
+        if self.player.goldfish or decided_level(verdict) not in (None, 6) or "search your library" not in self._rules(ctx, str(ch.get("name"))).lower():
+            return
+        lead = max((c for c in verdict.contributions if c.get("score", 0) > 0), key=lambda c: c["score"], default=None)
+        said = str((lead or {}).get("reason") or "")
+        name = max((n for n in self.player.deck_cards if f"fetch {n}" in said), key=len, default="")
+        if name:
+            ctx.memory.__dict__["csi_search_for"] = (ctx.view.turn, str(ch.get("name")), name)
+
+    def searched_for(self, ctx: Context) -> list[Recommendation]:
+        """The search finds what it was cast for (F-001, tr-r22 ia-fresh-06 Kinnan row 90: Crop Rotation for Gaea's Cradle brought Breeding Pool).
+        A step of a win is above this."""
+        turn, card, name = ctx.memory.__dict__.get("csi_search_for") or (None, "", "")
+        top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
+        if self.player.goldfish or ctx.kind == "priority" or turn != ctx.view.turn or top is None or top.get("name") != card or "sacrifice" in str(getattr(ctx.req, "message", "") or ""):
+            return []
+        return [self.rec({"choice": choice_key(c)}, 70.0, f"{card} was cast for {name}", purpose=AIM, csi_level=5) for c in ctx.choices if _name(c) == name][:1]
+
     def _ping(self, ctx: Any, top: dict, e: Effect, cands: list, theirs: dict, worth: dict[str, float]) -> list[Recommendation]:
         """Damage counts by whether its target can die: what it has taken from us this turn, what is on the stack to come,
         and the chance the trigger comes again (tr-r20 ia-fresh-07 row 58: the 2/2 Kinnan healed, and Birds of Paradise would have died)."""
@@ -345,6 +366,9 @@ class Aiming:
             if best[0] < (WORTH if not said or best[1] in said else ELSEWHERE + 0.001) + self._exiles(ctx, name):
                 out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: the most it can hit is {best[1]} (danger {best[0]:.2f})",
                                     purpose="keep an answer", csi_level=4))
+            elif said and best[1] not in said:                # the record names the permanent it will go to, not the adviser's
+                out.append(self.rec({"choice": key}, 0.01, f"{name} goes to {best[1]} (danger {best[0]:.2f}): its loss slows a win the most",
+                                    purpose=AIM, csi_level=6, target=best[1]))
         return out
 
     def _exiles(self, ctx: Any, name: str) -> float:

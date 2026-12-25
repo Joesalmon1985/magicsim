@@ -85,3 +85,26 @@ def test_flare_of_denial_is_free_with_a_commander():
     def red_only(row, me):
         me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Thrasios, Triton Hero"]
     assert ask("flare with thrasios", red_only)[0] == "no"
+
+
+# F-001: what it was cast for is what it takes
+def test_a_search_finds_what_it_was_cast_for():
+    assert ask("rotation for cradle")[0] == "Gaea's Cradle"
+
+    def gone(row, me):
+        row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if c.get("name") != "Gaea's Cradle"]
+    assert ask("rotation for cradle", gone)[0] == "Breeding Pool"
+
+
+def test_a_graveyard_goes_back_where_the_pieces_lie():
+    assert ask("endurance on whom")[0] == "BlueFarm"
+
+    def spent(row, me):
+        seat(row, "BlueFarm")["graveyard"] = []
+        seat(row, "RogThras")["graveyard"].append({"name": "Finale of Devastation", "id": "fd1"})
+    assert ask("endurance on whom", spent)[0] != "BlueFarm"
+
+
+def test_the_record_names_the_permanent_the_removal_goes_to():
+    card, why = ask("rollick at kinnan")
+    assert card == "Deadly Rollick" and "goes to Kinnan, Bonder Prodigy" in why
