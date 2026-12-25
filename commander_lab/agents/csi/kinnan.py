@@ -67,6 +67,17 @@ def engine(s) -> str:
 ENGINE_ROCK = {"kinnan_basalt": (BASALT, "{3}"), "nyxbloom_basalt": (BASALT, "{3}"), "nyxbloom_grim": (GRIM, "{4}")}
 
 
+def lacks(s) -> str:
+    """What the nearest endless-mana engine still needs on the battlefield, in words (the plan's obstacle)."""
+    if lid := engine(s):
+        out = [o for o in OUTLETS if o in s.battlefield or o in s.hand]
+        return f"{lid}: runs" + ("" if out else ", missing " + " or ".join(OUTLETS))
+    makers = {"kinnan_basalt": KINNAN, "nyxbloom_basalt": NYX, "nyxbloom_grim": NYX}
+    lid = min(ENGINE_ROCK, key=lambda k: sum(2 - (c in s.hand) for c in (makers[k], ENGINE_ROCK[k][0]) if c not in s.battlefield))
+    away = [c for c in (makers[lid], ENGINE_ROCK[lid][0]) if c not in s.battlefield]
+    return f"{lid}: " + ("missing " + ", ".join(away) if away else "mana for " + ENGINE_ROCK[lid][1])
+
+
 def finale_castable(s) -> bool:
     """Finale of Devastation's kill (X >= 10, mana value 12 or more) is castable this turn under the opposing locks:
     Deafening Silence's one noncreature spell not spent, Lavinia's land count at least 12."""

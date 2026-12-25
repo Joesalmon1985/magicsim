@@ -358,6 +358,7 @@ def guards(spec: Any, ctx: Context) -> list[Recommendation]:
     out += _over_our_own(spec, ctx)
     out += _no_payment(spec, ctx)
     out += _once_only(spec, ctx)
+    out += _land_for_a_card(spec, ctx)
     out += _kept_for_the_win(spec, ctx)
     out += _tutor_as_a_body(spec, ctx)
     out += _rock_for_a_body(spec, ctx)
@@ -587,6 +588,50 @@ def _once_only(spec: Any, ctx: Context) -> list[Recommendation]:
                 W.pays(pos, cost, ability=c.get("action") == "activate", keeps=("",)):
             out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} would take the mana of a rock that does not "
                                 "untap by itself", csi_level=4))
+    return out
+
+
+def _land_for_a_card(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A land is not given up for a card ('{1}, {T}, Sacrifice: draw a card') while no land in hand takes its place and the looks our
+    abilities take, this turn and the next, are worth as much with it: Waterlogged Grove went for a card on turn 3 with Kinnan and
+    Thrasios in play, and with it Kinnan's look of turn 4 (F-110: tr-r16 gf-seen-05 s3 row 61)."""
+    from . import modules as M
+    from . import resources as R
+    from . import win_search as W
+    pos = _pos(ctx)
+    if pos is None or pos.inf or not ctx.view.my_turn or any("Land" in (pos.card(n).get("types") or []) for n in pos.hand):
+        return []
+    lands = [str(p.id) for p in pos.bf if p.is_land and not p.tapped and any(
+        a.sac and a.tap and not a.extra and "draw a card" in a.effect.lower() for a in M.abilities(pos.rules(p)))]
+    looks = [(k.cost, w) for p in pos.bf if not pos.off(p) for k, w in ((M.digger(pos.rules(p)), DIG), (M.draw_outlet(pos.rules(p)), DRAW)) if k is not None]
+    if not lands or not looks:
+        return []
+
+    def worth(q: Any, less: int, once: bool) -> float:
+        """The looks the board's mana pays, ``less`` of it spent; ``once``: with the rocks that stay tapped afterwards."""
+        by: dict = {}
+        idle = frozenset() if once else _once(q)
+        for x in q.sources():
+            if x.key not in idle:
+                by[x.key] = max(by.get(x.key, 0), x.amount - x.cost.total)
+        n = sum(by.values()) + sum(q.pool.values()) - less
+        best = [0.0] * (max(n, 0) + 1)
+        for cost, w in looks:
+            k = R.parse(cost).total
+            if k and W.pays(q, cost, ability=True, exclude=idle):
+                for i in range(k, len(best)):
+                    best[i] = max(best[i], best[i - k] + w)
+        return max(best)
+    out = []
+    for c in ctx.choices or []:
+        if str(c.get("id")) not in lands or c.get("action") != "activate":
+            continue
+        gone = pos.copy()
+        gone.leave(str(c.get("id")))
+        gone._src = None
+        if worth(pos, 0, True) + worth(next_turn(pos), 0, False) >= worth(gone, 1, True) + DRAW + worth(next_turn(gone), 0, False):
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {_name(c)} stays a land: its mana pays for looks of our own "
+                                "abilities, and no land in hand replaces it", csi_level=4))
     return out
 
 
@@ -1533,6 +1578,14 @@ def _untapped_for(pos: Any) -> Any:
     return None
 
 
+def _before_kinnan(pos: Any) -> bool:
+    """The mana maker still waits in the command zone and no answer in hand needs this turn's mana: the lands and the mana go where they
+    bring it soonest, at a full table too. Gemstone Caverns and Mana Vault went down with nothing colourless to pay for, before the land
+    that casts Kinnan the turn after (F-113: tr-r17 ia-fresh-05 s2 row 14)."""
+    from . import win_search as W
+    return not pos.answer and any("maker" in W.roles(pos.card(n)) for n in pos.command) and not any("maker" in W.roles(p.card) for p in pos.bf)
+
+
 def setup_route(pos: Any) -> Any:
     """The set-up worth a committed plan (win_search.Route), or None: a win of the next turn proved, an engine closer, or, where
     no mana is held for answers, a better use of what would stay idle once the mana maker is out."""
@@ -1542,7 +1595,7 @@ def setup_route(pos: Any) -> Any:
     w, idle, steps, route = setup(pos, pos.answer)
     if not steps:
         return _untapped_for(pos)
-    if w < ENGINE_NEXT and not (pos.goldfish and w > idle + 0.3) or w <= idle + 0.05:
+    if w < ENGINE_NEXT and not ((pos.goldfish or _before_kinnan(pos)) and w > idle + 0.3) or w <= idle + 0.05:
         return _untapped_for(pos)
     first = next((i for i, st in enumerate(steps) if st.kind in ("dig", "draw")), len(steps))   # after a look, a new comparison
     why = "a set-up: " + ("the next turn wins with the cards known now, " + "; ".join(route.labels()[:5]) if route is not None else

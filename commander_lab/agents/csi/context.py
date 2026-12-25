@@ -15,9 +15,10 @@ Every specialist reads the same context (``ctx.csi``), so two of them cannot hol
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from . import kinnan
 from .advisers import Env, _to_hand, adviser_for, evaluate_all
 from .evaluation import CardEvaluation
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge, table
@@ -74,12 +75,24 @@ class StrategicContext:
         return out[:16]
 
 
-def colour_need(s: AState, routes: list[RouteStatus]) -> dict[str, float]:
+def own_routes(routes: list[RouteStatus], deck: set[str]) -> list[RouteStatus]:
+    """The routes with every piece in our own list; the others are blocked. The table holds Thassa's Oracle and Underworld Breach
+    lines alone: Kinnan's plan named them and the black mana they need in every game of round 18 (F-137, tr-r18 ia-seen-05 s2)."""
+    if not deck:
+        return routes
+    out = []
+    for r in routes:
+        lacks = [p for p in ROUTE_BY_ID[r.route].pieces if p not in deck]
+        out.append(replace(r, cls="blocked", obstacle="not in this deck: " + ", ".join(lacks), steps=[]) if lacks and r.cls != "complete" else r)
+    return out
+
+
+def colour_need(s: AState, routes: list[RouteStatus], commanders: tuple = ()) -> dict[str, float]:
     """Colours the best open route still lacks: its pips minus the sources (untapped and tapped) and pool that
-    can make each colour. Positive = short."""
+    can make each colour. Positive = short. ``commanders``: the costs asked for when no route is open."""
     best = min((r for r in routes if r.cls != "blocked"), key=lambda r: ORDER.index(r.cls), default=None)
-    rid = best.route if best else "oracle_consultation"
-    pips = parse(ROUTE_BY_ID[rid].mana).pips
+    pips = ([p for c in commanders for p in c.pips] if best is None and commanders
+            else parse(ROUTE_BY_ID[best.route if best else "oracle_consultation"].mana).pips)
     have: dict[str, float] = {c: 0.0 for c in ANY}
     for x in s.sources + s.tapped:
         cols = src_colours(x, s.opp_colours)
@@ -171,8 +184,9 @@ def build_context(s: AState, valuer: Valuer, catalogue: Any, deck: list[str], co
     t0 = time.perf_counter()
     base = valuer.value(s)
     t1 = time.perf_counter()
-    routes = route_status(s, valuer, base.win_now)
-    need = colour_need(s, routes)
+    routes = own_routes(route_status(s, valuer, base.win_now), set(deck) | set(commanders))
+    need = colour_need(s, routes, tuple(card_cost(c, catalogue) for c in commanders
+                                        ) if not any(r.cls != "blocked" for r in routes) else ())
     env = Env(s=s, valuer=valuer, base=base, routes=routes, catalogue=catalogue, deck=set(deck),
               commanders=commanders, opponents_public=opponents_public, colour_need=need, threat_fn=threat_fn)
     # pass 1: every registry card (incremental when only some cards moved)
@@ -204,7 +218,7 @@ def build_context(s: AState, valuer: Valuer, catalogue: Any, deck: list[str], co
     if plan == "setup" and top is not None:
         obstacle = f"{top.route}: {top.obstacle}"
     else:
-        obstacle = top.obstacle if top else "every route blocked"
+        obstacle = top.obstacle if top else (kinnan.lacks(s) if kinnan.KINNAN in commanders else "every route blocked")
     opps = []
     if base.win_now.won:
         opps.append("win now: " + " ; ".join(base.win_now.sequence))
