@@ -82,9 +82,19 @@ every change explained; no deck slower without a reason written down.  4. The fu
 |---|---|---|
 | A decision binds its execution | `csi/intent.py` | the mode, target, payment and order chosen for a purpose hold through the prompts that follow |
 | Actions are checked | `csi/validate.py` | our own spells countered, a second equip, an unaffordable repeat, a mode or target against the reason, a spell that cannot do its job; exceptions by stated reason |
-| A completed combination is seen | `csi/complete.py` | asked at every main decision for all six decks; unlimited mana, usable colours, an outlet and a real finish are four different things |
+| A completed combination is seen | `scripts/win_audit.py`, after each round | not asked during play: tried and measured, see below the table |
 | Later steps keep their means | `csi/reserve.py` | mana and colours, untapped permanents, cards on top, sacrifices, tutor targets, cards for other costs, shields, graveyard, limits and taxes |
 | Interactive judgement | `csi/interact/` | main and second lines of opponents, the moment to act, who else can act, lethal combat, what is released when a player or a lock leaves |
+
+**Completed combinations stay out of the pilots (25 Dec 2026).** A module that asked `data/combos/*.json` once for each board of our main phase was built, tried on
+288 recorded seats (rounds 16 to 18, all six decks) and not committed:
+- It found no win that the pilots of that day miss and that they lack a fix for in work. On Kinnan's 34 boards with endless mana and neither a win nor a set-up chosen,
+  the proof search has no positions left after 1 to 17; eight times its bound gives the same answers.
+- Its other use, no more mana once an engine stands, is what the set-up search does already. Blue Farm, RogSi and Hashaton never have endless mana on the board.
+- It cost 0.4 % (RogSi) to 16 % (RogThras) of the thinking time; the aim was 1 %.
+
+The offline audit asks the same catalogue after every round. A certain win it reports as not taken goes into `win_search.py` or the deck's own search as a missing
+shape, or is a fault of the reader (two were).
 
 Interactive rules stay in their own modules and the master controller chooses between winning, developing and interacting (`tests/test_interact_separate.py`).
 Frozen reference files do not change (`tests/test_reference_freeze.py`).
