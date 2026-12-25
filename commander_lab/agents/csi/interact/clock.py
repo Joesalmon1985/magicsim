@@ -343,6 +343,8 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
     if fetcher is not None:
         f = fetcher.card.fetch
         times = len(fetched)
+        if seat.deck and not ln.of(seat.deck) and not fetcher.commander and (deck_of(fetcher.name) or seat.deck) != seat.deck:      # who holds another player's commander searches its own library, not that player's
+            wait += OTHER_DECK
         if f.below_power:                               # it grows with what it fetches
             times += max(0, max(fetched) + 1 - fetcher.power - (len(fetched) - 1))
         cost += times * (max(1, f.mana - less) if fetcher.creature else f.mana)
@@ -412,9 +414,18 @@ def clocks(view: Any, catalogue: Any, commanders: dict[str, tuple[str, ...]] | N
 
 def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tuple[str, ...]] | None = None,
             shown: dict[str, Any] | None = None) -> dict[str, float]:
-    """Permanent id -> the pressure that goes from its controller's lines when it leaves. ``to``: where it goes."""
+    """Permanent id -> the pressure that goes from its controller's lines when it leaves. ``to``: where it goes. A commander held by another
+    player goes back to its owner, whose lines come nearer by it (F-219, tr-r21 ia-seen-05 Hashaton row 108: Sisay, taken with Gilded Drake)."""
     locked = _locked(view)
     out: dict[str, float] = {}
+
+    def back(p: Piece, holder: str) -> float:
+        """What the owner's lines gain."""
+        o = next((x for x in view.opponents if x.name != holder and getattr(x, "alive", True) and p.name in (commanders or {}).get(x.name, ())), None)
+        if o is None or p.name not in (gone := away(view, o)):
+            return 0.0
+        a, b = (read_seat(seat_of(o, catalogue, commanders[o.name], (shown or {}).get(o.name), t), catalogue, locked).pressure for t in (gone - {p.name}, gone))
+        return max(0.0, a - b)
     for o in view.opponents:
         if not getattr(o, "alive", True):
             continue
@@ -425,5 +436,5 @@ def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tup
             if p.card.draws:                            # the cards it still brings; not in ``turns``: there they made the warnings worse
                 loss += read_seat(replace(seat, hand=seat.hand + DRAWN * p.card.draws), catalogue, locked).pressure - base
             piece = p.commander or p.card.jobs or p.card.fetch or p.card.dig or not p.card.output
-            out[p.id] = round(loss if piece else JUST_MANA * loss, 4)
+            out[p.id] = round((loss if piece else JUST_MANA * loss) - back(p, o.name), 4)
     return out

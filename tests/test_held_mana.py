@@ -58,6 +58,8 @@ def test_an_ability_of_a_line_spares_the_blue_land_of_the_best_answer(monkeypatc
 
 
 def test_a_spell_is_paid_beside_the_named_answers_mana(monkeypatch):
+    # RogThras holds our Sisay, whose Marvin and Ioreth are not in that library: the clock names no answer here any more (F-219), the payment is the same
+    monkeypatch.setattr(Interaction, "keeps", lambda self, ctx: ("Abrupt Decay", "Mindbreak Trap"))
     assert _ids(_plan("s3-touch")) == {"p125", "p33"}
     monkeypatch.setattr(Interaction, "keeps", lambda self, ctx: ())
     assert _ids(_plan("s3-touch")) == _ids(HELD["s3-touch"]["decision"]["mana_plan"])

@@ -9,7 +9,9 @@ play that leaves enough is the payment's business (csi/payment.py); it learns fr
 from __future__ import annotations
 
 import re
+from math import prod
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
@@ -21,14 +23,15 @@ from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from ..win_search import grants_mana
 from . import clock
-from .aim import card_effect
+from .aim import card_effect, may_hit
 from .answers import channel_cost, channel_price, full_cost
 from .fetch import WORKS
 from .lines import clean, lines
-from .resolve import ANY, Search, arrive
+from .rescue import NAMED
+from .resolve import ANY, NUMBERS, Search, arrive
 
 KEEP = "keep an answer"
-
+ENTERS = re.compile(r"\bwhen(?:ever)? \{this\}[^|,]* enters\b")
 
 NEW_HAND = re.compile(r"\beach player (?:discards|shuffles) their hand\b|\b(?:discard|shuffle) your hand\b[^|:]*\bdraw")
 EVERY_HAND = re.compile(r"\beach player (?P<may>may )?(?P<where>discard|shuffle)s? their hand\b[^|]*?\bdraws? (?:(?P<n>\w+) )?cards")
@@ -66,11 +69,53 @@ def with_creatures(state: Any, me: Any) -> Any:
 
 
 class Keeping:
+    def _mana_state(self, ctx: Any) -> Any:
+        """Our mana as the plans see it, and that of our creatures while a permanent of ours lets them tap for it: Kinnan and Sisay beside Enduring
+        Vitality were the only two sources up, and both attacked (F-210, tr-r21 ia-fresh-09 Sisay row 226: An Offer You Can't Refuse)."""
+        state, me = self.player._plan_state(ctx), ctx.view.me
+        if state is None or not any(grants_mana(clean(tuple(p.rules or ()))) for p in me.battlefield):
+            return state
+        known = {x.name for x in (*state.sources, *state.tapped)}
+        return with_creatures(state, SimpleNamespace(battlefield=[p for p in me.battlefield if p.name not in known]))
+
     def _works(self, ctx: Any, name: str, race: list) -> float:
-        """The turns this answer takes from the nearest win. While an engine runs, what wins with it is often a spell."""
+        """The turns this answer takes from the nearest win. While an engine runs, what wins with it is often a spell. Every opponent who is about to
+        win counts, one that comes later by its smaller chance: the nearest may win with creatures while the next needs the spell that we counter
+        (F-074, tr-r21 ia-fresh-16 Kinnan row 172: Swan Song, Sisay at 0.4 turns and RogSi at 0.6, who won with Demonic Consultation)."""
         buys, now = self._buys(ctx, name, race), race[0][2]
         endless = now.turns < 0 and any(ln.id == now.line and ln.outcome != "win" for ln in lines(ctx.catalogue))
-        return max(buys, WORKS) if endless and stops_spells(name) and name not in REDIRECTS else buys
+        best = max(buys, WORKS) if endless and stops_spells(name) and name not in REDIRECTS else buys
+        odds = clock.chance(now.turns)
+        for k, (_o, _s, c) in enumerate(race):
+            if c.turns < clock.NEAR:
+                at_once = self._buys(ctx, name, race[k:k + 1])      # where it finds something, that reading stands (tr-r20: a weak answer holds no turn)
+                best = max(best, (at_once if at_once >= WORKS else max(at_once, self._in_reply(ctx, name, race[k]))) * clock.chance(c.turns) / odds)
+        return round(min(best, max(buys, clock.NEAR)), 2)
+
+    def _in_reply(self, ctx: Any, name: str, who: tuple) -> float:
+        """The turns that an instant removal or bounce takes from this opponent when it is kept for the turn they win on, and hits a piece of the line
+        then: one that is there or one that is still to come, a commander cast again as well. What it is worth at once, in ``_buys``, is
+        less: they have a turn to put the piece back (F-074, tr-r21 ia-fresh-06 rows 65 and 80: Dismember and Cyclonic Rift, read as worth nothing
+        against Basalt Monolith in play and Kinnan in the command zone)."""
+        o, seat, now = who
+        cat = ctx.catalogue
+        e = card_effect(name, cat, hand=True)
+        line = next((ln for ln in lines(cat) if ln.id == now.line), None)
+        if e is None or line is None:
+            return 0.0
+
+        def comes(n: str) -> bool:
+            """A permanent that this may hit, and that does its work while it stays, not as it enters."""
+            card = cat.get(n) or {}
+            p = SimpleNamespace(card=card, is_creature="Creature" in (card.get("types") or ()), is_land=False,
+                                toughness=int(card["toughness"]) if str(card.get("toughness") or "").isdigit() else 99)
+            return not {"Instant", "Sorcery", "Land"} & set(card.get("types") or ["Land"]) and may_hit(e, p) and not ENTERS.search(" | ".join(clean(tuple(card.get("rules") or ()))))
+        if any(comes(m) for m in now.missing):
+            return clock.NEAR
+        locked = clock._locked(ctx.view)
+        gone = [clock.read_seat(clock.without(seat, str(p.id)), cat, locked).turns for p in o.battlefield
+                if may_hit(e, p) and any(s.fits(p.name, clock._card(p.name, cat)) for s in line.slots)]
+        return min(clock.NEAR, max(gone, default=now.turns) - now.turns)
 
     def _held(self, ctx: Any, state: Any) -> tuple[list[tuple[float, str]], list]:
         """((turns bought, answer) of what we hold, can pay and need the mana for, the best first; the opponents by their clocks).
@@ -82,6 +127,8 @@ class Keeping:
         got = []
         for n in sorted({h.name for h in ctx.view.hand}):
             if not stops_spells(n) and card_effect(n, ctx.catalogue, hand=True) is None:
+                if (buys := self._finds_one(ctx, n, race, state)) >= WORKS:
+                    got.append((buys, n))
                 continue
             buys = self._works(ctx, n, race)
             if buys < WORKS or not self._payable(ctx, state, n):
@@ -93,11 +140,29 @@ class Keeping:
             return [], race
         return sorted(got, key=lambda x: (-x[0], x[1])), race
 
+    def _finds_one(self, ctx: Any, name: str, race: list, state: Any) -> float:
+        """The turns that an instant which finds a card buys, by the answer that it finds and that we can still pay for: ``rescue`` casts it on their
+        turn, if its mana is there (F-070, tr-r21 ia-seen-06 BlueFarm row 107: Valley Floodcaller for the mana of Demonic Consultation, with Nyxbloom
+        Ancient and Kinnan across the table)."""
+        cat, me = ctx.catalogue, ctx.view.me
+        card = (cat.get(name) if cat is not None else None) or {}
+        if "Instant" not in (card.get("types") or ()):
+            return 0.0
+        named = NAMED.search(" | ".join(clean(tuple(str(r) for r in card.get("rules") or ()))))
+        search = None if named else self._to_hand(name, cat)
+        left = pay(state, card_cost(name, cat)) if named or search is not None else None
+        if left is None:
+            return 0.0
+        deck = set(self.player.deck_cards) - {h.name for h in ctx.view.hand} - {p.name for p in me.battlefield} - {str(g.get("name")) for g in me.graveyard or [] if isinstance(g, dict)}
+        buys, _n = self._best(ctx, {n for n in deck if named or search.finds(cat.get(n))}, race, left, name)
+        size = max(1, int(me.library_size or 0))
+        return round(buys * (1.0 - min(1.0, NUMBERS.get(named.group(1), size) / size) if named else 1.0), 2)
+
     def keeps(self, ctx: Any) -> tuple[str, ...]:
         """The answers in hand whose mana should stay, the best first (for the payment)."""
         if self.player.goldfish:
             return ()
-        return tuple(n for _b, n in self._held(ctx, self.player._plan_state(ctx))[0])
+        return tuple(n for _b, n in self._held(ctx, self._mana_state(ctx))[0])
 
     def worth_keeping(self, ctx: Any, within: float = 2.0) -> tuple[tuple[float, str, str], ...]:
         """((worth, answer, its mana), ...) of what we hold and can pay now against the nearest opponent's win, the best first; worth: the turns it
@@ -107,7 +172,7 @@ class Keeping:
         if self.player.goldfish:
             return ()
         try:
-            state, race = self.player._plan_state(ctx), self._race(ctx)
+            state, race = self._mana_state(ctx), self._race(ctx)
             if state is None or not race or race[0][2].turns >= within:
                 return ()
             from ..win_search import read_hate
@@ -172,7 +237,7 @@ class Keeping:
         spend = [c for c in ctx.choices if self._spends(ctx, c)]
         if not spend or csi is not None and csi.base.win_now.won or self._ours_next(ctx):
             return []
-        state = self.player._plan_state(ctx)
+        state = self._mana_state(ctx)
         held, race = self._held(ctx, state)
         if not race or race[0][2].turns >= clock.NEAR:
             return []
@@ -187,6 +252,9 @@ class Keeping:
         costs = [mana_of(ctx.view, n, cat) for _b, n in held]
         buys, name = held[0]
         who, turns, blocked = race[0][0].name, race[0][2].turns, []
+        # what brings our win nearer is worth that only in a game that goes on: they all have a turn before our next (F-074, tr-r21 ia-seen-16 Sisay
+        # row 160: Selvala for the mana of Cyclonic Rift, with an endless engine in play across the table)
+        lives = prod(1.0 - clock.chance(c.turns) for _o, _s, c in race if c.turns < clock.NEAR)
         for c in spend:
             if c["action"] == "cast" and not state.pool and any(pay(state, both(card_cost(_name(c), cat), k)) is not None for k in costs):
                 continue
@@ -198,14 +266,21 @@ class Keeping:
             elif not nexts and c["action"] == "activate":       # an ability the model does not play: its price as printed
                 prices = [parse(str(a).split(":")[0]) for a in c.get("playable_abilities") or [] if ":" in str(a)]
                 nexts = [x for x in (pay(state, k) for k in prices if k.total) if x is not None]
+                if not nexts and prices and all(k.total for k in prices):
+                    # offered, so a source the model does not know pays a part (Shang-Chi's mana for abilities), and what it knows the rest
+                    nexts = [replace(state, sources=(), pool=())]
             if c["action"] == "cast" and grants_mana((cat.get(_name(c)) or {}).get("rules")):      # Cryptolith Rite: our creatures pay from now on
                 nexts = [with_creatures(x, ctx.view.me) for x in nexts]
             if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
                 continue
             if any(r.score > 0 and str(r.action.get("choice")) == str(choice_key(c)) and level_of(r) <= 3 for r in self.shelter(ctx)):
                 continue
+            # what it makes of the turn's mana is what it costs, without the tax on a commander: Rograkh for {2} is no turn's development (F-074,
+            # tr-r21 ia-seen-04 RogThras row 183)
+            taxed = (cat.get(_name(c)) or {}).get("mana_value") if _casts_commander(c) else None
+            part = 1.0 if taxed is None else min(1.0, float(taxed) / max(1, parse(_commander_cost(ctx, _name(c))).total))
             grows = (c["action"] == "cast" or _casts_commander(c)) and permanent(_name(c), cat)
-            blocked.append((c, max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0), self._share(state, nexts) if grows else 0.0))
+            blocked.append((c, max(lives * self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0), part * self._share(state, nexts) if grows else 0.0))
         # holding costs what the permanents that wait would have made of the turn together, not each alone
         # (a counterspell stops the win in whatever form it comes and is worth the turn: tr-r18 ia-seen-01 row 476, tr-r16 ia-fresh-04 row 73)
         turn = 0.0 if any(stops_spells(n) for _b, n in held) else DEVELOPS * min(1.0, sum(share for _c, _g, share in blocked))
@@ -233,7 +308,7 @@ class Keeping:
         kept = self.worth_keeping(ctx) if quick else ()
         if not kept:
             return []
-        state = without_floating(self.player._plan_state(ctx))
+        state = without_floating(self._mana_state(ctx))
         return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits for the end step before our turn: {kept[0][1]} needs this mana", purpose=KEEP,
                          csi_level=4, any_payment=True)
                 for c in quick if not any(pay(state, both(card_cost(_name(c), cat), parse(text))) is not None for _w, _n, text in kept)]
@@ -267,7 +342,7 @@ class Keeping:
         race = self._race(ctx)
         if not race or race[0][2].turns >= clock.NEAR:
             return []
-        state = self.player._plan_state(ctx)
+        state = self._mana_state(ctx)
         name_of = {_name(c) for c in wheels}
         buys, name = self._best(ctx, {h.name for h in ctx.view.hand} - name_of, race, without_floating(state) if state is not None else None)
         if not name:
@@ -321,7 +396,7 @@ class Keeping:
         """An attack that taps the creatures whose mana pays for the answer: they stay home. A lethal one is another level's."""
         if self.player.goldfish or ctx.kind != "attackers":
             return []
-        state = self.player._plan_state(ctx)
+        state = self._mana_state(ctx)
         held, race = self._held(ctx, state)
         if not held:
             return []

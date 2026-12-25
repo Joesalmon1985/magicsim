@@ -20,12 +20,13 @@ from ..model import Src, card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
-from .answers import free_now, full_cost
+from .answers import TAXES, free_now, full_cost
 from .lines import clean, lines, read
-from .resolve import ANY, Search, delirious, read_spell
+from .resolve import ANY, Search, arrive, delirious, read_spell
 
 FETCH = "fetch an answer"
 BASIC = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
+STAYS_TAPPED = re.compile(r"\{this\} doesn.t untap during your untap step")
 UNTAPS_BASIC = re.compile(r"tap an untapped creature you control: untap target basic land")
 WORKS = 0.5                      # turns an answer must buy to be one
 COUNTERED = 1.0                  # turns a countered piece costs its caster
@@ -147,7 +148,7 @@ class Fetching:
     def _best(self, ctx: Any, names: set[str], race: list, state: Any, less: str = "") -> tuple[float, str]:
         """(turns bought, card) of the best answer among these."""
         got = [(self._buys(ctx, n, race), n) for n in sorted(names) if stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None]
-        return next(((b, n) for b, n in sorted(got, key=lambda x: (-x[0], x[1])) if b >= WORKS and self._payable(ctx, state, n, less)), (0.0, ""))
+        return next(((b, n) for b, n in sorted(got, key=lambda x: (-x[0], bool(TAXES.search(self._rules(ctx, x[1]).lower())), x[1])) if b >= WORKS and self._payable(ctx, state, n, less)), (0.0, ""))
 
     def _best_in_play(self, ctx: Any, names: set[str], race: list) -> tuple[float, str]:
         got = sorted(((-self._buys(ctx, n, race, True), n) for n in names if self._enters(n, ctx.catalogue) is not None))
@@ -156,7 +157,11 @@ class Fetching:
     def _loses(self, ctx: Any, search: Search, less: str = "", play: bool = False) -> float:
         """The turns our own plan loses when the search does not bring its best piece; without end when that wins this turn."""
         me = ctx.view.me
-        seat = replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand if h.name != less))
+        # a rock of ours that stays tapped gives nothing next turn (F-089, tr-r21 ia-fresh-14 RogSi row 84: Mana Vault and Grim Monolith tapped, and
+        # Ad Nauseam read as a win next turn)
+        dry = {str(p.id) for p in me.battlefield if p.tapped and STAYS_TAPPED.search(" | ".join(clean(tuple(p.rules or ()))))}
+        seat = clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ()))
+        seat = replace(seat, pieces=[p for p in seat.pieces if p.id not in dry], known=frozenset(h.name for h in ctx.view.hand if h.name != less))
         locked = clock._locked(ctx.view)
         with_it = replace(seat, found=((replace(search, cost=0), play),))
         best = clock.read_seat(with_it, ctx.catalogue, locked).turns
@@ -192,7 +197,20 @@ class Fetching:
         s = read_spell(tuple(str(r) for r in card.get("rules") or ()), False)
         return s.found[0][0] if len(s.found) == 1 and s.found[0][1] else None
 
-    def fetch_answer(self, ctx: Context) -> list[Recommendation]:
+    def _asked(self, ctx: Any, recs: Any) -> float | None:
+        """The turns that the card our plan asks for at this search brings our win nearer; None where a line of steps asks for it, or nothing does."""
+        lead = max((r for r in recs if r.score > 0), key=lambda r: (-level_of(r), r.score), default=None)
+        name = next((_name(c) for c in ctx.choices if lead is not None and str(choice_key(c)) == str(lead.action.get("choice"))), None)
+        if name is None or level_of(lead) <= 3:
+            return None
+        me, locked = ctx.view.me, clock._locked(ctx.view)
+        seat = replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand))
+        return max(0.0, clock.read_seat(seat, ctx.catalogue, locked).turns - clock.read_seat(arrive(seat, name, ctx.catalogue), ctx.catalogue, locked).turns)
+
+    def fetch_answer(self, ctx: Context, recs: Any = ()) -> list[Recommendation]:
+        """The cheapest search that finds an answer to the nearest win, and at its search that answer, where our own plan loses less by it than the
+        answer buys: less than its best piece could bring, or, at a search into the hand, than the card it asks for does (F-089, tr-r21 ia-fresh-14 RogSi row 84: Diabolic
+        Intent for City of Brass, Kinnan at 0.9 turns)."""
         if self.player.goldfish or ctx.kind not in ("priority", "target") or not ctx.view.my_turn:
             return []
         cat, stack = ctx.catalogue, ctx.view.stack or []
@@ -220,6 +238,8 @@ class Fetching:
             names, play = {_name(c) for c in ctx.choices}, bool(top.get("ability_text")) or put
             buys, name = self._best_in_play(ctx, names, race) if play else self._best(ctx, names, race, state)
             loses = self._loses(ctx, tutors[0][1], play=play)
+            if name and not play and buys <= loses and (asked := self._asked(ctx, recs)) is not None:
+                loses = min(loses, asked)
             c = next((c for c in ctx.choices if _name(c) == name), None)
             return [self.rec({"choice": choice_key(c)}, 1000.0, f"fetch {name}: {who} wins in {turns:.1f} turns, it buys {buys:.1f} and our plan "
                              f"loses {loses:.1f}", purpose=FETCH, csi_level=2, target=name)] if c is not None and buys > loses else []
