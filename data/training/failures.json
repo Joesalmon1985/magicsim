@@ -401,7 +401,7 @@
     "tr-r16 ia-fresh-01 s3 r158-197",
     "tr-r16 ia-seen-03 s0 r1888"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "9c6b3f5",
     "5125b8c"
@@ -413,9 +413,9 @@
    "scenarios": [
     "scenarios/skip/ia-convoke-chord.toml"
    ],
-   "played": "no",
+   "played": "yes: runs/branch-v10-convoke2, Chord of Calling for The Unbeatable Squirrel Girl with four creatures tapped",
    "cost": "small",
-   "note": "Engine patch 0023 is written and not built; the pilot's side is off until the bridge says it can.",
+   "note": "Engine patch 0023, built and installed 25 Dec 2026.",
    "signatures": [
     "failed_payment | * | Chord of Calling"
    ]
