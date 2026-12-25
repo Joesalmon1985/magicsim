@@ -834,14 +834,33 @@ def own_float(b: Board, name: str, cost: str) -> "Step | None":
         return None
     p = pay(b, cost, creature_ability=True)
     q = next((q for q in b.bf.get(name) or [] if p is not None and str(q.id) in p.used), None)
-    if q is None:
-        return None
-    entry = next((e for e in p.entries if e.split(":")[0] == str(q.id)), str(q.id))
-    t = next((t for t in b.taps.get(str(q.id)) or [] if f"{t.source_id}:{t.index}" == entry or ":" not in entry), None)
+    return None if q is None else _floated(b, q, p, f"float {q.name}'s own mana before its ability")
+
+
+def _tap_in(b: Board, sid: str, p: "Payment") -> Any:
+    """The mana ability of ``sid`` that payment ``p`` uses."""
+    entry = next((e for e in p.entries if e.split(":")[0] == sid), sid)
+    return next((t for t in b.taps.get(sid) or [] if f"{t.source_id}:{t.index}" == entry or ":" not in entry), None)
+
+
+def unseen_float(b: Board, name: str, cost: str) -> "Step | None":
+    """The engine offers an ability only when it counts the mana for it, one for each tap: what Kinnan adds is not in that count. A creature
+    of the payment that makes more is floated first, and the ability is offered (tr-r21 ia-seen-16 row 157: two fresh Squirrels made
+    four mana, Squirrel Girl was not listed, and a won turn went into a Mockingbird). None where the payment has no such source: the
+    ability is missing for another reason then."""
+    p = pay(b, cost, creature_ability=True, by=name)
+    for sid in sorted(p.used) if p is not None else ():
+        q, t = b.perms.get(sid), _tap_in(b, sid, p)
+        if q is not None and not q.is_land and t is not None and len(t.units) > 1:
+            return _floated(b, q, p, f"float {q.name}'s mana: {name}'s ability is not offered yet")
+    return None
+
+
+def _floated(b: Board, q: Any, p: "Payment", why: str) -> "Step":
+    t = _tap_in(b, str(q.id), p)
     colours = set().union(*(u.colors for u in t.units)) if t is not None and t.units else {"G"}
     colour = "G" if "G" in colours else sorted(colours)[0]
-    return Step("float", {"id": f"mana:{q.id}", "name": q.name}, Payment([], [], Counter(), set(), [colour]),
-                f"float {q.name}'s own mana before its ability", ability="add one mana")
+    return Step("float", {"id": f"mana:{q.id}", "name": q.name}, Payment([], [], Counter(), set(), [colour]), why, ability="add one mana")
 
 
 def earth_step(b: Board, colour: str = "") -> "Step | None":
@@ -2288,18 +2307,22 @@ def squirrel_step(b: Board, line: str = "", protect: bool = False) -> Step | Non
     """Squirrel Girl's activation. ``protect`` (a combat finisher): the payment taps no creature that attacks unless
     the activation still adds attackers (new Squirrels minus the power tapped), and with nothing else to pay it the
     step is not taken (tr-r07 77b9 row 330: the last activation tapped three attackers)."""
-    c = b.choice(GIRL, "activate")
-    if c is None:
-        # the engine offers the ability only once its mana is there, and it does not count what Earthcraft would make
-        # (bench rp13, rp15: Squirrel Girl resolved with every land tapped, ten creatures idle, and the turn was passed)
-        broke = b.has(GIRL) and pay(b, girl_cost(b), creature_ability=True, by=GIRL) is None and squirrel_payable(b)
-        return (own_float(b, GIRL, girl_cost(b)) or earth_step(b)) if broke else None
     def spends_army(pay_: Payment) -> bool:
         # the new Squirrels attack in place of what is tapped, or pay for the next activation themselves
         if not tokens_enter_tapped(b) and doubles_on(b, pay_):
             return False
         return tokens_enter_tapped(b) or (b.squirrels <= tapped_power(b, pay_)
                                           and b.squirrels * token_yield(b) <= (3 if reduced(b) else 4))
+    c = b.choice(GIRL, "activate")
+    if c is None:
+        # the engine offers the ability only once its mana is there, and it does not count what Earthcraft would make
+        # (bench rp13, rp15: Squirrel Girl resolved with every land tapped, ten creatures idle, and the turn was passed)
+        if not b.has(GIRL):
+            return None
+        plain = pay(b, girl_cost(b), creature_ability=True, by=GIRL)
+        if plain is None:
+            return (own_float(b, GIRL, girl_cost(b)) or earth_step(b)) if squirrel_payable(b) else None
+        return None if protect and spends_army(plain) else unseen_float(b, GIRL, girl_cost(b))
     p = None
     if protect:
         creature_ids = {sid for sid, q in b.perms.items() if q.is_creature}
@@ -3344,11 +3367,12 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                           **dig_rec))
         return with_finale_veto(spec, ctx, b, develop(spec, ctx, mem, b, plan))
     if step.kind == "squirrel" and plan.finisher == "samut_squirrel_army":
-        # the same activation twice must raise the hasty power: the goal test (lethal_now) is what it feeds
-        power = attack_power(b, True)
+        # the same activation twice must raise the hasty power: the goal test (lethal_now) is what it feeds. Few Squirrels do not get past
+        # the blockers at all: then their number has to grow (tr-r21 ia-seen-16: 0 -> 0 on the way from two to 64 ended a won turn)
+        power = (attack_power(b, True), b.squirrels)
         last = mem.get("army_power")
         mem["army_power"] = power
-        if last is not None and power <= last:
+        if last is not None and power[0] <= last[0] and power[1] <= last[1]:
             coordinator.end_loop(ctx, "rogthras", mem, "a Squirrel Girl activation did not raise the hasty power")
             mem["log"].append(f"T{view.turn} abandoned: a Squirrel Girl activation did not raise the hasty power "
                               f"({last} -> {power})")

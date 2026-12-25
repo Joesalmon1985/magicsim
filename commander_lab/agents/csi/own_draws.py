@@ -107,3 +107,24 @@ def won_already(spec: Any, ctx: Any) -> list:
             return []
     return [spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} is not needed: our Oracle's trigger wins when we pass", csi_level=1)
             for c in ctx.choices if c.get("action") in ("cast", "activate", "escape", "flashback")]
+
+
+BLIND = re.compile(r"choose a card name\. exile the top (\w+) cards of your library, then reveal", re.I)
+NUMBERS = {"five": 5, "six": 6, "seven": 7, "ten": 10}
+
+
+def blind_search(spec: Any, ctx: Any) -> list:
+    """Demonic Consultation finds nothing once its first exiles take the whole library: no answer comes and we lose at our next draw. It is
+    cast there for Thassa's Oracle alone (tr-r21 ia-seen-16 row 204: for Silence with six cards left, a chance of 0%). A committed win
+    (level 1) still casts it."""
+    v = ctx.view
+    if ctx.kind != "priority" or waits(ctx) or any(ours(ctx, it) and str(it.get("name")) == ORACLE for it in v.stack or []):
+        return []
+    left, out = int(v.me.library_size or 0), []
+    for c in ctx.choices:
+        if c.get("action") not in ("cast", "escape", "flashback", "activate"):
+            continue
+        m = next((m for r in (ctx.catalogue.get(str(c.get("name"))) or {}).get("rules") or [] if (m := BLIND.search(re.sub(r"<[^>]+>", "", str(r))))), None)
+        if m is not None and left <= NUMBERS.get(m[1].lower(), 0):
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} exiles our last {left} card(s) unseen: it finds nothing", csi_level=2, any_payment=True))
+    return out

@@ -580,7 +580,10 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             # 'Oracle, then guide, then Tainted Pact' left the Pact a mana short with the trigger on the stack)
             continue
         if k.fx == "none":
-            # no modelled effect: casting it can only shrink the hand, and every such branch costs search budget
+            # no modelled effect: casting it can only shrink the hand, and every such branch costs search budget. The one that matters
+            # is our finisher in play coming back to hand: it wins on entering, and here it enters again
+            if ORACLE in s.battlefield and not s.oracle_trigger and not s.deck and _timing_ok(s, name, catalogue) and takes_back(name, catalogue):
+                out.append(Act("cast", name, ORACLE))
             continue
         if not _timing_ok(s, name, catalogue):
             continue
@@ -622,6 +625,16 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
 
 _LIFE_ON_ENTRY = re.compile(r"\bpay \d+ life\b", re.I)
 _ENTERS_TAPPED = re.compile(r"\benters (the battlefield )?tapped\b", re.I)
+
+
+_TAKES_BACK = re.compile(r"\breturn target (?:creature|nonland permanent|permanent) to its owner's hand", re.I)
+
+
+def takes_back(name: str, catalogue: Any) -> bool:
+    """An instant or sorcery that returns a creature of ours to hand (Snapback, Chain of Vapor; tr-r21 ia-fresh-10 row 383: Thassa's Oracle
+    in play, Snapback and Demonic Consultation in hand, nine mana, and the turn was passed)."""
+    e = (catalogue.get(name) if catalogue is not None else None) or {}
+    return bool({"Instant", "Sorcery"} & set(e.get("types") or [])) and any(_TAKES_BACK.search(str(r)) for r in e.get("rules") or [])
 
 
 def land_cost_rank(name: str, catalogue: Any = None) -> int:
@@ -1086,6 +1099,13 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                 devotion=s.devotion + (blue_pips(a.card, catalogue) if perm else 0))
     if s.kit and a.card in turbo.CARDS:
         return turbo.resolve(s, a, catalogue)
+    if fx == "none" and a.target == ORACLE and takes_back(a.card, catalogue):
+        if ORACLE not in s.battlefield:
+            return None
+        if s.kit:
+            return turbo._gone(s, ORACLE, catalogue, "hand") if ORACLE in s.bodies else None
+        return replace(s, hand=s.hand + (ORACLE,), battlefield=s.battlefield - {ORACLE}, creatures=s.creatures - 1,
+                       devotion=max(0, s.devotion - blue_pips(ORACLE, catalogue)))
     c = s.pool_counter()
     if s.artifact_lock and fx in ("rock", "petal", "mox_opal", "mox_diamond", "mox_chrome") and \
             "Artifact" in card_types(a.card, catalogue):

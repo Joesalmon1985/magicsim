@@ -253,12 +253,12 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "priority":
             from . import walkers
             out = out + walkers.spare_loyalty(self, ctx)
-        return out + last_life.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx)
+        return out + last_life.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx) + own_draws.blind_search(self, ctx)
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
         count_plays(ctx)
         ctx.memory.__dict__["csi_spec"] = self             # payment.keep_hand asks its interaction part which answers to keep payable
-        kit = turbo.prompt(self, ctx) if ctx.kind in ("choose_ability", "target", "ask") else []
+        kit = turbo.prompt(self, ctx) if ctx.kind in ("choose_ability", "choose_choice", "target", "ask") else []
         if kit:
             return kit
         meant = ability_named.answer(ctx, self.rec)
@@ -3088,6 +3088,8 @@ class CsiSpecialist(Specialist):
         for v, c, a, val in scored:
             i = index_of.get(id(c))
             key = {"choice": choice_key(c)}
+            if a.kind == "crack" and a.target:
+                ctx.__dict__.setdefault("csi_crack", {})[key["choice"]] = a.target         # the colour this play counts on (coordinator.finish)
             if v >= win_v and stack_wins and val.win_now.risk >= base.win_now.risk:
                 continue
             if v >= win_v:
@@ -3397,6 +3399,15 @@ class CsiSpecialist(Specialist):
             if name in unseen and len(unseen) == s.library_size:
                 return [self.rec({"choice": "no"}, 150.0, f"Tainted Pact: {wanted[1]} is among the last {s.library_size}, "
                                  "the committed win goes on", csi_level=3)]
+        if wanted and wanted[1] == ORACLE and ORACLE not in s.hand:
+            # cast for the Oracle with no win of this turn committed (tr-r21 ia-seen-13 row 166, ia-seen-16 row 169: a fixed rule stopped at five
+            # cards, the Oracle one of them). A library this small is itself her win next turn, and only a bottom card is lost by going on;
+            # with two left or fewer our draws find her as well
+            unseen = {fold(n) for n in s.library} - {fold(n) for n in s.exile} - {fold(card)}
+            after = replace(_after_resolution(ctx, s), hand=s.hand + (ORACLE,), library=frozenset(), library_size=max(0, s.library_size - 1), top=())
+            if fold(ORACLE) in unseen and len(unseen) == s.library_size and (
+                    s.library_size > 2 + s.forced or ctx.csi_valuer.win(after).won):  # type: ignore[attr-defined]
+                return [self.rec({"choice": "no"}, 150.0, f"Tainted Pact: Thassa's Oracle is among the last {s.library_size}", csi_level=3)]
         return []
 
     def _ad_nauseam(self, ctx: Context, csi) -> list[Recommendation]:

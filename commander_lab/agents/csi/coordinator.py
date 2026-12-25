@@ -155,11 +155,12 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
         tp["prompts"] += 1
         return player.csi.rec({"choice": ans}, 1000.0, f"{plan.objective}: plan {beseech.label()} answers {ans}",
                             csi_level=1), f"beseech {ans}"
-    if kind == "ask" and msg.startswith("copy this spell") and plan.issued is not None \
-            and plan.issued.card == "Sevinne's Reclamation":
+    # the step the question belongs to: asked as the spell resolves, after we waited for it at priority, `issued` is cleared already
+    taken = plan.issued or (plan.steps[plan.idx - 1].act if plan.idx else None)
+    if kind == "ask" and msg.startswith("copy this spell") and taken is not None and taken.card == "Sevinne's Reclamation":
         # the plan did not count the copy: a second target returned now (Thassa's Oracle, whose trigger then
         # resolves alone) can break the line (held-out 41421 g82: the copy returned the Oracle before the
-        # planned escape, and the trigger resolved with no Consultation)
+        # planned escape, and the trigger resolved with no Consultation; F-212: it returned the Oracle the Breach loop finishes with)
         tp["prompts"] += 1
         return player.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: plan does not copy Sevinne's "
                             "Reclamation", csi_level=1), "no copy"
@@ -191,7 +192,8 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
         names = [str(c.get("name")) for c in ctx.choices if c.get("name")]
         pick = prompt_pick(plan, names, ctx.req.message or "")
         if pick:
-            c = next(c for c in ctx.choices if str(c.get("name")) == pick)
+            named = [c for c in ctx.choices if str(c.get("name")) == pick]
+            c = next((c for c in named if not c.get("controller")), named[0])        # a permanent of ours before an opponent's of that name
             tp["prompts"] += 1
             label = plan.picking.label() if plan.picking else ""
             if plan.picking is not None and plan.picking.card == "Beseech the Mirror":
@@ -316,6 +318,9 @@ def finish(ctx: Any, verdict: Any, plan_rec: Any = None) -> None:
     st = _mem(ctx)
     live = st.get("live")
     kind = ctx.kind
+    if kind == "priority":              # Lion's Eye Diamond cracked for a colour: its prompt comes next (turbo.prompt)
+        colour = (getattr(ctx, "csi_crack", None) or {}).get(str(verdict.action.get("choice"))) if plan_rec is None and verdict.lead == "csi" else None
+        ctx.memory.__dict__["csi_crack_for"] = (ctx.view.turn, colour) if colour else None
     if not live or kind not in PROMPT_KINDS:
         return
     s = st["stats"]

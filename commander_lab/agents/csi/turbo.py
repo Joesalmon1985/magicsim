@@ -550,6 +550,9 @@ def _affords(s: Any, answer: str, kept: tuple[str, ...], cat: Any) -> bool:
 MODES = {"jeska's will": ("add {r}", "exile the top"), "will of the jeskai": ("graveyard",)}      # as the model plays them, in order
 
 
+NAMES = {"U": "blue", "B": "black", "R": "red", "W": "white", "G": "green"}
+
+
 def prompt(spec: Any, ctx: Any) -> list:
     """A shockland comes untapped while the life allows it, one fetched for this turn at 3 life too; the modes of the Wills (with a commander in play
     both: the mana first); the order of cards put on top."""
@@ -579,6 +582,12 @@ def prompt(spec: Any, ctx: Any) -> list:
             text = [(str(c.get("description") or "").lower(), c) for c in ctx.choices]
             c = next((c for w in (*want, "done") for d, c in text if w in d), None)
             return [spec.rec({"choice": choice_key(c)}, 400.0, f"mode: {str(c.get('description'))[:50]}", csi_level=2)] if c is not None else []
+    if ctx.kind == "choose_choice" and msg.startswith("select a color of mana to add 3"):
+        turn, colour = ctx.memory.__dict__.get("csi_crack_for") or (None, "")
+        c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == NAMES.get(colour)), None)
+        if turn == ctx.view.turn and c is not None:        # (tr-r21 ia-fresh-03 row 84: cracked for black, and the older loop rule said blue)
+            return [spec.rec({"choice": choice_key(c)}, 400.0, f"Lion's Eye Diamond was cracked for {NAMES[colour]}", csi_level=2)]
+        return []
     csi = getattr(ctx, "csi", None)
     if ctx.kind == "target" and "last one chosen will be topmost" in msg and csi is not None and len(ctx.choices) > 1:
         from .specialist import _after_pick
