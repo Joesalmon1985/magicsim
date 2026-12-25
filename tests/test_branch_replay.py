@@ -379,3 +379,9 @@ def test_a_record_without_what_searches_showed_is_the_same_game_still(tmp_path):
     old, new, late = game("old", None, None, None), game("new", None, b, b), game("late", None, None, b)
     assert br.against(old, new, ["A"])["identical"]
     assert not br.against(new, late, ["A"])["identical"], "with the field in both it must agree"
+
+
+def test_cards_the_seat_adds_later_are_no_difference():
+    # tr-r21 ia-fresh-04: the seat adds the cards a search showed after the prompt was compared
+    a, b = {"observation": {"stack": [], "shown_hands": {"B": ["Sol Ring"]}}}, {"observation": {"stack": []}}
+    assert S.prompt_of_row(a) == S.prompt_of_row(b)

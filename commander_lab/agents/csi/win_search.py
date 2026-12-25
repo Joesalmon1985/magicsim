@@ -2048,6 +2048,17 @@ def _draws_us_out(pos: Pos, p: Perm) -> bool:
     return pos.lib_size < win_deckout.reserve(pos) - pos.shared_draws
 
 
+FORCED = re.compile(r"whenever an opponent [^.]*?(?:, | and |, you | and you )draws? (?:a|one|two|that many) cards?")
+SPARE = 6                                                       # cards left in the library where opponents' plays make us draw
+
+
+def spare(pos: Pos, name: str) -> int:
+    """Cards one big draw leaves in the library: a permanent of ours that must draw when an opponent does something (Wan Shi Tong at
+    a search) loses the game at an empty one. tr-r21 gf-fresh-02: 48 of 48 drawn, a Vampiric Tutor before the attack, and we were out."""
+    texts = [str(r).lower() for r in pos.card(name).get("rules") or ()] + [str(r).lower() for p in pos.bf for r in pos.rules(p)]
+    return min(SPARE, max(0, pos.lib_size - 1)) if any(FORCED.search(t) and "may draw" not in t for t in texts) else 0
+
+
 def can_draw_out(pos: Pos) -> bool:
     return not pos.hate.no_draw and pos.lib_size > 0 and pos.hate.draw_pain * pos.lib_size < pos.life
 
@@ -2274,7 +2285,7 @@ def _moves_live(pos: Pos) -> list[tuple[Step, Pos]]:
                 continue
             if d.x_per_card:
                 for st, q in _cast(pos, n):
-                    st.kind, st.x = "drawx", d.x_per_card * pos.lib_size
+                    st.kind, st.x = "drawx", d.x_per_card * (pos.lib_size - spare(pos, n))
                     q.add(n)
                     out.append((st, drawn(q)))
             elif not outlets(pos):

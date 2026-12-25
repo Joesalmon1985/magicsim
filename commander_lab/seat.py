@@ -11,7 +11,9 @@ import hashlib
 import json
 import threading
 import time
+import traceback
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from .bridge import BridgeClient, BridgeError
@@ -159,7 +161,8 @@ class SeatController(threading.Thread):
                 self.rec.event("engine_error", seat=self.info.seat, where="bridge", message=str(exc)[:1000])
         except Exception as exc:  # recorded, never silent
             self.error = f"{type(exc).__name__}: {exc}"
-            self.rec.event("engine_error", seat=self.info.seat, where="seat_controller", message=self.error[:1000])
+            self.rec.event("engine_error", seat=self.info.seat, where="seat_controller", message=self.error[:1000],
+                           trace=[f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in traceback.extract_tb(exc.__traceback__)][-12:])
             raise
 
     def _tell_abilities(self) -> None:

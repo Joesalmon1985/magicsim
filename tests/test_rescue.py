@@ -120,3 +120,11 @@ def test_a_second_engine_is_not_the_win():
 def test_a_channel_has_a_price():
     _part, ctx = position({"Kinnan": []}, mine=[])
     assert full_cost(ctx.view, "Otawara, Soaring City", CAT) == "{3}{U}" and full_cost(ctx.view, "Command Tower", CAT) == ""
+
+
+def test_a_draw_whose_card_is_not_on_the_battlefield_is_no_draw():
+    # tr-r21 ia-fresh-04: the engine offers an ability from the hand; the pilot looked for its permanent and stopped the game
+    from commander_lab.agents.csi.interact.rescue import Rescuing
+    choice = {"id": "p1", "name": "Otawara, Soaring City", "action": "activate"}
+    ctx = NS(view=NS(me=NS(battlefield=[])), catalogue=CAT, choices=[choice])
+    assert Rescuing._draws(None, ctx, None) == []

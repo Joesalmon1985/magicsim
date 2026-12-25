@@ -109,8 +109,10 @@ class Rescuing:
                 uses = [(n, card_cost(name, cat))]
             else:
                 p = next((p for p in v.me.battlefield if p.name == name), None)
+                if p is None:                                   # an ability from the hand or the graveyard
+                    continue
                 uses = [(NUMBERS.get(m.group(1), 0), parse("".join(re.findall(r"\{[0-9wubrgc]\}", cost)).upper()))
-                        for cost, effect in activated(clean(tuple(str(r) for r in (p.rules or (p.card or {}).get("rules") or ()) if p is not None))) if p is not None
+                        for cost, effect in activated(clean(tuple(str(r) for r in (p.rules or (p.card or {}).get("rules") or ()))))
                         for m in [DRAW.search(effect)] if m and "activate only" not in effect]
             for n, cost in uses:
                 left = pay(state, cost) if n and state is not None else None

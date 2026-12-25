@@ -41,7 +41,7 @@ SHORT_ID = re.compile(r"\bp\d+\b")
 SKIP_RE = re.compile(r"^(\w+): (\w+) until ([\w,]+) changes(?: \((\d+) identical objects\))?; ([\w:.-]+): (.*)$", re.S)
 GUARD_RE = re.compile(r"^same question answered (\{.*?\}) \d+ times in this state", re.S)
 TRIGGER_KEYS = ("source_card", "ability_text")       # engine patch 0021 added them to the trigger-order prompt
-NEWER_OBS = ("looked_at",)                           # engine patch 0022: absent from older records
+NEWER_OBS = ("looked_at", "shown_hands")             # engine patch 0022: absent from older records; shown_hands: added after the comparison
 
 
 class RecordError(ValueError):
