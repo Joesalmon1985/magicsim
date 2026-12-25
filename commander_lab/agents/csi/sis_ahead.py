@@ -19,7 +19,7 @@ from dataclasses import replace
 from typing import Any
 
 from ..generalist.core import Context, choice_key
-from . import win_chain, win_loops, work
+from . import port, win_chain, win_loops, work
 from .goldfish import PLAN_STEP
 
 MEM = "sis_ahead"
@@ -219,6 +219,7 @@ def _lucky(pos: Any, banned: set, line: list | None, turns: int | None = None) -
 def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
     """(recommendations, whether they are the plan for this decision). ``turns``: how many turns sisay_dev's own plan needs
     (None: it has none)."""
+    from .sisay_dev import SISAY
     pos = position(ctx)
     if pos is None or not pos.main or pos.hate.unknown:
         return [], False
@@ -230,6 +231,8 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
     if got is not None:
         return _send(spec, ctx, pos, got.acts, got.why), True
     ch, line = plan(ctx, pos, turns)
+    if line is None or turns_of(line) or ch.hope or pos.shield:
+        port.win_line(ctx)
     if line is None or turns is not None and turns < turns_of(line):
         memory(ctx)["line"] = None
         return [], False
@@ -238,6 +241,8 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
         acts = _beside(ctx, ch, line) or ch.acts(line) or ch.acts(line[:1])       # an early land is read as tapped by the search: it alone is sent
         out = _send(spec, ctx, pos, acts, why) if acts else []
         if out:
+            if not turns_of(line) and not ch.hope and not pos.shield:
+                port.win_line(ctx, out[0].action.get("choice"), {n for m in line for n in (m.name, m.pick, SISAY if m.kind == "search" else "") if n})
             return out, True
         memory(ctx)["banned"].add(line[0].key())
         memory(ctx)["line"] = None

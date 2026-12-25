@@ -11,6 +11,7 @@ from .. import own_pieces
 from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
+from ..port import win_played
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from . import clock
@@ -728,6 +729,7 @@ class Answers:
         (a 'target' feature: the stack specialist, the protect / stop-win experts), else the defended threat, else
         the topmost opposing spell the card can answer. Seat-visible stack only; kept for this turn."""
         from ...competitive.roles import role_of
+        win_played(ctx, verdict.action.get("choice"))
         self.note_step(ctx, verdict)
         mem = ctx.memory.__dict__
         ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)

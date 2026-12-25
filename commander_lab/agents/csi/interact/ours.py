@@ -13,6 +13,7 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from .. import silenced
 from ..cardfacts import COUNTER_BODIES, REDIRECTS, stops_spells
+from ..port import win_under_way
 from ..specialist import _ours_item
 from ..stackread import handled, names_target
 from .answers import answer_options, applies
@@ -55,7 +56,10 @@ class Ours:
         """What is aimed at a spell of ours first (protect.py); then what ends our win in another way."""
         out = super().protect_win(ctx)
         said = ctx.memory.__dict__.get(STOPPED)
-        if out or self.player.goldfish or ctx.kind != "priority" or not said or said[0] != ctx.view.turn:
+        if out or self.player.goldfish or ctx.kind != "priority":
+            return out
+        out = self.protect_line(ctx)
+        if out or not said or said[0] != ctx.view.turn:
             return out
         it = self.aimed_at_us(ctx)
         if it is None or item_key(it, ctx.view.turn) != said[1]:
@@ -63,3 +67,19 @@ class Ours:
         name = str(it.get("name"))
         return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our win: {cn} ({how}) at {name}, which ends it", purpose=PROTECT, csi_level=2, target=name)
                 for i, (c, cn, how) in enumerate(answer_options(ctx, it, True))]
+
+    def protect_line(self, ctx: Context) -> list[Recommendation]:
+        """The same for a win that a deck's own search has under way this turn (port.win_under_way): what is aimed at a card it still uses, or
+        ends our casting (tr-r20 ia-fresh-05 Sisay row 140: Into the Flood Maw at the commander, and Pact of Negation "only protects ours")."""
+        cards = win_under_way(ctx)
+        it = self.aimed_at_us(ctx) if cards else None
+        if it is None:
+            return []
+        mine = {str(p.id): p.name for p in ctx.view.me.battlefield}
+        hit = next((n for t in it.get("targets") or [] if isinstance(t, dict) and (n := mine.get(str(t.get("id")))) in cards), None) or \
+            next((n for x in ctx.view.stack if _ours_item(ctx, x) and not x.get("ability_text") and (n := str(x.get("name"))) in cards and names_target(it, n)), None)
+        if hit is None and not silenced.reaches(it, ctx.view.me.name, ctx.catalogue):
+            return []
+        name = str(it.get("name"))
+        return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our win under way: {cn} ({how}) at {name}, " + (f"aimed at our {hit}" if hit else "which ends it"),
+                         purpose=PROTECT, csi_level=2, target=name) for i, (c, cn, how) in enumerate(answer_options(ctx, it, True))]

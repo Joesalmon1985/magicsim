@@ -142,7 +142,7 @@ class Holding:
         round 2 g43-59f7: the staple rule Pacted Kinnan's commander cast, the upkeep went unpaid and RogThras lost).
         Level-3 veto under any other executioner."""
         st = getattr(ctx, "csi_strategy", None)
-        if st is None or st.name in ("protect", "disrupt", "stop_win"):
+        if st is None or st.name in ("protect", "disrupt", "stop_win") or self.protect_line(ctx):
             return []
         return [self.rec({"choice": choice_key(c)}, -1000.0, f"Pact of Negation only stops a win or protects ours "
                          f"(executioner: {st.name})", purpose=HOLD, csi_level=3)

@@ -9,6 +9,33 @@ from __future__ import annotations
 from typing import Any
 
 
+WIN_LINE = "csi_win_line"        # {"turn", "choice", "cards", "begun"}: a win this turn that a deck's own search is playing out
+
+
+def win_line(ctx: Any, choice: Any = None, cards: Any = ()) -> None:
+    """A development search has a win for this turn: ``choice`` is its next play, ``cards`` what the plays after it still use. Without a choice:
+    it has none (any more). The coordinator's committed wins are known by other means."""
+    mem = ctx.memory.__dict__
+    old = mem.get(WIN_LINE) or {}
+    if choice is None:
+        mem.pop(WIN_LINE, None)
+    else:
+        mem[WIN_LINE] = {"turn": ctx.view.turn, "choice": str(choice), "cards": frozenset(cards), "begun": old.get("turn") == ctx.view.turn and old.get("begun", False)}
+
+
+def win_played(ctx: Any, choice: Any) -> None:
+    """The choice just made: where it is that search's play, its win is under way."""
+    line = ctx.memory.__dict__.get(WIN_LINE)
+    if line and line["turn"] == ctx.view.turn and line["choice"] == str(choice):
+        line["begun"] = True
+
+
+def win_under_way(ctx: Any) -> frozenset:
+    """The cards that the win under way still uses; none: no such win is."""
+    line = getattr(getattr(ctx, "memory", None), "__dict__", {}).get(WIN_LINE)
+    return line["cards"] if line and line["turn"] == ctx.view.turn and line["begun"] and ctx.view.my_turn else frozenset()
+
+
 class NoInteraction:
     # -- recommendations, in the places the specialist and the stack coordinator ask for them
     def protect_win(self, ctx: Any) -> list:
