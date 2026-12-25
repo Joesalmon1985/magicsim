@@ -3517,7 +3517,8 @@
    "status": "in_work",
    "commits": [
     "162b40f",
-    "6524a9e"
+    "6524a9e",
+    "31c5ef5"
    ],
    "tests": [
     "tests/test_r21_planning.py"
@@ -3525,7 +3526,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-03 s2 r18, tr-r19 ia-seen-03 s0 r32."
+   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-03 s2 r18, tr-r19 ia-seen-03 s0 r32. Hashaton: 31c5ef5."
   },
   {
    "id": "F-123",
@@ -4078,10 +4079,11 @@
     "tr-r19 ia-seen-05 s2 r44-48",
     "tr-r20 ia-fresh-07 s0 r77"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "e1d0ded",
-    "9757ac3"
+    "9757ac3",
+    "31c5ef5"
    ],
    "tests": [
     "tests/test_r21_planning.py"
@@ -4089,7 +4091,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-05 s2 r44."
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-05 s2 r44. Hashaton: 31c5ef5."
   },
   {
    "id": "F-145",
