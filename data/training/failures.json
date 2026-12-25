@@ -2349,13 +2349,18 @@
    "seen": [
     "tr-r16 ia-fresh-04 s1 r44-46"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5223c14",
+    "d7506b2"
+   ],
+   "tests": [
+    "tests/test_public_log.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "yes: runs/branch-v11-look, RogSi alone holds Blue Farm's hand as known after Gitaxian Probe",
    "cost": "tempo",
-   "note": "Unsure whether the engine shows the hand to the pilot at all."
+   "note": "Engine patch 0024 gives the hand to the one who looked."
   },
   {
    "id": "F-083",
@@ -4240,7 +4245,8 @@
     "9a60f09",
     "987f708",
     "94b9b00",
-    "e28f530"
+    "e28f530",
+    "d7506b2"
    ],
    "tests": [
     "tests/test_public_log.py"
@@ -4248,7 +4254,7 @@
    "scenarios": [],
    "played": "yes: runs/branch-v11-log4, all three opponents hold Sevinne's Reclamation as known, the same game twice",
    "cost": "tempo",
-   "note": "Each seat reads from the public messages (engine patch 0024) what a search showed the table. Checked against the true hands of rounds 18 to 20: 20,247 of 20,248."
+   "note": "Each seat reads from the public messages (engine patch 0024) what a search showed the table. Checked against the true hands of rounds 18 to 20: every card right in rounds 19 and 20."
   },
   {
    "id": "F-155",
