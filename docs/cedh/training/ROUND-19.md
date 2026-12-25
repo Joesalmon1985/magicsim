@@ -27,6 +27,42 @@ Of 24 own attempts 18 finished, 5 were stopped, 1 was broken off.
 
 **Blue Farm's interactive wins are its first since round 17, and ia-fresh-02 its first on a fresh deal since round 16.** In goldfish it still has none in two rounds.
 
+## Decision quality
+
+From `scripts/quality.py`, after the corrections this round led to. Proved items only; suspected ones are in `summary.md`.
+
+| goldfish / interactive | Blue Farm | Hashaton | Kinnan | RogSi | RogThras | Sisay |
+|---|---|---|---|---|---|---|
+| seats that attempted a win, of 4 / of 12 | 0 / 2 | 3 / 3 | 2 / 6 | 2 / 5 | 0 / 2 | 0 / 4 |
+| attempts that won | 0 of 0 / 2 of 2 | 3 of 3 / 3 of 3 | 2 of 2 / 5 of 7 | 1 of 2 / 3 of 5 | 0 of 0 / 1 of 3 | 0 of 0 / 4 of 4 |
+| earlier wins lost, by the reviewers | 1 / 0 | 1 / 0 | 0 / 1 | 2 / 3 | 0 / 2 | 1 / 0 |
+| of these, seen by the audit | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 |
+| payments failed | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 |
+| wrong target or mode | 0 / 1 | 0 / 4 | 0 / 0 | 0 / 2 | 0 / 0 | 0 / 0 |
+| wasted actions | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 |
+| unforced losses | - / 0 | - / 1 | - / 0 | - / 0 | - / 0 | - / 0 |
+
+**How far the scorecard can be trusted.** This was its first test on a round it had not been corrected on. The table gives the scorecard as it stood when
+the round was played, against the reviewers' findings. A hit is the same seat within six rows, proved or suspected. The seen deals repeat games of round
+18, some decision for decision, on which it had been corrected: only the fresh deals are a fair test, and they are few.
+
+| | hits, all deals | hits, fresh deals | proved items the reviewers do not name |
+|---|---|---|---|
+| wrong target or mode | 6 of 7 | 3 of 3 | 2: one false alarm, one a better target than the reason named |
+| payment failed | 2 of 2 | 1 of 1 | 0 |
+| win left unfinished | 1 of 2 | 0 of 1 | 0 |
+| win wrongly verified | none named | none named | 1, the RogSi line of round 18 again |
+| wasted action | 1 of 3 | 0 of 1 | 0 |
+| win missed | 1 of 10 | 0 of 2 | 2, both false |
+| answer missed | 0 of 2 | 0 of 2 | 2, both false |
+| unforced loss | 1 of 1 | 1 of 1 | 0 |
+
+* **Five proved items were false**: two wins (ia-fresh-01, ia-fresh-02), two answers (ia-fresh-02, ia-fresh-04) and one target (ia-seen-09). One of
+  the 24 seats the reviewers call "nothing to improve" carried one of them. All five are corrected (07b78c6, d641a11 and d7cec33),
+  and no such seat has a proved fault now. That is a correction after the fact: round 20 is the next fair test.
+* **Good enough to count with:** wrong targets, failed payments. **A floor only:** missed wins; the audit saw 1 of the 5 earlier goldfish wins the
+  reviewers call certain and none of the 6 interactive ones. **Not to be used as a measure yet:** missed answers.
+
 ## The audit was wrong twice
 
 It named two certain missed wins. Kinnan's (ia-fresh-01, row 100) is none: Treasure Vault had to be tapped for Basalt Monolith (corrected in 07b78c6).
