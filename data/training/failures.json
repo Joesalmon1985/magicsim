@@ -3111,23 +3111,26 @@
     "tr-r21 ia-seen-03 s1 r113",
     "tr-r21 ia-fresh-14 s3 r59-61"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "18f666d",
-    "e867371",
-    "1cbaadd"
+    "1cbaadd",
+    "693f4c7",
+    "d9248b4",
+    "e867371"
    ],
    "tests": [
-    "tests/test_r21_answers.py",
     "tests/test_given_up.py",
+    "tests/test_r21_answers.py",
+    "tests/test_r21_develop.py",
     "tests/test_r21_older_turbo.py"
    ],
    "scenarios": [
     "scenarios/regression/caverns-gives-commander.toml",
     "scenarios/regression/rogsi-mox-gives-tutor.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-14 s3 certain, ia-seen-03 s1 certain)",
+   "played": "repaired again after round 21",
    "cost": "decided",
    "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts."
   },
@@ -3351,24 +3354,27 @@
     "tr-r21 ia-seen-01 s1 r64",
     "tr-r21 ia-seen-07 s0 r40"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "2d707d6",
-    "e9a1a64",
     "205c49d",
-    "23ab45d"
+    "23ab45d",
+    "2d707d6",
+    "38a5899",
+    "693f4c7",
+    "e9a1a64"
    ],
    "tests": [
+    "tests/test_r21_develop.py",
+    "tests/test_r21_older_turbo.py",
     "tests/test_r21_planning.py",
-    "tests/test_top_card.py",
-    "tests/test_r21_older_turbo.py"
+    "tests/test_top_card.py"
    ],
    "scenarios": [
     "scenarios/regression/sis-fetch-brings-the-colour.toml"
    ],
-   "played": "no: seen again in tr-r21 on 1166795, which has the fix (ia-fresh-04 s3 certain, ia-seen-01 s1 on odds, ia-seen-07 s0 certain)",
+   "played": "repaired again after round 21",
    "cost": "decided",
-   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed."
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed. Engine (branch-v13-dev-f111c): Blue Farm wins ia-fresh-04 on round 3 through Daze."
   },
   {
    "id": "F-112",
