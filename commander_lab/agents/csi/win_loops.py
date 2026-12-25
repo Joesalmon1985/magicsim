@@ -496,6 +496,7 @@ class Sim:
         self.plain = False                  # no more searches that only speed the engine up
         self.saving = False                 # colours for such a search are being put together
         self.asked = False                  # a colour for ``enrich`` itself is being looked for
+        self.want: Counter = Counter()      # colours to be made beside those of the kill (``stock``: the next search)
         self.busy: frozenset = frozenset()  # permanents the engine needs untapped: no mana from them
         self.acts: list = []
         self.sigs: list = []
@@ -556,7 +557,7 @@ class Sim:
 
     def reserve(self, o: M.Outlet | None) -> Counter:
         """Coloured mana the rest of the kill needs by name."""
-        out: Counter = Counter()
+        out: Counter = Counter(self.want)
         if o is not None:
             n = self.uses(o)
             for p in _cost(o.cost).pips:
@@ -1236,6 +1237,8 @@ class Sim:
                 src = self.b.crewed(target)
                 self.one(src, self.colour_for(src, res) if not self.b.wild else self.wild_colour(res, left))
                 return True
+            if t is not None and self.spark(t, who, res):
+                return True
             a = next((a for a in who if a not in self.tapped and a not in self.sick), None)
             if a is None or (t is not None and target not in self.tapped):
                 return False
@@ -1257,6 +1260,21 @@ class Sim:
             if self.colour(self.b.search[1], res):
                 return True
         return self.blink(who, target, t.id if kind == "blink" else "", res, t.src.cost)
+
+    def spark(self, t: Tapper, who: tuple, res: Counter) -> bool:
+        """Nothing is left that pays the tapper's own cost (Selvala's {G}): one of the two untaps a spent source of it, while the other can
+        still untap that one and the tapper. (tr-r22 ia-fresh-16 s2 row 221: every land was tapped, Ioreth and Marvin were not, and the
+        pilot passed with mana without end on its board.)"""
+        if any(a in self.tapped or a in self.sick for a in who) or self.copy().cover(t.src.cost, t.creature, res, avoid=t.id) is not None:
+            return False
+        spent = [s for s in self.b.ones if s.group in self.tapped and s.group not in (*who, t.id) and not s.sac and s.entry not in ("crew", "grave")
+                 and not (s.creature and s.group in self.sick) and self.life - s.life > LIFE_FLOOR]
+        for u in (a for a in who if a in self.b.turners):
+            for s in sorted(spent, key=lambda s: (s.life, len(s.colours), s.name, s.group)):
+                q = self.copy()
+                if q._turn(u, s.group) and q.cover(t.src.cost, t.creature, res, avoid=t.id) is not None:
+                    return self._turn(u, s.group)
+        return False
 
     def faster(self, name: str, t: Tapper | None, res: Counter) -> bool:
         """The search that speeds the engine up, when the pool still starts its next turn afterwards."""
@@ -1418,7 +1436,7 @@ def stock(pos: Any, banned: Iterable[tuple] = ()) -> LoopPlan | None:
     want = sorted((k, n) for n in s.lib - here for k in [useful(pos.card(n))]
                   if k is not None and k[2] < s.b.power() and not (pos.hate.cage and "Creature" in (pos.card(n).get("types") or [])))
     if not want:
-        return None
+        return _drawn(s, banned)
     for _k, name in want[:3]:
         got = _stocked(s.copy(), Piece("stock", "search", name, s.b.search[1], True))
         if got is not None and not any(a.key in banned for a in got.acts):
@@ -1426,9 +1444,32 @@ def stock(pos: Any, banned: Iterable[tuple] = ()) -> LoopPlan | None:
     return None
 
 
+ENTERS_DRAWS = re.compile(r"^when \{this\} enters, (?:you )?draw a card", re.I)
+
+
+def _drawn(s: Sim, banned: Iterable[tuple]) -> LoopPlan | None:
+    """No legend is left to find and what ends the game is still in our library (Gleaming Splendor, which no search of a legend finds): a
+    creature that draws as it enters is blinked until it comes."""
+    pos, b = s.b.pos, s.b
+    rest = [n for n in sorted(s.lib) if "outlet" in roles(pos.card(n)) and "Land" not in (pos.card(n).get("types") or [])]
+    if not rest or not pos.main or s.lib_size < 2 or pos.hate.no_draw or pos.hate.draw_pain:
+        return None
+    draws = [str(p.id) for p in pos.bf if p.is_creature and not p.is_token and any(ENTERS_DRAWS.search(r) for r in b.rules[str(p.id)])]
+    who = next(((w, i) for w in b.blinkers for i in draws if i != w[0]), None)
+    s.plain = True
+    for _ in range(MAX_STEPS if who is not None else 0):
+        q = s.copy()
+        if q.blink(who[0], who[1], "", Counter()) and _turns(q.copy()):
+            return None if any(a.key in banned for a in q.acts) else \
+                LoopPlan(q.acts, q.sigs, f"mana without end and no kill yet: {b.names[who[1]]} draws towards {rest[0]}")
+        if not s.grow():
+            break
+    return None
+
+
 def _stocked(s: Sim, m: Piece) -> Sim | None:
     s.plain = True
-    pips = Counter(min(p) for p in m.cost.pips)
+    s.want = pips = Counter(min(p) for p in m.cost.pips)
     for _ in range(MAX_STEPS):
         q = s.copy()
         if q.get(m, Counter()) and _turns(q.copy()):

@@ -852,6 +852,20 @@ class Chain:
         self.memo[k] = out
         return out
 
+    def kills(self, st: State) -> bool:
+        """Whether a kill is still in reach: its outlet in play, in hand (a land while one may still be played), or a legend the search may
+        find. A line that spends the turn's land on another when Mount Doom is the only one ends in mana without a use (tr-r22 ia-fresh-16
+        s2 row 191: Verdant Catacombs, and Selvala, Ioreth and Marvin made mana without end that turn for nothing)."""
+        if st.info.b.outlets:
+            return True
+        drop = st.drop or st.turn < self.turns
+        k = ("kills", st.hand, st.command, st.gone, drop, st.top, st.turn if self.draws else 0)
+        if k not in self.memo:
+            near = {*st.hand, *st.command, *self.draws[st.turn:], *([st.top] if st.top else [])}
+            self.memo[k] = any("outlet" in f[0] and ("Land" not in f[2] or drop) for f in map(self.fact, near)) or \
+                any("outlet" in f[0] and f[4] for f in map(self.fact, self.lib - st.gone))
+        return self.memo[k]
+
     # -- what a move does
     def guide(self, n: str) -> str:
         """The mana this card makes when exiled from hand (Elvish Spirit Guide), or ''."""
@@ -1105,7 +1119,7 @@ class Chain:
                 continue
             for m in self.moves(st):
                 q = self.play(st, m)
-                if q is None or q.life < 4 or q.key() in seen:
+                if q is None or q.life < 4 or q.key() in seen or not self.kills(q):
                     continue
                 q.log = m
                 pushed += 1
@@ -1139,7 +1153,7 @@ class Chain:
             moves = self.moves(st) if st.steps < MAX_STEPS else []
             for m in moves + ([end] if st.turn < turns else []):
                 q = self.play(st, m)
-                if q is None or q.life < 4 or q.key() in seen or best is not None and q.turn >= best[0]:
+                if q is None or q.life < 4 or q.key() in seen or best is not None and q.turn >= best[0] or not self.kills(q):
                     continue
                 q.log = m
                 pushed += 1
