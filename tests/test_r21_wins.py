@@ -81,3 +81,14 @@ def test_the_win_under_spider_woman_uses_the_mana_that_is_there():
 def test_an_answer_is_given_up_last_against_opponents_that_play():
     why = ask("speaker keeps the answer")[1]                                       # ia-fresh-13 row 66: Formidable Speaker's cost took Force of Negation
     assert "giving Force of Negation" not in why and "giving" in why
+
+
+def test_a_held_answer_costs_what_defense_grid_asks_on_their_turn():
+    # ia-fresh-08 row 86: two lands were kept for An Offer You Can't Refuse, which cost four under our own Grid
+    from types import SimpleNamespace as NS
+    from commander_lab.agents.csi.interact.keep import mana_of
+    offer = "An Offer You Can't Refuse"
+    rules = ["Each spell costs {3} more to cast except during its controller's turn."]
+    empty = NS(me=NS(battlefield=[], graveyard=[], name="us"), opponents=[], hand=[])
+    ours = NS(me=NS(battlefield=[NS(name="Defense Grid", rules=rules)], graveyard=[], name="us"), opponents=[], hand=[])
+    assert mana_of(empty, offer, CAT).total == 1 and mana_of(ours, offer, CAT).total == 4

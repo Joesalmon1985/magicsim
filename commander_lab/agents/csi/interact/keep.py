@@ -19,6 +19,7 @@ from ..arbiter import level_of
 from ..bf_model import actions, apply
 from ..cardfacts import REDIRECTS, stops_spells
 from ..card_use import _name
+from .. import spelltax
 from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from ..win_search import grants_mana
@@ -49,9 +50,15 @@ def both(a: Cost, b: Cost) -> Cost:
     return Cost(a.pips + b.pips, a.generic + b.generic, a.life_pips + b.life_pips)
 
 
+def grid(view: Any) -> int:
+    """What a spell of ours costs more on an opponent's turn, where an answer is cast (Defense Grid, our own too: tr-r21 ia-fresh-08 s0 row 86,
+    mana was kept for An Offer You Can't Refuse, which asked four)."""
+    return spelltax.read((p.rules, i == 0) for i, seat in enumerate((view.me, *view.opponents)) for p in seat.battlefield).theirs
+
+
 def mana_of(view: Any, name: str, cat: Any) -> Cost:
     """The mana of an answer from the hand: the price of its channel, where that is what answers."""
-    return parse(channel) if (channel := channel_price(view, name, cat)) else card_cost(name, cat)
+    return parse(channel) if (channel := channel_price(view, name, cat)) else both(card_cost(name, cat), parse(f"{{{grid(view)}}}"))
 
 
 def permanent(name: str, cat: Any) -> bool:
@@ -177,6 +184,7 @@ class Keeping:
                 return ()
             from ..win_search import read_hate
             state, out, cat, hate = without_floating(state), [], ctx.catalogue, read_hate(ctx.view)
+            theirs = grid(ctx.view) if ctx.view.my_turn else 0
             silent = any(SILENT.search(" | ".join(clean(tuple(p.rules or ())))) for p in race[0][0].battlefield)
             for n in sorted({h.name for h in ctx.view.hand}):
                 if not stops_spells(n) and card_effect(n, cat, hand=True) is None or (buys := self._works(ctx, n, race)) < WORKS:
@@ -188,7 +196,7 @@ class Keeping:
                         continue
                     if self._payable(ctx, None, n):
                         return ()
-                    tax = int(hate.spell_tax or 0) + int(hate.noncreature_tax or 0) * noncreature
+                    tax = theirs + int(hate.spell_tax or 0) + int(hate.noncreature_tax or 0) * noncreature
                     text += f"{{{tax}}}" * bool(tax)
                 if pay(state, parse(text)) is not None:
                     out.append((round(buys * clock.chance(race[0][2].turns), 3), n, text))
