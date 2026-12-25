@@ -168,15 +168,35 @@ def _begin(ctx: Context, pos: Any) -> tuple[dict, tuple]:
     return mem, sig
 
 
+def _board(p: Any) -> tuple:
+    """What a play changes, and a tap for mana does not."""
+    return tuple(sorted(str(x.id) for x in p.bf)), tuple(sorted(p.hand)), p.lib_size, tuple(sorted(p.command))
+
+
+def _search(mem: dict, pos: Any, board: tuple, turns: int) -> list | None:
+    """The line of at most ``turns`` turns; the board is kept as ``open`` when the bound, not the end of the search, stopped it."""
+    ch = win_chain.Chain(pos, mem["banned"])
+    line = ch.ahead(turns, MAX_STATES)
+    mem["open"] = board if ch.nodes >= MAX_STATES and (line is None or turns_of(line)) else None
+    return line
+
+
 def plan(ctx: Context, pos: Any, turns: int | None = None) -> tuple[win_chain.Chain, list | None]:
     """The line from here (moves, a ``turn`` between two turns), or None. ``turns``: what sisay_dev's own plan needs."""
     mem, sig = _begin(ctx, pos)
     ch = win_chain.Chain(pos, mem["banned"])
     ch.hope = bool(mem.get("hope"))
     line = _follow(mem, ch)
-    if line is None or mem.pop("new", False) and turns_of(line):
+    new, board = mem.pop("new", False), _board(pos)
+    if line is not None and not new and turns_of(line) and mem.get("open") not in (None, board):
+        # the search that gave the line stopped at its bound: with a play made, the same bound reaches further into the turns
+        # (tr-r19 gf-fresh-02: 1589 positions for a win a turn sooner, 592 two plays later)
+        best = _search(mem, pos, board, turns_of(line) - 1)
+        if best is not None:
+            line, ch.hope = best, False
+    elif line is None or new and turns_of(line):
         if mem["none"] != sig:                  # a card drawn may be sooner than the line begun
-            best = win_chain.Chain(pos, mem["banned"]).ahead(TURNS if line is None else turns_of(line) - 1, MAX_STATES)
+            best = _search(mem, pos, board, TURNS if line is None else turns_of(line) - 1)
             if best is not None:
                 line, ch.hope = best, False
             lucky = _lucky(pos, mem["banned"], line, turns)
