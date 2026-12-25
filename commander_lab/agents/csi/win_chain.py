@@ -1166,6 +1166,8 @@ class Chain:
         p = st.info.pos.copy()
         p.bf = [replace(x, tapped=str(x.id) in st.tapped, summoning_sick=str(x.id) in st.sick | st.new) for x in p.bf]
         p._src = None
+        lands = [n for n in p.graves if "Land" in self.fact(n)[2]] + [m.name for m in line if m.kind == "crack"]
+        p.graves = tuple(lands[:st.yard])           # those a mana ability has not exiled on the way
         p.pool, p.items, p.hand, p.lib, p.used = Counter(), [], st.hand, self.lib - st.gone, st.used
         spells, noncreature = self.left(st)
         p.hate = replace(self.next_hate() if st.turn else p.hate, spells_left=spells if spells < 90 else 99, noncreature_left=noncreature if noncreature < 90 else 99)
