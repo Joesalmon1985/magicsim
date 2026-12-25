@@ -217,7 +217,7 @@ def _written(ctx: Any, p: Any) -> str | None:
     from . import resources
     plan = resources.plan_of(p)
     if not plan or getattr(p, "order", None):
-        return plan
+        return filters_last(ctx, plan)
     lands: dict[str, list] = {}
     for s in resources.read(ctx, hand=True):
         lands.setdefault(s.id, []).append(s)
@@ -230,6 +230,32 @@ def _written(ctx: Any, p: Any) -> str | None:
         twin = s.life and any(o is not s and not o.life and o.colours <= {"C"} for o in lands.get(s.id, []))
         return (4 if twin else 3 if s.sac else 2 if s.prompt else 1,)
     return ",".join(sorted(plan.split(","), key=rank))
+
+
+def filters_last(ctx: Any, plan: str | None) -> str | None:
+    """``plan`` with a land's ability that costs mana, and what feeds it, after everything else where the land has a plain ability too: while
+    generic mana is owed the engine takes the plain one, whatever the plan names (Talon Gates of Madara for the {U} of {1}{U} or {6}{U}{U}:
+    F-177 and F-011, tr-r21 ia-seen-01 s0 row 124, ia-fresh-04 s2 row 149)."""
+    from . import resources
+    entries = [e for e in (plan or "").split(",") if e]
+    have = resources.read(ctx, hand=True, relic=True)
+    by = {s.entry: s for s in have}
+    plain = {s.id for s in have if not s.cost.total}
+    first, last, i = [], [], 0
+    while i < len(entries):
+        s = by.get(entries[i])
+        if s is None or not s.cost.total or s.id not in plain:
+            first.append(entries[i])
+            i += 1
+            continue
+        chain, owed, i = [entries[i]], s.cost.total, i + 1
+        while owed > 0 and i < len(entries):
+            f = by.get(entries[i])
+            owed += (f.cost.total - f.amount) if f is not None else -1
+            chain.append(entries[i])
+            i += 1
+        last += chain
+    return ",".join(first + last) if last else plan
 
 
 def _pay(ctx: Any, cost: Any, sources: list, pool: Any) -> Any:
@@ -268,6 +294,13 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
             ctx.memory.__dict__["csi_clone_x"] = (ctx.view.turn, name, got[0], got[2])
             return got[1]
         return plan
+    if c.x and not ctx.view.my_turn and not c.phyrexian:
+        # a spell with X at instant speed: on our own turn the decks' planners choose its X, and here a plan for X = 0 went out with whatever
+        # X the mana seemed to allow (tr-r21 ia-fresh-04 s2 rows 149-158: Wan Shi Tong with Talon Gates named alone, undone twice)
+        most = most_x(ctx, name, cost)
+        if most is not None:
+            ctx.memory.__dict__["csi_clone_x"] = (ctx.view.turn, name, most[0], "no more")
+            return most[1]
     if c.x or c.phyrexian or not c.total:
         return plan
     have = resources.read(ctx, exclude=[name], hand=True)
@@ -286,7 +319,8 @@ def cast_plan(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
                 # tr-r20 ia-fresh-04 s3 row 111)
                 feeds, fed = {s.id: s.cost.total for s in named if s.cost.total}, sum(e.isupper() for e in entries)
                 fed += sum({s.id: s.amount for s in named if s.id not in feeds}.values())
-                if fed < sum(feeds.values()) and (p := _pay(ctx, cost, legal, pool)) is not None:
+                if (fed < sum(feeds.values()) or filters_last(ctx, plan) != plan or fed + sum(s.amount - s.cost.total for s in named if s.cost.total) < c.total) and \
+                        (p := _pay(ctx, cost, legal, pool)) is not None:
                     return _written(ctx, p) or plan
                 return plan
             if units is None or any(s.cost.total or s.crew is not None for s in named):
@@ -398,6 +432,17 @@ def clone_payment(ctx: Any, name: str, cost: str) -> tuple[int, str, str] | None
             met[x] = _written(ctx, p) if p is not None else None
         if met[x]:
             return x, met[x], t.name
+    return None
+
+
+def most_x(ctx: Any, name: str, cost: str) -> tuple[int, str] | None:
+    """(the largest X an exact payment reaches, that payment)."""
+    from . import resources
+    legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx)
+    for x in range(max(0, _plainly(legal, pool) + sum(s.amount for s in legal if s.cost.total) - resources.parse(cost).total), -1, -1):
+        p = _pay(ctx, resources.parse(cost, x), legal, pool)
+        if p is not None and (new := _written(ctx, p)):
+            return x, new
     return None
 
 

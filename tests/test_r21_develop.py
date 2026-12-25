@@ -65,7 +65,7 @@ def plan(key, change=None, monkeypatch=None):
 
 def test_a_treasure_is_an_artifact_for_mox_opal():
     # ia-seen-09 row 139: Opal p329, City of Brass p255, Treasure p382. The Treasure went first, and the Opal was off
-    name, paid = plan("opal-grasp")
+    name, paid = plan("opal-grasp", without("Force of Negation"))         # (which would want the mana for itself)
     assert name == "Praetor's Grasp" and paid.index("p329") < paid.index("p382")
     assert ask("opal-force")[0] == "Force of Negation"                             # row 152: Ad Nauseam resolved, the three mana not counted
 
@@ -96,10 +96,43 @@ def test_a_land_that_is_an_answer_stays_in_hand(key, land):
 
 
 def test_a_land_that_is_an_answer_goes_down_for_the_colour_only_it_makes():
-    def no_green(row, me):
-        me["battlefield"] = [c for c in me["battlefield"] if c["name"] not in ("Tropical Island", "Deathrite Shaman")]
-        without("Gran-Gran")(row, me)
-        for c in me["hand"] + row["legal"]["choices"]:                           # a creature for {G} in place of the instant
-            if c["name"] == "Legolas's Quick Reflexes":
-                c["name"] = "Birds of Paradise"
-    assert ask("boseiju-tundra", no_green)[0] == "Boseiju, Who Endures"
+    def no_blue(row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] in ("Hashaton, Scarab's Fist", "Rhystic Study")]
+        for c in me["hand"] + row["legal"]["choices"]:
+            if c["name"] == "Trickbind":
+                c["name"] = "Mystic Remora"
+    assert ask("otawara-vault", no_blue)[0] == "Otawara, Soaring City"
+
+
+def test_mox_opal_without_three_artifacts_is_no_unknown_mana():
+    assert ask("silas")[0] != "Silas Renn, Seeker Adept"                           # ia-fresh-04 row 61: {1}{U}{B} from two lands, undone on three turns
+
+    def three(row, me):
+        me["battlefield"].append({"id": "p900", "name": "Treasure Token", "tapped": True, "rules": ["{T}, Sacrifice this artifact: Add one mana of any color."]})
+        opal = next(c for c in me["battlefield"] if c["name"] == "Mox Opal")
+        opal["rules"] = [r.replace("ICON_BAD", "ICON_GOOD") for r in opal["rules"]]
+    assert ask("silas", three)[0] == "Silas Renn, Seeker Adept"
+
+
+def test_an_x_spell_at_instant_speed_has_one_payment_and_its_x():
+    # ia-fresh-04 row 149: Talon Gates named alone, X = 4 announced, undone twice. The filter goes last: the engine takes its plain {C} while
+    # generic mana is owed
+    seen = {}
+    decide = planning.CsiPlayer.decide
+
+    def watch(self, req):
+        d = decide(self, req)
+        seen[req.message[:8]] = d.params
+        return d
+    planning.CsiPlayer.decide = watch
+    try:
+        ask("wan")
+    finally:
+        planning.CsiPlayer.decide = decide
+    assert seen["Announce"] == {"amount": 6}
+    assert seen["Play ins"]["mana_plan"].split(",")[-2:] == ["p426:1", "p27"]
+
+
+def test_a_filter_land_is_fed_and_pays_the_colour():
+    name, paid = plan("image")                                                     # ia-seen-01 row 124: {1}{U}, red and green floating
+    assert name == "Phantasmal Image" and paid[1] == "p39:1" and {paid[0], paid[2]} == {"RED", "GREEN"}

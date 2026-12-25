@@ -253,6 +253,9 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "priority":
             from . import walkers
             out = out + walkers.spare_loyalty(self, ctx)
+        if ctx.kind == "amount":
+            from . import payment
+            out = out + payment.clone_answer(self, ctx)
         return out + last_life.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx) + own_draws.blind_search(self, ctx)
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:

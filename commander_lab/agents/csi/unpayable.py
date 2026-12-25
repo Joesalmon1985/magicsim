@@ -33,6 +33,7 @@ PITCH = re.compile(r"(?P<when>if it's not your turn, )?you may (?:pay \d+ life a
 COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 LESS = re.compile(r"abilit(?:y|ies)[^.]*\bless to activate|costs? [^.]*less to activate", re.I)
 MORE_MANA = re.compile(r"\badditional\b|three times|twice that", re.I)
+ONLY_IF = re.compile(r"activate (?:this ability )?only if", re.I)
 TAGS = re.compile(r"<[^>]+>")
 
 
@@ -93,8 +94,9 @@ def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] |
                 if not re.fullmatch(r"(?:\{[0-9WUBRGCX]\})+", cost.strip()):
                     return None                                             # a sacrifice, a counter, life
                 free = True                                                 # Stonework Packbeast: {2} for any colour, as often as we like
-            elif not p.tapped and str(p.id) not in known and resources.can_tap_now(ctx.view, p) and p.name != "Chrome Mox":
-                return None
+            elif not p.tapped and str(p.id) not in known and resources.can_tap_now(ctx.view, p) and p.name != "Chrome Mox" \
+                    and not (ONLY_IF.search(effect) and any(x.startswith("ICON_BAD") for x in rules)):
+                return None                                                 # (Mox Opal without three artifacts, as the engine tells: no mana)
     legal += convoke.sources(ctx, card, price)
     # a legend's colour need not stand in its cost (Rograkh)
     return [replace(s, units=(resources.ANY,)) if s.name == "Mox Amber" else s for s in legal], free
