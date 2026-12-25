@@ -334,13 +334,15 @@
     "tr-r17 ia-fresh-01 s1 r193-1163",
     "tr-r18 ia-seen-01 s1 r854-1161"
    ],
-   "status": "in_work",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "583bfcf"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Work in csi/silenced.py and win_search.reach, not committed when this was written."
+   "note": "Work in csi/silenced.py and win_search.reach, not committed when this was written. Fixed earlier; tests/test_kin_silenced.py."
   },
   {
    "id": "F-011",
@@ -741,9 +743,10 @@
     "tr-r17 ia-seen-03 s1 r140-148",
     "tr-r19 ia-seen-04 s2 r81"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "8ae3ed3"
+    "8ae3ed3",
+    "d6c383e"
    ],
    "tests": [
     "tests/test_rog_round16.py"
@@ -754,7 +757,7 @@
    ],
    "played": "in part: Earthcraft pays for a card already offered (tr-r17 gf-seen-04), not for one that only becomes payable with it",
    "cost": "tempo",
-   "note": "ia-seen-03: passes after one look with four mana through Cryptolith Rite."
+   "note": "ia-seen-03: passes after one look with four mana through Cryptolith Rite. tr-r19 ia-seen-04 r81 is no mistake: the tutor is the only search for the missing piece."
   },
   {
    "id": "F-025",
@@ -855,10 +858,11 @@
     "tr-r18 gf-fresh-06 s3 r59",
     "tr-r19 ia-seen-01 s2 r189-191"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "715eeaf",
-    "28287d9"
+    "28287d9",
+    "f5ef047"
    ],
    "tests": [
     "tests/test_kin_r16ia.py",
@@ -869,7 +873,7 @@
    ],
    "played": "in part: in tr-r17 ia-seen-03 the loop runs, but pays one look only",
    "cost": "decided",
-   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used."
+   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used. All four rows."
   },
   {
    "id": "F-029",
@@ -1107,13 +1111,15 @@
     "tr-r17 gf-fresh-01 s2 r33-44",
     "tr-r18 gf-seen-01 s2 r33-44"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "d6c383e"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Both rows."
   },
   {
    "id": "F-038",
@@ -2318,7 +2324,8 @@
    "status": "in_work",
    "commits": [
     "b53d497",
-    "eac4781"
+    "eac4781",
+    "205c49d"
    ],
    "tests": [
     "tests/test_r21_answers.py"
@@ -2326,7 +2333,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76.",
+   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74.",
    "signatures": [
     "wasted_action | land that is an answer is played with another land in hand | *"
    ]
@@ -2706,7 +2713,7 @@
    "seen": [
     "tr-r17 ia-fresh-06 s0 r138-141"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [],
    "tests": [],
    "scenarios": [
@@ -2714,7 +2721,7 @@
    ],
    "played": "",
    "cost": "small",
-   "note": "",
+   "note": "Right today; tests/test_validate_uses.py.",
    "signatures": [
     "wasted_action | imprint rock with nothing imprinted | *"
    ]
@@ -3027,13 +3034,15 @@
     "tr-r17 gf-seen-01 s2 r36",
     "tr-r19 ia-seen-08 s1 r123-130"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "in_work",
+   "commits": [
+    "a3125ff"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": ""
+   "note": "Sisay's rows: fixed. RogSi's row is left."
   },
   {
    "id": "F-106",
@@ -3155,8 +3164,10 @@
    "seen": [
     "tr-r16 gf-seen-05 s3 r61-62"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "a81baa1"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
@@ -3198,7 +3209,9 @@
    "status": "in_work",
    "commits": [
     "2d707d6",
-    "e9a1a64"
+    "e9a1a64",
+    "205c49d",
+    "23ab45d"
    ],
    "tests": [
     "tests/test_r21_planning.py",
@@ -3209,7 +3222,7 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17."
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only."
   },
   {
    "id": "F-112",
@@ -3239,7 +3252,9 @@
    "status": "in_work",
    "commits": [
     "2d707d6",
-    "cc61a3a"
+    "cc61a3a",
+    "205c49d",
+    "a81baa1"
    ],
    "tests": [
     "tests/test_r21_planning.py"
@@ -3247,7 +3262,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18."
+   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left."
   },
   {
    "id": "F-113",
@@ -3262,13 +3277,16 @@
     "tr-r17 ia-fresh-05 s2 r14-15",
     "tr-r18 ia-seen-05 s2 r14-15"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "a81baa1",
+    "a6d6668"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "a6d6668: the set-up plays the plain land and keeps Boseiju."
   },
   {
    "id": "F-114",
@@ -3434,13 +3452,13 @@
    "seen": [
     "tr-r17 ia-fresh-05 s3 r33"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": "Reported by one reviewer; not checked against the engine."
+   "note": "Reported by one reviewer; not checked against the engine. Simian Spirit Guide's mana is paid in the games of rounds 17 and 20; tests exist."
   },
   {
    "id": "F-120",
@@ -3481,13 +3499,15 @@
     "tr-r16 gf-seen-04 s1 r6",
     "tr-r18 gf-fresh-06 s1 r55"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "in_work",
+   "commits": [
+    "a3125ff"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Sisay's rows: fixed. Blue Farm's are left."
   },
   {
    "id": "F-122",
@@ -3640,13 +3660,15 @@
     "tr-r17 gf-fresh-03 s0 r38-52",
     "tr-r18 gf-seen-03 s0 r38-52"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "49c1d8b"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": ""
+   "note": "Right today; tests added."
   },
   {
    "id": "F-128",
@@ -3723,11 +3745,12 @@
     "tr-r20 ia-seen-07 s3 r252",
     "tr-r20 ia-seen-07 s2 r137"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "926764b",
     "b53d497",
-    "ac1afa9"
+    "ac1afa9",
+    "205c49d"
    ],
    "tests": [
     "tests/test_r21_answers.py"
@@ -3735,7 +3758,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303."
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay."
   },
   {
    "id": "F-131",
@@ -3900,8 +3923,10 @@
    "seen": [
     "tr-r18 ia-seen-05 s2 r40-44"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "a81baa1"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
@@ -4259,13 +4284,15 @@
    "seen": [
     "tr-r19 ia-fresh-02 s3 r84-135"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "49c1d8b"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "yes: tr-r20 ia-seen-02 s3 r91",
    "cost": "tempo",
-   "note": ""
+   "note": "Right today; tests added."
   },
   {
    "id": "F-153",
