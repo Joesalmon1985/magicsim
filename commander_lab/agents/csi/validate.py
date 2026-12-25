@@ -190,6 +190,22 @@ def before_main(player: Any, ctx: Any, c: dict[str, Any]) -> str:
     return f"{name} waits for our main phase"
 
 
+def before_our_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
+    """An instant that puts a card on top of the library, cast after our main phase for no more than progress: the end of the turn before ours does the
+    same, shows nobody the card for a round and leaves the mana for an answer (F-226, tr-r21 ia-seen-12 s1 row 15: Mystical Tutor in our own combat)."""
+    v, name = ctx.view, str(c.get("name"))
+    from .skips import _last_turn_before_ours
+    step = str(v.step or "").upper()
+    if player.goldfish or not _casts(c) or v.my_turn and (v.is_main_phase or step in ("UPKEEP", "DRAW") or len(v.hand) > 7) \
+            or not v.my_turn and step in ("END_TURN", "END") and _last_turn_before_ours(ctx.memory, ctx.req):
+        return ""
+    if "Instant" not in (((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()):
+        return ""
+    if not any(re.search(r"search your library for .*put (?:that card|it) on top", r, re.I) for r in _rules(ctx, name)):
+        return ""
+    return f"{name} waits for the end of the turn before ours"
+
+
 def blank(ctx: Any, c: dict[str, Any]) -> str:
     """A rock that makes no mana: Chrome Mox with no card to imprint (F-094: tr-r17 ia-fresh-06 seat 0 row 138), Mox Diamond without a land.
     A copy with nothing in play to be a copy of (F-192: Copy Enchantment, tr-r20 ia-fresh-08 seat 1 row 60)."""
@@ -307,7 +323,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         if not why and level >= GENERAL:
             why = arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
-            why = blank(ctx, c) or (before_main(player, ctx, c) if level >= PROTECTS + 1 else "")
+            why = blank(ctx, c) or (before_main(player, ctx, c) or before_our_turn(player, ctx, c) if level >= PROTECTS + 1 else "")
         if not why:
             break
         seen.add(key)

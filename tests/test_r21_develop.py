@@ -280,3 +280,37 @@ def test_crop_rotation_finds_the_land_that_pays_for_the_rocks():
 
 def test_a_copy_is_of_a_creature_whose_tap_gives_something():
     assert ask("mech")[0] == "Deathrite Shaman"                                    # ia-fresh-12 row 147: Bird Token beside it
+
+
+def _end_step_before_ours(row, me):
+    other = next(q["name"] for q in row["observation"]["board"] if not q.get("is_you"))
+    row["step"], row["active_player"] = "END_TURN", other
+    for q in row["observation"]["board"]:
+        q["is_active"] = q["name"] == other
+
+
+def test_a_tutor_for_the_top_waits_for_the_turn_before_ours_and_leaves_the_petal():
+    assert ask("petal")[0] == "no"                                                 # ia-seen-12 row 15: Mystical Tutor in our own combat
+    name = ask("petal", _end_step_before_ours)[0]
+    assert name == "Mystical Tutor"
+
+
+def test_lotus_petal_is_spared_while_an_untapped_land_pays(monkeypatch):
+    from commander_lab.agents.csi import payment
+    seen = []
+    old = payment.spare_once
+    monkeypatch.setattr(payment, "spare_once", lambda c, a, p: seen.append((p, old(c, a, p))) or seen[-1][1])
+    ask("petal", _end_step_before_ours)
+    assert ("p43", "p39") in seen                                                  # Lotus Petal, City of Brass
+
+    def tapped(row, me):
+        _end_step_before_ours(row, me)
+        next(c for c in me["battlefield"] if c["name"] == "City of Brass")["tapped"] = True
+    seen.clear()
+    ask("petal", tapped)
+    assert seen and all(new == "p43" for _old, new in seen)
+
+
+def test_a_cheap_tutor_is_cast_before_it_is_discarded():
+    assert ask("overhand")[0] == "Enlightened Tutor"                               # ia-seen-11 row 49: eight cards in hand, {W} idle
+    assert ask("overhand", _no_card("Silence"))[0] == "no"                         # seven: it can wait

@@ -837,12 +837,32 @@ def untapped_after(ctx: Any, action: dict[str, Any], plan: str | None) -> str | 
     return plan
 
 
+HEALTHY = 15                    # life at which a pain land's damage is cheaper than a Lotus Petal
+
+
+def spare_once(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """``plan`` without the source it sacrifices, where one that untaps next turn pays as exactly and at most a life more, against opponents who
+    play and outside a committed line (F-225, tr-r21 ia-seen-12 s1 row 15: Lotus Petal paid for Mystical Tutor beside City of Brass)."""
+    from . import resources
+    sent = spell_sent(ctx, action)
+    if not plan or sent is None or not sent[1] or ctx.p("csi_goldfish", 0) or int(ctx.view.me.life or 0) < HEALTHY or _promised(ctx):
+        return plan
+    c, entries = parse_cost(sent[1]), plan.split(",")
+    have = resources.read(ctx, exclude=[sent[0]], hand=True)
+    once = {s.entry for s in have if s.sac} & set(entries)
+    if not once or c.x or c.phyrexian:
+        return plan
+    legal = [s for s in legal_sources(ctx, _card(ctx, sent[0]), have) if not s.sac and s.life <= 1 and s.amount == 1 and not s.cost.total and s.crew is None]
+    p = _pay(ctx, sent[1], legal, spell_pool(ctx))
+    return p is not None and _written(ctx, p, sent[1]) or plan
+
+
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair``, what the hand still needs left untapped and our last life unspent, with the colour-asking sources last. A debt that
     loses the game (pact.py) comes before what the hand needs."""
     from . import extra_cost, pact
     plan = pact.spare(ctx, action, another_way(ctx, action, spare_life(ctx, action, untapped_after(ctx, action, keep_hand(
-        ctx, action, _repair(ctx, st, action, plan))))))
+        ctx, action, spare_once(ctx, action, _repair(ctx, st, action, plan)))))))
     plan = extra_cost.plan(ctx, action, plan)
     return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
 

@@ -362,6 +362,19 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     return [], [], ""
 
 
+def over_hand(spec: Any, ctx: Any) -> list:
+    """A cheap tutor rather than nothing when more than seven cards are held and one would be discarded this turn (F-224, tr-r21 ia-seen-11 s3 rows
+    49-52: Enlightened Tutor discarded with its {W} unused). No better than any other play: it only beats the pass."""
+    v = ctx.view
+    if spec.p("csi_goldfish", 0) or not v.my_turn or not v.is_main_phase or v.stack or len(v.hand) <= 7 or lands(ctx):
+        return []
+    # (the last word on what waits for a better moment stays with the vetoes)
+    out = [c for c in ctx.choices or [] if c.get("action") == "cast" and {"Instant", "Sorcery"} & _types(ctx, n := str(c.get("name")))
+           and float(_card(ctx, n).get("mana_value") or 0) <= 2 and not any(re.search(r"additional cost|lose \d+ life|sacrifice|discard", r, re.I) for r in _rules(ctx, n))
+           and any(re.search(r"search your library for (?:a|an) [\w ,]*\bcard\b", r, re.I) for r in _rules(ctx, n))]
+    return [spec.rec({"choice": choice_key(c)}, 12.0, f"{c.get('name')} is cast rather than discarded: {len(v.hand)} cards in hand", csi_level=GENERAL) for c in out[:1]]
+
+
 TAXED = re.compile(r"whenever an opponent casts (?:a|their first) (?:noncreature )?spell\b.*\bdraw a card", re.I)
 FEW_LANDS = 3
 
@@ -384,4 +397,4 @@ def end_step_draw(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": choice_key(c)}, 20.0, f"{c.get('name')} with the idle mana before our turn: few lands, none in hand", csi_level=2) for c in out[:1]]
 
 
-__all__ = ["better", "combat_draws", "end_step_draw", "engine_kept", "enters_tapped", "makes", "uses", "with_land"]
+__all__ = ["better", "combat_draws", "end_step_draw", "engine_kept", "enters_tapped", "makes", "over_hand", "uses", "with_land"]
