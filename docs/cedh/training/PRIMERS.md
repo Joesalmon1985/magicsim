@@ -37,8 +37,8 @@ Status on 25 Dec 2026, before round 21: **does** (seen in a recorded game), **co
 | P-15 | Oracle first; empty the library only once its trigger is on the stack. | does | does |
 | P-16 | With the library empty, a draw that is not optional loses the game before the trigger resolves: Kraum, Esper Sentinel, Faerie Mastermind. Count them before Consultation or Pact. | no, fix drafted | not ours |
 | P-17 | A tutor that wins now finds the winning card. Otherwise early tutors find a draw engine or lasting mana, or a needed answer; without a purpose the tutor waits in hand. | no | partly |
-| P-18 | A tutor to the top for a win piece waits until that piece can be cast at once. | no | partly |
-| P-19 | Middle and late game without half of the Oracle pair in hand: Breach is usually the better tutor target. | no | does |
+| P-18 | A tutor to the top for a win piece waits until that piece can be cast at once. Measured without opponents: no change. | no | partly |
+| P-19 | Middle and late game without half of the Oracle pair in hand: Breach is usually the better tutor target. Measured without opponents: no change. | no | does |
 | P-20 | Do not rest everything on Ad Nauseam: choose again among all routes whenever something changes. | partly | does |
 | P-21 | Mystic Remora and Rhystic Study early, above most other turn 2 plays, and protected. Remora with one land and no other mana is weak. | no | partly |
 | P-22 | Demonic Consultation and Tainted Pact can look for an answer when we lose otherwise. | no | no |

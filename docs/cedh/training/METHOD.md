@@ -7,13 +7,16 @@ Aim: pilots that are demonstrably better at playing Magic, not only winners of m
 
 | | when | games | command |
 |---|---|---|---|
-| Development round | rounds 19 to 28 (ten) | 24: 6 goldfish, 18 interactive; half seen, half fresh in each mode | `train_round.py --layout dev24` |
+| Development round | rounds 19 to 28 (ten) | rounds 19 and 20: 24, 6 goldfish and 18 interactive; **from round 21: 48**, 12 goldfish and 36 interactive (owner, 25 Dec 2026); half seen, half fresh in each mode | `train_round.py --layout dev24`, from round 21 `--layout dev48` |
 | Tournament (evaluation) | after rounds 23 and 28 | 60 interactive: all 15 sets of four decks, four games each, every deck once in every seat | `train_round.py --layout eval60` |
 | Same deals, older pilots | with each tournament | the tournament's deals with frozen builds (section 5) | see section 5 |
 | Scenario library | before every round and before a fix is accepted | positions and recorded moments, no full games | `scenario_suite.py` |
 | Goldfish benchmark | before `main` moves, when pilot code changed | each deck alone on its 12 fixed deals | `goldfish_gate.py --benchmark` |
 
-Balance of `dev24`: 18 interactive games are 72 seats, 12 a deck, 3 in each seat. 6 goldfish games are 24 seats, 4 a deck, one in each seat. Pods are
+**From round 21 no round starts while a recorded mistake is open.** Each one is fixed with a test, or shown with numbers to be no mistake; "later" is no state. Every game of
+a round is examined. A fix is checked on every row in the entry's `seen`, not only the newest.
+
+Balance of `dev24` (`dev48` is two such blocks): 18 interactive games are 72 seats, 12 a deck, 3 in each seat. 6 goldfish games are 24 seats, 4 a deck, one in each seat. Pods are
 chosen so that pairs of decks meet evenly in a round and over the rounds. Seen deals are the previous round's fresh ones with their own pods.
 
 Seeds: development rounds 19 to 28 use 1736 to 1745. Tournaments use 1761 and 1762, each once. **Tournament deals are held out:** no development round,

@@ -801,15 +801,19 @@
    "seen": [
     "tr-r16 ia-seen-01 s0 r73-152"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "no_mistake",
+   "commits": [
+    "80ffa70"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [
     "scenarios/regression/bf-draw-engine-played.toml"
    ],
    "played": "",
    "cost": "decided",
-   "note": "Rhystic Study, Faerie Mastermind and Opposition Agent were discarded to hand size with 5 to 7 mana unused."
+   "note": "Rhystic Study, Faerie Mastermind and Opposition Agent were discarded to hand size with 5 to 7 mana unused. The row is played right today; a guard test keeps it."
   },
   {
    "id": "F-027",
@@ -952,15 +956,19 @@
     "tr-r18 gf-fresh-06 s2 r79-85",
     "tr-r18 gf-seen-06 s1 r14-18"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "4467bb7"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [
     "scenarios/regression/bf-led-over-tutor.toml"
    ],
    "played": "",
    "cost": "decided",
-   "note": "Counted by hand, not played in the engine."
+   "note": "Counted by hand, not played in the engine. A search now shuffles the known top card away. The goldfish rows and ia-seen-06 r95 are no mistake (Necropotence off the Diamond wins 11%)."
   },
   {
    "id": "F-032",
@@ -1140,9 +1148,13 @@
     "tr-r17 ia-fresh-04 s0 r84-96",
     "tr-r18 ia-seen-04 s0 r84-96"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "22b4dba"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -1167,19 +1179,20 @@
     "tr-r20 ia-fresh-01 s2 r88",
     "tr-r20 ia-fresh-06 s2 r119"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "e1d0ded"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_nauseam.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-ad-nauseam-payable.toml"
    ],
    "played": "yes: tr-r19 ia-seen-09 s2 r53",
    "cost": "decided",
-   "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320.",
+   "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py.",
    "signatures": [
     "missed_win | castable in our own turn at 20 life or more and not cast | Ad Nauseam"
    ]
@@ -1284,9 +1297,13 @@
     "tr-r16 ia-seen-05 s0 r350-353",
     "tr-r16 ia-seen-05 s3 r258-260"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "80ffa70"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "decided",
@@ -1383,13 +1400,17 @@
     "tr-r17 ia-seen-01 s3 r154-206",
     "tr-r17 ia-seen-02 s3 r160"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "no_mistake",
+   "commits": [
+    "80ffa70"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last.",
+   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them.",
    "signatures": [
     "plan_change | cast against its own note: its note says only with its line | Mnemonic Betrayal"
    ]
@@ -2159,7 +2180,8 @@
    "status": "fixed",
    "commits": [
     "4d49670",
-    "680dfe4"
+    "680dfe4",
+    "6d953fe"
    ],
    "tests": [
     "tests/test_new_hand.py",
@@ -2171,7 +2193,7 @@
    ],
    "played": "no: for round 20",
    "cost": "tempo",
-   "note": ""
+   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today."
   },
   {
    "id": "F-075",
@@ -2597,15 +2619,17 @@
     "tr-r17 gf-fresh-04 s2 r58-66",
     "tr-r18 gf-seen-04 s2 r58-66"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
-   "tests": [],
+   "tests": [
+    "tests/test_incidents.py"
+   ],
    "scenarios": [
     "scenarios/regression/rogsi-mantle-worn.toml"
    ],
    "played": "",
    "cost": "tempo",
-   "note": "In ia-seen-04 it took a whole turn's mana with Jeska's Will castable. csi/validate.py.",
+   "note": "In ia-seen-04 it took a whole turn's mana with Jeska's Will castable. csi/validate.py. The rows are played right today; the guard is test_equip_again_only_when in tests/test_incidents.py.",
    "signatures": [
     "wasted_action | equips the creature that wears it | *",
     "wasted_action | wasted_action: equipped again | *"
@@ -2865,7 +2889,7 @@
     "tr-r20 ia-fresh-02 s2 r67-77",
     "tr-r20 gf-fresh-03 s0 r53-72"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "64ffe6c",
     "0ee4f14",
@@ -2875,11 +2899,13 @@
     "abc100f",
     "cc61a3a",
     "9757ac3",
-    "cf4b2f5"
+    "cf4b2f5",
+    "23ab45d"
    ],
    "tests": [
     "tests/test_waiting.py",
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r21_older_turbo.py"
    ],
    "scenarios": [],
    "played": "yes: tr-r20 gf-seen-02 s2 r34",
@@ -2995,15 +3021,17 @@
     "tr-r19 ia-seen-04 s3 r14",
     "tr-r20 ia-fresh-01 s0 r87"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "18f666d",
-    "e867371"
+    "e867371",
+    "1cbaadd"
    ],
    "tests": [
     "tests/test_r21_answers.py",
-    "tests/test_given_up.py"
+    "tests/test_given_up.py",
+    "tests/test_r21_older_turbo.py"
    ],
    "scenarios": [
     "scenarios/regression/caverns-gives-commander.toml",
@@ -3011,7 +3039,7 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10."
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts."
   },
   {
    "id": "F-104",
@@ -3052,15 +3080,18 @@
     "tr-r17 gf-seen-01 s2 r36",
     "tr-r19 ia-seen-08 s1 r123-130"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "a3125ff"
+    "a3125ff",
+    "23ab45d"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": "Sisay's rows: fixed. RogSi's row is left."
+   "note": "Sisay's rows: fixed. RogSi's row is left. RogSi's row is right today; guarded."
   },
   {
    "id": "F-106",
@@ -3226,7 +3257,7 @@
     "tr-r20 gf-fresh-03 s2 r13-15",
     "tr-r20 gf-seen-01 s3 r23-26"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "2d707d6",
     "e9a1a64",
@@ -3235,14 +3266,15 @@
    ],
    "tests": [
     "tests/test_r21_planning.py",
-    "tests/test_top_card.py"
+    "tests/test_top_card.py",
+    "tests/test_r21_older_turbo.py"
    ],
    "scenarios": [
     "scenarios/regression/sis-fetch-brings-the-colour.toml"
    ],
    "played": "",
    "cost": "decided",
-   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only."
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed."
   },
   {
    "id": "F-112",
@@ -3621,12 +3653,14 @@
     "tr-r18 gf-seen-05 s1 r15",
     "tr-r20 gf-fresh-03 s3 r66-70"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "2d707d6"
+    "2d707d6",
+    "23ab45d"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r21_older_turbo.py"
    ],
    "scenarios": [],
    "played": "",
@@ -4041,13 +4075,18 @@
     "tr-r19 ia-seen-04 s0 r95-104",
     "tr-r19 ia-seen-04 s3 r65-66"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "22b4dba",
+    "bea9d25"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "RogSi: 31 to 43% instead of 1% next turn. Hashaton tr-r19 ia-seen-04 r65 is no mistake: the line wins one time in three."
   },
   {
    "id": "F-141",
@@ -4175,9 +4214,13 @@
     "tr-r18 ia-fresh-06 s2 r86-199",
     "tr-r19 ia-seen-06 s2 r86-199"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "22b4dba"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4196,13 +4239,17 @@
     "tr-r18 gf-fresh-01 s1 r164-167",
     "tr-r19 gf-seen-01 s1 r164-167"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "bea9d25"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Checked in the model and by replay; not yet seen in a played game."
   },
   {
    "id": "F-147",
@@ -4246,9 +4293,13 @@
     "tr-r18 gf-fresh-01 s1 r303-310",
     "tr-r19 gf-seen-01 s1 r303-310"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "80ffa70"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4268,13 +4319,17 @@
     "tr-r19 ia-seen-08 s1 r169-171",
     "tr-r19 gf-seen-02 s0 r82-88"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "4467bb7"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "The line fails 37% instead of 62%."
   },
   {
    "id": "F-150",
@@ -4288,13 +4343,13 @@
    "seen": [
     "tr-r19 ia-fresh-01 s3 r106"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Over 60 deals and three turns keeping the hand scores 8.8 and the new hand 6.4."
   },
   {
    "id": "F-151",
@@ -4308,13 +4363,18 @@
    "seen": [
     "tr-r19 ia-fresh-01 s3 r104-105"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1ffef92",
+    "bea9d25"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "The land is tapped; the win search does not count that mana."
   },
   {
    "id": "F-152",
@@ -4617,9 +4677,13 @@
    "seen": [
     "tr-r19 ia-seen-08 s1 r172-191"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "23ab45d"
+   ],
+   "tests": [
+    "tests/test_r21_older_turbo.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",

@@ -4,14 +4,13 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (25 Dec 2026, midday)
+## Resume here (25 Dec 2026, evening)
 
-Read `METHOD.md` (method v8), then `ROUND-20.md` and `ROUND-21-QUEUE.md`. The owner asked on 25 Dec for fewer agents: one or two at a time, small
-fixes by the lead, two reviewers a round, fresh agents with short briefs. `main` = `75e7a77`, the version of round 20 (full suite 5163 passed).
+Read `METHOD.md` (method v8), then `ROUND-20.md` and `ROUND-21-QUEUE.md`. The owner's orders of 25 Dec: at most three agents at a time; 48 games a round; no round
+before every earlier mistake is dealt with; every game examined; nothing solved before may break.
 
-* **Round 20** is closed. **Round 21** (seed 1738, `--layout dev24`) waits for the queue, the full suite on a clean export and the row scenarios.
-* **Uncommitted in the work tree:** Sisay's plan step (`goldfish.py`, `sis_ahead.py`, `test_plan_step.py`), RogThras's Veil (`rogthras.py`,
-  `test_rog_round20.py`), RogSi's draft `turbo_far.py`.
+* **Round 20** is closed and all 199 recorded mistakes are settled. `main` = `75e7a77` (round 20's version) until the full suite, the row scenarios and the
+  replays pass on the head of `wip/arch-mig`; then `main` moves there and **round 21** (seed 1738, `--layout dev48`) is played from `CommanderAILab-perfbase`.
 * After round 23: tournament 1 (seed 1761); after round 28: tournament 2 (seed 1762). Both are held out.
 
 ## Before that (24 Dec 2026, about 14:25)
