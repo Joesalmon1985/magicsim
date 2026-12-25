@@ -40,6 +40,22 @@ def _any(price: str, legal: list, pool: Any, **kw: Any) -> bool:
     return not resources.parse(ask).total or resources.pay(ask, legal, pool, **kw) is not None
 
 
+NTH = re.compile(r"whenever (?:a player casts their|you cast your) (second|third) spell each turn, you lose (\d+) life", re.I)
+
+
+def nth_spell(ctx: Any, c: dict, life: int) -> str:
+    """Why casting this spell takes our last life through a permanent of ours: Lotho's trigger at the second spell of a turn (F-214, tr-r21
+    ia-fresh-10 s1 row 483: Samut after Ignoble Hierarch at 1 life)."""
+    from . import payment, unpayable
+    from ..generalist.core import choice_key
+    if payment.spell_sent(ctx, {"choice": choice_key(c)}) is None and c.get("action") not in ("escape", "flashback"):
+        return ""
+    now = unpayable.casts_now(ctx)
+    lost = [(p.name, int(m[2])) for p in ctx.view.me.battlefield for r in p.rules or [] if (m := NTH.search(str(r)))
+            and now + 1 == {"second": 2, "third": 3}[m[1].lower()]]
+    return f"{lost[0][0]} takes {sum(n for _p, n in lost)} life for this spell of the turn" if lost and sum(n for _p, n in lost) >= life else ""
+
+
 def mana(ctx: Any, c: dict, name: str, rules: list[str], life: int) -> str:
     """Why the mana for this cast or ability would take the ``life`` we have, or '' (it does not, nothing pays it, or we do not know)."""
     from . import payment, resources, unpayable

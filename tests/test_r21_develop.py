@@ -255,3 +255,15 @@ def test_no_fetch_of_sisay_is_planned_while_no_creature_ability_can_be_activated
     assert "loop board in" in ask("totem", _no_totem)[1]
     assert ask("totem-tutor")[0] == "Derevi, Empyrial Tactician"                   # Touch the Spirit Realm in hand takes the Totem away
     assert ask("totem-tutor", _no_card("Touch the Spirit Realm"))[0] == "Boseiju, Who Endures"
+
+
+def test_our_permanents_are_not_untapped_for_nothing():
+    assert ask("untap")[0] == "no"                                                 # ia-fresh-05 row 141: Dramatic Reversal with nothing to cast after it
+
+
+def test_no_second_spell_with_lotho_at_one_life():
+    assert ask("lotho")[0] == "no"                                                 # ia-fresh-10 row 483: Samut after Ignoble Hierarch
+
+    def two(row, me):
+        me["life"] = 2
+    assert "takes 1 life" not in ask("lotho", two)[1] and ask("lotho", two)[0] != "no"

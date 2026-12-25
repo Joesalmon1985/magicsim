@@ -1083,7 +1083,7 @@ class CsiSpecialist(Specialist):
             what = " ".join(effect if c.get("action") == "cast" else [str(t) for t in c.get("playable_abilities") or []]).lower()
             price = max((int(a or b) for a, b in re.findall(r"(?<!may )(?<!unless you )pay (\d+) life|you lose (\d+) life", what)), default=0)
             why = f"{price} life of the {life} we have" if price >= life else ""
-            why = why or last_life.mana(ctx, c, name, rules, life - price)
+            why = why or last_life.mana(ctx, c, name, rules, life - price) or last_life.nth_spell(ctx, c, life - price)
             if why:
                 out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} {never}: {why}", csi_level=2, any_payment=True))
         return out
