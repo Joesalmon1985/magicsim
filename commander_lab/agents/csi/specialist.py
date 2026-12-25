@@ -413,6 +413,8 @@ class CsiSpecialist(Specialist):
             return self._free_cast(ctx, csi)
         if ctx.kind == "ask" and (ctx.req.message or "").lower().startswith("bargain"):
             return self._bargain(ctx, csi)
+        if ctx.kind == "ask" and "to untap" in (ctx.req.message or "") and "ICON_GOOD" in ctx.req.message:
+            return [self.rec({"choice": "no"}, 200.0, "it is untapped already", csi_level=2)]     # the engine's hint (F-155, tr-r21 ia-seen-06 s2 row 103: {4} for nothing)
         if ctx.kind == "ask" and vault.asks(ctx) and csi.state.deck == "":
             return vault.next_five(self, ctx, csi.state, ctx.csi_valuer)
         if ctx.kind == "ask" and (ctx.req.message or "").startswith("Pay {4} to untap Mana Vault"):

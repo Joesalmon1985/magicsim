@@ -155,3 +155,12 @@ def test_the_answer_that_can_still_be_cast_is_not_exiled_for_another():
     def alone(row, me):
         me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Thrasios, Triton Hero"]
     assert "can still be cast" not in ask("pitch", alone)[1]
+
+
+def test_no_mana_untaps_what_is_untapped_already():
+    assert ask("vault")[0] == "no"                                                 # ia-seen-06 row 103: the engine's hint says Mana Vault is untapped
+
+    def tapped(row, me):
+        row["message"] = row["message"].replace("ICON_GOOD", "ICON_BAD")
+        next(c for c in me["battlefield"] if c["name"] == "Mana Vault")["tapped"] = True
+    assert "untapped already" not in ask("vault", tapped)[1]
