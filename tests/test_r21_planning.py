@@ -460,3 +460,12 @@ def test_the_tutor_waits_for_tymnas_cards_where_opponents_answer():
     def after(row, _me):
         row["step"] = "POSTCOMBAT_MAIN"
     assert ask("Tymna, tutor", after)[0] == "Demonic Tutor"
+
+
+def test_mana_that_floats_already_does_not_wait_for_combat():
+    """{C} was in the pool: it is gone when the attack begins, so Gifts Ungiven is cast now."""
+    assert ask("Tymna, floating")[0] == "Gifts Ungiven"
+
+    def dry(_row, me):
+        me["mana_pool"] = {}
+    assert ask("Tymna, floating", dry)[0] != "Gifts Ungiven"
