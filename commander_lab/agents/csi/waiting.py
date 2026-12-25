@@ -6,7 +6,8 @@ s0 row 134: four floating mana for Talon Gates over Thrasios's look, which then 
 Tong for X = 0 over Crop Rotation, and nothing was left to cast with the Gaea's Cradle it found).
 
 The veto stands at level 4: a step of a win or of a line, and what the interaction part answers with, go before it. Left alone are plays
-that are worth something only before the search resolves (a copy of it; a card about draws over a spell that makes others draw), an
+that are worth something only before the search resolves (a copy of it; a card about draws over a spell that makes others draw; a search
+that shuffles, while a tutor of ours is about to put its card on top of the library), an
 answer while an opponent's object is on the stack, what costs no mana (Lion's Eye Diamond, a fetch land), and every other step.
 """
 from __future__ import annotations
@@ -16,13 +17,17 @@ from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
 
-ON = frozenset({"rogthras"})        # decks whose recorded rounds were compared with the rule (parameter csi_mana_waits: 1 all, 0 none)
+# decks whose recorded rounds were compared with the rule (parameter csi_mana_waits: 1 all, 0 none)
+ON = frozenset({"rogthras", "kinnan", "sisay", "bluefarm", "rogsi", "hashaton"})
 
 FINDS = re.compile(r"\bdraws? (?:a|an|one|two|three|four|five|six|seven|x|half|that many|cards)\b|search your library|"
                    r"(?:reveal|look at|exile) the top", re.I)
 ARRIVES = re.compile(r"^when(?:ever)? (?:\{this\}|this \w+|you cast)\s?[^.]*?(?:enters|this spell)", re.I)
 COPIES = re.compile(r"\bcopy target\b", re.I)
 OTHERS = re.compile(r"each (?:player|opponent)|target (?:player|opponent)", re.I)
+LATER = re.compile(r"at the beginning of (?:your|the) next", re.I)            # Necropotence: its card comes in the end step
+ON_TOP = re.compile(r"\bon top\b", re.I)                                    # Vampiric Tutor: a later shuffle loses the card
+WHEN = re.compile(r"^when(?:ever)? [^,]*, ", re.I)                             # Orcish Bowmasters: a draw that sets it off is no draw of ours
 MANA = re.compile(r"\{(?:\d+|[WUBRGCXS])(?:/[^}]+)?\}")
 
 
@@ -38,12 +43,15 @@ def _text(ctx: Context, item: dict[str, Any]) -> str:
 def finds(ctx: Context, item: dict[str, Any]) -> bool:
     """Whether this object on the stack draws or searches once it resolves, or by its arrival."""
     text = str(item.get("ability_text") or "")
-    if not text:
+    if text:
+        text = WHEN.sub("", text)
+    else:
         card = (ctx.catalogue.get(str(item.get("name") or "")) if ctx.catalogue is not None else None) or {}
         rules = [str(r) for r in card.get("rules") or []]
         spell = {"Instant", "Sorcery"} & set(card.get("types") or [])
-        text = " ".join(r for r in rules if spell or ARRIVES.match(r))
-    return bool(FINDS.search(text)) and "win the game" not in text.lower()        # Thassa's Oracle looks, and what we add wins
+        text = " ".join(WHEN.sub("", r) for r in rules if spell or ARRIVES.match(r))
+    # Thassa's Oracle looks, and what we add wins
+    return bool(FINDS.search(text)) and not LATER.search(text) and "win the game" not in text.lower()
 
 
 def costs_mana(c: dict[str, Any]) -> bool:
@@ -67,11 +75,12 @@ def guard(player: Any, ctx: Context, kind: str) -> list[Recommendation]:
     from .goldfish import interaction_cards
     theirs = any(str(e.get("owner") or "") not in ("", me) for e in stack)
     others = OTHERS.search(str(own.get("ability_text") or "") or _text(ctx, own))
+    top = any(str(e.get("owner") or "") == me and ON_TOP.search(str(e.get("ability_text") or "") or _text(ctx, e)) for e in stack)
     out = []
     for c in ctx.choices or []:
         text = _text(ctx, c)
         if not costs_mana(c) or COPIES.search(text) or theirs and str(c.get("name")) in interaction_cards() \
-                or others and re.search(r"\bdraws?\b", text):
+                or others and re.search(r"\bdraws?\b", text) or top and "shuffle" in text.lower():
             continue
         out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"the mana waits for what {own.get('name')} finds", csi_level=4,
                                   any_payment=True))

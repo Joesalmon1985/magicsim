@@ -75,9 +75,19 @@ def test_an_answer_to_what_an_opponent_put_on_the_stack_goes_on(held):
     assert "Swan Song" not in held(r)[0]
 
 
-def test_other_decks_only_when_switched_on(held):
+def test_a_search_that_shuffles_goes_before_a_tutor_to_the_top(held):
+    """tr-r17 ia-seen-04 (Sisay): Eladamri's Call after Vampiric Tutor would shuffle the tutored card away."""
+    r = offer(row("crop42"), "Eladamri's Call", "{G}{W}")
+    assert held(r)[0] == {SHI, "Eladamri's Call"}                        # over a search that puts its card into play or hand it waits
+    r["observation"]["stack"] = [{"owner": "RogThras", "name": "Vampiric Tutor"}]
+    assert held(r)[0] == {SHI}
+
+
+def test_the_rule_is_switched_per_deck(held, monkeypatch):
     assert held(row("crop42"), csi_mana_waits=0)[0] == set()
-    assert waiting.ON == {"rogthras"}
+    assert waiting.ON == {"rogthras", "kinnan", "sisay", "bluefarm", "rogsi", "hashaton"}
+    monkeypatch.setattr(waiting, "ON", frozenset({"kinnan"}))
+    assert held(row("crop42"))[0] == set()
 
 
 def test_the_look_of_a_winning_creature_is_no_search():
@@ -90,3 +100,24 @@ def test_the_look_of_a_winning_creature_is_no_search():
     assert not waiting.finds(C, {"name": "Thassa's Oracle"})
     assert waiting.finds(C, {"name": "Spellseeker"})
     assert not waiting.finds(C, {"name": "Thrasios, Triton Hero"})       # only once he is in play and asked to
+
+
+def test_a_card_that_comes_in_the_end_step_is_not_waited_for():
+    class C:
+        catalogue = {}
+    look = {"name": "Necropotence", "ability_text": "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the "
+                                                    "beginning of your next end step."}
+    assert not waiting.finds(C, look)
+    assert waiting.finds(C, {"name": "The One Ring", "ability_text": "{T}: Put a burden counter on {this}, then draw a card for each burden "
+                                                                     "counter on {this}."})
+
+
+def test_a_draw_that_sets_a_trigger_off_is_no_draw_of_ours():
+    class C:
+        catalogue = {"Orcish Bowmasters": {"types": ["Creature"], "rules": [
+            "Flash", "When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, "
+            "{this} deals 1 damage to any target. Then amass Orcs 1."]}}
+    text = C.catalogue["Orcish Bowmasters"]["rules"][1]
+    assert not waiting.finds(C, {"name": "Orcish Bowmasters", "ability_text": text}) and not waiting.finds(C, {"name": "Orcish Bowmasters"})
+    assert waiting.finds(C, {"name": "Rhystic Study", "ability_text": "Whenever an opponent casts a spell, you may draw a card unless that "
+                                                                      "player pays {1}."})
