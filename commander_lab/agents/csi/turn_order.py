@@ -252,7 +252,9 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list
     text = " ".join(_rules(ctx, name))
     adds = makes(ctx, name)
     quiet = bool({"Creature", "Artifact", "Enchantment", "Planeswalker"} & _types(ctx, name)) and any(QUIET.search(r) for r in _rules(ctx, name))
-    if who and not quiet and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
+    # a search the plan counts is not the mana's rival: it brings a card as well, and what the attack draws is played beside it (tr-r09 3416: Intuition)
+    seeks = level <= PROGRESS and bool({"Instant", "Sorcery"} & _types(ctx, name)) and re.search(r"search your library", text, re.I) is not None
+    if who and not quiet and not seeks and adds < float(_card(ctx, name).get("mana_value") or 0) + (not adds) and not ("Creature" in _types(ctx, name) and re.search(r"\bhaste\b", text, re.I)):
         return [c], [], f"the mana waits for what {who} draws after combat"
     rock = _rock_first(ctx, c, liked)
     if rock is not None:
@@ -262,6 +264,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list) -> tuple[list
     drops = lands(ctx)
     if level == GENERAL and (engine := _engine(player, ctx, c, liked)) is not None:
         return [], [engine], f"{engine.get('name')} draws from this turn on: before {name}, which takes its mana"
+    if {"Instant", "Sorcery"} & _types(ctx, name) and re.search(r"\b(?:destroy|exile|return) target\b", text, re.I):
+        return [], [], ""                       # an answer has its own moment: this is the order of our development
     if level == GENERAL and drops and not HAND_LAND.search(text) and not DRAWS.search(text) and not FINDS.search(text):
         rated = {k: max((r.score for r in recs if str(r.action.get("choice")) == k), default=0) for k in (str(choice_key(x)) for x in drops)}
         first = max(drops, key=lambda x: rated[str(choice_key(x))])
