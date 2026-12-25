@@ -6408,10 +6408,10 @@
   {
    "id": "F-237",
    "title": "One big draw empties our library while a permanent of ours must draw when an opponent searches: out before the attack (Wan Shi Tong)",
-   "class": "rules_execution",
-   "capability": "win_execution",
+   "class": "execution",
+   "capability": "complete_combination",
    "decks": [
-    "BlueFarm"
+    "Kinnan"
    ],
    "first_seen": "tr-r21",
    "seen": [
@@ -6432,10 +6432,10 @@
   {
    "id": "F-238",
    "title": "A discard outlet is cast from the only land before the land drop, and the commander no longer fits (The Underworld Cookbook)",
-   "class": "sequencing",
-   "capability": "mana_sequencing",
+   "class": "deck_planner",
+   "capability": "development",
    "decks": [
-    "BlueFarm"
+    "Hashaton"
    ],
    "first_seen": "tr-r21",
    "seen": [
@@ -6456,10 +6456,10 @@
   {
    "id": "F-239",
    "title": "The pilot stops with an error when an ability is offered from a card that is not on the battlefield, and the game ends",
-   "class": "rules_execution",
-   "capability": "engine_link",
+   "class": "execution",
+   "capability": "validate_action",
    "decks": [
-    "BlueFarm"
+    "RogThras"
    ],
    "first_seen": "tr-r21",
    "seen": [
