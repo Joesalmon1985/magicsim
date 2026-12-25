@@ -24,6 +24,7 @@
   locks.py     what a lock on the table costs a spell of ours
   keep.py      mana for an answer we hold while an opponent is about to win
   hold.py      keeping an answer payable, and answers not worth what they cost
+  table.py     a tax on everybody's answers, a hand about to be taken, free mana put down for an answer
   spare.py     an answer discarded, exiled for a free spell or played as a land
 
 The winning and developing modules never import this package (tests/test_interact_separate.py). They see ``port.NoInteraction``,
@@ -58,11 +59,12 @@ from .reply import Replying
 from .rescue import Rescuing
 from .seen import Ledger, Shown, item_key
 from .spare import Sparing
+from .table import Table
 
 PART = "interact"
 
 
-class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Moment, Departing, Redirecting, NoInteraction):
+class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Keeping, Sparing, Table, Moment, Departing, Redirecting, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

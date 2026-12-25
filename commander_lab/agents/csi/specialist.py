@@ -788,7 +788,7 @@ class CsiSpecialist(Specialist):
                                   r"(next end step|end of turn|beginning of the next)", blob))
         until_leaves = "until {this} leaves the battlefield" in blob or "until this leaves the battlefield" in blob
         bounce = any(h.name in BOUNCE for h in v.hand)
-        if zone == "GRAVEYARD" and {BREACH_CARD, LED} <= (getattr(ctx, "csi_reserved", None) or set()) | {p.name for p in v.me.battlefield}:
+        if zone == "GRAVEYARD" and turbo.guarded(ctx) != "back" and {BREACH_CARD, LED} <= (getattr(ctx, "csi_reserved", None) or set()) | {p.name for p in v.me.battlefield}:
             # the win under way escapes with Underworld Breach: the card is fuel there (turbo._breach_near)
             return [self.rec({"choice": "no"}, 200.0, f"leave {name} in the graveyard: the Breach win under way exiles it", csi_level=2)]
         if zone in ("HAND",):

@@ -184,6 +184,8 @@ class AState:
     spent: tuple[Src, ...] = ()       # used sources that do not untap by themselves (Mana Vault, Grim Monolith)
     regrown: frozenset = frozenset()  # cards in our graveyard that have flashback this turn
     opp_hand: int = 0                 # cards in the largest hand of an opponent
+    guard: str = ""                   # a commander in play frees an answer for the win of this turn: "other" gives up another creature,
+                                      # "back" sends a commander given up to the command zone (interact/protect.guard_commander)
     cards: Any = None                 # the catalogue (_Same): a payment that gives up a creature reads its types
     table: Any = field(default=None, compare=False)      # the opponents, in a game where they play (turbo.Table)
 

@@ -151,7 +151,8 @@ def spread(spec: Any, ctx: Context) -> list[Recommendation]:
     offered = {choice_key(c) for c in ctx.choices}
     ours = sorted((p for p in v.me.battlefield if p.is_creature and p.id in offered and int(p.power or 0) > 0),
                   key=lambda p: p.id)
-    foes = [o for o in v.opponents if getattr(o, "alive", True)]
+    away = combat.shielded(ctx)             # a player with protection from everything takes no damage (tr-r20 gf-fresh-03 row 64)
+    foes = [o for o in v.opponents if getattr(o, "alive", True) and o.name not in away]
     free = {p.id: [o.name for o in foes if not any(combat._can_block(b, p) for b in combat.blockers_of(o))] for p in ours}
     if mem.get("turn") == v.turn:           # the attack adviser's plan for this prompt: what it risks anyway may stay risked
         aim = dict(mem.get("defender_by_attacker") or {})
@@ -162,6 +163,10 @@ def spread(spec: Any, ctx: Context) -> list[Recommendation]:
             d = aim.get(p.id)
             if p.id in (mem.get("order") or ()) and d in {o.name for o in foes} and d not in free[p.id]:
                 free[p.id].append(d)
+    for p in ours:                          # nor is anything risked where all its blockers together cannot kill it
+        free[p.id] += [o.name for o in foes if o.name not in free[p.id]
+                       and sum(int(b.power or 0) for b in combat.blockers_of(o) if combat._can_block(b, p)) < int(p.toughness or 0)
+                       and not any(b.has("deathtouch") for b in combat.blockers_of(o))]
     hit: dict[str, str] = {}                # opponent -> attacker (augmenting paths: the most opponents reached)
 
     def reach(a: str, seen: set[str]) -> bool:

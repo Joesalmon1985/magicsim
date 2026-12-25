@@ -105,6 +105,12 @@ def dearer(cost: str) -> str:
     return "{%d}%s" % (int(m[1]) + 2, cost[m.end():]) if m else "{2}" + cost
 
 
+def guarded(ctx: Any) -> str:
+    """How this turn's win keeps a commander in play for the answer it frees ("" for no such win)."""
+    turn, how = getattr(getattr(ctx, "memory", None), "__dict__", {}).get("csi_guard") or (None, "")
+    return how if turn is not None and turn == ctx.view.turn and "Underworld Breach" not in {p.name for p in ctx.view.me.battlefield} else ""
+
+
 def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
     """`s`, just built from the game, with what a kit state holds besides."""
     from .model import ANY, Src, _Same, replace
@@ -133,7 +139,7 @@ def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
     s = replace(s, kit=kit_of(commanders), cards=_Same(cat), sources=tuple(sources), tapped=tuple(tapped), spent=tuple(spent),
                 bodies=tuple(p.name for p in bodies), opp_hand=max(hands, default=0),
                 command=tuple(sorted((c, k) for c, k in costs.items() if c not in away)),
-                tax=tuple(sorted(costs.items())), regrown=_regrown(ctx, s), table=table_of(ctx))
+                tax=tuple(sorted(costs.items())), regrown=_regrown(ctx, s), table=table_of(ctx), guard=guarded(ctx))
     return amber(s, cat)
 
 
@@ -211,7 +217,7 @@ def _regrown(ctx: Any, s: Any) -> frozenset:
 
 def key(s: Any) -> tuple:
     """What tells two kit states apart beside AState.key()."""
-    return (s.command, s.bodies, s.tapped_bodies, s.regrown, s.spent, min(s.storm, 12), s.artifacts >= 3)
+    return (s.command, s.bodies, s.tapped_bodies, s.regrown, s.spent, min(s.storm, 12), s.artifacts >= 3, s.guard)
 
 
 def _colours(name: str, cat: Any) -> Any:
@@ -236,7 +242,8 @@ def amber(s: Any, cat: Any) -> Any:
 # ---- bodies ---------------------------------------------------------------------------------------------------------
 def victim(s: Any) -> str | None:
     """The creature a sacrifice takes: the one with the least left to do."""
-    return min(s.bodies, key=lambda b: (GIVE_UP.get(b, 1), b), default=None)
+    ours = {n for n, _c in s.tax} if s.guard == "other" and not s.breach else ()
+    return min(s.bodies, key=lambda b: (b in ours, GIVE_UP.get(b, 1), b), default=None)
 
 
 def sacrificed(s: Any, cat: Any, name: str | None = None) -> Any | None:
@@ -262,7 +269,7 @@ def _gone(s: Any, name: str, cat: Any, to: str) -> Any:
     cost = dict(s.tax).get(name)
     if to == "hand":
         more["hand"] = s.hand + (name,)
-    elif cost is not None and not (to == "graveyard" and _breach_near(s)):
+    elif cost is not None and not (to == "graveyard" and (s.breach or s.guard != "back") and _breach_near(s)):
         more["command"] = tuple(sorted((*s.command, (name, cost))))
     elif not name.endswith("Token"):
         more["graveyard"] = s.graveyard | {name}
@@ -271,10 +278,26 @@ def _gone(s: Any, name: str, cat: Any, to: str) -> Any:
                    artifacts=s.artifacts - ("Artifact" in card_types(name, cat)), devotion=s.devotion - blue_pips(name, cat), **more)
 
 
+def _hits(ctx: Any) -> set[str]:
+    """Our creatures that something comes of when they connect, and that can attack an opponent without a blocker in the combat still to come."""
+    from .combat import _can_block, blockers_of, shielded
+    v = ctx.view
+    if not v.my_turn or not v.precombat:
+        return set()
+    away = shielded(ctx)
+    return {p.name for p in v.me.battlefield if p.is_creature and not p.tapped and (not p.summoning_sick or p.has("haste"))
+            and any("deals combat damage to a player" in str(r) for r in p.rules or (p.card or {}).get("rules") or ())
+            and any(o.name not in away and not any(_can_block(b, p) for b in blockers_of(o)) for o in v.opponents if getattr(o, "alive", True))}
+
+
 def give_up(spec: Any, ctx: Any, names: list[str]) -> list:
-    """The answer to 'sacrifice a creature' as the model took it: the one with the least left to do."""
+    """The answer to 'sacrifice a creature' as the model took it: the one with the least left to do. An attacker that will connect has its
+    attack left, unless the turn is a win already (tr-r20 ia-seen-07 row 49: Ragavan for Diabolic Intent before combat, Rograkh beside it)."""
     from ..generalist.core import choice_key
-    n = min(names, key=lambda b: (GIVE_UP.get(b, 1), b))
+    csi = getattr(ctx, "csi", None)
+    later = set() if csi is not None and csi.base.win_now.won else _hits(ctx)
+    ours = {p.name for p in ctx.view.me.battlefield if p.is_commander} if guarded(ctx) == "other" else ()
+    n = min(names, key=lambda b: (b in ours, b in later, GIVE_UP.get(b, 1), b))
     c = next(c for c in ctx.choices if str(c.get("name")) == n)
     return [spec.rec({"choice": choice_key(c)}, 200.0, f"sacrifice {n}: the least left to do this turn", csi_level=2)]
 

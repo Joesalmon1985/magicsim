@@ -106,6 +106,11 @@ class NoInteraction:
         """(acts, result) of a verified win changed to put a shield first, or None: go now."""
         return None
 
+    def guard_commander(self, ctx: Any, csi: Any, acts: tuple):
+        """(acts, result, state) of a verified win changed so that a commander is in play when its key spell is cast, for the answer that
+        is free with one, or None: go as planned."""
+        return None
+
     def shield_win(self, ctx: Any, behind: Any) -> Any:
         """A win found by the search, about to be committed, with a spell of ours put before it that keeps opponents from answering
         it, or None: go now. ``behind(card name)``: the route that casts that card first and still wins, or None."""

@@ -977,6 +977,8 @@ class CsiPlayer(CompetitivePlayer):
         shielded = self.csi.interact.shield_first(ctx, csi, acts)
         if shielded is not None:
             acts, res = shielded
+        elif (guard := self.csi.interact.guard_commander(ctx, csi, acts)) is not None:
+            acts, res, csi.state = guard
         plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn,
                          f"verified win ({res.won})" + (f" {self.win_mode_note}" if self.win_mode_note else ""))
         if plan is None:
@@ -993,7 +995,12 @@ class CsiPlayer(CompetitivePlayer):
         a, res = (getattr(ctx, "csi_found", None) or {}).get(str(action.get("choice")), (None, None))
         if a is None or ctx.view.stack or not committable(csi.state, (a, *res.acts), res.risk, self.catalogue):
             return ""
-        plan = make_plan(csi.state, (a, *res.acts), self.catalogue, ctx.view.turn, f"verified win ({res.won})")
+        acts = (a, *res.acts)
+        if (guard := self.csi.interact.guard_commander(ctx, csi, acts)) is not None and guard[0][0] == a:
+            acts, res, csi.state = guard
+        else:
+            self.memory.__dict__.pop("csi_guard", None)     # the play is chosen already: another first step comes too late
+        plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn, f"verified win ({res.won})")
         if plan is None:
             return ""
         self.turn_plan = plan

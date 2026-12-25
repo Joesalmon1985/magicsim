@@ -7,6 +7,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ..cardfacts import (ALL_IN_LINES, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines, hushes, stops_spells)
+from ..model import replace
 from ..specialist import _name, _ours_item
 from ..stackread import aimed_elsewhere, answered, open_threats, win_spell_defence
 from .answers import answer_options, free_now
@@ -190,6 +191,81 @@ class Protection:
                 mem["csi_win_shield"] = view.turn
                 return route
         return None
+
+    def guard_commander(self, ctx: Context, csi: Any, acts: tuple):
+        """A verified win whose pieces are cast with no commander of ours in play, while we hold an answer that is free with one: another
+        creature is given up, or the commander is cast again (the land drop before it when that is what pays), where the win stays certain.
+        (branch-v10-four rogsi-birgi row 67: Rograkh went to Diabolic Intent, Mindbreak Trap took Underworld Breach, and Fierce
+        Guardianship was in the hand, two red mana short of Rograkh.) (acts, result, state), or None: go as planned."""
+        from ...competitive.roles import role_of
+        from ..model import Act, apply
+        from ..planner import SearchResult
+        view, cat, s = ctx.view, ctx.catalogue, csi.state
+        if self.player.goldfish or not s.kit or not view.my_turn or any(p.name in SHIELDS for p in view.me.battlefield) or \
+                not any(getattr(o, "alive", True) and o.hand_size > 0 for o in view.opponents):
+            return None
+        free = {n for n in s.hand if (r := role_of(n, cat)).get("free", "none") == "commander" and r.adviser in ("counterspell", "redirect")}
+        if not free:
+            return None
+        ours, pieces = {n for n, _c in s.tax}, {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
+
+        def bare(state: Any, steps: tuple) -> list[int] | None:
+            """The steps that cast a piece with an answer in hand that no commander frees; None when the steps do not all go."""
+            out = []
+            for k, a in enumerate(steps):
+                if a.kind in ("cast", "escape") and a.card in pieces and free & set(state.hand) and not ours & set(state.bodies):
+                    out.append(k)
+                state = apply(state, a, cat)
+                if state is None:
+                    return None
+            return out
+        gaps = bare(s, acts)
+        if not gaps:
+            return None
+        won = self.player.csi_valuer.win
+        mem = ctx.memory.__dict__
+
+        def settle(how: str, state: Any, steps: tuple, res: Any):
+            mem["csi_guard"] = (view.turn, how)
+            return steps, res, state
+        other = replace(s, guard="other")
+        if bare(other, acts) == [] and (r := self._still(other, acts, cat, won)) is not None:
+            return settle("other", other, acts, r)
+        back = replace(s, guard="back")
+        lands = [Act("land", h.name) for h in view.hand if h.is_land] if s.land_drop and not any(a.kind == "land" for a in acts) else []
+        best = None                         # (pieces still cast bare, their steps, the result)
+        for first in ((), *((a,) for a in dict.fromkeys(lands))):
+            cur = back
+            for k, a in enumerate((*first, *acts)[:gaps[-1] + len(first) + 1]):
+                done = (*first, *acts)[:k]
+                if not ours & set(cur.bodies):
+                    for n, _cost in cur.command:
+                        then = apply(cur, Act("commander", n), cat)
+                        if then is None or n not in then.bodies:
+                            continue
+                        r = won(then)
+                        steps = (*done, Act("commander", n), *r.acts)
+                        left = bare(back, steps) if r.won and r.risk <= 0 else None
+                        if left is not None and len(left) < (len(gaps) if best is None else best[0]):
+                            best = (len(left), steps, r)
+                cur = apply(cur, a, cat)
+                if cur is None or best is not None and not best[0]:
+                    break
+            if best is not None and not best[0]:
+                break
+        return settle("back", back, best[1], SearchResult(**{**best[2].__dict__, "acts": best[1]})) if best is not None else None
+
+    @staticmethod
+    def _still(state: Any, acts: tuple, cat: Any, won: Any):
+        """The win of these steps, played to their end from this state, or None."""
+        from ..bf_model import apply
+        from ..planner import SearchResult
+        cur = state
+        for a in acts:
+            cur = apply(cur, a, cat)
+            if cur is None:
+                return None
+        return SearchResult(won=cur.won, acts=acts) if cur.won and cur.risk <= 0 else None
 
     def shield_first(self, ctx: Context, csi: Any, acts: tuple):
         """Speed win or protected win (Joe, 17 Dec 21:50; win_mode): with Voice of Victory or Grand

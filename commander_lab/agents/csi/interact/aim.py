@@ -30,6 +30,7 @@ KILLS_US = 2.0              # an attacker without which we live through this tur
 KILLS_NEXT = 1.0            # the same for an attack of an opponent whose turn is still to come before ours
 PING_MORE = 0.5             # the chance a repeated trigger comes once more this turn; PING_RUN once it has already come again
 PING_RUN = 0.8
+PING_OURS = 0.2             # the same on our own turn, where they seldom draw, against a creature that dies now
 
 KINDS = r"nonland permanents?|permanents?|artifacts?|creatures?|nonblack creatures?|enchantments?|planeswalkers?|lands?|nonbasic lands?|blue permanents?"
 TARGET = re.compile(r"\b(destroy|exile|return|gain control of|exchange control of [^.]*? and) (?:up to (?:one|two) )?(?:another )?target (?:spell or )?"
@@ -222,7 +223,7 @@ class Aiming:
 
     def _ping(self, ctx: Any, top: dict, e: Effect, cands: list, theirs: dict, worth: dict[str, float]) -> list[Recommendation]:
         """Damage counts by whether its target can die: what it has taken from us this turn, what is on the stack to come,
-        and the chance the trigger comes again."""
+        and the chance the trigger comes again (tr-r20 ia-fresh-07 row 58: the 2/2 Kinnan healed, and Birds of Paradise would have died)."""
         mem = ctx.memory.__dict__
         turn, dealt, times, seq = mem.get("csi_damage") or (None, {}, 0, None)
         now_turn = (ctx.view.turn, ctx.view.active_player)          # the view's turn is the round; damage wears off with each player's
@@ -240,6 +241,8 @@ class Aiming:
             hits = math.ceil(left / e.damage)
             return worth.get(str(p.id), 0.0) * more ** max(0, hits - max(1, len(waiting))), hits
 
+        if more == PING_MORE and ctx.view.my_turn and any(v > 0 and hits <= max(1, len(waiting)) for v, hits in map(value, cands)):
+            more = PING_OURS                        # one that matters would die now
         c = max(cands, key=lambda c: (value(c)[0], _name(c)))
         v, hits = value(c)
         if v < SEEN / 3:

@@ -48,3 +48,83 @@ def test_the_pact_guards_a_win_that_the_decks_own_search_plays_out():
 
 def test_the_pact_stays_refused_while_no_win_is_under_way():
     assert ask("pact", only=[2])[0] != "Pact of Negation"           # the same board: no play of a win was made this turn
+
+
+def in_yard(*names):
+    def change(_row, me, _all):
+        me["graveyard"] = (me.get("graveyard") or []) + [{"name": n, "id": f"y{i}"} for i, n in enumerate(names)]
+    return change
+
+
+def test_a_commander_is_cast_again_for_the_answer_it_frees_before_the_win():
+    # branch-v10-four rogsi-birgi 67: Fierce Guardianship in hand, Rograkh the only creature to give to Diabolic Intent. One card more
+    # in the graveyard pays the escape that the land, played for Rograkh's {2}, no longer pays
+    name, why, _ = ask("guard", in_yard("Lotus Petal", "Mental Note"), [0])
+    assert name in ("Volcanic Island", "Steam Vents") and "verified win" in why
+    a, why, p = ask("guard", in_yard("Lotus Petal", "Mental Note"))
+    assert p["choice"] == "yes" and "command zone" in why
+
+
+def test_the_win_goes_as_it_is_when_the_commander_would_cost_it():
+    # the recorded board: with the land in play and Rograkh out of the graveyard the loop is a card short
+    assert ask("guard", only=[0])[0] == "Diabolic Intent"
+    assert ask("guard")[2]["choice"] == "no"
+
+
+def test_without_the_answer_the_win_is_not_held_up():
+    def drop(_row, me, _all):
+        in_yard("Lotus Petal", "Mental Note")(_row, me, _all)
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Fierce Guardianship"]
+    assert ask("guard", drop, [0])[0] == "Diabolic Intent"
+
+
+def test_another_creature_is_given_up_where_the_win_stays_certain():
+    def body(row, me, _all):
+        in_yard("Lotus Petal", "Mental Note")(row, me, _all)
+        like = lambda cs: next(c for c in cs if c["name"].startswith("Rograkh"))
+        me["battlefield"] = me["battlefield"] + [{**like(me["battlefield"]), "name": "Birds of Paradise", "id": "p900", "rules": ["Flying"], "is_commander": False}]
+        if "sacrifice" in str(row.get("message")):
+            row["legal"]["choices"].append({**like(row["legal"]["choices"]), "name": "Birds of Paradise", "id": "p900"})
+    name, why, _ = ask("guard", body, [0, 1])
+    assert name == "Birds of Paradise" and "sacrifice" in why
+
+
+def test_attackers_all_go_where_a_target_is_not_shielded():
+    # F-195: RogSi, whom the plan had for the first attacker, had protection from The One Ring
+    assert ask("spread")[0] == "Hashaton"
+
+
+def test_an_attacker_that_will_connect_is_not_the_sacrifice():
+    # F-139: Ragavan for Diabolic Intent before combat, with Rograkh beside it
+    assert ask("ragavan")[0].startswith("Rograkh")
+
+
+def test_a_ping_kills_the_mana_creature_now():
+    # F-186: one damage on a 2/2 Kinnan does nothing by the end of the turn
+    assert ask("ping")[0] == "Birds of Paradise"
+
+
+@pytest.mark.parametrize("key, card", [("grid", "Defense Grid"), ("bauble", "Vexing Bauble")])
+def test_a_tax_on_every_answer_waits_for_a_win_of_ours(key, card):
+    assert ask(key)[0] != card                      # F-141
+
+
+def test_silence_is_cast_before_the_wheel_takes_it():
+    assert ask("wheel")[0] == "Silence"             # F-184
+
+
+def test_silence_stays_when_the_spell_leaves_the_hand_alone():
+    def other(row, _me, _all):
+        for it in row["observation"]["stack"]:
+            it["name"] = "Dark Ritual"
+    assert ask("wheel", other)[0] != "Silence"
+
+
+def test_free_mana_goes_down_for_the_answer_it_pays():
+    assert ask("petal")[0] == "Lotus Petal"         # F-183
+
+
+def test_free_mana_stays_in_hand_without_an_answer_to_pay():
+    def drop(_row, me, _all):
+        me["hand"] = [h for h in me["hand"] if h["name"] not in ("An Offer You Can't Refuse", "Redirect Lightning")]
+    assert ask("petal", drop)[0] == "pass"
