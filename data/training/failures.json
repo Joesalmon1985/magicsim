@@ -1164,21 +1164,23 @@
    "seen": [
     "tr-r17 ia-seen-01 s3 r386-401"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "55d7c6f",
-    "19d9ea4"
+    "19d9ea4",
+    "5a6f627"
    ],
    "tests": [
     "tests/test_rescue.py",
-    "tests/test_life_limit.py"
+    "tests/test_life_limit.py",
+    "tests/test_r21_older_answers.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-last-life.toml"
    ],
    "played": "no",
    "cost": "decided",
-   "note": "55d7c6f takes Ad Nauseam out of the search for an answer; the life rule of the pilot's own cast is still open.",
+   "note": "Right today by earlier fixes; the test keeps it so.",
    "signatures": [
     "self_inflicted_loss | unforced_loss: paid its life down | *"
    ]
@@ -1377,16 +1379,20 @@
     "tr-r17 ia-seen-01 s3 r169",
     "tr-r19 ia-seen-09 s1 r99-100"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [
     "scenarios/regression/rogsi-own-spells.toml",
     "scenarios/regression/rogsi-borrowed-turn.toml"
    ],
    "played": "",
    "cost": "tempo",
-   "note": "Mental Misstep on its own Rite of Flame, then Dispel on that. csi/validate.py.",
+   "note": "Right today by earlier fixes; the test keeps it so.",
    "signatures": [
     "wasted_action | our counterspell is aimed at our own spell | *",
     "wrong_target_or_mode | wrong_target_or_mode: at its own spell | *"
@@ -1466,17 +1472,19 @@
     "tr-r18 ia-fresh-05 s2 r6-7",
     "tr-r19 ia-seen-05 s2 r6-7"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "da51546"
+    "da51546",
+    "5a6f627"
    ],
    "tests": [
-    "tests/test_sis_round16.py"
+    "tests/test_sis_round16.py",
+    "tests/test_r21_older_answers.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-r18 ia-fresh-05 s2 r6-7 on 363928f, which has the fix",
    "cost": "decided",
-   "note": ""
+   "note": "Sisay: da51546; Hashaton gives up a spare land before a free counterspell."
   },
   {
    "id": "F-052",
@@ -1611,13 +1619,17 @@
    "seen": [
     "tr-r17 ia-seen-02 s0 r56-104"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Eight life and a card for nothing."
+   "note": "Right today by earlier fixes; the test keeps it so."
   },
   {
    "id": "F-057",
@@ -2013,15 +2025,19 @@
     "tr-r17 ia-seen-04 s0 r84",
     "tr-r18 ia-seen-05 s2 r44"
    ],
-   "status": "in_work",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [
     "scenarios/regression/kin-last-hit.toml"
    ],
    "played": "",
    "cost": "decided",
-   "note": "Also: when the spell on the stack is the last one our answer can hit, the reserve for later uses should fall away."
+   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn."
   },
   {
    "id": "F-072",
@@ -2309,13 +2325,17 @@
     "tr-r16 ia-seen-06 s2 r71-74",
     "tr-r17 ia-seen-06 s3 r44-53"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Right today by earlier fixes; the test keeps it so."
   },
   {
    "id": "F-082",
@@ -2350,13 +2370,13 @@
     "tr-r16 ia-seen-04 s0 r3",
     "tr-r16 ia-seen-04 s0 r26-28"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Castable is certain, the worth is on odds. Same as I-053."
+   "note": "The first rocks and creatures are worth 0.27 to 0.62 of a turn, less than the answer; Mental Misstep now takes the one it fits."
   },
   {
    "id": "F-084",
@@ -2370,9 +2390,13 @@
    "seen": [
     "tr-r16 ia-fresh-02 s3 r201"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -2390,15 +2414,19 @@
    "seen": [
     "tr-r17 ia-seen-02 s0 r190"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [
     "scenarios/regression/hash-angels-grace-held.toml"
    ],
    "played": "",
    "cost": "decided",
-   "note": "Held, it would have survived the last turn's damage."
+   "note": "Right today by earlier fixes; the test keeps it so."
   },
   {
    "id": "F-086",
@@ -2444,13 +2472,17 @@
    "seen": [
     "tr-r16 ia-seen-05 s0 r469-470"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "980b85f"
+   ],
+   "tests": [
+    "tests/test_departs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Arguable: Damping Sphere taxed RogSi too."
+   "note": "Right today by earlier fixes, kept by the test."
   },
   {
    "id": "F-088",
@@ -2466,13 +2498,13 @@
     "tr-r16 ia-seen-05 s3 r207",
     "tr-r16 ia-seen-05 s3 r252"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Arguable: the draws also found answers."
+   "note": "Each draw costs 4 life at 27, 22 and 19 life and the draws stop at 15; they also look for answers."
   },
   {
    "id": "F-089",
@@ -2590,12 +2622,14 @@
     "tr-r18 ia-fresh-01 s1 r220-221",
     "tr-r19 ia-seen-01 s1 r220-221"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "3f1730c"
+    "3f1730c",
+    "d57ba13"
    ],
    "tests": [
-    "tests/test_kin_r16ia.py"
+    "tests/test_kin_r16ia.py",
+    "tests/test_r21_older_answers.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-r18 ia-fresh-01 s1 r220-221 on 363928f, which has the fix",
@@ -2618,13 +2652,17 @@
     "tr-r17 gf-fresh-05 s1 r38-46",
     "tr-r18 gf-seen-05 s1 r38-46"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "980b85f"
+   ],
+   "tests": [
+    "tests/test_own_bauble.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Right today by earlier fixes, kept by the test.",
    "signatures": [
     "wasted_action | our own spell is countered by our own permanent | Vexing Bauble"
    ]
@@ -2743,13 +2781,17 @@
     "tr-r16 ia-seen-05 s1 r292",
     "tr-r19 play-20261224-230553 s0 r92"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": "Both arguable."
+   "note": "Hullbreaker Horror returns the spell aimed at ours, else the most dangerous permanent. Crop Rotation (tr-r16 ia-seen-05 s1 r219) is right: the mana was floating with nothing else to pay for."
   },
   {
    "id": "F-099",
@@ -3639,9 +3681,13 @@
     "tr-r18 ia-fresh-02 s0 r45-48",
     "tr-r19 ia-seen-02 s0 r45-48"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3711,13 +3757,13 @@
    "seen": [
     "tr-r18 ia-fresh-03 s2 r65"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Rhystic Study is worth 1.20 there, Force of Will with its blue card 1.25."
   },
   {
    "id": "F-135",
@@ -3913,9 +3959,13 @@
     "tr-r19 ia-seen-05 s3 r143-144",
     "tr-r19 play-20261224-230858 s1 r55-56"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -3933,9 +3983,13 @@
    "seen": [
     "tr-r18 ia-fresh-05 s1 r206-227"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4237,9 +4291,13 @@
     "tr-r19 play-20261224-232022 s0 r42",
     "tr-r19 play-20261224-231353 s0 r40-42"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4281,9 +4339,13 @@
    "seen": [
     "tr-r19 ia-seen-03 s2 r167-171"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4301,9 +4363,13 @@
    "seen": [
     "tr-r19 ia-seen-03 s0 r113"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "d57ba13"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4441,13 +4507,13 @@
    "seen": [
     "tr-r19 ia-seen-05 s1 r134-174"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "The clock lists Kinnan first at 1.3 turns with the commander as a cast to come; the bounce could reach only a Talisman."
   },
   {
    "id": "F-166",
@@ -4461,9 +4527,13 @@
    "seen": [
     "tr-r19 ia-fresh-08 s1 r357-361"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "d57ba13"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4579,9 +4649,13 @@
    "seen": [
     "tr-r19 play-20261224-230553 s1 r90-94"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5a6f627"
+   ],
+   "tests": [
+    "tests/test_r21_older_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
