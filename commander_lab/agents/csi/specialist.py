@@ -35,7 +35,7 @@ from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, life, nauseam, own_draws, vault, work
+from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, bf_top, life, nauseam, own_draws, vault, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -403,7 +403,7 @@ class CsiSpecialist(Specialist):
             if free:
                 return free
             wheel = self._wheel_escape(ctx, csi.state)
-            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + (nauseam.waits(self, ctx, csi.state) if not csi.state.deck else []) + self._necro(ctx, csi) + self._keep_fortune(ctx, csi.state) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
+            return self._pay_life(guard + bf_go.too_few_spells(self, ctx, csi) + bf_go.nothing_to_borrow(self, ctx, csi) + bf_top.waits(self, ctx, csi) + wheel + self._kinnan_kill_vetoes(ctx, csi.state) + (nauseam.waits(self, ctx, csi.state) if not csi.state.deck else []) + self._necro(ctx, csi) + self._keep_fortune(ctx, csi.state) + self._priority(ctx, csi) + self.interact.conserve(ctx, csi) + kinnan_dev.guards(self, ctx) + kinnan_dev.evaluate(self, ctx), ctx)
         if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and _wheel_loop(csi.state):
             return self._wheel_colour(ctx)
         if ctx.kind == "ask" and FREE_CAST.search(ctx.req.message or ""):

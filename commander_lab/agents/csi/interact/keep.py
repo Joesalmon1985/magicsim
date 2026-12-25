@@ -30,6 +30,8 @@ KEEP = "keep an answer"
 
 
 NEW_HAND = re.compile(r"\beach player (?:discards|shuffles) their hand\b|\b(?:discard|shuffle) your hand\b[^|:]*\bdraw")
+EVERY_HAND = re.compile(r"\beach player (?P<may>may )?(?P<where>discard|shuffle)s? their hand\b[^|]*?\bdraws? (?:(?P<n>\w+) )?cards")
+DRAWN = {"four": 4, "five": 5, "six": 6, "seven": 7}
 SILENT = re.compile(r"during your turn, your opponents can't cast|opponents can't cast spells during your turn")
 PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card, while
                                  # our win is the nearer one: a win that comes after the opponent's is worth no turn
@@ -249,6 +251,41 @@ class Keeping:
             if not step and gains < clock.chance(turns) * buys:
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} in our hand buys "
                                     f"{buys:.1f}, the new hand {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
+        return out
+
+    def dear_hand(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A new hand for every player is no card advantage of ours (F-077): it waits where the opponents' lines gain more from what they draw
+        than ours do, without the cards we throw away. One a plan of ours asks for, or that our own Bowmasters make good, is priced there."""
+        if self.player.goldfish or ctx.kind != "priority" or ctx.view.stack:
+            return []
+        cat, v = ctx.catalogue, ctx.view
+        wheels = [(c, EVERY_HAND.search(self._rules(ctx, _name(c)).lower())) for c in ctx.choices if c.get("action") == "cast"]
+        csi = getattr(ctx, "csi", None)
+        planned = {str(r.action.get("choice")) for r in [*recs, *self.our_wheel(ctx)] if r.score > 0 and level_of(r) <= 5}
+        wheels = [(c, m) for c, m in wheels if m and str(choice_key(c)) not in planned]
+        if not wheels or csi is not None and csi.base.win_now.won:
+            return []
+        locked, ours, out = clock._locked(v), self._our_seat(ctx), []
+        seats = [clock.seat_of(o, cat, self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o)) for o in v.opponents if getattr(o, "alive", True)]
+
+        def reads(seat: clock.Seat) -> float:
+            return clock.read_seat(seat, cat, locked).pressure
+
+        for c, m in wheels:
+            name, held = _name(c), [h.name for h in v.hand]
+            held.remove(name) if name in held else None
+            may, there, count = bool(m.group("may")), m.group("where") == "shuffle", DRAWN.get(m.group("n") or "", 0)
+            count = count or max([len(held), *(s.hand for s in seats)])
+            yard = (lambda s, cards: frozenset()) if there else (lambda s, cards: s.graveyard | set(cards))
+            fresh = reads(replace(ours, hand=count, known=frozenset(), graveyard=yard(ours, held)))
+            kept = replace(ours, hand=len(held), known=ours.known - {name})
+            gain = (max(fresh, reads(kept)) if may else fresh) - reads(ours)
+            theirs = [(reads(replace(s, hand=max(count, s.hand) if may else count, known=s.known if may else frozenset(), graveyard=s.graveyard if may else yard(s, ()))) - reads(s),
+                       s.name) for s in seats]
+            total = sum(g for g, _n in theirs)
+            if total > gain:
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits: the new hands bring the opponents {total:.2f} nearer ({max(theirs)[1]} the most) "
+                                    f"and us {gain:.2f}", purpose=KEEP, csi_level=4, any_payment=True))
         return out
 
     def keep_home(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:

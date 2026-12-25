@@ -9,15 +9,16 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ..arbiter import level_of
-from ..cardfacts import LIBRARY_EXILERS, ORACLE, hushes
+from ..cardfacts import LIBRARY_EXILERS, ORACLE, hushes, stops_spells
 from ..model import card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
-from .aim import STOPS, card_effect, may_hit
+from .aim import STOPS, card_effect, killers, may_hit
 from .answers import PRICE, STILL, STOP, price
 from .counters import WINS_NOW
+from .fetch import WORKS
 from .keep import both
 from .lines import clean, lines
 from .resolve import arrive, read_spell
@@ -247,6 +248,41 @@ class Moment:
                     or any(may_hit(e, p) and STOPS.search(" | ".join(clean(tuple(p.rules or ())))) for o in v.opponents for p in o.battlefield):
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -1000.0, f"{name} waits for the turn of whose permanent it returns", purpose="keep an answer", csi_level=4))
+        return out
+
+    def no_slower(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """Removal asked for by its general value alone, on an opponent's turn, waits where the opponent it would hit is as near a win without that
+        permanent, what they have on the stack counted (F-072, tr-r17 ia-fresh-06 row 80: Chain of Vapor, our only answer, at a copy of Sisay in
+        reply to Gamble, which finds another way in the same time) and its owner has no mana left to use it this turn. It is still there for the turn somebody wins on (``strike``)."""
+        v, cat = ctx.view, ctx.catalogue
+        if self.player.goldfish or ctx.kind != "priority" or v.my_turn:
+            return []
+        out, stack, killing = [], list(v.stack or []), None
+        for c in ctx.choices:
+            name = _name(c)
+            e = card_effect(name, cat, hand=True) if c.get("action") == "cast" or any("hannel" in str(a) for a in c.get("playable_abilities") or []) else None
+            asks = [r for r in recs if str(r.action.get("choice")) == str(choice_key(c)) and r.score > 0]
+            if e is None or e.damage or not asks or any(level_of(r) <= 5 for r in asks) or stops_spells(name) and any(not _ours_item(ctx, it) for it in stack):
+                continue
+            worth = self._values(ctx, e.to)
+            spots = [(worth.get(str(p.id), 0.0), p.name, p, o) for o in v.opponents for p in o.battlefield if may_hit(e, p)]
+            if not spots:
+                continue
+            _w, _n, p, o = max(spots, key=lambda x: x[:2])                 # where ``aim`` sends it
+            killing = killers(ctx) if killing is None else killing
+            if str(p.id) in killing or STOPS.search(" | ".join(clean(tuple(p.rules or ())))):
+                continue
+            seat = clock.seat_of(o, cat, self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o))
+            for i, it in enumerate(stack):
+                if (it.get("controller") or it.get("owner")) == o.name and not it.get("ability_text") and not handled(i, stack):
+                    seat = arrive(seat, str(it.get("name")), cat)
+            raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == o.name), {})
+            if o.name == v.active_player and tonight.mana_left(seat, tonight.tonight_of(o, seat, raw)) >= clock.FIND_COST:
+                continue                                    # it still has a turn to lose with it (tr-r20 ia-fresh-05 row 144: Sisay, six mana up)
+            now, then = (clock.read_seat(s, cat, clock._locked(v)).turns for s in (seat, clock.without(seat, str(p.id), e.to)))
+            if now < clock.NEAR and then - now < WORKS and not any(str(r.action.get("choice")) == str(choice_key(c)) for r in self.last_call(ctx)):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits: without {p.name} {o.name} wins in {max(then, 0.0):.1f} turns, with it in "
+                                    f"{max(now, 0.0):.1f}", purpose="keep an answer", csi_level=4))
         return out
 
     def before_discard(self, ctx: Context) -> list[Recommendation]:
