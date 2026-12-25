@@ -100,3 +100,24 @@ def test_the_last_blue_card_stays_for_a_force(monkeypatch):
 def test_a_channel_card_cast_as_a_creature_is_no_answer():
     _p, ctx = position({"Sisay": NEAR}, kind="priority", hand=[("Colossal Skyturtle", "cast"), ("Pongify", "cast"), ("Swan Song", "cast")])
     assert [c["name"] for c in ctx.choices if keep.Keeping._spends(ctx, c)] == ["Colossal Skyturtle"]
+
+
+def quick(turns, sources, goldfish=False, stack=(), planned=False):
+    """The casts that wait for the end step: Faerie Mastermind beside Boseiju's channel for {G}, a win ``turns`` away."""
+    part, ctx = position({"Sisay": NEAR}, kind="priority", mine=MINE, goldfish=goldfish, hand=[("Faerie Mastermind", "cast"), ("Sol Ring", "cast")])
+    part.player._plan_state = lambda ctx: Mana(sources)
+    part.worth_keeping = lambda ctx, within=2.0: ((0.2, "Boseiju, Who Endures", "{G}"),) if turns < within else ()
+    ctx.view.active_player, ctx.view.stack, ctx.view.step = ctx.view.me.name, list(stack), "PRECOMBAT_MAIN"
+    c = next(c for c in ctx.choices if c["name"] == "Faerie Mastermind")
+    recs = [Recommendation({"choice": keep.choice_key(c)}, 5.0, "a step of the plan", "csi", {"csi_level": 5})] if planned else []
+    return [r.reason.split(" waits")[0] for r in part.flash_waits(ctx, recs)]
+
+
+def test_a_creature_with_flash_leaves_the_mana_of_an_answer(monkeypatch):
+    monkeypatch.setattr(keep, "parse", mana_value)
+    me = position({"Sisay": NEAR}, mine=MINE)[1].view.me.name
+    assert quick(1.6, 2) == ["Faerie Mastermind"]                    # F-074: tr-r20 ia-seen-09 s1 row 31
+    assert quick(1.6, 2, stack=[{"owner": me, "name": "Springleaf Drum"}]) == ["Faerie Mastermind"]
+    assert quick(1.6, 3) == []                                       # enough for both
+    assert quick(3.5, 2) == [] and quick(1.6, 2, goldfish=True) == [] and quick(1.6, 2, planned=True) == []
+    assert quick(1.6, 2, stack=[{"owner": "Sisay", "name": "Sol Ring"}]) == []

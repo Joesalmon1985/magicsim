@@ -218,6 +218,26 @@ class Keeping:
                                 f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
         return out
 
+    def flash_waits(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A creature with flash comes at the end step before our turn, ready for that turn all the same: while a win is within two turns it does not
+        take the mana of an answer in our main phase (tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind on the two lands that pay Boseiju's channel).
+        Not a step of our own plan, and not a creature another card of ours waits for."""
+        v, cat = ctx.view, ctx.catalogue
+        theirs = any((x.get("controller") or x.get("owner")) != v.me.name for x in v.stack or ())
+        if self.player.goldfish or ctx.kind != "priority" or theirs or not v.my_turn or not v.is_main_phase:
+            return []
+        quick = [c for c in ctx.choices if c.get("action") == "cast" and "Creature" in ((cat.get(_name(c)) or {}).get("types") or [])
+                 and any(re.match(r"flash\b(?!back)", str(r).strip().lower()) for r in (cat.get(_name(c)) or {}).get("rules") or ())]
+        planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5 and (r.features or {}).get("part") != "interact"}
+        quick = [c for c in quick if str(choice_key(c)) not in planned]
+        kept = self.worth_keeping(ctx) if quick else ()
+        if not kept:
+            return []
+        state = without_floating(self.player._plan_state(ctx))
+        return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits for the end step before our turn: {kept[0][1]} needs this mana", purpose=KEEP,
+                         csi_level=4, any_payment=True)
+                for c in quick if not any(pay(state, both(card_cost(_name(c), cat), parse(text))) is not None for _w, _n, text in kept)]
+
     def _keep_card(self, ctx: Context, spend: list[dict], race: list, planned: set[str], first: bool) -> list[Recommendation]:
         """An answer that needs no mana needs a card to exile with it (Force of Will): the cast that takes the last one waits."""
         free = [(b, n) for n in sorted({h.name for h in ctx.view.hand}) if (stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None)
