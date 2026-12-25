@@ -111,5 +111,6 @@ def as_read(view: Any, catalogue: Any) -> Any:
             continue
         name = next((q.name for o in (view.me, *view.opponents) for q in o.battlefield if q is not p and (t := text(q.name)) and t <= now), None)
         if name is not None:
+            p.body = p.name                 # name, colours and power stay where they are: Mox Amber's colours are read from this one
             p.name, p.card = name, catalogue.get(name)
     return view

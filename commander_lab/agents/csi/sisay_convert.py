@@ -255,7 +255,7 @@ def legend_colours(ctx: Context) -> frozenset[str]:
     """Colours among our legendary creatures and planeswalkers (Mox Amber's mana): their mana costs' colours."""
     out: set[str] = set()
     for q in ctx.view.me.battlefield:
-        e = (ctx.catalogue.get(q.name) if ctx.catalogue is not None else None) or q.card or {}
+        e = (ctx.catalogue.get(getattr(q, "body", q.name)) if ctx.catalogue is not None else None) or q.card or {}
         if "Legendary" not in (e.get("supertypes") or []):
             continue
         if not (q.is_creature or "Planeswalker" in (e.get("types") or [])):

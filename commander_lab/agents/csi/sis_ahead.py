@@ -634,8 +634,12 @@ def tutor_pick(spec: Any, ctx: Context) -> list:
     line = free.ahead(TURNS, MAX_STATES) or []
     best = next((m.pick for m in line if m.name == name and m.pick in offered), None)
     why = describe([m for m in line if m.name != name], q.shield) if best is not None else ""
-    if not why and not onto and pos.goldfish:
-        worth = sampled(pos, _worth_finding(ch, offered), top is not None)
+    far = bool(why) and turns_of(line) >= TURNS              # a win this far off knows nothing of what we draw on the way: another card may be sooner
+    if (not why or far) and not onto and pos.goldfish:
+        names = _worth_finding(ch, offered)
+        worth = sampled(pos, names + ([best] if far and best not in names else []), top is not None)
+        if far:
+            worth[best] = min(worth.get(best, TURNS), turns_of(line))
         n = min(worth, key=lambda n: (worth[n], ch.price_of(n), n), default=None)
         if n is not None and worth[n] <= TURNS + 2.5:        # a win was in sight in some of them
             best, why = n, f"wins in {worth[n]:.1f} turns over sampled draws"

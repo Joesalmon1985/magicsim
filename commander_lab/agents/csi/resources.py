@@ -283,13 +283,14 @@ def legend_colours(ctx: Any) -> frozenset:
     from .cardfacts import INDICATOR
     out: set[str] = set()
     for q in ctx.view.me.battlefield:
-        e = (ctx.catalogue.get(q.name) if getattr(ctx, "catalogue", None) is not None else None) or q.card or {}
+        body = getattr(q, "body", q.name)               # its text box may be another card's (textswap.as_read)
+        e = (ctx.catalogue.get(body) if getattr(ctx, "catalogue", None) is not None else None) or q.card or {}
         if "Legendary" not in (e.get("supertypes") or []):
             continue
         if not (q.is_creature or "Planeswalker" in (e.get("types") or [])):
             continue
         cost = str(e.get("mana_cost") or "")
-        out |= {c for c in WUBRG if re.search(r"\{[^}]*" + c + r"[^}]*\}", cost)} | set(INDICATOR.get(q.name, ""))
+        out |= {c for c in WUBRG if re.search(r"\{[^}]*" + c + r"[^}]*\}", cost)} | set(INDICATOR.get(body, ""))
     return frozenset(out)
 
 
