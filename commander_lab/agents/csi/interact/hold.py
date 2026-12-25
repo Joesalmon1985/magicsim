@@ -8,11 +8,11 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ..bf_model import actions, apply
 from ..card_use import PITCH_CREATURES, _name
-from ..cardfacts import COMBAT_ANSWERS, ENGINE_ANSWERS, ORACLE, stops_spells
+from ..cardfacts import COMBAT_ANSWERS, ENGINE_ANSWERS, stops_spells
 from ..model import AState, card_cost, card_types, pay
 from ..specialist import _acts_for_choice
 from .answers import held_answers
-from .graves import emptied
+from .graves import emptied, fed
 from .threats import stack_threats
 
 HOLD = "keep an answer"        # what these are for (the controller's record)
@@ -35,13 +35,8 @@ def evoke_reason(ctx, name: str) -> str | None:
     """A reason, from public information, to pay two cards for Endurance's or Subtlety's enter trigger."""
     view = ctx.view
     if name == "Endurance":
-        for o in view.opponents:
-            if not getattr(o, "alive", True):
-                continue
-            gy = {str(g.get("name")) for g in o.graveyard or []}
-            bf = {p.name for p in o.battlefield}
-            if ORACLE in gy or ("Underworld Breach" in bf and gy):
-                return f"{o.name}'s graveyard feeds a win"
+        if who := fed(view):
+            return f"{who}'s graveyard feeds a win"
         return f"{who} is about to win with an empty library" if (who := emptied(ctx)) else None
     # Subtlety: an opposing creature or planeswalker spell that matters, on the stack now
     me = view.me.name
@@ -154,7 +149,7 @@ class Holding:
         if self.player.goldfish:
             return []
         out = (evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.early(ctx) + self.before_discard(ctx) + self.last_call(ctx) + self.gift(ctx) + self.hush(ctx) + self.calm(ctx) + self.refill(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx) + self.reply(ctx, recs) + self.keep_mana(ctx, recs) + self.flash_waits(ctx, recs) + self.keep_hand(ctx, recs) + self.dear_hand(ctx, recs) + self.keep_home(ctx, recs)
-                      + self.ours_only(ctx, recs) + self.shelter(ctx) + self.spare_answer(ctx, recs) + self.spare_cleanup(ctx, recs) + self.spare_free(ctx, recs) + self.spare_channel(ctx, recs) + self.spare_land(ctx, recs) + self.answer_mode(ctx) + self.cast_trigger(ctx) + self.turn_which(ctx) + self.spare_player(ctx) + self.keep_lock(ctx) + self.last_use(ctx) + self.mill_reply(ctx) + self.engine_out(ctx) + self.not_yet(ctx, recs) + self.no_slower(ctx, recs) + self.take_back(ctx, recs) + self.shuts_all(ctx, recs) + self.source_out(ctx) + self.before_wheel(ctx) + self.our_wheel(ctx) + self.draws_for_life(ctx) + self.gives_cards(ctx))
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.early(ctx) + self.before_discard(ctx) + self.last_call(ctx) + self.gift(ctx) + self.hush(ctx) + self.calm(ctx) + self.refill(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx, recs) + self.reply(ctx, recs) + self.keep_mana(ctx, recs) + self.flash_waits(ctx, recs) + self.keep_hand(ctx, recs) + self.dear_hand(ctx, recs) + self.keep_home(ctx, recs)
+                      + self.ours_only(ctx, recs) + self.shelter(ctx) + self.spare_answer(ctx, recs) + self.spare_cleanup(ctx, recs) + self.spare_free(ctx, recs) + self.spare_channel(ctx, recs) + self.spare_land(ctx, recs) + self.answer_mode(ctx) + self.cast_trigger(ctx) + self.turn_which(ctx) + self.tax_in_vain(ctx) + self.spare_player(ctx) + self.keep_lock(ctx) + self.last_use(ctx) + self.mill_reply(ctx) + self.engine_out(ctx) + self.not_yet(ctx, recs) + self.no_slower(ctx, recs) + self.take_back(ctx, recs) + self.shuts_all(ctx, recs) + self.source_out(ctx) + self.before_wheel(ctx) + self.our_wheel(ctx) + self.draws_for_life(ctx) + self.gives_cards(ctx))
         out = out + self.overload(ctx, recs, out)
         return out + self.rescue(ctx, recs, out)

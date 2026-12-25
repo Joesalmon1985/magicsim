@@ -341,7 +341,8 @@ class Aiming:
                        default=(0.0, "nothing"))
             # announced for one permanent and going to another by our aim: then it has to be worth the card there
             said = {p.name for o in ctx.view.opponents for p in o.battlefield if any(p.name in r.reason for r in asks)}
-            if best[0] < (WORTH if not said or best[1] in said else ELSEWHERE) + self._exiles(ctx, name):
+            # (more than the card: 0.50 for Grand Abolisher alone took the free Deadly Rollick meant for Kraum, F-001, tr-r21 ia-fresh-11 RogSi row 144)
+            if best[0] < (WORTH if not said or best[1] in said else ELSEWHERE + 0.001) + self._exiles(ctx, name):
                 out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: the most it can hit is {best[1]} (danger {best[0]:.2f})",
                                     purpose="keep an answer", csi_level=4))
         return out

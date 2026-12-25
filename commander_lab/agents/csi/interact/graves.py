@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import LIBRARY_EXILERS
+from ..cardfacts import LIBRARY_EXILERS, ORACLE
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from .abilities import _devotion, wins_as_it_resolves
@@ -37,18 +37,29 @@ def emptied(ctx: Any) -> str:
     return ""
 
 
+def fed(view: Any) -> str:
+    """The opponent whose graveyard feeds a win, the active one first."""
+    for o in sorted(view.opponents, key=lambda o: o.name != view.active_player):
+        yard = {str(g.get("name")) for g in o.graveyard or [] if isinstance(g, dict)}
+        if getattr(o, "alive", True) and (ORACLE in yard or yard and any(p.name == "Underworld Breach" for p in o.battlefield)):
+            return o.name
+    return ""
+
+
 class Graves:
     def refills(self, ctx: Any, name: str) -> bool:
         return bool(REFILLS.search(" | ".join(clean(self._rules(ctx, name).split(" | ")))))
 
     def refill(self, ctx: Context) -> list[Recommendation]:
         """A graveyard put back into the library of the player who is about to win without one (tr-r16 ia-seen-06 row 91), and that
-        player as the target."""
-        if self.player.goldfish or ctx.kind not in ("priority", "target") or not (who := emptied(ctx)):
+        player as the target. The same for a graveyard that feeds a win: Endurance, evoked in reply to a Breach loop, went to another player's two
+        cards (F-001, tr-r21 ia-fresh-03 Kinnan row 60)."""
+        if self.player.goldfish or ctx.kind not in ("priority", "target") or not (who := emptied(ctx) or ctx.kind == "target" and fed(ctx.view)):
             return []
         ours = [it for it in ctx.view.stack or [] if _ours_item(ctx, it) and self.refills(ctx, str(it.get("name")))]
         if ctx.kind == "target":
-            return [self.rec({"choice": choice_key(c)}, 800.0, f"{ours[0].get('name')} at {who}: their library is empty, the graveyard goes back into it",
+            return [self.rec({"choice": choice_key(c)}, 800.0, f"{ours[0].get('name')} at {who}: " + (
+            "their library is empty, the graveyard goes back into it" if emptied(ctx) else "their graveyard feeds a win"),
                              purpose=AIM, csi_level=2) for c in ctx.choices if ours and _name(c) == who][:1]
         return [] if ours else [self.rec({"choice": choice_key(c)}, 390.0, f"stop a win: {_name(c)} puts {who}'s graveyard back into the empty library",
                                          purpose=AIM, csi_level=2, target=who)

@@ -21,6 +21,9 @@ from .redirects import turns_abilities
 from .seen import item_key
 from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
 
+PAY = re.compile(r"Pay \{(\d+)\}\?")
+TAXES = re.compile(r"counter target [^.|]*unless its controller pays \{(\d+)\}")
+COPY = re.compile(r"Change this 1 of 1 target: (.+?)\?$")
 TURN = re.compile(r"Change this \d+ of (?:[2-9]|\d\d+) target: (.+?)\?$")
 PRICE = 0.5                      # the pressure an answer of ours that hits nearly everything is worth
 NARROW = {"mv1": 0.15, "mv2": 0.2, "Instant": 0.3, "blue": 0.3}      # one that hits little finds few better targets later
@@ -426,7 +429,8 @@ class Answers:
             # bounce or remove the shield now: on its owner's turn nothing of ours can be cast
             for c in ctx.choices:
                 if c.get("action") in ("cast", "activate") and (_name(c) in ENGINE_ANSWERS
-                                                                or _name(c) in COMBAT_ANSWERS) and not needed_land(ctx, _name(c)):
+                                                                or _name(c) in COMBAT_ANSWERS) and not needed_land(ctx, _name(c)) \
+                        and self._takes(ctx, _name(c), shield.opponent, shield.target):
                     ctx.memory.__dict__["csi_shield_target"] = (ctx.view.turn, shield.opponent, shield.target)
                     out.append(self.rec({"choice": choice_key(c)}, 380.0, f"disrupt: {shield.opponent}'s {shield.why}: "
                                         f"{_name(c)} at {shield.target} before their turn", purpose=STOP, csi_level=2))
@@ -450,6 +454,12 @@ class Answers:
         pieces = next((pc for i, pc, _o in combo_lines() if i == engine.why.split()[0]), None)
         opp = next((o for o in ctx.view.opponents if o.name == engine.opponent), None)
         return e is None or pieces is None or opp is None or any(p.name in pieces and may_hit(e, p) for p in opp.battlefield)
+
+    @staticmethod
+    def _takes(ctx: Context, name: str, who: str, what: str) -> bool:
+        """The answer's words allow this permanent (F-068, tr-r21 ia-seen-15 Sisay row 44: Boseiju, Who Endures at Voice of Victory, a creature)."""
+        e = card_effect(name, ctx.catalogue, hand=True) or card_effect(name, ctx.catalogue)
+        return e is None or any(p.name == what and may_hit(e, p) for o in ctx.view.opponents if o.name == who for p in o.battlefield)
 
     def enough(self, ctx: Context, spell: str, wins: bool) -> bool:
         """An answer already stands against every such spell. One that wins as it resolves gets a second while an opponent
@@ -605,8 +615,61 @@ class Answers:
                 return [self.rec({"choice": choice_key(c)}, 800.0, f"{card} takes {_name(c)} too", purpose=AIM, csi_level=2)]
         return [self.rec({"choice": "no"}, 800.0, f"{card}: what is left is ours or answers the same spells", purpose=AIM, csi_level=2)]
 
+    def tax_in_vain(self, ctx: Context) -> list[Recommendation]:
+        """A counterspell asks a tax for a spell of ours, and what else is aimed at that spell asks more than we have, or asks nothing and counters it:
+        the tax saves nothing, and the mana stays for another answer (F-078, tr-r21 ia-seen-11 Sisay row 64: {1} for the first of four copies
+        of Flusterstorm, then none for Silence on the winner's turn)."""
+        stack = list(ctx.view.stack or [])
+        m = PAY.match(str(ctx.req.message or "")) if ctx.kind == "ask" and stack else None
+        if self.player.goldfish or not m or _ours_item(ctx, stack[-1]) or not TAXES.search(self._rules(ctx, str(stack[-1].get("name"))).lower()):
+            return []
+        spell = next((str(it.get("name")) for it in reversed(stack) if _ours_item(ctx, it) and not it.get("ability_text") and names_target(stack[-1], str(it.get("name")))), "")
+        state = self.player._plan_state(ctx)
+        if not spell or state is None:
+            return []
+        need, lost = int(m.group(1)), ""
+        for i, it in enumerate(stack[:-1]):
+            if _ours_item(ctx, it) or it.get("ability_text") or not names_target(it, spell) or not stops_spells(str(it.get("name"))) or handled(i, stack):
+                continue
+            tax = TAXES.search(self._rules(ctx, str(it.get("name"))).lower())
+            need, lost = need + int(tax.group(1)) if tax else need, lost if tax else str(it.get("name"))
+        have = int(state.mana_total)
+        if not lost and need <= have:
+            return []
+        why = f"{lost} counters it all the same" if lost else f"all that is aimed at it asks {need} and we have {have}"
+        return [self.rec({"choice": "no"}, 1200.0, f"the tax does not save {spell}: {why}", purpose=AIM, csi_level=2)]
+
+    def unanswered(self, ctx: Context) -> set[str]:
+        """The instants and sorceries of theirs that are aimed at a spell of ours and that no answer of ours is aimed at yet."""
+        stack = [it for it in ctx.view.stack or [] if not it.get("ability_text")]
+        ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
+        return {str(it.get("name")) for it in stack if not _ours_item(ctx, it) and any(names_target(it, n) for n in ours)
+                and not any(_ours_item(ctx, o) and names_target(o, str(it.get("name"))) for o in stack)}
+
+    def copies_stay(self, ctx: Context) -> list[Recommendation]:
+        """The copies of a storm counterspell of ours stay on the spell it was cast against, so that its caster has to pay for all of them; one goes to
+        another spell that is aimed at ours. The general rule turned them to the "most dangerous" name, the Force of Will the first one was to save
+        (F-223, tr-r21 ia-seen-11 Blue Farm rows 56 to 63)."""
+        mem, stack = ctx.memory.__dict__.get("csi_answer_intent"), list(ctx.view.stack or [])
+        if self.player.goldfish or not mem or mem.get("redirect") or mem.get("copy") or mem["turn"] != ctx.view.turn or not stack:
+            return []
+        if not _ours_item(ctx, stack[-1]) or str(stack[-1].get("name")) != mem["card"] or stack[-1].get("ability_text") or not stack[-1].get("targets") \
+                or not re.search(r"(?:^|\| )storm\b", self._rules(ctx, mem["card"]).lower()):
+            return []
+        more = self.unanswered(ctx)
+        if ctx.kind == "ask":
+            if not COPY.match(str(ctx.req.message or "")) or more:
+                return []                           # the general rule accepts
+            return [self.rec({"choice": "no"}, 500.0, f"the copy of {mem['card']} stays on {mem['target']}", purpose=AIM, csi_level=2)]
+        if ctx.kind != "target":
+            return []
+        go = [c for c in ctx.choices if _name(c) in more] or [c for c in ctx.choices if _name(c) == mem["target"]]
+        return [self.rec({"choice": choice_key(c)}, 800.0, f"the copy of {mem['card']} goes to {_name(c)}", purpose=AIM, csi_level=2) for c in go[:1]]
+
     def turn_which(self, ctx: Context) -> list[Recommendation]:
         """A spell with several targets, turned by our redirect: only what is ours gets a new target, the rest stays where it is."""
+        if stay := self.copies_stay(ctx):
+            return stay
         mem = ctx.memory.__dict__.get("csi_answer_intent")
         m = TURN.match(str(ctx.req.message or "")) if ctx.kind == "ask" else None
         if not m or not mem or not mem.get("redirect") or mem["turn"] != ctx.view.turn:

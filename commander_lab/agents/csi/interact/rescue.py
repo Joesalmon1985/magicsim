@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from math import comb
+from types import SimpleNamespace
 from typing import Any
 
 from ...competitive.roles import role_of
@@ -22,6 +23,7 @@ from ..model import SACRIFICE, card_cost, parse, pay, replace
 from ..specialist import _name, _ours_item
 from .. import pact
 from . import clock, tonight
+from .abilities import wins_as_it_resolves
 from .aim import card_effect, may_hit
 from .answers import applies
 from .lines import activated, clean
@@ -79,6 +81,11 @@ class Rescuing:
         if item is None and casts and hushes(card.get("rules")):
             return True
         e = card_effect(name, cat, hand=True)
+        if e is not None and item is not None and wins_as_it_resolves(clean((str(item.get("ability_text") or ""),))[0], opp):
+            # the trigger resolves whatever becomes of its source: only the devotion it counts may fall short (F-068, tr-r21 ia-seen-07 RogSi
+            # row 264: Demonic Consultation for Otawara, with their library empty)
+            return any(may_hit(e, p) and not wins_as_it_resolves(clean((str(item.get("ability_text")),))[0], SimpleNamespace(
+                library_size=opp.library_size, battlefield=[x for x in opp.battlefield if x is not p])) for p in opp.battlefield)
         return e is not None and not e.damage and any(may_hit(e, p) and read(clock.without(seat, str(p.id), e.to)).turns >= 0 for p in opp.battlefield)
 
     @staticmethod
