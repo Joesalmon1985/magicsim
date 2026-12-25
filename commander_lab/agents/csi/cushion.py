@@ -280,7 +280,8 @@ def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
     """The coordinator's rule (game 5, 19 Dec 2026: three Kinnan Tithe taxes declined by the generic 'decline costs
     that hurt us', a Treasure paid for the human Sisay's win search): an opposing draw tax is paid from untapped
     sources when what is left still covers the mana our planned plays need this turn cycle (tax_need), on any turn and
-    for every deck. Otherwise declined, with the reason. Without the card model, no answer (the advisers decide)."""
+    for every deck. Otherwise declined, with the reason. Without the card model it is paid with mana that nothing of ours can use
+    (optional_pay.idle), and otherwise the advisers decide."""
     s = getattr(getattr(ctx, "csi", None), "state", None)
     top = (getattr(ctx.view, "stack", None) or [{}])[-1]
     who = top.get("source_card") or top.get("name") or "the trigger"
@@ -302,7 +303,15 @@ def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
         ours = next((it for it in reversed(ctx.view.stack[:-1]) if isinstance(it, dict) and (it.get("controller") or it.get("owner")) == ctx.view.me.name), {})
         if OWN_QUESTION.search(_stack_text(ctx, {"name": ours.get("name")})):
             return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} is not {ours.get('name')}'s own question", csi_level=3)]
-        return []
+        if ctx.p("csi_goldfish", 0):
+            return []
+        from . import optional_pay
+        try:
+            ok, why = optional_pay.idle(ctx, n)
+        except Exception as e:  # noqa: BLE001 - the advisers decline, as before
+            ctx.memory.unsupported[f"optional_pay_error:{type(e).__name__}"] += 1
+            return []
+        return [spec.rec({"choice": "yes" if ok else "no"}, 1000.0, f"tax: {'pay' if ok else 'not paid:'} {who}'s {{{n}}}: {why}", csi_level=3)]
     from .model import card_types
     avail = int(s.mana_total)
     cat = getattr(ctx, "catalogue", None)

@@ -20,6 +20,7 @@ payment is declined, with the play named. Otherwise this module says nothing and
 
 from __future__ import annotations
 
+import re
 from itertools import combinations
 from typing import Any
 
@@ -99,15 +100,16 @@ def _sisay_steps(ctx: Any, seen: set[str]) -> list[tuple[str, list, int]]:
     return out
 
 
-def check(ctx: Any, n: int, refund: list | None = None) -> tuple[bool, str]:
+def check(ctx: Any, n: int, refund: list | None = None, plays_all: list | None = None, soon: tuple = ()) -> tuple[bool, str]:
     """(True, why) when paying {n} now, whichever sources the engine taps, leaves every planned play that fits now
-    payable (``refund``: units the payment gives back); (False, why) naming the play it can cost."""
+    payable (``refund``: units the payment gives back); (False, why) naming the play it can cost. ``plays_all``: these
+    instead of the planned plays; ``soon``: units still to come before they are paid (our land drop)."""
     pool_units, srcs, src_names = _sources_named(ctx)
     avail = len(pool_units) + sum(len(x) for x in srcs)
     if avail < n:
         return False, f"{avail} untapped, {n} asked"
-    plays_all = _plays(ctx, avail)
-    units = tuple(pool_units) + tuple(u for x in srcs for u in x)
+    plays_all = _plays(ctx, avail) if plays_all is None else plays_all
+    units = tuple(pool_units) + tuple(u for x in srcs for u in x) + tuple(soon)
     plays, left = [], units
     from .resources import pay_units
     for name, pips, generic in plays_all:           # the plays that fit now, packed in order
@@ -118,7 +120,7 @@ def check(ctx: Any, n: int, refund: list | None = None) -> tuple[bool, str]:
     if not plays:
         return True, "nothing planned this turn"
     names = " and ".join(p[0] for p in plays)
-    back = list(refund or [])
+    back = [*(refund or []), *soon]
     # the pool pays first (the engine spends floating mana before tapping), then whole sources
     k = min(n, len(pool_units))
     rest = n - k
@@ -128,7 +130,7 @@ def check(ctx: Any, n: int, refund: list | None = None) -> tuple[bool, str]:
         return (bad is None, f"paid from the pool; {names} still payable" if bad is None
                 else f"paying {{{n}}} costs {bad}")
     checked = 0
-    for size in range(1, len(srcs) + 1):
+    for size in range(1, min(len(srcs), rest) + 1):     # each source makes one or more: no more of them are needed
         any_cover = False
         for combo in combinations(range(len(srcs)), size):
             tot = sum(len(srcs[i]) for i in combo)
@@ -150,6 +152,80 @@ def check(ctx: Any, n: int, refund: list | None = None) -> tuple[bool, str]:
         if not any_cover and size > n:
             break
     return True, f"{names} still payable whichever sources pay {{{n}}}"
+
+
+LIFE_FLOOR = 10            # a source that costs life pays no tax below this
+
+
+def _spell_brings(ctx: Any) -> tuple:
+    """The mana an artifact of ours on the stack makes as soon as it lies there, each unit counted as any colour (tr-r18 ia-fresh-03 row 88:
+    Relic of Legends under the tax, and with it Mount Doom paid for Sisay in the same turn)."""
+    from . import payment
+    from .specialist import _ours_item
+    n = 0
+    for it in ctx.view.stack or []:
+        if not _ours_item(ctx, it) or it.get("ability_text"):
+            continue
+        name = str(it.get("name") or "")
+        n += max((s.amount for s in payment.its_own_mana(ctx, name)), default=0)
+        if any(re.search(r"tap an untapped legendary creature you control: add", str(r), re.I) for r in payment._card(ctx, name).get("rules") or []):
+            n += sum(p.is_creature and not p.tapped and "Legendary" in ((p.card or {}).get("supertypes") or []) for p in ctx.view.me.battlefield)
+    return (frozenset("WUBRG"),) * n
+
+
+def _card_comes(ctx: Any) -> str:
+    """Our spell or ability on the stack that puts a card into our hand: what it will cost is not known yet (tr-r19 ia-fresh-07 row 137:
+    a tax under our own Demonic Tutor)."""
+    from . import payment
+    from .specialist import _ours_item
+    for it in ctx.view.stack or []:
+        name = str(it.get("name") or "")
+        if _ours_item(ctx, it) and re.search(r"into your hand|\bdraws? (a|two|three|four|five|six|seven|x|that many|cards)\b",
+                                             str(it.get("ability_text") or "") or " ".join(str(r) for r in payment._card(ctx, name).get("rules") or []), re.I):
+            return name
+    return ""
+
+
+def idle(ctx: Any, n: int) -> tuple[bool, str]:
+    """(True, why) when {n} can be paid and nothing of ours has another use for that mana before our next turn: every planned play, and each
+    held card, commander and ability of ours that is payable now, stays payable whichever sources the engine taps. For the decks without
+    the card model (tr-r18 ia-fresh-03: Rhystic Study's {1} was declined with {G} floating that could cast nothing, and the opponent drew)."""
+    from . import payment, resources
+    v = ctx.view
+    short = n - len(resources.pool_units(resources.floating(ctx)))
+    if short > 0:
+        have = [s for s in resources.read(ctx) if not s.cost.total and s.spend not in ("other", "creature_ability") and s.crew is None]
+        if sum(len(u) for _n, u in resources.group_units(have)) < short:
+            return False, "our untapped sources do not cover it"
+        if any(s.sac for s in have):
+            return False, "the engine could sacrifice a source for it"
+        if v.me.life - sum(s.life for s in have) < LIFE_FLOOR and any(s.life for s in have):
+            return False, f"it could cost life at {v.me.life}"
+    soon = ()
+    if v.my_turn and not v.land_drops_used and any("Land" in (payment._card(ctx, h.name).get("types") or []) for h in v.hand):
+        soon = (frozenset("WUBRG"),)
+    if v.my_turn:
+        found = _card_comes(ctx)
+        if found:
+            return False, f"the card {found} brings may need it"
+        soon += _spell_brings(ctx)
+    ok, why = check(ctx, n, soon=soon)
+    if not ok:
+        return ok, why
+    needs = [(str(card.get("name")), cost) for card, cost in payment.wanted(ctx, "")]
+    for p in v.me.battlefield:
+        for r in p.rules or []:
+            price = str(r).split(":", 1)[0] if ":" in str(r) and "add {" not in str(r).lower() else ""
+            # a use from the hand or the graveyard (Otawara's channel) is not this permanent's, nor one that taps it again
+            k = "" if re.search(r"discard this card|exile this card", price, re.I) or p.tapped and "{T}" in price else payment.symbols(str(r)) if price else ""
+            if k:
+                needs.append((f"{p.name}'s ability", k))
+    for name, cost in needs:
+        pips, generic = sd.parse_cost(cost)
+        ok, why = check(ctx, n, plays_all=[(name, pips, generic)], soon=soon)
+        if not ok:
+            return ok, why
+    return True, "nothing of ours can use that mana"
 
 
 def vault_answer(spec: Any, ctx: Any) -> list:

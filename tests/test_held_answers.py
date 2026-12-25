@@ -1,5 +1,5 @@
-"""An answer we hold keeps its mana when a cost can be paid otherwise (csi/reserve.pay_beside),
-on recorded rows of Sisay, who runs without the card model."""
+"""An answer we hold keeps its mana when a cost can be paid otherwise (csi/reserve.pay_beside), and a tax takes only idle mana
+(csi/optional_pay.idle), on recorded rows of Sisay, who runs without the card model."""
 import copy
 import json
 from pathlib import Path
@@ -89,3 +89,22 @@ def test_a_spell_of_the_line_is_paid_beside_the_answer_too(monkeypatch):
     ids = {str(p["id"]): p["name"] for p in me(row)["battlefield"]}
     plan = [ids[e.split(":")[0]] for e in sent[-1][0].action["mana_plan"].split(",")]
     assert "cast Deadpool" in sent[-1][0].reason and "Mana Vault" in plan and len(plan) == 3, sent[-1]
+
+
+def test_a_tax_takes_mana_that_nothing_can_use():
+    d, _row = decided("tax")
+    assert d.params["choice"] == "yes", d.rationale
+
+
+def test_a_tax_does_not_take_the_mana_of_an_answer():
+    def swords(row):
+        me(row)["hand"].append({"name": "Swords to Plowshares", "id": "p990", "mana_cost": "{W}", "rules": []})
+        me(row).pop("mana_pool", None)
+    d, _row = decided("tax", swords)
+    assert d.params["choice"] == "no", d.rationale
+
+
+def test_no_tax_is_paid_while_our_tutor_waits():
+    """tr-r19 ia-fresh-07 row 137: Esper Sentinel's {1} under our own Demonic Tutor; the card it finds may need the mana."""
+    d, _row = decided("tutor")
+    assert d.params["choice"] == "no" and "Demonic Tutor" in d.rationale, d.rationale
