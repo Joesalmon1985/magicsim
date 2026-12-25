@@ -14,7 +14,7 @@ from typing import Any
 
 from ..generalist.core import choice_key
 
-MEANT = "csi_meant"
+MEANT, TAPS = "csi_meant", "csi_meant_tap"
 ASKS = "choose spell or ability to play: "
 BY_NAME = re.compile(r"\b(?:channel|transmut|cycl|discard)", re.I)         # a reason that means the ability
 _GIVEN_UP = re.compile(r"^[^:]*\{x\}[^:]*\bsacrifice \{this\}[^:]*:", re.I)
@@ -29,14 +29,24 @@ def _norm(text: Any, name: str) -> str:
     return re.sub(r"[^a-z0-9+{}-]+", " ", low.removesuffix("...")).strip()
 
 
+def for_mana(ctx: Any, choice: dict) -> None:
+    """The permanent is chosen now for its own mana, although its choice names another ability: Basalt Monolith untapped is offered for its {3}
+    alone, and with mana floating the engine asks which (tr-r17 ia-fresh-01 played on, row 1271: a loop's tap paid {3} to untap it for nothing,
+    20 times in 20)."""
+    ctx.memory.__dict__[TAPS] = (ctx.view.turn, choice_key(choice))
+
+
 def note(ctx: Any, action: dict) -> None:
-    """The priority decision's ability, by its text, where its choice has just one that is not for mana."""
+    """The priority decision's ability, by its text, where its choice has just one that is not for mana; or its own mana (``for_mana``)."""
     if ctx.kind != "priority":
         return
+    taps = ctx.memory.__dict__.pop(TAPS, None)
     c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
     name = str((c or {}).get("name") or "")
     texts = _texts(c) if c is not None and c.get("action") in ("activate", "commander") else []
     text = f"cast {name}" if c is not None and c.get("action") == "cast" else texts[0] if len(texts) == 1 else ""
+    if text and taps == (ctx.view.turn, str(action.get("choice"))):
+        text = "{T}: Add"
     ctx.memory.__dict__[MEANT] = (ctx.view.turn, name, text) if text else None
 
 

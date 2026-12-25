@@ -46,6 +46,21 @@ def test_a_cast_is_a_cast():
     assert asked(c, "p1", ["Exile Elvish Spirit Guide from your hand: Add {G}.", "Cast Elvish Spirit Guide"]) == "1"
 
 
+def test_a_rock_tapped_for_its_mana_is_not_untapped_instead():
+    """Basalt Monolith untapped is offered for its {3} alone (tr-r17 ia-fresh-01 played on, row 1271)."""
+    c = {"id": "p53", "name": "Basalt Monolith", "action": "activate", "playable_abilities": ["{3}: Untap {this}."]}
+    offered = [{"index": 0, "description": "{T}: Add {C}{C}{C}."}, {"index": 1, "description": "{3}: Untap Basalt Monolith."}]
+    ask = "Choose spell or ability to play: Basalt Monolith"
+    for chosen, want in (("p53", "0"), ("p9", None)):
+        ctx = context("priority", "Play spells and abilities", [c, {"id": "p9", "name": "Sol Ring", "action": "activate"}])
+        N.for_mana(ctx, c)
+        N.note(ctx, {"choice": chosen})
+        got = N.answer(context("choose_ability", ask, offered, ctx.memory), rec)
+        assert [r.action["choice"] for r in got] == ([want] if want else [])
+        N.note(ctx, {"choice": "p53"})                                            # the next time its {3} is meant
+        assert [r.action["choice"] for r in N.answer(context("choose_ability", ask, offered, ctx.memory), rec)] == ["1"]
+
+
 @pytest.mark.parametrize("change", [{"playable_abilities": ["+1: Draw.", "-3: Return ..."]}, {"playable_abilities": ["{4}: Scry 1"]}, {"playable_abilities": []}])
 def test_nothing_is_picked_that_was_not_named(change):
     assert asked({"id": "p1", "name": VAULT, "action": "activate", **change}, "p1", OFFERED) is None

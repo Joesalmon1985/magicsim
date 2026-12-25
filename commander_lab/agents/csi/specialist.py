@@ -1530,6 +1530,7 @@ class CsiSpecialist(Specialist):
             return self._kinnan_abandon(mem, f"{rock}'s ability is not offered ({why})", ctx)
         if not perm.tapped:
             mem["tap"] = True
+            ability_named.for_mana(ctx, c)
             return rec(c, f"tap {rock} for mana ({why}, goal {goal})")
         if total < untap:
             # the other monolith's colourless pays the untap (tr-r01 g05-0fa8 row 443: Basalt tapped, one floating,
@@ -1539,6 +1540,7 @@ class CsiSpecialist(Specialist):
             oc = next((c for c in ctx.choices if _name(c) == other and c.get("action") == "activate"), None)
             if op is not None and not op.tapped and oc is not None:
                 mem["tap"] = True
+                ability_named.for_mana(ctx, oc)
                 return rec(oc, f"tap {other} for mana to untap {rock} ({why}, goal {goal})")
             # the first untap from our other sources, Simic Signet's filter included, keeping Finale's {G}{G}
             # (tr-r03 g01-20b5 row 215: Transmute Artifact put Basalt in tapped, the reference's untap auto-paid with
