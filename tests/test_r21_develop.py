@@ -64,10 +64,10 @@ def plan(key, change=None, monkeypatch=None):
 
 
 def test_a_treasure_is_an_artifact_for_mox_opal():
-    # ia-seen-09 row 139: Opal p329, City of Brass p255, Treasure p382. The Treasure went first, and the Opal was off
-    name, paid = plan("opal-grasp", without("Force of Negation"))         # (which would want the mana for itself)
-    assert name == "Praetor's Grasp" and paid.index("p329") < paid.index("p382")
-    assert ask("opal-force")[0] == "Force of Negation"                             # row 152: Ad Nauseam resolved, the three mana not counted
+    # ia-seen-09: Opal p329, City of Brass p255, Treasure p382. The turn before the Treasure went first, and the Opal was off (row 139: Praetor's
+    # Grasp undone); at row 152 Ad Nauseam resolved because the three mana were not counted
+    name, paid = plan("opal-force")
+    assert name == "Force of Negation" and paid.index("p329") < paid.index("p382")
 
 
 def test_mox_opal_with_two_artifacts_pays_nothing():
