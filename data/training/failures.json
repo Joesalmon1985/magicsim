@@ -4293,11 +4293,15 @@
     "tr-r19 ia-fresh-07 s0 r14",
     "tr-r20 ia-seen-07 s0 r125"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "4406f14"
+    "4406f14",
+    "8785195",
+    "ecd4541"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_rog_round20.py"
+   ],
    "scenarios": [],
    "played": "yes: tr-r20 ia-fresh-05 s2 r141",
    "cost": "tempo",
@@ -4575,9 +4579,13 @@
    "seen": [
     "tr-r20 ia-fresh-04 s1 r163-173"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "13dc8aa"
+   ],
+   "tests": [
+    "tests/test_r20_turns.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4597,9 +4605,13 @@
     "tr-r20 ia-fresh-04 s1 r163-173",
     "tr-r20 ia-fresh-04 s3 r212-214"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "13dc8aa"
+   ],
+   "tests": [
+    "tests/test_r20_turns.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -4717,13 +4729,17 @@
    "seen": [
     "tr-r20 ia-fresh-06 s2 r67-70"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "13dc8aa"
+   ],
+   "tests": [
+    "tests/test_r20_turns.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Birgi is no source to tap (commit title says F-180)."
   },
   {
    "id": "F-182",
@@ -4897,13 +4913,17 @@
    "seen": [
     "tr-r20 ia-fresh-05 s3 r67-72"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8c8cb1f"
+   ],
+   "tests": [
+    "tests/test_r20_turns.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Commit title says F-189."
   },
   {
    "id": "F-191",
@@ -4957,13 +4977,17 @@
    "seen": [
     "tr-r20 gf-fresh-01 s1 r29-42"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "23f8251"
+   ],
+   "tests": [
+    "tests/test_plan_step.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Commit title says F-192."
   },
   {
    "id": "F-194",
