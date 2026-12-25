@@ -556,8 +556,9 @@ class Answers:
             return []
         stack = list(ctx.view.stack or [])         # top last
         top = next((it for it in reversed(stack) if _ours_item(ctx, it) and str(it.get("name")) == mem["card"]), None)
-        if top is None:
-            return []
+        if top is None or top is not stack[-1] or str(getattr(ctx.req, "message", "") or "").startswith("Pick triggered ability"):
+            return []                       # the prompt is another spell's (tr-r21 ia-fresh-02 BlueFarm, played on: branch-v13-f200 row 596, our Gamble
+            #                                 above Redirect Lightning took Ad Nauseam as its "new target"), or asks for the order of our triggers
         mine = {str(p.id) for p in ctx.view.me.battlefield}
         tname = mem["target"]
         if not top.get("targets") and not mem.get("picked"):
