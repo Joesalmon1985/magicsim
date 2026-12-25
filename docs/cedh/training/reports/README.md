@@ -2,6 +2,17 @@
 
 Turn by turn accounts of interactive training games: what each pilot held, what it thought, what it did and where it went wrong. They are written from the recorded decisions of finished AI-only games.
 
+## Round 19
+
+The four games were drawn with `random.Random(1736).sample` over the sorted names of the eighteen interactive cells, before the round was started: ia-fresh-01, ia-fresh-09, ia-fresh-07 and ia-seen-08. The pilots played on b0806b5.
+
+| Game | Report | Outcome |
+|---|---|---|
+| ia-fresh-01 | [r19-ia-fresh-01.md](r19-ia-fresh-01.md) | RogThras wins on game turn 18 with Oboro Breezecaller, Talon Gates of Madara, Gaea's Cradle and Finale of Devastation |
+| ia-fresh-07 | [r19-ia-fresh-07.md](r19-ia-fresh-07.md) | Sisay wins on game turn 17 with Derevi, Emiel, Bloom Tender and Mount Doom, past an unused Deflecting Swat |
+| ia-fresh-09 | [r19-ia-fresh-09.md](r19-ia-fresh-09.md) | Kinnan wins on game turn 8 with Basalt Monolith, Treasure Vault, Wan Shi Tong and Finale of Devastation |
+| ia-seen-08 | [r19-ia-seen-08.md](r19-ia-seen-08.md) | RogSi wins on game turn 17 with Underworld Breach, Brain Freeze and Lion's Eye Diamond |
+
 ## Round 18
 
 The four games were drawn with `random.Random(1735).sample` over the sorted names of the twelve interactive cells, before the round was started: ia-seen-01, ia-seen-05, ia-seen-06 and ia-seen-04. The pilots played on 363928f.
