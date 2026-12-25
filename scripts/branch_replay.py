@@ -115,11 +115,20 @@ def keep_of(spec: dict[str, Any], names: list[str]) -> frozenset[int]:
 
 # ------------------------------------------------------------------ in the engine
 
+def config_file(game: Path, meta: dict[str, Any]) -> str | None:
+    """The round's config; a replayed game has none of its own and is played with that of the record it came from."""
+    while not (game.parent / "run.json").exists() and (meta.get("branch_of") or {}).get("source"):
+        game = find_game({"game": next((str(r / meta["branch_of"]["source"]) for r in RUNS if (r / meta["branch_of"]["source"]).exists()),
+                                       meta["branch_of"]["source"])})
+        meta = json.loads((game / "game.json").read_text(encoding="utf-8"))
+    return json.loads((game.parent / "run.json").read_text(encoding="utf-8")).get("config")
+
+
 def config_of(script: Any, run_dir: Path) -> Any:
     """The recorded game's own config, its seats in the order they sat, with the decks as they were played."""
     from commander_lab.config import load_config
 
-    source = json.loads((script.game.parent / "run.json").read_text(encoding="utf-8")).get("config")
+    source = config_file(script.game, script.meta)
     if not source or not Path(source).exists():
         raise FileNotFoundError(f"{script.game}: the config of this game is gone ({source})")
     cfg = load_config(source)

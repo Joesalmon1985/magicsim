@@ -357,3 +357,13 @@ def test_a_conceded_game_that_does_not_end_is_conceded_again_one_by_one(tmp_path
     (tmp_path / "privileged" / "server_game_events.jsonl").write_bytes(b'{"seq":9,"type":"game_end"}\n')
     asked.clear()
     assert br.end_game(None, ["A"], tmp_path, log.append, wait=0) is True and asked == [False]
+
+
+def test_a_replayed_game_is_played_with_the_config_of_its_record(tmp_path, monkeypatch):
+    monkeypatch.setattr(br, "RUNS", [tmp_path])
+    for run, meta in (("tr-r1-a", {}), ("branch-x", {"branch_of": {"source": "tr-r1-a/g"}}), ("branch-y", {"branch_of": {"source": "branch-x/g"}})):
+        (tmp_path / run / "g" / "decisions").mkdir(parents=True)
+        (tmp_path / run / "g" / "game.json").write_text(json.dumps(meta))
+    (tmp_path / "tr-r1-a" / "run.json").write_text(json.dumps({"config": "a.toml"}))
+    assert br.config_file(tmp_path / "branch-y" / "g", {"branch_of": {"source": "branch-x/g"}}) == "a.toml"
+    assert br.config_file(tmp_path / "tr-r1-a" / "g", {}) == "a.toml"
