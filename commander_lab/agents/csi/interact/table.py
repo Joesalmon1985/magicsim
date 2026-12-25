@@ -22,8 +22,10 @@ from .lines import activated, clean
 OPEN = "keep the table's answers"
 READY = "mana for an answer"
 LAST = "before the hand goes"
-# what stands in the way of a spell cast on another player's turn, or of one no mana was spent on: answers, ours and theirs alike
-SHUTS = re.compile(r"spells? costs? \{\d+\} more to cast except during (?:its|their) controller's turn|if no mana was spent to cast (?:it|that spell), counter that spell")
+# what stands in the way of a spell cast on another player's turn, or of one no mana was spent on: answers, ours and theirs alike. What asks it
+# of the opponents only (Lavinia, Azorius Renegade) shields nobody from us
+SHUTS = re.compile(r"spells? costs? \{\d+\} more to cast except during (?:its|their) controller's turn"
+                   r"|(?:^|\| )(?!whenever an opponent)[^|]*if no mana was spent to cast (?:it|that spell), counter that spell")
 HURT = "damage for their draws"
 HURTS = re.compile(r"whenever an opponent draws a card\b[^|]*?\bdeals (\d+) damage to (?:any target|that player|them)")
 EACH = re.compile(r"\beach player (?:discards|shuffles) their hand\b[^|]*\bdraws (?:(seven) )?cards")
@@ -34,11 +36,12 @@ MANY_HITS = 9                    # three cards for each of three opponents
 class Table:
     def shuts_all(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """Defense Grid or Vexing Bauble with no win of ours at hand shields the opponents' wins from the whole table: it waits until a plan
-        asks for it (tr-r20 ia-fresh-01 row 11: on turn 1, and Force of Negation at the winner's Intuition cost three more)."""
+        asks for it (tr-r20 ia-fresh-01 row 11: on turn 1, and Force of Negation at the winner's Intuition cost three more). Our own clock is no
+        such plan: it read 0.1 turns for Ad Nauseam with two lands, and the Grid cost us Mindbreak Trap on round 6 (tr-r21 ia-fresh-08 row 54)."""
         if self.player.goldfish or ctx.kind != "priority":
             return []
         cards = [c for c in ctx.choices if c.get("action") == "cast" and permanent(_name(c), ctx.catalogue) and SHUTS.search(self._rules(ctx, _name(c)))]
-        if not cards or clock.read_seat(self._our_seat(ctx), ctx.catalogue, clock._locked(ctx.view)).turns < clock.NEAR:
+        if not cards:
             return []
         planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5}
         return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: no win of ours is at hand, and until then it shields the opponents'",
