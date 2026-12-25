@@ -2,6 +2,17 @@
 
 Turn by turn accounts of interactive training games: what each pilot held, what it thought, what it did and where it went wrong. They are written from the recorded decisions of finished AI-only games.
 
+## Round 20
+
+Drawn before the start with `random.Random(1737).sample` over the eighteen interactive cells. The pilots played on 75e7a77.
+
+| Game | Report | Outcome |
+|---|---|---|
+| ia-fresh-04 | [r20-ia-fresh-04.md](r20-ia-fresh-04.md) | Blue Farm wins on game turn 23 with Underworld Breach, Grinding Station and Thassa's Oracle; Sisay missed a win on turn 14 |
+| ia-fresh-06 | [r20-ia-fresh-06.md](r20-ia-fresh-06.md) | RogSi wins on game turn 17 with Thassa's Oracle and Demonic Consultation, after missing a win on turn 9 |
+| ia-fresh-07 | [r20-ia-fresh-07.md](r20-ia-fresh-07.md) | RogSi wins on game turn 12 with Underworld Breach, Brain Freeze and Lion's Eye Diamond |
+| ia-seen-07 | [r20-ia-seen-07.md](r20-ia-seen-07.md) | Sisay wins on game turn 20 with Emiel, Derevi and Bloom Tender, a round after Blue Farm's Deflecting Swat |
+
 ## Round 19
 
 The four games were drawn with `random.Random(1736).sample` over the sorted names of the eighteen interactive cells, before the round was started: ia-fresh-01, ia-fresh-09, ia-fresh-07 and ia-seen-08. The pilots played on b0806b5.

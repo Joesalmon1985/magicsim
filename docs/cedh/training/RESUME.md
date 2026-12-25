@@ -4,7 +4,17 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (24 Dec 2026, about 14:25: paused by the usage limit)
+## Resume here (25 Dec 2026, midday)
+
+Read `METHOD.md` (method v8), then `ROUND-20.md` and `ROUND-21-QUEUE.md`. The owner asked on 25 Dec for fewer agents: one or two at a time, small
+fixes by the lead, two reviewers a round, fresh agents with short briefs. `main` = `75e7a77`, the version of round 20 (full suite 5163 passed).
+
+* **Round 20** is closed. **Round 21** (seed 1738, `--layout dev24`) waits for the queue, the full suite on a clean export and the row scenarios.
+* **Uncommitted in the work tree:** Sisay's plan step (`goldfish.py`, `sis_ahead.py`, `test_plan_step.py`), RogThras's Veil (`rogthras.py`,
+  `test_rog_round20.py`), RogSi's draft `turbo_far.py`.
+* After round 23: tournament 1 (seed 1761); after round 28: tournament 2 (seed 1762). Both are held out.
+
+## Before that (24 Dec 2026, about 14:25)
 
 Read `METHOD.md` first (method v8, the owner's brief of 24 Dec). `main` = `363928f` (full suite 4324 passed). All agents were stopped on purpose; their
 unfinished files are uncommitted in this work tree and must be kept. They can be woken by id with their memory intact.

@@ -11,8 +11,10 @@ Verdicts and findings: `CommanderAILab-perfbase/runs/tr-r20/verdicts`. Row = sea
 4. **Bargained Beseech the Mirror** takes a card for the hand, not the one cast free: tr-r20-ia-fresh-05 s3:67-71.
 5. **What pays for or goes with an answer**: Mindbreak Trap exiled to Force of Negation (ia-fresh-07 s2:40), Force of Will put back by Brainstorm (ia-fresh-08 s1:105-113), Lotus Petal kept beside An Offer You Can't Refuse (ia-fresh-06 s1:158, 173). One shared ranking; `spare.py` in the scratchpad is a start.
 6. **Pact of Negation for a win found by the development search**: ia-fresh-05 s0:137-140.
-7. **Payment spares the answer's colour**, and what the strategy holds is what the payment leaves: ia-seen-09 s1:27-34.
-8. **RogThras**, started, uncommitted: `csi/rogthras.py`, `tests/test_rog_round20.py`, `tests/fixtures/rog-round20.json` (Veil of Summer released by a Treasure trigger, ia-seen-07 s0:125).
+7. **The reserve for a held answer blocks the whole own turn** (F-175): tr-r20-ia-fresh-04 s1:163-173 (The One Ring and eight mana unused at 2 life), s3:212-214. A play that other mana pays, or that saves us, goes. Do this one early: it is the round's most harmful rule.
+8. **Payment spares the answer's colour**, and what the strategy holds is what the payment leaves: ia-seen-09 s1:27-34.
+9. **One graveyard land counted twice** for Deathrite Shaman (F-172): ia-fresh-04 s2:116-126, a certain missed win.
+10. **RogThras**, started, uncommitted: `csi/rogthras.py`, `tests/test_rog_round20.py`, `tests/fixtures/rog-round20.json` (Veil of Summer released by a Treasure trigger, ia-seen-07 s0:125).
 
 ## Later rounds
 

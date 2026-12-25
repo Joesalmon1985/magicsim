@@ -1282,6 +1282,9 @@ RogSi 3 / 2, Hashaton 3 / 5. Winning round, median (mean): goldfish 4 (3.75), in
 Round 19 (`tr-r19`, all on b0806b5), 6 goldfish and 18 interactive games: wins out of 4 goldfish / 12 interactive seats: Blue Farm 0 / 2, Kinnan 2 / 5,
 RogThras 0 / 1, Sisay 0 / 4, RogSi 1 / 3, Hashaton 3 / 3. Mean winning round: goldfish 3.83, interactive 4.61. Figures and findings: `ROUND-19.md`.
 
+Round 20 (`tr-r20`, all on 75e7a77), 6 goldfish and 18 interactive games: wins out of 4 goldfish / 12 interactive seats: Blue Farm 0 / 3, Kinnan 1 / 2,
+RogThras 0 / 3, Sisay 2 / 4, RogSi 0 / 3, Hashaton 3 / 3. Mean winning round: interactive 4.78. Figures and findings: `ROUND-20.md`.
+
 ### (i3) Scorecard by deck, interactive games (from round 16 on)
 
 From `scripts/round_stats.py <round>` (`scripts/scorecard.py`); the rows to go to are in `runs/<round>/stats/summary.md`. These are counts: a deck has
