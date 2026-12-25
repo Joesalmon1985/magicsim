@@ -2057,7 +2057,7 @@
     "tr-r17 ia-seen-04 s0 r84",
     "tr-r18 ia-seen-05 s2 r44"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "5a6f627"
    ],
@@ -2069,7 +2069,7 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124."
+   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124. Checked again: Force of Will stays for Hashaton, who moves next and reads 0.0 turns; Sisay's chance falls only from 0.50 to 0.46 and 0.42."
   },
   {
    "id": "F-072",
@@ -2091,17 +2091,19 @@
     "tr-r19 ia-seen-06 s2 r176-177",
     "tr-r20 ia-seen-07 s3 r179"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "79cf2d4"
+    "79cf2d4",
+    "cc7bd81"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_bluefarm_answers.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Arguable. The reason named a third creature: see F-001. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-fresh-06 s2 r80."
+   "note": "Arguable. The reason named a third creature: see F-001. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-fresh-06 s2 r80. Removal waits when its target's owner is as near a win without it."
   },
   {
    "id": "F-073",
@@ -2238,17 +2240,19 @@
     "tr-r20 ia-fresh-04 s0 r42-49",
     "tr-r20 ia-fresh-05 s3 r166"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
-    "7af40de"
+    "7af40de",
+    "cc7bd81"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_bluefarm_answers.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r109, tr-r18 ia-seen-04 s0 r85.",
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r109, tr-r18 ia-seen-04 s0 r85. A wheel no plan asks for waits when the opponents gain more from it.",
    "signatures": [
     "wasted_action | wheel throws away our own answers | *"
    ]
@@ -2327,19 +2331,22 @@
     "tr-r20 ia-fresh-07 s2 r27",
     "tr-r20 ia-seen-04 s3 r91-93"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "b53d497",
     "eac4781",
-    "205c49d"
+    "205c49d",
+    "1b2b825",
+    "1fb5328"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r21_bluefarm_answers.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74.",
+   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74. tr-r16 ia-fresh-03 r74: Rite is cast and Boseiju kept with its channel payable.",
    "signatures": [
     "wasted_action | land that is an answer is played with another land in hand | *"
    ]
@@ -3262,20 +3269,22 @@
     "tr-r20 ia-fresh-07 s2 r5",
     "tr-r20 ia-fresh-08 s0 r64"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "2d707d6",
     "cc61a3a",
     "205c49d",
-    "a81baa1"
+    "a81baa1",
+    "1b2b825"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r21_bluefarm_answers.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left."
+   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left. Blue Farm: the tapped land goes down on the turn that needs no mana."
   },
   {
    "id": "F-113",
@@ -3553,19 +3562,21 @@
     "tr-r20 gf-fresh-01 s0 r24-26",
     "tr-r20 ia-fresh-09 s0 r11-15"
    ],
-   "status": "in_work",
+   "status": "fixed",
    "commits": [
     "162b40f",
     "6524a9e",
-    "31c5ef5"
+    "31c5ef5",
+    "cc7bd81"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r21_bluefarm_answers.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-03 s2 r18, tr-r19 ia-seen-03 s0 r32. Hashaton: 31c5ef5."
+   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-03 s2 r18, tr-r19 ia-seen-03 s0 r32. Hashaton: 31c5ef5. Blue Farm: a tutor to the top that costs the only mana of its colour is played out against keeping it."
   },
   {
    "id": "F-123",
@@ -3579,9 +3590,13 @@
    "seen": [
     "tr-r16 gf-seen-03 s2 r16"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "31a4838"
+   ],
+   "tests": [
+    "tests/test_bf_cavern.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
