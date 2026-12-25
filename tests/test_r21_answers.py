@@ -350,3 +350,15 @@ def test_the_discard_already_settled_among_the_answers_stays():
 
 def test_no_answer_goes_at_a_cantrip_of_a_deck_with_a_full_hand():
     assert ask("cantrip")[0] == "pass"
+
+
+def test_chord_puts_the_answer_into_play_while_an_opponent_wins_first():
+    assert ask("chord")[0] == "Gilded Drake"                # F-089: Sisay beside Emiel, Bloom Tender or Gaea's Cradle one search away
+
+
+def test_chord_finds_our_piece_while_no_win_is_near():
+    def bare(_row, _me, board):
+        for b in board:
+            if b["name"] == "Sisay":
+                b["battlefield"] = [c for c in b["battlefield"] if c["name"] not in ("Emiel the Blessed", "Sisay, Weatherlight Captain", "Kinnan, Bonder Prodigy")]
+    assert ask("chord", bare)[0] == "The Unbeatable Squirrel Girl"

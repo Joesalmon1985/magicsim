@@ -135,6 +135,15 @@ class Fetching:
             return None
         return Search(ANY) if delirious(rules, yard, cat) else s.found[0][0]
 
+    @staticmethod
+    def _to_play(name: str, cat: Any) -> Search | None:
+        """The search of a spell that puts one card of our choice onto the battlefield (Chord of Calling)."""
+        card = (cat.get(name) if cat is not None else None) or {}
+        if not {"Instant", "Sorcery"} & set(card.get("types") or []):
+            return None
+        s = read_spell(tuple(str(r) for r in card.get("rules") or ()), False)
+        return s.found[0][0] if len(s.found) == 1 and s.found[0][1] else None
+
     def fetch_answer(self, ctx: Context) -> list[Recommendation]:
         if self.player.goldfish or ctx.kind not in ("priority", "target") or not ctx.view.my_turn:
             return []
@@ -146,6 +155,8 @@ class Fetching:
         else:
             top = next((it for it in reversed(stack) if _ours_item(ctx, it)), None)
             s = None if top is None else self._searcher(ctx, str(top.get("source_card") or top.get("name"))) if top.get("ability_text") else self._to_hand(str(top.get("name")), cat, yard)
+            put = s is None and top is not None and not top.get("ability_text")
+            s = self._to_play(str(top.get("name")), cat) if put else s          # what it puts into play answers as it enters (Gilded Drake)
             tutors = [(None, s)] if s is not None and not any(c.get("target_type") == "permanent" for c in ctx.choices) else []
         csi = getattr(ctx, "csi", None)
         if not tutors or csi is not None and csi.base.win_now.won:
@@ -158,7 +169,7 @@ class Fetching:
             return []                                    # one we hold will do
         who, turns = race[0][0].name, race[0][2].turns
         if ctx.kind == "target":
-            names, play = {_name(c) for c in ctx.choices}, bool(top.get("ability_text"))
+            names, play = {_name(c) for c in ctx.choices}, bool(top.get("ability_text")) or put
             buys, name = self._best_in_play(ctx, names, race) if play else self._best(ctx, names, race, state)
             loses = self._loses(ctx, tutors[0][1], play=play)
             c = next((c for c in ctx.choices if _name(c) == name), None)
