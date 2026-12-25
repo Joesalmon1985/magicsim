@@ -4,16 +4,20 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (25 Dec 2026, evening)
+## Resume here (25 Dec 2026, about midnight)
 
-Read `METHOD.md` (method v8), then `ROUND-22.md` and `FIX-GUIDE.md`. The owner's orders of 25 Dec: at most three agents at a time; 48 games a round; no round
-before every earlier mistake is dealt with; every game examined; nothing solved before may break.
+Read `METHOD.md` (method v8), then `ROUND-22.md` and `FIX-GUIDE.md`. The owner's orders of 25 Dec: 48 games a round; no round before every earlier mistake is dealt with; every game
+examined; nothing solved before may break. **Round 23 does not start before the owner says so**, even when everything is ready. At most three agents at a time, lifted for the repairs
+of round 22 only ("as many sub agents as needed").
 
-* **Round 22** (seed 1739, 48 games, on `bdfd5d3`) is played and every game is reviewed: `ROUND-22.md`, four reports in `reports/r22-*`. It left 70 open failures in
-  `FAILURES.md` (35 new, 35 seen again). `main` = `bdfd5d3`.
-* **Repairs under way** (`FIX-GUIDE.md`), three agents: winning lines (`tests/test_r22_lines.py`), answers to opponents (`tests/test_r22_interact.py`), mana and development
-  (`tests/test_r22_develop.py`); F-275 and F-276 are done (`tests/test_r22_wins.py`).
-* Then: ledger, full suite, row scenarios, replay of round 20, the check that old mistakes stay repaired (all four finished before `main` moves), `main`, round 23 (seed 1740).
+* **Round 22** (seed 1739, 48 games, on `bdfd5d3`) is played and every game and every incident is reviewed: `ROUND-22.md`, four reports in `reports/r22-*`. `main` = `bdfd5d3`.
+* **Repairs under way** (`FIX-GUIDE.md`), nine agents. Three in this work tree: winning lines (`tests/test_r22_lines.py`), answers to opponents (`tests/test_r22_interact.py`), mana and
+  development (`tests/test_r22_develop.py`). Six in checkouts of their own, `..\CommanderAILab-w1` to `-w6`, detached from `bfeeacc`, each with its own test file `tests/test_r22_<area>.py`:
+  their commits are cherry-picked onto `wip/arch-mig` once this work tree is clean. Remove such a checkout only after deleting its junctions `runs` and `upstream` without recursion.
+* Then: ledger, full suite, row scenarios, replay of round 20, the check that old mistakes stay repaired (all four finished before `main` moves), `main`; then round 23 (seed 1740) is made
+  ready and waits.
+* **The owner plays against the three best pilots** with a launcher of their own (`HUMAN-PLAY.md`, "Playing the three best pilots"): `..\CommanderAILab-race-tested`. Its deals lie above
+  2^31 and are never used for a round or a test. While such a game runs: no engine changes, no update of that checkout, a light load.
 * After round 23: tournament 1 (seed 1761); after round 28: tournament 2 (seed 1762). Both are held out.
 
 ## Before that (24 Dec 2026, about 14:25)

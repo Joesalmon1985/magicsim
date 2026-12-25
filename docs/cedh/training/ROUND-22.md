@@ -46,4 +46,8 @@ The win audit names 49 certain wins, 41 of them taken; RogThras took 1 of 6. The
 * **The colour a land or fetch has to bring** (F-111): five places.
 * **A tax paid with the mana of a verified win** (F-004) and **the target that does not follow the reason** (F-001): four places each.
 
+**Incidents without a finding.** The script `incidents.py` had listed 81 places that no reviewer had written up. Each was read afterwards: 46 are no mistake (among them all four
+Pacts of Negation held back in a round the opponent won: none of the four players could have paid for it on the next turn), 32 are more places of failures already open, two are new and
+small (a removal spell turned elsewhere is not credited with what it then takes; which blue card pays for Force of Will), and one is still being looked at.
+
 Goldfish: two mistakes in 48 seats, both repaired: life paid for a land whose mana had no use (F-275), and Professional Face-Breaker's Treasure ability never used (F-276).
