@@ -212,6 +212,7 @@ class Route:
 class Pos:
     """What this seat sees, as the search changes it."""
     casts_now: int | None = None        # our spells cast this turn, when the seat knows
+    answer: tuple = ()                  # (a card in hand, its mana): the answer to an opponent's win a set-up should leave payable
 
     def __init__(self) -> None:
         self.bf: list[Perm] = []
@@ -848,6 +849,15 @@ def as_of_now(pos: Pos, step: Step) -> Step:
 
 
 _KEEPS = ("", "{G}{G}", "{U}{U}", "{G}{U}", "{U}", "{G}", "{G}{G}{G}")
+
+
+def still_pays(pos: Pos, card: str, cost: str) -> bool:
+    """``card`` is still in hand as our turn ends here, and what is untapped then pays ``cost`` on an opponent's turn: what floats is gone."""
+    if card not in pos.hand:
+        return False
+    q = pos.copy()
+    q.pool, q.items, q.inf, q.rock = Counter(), [], False, ""
+    return bool(pays(q, cost, ability=any("channel" in str(r).lower() for r in pos.card(card).get("rules") or []), keeps=("",)))
 
 
 def pays(pos: Pos, cost: str, *, x: int = 0, exclude: Iterable[str] = (), keeps: Iterable[str] | None = None,

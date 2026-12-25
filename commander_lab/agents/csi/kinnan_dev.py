@@ -591,13 +591,17 @@ def _once_only(spec: Any, ctx: Context) -> list[Recommendation]:
 
 
 def _kept_for_the_win(spec: Any, ctx: Context) -> list[Recommendation]:
-    """The next turn wins with what we hold: the spells that win needs are not spent now."""
+    """The next turn wins with what we hold: the spells that win needs are not spent now, and no spell takes the mana of an answer to an
+    opponent's win (port.worth_keeping): cast next turn it wins as soon."""
     if not ctx.view.my_turn or not ctx.view.is_main_phase or ctx.view.stack or _pos(ctx) is None:
         return []
+    from . import coordinator
     from . import win_search as W
     if not {"maker", "digger"} <= W._commander_roles(_pos(ctx)):
         return []
-    _w, _idle, steps, route = setup(_pos(ctx))
+    held = coordinator.worth_keeping(spec, ctx)
+    keep = held[0] if held else ()
+    _w, _idle, steps, route = setup(_pos(ctx), keep)
     if steps or route is None:
         return []
     need = {st.name for st in route.steps if st.kind in ("cast", "copy", "transmute", "cycle", "drawx", "finish")}
@@ -607,6 +611,10 @@ def _kept_for_the_win(spec: Any, ctx: Context) -> list[Recommendation]:
         once = {"Instant", "Sorcery"} & set(_pos(ctx).card(n).get("types") or []) or W.roles(_pos(ctx).card(n)) & {"clone", "tutor", "xoutlet"}
         if c.get("action") == "cast" and n in need and once:
             out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} is kept: the next turn wins with it", csi_level=4))
+        elif c.get("action") == "cast" and keep and n not in dict(held) and W.still_pays(_pos(ctx), *keep) and not any(
+                W.still_pays(q, *keep) for _st, q in (W._cast if once else W._permanent)(_pos(ctx), n)):
+            out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"kinnan dev: {n} waits: the next turn wins, and its mana pays for {keep[0]}",
+                                csi_level=4))
     return out if out and W.prove(_pos(ctx)) is None else []       # a win now is not kept waiting
 
 
@@ -1261,15 +1269,17 @@ _MEMO: list = [None, None, 0.0]     # the last position compared, its answer (al
                                     # work it took: one decision asks more than once, and so does the next with the same board
 
 
-def setup(pos: Any) -> tuple[float, float, list, Any]:
-    """(the best set-up's value, the value of doing nothing, its steps, the next turn's proof or None)."""
-    key = (pos.key(), pos.hand, tuple(sorted(pos.lib)), tuple(sorted(pos.command.items())), str(pos.hate), pos.goldfish,
+def setup(pos: Any, keep: tuple = ()) -> tuple[float, float, list, Any]:
+    """(the best set-up's value, the value of doing nothing, its steps, the next turn's proof or None). ``keep``: (a card in hand, its
+    mana), an answer to an opponent's win that is worth its mana (port.worth_keeping): among set-ups that win next turn one that leaves
+    it payable is taken."""
+    key = (pos.key(), pos.hand, tuple(sorted(pos.lib)), tuple(sorted(pos.command.items())), str(pos.hate), pos.goldfish, keep,
            tuple((str(p.id), p.name, p.tapped, p.summoning_sick, tuple(p.rules), tuple(sorted(p.counters.items()))) for p in pos.bf),
            tuple((o.name, o.life, tuple((p.name, p.tapped, p.toughness) for p in o.battlefield)) for o in pos.opps))
     new = not work.met(key)
     if _MEMO[0] != key or new and _MEMO[2] > work.NOW.limit - work.NOW.spent:
         was = work.NOW.spent
-        got = _setup(pos)
+        got = _setup(pos, keep)
         if work.out():                  # cut short: the next decision, with work of its own, looks again
             _MEMO[:] = [None, None, 0.0]
             return got
@@ -1279,7 +1289,7 @@ def setup(pos: Any) -> tuple[float, float, list, Any]:
     return _MEMO[1]
 
 
-def _setup(pos: Any) -> tuple[float, float, list, Any]:
+def _setup(pos: Any, keep: tuple = ()) -> tuple[float, float, list, Any]:
     import heapq
     from . import win_search as W
     ramp, find = _develops(pos)
@@ -1289,6 +1299,7 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
     heap: list = [(0.0, 0, pos, [], 0.0)]
     seen: set = set()
     boards: dict = {}
+    kept: dict = {}                     # the same, of the positions that still pay for the answer
     n = pushed = 0
     idle: Any = None
     while heap and n < SETUP_NODES and pushed < SETUP_MOVES and not (n and work.out()):
@@ -1305,6 +1316,8 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
         k = nxt.key()
         if k not in boards or (w + early, -len(steps)) > (boards[k][0] + boards[k][3], -len(boards[k][1])):
             boards[k] = (w, steps, nxt, early)
+        if keep and (k not in kept or (w + early, -len(steps)) > (kept[k][0] + kept[k][3], -len(kept[k][1]))) and W.still_pays(p, *keep):
+            kept[k] = (w, steps, nxt, early)
         for st, q in _setup_moves(p, ramp, find):
             if q.life < W.LIFE_FLOOR:
                 continue
@@ -1333,6 +1346,13 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
             best = (w, base, steps, route)
         if route is not None:
             break
+    if best[3] is not None and kept and not any(b[1] is best[2] for b in kept.values()) and (best[2] or kept.get(idle[1].key(), (0, 0))[1] != []):
+        left[0] = max(left[0], SETUP_PROOF_NODES // 2)
+        for w, steps, nxt, _e in sorted(kept.values(), key=lambda b: (not b[1], -b[0] - b[3], len(b[1])))[:SETUP_PROOFS]:
+            w, route = proved(w, nxt)
+            if route is not None and _spells(route) <= _spells(best[3]) + 1:       # the same turn, hardly more to counter, and the answer's mana is there on theirs
+                best = (w, base, steps, route)
+                break
     if best[3] is None and best[0] < ENGINE_NEXT:
         best = _by_draws(pos, best, base, [(idle[0], [], idle[1])] + [b[:3] for b in order[:SETUP_PROOFS] if b[1]])
     if getattr(pos, "starts", 0.0) and best[3] is None and any(st.kind == "draw" for st in best[2]):
@@ -1342,6 +1362,11 @@ def _setup(pos: Any) -> tuple[float, float, list, Any]:
     have = {str(p.id) for p in pos.bf}
     free = [st for st in best[2] if st.kind == "draw" and st.pay is None and st.pid in have]        # a free card before anything is spent
     return best[0], best[1], free + [st for st in best[2] if st not in free], best[3]
+
+
+def _spells(route: Any) -> int:
+    """The spells and searches a win still needs: each is one an opponent may stop."""
+    return sum(st.kind in ("cast", "copy", "transmute", "cycle", "drawx", "finish", "activate") for st in route.steps)
 
 
 def _starting_draw(pos: Any) -> Any:
@@ -1442,7 +1467,7 @@ def setup_route(pos: Any) -> Any:
     from . import win_search as W
     if W.outlets(pos) and any(st.kind == "engine" for st, _q in W._live(pos)):
         return None                             # an engine and its outlet run now: the loop's executor plays on
-    w, idle, steps, route = setup(pos)
+    w, idle, steps, route = setup(pos, pos.answer)
     if not steps:
         return None
     if w < ENGINE_NEXT and not (pos.goldfish and w > idle + 0.3):

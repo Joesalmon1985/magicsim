@@ -421,6 +421,15 @@ def win_plan(memory: Any) -> WinPlan | None:
     return getattr(memory, "__dict__", {}).get(WIN)
 
 
+def worth_keeping(spec: Any, ctx: Any) -> tuple:
+    """((card, mana), ...): the answers in hand worth their mana on the opponents' turns, the best first. The interaction part's word,
+    once a decision."""
+    got = getattr(ctx, "_csi_answers", None)
+    if got is None:
+        got = ctx._csi_answers = tuple(tuple(e[1:3]) for e in spec.interact.worth_keeping(ctx)) if ctx.p("csi_keep_answer", 1) else ()
+    return got
+
+
 def _position_key(view: Any, pool: dict) -> tuple:
     return (view.me.library_size, tuple(sorted(h.name for h in view.hand)),
             tuple(sorted((p.name, p.tapped) for p in view.me.battlefield)), tuple(sorted((k, v) for k, v in pool.items() if v)),
@@ -546,6 +555,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
 
     def look(p: Any) -> Any:
         """Without a win, the engine still pays for looks at the library (win_search.look)."""
+        if {"maker", "digger"} <= win_search._commander_roles(p):       # the decks a set-up turn is searched for
+            p.answer = next(iter(worth_keeping(player.csi, ctx)), ())
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
         return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None
 
