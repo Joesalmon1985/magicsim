@@ -722,6 +722,16 @@ def army_after(b: Board, p: "Payment", doublings: int) -> bool:
     return m >= 4 * doublings or squirrel_payable(q) and _squirrels_run(q, m, max(1, q.squirrels))[0]
 
 
+def doubles_on(b: Board, p: "Payment") -> bool:
+    """Whether the Squirrels that this activation makes, with what ``p`` leaves, still pay for one doubling after another (tr-r20
+    ia-seen-01 s2 row 85: two new Squirrels made four mana with Kinnan, the next activation exactly, and the announced win was left)."""
+    if not squirrel_payable(b):
+        return False
+    q = replace(b, pool=Counter(p.pool), taps={sid: t for sid, t in b.taps.items() if sid not in p.used})
+    new = token_yield(b) * b.squirrels
+    return _squirrels_run(q, q.mana_total(creature_ability=True) + earth_mana(q) + new, 2 * b.squirrels, -new)[0]
+
+
 def green_total(b: Board) -> int:
     """How much of ``mana_total`` can be green."""
     return b.pool["G"] + sum(max((sum("G" in u.colors for u in _usable(t.units, True, False)) for t in opts), default=0)
@@ -2267,6 +2277,8 @@ def squirrel_step(b: Board, line: str = "", protect: bool = False) -> Step | Non
         return (own_float(b, GIRL, girl_cost(b)) or earth_step(b)) if broke else None
     def spends_army(pay_: Payment) -> bool:
         # the new Squirrels attack in place of what is tapped, or pay for the next activation themselves
+        if not tokens_enter_tapped(b) and doubles_on(b, pay_):
+            return False
         return tokens_enter_tapped(b) or (b.squirrels <= tapped_power(b, pay_)
                                           and b.squirrels * token_yield(b) <= (3 if reduced(b) else 4))
     p = None
@@ -3562,16 +3574,29 @@ def land_order(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
 SHARED_DRAW = re.compile(r"^(\{[^:]*\}): Each player draws a card\.", re.I)
 
 
+def _veil_answers(ctx: Context, e: dict[str, Any]) -> bool:
+    """Whether Veil of Summer does something about an opponent's object on the stack: a blue or black spell (a card drawn, and our own
+    spells and permanents safe from it), or a blue or black ability aimed at us or ours. A Treasure trigger is neither (tr-r20 ia-seen-07
+    s0 row 125: Elvish Spirit Guide's mana and Veil for nothing)."""
+    card = (ctx.catalogue.get(str(e.get("source_card") or e.get("name") or "")) if ctx.catalogue is not None else None) or {}
+    if not {"U", "B"} & set(re.findall(r"[UB]", str(card.get("mana_cost") or "")) + list(card.get("colors") or [])):
+        return False
+    me = ctx.view.me
+    ours = {str(p.id) for p in me.battlefield} | {str(x.get("id")) for x in ctx.view.stack or [] if isinstance(x, dict) and x.get("owner") == me.name}
+    return not e.get("ability_text") or any(str(t.get("id")) in ours or "(yours)" in str(t.get("name")) or t.get("name") in ("you", me.name)
+                                            for t in e.get("targets") or [] if isinstance(t, dict))
+
+
 def held_back(spec: Any, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
-    """Two plays a general reason would make at no gain, at every prompt. Veil of Summer with nothing of an opponent on the stack: it
+    """Two plays a general reason would make at no gain, at every prompt. Veil of Summer with nothing on the stack that it answers: it
     draws only once an opponent has cast a blue or black spell, and it is the protection of a win (tr-r19 ia-fresh-07 row 14: turn 1,
     no card). A draw for every player beside Thrasios, who takes no more mana and draws for us alone (ia-fresh-08 rows 472 to 476)."""
     chosen, me = {str(r.action.get("choice")) for r in recs if r.score > 0}, str(ctx.view.me.name)
-    theirs = any(isinstance(e, dict) and str(e.get("owner") or "") not in ("", me) for e in ctx.view.stack or [])
+    needed = any(isinstance(e, dict) and str(e.get("owner") or "") not in ("", me) and _veil_answers(ctx, e) for e in ctx.view.stack or [])
     ours = {str(p.id): p for p in ctx.view.me.battlefield}
     offers = [c for c in ctx.choices or [] if choice_key(c) not in chosen]
     out = [(c, "Veil of Summer is kept to protect a win or to answer a spell") for c in offers
-           if c.get("name") == "Veil of Summer" and c.get("action") == "cast" and not theirs]
+           if c.get("name") == "Veil of Summer" and c.get("action") == "cast" and not needed]
     if any(c.get("name") == THRASIOS and c.get("action") == "activate" for c in ctx.choices or []):
         out += [(c, f"Thrasios draws for us alone, {c.get('name')} for every player") for c in offers if c.get("action") == "activate"
                 and any(SHARED_DRAW.match(str(x)) for x in getattr(ours.get(str(c.get("id"))), "rules", None) or [])]
@@ -4800,6 +4825,15 @@ def by_colours(b: Board, lands) -> list[str]:
     return sorted(lands, key=lambda c: (-new_colours(b, c), land_cost_rank(c, b.catalogue)))
 
 
+_CHANNEL_ANSWER = re.compile(r"discard \{?this[^:]*:\s*(?:destroy|return|exile) target", re.I)
+
+
+def _answers_from_hand(b: Board, name: str) -> bool:
+    """A land whose channel answers a permanent (Otawara, Boseiju): the last to be played as a land (tr-r20 ia-seen-04 s3 row 91)."""
+    rules = ((b.catalogue.get(name) if b.catalogue is not None else None) or {}).get("rules") or []
+    return any(_CHANNEL_ANSWER.search(str(r)) for r in rules)
+
+
 def land_choice(b: Board, want_blue: bool = False) -> tuple[dict[str, Any], str] | None:
     """The land drop: a land that enters untapped and adds a colour the hand's spells need that our untapped
     sources lack; never Talon Gates while Oboro's loop can use it from the hand. (choice, why) or None."""
@@ -4825,6 +4859,7 @@ def land_choice(b: Board, want_blue: bool = False) -> tuple[dict[str, Any], str]
         e = (b.catalogue.get(name) if b.catalogue is not None else None) or {}
         pain = any("damage to you" in str(r) for r in e.get("rules") or [])
         return (0 if enters_tapped(b, name) else 1, sum(need[x] for x in cols - have) + (2 if want_blue and "U" in cols else 0),
+                not (b.interactive and _answers_from_hand(b, name)),
                 name == CRADLE and b.creatures >= 2, not pain, len(cols - {"C"}), name)
 
     best = max(lands, key=score)
