@@ -968,7 +968,7 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Counted by hand, not played in the engine. A search now shuffles the known top card away. The goldfish rows and ia-seen-06 r95 are no mistake (Necropotence off the Diamond wins 11%)."
+   "note": "Counted by hand, not played in the engine. A search now shuffles the known top card away. The goldfish rows and ia-seen-06 r95 are no mistake (Necropotence off the Diamond wins 11%). At r95 it now passes: Diabolic Intent lies on top, and Demonic Tutor would shuffle it away (66 against 44 by the plan)."
   },
   {
    "id": "F-032",
