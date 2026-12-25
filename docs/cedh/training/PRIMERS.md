@@ -1,0 +1,85 @@
+# What two player primers teach the Blue Farm and RogSi pilots
+
+Joe supplied two primers on 25 Dec 2026: a tournament player's Blue Farm primer (last changed February 2024) and Bryant Cook's RogSi primer
+(The EPIC Storm, moxfield.com/decks/79hYZQUBdUaA9xD8zLX4vQ/primer, last changed August 2024). This file holds their lessons in our own
+words, not their text, and what our pilots do about each one.
+
+**How to read them.** They are advice from strong players, not rules, and not evidence that a change makes our pilots win more.
+
+- Our lists are fixed and differ. Neither has Dockside Extortionist, Mana Crypt, Teferi or Yawgmoth's Will; Blue Farm has no Jeska's
+  Will, Birgi or Windfall; RogSi has no Last Chance, Warrior's Oath, Necrodominance, Force of Negation or Talismans. Advice that rests on
+  those cards is left out, and no list is changed because of a primer.
+- A lesson becomes a general rule in a shared module where both decks can use it, never an answer to one deal.
+- What a primer says about a card's rules is checked in XMage before a line is built on it.
+- Owner's rulings go first: Necropotence keeps at least 10 life and takes at most 20 cards; mulligan work is paused.
+
+Status: **does** (seen in the code and in a recorded game), **partly**, **no**, **open** (not checked yet), **not ours**.
+
+## Both decks
+
+| No. | Lesson | Blue Farm | RogSi |
+|---|---|---|---|
+| P-01 | Necropotence, then win in the same turn's end step: Borne Upon a Wind (or Valley Floodcaller) once the cards arrive. With spare mana, find that card before paying life. | open | open |
+| P-02 | Necropotence, then Final Fortune in the end step: keep the best seven, untap, win in the extra turn. | open | open |
+| P-03 | With Necropotence's end step trigger on the stack, Lion's Eye Diamond can be cracked (the hand is spent anyway) and its mana used on the cards that arrive. | open | open |
+| P-04 | Discarding at cleanup with Necropotence in play gives triggers, so there is priority after "this turn" effects have ended. Silence and Ranger-Captain are over by then; so is an earlier Borne Upon a Wind. | open | open |
+| P-05 | How much life to pay depends on the mana left. Tapped out: refill the hand. Two or more mana left, or an instant-speed win possible: as much as the limits allow. | open | open |
+| P-06 | Underworld Breach with one tutor to hand and enough mana and graveyard wins alone: the tutor escapes again for each missing piece. | open | open |
+| P-07 | An Offer You Can't Refuse with Breach: counter our own Brain Freeze (the original goes to the graveyard, the copies still mill) for two Treasures, and repeat. It works at instant speed, also in reply to removal of Breach. | open | open |
+| P-08 | An Offer You Can't Refuse on any noncreature spell of our own that has done its work is a ritual. | open | open |
+| P-09 | Escape the fuel that matters least; protection milled on the way (Pact, Swat, Flusterstorm) is used, Grand Abolisher or Defense Grid cast before the finish. | open | open |
+| P-10 | Mnemonic Betrayal grows with the opponents' graveyards: mana, tutors and win pieces there make it a win, also when our own pieces are exiled. | open | open |
+| P-11 | Rain of Filth is for the winning turn, with protection and several lands. It also fills the graveyard for Breach. | open | open |
+| P-12 | Ad Nauseam is an instant. If the table can answer now, cast it when their mana is down or at the end of the turn before ours. Holding five mana warns nobody here, but the window can close. | open | open |
+| P-13 | Life only matters for Ad Nauseam and Necropotence. With neither likely, do not give up tempo to save it. | open | open |
+| P-14 | Borne Upon a Wind lets us win on top of another player's win attempt, or in reply to Ranger-Captain's sacrifice. | open | open |
+| P-15 | Oracle first; empty the library only once its trigger is on the stack. | open | open |
+| P-16 | With the library empty, a draw that is not optional loses the game before the trigger resolves: Kraum, Esper Sentinel, Faerie Mastermind. Count them before Consultation or Pact. | open | not ours |
+| P-17 | A tutor that wins now finds the winning card. Otherwise early tutors find a draw engine or lasting mana, or a needed answer; without a purpose the tutor waits in hand. | open | open |
+| P-18 | A tutor to the top for a win piece waits until that piece can be cast at once. | open | open |
+| P-19 | Middle and late game without half of the Oracle pair in hand: Breach is usually the better tutor target. | open | open |
+| P-20 | Do not rest everything on Ad Nauseam: choose again among all routes whenever something changes. | open | open |
+| P-21 | Mystic Remora and Rhystic Study early, above most other turn 2 plays, and protected. Remora with one land and no other mana is weak. | open | open |
+| P-22 | Demonic Consultation and Tainted Pact can look for an answer when we lose otherwise. | open | open |
+| P-23 | Chain of Vapor on our own mana artifacts, copied by sacrificing lands, makes storm and mana. | open | open |
+| P-24 | Brain Freeze in reply to an opponent's tutor to the top mills the card found. | open | open |
+| P-25 | Red blasts are also removal for Rhystic Study, Mystic Remora and blue commanders. | open | open |
+
+## Blue Farm only
+
+| No. | Lesson | Status |
+|---|---|---|
+| P-31 | Two plans: win fast if the hand can, otherwise engine or commander early and outdraw the table. Recognise which one this game is. | open |
+| P-32 | Intuition for Breach, Lion's Eye Diamond and Sevinne's Reclamation wins from any split, with 6 mana in our turn, or 3 in theirs and 3 in ours. Intuition itself escapes for Brain Freeze. | open |
+| P-33 | Opposition Agent answers a fetch land or tutor of an opponent; if nobody searches, it comes down in the last end step before our turn. | open |
+| P-34 | Tymna wants evasive or cheap attackers; the early creatures are cast with her in mind. | open |
+| P-35 | Delney doubles Tymna's, Esper Sentinel's, Lotho's, Bowmasters' and Faerie Mastermind's triggers: worth it with them in play, little alone. | open |
+| P-36 | Smothering Tithe with Wheel of Fortune pays for the turn that follows. | open |
+| P-37 | Force of Negation protects our own instants in an opponent's turn (Ad Nauseam, Borne Upon a Wind). | open |
+| P-38 | Do not refill opponents with empty hands by a wheel when they act before us. | open |
+
+## RogSi only
+
+| No. | Lesson | Status |
+|---|---|---|
+| P-41 | Rograkh comes down on turn 1, but not as the first of several spells if Mindbreak Trap may count them. With Birgi in reach, he waits for her. | open |
+| P-42 | After a sacrifice, cast Rograkh again before the key spell, so that the free answers are on. | open |
+| P-43 | Sacrifice another body first (Orc Army, a Swan or Spirit token, Ragavan past his use) and keep Rograkh. | open |
+| P-44 | With Breach in play or coming, a sacrificed Rograkh may go to the graveyard as fuel; when exiled he returns to the command zone. | open |
+| P-45 | Flare of Duplication, paid with Rograkh, copies our ritual, our tutor, an answer, or an opponent's Ad Nauseam. | open |
+| P-46 | Wheels early and often: empty the hand onto the table (mana that stays, before mana that is spent), then refill. | open |
+| P-47 | Jeska's Will is a ritual first. Its three cards are a bonus, but count what can be cast from them, and lands. | open |
+| P-48 | Mana that stays comes before rituals, so that a failed attempt can be repeated next turn. | open |
+| P-49 | Final Fortune is also mana: it untaps everything. It allows two attempts in a row before the table recovers. | open |
+| P-50 | Defense Grid comes down a turn early when the win is next turn, or in the winning turn: by position, not by a fixed rule. | open |
+| P-51 | Wishclaw Talisman may be cast a turn early to spread its cost. | open |
+| P-52 | Silas Renn: a blocker that keeps attackers off our life total; after damage he returns a countered or discarded artifact. | open |
+| P-53 | Chrome Mox or Mox Diamond that cannot be used well is still cast before a wheel takes it, for metalcraft. | open |
+| P-54 | Snap untaps lands that make two mana, and is then a ritual. City of Traitors can be tapped in reply to its own trigger. | open |
+| P-55 | Timetwister puts used win pieces back into the library and empties the opponents' graveyards. | open |
+
+## Mulligans (noted, work paused)
+
+Both primers mulligan hard for a hand that does something in the first two turns: a fast win with protection, or an early engine or
+commander. Hands with only answers, or with mana that is spent once and nothing after it, go back. Seat order and the opposing decks
+change the answer. A last seat is not a duty to keep answers.
