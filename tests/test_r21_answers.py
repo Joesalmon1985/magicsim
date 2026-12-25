@@ -300,3 +300,17 @@ def test_the_ring_stops_where_their_attack_takes_the_rest():
             if c.get("power") is not None:
                 c["tapped"] = True
     assert ask("ring", low)[0] == "pass"
+
+
+def _named(key, params):
+    names = {c["id"]: c["name"] for r in ROWS[key]["rows"] for c in r["legal"].get("choices") or [] if c.get("name")}
+    return sorted(names[i] for i in str(params.get("attackers") or "").split(",") if i in names)
+
+
+def test_the_creatures_that_pay_for_the_step_after_the_attack_stay_home():
+    params = ask("home")[2]                                  # F-196: "attack; ...; search Gaea's Cradle"
+    assert _named("home", params) == ["Ragavan, Nimble Pilferer"]
+
+
+def test_they_attack_when_no_plan_needs_them():
+    assert ask("home", only=[1])[2].get("attackers") == "all"

@@ -365,6 +365,39 @@ def evaluate(spec, ctx) -> list[Recommendation]:
     return out
 
 
+TAPS = re.compile(r"\{t\}: [^|]*?\badd (?:\{|one mana|x mana|that much|an amount|two mana|three mana)")
+
+
+def sources_home(spec, ctx) -> list[Recommendation]:
+    """The plan of this turn has a play to pay for after its attack: creatures that tap for mana stay home (tr-r20 ia-fresh-09 Sisay row
+    161: "attack; ... search Gaea's Cradle", and Birds of Paradise, Ignoble Hierarch and Deathrite Shaman attacked for one damage)."""
+    view = ctx.view
+    if ctx.kind != "attackers" or not view.my_turn or ctx.req.legal.response_type == "boolean" or not ctx.choices:
+        return []
+    from .sis_ahead import MEM
+    mem = ctx.memory.__dict__.get(MEM) or {}
+    line = (mem.get("line") or []) if mem.get("turn") == view.turn else []
+    end = next((i for i, m in enumerate(line) if m.kind == "turn"), len(line))
+    at = next((i for i, m in enumerate(line[:end]) if m.kind == "attack"), None)
+    after = next((m for m in line[at + 1:end] if m.kind in ("cast", "search")), None) if at is not None else None
+    if after is None:
+        return []
+    keys = [k for c in ctx.choices if c.get("choice_type") != "special" and (k := str(choice_key(c))) != "all"]
+    ours = {str(p.id): p for p in view.me.battlefield}
+
+    def pays(k: str) -> bool:
+        p = ours.get(k)
+        return p is not None and not p.has("vigilance") and any(TAPS.search(str(r).lower()) for r in p.rules or (p.card or {}).get("rules") or ())
+    home = [k for k in keys if pays(k)]
+    if not home:
+        return []
+    go = [k for k in keys if k not in home and int(getattr(ours.get(k), "power", 0) or 0) > 0]
+    names = ", ".join(sorted(ours[k].name.split(",")[0] for k in home))
+    why = f"{names} stay home: {after.kind} {after.name} is paid after the attack"
+    return [spec.rec({"attackers": ",".join(go)} if go else {"choice": "no"}, SCORE, why, csi_level=5)] \
+        + [spec.rec({"attackers": "all"}, -100.0, why, csi_level=4)]
+
+
 def _evaluate(spec, ctx) -> list[Recommendation]:
     st = _state(ctx)
     view = ctx.view

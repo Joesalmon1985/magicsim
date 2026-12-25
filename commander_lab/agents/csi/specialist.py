@@ -277,7 +277,7 @@ class CsiSpecialist(Specialist):
         if ctx.kind in ("attackers", "attack_target"):
             # kill-the-table split (combat.py): both pilot configs, goldfish and interactive
             from . import combat
-            split = combat.evaluate(self, ctx)
+            split = combat.evaluate(self, ctx) or combat.sources_home(self, ctx)
             if not split and self.p("csi_goldfish", 0):
                 split = bf_board.spread(self, ctx)      # Tymna draws for each opponent hit
             if not split:
