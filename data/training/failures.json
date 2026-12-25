@@ -6574,6 +6574,54 @@
    "played": "",
    "cost": "tempo",
    "note": ""
+  },
+  {
+   "id": "F-240",
+   "title": "A redirect's target chooser answers the prompt of another of our spells (Gamble's search under Redirect Lightning)",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-fresh-02 s2 r557-591 (replay branch-v13-f200)"
+   ],
+   "status": "fixed",
+   "commits": [
+    "1165e88"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "Found in an engine replay."
+  },
+  {
+   "id": "F-241",
+   "title": "The only finisher is exiled for Force of Will against a spell that does not win this turn",
+   "class": "threat_assessment",
+   "capability": "card_given_up",
+   "decks": [
+    "BlueFarm"
+   ],
+   "first_seen": "tr-r21",
+   "seen": [
+    "tr-r21 ia-seen-16 s3 (replay branch-v13-f147b, row 192)"
+   ],
+   "status": "fixed",
+   "commits": [
+    "503d7a1"
+   ],
+   "tests": [
+    "tests/test_r21_interact.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "The clock checks colours before it reads a search as a win this turn. In the engine the winner did not change."
   }
  ]
 }
