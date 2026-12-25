@@ -43,3 +43,18 @@ def test_a_treasure_nothing_needs_becomes_a_card():
             p["tapped"] = False
         me["hand"] = [{"name": "Kraum, Ludevic's Opus", "id": "k1", "mana_cost": "{3}{U}{R}", "is_land": False, "rules": []}]
     assert "(2 to spare)" in ask("spare treasures", dear)[1]                       # Kraum costs five: three of the Treasures are his
+
+
+def test_a_card_turned_over_is_played_before_the_next():
+    pick, why = ask("cards turned over")                                           # Cavern of Souls and Diabolic Intent lie in exile, playable
+    assert pick == "Cavern of Souls" and "before it is lost" in why
+
+    def spent(row, me):
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Cavern of Souls"]
+    assert ask("cards turned over", spent)[0] == "no"                              # the mana waits for Tymna's cards: nothing more is turned over
+
+    def after(row, me):
+        spent(row, me)
+        row["step"] = "POSTCOMBAT_MAIN"
+        row["observation"]["step"] = "POSTCOMBAT_MAIN"
+    assert ask("cards turned over", after)[0] == "Diabolic Intent"

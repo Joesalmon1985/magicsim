@@ -11,6 +11,7 @@ from typing import Any
 
 SPENDS = re.compile(r"sacrifice a treasure: exile the top card of your library\. you may play that card this turn", re.I)
 SCORE = 3.0                    # above passing, below every play somebody recommends
+PLAY = 20.0                    # a card turned over and paid for
 MANA = 2                       # other mana that must be left for the card: half of a deck costs no more
 AHEAD = 0.5                    # a next turn that wins this often keeps its Treasures
 CARDS = 12                     # a library this small is counted by the win that empties it
@@ -43,6 +44,35 @@ def spare(ctx: Any, goldfish: bool = False) -> int:
     return max(0, treasures - max(short, default=0))        # what a card in hand still waits for is kept
 
 
+TURNED = re.compile(r"^(cast|play) (.+)$", re.I)          # how the engine offers a card we may play from exile
+USEFUL = ("tutor", "draw_engine", "necropotence", "cantrip_flash", "generic_creature")
+
+
+def turned(ctx: Any) -> list[tuple]:
+    """The cards already turned over that are worth playing and can be paid, the land first: (choice, card, why). They are gone at the end of the turn,
+    so they come before the next one (branch of tr-r21 ia-fresh-10 s1: Cavern of Souls and Diabolic Intent lay there while three more were turned)."""
+    from . import resources
+    from ..competitive.roles import role_of
+    v, cat = ctx.view, ctx.catalogue
+    ours = {str(c.get("id")): c for c in getattr(v, "my_exile", None) or [] if isinstance(c, dict)}
+    out = []
+    for c in ctx.choices:
+        if c.get("action") != "activate" or str(c.get("id")) not in ours:
+            continue
+        way = next((m for a in c.get("playable_abilities") or [] if (m := TURNED.match(str(a))) and m[2] == str(c.get("name"))), None)
+        if way is None:
+            continue
+        name = str(c["name"])
+        if way[1].lower() == "play":
+            out.append((0, c, name, "a land for this turn's drop"))
+            continue
+        r, cost = role_of(name, cat), str((cat.get(name) or {}).get("mana_cost") or "")
+        if r.adviser in USEFUL or r.adviser == "fast_mana" and r.get("kind") in ("rock", "mox"):
+            if not resources.parse(cost).total or resources.pay(cost, resources.read(ctx), resources.floating(ctx)) is not None:
+                out.append((1 if r.adviser == "fast_mana" else 2, c, name, "it can be paid"))
+    return [t[1:] for t in sorted(out, key=lambda t: (t[0], t[2]))]
+
+
 def play(spec: Any, ctx: Any) -> list:
     v = ctx.view
     if ctx.kind != "priority" or not (v.my_turn and v.is_main_phase) or v.stack or getattr(ctx, "csi_reserved", None):
@@ -50,6 +80,10 @@ def play(spec: Any, ctx: Any) -> list:
     from ..generalist.core import choice_key
     ways = [c for c in ctx.choices if c.get("action") == "activate" and
             any(SPENDS.search(str(r)) for p in v.me.battlefield if p.id == str(c.get("id")) for r in p.rules or [])]
+    if not (ways or any(SPENDS.search(str(r)) for p in v.me.battlefield for r in p.rules or [])):
+        return []
+    for c, name, why in turned(ctx):
+        return [spec.rec({"choice": choice_key(c)}, PLAY, f"{name}, turned over with a Treasure, is played before it is lost: {why}", csi_level=5)]
     if not ways:
         return []
     n = spare(ctx, bool(spec.p("csi_goldfish", 0)))
@@ -62,4 +96,4 @@ def play(spec: Any, ctx: Any) -> list:
                      f"({n} to spare)", csi_level=5)]
 
 
-__all__ = ["play", "spare"]
+__all__ = ["play", "spare", "turned"]
