@@ -5245,6 +5245,28 @@ def pay_kindly(b: Board, card: str, cost: str, **kw: Any) -> Payment | None:
     return pay(b, cost, **kw)
 
 
+def land_by_search(b: Board, best: Distance | None) -> tuple[dict[str, Any], Payment, str, str] | None:
+    """Few lands in play and none in hand: a tutor at X = 0 for the land that is a creature (F-208, tr-r22 ia-seen-02 s3 rows 36-199: two lands from
+    turn 2 to turn 7, a hand of three-drops, and Nature's Rhythm among them). Not Finale of Devastation, the finisher, nor Chord of Calling, which the
+    creatures pay for; not a tutor that finds a missing piece of the line with the mana of our next turn."""
+    if not b.interactive or (b.locks or {}).get("agent") or sum(1 for p in b.perms.values() if p.is_land) > 3 or \
+            any("Land" in _types(b, h) for h in b.hand):
+        return None
+    lines, tutors = table()
+    wanted = [c for pc in (best.missing if best is not None else []) for c in lines[best.line].slot_cards(pc) if c in b.library]
+    for card in (GSZ, RHYTHM, INVASION):
+        t = tutors.get(card)
+        c = b.castable(card) if t is not None and card in b.hand and not noncreature_ok(b, card, 0) else None
+        land = next((n for n in sorted(b.library) if {"Land", "Creature"} <= _types(b, n) and tutor_finds(t, n, b.catalogue)), None) if c is not None else None
+        spare = mana_per_turn(b) - _sym_mv(t.cost, 0) if t is not None else 0
+        if land is None or any(_mv(b, n) <= spare and tutor_finds(t, n, b.catalogue) for n in wanted):
+            continue
+        p = pay_tutor(b, card, t.cost, 0, x_suspects(b))
+        if p is not None:
+            return c, p, card, land
+    return None
+
+
 def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) -> list[Recommendation]:
     """The development direction every own main phase (planner, level 5; tr-r06 review: 'no line this turn' on
     nearly every turn): a target line (target_line) and the next step towards it, in this order: the land drop
@@ -5478,6 +5500,12 @@ def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) 
                 return done(act_of(c, p), f"nothing castable for {best.line} this turn: {card} for {target} "
                                           f"({d2.line})" + (f" (X={a[5]})" if card in X_TUTORS else ""),
                             f"side tutor {card} -> {target}")
+    zero = land_by_search(b, best)
+    if zero is not None:
+        c, p, card, land = zero
+        mem["tutor"] = {"by": card, "want": [land], "line": "mana", "turn": ctx.view.turn}
+        mem["xcast"] = {"card": card, "x": 0, "target": land, "tries": 1, "turn": ctx.view.turn, "plan": p.plan, "min_x": 0}
+        return done(act_of(c, p), f"{card} for {land} (X=0): few lands in play and none in hand", f"tutor {card} -> {land}")
     # 4c. creatures that make mana: before Thrasios, who they then help to pay for
     if not b.has(THRASIOS) and b.creatures >= 2:
         for h in sorted(b.hand):
