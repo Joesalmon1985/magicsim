@@ -70,10 +70,10 @@ def note(ctx: Any) -> list[str]:
     return owed
 
 
-def _pays(prices: list[str], sources: list, pool: Any = None) -> Any:
-    """The payment of the first price that leaves the others payable; None when they cannot all be paid."""
+def _pays(prices: list[str], sources: list, pool: Any = None, life: int | None = None) -> Any:
+    """The payment of the first price that leaves the others payable; None when they cannot all be paid. ``life``: ours, which the sources that cost life must leave above 0."""
     from . import resources
-    return resources.pay(prices[0], sources, pool, keep=prices[1:], ability=True)
+    return resources.pay(prices[0], sources, pool, keep=prices[1:], ability=True, life=life, floor=None if life is None else 0)
 
 
 def _plain(sources: list) -> list:
@@ -165,9 +165,10 @@ def ritual(spec: Any, ctx: Any) -> list:
 
 
 def payable(ctx: Any, name: str) -> bool:
-    """Our next upkeep can pay the debt this card makes, beside those we have; true of a card that makes none."""
+    """Our next upkeep can pay the debt this card makes, beside those we have, and we live through the payment (City of Brass at 1 life: F-054, tr-r22
+    ia-seen-09 s0 row 298); true of a card that makes none."""
     p, owed = _card_price(ctx, name), (ctx.memory.__dict__.get(MEM) or (None, []))[1]
-    return not p or _pays([p, *owed], [*next_upkeep(ctx), *rituals(ctx)]) is not None
+    return not p or _pays([p, *owed], [*next_upkeep(ctx), *rituals(ctx)], life=ctx.view.me.life) is not None
 
 
 def misread(ctx: Any, recs: list) -> list:

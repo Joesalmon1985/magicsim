@@ -5078,9 +5078,13 @@ def discard_land(b: Board) -> str | None:
     """The land a Mox Diamond takes, settled before it is cast: None when none can be spared (it stays in hand: cast, it would go to
     the graveyard), "" when several can (the usual choice). The last land in hand goes when it is no Cradle or Talon Gates and the mana
     casts a piece, a tutor, a mana card or Thrasios this turn that is out of reach without it: the Mox then makes the mana that land
-    would have made next turn, one turn sooner."""
+    would have made next turn, one turn sooner. A land that answers from the hand is no spare one once three lands are in play (F-080, tr-r22
+    ia-fresh-03 s1 row 95: Otawara, whose channel cost {U} beside three legends, for Marwyn a turn sooner)."""
+    from .turn_order import ANSWER_LAND
     lands = sorted(h for h in b.hand if "Land" in _types(b, h))
     mine = sum(p.is_land for p in b.perms.values())
+    if b.interactive and mine >= 3 and lands and all(ANSWER_LAND.search(_rules(b, h)) for h in lands):
+        return None
     if len(lands) >= 2 or lands and (mine >= 5 or not b.land_drop and mine >= 3):
         return ""
     if not lands or lands[0] in (CRADLE, TALON):

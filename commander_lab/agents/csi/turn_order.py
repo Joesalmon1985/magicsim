@@ -85,13 +85,16 @@ def _useful(ctx: Any, name: str) -> bool:
 
 
 def with_land(ctx: Any, land: str) -> list:
-    """Our mana sources with ``land`` in play untapped."""
+    """Our mana sources with ``land`` in play untapped; a fetch land counts as what it finds (F-080, tr-r22 ia-fresh-09 s0 row 86: Otawara went down
+    with Flooded Strand beside it, which paid for nothing by our count)."""
     from . import resources
     view, was = ctx.view, ctx.view.me.battlefield
-    view.me.battlefield = [*was, build_perm({"id": "~land", "name": land, "tapped": False, "types": ["Land"], "rules": [str(r) for r in _card(ctx, land).get("rules") or []]},
-                                            view.me.name, ctx.catalogue, [])]
+    new = build_perm({"id": "~land", "name": land, "tapped": False, "types": ["Land"], "rules": [str(r) for r in _card(ctx, land).get("rules") or []]},
+                     view.me.name, ctx.catalogue, [])
+    view.me.battlefield = [*was, new]
+    found = None if ctx.p("csi_goldfish", 0) else resources.fetch_source(ctx, new)
     try:
-        return resources.read(ctx, hand=True, relic=True)
+        return resources.read(ctx, hand=True, relic=True) + ([found] if found is not None else [])
     finally:
         view.me.battlefield = was
 
@@ -99,15 +102,57 @@ def with_land(ctx: Any, land: str) -> list:
 ANSWER_LAND = re.compile(r"discard (?:\{this\}|this card)[^:]*:\s*(?:destroy|return|exile) target", re.I)
 
 
+ROCK = re.compile(r"^\{T\}(?![^:]*sacrifice)[^:]*: add\b", re.I)
+
+
+def _through_rocks(ctx: Any, land: str) -> tuple[set[str], set[str]]:
+    """(what is payable this turn with ``land`` in play, each alone, once our free creatures and the mana rocks it pays for are down; the colours that
+    what stays in play makes then): Emergence Zone pays for Springleaf Drum, and the Drum makes the blue."""
+    from . import payment, resources
+    from .specialist import _commander_cost
+    view, was, pool, used = ctx.view, ctx.view.me.battlefield, resources.floating(ctx), set()
+    mine, here = view.me.commanders or [], {p.name for p in was}
+    price = {n: _commander_cost(ctx, n) if n in mine else str(_card(ctx, n).get("mana_cost") or "")
+             for n in [h.name for h in view.hand if not h.is_land] + [c for c in mine if c not in here]}
+
+    def perm(n: str) -> Any:
+        body = {"power": _card(ctx, n).get("power") or 0, "toughness": _card(ctx, n).get("toughness") or 1, "summoning_sick": True} if "Creature" in _types(ctx, n) else {}
+        return build_perm({"id": f"~{n}", "name": n, "tapped": False, "types": sorted(_types(ctx, n)), "rules": [str(r) for r in _card(ctx, n).get("rules") or []], **body},
+                          view.me.name, ctx.catalogue, [])
+    down = [n for n, c in price.items() if "Creature" in _types(ctx, n) and not resources.parse(c).total]
+    found = resources.fetch_source(ctx, perm(land))
+    view.me.battlefield = [*was, perm(land), *map(perm, down)]
+    try:
+        have = resources.read(ctx, hand=True, relic=True) + ([found] if found is not None else [])
+        for n in sorted((n for n, c in price.items() if _types(ctx, n) == {"Artifact"} and any(ROCK.search(r) for r in _rules(ctx, n)) and resources.parse(c).total),
+                        key=lambda n: (resources.parse(price[n]).total, n)):
+            got = resources.pay(price[n], payment.legal_sources(ctx, _card(ctx, n), have), pool)
+            if got is None:
+                continue
+            down.append(n)
+            used, pool, view.me.battlefield = used | got.used, got.left, [*view.me.battlefield, perm(n)]
+            have = [s for s in resources.read(ctx, hand=True, relic=True) + ([found] if found is not None else []) if s.key not in used]
+        paid = {n for n, c in price.items() if n in down or resources.pay(c, payment.legal_sources(ctx, _card(ctx, n), have), pool) is not None}
+        return paid, {c for s in [*(s for s in resources.read(ctx, tapped=True) if not s.sac), *([found] if found is not None else [])] for u in s.units for c in u}
+    finally:
+        view.me.battlefield = was
+
+
 def answer_kept(player: Any, ctx: Any, name: str) -> dict | None:
     """The land that goes down in place of ``name``, whose channel answers a permanent from the hand: one that enters untapped and pays for all
-    that ``name`` pays for this turn (F-080, tr-r21: Boseiju with Tundra in hand, Otawara with Vault of Champions and with Taiga)."""
+    that ``name`` pays for this turn (F-080, tr-r21: Boseiju with Tundra in hand, Otawara with Vault of Champions and with Taiga), by way of a mana
+    rock as well (tr-r22 ia-seen-10 s2 row 6). An answer whose colour nothing else of ours makes is none in hand, and goes down as our source of it."""
+    from . import payment
     from .model import land_cost_rank
     if player.goldfish or not any(ANSWER_LAND.search(r) for r in _rules(ctx, name)):
         return None
-    mine = set(uses(ctx, name))
+    mine, colours = set(uses(ctx, name)), set(re.findall(r"\{([WUBRG])\}", payment.answer_cost(ctx, name)))
+
+    def does(n: str) -> bool:
+        paid, made = _through_rocks(ctx, n)
+        return colours <= made and mine <= paid | set(uses(ctx, n))
     others = [x for x in lands(ctx) if (n := str(x.get("name"))) != name and not any(ANSWER_LAND.search(r) for r in _rules(ctx, n))
-              and not enters_tapped(ctx, n) and not _idle(ctx, n) and _makes_mana(ctx, n) and mine <= set(uses(ctx, n))]
+              and not enters_tapped(ctx, n) and not _idle(ctx, n) and _makes_mana(ctx, n) and does(n)]
     return min(others, key=lambda x: (land_cost_rank(str(x.get("name")), ctx.catalogue), str(x.get("name"))), default=None)
 
 

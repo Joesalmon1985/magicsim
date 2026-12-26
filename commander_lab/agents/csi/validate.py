@@ -20,6 +20,7 @@ from . import turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter
 
+ORACLE = "Thassa's Oracle"
 TRIES = 6                       # refusals in one decision
 GENERAL = 6                     # the level of an action that no part gave a purpose
 PROTECTS = 4                    # and of one that neither wins nor stops a loss
@@ -109,6 +110,39 @@ UNTAPS = re.compile(r"^when(?:ever)? [^,.]*, (?:you may )?untap [^,.]*\.?$", re.
 
 
 UNTAPS_ALL = re.compile(r"^untap all (?:nonland )?permanents you control", re.I)
+
+
+def won_already(ctx: Any, c: dict[str, Any]) -> str:
+    """Our Thassa's Oracle is going to resolve over a library it wins with: what nobody asked for only spends the cards that could still answer an
+    opponent (F-046, tr-r22 ia-seen-12 s3 rows 226 and 231: Mystical Tutor escaped twice, six cards and {U}{U}, under the winning Oracle)."""
+    from .stackread import still_comes
+    if not _casts(c) or ctx.view.me.library_size is None or ctx.view.me.library_size > 2 or not still_comes(ORACLE, list(ctx.view.stack or []), ctx.view.me.name):
+        return ""
+    return f"{c.get('name')}: {ORACLE} is on the stack and the library is empty, the win needs nothing more"
+
+
+def due_next_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
+    """A card of another zone that nobody planned, paid with one-use mana which makes a dearer card of our hand castable next turn (F-046, tr-r22
+    ia-fresh-09 s1 row 133: Gleaming Splendor, exiled by Ragavan, took the Treasure that cast Ad Nauseam with the lands on the next turn)."""
+    name = str(c.get("name"))
+    if player.goldfish or c.get("action") == "cast" or not _casts(c):
+        return ""
+    from . import pact, payment, resources
+    card = ctx.catalogue.get(name) if ctx.catalogue is not None else None
+    cost, pool = str((card or {}).get("mana_cost") or ""), resources.floating(ctx)
+    have = payment.legal_sources(ctx, card or {}, resources.read(ctx)) if resources.parse(cost).total else []
+    if not have or resources.pay(cost, [s for s in have if not s.sac], pool) is not None or (got := resources.pay(cost, have, pool)) is None:
+        return ""
+    once, later = {s.key for s, _colour in got.taps if s.sac}, pact.next_upkeep(ctx)
+    for h in ctx.view.hand:
+        big = ctx.catalogue.get(h.name) or {}
+        if "Land" in (big.get("types") or ()) or int(big.get("mana_value") or 0) <= max(3, int((card or {}).get("mana_value") or 0)) or \
+                (text := " ".join(_rules(ctx, h.name))) and (AT_THE_STACK.search(text) or MOVES.search(text)):
+            continue
+        then, price = payment.legal_sources(ctx, big, later), str(big.get("mana_cost") or "")
+        if resources.pay(price, then) is not None and resources.pay(price, [s for s in then if s.key not in once]) is None:
+            return f"{name}: its one-use mana casts {h.name} next turn"
+    return ""
 
 
 def no_job(ctx: Any, c: dict[str, Any], contributions: list[dict[str, Any]]) -> str:
@@ -233,6 +267,18 @@ def blank(ctx: Any, c: dict[str, Any]) -> str:
     return ""
 
 
+def answer_given(player: Any, ctx: Any, c: dict[str, Any]) -> str:
+    """It asks for a land, and those we hold are answers, with three lands in play already (F-080, tr-r22 ia-fresh-03 s1 row 95: Mox Diamond took
+    Otawara, whose channel cost {U} beside three legends, for a creature one turn sooner)."""
+    name = str(c.get("name"))
+    if player.goldfish or not _casts(c) or not WANTS_LAND.search(" ".join(_rules(ctx, name))) or sum(bool(p.is_land) for p in ctx.view.me.battlefield) < 3:
+        return ""
+    lands = [h.name for h in ctx.view.hand if "Land" in ((ctx.catalogue.get(h.name) or {}).get("types") or ())]
+    if not lands or not all(any(turn_order.ANSWER_LAND.search(r) for r in _rules(ctx, n)) for n in lands):
+        return ""
+    return f"{name}: {lands[0]} is an answer, and our lands in play make mana enough"
+
+
 def arranged(ctx: Any, c: dict[str, Any]) -> str:
     """It exiles the cards we put on top of the library to draw them (F-179: Jeska's Will after Lim-Dul's Vault, tr-r20 ia-fresh-01 seat 1
     row 154)."""
@@ -321,9 +367,9 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
+            why = won_already(ctx, c) or due_next_turn(player, ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
-            why = blank(ctx, c) or (before_main(player, ctx, c) or before_our_turn(player, ctx, c) if level >= PROTECTS + 1 else "")
+            why = blank(ctx, c) or answer_given(player, ctx, c) or (before_main(player, ctx, c) or before_our_turn(player, ctx, c) if level >= PROTECTS + 1 else "")
         if not why:
             break
         seen.add(key)

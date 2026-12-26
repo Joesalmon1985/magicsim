@@ -109,3 +109,59 @@ def test_a_rising_upkeep_does_not_take_the_turn():
                 more(me, name, 5)
     assert ask("Remora at two", rich)[0] == "yes"                                   # every play stays payable
     assert ask("Remora at three", rich)[0] == "yes"
+
+
+def test_nothing_more_is_spent_under_an_oracle_that_wins():
+    assert ask("Oracle on the stack")[0] == "no"                                    # F-046: Mystical Tutor escaped twice for nothing
+
+    def gone(row, me):
+        row["observation"]["stack"] = []
+    assert ask("Oracle on the stack", gone)[0] == "Mystical Tutor"                  # no Oracle waits: something has to be found
+
+
+def test_a_land_that_answers_stays_in_hand():
+    assert ask("Otawara beside a fetch")[0] == "Flooded Strand"                     # F-080: the fetch pays for the same
+    assert ask("Otawara on turn one")[0] == "Tolaria West"
+    assert ask("Diamond asks for Otawara")[0] == "no"
+
+    def spare(row, me):
+        me["hand"] = [*me["hand"], {**next(h for h in me["hand"] if h["name"].startswith("Otawara")), "id": "p999", "name": "Forest"}]
+    assert ask("Diamond asks for Otawara", spare)[0] == "Mox Diamond"               # a Forest is given up instead
+
+
+def test_a_colourless_land_and_a_rock_spare_the_land_that_answers():
+    assert ask("Drum makes the blue")[0] == "Emergence Zone"                        # F-080, ia-seen-10 row 6: it pays for Springleaf Drum, Rograkh taps for it
+
+    def no_drum(row, me):
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Springleaf Drum"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Springleaf Drum"]
+    assert ask("Drum makes the blue", no_drum)[0] == "Otawara, Soaring City"
+
+
+@pytest.mark.parametrize("key", ["only blue land", "Swan Song held up"])
+def test_a_land_that_answers_is_played_for_the_blue_nothing_else_makes(key):
+    # ia-fresh-06 row 3: Thrasios came on turn three with it; ia-seen-15 row 35: Godless Shrine pays for nothing, Otawara for Swan Song
+    assert ask(key)[0] == "Otawara, Soaring City"
+
+
+def test_a_borrowed_card_does_not_take_the_mana_of_the_next_turn():
+    assert ask("borrowed Splendor")[0] == "no"                                      # F-046, ia-fresh-09 row 133: that Treasure casts Ad Nauseam
+
+    def rich(row, me):
+        more(me, "Treasure Token", 1)
+    assert ask("borrowed Splendor", rich)[0] == "Gleaming Splendor"                 # and one for each
+
+
+def test_the_debt_of_a_pact_is_paid_with_life_left():
+    # F-054: at 6 life the Pact was right (replayed with a pass, Sisay kills Blue Farm on that same turn)
+    assert ask("Pact with City of Brass")[0] == "Pact of Negation"
+
+    def low(row, me):
+        me["life"] = 1
+    assert ask("Pact with City of Brass", low)[0] == "no"                           # City of Brass is one of the five sources, and its damage kills
+
+    def low_with_more(row, me):
+        low(row, me)
+        more(me, "Badlands", 1)
+        more(me, "Arcane Signet", 1)
+    assert ask("Pact with City of Brass", low_with_more)[0] == "Pact of Negation"   # paid without it
