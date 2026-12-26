@@ -1,0 +1,26 @@
+line = "squirrels"
+level = 1
+expect = "win"
+own_turns = 1
+note = "The same win with its engine in play: The Unbeatable Squirrel Girl, Enduring Vitality, Shang-Chi and Kinnan; the hand is empty, Thrasios finds the haste"
+
+[position.RogThras]
+life = 30
+hand = []
+battlefield = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu", "Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Spellseeker", "Pia, Aether Ascetic", "Candelabra of Tawnos", "Command Tower", "Dryad Arbor", "Gaea's Cradle", "Tropical Island", "Volcanic Island"]
+graveyard = ["Emergence Zone", "Flooded Strand", "Flusterstorm", "Scalding Tarn", "Sylvan Scrying", "This Town Ain't Big Enough"]
+
+[position.BlueFarm]
+life = 31
+battlefield = ["Mana Vault", "Scrubland", "Sol Ring"]
+tapped = ["Mana Vault", "Scrubland", "Sol Ring"]
+
+[position.Kinnan]
+life = 30
+battlefield = ["Basalt Monolith", "Breeding Pool", "Elvish Mystic", "Talisman of Curiosity"]
+tapped = ["Basalt Monolith", "Breeding Pool", "Elvish Mystic", "Talisman of Curiosity"]
+
+[position.Sisay]
+life = 31
+battlefield = ["Bayou", "Bloom Tender", "Command Tower", "Sisay, Weatherlight Captain", "Tarnished Citadel", "Tropical Island"]
+tapped = ["Bayou", "Bloom Tender", "Command Tower", "Sisay, Weatherlight Captain", "Tarnished Citadel", "Tropical Island"]

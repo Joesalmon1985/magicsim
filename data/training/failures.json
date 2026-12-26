@@ -845,14 +845,16 @@
     "tr-r18 ia-seen-06 s0 r133",
     "tr-v9 ia-seen-13 s2 r325-346"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "b1a43f3",
-    "8c24f59"
+    "8c24f59",
+    "e1f0fac6"
    ],
    "tests": [
     "tests/test_rog_round17.py",
-    "tests/test_rog_round18.py"
+    "tests/test_rog_round18.py",
+    "tests/test_v9_answers.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-13 s2 r325-346 on 5e0da4f, which has the fix",
@@ -1530,7 +1532,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-11 s2 r246 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them. Round 22's two rows cast Rograkh and Wishclaw Talisman instead. Transmute Artifact, castable at row 286 through Mnemonic Betrayal, waits (5c54b23f): it would take a permanent of ours for nothing planned. Not done, and another matter: at row 227 of ia-fresh-16 s0 a win lay in the opponents' graveyards (Lotus Petal, Demonic Consultation, Thassa's Oracle in hand); the card model does not know borrowed cards.",
+   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them. Round 22's two rows cast Rograkh and Wishclaw Talisman instead. Transmute Artifact, castable at row 286 through Mnemonic Betrayal, waits (5c54b23f): it would take a permanent of ours for nothing planned. Not done, and another matter: at row 227 of ia-fresh-16 s0 a win lay in the opponents' graveyards (Lotus Petal, Demonic Consultation, Thassa's Oracle in hand); the card model does not know borrowed cards. tr-v9 ia-seen-11 s2 r246 was no mistake.",
    "signatures": [
     "plan_change | cast against its own note: its note says only with its line | Mnemonic Betrayal"
    ],
@@ -2381,7 +2383,7 @@
     "tr-v9 ia-seen-10 s0 r144",
     "tr-v9 ia-fresh-04 s0 r108"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1566639",
     "4d49670",
@@ -2389,7 +2391,8 @@
     "6d953fe",
     "66d5a6f7",
     "21e97f56",
-    "aa2c05f2"
+    "aa2c05f2",
+    "8145563a"
    ],
    "tests": [
     "tests/test_keep_answer.py",
@@ -2398,14 +2401,15 @@
     "tests/test_two_clocks.py",
     "tests/test_goldfish_mode.py",
     "tests/test_r22_interact.py",
-    "tests/test_r22_develop.py"
+    "tests/test_r22_develop.py",
+    "tests/test_v9_answers.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-only-answer-kept.toml"
    ],
    "played": "no: seen again at tr-v9 ia-fresh-09 s2 r140 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today. Of 12 places of round 21 four changed; the others are judged right: a set-up that starts an engine or wins next turn outweighs one held answer (ia-fresh-16 s2 r172, ia-seen-17 s3 r133, ia-seen-09 s3 r109). Round 22: was fixed, seen again.",
+   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today. Of 12 places of round 21 four changed; the others are judged right: a set-up that starts an engine or wins next turn outweighs one held answer (ia-fresh-16 s2 r172, ia-seen-17 s3 r133, ia-seen-09 s3 r109). Round 22: was fixed, seen again. tr-v9 ia-seen-10 s0 r144 and ia-seen-16 s1 r242 were no mistake.",
    "cause": "accounting"
   },
   {
@@ -3437,12 +3441,14 @@
     "tr-v9 ia-seen-11 s2 r198-201",
     "tr-v9 ia-fresh-16 s2 r166-175"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "130b152"
+    "130b152",
+    "0ddbf22a"
    ],
    "tests": [
-    "tests/test_new_cards_offer.py"
+    "tests/test_new_cards_offer.py",
+    "tests/test_v9_wins.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-11 s2 r198-201 on 5e0da4f, which has the fix",
@@ -3642,7 +3648,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-11 s2 r245 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left. Blue Farm: the tapped land goes down on the turn that needs no mana.",
+   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left. Blue Farm: the tapped land goes down on the turn that needs no mana. tr-v9 ia-seen-11 s2 r245 was no mistake.",
    "cause": "planning"
   },
   {
@@ -5134,12 +5140,15 @@
     "tr-r19 ia-seen-08 s1 r172-191",
     "tr-v9 ia-fresh-16 s2 r131"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "23ab45d"
+    "23ab45d",
+    "0ddbf22a",
+    "5c7e48d3"
    ],
    "tests": [
-    "tests/test_r21_older_turbo.py"
+    "tests/test_r21_older_turbo.py",
+    "tests/test_v9_wins.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-16 s2 r131 on 5e0da4f, which has the fix",
@@ -6313,12 +6322,15 @@
     "tr-r21 ia-fresh-09 s1 r225-235",
     "tr-v9 ia-seen-09 s1 r152-156"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "1566639"
+    "1566639",
+    "8145563a",
+    "d8e2a810"
    ],
    "tests": [
-    "tests/test_r21_interact.py"
+    "tests/test_r21_interact.py",
+    "tests/test_v9_answers.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-09 s1 r152-156 on 5e0da4f, which has the fix",
@@ -7292,12 +7304,14 @@
     "tr-r22 ia-seen-12 s1 r116",
     "tr-v9 ia-fresh-02 s1 r134"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "78daea8b"
+    "78daea8b",
+    "adbd1f22"
    ],
    "tests": [
-    "tests/test_r22_danger.py"
+    "tests/test_r22_danger.py",
+    "tests/test_v9_answers.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-02 s1 r134 on 5e0da4f, which has the fix",
@@ -7472,12 +7486,14 @@
     "tr-r22 ia-seen-02 s3 r305-390",
     "tr-v9 ia-seen-09 s1 r162-166"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "da1c8da7"
+    "da1c8da7",
+    "adbd1f22"
    ],
    "tests": [
-    "tests/test_r22_interact.py"
+    "tests/test_r22_interact.py",
+    "tests/test_v9_answers.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-09 s1 r162-166 on 5e0da4f, which has the fix",
@@ -8337,9 +8353,13 @@
    "seen": [
     "tr-v9 ia-fresh-14 s1 r65"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "adbd1f22"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8358,9 +8378,13 @@
    "seen": [
     "tr-v9 ia-seen-09 s3 r161-166"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "adbd1f22"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8379,9 +8403,13 @@
    "seen": [
     "tr-v9 ia-fresh-06 s2 r171-182"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "adbd1f22"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8400,9 +8428,13 @@
    "seen": [
     "tr-v9 ia-fresh-06 s2 r155-161"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "973b0b61"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8421,9 +8453,14 @@
    "seen": [
     "tr-v9 ia-fresh-06 s0 r163-194"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "a8441178",
+    "0b018758"
+   ],
+   "tests": [
+    "tests/test_v9_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8442,9 +8479,13 @@
    "seen": [
     "tr-v9 ia-fresh-06 s0 r186-194"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "a8441178"
+   ],
+   "tests": [
+    "tests/test_v9_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8463,9 +8504,14 @@
    "seen": [
     "tr-v9 ia-seen-11 s2 r216-245"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ea222e98",
+    "0ddbf22a"
+   ],
+   "tests": [
+    "tests/test_v9_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8485,9 +8531,13 @@
     "tr-v9 ia-seen-05 s1 r302",
     "tr-v9 ia-fresh-05 s3 r341-385"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0ddbf22a"
+   ],
+   "tests": [
+    "tests/test_v9_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8610,9 +8660,15 @@
     "tr-v9 ia-fresh-11 s3 r50-131",
     "tr-v9 gf-seen-04 s3 r54-57"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "f24fa0ba",
+    "5c7e48d3",
+    "c134b718"
+   ],
+   "tests": [
+    "tests/test_v9_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8656,9 +8712,14 @@
    "seen": [
     "tr-v9 ia-fresh-18 s3 r180-326"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0ddbf22a",
+    "487eff3c"
+   ],
+   "tests": [
+    "tests/test_v9_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8677,9 +8738,14 @@
    "seen": [
     "tr-v9 ia-fresh-09 s1 r190-199"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "adbd1f22",
+    "d8e2a810"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8698,9 +8764,13 @@
    "seen": [
     "tr-v9 ia-seen-04 s2 r249-293"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e1f0fac6"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8719,13 +8789,17 @@
    "seen": [
     "tr-v9 ia-seen-04 s3 r95-96"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "c705eab2"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Otawara, as a channel, now goes to the permanent the interaction part let it go for.",
    "cause": "conflict"
   },
   {
@@ -9069,9 +9143,13 @@
     "tr-v9 ia-seen-08 s0 r155-165",
     "tr-v9 ia-seen-14 s3 r68-75"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "adbd1f22"
+   ],
+   "tests": [
+    "tests/test_v9_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -9115,13 +9193,13 @@
    "seen": [
     "tr-v9 ia-seen-15 s2 r247-250"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Read again: Kinnan would be recast for two of about eleven mana, so bouncing him buys little. Whether Snapback was better held is a question of strategy (answer: spend or keep), not measured.",
    "cause": "evaluation"
   },
   {
