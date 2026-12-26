@@ -175,8 +175,11 @@ def spell_pool(ctx: Any) -> Any:
     return pool - win_loops.track(items, pool).held
 
 
+FLASHBACK = re.compile(r"flashback\W*?((?:\{[^{}]+\})+)$", re.I)          # a cost of mana alone, as the engine names the ability
+
+
 def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
-    """(name, mana cost) when ``action`` casts a card from hand or our commander, its tax counted."""
+    """(name, mana cost) when ``action`` casts a card from hand, our commander, its tax counted, or a card with flashback."""
     from ..generalist.core import choice_key
     c = next((c for c in getattr(ctx, "choices", None) or [] if choice_key(c) == str(action.get("choice", ""))), None)
     if c is None:
@@ -187,7 +190,8 @@ def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
     if c.get("action") in ("activate", "commander") and any(str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or []):
         from .specialist import _commander_cost
         return name, _commander_cost(ctx, name)
-    return None
+    back = [FLASHBACK.match(str(t).strip()) for t in c.get("playable_abilities") or []]
+    return (name, back[0][1]) if len(back) == 1 and back[0] else None
 
 
 def askers(ctx: Any, plan: str | None) -> list[str]:
@@ -489,6 +493,7 @@ def wanted(ctx: Any, name: str) -> list[tuple[dict, str]]:
     """(card, mana cost) of the spells our mana may still be needed for, ``name`` being cast now: the instants held first, the
     answers before the others, then in our main phase what else could be cast, the cheapest first. A goldfish game casts no
     answers. A spell with a free way to be cast needs nothing."""
+    from . import unpayable
     from .goldfish import forbidden_choice, interaction_cards
     from .specialist import _commander_cost
     v = ctx.view
@@ -506,7 +511,7 @@ def wanted(ctx: Any, name: str) -> list[tuple[dict, str]]:
         text = " ".join(str(r) for r in card.get("rules") or []).lower()
         cost = _commander_cost(ctx, n) if zone else str(card.get("mana_cost") or "")
         k = parse_cost(cost)
-        if not k.total or k.phyrexian or "rather than pay this spell's mana cost" in text or \
+        if not k.total or k.phyrexian or "rather than pay this spell's mana cost" in text and not unpayable.lacks_pitch(ctx, n, name) or \
                 "without paying its mana cost" in text and "if you control a commander" in text and any(p.is_commander for p in v.me.battlefield):
             continue
         instant = "Instant" in (card.get("types") or []) or re.search(r"(^|[ ,])flash\b(?! ?back)", text[:40]) is not None
@@ -559,12 +564,20 @@ def wins_now(ctx: Any) -> bool:
         bool(getattr(getattr(base, "win_now", None), "won", None))
 
 
+RITUAL = re.compile(r"^\s*add ((?:\{[WUBRGC]\})+)[.,]", re.I)
+
+
 def its_own_mana(ctx: Any, name: str) -> list:
-    """What the artifact being cast makes as soon as it lies there: Mana Vault's {C}{C}{C} for the {1} it costs."""
+    """What the artifact being cast makes as soon as it lies there: Mana Vault's {C}{C}{C} for the {1} it costs. Against opponents who play, what a
+    ritual adds as well."""
     from . import resources
     from ..generalist.view import build_perm
     card = _card(ctx, name)
     rules = [str(r) for r in card.get("rules") or []]
+    made = next((m[1] for r in rules if (m := RITUAL.match(re.sub(r"<[^>]+>", "", r)))), "")
+    if made and {"Instant", "Sorcery"} & set(card.get("types") or []) and not ctx.p("csi_goldfish", 0) and not any("additional cost" in r.lower() for r in rules):
+        p = build_perm({"id": "~cast", "name": name, "tapped": False, "types": ["Enchantment"], "rules": [f"{{T}}: Add {made}."]}, ctx.view.me.name, ctx.catalogue, [])
+        return resources.perm_sources(ctx, p, kinnan=False, ouphe=False)
     if "Artifact" not in (card.get("types") or []) or "Creature" in (card.get("types") or []) or not resources.mana_lines(rules) or \
             any(re.search(r"\{this\} enters tapped", r, re.I) for r in rules):
         return []
@@ -585,7 +598,9 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     ask for a colour. A win this turn is never touched. With {X} the plan's own X stands.
 
     An artifact that makes mana is counted with what it makes, and then our commander comes before the other cards: Mana Vault paid by
-    Taiga and not by the one white source casts Sisay in the same turn (tr-r16 gf-fresh-05 row 10, gf-seen-02 row 14)."""
+    Taiga and not by the one white source casts Sisay in the same turn (tr-r16 gf-fresh-05 row 10, gf-seen-02 row 14). A ritual is counted the
+    same way, and what only its mana casts comes first: Dark Ritual for Force of Will is paid by Badlands, not by one of the only two blue lands
+    (F-251, tr-r22 ia-seen-03 s2 row 185)."""
     from collections import Counter
 
     from . import resources
@@ -648,7 +663,13 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     first = answers = len(fits)
     if not (own or act is not None or c.x) or first:
         others = [(card, k) for card, k in wanted(ctx, name) if card.get("name") not in named]
-        if makes:
+        if makes and "Artifact" not in (_card(ctx, name).get("types") or []):
+            # what a ritual is cast for comes before what the lands cast without it
+            lands = [s for s in have if s not in makes]
+            idle = [resources.pay(resources.parse(k), legal_sources(ctx, card, lands), pool) is not None for card, k in others]
+            others = [t for t, now in zip(others, idle) if not now] + [t for t, now in zip(others, idle) if now]
+            first += idle.count(False)
+        elif makes:
             others.sort(key=lambda t: t[0].get("name") not in (me.commanders or []))
             first += sum(card.get("name") in (me.commanders or []) for card, _k in others)      # no other card is worth as much
         fits += [(legal_sources(ctx, card, have), resources.parse(k), pool) for card, k in others]
@@ -842,15 +863,17 @@ HEALTHY = 15                    # life at which a pain land's damage is cheaper 
 
 def spare_once(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``plan`` without the source it sacrifices, where one that untaps next turn pays as exactly and at most a life more, against opponents who
-    play and outside a committed line (F-225, tr-r21 ia-seen-12 s1 row 15: Lotus Petal paid for Mystical Tutor beside City of Brass)."""
+    play and outside a committed line (F-225, tr-r21 ia-seen-12 s1 row 15: Lotus Petal paid for Mystical Tutor beside City of Brass). Without a plan
+    the engine takes what comes first, a Treasure too (F-273, tr-r22 ia-seen-13 s1 row 117: Arcane Signet stood untapped beside it): one is made."""
     from . import resources
+    from .unpayable import OTHERWISE
     sent = spell_sent(ctx, action)
-    if not plan or sent is None or not sent[1] or ctx.p("csi_goldfish", 0) or int(ctx.view.me.life or 0) < HEALTHY or _promised(ctx):
+    if sent is None or not sent[1] or ctx.p("csi_goldfish", 0) or int(ctx.view.me.life or 0) < HEALTHY or _promised(ctx):
         return plan
-    c, entries = parse_cost(sent[1]), plan.split(",")
+    c, entries = parse_cost(sent[1]), (plan or "").split(",")
     have = resources.read(ctx, exclude=[sent[0]], hand=True)
-    once = {s.entry for s in have if s.sac} & set(entries)
-    if not once or c.x or c.phyrexian:
+    once = {s.entry for s in have if s.sac and s.rank != (9,)} & (set(entries) if plan else {s.entry for s in have})
+    if not once or c.x or c.phyrexian or not c.total or not plan and any(OTHERWISE.search(str(r)) for r in _card(ctx, sent[0]).get("rules") or []):
         return plan
     legal = [s for s in legal_sources(ctx, _card(ctx, sent[0]), have) if not s.sac and s.life <= 1 and s.amount == 1 and not s.cost.total and s.crew is None]
     p = _pay(ctx, sent[1], legal, spell_pool(ctx))
@@ -945,7 +968,7 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     whose text names no card cost as 'free', so Ragavan's Dash ({1}{R}) was chosen over its {R} with one red source
     and a Deathrite Shaman that had no land to exile, and the cast was rolled back (tr-m1-s5 g02-9672 Sisay rows
     32-33). An alternative that costs more mana than the normal cost and cannot be paid is declined while the normal
-    cost can (csi/resources.py, spirit guides in hand included); a payable Dash (haste) stays the reference's call.
+    cost can (csi/resources.py, spirit guides in hand included); a payable Dash (haste) is the reference's call where it brings something now (spend.py).
 
     A step of a committed win is cast for the cost the plan counted, its normal one: tr-r13 ia-seen-05 row 110, Ragavan's {R} floated
     for it, Dash was taken, and the green it spent was the one Sisay's next activation needed."""
@@ -984,10 +1007,14 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     if other is not None and source and (why := unpayable._no_mana(ctx, source, "".join(re.findall(r"\{[^}]+\}", str(normal.get("description")))), _card(ctx, source))):
         return [spec.rec({"choice": choice_key(other)}, 460.0, f"alternative cost: {why}", csi_level=3)]
     srcs, pool = resources.read(ctx, hand=True), resources.floating(ctx)
-    dearer = [c for c in ctx.choices if c is not normal and mana(c) is not None and mana(c).total > base.total
-              and not resources.payable(mana(c), srcs, pool)]
-    if not dearer or not resources.payable(base, srcs, pool):
+    dear = [c for c in ctx.choices if c is not normal and mana(c) is not None and mana(c).total > base.total]
+    dearer = [c for c in dear if not resources.payable(mana(c), srcs, pool)]
+    if not dear or not resources.payable(base, srcs, pool):
         return []
+    if not dearer:
+        from . import spend
+        why = spend.dearer_way(ctx, source or "", str(dear[0].get("description", "")), base, mana(dear[0]), srcs, pool)
+        return [spec.rec({"choice": choice_key(normal)}, 30.0, f"alternative cost: {why}", csi_level=3)] if why else []
     names = ", ".join(str(c.get("description", "")).split(":", 1)[0] for c in dearer)
     return [spec.rec({"choice": choice_key(normal)}, 30.0, f"alternative cost: {names} cannot be paid; the normal cost "
                      f"({base.total} mana) can", csi_level=3)]

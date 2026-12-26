@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import turn_order
+from . import spend, turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter
 
@@ -302,6 +302,11 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
     for _ in range(TRIES):
         v = arbitrate_levels(recs, weights, legal)
         c = _choice(ctx, v.action)
+        if str(v.action.get("choice")) == "no" and "no" not in seen and (more := spend.before_passing(player, ctx, recs)) is not None:
+            seen.add("no")
+            refused.append({"action": "no", "card": "", "why": more[1][:160], "was": str(v.reason)[:120]})
+            recs = recs + [player.csi.rec({"choice": choice_key(more[0])}, 60.0, more[1], csi_level=GENERAL)]
+            continue
         if c is None or str(choice_key(c)) in seen:
             break
         waits, first, why = turn_order.better(player, ctx, c, decided_level(v), recs, held)

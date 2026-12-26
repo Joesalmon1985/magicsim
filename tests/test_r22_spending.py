@@ -19,6 +19,23 @@ def fixed(monkeypatch):
 ask = planning.ask
 
 
+def paid(key, monkeypatch, change=None):
+    """(the card or answer chosen, the names of the sources its payment taps): None where the engine is left to pay as it likes."""
+    from commander_lab.agents.csi.player import CsiPlayer
+    got, plain = [], CsiPlayer.decide
+
+    def decide(self, req):
+        d = plain(self, req)
+        me = next(b for b in req.observation["board"] if b.get("is_you"))
+        names = {str(p["id"]): p["name"] for p in me["battlefield"]}
+        plan = d.params.get("mana_plan")
+        got.append([names.get(e.split(":")[0], e) for e in plan.split(",")] if plan else None)
+        return d
+    monkeypatch.setattr(CsiPlayer, "decide", decide)
+    pick = ask(key, change)[0]
+    return pick, got[-1]
+
+
 # -- Kinnan's set-up turn: what he pays for once he is in play ------------------------------------------------------------------
 def test_a_commander_cast_again_is_still_our_commander():
     pick, why = ask("ring under kinnan")                    # ia-seen-09 s2 row 263: his second cast, and no set-up was searched for
@@ -53,6 +70,17 @@ def test_no_tax_is_paid_with_the_mana_of_the_next_step():
             me["battlefield"] += [dict(next(p for p in me["battlefield"] if p["name"] == "Forest"), id=f"more{i}", name="Island", rules=["({T}: Add {U}.)"],
                                        tapped=False) for i in range(2)]
     assert ask("tax in a set-up", rich)[0] == "yes"         # beside Kinnan's {2}{G}{U}
+
+
+# -- what the mana is taken from ---------------------------------------------------------------------------------------------------
+def test_a_treasure_stays_where_a_rock_that_untaps_pays(monkeypatch):
+    pick, plan = paid("flashback beside a rock", monkeypatch)          # F-273: the engine was left to pay for the flashback, and took the Treasure
+    assert pick == "Strike It Rich" and sorted(plan) == ["Arcane Signet", "Badlands", "Volcanic Island"]
+
+    def no_rock(row, me):
+        next(p for p in me["battlefield"] if p["name"] == "Arcane Signet")["tapped"] = True
+    pick, plan = paid("flashback beside a rock", monkeypatch, no_rock)
+    assert pick != "Strike It Rich" or plan is None or "Treasure Token" in plan         # nothing else pays: it may go
 
 
 # -- what comes first --------------------------------------------------------------------------------------------------------------

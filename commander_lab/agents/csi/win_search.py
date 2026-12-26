@@ -1495,6 +1495,22 @@ def imprint(q: Pos) -> str:
     return best[-1] if best and not best[0] else ""
 
 
+def _leaves_most(pos: Pos, cost: str, x: int, times: int, kind: dict) -> list:
+    """The payment for a permanent that multiplies what a tap makes, with the sources untapped that gain the most by it for what they pay now: Gaea's Cradle
+    before the elves (F-254, tr-r22 ia-seen-03 s3 row 156: it paid {G}{G}{G} of Nyxbloom Ancient's cost, and would have made twelve after it)."""
+    worth: dict[str, tuple] = {}
+    for s in pos.sources():
+        now = s.amount - s.cost.total
+        after = now + (times - 1) * (len(s.units) - s.plus)         # what a trigger adds (Kinnan) is not multiplied
+        worth[s.key] = max(worth.get(s.key, (0, 0)), (after / max(1, now) if not s.sac else 0, after))
+    out, spared = [], []
+    for k in sorted(worth, key=lambda k: (-worth[k][0], -worth[k][1], k)):
+        got = pays(pos, cost, x=x, exclude=[*spared, k], **kind)[:1]
+        if got:
+            out, spared = got, [*spared, k]
+    return out
+
+
 def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
     if not castable_now(pos, name, x):
         return []
@@ -1508,6 +1524,8 @@ def _cast(pos: Pos, name: str, x: int = 0) -> list[tuple[Step, Pos]]:
     counted = _counted(pos) if not pos.inf and ways and "Creature" in (pos.card(name).get("types") or []) else set()
     if counted and all(set(p.used) & counted for p in ways):           # the land that counts creatures is worth more after this one
         ways += pays(pos, cost, x=x, exclude=counted, **kind)[:1]
+    if ways and not pos.inf and (times := M.tap_multiplier(pos.card(name).get("rules"))) > 1:
+        ways = _leaves_most(pos, cost, x, times, kind) + ways
     for p in ways:
         q = pos.copy()
         q.paid(p)
