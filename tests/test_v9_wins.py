@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from commander_lab.agents.csi import attempt, bf_model, planner, searching, turbo
+from commander_lab.agents.csi import attempt, bf_model, elsewhere, planner, searching, turbo
 from commander_lab.agents.csi.model import Act, AState, Src, replace
 from tests import test_r21_planning as planning
 from tests.test_bf_payoff import CAT
@@ -99,3 +99,43 @@ def test_every_search_of_the_model_stops():
     free, bound = ({a.card for a in bf_model.actions(replace(s, no_search=x), CAT) if a.target} for x in (False, True))
     assert {"Demonic Tutor", "Gamble", "Polluted Delta"} <= free and not {"Demonic Tutor", "Gamble", "Polluted Delta"} & bound
     assert any(a.card == "Dark Ritual" for a in bf_model.actions(replace(s, no_search=True), CAT))
+
+
+# ---- our cards in other hands
+LOST = "our Oracle in other hands"          # ia-seen-15 s1: exiled by Opposition Agent as we searched, cast by Blue Farm, on its board at row 229
+
+
+def test_no_win_with_our_card_on_another_side_of_the_table():
+    name, why = ask(LOST)
+    assert "[win]" not in why and "Leveler" not in why, why                        # "97%" by the Oracle in our library: Leveler emptied it, and she was not there
+
+
+def test_their_own_copy_leaves_ours_in_the_library(monkeypatch):
+    case = {**ROWS[LOST], "rows": ROWS[LOST]["rows"][-1:]}                          # we never held the one on Blue Farm's board
+    monkeypatch.setitem(ROWS, "their own Oracle", case)
+    assert "[win]" in ask("their own Oracle")[1]
+
+
+def test_our_card_shuffled_back_is_in_the_library():
+    def back(row, me):
+        if row is not rows[-1] and row["turn"] < 7:
+            return
+        for q in row["observation"]["board"]:
+            q["battlefield"] = [p for p in q["battlefield"] if p["name"] != ORACLE]
+    rows = ROWS[LOST]["rows"]
+    assert "[win]" in ask(LOST, back)[1]
+
+
+def test_what_is_ours_is_known_by_the_card_not_its_name():
+    def look(mine=(), theirs=(), stack=()):
+        zones = lambda cs: {"battlefield": [{"id": i, "name": n, **more} for i, n, more in cs]}
+        elsewhere.note(memory, NS(player_name="us", observation={"board": [{"name": "us", "is_you": True, **zones(mine)}, {"name": "them", **zones(theirs)}],
+                                                                 "stack": [{"name": n, "owner": "them"} for n in stack]}), ["Gilded Drake", ORACLE])
+        return elsewhere.away(NS(memory=memory))
+    memory = NS()
+    assert look(mine=[("p1", "Gilded Drake", {})]) == frozenset()
+    assert look(mine=[("p7", "Tymna the Weaver", {})], theirs=[("p1", "Gilded Drake", {})]) == {"Gilded Drake"}      # exchanged
+    assert look(theirs=[("p1", "Gilded Drake", {}), ("p2", ORACLE, {})]) == {"Gilded Drake"}                          # an Oracle of their own
+    assert look(mine=[("p1", "Gilded Drake", {})]) == frozenset()                                                    # back with us
+    assert look(stack=["Gilded Drake"]) == {"Gilded Drake"} and look() == frozenset()                                # cast by them; then nowhere: shuffled
+    assert look(mine=[("p9", ORACLE, {"token": True})]) == look(theirs=[("p9", ORACLE, {"token": True})]) == frozenset()

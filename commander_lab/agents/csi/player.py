@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import marked, own_draws, silenced, tax_ways, top_card, turbo, vault
+from . import elsewhere, marked, own_draws, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from .arbiter import arbitrate_levels, decided_level
@@ -312,6 +312,7 @@ class CsiPlayer(CompetitivePlayer):
         note_plays(self.memory, req)
         silenced.note(self.memory, req, self.catalogue)
         marked.note(self.memory, req)
+        elsewhere.note(self.memory, req, self.deck_cards or ())
         top_card.note(self.memory, req)
         if not self.goldfish:
             self.csi.interact.count_casts(req)
@@ -384,6 +385,8 @@ class CsiPlayer(CompetitivePlayer):
         ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
         try:
             ctx.cedh = self._cedh_state(view, pool(ctx))  # type: ignore[attr-defined]
+            if ctx.cedh is not None:
+                ctx.cedh.zones.library_assumed -= elsewhere.away(ctx)
         except Exception as e:  # noqa: BLE001
             ctx.cedh = None  # type: ignore[attr-defined]
             self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1

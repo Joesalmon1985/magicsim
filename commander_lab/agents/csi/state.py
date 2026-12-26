@@ -12,7 +12,7 @@ import hashlib
 import re
 from typing import Any
 
-from . import model, own_draws, parts, resources, searching, spelltax, turbo
+from . import elsewhere, model, own_draws, parts, resources, searching, spelltax, turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
 from .silenced import ALL, ban
@@ -204,7 +204,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     # tutored for Underworld Breach twice); they are not in play either until they resolve (model.resolve_stack:
     # csi-dev40c g04 bargained an Arcane Signet still under the Beseech, and planned with its mana)
     on_stack = {str(it.get("name")) for it in (view.stack or []) if _ours(ctx, it) and not it.get("ability_text")}
-    seen = set(hand) | bf | gy | exile | command | on_stack
+    seen = set(hand) | bf | gy | exile | command | on_stack | elsewhere.away(ctx)
     library = frozenset(n for n in deck_cards if n not in seen and n not in commanders)
     stack = list(view.stack or [])
     # the bridge's stack item for a triggered ability carries its ability_text, not a type (csi-dev40a g09: the

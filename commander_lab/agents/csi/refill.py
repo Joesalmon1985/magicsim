@@ -24,7 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import capability as K, parts
+from . import capability as K, elsewhere, parts
 
 SAMPLES = 60                    # deals compared
 TURNS = 3                       # our next turns looked at, after this one
@@ -327,7 +327,7 @@ def unseen(ctx: Any) -> list[str]:
     me = ctx.view.me
     left = list(ctx.csi_deck[0])
     seen = [h.name for h in ctx.view.hand] + [p.name for p in me.battlefield] + [_n(c) for c in me.graveyard or []] \
-        + [_n(c) for c in getattr(ctx.view, "my_exile", None) or []] + [str(i.get("name")) for i in ctx.view.stack or []] + list(ctx.csi_deck[1])
+        + [_n(c) for c in getattr(ctx.view, "my_exile", None) or []] + [str(i.get("name")) for i in ctx.view.stack or []] + list(ctx.csi_deck[1]) + sorted(elsewhere.away(ctx))
     for n in seen:
         if n in left:
             left.remove(n)

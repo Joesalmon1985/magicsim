@@ -35,7 +35,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import drawpain, searching, silenced, spelltax, unpayable, win_deckout, win_loops, work
+from . import drawpain, elsewhere, searching, silenced, spelltax, unpayable, win_deckout, win_loops, work
 from .stackread import names_target
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
@@ -502,7 +502,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     for c in sorted(commanders):
         if c not in out and c not in p.hand and c not in p.gy and c not in exile and c not in stack and _in_command_zone(c, board, v.opponents):
             p.command[c] = commander_cost(ctx, c) if commander_cost else str(p.card(c).get("mana_cost") or "")
-    seen = set(p.hand) | out | p.gy | exile | commanders | stack
+    seen = set(p.hand) | out | p.gy | exile | commanders | stack | elsewhere.away(ctx)
     p.lib = frozenset(n for n in deck if n not in seen) if p.lib_size else frozenset()
     p.pool = R.floating(ctx)
     p.land_drop = v.land_drops_used == 0 and v.my_turn
