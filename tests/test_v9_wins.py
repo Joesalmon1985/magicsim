@@ -1,5 +1,6 @@
 """What round tr-v9's games showed about our own wins: what a failed attempt costs, searches the opponents take, forbid or limit, conditions a
 cost undoes, and tutors that stayed in hand."""
+import copy
 import json
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -185,3 +186,95 @@ def test_the_escape_exiles_beside_the_four_types():
 # ---- a pick the engine refused is not named again
 def test_what_the_engine_refused_is_not_named_again():
     assert ask("Counsel's refused pick")[0] == "no"                               # rows 186 to 194: Pact of Negation seven times
+
+
+# ---- a deck drawn to protect the win
+SCRY = "scry while the deck is drawn"
+
+
+def scry(card, **kw):
+    def put(row, me):
+        for c in (row["legal"].get("choices") or []) if "(Scry)" in row["message"] else []:
+            c["name"] = card
+    return ask(SCRY, put, **kw)[0]
+
+
+def test_the_scry_keeps_what_protects_the_win():
+    assert scry("Swan Song") == scry("Flare of Denial") == scry("Veil of Summer") == "no"        # ia-seen-05 s1 rows 302, 406: to the bottom
+    assert scry("Finale of Devastation") == "no" and scry("Tropical Island") == "Tropical Island"
+
+
+def test_rogthras_reads_every_stop_to_its_searches():
+    from commander_lab.agents.csi import rogthras
+    view = NS(turn=3, my_turn=True, me=NS(name="us", battlefield=[]), opponents=[NS(name="them", alive=True, battlefield=[NS(name="Aven Mindcensor", id="p1", controller="them",
+              is_land=False, is_creature=True, tapped=False, rules=["If an opponent would search a library, that player searches the top four cards of that library instead."])])])
+    assert rogthras.read_locks(NS(view=view, memory=NS(), p=lambda k, d=0: d))["agent"] == "them"
+
+
+# ---- a tutor that brings no line nearer takes the cards for one
+CARDS, TUTOR = "tutor for cards", "Enlightened Tutor"            # ia-fresh-18 s3: Thassa's Oracle and Dack Fayden in exile, seven mana unused each turn
+
+
+def test_a_tutor_with_no_line_in_reach_takes_a_draw_engine(monkeypatch):
+    name, why = ask(CARDS)
+    assert name == TUTOR and "for Necropotence" in why, why
+
+    def weak(row, me):
+        me["life"] = 9
+    assert "for Rhystic Study" in ask(CARDS, weak)[1]                             # its cards cost life
+    rows = copy.deepcopy(ROWS[CARDS])
+    asks = copy.deepcopy(rows["rows"][-1])
+    asks.update(message="Select an artifact card or enchantment card", decision_type="GAME_TARGET")
+    asks["observation"]["stack"] = [{"name": TUTOR, "owner": "Hashaton"}]
+    me = next(p for p in asks["observation"]["board"] if p.get("is_you"))
+    me["hand"] = [c for c in me["hand"] if c["name"] != TUTOR]
+    names = ["Damping Sphere", "Lion's Eye Diamond", "Necropotence", "Rhystic Study", "Sol Ring"]
+    asks["legal"] = {"response_type": "index", "required": False, "can_cancel": True,
+                     "choices": [{"name": n, "target_type": "card", "index": i, "id": f"p9{i}"} for i, n in enumerate(names)]}
+    rows["rows"].append(asks)
+    monkeypatch.setitem(ROWS, "tutor resolves", rows)
+    assert ask("tutor resolves")[0] == "Necropotence"
+
+
+def test_no_second_draw_engine_and_none_we_cannot_cast():
+    def study(row, me):
+        me["battlefield"].append({"name": "Rhystic Study", "id": "p900", "tapped": False, "rules": ["Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."]})
+
+    def poor(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] in ("Tundra", "Hashaton, Scarab's Fist")]
+    assert ask(CARDS, study)[0] == "no"
+    assert "Necropotence" not in ask(CARDS, poor)[1] and "Rhystic Study" not in ask(CARDS, poor)[1]
+
+
+# ---- failures seen again
+def test_a_free_card_is_taken_with_ten_in_hand():
+    def thin(row, me):
+        me["library_size"] = 15
+    assert ask("offer at ten cards")[0] == "yes"                                   # F-107, ia-seen-11 s2 row 198: 74 cards in the library
+    assert ask("offer at ten cards", thin)[0] == "no"
+
+
+def test_mana_waits_for_our_permanent_on_the_stack():
+    assert ask("mox on the stack")[0] == "no"                                      # F-163, ia-fresh-16 s2 row 131: Sisay's ability over Chrome Mox
+
+
+# ---- the library's top is set up at the last moment before our draw
+def test_the_vault_waits_for_the_last_moment_before_our_draw(monkeypatch):
+    for key in ("vault in our main phase", "vault in our combat", "vault in their turn"):
+        assert ask(key)[0] == "no", key                                           # ia-fresh-06 s0 row 72, ia-fresh-09 s1 row 92, ia-seen-13 s1 row 235
+
+    from commander_lab.agents.csi import skips
+    monkeypatch.setattr(skips, "_last_turn_before_ours", lambda memory, req: True)
+
+    def end(row, me):
+        row.update(step="END_TURN", active_player="Sisay", context="T3 End Turn/End Turn (Sisay)")
+        for q in row["observation"]["board"]:
+            q["is_active"] = q["name"] == "Sisay"
+    assert ask("vault in our main phase", end)[0] == "Lim-Dul's Vault"
+
+
+def test_what_sets_the_top_is_read_from_the_card():
+    from commander_lab.agents.csi import upkeep_tutor as U
+    tops = {n for n in ("Lim-Dul's Vault", "Vampiric Tutor", "Mystical Tutor", "Brainstorm", "Demonic Tutor", "Impulse", "Poison the Cup")
+            if U.sets_top((CAT.get(n) or {}).get("rules"))}
+    assert tops == {"Lim-Dul's Vault", "Vampiric Tutor", "Mystical Tutor"}

@@ -42,6 +42,7 @@ LOW_LIFE = 10
 NUM = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
 HAND = re.compile(r"^(?:you may )?(?:discard|shuffle|exile) your hand\b[^?]*?\bdraws? (?:up to )?(\w+)", re.I)
 LOOT = re.compile(r"^(?:you may )?discard (a|one|two|three) cards?(?:,| and|, then|\?|\. if you do,?)[^?{}]*?\bdraws? (\w+)", re.I)
+FREE_CARD = re.compile(r"^(?:you may )?draw (a|one|two|three) (?:additional )?cards?(?: \([^)]*\))?[?.]?$", re.I)
 OTHER = re.compile(r"\bsacrifice\b|\bpay\b|\bsearch\b|\blose\b", re.I)
 SIX = Path(__file__).resolve().parents[3] / "data" / "csi" / "six-lines.toml"
 
@@ -414,10 +415,27 @@ def needed(ctx: Any) -> str:
     return ""
 
 
+def free_card(spec: Any, ctx: Any) -> list:
+    """"Draw a card" for nothing, with a full hand, against opponents: seven of eleven cards at our cleanup are better than seven of ten, and
+    until then each may answer. The general rule declines from ten cards on, for the library's sake; that is asked of the library. (F-107, tr-v9
+    ia-seen-11 s2 rows 198 and 201, ia-fresh-16 s2 rows 166 and 175: four cards declined with 72 to 74 in the library.)"""
+    m = FREE_CARD.match(re.sub(r"<[^>]+>", "", str(ctx.req.message or "")).strip())
+    size, held = int(ctx.view.me.library_size or 0), len(ctx.view.hand)
+    if m is None or ctx.p("csi_goldfish", 0) or held < int(ctx.p("draw_hand_cap", 10)):
+        return []
+    n = NUM.get(m[1].lower(), 0)
+    got, cost, _why = draw_cost(ctx, n)
+    if not got or cost or size - n < int(ctx.p("draw_library_floor", 15)):
+        return []
+    return [spec.rec({"choice": "yes"}, 300.0, f"a card for nothing: {held} in hand, {size} in the library", csi_level=5)]
+
+
 def answer(spec: Any, ctx: Any) -> list:
     from .coordinator import MEM
     if ctx.kind != "ask" or not getattr(ctx, "csi_deck", None):
         return []
+    if free := free_card(spec, ctx):
+        return free
     asked = offer(ctx.req.message or "", len(ctx.view.hand))
     if asked is None:
         return []

@@ -49,9 +49,11 @@ def test_mana_waits_for_the_land_and_for_the_card(held):
     assert TALON in names and choice == "no"
 
 
-def test_nothing_waits_without_a_search_of_ours(held):
+def test_nothing_waits_without_a_search_or_a_permanent_of_ours(held):
     r = row("crop42")
     r["observation"]["stack"] = [{"owner": "RogThras", "name": "Sol Ring"}]
+    assert held(r)[0] == {SHI}                                          # F-163: the Ring pays for a larger X
+    r["observation"]["stack"] = [{"owner": "RogThras", "name": "Dark Ritual"}]
     assert held(r)[0] == set()
     r["observation"]["stack"] = [{"owner": "Kinnan", "name": "Crop Rotation"}]
     assert held(r)[0] == set()

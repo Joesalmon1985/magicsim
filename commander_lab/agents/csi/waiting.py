@@ -3,7 +3,9 @@
 While a draw or a search of ours is on the stack in our main phase, a spell or ability that costs mana loses nothing by waiting: the pool
 empties only when the phase ends, and that cannot happen before the stack is empty. After it we know one card more (tr-r18 ia-seen-06
 s0 row 134: four floating mana for Talon Gates over Thrasios's look, which then drew the missing creature; ia-seen-04 s1 row 42: Wan Shi
-Tong for X = 0 over Crop Rotation, and nothing was left to cast with the Gaea's Cradle it found).
+Tong for X = 0 over Crop Rotation, and nothing was left to cast with the Gaea's Cradle it found). A permanent of ours that is still on the stack
+is waited for in the same way: what it was cast for, or the mana it makes, comes first (F-163, tr-v9 ia-fresh-16 s2 row 131: Chrome Mox was the
+first step of "wins this turn", and all five mana went to Sisay's ability over it).
 
 The veto stands at level 4: a step of a win or of a line, and what the interaction part answers with, go before it. Left alone are plays
 that are worth something only before the search resolves (a copy of it; a card about draws over a spell that makes others draw; a search
@@ -70,6 +72,12 @@ def _met(ctx: Context, item: dict[str, Any], sentence: str) -> bool:
     return any(i in mine and i in powers and all(powers[i] > v for j, v in powers.items() if j != i) for i in came)
 
 
+def comes(ctx: Context, item: dict[str, Any]) -> bool:
+    """A spell on the stack that will be a permanent."""
+    types = ((ctx.catalogue.get(str(item.get("name") or "")) if ctx.catalogue is not None else None) or {}).get("types") or ()
+    return not item.get("ability_text") and bool(types) and not {"Instant", "Sorcery"} & set(types)
+
+
 def costs_mana(c: dict[str, Any]) -> bool:
     if c.get("action") == "cast":
         return _mana(str(c.get("mana_cost") or ""))
@@ -85,7 +93,8 @@ def guard(player: Any, ctx: Context, kind: str) -> list[Recommendation]:
     if kind != "priority" or not view.my_turn or "MAIN" not in str(view.step or "").upper():
         return []
     stack, me = [e for e in view.stack or [] if isinstance(e, dict)], str(view.me.name)
-    own = next((e for e in stack if str(e.get("owner") or "") == me and finds(ctx, e)), None)
+    ours = [e for e in stack if str(e.get("owner") or "") == me]
+    own = next((e for e in ours if finds(ctx, e)), None) or next((e for e in ours if comes(ctx, e)), None)
     if own is None:
         return []
     from .goldfish import interaction_cards
@@ -98,6 +107,6 @@ def guard(player: Any, ctx: Context, kind: str) -> list[Recommendation]:
         if not costs_mana(c) or COPIES.search(text) or theirs and str(c.get("name")) in interaction_cards() \
                 or others and re.search(r"\bdraws?\b", text) or top and "shuffle" in text.lower():
             continue
-        out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"the mana waits for what {own.get('name')} finds", csi_level=4,
+        out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"the mana waits for " + (f"what {own.get('name')} finds" if finds(ctx, own) else str(own.get("name"))), csi_level=4,
                                   any_payment=True))
     return out

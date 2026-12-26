@@ -13,6 +13,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, Iterable
 
+from ..competitive.roles import role_of
 from ..generalist.core import choice_key
 from . import enters_exec, one_top, vault
 from . import win_enters as E
@@ -292,6 +293,10 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             if view.stack or not got or got[0][0] >= FAR + 10 or got[0][0] >= base - 0.4 and not base >= got[0][0] >= FAR:
                 if r.kind == "walker" and len(c.get("playable_abilities") or []) > 1:
                     continue                # its other ability is the shared pilot's
+                if not view.stack and not gold and base >= FAR and (engine := _cards_instead(ctx, at, left, name, lib)):
+                    ctx.memory.__dict__["csi_enters_engine"] = (view.turn, name, engine)
+                    out.append(spec.rec(act, 6.0, f"{name} for {engine}: no line is in reach, it draws the cards for one", csi_level=4, finds_nothing=True))
+                    continue
                 out.append(spec.rec(act, VETO, f"{name}: no card it finds brings the win nearer", csi_level=3, finds_nothing=True))
             elif r.kind == "bury" and got[0][0] >= FAR and (not gold or _rock(ctx, todo)):
                 # tr-r17 ia-fresh-01 row 19: Entomb for Dack on the first turn, nothing in hand to bring them back, and Sol Ring not cast
@@ -516,6 +521,25 @@ def _commander_after_land(ctx: Any, player: Any, outlet: str) -> bool:
         E.W._enter_land(q, n)
         after.append(q)
     return any(_paid(q, boss) for q in after) and not any(_paid(q, boss, outlet) for q in after)
+
+
+def _cards_instead(ctx: Any, now: E.Table, then: E.Table, name: str, lib: list) -> str:
+    """What a search takes that brings no line nearer: a permanent that goes on drawing cards and is paid for on our next turn, where none of ours
+    is in play or in hand. (tr-v9 ia-fresh-18 s3 rows 180 to 326: Enlightened Tutor lay in the hand for seven turns, up to eight mana unused in
+    each, for "no card it finds brings the win nearer"; Rhystic Study and Necropotence were in the library.)"""
+    cat = ctx.catalogue
+
+    def worth(n: str) -> int:
+        r = role_of(n, cat)
+        if r.adviser == "necropotence" or _LIFE_CARDS.search(" ".join(map(str, (cat.get(n) or {}).get("rules") or []))):
+            return 10 if ctx.view.me.life >= ENGINE_LIFE else 0
+        if r.adviser != "draw_engine" or not re.search(r"\bdraws? (?:a|\w+) cards?\b", " ".join(map(str, (cat.get(n) or {}).get("rules") or [])), re.I):
+            return 0
+        return max(1, int(r.params.get("priority", 1)) - (5 if r.params.get("early_only") else 0))
+    if any(worth(n) for n in {p.name for p in ctx.view.me.battlefield} | set(now.hand)):
+        return ""
+    ways = sorted(((-worth(n), n) for n in lib if worth(n)))
+    return next((n for _w, n in ways if _paid(with_card(then, n, name), n)), "")
 
 
 def _engine_goes_first(player: Any) -> bool:
@@ -852,6 +876,11 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     kind = E.role(ctx.catalogue.get(str((top or {}).get("name") or ""))).kind if isinstance(top, dict) else ""
     if all("Land" in ((ctx.catalogue.get(n) or {}).get("types") or []) for n in names):
         return _engine_land(spec, ctx, player, names)       # else a fetch land's choice is the shared pilot's
+    told = ctx.memory.__dict__.get("csi_enters_engine")
+    if told and told[0] == ctx.view.turn and isinstance(top, dict) and top.get("name") == told[1] and told[2] in names:
+        enters_exec.on_top(player, E.role(ctx.catalogue.get(told[1])), told[2])
+        return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == told[2])}, 1000.0, f"takes {told[2]}: no line is in reach, it draws "
+                         "the cards for one", csi_level=1)]
     got = ranked(pos, names, buried=kind == "bury")
     if "order to put on the bottom" in low:
         return []                           # no line of ours reads the bottom

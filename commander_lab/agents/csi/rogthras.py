@@ -41,6 +41,8 @@ from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
 from . import capability as K, parts
+from .cardfacts import PROTECT_SPELLS, stops_spells
+from .searching import stopped
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data/csi/rogthras-lines.toml"
@@ -423,7 +425,7 @@ def _sources(b: "Board") -> list:
 # do on our own turn: Deafening Silence and Lavinia, Azorius Renegade (Sisay), Opposition Agent (BlueFarm), Collector
 # Ouphe (RogThras mirror: artifacts' mana abilities, already left out of the payer). Grand Abolisher and Voice of
 # Victory act on their controller's turn only; Teferi, Time Raveler leaves our main-phase loops legal.
-DEAFENING, LAVINIA, AGENT = "Deafening Silence", "Lavinia, Azorius Renegade", "Opposition Agent"
+DEAFENING, LAVINIA = "Deafening Silence", "Lavinia, Azorius Renegade"
 UNLOCKERS = (("Boseiju, Who Endures", "activate"), ("Cyclonic Rift", "cast"))
 
 
@@ -443,8 +445,7 @@ def read_locks(ctx: Context) -> dict:
                 out["deafening"] = (str(p.id), o.name)
             elif p.name == LAVINIA:
                 out["lavinia"] = sum(1 for q in view.me.battlefield if q.is_land)
-            elif p.name == AGENT:
-                out["agent"] = o.name
+    out["agent"] = stopped(view)[1] or None          # who takes what our searches find, or forbids them (searching.py)
     from .win_search import read_hate
     nc, al = (ctx.memory.__dict__.get(k) or (None, 0) for k in ("csi_noncreature", "csi_casts"))
     hate = read_hate(view, nc[1] if nc[0] == view.turn else 0, al[1] if al[0] == view.turn else 0)
@@ -2600,7 +2601,6 @@ def protect_step(b: Board, plan: Plan) -> Step | None:
     eline = plan.line or engine_line(b)
     if not eline or (b.locks or {}).get("deafening"):
         return None
-    from .cardfacts import PROTECT_SPELLS
     for name in sorted(PROTECT_SPELLS):
         if name not in b.hand or noncreature_ok(b, name):
             continue
@@ -4170,7 +4170,9 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
 
 
 def _scry(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] | None:
-    """Thrasios's scry during our dig: keep a finisher (or its tutor) on top, bottom anything else."""
+    """Thrasios's scry during our dig: keep a finisher (or its tutor) on top, bottom anything else. A deck drawn for a win that is found already
+    is drawn against opponents for what protects it: that stays on top as well (tr-v9 ia-seen-05 s1 rows 302 and 406: Swan Song and Flare of
+    Denial went to the bottom)."""
     msg = (ctx.req.message or "").lower()
     if "(scry)" not in msg or "bottom" not in msg or not mem.get("active") or not ctx.choices:
         return None
@@ -4178,8 +4180,9 @@ def _scry(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] 
         return None
     want = {FINALE, SAMUT, GIRL, CHORD, RHYTHM, GSZ, CHATTERSTORM}
     c = ctx.choices[0]
-    if str(c.get("name") or "") in want:
-        return [spec.rec({"choice": "no"}, SCORE, f"rog lines: keep {c.get('name')} on top", csi_level=3)]
+    name = str(c.get("name") or "")
+    if name in want or not ctx.p("csi_goldfish", 0) and "digs the deck first" in str(mem["plan"]) and (stops_spells(name) or name in PROTECT_SPELLS):
+        return [spec.rec({"choice": "no"}, SCORE, f"rog lines: keep {name} on top", csi_level=3)]
     return _pick(ctx, spec, c, f"bottom {c.get('name')} (the dig wants a finisher)")
 
 

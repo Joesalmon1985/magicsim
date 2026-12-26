@@ -28,6 +28,7 @@ from .model import (AState, actions, apply, card_cost, card_types, never_drawn, 
 
 TAGS = re.compile(r"<[^>]+>")
 TO_TOP = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? then shuffle and put that card on top", re.I)
+LEAVES_TOP = re.compile(r"look at the top [^.]*? cards? of your library\.(?=.*\bshuffle and put [^.]*? on top\b)", re.I | re.S)
 TO_HAND = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? into your hand", re.I)
 TAKES = re.compile(r"\bdraws? (?:a|two|three|four|five|six|seven|that many|x|cards)\b|(?:exile|reveal|look at) the top\b|top \w+ cards? of your library", re.I)
 MANA = re.compile(r"\{(?!T\}|Q\})[^}]+\}", re.I)
@@ -41,6 +42,12 @@ MODELLED = ("bluefarm", "rogsi")
 
 def to_top(rules: Iterable[Any]) -> bool:
     return any(TO_TOP.search(TAGS.sub("", str(r))) for r in rules or [])
+
+
+def sets_top(rules: Iterable[Any]) -> bool:
+    """It puts cards of our choice on top of the library: a search for one, or five looked at and left there (Lim-Dul's Vault, tr-v9 ia-fresh-06
+    s0 row 72, ia-fresh-09 s1 row 92 and ia-seen-13 s1 row 235: "card advantage" in our main phase, our combat and Blue Farm's turn)."""
+    return any(TO_TOP.search(t := TAGS.sub("", str(r))) or LEAVES_TOP.search(t) for r in rules or [])
 
 
 def held(cards: Iterable[Any]) -> list[str]:
@@ -60,7 +67,7 @@ def now(ctx: Any, c: dict[str, Any]) -> str:
     from types import SimpleNamespace
 
     from . import payment, resources, silenced, spelltax
-    view, name, pool = ctx.view, str(c.get("name")), resources.floating(ctx)
+    view, name, pool = ctx.view, str(c.get("name")), payment.spell_pool(ctx)
     if str(choice_key(c)) in (ctx.__dict__.get("csi_found") or {}):
         return "it wins this turn"
     others = [o for o in view.opponents if getattr(o, "alive", True)]

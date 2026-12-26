@@ -236,7 +236,7 @@ def before_our_turn(player: Any, ctx: Any, c: dict[str, Any], level: int = GENER
     if player.goldfish or not _casts(c) or v.my_turn and (step in ("UPKEEP", "DRAW") or len(v.hand) > 7) or level < turn_order.PROGRESS and v.stack \
             or not v.my_turn and step in ("END_TURN", "END") and _last_turn_before_ours(ctx.memory, ctx.req):
         return ""
-    if "Instant" not in (((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()) or not upkeep_tutor.to_top(_rules(ctx, name)):
+    if "Instant" not in (((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()) or not upkeep_tutor.sets_top(_rules(ctx, name)):
         return ""
     if v.my_turn and v.is_main_phase and upkeep_tutor.now(ctx, c):
         return ""
