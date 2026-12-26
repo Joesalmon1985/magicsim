@@ -62,6 +62,20 @@ def test_own_counter_on_our_own_spell_but_not_one_turned_by_a_redirect():
     assert {(w[0], w[1], w[2]) for w in I.wars(turned)} == {("RogSi", "counter_war", "one counter spent, our spell is lost")}
 
 
+def test_a_trap_that_resolves_exiles_its_target_and_the_price_of_a_counter_is_named():
+    # tr-r22 ia-fresh-09: Swan Song was countered, Mindbreak Trap took Ad Nauseam; the log says only that the Trap left the stack
+    log = [(1, "RogSi casts Ad Nauseam [a1] from hand"), (2, "Sisay moves Rhystic Study [a9] from hand to the exile zone (source: Force of Will [a2])"),
+           (3, "Sisay casts Force of Will [a2] using alternative casting costs targeting Ad Nauseam [a1] from hand"),
+           (4, "RogSi casts Fierce Guardianship [a3] targeting Force of Will [a2] from hand"), (5, "Force of Will [a2] is countered by Fierce Guardianship [a3]")]
+    assert [(w[0], w[2], w[6]) for w in I.wars(log)] == [("Sisay", "one counter spent, their spell resolves",
+                                                          "Ad Nauseam (RogSi) > Force of Will (Sisay, Rhystic Study given for it) > Fierce Guardianship (RogSi)")]
+    trap = [(6, "BlueFarm casts Mindbreak Trap [a4] using alternative casting costs targeting Ad Nauseam [a1] from hand"),
+            (7, "BlueFarm puts Mindbreak Trap [a4] from stack into their graveyard")]
+    assert {(w[0], w[2]) for w in I.wars(log + trap)} == {("RogSi", "one counter spent, our spell is lost")}
+    turned = [trap[0], (6.5, "RogSi casts Misdirection [a5] targeting Mindbreak Trap [a4] from hand"), trap[1]]
+    assert {w[0] for w in I.wars(log + turned)} == {"Sisay", "BlueFarm"}
+
+
 def test_win_piece_as_pitch_and_partner_in_hand():
     assert [w[2:4] for w in I.wars([(1, "RogSi moves Thassa's Oracle [c1] from hand to the exile zone (source: Force of Will [c2])")])] == \
         [("win piece exiled to pay for another card", "Thassa's Oracle")]
@@ -96,6 +110,10 @@ def test_quality_lines_only_faults_of_interactive_games(tmp_path):
     f = tmp_path / "quality.jsonl"
     f.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
     assert [(x["kind"], x["what"], x["card"]) for x in I.from_quality(f)] == [("missed_protection", "protection: missed", "*")]
+    pact = q | {"metric": "disruption", "card": "Pact of Negation", "note": "cannot tell: Pact of Negation its own Pact could not have been paid, against Sisay"}
+    left = q | {"metric": "win_abandoned", "result": "after an opposing answer"}
+    f.write_text("".join(json.dumps(x) + "\n" for x in (pact, left, left | {"turn": 5}, q | {"metric": "win_done", "turn": 5})), encoding="utf-8")
+    assert [(x["what"], x["turn"]) for x in I.from_quality(f)] == [("win_abandoned: after an opposing answer", 4)]
 
 
 def test_page_puts_new_first_and_marks_a_fix_that_was_in_the_build():

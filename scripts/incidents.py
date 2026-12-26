@@ -46,6 +46,7 @@ FREE_ANSWERS = {"Force of Will", "Force of Negation", "Fierce Guardianship", "De
                 "Flusterstorm", "Swan Song", "Silence", "An Offer You Can't Refuse", "Snapback", "Commandeer"}
 COUNTERS = {"Force of Will", "Force of Negation", "Fierce Guardianship", "Mindbreak Trap", "Mental Misstep", "Pact of Negation", "Flusterstorm", "Swan Song",
             "An Offer You Can't Refuse", "Dispel", "Strix Serenade", "Red Elemental Blast", "Pyroblast", "Commandeer", "Spell Pierce", "Stern Scolding"}
+REDIRECTS = {"Deflecting Swat", "Misdirection", "Redirect Lightning"}
 PIECES = {"Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Underworld Breach", "Ad Nauseam", "Finale of Devastation"}
 LINE = re.compile(r"\[win\]|\[set-up\]|verified win|committed|loop")
 AGAINST = (  # an adviser's note on the card just chosen, that says not to
@@ -275,16 +276,18 @@ def top_card(rows, events):
 SEAT = (aims, searches, setups, notes_against, repeats, spent_for_nothing, given_up, held_back)
 
 CASTS = re.compile(r"^(?P<who>\S+) casts (?P<card>.+?) \[(?P<id>\w+)\](?P<rest>.*)")
-PITCHED = re.compile(r"^(?P<who>\S+) moves (?P<card>.+?) \[\w+\] from hand to the exile zone \(source: (?P<by>.+?) \[")
+PITCHED = re.compile(r"^(?P<who>\S+) moves (?P<card>.+?) \[\w+\] from hand to the exile zone \(source: (?P<by>.+?) \[(?P<byid>\w+)\]")
 LEFT = re.compile(r"^\S+ (?:puts|moves) .+? \[(?P<id>\w+)\] from stack ")
 COUNTERED = re.compile(r"^(?P<card>.+?) \[(?P<id>\w+)\] is countered by (?P<by>.+?) \[(?P<byid>\w+)\]")
 
 
 def wars(events: list[tuple]) -> list[tuple]:
     """From the engine's log: a win piece given for a pitch cost, counters of ours on our own spell, and fights of two counters or more, for the seats that lost them. [(player, kind, what, card, [seqs], sure, note)]"""
-    cast, order, out, stack = {}, [], [], set()
+    cast, order, out, stack, given = {}, [], [], set(), {}
     for q, m in events:
         x = PITCHED.match(m)
+        if x:
+            given[x["byid"]] = x["card"]
         if x and x["card"] in PIECES:
             out.append((x["who"], "wasted_action", "win piece exiled to pay for another card", x["card"], [q], "suspected", f"for {x['by']}"))
         c = CASTS.match(m)
@@ -301,6 +304,10 @@ def wars(events: list[tuple]) -> list[tuple]:
         gone = LEFT.match(m)
         if gone:
             stack.discard(gone["id"])
+            trap = cast.get(gone["id"])
+            if trap and trap["card"] == "Mindbreak Trap" and trap["aim"] in cast and "lost" not in trap and not any(
+                    s["aim"] == trap["id"] and s["card"] in REDIRECTS and "lost" not in s for s in order):
+                cast[trap["aim"]].setdefault("lost", trap["card"])         # it exiles its target, and the log does not say so
         d = COUNTERED.match(m)
         if d and d["id"] in cast and d["id"] != d["byid"] and not d["card"].startswith("Ability ("):
             s, by = cast[d["id"]], cast.get(d["byid"])
@@ -321,7 +328,7 @@ def wars(events: list[tuple]) -> list[tuple]:
         if len(spells) < 2:
             continue
         top = cast[h]
-        names = " > ".join([f"{top['card']} ({top['who']})"] + [f"{s['card']} ({s['who']})" for s in spells])
+        names = " > ".join([f"{top['card']} ({top['who']})"] + [f"{s['card']} ({s['who']}" + (f", {given[s['id']]} given for it)" if s["id"] in given else ")") for s in spells])
         for who in dict.fromkeys(s["who"] for s in spells):
             mine = [s for s in spells if s["who"] == who]
             ours, lost = top["who"] == who, "lost" in top
@@ -335,9 +342,13 @@ def wars(events: list[tuple]) -> list[tuple]:
 
 def from_quality(path: Path) -> list[dict]:
     out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        q = json.loads(line) if line.strip() else {}
+    said = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    won = {(q["cell"], q["seat"], q.get("turn")) for q in said if q.get("metric") == "win_done"}
+    for q in said:
         kind = QUALITY.get(q.get("metric"))
+        if "its own Pact could not have been paid" in (q.get("note") or "") or \
+                q.get("result") == "after an opposing answer" and (q["cell"], q["seat"], q.get("turn")) in won:
+            continue                                       # a Pact we cannot pay for loses the game, and a win that went on was not given up
         if not kind or q.get("mode") != "ia" or (q["metric"] in ("protection", "disruption") and q.get("result") != "missed") or \
                 q.get("result") == "cannot tell":
             continue
