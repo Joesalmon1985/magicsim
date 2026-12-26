@@ -12,9 +12,10 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from . import parts
 from .bf_model import actions, apply
 from .knowledge import knowledge
-from .model import BREACH, HAND_GUIDES, NECRO, AState, card_types, next_turn
+from .model import BREACH, HAND_GUIDES, NECRO, AState, card_types, next_turn, src_colours
 from .planner import colour_fit, search_win
 
 AGAIN = frozenset({BREACH, "Flashback", "Will of the Jeskai"})      # they cast what lies in our graveyard
@@ -85,7 +86,9 @@ def _core(V: Any, s: AState, hand: tuple[str, ...], n: int, idle: frozenset[str]
 
 
 def _built(V: Any, s: AState) -> AState:
-    """The land and the permanent mana of `s` in play."""
+    """The land and the permanent mana of `s` in play. With the part ``sources``, of lands that add alike the one that makes more colours itself, then
+    the one that costs less life (Command Tower before a fetched Watery Grave), not the last by name."""
+    ours = parts.on("sources")
     for _ in range(6):
         best = None
         for a in actions(s, V.catalogue, set()):
@@ -95,7 +98,8 @@ def _built(V: Any, s: AState) -> AState:
             if nxt is None:
                 continue
             made = nxt.sources + nxt.tapped
-            t = (sum(x.amount for x in made), len({c for x in made for c in x.colours}), len(nxt.hand), a.label())
+            t = (sum(x.amount for x in made), len({c for x in made for c in x.colours}), len(nxt.hand),
+                 *((sum(len(src_colours(x, nxt.opp_colours)) for x in made), nxt.life) if ours else ()), a.label())
             if best is None or t > best[0]:
                 best = (t, nxt)
         if best is None:
