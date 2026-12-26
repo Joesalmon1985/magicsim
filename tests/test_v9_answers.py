@@ -297,3 +297,16 @@ def test_what_leaves_as_many_looks_is_cast_before_them():
 
 def test_the_look_comes_first_where_the_card_would_take_its_mana():
     assert ask("nyxbloom")[0] == "Kinnan, Bonder Prodigy"           # row 161: seven mana are left, and Lotus Petal waits for nothing
+
+
+# a channel goes where the interaction part lets it go (tr-v9 ia-seen-04 s3)
+
+def test_a_channel_takes_what_it_was_let_go_for_and_not_the_advisers_target():
+    got = answers("otawara")
+    assert got[0][1] == "Otawara, Soaring City" and "goes to Sisay, Weatherlight Captain" in got[0][2]
+    assert got[1][1] == "Sisay, Weatherlight Captain"
+
+
+def test_a_channel_with_no_target_of_that_part_takes_the_one_it_names(monkeypatch):
+    monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
+    assert "was used for Orcish Bowmasters" in answers("otawara")[1][2]

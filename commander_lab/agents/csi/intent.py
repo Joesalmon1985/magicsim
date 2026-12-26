@@ -129,6 +129,12 @@ def note_verdict(ctx: Any, verdict: Any, player: Any = None) -> Intent | None:
 
 def _named(ctx: Any, verdict: Any) -> str:
     """The target as the reason names it, where the proposal does not give it as data."""
+    # the interaction part let the play go because of what it takes there, not for the adviser's target (tr-v9 ia-seen-04 Blue Farm row 95: Otawara "goes
+    # to Sisay", and was used for Orcish Bowmasters)
+    for c in verdict.contributions:
+        f = c.get("features") if c.get("score", 0) > 0 else None
+        if isinstance(f, dict) and f.get("part") == "interact" and f.get("purpose") == "aim an answer" and f.get("target"):
+            return str(f["target"])
     # whoever decided it says what for: others who would have used it otherwise do not (tr-r19 ia-seen-09 seat 2 row 7: a search for Sol Ring)
     named = next((str(c["features"]["target"]) for c in verdict.contributions if c.get("specialist") == verdict.lead and c.get("score", 0) > 0
                   and isinstance(c.get("features"), dict) and c["features"].get("target")), "")

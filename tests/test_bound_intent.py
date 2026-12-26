@@ -198,6 +198,8 @@ def test_the_part_that_cast_it_for_the_library_declines_each_card(monkeypatch):
     assert said == "no" and lead != "csi" and "unanswered" in log[-1]           # the same answer, from another layer
 
 
-def test_an_ability_stays_with_the_permanent_it_was_used_for():
+def test_an_ability_stays_with_the_permanent_it_was_let_go_for():
     (used, made, _), (at, _, _) = play("ability")
-    assert used == "Otawara, Soaring City" and made[-1]["target"] == at == "Derevi, Empyrial Tactician"        # and not at Sisay, whose loss slows a win more
+    # one target from the play to the prompt: the one the interaction part let the channel go for ("goes to Sisay"); it would have held it for Derevi alone,
+    # the adviser's target (tr-v9 ia-seen-04 Blue Farm rows 95 and 96)
+    assert used == "Otawara, Soaring City" and made[-1]["target"] == at == "Sisay, Weatherlight Captain"
