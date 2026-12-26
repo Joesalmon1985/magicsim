@@ -489,6 +489,9 @@ def answer(spec: Any, ctx: Context) -> list:
     act = mem.get("act")
     if act is None or mem.get("turn") != ctx.view.turn or act.kind == "tap" and ctx.view.stack:
         return []                               # a tap of ours is made with an empty stack: this one pays for something else
+    asks = re.search(r"\(source: ([^)\[]+?) *[)\[]", ctx.req.message or "") if ctx.kind == "amount" else None
+    if asks and asks[1] != act.name:
+        return []                               # another rule's play came before ours: its X is not our play's (Mockingbird for X=0, Worldly Tutor meant)
     got = win_loops.answer(ctx, act, position(ctx))
     if got is not None and mem.get("record"):
         ctx.sisay_dev = mem["record"]  # type: ignore[attr-defined]
