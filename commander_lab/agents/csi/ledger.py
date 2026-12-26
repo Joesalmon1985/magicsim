@@ -321,6 +321,9 @@ class _Till:
         if self.request.mode == "kicked" and (self.given_units is None or resources.pay_units(self.given_units, self.price.pips, self.price.generic) is None):
             return "the kicker its reason needs is paid too"
         ids = {e.partition(":")[0] for e in self.entries}
+        if any(str(p.id) in ids and "Artifact" in resources._types(self.ctx, p) for p in self.me.battlefield) and resources.ouphe_out(self.ctx.view) or \
+                any(str(p.id) in ids and resources.restricted(p) for p in self.me.battlefield):
+            return "it names a permanent whose abilities cannot be activated"
         if self.owed & ids:
             return "it takes what the debt needs"
         if self.banned & ids or given is None and self.banned & {s.id for s in self.legal}:
@@ -526,7 +529,7 @@ def pay(ctx: Any, request: Request, book: tuple | None = None, given: str | None
         new = next((p for i in ids if (p := t.go([s for s in t.legal if s.id != i], [])) is not None and t.written(p) and not t.refused(t.written(p))), None)
         held = t.kept(rows, *t.used(new)) if new is not None else []
     if why and new is None:
-        return Paid(given, given_up=tuple(h for h in book if h.rank == DEBT and h.kind != "life") if "debt" in why else (), given=given,
+        return Paid(None if "cannot be activated" in why else given, given_up=tuple(h for h in book if h.rank == DEBT and h.kind != "life") if "debt" in why else (), given=given,
                     open=tuple(spare), why=f"{why}, and nothing else pays it")
     if new is not None and not why:
         why = "it keeps more"

@@ -203,12 +203,23 @@ def answers(player: Any, ctx: Any, recs: Any = ()) -> list[Recommendation]:
     i = of(ctx)
     if i is not None and ctx.kind == "target":
         return _used_for(player, ctx, i, recs)
-    if i is None or not i.how or i.level > WINNING or not ctx.view.my_turn or not str(ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
+    if i is None or not i.how or i.level > WINNING or not str(ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
+        return []
+    if not ctx.view.my_turn and not _unpaid(ctx, i.card):
         return []
     other = [c for c in ctx.choices if "no alternative cost" not in str(c.get("description", "")).lower()]
     if len(other) != 1 or len(ctx.choices) != 2:
         return []
     return [player.csi.rec({"choice": choice_key(other[0])}, 60.0, f"{i.card} was announced as {i.how}: the mana is kept", csi_level=4)]
+
+
+def _unpaid(ctx: Any, card: str) -> str:
+    """Why the mana cost of the spell that asks how it is paid cannot be: it would be undone (F-242, tr-v9 ia-seen-18 s2 row 348: Force of Negation at
+    the winning Finale of Devastation, two Treasures under Collector Ouphe counted for it)."""
+    from . import payment, unpayable
+    normal = next((str(c.get("description")) for c in ctx.choices if "no alternative cost" in str(c.get("description", "")).lower()), "")
+    cost = "".join(re.findall(r"\{[^}]+\}", normal))
+    return unpayable._no_mana(ctx, card, cost, payment._card(ctx, card)) if cost and hasattr(ctx, "catalogue") else ""
 
 
 def _of_a_win(i: Intent) -> bool:

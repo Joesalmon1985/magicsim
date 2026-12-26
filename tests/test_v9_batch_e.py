@@ -80,3 +80,30 @@ def test_before_combat_the_same_army_wins_this_turn():
     def before(row, me):
         row["step"] = "PRECOMBAT_MAIN"
     assert "wins this turn" in ask("after combat", before)[1]
+
+
+# -- artifacts whose abilities are switched off pay for nothing (F-242) ----------------------------------------------------------------
+def test_an_answer_announced_as_free_is_not_paid_with_silenced_treasures():
+    pick, why = ask("answer under a lock")                                  # ia-seen-18 s2 rows 347, 348: Force of Negation at the winning Finale was undone
+    assert pick == "0", why
+
+
+def _no_lock(row, me):
+    for q in row["observation"]["board"]:
+        q["battlefield"] = [p for p in q["battlefield"] if p["name"] != "Collector Ouphe"]
+        for p in q["battlefield"]:
+            p["rules"] = [r for r in p.get("rules") or [] if "Collector Ouphe" not in r]
+
+
+def test_with_the_lock_gone_the_mana_pays_on_another_players_turn():
+    assert ask("answer under a lock", _no_lock)[0] == "1"
+
+
+def _seven_cards(row, me):
+    me["hand"] = [h for h in me["hand"] if h["name"] != "Sevinne's Reclamation"]
+
+
+def test_a_petal_is_not_cast_for_mana_it_cannot_make():
+    assert ask("petal under a lock", _seven_cards)[0] != "Lotus Petal"
+    assert ask("petal under a lock")[0] == "Lotus Petal"                    # ia-seen-18 s3 row 411: with eight cards it saves us a discard
+    assert ask("petal under a lock", lambda row, me: (_no_lock(row, me), _seven_cards(row, me)))[0] == "Lotus Petal"
