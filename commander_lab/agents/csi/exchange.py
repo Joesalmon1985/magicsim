@@ -70,14 +70,15 @@ def route(s: Any, name: str, cat: Any) -> tuple[str, str, Any] | None:
 
 
 def _developed(V: Any, s: Any, cat: Any) -> Any:
-    """``s`` after the lands, rocks and cards its mana plays, by the position's own value."""
+    """``s`` after the lands, rocks and cards its mana plays, by what the position holds. The turn's win was looked for before: a search after every
+    play found none that this one had not, and spent the nodes of the next turns' (tr-r22 ia-fresh-13 s2 row 52: 35 s, and 9% for 28% of the hands)."""
     from .model import actions, apply
-    best = V.value(s, horizon=False).value
+    best = V.progress(s)
     for _ in range(6):
         top = None
         for a in actions(s, cat, set()):
             x = apply(s, a, cat)
-            v = V.value(x, horizon=False).value if x is not None else 0.0
+            v = V.progress(x) if x is not None else 0.0
             if x is not None and (top is None or v > top[0]):
                 top = (v, x)
         if top is None or top[0] <= best + 1e-6:
@@ -178,7 +179,7 @@ def play(spec: Any, ctx: Any, recs: list) -> list:
 
 
 def prompt(spec: Any, ctx: Any) -> list:
-    """What the exchange's own prompts ask: the mode with the new cards, those cards themselves, and no tax out of the wheel's mana."""
+    """What the exchange's own prompts ask: the mode with the new cards, and those cards themselves (a tax beside the wheel: tax_ways.under_way)."""
     turn, name = ctx.memory.__dict__.get(MEM) or (None, "")
     if turn is None or turn != ctx.view.turn or not ctx.view.my_turn:
         return []
@@ -188,8 +189,6 @@ def prompt(spec: Any, ctx: Any) -> list:
         return [spec.rec({"choice": choice_key(c)}, 450.0, f"{name} was cast for new cards", csi_level=2)] if c is not None else []
     if ctx.kind == "ask" and OFFER.match(msg):
         return [spec.rec({"choice": "yes"}, 450.0, f"{name} was cast for new cards", csi_level=2)]
-    if ctx.kind == "ask" and re.match(r"pay \{\d+\}\?", msg, re.I) and name in {h.name for h in ctx.view.hand}:
-        return [spec.rec({"choice": "no"}, 1000.0, f"tax: not paid, {name} needs the mana", csi_level=3)]
     return []
 
 
