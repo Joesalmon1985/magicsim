@@ -26,7 +26,8 @@ One test, in this order (worded again after all 324 entries were typed, `docs/ce
    "not found": the record has to show it, which it does not today.
 5. Everything else is **Type 2**: recorded with the alternatives and the attributes that should decide, not patched.
 
-Never left to chance: a certain win of this turn; the only answer to a win that is about to resolve; surviving a deadly attack that is on the table. The owner's rulings (Silas
+Never left to chance: a win of this turn that no opponent can answer (no open mana, no free answer possible, or a shield of ours in place; the model's "certain"
+leaves answers out, so "certain" but answerable is the question `win`: now, behind a shield, or wait); the only answer to a win that is about to resolve; surviving a deadly attack that is on the table. The owner's rulings (Silas
 Renn, the limits) are facts of the project, neither type. A loss is no evidence for either.
 
 **What the register holds:** 288 entries of Type 1, 20 of Type 2, 16 mixed; 23 are unsure. So most repairs were competence. 28 entries were settled by a fixed preference; those
@@ -35,10 +36,10 @@ upkeep first (16). An attribute for what our play gives the others (`sharing`: w
 
 ## Design
 
-* **`csi/tactics.py`, one `Tactic`:** objective, needs (cards, mana, others), steps as they are executed, cost, outcome, chance, turns, uses, keeps, exposure,
+* **`csi/tactics.py` (built, with the comparison; asked by nothing yet), one `Tactic`:** objective, needs (cards, mana, others), steps as they are executed, cost, outcome, chance, turns, uses, keeps, exposure,
   replan-when. Every number is marked known or estimated. Adapters build it from the five shapes above; none of those is rewritten.
-* **`csi/dominance.py`:** within one objective, drops what is worse in something and better in nothing. The rest goes on, unscored between objectives.
-* **`csi/choice.py`, the only place that chooses between objectives,** at a planning point, with one of three policies:
+* **`tactics.frontier`:** within one objective, drops what is worse in something and better in nothing. The rest goes on, unscored between objectives.
+* **`csi/choice.py` (built, asked by nothing yet; 12 questions, `STRATEGIC-RULES.md`), the only place that chooses between objectives,** at a planning point, with one of three policies:
   `baseline` (today's order, the default, same answers row for row), `explore` (seeded and even), `posture` (the attributes; later a network). The choice is held as the
   intent (`bound.py`, `intent.py`) until the state changes materially, and is keyed by the state so that asking again gives the same answer.
 * **Tempo and judgement rules now written as vetoes or margins** are listed (`STRATEGIC-RULES.md`), then moved one by one from "forbidden" to "an alternative that
