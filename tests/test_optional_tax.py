@@ -50,7 +50,7 @@ def decided(key, ag=None, change=lambda row: None, **params):
 
 # ---- the answer -----------------------------------------------------------------------------------------------------------------
 def test_a_tax_that_harms_nothing_is_paid():
-    """tr-r22 ia-seen-08: three untapped, and the count kept all three for a spell whose colours they cannot make."""
+    """tr-r22 ia-fresh-16: one untapped, and the count kept it for a spell whose colour it cannot make."""
     name, d, _ = decided("spare")
     assert name == "yes", d.rationale
 
@@ -59,6 +59,18 @@ def test_a_tax_that_could_take_a_colour_is_declined():
     """tr-r22 ia-fresh-18: four mana for {2} and Rograkh's partner; the count said yes, though the engine may tap both blue sources."""
     name, d, _ = decided("colour")
     assert name == "no" and "cannot be paid" in d.rationale, d.rationale
+
+
+def test_a_rock_that_does_not_untap_pays_no_tax():
+    """tr-r22 ia-seen-08: Grim Monolith alone is untapped, and its mana cast Imposter Mech on the next turn."""
+    name, d, _ = decided("stays")
+    assert name == "no" and "Grim Monolith, which does not untap" in d.rationale, d.rationale
+
+    def signet(row):
+        rock = next(p for p in me(row)["battlefield"] if p["name"] == "Grim Monolith")
+        rock.update(name="Mind Stone", rules=["{T}: Add {C}."])
+    name, d, _ = decided("stays", change=signet)
+    assert name == "yes", d.rationale
 
 
 def test_nothing_is_paid_where_nobody_profits():
@@ -122,6 +134,34 @@ def test_the_engine_goes_on_above_the_taxes():
     plan.act = None
     name, d, _ = decided("triggers", ag, lambda row: me(row).update(mana_pool={"C": 9}))
     assert name == "no", d.rationale                                    # enough for this one and the next untap
+
+
+FINALE = "Finale of Devastation"
+
+
+@pytest.mark.parametrize("by", ["the committed win", "its attack", "the loop of rogthras"])
+def test_no_attacker_pays_a_tax_once_the_finisher_is_cast(by, monkeypatch):
+    """tr-r22 ia-seen-05: {G} floated, and the engine tapped Birds of Paradise for Esper Sentinel."""
+    ctx = NS(memory=Memory(), view=NS(turn=5), p=lambda _k, d=0: d)
+    monkeypatch.setattr(tax_ways, "under_way", lambda ctx: [])
+    monkeypatch.setattr(tax_ways, "from_loop", lambda *_a: (True, "loop"))
+    ctx.memory.__dict__["csi_loop_running"] = {"turn": 5, "deck": "rogthras", "reserve": {}}
+    finish = W.Step("finish", FINALE, x=45)
+    plan = coordinator.WinPlan(5, W.Route([finish]))
+    plan.act = win_exec.Act({}, "", W.Step("draw", PROPHET))
+    ctx.memory.__dict__[coordinator.WIN] = plan
+    monkeypatch.setattr("commander_lab.agents.csi.modules.restart_need", lambda *_a: (0, ""))
+    assert tax_ways.answer(ctx, 1)[0]                                   # the draws before it are paid for
+    if by == "the committed win":
+        plan.act = win_exec.Act({}, "", finish)
+    elif by == "its attack":
+        plan.attacking = True
+    else:
+        ctx.memory.__dict__["rog_lines"] = {"finale_turn": 5}
+    assert not tax_ways.answer(ctx, 1)[0]
+    ctx.view.turn = 9                                                   # and that is over with the turn
+    ctx.memory.__dict__["csi_loop_running"]["turn"] = 9
+    assert tax_ways.answer(ctx, 1)[0]
 
 
 # ---- the setting ----------------------------------------------------------------------------------------------------------------
@@ -210,3 +250,9 @@ def test_no_spell_goes_alone_while_the_win_waits():
     assert tax_ways.held_back(player, ctx) == []
     ctx.memory.__dict__[tax_ways.MEM] = {"turn": 5, "choice": "wait"}
     assert tax_ways.held_back(player, ctx) == ["Rograkh, Son of Rohgahh", "Tainted Pact"]       # a rock is mana for the next turn
+
+
+@pytest.mark.parametrize("name, comes", [("Tymna the Weaver", False), ("Kraum, Ludevic's Opus", False), ("Trophy Mage", True), ("Diabolic Intent", True)])
+def test_only_a_card_that_comes_now_keeps_the_mana(name, comes):
+    ctx = NS(catalogue=CAT, view=NS(me=NS(name="A"), stack=[{"name": name, "controller": "A", "owner": "A"}]))
+    assert bool(optional_pay._card_comes(ctx)) == comes

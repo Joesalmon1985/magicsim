@@ -135,12 +135,11 @@ def survives(s: AState, cost: Cost, wins: Any) -> bool:
 def answer(ctx: Any, n: int, pos: Any = None) -> tuple[bool, str]:
     """(whether {n} is paid, why), for every deck, wherever the question comes up. ``pos``: the committed win's own position, whose engine may run.
     A win that the card model holds is asked before (player._win_tax)."""
-    from . import cushion, optional_pay, win_exec
+    from . import coordinator, cushion, optional_pay, win_exec
     from .modules import restart_need
     mem, turn = ctx.memory.__dict__, ctx.view.turn
-    if (kin := mem.get("csi_kinnan") or {}).get("finale_cast") and kin.get("turn") == turn:
-        # the loop is over and the attack is next (tr-r07acc replay gf-seen-single g01 row 989: Rhystic Study's {1} tapped Prophet of Distortion)
-        return False, "not after Finale of Devastation: the attack is next, and paying could tap an attacker"
+    if attack_next(ctx):
+        return False, "not after the finisher: the attack is next, and paying could tap an attacker"
     run = mem.get(cushion.LOOP_MEM) or {}
     if run.get("turn") == turn:
         # what the loop goes on with is kept (round 9 fresh-09 row 206: the tax took the pool with Basalt Monolith tapped, and the untap was never paid)
@@ -154,7 +153,23 @@ def answer(ctx: Any, n: int, pos: Any = None) -> tuple[bool, str]:
         return from_loop(ctx, n, win_exec._turns_over(pos), [p for _name, pips, _g in rest for p in pips if len(p)], "the next untap")
     if stance(ctx) == "keep":
         return False, "the mana is kept, as was decided where this win began (posture)"
-    return optional_pay.check(ctx, n, plays_all=rest, whole=True) if rest else optional_pay.idle(ctx, n)
+    if not rest:
+        return optional_pay.idle(ctx, n)
+    plan = coordinator.win_plan(ctx.memory)
+    if (plan is None or plan.turn != turn or plan.rank == coordinator.plans.SETUP) and (name := optional_pay.stays_tapped(ctx)):
+        return False, f"the engine could tap {name}, which does not untap, and our next turn needs it"
+    return optional_pay.check(ctx, n, plays_all=rest, whole=True)
+
+
+def attack_next(ctx: Any) -> bool:
+    """The finisher of this turn's win is cast, and the attack is what is left. The engine taps creatures for a tax with enough mana floating too (tr-r22
+    ia-seen-05 s1 row 71: Birds of Paradise over a floating {G}; tr-r07acc gf-seen-single g01 row 989: Prophet of Distortion, after Finale of Devastation)."""
+    from . import coordinator, rogthras
+    mem, turn = ctx.memory.__dict__, ctx.view.turn
+    kin, plan = mem.get("csi_kinnan") or {}, coordinator.win_plan(ctx.memory)
+    step = getattr(plan.act, "step", None) if plan is not None and plan.turn == turn else None
+    return bool(kin.get("finale_cast") and kin.get("turn") == turn or (mem.get(rogthras.MEM) or {}).get("finale_turn") == turn
+                or plan is not None and plan.turn == turn and plan.attacking or step is not None and step.kind == "finish")
 
 
 def from_loop(ctx: Any, n: int, keep: int, pips: list, why: str = "") -> tuple[bool, str]:

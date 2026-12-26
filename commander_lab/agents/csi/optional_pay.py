@@ -184,10 +184,22 @@ def _card_comes(ctx: Any) -> str:
     from .specialist import _ours_item
     for it in ctx.view.stack or []:
         name = str(it.get("name") or "")
-        if _ours_item(ctx, it) and re.search(r"into your hand|\bdraws? (a|two|three|four|five|six|seven|x|that many|cards)\b",
-                                             str(it.get("ability_text") or "") or " ".join(str(r) for r in payment._card(ctx, name).get("rules") or []), re.I):
+        card = payment._card(ctx, name)
+        # a permanent brings what it does as it enters: Tymna's cards and Kraum's come later, or not (tr-r22 ia-seen-07 s0 row 122)
+        spell = {"Instant", "Sorcery"} & set(card.get("types") or [])
+        text = str(it.get("ability_text") or "") or " ".join(str(r) for r in card.get("rules") or [] if spell or re.search(r"\bwhen\b[^.,]*\benters\b", str(r), re.I))
+        if _ours_item(ctx, it) and re.search(r"into your hand|\bdraws? (a|two|three|four|five|six|seven|x|that many|cards)\b", text, re.I):
             return name
     return ""
+
+
+def stays_tapped(ctx: Any) -> str:
+    """The untapped source of ours that does not untap in our untap step, and that the engine may tap for a tax: its mana is gone for the next turn
+    as well (tr-r22 ia-seen-08 s1 row 46: Grim Monolith for Rhystic Study's {1}, and the turn after it paid for Imposter Mech)."""
+    from . import resources
+    from .kinnan_dev import stays
+    kept = {str(p.id): p.name for p in ctx.view.me.battlefield if stays(p.rules or ())}
+    return next((kept[s.key] for s in resources.read(ctx) if s.key in kept), "") if kept else ""
 
 
 def idle(ctx: Any, n: int) -> tuple[bool, str]:
@@ -204,6 +216,8 @@ def idle(ctx: Any, n: int) -> tuple[bool, str]:
     if any(s.sac and (n > 1 or s.key not in tokens) for s in have):     # a Treasure for their one card is an even trade; it goes with enough
         # floating too (tr-r22 ia-fresh-18 rows 468 to 781: fourteen Treasures)
         return False, "the engine could sacrifice a source for it"
+    if name := stays_tapped(ctx):
+        return False, f"the engine could tap {name}, which does not untap"
     if v.me.life - sum(s.life for s in have) < LIFE_FLOOR and any(s.life for s in have):
         return False, f"it could cost life at {v.me.life}"
     soon = ()
