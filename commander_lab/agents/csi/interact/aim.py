@@ -171,12 +171,16 @@ def settled(view: Any, gone: dict[str, str]) -> Any:
                                             hand_size=o.hand_size + sum(gone.get(str(p.id)) == HAND for p in o.battlefield)) for o in view.opponents])
 
 
+def _shuts(p: Any) -> bool:
+    return bool(STOPS.search(" | ".join(clean(tuple(p.rules or ())))))
+
+
 def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]], shown: dict[str, Any] | None = None) -> dict[str, float]:
     """Permanent id -> what its loss is worth to us: the winning lines it slows, or the plays it stops us from making."""
     out = clock.dangers(ctx.view, ctx.catalogue, to, commanders, shown)
     for o in ctx.view.opponents:
         for p in o.battlefield:
-            if STOPS.search(" | ".join(clean(tuple(p.rules or ())))):
+            if _shuts(p):
                 out[p.id] = out.get(p.id, 0.0) + HOLDS_US
     return out
 
@@ -185,15 +189,15 @@ class Aiming:
     def _values(self, ctx: Any, to: str) -> dict[str, float]:
         """What the loss of each opposing permanent is worth, once what our answers on the stack take has left: a second one at the same creature
         does nothing (F-263, tr-r22 ia-seen-07 Hashaton row 102: Snuff Out at Sisay over Into the Flood Maw at Sisay)."""
-        gone = leaving(ctx)
-        key = (to, self.table_key(ctx), tuple(sorted(gone.items())))
+        gone, early = leaving(ctx), self.opens_them(ctx)
+        key = (to, self.table_key(ctx), tuple(sorted(gone.items())), early)
         table = ctx if not gone else SimpleNamespace(view=settled(ctx.view, gone), catalogue=ctx.catalogue, memory=getattr(ctx, "memory", None), req=getattr(ctx, "req", None))
         if key != self._worth[0]:
             worth = values(table, to, self.commanders(), self.shown(ctx))
             for o in table.view.opponents:               # a lock that holds the others more than us is better left alone
                 for p in o.battlefield:
                     if (frees := self.frees(ctx, str(p.id))) is not None:
-                        worth[str(p.id)] = worth.get(str(p.id), 0.0) + frees
+                        worth[str(p.id)] = worth.get(str(p.id), 0.0) + frees - HOLDS_US * (str(p.id) in early and _shuts(p))
             self._worth = (key, worth)
         return self._worth[1] | {i: max(self._worth[1].get(i, 0.0), v) for i, v in killers(table).items()}     # the step decides these
 

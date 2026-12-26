@@ -89,3 +89,25 @@ def test_each_of_its_targets_goes_where_it_brings_nothing():
                  ("ask", "Change this 2 of 2 target: Selvala, Heart of the Wilds (2/3) [tapped]?"), ("to", "Select two other target legendary creatures"))
     assert got[:2] == ["Ioreth of the Healing House", "yes"] and got[3] == "yes"
     assert {got[2], got[4]} == {"Tymna the Weaver", "Kraum, Ludevic's Opus"}         # ours, tapped from their attack
+
+
+# F-243: a lock that shuts the mana of the opponent whose turn runs
+
+def spent(_row, board, _me):
+    for p in board["BlueFarm"]["battlefield"]:
+        p["tapped"] = True
+
+
+def test_a_lock_stays_while_the_player_whose_turn_runs_would_use_its_end_first():
+    assert ask("lock-bounce")[0] == "no"                                           # Chrome Mox is up under Collector Ouphe, Gifts Ungiven on the stack
+    assert ask("lock-target")[0] != "Collector Ouphe"
+
+
+def test_it_goes_where_that_player_has_nothing_left_to_open():
+    assert ask("lock-target", spent)[0] == "Collector Ouphe"
+
+
+def test_and_at_the_end_of_that_turn():
+    def end(row, _board, _me):
+        row["step"] = row["observation"]["step"] = "END_TURN"
+    assert ask("lock-target", end)[0] == "Collector Ouphe"

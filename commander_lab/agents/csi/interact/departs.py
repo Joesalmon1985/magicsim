@@ -14,7 +14,7 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ..combat import through
 from ..specialist import _name
-from . import clock
+from . import clock, tonight
 from .aim import card_effect, may_hit
 
 TAKES_ONE = re.compile(r"as an additional cost to cast (?:this spell|\{this\}), sacrifice a creature")
@@ -39,12 +39,34 @@ class Departing:
         return out | {v.me.name: clock.read_seat(ours, cat, locks)}
 
     def frees(self, ctx: Any, pid: str) -> float | None:
-        """What removing this permanent releases for us less what it releases for the others; None when it is no lock or another one stays."""
+        """What removing this permanent releases for us less what it releases for the others; None when it is no lock or another one stays. What it
+        releases for us is there on our own turn as well: it does not count while the player whose turn runs would be the first to use it."""
         now, then = clock._locked(ctx.view), clock._locked(ctx.view, but=pid)
         if now == then:
             return None
-        a, b = self._table(ctx, now), self._table(ctx, then)
-        return sum((b[n].pressure - a[n].pressure) * (1 if n == ctx.view.me.name else -1) for n in a)
+        a, b, wait = self._table(ctx, now), self._table(ctx, then), pid in self.opens_them(ctx)
+        return sum((b[n].pressure - a[n].pressure) * ((not wait) if n == ctx.view.me.name else -1) for n in a)
+
+    def opens_them(self, ctx: Any) -> frozenset[str]:
+        """The locks in play whose end gives the opponent whose turn runs mana or a search for this very turn (F-243, tr-r22 ia-fresh-02 Hashaton
+        rows 185 to 193: Chain of Vapor took Collector Ouphe over Blue Farm's Gifts Ungiven, and the Chrome Mox it had shut paid for Tainted Pact)."""
+        v = ctx.view
+        opp = next((o for o in v.opponents if o.name == v.active_player), None)
+        locked = clock._locked(v)
+        if opp is None or not locked or str(v.step) in ("END_TURN", "CLEANUP"):
+            return frozenset()
+        seat = clock.seat_of(opp, ctx.catalogue, self.commanders().get(opp.name, ()), taken=clock.away(v, opp))
+        up = tonight.tonight_of(opp, seat, next((b for b in (getattr(getattr(ctx, "req", None), "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {}))
+        shut = clock.stilled(seat, locked)
+        has, out = tonight.mana_left(shut, up), set()
+        for p in (p for o in (v.me, *v.opponents) for p in o.battlefield):
+            if (then := clock._locked(v, but=str(p.id))) == locked:
+                continue
+            free = clock.stilled(seat, then)
+            left = tonight.mana_left(free, up)
+            if left > has or any(new and not old and left >= new.mana for old, new in ((a.card.fetch, b.card.fetch) for a, b in zip(shut.pieces, free.pieces))):
+                out.add(str(p.id))
+        return frozenset(out)
 
     def opens_us(self, ctx: Context) -> list[Recommendation]:
         """An opposing lock that shuts our own engine goes on our turn, before we build on: with it gone our win is a turn or more nearer, and nobody
