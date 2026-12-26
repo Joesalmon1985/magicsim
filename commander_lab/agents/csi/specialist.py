@@ -193,6 +193,9 @@ def _casts_commander(c: dict) -> bool:
         str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or [])
 
 
+_DESTROYS_COLOUR = re.compile(r"destroy target (white|blue|black|red|green) permanent", re.I)
+
+
 def _owed(ctx: Context) -> tuple:
     """What is still asked for, and the mana it is asked of."""
     return (str(ctx.req.message), mana_fingerprint(ctx), len(ctx.view.stack or []))
@@ -3621,10 +3624,20 @@ class CsiSpecialist(Specialist):
         out = []
         for c in ctx.choices:
             k = knowledge(_name(c))
-            if c.get("action") == "cast" and k is not None and k.adviser in ("counterspell", "redirect"):
+            if c.get("action") == "cast" and k is not None and k.adviser in ("counterspell", "redirect") and not self._destroys_too(ctx, _name(c)):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"hold {_name(c)}: no opposing spell or "
                                     "ability to answer", csi_level=4))
         return out
+
+    def _destroys_too(self, ctx: Context, name: str) -> bool:
+        """Its other mode destroys a permanent of a colour an opponent has in play (Red Elemental Blast at Kinnan: F-228). Whether that is worth the card is
+        for the advisers to weigh; "nothing to answer" is no reason."""
+        rules = " ".join(map(str, (ctx.catalogue.get(name) or {}).get("rules") or [])) if ctx.catalogue is not None else ""
+        said = _DESTROYS_COLOUR.search(rules)
+        if said is None or self.p("csi_goldfish", 0):
+            return False
+        symbol = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[said[1].lower()]
+        return any(symbol in str((ctx.catalogue.get(p.name) or {}).get("mana_cost") or "") for o in ctx.view.opponents if o.alive for p in o.battlefield)
 
     # -- library picks: tutors, fetches, piles --------------------------------------------------------------
     def _dispose_top(self, ctx: Context, csi, names: list[str]) -> list[Recommendation]:
