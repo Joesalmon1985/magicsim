@@ -4,12 +4,13 @@ No function here looks for a win. Each takes the line the search found, tries it
 for to its end; the line as it was found otherwise."""
 from __future__ import annotations
 
+import re
 from typing import Any, Iterable
 
 from ..competitive.roles import role_of
 from .cardfacts import LIBRARY_EXILERS
 from .knowledge import knowledge
-from .model import AState, Act, actions, card_cost
+from .model import AState, Act, actions, card_cost, replace
 from .turnplan import committable
 
 THIRD = 3                       # Mindbreak Trap costs nothing once an opponent has cast three spells in the turn
@@ -93,3 +94,30 @@ def commander_first(pos: Any, route: Any, commanders: Iterable[str], banned: Ite
             out.chance, out.named, out.line = getattr(route, "chance", 1.0), getattr(route, "named", None), turned
             return out
     return route
+
+
+FINDS = frozenset({"tutor", "ad_nauseam", "necro", "wheel"})
+DRAWS_ONE = re.compile(r"\bdraw a card\b", re.I)
+
+
+def rock_for_the_search(spec: Any, ctx: Any, s: AState) -> list:
+    """The rock that does not untap is not spent on a spell that only replaces itself while a tutor or a draw engine in hand needs its mana.
+    (F-268, tr-r22 ia-seen-14 s1 row 39: Grim Monolith paid {1} of Borne Upon a Wind, two mana ran out, and Diabolic Intent and what it was
+    to find had one land for the turns after.)"""
+    from ..generalist.core import choice_key
+    from .model import pay
+    from .turbo import KEPT_TAPPED, entry
+    if spec.p("csi_goldfish", 0) or not any(x.name in KEPT_TAPPED for x in s.sources) or ctx.csi.base.win_now.won:
+        return []
+    without = replace(s, sources=tuple(x for x in s.sources if x.name not in KEPT_TAPPED))
+    held = [n for n in s.hand if (k := entry(n)) is not None and k.fx in FINDS and pay(s, card_cost(n, ctx.catalogue)) is not None]
+    out = []
+    for c in ctx.choices if held else ():
+        card = ctx.catalogue.get(c.get("name")) or {}
+        if c.get("action") != "cast" or c.get("name") in held or not {"Instant", "Sorcery"} & set(card.get("types") or ()) \
+                or not any(DRAWS_ONE.search(str(r)) for r in card.get("rules") or ()):
+            continue
+        if pay(without, card_cost(str(c["name"]), ctx.catalogue)) is None:
+            out.append(spec.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {c['name']} would tap the rock that does not untap, and "
+                                f"{held[0]} needs its mana", csi_level=4))
+    return out

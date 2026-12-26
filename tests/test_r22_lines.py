@@ -175,3 +175,11 @@ def test_without_the_mana_for_all_of_it_the_dig_goes_on():
             if p["name"] == "Talisman of Curiosity":
                 p["tapped"] = True
     assert ask("finale for the engine", poorer)[0] != "Finale of Devastation"
+
+
+def test_the_rock_that_does_not_untap_waits_for_the_tutor():
+    assert ask("monolith for a cantrip")[0] == "no"                                # F-268: Grim Monolith for {1} of Borne Upon a Wind, Diabolic Intent in hand
+
+
+def test_the_cantrip_is_cast_with_nothing_to_wait_for():
+    assert ask("monolith for a cantrip", without("Diabolic Intent"))[0] == "Borne Upon a Wind"

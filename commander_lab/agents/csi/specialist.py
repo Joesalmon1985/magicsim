@@ -24,7 +24,7 @@ from .cardfacts import LIBRARY_EXILERS
 from .stackread import still_comes
 from .port import NOBODY
 from .knowledge import knowledge
-from . import ability_named, turbo, turbo_far
+from . import ability_named, turbo, turbo_far, win_order
 from . import kinnan as kn
 from . import borrowed_dig, coordinator, fetch_colours
 from .decks import new_deck_of
@@ -3241,6 +3241,7 @@ class CsiSpecialist(Specialist):
         out.extend(self._deploy_rock(ctx, base, base_v, scored, margin, own_stack))
         if s.kit:
             out.extend(turbo.mox_waits(self, ctx, s) + turbo.search(self, ctx, s) + turbo.after_combat(self, ctx, s, scored))
+        out.extend(win_order.rock_for_the_search(self, ctx, s))
         if not base.win_now.won and not own_stack and not any(v - base_v >= margin for v, *_ in scored):
             out.extend(bf_board.tutor_land(self, ctx, s, scored))
         if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6:
