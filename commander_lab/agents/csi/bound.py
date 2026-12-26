@@ -105,6 +105,8 @@ def _asks_for(ctx: Any, aim: Aim) -> bool:
         stack = {str(it.get("name")) for it in ctx.view.stack or [] if not it.get("ability_text")}
         return any(str(c.get("name")) in stack for c in ctx.choices or [])
     here = {str(p.id) for p in ctx.view.me.battlefield} | theirs | {str(h.id) for h in ctx.view.hand}
+    if any(c.get("target_type") == "player" or c.get("name") in {o.name for o in ctx.view.opponents} for c in ctx.choices or []):
+        return False                                # whose choice the pile will be
     return bool(keys) and not keys & here and str(getattr(ctx.req, "message", "") or "").lower().startswith(("select a", "choose a", "search"))
 
 
@@ -148,6 +150,8 @@ def hold(player: Any, ctx: Any, i: Any, recs: list[Recommendation], weights: dic
     """The answer the play was for, where the advisers would give another one without a reason. What became of the aim is kept in ``i.outcome``."""
     if i is None or i.aim is None or "bound" in i.told or ctx.kind not in ASKS or not on():
         return []
+    if i.aim.what != CARD and ((ctx.view.stack or [{}])[-1] or {}).get("targets"):
+        return []                                   # it has its target: a redirect asks for the new one as it resolves
     hits = fits(ctx, i.aim)
     if not hits:
         if _asks_for(ctx, i.aim):

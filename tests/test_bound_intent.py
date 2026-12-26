@@ -173,6 +173,21 @@ def test_without_that_answer_it_takes_the_spell_it_was_cast_for():
     assert at == "Diabolic Intent" and log[-1]["kept"] == at
 
 
+def test_a_redirect_that_has_its_spell_is_free_in_its_new_target():
+    def change(row, _board, _me):
+        row["observation"]["stack"][0]["targets"] = [{"name": "Diabolic Intent", "id": "p512"}]
+    _, log, _ = play("counter", change)[-1]
+    assert not [r for r in log if "kept" in r or "replanned" in r]
+
+
+def test_the_choice_of_an_opponent_before_a_search_leaves_it_bound():
+    def change(row, board, me):
+        row["message"] = "Select an opponent"
+        row["legal"]["choices"] = [{"id": f"p{n}", "index": n, "name": o, "target_type": "player"} for n, o in enumerate(b for b in board if b != me)]
+    _, log, _ = play("search", change)[-1]
+    assert not [r for r in log if "kept" in r or "replanned" in r]
+
+
 # -- prompts that follow from the step -------------------------------------------------------------------------------------------------
 
 def test_the_part_that_cast_it_for_the_library_declines_each_card(monkeypatch):
