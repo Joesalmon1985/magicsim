@@ -242,22 +242,21 @@ class Aiming:
 
     def meant(self, ctx: Any, ch: dict[str, Any]) -> bound.Aim | None:
         """What the answer that goes out now will be aimed at, for its intention (bound.py): the spell it was chosen for (note_answer), else this
-        part's own reply to the target prompt that is about to come, asked with the answer on the stack and nothing noted."""
+        part's own reply to the target prompt that is about to come, asked with the answer on the stack and nothing noted. An ability stays with
+        the permanent it was used for (intent.answers)."""
         card, mem = _name(ch), ctx.memory.__dict__
-        if self.player.goldfish or ch.get("action") not in ("cast", "activate"):
+        if self.player.goldfish or ch.get("action") != "cast":
             return None
         said = mem.get("csi_answer_intent") or {}
-        if said.get("turn") == ctx.view.turn and said.get("card") == card and ch["action"] == "cast":
+        if said.get("turn") == ctx.view.turn and said.get("card") == card:
             return bound.Aim((str(said["target"]),), bound.SPELL, "interact")
-        lines = [str(r) for r in (ctx.catalogue.get(card) or {}).get("rules") or []] if ctx.catalogue is not None else []
-        text = "" if ch["action"] == "cast" else next((r for r in lines if "Discard this card" in r and effect_of(r) is not None), None)
-        e = None if text is None else effect_of(text) if text else card_effect(card, ctx.catalogue)
+        e = card_effect(card, ctx.catalogue)
         if e is None or e.damage:                   # damage counts what it has dealt as it is aimed (_ping)
             return None
         there = [{"id": p.id, "name": p.name, "target_type": "permanent"} for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)]
         if not there:
             return None
-        item = {"name": card, "owner": ctx.view.me.name, "source_card": card} | ({"ability_text": text} if text else {})
+        item = {"name": card, "owner": ctx.view.me.name}
         req = replace(ctx.req, message="Select a permanent", legal=replace(ctx.req.legal, choices=there))
         then = copy.copy(ctx)
         then.view, then.memory = copy.copy(ctx.view), copy.copy(ctx.memory)

@@ -196,3 +196,8 @@ def test_the_part_that_cast_it_for_the_library_declines_each_card(monkeypatch):
     monkeypatch.setitem(parts.ON, "bound_intent", False)
     said, log, lead = play("pact")[-1]
     assert said == "no" and lead != "csi" and "unanswered" in log[-1]           # the same answer, from another layer
+
+
+def test_an_ability_stays_with_the_permanent_it_was_used_for():
+    (used, made, _), (at, _, _) = play("ability")
+    assert used == "Otawara, Soaring City" and made[-1]["target"] == at == "Derevi, Empyrial Tactician"        # and not at Sisay, whose loss slows a win more
