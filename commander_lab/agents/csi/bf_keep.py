@@ -86,8 +86,8 @@ def _core(V: Any, s: AState, hand: tuple[str, ...], n: int, idle: frozenset[str]
 
 
 def _built(V: Any, s: AState) -> AState:
-    """The land and the permanent mana of `s` in play. With the part ``sources``, of lands that add alike the one that makes more colours itself, then
-    the one that costs less life (Command Tower before a fetched Watery Grave), not the last by name."""
+    """The land and the permanent mana of `s` in play. With the part ``sources``, of lands that add alike the one that
+    makes more colours itself (Command Tower before a fetched Watery Grave)."""
     ours = parts.on("sources")
     for _ in range(6):
         best = None
@@ -99,7 +99,7 @@ def _built(V: Any, s: AState) -> AState:
                 continue
             made = nxt.sources + nxt.tapped
             t = (sum(x.amount for x in made), len({c for x in made for c in x.colours}), len(nxt.hand),
-                 *((sum(len(src_colours(x, nxt.opp_colours)) for x in made), nxt.life) if ours else ()), a.label())
+                 *((sum(len(src_colours(x, nxt.opp_colours)) for x in made),) if ours else ()), a.label())
             if best is None or t > best[0]:
                 best = (t, nxt)
         if best is None:
