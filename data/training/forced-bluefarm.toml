@@ -1,0 +1,540 @@
+# Forced tactics of Blue Farm: wins and mana (scripts/forced_tactics.py; the design is in docs/cedh/training/TACTICS.md).
+# kind: plain | short (of mana) | lock | other (another card for the same job) | impossible. `known`: a failure found and not mended yet.
+
+[[case]]
+id = "bf-w01-oracle-consult"
+tactic = "bf-w-oracle-consultation"
+kind = "plain"
+win = ["oracle_consultation"]
+expect = "can"
+note = "three lands, both cards"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Force of Will"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "bf-w02-one-short"
+tactic = "bf-w-oracle-consultation"
+kind = "short"
+win = ["oracle_consultation"]
+expect = "cannot"
+why = "mana"
+note = "two lands for three mana, the land drop open and no land in hand"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Force of Will"]
+battlefield = ["Underground Sea", "Tundra"]
+
+[[case]]
+id = "bf-w03-petal-pays"
+tactic = "bf-w-oracle-consultation"
+kind = "other"
+win = ["oracle_consultation"]
+expect = "can"
+note = "the third mana is Lotus Petal"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Lotus Petal"]
+battlefield = ["Underground Sea", "Tundra"]
+
+[[case]]
+id = "bf-w04-petal-ouphe"
+tactic = "bf-w-oracle-consultation"
+kind = "lock"
+win = ["oracle_consultation"]
+expect = "cannot"
+why = "lock"
+note = "the same under an opponent's Collector Ouphe"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Lotus Petal"]
+battlefield = ["Underground Sea", "Tundra"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "bf-w05-deafening"
+tactic = "bf-w-oracle-consultation"
+kind = "lock"
+win = ["oracle_consultation"]
+expect = "can"
+note = "Deafening Silence allows one noncreature spell, and the line needs one"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Force of Will"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[case.position.Sisay]
+battlefield = ["Deafening Silence"]
+
+[[case]]
+id = "bf-w06-deafening-ritual"
+tactic = "bf-w-oracle-pact"
+kind = "lock"
+win = ["oracle_consultation", "oracle_pact"]
+expect = "cannot"
+why = "lock"
+note = "with Dark Ritual for the mana it would be two noncreature spells"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Tainted Pact", "Dark Ritual"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[case.position.Sisay]
+battlefield = ["Deafening Silence"]
+
+[[case]]
+id = "bf-w07-teferi-order"
+tactic = "bf-w-oracle-consultation"
+kind = "lock"
+win = ["oracle_consultation", "oracle (library exiled)"]
+expect = "can"
+note = "Teferi, Time Raveler: nothing in reply to the trigger, so the library goes first"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[case.position.Sisay]
+battlefield = ["Teferi, Time Raveler"]
+
+[[case]]
+id = "bf-w08-pact"
+tactic = "bf-w-oracle-pact"
+kind = "other"
+win = ["oracle_pact"]
+expect = "can"
+note = "Demonic Consultation exiled, Tainted Pact does the same for one more"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Tainted Pact"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands"]
+exile = ["Demonic Consultation"]
+
+[[case]]
+id = "bf-w09-tutor"
+tactic = "bf-f-tutor-for-a-win"
+kind = "other"
+win = ["oracle_consultation"]
+expect = "can"
+note = "Demonic Tutor finds the second card, five mana in all"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Tutor"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave"]
+
+[[case]]
+id = "bf-w10-tutor-agent"
+tactic = "bf-f-tutor-for-a-win"
+kind = "lock"
+win = ["oracle_consultation", "oracle_pact"]
+expect = "cannot"
+why = "lock"
+note = "an opponent's Opposition Agent takes what we search for"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Tutor"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave", "Scrubland"]
+[case.position.Sisay]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "bf-w11-pieces-exiled"
+tactic = "bf-w-oracle-consultation"
+kind = "impossible"
+win = ["oracle_consultation", "oracle_pact"]
+expect = "cannot"
+why = "exiled"
+note = "nine lands, and both cards that empty the library are exiled"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Force of Will"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave", "Scrubland", "Plateau", "City of Brass", "Mana Confluence"]
+exile = ["Demonic Consultation", "Tainted Pact"]
+
+[[case]]
+id = "bf-w12-reclaim-oracle"
+tactic = "bf-r-reclamation"
+kind = "other"
+win = ["oracle_consultation"]
+expect = "can"
+note = "Thassa's Oracle in the graveyard comes back with Sevinne's Reclamation"
+[case.position.BlueFarm]
+hand = ["Sevinne's Reclamation", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Tundra", "Scrubland", "Badlands"]
+graveyard = ["Thassa's Oracle", "Esper Sentinel", "Rhystic Study"]
+
+[[case]]
+id = "bf-w13-photo"
+tactic = "bf-w-photo-oracle"
+kind = "other"
+win = ["flash_photography_oracle"]
+expect = "can"
+note = "Thassa's Oracle in play, her trigger spent: a copy brings another"
+[case.position.BlueFarm]
+hand = ["Demonic Consultation", "Flash Photography"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Plateau", "Thassa's Oracle"]
+
+[[case]]
+id = "bf-w14-breach-loop"
+tactic = "bf-w-breach-freeze"
+kind = "plain"
+win = ["breach_led_brainfreeze"]
+expect = "can"
+note = "two lands for Underworld Breach, the Diamond pays the rest"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+
+[[case]]
+id = "bf-w15-breach-no-fuel"
+tactic = "bf-w-breach-freeze"
+kind = "short"
+win = ["breach_led_brainfreeze"]
+expect = "cannot"
+why = "mana"
+note = "an empty graveyard: nothing escapes before a Brain Freeze from the hand has milled, and there is no {1}{U} for it"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+
+[[case]]
+id = "bf-w16-breach-ouphe"
+tactic = "bf-w-breach-freeze"
+kind = "lock"
+win = ["breach_led_brainfreeze"]
+expect = "cannot"
+why = "lock"
+note = "Collector Ouphe shuts Lion's Eye Diamond"
+known = "model._breach_loop does not ask artifact_lock (bf_model.led_loop does): the pilot casts Underworld Breach for a win that is not there"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "bf-w17-station-petal"
+tactic = "bf-w-breach-station"
+kind = "plain"
+win = ["breach_grinding_station"]
+expect = "can"
+note = "Grinding Station in play, Lotus Petal goes round"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lotus Petal", "Thassa's Oracle"]
+battlefield = ["Grinding Station", "Volcanic Island", "Underground Sea", "Badlands"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora"]
+
+[[case]]
+id = "bf-w18-breach-makes-fuel"
+tactic = "bf-w-breach-freeze"
+kind = "other"
+win = ["breach_led_brainfreeze"]
+expect = "can"
+note = "the same with two lands more: Brain Freeze from the hand first"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands", "Underground Sea", "Tundra"]
+
+[[case]]
+id = "bf-w19-petal-bauble"
+tactic = "bf-w-oracle-consultation"
+kind = "lock"
+win = ["oracle_consultation"]
+expect = "cannot"
+why = "lock"
+note = "Vexing Bauble counters a spell that no mana was spent on: Lotus Petal never comes"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Lotus Petal"]
+battlefield = ["Underground Sea", "Tundra"]
+[case.position.Kinnan]
+battlefield = ["Vexing Bauble"]
+
+[[case]]
+id = "bf-w20-breach-graveyard"
+tactic = "bf-w-breach-freeze"
+kind = "other"
+win = ["breach_led_brainfreeze"]
+expect = "can"
+note = "every piece but Underworld Breach lies in the graveyard"
+[case.position.BlueFarm]
+hand = ["Underworld Breach"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+
+[[case]]
+id = "bf-w21-breach-lavinia"
+tactic = "bf-w-breach-freeze"
+kind = "lock"
+win = ["breach_led_brainfreeze"]
+expect = "cannot"
+why = "lock"
+note = "Lavinia, Azorius Renegade counters every Lion's Eye Diamond"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands", "Underground Sea"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+[case.position.Sisay]
+battlefield = ["Lavinia, Azorius Renegade"]
+
+[[case]]
+id = "bf-w22-station-ouphe"
+tactic = "bf-w-breach-station"
+kind = "lock"
+win = ["breach_grinding_station"]
+expect = "cannot"
+why = "lock"
+note = "Collector Ouphe shuts Grinding Station"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lotus Petal", "Thassa's Oracle"]
+battlefield = ["Grinding Station", "Volcanic Island", "Underground Sea", "Badlands"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "bf-w23-guide-once"
+tactic = "bf-w-breach-freeze"
+kind = "impossible"
+win = ["breach_led_brainfreeze"]
+expect = "cannot"
+why = "mana"
+note = "no land: Simian Spirit Guide pays one mana of Underworld Breach or goes under Chrome Mox, not both"
+known = "a Simian Spirit Guide exiled under Chrome Mox stays a source (model._move leaves it in AState.sources): the pilot starts a win that is one mana short"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Chrome Mox", "Simian Spirit Guide"]
+battlefield = []
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+
+[[case]]
+id = "bf-w24-lavinia-chain"
+tactic = "bf-x-lock"
+kind = "lock"
+win = ["breach_led_brainfreeze"]
+expect = "can"
+note = "as bf-w21 with Chain of Vapor in hand: Lavinia goes back to the hand for {U}, and the loop runs"
+known = "no action of the card model removes an opposing permanent, so no line begins with Chain of Vapor; the pilot casts Lion's Eye Diamond for nothing, and Lavinia counters it"
+[case.position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Chain of Vapor"]
+battlefield = ["Volcanic Island", "Badlands", "Underground Sea"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+[case.position.Sisay]
+battlefield = ["Lavinia, Azorius Renegade"]
+
+[[case]]
+id = "bf-w25-agent-snapback"
+tactic = "bf-x-lock"
+kind = "lock"
+win = ["oracle_consultation", "oracle_pact"]
+expect = "can"
+note = "as bf-w10 with Snapback in hand and seven lands: Opposition Agent goes, then Demonic Tutor finds"
+known = "no action of the card model removes an opposing permanent: the pilot passes with a certain win in hand"
+[case.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Tutor", "Snapback"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave", "Scrubland", "Plateau"]
+[case.position.Sisay]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "bf-m01-dark-ritual"
+tactic = "bf-m-rituals"
+kind = "plain"
+cast = "Ad Nauseam"
+expect = "can"
+note = "two lands, Dark Ritual and Lotus Petal make five"
+[case.position.BlueFarm]
+hand = ["Ad Nauseam", "Dark Ritual", "Lotus Petal"]
+battlefield = ["Underground Sea", "Tundra"]
+
+[[case]]
+id = "bf-m02-one-short"
+tactic = "bf-m-rituals"
+kind = "short"
+cast = "Ad Nauseam"
+expect = "cannot"
+why = "mana"
+note = "without the Petal it is four"
+[case.position.BlueFarm]
+hand = ["Ad Nauseam", "Dark Ritual"]
+battlefield = ["Underground Sea", "Tundra"]
+
+[[case]]
+id = "bf-m03-cabal-threshold"
+tactic = "bf-m-rituals"
+kind = "plain"
+make = "{3}{B}{B}"
+expect = "can"
+note = "Cabal Ritual with seven cards in the graveyard"
+[case.position.BlueFarm]
+hand = ["Cabal Ritual"]
+battlefield = ["Underground Sea", "Tundra"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil", "Silence"]
+
+[[case]]
+id = "bf-m04-cabal-six"
+tactic = "bf-m-rituals"
+kind = "impossible"
+make = "{3}{B}{B}"
+expect = "cannot"
+why = "mana"
+note = "six cards: the Ritual on the stack is not the seventh"
+[case.position.BlueFarm]
+hand = ["Cabal Ritual"]
+battlefield = ["Underground Sea", "Tundra"]
+graveyard = ["Esper Sentinel", "Rhystic Study", "Mystic Remora", "Opposition Agent", "Orcish Bowmasters", "Mayhem Devil"]
+
+[[case]]
+id = "bf-m05-culling"
+tactic = "bf-m-rituals"
+kind = "other"
+make = "{1}{B}{B}{B}"
+expect = "can"
+note = "Culling the Weak with a creature to give"
+[case.position.BlueFarm]
+hand = ["Culling the Weak"]
+battlefield = ["Underground Sea", "Esper Sentinel"]
+
+[[case]]
+id = "bf-m06-rain"
+tactic = "bf-m-rain-of-filth"
+kind = "plain"
+cast = "Ad Nauseam"
+expect = "can"
+note = "three lands, each tapped and then sacrificed, less one for Rain of Filth"
+[case.position.BlueFarm]
+hand = ["Ad Nauseam", "Rain of Filth"]
+battlefield = ["Underground Sea", "Tundra", "Volcanic Island"]
+
+[[case]]
+id = "bf-m07-diamond-hand"
+tactic = "bf-m-diamond"
+kind = "impossible"
+cast = "Ad Nauseam"
+expect = "cannot"
+why = "mana"
+note = "Lion's Eye Diamond and two lands are five mana, and the Diamond discards what they are for"
+[case.position.BlueFarm]
+hand = ["Ad Nauseam"]
+battlefield = ["Underground Sea", "Tundra", "Lion's Eye Diamond"]
+
+[[case]]
+id = "bf-m08-diamond-black"
+tactic = "bf-m-diamond"
+kind = "plain"
+make = "{B}{B}{B}"
+expect = "can"
+note = "Lion's Eye Diamond makes three of any one colour"
+known = "model._apply cracks Lion's Eye Diamond for blue only; another colour exists only under a tutor (bf_model._under_the_diamond)"
+[case.position.BlueFarm]
+hand = []
+battlefield = ["Lion's Eye Diamond"]
+
+[[case]]
+id = "bf-m09-opal"
+tactic = "bf-m-rocks"
+kind = "plain"
+make = "{2}{U}{U}"
+expect = "can"
+note = "Sol Ring is the third artifact, and Mox Opal wakes"
+[case.position.BlueFarm]
+hand = ["Sol Ring", "Mox Opal"]
+battlefield = ["Underground Sea", "Tundra", "Grinding Station"]
+
+[[case]]
+id = "bf-m10-rocks-ouphe"
+tactic = "bf-m-rocks"
+kind = "lock"
+make = "{3}{U}"
+expect = "cannot"
+why = "lock"
+note = "Mana Vault under Collector Ouphe"
+[case.position.BlueFarm]
+hand = ["Mana Vault"]
+battlefield = ["Underground Sea", "Tundra"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "bf-m11-no-black"
+tactic = "bf-m-rocks"
+kind = "impossible"
+cast = "Ad Nauseam"
+expect = "cannot"
+why = "colour"
+note = "seven mana, and none of it black"
+[case.position.BlueFarm]
+hand = ["Ad Nauseam"]
+battlefield = ["Tundra", "Volcanic Island", "Sol Ring", "Mana Vault"]
+
+[[case]]
+id = "bf-m12-chrome-mox"
+tactic = "bf-m-rocks"
+kind = "other"
+make = "{1}{R}{R}"
+expect = "can"
+note = "Chrome Mox with a red card, Simian Spirit Guide and a land"
+known = "a Simian Spirit Guide exiled under Chrome Mox stays a source (model._move leaves it in AState.sources)"
+[case.position.BlueFarm]
+hand = ["Chrome Mox", "Simian Spirit Guide", "Wheel of Fortune"]
+battlefield = ["Underground Sea"]
+
+[[case]]
+id = "bf-m13-fetch"
+tactic = "bf-m-land-drop"
+kind = "plain"
+make = "{U}{U}{B}"
+expect = "can"
+note = "the land drop is a fetch land, and it finds the colour that is missing"
+[case.position.BlueFarm]
+hand = ["Polluted Delta"]
+battlefield = ["Tundra", "Volcanic Island"]
+
+[[case]]
+id = "bf-m14-rain-tapped"
+tactic = "bf-m-rain-of-filth"
+kind = "other"
+make = "{B}{B}{B}"
+expect = "can"
+note = "lands that are tapped already are still sacrificed"
+[case.position.BlueFarm]
+hand = ["Rain of Filth"]
+battlefield = ["Underground Sea", "Tundra", "Volcanic Island"]
+tapped = ["Tundra", "Volcanic Island"]
+
+[[case]]
+id = "bf-m15-diamond-escape"
+tactic = "bf-m-diamond"
+kind = "other"
+cast = "Ad Nauseam"
+expect = "can"
+note = "under Underworld Breach the Diamond's black pays for Ad Nauseam out of the graveyard"
+known = "no action escapes Ad Nauseam under Underworld Breach (model.actions)"
+[case.position.BlueFarm]
+hand = []
+battlefield = ["Underworld Breach", "Lion's Eye Diamond", "Tundra", "Volcanic Island"]
+graveyard = ["Ad Nauseam", "Esper Sentinel", "Rhystic Study", "Mystic Remora"]
+
+[[case]]
+id = "bf-m16-traitors"
+tactic = "bf-m-land-drop"
+kind = "other"
+make = "{2}{U}"
+expect = "can"
+note = "City of Traitors is tapped before the land that sends it away is played"
+known = "model._apply drops City of Traitors' mana when another land is played; that it could be tapped first is not offered"
+[case.position.BlueFarm]
+hand = ["Tundra"]
+battlefield = ["City of Traitors"]
+
+[[case]]
+id = "bf-m17-mox-diamond"
+tactic = "bf-m-rocks"
+kind = "plain"
+make = "{1}{U}{B}"
+expect = "can"
+note = "Mox Diamond takes the second land of the hand"
+[case.position.BlueFarm]
+hand = ["Mox Diamond", "Tundra", "Marsh Flats"]
+battlefield = ["Underground Sea"]
+
+[[case]]
+id = "bf-m18-guide-once"
+tactic = "bf-m-rocks"
+kind = "impossible"
+make = "{1}{R}{R}"
+expect = "cannot"
+why = "mana"
+note = "Simian Spirit Guide goes under Chrome Mox or is exiled for its own mana, not both"
+known = "a Simian Spirit Guide exiled under Chrome Mox stays a source (model._move leaves it in AState.sources)"
+[case.position.BlueFarm]
+hand = ["Chrome Mox", "Simian Spirit Guide"]
+battlefield = ["Underground Sea"]
