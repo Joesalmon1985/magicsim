@@ -93,12 +93,12 @@ def test_the_cards_a_dig_exiled_are_not_known(states):
     assert x.key() != replace(x, gone=0, maybe=frozenset()).key()
 
 
-def _put(card, exiled=(), named=M.BREACH):
+def _put(card, exiled=(), named=M.BREACH, kit=""):
     spec = NS(rec=lambda action, score, why, **k: action["choice"])
     me = NS(name="BlueFarm")
     ctx = NS(kind="ask", req=NS(message=f"Put {card} into your hand?"), memory=NS(csi_pending={M.PACT: (5, named, ())}),
              view=NS(turn=5, me=me, stack=[{"name": M.PACT, "controller": "BlueFarm"}]))
-    return bf_go.pact(spec, ctx, NS(state=NS(exile=frozenset(exiled))))
+    return bf_go.pact(spec, ctx, NS(state=NS(exile=frozenset(exiled), kit=kit)))
 
 
 def test_pact_takes_the_card_it_was_cast_for():
@@ -108,6 +108,9 @@ def test_pact_takes_the_card_it_was_cast_for():
 
 def test_pact_stops_at_a_tutor_once_the_oracle_is_exiled():
     assert _put("Demonic Tutor", {M.ORACLE}) == ["yes"] and _put("Tundra", {M.ORACLE}) == ["no"]
+    # RogSi's loop has no end either; its Ad Nauseam is no part of the loop, and the Pact goes on to it (F-140)
+    assert _put("Demonic Tutor", {M.ORACLE}, kit="RogSi") == ["yes"]
+    assert _put("Demonic Tutor", {M.ORACLE}, named="Ad Nauseam", kit="RogSi") == ["no"]
 
 
 def test_the_recorded_cast_remembers_its_card():

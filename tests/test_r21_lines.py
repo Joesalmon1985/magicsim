@@ -52,16 +52,31 @@ def test_a_copy_outside_a_win_is_taken():
     assert ask("copy alone")[0] == "yes"
 
 
+def cast_for_her(row, me):
+    """With Culling the Weak in the graveyard RogSi casts the Pact for the Oracle at once and wins a turn later, as the game did. With it in hand the pilot now wins at that row
+    (the test below): the Pact waits its turn in that line, and the question of the next recorded row, the lands tapped for it already, follows from nothing."""
+    me["graveyard"] = me["graveyard"] + [c for c in me["hand"] if c["name"] == "Culling the Weak"]
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Culling the Weak"]
+    row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if c["name"] != "Culling the Weak"]
+
+
 @pytest.mark.parametrize("key", ("pact_rogsi", "pact_bf"))
 def test_pact_looks_on_while_the_oracle_is_among_the_last_cards(key):
-    name, why = ask(key)                                                           # F-147
+    name, why = ask(key, cast_for_her)                                             # F-147
     assert name == "no" and "among the last 5" in why, why
+
+
+def test_the_pact_finds_the_oracle_and_flashback_casts_it_again():
+    ROWS["pact twice"] = {**ROWS["pact_rogsi"], "rows": ROWS["pact_rogsi"]["rows"][:1]}
+    name, why = ask("pact twice")                   # Culling the Weak pays for the Oracle, Flashback and the second Pact, all this turn
+    assert name == "Watery Grave" and "verified win (oracle_pact)" in why, why
 
 
 @pytest.mark.parametrize("key", ("pact_rogsi", "pact_bf"))
 def test_pact_stops_when_the_oracle_may_not_be_there(key):
     def exiled(row, me):                            # one of our cards lies face down: it may be she
         me["library_size"] -= 1
+        cast_for_her(row, me)
     assert ask(key, at(key, exiled))[0] == "yes"
 
 
