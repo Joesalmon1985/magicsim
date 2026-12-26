@@ -5,6 +5,7 @@
   clock.py     how many turns each opponent is from winning, and which permanent makes it so
   tonight.py   the same clock for the turn under way: what its player still wins with, from the mana that is left
   seen.py      what an opponent has shown: a searched card still held, a commander cast before
+  pile.py      the cards an opponent has searched for and we split
   answers.py   stopping an opposing win, and where an answer of ours is aimed
   resolve.py   what a spell on the stack is worth to its caster when it resolves
   abilities.py the same for an ability on the stack, and which one our answer is aimed at
@@ -57,6 +58,7 @@ from .locks import Locks
 from .moment import Moment
 from .ours import Ours
 from .overload import Overloading
+from .pile import Piles
 from .prime import Priming
 from .protect import Protection
 from .redirects import Redirecting
@@ -71,7 +73,7 @@ from .threats import answer_risk
 PART = "interact"
 
 
-class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, NoInteraction):
+class Interaction(Ours, Piles, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

@@ -566,20 +566,6 @@ class Answers:
             return 5
         return 1
 
-    def opp_choice(self, ctx: Context) -> list[Recommendation]:
-        """An opponent's Intuition on the stack makes us choose the card that goes to their hand: hand over the least
-        dangerous one (Joe's human pod game 2, 17 Dec 21:30: Sisay handed over Voice of Victory, which then shielded
-        Joe's Oracle win, out of Diabolic Intent, Into the Flood Maw and Voice of Victory)."""
-        stack = ctx.view.stack or []
-        if not any(str(it.get("name")) == "Intuition" and not _ours_item(ctx, it) for it in stack):
-            return []
-        cards = [c for c in ctx.choices if _name(c)]
-        if len(cards) < 2:
-            return []
-        c = min(cards, key=lambda c: (self.danger(_name(c)), _name(c)))
-        return [self.rec({"choice": choice_key(c)}, 650.0, f"disrupt: give {_name(c)} to the Intuition's caster (least "
-                         f"dangerous of {', '.join(sorted(_name(x) for x in cards))})", purpose=DISRUPT, csi_level=2)]
-
     # -- targets ----------------------------------------------------------------------------------------
     def answer_target(self, ctx: Context) -> list[Recommendation]:
         """The target of an answer cast for a stack object (note_answer): that object (tr-r02 g01-3c87

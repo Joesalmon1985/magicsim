@@ -39,6 +39,8 @@ class Search:
     among: frozenset[str] | None = None
     sure: bool = True
     by: str = ""                 # the permanent whose ability it is
+    of: str = ""                 # the spell whose search it is, where that brings a copy
+    copy: str = ""               # it is the copy of this spell: there is none before the spell itself is used
 
     def finds(self, card: dict[str, Any] | None) -> bool:
         if not card:
@@ -149,9 +151,9 @@ def from_graveyard(seat: clock.Seat, catalogue: Any) -> tuple[tuple[Search, bool
             continue
         out += [(replace(w, cost=price, most=m - price if x else w.most), free) for w, free in read_spell(rules, False).found]
         back = takes_back(text, price, seat.graveyard)
-        out += back
         if back and "cast from a graveyard, you may copy" in text:
-            out.append((replace(back[0][0], cost=0), True))
+            back = ((replace(back[0][0], of=name), True), (replace(back[0][0], cost=0, copy=name), True))
+        out += back
     return tuple(out)
 
 

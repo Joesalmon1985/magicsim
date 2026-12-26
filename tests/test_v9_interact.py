@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests import test_r21_interact as asked
+from tests.test_aim import CAT as CARDS
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "v9-interact.json").read_text(encoding="utf-8"))
 
@@ -290,3 +291,39 @@ def test_nothing_is_credited_where_the_removal_cannot_hit_it():
         ring = named(board[me], "Sol Ring")
         it.update(name="Nature's Claim", targets=[{"id": ring["id"], "name": "Sol Ring (yours)"}])        # artifacts and enchantments alone
     assert ask("turned-removal", pinned)[0] != SWAT
+
+
+# F-257: the cards of an opponent's pile, split where its caster is furthest from winning
+
+SEVINNE = "Sevinne's Reclamation"
+
+
+def test_the_card_that_brings_back_the_rest_is_not_given():
+    pick, why, _ = ask("pile-one")                                                 # Intuition for Brain Freeze, Sevinne's Reclamation and Underworld Breach
+    assert pick == "Brain Freeze" and "to the graveyard" in why
+
+
+def test_a_card_that_brings_back_nothing_is_the_one_to_give():
+    def other(row, _board, _me):
+        next(c for c in row["legal"]["choices"] if c["name"] == SEVINNE)["name"] = "Swan Song"
+    assert ask("pile-one", other)[0] == "Swan Song"
+
+
+def test_with_the_enchantment_in_play_the_graveyard_is_the_hand():
+    """Underworld Breach on the table: what goes to the graveyard can be cast as well, so the split saves nothing and the least dangerous card is given."""
+    def there(row, board, _me):
+        board["BlueFarm"]["battlefield"].append({"id": "p880", "name": "Underworld Breach", "types": ["Enchantment"], "tapped": False, "mana_value": 2,
+                                                 "rules": (CARDS.get("Underworld Breach") or {})["rules"]})
+        next(c for c in row["legal"]["choices"] if c["name"] == "Underworld Breach")["name"] = "Swan Song"
+    assert ask("pile-one", there)[0] != "Brain Freeze"
+
+
+def test_both_prompts_of_a_pile_of_four_follow_one_split(monkeypatch):
+    assert ask("pile-two")[0] == "Underworld Breach"                               # beside Sevinne's Reclamation: both have to be paid for
+    first(monkeypatch, "pile-two")
+    assert ask("pile-two")[0] == SEVINNE
+
+
+def test_a_card_pitched_under_a_pile_is_no_split():
+    pick, why, _ = ask("pile-pitch")                                               # the payment for our own spell, with Intuition on the stack
+    assert pick == "Rhystic Study" and "to the hand" not in why

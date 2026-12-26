@@ -272,6 +272,12 @@ def produced(seat: Seat) -> list[tuple[float, Piece]]:
     return each
 
 
+def usable(searched: list) -> list:
+    """The searches still to be made; the copy of a spell only once that spell is paid for (Sevinne's Reclamation from the graveyard)."""
+    waits = {w.of for w, _free in searched if w.of}
+    return [x for x in searched if not x[0].copy or x[0].copy not in waits] if waits else searched
+
+
 def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[float, tuple[str, ...], str] | None:
     """(turns, missing pieces, how) of one line, or None when these colours cannot play it."""
     if ln.only and (seat.deck != ln.deck or seat.life < ln.life or (seat.hand if seat.full is None else seat.full) < ln.hand) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
@@ -314,7 +320,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
             if held is None or not seat.debt:           # (the debt is its price, already taken from the mana)
                 cost += 0 if s.free else _mv(catalogue.get(held or s.name) if catalogue is not None else None)
             continue
-        now = next((h for h in searched if h[1] and h[0].sure and not h[0].cost and any(h[0].finds(c) for _n, c in [
+        now = next((h for h in usable(searched) if h[1] and h[0].sure and not h[0].cost and any(h[0].finds(c) for _n, c in [
             (s.name, catalogue.get(s.name) if catalogue is not None else None), *fillers(catalogue, s, seat.colours)])), None)
         if now is not None:                             # it comes into play as this resolves: no use of the fetcher
             searched.remove(now)
@@ -332,7 +338,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
             if fetcher not in seat.command:
                 uncast.add(s.name)
             continue
-        hit = next(((w, free, c) for w, free in searched for _n, c in [(s.name, catalogue.get(s.name) if catalogue is not None else None),
+        hit = next(((w, free, c) for w, free in usable(searched) for _n, c in [(s.name, catalogue.get(s.name) if catalogue is not None else None),
                                                                       *fillers(catalogue, s, seat.colours)] if w.finds(c)), None)
         if hit is not None:
             searched.remove(hit[:2])
