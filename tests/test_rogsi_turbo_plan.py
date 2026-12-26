@@ -143,6 +143,15 @@ def test_one_goal_at_a_time_finds_wins_a_short_search_misses(monkeypatch):
     assert before < now, (before, now)
 
 
+def test_its_nodes_are_not_taken_from_the_decision():
+    """Counted with the rest they left the cards of the next draw unread, and a tutor for the missing piece was worth nothing (tr-r22 ia-fresh-04 row 43)."""
+    tried = [(s, r) for i in range(12) if (r := search_win(s := _dealt(i, 20), CAT, Params(), 100)).apart and not r.won]
+    assert tried
+    for s, r in tried:
+        assert r.nodes - r.wide <= 101
+        assert search_win(s, CAT, Params(), 100, goals=0).apart == 0
+
+
 def test_what_it_finds_is_a_line_of_legal_plays():
     from commander_lab.agents.csi.planner import _one_goal
     found = 0

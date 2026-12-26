@@ -109,6 +109,7 @@ class SearchResult:
     risk: float = 0.0
     nodes: int = 0
     exhausted: bool = False
+    apart: int = 0                  # nodes of `_one_goal`, from an allowance of their own
     wide: int = 0            # of the nodes, those of the second search, without the cheap gate
     partial: bool = False    # the second search was due and had no nodes left
     fail_next: float = 0.0
@@ -287,6 +288,7 @@ DIGS = 3                     # positions with Ad Nauseam on the stack each allow
 # nodes each allowance may spend on second searches (`search_win`), beside its own: for a win this turn (True), for the next
 # turn's, asked for every card we might draw (False)
 WIDE_NODES = {True: 5000, False: 1000}
+GOAL_NODES = {True: 5000, False: 3000}          # the same for the turbo kit's searches of one finish at a time
 
 
 def _rain(w: "SearchResult") -> bool:
@@ -295,13 +297,14 @@ def _rain(w: "SearchResult") -> bool:
 
 
 def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, relevant: set[str] | None = None,
-               memo: dict | None = None, look: bool = True, deep: bool = True, wide: int | None = None, sure: bool = False) -> SearchResult:
+               memo: dict | None = None, look: bool = True, deep: bool = True, wide: int | None = None, sure: bool = False,
+               goals: int | None = None) -> SearchResult:
     """A winning sequence this turn. First with the cheap gate (`may_win`) at every step, which finds the usual lines in few nodes;
     when that finds none and the pieces are in reach all the same (`in_reach`: a tutor cast again from the graveyard, a piece
     Beseech the Mirror casts free), once more without it, for what is left of the budget, at most ``wide`` nodes."""
     if sure and not s.deck and not bf_station.FEW.orders:
         with bf_station.glance():
-            return search_win(s, catalogue, p, budget, relevant, memo, look, deep, wide, sure)
+            return search_win(s, catalogue, p, budget, relevant, memo, look, deep, wide, sure, goals)
     if s.kit:
         p, budget = turbo.widened(p, budget)
     budget = p.budget if budget is None else budget
@@ -312,26 +315,25 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, 
         if out.won:
             out.nodes = first.nodes
             return out
-    if s.kit and not first.won and not s.pact and budget > p.spent_budget:
-        # a large hand: one goal at a time, with nodes of its own (turbo.directed)
-        out = _one_goal(s, catalogue, p, budget, relevant, memo, deep)
-        first.nodes += out.nodes
+    if s.kit and first.exhausted and not first.won and not s.pact and p.spent_budget < budget and (goals is None or goals > 0):
+        # a large hand that the search did not get through: one goal at a time, with nodes of its own (turbo.directed)
+        out = _one_goal(s, catalogue, p, min(4 * turbo.GOAL_NODES, 2 * budget, goals or 1 << 30), relevant, memo, deep)
+        first.apart, out.apart, out.nodes = out.nodes, out.nodes, first.nodes
         if out.won:
-            out.nodes = first.nodes
             return out
     left = budget - first.nodes if wide is None else min(wide, budget - first.nodes)
     if first.won or s.deck or left <= 1 or not in_reach(s, catalogue):
         return first
     out = _search(s, catalogue, p, left, relevant, memo, look, deep, gated=False, sure=sure)
-    out.wide = out.nodes
+    out.wide, out.apart = out.nodes, first.apart
     out.nodes += first.nodes
     return out
 
 
-def _one_goal(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str] | None, memo: dict | None, deep: bool) -> SearchResult:
+def _one_goal(s: AState, catalogue: Any, p: Params, limit: int, relevant: set[str] | None, memo: dict | None, deep: bool) -> SearchResult:
     """The surest win `turbo.directed` finds; with a random discard in the line, at the odds the whole hand gives it."""
     best = SearchResult()
-    for acts, risk, nodes in turbo.directed(s, catalogue, min(4 * turbo.GOAL_NODES, 2 * budget), lambda x, n, rel, depth: _search(
+    for acts, risk, nodes in turbo.directed(s, catalogue, limit, lambda x, n, rel, depth: _search(
             x, catalogue, replace(p, depth=depth), n, rel, None, False, False, sure=True)):
         best.nodes = nodes
         if not acts:
@@ -575,6 +577,7 @@ class Valuer:
         self.strict = True             # the card-evaluation phase (a new valuer starts one): searches stop at one allowance
         self.pile_mean = 0.0           # share of the mean over an opponent's splits in a pile's worth, beside the worst one
         self.wide = dict(WIDE_NODES)   # nodes left for second searches, without the cheap gate
+        self.goals = dict(GOAL_NODES)
         self.nauseam_floor: float | None = None      # against opponents: the life our reveals leave us; None: the race's, as ever
         self.outlooks = OUTLOOKS
         self.own: Any = None           # the key of the position the decision is asked at (context.build_context)
@@ -592,6 +595,7 @@ class Valuer:
         self.mark = self.nodes
         self.strict = whole
         self.wide = dict(WIDE_NODES)
+        self.goals = dict(GOAL_NODES)
         self.digs, self.outlooks = DIGS, OUTLOOKS
         if whole:
             self.t_mark = time.perf_counter()
@@ -645,10 +649,11 @@ class Valuer:
     def _search(self, s: AState, budget: int | None, sure: bool = False) -> SearchResult:
         """A search, its second pass (without the cheap gate) paid from an allowance of its own: the lines found before are
         found as before, with as many nodes left for the next."""
-        r = search_win(s, self.catalogue, self.p, budget, memo=self.cache, wide=max(0, self.wide[budget is None]), sure=sure)
+        r = search_win(s, self.catalogue, self.p, budget, memo=self.cache, wide=max(0, self.wide[budget is None]), sure=sure, goals=max(0, self.goals[budget is None]))
         r.partial = not r.won and self.wide[budget is None] <= 0 and in_reach(s, self.catalogue)
         self.nodes += r.nodes - r.wide
         self.wide[budget is None] -= r.wide
+        self.goals[budget is None] -= r.apart
         if s.deck or not r.won or not r.acts:
             return r
         if budget is not None:
