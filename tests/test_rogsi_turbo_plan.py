@@ -1,12 +1,13 @@
 """RogSi is a turbo deck: its first turns are for an attempt or a big draw, and a slow hand is changed for a new one."""
 import json
 from pathlib import Path
+from types import SimpleNamespace as NS
 
 import pytest
 
 from commander_lab.agents.csi import turbo, turbo_far
 from commander_lab.agents.csi import specialist as SP
-from commander_lab.agents.csi.model import AState, _draw, _Same, Src, apply, Act
+from commander_lab.agents.csi.model import AState, _draw, _Same, Src, apply, replace
 from commander_lab.agents.csi.planner import Params, _Shuffler, search_win
 from tests.rogsi_rows import agent, decide
 from tests.test_turbo import CAT, DECK, ROG
@@ -86,6 +87,19 @@ def test_a_tutor_takes_the_big_draw_that_next_turns_mana_casts():
 def test_two_turns_of_tutors_are_seen():
     """Beseech the Mirror and Diabolic Intent win in two turns: that comparison ran out of nodes, and nothing past next turn was seen."""
     assert ask("tutors a turn away")[0] in ("Wooded Foothills", "Otawara, Soaring City")
+
+
+# ---- an upkeep that takes the whole turn --------------------------------------------------------------------------------
+def test_an_upkeep_does_not_take_the_mana_of_the_card_to_come():
+    lands = tuple(Src(x, c) for x, c in (("Underground Sea", "UB"), ("Badlands", "BR"), ("Steam Vents", "UR")))
+    s = AState(hand=(), library=frozenset({"Beseech the Mirror"}), library_size=1, sources=lands, kit=turbo.kit_of([ROG, "Silas Renn, Seeker Adept"]), cards=_Same(CAT))
+
+    def costs(msg, s):
+        ctx = NS(catalogue=CAT, csi=NS(state=s), view=NS(me=NS(commanders=[])))
+        return SP.CsiSpecialist._upkeep_costs_a_play(NS(), ctx, msg)
+    assert costs("pay {1}{1}{1}?", s) and costs("pay {1}{1}?", s)       # Mystic Remora, paid with every land from turn 4 to turn 9
+    assert not costs("pay {1}?", s)                                     # one land of three, nothing in hand
+    assert not costs("pay {1}{1}?", replace(s, kit=""))                 # (another deck's answer is not touched)
 
 
 # ---- what the model reads -----------------------------------------------------------------------------------------------

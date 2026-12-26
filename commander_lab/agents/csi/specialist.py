@@ -2358,6 +2358,8 @@ class CsiSpecialist(Specialist):
         n = re.match(r"pay \{(\d+)\}", msg)
         if s is None or n is None:
             return True
+        if s.kit and sum(map(int, re.findall(r"\{(\d+)\}", msg))) > 1:
+            return True             # "Pay {1}{1}{1}?": this turn's draw is still to come, and the turbo deck's mana is for that card
         from .goldfish import interaction_cards, shield_cards
         idle = interaction_cards() | shield_cards() | {ORACLE, *FINISHER_ONLY}         # nor a win piece on its own
         paid = pay(s, parse("{%s}" % n.group(1)))
