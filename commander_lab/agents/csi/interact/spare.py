@@ -9,6 +9,7 @@ A redirect is never offered instead: the clock has no price for it. Opening hand
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import replace
 from typing import Any
 
@@ -20,6 +21,8 @@ from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
 from ..given_up import ANSWER, FROM_HAND
 from ..model import card_cost, parse, pay
+from ..own_pieces import _already
+from ..pact import payable as debt_paid
 from ..specialist import _commander_cost, _name, _ours_item
 from ..win_search import grants_mana
 from . import clock
@@ -82,14 +85,24 @@ class Sparing:
         s = self.player._plan_state(ctx)
         return None if s is None else replace(s, sources=(*s.sources, *(x for x in s.tapped if not x.one_shot)), tapped=(), pool=())
 
-    def _answer_worth(self, ctx: Any, names: list[str], race: list) -> dict[str, float]:
-        """The turns each answer in the hand takes from the nearest win, by its chance: the best in full, the next for half."""
+    def _answer_worth(self, ctx: Any, names: list[str], race: list, taken: tuple = ()) -> dict[str, float]:
+        """The turns each answer in the hand takes from the nearest win, by its chance: the best in full, the next for half, and one whose debt
+        loses us the game (Pact of Negation) for the turns to come alone. ``taken``: the cards that leave the hand with this one."""
         if not race:
             return {}
         state, odds = self._untapped(ctx), clock.chance(race[0][2].turns)
-        got = sorted(((self._works(ctx, n, race), n) for n in names if is_answer(n, ctx.catalogue) and (self._payable(ctx, state, n) or free_late(n, ctx.catalogue))),
+        got = sorted(((self._works(ctx, n, race) * (1.0 if debt_paid(ctx, n) else IDLE), n) for n in names
+                      if is_answer(n, ctx.catalogue) and (self._payable(ctx, state, n, taken) or free_late(n, ctx.catalogue))),
                      key=lambda x: (-x[0], x[1]))
         return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) else 0.0)) > 0}
+
+    def _feeds(self, ctx: Any, name: str, worth: dict[str, float], taken: tuple = ()) -> float:
+        """What the answers are worth that nothing pays for any more without this card: the last blue one beside Force of Negation. Our sources
+        untap only after the turns in which the others can win (tr-r22 ia-seen-16 BlueFarm row 259: the free counterspell stayed alone, F-153)."""
+        now = self.player._plan_state(ctx)
+        now = replace(now, pool=()) if now is not None else None
+        return sum(w for n, w in worth.items() if n != name and not free_late(n, ctx.catalogue) and self._payable(ctx, now, n, taken)
+                   and not self._payable(ctx, now, n, (*taken, name)))
 
     def _our_loss(self, ctx: Any, name: str) -> float:
         """The turns our own win moves away without this card in the hand, or that a search or a draw brings it nearer once cast. Where it is the price
@@ -122,36 +135,41 @@ class Sparing:
         never = {str(r.action.get("choice")) for r in recs if r.score <= -100}
         said = {k: [r for r in recs if str(r.action.get("choice")) == k] for k in keys if k not in never}
         liked = {k: (min(level_of(r) for r in rs if r.score > 0), -sum(r.score for r in rs)) for k, rs in said.items() if any(r.score > 0 for r in rs)}
-        pick = min(liked, key=liked.get, default=None)       # as the arbiter weighs them: the sum of what is said for a card
-        if pick is None or liked[pick][0] <= 3:
+        if not liked or min(liked.values())[0] <= 3:
             return []
-        name, also = hand[pick], {r.specialist: r.score for r in recs if str(r.action.get("choice")) == pick}
-        asks = [r for r in recs if r.score < min(0.0, also.get(r.specialist, 0.0))]      # who asks to keep a card rather than the pick
-        race = self._race(ctx)
-        worth = self._answer_worth(ctx, sorted(hand.values()), race)
+        race, taken = self._race(ctx), _already(ctx)
+        left = Counter(hand.values()) - Counter(taken)
+        worth = self._answer_worth(ctx, sorted(left.elements()), race, taken)
         # What a spell of ours exiles instead of its mana (Force of Will) is weighed whatever it is: the shared rule goes by the kind of card alone, a
         # draw engine as "a spare card" before anything "useful" (tr-r22 ia-seen-13 Sisay row 38: Rhystic Study went and Lavinia stayed). Where it
         # names no answer, one goes instead only if it is worth a whole turn less. The clock has no price for what a stax piece keeps the others from:
         # the one of the opening turns
         pays = bool(race) and _pays(ctx)
-        answer = worth.get(name, 0.0) > LIKE
-        if not answer and not pays:
+        stops = {k: worth.get(hand[k], 0.0) + self._feeds(ctx, hand[k], worth, taken) for k in said}
+        if not pays and max(stops.values()) <= LIKE:
             return []
-        price = {k: worth.get(hand[k], 0.0) + self._our_loss(ctx, hand[k]) + ANSWER * (pays and role_of(hand[k], ctx.catalogue).adviser == "stax")
-                 for k in keys if k not in never}
-        cost = price[pick]
+        price = {k: w + self._our_loss(ctx, hand[k]) + ANSWER * (pays and role_of(hand[k], ctx.catalogue).adviser == "stax") for k, w in stops.items()}
 
-        def cheaper(kept: set) -> set:
-            return {k for k, p in price.items() if k not in kept and hand[k] not in REDIRECTS
-                    and p < cost - (LESS if not is_answer(hand[k], ctx.catalogue) else LIKE if answer else WHOLE)}
-        less = cheaper({str(r.action.get("choice")) for r in asks})
-        if not less and hand_cost_prompt(ctx, set(hand)):
+        def cheaper(pick: str, among: set) -> set:
+            also = {r.specialist: r.score for r in said[pick]}
+            asks = [r for r in recs if r.score < min(0.0, also.get(r.specialist, 0.0))]      # who asks to keep a card rather than the pick
+
+            def less(kept: set) -> set:
+                return {k for k in among - kept if hand[k] not in REDIRECTS
+                        and price[k] < price[pick] - (LESS if not is_answer(hand[k], ctx.catalogue) else LIKE if stops[pick] > LIKE else WHOLE)}
             # as a price "a combination piece" of no line that lives may go then: the clock has priced what we lose with it (F-065)
-            less = cheaper({str(r.action.get("choice")) for r in asks if (r.features or {}).get("keep") != "piece"})
-        if not less:
-            return []
+            return less({str(r.action.get("choice")) for r in asks}) or (
+                less({str(r.action.get("choice")) for r in asks if (r.features or {}).get("keep") != "piece"}) if hand_cost_prompt(ctx, set(hand)) else set())
+
+        # As the arbiter weighs them: the sum of what is said for a card. The one it takes next is weighed as the first was: with a redirect kept
+        # Swan Song went, and beside it a creature that cost less (tr-r22 ia-fresh-03 BlueFarm row 116, F-130)
+        go = set(price)
+        while (pick := min((k for k in liked if k in go), key=liked.get, default=None)) is not None and (pays or stops[pick] > LIKE):
+            if not (less := cheaper(pick, go)):
+                break
+            go = less
         return [self.rec({"choice": k}, -150.0, f"keep {hand[k]}: worth {p:.2f} turns, {race[0][0].name} wins in {race[0][2].turns:.1f}",
-                         purpose=SPARE, csi_level=4) for k, p in price.items() if k not in less]
+                         purpose=SPARE, csi_level=4) for k, p in price.items() if k not in go]
 
     def spare_free(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """A free counterspell is not discarded to a spell of ours while a land past the third lies beside it, nor the one that stops more of the known
@@ -168,7 +186,7 @@ class Sparing:
         name = hand[str(top.action.get("choice"))].name
 
         def free(n: str) -> bool:
-            return stops_spells(n) and self._payable(ctx, None, n)
+            return stops_spells(n) and self._payable(ctx, None, n, _already(ctx))
         if not free(name):
             return []
         lands = sum(1 for p in ctx.view.me.battlefield if p.is_land) + sum(1 for k in keys if hand[k].is_land)      # offered: not chosen already
@@ -239,14 +257,15 @@ class Sparing:
         near = bool(back and race and race[0][2].turns < clock.NEAR)       # then a card of ours goes back before the answer to their win
         if pick not in answers or len(answers) < 2 and not near or not race or self.spare_answer(ctx, recs):
             return []                                   # spare_answer has a cheaper card
-        state, odds = replace(state, pool=()) if state is not None else None, clock.chance(race[0][2].turns)
+        state, odds, taken = replace(state, pool=()) if state is not None else None, clock.chance(race[0][2].turns), _already(ctx)
 
         def stays(n: str) -> float:
             got = odds * self._works(ctx, n, race) + ANY * (price(n, "") if stops_spells(n) else 0.0)
-            return got if self._payable(ctx, state, n) or free_late(n, cat) else IDLE * got
-        worth = {k: stays(hand[k]) for k in answers}
+            return got if self._payable(ctx, state, n, taken) and debt_paid(ctx, n) or free_late(n, cat) else IDLE * got
+        alone = {hand[k]: stays(hand[k]) for k in answers}
+        worth = {k: alone[hand[k]] + self._feeds(ctx, hand[k], alone, taken) for k in answers}
         if near:
-            worth |= {k: LESS + self._our_loss(ctx, hand[k]) for k in keys if k not in worth}
+            worth |= {k: LESS + self._our_loss(ctx, hand[k]) + self._feeds(ctx, hand[k], alone, taken) for k in keys if k not in worth}
         least = min(worth, key=lambda k: (worth[k], hand[k]))
         if worth[least] + LIKE >= worth[pick] or any(level_of(r) <= 2 and r.score < 0 for r in recs if str(r.action.get("choice")) == least):
             return []
