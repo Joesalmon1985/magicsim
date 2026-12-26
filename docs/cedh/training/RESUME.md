@@ -59,8 +59,9 @@ stopped on purpose; they can be woken by id with their memory intact. No game, s
 * **w2, targets** (a78b4e3fdcb2b1b28): done F-263, F-266 (its test needs `beb7467d` from this branch), F-265, F-001 at ia-seen-15; F-227 is no mistake; F-278 may stay as it is (0.33 against 0.50). Open without
   code: F-258 (Ertai waits on our turn while an opponent's clock is ahead; the bridge answers its mode question itself, a Java repair), F-160 (`AIMED`, `elsewhere`, `turn_which`, `ability_worth`), and
   why Redirect Lightning went before the free Swat at ia-seen-07 s2 r166 (print `opts` there).
-* **w3, kept** (ad2b52126c94cb05b): done F-279 (`3d044fff`), F-070 (`8825e8c5`). WIP `63d2f2c4` (F-153, F-130): its eight tests pass; the older neighbouring tests have not finished, no goldfish comparison
-  (`is_blue` has many callers). Nothing committed for F-271, F-272, F-103.
+* **w3, kept** (ad2b52126c94cb05b): done F-279 (`3d044fff`), F-070 (`8825e8c5`). WIP `63d2f2c4` (F-153, F-130): its eight tests pass; left: the neighbouring tests (spare_answer, r21_answers, hand_cost,
+  given_up, held_mana, kin_keep_answer, pact_debt, rescue, interact_separate, reference_freeze, r21_interact, r21_develop, r21_older_planning) and a goldfish comparison (`is_blue` has many callers). Open
+  without code: F-271 (ia-seen-15 s2 r127-128: a ritual for the answer it makes payable), F-272 (ask the pilot at r89, 92 and 93), F-103 (why `V.value` in `turbo.imprint` rates those cards lowest).
 * **w4, spending** (ab0a7fb95c732dab7): done `1d15e430` (a commander cast a second time is still our commander; a set-up is played on after Kinnan), F-250 (`71a8eeec`); F-091 is no mistake. WIP commit
   `22f692b5`, not to be joined yet: F-273 (own test passes; `test_held_mana` and `test_pay_legal_mana` lost one test each, suspect `payment.spare_once`), and never run: F-251 (ia-seen-03 s2 r185), F-254
   (ia-seen-03 s3 r156), F-269 (ia-fresh-09 s1 r48, counter-example ia-fresh-15 s2 r74), F-245 and F-208 (ia-fresh-05 s1 r122, ia-seen-02 s3 r36), F-011 (ia-fresh-16 s0 r273 and r286, ia-fresh-09 s0 r185).
