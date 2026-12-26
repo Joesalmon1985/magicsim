@@ -1255,7 +1255,7 @@ def directed(s: Any, cat: Any, limit: int, search: Any) -> list[tuple[tuple, flo
         for more in ((), MORE_MANA) if len(tools) > len(lacks) else ((),):
             left = min(GOAL_NODES, limit - spent)
             if left <= 0:
-                return found
+                return found or [((), 1.0, spent)]
             r = search(x, left, {*lacks, *(c for c in more if c in s.library)}, GOAL_DEPTH)
             spent += r.nodes
             if r.won and (line := replayed(s, r.acts, cat)) is not None:

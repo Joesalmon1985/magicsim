@@ -10,7 +10,6 @@ The exchange is made where clearly more of the new hands win within our next tur
 Colour that goes with the creature sacrificed (Mox Amber's) is floated first. Decks without the card model have no such search and are not asked."""
 from __future__ import annotations
 
-import math
 import re
 import zlib
 from typing import Any
@@ -139,13 +138,13 @@ def _worth(spec: Any, ctx: Any, s: Any, x: Any, name: str, n: int) -> tuple[bool
         return kept[1]
     got, cost, _why = refill.draw_cost(ctx, n)
     theirs = spec.interact.new_hands(ctx, name)
-    if got < n or cost or theirs >= (math.inf if s.kit else 1):
+    if got < n or cost or theirs >= 1:
         out = (False, "")
     else:
-        if s.kit:       # a deck that means to win first: the opponents' gains are chances of their own, and a sum of chances is no chance
-            theirs = 1.0 - math.exp(-theirs)
-        old, new = shares(ctx.csi_valuer, s, x, n, ctx.catalogue, theirs)
+        old, new = shares(ctx.csi_valuer, s, x, n, ctx.catalogue, 0.0 if s.kit else theirs)          # (the kit: the whole share, for the record)
         out = (new * (1 - theirs) >= old + GAIN, f"{n} new cards by {name}: {new:.0%} of the hands win in our next {TURNS} turns, this one {old:.0%}")
+        if not out[0] and s.kit:        # the other way that was open, for the record of the decision (a choice of strategy: today's rule keeps the hand)
+            ctx.csi_candidates = [*(getattr(ctx, "csi_candidates", None) or []), (round(100 * (new - old), 1), f"{out[1]}; the opponents' new hands count {theirs:.2f} against it")]
     ctx.memory.__dict__[READ] = (key, out)
     return out
 

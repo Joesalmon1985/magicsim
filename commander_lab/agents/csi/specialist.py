@@ -3253,10 +3253,10 @@ class CsiSpecialist(Specialist):
                 level = 3 if val.p_next >= self.p("csi_next_turn_execution", 0.6) and base.p_next < val.p_next - 0.2 else 5
                 score = min(80.0, 25.0 + 4.0 * gain)
                 out.append(self.rec(key, score, f"progress: {a.label()} (+{gain:.1f}; next-turn win p="
-                                    f"{val.p_next:.2f} vs {base.p_next:.2f})", csi_level=level, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3), **bound.of_act(a, ctx.view)))
+                                    f"{val.p_next:.2f} vs {base.p_next:.2f})", csi_level=level, csi_value=round(v, 1), p_gain=_gain_of(s, a, val.p_next - base.p_next), **bound.of_act(a, ctx.view)))
             elif v - base_v >= margin:
                 out.append(self.rec(key, min(20.0, 4.0 + 2.0 * (v - base_v)), f"progress: {a.label()} "
-                                    f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3), **bound.of_act(a, ctx.view)))
+                                    f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1), p_gain=_gain_of(s, a, val.p_next - base.p_next), **bound.of_act(a, ctx.view)))
             elif s.top and a.kind == "cast" and _shuffles(a) and v <= base_v:
                 # the card on top is next turn's draw: a search has to bring more than it, however little less it brings (tr-r17
                 # ia-seen-01 row 136: Vampiric Tutor had put Thassa's Oracle there, Diabolic Intent for Intuition was worth 106 to
@@ -4480,6 +4480,13 @@ def _commander_cost(ctx: Context, name: str) -> str:
     e = ctx.catalogue.get(name) if ctx.catalogue else None
     base = (e or {}).get("mana_cost") or ""
     return ("{%d}" % (2 * tax[name]) if tax.get(name) else "") + base
+
+
+def _gain_of(s: AState, a: Act, gain: float) -> float:
+    """What the interaction part reads as this play's gain for our win. The turbo kit's wheel brings cards nobody has seen, and every opponent as many:
+    whose hands gain more is weighed there (keep.dear_hand), not settled by our half of it."""
+    k = turbo.entry(a.card) if s.kit and s.table is not None and a.kind == "cast" else None
+    return 0.0 if k is not None and k.fx == "wheel" else round(gain, 3)
 
 
 def _end_step_enabler(s: AState, cat) -> str:

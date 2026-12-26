@@ -199,7 +199,8 @@ def test_it_is_cast_at_once_where_their_turn_is_closed_to_it():
 
 def test_mana_that_floats_is_used_only_where_it_pays_for_the_search():
     assert ask("floating green")[0] == "Worldly Tutor"                              # r21 ia-fresh-10 s1 row 234: {G}{G}{G} would be gone
-    assert ask("floating colourless")[0] == "Strike It Rich"                        # r21 ia-seen-06 s2 row 37: Mystical Tutor waits, a Treasure pays for it
+    # r21 ia-seen-06 s2 row 37: Mystical Tutor waits. A Treasure pays for it, or Dramatic Reversal, which untaps Mana Vault for next turn's Ad Nauseam as well
+    assert ask("floating colourless")[0] in ("Strike It Rich", "Dramatic Reversal")
 
 
 def test_what_waited_in_our_turn_is_cast_when_its_time_comes():

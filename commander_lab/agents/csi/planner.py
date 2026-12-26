@@ -317,7 +317,7 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, 
             return out
     if s.kit and first.exhausted and not first.won and not s.pact and p.spent_budget < budget and (goals is None or goals > 0):
         # a large hand that the search did not get through: one goal at a time, with nodes of its own (turbo.directed)
-        out = _one_goal(s, catalogue, p, min(4 * turbo.GOAL_NODES, 2 * budget, goals or 1 << 30), relevant, memo, deep)
+        out = _one_goal(s, catalogue, p, min(4 * turbo.GOAL_NODES, budget, goals or 1 << 30), relevant, memo, deep)
         first.apart, out.apart, out.nodes = out.nodes, out.nodes, first.nodes
         if out.won:
             return out

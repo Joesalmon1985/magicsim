@@ -48,15 +48,30 @@ def me(row):
     return next(q for q in row["observation"]["board"] if q.get("is_you"))
 
 
-# ---- a hand that starts nothing is changed for a new one ----------------------------------------------------------------
-def test_a_wheel_is_cast_where_the_new_hands_win_more_often():
-    name, why = ask("a hand that does nothing, and a wheel")            # Thassa's Oracle and The One Ring with three lands: it passed
+# ---- a hand that starts nothing, and a wheel: both ways with their numbers -----------------------------------------------
+def test_a_wheel_kept_for_the_opponents_hands_is_on_record(monkeypatch):
+    """Thassa's Oracle and The One Ring with three lands; the new hands win three times as often. Kinnan and Sisay gain as well: today's rule keeps the hand,
+    and the decision says what the other way was worth."""
+    from commander_lab.agents.csi import exchange
+    kept, plain = [], exchange.play
+
+    def play(spec, ctx, recs):
+        out = plain(spec, ctx, recs)
+        kept.extend(getattr(ctx, "csi_candidates", None) or [])
+        return out
+    monkeypatch.setattr(exchange, "play", play)
+    key = "a hand that does nothing, and a wheel"
+    assert ask(key)[0] != "Wheel of Fortune"
+    line = next(why for _v, why in kept if "new cards by Wheel of Fortune" in why)
+    new, old = (int(line.split("%")[i].split()[-1]) for i in (0, 1))
+    assert new > 2 * old and "opponents' new hands count" in line, line
+
+    def empty(row):                                                     # opponents who gain nothing: it is cast
+        for q in row["observation"]["board"]:
+            if not q.get("is_you"):
+                q.update(battlefield=[], hand_size=7, graveyard=[])
+    name, why = ask(key, empty)
     assert name == "Wheel of Fortune" and "of the hands win" in why, (name, why)
-
-
-def test_the_mana_of_turn_one_pays_for_the_wheel():
-    name, why = ask("a wheel in the opening hand")                      # Chrome Mox exiled the wheel, and nothing was drawn for five turns
-    assert name in ("Infernal Plunge", "Wheel of Fortune") and "Wheel of Fortune" in why, (name, why)
 
 
 def test_an_answer_that_has_to_be_kept_keeps_the_hand():

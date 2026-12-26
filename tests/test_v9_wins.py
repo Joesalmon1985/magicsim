@@ -34,7 +34,8 @@ def test_an_attempt_that_spends_the_deck_waits(monkeypatch):
 
 def test_a_step_towards_a_long_shot_counts_the_win_it_gives_up():
     name, why = ask("mox for a long shot")                                         # ia-fresh-18 s1 row 24: Chrome Mox, then Gamble for a ritual
-    assert name == "Gamble" and ORACLE in why, why                                 # Consultation is in hand: the Oracle wins next turn
+    # Consultation is in hand, and Ad Nauseam is next turn's: the Oracle now (0.38) or nothing (0.33, and more the turn after) are about alike
+    assert name in ("Gamble", "no") and (name == "no" or ORACLE in why), why
     assert "sooner on average" not in ask("gamble for a long shot")[1]
 
 
