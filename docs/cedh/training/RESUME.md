@@ -4,7 +4,21 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (26 Dec 2026, noon: architecture programme, brief v9)
+## Resume here (26 Dec 2026, evening: everything built, last checks before round 23)
+
+The architecture programme of brief v9 (`docs/briefs/pilot-architecture-v9.md`) is built; the noon section below still holds for baseline, switches and checks.
+
+* **The owner's word for round 23 is given** ("start round 23 once it's clean"): it starts as soon as the checks and the comparison are clean, without asking again.
+* **Rulings of 26 Dec** (F-287, F-288, `csi/drawpain.py`, `csi/tax_ways.py`): against opponents a deck with a certain win draws itself first, to protect it, unless each draw gives an
+  opponent something; an opponent's optional tax is paid only where the win stays safe, else the spell is cast all the same, and nothing waits for the mana. Waiting for it is the eleventh
+  number of the posture (`taxes`, 0 = this rule), for the later training.
+* **On** in `configs/agents/parts.toml`: every part but `posture`. The failure register has no open entry.
+* **Build under test:** `5e0da4ff`. Comparison: `tr-v9`, round 22's 48 deals (played there by `v9-base`), in `..\CommanderAILab-perfbase`, read with `scripts/round_stats.py tr-v9 --against tr-r22`.
+* **Engine patch 0025** (the pilot chooses a spell's mode) is not in the shared engine yet: games get it from the folder named by `COMMANDER_LAB_PATCH_CLASSES`. Install it together with an
+  update of the owner's older playable copy, never while a game of the owner's runs.
+* **Then:** `main` forward, round 23 (seed 1740, `--layout dev96`), every game examined, four random reports, repairs, tournament 1 (seed 1761).
+
+## Noon of 26 Dec 2026 (architecture programme, brief v9)
 
 Read `docs/briefs/pilot-architecture-v9.md` (the owner's brief, it leads), then `docs/cedh/architecture/REVIEW-2026-12.md` (assessment, roadmap, and in section 6 what each part has shown),
 then `METHOD.md`. The owner's orders of 26 Dec: architecture before single misplays; the brief's go-ahead covers the rounds of 96 games; at most four agents at once, all on the one
