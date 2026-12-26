@@ -436,6 +436,7 @@ def reveal(spec: Any, ctx: Any, s: Any) -> list:
 
 PIECES = frozenset({"Ad Nauseam", "Necropotence", "Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Underworld Breach", "Brain Freeze"})
 MOX = "Chrome Mox"
+ALIKE = 0.15                    # of the planner's value, in which a win next turn is 100: one step of its rounding either way is the same position
 
 
 def _fuel(names: Any, cat: Any) -> list[str]:
@@ -514,8 +515,15 @@ def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
         v = V.value(y)
         more = max(0.0, upkeep_win(V, y, ctx.catalogue) - v.p_next)
         return -round(v.value + V.p.win_next * more, 1), *(card_worth.what(planner, n) if planner else (_free(n, ctx.catalogue), n))
+    at = {n: left(n) for n in fuel}
+    line = sorted(fuel, key=lambda n: (at[n], n))
+    if planner:
+        # The value of a position counts no answer that stays in the hand: of positions it hardly tells apart, what the card is decides (F-103, tr-v9 ia-fresh-17 s3
+        # row 84: 5.69 without Mental Misstep, 5.63 without Dramatic Reversal; the free counterspell went, and Dispel stopped Ad Nauseam a turn later)
+        near = [n for n in line if at[n][0] < at[line[0]][0] + ALIKE]
+        line = sorted(near, key=lambda n: (at[n][1:], at[n][0], n)) + [n for n in line if n not in near]
     out = []
-    for k, n in enumerate(sorted(fuel, key=left)):
+    for k, n in enumerate(line):
         c = next(c for c in ctx.choices if str(c.get("name")) == n)
         out.append(spec.rec({"choice": choice_key(c)}, 200.0 - 10 * k, f"Chrome Mox: {n}, the card of our hand we miss least", csi_level=4))
     return out
