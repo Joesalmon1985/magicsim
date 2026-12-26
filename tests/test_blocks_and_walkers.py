@@ -109,3 +109,32 @@ def test_the_attack_that_kills_a_player_is_not_split():
 def test_goldfish_play_goes_for_the_players():
     d, t = _attack("Kinnan--seen-03-148", "Kinnan--seen-03-149", agent="csi-001-goldfish")
     assert t.params["choice"] != "p56"
+
+
+# ---- a planeswalker that outlives the attack (a person's Tevesh Szat, Doom of Fools, 26 Dec 2026) --------------------
+
+def _stranger(n):
+    def change(row):
+        _loyal(n)(row)
+        _perm(row, "p56")["name"] = "Tevesh Szat, Doom of Fools"      # a card the catalogue does not have
+    return change
+
+
+def test_a_planeswalker_the_table_can_bring_down_is_worn_down():
+    d, t = _attack("Kinnan--seen-03-148", "Kinnan--seen-03-149", _loyal(5))
+    assert "Teferi" in d.rationale and t.params["choice"] == "p56", d.rationale
+
+
+def test_a_planeswalker_is_known_by_its_loyalty():
+    d, t = _attack("Kinnan--seen-03-148", "Kinnan--seen-03-149", _stranger(1))
+    assert "Tevesh Szat" in d.rationale and t.params["choice"] == "p56", d.rationale
+
+
+def test_a_player_the_attack_brings_near_death_is_attacked():
+    def change(row):
+        _loyal(5)(row)
+        for q in _players(row):
+            if not q.get("is_you"):
+                q["life"] = 6
+    d, t = _attack("Kinnan--seen-03-148", "Kinnan--seen-03-149", change)
+    assert "Teferi" not in d.rationale and t.params["choice"] != "p56", d.rationale
