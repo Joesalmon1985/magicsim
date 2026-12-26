@@ -37,6 +37,7 @@ CATALOGUE_SCHEMA = "commander-lab/catalogue/v1"
 CLASSIFIER_VERSION = "1.0.0"
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data" / "catalogue"
+MORE_CARDS = "COMMANDER_LAB_MORE_CARDS"      # a file of further entries, for a table with a list that is none of the lab's
 
 # ---- vocabulary -------------------------------------------------------------------------
 
@@ -444,6 +445,23 @@ def extend(path: Path, deck_files: list[Path], skip: tuple[str, ...] = (), engin
     return sorted(names.values())
 
 
+def learn(names: list[str], path: Path, known: Path, engine_root: Path | None = None) -> list[str]:
+    """Look up the cards that neither the catalogue ``known`` nor the file ``path`` has and keep them in ``path`` (see
+    MORE_CARDS). Returns the names that XMage does not know either. The entries say what a card is, never whose it is."""
+    path, have = Path(path), Catalogue.load(known)
+    more = json.loads(path.read_text(encoding="utf-8"))["cards"] if path.exists() else {}
+    want = {fold(n): n for n in names if have.get(n) is None and fold(n) not in more}
+    if not want:
+        return []
+    dumped, overrides = dump_cards(sorted(want.values()), engine_root), load_overrides()
+    more.update({k: _entry(n, _front_cost(dumped[k]), overrides.get(k)) for k, n in want.items() if k in dumped})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"cards": dict(sorted(more.items()))}, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+    return sorted(n for k, n in want.items() if k not in dumped)
+
+
 def build(name: str, deck_files: list[Path], out_dir: Path | None = None, engine_root: Path | None = None) -> Path:
     from .decks import parse_deck_file
 
@@ -497,6 +515,11 @@ class Catalogue:
         cards = dict(doc.get("cards", {}))
         for e in list(cards.values()):  # also index by the engine's own spelling
             cards.setdefault(fold(e.get("engine_name") or e["name"]), e)
+        more = os.environ.get(MORE_CARDS)
+        if more and Path(more).exists():           # never in place of an entry the catalogue has
+            for k, e in json.loads(Path(more).read_text(encoding="utf-8"))["cards"].items():
+                cards.setdefault(k, e)
+                cards.setdefault(fold(e.get("engine_name") or e["name"]), e)
         return cls(name=doc.get("name", "?"), version=doc.get("classifier_version", "?"), cards=cards)
 
     def get(self, name: str | None) -> dict[str, Any] | None:

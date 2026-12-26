@@ -225,6 +225,8 @@ def play(deck: Path | str, interactive: bool, run: str | None = None, mirror: bo
     threading.Thread(target=take_notes, args=(notes, sys.stdin), daemon=True).start()
     os.environ.setdefault("COMMANDER_LAB_PORT_BASE", str(own_port()))
     end_with_me()
+    if not run:
+        tell_pilots(Path(deck))
     try:
         code = lab(["play", "--config", str(cfg)]) or 0
     except DeckRejected as e:
@@ -235,6 +237,18 @@ def play(deck: Path | str, interactive: bool, run: str | None = None, mirror: bo
             (g / "notes.jsonl").write_bytes(notes.read_bytes())
         print(f"\nReview of this game: {write_review(g)}")
     return code
+
+
+def tell_pilots(deck: Path) -> None:
+    """What the cards of your list do, for the pilots to look up by name when they see one. A failure costs only that."""
+    from commander_lab import catalogue as c
+    from commander_lab.decks import parse_deck_file
+    try:
+        d, more = parse_deck_file(deck), OUT / "more-cards.json"
+        c.learn([*d.commanders, *(n for _q, n in d.cards)], more, ROOT / "data/catalogue/lab-decks-v1.json")
+        os.environ[c.MORE_CARDS] = str(more.resolve())
+    except Exception as e:  # noqa: BLE001
+        print(f"(The pilots could not look up the cards of your list: {type(e).__name__}. They play all the same.)")
 
 
 # ---- the review ------------------------------------------------------------------------------------------------------
