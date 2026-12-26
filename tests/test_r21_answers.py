@@ -313,7 +313,8 @@ def test_the_creatures_that_pay_for_the_step_after_the_attack_stay_home():
 
 
 def test_they_attack_when_no_plan_needs_them():
-    assert ask("home", only=[1])[2].get("attackers") == "all"
+    # but Birds of Paradise, 0/1: it adds nothing, and its mana is an answer's (F-210)
+    assert _named("home", ask("home", only=[1])[2]) == ["Deathrite Shaman", "Ignoble Hierarch", "Ragavan, Nimble Pilferer"]
 
 
 def test_a_permanent_with_another_cards_text_is_played_as_that_card():

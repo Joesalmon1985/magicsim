@@ -4080,7 +4080,7 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
                 return _pick(ctx, spec, c, f"earthbend {land.name}: it taps for one more")
     tut = mem.get("tutor")
     top = _top(ctx)
-    said = [top.get("ability_text"), *((ctx.catalogue.get(str(top.get("name"))) or {}).get("rules") or () if ctx.catalogue is not None and not top.get("ability_text") else ())]
+    said = [top.get("ability_text"), *((ctx.catalogue.get(str(top.get("name"))) or {}).get("rules") or () if getattr(ctx, "catalogue", None) is not None and not top.get("ability_text") else ())]
     if tut and str(tut.get("by")) not in (str(top.get("name")), str(top.get("source_card"))) and not any("search your library" in str(t).lower() for t in said):
         tut = None                                  # another object asks (tr-v9 ia-seen-04 row 293: Gamble was countered, and Thrasios's scry put
         #                                             the card it was for on the bottom)

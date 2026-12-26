@@ -336,8 +336,8 @@ class Countering:
                 case = replace(case, gain=round(case.gain + hits[cn][0], 3), why=f"{case.why}, and {hits[cn][1]} instead")
             if 0.0 < part < 1.0 and self.meets_all(ctx, cn):
                 case = replace(case, gain=round(case.gain / part, 3))
-            if case.now and not case.ours and not case.finish and not case.last and case.turns >= 0:
-                # it does not win on this turn, its caster's next comes after ours, and we win on ours as often as a win that is there is won: the answer
+            if case.now and not case.ours and not case.finish and not case.last and case.turns >= clock.NEAR:
+                # it wins neither on this turn nor on its caster's next, which comes after ours, and we win on ours as often as a win that is there is won: the answer
                 # guards that one (tr-v9 ia-fresh-09 RogSi row 190: Fierce Guardianship at Demonic Tutor, our own win known for the turn after)
                 case = replace(case, gain=round(case.gain * (1.0 - clock.chance(0.0) * self._sure_next(ctx)), 3))
             caster = case.item.get("controller") or case.item.get("owner")
