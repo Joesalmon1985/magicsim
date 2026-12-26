@@ -115,3 +115,23 @@ def test_a_blocker_refused_for_one_attack_may_block_the_next():
     assert attack("A", tapped) == {"p1"}
     assert attack("A", tapped) == {"p1"}
     assert attack("B", {"id": "p1", "name": "Elf", "choice_type": "blocker"}) == set()
+
+
+def test_a_counterspell_we_took_leaves_our_spell_alone():
+    """Commandeer took the Force of Will aimed at our Mox Amber, and with no new target it countered the Mox all the same."""
+    pick, why, _ = asked.ask("commandeer-force")
+    assert pick == "Commandeer" and "taken by Commandeer" in why
+
+
+def test_a_counterspell_we_took_goes_to_a_spell_of_theirs():
+    def change(row, board, me):
+        them = next(n for n in board if n != me)
+        row["observation"]["stack"] += [{"name": n, "owner": them, "targets": []} for n in ("Lotus Petal", "Ad Nauseam")]         # under our own
+        row["legal"]["choices"].insert(0, {"id": "p998", "name": "Lotus Petal", "index": 3, "target_type": "spell"})
+        row["legal"]["choices"].append({"id": "p999", "name": "Ad Nauseam", "index": 2, "target_type": "spell"})
+    pick, why, _ = asked.ask("commandeer-force", change)
+    assert pick == "Ad Nauseam" and "taken by Commandeer" in why
+
+
+def test_a_theft_we_took_may_stay_on_our_own_spell():
+    assert "taken by" not in asked.ask("commandeer-commandeer")[1]

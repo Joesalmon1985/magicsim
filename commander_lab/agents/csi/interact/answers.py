@@ -40,6 +40,7 @@ UPKEEP = 0.5                     # Pact of Negation: most of the next turn's man
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
 _HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "land": 4, "pitch": 4, "evoke": 4, "free": 4, "mana": 5, "piece": 6}
 
+THEFT = re.compile(r"gain control of target [\w ]*spell")
 AT_A_SPELL = re.compile(r"\btarget (?:[\w-]+ )?spell\b", re.I)      # a mode that is aimed at the stack
 DANGEROUS = 5                   # ``danger`` from which a spell is countered without a plan that named it
 
@@ -576,7 +577,7 @@ class Answers:
         target that is neither ours nor that spell's old one, else one whose loss costs nothing: the redirect itself, which
         leaves the stack as it resolves, or another answer of ours. A choice another answer of ours already covers is left
         to counter_target."""
-        if hit := self.ability_target(ctx) or self.grave_target(ctx):
+        if hit := self.ability_target(ctx) or self.grave_target(ctx) or self.taken_counter(ctx):
             return hit
         mem = ctx.memory.__dict__.get("csi_answer_intent")
         if not mem or mem.get("turn") != ctx.view.turn:
@@ -626,6 +627,27 @@ class Answers:
             c = max(cands, key=lambda c: worth.get(str(choice_key(c)), 0.0))          # the first of the best
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (not ours)",
                              purpose=AIM, csi_level=2)]
+        return []
+
+    def taken_counter(self, ctx: Context) -> list[Recommendation]:
+        """A counterspell our theft (Commandeer) took gets a new target as the theft resolves: a spell of theirs, else the theft itself, which leaves
+        the stack. With none chosen it kept its old one, and our own Force of Will countered our own Mox Amber (tr-j3 ia-fresh-14 Kinnan row 424). A
+        theft that was taken may stay on our spell: we gain control of what is ours."""
+        stack = list(ctx.view.stack or [])          # top last
+        if ctx.kind != "target" or not stack or not _ours_item(ctx, stack[-1]) or not THEFT.search(self._rules(ctx, str(stack[-1].get("name"))).lower()):
+            return []
+        top = str(stack[-1].get("name"))
+        got = next((str(it.get("name")) for it in reversed(stack[:-1]) if _ours_item(ctx, it) and not it.get("ability_text") and it.get("targets")
+                    and names_target(stack[-1], str(it.get("name")))), "")
+        if not is_counter(got, ctx.catalogue) or THEFT.search(self._rules(ctx, got).lower()):
+            return []
+        from ...competitive.specialists import danger_of
+        ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
+        theirs = sorted((str(it.get("name")) for it in reversed(stack) if not _ours_item(ctx, it) and not it.get("ability_text")), key=lambda n: danger_of(n, ctx), reverse=True)
+        for n in [x for x in theirs if x not in ours] + [top]:
+            if (c := next((c for c in ctx.choices if _name(c) == n), None)) is not None:
+                return [self.rec({"choice": choice_key(c)}, 800.0, f"{got}, taken by {top}: new target {n}" + (" (ours, nothing is lost)" if n == top else ""),
+                                 purpose=AIM, csi_level=2)]
         return []
 
     def more_spells(self, ctx: Context, card: str, stack: list[dict]) -> list[Recommendation]:
