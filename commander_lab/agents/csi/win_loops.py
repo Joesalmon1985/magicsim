@@ -1636,6 +1636,8 @@ def answer(ctx: Any, act: LoopAct, pos: Any) -> tuple[dict, str] | None:
     if low.startswith("pick triggered ability"):
         return {"choice": choice_key(ctx.choices[0])}, "trigger order"
     if kind == "choose_ability" or low.startswith("choose spell or ability"):
+        if (m := re.match(r"choose spell or ability to play:? *(.+?)(?: *\[|$)", low)) and act.name and _norm(m[1]) != _norm(act.name):
+            return None                             # another plan's play went out instead of this one: the prompt is for that card
         if act.kind in ("land", "cast") and not act.text:       # a channel land or creature: its card, not its other abilities
             return pick(lambda c: text(c).startswith({"land": "play ", "cast": "cast "}[act.kind]), act.kind)
         return pick(lambda c: act.text in text(c), "ability") if act.text else None
