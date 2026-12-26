@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from .. import ledger
+from .. import elsewhere, ledger
 from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, stops_spells
 from ..model import Src, card_cost, parse, pay
@@ -273,7 +273,7 @@ class Fetching:
             return [self.rec({"choice": choice_key(c)}, 1000.0, f"fetch {name}: {who} wins in {turns:.1f} turns, it buys {buys:.1f} and our plan "
                              f"loses {loses:.1f}", purpose=FETCH, csi_level=2, target=name)] if c is not None and buys > loses else []
         deck = set(self.player.deck_cards) - {h.name for h in ctx.view.hand} - {p.name for p in ctx.view.me.battlefield} \
-            - yard
+            - yard - elsewhere.away(ctx)
         found = []
         for c, s in tutors:
             if c.get("action") == "activate":

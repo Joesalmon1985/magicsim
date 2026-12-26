@@ -20,6 +20,7 @@ import re
 from dataclasses import replace as _dc
 from types import SimpleNamespace
 from functools import cached_property, lru_cache
+from itertools import combinations
 from typing import Any
 
 from . import capability as K, life, parts
@@ -728,9 +729,55 @@ def free_play(s: Any, cat: Any) -> Any | None:
     return None if s.artifact_lock else next((Act("cast", n) for n in FREE if n in s.hand), None)
 
 
-def _delirium(s: Any, cat: Any) -> bool:
+FOUR_TYPES = re.compile(r"four or more card types among cards in your graveyard", re.I)
+
+
+def asks_types(name: str, cat: Any) -> bool:
+    """The card does what we cast it for only with four card types in our graveyard (Demonic Counsel)."""
+    return any(FOUR_TYPES.search(str(r)) for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or ())
+
+
+def four_types(names: Any, cat: Any) -> bool:
     from .model import card_types
-    return len({t for g in s.graveyard for t in card_types(g, cat)}) >= 4
+    return len({t for g in names for t in card_types(g, cat)}) >= 4
+
+
+def exile_beside(names: Any, n: int, cat: Any) -> tuple[str, ...] | None:
+    """``n`` of these graveyard cards whose exile leaves four card types, the first in the order given; None when none does."""
+    names = list(names)
+    if not four_types(names, cat):
+        return None
+    return next((e for e in combinations(names, n) if four_types([g for g in names if g not in e], cat)), None)
+
+
+def escape_beside(ctx: Any, names: list[str]) -> tuple[str, ...]:
+    """The graveyard cards an escape should still exile, of ``names`` on offer, when the spell counts four card types as it resolves; () where
+    that asks nothing of the choice."""
+    ours = [str(i.get("name")) for i in ctx.view.stack or [] if not i.get("ability_text") and (i.get("controller") or i.get("owner")) in (None, ctx.view.me.name)]
+    m = re.search(r"selected (\d+) of (\d+)", str(ctx.req.message or ""))
+    if m is None or not any(asks_types(n, ctx.catalogue) for n in ours):
+        return ()
+    return exile_beside(names, int(m[2]) - int(m[1]), ctx.catalogue) or ()
+
+
+def _resolves(s: Any, a: Any, nxt: Any, cat: Any) -> Any | None:
+    """`nxt`, or None when the spell that found its card finds none: the four card types are counted as it resolves, itself on the stack and the
+    cards its escape exiled gone. (tr-v9 ia-fresh-06 s0 row 163: a "verified win" ended with Demonic Counsel escaped for Brain Freeze; five cards lay
+    beside it, three paid for it, and it could take a Demon.) The escape exiles what leaves four types, where it can."""
+    from .model import replace
+    if nxt is None or not a.target or a.kind not in ("cast", "escape", "flashback") or not asks_types(a.card, cat):
+        return nxt
+    if four_types(nxt.graveyard - {a.card}, cat):
+        return nxt
+    paid = sorted(nxt.exile - s.exile - {a.card}) if a.kind == "escape" else []
+    if not paid:
+        return None
+    beside = sorted((nxt.graveyard | set(paid)) - {a.card}, key=lambda g: (g not in paid, (k := entry(g)) is not None and k.fx in KEPT, g))
+    out = exile_beside(beside, len(paid), cat)
+    return None if out is None else replace(nxt, graveyard=(nxt.graveyard | set(paid)) - set(out), exile=(nxt.exile - set(paid)) | set(out))
+
+
+KEPT = ("oracle", "oracle_partner", "led", "brain_freeze", "breach")          # what a win still casts: an escape exiles it last
 
 
 def _wants_body(s: Any) -> bool:
@@ -763,7 +810,7 @@ def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
     if now is not None:
         return [now]
     out = [a for a in plain(replace(s, kit=""), cat, relevant)
-           if a.card not in CARDS and a.kind != "crack" and not (a.card == "Demonic Counsel" and not _delirium(s, cat))]
+           if a.card not in CARDS and a.kind != "crack" and not (a.target and asks_types(a.card, cat) and not four_types(s.graveyard - {a.card}, cat))]
     if s.sorcery:
         out = [a for a in out if a.kind != "commander"] + [Act("commander", n) for n, _c2 in s.command if not s.bodies or _wants_body(s)]
     for n in sorted(set(s.hand) & set(CARDS)):
@@ -1011,7 +1058,7 @@ def apply(s: Any, a: Any, cat: Any, plain) -> Any | None:
         nxt = _kept(s, nxt)
     if a.kind in ("land", "fetch") and a.target and nxt is not None and a.card in nxt.battlefield:
         nxt = replace(nxt, battlefield=nxt.battlefield - {a.card}, graveyard=nxt.graveyard | {a.card})      # cracked: it lies there
-    return _settle(s, a, nxt, cat)
+    return _resolves(s, a, _settle(s, a, nxt, cat), cat)
 
 
 def _kept(s: Any, nxt: Any) -> Any:

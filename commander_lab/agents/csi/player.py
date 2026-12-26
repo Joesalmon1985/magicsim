@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import elsewhere, marked, own_draws, silenced, tax_ways, top_card, turbo, vault
+from . import elsewhere, marked, own_draws, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from .arbiter import arbitrate_levels, decided_level
@@ -509,6 +509,7 @@ class CsiPlayer(CompetitivePlayer):
             recs = recs + tax_ways.held_back(self, ctx)
             recs = recs + waiting.guard(self, ctx, kind)        # mana waits for the card our own draw or search on the stack brings
             recs = recs + self.csi.interact.hold_back(ctx, recs, kind) + own_draws.before_draw(self, ctx, csi) + self.csi.interact.shield_found(ctx, csi, recs)
+        recs = not_taken.left_out(ctx, recs)
         weights = dict(self.config.weights)
         for k, v in self.profile.weights.items():
             weights[k] = weights.get(k, 1.0) * v
@@ -546,6 +547,7 @@ class CsiPlayer(CompetitivePlayer):
             except Exception as e:  # noqa: BLE001
                 self.memory.unsupported[f"goldfish_audit_error:{type(e).__name__}"] += 1
         self._remember(ctx, verdict.action)
+        not_taken.note(ctx, verdict.action)
         if kind == "target":
             from .optional_pay import note_pick
             note_pick(ctx, verdict.action)              # the card Transmute Artifact fetches (its {X} prompt)

@@ -139,3 +139,49 @@ def test_what_is_ours_is_known_by_the_card_not_its_name():
     assert look(mine=[("p1", "Gilded Drake", {})]) == frozenset()                                                    # back with us
     assert look(stack=["Gilded Drake"]) == {"Gilded Drake"} and look() == frozenset()                                # cast by them; then nowhere: shuffled
     assert look(mine=[("p9", ORACLE, {"token": True})]) == look(theirs=[("p9", ORACLE, {"token": True})]) == frozenset()
+
+
+# ---- a condition on the graveyard, read after the costs that take cards from it (ia-fresh-06 s0)
+def yard(*names, **kw):
+    return AState(hand=(), battlefield=frozenset({"Underworld Breach"}), graveyard=frozenset(names), library=frozenset({"Brain Freeze", "Ad Nauseam"}),
+                  library_size=60, sources=(), pool=(("B", 4),), breach=True, main=True, sorcery=True, kit="RogSi", **kw)
+
+
+COUNSEL = "Demonic Counsel"
+FOUR = ("Lion's Eye Diamond", "Rograkh, Son of Rohgahh", "Daze", "Phyrexian Tower")     # artifact, creature, instant, land
+
+
+def escaped(*names):
+    from commander_lab.agents.csi.bf_model import apply
+    return apply(yard(COUNSEL, *names), Act("escape", COUNSEL, "Brain Freeze"), CAT)
+
+
+def test_the_counsel_counts_what_its_escape_leaves():
+    assert escaped(*FOUR, "Vampiric Tutor") is None                              # row 181: three of these five pay for it
+    end = escaped(*FOUR, "Vampiric Tutor", "Brainstorm", "Mental Misstep")
+    assert end is not None and "Brain Freeze" in end.hand
+    assert turbo.four_types(end.graveyard - {COUNSEL}, CAT) and len(end.exile) in (3, 4), sorted(end.graveyard)
+
+
+def test_the_counsel_itself_is_no_card_type_in_the_graveyard():
+    assert not turbo.four_types(["Daze", "Lion's Eye Diamond", "Rograkh, Son of Rohgahh"], CAT) and turbo.four_types(FOUR, CAT)
+    assert turbo.asks_types(COUNSEL, CAT) and not turbo.asks_types("Demonic Tutor", CAT)
+
+
+def test_no_win_by_a_counsel_that_finds_a_demon():
+    assert "[win]" not in ask("Counsel without its types")[1]                     # row 163: "verified", and all its steps were taken for nothing
+
+
+def test_the_escape_exiles_beside_the_four_types():
+    offered = [*FOUR, "Vampiric Tutor", "Brainstorm", "Mental Misstep"]
+    ctx = NS(req=NS(message="Select card to exile (selected 1 of 3, min 3)"), catalogue=CAT,
+             view=NS(me=NS(name="us"), stack=[{"name": COUNSEL, "owner": "us"}]))
+    out = turbo.escape_beside(ctx, offered)
+    assert len(out) == 2 and turbo.four_types([n for n in offered if n not in out], CAT)
+    ctx.view.stack = [{"name": "Dark Ritual", "owner": "us"}]
+    assert turbo.escape_beside(ctx, offered) == ()
+
+
+# ---- a pick the engine refused is not named again
+def test_what_the_engine_refused_is_not_named_again():
+    assert ask("Counsel's refused pick")[0] == "no"                               # rows 186 to 194: Pact of Negation seven times

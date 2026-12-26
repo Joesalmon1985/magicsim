@@ -22,7 +22,7 @@ from ..card_use import PACT
 from ..cardfacts import COUNTER_BODIES, REDIRECTS, hushes, stops_spells
 from ..model import SACRIFICE, card_cost, parse, pay, replace
 from ..specialist import _name, _ours_item
-from .. import pact
+from .. import elsewhere, pact
 from . import clock, tonight
 from .abilities import wins_as_it_resolves
 from .aim import card_effect, may_hit
@@ -169,7 +169,7 @@ class Rescuing:
             return idle
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("is_you")), {})
         deck = set(self.player.deck_cards) - {str(g.get("name") if isinstance(g, dict) else g) for g in raw.get("exile") or []} - {h.name for h in v.hand} \
-            - {p.name for p in v.me.battlefield} - {str(g.get("name")) for g in v.me.graveyard or [] if isinstance(g, dict)} - {str(it.get("name")) for it in stack}
+            - {p.name for p in v.me.battlefield} - {str(g.get("name")) for g in v.me.graveyard or [] if isinstance(g, dict)} - {str(it.get("name")) for it in stack} - elsewhere.away(ctx)
         size = max(1, int(v.me.library_size or 0))
 
         def saving(left: Any, less: str) -> list[str]:

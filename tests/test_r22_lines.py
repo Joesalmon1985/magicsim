@@ -189,7 +189,9 @@ def test_tainted_pact_finds_ad_nauseam(monkeypatch):
     assert ask("pact for nauseam later")[0] == "Tainted Pact"                      # a turn later, with a land more: the Diamond is kept
 
 
-def test_the_diamond_is_cracked_under_the_pact():
+def test_the_diamond_is_cracked_under_the_pact(monkeypatch):
+    from commander_lab.agents.csi import turbo
+    monkeypatch.setattr(turbo.Table, "read", lambda self: (0.9, 0.0, 1.0))         # as above: only then is the Pact cast, and its plan goes on here
     assert ask("diamond under the pact")[0] == "Lion's Eye Diamond"                # the replay: it stayed whole, and nothing found could be paid
 
 

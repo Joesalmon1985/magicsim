@@ -3982,6 +3982,9 @@ class CsiSpecialist(Specialist):
             again = {} if self.p("csi_goldfish", 0) or not csi.state.breach else \
                 {t[2]: 2 if t[2] in (LED, "Lotus Petal", FREEZE_CARD, ORACLE) else 0 if "Land" in card_types(t[2], ctx.catalogue) else 1 for t in cands}
             cands.sort(key=lambda t: (-t[0], again.get(t[2], 0), -t[1], role_worth(t[2], ctx.catalogue), t[2]))
+            if beside := turbo.escape_beside(ctx, [t[2] for t in cands]):
+                return [self.rec({"choice": choice_key(c)}, 130.0 if n in beside else -150.0, f"{n}: four card types stay in the graveyard without it"
+                                 if n in beside else f"{n} stays: the spell counts four card types there", csi_level=4) for _ok, _p, n, c in cands]
         opening = self._opening_exile(ctx, csi.state, [t[2] for t in cands]) if zone == "hand" and cands else None
         if opening:
             cands.sort(key=lambda t: opening[t[2]])
