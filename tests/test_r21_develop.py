@@ -104,14 +104,25 @@ def test_a_land_that_is_an_answer_goes_down_for_the_colour_only_it_makes():
     assert ask("otawara-vault", no_blue)[0] == "Otawara, Soaring City"
 
 
-def test_mox_opal_without_three_artifacts_is_no_unknown_mana():
-    assert ask("silas")[0] != "Silas Renn, Seeker Adept"                           # ia-fresh-04 row 61: {1}{U}{B} from two lands, undone on three turns
+def test_mox_opal_without_three_artifacts_is_no_unknown_mana(monkeypatch):
+    from commander_lab.agents.csi import resources
+    from commander_lab.agents.csi.specialist import CsiSpecialist
+    paid, priority = [], CsiSpecialist._priority
+
+    def watch(spec, ctx, csi):
+        paid.append(resources.pay("{1}{U}{B}", resources.read(ctx)) is not None)
+        return priority(spec, ctx, csi)
+    monkeypatch.setattr(CsiSpecialist, "_priority", watch)
+    ask("silas")                                                                   # ia-fresh-04 row 61: {1}{U}{B} from two lands, undone on three turns
+    assert paid and not any(paid)
+    paid.clear()
 
     def three(row, me):
         me["battlefield"].append({"id": "p900", "name": "Treasure Token", "tapped": True, "rules": ["{T}, Sacrifice this artifact: Add one mana of any color."]})
         opal = next(c for c in me["battlefield"] if c["name"] == "Mox Opal")
         opal["rules"] = [r.replace("ICON_BAD", "ICON_GOOD") for r in opal["rules"]]
-    assert ask("silas", three)[0] == "Silas Renn, Seeker Adept"
+    ask("silas", three)                                                            # (the pilot no longer casts him: decks.COLOURS_ALONE)
+    assert paid and all(paid)
 
 
 def test_an_x_spell_at_instant_speed_has_one_payment_and_its_x():
