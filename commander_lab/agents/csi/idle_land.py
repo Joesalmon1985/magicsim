@@ -13,7 +13,10 @@ OTHER_PRICE = re.compile(r"\b(?:evoke|dash|cycling|channel|transmute|convoke|aff
                          r"disguise|morph|ninjutsu|suspend|overload|impending|offspring|harmonize)\b|costs? .{0,40}less|\bcycling\b", re.I)
 # an activated ability of a permanent that asks for mana
 ABILITY = re.compile(r"^(?:equip|level up|crew|fortify)\b|^[^\"]*\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\}[^:\"]*:", re.I)
+GRAVE = re.compile(r"\b(?:flashback|escape|harmonize|disturb|unearth|embalm|eternalize|encore|scavenge|retrace|jump-start|aftermath|dredge)\b|from your graveyard", re.I)
+LESS = re.compile(r"abilities .{0,60}cost .{0,40}less", re.I)
 MORE = re.compile(r"whenever you tap|if you tap|tap .{0,40}for mana.{0,40}(?:add|instead)", re.I)
+MORE_NONLAND = re.compile(r"^whenever you tap a nonland permanent for mana", re.I)       # Kinnan: a land's mana stays what it is
 
 
 def _price(h: Any, cat: Any) -> int:
@@ -21,26 +24,39 @@ def _price(h: Any, cat: Any) -> int:
     return int(e.get("mana_value") or 0)
 
 
-def useless(ctx: Any) -> bool:
+def _asked(rule: str) -> int:
+    """The mana an activated ability asks for; 0, which every land pays, where the text leaves it open."""
+    cost = rule.split(":")[0] if ":" in rule else rule
+    parts = re.findall(r"\{([^}]+)\}", cost)
+    if any("X" in p for p in parts) or not cost.lstrip().startswith("{"):
+        return 0
+    return sum(int(p) if p.isdigit() else 1 for p in parts if p not in ("T", "Q") and "P" not in p)
+
+
+def useless(ctx: Any, land: str = "") -> bool:
     """No card of ours costs as little as all the mana there would be, and no ability asks for mana."""
     v, cat = ctx.view, ctx.catalogue
     from . import resources
-    if any(str(it.get("owner") or v.me.name) != v.me.name for it in v.stack or []) or (v.my_turn and v.land_drops_used == 0 and any(h.is_land for h in v.hand)):
+    if any(str(it.get("owner") or v.me.name) != v.me.name for it in v.stack or []) or (v.my_turn and v.land_drops_used == 0 and any(h.is_land and h.name != land for h in v.hand)):
         return False
     made: dict = {}
     for x in resources.read(ctx, hand=True):
         made[x.group or x.id or x.name] = max(made.get(x.group or x.id or x.name, 0), len(x.units))
     have = 1 + sum(resources.floating(ctx).values()) + sum(made.values())
-    for p in v.me.battlefield:
-        rules = [str(r) for r in p.rules or []]
-        if any(MORE.search(r) for r in rules) or any(ABILITY.search(r) and "add {" not in r.lower() for r in rules):
+    ours = [str(r) for p in v.me.battlefield for r in p.rules or []]
+    if any(LESS.search(r) for r in ours):
+        return False
+    rocks = {x.id for x in resources.read(ctx, hand=True) if not x.land}
+    for r in ours:
+        # an ability that asks for more than all of it is none (F-275, tr-v9 ia-seen-16 s2 row 116: Kinnan's own, {5}{G}{U}, beside one land)
+        if MORE.search(r) and (rocks or not MORE_NONLAND.search(r)) or ABILITY.search(r) and "add {" not in r.lower() and _asked(r) <= have:
             return False
     commanders = [n for n in v.me.commanders or [] if all(p.name != n for p in v.me.battlefield)]
     if any(int(((cat.get(n) if cat is not None else None) or {}).get("mana_value") or 0) <= have for n in commanders):
         return False
-    if any(OTHER_PRICE.search(" ".join(map(str, g.get("rules") or []))) for g in v.me.graveyard if isinstance(g, dict)):
+    if any(GRAVE.search(" ".join(map(str, g.get("rules") or []))) for g in v.me.graveyard if isinstance(g, dict)):
         return False
-    for h in v.hand:
+    for h in (h for h in v.hand if h.name != land):
         if h.is_land:
             if any(ABILITY.search(str(r)) or OTHER_PRICE.search(str(r)) for r in h.rules or []):
                 return False
@@ -57,7 +73,7 @@ def prompt(spec: Any, ctx: Any) -> list:
     if ctx.req.legal.response_type != "boolean" or m is None:
         return []
     try:
-        idle = useless(ctx)
+        idle = useless(ctx, m[1])
     except Exception as e:  # noqa: BLE001 - a reading never costs a decision
         ctx.memory.unsupported[f"idle_land_error:{type(e).__name__}"] += 1
         return []
