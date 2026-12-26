@@ -435,6 +435,8 @@ def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tup
             loss = base - read_seat(without(seat, p.id, to), catalogue, locked).pressure
             if p.card.draws:                            # the cards it still brings; not in ``turns``: there they made the warnings worse
                 loss += read_seat(replace(seat, hand=seat.hand + DRAWN * p.card.draws), catalogue, locked).pressure - base
-            piece = p.commander or p.card.jobs or p.card.fetch or p.card.dig or not p.card.output
+            # mana it makes with another creature's ability is not what it is there for (F-265, tr-r22 ia-seen-10 RogThras row 63: Marvin beside
+            # Avacyn's Pilgrim, and Gilded Drake took the Pilgrim)
+            piece = p.commander or p.card.jobs or p.card.fetch or p.card.dig or not p.card.output or not _card(p.name, catalogue).output
             out[p.id] = round((loss if piece else JUST_MANA * loss) - back(p, o.name), 4)
     return out
