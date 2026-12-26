@@ -20,6 +20,7 @@ from . import parts
 WIN, SETUP, DEVELOP = "win", "set-up", "development"
 RANKS = (WIN, SETUP, DEVELOP)
 RANK, OWNER = "plan_rank", "turn_owner"
+ANSWERS = ("counterspell", "redirect")      # the reference advisers that hold a card for an opponent's spell
 YIELDS_TO = 2                   # the level (arbiter.py) up to which an answer goes before a set-up
 
 
@@ -96,6 +97,13 @@ def of_rogthras(p: Any, step: Any = None, turn: Any = None) -> Plan:
     return Plan("rogthras", rank, f"{p.line} + {p.then or p.finisher}: {p.reason}", turn, out)
 
 
+def only_our_main(name: str, cat: Any) -> bool:
+    """The card can be cast in our own main phase alone: no instant, no flash."""
+    c = (cat.get(name) if cat is not None else None) or {}
+    types = set(c.get("types") or [])
+    return bool(types) and "Instant" not in types and not any(str(r).lower().startswith("flash") for r in c.get("rules") or [])
+
+
 def note(player: Any) -> dict[str, Any] | None:
     """The plan that holds the turn, for the decision's record. RogThras's own record (``rog_lines``) already says the same of its plans."""
     from .coordinator import win_plan
@@ -107,4 +115,4 @@ def note(player: Any) -> dict[str, Any] | None:
     return of_turn_plan(player.turn_plan).record() if player.turn_plan is not None else None
 
 
-__all__ = ["DEVELOP", "Plan", "PlanStep", "RANKS", "SETUP", "WIN", "note", "of_rogthras", "of_turn_plan", "of_win_plan"]
+__all__ = ["DEVELOP", "Plan", "PlanStep", "RANKS", "SETUP", "WIN", "note", "only_our_main", "of_rogthras", "of_turn_plan", "of_win_plan"]

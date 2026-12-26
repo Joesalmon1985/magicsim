@@ -24,7 +24,7 @@ import re
 from collections import Counter
 from typing import Any, Callable
 
-from . import plan as plans
+from . import parts, plan as plans
 
 MEM = "csi_coord"
 PROMPT_KINDS = ("ask", "target", "choose_choice", "amount", "multi_amount", "choose_ability", "pile", "unknown")
@@ -96,7 +96,7 @@ def _reason(reason: Any) -> str:
     return " ".join(str(reason or "").split())[:120] or "(no reason given)"
 
 
-def abandon(ctx: Any, objective: str, reason: Any, step: str = "", kind: str = "abandoned") -> None:
+def abandon(ctx: Any, objective: str, reason: Any, step: str = "", kind: str = "abandoned", turn: Any = None) -> None:
     """A live executor ends its loop or plan: the reason is recorded under the objective. ``kind`` is ``abandoned`` (the
     line cannot go on), ``handover`` (another executor takes the board over) or ``done`` (the line finished). Only
     ``abandoned`` counts as an abandonment; every kind counts as explained (M0 counts an executor that went from live to
@@ -105,6 +105,7 @@ def abandon(ctx: Any, objective: str, reason: Any, step: str = "", kind: str = "
     why = _reason(reason)
     st["ended"].append({"objective": objective, "kind": kind, "reason": why, "step": step})
     st["explained"][objective] = getattr(getattr(ctx, "view", None), "turn", None)
+    st["last_end"] = {"turn": turn if turn is not None else st["explained"][objective], "plan": objective, "kind": kind, "reason": why}
     s = st["stats"]
     if kind == "abandoned":
         a = s["abandoned"]
@@ -123,6 +124,12 @@ def end_loop(ctx: Any, objective: str, mem: dict[str, Any], reason: Any, kind: s
         abandon(ctx, objective, reason, step=str((mem.get("step") or {}).get("kind") or mem.get("step_kind") or ""),
                 kind=kind)
     return was
+
+
+def ended_in(memory: Any, turn: Any) -> dict[str, Any] | None:
+    """The plan that ended last, when that was in this turn (player._turn_owner)."""
+    last = _mem(memory).get("last_end")
+    return last if last is not None and last["turn"] == turn else None
 
 
 def take_ended(memory: Any) -> list[dict[str, Any]]:
@@ -581,7 +588,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         """Without a win, the engine still pays for looks at the library (win_search.look)."""
         if {"maker", "digger"} <= win_search._commander_roles(p):       # the decks a set-up turn is searched for
             p.answer = next(iter(worth_keeping(player.csi, ctx)), ())
-            p.going = plan is not None and plan.word == "committed set-up"
+            p.going = plan is not None and plan.word == "committed set-up" or \
+                parts.on(plans.OWNER) and ended_in(ctx.memory, view.turn) is not None       # what is left is planned to the end too
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
         if r is not None:
             r.rank = plans.SETUP

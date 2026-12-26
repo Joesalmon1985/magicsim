@@ -512,6 +512,8 @@ class CsiPlayer(CompetitivePlayer):
             recs = recs + (self._intent(intent.answers, self, ctx, recs) or [])
             recs = recs + (self._intent(bound.hold, self, ctx, meant, recs, weights, req.legal) or [])
             recs = recs + (self._intent(bound.own, self, ctx, meant, recs, weights, req.legal) or [])
+        if kind == "priority" and plan_rec is None and parts.on(plans.OWNER):
+            recs = self._intent(self._turn_owner, ctx, recs, weights) or recs
         verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
         if kind == "priority" and csi is not None and plan_rec is None and self.turn_plan is None and self.turn_plans_enabled:
             plan_event = "; ".join(x for x in (plan_event, self._plan_found(ctx, csi, verdict.action)) if x)
@@ -612,6 +614,8 @@ class CsiPlayer(CompetitivePlayer):
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if held := self._intent(plans.note, self):
             details["plan_record"] = held
+        if getattr(ctx, "csi_owner", None):
+            details["turn_owner"] = ctx.csi_owner  # type: ignore[attr-defined]
         if strategy is not None:
             details["strategy"] = dict(strategy.record(), acted=verdict.lead)
         if csi is not None:
@@ -912,6 +916,30 @@ class CsiPlayer(CompetitivePlayer):
                 mem.pop(k, None)
         return ""
 
+    def _turn_owner(self, ctx: Context, recs: list[Recommendation], weights: dict[str, float]) -> list[Recommendation] | None:
+        """Our main phase would be passed with a cast left, after a plan has ended or without one: passing is compared with what is offered,
+        without the reasons that keep nothing. A card with no instant speed of its own answers nothing from the hand, so "held for a dangerous
+        spell" is no reason to keep it there (F-245, tr-r22 ia-fresh-05 Kinnan row 122: Spellskite stayed in hand from turn 2 on, beside mana
+        nothing else used). The vetoes, the other holds and the taxes stand. The deck's own planner was asked again before this
+        (coordinator.win_step). None: nothing changes."""
+        v = ctx.view
+        if not v.my_turn or not v.is_main_phase or v.stack:
+            return None
+        casts = {str(choice_key(c)): str(c.get("name")) for c in ctx.choices if c.get("action") == "cast"}
+        before = arbitrate_levels(recs, weights, ctx.req.legal)
+        if not casts or before.action.get("choice") != "no" or decided_level(before) < 6:
+            return None
+        waits = {k for k, n in casts.items() if plans.only_our_main(n, self.catalogue)}
+        idle = [r for r in recs if r.score < 0 and str(r.action.get("choice")) in waits and (r.features or {}).get("adviser") in plans.ANSWERS]
+        out = [r for r in recs if not any(r is x for x in idle)]
+        after = arbitrate_levels(out, weights, ctx.req.legal) if idle else before
+        chose = casts.get(str(after.action.get("choice")))
+        end = coordinator.ended_in(self.memory, v.turn)
+        ctx.csi_owner = {"after": f"{end['plan']} {end['kind']}: {end['reason']}"[:160] if end else "no plan", "chose": chose or "pass",  # type: ignore[attr-defined]
+                         "of": sorted(set(casts.values()))[:8], "no hold": sorted({casts[str(r.action.get("choice"))] for r in idle}),
+                         "value": round(after.total, 2), "pass": round(before.total, 2)}
+        return out if chose else None
+
     def _win_goes_on(self, ctx: Context, kind: str) -> bool:
         """The win under way can still be carried out: every step left, paid from what the ones before it leave. Only when it cannot is
         it given up for a set-up (F-003)."""
@@ -1031,7 +1059,8 @@ class CsiPlayer(CompetitivePlayer):
         key = reason.split(":")[0]
         tp["aborted"][key] = tp["aborted"].get(key, 0) + 1
         from . import coordinator
-        coordinator.abandon(self.memory, "turn_plan", reason, step=str(getattr(self.turn_plan, "objective", "") or ""))
+        coordinator.abandon(self.memory, "turn_plan", reason, step=str(getattr(self.turn_plan, "objective", "") or ""),
+                            turn=getattr(self.turn_plan, "turn", None))
         self.turn_plan = None
         return f"abandoned: {reason}"
 

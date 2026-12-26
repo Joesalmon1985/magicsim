@@ -12,7 +12,7 @@ from .. import parts
 from ..arbiter import level_of
 from ..cardfacts import LIBRARY_EXILERS, ORACLE, hushes, stops_spells
 from ..model import card_cost, parse, pay
-from ..plan import RANK
+from ..plan import RANK, only_our_main
 from ..port import WIN_LINE
 from ..specialist import _name, _ours_item
 from ..stackread import handled
@@ -355,7 +355,7 @@ class Moment:
         """What a card that can be cast in our own main phase alone does to an opposing permanent: a sorcery, or a permanent as it enters."""
         c = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
         types, rules = set(c.get("types") or []), [str(r) for r in c.get("rules") or []]
-        if "Instant" in types or "Land" in types or any(r.lower().startswith("flash") for r in rules):
+        if "Land" in types or not only_our_main(name, ctx.catalogue):
             return None
         said = (effect_of(r) for r in rules if "Sorcery" in types or ENTERS.match(r))
         return next((e for e in said if e is not None and not e.damage), None)
