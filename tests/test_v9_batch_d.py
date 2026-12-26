@@ -98,3 +98,17 @@ def test_a_token_for_an_opponent_is_no_development_of_ours():
     assert not any(feeds_them(ctx, n) for n in ("Chatterstorm", "Strike It Rich", "Flash Photography", "Forth Eorlingas!", "Beseech the Mirror", "Rhystic Study"))
     pick, why = ask("bounce in kinnan's turn")                              # F-156 again, ia-fresh-07 s2 row 83: right, for the danger it answers
     assert pick == "Into the Flood Maw" and "develop" not in why and "remove" in why
+
+
+# -- a shield the land in hand pays for --------------------------------------------------------------------------------------------------------
+def test_the_land_that_pays_for_silence_comes_before_a_certain_win():
+    pick, why = ask("silence behind plateau")                               # F-264 again, ia-seen-10 s3 row 146: Rain of Filth first
+    assert pick == "Plateau" and "behind Silence" in why, why
+
+
+def test_a_certain_win_starts_at_once_where_no_land_pays_for_silence():
+    def swamp(row, me):
+        gone = next(c for c in row["legal"]["choices"] if c["name"] == "Plateau")
+        row["legal"]["choices"].remove(gone)
+    pick, why = ask("silence behind plateau", swamp)
+    assert pick != "Plateau" and "verified win" in why, why

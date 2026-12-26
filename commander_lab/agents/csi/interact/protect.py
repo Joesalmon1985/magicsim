@@ -100,6 +100,9 @@ def shield_kind(rules: Any) -> int:
     return 2 if any(OUR_TURN.search(r) for r in lines) else 3 if any(UNCOUNTERED.search(r) for r in lines) else 0
 
 
+WAYS = 3                        # the found ways to a win that are tried behind a shield
+
+
 class Protection:
     """The part's protection; ``self.rec`` is Interaction's."""
 
@@ -206,19 +209,25 @@ class Protection:
         steps = [r for r in recs if str(r.action.get("choice")) in found and str(r.reason).startswith("verified win")]
         if not steps:
             return []
-        lead = max(steps, key=lambda r: r.score)
-        first, res = found[str(lead.action["choice"])]
-        if not res.won or res.risk > 0 or any(a.card in SHIELDS | PROTECT_SPELLS for a in (first, *res.acts)):
-            return []
-        line = (getattr(ctx, "csi_found_after", None) or {}).get(str(lead.action["choice"])) or (first.label(),)
-        s, cat, won = csi.state, ctx.catalogue, self.player.csi_valuer
+        steps.sort(key=lambda r: -r.score)
+        lead, s, cat, won = steps[0], csi.state, ctx.catalogue, self.player.csi_valuer
         drops = {_name(c): c for c in ctx.choices if c.get("action") == "land"} if s.land_drop else {}
-        for c in ctx.choices:
-            if c.get("action") != "cast" or _name(c) not in SHIELDS | PROTECT_SPELLS:
+        offered = {_name(c): c for c in ctx.choices if c.get("action") == "cast" and _name(c) in SHIELDS | PROTECT_SPELLS}
+        lands = [a for a in actions(s, cat, set()) if a.kind == "land" and a.card in drops]
+        # one that is not offered may lack only the colour of the land in hand; and where the step that leads needs that land for something else,
+        # another way of the same certain win may not (tr-v9 ia-seen-10 s3 row 146: Plateau for Silence, then Demonic Tutor for Beseech the Mirror)
+        ways = [(c, name, land) for name, c in offered.items() for land in (None, *lands)] + \
+               [(None, name, land) for name in sorted({h.name for h in view.hand} & (SHIELDS | PROTECT_SPELLS) - set(offered)) for land in lands]
+        for step in steps[:WAYS] if ways else ():
+            first, res = found[str(step.action["choice"])]
+            if not res.won or res.risk > 0 or any(a.card in SHIELDS | PROTECT_SPELLS for a in (first, *res.acts)):
+                if step is lead:
+                    return []
                 continue
-            for land in (None, *(a for a in actions(s, cat, set()) if a.kind == "land" and a.card in drops)):     # the land that pays for it
+            line = (getattr(ctx, "csi_found_after", None) or {}).get(str(step.action["choice"])) or (first.label(),)
+            for c, name, land in ways:
                 after = s if land is None else apply(s, land, cat)
-                after = apply(after, Act("cast", _name(c)), cat) if after is not None else None
+                after = apply(after, Act("cast", name), cat) if after is not None else None
                 for label in line:
                     after = next((x for a in actions(after, cat) if a.label() == label and (x := apply(after, a, cat)) is not None), None) \
                         if after is not None else None
@@ -228,7 +237,7 @@ class Protection:
                 got = won.win(after)
                 if got.won and got.risk <= 0:
                     pick = c if land is None else drops[land.card]
-                    return [self.rec({"choice": choice_key(pick)}, lead.score + 25.0, f"verified win ({res.won}) behind {_name(c)}: its mana is "
+                    return [self.rec({"choice": choice_key(pick)}, lead.score + 25.0, f"verified win ({res.won}) behind {name}: its mana is "
                                      "to spare, and nothing answers the steps after it", purpose=PROTECT, csi_level=3)]
         return []
 
