@@ -18,6 +18,7 @@ from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, stops_spells
 from ..model import Src, card_cost, parse, pay
 from ..specialist import _name, _ours_item
+from ..stackread import handled
 from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
 from .answers import TAXES, free_now, full_cost, stand_in
@@ -33,13 +34,16 @@ COUNTERED = 1.0                  # turns a countered piece costs its caster
 
 
 class Fetching:
-    def _race(self, ctx: Any) -> list[tuple[Any, clock.Seat, clock.Clock]]:
-        """Every opponent with their seat and clock, the first to win first."""
+    def _race(self, ctx: Any, stack: bool = False) -> list[tuple[Any, clock.Seat, clock.Clock]]:
+        """Every opponent with their seat and clock, the first to win first. ``stack``: with their unanswered spells there resolved."""
         v, cat, com, shown = ctx.view, ctx.catalogue, self.commanders(), self.shown(ctx)
-        out = []
+        out, items = [], list(v.stack or []) if stack else []
         for o in v.opponents:
             if getattr(o, "alive", True):
                 seat = clock.seat_of(o, cat, com.get(o.name, ()), shown.get(o.name), clock.away(v, o))
+                for i, it in enumerate(items):
+                    if (it.get("controller") or it.get("owner")) == o.name and not it.get("ability_text") and not handled(i, items):
+                        seat = arrive(seat, str(it.get("name")), cat)
                 out.append((o, seat, clock.read_seat(seat, cat, clock._locked(v))))
         return sorted(out, key=lambda x: (x[2].turns, x[0].name))
 

@@ -1,4 +1,5 @@
 """Which answer goes where: what round 22's games showed (the ids are data/training/failures.json's), each with a case where the old play was right."""
+import copy
 import json
 from pathlib import Path
 
@@ -15,7 +16,7 @@ def fixed(monkeypatch):
     monkeypatch.setattr(asked, "ROWS", ROWS)
 
 
-ask, drop = asked.ask, asked.drop
+ask = asked.ask
 
 
 def on_top(row, name, whose, *targets):
@@ -49,3 +50,28 @@ def test_without_a_tutor_in_hand_it_takes_what_stops_our_plays():
     def change(row, board, me):
         board[me]["hand"] = [c for c in board[me]["hand"] if "Tutor" not in c["name"] and c["name"] != "Demonic Counsel"]
     assert ask("agent-target", change)[0] == "Grand Abolisher"
+
+
+# F-001: the only answer to the win that comes next
+
+def test_the_only_answer_to_the_next_win_is_not_spent_on_a_later_one():
+    assert ask("next-winner")[0] == "no"                                           # Swords to Plowshares: Kinnan holds Basalt Monolith and plays next
+
+
+def test_it_is_there_when_that_player_has_the_engine_in_play():
+    def kept(row, board, me):
+        """The same turns with the answer still in hand."""
+        was = copy.deepcopy(ROWS["next-winner"]["rows"][0])
+        before = {b["name"]: b for b in was["observation"]["board"]}
+        board[me].update(hand=board[me]["hand"] + [c for c in before[me]["hand"] if c["name"] == "Swords to Plowshares"], battlefield=before[me]["battlefield"])
+        board["Sisay"]["battlefield"], row["legal"] = before["Sisay"]["battlefield"], was["legal"]
+    assert ask("next-winner-casts", kept)[0] == "no"                               # Basalt Monolith on the stack: Bloom Tender is still the dearest target
+    pick, why, _ = ask("next-winner-ready", kept)
+    assert pick == "Swords to Plowshares" and "goes to Kinnan" in why
+
+
+def test_it_goes_where_we_hold_another_answer_or_nobody_wins_before():
+    def another(row, board, me):
+        board[me]["hand"].append({**board[me]["hand"][0], "name": "Deadly Rollick", "id": "h1", "mana_cost": "{3}{B}", "is_land": False, "rules": []})
+    assert ask("next-winner", another)[0] == "Swords to Plowshares"
+    assert ask("next-winner", asked.bare("Kinnan"))[0] == "Swords to Plowshares"

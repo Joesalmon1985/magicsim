@@ -148,6 +148,16 @@ def runs_already(view: Any, who: str, spell: str) -> bool:
         and not any(out == "win" and spell in pieces and set(pieces) <= have | {spell} for _lid, pieces, out in combo_lines())
 
 
+IF_HELD = re.compile(r"if you control an? (\w+), you may (cast this spell without paying its mana cost|pay \d+ life rather than pay this spell's mana cost)")
+
+
+def free_beside(ctx: Any, name: str) -> bool:
+    """Free by its own words while we control something: Deadly Rollick beside our commander; Snuff Out beside a Swamp, for life."""
+    m, me = IF_HELD.search(_text(getattr(ctx, "catalogue", None), {"name": name})), ctx.view.me
+    return m is not None and me.life > (10 if m.group(2).startswith("pay") else 0) and any(
+        p.is_commander if m.group(1) == "commander" else m.group(1).title() in ((p.card or {}).get("subtypes") or ()) for p in me.battlefield)
+
+
 def free_now(ctx: Any, name: str) -> bool:
     """The answer can be cast without the mana a line of ours still needs, whether or not that mana is there."""
     from ...competitive.roles import role_of
