@@ -413,6 +413,23 @@ def rock_source(name: str) -> Src | None:
     return Src(name, k.params.get("colours", "C"), int(k.params.get("amount", 1)), one_shot=bool(k.params.get("once")))
 
 
+_OURS: dict[tuple, str | None] = {}
+
+
+def ours(s: AState, src: Src | None, catalogue: Any) -> Src | None:
+    """Part ``sources``: a source for any colour of our commanders' identity (Command Tower, Arcane Signet) makes the colours they have, as the one in
+    play is read (resources.commander_colours); the table's are Blue Farm's. The commanders are known in a kit state (``AState.tax``)."""
+    if src is None or not s.tax or not parts.on("sources"):
+        return src
+    key = (src.name, src.colours, *(n for n, _c in s.tax))
+    if key not in _OURS:
+        text = " ".join(str(r) for r in ((catalogue.get(src.name) if catalogue is not None else None) or {}).get("rules") or ()).lower()
+        from .cardfacts import identity
+        got = set().union(*(identity(n, catalogue) for n, _c in s.tax)) if "commander's color identity" in text else ()
+        _OURS[key] = "".join(c for c in src.colours if c in got) or None
+    return replace(src, colours=_OURS[key]) if _OURS[key] else src
+
+
 IMPRINTED = re.compile(r"\[Imprinted card - (.+?)\]")
 
 
@@ -963,7 +980,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         s = shuffled(s)
         f = list(s.fetches)
         f.remove(a.card)
-        src, life = _entering(a.target, land_source(a.target), s.life - 1, catalogue, s.dearer)
+        src, life = _entering(a.target, ours(s, land_source(a.target), catalogue), s.life - 1, catalogue, s.dearer)
         return replace(s, fetches=tuple(f), sources=s.sources + ((src,) if src else ()), life=life,
                        library=s.library - {a.target}, library_size=s.library_size - 1,
                        battlefield=(s.battlefield - {a.card}) | {a.target}, graveyard=s.graveyard | {a.card},
@@ -986,7 +1003,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
             return replace(s2, sources=s2.sources + ((src,) if src else ()), land_drop=False, life=life,
                            library=lib, library_size=s.library_size - 1, battlefield=s2.battlefield | {a.target},
                            trail=trail)
-        src = land_source(a.card)
+        src = ours(s, land_source(a.card), catalogue)
         if k is not None and k.params.get("tapped_unless"):
             types = {t for n in s.battlefield for t in DUAL_TYPES.get(n, ())}
             if not types & set(k.params["tapped_unless"]):
@@ -1154,7 +1171,7 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
     if fx in kn.FX:
         return kn.resolve(s, a, k, catalogue)
     if fx == "rock":
-        src = rock_source(a.card)
+        src = ours(s, rock_source(a.card), catalogue)
         return replace(s, sources=s.sources + ((src,) if src else ()))
     if fx == "petal":
         return replace(s, sources=s.sources + (Src(a.card, ANY, one_shot=True),))

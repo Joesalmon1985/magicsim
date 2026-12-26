@@ -186,8 +186,7 @@ def test_the_model_and_the_shared_reading_agree_on_every_card(switch):
 # What the search plays itself it still finds in the model's own table (land_source, rock_source); RogSi and Blue Farm alone plan with it.
 TABLE = {
     "bluefarm": {},
-    "rogsi": {"Arcane Signet": "W of the table: no {W} in RogSi", "Command Tower": "the same",
-              "Mox Amber": "turbo.amber gives it the colours of our legends", "Phyrexian Tower": "turbo.py plays both abilities",
+    "rogsi": {"Mox Amber": "turbo.amber gives it the colours of our legends", "Phyrexian Tower": "turbo.py plays both abilities",
               "Paradise Mantle": "turbo.fill leaves it out: the mana is the creature's"},
 }
 
@@ -196,15 +195,30 @@ TABLE = {
 def test_the_table_the_search_plays_from(deck, switch):
     switch(True)
     differ = set()
+    s = model.AState(hand=(), sources=(), tax=tuple((n, "{0}") for n in DECKS[deck]["commanders"]) if deck == "rogsi" else ())
     for name in {n for _k, n in DECKS[deck]["cards"]} & set(CARDS):
         if not {"Land", "Artifact"} & set(CARDS[name]["types"]) or name == "Mox Opal":      # metalcraft: model.metalcraft
             continue
         new = both(name, deck)[1]
-        old = model.source_for_permanent(name, CARDS[name], "UBG", CAT)
+        old = model.ours(s, model.source_for_permanent(name, CARDS[name], "UBG", CAT), CAT)
         cols = old and set("UBG" if old.colours == "opponents" else old.colours)
         if (old and (cols, old.amount)) != new:
             differ.add(name)
     assert differ == set(TABLE[deck])
+
+
+@pytest.mark.parametrize("on, cols", [(False, "WUBR"), (True, "UBR")])
+def test_what_the_search_plays_makes_our_commanders_colours(switch, on, cols):
+    """Command Tower and Arcane Signet in RogSi make no {W}: the position the search foresees is the one that is then read."""
+    switch(on)
+    s = model.AState(hand=("Command Tower", "Arcane Signet"), sources=(model.Src("Sol Ring", "C", 2),), tax=tuple((n, "{0}") for n in DECKS["rogsi"]["commanders"]))
+    s = model.apply(s, model.Act("land", "Command Tower"), CAT)
+    s = model.apply(s, model.Act("cast", "Arcane Signet"), CAT)
+    got = {x.name: x for x in s.sources}
+    assert got["Command Tower"].colours == got["Arcane Signet"].colours == cols
+    if on:
+        for name in ("Command Tower", "Arcane Signet"):
+            assert got[name] in state.own_sources(board(name, "rogsi"))[0]
 
 
 def test_a_land_foreseen_is_the_land_that_comes(switch):
