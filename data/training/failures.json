@@ -8135,6 +8135,59 @@
    "cost": "tempo",
    "note": "The kill is verified now, but the deck is still drawn first (Joe's rule of 19 Dec 2026), so the plays of rows 183 to 233 stay the same; Strix Serenade on Eternal Witness could have stopped it all the same. No misses, by the engine's rules: ia-fresh-08 s0 r151 (Ranger-Captain of Eos forbade Snap) and gf-fresh-01 s3 r61 (the loop gains nothing at five creatures without three mana beside Gaea's Cradle); ia-fresh-14 s0 r107 was stopped by Deflecting Swat. The win audit knows all three now (3d0ffdfa).",
    "cause": "planning"
+  },
+  {
+   "id": "F-287",
+   "title": "A certain win is cast with the rest of the deck undrawn, although the running engine draws it and nothing on the table gains by our draws",
+   "class": "shared_planner",
+   "capability": "win_protection",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-fresh-14 s3 r916-1028",
+    "tr-r22 ia-fresh-17 s2 r916-1046",
+    "tr-r22 ia-seen-06 s2 r1155-1161",
+    "tr-r22 ia-seen-14 s0 r524-532"
+   ],
+   "status": "fixed",
+   "commits": [
+    "af946529"
+   ],
+   "tests": [
+    "tests/test_draw_first.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "The owner's rule of 26 Dec 2026: draw first to protect the win, unless each draw gives an opponent something. Replayed only, no engine game yet.",
+   "cause": "planning"
+  },
+  {
+   "id": "F-288",
+   "title": "A spell that draws many cards takes the whole pool, and the taxes on those draws go unpaid (Wan Shi Tong under Smothering Tithe, 58 Treasures)",
+   "class": "execution",
+   "capability": "reserve_means",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-fresh-18 s0 r1124-1254"
+   ],
+   "status": "fixed",
+   "commits": [
+    "af946529"
+   ],
+   "tests": [
+    "tests/test_draw_first.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "The pool holds the taxes on all the cards first, while the turn's interactions reach. Replayed only, no engine game yet.",
+   "cause": "planning"
   }
  ]
 }
