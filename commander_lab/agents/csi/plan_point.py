@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from typing import Any
 SCHEMA = "commander-lab/plan-point/v1"
 VARIABLE = "COMMANDER_LAB_PLAN_POINTS"
 FACE_DOWN = "face down"
+ADDED = re.compile(r"( \(-?\d+/-?\d+\))?( \[tapped\])?( \((?:yours|[^()]*'s)\))?$")       # what the engine writes behind the name of a target
 HELD_SHARE = 5              # one deal in five is kept from training
 NOT_INPUT = ("point", "label")
 
@@ -69,7 +71,7 @@ class _Table:
         t = t if isinstance(t, dict) else {"name": t}
         if (who := str(t.get("name")).removesuffix(" (you)")) in self.seat:
             return {"seat": self.seat[who]}
-        return {"name": _name(t)} | ({"n": self.number[str(t["id"])]} if str(t.get("id")) in self.number else {})
+        return {"name": ADDED.sub("", _name(t))} | ({"n": self.number[str(t["id"])]} if str(t.get("id")) in self.number else {})
 
     def state(self, request: Any) -> dict[str, Any]:
         obs, me = self.obs, self.players[0]

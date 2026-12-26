@@ -6,6 +6,7 @@ import sys
 import zipfile
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace as NS
 
 import pytest
 
@@ -107,6 +108,14 @@ def test_the_audit_finds_a_shared_staple_from_a_hidden_hand(game, plain):
         line["state"]["opponents"][0]["shown"] = [card]
         caught += bool(audit_plan_points(game, SEAT, [(k, line)])["violations"])
     assert caught
+
+
+def test_a_target_has_its_name_and_nothing_else():
+    table = plan_point._Table(NS(observation={"board": [{"name": "Us", "is_you": True}, {"name": "RogSi"}]}, player_name="Us"), None)
+    for text, name in (("Silas Renn, Seeker Adept (2/2) [tapped] (RogSi's)", "Silas Renn, Seeker Adept"), ("Breeding Pool (yours)", "Breeding Pool"),
+                       ("Forest [tapped] (RogThras's)", "Forest"), ("Thassa's Oracle", "Thassa's Oracle"), ("Face Down: Island", "face down")):
+        assert table.target({"name": text}) == {"name": name}
+    assert table.target({"name": "Us (you)"}) == {"seat": 0} and table.target({"name": "RogSi"}) == {"seat": 1}
 
 
 def test_deals_are_kept_apart_not_lines():
