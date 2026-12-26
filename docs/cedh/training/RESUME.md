@@ -84,10 +84,10 @@ stopped on purpose; they can be woken by id with their memory intact. No game, s
   ia-seen-02 at 2:71). Open: F-248 (edit script ready, never run), F-047 (a real missed win at ia-fresh-16 s0 r227; `bf_go.nothing_to_borrow` must refuse what we cannot pay for), F-247 (Mirage Mirror
   cast this turn counts as able to tap), F-261 (idea only). The place of F-046 it names (ia-seen-12 s3 r226) is done in this tree.
 * **w6, RogThras wins and Sisay loops** (adcb990b996ac906b): done F-027 (`043611c3`), F-281 (`a472b3c3`), and a new one that needs its entry: a fetch land also finds the basic Forest that Earthcraft
-  untaps (`c7bba097`, ia-fresh-13 s0 r164). WIP `5a722879`: F-208, Nature's Rhythm for Dryad Arbor (own tests pass; run the rest of the older RogThras tests). Open: a running Eternal Witness, Snap and
-  Cradle loop never takes Finale of Devastation back from the graveyard (ia-fresh-08 s0 r183-256; patch `w6/e4.py`, never applied); Gamble left out of the whole-turn search (ia-seen-04 s2 r249); F-106
+  untaps (`c7bba097`, ia-fresh-13 s0 r164). WIP `5a722879`: F-208, Nature's Rhythm for Dryad Arbor (own tests pass; run the rest of the older RogThras tests). Finale of Devastation out of the
+  graveyard is done (F-286, `5b3bff6c`). Open: Gamble left out of the whole-turn search (ia-seen-04 s2 r249); F-106
   (27 of 35 looks put on the bottom: `_scry` keeps only finishers and their tutors); ia-seen-07 s0 r246 (no move found with twelve mana). ia-seen-02 s2 r255 is no mistake. Not looked at: Kinnan
-  gf-fresh-06 s3 r340, Blue Farm ia-seen-16 s1 r128, RogThras ia-seen-18 s0 r108-115, ia-seen-10 and ia-seen-11.
+  gf-fresh-06 s3 r340 (looked at: the draw-out win at instant speed is not reached there, still open), Blue Farm ia-seen-16 s1 r128, RogThras ia-seen-18 s0 r108-115, ia-seen-10 and ia-seen-11.
 * A test that fails at `bfeeacc` already, so in every checkout: `test_r22_develop.py::test_a_commander_that_costs_only_its_tax_leaves_the_mana_to_better_cards`; see whether it still does here. So do
   `test_goldfish_m3` "channelled Skyturtle" (two cases) and `test_held_mana` "spares the blue land of the best answer".
 

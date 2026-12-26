@@ -7775,15 +7775,17 @@
    "status": "fixed",
    "commits": [
     "f8d826db",
-    "e2edea8d"
+    "e2edea8d",
+    "5b3bff6c"
    ],
    "tests": [
-    "tests/test_r22_lines.py"
+    "tests/test_r22_lines.py",
+    "tests/test_r22_missed_wins.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "The set-up found first only dug for Samut. A set-up that wins with the cards held now goes before an engine that has to look for its finisher (also ia-fresh-02 s2 r253 and ia-fresh-06 s3 r168).",
    "cause": "planning"
   },
   {
@@ -8068,6 +8070,31 @@
    "cost": "decided",
    "note": "Same game, row 2062: The One Ring drew two cards from a library of one. Now one rule for all six decks.",
    "cause": "conflict"
+  },
+  {
+   "id": "F-286",
+   "title": "Finale of Devastation lies in the graveyard while the Eternal Witness loop runs, and the pilot digs for another finisher",
+   "class": "deck_planner",
+   "capability": "complete_combination",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-fresh-08 s0 r183-256"
+   ],
+   "status": "fixed",
+   "commits": [
+    "5b3bff6c"
+   ],
+   "tests": [
+    "tests/test_r22_missed_wins.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "The kill is verified now, but the deck is still drawn first (Joe's rule of 19 Dec 2026), so the plays of rows 183 to 233 stay the same; Strix Serenade on Eternal Witness could have stopped it all the same. No misses, by the engine's rules: ia-fresh-08 s0 r151 (Ranger-Captain of Eos forbade Snap) and gf-fresh-01 s3 r61 (the loop gains nothing at five creatures without three mana beside Gaea's Cradle); ia-fresh-14 s0 r107 was stopped by Deflecting Swat. The win audit knows all three now (3d0ffdfa).",
+   "cause": "planning"
   }
  ]
 }
