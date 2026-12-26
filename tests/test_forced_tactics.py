@@ -1,4 +1,4 @@
-"""Forced tactics, Blue Farm's wins and mana (scripts/forced_tactics.py, data/training/forced-bluefarm.toml): the pilot does what it is told where it can be
+"""Forced tactics, Blue Farm's wins and mana, and what RogSi shares of them (scripts/forced_tactics.py, data/training/forced-*.toml): the pilot does what it is told where it can be
 done, and says why where it cannot. A case with ``known`` is a failure found and not mended yet: it may fail, and must not be hidden."""
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import forced_tactics as F  # noqa: E402
 from line_bench import deck_file  # noqa: E402
 
-CASES = {c["id"]: c for c in F.load()}
+CASES = {c["id"]: c for deck in F.DECKS for c in F.load(deck)}
 
 
 @pytest.mark.parametrize("name", CASES)
@@ -62,6 +62,16 @@ def test_every_way_to_pay_is_kept_open():
     assert len(t.ways) == 2
     F._pay(t, "{B}", "two")
     assert t.ways == {()}
+
+
+def test_a_card_that_pays_from_the_hand_pays_once_and_only_from_there():
+    case = CASES["bf-m18-guide-once"]
+    state = F.ask(case["position"])[2]
+    assert "cannot be paid" in F.referee(case, state, _found(("cast", "Chrome Mox", "Simian Spirit Guide")))
+    t = F.Table(["Simian Spirit Guide"], [], [], [], 90, set(), set(), {("Rh",)})
+    F._pay(t, "{R}", "a spell")
+    with pytest.raises(F.Illegal):
+        F._leaves(t, "Simian Spirit Guide")
 
 
 def test_a_case_is_a_position_of_the_line_bench():

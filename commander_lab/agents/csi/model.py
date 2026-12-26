@@ -955,6 +955,9 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     if s.asleep and (a.kind in ("crack", "activate") and a.card in s.asleep):
         return None
     nxt = turbo.apply(s, a, catalogue, _apply) if s.kit else _apply(s, a, catalogue)
+    if nxt is not None and any(g in s.hand and g not in nxt.hand for g in HAND_GUIDES):
+        # a card that pays from the hand is a source only while it is there: exiled under Chrome Mox, discarded, it pays no more (bf-w23)
+        nxt = replace(nxt, sources=tuple(x for x in nxt.sources if x.name not in HAND_GUIDES or x.name in nxt.hand))
     if s.slow and nxt is not None and a.kind not in ("land", "fetch"):
         nxt = _slowed(s, nxt)
     if nxt is not None and nxt.life <= 0 < s.life:
@@ -1712,8 +1715,10 @@ def _breach_loop(s: AState) -> AState:
         # the loop is run by the loop executor (breach_loop), in our main phase only (csi-fresh100 g56: Breach was
         # cast at our end step with Borne Upon a Wind's flash; the executor never ran and cleanup came)
         return s
-    if s.noncreature_left < LOCKED or s.noncreature_mv_cap < 99 or dear(s):
-        return s                        # Deafening Silence: each escape is a noncreature spell; an opposing Lavinia counters the free ones
+    if s.artifact_lock or s.noncreature_left < LOCKED or s.noncreature_mv_cap < 99 or dear(s):
+        # what the loop runs on is an artifact's ability (forced case bf-w16: cast for a certain win under Collector Ouphe); Deafening
+        # Silence: each escape is a noncreature spell; an opposing Lavinia counters the free ones
+        return s
     # the loop's first crack of Lion's Eye Diamond discards the hand; under Necropotence those cards are exiled, so
     # only Lion's Eye Diamond itself (cast first) is kept from the hand (csi-final100 g10, g76, g88)
     kept = set(s.hand) & {LED} if NECRO in s.battlefield else set(s.hand)

@@ -29,9 +29,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from agent_replay import request_from_row  # noqa: E402
 from scenario_rows import _catalogue, _player, _said, new_card  # noqa: E402
+from train_round import DECKS as DECK_LISTS  # noqa: E402
 
 SEATS = {"BlueFarm": "Kraum, Ludevic's Opus + Tymna the Weaver", "Kinnan": "Kinnan, Bonder Prodigy",
          "Sisay": "Sisay, Weatherlight Captain", "RogThras": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}
+DECKS = {"bluefarm": "BlueFarm", "rogsi": "RogSi"}        # the sets of cases, and whose they are
+COMMANDERS = SEATS | {"RogSi": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"}
 ZONES = ("battlefield", "graveyard", "exile", "hand")
 PIECES = ("Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Grinding Station")
 NODES = 6000                    # of one forced search; a "cannot" that ran out of them is no proof
@@ -43,9 +46,15 @@ def load(deck: str = "bluefarm") -> list[dict]:
     ids = [c["id"] for c in cases]
     assert len(ids) == len(set(ids)), "case ids must be unique"
     for c in cases:
+        c["seat"] = DECKS[deck]
         assert sum(k in c for k in ("win", "make", "cast")) == 1 and c["expect"] in ("can", "cannot"), c["id"]
         assert c["expect"] == "can" or c.get("why") in ("mana", "colour", "lock", "exiled", "missing"), c["id"]
     return cases
+
+
+def seats(seat: str) -> dict[str, str]:
+    """The four at the table: the usual pod, or the pilot in Blue Farm's place."""
+    return SEATS if seat in SEATS else {seat: COMMANDERS[seat]} | {n: c for n, c in SEATS.items() if n != "BlueFarm"}
 
 
 # --- the position, as the pilot sees it -----------------------------------------------------------------------------------------------------------
@@ -53,7 +62,7 @@ def load(deck: str = "bluefarm") -> list[dict]:
 def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5) -> dict:
     """The priority prompt of our main phase in this position: turn five, nothing on the stack, the land drop open."""
     n, board = 0, []
-    for name, commander in SEATS.items():
+    for name, commander in seats(seat).items():
         p, me = position.get(name) or {}, name == seat
         out: dict[str, Any] = {"name": name, "is_you": me, "is_active": me, "life": p.get("life", 40), "commanders": commander.split(" + ")}
         for zone in ZONES:
@@ -80,7 +89,10 @@ def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5) -> dic
         choices.append({"name": c["name"], "id": c["id"], "index": len(choices), "action": "land" if land else "cast"}
                        | ({"mana_cost": c["mana_cost"]} if c.get("mana_cost") else {}))
     lands = sum("Land" in _catalogue().get(c["name"])["types"] and not c["tapped"] for c in mine["battlefield"])
-    return {"game_id": "forced", "decision_id": "forced:1", "game_seq": 1, "seat": list(SEATS).index(seat), "player": seat, "turn": turn,
+    for name in mine["commanders"]:
+        if int(_catalogue().get(name)["mana_value"]) <= lands:                  # as the engine lists one that can be cast
+            choices.append({"name": name, "id": f"p{n + 1 + len(choices)}", "index": len(choices), "action": "activate", "playable_abilities": [f"Cast {name}"]})
+    return {"game_id": "forced", "decision_id": "forced:1", "game_seq": 1, "seat": list(seats(seat)).index(seat), "player": seat, "turn": turn,
             "step": "PRECOMBAT_MAIN", "active_player": seat, "context": f"T{turn} Precombat Main/Precombat Main ({seat}) YOUR_MAIN",
             "decision_type": "GAME_SELECT", "message": "Play spells and abilities",
             "observation": {"untapped_lands": lands, "land_drops_used": 0, "board": board},
@@ -89,7 +101,7 @@ def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5) -> dic
 
 def ask(position: dict[str, dict], seat: str = "BlueFarm", mode: str = "gf") -> tuple[Any, dict, Any]:
     """(what the pilot's search sees: planner.SearchResult, its play in the game's words, the state it read)."""
-    doc = {"seat": list(SEATS).index(seat), "seats": [{"name": n, "commander": c} for n, c in SEATS.items()]}
+    doc = {"seat": list(seats(seat)).index(seat), "seats": [{"name": n, "commander": c} for n, c in seats(seat).items()]}
     pilot, r = _player(doc, mode), row(position, seat)
     req = request_from_row(r)
     pilot.on_prompt(req)
@@ -278,9 +290,9 @@ def _table(position: dict, state: Any, seat: str) -> Table:
     p = position[seat]
     t = Table(list(p.get("hand") or []), list(p.get("battlefield") or []), list(p.get("graveyard") or []), list(p.get("exile") or []),
               state.library_size, set(), {c for n, q in position.items() if n != seat for c in q.get("battlefield") or []})
-    deck = {re.sub(r"^\d+ ", "", x).split(" (")[0].strip() for x in (ROOT / "decks/benchmark/cedh-pod-v1/bluefarm.txt").read_text(encoding="utf-8").splitlines()
+    deck = {re.sub(r"^\d+ ", "", x).split(" (")[0].strip() for x in (ROOT / DECK_LISTS[seat]).read_text(encoding="utf-8").splitlines()
             if x[:1].isdigit()}
-    t.lib_cards = deck - {c for z in (t.hand, t.bf, t.gy, t.exile) for c in z} - set(SEATS[seat].split(" + "))
+    t.lib_cards = deck - {c for z in (t.hand, t.bf, t.gy, t.exile) for c in z} - set(COMMANDERS[seat].split(" + "))
     t.breach = "Underworld Breach" in t.bf
     tapped = list(p.get("tapped") or [])
     t.ways = {()}
@@ -289,7 +301,24 @@ def _table(position: dict, state: Any, seat: str) -> Table:
             tapped.remove(c)
         else:
             _add(t, units(c, t))
+    for c in t.hand:
+        _add(t, from_hand(c))
     return t
+
+
+def from_hand(card: str) -> list[str]:
+    """What a card pays from the hand by being exiled (Simian Spirit Guide): marked "h", for it is there only while the card is."""
+    m = re.search(r"Exile \{this\} from your hand: Add \{([WUBRG])\}", " ".join(_catalogue().get(card)["rules"]))
+    return [m[1] + "h"] if m else []
+
+
+def _leaves(t: Table, card: str) -> None:
+    """The card leaves the hand by another way: the mana it would have paid from there is gone, and was not spent."""
+    t.hand.remove(card)
+    for u in from_hand(card):
+        t.ways = {w[:i] + w[i + 1:] for w in t.ways if u in w for i in [w.index(u)]}
+        if not t.ways:
+            raise Illegal(f"{card} has paid from the hand already")
 
 
 def _begin(t: Table, card: str, from_zone: list[str], cost: str) -> None:
@@ -328,7 +357,7 @@ def _enters(t: Table, card: str, a: Any) -> None:
     elif card == "Chrome Mox" and a.target:
         if a.target not in t.hand or {"Land", "Artifact"} & set(_types(a.target)):
             raise Illegal(f"{a.target} cannot be imprinted")
-        t.hand.remove(a.target)
+        _leaves(t, a.target)
         t.exile.append(a.target)
     opal = "Mox Opal" in t.bf and card != "Mox Opal" and "Artifact" in _types(card) and sum("Artifact" in _types(c) for c in t.bf) == 3
     _add(t, units(card, t, a.target if card == "Chrome Mox" else "") + (units("Mox Opal", t) if opal else []))
@@ -461,15 +490,25 @@ def referee(case: dict, state: Any, found: Found, seat: str = "BlueFarm") -> str
             elif a.kind == "guide":
                 if a.card not in t.hand:
                     raise Illegal(f"{a.card} is not in hand")
-                t.hand.remove(a.card)
+                _leaves(t, a.card)
                 t.exile.append(a.card)
                 _add(t, ["R"])
+            elif a.kind == "commander":
+                command = [c for c in COMMANDERS[seat].split(" + ") if c not in t.bf]
+                _begin(t, a.card, command, _catalogue().get(a.card).get("mana_cost") or "")
+                _enters(t, a.card, a)
             elif a.kind == "crack":
                 if "Lion's Eye Diamond" not in t.bf or "Collector Ouphe" in t.theirs:
                     raise Illegal("no Lion's Eye Diamond to crack")
                 t.bf.remove("Lion's Eye Diamond")
-                t.gy += ["Lion's Eye Diamond", *t.hand]
-                t.hand = []
+                t.gy.append("Lion's Eye Diamond")
+                for c in list(t.hand):
+                    if from_hand(c) and not any(from_hand(c)[0] in w for w in t.ways):
+                        t.hand.remove(c)                    # it has paid already, and is in exile
+                        t.exile.append(c)
+                    else:
+                        _leaves(t, c)
+                        t.gy.append(c)
                 _add(t, [a.target or "U"] * 3)              # (the model cracks for blue where it names no colour)
             elif a.kind == "cast" and not (a.extra and a.target != "pile"):
                 _begin(t, a.card, t.hand, _catalogue().get(a.card).get("mana_cost") or "")
@@ -514,8 +553,9 @@ def referee(case: dict, state: Any, found: Found, seat: str = "BlueFarm") -> str
 
 # --- a case -----------------------------------------------------------------------------------------------------------------------------------------
 
-def run(case: dict, seat: str = "BlueFarm") -> dict:
+def run(case: dict) -> dict:
     """{id, result, said, steps, pilot, forced, referee}."""
+    seat = case["seat"]
     seen, play, state = ask(case["position"], seat)
     out = {"id": case["id"], "tactic": case["tactic"], "kind": case["kind"], "expect": case["expect"], "known": case.get("known", ""),
            "pilot": "", "referee": ""}
@@ -581,7 +621,7 @@ def to_toml(case: dict) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--deck", default="bluefarm", choices=["bluefarm"])
+    ap.add_argument("--deck", default="bluefarm", choices=list(DECKS))
     ap.add_argument("--only", default="", help="cases whose id begins so")
     ap.add_argument("--steps", action="store_true")
     ap.add_argument("--json", type=Path)

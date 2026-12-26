@@ -194,7 +194,6 @@ win = ["breach_led_brainfreeze"]
 expect = "cannot"
 why = "lock"
 note = "Collector Ouphe shuts Lion's Eye Diamond"
-known = "model._breach_loop does not ask artifact_lock (bf_model.led_loop does): the pilot casts Underworld Breach for a win that is not there"
 [case.position.BlueFarm]
 hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
 battlefield = ["Volcanic Island", "Badlands"]
@@ -289,7 +288,6 @@ win = ["breach_led_brainfreeze"]
 expect = "cannot"
 why = "mana"
 note = "no land: Simian Spirit Guide pays one mana of Underworld Breach or goes under Chrome Mox, not both"
-known = "a Simian Spirit Guide exiled under Chrome Mox stays a source (model._move leaves it in AState.sources): the pilot starts a win that is one mana short"
 [case.position.BlueFarm]
 hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Chrome Mox", "Simian Spirit Guide"]
 battlefield = []
@@ -462,7 +460,6 @@ kind = "other"
 make = "{1}{R}{R}"
 expect = "can"
 note = "Chrome Mox with a red card, Simian Spirit Guide and a land"
-known = "a Simian Spirit Guide exiled under Chrome Mox stays a source (model._move leaves it in AState.sources)"
 [case.position.BlueFarm]
 hand = ["Chrome Mox", "Simian Spirit Guide", "Wheel of Fortune"]
 battlefield = ["Underground Sea"]
@@ -534,7 +531,6 @@ make = "{1}{R}{R}"
 expect = "cannot"
 why = "mana"
 note = "Simian Spirit Guide goes under Chrome Mox or is exiled for its own mana, not both"
-known = "a Simian Spirit Guide exiled under Chrome Mox stays a source (model._move leaves it in AState.sources)"
 [case.position.BlueFarm]
 hand = ["Chrome Mox", "Simian Spirit Guide"]
 battlefield = ["Underground Sea"]
