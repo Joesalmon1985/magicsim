@@ -98,3 +98,12 @@ def test_with_no_legend_left_to_find_cards_are_drawn_towards_the_outlet():
     assert "two draws" in win_loops.solve(drawn).why
     pos.lib = frozenset(pos.lib) - {"Gleaming Splendor"}                 # it is in exile: the draws would lead to nothing
     assert win_loops.stock(pos) is None
+
+
+# ---- RogThras: steps towards its engines ---------------------------------------------------------------------------------------------
+
+def test_an_untap_goes_where_its_own_step_says():
+    """The plan went on with "cast Rograkh, Son of Rohgahh", RogSi had one too, and Formidable Speaker untapped that one instead of Gaea's Cradle:
+    the engine that was to run the turn after ran two turns later."""
+    pick, why = ask("the untap for the land")
+    assert pick == "Gaea's Cradle", why
