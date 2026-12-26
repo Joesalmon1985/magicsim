@@ -44,7 +44,7 @@ def id_of(i: int, stack: list[dict], offered: Any = (), aside: Any = ()) -> str:
 def spell_ids(ctx: Any) -> dict[str, int]:
     """id -> place in the stack, for the spells whose id can be told at this prompt."""
     v, stack = ctx.view, list(ctx.view.stack or [])
-    aside = {str(p.id) for pl in [v.me, *v.opponents] for p in pl.battlefield} | {str(h.id) for h in v.hand} | \
+    aside = {str(p.id) for pl in [v.me, *v.opponents] for p in pl.battlefield} | {str(getattr(h, "id", "")) for h in v.hand} | \
         {str(g.get("id")) for pl in [v.me, *v.opponents] for g in pl.graveyard or [] if isinstance(g, dict)}
     out = {id_of(i, stack, ctx.choices, aside): i for i in range(len(stack))}
     out.pop("", None)
