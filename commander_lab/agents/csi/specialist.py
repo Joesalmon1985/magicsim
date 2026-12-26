@@ -3624,7 +3624,7 @@ class CsiSpecialist(Specialist):
         where = "the graveyard" if "graveyard" in msg else "the bottom"
         for c in ctx.choices:
             n = _name(c)
-            tier = _keep_tier(n, s, None, not land_in_hand and "Land" in card_types(n, ctx.catalogue))
+            tier = _keep_tier(n, s, None, not land_in_hand and "Land" in card_types(n, ctx.catalogue), ctx.catalogue)
             if n == kn.FINALE or n in wanted or tier >= 1:
                 continue
             return [self.rec({"choice": choice_key(c)}, 1000.0, f"top of library: {n} to {where} (not wanted next)",
@@ -3944,7 +3944,7 @@ class CsiSpecialist(Specialist):
             # between cards the planner values alike: the nearest win's pieces, free counters and protection, tutors
             # and the next land drops are kept, in that order, before the rest (tr-r01 g05-0fa8: Kinnan's ten
             # cleanup discards at 'suitability 0.95' began with Force of Negation and Force of Will)
-            tier = {n: _keep_tier(n, csi.state, ev.get(n), n in lands[:2]) for n in worth}
+            tier = {n: _keep_tier(n, csi.state, ev.get(n), n in lands[:2], ctx.catalogue) for n in worth}
             if self.p("csi_goldfish", 0):
                 # nothing is countered in a race: a counter or a shield no line uses goes before anything that makes mana or
                 # finds a card (tr-r10b fresh-05: Culling the Weak binned, Force of Negation and Mindbreak Trap kept)
@@ -4098,13 +4098,13 @@ def _of_no_use(ctx: Context, s: AState, ev: dict, names: list[str]) -> dict[str,
     return out
 
 
-def _keep_tier(name: str, s: AState, e, land_drop: bool) -> int:
+def _keep_tier(name: str, s: AState, e, land_drop: bool, catalogue) -> int:
     """Discard order between cards of equal planner value (higher: kept longer): 4 a piece of the nearest win, 3 a
     free counter or protection, 2 a tutor, 1 one of the next two land drops, 0 the rest."""
     k = knowledge(name)
     if (e is not None and e.victory > 0) or (s.deck == "kinnan" and name in kn.PIECES and name not in s.battlefield):
         return 4
-    if name in FREE_PROTECTION or (k is not None and k.params.get("free") is True):
+    if turbo._free(name, catalogue) if parts.on("card_facts") else name in FREE_PROTECTION or (k is not None and k.params.get("free") is True):
         return 3
     if (k is not None and k.fx == "tutor") or name in kn.CREATURE_TUTORS or name in kn.ARTIFACT_TUTORS:
         return 2

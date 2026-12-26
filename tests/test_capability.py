@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from commander_lab.agents.competitive.roles import role_of
-from commander_lab.agents.csi import advisers, capability as K, cardfacts, cushion, given_up, handplan, model, modules, own_pieces, parts, resources, rogthras, turbo
+from commander_lab.agents.csi import advisers, capability as K, cardfacts, cushion, given_up, handplan, model, modules, own_pieces, parts, refill, resources, rogthras, turbo
 from commander_lab.agents.csi import specialist as sp
 from commander_lab.agents.csi.interact import resolve, spare
 from commander_lab.agents.csi.knowledge import knowledge
@@ -67,6 +67,13 @@ def test_colours(reader, switch):
 def test_blue(reader, switch):
     ask, known = BLUE[reader]
     assert {n for n in CARDS if ask(n) != ("U" in FACTS[n].colours)} == set(known)
+
+
+@pytest.mark.parametrize("ask", [lambda n: cardfacts.is_blue(CARDS[n]), lambda n: refill._card(n, CAT, False, False).blue,
+                                 lambda n: turbo._affords(None, "Force of Will", (n,), CAT) if n != "Force of Will" else True])
+def test_blue_when_switched_on(ask, switch):
+    switch(True)
+    assert not [n for n in CARDS if ask(n) != ("U" in FACTS[n].colours)]
 
 
 def test_overrides_are_needed():
@@ -222,7 +229,7 @@ NOT_FREE_TO_IT = {"Daze", "Deadly Rollick", "Flare of Denial", "Snapback", "Snuf
 # reader -> (what it says, the free answers it does not know): in every case the facts are right that no mana is needed; the cost is in the way
 FREE = {
     "turbo._free": (lambda n: turbo._free(n, CAT), NOT_FREE_TO_IT | {"Force of Negation", "Subtlety"}),
-    "_keep_tier": (lambda n: n in sp.FREE_PROTECTION or (k := knowledge(n)) is not None and k.params.get("free") is True, NOT_FREE_TO_IT),
+    "_keep_tier": (lambda n: sp._keep_tier(n, NS(deck=""), None, False, CAT) == 3, NOT_FREE_TO_IT),
     "FREE_ANSWERS and COMMANDER_FREE": (lambda n: n in cardfacts.FREE_ANSWERS + cardfacts.COMMANDER_FREE,
                                         NOT_FREE_TO_IT | {"Commandeer", "Force of Will", "Misdirection", "Subtlety"}),
 }
@@ -233,6 +240,8 @@ def test_free_answers(reader, switch):
     ask, missed = FREE[reader]
     ours = {n for n, f in FACTS.items() if f.answers() and f.ways}
     assert ours - _names(ask) == missed and not _names(ask) - ours
+    switch(True)
+    assert _names(ask) == ours or reader.startswith("FREE_ANSWERS")          # that list stays as it is: it asks whether a need is met now
 
 
 def test_free_spells_of_the_tax_reserve():
