@@ -55,3 +55,22 @@ def test_with_no_engine_of_ours_under_way_the_search_still_brings_the_answer(mon
     monkeypatch.setitem(ROWS, "search alone", dict(case, rows=case["rows"][-1:]))       # the same search, cast for nothing of ours that runs this turn
     pick, why = ask("search alone")
     assert pick == "Gilded Drake" and "it buys" in why
+
+
+# -- a spell that another answer takes anyway ---------------------------------------------------------------------------------------------
+OFFER, ERTAI = "An Offer You Can't Refuse", "Ertai Resurrected"
+
+
+def test_no_protection_is_spent_on_a_spell_that_is_lost_to_another_answer():
+    assert ask("ertai below the offer")[0] == "no"                          # ia-fresh-08 s0 row 310: Flusterstorm, then Mental Misstep at the Offer
+
+
+@pytest.mark.parametrize("way", ["the offer alone", "somebody answers him"])
+def test_protection_is_spent_where_it_saves_the_spell(way):
+    def change(row, me):
+        stack = row["observation"].get("stack") or []
+        if any(it["name"] == ERTAI for it in stack):
+            row["observation"]["stack"] = [it for it in stack if it["name"] != ERTAI] if way == "the offer alone" else \
+                [{"name": "Force of Will", "owner": "BlueFarm", "targets": [{"name": ERTAI, "id": "p900"}]}, *stack]
+    pick, why = ask("ertai below the offer", change)
+    assert pick in ("Flusterstorm", "Mental Misstep") and OFFER in why
