@@ -31,7 +31,7 @@ ANY = "WUBRG"
 GUIDE_USABLE = False
 # ... but a payment can name it: in hand it is a one-shot {R} source of pay(), and the player's mana plan names
 # the card in hand, which XMage activates from the hand zone (the bridge's auto-pay looks only at permanents)
-HAND_GUIDES = ("Simian Spirit Guide",)
+HAND_GUIDES = ("Simian Spirit Guide", "Elvish Spirit Guide")      # the second is a source only with the part ``sources`` (state.py)
 GUIDE_PAYS = True
 ORACLE, CONSULT, PACT = "Thassa's Oracle", "Demonic Consultation", "Tainted Pact"
 BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
@@ -105,6 +105,7 @@ class Src:
     one_shot: bool = False            # Lotus Petal, Mana Vault's single use this model counts
     pain: int = 0                     # life per activation for coloured mana
     land: bool = False
+    free_c: bool = False              # it makes {C} without that life (a Talisman, a pain land)
 
     # the dataclass's own hash and repr, computed once per object: the search asks for them millions of times
     def __hash__(self) -> int:
@@ -246,7 +247,7 @@ def _hurts(src: Src, coloured: bool) -> int:
     if not src.pain or coloured:
         return src.pain
     k = knowledge(src.name)
-    return 0 if k is not None and k.params.get("free_c") else src.pain
+    return 0 if src.free_c or k is not None and k.params.get("free_c") else src.pain
 
 
 def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
@@ -481,6 +482,32 @@ def source_for_permanent(name: str, card: dict | None = None, opp: str = "", cat
         cols = ANY if "any" in prod else "".join(c for c in prod if c in ANY) or "C"
         return Src(name, cols, land="Land" in ((card or {}).get("types") or []))
     return None
+
+
+def as_src(name: str, rows: Any, once: bool = False, fed: Any = None) -> Src | None:
+    """One permanent's mana abilities as the shared reading has them (``resources.Source`` rows, part ``sources``) in this model's one source:
+    a colour of the ability that makes the most. ``once``: the permanent does not untap by itself. ``fed``: whether something else pays what a
+    filter costs; it counts for what it adds. Nothing here knows a card by name."""
+    rows = [r for r in rows if r.units and not r.spend and (not r.cost.total or r.amount > r.cost.total and fed is not None and fed(r.cost))]
+    rows = [r for r in rows if not r.sac] or rows               # Phyrexian Tower's {B}{B} costs a creature: turbo.py knows it
+    if not rows:
+        return None
+
+    alike = len({u for r in rows for u in r.units}) == 1
+
+    def made(r: Any) -> tuple:
+        """Its mana, without what a trigger adds where that is another (Badgermole Cub's {G} beside Ancient Tomb's {C}{C})."""
+        return r.units if alike else r.units[:len(r.units) - r.plus]
+
+    def count(r: Any) -> int:
+        """Different mana from one tap (Bloom Tender) counts as one of any of them: too little, never too much."""
+        return len(made(r)) - r.cost.total if r.cost.total else len(made(r)) if len(set(made(r))) == 1 else 1
+    n = max(map(count, rows))
+    rows = [x for x in rows if count(x) == n]
+    r = rows[0]
+    cols = "".join(dict.fromkeys(c for x in rows for u in made(x) for c in ANY if c in u))
+    paid = [x.life for x in rows if x.colours - {"C"}] if cols else [x.life for x in rows]
+    return Src(name, cols or "C", n, once or r.sac, max(paid), r.land, bool(cols and max(paid)) and any(not x.life and "C" in x.colours for x in rows))
 
 
 # ---- actions ----------------------------------------------------------------------------------------------

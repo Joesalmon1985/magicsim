@@ -212,6 +212,16 @@ def _types(ctx: Any, p: Any) -> list[str]:
     return list(e.get("types") or [])
 
 
+def stays_tapped(p: Any) -> bool:
+    """It does not untap in our untap step (Mana Vault, Grim Monolith, Basalt Monolith)."""
+    return _stays(tuple(_rules(p)))
+
+
+@lru_cache(maxsize=4096)
+def _stays(rules: tuple) -> bool:
+    return any("doesn't untap during your untap step" in r.lower() for r in rules)
+
+
 def restricted(p: Any) -> bool:
     return _restricted(tuple(_rules(p)))
 
@@ -460,6 +470,9 @@ def _cubs(view: Any) -> int:
     return sum(CUB_RE.search(" ".join(_rules(q)).lower()) is not None for q in view.me.battlefield)
 
 
+cubs = _cubs
+
+
 # an Aura on a land of ours: "Whenever enchanted land is tapped for mana, its controller adds an additional {G}" (Wild Growth). The seat
 # is not told which land it is on, so whoever chose the land says so with a line on it (``grow``).
 GROWS = re.compile(r"whenever enchanted land is tapped for mana, its controller adds an additional \{(\w)\}")
@@ -473,9 +486,32 @@ def grow(p: Any, aura: Any) -> None:
         p.rules = [*(p.rules or []), *(f"An Aura on this land adds an additional {{{c}}} when it is tapped for mana." for c in got)]
 
 
+def settle(ctx: Any) -> None:
+    """Part ``sources``: an Aura of ours that makes its land's taps richer (Wild Growth) is on the land we chose for it, or on the only one we had
+    while it was in play, which is noted. Any other land is a guess: we count nothing then."""
+    me = ctx.view.me
+    auras = [q for q in me.battlefield if not q.is_land and _grows(tuple(_rules(q)))]
+    if not auras:
+        return
+    lands = [q for q in me.battlefield if q.is_land]
+    mem = getattr(getattr(ctx, "memory", None), "__dict__", {})
+    chosen, noted = (mem.get("rog_lines") or {}).get("grown") or {}, mem.setdefault("csi_grown", {})
+    for a in auras:
+        on = [q for q in lands if str(q.id) in (str(chosen.get(a.name)), noted.get(str(a.id)))] or lands
+        if len(on) == 1:
+            noted[str(a.id)] = str(on[0].id)
+            grow(on[0], a)
+
+
+@lru_cache(maxsize=4096)
+def _grows(rules: tuple) -> bool:
+    return any(GROWS.search(r.lower()) for r in rules)
+
+
 def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool | None = None,
-                 ouphe: bool | None = None, check_tap: bool = True, cubs: int | None = None) -> list[Source]:
-    """Every mana ability of our permanent ``p`` as a Source (tapped or not; empty when it makes no usable mana)."""
+                 ouphe: bool | None = None, check_tap: bool = True, cubs: int | None = None, later: bool = False) -> list[Source]:
+    """Every mana ability of our permanent ``p`` as a Source (tapped or not; empty when it makes no usable mana). ``later``: for a turn to come,
+    when any creature of ours will be there to tap for a Springleaf Drum."""
     work.spend(work.READ)
     view = ctx.view
     rules = _rules(p)
@@ -520,7 +556,7 @@ def perm_sources(ctx: Any, p: Any, *, creatures: int | None = None, kinnan: bool
         units = tuple(units) + more
         crew = None
         if "tap an untapped creature you control" in cl:
-            crew = frozenset(str(q.id) for q in view.me.battlefield if q.is_creature and not q.tapped and q is not p)
+            crew = frozenset(str(q.id) for q in view.me.battlefield if q.is_creature and (later or not q.tapped) and q is not p)
             if not crew:
                 continue            # Springleaf Drum: a creature to tap (summoning sickness does not matter)
         pips = [s for s in re.findall(r"\{([^}]+)\}", cost_part) if s.upper() != "T"]
@@ -553,6 +589,27 @@ def relic_sources(ctx: Any, *, now: bool = True, ouphe: bool | None = None) -> l
             continue                # it taps for its own mana instead (Selvala's {G}, {T} line does not count)
         out.append(Source(id="", name="Relic of Legends", entry="", units=(ANY,), group=f"relic:{q.id}",
                           prompt=True, artifact=True))
+    return out
+
+
+LAST = (10,)                        # the rank of what is spent only when nothing else pays
+RAIN = re.compile(r"sacrifice this land: add \{(\w)\}", re.I)
+
+
+def rain_sources(view: Any, exclude: Iterable[str] = ()) -> list[Source]:
+    """Rain of Filth: "Sacrifice this land: Add {B}.", which a tapped land still has. The mana_plan names the ability by its index among all the
+    land's mana abilities while it is untapped, by the land alone once it is its only one left. An untapped land pays with its tap or
+    with this, not with both in one payment."""
+    ex = {str(x) for x in exclude}
+    out = []
+    for p in view.me.battlefield:
+        if not p.is_land or str(p.id) in ex or p.name in ex or restricted(p):
+            continue
+        adds = [r for r in _rules(p) if ":" in r and "add" in r.split(":", 1)[1].lower()]
+        i = next((i for i, r in enumerate(adds) if RAIN.match(r)), None)
+        if i is not None:
+            out.append(Source(id=str(p.id), name=p.name, entry=str(p.id) if p.tapped or len(adds) == 1 else f"{p.id}:{i}",
+                              units=(frozenset(RAIN.match(adds[i])[1].upper()),), group=str(p.id), sac=True, index=i, rank=LAST))
     return out
 
 
@@ -615,6 +672,9 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
     spirit guides in hand too (hand_sources). ``memo``: a search's own: a permanent that makes the same whatever else is in play
     is read once there. ``multiplied``: "it produces three times as much" (Nyxbloom Ancient) counted, what triggers add not."""
     view = ctx.view
+    ours = parts.on("sources")
+    if ours:
+        settle(ctx)
     ex = {str(x) for x in exclude}
     creatures = sum(1 for q in view.me.battlefield if q.is_creature)
     kinnan = kinnan_out(view)
@@ -650,6 +710,11 @@ def read(ctx: Any, *, exclude: Iterable[str] = (), tapped: bool = False, relic: 
             out = [times(s, m, few) for s in out]
     if relic:
         out += relic_sources(ctx, now=not tapped, ouphe=ouphe)
+    if ours and not tapped:
+        rain = [s for s in rain_sources(view, ex) if skip is None or not any(str(p.id) == s.id and skip(p) for p in view.me.battlefield)]
+        both = {s.id for s in rain}
+        # beside that ability a land's only {T} ability has an index too
+        out = [replace(s, entry=f"{s.id}:{s.index}") if s.id in both and ":" not in s.entry else s for s in out] + rain if rain else out
     if hand and not tapped:
         out += hand_sources(ctx, exclude=ex)
     return out
@@ -735,11 +800,22 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         generic_order: Callable[[Counter, set], list[str]] | None = None,
         fresh: Counter | dict | None = None, gone: Iterable[str] = ()) -> Payment | None:
     """``_pay``; a source that taps a creature besides (Springleaf Drum) may stand in the way of the creatures' own mana, so
-    without a payment it is tried without those; and once more with every permanent making the most it can."""
+    without a payment it is tried without those; and once more with every permanent making the most it can. With the part ``sources``, what is
+    kept for last (Rain of Filth's lands) pays only when nothing else does, and then two life pay for a Phyrexian symbol, as few as will do,
+    where the caller tells our ``life``."""
     srcs = list(sources)
     kw: dict = dict(keep=keep, exclude=exclude, ability=ability, legendary=legendary, creature_ability=creature_ability,
                     any_colour=any_colour, unbounded=unbounded, life=life, floor=floor, prefer=prefer, x=x, pool_first=pool_first,
                     generic_order=generic_order, fresh=fresh, gone=gone)
+    if parts.on("sources"):
+        if any(s.rank == LAST for s in srcs) and (got := pay(cost, [s for s in srcs if s.rank != LAST], pool, **kw)) is not None:
+            return got
+        if life is not None and isinstance(cost, str) and "/P}" in cost.upper():
+            for n, k in enumerate(by_life(cost, life, floor or 0)):
+                if (got := pay(k.replace("/P", "").replace("/p", ""), srcs, pool, **{**kw, "life": life - 2 * n})) is not None:
+                    got.life += 2 * n
+                    return got
+            return None
     got = _pay(cost, srcs, pool, **kw)
     if got is None and any(s.crew is not None for s in srcs):
         got = _pay(cost, [s for s in srcs if s.crew is None], pool, **kw)
@@ -752,6 +828,15 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         if any(s.sac and most[s.key] > 1 for s in rich) and len(rich) < len(srcs):
             got = _pay(cost, rich, pool, **kw)
     return got
+
+
+def by_life(cost: str, life: int, floor: int = 0) -> list[str]:
+    """``cost``, and the same with one Phyrexian symbol more paid by two life each time, while we stay above ``floor``."""
+    out = [cost]
+    while life - 2 > floor and (less := re.sub(r"\{[WUBRG]/P\}", "", out[-1], count=1, flags=re.I)) != out[-1]:
+        life -= 2
+        out.append(less)
+    return out
 
 
 def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None = None, *,

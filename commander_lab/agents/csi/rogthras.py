@@ -333,7 +333,14 @@ def read_taps(ctx: Context) -> dict[str, list]:
         if p.name == "Mox Amber" and not p.tapped and str(p.id) not in taps and not resources.ouphe_out(ctx.view):
             from ..competitive.mana import Unit, _Tap
             taps[str(p.id)] = [_Tap(str(p.id), 0, 1, [Unit(str(p.id), frozenset("R"), "")], False)]
+    if parts.on("sources"):
+        taps.update(taps_of(resources.hand_sources(ctx)))       # a spirit guide in hand, as rog_setup.SetupPos has it
     return taps
+
+
+class Price(str):
+    """The cost of the card ``of`` in hand, which is no source for itself (a spirit guide cast as a creature)."""
+    of = ""
 
 
 _COUNT = re.compile(r"creatures you control: (\d+)")
@@ -399,12 +406,13 @@ def _sources(b: "Board") -> list:
             p = b.perms.get(str(sid))
             heads = [str(r).lower().split(":", 1)[0] for r in (p.rules or [] if p is not None else [])
                      if ":" in str(r) and "add" in str(r).split(":", 1)[1].lower()]
-            sac = any("sacrifice" in h for h in heads)
+            guide = next((n for n, i in (getattr(b, "hand", None) or {}).items() if i == str(sid)), "") if p is None and parts.on("sources") else ""
+            sac = any("sacrifice" in h for h in heads) or bool(guide)
             crew = any("tap an untapped creature" in h for h in heads)     # Springleaf Drum: after plain sources
-            out.append(resources.Source(id=str(sid), name=str(getattr(p, "name", sid)), entry=entry, units=units,
+            out.append(resources.Source(id=str(sid), name=guide or str(getattr(p, "name", sid)), entry=entry, units=units,
                                         group=str(sid), life=1 if t.pain else 0, sac=sac, spend=spend,
                                         prompt=len(units[0]) > 1, index=k,
-                                        rank=(1,) if crew else ()))
+                                        rank=(9,) if guide else (1,) if crew else ()))
     return out
 
 
@@ -641,7 +649,7 @@ def pay(b: Board, cost: str, *, creature_ability: bool = False, legendary: bool 
     ``fresh``: mana from taps already in the plan (no pool words). ``by``: the permanent whose ability is paid, which the bridge
     never taps for it (csi/payment.py). None when the cost cannot be paid."""
     from . import resources
-    avoid = set(avoid) | {str(q.id) for q in (b.bf.get(by) or [])}
+    avoid = set(avoid) | {str(q.id) for q in (b.bf.get(by) or [])} | ({b.hand[cost.of]} if getattr(cost, "of", "") in b.hand else set())
     used_in = set(used or ())
     p = resources.pay(cost, _sources(b), pool if pool is not None else b.pool, exclude=used_in | set(avoid),
                       creature_ability=creature_ability, legendary=legendary, prefer=prefer, x=x, fresh=fresh, keep=keep)
@@ -3135,7 +3143,7 @@ def legend_vetoes(spec: Any, ctx: Context) -> list[Recommendation]:
     if not any(u.restricted == "legendary" for opts in taps.values() for t in opts for u in t.units):
         return []
     from . import resources
-    srcs, pool, out = resources.read(ctx), resources.floating(ctx), []
+    srcs, pool, out = resources.read(ctx, hand=parts.on("sources")), resources.floating(ctx), []
     if any(p.name == ROGRAKH for p in ctx.view.me.battlefield):
         srcs = srcs + [s for s in _sources(SimpleNamespace(taps=taps, perms={str(p.id): p for p in ctx.view.me.battlefield}))
                        if s.name == "Mox Amber" and all(x.id != s.id for x in srcs)]
@@ -4541,7 +4549,11 @@ def _in_place(b: Board, line: Line, piece: str) -> bool:
 
 def _cost_of(b: Board, card: str) -> str:
     e = (b.catalogue.get(card) if b.catalogue is not None else None) or {}
-    return str(e.get("mana_cost") or "")
+    cost = str(e.get("mana_cost") or "")
+    if parts.on("sources") and card in HAND_GUIDES:
+        cost = Price(cost)
+        cost.of = card
+    return cost
 
 
 def _mv(b: Board, card: str) -> int:
@@ -4671,6 +4683,8 @@ def mana_per_turn(b: Board) -> int:
     n = sum(b.pool.values())
     seen = set()
     for sid, opts in b.taps.items():
+        if parts.on("sources") and sid in b.hand.values():
+            continue                    # a spirit guide pays once
         seen.add(sid)
         n += max((len(t.units) for t in opts), default=0)
     for sid, p in b.perms.items():
@@ -5051,7 +5065,7 @@ RETURNS = re.compile(r"when \{this\} enters, (you may )?return target card from 
 CREATURE_MANA = re.compile(r"creatures you control have \"\{t\}: add one mana")
 
 
-from .resources import GROWS  # noqa: E402  (an Aura that adds to its land's mana)
+from .resources import GROWS, HAND_GUIDES  # noqa: E402  (an Aura that adds to its land's mana)
 
 
 def growth(b: Board) -> tuple | None:

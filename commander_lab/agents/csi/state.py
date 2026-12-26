@@ -12,7 +12,7 @@ import hashlib
 import re
 from typing import Any
 
-from . import model, own_draws, spelltax, turbo
+from . import model, own_draws, parts, resources, spelltax, turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
 from .silenced import ALL, ban
@@ -70,15 +70,52 @@ def granted_mana(p: Any, ours: Any = ()) -> str:
     return "" if not got else "WUBRG" if any(m.group(1) is None for m in got) else "".join(sorted({m.group(1).upper() for m in got}))
 
 
+def own_sources(ctx: Any) -> tuple[list[Src], list[Src]]:
+    """Part ``sources``: our untapped sources and those that untap with our next turn, each as the shared reading (resources.py) has it: colours by
+    our commanders' identity, by the imprint, by the opponents' lands, mana given to creatures, nothing where an ability cannot be used. A creature that
+    came this turn is in neither list, as before: what untaps permanents would count it."""
+    view = ctx.view
+    resources.settle(ctx)
+    mine = view.me.battlefield
+    off = resources.ouphe_out(view) or any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield)
+    n, cubs = sum(1 for p in mine if p.is_creature), resources.cubs(view)
+    rows = [(p, resources.perm_sources(ctx, p, creatures=n, kinnan=False, ouphe=off, check_tap=not p.tapped, cubs=cubs, later=p.tapped)) for p in mine]
+    rows = [(p, got) for p, got in rows if got]
+    # a Springleaf Drum taps a creature besides: one that makes no mana itself, else the poorest that does is not counted
+    drums = sum(1 for p, got in rows if not p.tapped and any(s.crew is not None for s in got))
+    if drums:
+        up = {str(p.id) for p, _g in rows if p.is_creature and not p.tapped}
+        short = drums - sum(1 for p in mine if p.is_creature and not p.tapped and str(p.id) not in up)
+        spare = sorted((p for p, _g in rows if str(p.id) in up), key=lambda p: max(len(s.colours) for _p, g in rows if _p is p for s in g))
+        gone = {str(p.id) for p in spare[:max(0, short)]}
+        rows = [(p, got) for p, got in rows if str(p.id) not in gone]
+
+    def fed(me: Any) -> Any:
+        """Whether something else of ours pays what this one's ability costs."""
+        rest = [s for q, got in rows for s in got if q is not me and q.tapped == me.tapped and not s.cost.total]
+        return lambda cost: resources.pay(cost, rest, resources.floating(ctx) if not me.tapped else None, ability=True) is not None
+    up, down = [], []
+    for p, got in rows:
+        once = resources.stays_tapped(p)
+        src = None if once and p.tapped else model.as_src(p.name, got, once, fed(p))
+        if src is not None:
+            (down if p.tapped else up).append(src)
+    up += [model.as_src(s.name, [s]) for s in resources.relic_sources(ctx, ouphe=off)]
+    return up, down
+
+
 def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[str, ...] = (),
                 pool: dict[str, int] | None = None) -> AState:
     view = ctx.view
     me = view.me
-    opp = opponent_colours(view)
+    shared = parts.on("sources")
+    opp = "".join(c for c in ANY if c in resources.opposing_land_colours(view)) if shared else opponent_colours(view)
     hand = tuple(h.name for h in view.hand)
     sources: list[Src] = []
     price = dearer(view, ctx.catalogue)
     tapped: list[Src] = []
+    if shared:
+        sources, tapped = own_sources(ctx)
     bf: set[str] = set()
     creatures = artifacts = tapped_bodies = 0
     devotion = 0
@@ -117,6 +154,8 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             artifacts += 1
         if not p.is_land:
             devotion += blue_pips(p.name, ctx.catalogue)
+        if shared:
+            continue
         card = dict(p.card or {})
         # the observed rules carry what the printed card does not ('[Imprinted card - X]' on Chrome Mox); csi-dev40a
         # g36: the catalogue's rules hid a white imprint and Chrome Mox made nothing in the model
@@ -152,8 +191,8 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             sources.append(Src(f"{p.name}{SACRIFICE}", "B", 1, one_shot=True, land=False))
     if GUIDE_PAYS:
         for h in hand:
-            if h in HAND_GUIDES:
-                sources.append(Src(h, "R", 1, one_shot=True))
+            if h in HAND_GUIDES and (shared or h == "Simian Spirit Guide"):
+                sources.append(Src(h, resources.HAND_GUIDES[h], 1, one_shot=True))
     if artifacts < 3:
         # Mox Opal makes mana only with metalcraft (three artifacts, itself included)
         sources = [x for x in sources if x.name != "Mox Opal"]

@@ -44,7 +44,7 @@ def ask(player, ctx, c: dict, memo: dict) -> dict:
     from commander_lab.agents.csi import model, payment, resources, state, win_search
     from commander_lab.agents.csi.specialist import _commander_cost
     from commander_lab.agents.csi.player import pool
-    name, cost = str(c.get("name")), str(c.get("mana_cost") or "")
+    name, cost = str(c.get("name")), str(c.get("mana_cost") or "").split("{*}")[0]        # its first face
     card = payment._card(ctx, name) or {"name": name}
     legend = "legendary" in str(card.get("supertypes") or "").lower()
     out = {}
@@ -55,14 +55,24 @@ def ask(player, ctx, c: dict, memo: dict) -> dict:
         except Exception as e:  # noqa: BLE001 - a model that cannot say is counted as such
             out[k] = f"error {type(e).__name__}: {str(e)[:60]}"
     if not memo:                                        # one prompt's positions, whatever is offered at it
-        memo["read"] = resources.read(ctx, hand=True)
+        memo["read"] = resources.read(ctx, hand=True, relic=True)
         memo["card"] = state.build_state(ctx, player.deck_cards, player.commander_names, tuple(player.csi_top), pool(ctx))
         memo["search"] = win_search.position(ctx, player.deck_cards, player.commander_names, commander_cost=_commander_cost, goldfish=player.goldfish)
-    put("shared", lambda: resources.payable(cost, payment.legal_sources(ctx, card, [s for s in memo["read"] if s.name != name]), payment.spell_pool(ctx), legendary=legend))
-    put("card", lambda: model.pay(memo["card"], model.parse(cost)))
+    put("shared", lambda: resources.payable(cost, payment.legal_sources(ctx, card, [s for s in memo["read"] if s.name != name]), payment.spell_pool(ctx), legendary=legend,
+                                            life=ctx.view.me.life))
+    # a card in hand that is mana itself (a spirit guide) is no source for its own cast: the planners never ask that
+    own = model.replace(memo["card"], sources=tuple(s for s in memo["card"].sources if s.name != name))
+    put("card", lambda: model.pay(own, model.parse(cost)))
     put("search", lambda: win_search._pays(memo["search"], cost, legendary=legend))
     put("reference", lambda: (ctx.cedh.mana_now or ctx.cedh.mana).can_pay(cost, legendary=legend))
     return out
+
+
+def _chosen_land(p, row: dict) -> None:
+    """The land that Wild Growth was put on, as the pilot's own answer would have noted it (rogthras.py: ``grown``)."""
+    d = row.get("decision") or {}
+    if row.get("decision_type") == "GAME_TARGET" and any(x.get("name") == "Wild Growth" for x in (row.get("observation") or {}).get("stack") or []) and d.get("choice"):
+        p.memory.__dict__.setdefault("rog_lines", {}).setdefault("grown", {})["Wild Growth"] = str(d["choice"])
 
 
 def one(job: tuple[str, int, int, bool]) -> tuple:
@@ -93,6 +103,7 @@ def one(job: tuple[str, int, int, bool]) -> tuple:
                 break
             req = request_from_row(row)
             p.on_prompt(req)
+            _chosen_land(p, row)
             casts = [c for c in (row.get("legal") or {}).get("choices") or [] if isinstance(c, dict) and c.get("action") == "cast" and c.get("mana_cost")]
             sent = str((row.get("decision") or {}).get("choice") or "")
             if row.get("decision_type") != "GAME_SELECT" or not casts or len(casts) > 60:
