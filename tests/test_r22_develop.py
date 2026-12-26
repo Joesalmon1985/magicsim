@@ -1,10 +1,11 @@
 """What round 22's games showed about mana, reserves and development."""
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from commander_lab.agents.csi import unpayable
+from commander_lab.agents.csi import own_draws, unpayable
 from commander_lab.agents.csi.interact.keep import Keeping
 from tests import test_r21_planning as planning
 
@@ -117,6 +118,29 @@ def test_nothing_more_is_spent_under_an_oracle_that_wins():
     def gone(row, me):
         row["observation"]["stack"] = []
     assert ask("Oracle on the stack", gone)[0] == "Mystical Tutor"                  # no Oracle waits: something has to be found
+
+
+ON_STACK = {"name": own_draws.ORACLE, "controller": "Us"}
+ENDURANCE = {"name": "Endurance", "controller": "Them", "ability_text": "When Endurance enters, up to one target player puts all the cards from their "
+             "graveyard on the bottom of their library in a random order."}
+
+
+@pytest.mark.parametrize("stack, library, goldfish, waits", [
+    ([ON_STACK], 0, 0, True),
+    ([ON_STACK], 2, 0, True),                                                        # her own two blue symbols
+    ([ON_STACK], 3, 0, False),
+    ([ON_STACK], 0, 1, False),                                                       # goldfish stays as it was
+    ([ON_STACK, {"name": "Swan Song", "controller": "Them", "targets": [{"name": own_draws.ORACLE}]}], 0, 0, False),
+    ([ON_STACK, ENDURANCE], 0, 0, False),                                            # our graveyard would be our library again
+    ([{**ON_STACK, "ability_text": "look at the top X cards of your library"}, ENDURANCE], 0, 0, False),
+    ([ON_STACK, {"name": "Mystic Remora", "controller": "Them", "ability_text": "you may draw a card unless that player pays {4}"}], 0, 0, True),
+])
+def test_the_oracle_needs_nothing_more_unless_something_can_stop_her(stack, library, goldfish, waits):
+    me = SimpleNamespace(name="Us", library_size=library, battlefield=[])
+    ctx = SimpleNamespace(kind="priority", choices=[{"id": "p1", "name": "Mystical Tutor", "action": "cast"}], catalogue=planning.CAT,
+                          view=SimpleNamespace(stack=stack, me=me))
+    spec = SimpleNamespace(p=lambda key, default=None: goldfish if key == "csi_goldfish" else default, rec=lambda action, score, why, **more: score)
+    assert bool(own_draws.won_already(spec, ctx)) is waits
 
 
 def test_a_land_that_answers_stays_in_hand():

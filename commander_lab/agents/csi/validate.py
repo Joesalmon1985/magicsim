@@ -20,7 +20,6 @@ from . import turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter
 
-ORACLE = "Thassa's Oracle"
 TRIES = 6                       # refusals in one decision
 GENERAL = 6                     # the level of an action that no part gave a purpose
 PROTECTS = 4                    # and of one that neither wins nor stops a loss
@@ -110,15 +109,6 @@ UNTAPS = re.compile(r"^when(?:ever)? [^,.]*, (?:you may )?untap [^,.]*\.?$", re.
 
 
 UNTAPS_ALL = re.compile(r"^untap all (?:nonland )?permanents you control", re.I)
-
-
-def won_already(ctx: Any, c: dict[str, Any]) -> str:
-    """Our Thassa's Oracle is going to resolve over a library it wins with: what nobody asked for only spends the cards that could still answer an
-    opponent (F-046, tr-r22 ia-seen-12 s3 rows 226 and 231: Mystical Tutor escaped twice, six cards and {U}{U}, under the winning Oracle)."""
-    from .stackread import still_comes
-    if not _casts(c) or ctx.view.me.library_size is None or ctx.view.me.library_size > 2 or not still_comes(ORACLE, list(ctx.view.stack or []), ctx.view.me.name):
-        return ""
-    return f"{c.get('name')}: {ORACLE} is on the stack and the library is empty, the win needs nothing more"
 
 
 def due_next_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
@@ -367,7 +357,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = won_already(ctx, c) or due_next_turn(player, ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
+            why = due_next_turn(player, ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
             why = blank(ctx, c) or answer_given(player, ctx, c) or (before_main(player, ctx, c) or before_our_turn(player, ctx, c) if level >= PROTECTS + 1 else "")
         if not why:

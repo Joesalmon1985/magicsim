@@ -92,25 +92,31 @@ def last_cards(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": "no"}, 900.0, f"{left} card(s) left in our library: no draw of {m.group(1).lower()}", csi_level=1)]
 
 
-THREAT = re.compile(r"counter target (?:[^.]*\b)?(?:activated|triggered|ability)|target player draws|each player draws|end the turn|wins? the game|loses the game", re.I)
+THREAT = re.compile(r"counter target (?:[^.]*\b)?(?:activated|triggered|ability)|target player draws|each player draws|end the turn|wins? the game|loses the game|"
+                    r"graveyard[^.]*(?:into|top of|bottom of)[^.]*librar", re.I)       # Endurance: our library is large again
 
 
 def won_already(spec: Any, ctx: Any) -> list:
-    """Thassa's Oracle's trigger waits and our library is small enough: passing wins. Nothing more is cast, unless something above the
-    trigger can stop it (tr-r21 ia-seen-07 row 335: Mental Misstep at a Demonic Consultation, their reply was their second spell, and
-    Kraum drew from our empty library)."""
+    """Thassa's Oracle's trigger waits and our library is small enough, or she is a spell yet that nothing stops and her own {U}{U} are
+    enough: passing wins. Nothing more is cast, unless something above her can stop it (tr-r21 ia-seen-07 row 335: Mental Misstep at a
+    Demonic Consultation, their reply was their second spell, and Kraum drew from our empty library; F-046, tr-r22 ia-seen-12 s3 rows 226
+    and 231: Mystical Tutor escaped twice under her, six cards and {U}{U})."""
+    from .stackread import still_comes
     v = ctx.view
-    if ctx.kind != "priority" or not waits(ctx):
+    if ctx.kind != "priority" or not v.stack:
         return []
-    blue = sum(blue_pips(p.name, ctx.catalogue) for p in v.me.battlefield)
+    trigger = waits(ctx)
+    if not trigger and (spec.p("csi_goldfish", 0) or v.me.library_size is None or not still_comes(ORACLE, list(v.stack), v.me.name)):
+        return []
+    blue = sum(blue_pips(p.name, ctx.catalogue) for p in v.me.battlefield) if trigger else blue_pips(ORACLE, ctx.catalogue)
     if int(v.me.library_size or 0) > blue:
         return []
-    at = max(i for i, it in enumerate(v.stack) if ours(ctx, it) and str(it.get("name")) == ORACLE and (it.get("ability_text") or it.get("source_card")))
+    at = max(i for i, it in enumerate(v.stack) if ours(ctx, it) and str(it.get("name")) == ORACLE and (not trigger or it.get("ability_text") or it.get("source_card")))
     for it in v.stack[at + 1:]:
         rules = [str(it.get("ability_text") or "")] if it.get("ability_text") else (ctx.catalogue.get(str(it.get("name"))) or {}).get("rules") or []
         if not ours(ctx, it) and any(THREAT.search(str(r)) for r in rules):
             return []
-    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} is not needed: our Oracle's trigger wins when we pass", csi_level=1)
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} is not needed: our Oracle wins when we pass", csi_level=1)
             for c in ctx.choices if c.get("action") in ("cast", "activate", "escape", "flashback")]
 
 
