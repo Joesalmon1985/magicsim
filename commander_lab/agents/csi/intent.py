@@ -24,6 +24,7 @@ from .cardfacts import comes_back
 from . import bound
 from .arbiter import decided_level, level_of
 
+PHYREXIAN = re.compile(r"pay (\d+) life instead of (\{[WUBRG]\})", re.I)
 OPEN, ENDED = "csi_intents", "csi_intents_ended"
 # the notes other parts leave for the card just cast; one that is not of this turn, or names another card, is not kept
 NOTES = ("csi_answer_intent", "csi_removal_for", "csi_moment", "csi_engine_target", "csi_combat_target", "csi_shield_target", "csi_counter_target",
@@ -205,6 +206,8 @@ def answers(player: Any, ctx: Any, recs: Any = ()) -> list[Recommendation]:
     i = of(ctx)
     if i is not None and ctx.kind == "target":
         return _used_for(player, ctx, i, recs)
+    if i is not None and ctx.kind == "ask" and (m := PHYREXIAN.match(str(ctx.req.message or ""))):
+        return _symbol(player, ctx, i, int(m[1]), m[2])
     if i is None or not i.how or i.level > WINNING or not str(ctx.req.message or "").lower().startswith("you may choose an alternative cost"):
         return []
     if not ctx.view.my_turn and not _unpaid(ctx, i.card):
@@ -222,6 +225,15 @@ def _unpaid(ctx: Any, card: str) -> str:
     normal = next((str(c.get("description")) for c in ctx.choices if "no alternative cost" in str(c.get("description", "")).lower()), "")
     cost = "".join(re.findall(r"\{[^}]+\}", normal))
     return unpayable._no_mana(ctx, card, cost, payment._card(ctx, card)) if cost and hasattr(ctx, "catalogue") else ""
+
+
+def _symbol(player: Any, ctx: Any, i: Intent, life: int, symbol: str) -> list[Recommendation]:
+    """"Pay 2 life instead of {U}?": yes where nothing makes that mana and the life is not our last; refused, the spell would be undone (F-011, tr-v9 ia-seen-18
+    s0 rows 447, 448: Mental Misstep for our Squirrel Girl with every blue source tapped or locked)."""
+    from . import payment, unpayable
+    if (ctx.view.me.life or 0) <= life or not unpayable._no_mana(ctx, i.card, symbol, payment._card(ctx, i.card)):
+        return []
+    return [player.csi.rec({"choice": "yes"}, 60.0, f"nothing of ours makes {symbol}: {life} life pay for {i.card}", csi_level=4)]
 
 
 def _of_a_win(i: Intent) -> bool:

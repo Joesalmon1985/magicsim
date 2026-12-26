@@ -281,3 +281,55 @@ def test_a_bounce_cast_for_our_own_permanent_goes_at_it(monkeypatch):
 
 def test_a_bounce_cast_at_an_opponent_is_still_aimed_when_it_is_asked(monkeypatch):
     assert _meant_for(monkeypatch, "Mana Vault")[0] == "The Unbeatable Squirrel Girl"
+
+
+# -- Chrome Mox: the cast and the imprint give one answer (F-094) ------------------------------------------------------------------------------
+def test_with_more_than_seven_cards_the_imprint_costs_nothing():
+    assert ask("imprint asked")[0] == "yes"                                 # ia-fresh-05 s3 row 685: declined with 37 cards in hand
+
+
+def _holding(*names):
+    def change(row, me):
+        me["hand"] = [h for h in me["hand"] if h["name"] in names]
+        for p in me["battlefield"]:
+            p["tapped"] = p["tapped"] or bool(p.get("power"))                # no attack is set
+        if "Imprint" not in row["message"]:
+            row["observation"]["stack"] = []
+            row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") == "Chrome Mox" or not c.get("name")]
+    return change
+
+
+def test_a_mox_whose_imprint_will_be_declined_is_not_cast():
+    assert ask("imprint asked", _holding("Spellseeker", "Commandeer"))[0] == "no"
+    assert ask("Mox for nothing", _holding("Chrome Mox", "Spellseeker", "Commandeer"))[0] == "no"
+
+
+def test_with_a_full_hand_the_mox_is_cast():
+    def full(row, me):
+        keep = [h["name"] for h in me["hand"]]
+        _holding(*keep)(row, me)
+    assert ask("Mox for nothing", full)[0] == "Chrome Mox"
+
+
+# -- Cursed Totem forbids the Squirrel Girl's ability in every line that uses it (F-178) --------------------------------------------------------
+def test_under_cursed_totem_no_line_of_her_ability_is_planned():
+    assert "towards squirrel" not in ask("Totem")[1]             # ia-fresh-04 s2 row 106
+
+    def free(row, me):
+        for q in row["observation"]["board"]:
+            q["battlefield"] = [p for p in q["battlefield"] if p["name"] != "Cursed Totem"]
+            for p in q["battlefield"]:
+                p["rules"] = [r for r in p.get("rules") or [] if "Cursed Totem" not in r]
+    assert "towards squirrel" in ask("Totem", free)[1]
+
+
+# -- a Phyrexian symbol that no mana of ours pays (F-011) -----------------------------------------------------------------------------------------
+def test_two_life_pay_where_no_mana_does():
+    assert ask("Misstep")[0] == "yes"                                       # ia-seen-18 s0 rows 447, 448: refused, and Mental Misstep was undone
+    assert ask("Misstep", lambda row, me: me.update(life=2))[0] == "no"
+
+
+def test_with_the_mana_there_the_life_stays():
+    def island(row, me):
+        me["battlefield"].append({"tapped": False, "name": "Island", "rules": ["{T}: Add {U}."], "id": "p999"})
+    assert ask("Misstep", island)[0] == "no"

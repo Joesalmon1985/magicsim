@@ -42,7 +42,7 @@ CAT = _catalogue()
 
 def context(hand=(), stack=()):
     return SimpleNamespace(catalogue=CAT, view=SimpleNamespace(hand=[SimpleNamespace(id=f"h{n}", name=x) for n, x in enumerate(hand)],
-                                                               me=SimpleNamespace(name="A"), stack=[{"name": x, "controller": "B"} for x in stack]))
+                                                               me=SimpleNamespace(name="A", battlefield=[]), opponents=[], stack=[{"name": x, "controller": "B"} for x in stack]))
 
 
 def cast(name):

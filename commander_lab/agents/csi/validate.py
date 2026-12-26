@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import turn_order
+from . import given_up, turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter, stops_spells
 
@@ -397,7 +397,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         if not why and level >= GENERAL:
             why = due_next_turn(player, ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
-            why = blank(ctx, c) or answer_given(player, ctx, c) or (before_main(player, ctx, c) if level > PROTECTS else "")
+            why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "") or (before_main(player, ctx, c) if level > PROTECTS else "")
         if not why and level >= turn_order.EXECUTION:
             veto = min(PROTECTS, level)
             why = before_our_turn(player, ctx, c, level)

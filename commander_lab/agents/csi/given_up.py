@@ -172,7 +172,7 @@ def _chosen(spec: Any, ctx: Context, source: str, names: list[str]) -> tuple[str
     """(the card that goes, why, whether what it buys is worth it), the same for both prompts of one event. Where the turns are alike what the card is decides
     (card_worth.what), never its name: Nyxbloom Ancient went before a mana creature (tr-r22 ia-fresh-14 s3 row 7)."""
     from . import card_worth
-    key = ctx.view.turn, source, tuple(sorted(h.name for h in ctx.view.hand))
+    key = ctx.view.turn, source, tuple(sorted(h.name for h in ctx.view.hand if h.name != source))      # the same as it is cast and as it asks
     mem = ctx.memory.__dict__
     known = mem.get(ASKED)
     if known and known[0] == key and known[1][0] in names:
@@ -189,22 +189,38 @@ def _chosen(spec: Any, ctx: Context, source: str, names: list[str]) -> tuple[str
     near = [n for n in names if cost[n] <= min(cost.values()) + SAME]
     near = [n for n in near if gains(n)] or near
     n = min(near, key=lambda x: (card_worth.what(planner, x), _alike(planner.plan, x, x in answers, race), cost[x]))
-    pays = gains(n)
+    # beyond seven cards the turn's end takes one anyway (tr-v9 ia-fresh-05 s3 row 685: Chrome Mox got none of 34)
+    pays = gains(n) or source != CAVERNS and len(hand) > 7
     why = f"{source}: {n}, without which the plan is {left[n]:.2f} turns away (the others {min((t for x, t in left.items() if x != n), default=left[n]):.2f} or more" \
           + (")" if source == CAVERNS else f"; {bare:.2f} if nothing is given)")
     mem[ASKED] = key, (n, why, pays)
     return n, why, pays
 
 
+def _givable(ctx: Context, source: str) -> list[str]:
+    from . import capability
+    kind = lambda n: capability.facts(n, ctx.catalogue)
+    return [h.name for h in ctx.view.hand if ("Land" in kind(h.name).types if source == DIAMOND else not kind(h.name).types & {"Land", "Artifact"} and kind(h.name).colours)]
+
+
+def declined(spec: Any, ctx: Context, name: str) -> str:
+    """The rock would ask for a card, and the answer will be no: it is not cast for nothing (F-094, tr-v9 ia-fresh-05 s3 rows 644, 685: Chrome Mox "with
+    Cloud of Faeries", its imprint declined with a full hand). With more than seven cards in hand it saves one from the discard."""
+    from . import card_worth
+    if name not in (CHROME, DIAMOND) or not parts.on("card_worth") or len(ctx.view.hand) > 7 or card_worth.planner_of(ctx).plan is None:
+        return ""
+    names = _givable(ctx, name)
+    return f"{name}: no card in hand is worth less than its mana, it would make none" if names and not _chosen(spec, ctx, name, names)[2] else ""
+
+
 def _asked(spec: Any, ctx: Context) -> list[Recommendation]:
     """"You may exile a card for Chrome Mox", "Discard land?": yes where the card that would go is worth less than the mana."""
-    from . import capability, card_worth
+    from . import card_worth
     msg = ctx.req.message or ""
     source = next((s for s, m in WILL if m.search(msg)), None)
     if source is None or card_worth.planner_of(ctx).plan is None:
         return []
-    kind = lambda n: capability.facts(n, ctx.catalogue)
-    names = [h.name for h in ctx.view.hand if ("Land" in kind(h.name).types if source == DIAMOND else not kind(h.name).types & {"Land", "Artifact"} and kind(h.name).colours)]
+    names = _givable(ctx, source)
     if not names:
         return []
     _n, why, pays = _chosen(spec, ctx, source, names)
