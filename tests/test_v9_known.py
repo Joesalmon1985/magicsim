@@ -109,3 +109,4 @@ def test_a_shield_of_theirs_is_answered_by_what_a_card_says_before_a_setup():
     assert ask("their shield")[0] == "Into the Flood Maw"               # F-270, ia-seen-03 s3 row 211: a look took the mana, and Grand Abolisher stayed
     assert ask("their shield", gone("Grand Abolisher"))[0] == "Kinnan, Bonder Prodigy"
     assert ask("their shield", without("Into the Flood Maw"))[0] == "Kinnan, Bonder Prodigy"
+    assert ask("their shield", without("Mental Misstep"))[0] == "Kinnan, Bonder Prodigy"      # it comes back, and nothing of ours would stop a spell till then

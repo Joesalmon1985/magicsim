@@ -503,7 +503,7 @@ class Answers:
         if shield is not None and str(ctx.view.active_player or "") != shield.opponent and not self.beaten_to_it(ctx, shield.opponent):
             # bounce or remove the shield now: on its owner's turn nothing of ours can be cast
             for c in ctx.choices:
-                if c.get("action") in ("cast", "activate") and self._removes(ctx, _name(c)) and not needed_land(ctx, _name(c)) \
+                if c.get("action") in ("cast", "activate") and self._opens(ctx, _name(c)) and not needed_land(ctx, _name(c)) \
                         and self._takes(ctx, _name(c), shield.opponent, shield.target):
                     ctx.memory.__dict__["csi_shield_target"] = (ctx.view.turn, shield.opponent, shield.target)
                     out.append(self.rec({"choice": choice_key(c)}, 380.0, f"disrupt: {shield.opponent}'s {shield.why}: "
@@ -541,6 +541,13 @@ class Answers:
         the Flood Maw was in neither table, and Grand Abolisher stayed in play while a set-up took the mana)."""
         e = card_effect(name, ctx.catalogue, hand=True)
         return name in ENGINE_ANSWERS or name in COMBAT_ANSWERS or e is not None and not e.damage
+
+    def _opens(self, ctx: Context, name: str) -> bool:
+        """The answer is worth it at a shield. One that the tables do not list and that only returns it is where another card of our hand can stop a
+        spell on their turn: the shield is cast again, and until it resolves that card works; without one nothing is gained (tr-r16 ia-fresh-03
+        row 39: This Town Ain't Big Enough at Voice of Victory on turn 2, beside Boseiju and a sorcery)."""
+        e = card_effect(name, ctx.catalogue, hand=True)
+        return self._removes(ctx, name) and (name in ENGINE_ANSWERS or name in COMBAT_ANSWERS or e.to != clock.HAND or any(h.name != name and stops_spells(h.name) for h in ctx.view.hand))
 
     def enough(self, ctx: Context, spell: str, wins: bool) -> bool:
         """An answer already stands against every such spell. One that wins as it resolves gets a second while an opponent
