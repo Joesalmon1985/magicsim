@@ -107,3 +107,27 @@ def test_an_untap_goes_where_its_own_step_says():
     the engine that was to run the turn after ran two turns later."""
     pick, why = ask("the untap for the land")
     assert pick == "Gaea's Cradle", why
+
+
+def _without(*names):
+    def change(row, me):
+        gone = {p["id"] for p in me["battlefield"] if p["name"] in names} | {c["id"] for c in me["hand"] if c["name"] in names}
+        me["battlefield"] = [p for p in me["battlefield"] if p["id"] not in gone]
+        me["hand"] = [c for c in me["hand"] if c["id"] not in gone]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("id") not in gone]
+    return change
+
+
+def test_a_fetch_land_finds_the_basic_that_earthcraft_untaps():
+    """Earthcraft in play, The Unbeatable Squirrel Girl, Spellseeker and Misty Rainforest in hand, and no basic Forest in play: a win that turn, but the
+    search of the turn only ever fetched the two lands with the most colours."""
+    _pick, why = ask("the basic for Earthcraft")
+    assert "set-up for squirrel_vitality_shangchi" in why and "Misty Rainforest -> Forest" in why and "engine that runs this turn" in why, why
+
+
+def test_without_earthcraft_or_with_the_basic_in_play_the_land_keeps_its_colours():
+    assert "-> Forest" not in ask("the basic for Earthcraft", _without("Earthcraft"))[1]
+
+    def basic(row, me):
+        me["battlefield"].append({"name": "Forest", "id": "p901", "types": ["Land"], "supertypes": ["Basic"], "subtypes": ["Forest"], "rules": ["{T}: Add {G}."]})
+    assert "-> Forest" not in ask("the basic for Earthcraft", basic)[1]
