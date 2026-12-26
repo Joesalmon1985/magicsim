@@ -49,6 +49,11 @@ def test_an_ability_of_a_line_spares_the_blue_land_of_the_best_answer(monkeypatc
     payment took Otawara, and Swan Song alone was left."""
     old, new = _ids(HELD["s6-thrasios"]["decision"]["mana_plan"]), _ids(_plan("s6-thrasios"))
     assert "p49" in old and new == old - {"p49"} | {"p50"}
+    # RogThras's own rule for its draws (rogthras.draw_payment, F-132) comes to the same payment by itself, a win of this turn or not; without it, the
+    # shared rule alone
+    from commander_lab.agents.csi import reserve
+    monkeypatch.setattr(reserve, "spared", lambda *a, **k: set())
+    assert _ids(_plan("s6-thrasios")) == new
     # near misses: a win of ours this turn is not touched, nor a line while no opponent is near a win
     with monkeypatch.context() as m:
         m.setattr(payment, "wins_now", lambda ctx: True)

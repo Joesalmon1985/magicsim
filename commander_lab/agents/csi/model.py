@@ -1343,7 +1343,6 @@ def _tithe_treasures(s: AState, draws: int) -> AState:
         return s
     n = int(round(draws * s.tithe_rate))
     return replace(s, artifacts=s.artifacts + n, sources=s.sources + tuple(Src("Treasure", ANY, one_shot=True) for _ in range(n)))
-    return s
 
 
 AVG_MV = 1.3                     # Blue Farm's mean mana value over the whole list (lands count 0)

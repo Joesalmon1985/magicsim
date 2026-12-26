@@ -970,12 +970,14 @@
     "tr-r17 ia-seen-01 s2 r404-424",
     "tr-v9 ia-fresh-13 s0 r302-376"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "b1a43f3"
+    "b1a43f3",
+    "b7b48a8d"
    ],
    "tests": [
-    "tests/test_rog_round17.py"
+    "tests/test_rog_round17.py",
+    "tests/test_v9_batch_f.py"
    ],
    "scenarios": [
     "scenarios/rogthras/woodland-becomes-samut.toml"
@@ -8565,7 +8567,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "gf-seen-04: unchanged by f24fa0ba at a stated 61% to fail; nine such Ad Nauseam casts on record, seven failed at 78% stated: too few to call the estimate wrong.",
    "cause": "evaluation"
   },
   {
@@ -8900,9 +8902,13 @@
    "seen": [
     "tr-v9 ia-fresh-13 s1 r249-263"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5faf15eb"
+   ],
+   "tests": [
+    "tests/test_v9_batch_f.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8921,9 +8927,13 @@
    "seen": [
     "tr-v9 ia-fresh-13 s1 r182-192"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "7a9961da"
+   ],
+   "tests": [
+    "tests/test_v9_batch_f.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8942,9 +8952,13 @@
    "seen": [
     "tr-v9 ia-fresh-13 s3 r46"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "7a9961da"
+   ],
+   "tests": [
+    "tests/test_v9_batch_f.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8986,8 +9000,10 @@
    "seen": [
     "tr-v9 ia-seen-15 s1 r229-263"
    ],
-   "status": "open",
-   "commits": [],
+   "status": "fixed",
+   "commits": [
+    "8138fbf6"
+   ],
    "tests": [],
    "scenarios": [],
    "played": "",
@@ -9028,9 +9044,13 @@
    "seen": [
     "tr-v9 ia-seen-15 s0 r135-228"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "7a9961da"
+   ],
+   "tests": [
+    "tests/test_v9_batch_f.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
