@@ -106,6 +106,7 @@ class Src:
     pain: int = 0                     # life per activation for coloured mana
     land: bool = False
     free_c: bool = False              # it makes {C} without that life (a Talisman, a pain land)
+    legend: str = ""                  # the colours it makes for a legendary spell alone (Delighted Halfling)
 
     # the dataclass's own hash and repr, computed once per object: the search asks for them millions of times
     def __hash__(self) -> int:
@@ -505,6 +506,7 @@ def as_src(name: str, rows: Any, once: bool = False, fed: Any = None) -> Src | N
     """One permanent's mana abilities as the shared reading has them (``resources.Source`` rows, part ``sources``) in this model's one source:
     a colour of the ability that makes the most. ``once``: the permanent does not untap by itself. ``fed``: whether something else pays what a
     filter costs; it counts for what it adds. Nothing here knows a card by name."""
+    legends = "".join(c for c in ANY if any(c in u for r in rows if r.spend == "legendary" and not r.cost.total for u in r.units))
     rows = [r for r in rows if r.units and not r.spend and (not r.cost.total or r.amount > r.cost.total and fed is not None and fed(r.cost))]
     rows = [r for r in rows if not r.sac] or rows               # Phyrexian Tower's {B}{B} costs a creature: turbo.py knows it
     if not rows:
@@ -524,7 +526,8 @@ def as_src(name: str, rows: Any, once: bool = False, fed: Any = None) -> Src | N
     r = rows[0]
     cols = "".join(dict.fromkeys(c for x in rows for u in made(x) for c in ANY if c in u))
     paid = [x.life for x in rows if x.colours - {"C"}] if cols else [x.life for x in rows]
-    return Src(name, cols or "C", n, once or r.sac, max(paid), r.land, bool(cols and max(paid)) and any(not x.life and "C" in x.colours for x in rows))
+    return Src(name, cols or "C", n, once or r.sac, max(paid), r.land, bool(cols and max(paid)) and any(not x.life and "C" in x.colours for x in rows),
+               legends if n == 1 and set(legends) - set(cols) else "")
 
 
 def as_played(src: Src, known: Src | None, opp: str) -> Src:
@@ -532,7 +535,7 @@ def as_played(src: Src, known: Src | None, opp: str) -> Src:
     position that comes, and what it has worked out for it still counts (with Exotic Orchard written two ways Blue Farm searched a turn anew
     until its nodes were spent, and passed on Diabolic Intent)."""
     def means(x: Src) -> tuple:
-        return frozenset(src_colours(x, opp)), x.amount, x.one_shot, x.land, x.pain, _hurts(x, False)
+        return frozenset(src_colours(x, opp)), x.amount, x.one_shot, x.land, x.pain, _hurts(x, False), x.legend
     return known if known is not None and means(known) == means(src) else src
 
 
@@ -1091,7 +1094,8 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return None
     if s.noncreature_mv_cap < 99 and not s.deck and cost.total == 0:
         return None                   # Lavinia counters a spell no mana was spent on
-    s2 = pay_typed(s, taxed(s, cost, "Creature" in card_types(a.card, catalogue)), kinds_of(s, a.card, catalogue), prefer=cast_preference(s, a, catalogue))
+    s2 = pay_typed(s, taxed(s, cost, "Creature" in card_types(a.card, catalogue)), kinds_of(s, a.card, catalogue),
+                   legend=is_legend(a.card, catalogue), prefer=cast_preference(s, a, catalogue))
     if s2 is None:
         return None
     if k is not None and k.params.get("sacrifice") == "creature":
@@ -1112,6 +1116,10 @@ CAVERN = "Cavern of Souls"
 UNNAMED = "?"                     # a Cavern played in the search with Thassa's Oracle in hand: the first spell that needs its colour names the type
 
 
+def is_legend(name: str, catalogue: Any) -> bool:
+    return "Legendary" in (((catalogue.get(name) if catalogue is not None else None) or {}).get("supertypes") or ())
+
+
 def kinds_of(s: AState, name: str, catalogue: Any) -> tuple:
     """The creature types of a spell, asked only while a Cavern of ours names one. For a Cavern still to be named only the Oracle's count: they
     are what bf_board.names_type names (F-111, tr-r21 ia-fresh-04 s3 row 70: Scrubland was played, and Cavern of Souls was the Oracle's {U}{U})."""
@@ -1120,8 +1128,17 @@ def kinds_of(s: AState, name: str, catalogue: Any) -> tuple:
     return tuple(((catalogue.get(name) if catalogue is not None else None) or {}).get("subtypes") or ()) if s.cavern else ()
 
 
-def pay_typed(s: AState, cost: Cost, kinds: Any, **how: Any) -> AState | None:
-    """``pay`` for a creature spell of these types: Cavern of Souls makes any colour for the type it names, {C} for all else."""
+def pay_typed(s: AState, cost: Cost, kinds: Any, *, legend: bool = False, **how: Any) -> AState | None:
+    """``pay`` for a creature spell of these types: Cavern of Souls makes any colour for the type it names, {C} for all else. ``legend``: the spell
+    is legendary, and a source that makes colours for those alone makes them (the plain payment goes first: it leaves them for the next one)."""
+    if legend and any(x.legend for x in s.sources):
+        plain = pay_typed(s, cost, kinds, **how)
+        if plain is not None:
+            return plain
+        was = {_dc_replace(x, colours=x.legend, legend=""): x for x in s.sources if x.legend}
+        lent = {x: y for y, x in was.items()}
+        paid = pay_typed(replace(s, sources=tuple(lent.get(x, x) for x in s.sources)), cost, kinds, **how)
+        return None if paid is None else replace(paid, sources=tuple(was.get(x, x) for x in paid.sources), tapped=tuple(was.get(x, x) for x in paid.tapped))
     if s.cavern == UNNAMED and kinds:
         plain = pay(s, cost, **how)
         if plain is not None:
@@ -1919,7 +1936,7 @@ def cast_from_command(s: AState, name: str, cost: str) -> AState | None:
         out = cast_from_command(replace(s, sources=tuple(x for x in s.sources if x.name != VAULT)), name, cost)
         if out is not None:
             return replace(out, sources=out.sources + tuple(vault))
-    paid = pay_typed(s, taxed(s, parse(cost), True), ("", "Cleric", "Human") if name == TYMNA else ())
+    paid = pay_typed(s, taxed(s, parse(cost), True), ("", "Cleric", "Human") if name == TYMNA else (), legend=True)
     if paid is None:
         return None
     out = replace(paid, battlefield=paid.battlefield | {name}, creatures=paid.creatures + 1, storm=paid.storm + bool(paid.dearer),

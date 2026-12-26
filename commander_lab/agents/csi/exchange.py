@@ -100,9 +100,9 @@ def _wins(V: Any, s: Any, cat: Any, later: list[str]) -> bool:
     return False
 
 
-def shares(V: Any, s: Any, x: Any, n: int, cat: Any) -> tuple[float, float]:
+def shares(V: Any, s: Any, x: Any, n: int, cat: Any, theirs: float = 0.0) -> tuple[float, float]:
     """(the share of deals our hand wins with, the share the new hands win with); ``x`` is the position with the wheel paid for. Half the deals
-    are enough where the new hands win no more often."""
+    are enough where the new hands win no more often, and no more are dealt once those left cannot change the answer (``theirs``: _worth)."""
     from .model import replace
     from .planner import _Shuffler
     known, old, new = list(s.top), 0, 0                 # the cards we know on top come first, for either hand
@@ -112,6 +112,11 @@ def shares(V: Any, s: Any, x: Any, n: int, cat: Any) -> tuple[float, float]:
         return 1.0, 0.0
     rng = _Shuffler(zlib.crc32(" ".join(sorted(s.hand)).encode()) + 31 * len(library))
     for i in range(DEALS):
+        left = DEALS - i
+        if i and (new + left) * (1 - theirs) < old + GAIN * DEALS:
+            return old / i, 0.0                                 # refused, whatever the rest brings
+        if i and new * (1 - theirs) >= old + left + GAIN * DEALS:
+            return old / i, new / i
         if 2 * i == DEALS and new <= old:
             return old / i, new / i
         order = list(library)
@@ -136,7 +141,7 @@ def _worth(spec: Any, ctx: Any, s: Any, x: Any, name: str, n: int) -> tuple[bool
     if got < n or cost or theirs >= 1:
         out = (False, "")
     else:
-        old, new = shares(ctx.csi_valuer, s, x, n, ctx.catalogue)
+        old, new = shares(ctx.csi_valuer, s, x, n, ctx.catalogue, theirs)
         out = (new * (1 - theirs) >= old + GAIN, f"{n} new cards by {name}: {new:.0%} of the hands win in our next {TURNS} turns, this one {old:.0%}")
     ctx.memory.__dict__[READ] = (key, out)
     return out
