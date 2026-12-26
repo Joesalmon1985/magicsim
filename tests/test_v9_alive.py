@@ -1,0 +1,124 @@
+"""What round 23's games showed about staying alive: harm that is sure, attackers on the table, blocks, and where an answer goes."""
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from tests import test_r21_planning as planning
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "v9-alive.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def fixed(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    monkeypatch.setattr(planning, "ROWS", ROWS)
+
+
+def ask(key, change=None, upto=None):
+    """planning.ask, for the case's rows up to that one."""
+    if upto is not None:
+        ROWS[f"{key} #{upto}"] = dict(copy.deepcopy(ROWS[key]), rows=ROWS[key]["rows"][:upto])
+        key = f"{key} #{upto}"
+    return planning.ask(key, change)
+
+
+def sources(*names):
+    def change(row, me):
+        for p in me["battlefield"]:
+            p["tapped"] = p["name"] not in names
+    return change
+
+
+# -- harm that is sure (ia-fresh-18 s0 row 295) ------------------------------------------------------------------------
+def test_mana_vault_is_untapped_when_its_damage_takes_our_last_life():
+    pick, why = ask("vault at one life")
+    assert pick == "yes" and "last life" in why
+
+
+def test_at_two_life_the_vault_is_weighed_as_ever():
+    def healthier(row, me):
+        me["life"] = 2
+    assert ask("vault at one life", healthier)[0] == "no"
+
+
+def test_lands_that_would_kill_us_do_not_pay_for_it():
+    assert ask("vault at one life", sources("Ancient Tomb", "Mana Confluence", "Forest", "Tropical Island"))[0] == "no"
+
+
+def test_the_painless_payment_goes_with_the_question_still_on_the_stack():
+    # the bridge pays by itself with the oldest permanent first: Ancient Tomb
+    pick, why = ask("vault at one life", upto=1)
+    assert pick.startswith("mana:") and "cost no life" in why
+
+
+def test_without_a_painful_land_nothing_is_tapped_ahead():
+    assert ask("vault at one life", sources("Forest", "Tropical Island", "Breeding Pool", "Bird Token", "Talisman of Curiosity"), upto=1)[0] == "no"
+
+
+# -- attackers in play that kill us next turn (ia-fresh-18 s2 rows 168 to 181) -------------------------------------------
+def no_land(row, me):
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Otawara, Soaring City"]
+
+
+def test_the_mana_for_a_flash_blocker_stays_against_a_deadly_flyer():
+    # Colossal Skyturtle, 6 power, flies at 6 life; Faerie Mastermind blocks it
+    assert ask("flyer next turn", no_land)[0] != "Tymna the Weaver"
+
+
+def test_with_life_to_spare_the_commander_is_cast():
+    def healthier(row, me):
+        no_land(row, me)
+        me["life"] = 16
+    assert ask("flyer next turn", healthier)[0] == "Tymna the Weaver"
+
+
+def test_the_flash_blocker_is_not_discarded_before_that_attack():
+    assert ask("flash flyer to discard")[0] != "Faerie Mastermind"
+
+
+def test_with_life_to_spare_it_is():
+    def healthier(row, me):
+        me["life"] = 16
+    assert ask("flash flyer to discard", healthier)[0] == "Faerie Mastermind"
+
+
+def attack(*without, life=6):
+    """Colossal Skyturtle attacks us, and Faerie Mastermind can be cast."""
+    def change(row, me):
+        obs = row["observation"]
+        turtle = next(p for b in obs["board"] for p in b.get("battlefield") or [] if p["name"] == "Colossal Skyturtle")
+        turtle["tapped"] = True
+        row["step"] = obs["step"] = "DECLARE_ATTACKERS"
+        obs["stack"] = []
+        obs["combat"] = [{"blocked": False, "defending": me["name"], "attackers": [{k: turtle[k] for k in ("name", "id", "power", "toughness")}]}]
+        me["life"] = life
+        card = next(h for h in ROWS["flyer next turn"]["rows"][0]["observation"]["board"] if h.get("is_you"))["hand"]
+        card = next(h for h in card if h["name"] == "Faerie Mastermind")
+        me["hand"] = [h for h in me["hand"] if h["name"] != card["name"]] + [card]
+        for p in me["battlefield"]:
+            p["tapped"] = False
+        row["legal"]["choices"].append({"name": card["name"], "id": card["id"], "action": "cast", "mana_cost": "{1}{U}", "index": 9})
+    return change
+
+
+def test_the_flash_blocker_is_cast_as_the_flyer_attacks():
+    pick, why = ask("flyer attacks", attack())
+    assert pick == "Faerie Mastermind" and "blocks" in why
+
+
+def test_an_attack_we_live_through_calls_for_no_blocker():
+    assert "blocks" not in ask("flyer attacks", attack(life=20))[1]
+
+
+def test_a_creature_that_blocks_comes_before_development():
+    """The same table with the flyer on the ground and no flash creature in hand: a body goes down first."""
+    def grounded(row, me):
+        no_land(row, me)
+        turtle = next(p for b in row["observation"]["board"] for p in b.get("battlefield") or [] if p["name"] == "Colossal Skyturtle")
+        turtle["rules"] = [r for r in turtle["rules"] if r != "Flying"]
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Orcish Bowmasters"]
+        me["hand"] = [h for h in me["hand"] if h["name"] not in ("Faerie Mastermind", "Otawara, Soaring City")]
+    pick, why = ask("signet first", grounded)
+    assert "it blocks" in why, (pick, why)

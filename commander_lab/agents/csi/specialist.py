@@ -36,7 +36,7 @@ from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, bf_top, life, nauseam, own_draws, posture, vault, work
+from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, bf_top, life, nauseam, own_draws, posture, sure_harm, vault, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -257,6 +257,9 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "choose_choice" and (first := modes.first_effect(self, ctx)):
             return first
         ctx.memory.__dict__["csi_spec"] = self             # payment.keep_hand asks its interaction part which answers to keep payable
+        alive = sure_harm.answer(self, ctx) or sure_harm.float_first(self, ctx)
+        if alive:
+            return alive
         kit = turbo.prompt(self, ctx) if ctx.kind in ("choose_ability", "choose_choice", "target", "ask") else []
         if kit:
             return kit

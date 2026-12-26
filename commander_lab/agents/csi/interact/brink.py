@@ -4,6 +4,9 @@ as we would.
 That moment is read where nothing of ours can come between it and us any more: blocks are made and what comes through takes our life, the
 ability that wins an opponent the game is on top of the stack with its condition met, or a spell or ability there deals us as much as we have.
 Where such a card covers a win of our own, the line names its moment (win_enters).
+
+A body that takes the block between that attack and us gets us through it too: one with flash as they attack (``ambush``), any other in our own turn,
+before development (``wall``).
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from typing import Any
 from ...generalist.combat import fighter_from
 from ...generalist.core import Context, Recommendation, choice_key
 from ..bf_model import actions, apply
-from ..blocks import fatal
+from ..blocks import COMMANDER, fatal
 from ..combat import through
 from ..model import Cost, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost, _name, _ours_item
@@ -24,7 +27,7 @@ from ..stackread import handled
 from .abilities import wins_as_it_resolves
 from .aim import card_effect, may_hit
 from .answers import takes_attacker
-from .keep import both, mana_of, without_floating
+from .keep import FLASH, both, mana_of, without_floating
 from .lines import clean
 from .moment import CALMS
 
@@ -36,6 +39,28 @@ BRACE = "live through their attack"
 AFTER_BLOCKS = ("DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE")
 WITH_COMMANDER = "if you control a commander, you may cast this spell without paying its mana cost"
 KICKED = re.compile(r"\bkicker ((?:\{[^}]+\})+)")
+NO_WALL = re.compile(r"\{this\}[^.]*\b(?:can't block|enters tapped|can block only)|\bcan't block\b[^.]*\{this\}|^(?:sacrifice \{this\}|evoke)|sacrifice \{this\} unless")
+
+
+def body_of(card: dict[str, Any] | None) -> Any:
+    """The blocker this creature card puts on the table, or None: it is no creature, or it does not block."""
+    card = card or {}
+    if "Creature" not in (card.get("types") or []):
+        return None
+    rules = [str(r).strip().lower() for r in card.get("rules") or []]
+    if any(NO_WALL.search(r) for r in rules):
+        return None
+    words = {w.strip() for r in rules for w in r.split(",")}
+    tough = int(card["toughness"]) if str(card.get("toughness")).isdigit() else 1
+    return SimpleNamespace(power=0, toughness=tough, has=lambda k: k in words) if tough > 0 else None
+
+
+def deadly(who: str, life: int, attackers: list, blockers: list) -> int:
+    """The damage of these attackers that ends the game for us: as much as our life, or the last of 21 from one commander. 0: we live."""
+    dealt = through(attackers, blockers)
+    if dealt >= life:
+        return dealt
+    return next((n for p in attackers if p.is_commander and (n := through([p], blockers)) and int(p.commander_damage.get(who, 0) or 0) + n >= COMMANDER), 0)
 
 
 class Brink:
@@ -104,14 +129,17 @@ class Brink:
                 crs = [p for p in crs if not p.tapped and (not p.summoning_sick or p.has("haste"))] if v.precombat or v.step == "BEGIN_COMBAT" else []
             elif not v.my_turn and o.name not in turns:
                 continue
-            if crs and (dealt := through(crs, ours)) >= life and (worst is None or dealt > worst[3]):
+            if crs and (dealt := deadly(v.me.name, life, crs, ours)) and (worst is None or dealt > worst[3]):
                 worst = (o, crs, ours, dealt)
         return worst
 
     def _outlasts(self, ctx: Any, name: str, attack: tuple) -> Cost | None:
         """The mana with which this card of ours, cast on their turn, gets us through that attack; None where it does not."""
         _o, crs, ours, _dealt = attack
-        cat, text, life = ctx.catalogue, self._rules(ctx, name), int(ctx.view.me.life or 0)
+        cat, text, life, who = ctx.catalogue, self._rules(ctx, name), int(ctx.view.me.life or 0), ctx.view.me.name
+        if (body := body_of(cat.get(name))) is not None and any(FLASH.match(str(r).strip().lower()) for r in cat.get(name).get("rules") or ()) \
+                and not deadly(who, life, crs, [*ours, body]):
+            return mana_of(ctx.view, name, cat)
         if "Instant" in ((cat.get(name) or {}).get("types") or []):
             if KEEPS in text:
                 return mana_of(ctx.view, name, cat)
@@ -119,7 +147,7 @@ class Brink:
                 kick = KICKED.search(text) if "kicked" in text else None
                 return both(mana_of(ctx.view, name, cat), parse(kick.group(1).upper())) if kick else mana_of(ctx.view, name, cat)
         e = card_effect(name, cat, hand=True)
-        if e is None or not takes_attacker(name, cat) or not any(may_hit(e, p) and through([q for q in crs if q is not p], ours) < life for p in crs):
+        if e is None or not takes_attacker(name, cat) or not any(may_hit(e, p) and not deadly(who, life, [q for q in crs if q is not p], ours) for p in crs):
             return None
         return mana_of(ctx.view, name, cat)
 
@@ -165,6 +193,10 @@ class Brink:
         mine = {str(h.id): h.name for h in ctx.view.hand}
         cards = [c for c in ctx.choices if str(choice_key(c)) in mine]
         kept = next((c for c in cards if self.braces(ctx, _name(c))), None) if len({_name(c) for c in cards}) > 1 else None
+        if kept is None and len({_name(c) for c in cards}) > 1 and (attack := self._coming(ctx)) is not None and not self.braced(ctx)[1]:
+            # not payable as things stand: Treasures may still come, and the same attack comes again the round after
+            held = [(cost.total, _name(c), c) for c in cards if (cost := self._outlasts(ctx, _name(c), attack)) is not None]
+            kept = min(held, key=lambda x: x[:2])[2] if held else None
         return [self.rec({"choice": choice_key(kept)}, -151.0, f"keep {_name(kept)}: it gets us through the attack that comes before our next turn", purpose=BRACE,
                          csi_level=4)] if kept is not None else []
 
@@ -186,18 +218,50 @@ class Brink:
         state, life = self._mana_state(ctx), int(ctx.view.me.life or 0)
         opts = actions(state, cat, _tutor_relevance(state, cat))
         for c in spend:
-            card = cat.get(_name(c)) or {}
             if _casts_commander(c) and (free := next((n for n, _k in held if WITH_COMMANDER in self._rules(ctx, n)), "")):
                 out.append(self.rec({"choice": choice_key(c)}, 60.0, f"{_name(c)} first: with it {free} costs nothing against {o.name}'s attack", purpose=BRACE, csi_level=3))
                 continue
-            if (c["action"] == "cast" or _casts_commander(c)) and "Creature" in (card.get("types") or []):
-                words = {str(r).strip().lower() for r in card.get("rules") or []}
-                body = SimpleNamespace(power=0, toughness=int(card["toughness"]) if str(card.get("toughness")).isdigit() else 1, has=lambda k, w=words: k in w)
-                if through(crs, [*ours, body]) < life:
-                    continue
+            if (c["action"] == "cast" or _casts_commander(c)) and (body := body_of(cat.get(_name(c)))) is not None and \
+                    not deadly(ctx.view.me.name, life, crs, [*ours, body]):
+                continue
             nexts = self._after(ctx, c, state, opts)
             if any(pay(without_floating(x), k) is not None for x in nexts for _n, k in held) or not nexts and c["action"] != "cast":
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {o.name}'s creatures deal {dealt} against {life} life before our next turn, "
                                 f"and {held[0][0]} needs this mana", purpose=BRACE, csi_level=4, any_payment=True))
         return out
+
+    def ambush(self, ctx: Context) -> list[Recommendation]:
+        """The attack is declared, our creatures do not stop it from ending the game for us, and one with flash in hand that takes a block does (tr-v9
+        ia-fresh-18 s2 rows 168 to 181: a 6/5 flyer against 6 life, and Faerie Mastermind was discarded the turn before)."""
+        v = ctx.view
+        if self.player.goldfish or ctx.kind != "priority" or v.my_turn or v.stack or v.step != "DECLARE_ATTACKERS":
+            return []
+        crs = [p for g in v.combat or [] if g.get("defending") == v.me.name for a in g.get("attackers") or []
+               if (p := v.perms_by_id.get(str(a.get("id")))) is not None]
+        ours = [p for p in v.me.battlefield if p.is_creature and not p.tapped and not p.has("can't block")]
+        life = int(v.me.life or 0)
+        if not crs or life <= 0 or not (dealt := deadly(v.me.name, life, crs, ours)):
+            return []
+        cat = ctx.catalogue
+        wall = [c for c in ctx.choices if c.get("action") == "cast" and (body := body_of(cat.get(_name(c)))) is not None
+                and not deadly(v.me.name, life, crs, [*ours, body])]
+        return [self.rec({"choice": choice_key(c)}, 390.0, f"{_name(c)} blocks: {dealt} damage comes through against {life} life without it", purpose=BRACE, csi_level=2)
+                for c in sorted(wall, key=lambda c: (mana_of(v, _name(c), cat).total, _name(c)))[:1]]
+
+    def wall(self, ctx: Context) -> list[Recommendation]:
+        """In our own turn, an attack that we would not live through before the next one, and nothing held that gets us through it: a creature whose body
+        does is cast before any development."""
+        v, csi = ctx.view, getattr(ctx, "csi", None)
+        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or not v.is_main_phase or v.stack or csi is not None and csi.base.win_now.won:
+            return []
+        bodies = [(c, body) for c in ctx.choices if (c.get("action") == "cast" or _casts_commander(c)) and (body := body_of(ctx.catalogue.get(_name(c)))) is not None]
+        attack, free, paid = self.braced(ctx) if bodies else (None, [], [])
+        if attack is None or free or paid:
+            return []
+        o, crs, ours, dealt = attack
+        life = int(v.me.life or 0)
+        good = [c for c, body in bodies if not deadly(v.me.name, life, crs, [*ours, body])]
+        price = {id(c): (parse(_commander_cost(ctx, _name(c))) if _casts_commander(c) else mana_of(v, _name(c), ctx.catalogue)).total for c in good}
+        return [self.rec({"choice": choice_key(c)}, 75.0, f"{_name(c)} first: it blocks, and without it {o.name}'s creatures deal {dealt} against {life} life before "
+                         "our next turn", purpose=BRACE, csi_level=4) for c in sorted(good, key=lambda c: (price[id(c)], _name(c)))[:1]]
