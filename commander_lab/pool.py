@@ -39,7 +39,7 @@ def fresh_process_state() -> None:
     from .agents.competitive import roles
     from .agents.csi import handplan, model, win_enters, win_loops, win_search
 
-    for cache in (roles._CACHE, model._CARD_INFO, model._LAND_RANK, model._PAID, handplan._PLANS,
+    for cache in (roles._CACHE, model._CARD_INFO, model._LAND_RANK, model._OURS, model._PAID, handplan._PLANS,
                   win_loops._ROLES, win_loops._DECKS, win_search._ROLES, win_enters._CACHE):
         cache.clear()
 
