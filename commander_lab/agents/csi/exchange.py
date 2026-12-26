@@ -10,6 +10,7 @@ The exchange is made where clearly more of the new hands win within our next tur
 Colour that goes with the creature sacrificed (Mox Amber's) is floated first. Decks without the card model have no such search and are not asked."""
 from __future__ import annotations
 
+import math
 import re
 import zlib
 from typing import Any
@@ -138,9 +139,11 @@ def _worth(spec: Any, ctx: Any, s: Any, x: Any, name: str, n: int) -> tuple[bool
         return kept[1]
     got, cost, _why = refill.draw_cost(ctx, n)
     theirs = spec.interact.new_hands(ctx, name)
-    if got < n or cost or theirs >= 1:
+    if got < n or cost or theirs >= (math.inf if s.kit else 1):
         out = (False, "")
     else:
+        if s.kit:       # a deck that means to win first: the opponents' gains are chances of their own, and a sum of chances is no chance
+            theirs = 1.0 - math.exp(-theirs)
         old, new = shares(ctx.csi_valuer, s, x, n, ctx.catalogue, theirs)
         out = (new * (1 - theirs) >= old + GAIN, f"{n} new cards by {name}: {new:.0%} of the hands win in our next {TURNS} turns, this one {old:.0%}")
     ctx.memory.__dict__[READ] = (key, out)
@@ -157,7 +160,9 @@ def play(spec: Any, ctx: Any, recs: list) -> list:
     if not names or csi.state.deck:
         return recs
     begun = mem.get(MEM) or (None, "")
-    if begun[0] != v.turn and (any(r.score > 0 and str(r.action.get("choice")) != "no" and level_of(r) <= LEVEL for r in recs) or
+    # the turbo kit's planner prices a wheel by next turn alone, too little to answer for the opponents' new hands: here it is dealt out as well
+    own = {str(choice_key(c)) for c in ctx.choices or [] if csi.state.kit and c.get("action") == "cast" and c.get("name") in names}
+    if begun[0] != v.turn and (any(r.score > 0 and str(r.action.get("choice")) not in {"no", *own} and level_of(r) <= LEVEL for r in recs) or
                                max((x[1] for x in (getattr(ctx, "csi_values", None) or {}).values()), default=0.0) >= SETTLED):
         return recs
     for name in names if begun[0] != v.turn else [n for n in names if n == begun[1]]:
