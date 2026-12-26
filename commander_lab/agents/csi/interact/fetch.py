@@ -160,7 +160,7 @@ class Fetching:
         # a rock of ours that stays tapped gives nothing next turn (F-089, tr-r21 ia-fresh-14 RogSi row 84: Mana Vault and Grim Monolith tapped, and
         # Ad Nauseam read as a win next turn)
         dry = {str(p.id) for p in me.battlefield if p.tapped and STAYS_TAPPED.search(" | ".join(clean(tuple(p.rules or ()))))}
-        seat = clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ()))
+        seat = clock.seat_of(me, ctx.catalogue, self.our_commanders(ctx))
         seat = replace(seat, pieces=[p for p in seat.pieces if p.id not in dry], known=frozenset(h.name for h in ctx.view.hand if h.name != less))
         locked = clock._locked(ctx.view)
         with_it = replace(seat, found=((replace(search, cost=0), play),))
@@ -204,7 +204,7 @@ class Fetching:
         if name is None or level_of(lead) <= 3:
             return None
         me, locked = ctx.view.me, clock._locked(ctx.view)
-        seat = replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand))
+        seat = replace(clock.seat_of(me, ctx.catalogue, self.our_commanders(ctx)), known=frozenset(h.name for h in ctx.view.hand))
         return max(0.0, clock.read_seat(seat, ctx.catalogue, locked).turns - clock.read_seat(arrive(seat, name, ctx.catalogue), ctx.catalogue, locked).turns)
 
     def fetch_answer(self, ctx: Context, recs: Any = ()) -> list[Recommendation]:

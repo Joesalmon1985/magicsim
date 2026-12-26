@@ -58,8 +58,20 @@ class Countering:
         return frozenset() if self.player.goldfish else frozenset({"stack"})
 
     def _our_seat(self, ctx: Any) -> clock.Seat:
-        me = ctx.view.me
-        return replace(clock.seat_of(me, ctx.catalogue, tuple(me.commanders or ())), known=frozenset(h.name for h in ctx.view.hand))
+        return replace(clock.seat_of(ctx.view.me, ctx.catalogue, self.our_commanders(ctx), taken=clock.away(ctx.view, ctx.view.me)), known=frozenset(h.name for h in ctx.view.hand))
+
+    def our_commanders(self, ctx: Any) -> tuple[str, ...]:
+        """As announced before the game: the board lists those in the command zone only, and with both in play we read as a player with no line at
+        all (F-053, tr-r22 ia-seen-08 Sisay row 168: nothing was gained by the end of a Cursed Totem that shut Sisay)."""
+        said = tuple(n for n in str(getattr(getattr(self.player, "info", None), "commander", None) or "").split(" + ") if n and n != "unknown")
+        return said or tuple(ctx.view.me.commanders or ())
+
+    def meets_all(self, ctx: Any, name: str) -> bool:
+        """The answer deals with a storm spell and its copies together: it has storm itself, takes any number of spells, or stops the storm while
+        that is still to resolve."""
+        text = self._rules(ctx, name).lower()
+        return "any number of target spells" in text or re.search(r"(?:^|\| )storm\b|\b(?:counter|exile) all\b", text) is not None or name in ABILITY_COUNTERS and any(
+            str(it.get("ability_text") or "").lower().startswith("storm") and not _ours_item(ctx, it) for it in ctx.view.stack or [])
 
     def given_up(self, ctx: Any, name: str) -> float:
         """What our clock loses with the permanent it costs least to sacrifice for the answer (Louisoix's Sacrifice, Flare of Denial)."""
@@ -102,7 +114,7 @@ class Countering:
             hit = next((n for n in spells if names_target(it, n)), None)
             taken = next((perms[str(t.get("id"))] for t in it.get("targets") or [] if str(t.get("id")) in perms), None)
             if hit is not None:
-                w = worth(v.me, hit, cat, tuple(v.me.commanders or ()), frozenset(h.name for h in v.hand), locked)
+                w = worth(v.me, hit, cat, self.our_commanders(ctx), frozenset(h.name for h in v.hand), locked)
                 step = ctx.memory.__dict__.get("csi_steps")
                 runs = v.my_turn and step is not None and step[0] == v.turn and hit in step[1]
                 # of our own storm spell only the original goes (F-246, tr-r22 ia-fresh-08 row 235: Mental Misstep took one of ten Flusterstorms, and

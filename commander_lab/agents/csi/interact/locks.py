@@ -79,7 +79,7 @@ class Locks:
         if len({_name(c) for c in casts}) < 2:
             return []
         hand, locked = frozenset(h.name for h in ctx.view.hand), clock._locked(ctx.view)
-        gain = {n: worth(me, n, cat, tuple(me.commanders or ()), hand - {n}, locked).gain for n in sorted({_name(c) for c in casts})}
+        gain = {n: worth(me, n, cat, self.our_commanders(ctx), hand - {n}, locked).gain for n in sorted({_name(c) for c in casts})}
         best = max(gain, key=lambda n: (gain[n], n))
         return [self.rec({"choice": choice_key(c)}, -1000.0, f"one noncreature spell this turn: {best} brings us nearer ({gain[best]:.2f}) than "
                          f"{_name(c)} ({gain[_name(c)]:.2f})", purpose="one spell a turn", csi_level=6)

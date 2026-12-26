@@ -14,10 +14,12 @@ from ...generalist.core import Context, Recommendation, choice_key
 from ..combat import through
 from ..specialist import _name
 from . import clock
+from .aim import card_effect, may_hit
 
 TAKES_ONE = re.compile(r"as an additional cost to cast (?:this spell|\{this\}), sacrifice a creature")
 HOLDS = 0.5                      # the pressure of theirs that a lock of ours holds back from which it is not given up
 FREED = 0.5                      # turns by which a win must come nearer to count as released
+RELEASES = 1.0                   # what a lock's end must bring us beyond what it brings the others
 PURPOSE = "a lock holds them"
 
 
@@ -36,6 +38,27 @@ class Departing:
             return None
         a, b = self._table(ctx, now), self._table(ctx, then)
         return sum((b[n].pressure - a[n].pressure) * (1 if n == ctx.view.me.name else -1) for n in a)
+
+    def opens_us(self, ctx: Context) -> list[Recommendation]:
+        """An opposing lock that shuts our own engine goes on our turn, before we build on: with it gone our win is a turn or more nearer, and nobody
+        else's comes nearer by as much (F-053, tr-r22 ia-seen-08 Sisay rows 168 to 179: Abrupt Decay waited for two turns under Cursed Totem, with
+        Sisay and three mana creatures of ours shut)."""
+        v = ctx.view
+        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack or not v.is_main_phase:
+            return []
+        locks = [(p, o, free) for o in v.opponents for p in o.battlefield if (free := self.frees(ctx, str(p.id))) is not None and free >= RELEASES]
+        shots = [(c, p, o, free) for p, o, free in locks for c in ctx.choices if c.get("action") == "cast" and (e := card_effect(_name(c), ctx.catalogue)) is not None
+                 and not e.damage and e.to == clock.GONE and may_hit(e, p)]
+        if not shots:
+            return []
+        c, p, o, free = max(shots, key=lambda x: (x[3], _name(x[0])))
+        us = v.me.name
+        now, then = self._table(ctx, clock._locked(v))[us].turns, self._table(ctx, clock._locked(v, but=str(p.id)))[us].turns
+        if now - then < clock.NEAR:
+            return []
+        ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
+        return [self.rec({"choice": choice_key(c)}, 64.0, f"{_name(c)} at {p.name} ({o.name}): it shuts our engine, we win in {now:.1f} turns with it and {then:.1f} "
+                         "without", purpose="open our own win", csi_level=5, target=p.name)]
 
     def keep_lock(self, ctx: Context) -> list[Recommendation]:
         """Our own permanent that holds an opponent's win is not what a cost takes (F-158, tr-r19 ia-seen-03 Blue Farm rows 167 to 171: Opposition

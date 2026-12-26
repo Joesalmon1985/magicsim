@@ -110,6 +110,16 @@ def test_the_record_names_the_permanent_the_removal_goes_to():
     assert card == "Deadly Rollick" and "goes to Kinnan, Bonder Prodigy" in why
 
 
+
+
+# F-053: a lock that keeps our own win away is removed on our turn (our commander in play, its line known)
+def test_the_totem_that_stops_our_line_goes():
+    assert ask("decay under a totem")[0] == "Abrupt Decay"
+
+    def free(row, me):
+        for b in row["observation"]["board"]:
+            b["battlefield"] = [p for p in b["battlefield"] if p["name"] != "Cursed Totem"]
+    assert ask("decay under a totem", free)[0] != "Abrupt Decay"
 # F-077: a new hand for everybody helps whoever wins sooner with it
 def test_no_wheel_for_the_player_who_wins_next():
     assert ask("wheel for their hands")[0] != "Windfall"
