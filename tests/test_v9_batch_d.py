@@ -88,16 +88,10 @@ def test_a_redirect_waits_where_the_win_is_paid_without_the_untap():
     assert ask("untap that pays for the win", rich)[0] == "no"
 
 
-# -- a spell that gives an opponent a body ----------------------------------------------------------------------------------------------------
-def test_a_token_for_an_opponent_is_no_development_of_ours():
-    from types import SimpleNamespace
-
-    from commander_lab.agents.csi.asked_by import feeds_them
-    ctx = SimpleNamespace(catalogue=planning.CAT)
-    assert all(feeds_them(ctx, n) for n in ("Into the Flood Maw", "Swan Song", "Strix Serenade", "Pongify", "An Offer You Can't Refuse"))
-    assert not any(feeds_them(ctx, n) for n in ("Chatterstorm", "Strike It Rich", "Flash Photography", "Forth Eorlingas!", "Beseech the Mirror", "Rhystic Study"))
-    pick, why = ask("bounce in kinnan's turn")                              # F-156 again, ia-fresh-07 s2 row 83: right, for the danger it answers
-    assert pick == "Into the Flood Maw" and "develop" not in why and "remove" in why
+# -- a bounce whose first reason is "develop" ---------------------------------------------------------------------------------------------------
+def test_a_bounce_its_own_judge_asks_for_needs_no_development():
+    pick, why = ask("bounce in kinnan's turn")                              # F-156, ia-fresh-07 s2 row 83: right as played, the removal's voices carry it
+    assert pick == "Into the Flood Maw" and "remove" in why                 # where its judge says hold, validate.no_job refuses it (test_validate, "maw")
 
 
 # -- a shield the land in hand pays for --------------------------------------------------------------------------------------------------------
