@@ -458,6 +458,34 @@ def sources_home(spec, ctx) -> list[Recommendation]:
         + [spec.rec({"attackers": "all"}, -100.0, why, csi_level=4)]
 
 
+LAST_DRAWS = 5             # cards left in our library from which the attack counts them as a clock
+
+
+def last_draws(spec, ctx) -> list[Recommendation]:
+    """With a few cards left in our library we lose at the draw after the last one: that many attacks after this one are all there will be, and a
+    creature kept home for later has no later. Every attacker with power goes, where that can still kill whoever is alive and the way back does not
+    endanger us (tr-v9 ia-fresh-18 s1 rows 332 and 346: Silas Renn stayed home with four and three cards left, and the last opponent lived at 4)."""
+    view = ctx.view
+    if ctx.kind != "attackers" or not view.my_turn or ctx.p("csi_goldfish", 0) or ctx.req.legal.response_type == "boolean" or not ctx.choices:
+        return []
+    left = int(view.me.library_size or 0)
+    if left > LAST_DRAWS or _state(ctx).get("turn") == view.turn or any(_WINS_EMPTY.search(str(r).lower()) for p in view.me.battlefield for r in p.rules or []):
+        return []
+    away = shielded(ctx)
+    alive = [o for o in view.opponents if o.alive and o.life > 0]
+    keys = [str(choice_key(c)) for c in ctx.choices]
+    ours = {str(p.id): p for p in view.me.battlefield}
+    go = [k for k in keys if k != "all" and (p := ours.get(k)) is not None and not p.has("defender") and _dmg(p) > 0]
+    if not go or not alive or any(o.name in away for o in alive) or sum(_dmg(ours[k]) for k in go) * (left + 1) < sum(o.life for o in alive):
+        return []
+    home = [p for p in view.me.battlefield if p.is_creature and not p.has("can't block") and (str(p.id) not in go and not p.tapped or p.has("vigilance"))]
+    back = through(sorted((p for o in alive for p in o.battlefield if p.is_creature and not p.has("defender") and _dmg(p) > 0), key=_dmg, reverse=True), home)
+    if 2 * back >= int(view.me.life):
+        return []
+    whole = "all" in keys and len(go) == len(keys) - 1
+    return [spec.rec({"attackers": "all" if whole else ",".join(go)}, SCORE, f"every attacker goes: {left} cards are left to draw, so {left + 1} attacks are all we have", csi_level=5)]
+
+
 def _evaluate(spec, ctx) -> list[Recommendation]:
     st = _state(ctx)
     view = ctx.view

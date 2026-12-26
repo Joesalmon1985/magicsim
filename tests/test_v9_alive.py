@@ -139,3 +139,33 @@ def test_when_the_same_attack_again_would_kill_us_it_blocks():
     def lower(row, me):
         me["life"] = 10
     assert "worth more" not in ask("sphinx hit twice", lower)[1]
+
+
+# -- our own last draw is a clock (ia-fresh-18 s1 rows 332, 346) ---------------------------------------------------------
+def attackers(key, change=None, monkeypatch=None):
+    got = []
+    from commander_lab.agents.csi.player import CsiPlayer
+    plain = CsiPlayer.decide
+
+    def watch(self, req):
+        got.append(plain(self, req))
+        return got[-1]
+    monkeypatch.setattr(CsiPlayer, "decide", watch)
+    ask(key, change)
+    return set(str(got[-1].params.get("attackers") or "").split(",")) - {""}
+
+
+def test_with_four_cards_left_every_attacker_goes(monkeypatch):
+    assert attackers("four cards left", None, monkeypatch) == {"p9", "p505"}       # Silas Renn and the Orc Army
+
+
+def test_with_a_library_silas_renn_stays_home(monkeypatch):
+    def full(row, me):
+        me["library_size"] = 40
+    assert attackers("four cards left", full, monkeypatch) == {"p505"}
+
+
+def test_nobody_goes_where_the_way_back_would_kill_us(monkeypatch):
+    def low(row, me):
+        me["life"] = 6
+    assert "p9" not in attackers("four cards left", low, monkeypatch)
