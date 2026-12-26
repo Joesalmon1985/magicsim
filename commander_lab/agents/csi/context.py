@@ -182,6 +182,7 @@ def build_context(s: AState, valuer: Valuer, catalogue: Any, deck: list[str], co
                   opponents_public: dict[str, str], threat_fn=None, fp: str = "",
                   previous: "StrategicContext | None" = None) -> StrategicContext:
     t0 = time.perf_counter()
+    valuer.own = s.key()
     base = valuer.value(s)
     t1 = time.perf_counter()
     routes = own_routes(route_status(s, valuer, base.win_now), set(deck) | set(commanders))

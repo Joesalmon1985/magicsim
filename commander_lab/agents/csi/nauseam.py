@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import life
+from .bf_dig import LAST
 
 KEEP = 7            # what cleanup leaves of a hand
 GAIN = 4            # the cards it must add to the hand we keep
@@ -21,6 +22,14 @@ RESCUE = "csi_rescue"               # (turn, our card, ...): cast to find an ans
 def _values(s: Any, cat: Any) -> list[int]:
     from .model import card_cost
     return [card_cost(n, cat).total for n in s.library]
+
+
+def _kept_back(s: Any, cat: Any) -> int:
+    """The cards the reveals leave in the library, as a draw from an empty one loses: none when Thassa's Oracle wins with it this turn, her trigger
+    waiting or she herself payable, in hand or among the cards still to come."""
+    from .model import ORACLE, card_cost, pay
+    sure = ORACLE in s.hand or ORACLE in s.library and len(s.library) == s.library_size
+    return 0 if s.oracle_trigger or sure and pay(s, card_cost(ORACLE, cat)) is not None else LAST
 
 
 def _free(s: Any, cat: Any) -> set[str]:
@@ -73,7 +82,7 @@ def worth(ctx: Any, s: Any) -> str:
     floor = life.floor(ctx)
     if ctx.view.my_turn and s.life - 1 >= floor and any(c.get("name") == "Necropotence" and c.get("action") == "cast" for c in ctx.choices):
         return ""                                   # one life a card and two mana less: that one first
-    drawn = min(len(values), int((s.life - floor) / max(0.5, sum(values) / len(values))))
+    drawn = min(max(0, len(values) - _kept_back(s, ctx.catalogue)), int((s.life - floor) / max(0.5, sum(values) / len(values))))
     held = max(0, len(s.hand) - 1)
     # before our main phase the land drop, the free mana and the cheap spells leave the hand before cleanup counts it (F-039: Dark Ritual
     # and Ad Nauseam in our upkeep at 38 life, every opponent tapped out, refused: tr-r20 ia-fresh-01 s2 row 88)
@@ -106,7 +115,7 @@ def waits(spec: Any, ctx: Any, s: Any) -> list:
 
 def reveal(spec: Any, ctx: Any, s: Any) -> list:
     """The next card, when it was cast for its cards ([] when it was cast to win now: on our own turn, or in a goldfish game)."""
-    if ctx.p("csi_goldfish", 0) or ctx.view.my_turn and ctx.memory.__dict__.get(MEM) != ctx.view.turn:
+    if ctx.p("csi_goldfish", 0):
         return []
     values = _values(s, ctx.catalogue)
     turn, card = (ctx.memory.__dict__.get(RESCUE) or (None, ""))[:2]
@@ -116,6 +125,11 @@ def reveal(spec: Any, ctx: Any, s: Any) -> list:
         go = bool(values) and not have and s.life - max(values) >= 1
         return [spec.rec({"choice": "yes" if go else "no"}, 60.0, "Ad Nauseam: " + (f"reveal on at {s.life} life for an answer in time" if go else
                          f"stop, {have} answers it" if have else f"stop at {s.life} life, the next card could kill us"), csi_level=3)]
+    if s.library_size <= _kept_back(s, ctx.catalogue):
+        # F-140, the replay of tr-r22 ia-fresh-11 s3 row 71: Tainted Pact found it with twelve cards left, and the reveals took them all
+        return [spec.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, the last {s.library_size} cards are our next draws", csi_level=3)]
+    if ctx.view.my_turn and ctx.memory.__dict__.get(MEM) != ctx.view.turn:
+        return []
     won = ctx.csi_valuer.win(s) if ctx.view.my_turn and len(s.hand) >= 2 else None
     if won is not None and won.won and won.won != "ad_nauseam" and won.risk <= 0.05:
         return [spec.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, a win is in hand ({won.won}) " + " ; ".join(won.sequence[:4]), csi_level=3)]

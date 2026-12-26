@@ -165,6 +165,8 @@ ROUND = 0.9                  # what a win is worth for the turn it comes later, 
 SHARE = 0.4                  # the chance of a win later than next turn: more than one seat's share of four, for a hand that is close
 SURER = 0.02                 # going now must be worth this much more. With idle opponents all this asks for about the same chance
 #                              next turn as the race's own rule does (planner: a win that fails 78%, 0.30 against 0.33)
+DEALT = 0.07                 # and Tainted Pact for Ad Nauseam this much: twice the error of its sixty dealt orders (bf_dig.MORE), for it gives up half the
+#                              library and the card that wins beside Thassa's Oracle
 OPEN = 0.15                  # the chance of an answer in an opponent's hand that each of their first two open mana adds
 
 
@@ -197,9 +199,9 @@ class Table:
             self._read = (1.0 - stay, power / max(1, len(alive)), later)
         return self._read
 
-    def waits(self, life: int, risk: float, fail_next: float, hold: float, digs: bool) -> bool:
+    def waits(self, life: int, risk: float, fail_next: float, hold: float, digs: bool, surer: float = SURER) -> bool:
         """Whether a win this turn that fails with ``risk`` is better held for the next turn's chance ``hold``. ``digs``: it pays our
-        life (Ad Nauseam), and when it fails the opponents' attackers meet what is left."""
+        life (Ad Nauseam), and when it fails the opponents' attackers meet what is left. ``surer``: what going now must be worth more."""
         end, power, later = self.read()
 
         def lives(left: int) -> float:
@@ -208,7 +210,7 @@ class Table:
         def worth(p: float, left: int) -> float:
             return lives(left) * (p + (1.0 - p) * SHARE)
         go = 1.0 - risk + risk * worth(fail_next, min(life, LIFE_LEFT) if digs else life)
-        return go < worth(hold * later, life) + SURER
+        return go < worth(hold * later, life) + surer
 
 
 def _makes_mana(p: Any) -> bool:
@@ -782,6 +784,11 @@ def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
     return list(dict.fromkeys(out))
 
 
+NAUSEAM = "Ad Nauseam"
+BY_NAUSEAM = (NAUSEAM, NAUSEAM + " led")      # AState.pact: found with the mana there is, or with Lion's Eye Diamond cracked under the Pact, worse for the cards after it
+NAUSEAM_LIFE = 25            # fewer cards than that pays for, out of half a library, are not worth the Pact
+
+
 # ---- Tainted Pact as a search for the Breach loop --------------------------------------------------------------------------
 def _loop_missing(s: Any) -> list[str]:
     """What the Underworld Breach loop still misses, when all of it is in the library: every name is there once, so Tainted Pact reaches it."""
@@ -795,6 +802,11 @@ def digs(s: Any, cat: Any) -> list:
     """Tainted Pact for the one piece the loop misses, or for Lion's Eye Diamond and Brain Freeze, whichever comes first: Breach casts it
     again for the other, which is still below (tr-r18 ia-fresh-04 row 131: both in the library, and the Pact stayed in hand)."""
     from .model import BREACH, FREEZE, LED, PACT, Act
+    if s.pact in BY_NAUSEAM:
+        if PACT not in s.hand or NAUSEAM not in s.library or not s.sorcery:
+            return []
+        return [Act("cast", PACT, NAUSEAM)] if s.pact == NAUSEAM else \
+            [Act("cast", PACT, NAUSEAM, ("led", "B"))] if LED in s.battlefield and not s.artifact_lock else []
     want = _loop_missing(s) if s.pact else []
     if not s.main or not want or len(want) > 1 and set(want) != {LED, FREEZE} or BREACH in s.graveyard and not s.breach:
         return []
@@ -804,10 +816,12 @@ def digs(s: Any, cat: Any) -> list:
     return out
 
 
-def by_pact(s: Any, acts: Any, cat: Any) -> bool:
+def by_pact(s: Any, acts: Any, cat: Any) -> Any:
     """The win found goes through Tainted Pact as a search. The search for wins may cast it so (planner.py), and the list of our plays did not
     hold it: the pilot saw the win at every step and never cast the Pact (branch-v12-endstep2 seat 1 row 200)."""
-    from .model import replace
+    from .model import PACT, replace
+    if (a := next((a for a in acts or () if a.card == PACT and a.target == NAUSEAM), None)) is not None:
+        return BY_NAUSEAM[bool(a.extra)]
     finds = {(a.kind, a.card, a.target) for a in digs(replace(s, main=True, breach=True, pact=True), cat)} if acts else set()
     return any((a.kind, a.card, a.target) in finds for a in acts or ())
 
@@ -820,10 +834,22 @@ def pact_near(s: Any, cat: Any) -> bool:
         most_mana(s, cat) >= 2 * (not s.breach) + 2 * len(_loop_missing(replace(s, breach=breach)))
 
 
+def nauseam_near(s: Any, cat: Any) -> bool:
+    """Whether Tainted Pact may find Ad Nauseam and both be paid this turn. It costs half the library, so the cards of the draw are dealt out
+    from what is left (bf_dig): asked for a win now alone, never for the next turn's (F-140, tr-r22 ia-fresh-11 rows 71 and 105: 40 life, seven
+    mana and Lion's Eye Diamond, the Pact kept two turns for an Oracle that never came)."""
+    from .model import CONSULT, ORACLE, PACT
+    return s.sorcery and PACT in s.hand and ORACLE not in s.hand and not s.gone and s.life >= NAUSEAM_LIFE and most_mana(s, cat) >= 7 \
+        and CONSULT not in s.hand and NAUSEAM in s.library
+
+
 def dug_for(s: Any, nxt: Any, card: str) -> Any:
     """`nxt`, our Pact resolved with `card` found: what lay above it is exiled. Of two cards sought the first one comes after a third of the
     library, the other still below; Thassa's Oracle is the third card of the draw, and without her the line is counted as lost."""
     from .model import FREEZE, LED, MILLS, ORACLE, replace
+    if card == NAUSEAM:
+        rest = max(1, s.library_size - 1)
+        return replace(nxt, hand=nxt.hand + (card,), library_gone=False, library=s.library - {card}, library_size=max(1, rest // 2), gone=rest - rest // 2, top=())
     other = ({LED, FREEZE} - {card}) & s.library if card in (LED, FREEZE) else set()
     rest = max(1, s.library_size - 1)
     left = max(1, rest * 2 // 3 if other else rest // 2)
@@ -1142,7 +1168,7 @@ def may_win(s: Any, cat: Any) -> bool:
     return gap(("Ad Nauseam",), 5, bool(again)) or gap((*oracle, CONSULT), owed + 1, bool(again)) \
         or gap((*oracle, PACT), owed + 2, bool(again)) or gap((*breach, *oracle, CONSULT), owed + 1 + 2 * len(breach), True) \
         or gap((*breach, LED, FREEZE), 2 * len(breach), True) or gap((*breach, "Lotus Petal", FREEZE), 2 * len(breach), True) \
-        or freeze_near(s, mm) or s.pact and pact_near(s, cat)
+        or freeze_near(s, mm) or s.pact and (nauseam_near if s.pact in BY_NAUSEAM else pact_near)(s, cat)
 
 
 def turned(s: Any) -> Any:

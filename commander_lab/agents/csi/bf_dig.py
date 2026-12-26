@@ -24,6 +24,7 @@ LOOK = 6
 SEARCH = 400                    # nodes for one dealt hand
 NEXT_SEARCH = 1500              # nodes for the next turn of one dealt hand
 FLOOR = 10                      # life at which the reveals stop (specialist._ad_nauseam)
+LAST = 4                        # cards the reveals leave in the library without Thassa's Oracle in hand: our next draws
 
 
 def deals(cards: frozenset[str], n: int) -> Iterator[list[str]]:
@@ -37,6 +38,11 @@ def deals(cards: frozenset[str], n: int) -> Iterator[list[str]]:
             j = (x >> 8) % (i + 1)
             out[i], out[j] = out[j], out[i]
         yield out
+
+
+def below(s: AState, n: int) -> list[list[str]]:
+    """``n`` orders of what may be left when our Tainted Pact found Ad Nauseam: the cards under it, few of them as often as many."""
+    return [o[o.index(AD_NAUSEAM) + 1:] for o in deals(s.library | {AD_NAUSEAM}, n)]
 
 
 def on_the_stack(s: AState, acts: tuple[Act, ...], catalogue: Any, apply: Callable) -> AState | None:
@@ -66,9 +72,12 @@ def cracked(s: AState, colour: str) -> AState:
 def drawn(s: AState, order: list[str], catalogue: Any, floor: float = FLOOR) -> AState:
     """`s` once Ad Nauseam has resolved over this order."""
     life, n = s.life, 0
-    while n < len(order) and life > floor:
+    most = max(0, len(order) - LAST) if s.gone else len(order)
+    while n < most and life > floor:
         life -= card_cost(order[n], catalogue).total
         n += 1
+    if s.gone:                          # the order is the library itself, after our Tainted Pact
+        return replace(s, hand=s.hand + tuple(order[:n]), library=frozenset(order[n:]), library_size=len(order) - n, gone=0, life=life, top=())
     return replace(s, hand=s.hand + tuple(order[:n]), library=s.library - set(order[:n]), library_size=max(0, s.library_size - n),
                    life=life, top=())
 
@@ -80,7 +89,8 @@ def chance(s: AState, catalogue: Any, search: Callable, spend: Callable[[int], N
         floor = LIFE_LEFT                 # turbo.reveal stops later
     if s.life <= floor or not s.library:
         return 0.0, ""
-    orders = list(deals(s.library, DEALS))
+    # after our Tainted Pact wins are rarer, and eighteen orders showed none of one in six
+    orders, look = (below(s, MORE), 3 * LOOK) if s.gone else (list(deals(s.library, DEALS)), LOOK)
     ways = {"": s, **({c: cracked(s, c) for c in "BRU"} if LED in s.battlefield else {})}
 
     def wins(x: AState, some: list[list[str]]) -> float:
@@ -93,9 +103,9 @@ def chance(s: AState, catalogue: Any, search: Callable, spend: Callable[[int], N
             spend(r.nodes)
             got += 1.0 - r.risk if r.won and r.won != "ad_nauseam" else 0.0
         return got
-    first = {c: wins(x, orders[:LOOK]) for c, x in ways.items()} if len(ways) > 1 else {"": 0.0}
+    first = {c: wins(x, orders[:look]) for c, x in ways.items()} if len(ways) > 1 else {"": 0.0}
     best = max(first, key=lambda c: (first[c], c))
-    rest = orders[LOOK:] if len(ways) > 1 else orders
+    rest = orders[look:] if len(ways) > 1 else orders
     return (first[best] + wins(ways[best], rest)) / len(orders), best
 
 
@@ -106,8 +116,8 @@ def next_turn_share(s: AState, catalogue: Any, search: Callable, turn: Callable,
     if s.life <= floor or not s.library:
         return 0.0
     got = 0.0
-    for n, o in enumerate(deals(s.library, MORE)):
-        if n == DEALS and not OPEN[0] <= got / n <= OPEN[1]:
+    for n, o in enumerate(below(s, MORE) if s.gone else deals(s.library, MORE)):
+        if n == DEALS and not s.gone and not OPEN[0] <= got / n <= OPEN[1]:
             return got / n
         end = drawn(s, o, catalogue, floor)
         if end.life <= 0:

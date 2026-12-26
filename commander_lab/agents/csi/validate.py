@@ -112,8 +112,8 @@ UNTAPS_ALL = re.compile(r"^untap all (?:nonland )?permanents you control", re.I)
 
 
 def due_next_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
-    """A card of another zone that nobody planned, paid with one-use mana which makes a dearer card of our hand castable next turn (F-046, tr-r22
-    ia-fresh-09 s1 row 133: Gleaming Splendor, exiled by Ragavan, took the Treasure that cast Ad Nauseam with the lands on the next turn)."""
+    """A card of another zone that nobody planned, paid with one-use mana that the dearest card we could cast next turn needs, a land drop counted
+    (F-046, tr-r22 ia-fresh-09 s1 row 133: Gleaming Splendor, exiled by Ragavan, took the Treasure that casts Ad Nauseam with the lands next turn)."""
     name = str(c.get("name"))
     if player.goldfish or c.get("action") == "cast" or not _casts(c):
         return ""
@@ -123,16 +123,20 @@ def due_next_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
     have = payment.legal_sources(ctx, card or {}, resources.read(ctx)) if resources.parse(cost).total else []
     if not have or resources.pay(cost, [s for s in have if not s.sac], pool) is not None or (got := resources.pay(cost, have, pool)) is None:
         return ""
-    once, later = {s.key for s, _colour in got.taps if s.sac}, pact.next_upkeep(ctx)
+    once = {s.key for s, _colour in got.taps if s.sac}
+    later = [pact.next_upkeep(ctx)] + [turn_order.with_land(ctx, n, pact.next_upkeep) for n in sorted({h.name for h in ctx.view.hand if h.is_land})
+                                       if turn_order._makes_mana(ctx, n)]
+    dear: list[tuple[int, bool, str]] = []                      # (its mana value, castable without that mana, its name)
     for h in ctx.view.hand:
         big = ctx.catalogue.get(h.name) or {}
         if "Land" in (big.get("types") or ()) or int(big.get("mana_value") or 0) <= max(3, int((card or {}).get("mana_value") or 0)) or \
                 (text := " ".join(_rules(ctx, h.name))) and (AT_THE_STACK.search(text) or MOVES.search(text)):
             continue
-        then, price = payment.legal_sources(ctx, big, later), str(big.get("mana_cost") or "")
-        if resources.pay(price, then) is not None and resources.pay(price, [s for s in then if s.key not in once]) is None:
-            return f"{name}: its one-use mana casts {h.name} next turn"
-    return ""
+        then, price = [payment.legal_sources(ctx, big, x) for x in later], str(big.get("mana_cost") or "")
+        if any(resources.pay(price, x) is not None for x in then):
+            dear.append((int(big.get("mana_value") or 0), any(resources.pay(price, [s for s in x if s.key not in once]) is not None for x in then), h.name))
+    _value, spared, big_one = max(dear, default=(0, True, ""))
+    return "" if spared else f"{name}: its one-use mana casts {big_one} next turn"
 
 
 def no_job(ctx: Any, c: dict[str, Any], contributions: list[dict[str, Any]]) -> str:

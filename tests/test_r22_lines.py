@@ -177,6 +177,31 @@ def test_without_the_mana_for_all_of_it_the_dig_goes_on():
     assert ask("finale for the engine", poorer)[0] != "Finale of Devastation"
 
 
+def test_tainted_pact_finds_ad_nauseam():
+    name, why = ask("pact for nauseam")                                            # F-140: 40 life, five mana and Lion's Eye Diamond, no Oracle in hand
+    assert name == "Tainted Pact" and "-> Ad Nauseam [led, B]" in why, why
+    assert ask("pact for nauseam later")[0] == "Tainted Pact"                      # a turn later, with a land more: the Diamond is kept
+
+
+def test_the_diamond_is_cracked_under_the_pact():
+    assert ask("diamond under the pact")[0] == "Lion's Eye Diamond"                # the replay: it stayed whole, and nothing found could be paid
+
+
+def test_the_pact_goes_on_to_ad_nauseam_without_the_oracle():
+    assert ask("pact without the oracle")[0] == "no"                               # the replay: it stopped at Demonic Counsel, {B}{B}{B} in the pool
+
+
+def test_the_reveals_leave_our_next_draws():
+    assert ask("reveals with seven left")[0] == "yes"
+    assert ask("reveals with two left")[0] == "no"                                 # F-140, the replay: all twelve cards came, and Gitaxian Probe next
+
+
+def test_not_for_a_life_that_draws_nothing():
+    def hurt(row, me):
+        me["life"] = 15
+    assert ask("pact for nauseam", hurt)[0] != "Tainted Pact"
+
+
 def test_the_rock_that_does_not_untap_waits_for_the_tutor():
     assert ask("monolith for a cantrip")[0] == "no"                                # F-268: Grim Monolith for {1} of Borne Upon a Wind, Diabolic Intent in hand
 
