@@ -3380,6 +3380,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     stopped = bool((b.dig or {}).get("stop"))
     plan = simulate(b)
     plan.away = b.away
+    port.win_line(ctx)                          # said again below, by the step that carries it out
     dig_rec = _dig_record(b, stopped)
     latched = ""
     if plan.kind == "win" or plan.then:
@@ -3583,6 +3584,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["xcast"] = {"card": FINALE, "x": step.x, "target": (step.names or [""])[0], "tries": 1,
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "pending": True}
     card = str((step.choice or {}).get("name") or "")
+    if plan.kind == "win" and not b.away:
+        port.win_line(ctx, step.action().get("choice"), {n for n in (card, FINALE if "finale" in plan.finisher else "") if n})
     return [spec.rec(step.action(), SCORE, reason, combo_intent=_intent(mem, card, step.ability), **feats)]
 
 

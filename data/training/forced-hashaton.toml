@@ -378,7 +378,6 @@ play = ["Pact of Negation"]
 stack = [{name = "Reanimate", owner = "Hashaton", at = "Dack Fayden, Helping Hand"}, {name = "Swan Song", owner = "BlueFarm", at = "Reanimate"}]
 before = {hand = ["Pact of Negation", "Reanimate"], tapped = []}
 expect = "can"
-known = "Type 1: the coordinator proposes Pact of Negation for the committed win, and interact/counters.py vetoes it: its options hold Pact only when the next upkeep pays for it, also when we win this turn"
 note = "Swan Song at our Reanimate, everything tapped: Pact of Negation costs nothing, and this turn wins"
 [case.position.Hashaton]
 hand = ["Pact of Negation"]

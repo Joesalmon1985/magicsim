@@ -214,12 +214,12 @@ class Countering:
                                                and not _ours_item(ctx, it) and not names_target(case.item, str(it.get("name"))))])
 
     def _options(self, ctx: Any, item: dict, pieces: bool = False) -> list[tuple[dict, str, str]]:
-        """The offered answers to it; ``pieces``: also for a card of a line of ours, where the game ends otherwise. Pact of Negation is one when our next upkeep pays for it: every source of ours has untapped by then."""
+        """The offered answers to it; ``pieces``: also for a card of a line of ours, where the game ends otherwise. Pact of Negation is one when our next upkeep pays for it: every source of ours has untapped by then, or when we win before it."""
         out = answer_options(ctx, item, False, pieces)
         if item.get("ability_text") or any(cn == PACT for _c, cn, _how in out) or not can_counter(PACT, str(item.get("name")), ctx.catalogue):
             return out
         c = next((c for c in ctx.choices if c.get("action") == "cast" and _name(c) == PACT), None)
-        return out + [(c, PACT, "pact")] if c is not None and pact.payable(ctx, PACT) else out
+        return out + [(c, PACT, "pact")] if c is not None and (pact.payable(ctx, PACT) or pact.never_due(ctx, PACT)) else out
 
     def comes_back(self, ctx: Any, name: str, case: Case) -> bool:
         """Its caster can cast it again at once from the graveyard (Underworld Breach in play): the mana for it is left, three other cards are

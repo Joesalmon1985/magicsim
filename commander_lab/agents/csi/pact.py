@@ -2,8 +2,8 @@
 
 One rule for every deck and every card with those words (Pact of Negation in our lists):
 
-* ``vetoes``: such a spell is cast only when our next upkeep can pay it, or when we win this turn. A set-up whose win comes
-  on a later turn is no win (tr-r16 ia-seen-01 seat 3 row 82: Pact of Negation for Basalt Monolith with one blue source in
+* ``vetoes``: such a spell is cast only when our next upkeep can pay it, or when that upkeep never comes (``never_due``): we win this
+  turn once the spell has done its work. A set-up whose win comes on a later turn is no win (tr-r16 ia-seen-01 seat 3 row 82: Pact of Negation for Basalt Monolith with one blue source in
   play, "protect our win"; the upkeep was lost there).
 * From the cast until it is paid its price is reserved. While the trigger waits, a spell or an ability is played only when
   the price can still be paid after it, and with a payment that leaves it (``spare``); what an ability sacrifices or taps
@@ -173,12 +173,12 @@ def payable(ctx: Any, name: str) -> bool:
 
 def misread(ctx: Any, recs: list) -> list:
     """The staple adviser's refusals of such a spell for an upkeep it cannot pay, by its own count of our permanents, where the exact
-    payer finds the payment (tr-r14 ia-fresh-04 row 93: a ritual in hand, which it does not count)."""
+    payer finds the payment (tr-r14 ia-fresh-04 row 93: a ritual in hand, which it does not count), or where the upkeep never comes."""
     if ctx.kind != "priority":
         return []
     names = {str(c.get("id")): str(c.get("name") or "") for c in ctx.choices if c.get("action") == "cast"}
     return [r for r in recs if r.specialist == "staple" and r.score < 0 and "next upkeep" in str(r.reason)
-            and _card_price(ctx, name := names.get(str(r.action.get("choice")), "")) and payable(ctx, name)]
+            and _card_price(ctx, name := names.get(str(r.action.get("choice")), "")) and (payable(ctx, name) or never_due(ctx, name))]
 
 
 def wins_this_turn(ctx: Any) -> bool:
@@ -186,8 +186,9 @@ def wins_this_turn(ctx: Any) -> bool:
     library empty or a spell of ours that empties it. A committed set-up is none."""
     from . import payment
     from .cardfacts import ORACLE
+    from .port import win_under_way
     from .specialist import _ours_item
-    if payment.wins_now(ctx):
+    if payment.wins_now(ctx) or win_under_way(ctx):
         return True
     player = getattr(getattr(ctx.memory.__dict__.get("csi_spec"), "interact", None), "player", None)
     plan = getattr(player, "turn_plan", None)
@@ -195,6 +196,20 @@ def wins_this_turn(ctx: Any) -> bool:
         return True
     ours = {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
     return ORACLE in ours and (ctx.view.me.library_size <= 2 or bool(ours & {"Demonic Consultation", "Tainted Pact"}))
+
+
+def never_due(ctx: Any, name: str) -> bool:
+    """The debt this answer makes is never asked for: we win this turn once it has done its work. It undoes one spell aimed at ours; every other
+    that stands against us needs another answer of ours, and a storm's copies are others too. (The owner's game 222001, Hashaton row 127:
+    Pact of Negation at the winning Dack, and our own stayed in hand for an upkeep that would not have come.)"""
+    from .interact.answers import answer_options, storm_share
+    from .stackread import open_threats
+    if not wins_this_turn(ctx):
+        return False
+    against = open_threats(list(ctx.view.stack or []), ctx.view.me.name)
+    if any(storm_share(ctx, it) < 1.0 for it in against):
+        return False
+    return len(against) < 2 or len({cn for it in against for _c, cn, _how in answer_options(ctx, it, True) if cn != name}) >= len(against) - 1
 
 
 class Hold:
@@ -317,9 +332,9 @@ def vetoes(spec: Any, ctx: Any) -> list:
     note(ctx)
     out = []
     debts = [(c, p) for c in ctx.choices if c.get("action") == "cast" and (p := _card_price(ctx, str(c.get("name") or "")))]
-    if debts and not wins_this_turn(ctx):
+    if debts:
         for c, p in debts:
-            if not payable(ctx, str(c.get("name"))):
+            if not payable(ctx, str(c.get("name"))) and not never_due(ctx, str(c.get("name"))):
                 out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')}: our next upkeep cannot pay {p}, and we do not win this turn",
                                     csi_level=2, any_payment=True))
     out += ritual(spec, ctx)
@@ -396,4 +411,4 @@ def unmana(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": choice_key(other)}, 1000.0, f"the mana is for the debt that loses the game ({' and '.join(h.keep)})", csi_level=2)]
 
 
-__all__ = ["price", "waiting", "note", "next_upkeep", "rituals", "ritual", "payable", "misread", "wins_this_turn", "hold", "kept", "vetoes", "spare", "optional", "unmana"]
+__all__ = ["price", "waiting", "note", "next_upkeep", "rituals", "ritual", "payable", "misread", "wins_this_turn", "never_due", "hold", "kept", "vetoes", "spare", "optional", "unmana"]

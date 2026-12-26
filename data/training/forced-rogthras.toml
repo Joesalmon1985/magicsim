@@ -412,7 +412,6 @@ play = ["Pact of Negation"]
 stack = [{name = "Finale of Devastation", owner = "RogThras"}, {name = "Swan Song", owner = "BlueFarm", at = "Finale of Devastation"}]
 before = {hand = ["Pact of Negation", "Finale of Devastation"], tapped = []}
 expect = "can"
-known = "Type 1: the plan that wins this turn is not told to the strategy (develop_cards stays), so interact/hold.py refuses Pact of Negation for a Finale of Devastation that kills now"
 note = "as rt-p01 with Pact of Negation: X is ten, the attack kills this turn, and the upkeep that asks {3}{U}{U} never comes"
 [case.position.RogThras]
 hand = ["Pact of Negation"]
