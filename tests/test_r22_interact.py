@@ -171,3 +171,12 @@ def test_what_meets_every_copy_still_answers_a_storm(card):
             if x["name"] == "Pact of Negation":
                 x["name"] = card
     assert ask("one brain freeze of ten", held)[0] == card
+
+
+# F-232: and the commander beside the Diamond, as the Diamond beside the commander
+def test_the_last_piece_beside_the_diamond_is_countered():
+    assert ask("hashaton beside the diamond")[0] == "Subtlety"
+
+    def without(row, me):
+        seat(row, "Hashaton")["battlefield"] = [p for p in seat(row, "Hashaton")["battlefield"] if p["name"] != "Lion's Eye Diamond"]
+    assert ask("hashaton beside the diamond", without)[0] == "no"

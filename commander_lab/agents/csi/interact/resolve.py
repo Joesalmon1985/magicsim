@@ -213,11 +213,22 @@ def one_turn(rules: tuple[str, ...]) -> bool:
 
 def turns_hand(name: str, seat: clock.Seat, catalogue: Any) -> bool:
     """A permanent that gives up its caster's own hand for mana (Lion's Eye Diamond), while all else of a line of its caster's deck that wants
-    just that is in play: it is cast to win on this turn too (F-232, tr-r21 ia-seen-15 row 165: beside Hashaton, Scarab's Fist)."""
-    text = " | ".join(clean(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ())))
-    return "discard your hand, sacrifice {this}: add" in text and seat.hand > 0 and any(
-        ln.outcome == "win" and ln.only and ln.deck == seat.deck and any(s.name == name for s in ln.slots)
-        and all(s.free or s.name == name or any(s.fits(p.name, p.card) for p in seat.pieces) for s in ln.slots) for ln in clock.lines(catalogue))
+    just that is in play: it is cast to win on this turn too (F-232, tr-r21 ia-seen-15 row 165: beside Hashaton, Scarab's Fist). So is the
+    last other piece of that line while the first one waits in play (tr-r22 ia-seen-01 Kinnan row 52: Hashaton cast beside the Diamond)."""
+    def card(n: str) -> clock.Card:
+        return clock._card(n, catalogue)
+
+    def gives_up(n: str) -> bool:
+        return "discard your hand, sacrifice {this}: add" in " | ".join(clean(tuple(str(r) for r in ((catalogue.get(n) if catalogue is not None else None) or {}).get("rules") or ())))
+    outlets = {p.name for p in seat.pieces if gives_up(p.name)} | ({name} if gives_up(name) else set())
+    if not outlets or seat.hand <= 0:
+        return False
+    here = [(p.name, p.card) for p in seat.pieces]
+
+    def lacks(ln: Any, cards: list[tuple[str, clock.Card]]) -> bool:
+        return any(not s.free and not any(s.name == n or s.fits(n, c) for n, c in cards) for s in ln.slots)
+    return any(ln.outcome == "win" and ln.only and ln.deck == seat.deck and any(s.name in outlets for s in ln.slots)
+               and lacks(ln, here) and not lacks(ln, [*here, (name, card(name))]) for ln in clock.lines(catalogue))
 
 
 def draws_later(name: str, catalogue: Any) -> bool:
@@ -296,7 +307,7 @@ def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: Any
     if not yes.turns < 0 <= no.turns:
         gain *= min(1.0, max(0.0, back) / SET_BACK)
     card = (catalogue.get(name) if catalogue is not None else None) or {}
-    if raw is not None and yes.turns < 0 and no.turns < 0 and fires:
+    if raw is not None and yes.turns < 0 and no.turns < 0 and (fires or turns_hand(name, seat, catalogue)):
         # the clock says they win without it, and still they cast the spell that finds or pays for the win
         return Worth(round(max(gain, DOUBT * FINISH), 3), yes.turns, no.turns, yes.line, yes.missing, True)
     if raw is not None and no.turns >= 0 and (one_turn(tuple(card.get("rules") or ())) or turns_hand(name, seat, catalogue)):
