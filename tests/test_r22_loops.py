@@ -131,3 +131,20 @@ def test_without_earthcraft_or_with_the_basic_in_play_the_land_keeps_its_colours
     def basic(row, me):
         me["battlefield"].append({"name": "Forest", "id": "p901", "types": ["Land"], "supertypes": ["Basic"], "subtypes": ["Forest"], "rules": ["{T}: Add {G}."]})
     assert "-> Forest" not in ask("the basic for Earthcraft", basic)[1]
+
+
+def test_a_search_for_nothing_brings_the_land_that_is_a_creature():
+    """F-208: two lands from turn 2 to turn 7, a hand of three-drops, no land among them, and Nature's Rhythm was held."""
+    pick, why = ask("two lands and a search")
+    assert pick == "Nature's Rhythm" and "Dryad Arbor (X=0)" in why, why
+
+
+def test_the_search_is_kept_with_a_land_in_hand_or_enough_in_play():
+    def drawn(row, me):
+        me["hand"].append({"name": "Island", "id": "p901", "rules": ["{T}: Add {U}."]})
+        row["observation"]["land_drops_used"] = 1
+
+    def lands(row, me):
+        me["battlefield"] += [{"name": "Island", "id": f"p90{i}", "rules": ["{T}: Add {U}."], "tapped": True} for i in (1, 2)]
+    assert "X=0" not in ask("two lands and a search", drawn)[1]
+    assert "X=0" not in ask("two lands and a search", lands)[1]
