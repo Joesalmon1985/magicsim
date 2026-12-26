@@ -67,8 +67,8 @@ class _Table:
 
     def target(self, t: Any) -> dict[str, Any]:
         t = t if isinstance(t, dict) else {"name": t}
-        if t.get("name") in self.seat:
-            return {"seat": self.seat[t["name"]]}
+        if (who := str(t.get("name")).removesuffix(" (you)")) in self.seat:
+            return {"seat": self.seat[who]}
         return {"name": _name(t)} | ({"n": self.number[str(t["id"])]} if str(t.get("id")) in self.number else {})
 
     def state(self, request: Any) -> dict[str, Any]:
@@ -138,9 +138,27 @@ class Points:
     def __init__(self) -> None:
         self.last: dict[str, Any] | None = None
         self._about: dict[str, Any] | None = None
+        self._committed: Any = None
+
+    def began(self, player: Any, ctx: Any, action: dict[str, Any], why: str) -> None:
+        """A committed win or set-up begins: no other choice was valued, so the values are null and only the choice and its purpose stand."""
+        from ..generalist.core import choice_key
+        from .coordinator import WIN
+        plan = ctx.memory.__dict__.get(WIN)
+        new, self._committed = plan is not self._committed, plan
+        self.last = None
+        if not new or ctx.kind != "priority" or not ctx.choices:
+            return
+        chosen, setup = str(action.get("choice")), "committed set-up" in why
+        name = next((str(c.get("name")) for c in ctx.choices if str(choice_key(c)) == chosen), None)
+        self.last = build(ctx.req, {"about": self.about(player), "chosen": chosen, "expected": {"win_turn": None if setup else 0, "p_win": None, "gain": None},
+                                    "intention": {"purpose": "set-up" if setup else "win", "card": name, "target": None, "level": 1, "plan": "committed"}},
+                          player.posture.now)
 
     def take(self, player: Any, ctx: Any, recs: list, weights: dict[str, float], verdict: Any, planned: bool) -> None:
         self.last = None
+        if not ctx.choices:                                     # nothing but the pass was legal
+            return
         self.last = build(ctx.req, self.valuations(player, ctx, recs, weights, verdict, planned), player.posture.now)
 
     def pop(self) -> dict[str, Any] | None:
@@ -213,7 +231,7 @@ class Points:
                      "target": (i.target or None) if i else None, "level": i.level if i else None, "plan": plan.kind if plan is not None else None}
         p = took.get("p_next")
         expected = {"win_turn": 0 if wins else 1 if p else None, "p_win": round(now, 3) if planned else p,
-                    "gain": round(took["value"] - base.value, 2) if base is not None and took.get("value") is not None else None}
+                    "gain": round(took["value"] - base.value, 2) + 0.0 if base is not None and took.get("value") is not None else None}
         return {"about": self.about(player), "derived": derived, "options": options, "chosen": chosen, "intention": intention, "expected": expected}
 
 

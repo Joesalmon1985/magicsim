@@ -857,6 +857,8 @@ class CsiPlayer(CompetitivePlayer):
                     wc = self.memory.__dict__["csi_win_casts"] = (ctx.view.turn, set())
                 wc[1].add(str(ch.get("name")))
         self._remember(ctx, action)
+        if self.points is not None:
+            self._intent(self.points.began, self, ctx, action, why)
         self.csi_stats["win_exec"] = self.memory.__dict__.get("csi_win_stats") or {}
         self.csi_stats["win_exec_prompts"] = self.memory.__dict__.get("csi_win_prompts") or {}
         self.csi_stats["levels"]["1"] = self.csi_stats["levels"].get("1", 0) + 1
