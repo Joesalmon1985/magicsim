@@ -25,7 +25,7 @@ from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from ..win_search import grants_mana
 from . import clock
 from .aim import card_effect, may_hit
-from .answers import channel_cost, channel_price, full_cost
+from .answers import channel_cost, channel_price, full_cost, stand_in
 from .fetch import WORKS
 from .lines import clean, lines
 from .rescue import NAMED
@@ -143,9 +143,9 @@ class Keeping:
                 if may_hit(e, p) and any(s.fits(p.name, clock._card(p.name, cat)) for s in line.slots)]
         return min(clock.NEAR, max(gone, default=now.turns) - now.turns)
 
-    def _held(self, ctx: Any, state: Any) -> tuple[list[tuple[float, str]], list]:
+    def _held(self, ctx: Any, state: Any, given: bool = True) -> tuple[list[tuple[float, str]], list]:
         """((turns bought, answer) of what we hold, can pay and need the mana for, the best first; the opponents by their clocks).
-        Nothing when no opponent is about to win, or an answer that buys as much needs no mana."""
+        Nothing when no opponent is about to win, or an answer that buys as much needs no mana. ``given``: a creature given up for it is no mana."""
         race = self._race(ctx)
         if not race or race[0][2].turns >= clock.NEAR or state is None:
             return [], race
@@ -162,9 +162,11 @@ class Keeping:
             got.append((buys, n))
         # one that is cast without mana frees it where it buys as much as the best: Mental Misstep does not stop Kinnan's monolith, and Snap's mana
         # went on Silas Renn (tr-r22 ia-fresh-14 RogSi row 74)
-        free = {n for _b, n in got if self._payable(ctx, None, n) or (stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None)
-                and not (ledger.can_pay(state, cost_of(ctx.view, n, ctx.catalogue), spell(n, ctx.catalogue)) if isinstance(state, ledger.Mana)
-                         else pay(state, mana_of(ctx.view, n, ctx.catalogue)) is not None)}
+        up = {n for _b, n in got if (ledger.can_pay(state, cost_of(ctx.view, n, ctx.catalogue), spell(n, ctx.catalogue)) if isinstance(state, ledger.Mana)
+                                     else pay(state, mana_of(ctx.view, n, ctx.catalogue)) is not None)}
+        free = {n for _b, n in got if self._payable(ctx, None, n) or (stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None) and n not in up}
+        if not given:                                   # with its mana up too, Flare of Denial does not cost a commander
+            free -= {n for n in up if stand_in(ctx.view, n, ctx.catalogue)}
         if any(n in free for b, n in got if b >= max(x[0] for x in got)):
             return [], race
         return sorted((x for x in got if x[1] not in free), key=lambda x: (-x[0], x[1])), race
@@ -192,7 +194,7 @@ class Keeping:
         """The answers in hand whose mana should stay, the best first (for the payment)."""
         if self.player.goldfish:
             return ()
-        held = self._held(ctx, self._held_mana(ctx))[0]
+        held = self._held(ctx, self._held_mana(ctx), given=False)[0]
         ctx.csi_held_worth = {n: b for b, n in held}        # for the book (ledger.answers)
         return tuple(n for _b, n in held)
 
