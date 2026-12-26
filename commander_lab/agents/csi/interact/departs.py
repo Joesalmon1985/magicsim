@@ -8,6 +8,7 @@ the one it would release instead, when that one would then win before us and bef
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
@@ -22,12 +23,18 @@ PURPOSE = "a lock holds them"
 
 
 class Departing:
-    def _table(self, ctx: Any, locks: frozenset[str]) -> dict[str, clock.Clock]:
-        """Every living seat's clock under these locks, ours by what we hold."""
-        v, cat, com, shown = ctx.view, ctx.catalogue, self.commanders(), self.shown(ctx)
+    def _table(self, ctx: Any, locks: frozenset[str], hand: bool = True) -> dict[str, clock.Clock]:
+        """Every living seat's clock under these locks, ours by what we hold and (``hand``) what the spells in it find: no library search, where
+        another player takes what is searched for (F-266, tr-r22 ia-seen-11 RogSi rows 199 and 201: Deadly Rollick at Grand Abolisher, and Opposition Agent
+        stayed over Vampiric Tutor, Mystical Tutor and Demonic Counsel)."""
+        from .resolve import from_hand
+        v, cat, com, shown, ours = ctx.view, ctx.catalogue, self.commanders(), self.shown(ctx), self._our_seat(ctx)
+        shut = any(k.startswith(clock.SEARCH) and k != f"{clock.SEARCH}{ours.name}" for k in locks)
+        finds = frozenset(n for n in ours.known if not shut or "search your library" not in self._rules(ctx, n).lower())
+        ours = replace(ours, found=ours.found + from_hand(replace(ours, known=finds), cat)) if hand else ours
         out = {o.name: clock.read_seat(clock.seat_of(o, cat, com.get(o.name, ()), shown.get(o.name), clock.away(v, o)), cat, locks)
                for o in v.opponents if getattr(o, "alive", True)}
-        return out | {v.me.name: clock.read_seat(self._our_seat(ctx), cat, locks)}
+        return out | {v.me.name: clock.read_seat(ours, cat, locks)}
 
     def frees(self, ctx: Any, pid: str) -> float | None:
         """What removing this permanent releases for us less what it releases for the others; None when it is no lock or another one stays."""
@@ -69,7 +76,7 @@ class Departing:
         now, then = clock._locked(v), clock._locked(v, leaves=name)
         if now == then:
             return None
-        a, b = self._table(ctx, now), self._table(ctx, then)
+        a, b = self._table(ctx, now, hand=False), self._table(ctx, then, hand=False)
         near = [(b[n].turns, n) for n in a if n not in (name, v.me.name) and b[n].turns + FREED <= a[n].turns]
         if not near or min(near)[0] > b[v.me.name].turns or min(near)[0] >= a[name].turns:       # (at the same count their turn comes first)
             return None
