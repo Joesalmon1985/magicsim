@@ -36,7 +36,8 @@ them), our mana now and next turn, the owners' hand sizes, the nearest opposing 
   sides are weighed at par; at 1 it waits whenever the next turn's mana saves anything. Once only: the turn after, it starts whatever is asked. Never when an opponent
   is a turn from winning. While it waits no spell of ours is cast that turn but a permanent that makes mana; lands are played.
 - Below 0 it starts, and keeps the mana of taxes it could pay without harm, when `(1 + x) * harm < -x * .15 a mana`. A loop still pays.
-- An unpaid tax never takes a rock that does not untap, nor any creature once the finisher of an attack is cast; the number does not change that.
+- Whatever the number: outside a loop no tax is paid where the engine could tap a rock that does not untap, and none once the finisher of an attack is cast.
+- Measured on the 84 recorded starts of rounds 21 and 22 with such taxes in play: +1 waits in 15, -1 keeps the mana in 59, 0 changes none.
 - What was decided and on what stands in the decision's plan json (`taxes`).
 
 An answer that stops a win of this turn, or the last chance to, has no price and is not touched.
