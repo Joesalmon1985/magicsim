@@ -8,6 +8,7 @@ Halfling, Cavern of Souls) stays known as one. Only what the seat itself was sho
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -95,6 +96,7 @@ class Ledger:
         self.active = ""
         self.open = OpenHand()                               # the cards that went to a hand in the open
         self.after: dict[str, str] = {}                      # whose turn came after whose, as the game has gone so far
+        self.tally: tuple[tuple[int, str], int, Counter] = ((0, ""), 0, Counter())       # (turn, whose turn), opposing casts on it, the stack at the last prompt
 
     def note(self, view: Any, answered: Any, catalogue: Any = None) -> None:
         """``answered(i, stack)``: whether an answer stands against the spell."""
@@ -112,6 +114,16 @@ class Ledger:
             c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"]), during=str(getattr(view, "active_player", ""))))
             c.answered = bool(answered(i, stack))
         self.stack = frozenset(here)
+
+    def count(self, turn: Any, active: Any, stack: list[dict[str, Any]], me: str) -> None:
+        """Every prompt, those the pilot is not asked at included: what has come onto the stack since the last one was cast."""
+        at, n, last = self.tally
+        if at != (now := (int(turn or 0), str(active))):
+            at, n, last = now, 0, Counter()
+        here = Counter((str(it.get("controller") or it.get("owner")), str(it["name"])) for it in stack if it.get("name") and not it.get("ability_text"))
+        # copies are not cast: they come several at once beside the first
+        n += sum(1 for (who, name), k in here.items() if who != me and (not last[who, name] or k == last[who, name] + 1))
+        self.tally = (at, n, here)
 
     def _paid_firm(self, view: Any, stack: list[dict[str, Any]], catalogue: Any) -> None:
         """A spell whose colours could not be paid without a source that keeps it from being countered. Read only when it is the caster's one
@@ -140,8 +152,10 @@ class Ledger:
                                                            for o in view.opponents if o.name == who for p in o.battlefield)
 
     def cast_now(self, view: Any) -> int:
-        """The opposing spells of the turn under way that this seat saw: at least so many were cast."""
-        return sum(1 for c in self.casts.values() if c.turn == int(view.turn or 0) and c.during == str(view.active_player))
+        """The opposing spells of the turn under way that this seat saw: at least so many were cast. A card that comes back and is cast again
+        counts each time (F-135, tr-r22 ia-fresh-08 Blue Farm row 159: Eternal Witness and Snap in a loop, nine copies of Flusterstorm to come)."""
+        at, n, _last = self.tally
+        return max(n if at == (int(view.turn or 0), str(view.active_player)) else 0, sum(1 for c in self.casts.values() if c.turn == int(view.turn or 0) and c.during == str(view.active_player)))
 
     def key(self) -> tuple:
         return len(self.casts), self.stack, sum(c.answered for c in self.casts.values()), tuple(sorted((w, *sorted(h.values())) for w, h in self.open.held.items() if h)), tuple(sorted(self.open.told.items()))

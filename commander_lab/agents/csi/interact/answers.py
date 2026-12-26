@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
@@ -313,6 +314,19 @@ def payable_tax(ctx: Any, name: str, item: dict) -> bool:
     return tax_share(ctx, name, item) < 1.0
 
 
+EASY = 4                         # mana left with which a turn goes on as if the tax had not been
+VAIN = 0.01                      # the share of a tax that its payer hardly feels
+
+
+def open_mana(ctx: Any, p: Any) -> int:
+    """What their untapped sources give: a land counts for all it makes (Gaea's Cradle), an artifact for nothing while a lock stops its
+    abilities (Collector Ouphe)."""
+    shut = "artifact" in clock._locked(ctx.view)
+    here = {str(x.id) for x in p.battlefield if not x.tapped and (x.is_land or not (shut and "Artifact" in ((x.card or {}).get("types") or ())))}
+    makes = {q.id: n for n, q in clock.produced(clock.seat_of(p, ctx.catalogue)) if q.land}
+    return sum(max(int(makes.get(str(x.id), 0)), _untapped_mana(SimpleNamespace(battlefield=[x]))) for x in p.battlefield if str(x.id) in here)
+
+
 def tax_share(ctx: Any, name: str, item: dict) -> float:
     """How much of stopping the spell this answer does: all of it, or the part of its caster's open mana that a tax takes (Flusterstorm:
     once more for every spell before it). A tax that is paid leaves less for the turn, and for the next player's answer."""
@@ -325,7 +339,9 @@ def tax_share(ctx: Any, name: str, item: dict) -> float:
     turn, active, cast = ctx.memory.__dict__.get("csi_storm") or (None, "", 0)
     copies = 1 + (max(cast if (turn, active) == (ctx.view.turn, ctx.view.active_player) else 0,
                       sum(1 for it in ctx.view.stack or [] if not it.get("ability_text"))) if storm else 0)
-    return min(1.0, int(m.group(1)) * copies / (_untapped_mana(opp) + 1))
+    tax, mana = int(m.group(1)) * copies, open_mana(ctx, opp)
+    # with as much left as it takes it is simply paid (F-078, tr-r22 ia-seen-04 RogSi row 240: Flusterstorm for two at Gamble, nine sources open)
+    return VAIN if storm and mana >= 2 * tax and mana - tax >= EASY else min(1.0, tax / (mana + 1))
 
 
 def storm_share(ctx: Any, item: dict) -> float:
@@ -346,7 +362,7 @@ def storm_share(ctx: Any, item: dict) -> float:
         aimed = next((it for it in stack if not it.get("ability_text") and names_target(item, str(it.get("name")))), None)
         payer = ctx.view.me if aimed is None or _ours_item(ctx, aimed) else next(
             (o for o in ctx.view.opponents if o.name == (aimed.get("controller") or aimed.get("owner"))), ctx.view.me)
-        return 1.0 if _untapped_mana(payer) >= copies * int(m.group(1)) else 0.0
+        return 1.0 if open_mana(ctx, payer) >= copies * int(m.group(1)) else 0.0
     return 1.0 / (1 + copies)
 
 

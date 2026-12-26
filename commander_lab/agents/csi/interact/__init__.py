@@ -106,6 +106,12 @@ class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protecti
         ours = max(casts if v.my_turn and turn == v.turn else 0, sum(1 for it in v.stack or [] if _ours_item(ctx, it) and not it.get("ability_text")))
         ctx.memory.__dict__["csi_storm"] = (v.turn, v.active_player, self.ledger.cast_now(v) + ours)
 
+    def count_casts(self, req: Any) -> None:
+        """Every prompt of the seat, asked or not: how many spells the opponents have cast this turn, for whatever has storm (F-135)."""
+        seen = getattr(req, "observation", None) or {}
+        me = next((str(b.get("name")) for b in seen.get("board") or [] if b.get("is_you")), "")
+        self.ledger.count(getattr(req, "turn", 0), getattr(req, "active_player", ""), list(seen.get("stack") or []), me)
+
     def shown(self, ctx: Any) -> dict[str, Shown]:
         """What each opponent's spells so far have told us."""
         self.look(ctx)

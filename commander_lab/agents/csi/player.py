@@ -307,6 +307,8 @@ class CsiPlayer(CompetitivePlayer):
         note_plays(self.memory, req)
         silenced.note(self.memory, req, self.catalogue)
         top_card.note(self.memory, req)
+        if not self.goldfish:
+            self.csi.interact.count_casts(req)
 
     def on_engine(self, *, convoke: bool = False) -> None:
         """What this engine build can do beyond the common ground (seat.py asks once a game)."""

@@ -139,3 +139,35 @@ def test_a_tutor_in_our_upkeep_finds_the_answer():
             if not b.get("is_you"):
                 b["battlefield"] = [p for p in b["battlefield"] if "Land" in (p.get("types") or [])][:2]
     assert ask("tutor in the upkeep", calm)[0] == "no"
+
+
+# F-078: a tax they can pay twice over is no answer
+def test_a_small_tax_is_not_spent_on_nine_open_sources():
+    assert ask("flusterstorm at nine lands")[0] != "Flusterstorm"
+
+    def spent(row, me):
+        for p in seat(row, "RogThras")["battlefield"]:
+            p["tapped"] = True
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Commandeer"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") != "Commandeer"]
+    assert ask("flusterstorm at nine lands", spent)[0] == "Flusterstorm"
+
+
+# F-135: one copy of many stops nothing
+def test_the_original_of_a_storm_is_left_alone():
+    assert ask("one brain freeze of ten")[0] == "no"
+    assert ask("misstep at a storm")[0] == "no"                        # eight casts of a loop went by at prompts without a play
+
+    def single(row, me):
+        stack = row["observation"]["stack"]
+        del stack[1:]
+    assert ask("one brain freeze of ten", single)[0] == "Pact of Negation"
+
+
+@pytest.mark.parametrize("card", ["Flusterstorm", "Mindbreak Trap"])
+def test_what_meets_every_copy_still_answers_a_storm(card):
+    def held(row, me):
+        for x in [*me["hand"], *row["legal"]["choices"]]:
+            if x["name"] == "Pact of Negation":
+                x["name"] = card
+    assert ask("one brain freeze of ten", held)[0] == card

@@ -33,6 +33,7 @@ ESCAPE = 3                       # other cards a spell cast from the graveyard u
 STEP = 1.0                       # what a spell of ours is worth that carries out a line under way: half a win of this turn, for one not proved
 FIRM = 0.2                       # the price of a card that makes our spells uncounterable for the turn: it stops nothing of theirs, and mostly draws a card
 FIRM_TURN = re.compile(r"spells you control can't be countered this turn")
+SOME = 0.34                      # of a storm: with three or more of its kind on the stack one counterspell stops nothing
 LATER = 0.25                     # of the nearest other opponent's pressure: what our last answer is kept for
 
 
@@ -282,7 +283,11 @@ class Countering:
                 continue
             if not case.finish and not (case.now and case.turns < 0):          # the creature given up for it is a piece of ours too
                 opts = [(p + (self.given_up(ctx, cn) if how == "sacrifice" else 0.0), i, c, cn, how) for p, i, c, cn, how in opts]
-            cost, _i, c, cn, how = min(opts, key=lambda o: o[:2])
+            # what meets every copy is worth the whole storm, any other answer the one part of it that it stops
+            part = storm_share(ctx, case.item)
+            cost, _i, c, cn, how = min(opts, key=lambda o: (o[0] * (part if self.meets_all(ctx, o[3]) else 1.0), o[1]))
+            if 0.0 < part < 1.0 and self.meets_all(ctx, cn):
+                case = replace(case, gain=round(case.gain / part, 3))
             caster = case.item.get("controller") or case.item.get("owner")
             wide = [h.name for h in ctx.view.hand if h.name != cn and stops_spells(h.name) and price(h.name, "") >= PRICE and h.name not in REDIRECTS]
             if not case.ours and not wide and cost >= PRICE:
@@ -310,6 +315,12 @@ class Countering:
         if not copies and not abilities and all(it.get("ability_text") or _ours_item(ctx, it) for it in ctx.view.stack):
             return out                                      # only a redirect could answer here: what else it is cast for is for its own rules
         useless = {_name(c) for c in offered if cases and all(self.comes_back(ctx, _name(c), case) for case in cases)}
-        return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: " + ("they cast it again from the graveyard" if _name(c) in useless else best
-                                or "nothing here needs an answer"), purpose=KEEP, csi_level=2 if _name(c) in useless else 6)
-                      for c in offered if _name(c) not in COUNTER_BODIES]            # one may be cast as the creature it is
+        # one of many copies is no answer to a storm: whatever calls the original a win, the rest of them do its work (F-135, tr-r22 ia-seen-02 Kinnan row
+        # 363: Pact of Negation at one Brain Freeze of ten)
+        opposing = [it for it in ctx.view.stack if not _ours_item(ctx, it) and not it.get("ability_text")]
+        many = bool(opposing) and all(storm_share(ctx, it) < SOME for it in opposing) and not any(r.score > 0 for r in out)
+        why = {_name(c): "they cast it again from the graveyard" if _name(c) in useless else "its copies do the work without it" for c in offered
+               if _name(c) in useless or many and not self.meets_all(ctx, _name(c))}
+        return out + [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} waits: {why.get(_name(c)) or best or 'nothing here needs an answer'}", purpose=KEEP,
+                               csi_level=2 if _name(c) in why else 6)
+                for c in offered if _name(c) not in COUNTER_BODIES]            # one may be cast as the creature it is
