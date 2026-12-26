@@ -86,3 +86,15 @@ def test_a_redirect_waits_where_the_win_is_paid_without_the_untap():
     def rich(row, me):
         next(b for b in row["observation"]["board"] if b["name"] == "Sisay")["mana_pool"] = {"W": 2, "U": 2, "B": 2, "R": 2, "G": 3}
     assert ask("untap that pays for the win", rich)[0] == "no"
+
+
+# -- a spell that gives an opponent a body ----------------------------------------------------------------------------------------------------
+def test_a_token_for_an_opponent_is_no_development_of_ours():
+    from types import SimpleNamespace
+
+    from commander_lab.agents.csi.asked_by import feeds_them
+    ctx = SimpleNamespace(catalogue=planning.CAT)
+    assert all(feeds_them(ctx, n) for n in ("Into the Flood Maw", "Swan Song", "Strix Serenade", "Pongify", "An Offer You Can't Refuse"))
+    assert not any(feeds_them(ctx, n) for n in ("Chatterstorm", "Strike It Rich", "Flash Photography", "Forth Eorlingas!", "Beseech the Mirror", "Rhystic Study"))
+    pick, why = ask("bounce in kinnan's turn")                              # F-156 again, ia-fresh-07 s2 row 83: right, for the danger it answers
+    assert pick == "Into the Flood Maw" and "develop" not in why and "remove" in why
