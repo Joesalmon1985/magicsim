@@ -1571,12 +1571,13 @@ def _discard_guard(spec: Any, ctx: Context) -> list[Recommendation]:
 def _land_to_spare(spec: Any, ctx: Context, keep: set[str]) -> list[Recommendation]:
     """One land is played a turn: a land no turn has room for before the one after next goes before a spell that next turn's mana
     casts (F-105: tr-r17 gf-seen-01 rows 36 and 57, Rhystic Study and Spider-Woman went with two lands in hand)."""
+    from . import card_worth
     from .goldfish import interaction_cards
     v = ctx.view
     open_drop = v.my_turn and v.is_main_phase and not int(getattr(v, "land_drops_used", 0) or 0)
     offered = {str(c.get("name") or "") for c in ctx.choices}
     lands = [h for h in v.hand if h.is_land]
-    if len(lands) < 2 + open_drop or not any(h.name in offered - keep for h in lands):
+    if len(lands) < 2 + open_drop or not any(h.name in offered - keep - card_worth.answers_too(ctx) for h in lands):
         return []
     here = {p.name for p in v.me.battlefield}
     units, drops = units_next(ctx), hand_land_units(ctx) or [[]]

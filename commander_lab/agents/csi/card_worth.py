@@ -17,13 +17,14 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..competitive.combo import hand_cost_prompt
+from ..competitive.roles import role_of
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import target_intent
-from . import capability as K, handplan
+from . import capability as K, handplan, parts
 
 SAME = 0.1                      # turns: closer than this two cards are alike
 SAMPLES, FEW = 60, 20           # draws a hand is played over; for each card of a library
-MANA = 6                        # sources in play from which one more changes little
+MANA, RICH = 6, 10              # mana a turn from which one more changes little, and nothing
 LOOK = re.compile(r"up to one card to put on the bottom of your library \(scry\)", re.I)
 PIECE, SEARCH, FREE, USEFUL, REST, NOTHING = 5, 4, 3, 2, 1, 0
 
@@ -58,6 +59,7 @@ class Planner:
         self.ctx, self.cat = ctx, ctx.catalogue
         cards, commanders = getattr(ctx, "csi_deck", None) or ([], [])
         self.deck = handplan.deck_of(commanders) if cards else ""
+        self.commanders = set(commanders)
         self.race = bool(ctx.p("csi_goldfish", 0))
         me = ctx.view.me
         self.hand, self.field = [h.name for h in ctx.view.hand], [p.name for p in me.battlefield]
@@ -69,6 +71,9 @@ class Planner:
                 left.remove(n)
         self.library = sorted(left)
         self._pieces: frozenset | None = None
+        makers = [n for n in self.field if K.facts(n, self.cat).can("mana", zone="battlefield")]
+        self.mana = sum(sum(p.is_creature for p in me.battlefield) if n == handplan.CRADLE else 1 for n in makers)      # what our permanents make in a turn, about
+        self.colours = frozenset().union(*(K.facts(n, self.cat).land_colours() for n in makers))
 
     # -- our own win -----------------------------------------------------------------------------------------------------
     def _plan_turns(self, hand: list[str], samples: int) -> float:
@@ -96,9 +101,8 @@ class Planner:
     def loss(self, names: list[str]) -> dict[str, float] | None:
         if self.plan is None:
             return None
-        got = {n: self._plan_turns(self._less(n), SAMPLES) for n in names}
-        low = min(got.values())
-        out = {n: t - low for n, t in got.items()}
+        whole = self._plan_turns(self.hand, SAMPLES)
+        out = {n: max(0.0, self._plan_turns(self._less(n), SAMPLES) - whole) for n in names}
         if self.deck == "rogthras":
             far = self._lines()
             now = far(self.hand)
@@ -107,14 +111,13 @@ class Planner:
             from . import sis_ahead
             pos = sis_ahead.position(self.ctx)
 
-            def made(n: str) -> Any:
+            def made(n: str) -> Any:                        # "": the whole hand, so that a search that happens to look elsewhere without a card is no gain
                 q = pos.copy()
-                q.hand = tuple(self._less(n))
+                q.hand = tuple(self._less(n) if n else self.hand)
                 return q
-            seen = sis_ahead._values(self.ctx, pos, names, made) if pos is not None else {}
-            if seen and min(seen.values()) < 99:            # 99: no win in sight, which says nothing of any card
-                least = min(seen.values())
-                out = {n: float(min(seen[n], sis_ahead.TURNS + 1) - least) for n in names}
+            seen = sis_ahead._values(self.ctx, pos, ["", *names], made) if pos is not None else {}
+            if seen and seen[""] < 99:                      # 99: no win in sight, which says nothing of any card
+                out = {n: max(0.0, float(min(seen[n], sis_ahead.TURNS + 1) - seen[""])) for n in names}
         return out
 
     def gain(self, names: list[str]) -> dict[str, float] | None:
@@ -152,29 +155,64 @@ def planner_of(ctx: Context) -> Planner:
     return got
 
 
+def _open(planner: Planner, name: str, way: K.Way) -> bool:
+    """That way without mana is there on this board: the commander, the swamp, the creature or the other card of the hand it takes."""
+    cat, field = planner.cat, planner.field
+    if way.needs == "commander" and not planner.commanders & set(field) or way.needs.startswith("you control") and not any(
+            way.needs.rsplit(" ", 1)[1].capitalize() in K.facts(n, cat).subtypes for n in field):
+        return False
+    if way.fuel is None:
+        return True
+    hand = list(planner.hand)
+    if name in hand:
+        hand.remove(name)
+    from_hand = any(c.kind == "exile" for c in way.costs)
+    return any(way.fuel.allows(K.facts(n, cat)) for n in (hand if from_hand else field))
+
+
+DIGS = ("ad_nauseam", "necropotence", "wheel")     # roles whose cards bring the pieces by the handful
+LETTERS = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
+
+
+def _made(planner: Planner, name: str) -> frozenset:
+    """The colours a land taps for, or finds."""
+    f = K.facts(name, planner.cat)
+    return f.land_colours() | {LETTERS[t] for c in f.can("search", zone="battlefield") if "Land" in f.types for x in c.targets for t in x.any_of if t in LETTERS}
+
+
 def what(planner: Planner, name: str) -> tuple:
-    """What the card is here, the least first: its kind, then whether our mana can cast it before long, the colours it adds, and the cheaper before the dearer."""
-    f, field = K.facts(name, planner.cat), planner.field
-    lands, sources = sum("Land" in K.facts(n, planner.cat).types for n in field), sum(bool(K.facts(n, planner.cat).can("mana", zone="battlefield")) for n in field)
-    makes = f.can("mana", zone="battlefield")
-    near = f.mana_value <= sources + 2 or bool(f.ways)
-    stops = bool(f.answers())
+    """What the card is here, the least first: its kind, then whether it answers something as well, whether our mana casts it before long, the colours it adds,
+    and the cheaper before the dearer. Lands and rocks do nothing beside endless mana, nor an answer where nobody is there to be answered."""
+    cat, field, f = planner.cat, planner.field, K.facts(name, planner.cat)
+    use, land, makes = role_of(name, cat).adviser, "Land" in f.types, f.can("mana", zone="battlefield")
+    free = any(_open(planner, name, w) for w in f.ways)
+    near = f.mana_value <= planner.mana + 2 or free
+    stops = not planner.race and (bool(f.answers()) or use in ("protection_spell", "silence"))
     if "Legendary" in f.supertypes and name in field:
         kind = NOTHING                              # a second copy of a legend
     elif name in planner.pieces():
         kind = PIECE
-    elif "Land" not in f.types and any(f.finds(K.facts(p, planner.cat)) for p in planner.pieces() if p in planner.library):
+    elif use in DIGS or not land and any(f.finds(K.facts(p, cat)) for p in planner.pieces() if p in planner.library):
         kind = SEARCH
-    elif stops and "Land" not in f.types and not f.types & set(K.PERMANENTS):
-        kind = NOTHING if planner.race else FREE if f.ways else USEFUL if near else REST
-    elif "Land" in f.types or makes:
-        kind = USEFUL if sources < MANA else REST
-    elif near and (name in handplan.DRAW_ENGINES or name in handplan.REDUCERS):
+    elif planner.race and not f.types & set(K.PERMANENTS) and (f.answers() or use in ("protection_spell", "silence")):
+        kind = NOTHING
+    elif land or makes:
+        kind = USEFUL if planner.mana < MANA else NOTHING if planner.mana >= RICH else REST
+    elif stops:
+        kind = FREE if free else USEFUL if near else REST
+    elif near and (use == "draw_engine" or name in handplan.REDUCERS or use == "stax" and not planner.race):
         kind = USEFUL
     else:
         kind = REST
-    have = frozenset().union(*(K.facts(n, planner.cat).land_colours() for n in field)) if field else frozenset()
-    return kind, near, len(f.land_colours() - have - {"C"}) if "Land" in f.types and lands < MANA else 0, -f.mana_value
+    adds = len(_made(planner, name) - planner.colours - {"C"}) if land and planner.mana < RICH else 0
+    return max(kind, REST) if stops else kind, stops, near, adds, -f.mana_value
+
+
+def answers_too(ctx: Context) -> frozenset:
+    """The lands of our hand that answer something as well: against opponents who play, none of them is a land to spare."""
+    if not parts.on("card_worth") or ctx.p("csi_goldfish", 0):
+        return frozenset()
+    return frozenset(h.name for h in ctx.view.hand if h.is_land and K.facts(h.name, ctx.catalogue).answers())
 
 
 def worth(ctx: Context, card: str, *, zone: str = "hand", purpose: str, planner: Planner, among: Any = (), interact: Any = None) -> Worth:
@@ -193,7 +231,7 @@ def _weigh(ctx: Context, names: list[str], zone: str, purpose: str, planner: Pla
             up = sum(1 for p in ctx.view.me.battlefield if not p.tapped and K.facts(p.name, planner.cat).can("mana", zone="battlefield"))
             cost = K.facts(n, planner.cat).mana_value
             w.use_now = w.possess if purpose != "bottom" and ctx.view.my_turn and ctx.view.is_main_phase and cost <= up else 0.0
-            w.future = 0.0 if w.kind[1] else w.possess
+            w.future = 0.0 if w.kind[2] else w.possess
         name = ("nothing here", "no part of a line", "mana, a draw or an answer", "a free answer", "it finds a piece", "a piece")[w.kind[0]]
         w.why = f"{'no plan' if w.possess is None else f'{w.possess:.1f} turns of ours'}" + (f", {w.reserve:.2f} of theirs" if w.reserve else "") + f", {name}"
         out[n] = w
@@ -242,4 +280,4 @@ def answer(spec: Any, ctx: Context, said: list) -> list[Recommendation]:
     return look(spec, ctx) or leaves(spec, ctx)
 
 
-__all__ = ["Planner", "Worth", "answer", "leaves", "look", "planner_of", "what", "worth"]
+__all__ = ["Planner", "Worth", "answer", "answers_too", "leaves", "look", "planner_of", "what", "worth"]
