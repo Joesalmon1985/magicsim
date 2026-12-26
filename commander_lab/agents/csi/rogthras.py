@@ -1300,6 +1300,7 @@ class Plan:
     storm: int = 0                          # Chatterstorm: storm copies (spells cast before it) the finisher needs
     then: str = ""                          # a dig before a verified kill (draw the deck first): the kill's finisher
     bodies: int = 0                         # M2: attackers Finale (held in hand) is short: the dig casts bodies
+    back: str = ""                          # the finisher in the graveyard that ``route`` returns to our hand (return_ways)
     away: tuple = ()                        # opponents this turn's damage cannot reach: the kill of the others is no win
 
     def summary(self) -> str:
@@ -1411,6 +1412,11 @@ def finisher_in_library(b: Board) -> list[str]:
         out.append(GSZ)
     if WITNESS in lib and WITNESS not in out and returned_finisher(b):
         out.append(WITNESS)                 # she returns the finisher that is in the graveyard
+    if returned_finisher(b):                # and what makes her enter: a clone beside her, a search that finds one of the two
+        own = clones(b) if b.has(WITNESS) else []
+        out += [n for n in own if n in lib and n not in out and paid_by_engine(b, _cost_of(b, n))]
+        out += [t for t in sorted(lib & {CHORD, RHYTHM, GSZ}) if t not in out and any(
+            c in lib and tutor_finds(table()[1][t], c, b.catalogue) and ok(t, c) for c in [WITNESS, *own])]
     return out
 
 
@@ -1421,6 +1427,24 @@ def returned_finisher(b: Board) -> str:
     if b.has(GIRL) and SAMUT in b.gy and not samut_ready(b):
         return SAMUT
     return GIRL if GIRL in b.gy and samut_ready(b) and not b.has(GIRL) else ""
+
+
+def clones(b: Board) -> list[str]:
+    """The cards of our hand and library that enter as a copy of any creature on the battlefield, whatever was paid for them (not Mockingbird)."""
+    return sorted({n for n in [*b.hand, *b.library] if any(CLONE.search(str(r)) and "mana spent" not in str(r) for r in (
+        (b.catalogue.get(n) if b.catalogue is not None else None) or {}).get("rules") or [])})
+
+
+def paid_by_engine(b: Board, cost: str, x: int = 0) -> bool:
+    """Whether the engine's green and one tap of our other sources pay ``cost``: its colours are counted, not only named ({U}{U} with one blue source)."""
+    return pay_any(replace(b, pool=b.pool + Counter({"G": 20 + x})), "", cost, x=x) is not None
+
+
+def return_ways(b: Board) -> list[Way]:
+    """Every way to have Eternal Witness enter, the cheapest first: herself, a clone beside her, or a creature tutor for either."""
+    got = ways(b, WITNESS) + ([w for n in clones(b) for w in ways(b, n)] if b.has(WITNESS) else [])
+    got = [w for w in got if w.zone != "copy" and w.name != FINALE and paid_by_engine(b, w.cost, w.x)]
+    return sorted(got, key=lambda w: (w.name != WITNESS, _cost_mv(w.cost.replace("{X}", "")) + w.x, w.name))
 
 
 def finale_returns(b: Board, line: str) -> bool:
@@ -2021,16 +2045,21 @@ def assemble(b: Board, line: str) -> Plan | None:
             if w.name != FINALE and (not miss or colour_card(b, miss)) and (w.name in (SAMUT,) or w.zone == "copy"):
                 how = f"{w.name} becomes {SAMUT}" if w.zone == "copy" else f"cast {SAMUT}"
                 return Plan("dig", line, "assemble", how + (f" with {colour_card(b, miss)}" if miss else "") + " (haste for the Squirrels)", route=w.name)
-    if WITNESS in b.hand and line and line != "witness_snap_cradle" and returned_finisher(b) and not colours_missing(b, line, _cost_of(b, WITNESS)):
-        return Plan("dig", line, "assemble", f"Eternal Witness returns {returned_finisher(b)}", route=WITNESS)
-    if not want:
-        return None
-    if want in b.hand:
+    back = returned_finisher(b) if line and line != "witness_snap_cradle" else ""
+    r = next(iter(return_ways(b)), None) if back else None
+    returns = None
+    if r is not None:                           # (tr-v9 ia-fresh-13 s0 row 373: Finale in the graveyard, Eternal Witness in play, Nature's Rhythm in
+        #                                         hand and Flesh Duplicate in the library, and the engine was dropped with 64 cards undrawn)
+        how = "" if r.name == WITNESS else f"{r.name}: " if r.name == r.want else f"{r.name} X={r.x} for {r.want}: "
+        returns = Plan("dig", line, "assemble", f"{how}Eternal Witness returns {back}", x=r.x, route=r.name, back=back)
+        if r.name == WITNESS:
+            return returns
+    if want and want in b.hand:
         return Plan("dig", line, "assemble", f"cast {want} (the other half of Samut + Squirrel Girl)", route=want)
-    w = next((w for w in ways(b, want) if w.name not in (want, FINALE)), None)
+    w = next((w for w in ways(b, want) if w.name not in (want, FINALE)), None) if want else None
     if w is not None:
         return Plan("dig", line, "assemble", f"{w.name} X={w.x} for {want} (Samut + Squirrel Girl)", x=w.x, route=w.name)
-    return None
+    return returns                              # a search spent on the finisher itself comes before one that only returns it
 
 
 def simulate(b: Board) -> Plan:
@@ -2663,7 +2692,7 @@ def assemble_step(b: Board, plan: Plan) -> Step | str:
     """Cast the missing half of Samut + Squirrel Girl, or the creature tutor that finds it (X = its mana value), from
     the loop's mana; while it cannot be paid, Candelabra or the loop makes the mana."""
     line = plan.line
-    if plan.route == WITNESS or plan.route and b.has(GIRL) and not b.haste_all and any(
+    if plan.back or plan.route and b.has(GIRL) and not b.haste_all and any(
             w.name == plan.route and (w.name == SAMUT or w.zone == "copy") for w in ways(b, SAMUT)):
         return engine_paid(b, line, plan)
     if plan.route in (GIRL, SAMUT):
@@ -2686,8 +2715,8 @@ def assemble_step(b: Board, plan: Plan) -> Step | str:
 def engine_paid(b: Board, line: str, plan: Plan) -> Step | str:
     """A finisher's last card, paid by the running engine. The Squirrel engine's mana is its attackers: they are doubled until they kill
     without those that pay, then Earthcraft or their own taps make the mana, a missing colour first from a card in hand."""
-    if plan.route == WITNESS:
-        w, names = Way(WITNESS, "hand", _cost_of(b, WITNESS), WITNESS), [returned_finisher(b)]
+    if plan.back:
+        w, names = next(w for w in return_ways(b) if w.name == plan.route), [plan.back]
     else:
         w, names = next(w for w in ways(b, SAMUT) if w.name == plan.route), None
     miss = colours_missing(b, line, w.cost)
@@ -2705,8 +2734,10 @@ def engine_paid(b: Board, line: str, plan: Plan) -> Step | str:
         w = Way(card, "hand", _cost_of(b, card), card)
     st = way_step(b, line, w, "haste for the Squirrels" if names is None else f"returns {names[0]}")
     if st is not None:
-        if names:
-            st = replace(st, kind="witness", names=names)
+        if names and w.name == w.want:
+            st = replace(st, kind="witness", names=names, targets=[] if w.name == WITNESS else [str(b.perm(WITNESS).id)])
+        elif names:
+            st = replace(st, names=[w.want, *names])
         return st
     if pay_any(b, line, w.cost) is None:
         s = (untap_step(b, line) or earth_step(b)) if own else engine_step(b, line)
@@ -4117,6 +4148,12 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
             c = next((c for c in ctx.choices if str(c.get("id") or "") == st["targets"][0]), None)
             if c is not None:
                 return _pick(ctx, spec, c, f"{st['card']}: {c.get('name')}, as planned")
+    clone = next((n for n in (st.get("names") or [])[:1] if n in COPIERS), "") if k in ("tutor", "harmonize") else ""
+    if clone and str(_top(ctx).get("name")) == st.get("card"):          # the search puts a clone beside Eternal Witness (return_ways)
+        if kind == "ask" and "use effect" in msg and clone.lower() in msg:
+            return [spec.rec({"choice": "yes"}, SCORE, f"rog lines: {clone} enters as a copy, as planned", csi_level=3)]
+        if kind == "target" and msg.startswith("select a creature") and "card" not in msg:
+            return _pick(ctx, spec, next((c for c in ctx.choices or [] if str(c.get("name")) == WITNESS), None), f"{clone} copies {WITNESS}")
     if kind == "choose_ability" and st.get("ability"):
         for c in ctx.choices:
             d = str(c.get("description") or c.get("text") or "").lower()
@@ -4187,7 +4224,7 @@ def _scry(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] 
         return None
     if "dig" not in str(mem.get("plan") or ""):
         return None
-    want = {FINALE, SAMUT, GIRL, CHORD, RHYTHM, GSZ, CHATTERSTORM}
+    want = {FINALE, SAMUT, GIRL, CHORD, RHYTHM, GSZ, CHATTERSTORM} | set(finisher_in_library(read_board(ctx, 0)))
     c = ctx.choices[0]
     name = str(c.get("name") or "")
     if name in want or not ctx.p("csi_goldfish", 0) and "digs the deck first" in str(mem["plan"]) and (stops_spells(name) or name in PROTECT_SPELLS):
@@ -4683,7 +4720,7 @@ def distances(b: Board, offered: bool = True) -> list[Distance]:
             continue
         blocked = line.id == "witness_snap_cradle" and bool(lk.get("deafening") or (lk.get("lavinia") is not None
                                                                                     and lk["lavinia"] < 2)) \
-            or line.id in ("oboro_talon_cradle", COPIES, "squirrel_vitality_shangchi") and bool(lk.get("creatures_off"))
+            or line.id in ("oboro_talon_cradle", COPIES, "squirrel_vitality_shangchi", "squirrel_earthcraft") and bool(lk.get("creatures_off"))
         missing = [pc for pc in line.pieces if not _in_place(b, line, pc)]
         have = [pc for pc in line.pieces if pc not in missing]
         acts: list[tuple] = []
