@@ -7484,15 +7484,17 @@
    ],
    "status": "fixed",
    "commits": [
-    "5c54b23f"
+    "5c54b23f",
+    "cb2ce53d"
    ],
    "tests": [
-    "tests/test_r22_settled.py"
+    "tests/test_r22_settled.py",
+    "tests/test_r21_answers.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Both hands are played on with the deck's own search over deals of our list: 16% of the new hands win within three turns, of the hand held none. What the opponents draw is weighed by how much nearer it brings their wins. Decks with the card model only (RogSi, Blue Farm). Will of the Jeskai's two modes at once are not planned.",
+   "note": "Both hands are played on with the deck's own search over deals of our list: 16% of the new hands win within three turns, of the hand held none. What the opponents draw is weighed by how much nearer it brings their wins. No exchange while the strategy holds an answer in that hand. Decks with the card model only (RogSi, Blue Farm). Will of the Jeskai's two modes at once are not planned.",
    "cause": "planning"
   },
   {
