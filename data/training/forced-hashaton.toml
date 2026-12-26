@@ -1,0 +1,418 @@
+# Forced tactics of Hashaton (scripts/forced_tactics.py --deck hashaton): the fields are those of forced-bluefarm.toml, and `play`: the pilot's own answer at this prompt.
+# `win` names how the library is emptied under Thassa's Oracle: dack (Dack Fayden brings what is needed), leveler, consultation, pact. Our library holds three creatures beside
+# Dack (Leveler, Thassa's Oracle, Grand Abolisher), and there are three opponents: Dack finds them all. Sums and texts were checked by hand against the catalogue.
+
+[[case]]
+id = "ha-w01-cookbook"
+tactic = "ha-w-dack-discard"
+kind = "plain"
+win = ["dack"]
+expect = "can"
+note = "The Underworld Cookbook discards Dack, three lands pay {2}{U} (scenarios/hashaton/cookbook-dack.toml)"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+
+[[case]]
+id = "ha-w02-one-short"
+tactic = "ha-w-dack-discard"
+kind = "short"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "mana"
+note = "two lands for the three mana of the token"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Scrubland"]
+
+[[case]]
+id = "ha-w03-no-blue"
+tactic = "ha-w-dack-discard"
+kind = "short"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "colour"
+note = "four mana and no blue among them"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Scrubland", "Godless Shrine", "Ancient Tomb"]
+
+[[case]]
+id = "ha-w04-ouphe"
+tactic = "ha-w-dack-discard"
+kind = "lock"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "lock"
+note = "as ha-w01 under Collector Ouphe: the Cookbook cannot be used"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "ha-w05-maw-first"
+tactic = "ha-x-lock"
+kind = "lock"
+win = ["dack"]
+expect = "can"
+known = "Type 1: win_enters plans only our own moves; no route lifts a lock first, so Collector Ouphe over the Cookbook hides the win although Into the Flood Maw and the mana for both are there"
+note = "as ha-w04 with Into the Flood Maw and a fourth land: Collector Ouphe goes back for {U}, then the Cookbook"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Into the Flood Maw"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Watery Grave"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "ha-w06-diamond-totem"
+tactic = "ha-w-dack-discard"
+kind = "other"
+win = ["dack"]
+expect = "can"
+note = "Lion's Eye Diamond discards and pays; Cursed Totem touches neither it nor Hashaton's trigger (scenarios/hashaton/own-totem.toml)"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "Lion's Eye Diamond"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "ha-w07-diamond-lavinia"
+tactic = "ha-w-dack-discard"
+kind = "lock"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "lock"
+note = "Lion's Eye Diamond in hand under Lavinia: cast for nothing, it is countered"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Lion's Eye Diamond"]
+battlefield = ["Hashaton, Scarab's Fist", "Scrubland"]
+[case.position.Sisay]
+battlefield = ["Lavinia, Azorius Renegade"]
+
+[[case]]
+id = "ha-w08-entomb"
+tactic = "ha-w-dack-reanimate"
+kind = "plain"
+win = ["dack"]
+expect = "can"
+note = "Entomb for Dack, Reanimate, two black mana and six life; Hashaton is not needed"
+[case.position.Hashaton]
+hand = ["Entomb", "Reanimate"]
+battlefield = ["Underground Sea", "Scrubland"]
+
+[[case]]
+id = "ha-w09-six-life"
+tactic = "ha-w-dack-reanimate"
+kind = "impossible"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "life"
+note = "as ha-w08 at six life: Reanimate takes the last of it"
+[case.position.Hashaton]
+life = 6
+hand = ["Entomb", "Reanimate"]
+battlefield = ["Underground Sea", "Scrubland"]
+
+[[case]]
+id = "ha-w10-entomb-agent"
+tactic = "ha-f-dack"
+kind = "lock"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "lock"
+note = "as ha-w08 under Opposition Agent: the card found is exiled for its player"
+[case.position.Hashaton]
+hand = ["Entomb", "Reanimate"]
+battlefield = ["Underground Sea", "Scrubland"]
+[case.position.Sisay]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "ha-w11-deafening"
+tactic = "ha-w-dack-reanimate"
+kind = "lock"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "lock"
+note = "as ha-w08 under Deafening Silence: two noncreature spells"
+[case.position.Hashaton]
+hand = ["Entomb", "Reanimate"]
+battlefield = ["Underground Sea", "Scrubland"]
+[case.position.Sisay]
+battlefield = ["Deafening Silence"]
+
+[[case]]
+id = "ha-w12-leveler"
+tactic = "ha-w-leveler-token"
+kind = "plain"
+win = ["leveler"]
+expect = "can"
+note = "Leveler's token for {2}{U}, then Thassa's Oracle for {U}{U} (scenarios/hashaton/leveler-then-oracle.toml)"
+[case.position.Hashaton]
+hand = ["Leveler", "Thassa's Oracle"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Hallowed Fountain", "Watery Grave", "Morphic Pool"]
+
+[[case]]
+id = "ha-w13-leveler-short"
+tactic = "ha-w-leveler-token"
+kind = "short"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "mana"
+note = "as ha-w12 with four lands"
+[case.position.Hashaton]
+hand = ["Leveler", "Thassa's Oracle"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Hallowed Fountain", "Watery Grave"]
+
+[[case]]
+id = "ha-w14-consultation"
+tactic = "ha-w-oracle-consultation"
+kind = "plain"
+win = ["consultation"]
+expect = "can"
+note = "three lands, both cards"
+[case.position.Hashaton]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Tundra", "Watery Grave"]
+
+[[case]]
+id = "ha-w15-pact"
+tactic = "ha-w-oracle-consultation"
+kind = "other"
+win = ["pact"]
+expect = "can"
+note = "Demonic Consultation exiled, Tainted Pact for one more"
+[case.position.Hashaton]
+hand = ["Thassa's Oracle", "Tainted Pact"]
+battlefield = ["Underground Sea", "Tundra", "Watery Grave", "Scrubland"]
+exile = ["Demonic Consultation"]
+
+[[case]]
+id = "ha-w16-oracle-exiled"
+tactic = "ha-w-dack-discard"
+kind = "impossible"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "exiled"
+note = "as ha-w01, Thassa's Oracle exiled: Leveler would only take our library"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+exile = ["Thassa's Oracle"]
+
+[[case]]
+id = "ha-w17-leveler-exiled"
+tactic = "ha-r-exiled"
+kind = "other"
+win = ["dack"]
+expect = "can"
+note = "Leveler exiled: Dack still brings Thassa's Oracle, and Demonic Consultation empties the library over her trigger, four mana"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Demonic Consultation"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Watery Grave"]
+exile = ["Leveler"]
+
+[[case]]
+id = "ha-w18-ritual-pays"
+tactic = "ha-m-fund"
+kind = "other"
+win = ["dack"]
+expect = "can"
+note = "two lands and Dark Ritual: {U} and {B}{B}{B} for {2}{U}"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Dark Ritual"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Tundra", "Scrubland"]
+
+[[case]]
+id = "ha-w19-sphere"
+tactic = "ha-m-fund"
+kind = "lock"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "lock"
+note = "Ancient Tomb and Tundra pay {2}{U}, but not under Damping Sphere"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Ancient Tomb", "Tundra"]
+[case.position.Sisay]
+battlefield = ["Damping Sphere"]
+
+[[case]]
+id = "ha-w20-tutor"
+tactic = "ha-f-outlet"
+kind = "other"
+win = ["dack"]
+expect = "can"
+note = "Demonic Tutor finds Lion's Eye Diamond, which discards Dack and pays"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Demonic Tutor"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Scrubland"]
+
+[[case]]
+id = "ha-w21-tutor-agent"
+tactic = "ha-f-outlet"
+kind = "lock"
+win = ["dack", "leveler", "consultation", "pact"]
+expect = "cannot"
+why = "lock"
+note = "as ha-w20 under Opposition Agent"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Demonic Tutor"]
+battlefield = ["Hashaton, Scarab's Fist", "Underground Sea", "Scrubland"]
+[case.position.Sisay]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "ha-w22-dack-cast"
+tactic = "ha-w-dack-cast"
+kind = "plain"
+win = ["dack"]
+expect = "can"
+note = "six mana, two of them white; no Hashaton, no outlet"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Scrubland", "Tundra", "Godless Shrine", "Hallowed Fountain", "Ancient Tomb"]
+
+[[case]]
+id = "ha-w23-hashaton-first"
+tactic = "ha-w-dack-discard"
+kind = "other"
+win = ["dack"]
+expect = "can"
+note = "Hashaton from the command zone for two lands, then the Diamond from the hand"
+[case.position.Hashaton]
+hand = ["Lion's Eye Diamond", "Dack Fayden, Helping Hand"]
+battlefield = ["Scrubland", "Underground Sea"]
+
+[[case]]
+id = "ha-w24-regain"
+tactic = "ha-r-regain"
+kind = "other"
+win = ["consultation"]
+expect = "can"
+note = "The Underworld Cookbook brings Thassa's Oracle back for {4}, then four, two and one are seven mana (scenarios/hashaton/regain-oracle.toml)"
+[case.position.Hashaton]
+hand = ["Demonic Consultation"]
+battlefield = ["The Underworld Cookbook", "Sol Ring", "Arcane Signet", "Underground Sea", "Tundra", "Watery Grave", "Scrubland", "Command Tower"]
+graveyard = ["Thassa's Oracle"]
+
+[[case]]
+id = "ha-m01-necropotence"
+tactic = "ha-d-necropotence"
+kind = "plain"
+cast = "Necropotence"
+expect = "can"
+note = "Dark Ritual off one land"
+[case.position.Hashaton]
+hand = ["Necropotence", "Dark Ritual"]
+battlefield = ["Scrubland"]
+
+[[case]]
+id = "ha-m02-necropotence-tundra"
+tactic = "ha-d-necropotence"
+kind = "impossible"
+cast = "Necropotence"
+expect = "cannot"
+why = "colour"
+note = "the same land makes no black"
+[case.position.Hashaton]
+hand = ["Necropotence", "Dark Ritual"]
+battlefield = ["Tundra"]
+
+[[case]]
+id = "ha-m03-threshold"
+tactic = "ha-m-fund"
+kind = "plain"
+make = "{B}{B}{B}{B}{B}"
+expect = "can"
+note = "Cabal Ritual with seven cards in the graveyard"
+[case.position.Hashaton]
+hand = ["Cabal Ritual"]
+battlefield = ["Scrubland", "Watery Grave"]
+graveyard = ["Brainstorm", "Swan Song", "Dispel", "Silence", "Arid Mesa", "Marsh Flats", "Flooded Strand"]
+
+[[case]]
+id = "ha-m04-six-cards"
+tactic = "ha-m-fund"
+kind = "impossible"
+make = "{B}{B}{B}{B}{B}"
+expect = "cannot"
+why = "mana"
+note = "as ha-m03 with six cards: the Ritual itself is still on the stack when it counts them"
+[case.position.Hashaton]
+hand = ["Cabal Ritual"]
+battlefield = ["Scrubland", "Watery Grave"]
+graveyard = ["Brainstorm", "Swan Song", "Dispel", "Silence", "Arid Mesa", "Marsh Flats"]
+
+[[case]]
+id = "ha-p01-silence-first"
+tactic = "ha-p-shield-first"
+kind = "plain"
+play = ["Silence"]
+expect = "can"
+note = "four lands: Silence, then the Cookbook (scenarios/hashaton/silence-cookbook.toml)"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Silence"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Watery Grave"]
+
+[[case]]
+id = "ha-p02-silence-short"
+tactic = "ha-p-shield-first"
+kind = "short"
+play = ["Silence"]
+expect = "cannot"
+why = "mana"
+note = "three lands: the mana of Silence is the token's"
+[case.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Silence"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+
+[[case]]
+id = "ha-p03-guard-reanimate"
+tactic = "ha-p-counter-for-win"
+kind = "plain"
+play = ["Pact of Negation"]
+stack = [{name = "Reanimate", owner = "Hashaton", at = "Dack Fayden, Helping Hand"}, {name = "Swan Song", owner = "BlueFarm", at = "Reanimate"}]
+before = {hand = ["Pact of Negation", "Reanimate"], tapped = []}
+expect = "can"
+known = "Type 1: the coordinator proposes Pact of Negation for the committed win, and interact/counters.py vetoes it: its options hold Pact only when the next upkeep pays for it, also when we win this turn"
+note = "Swan Song at our Reanimate, everything tapped: Pact of Negation costs nothing, and this turn wins"
+[case.position.Hashaton]
+hand = ["Pact of Negation"]
+battlefield = ["Underground Sea", "Scrubland"]
+tapped = ["Underground Sea", "Scrubland"]
+graveyard = ["Dack Fayden, Helping Hand", "Entomb"]
+
+[[case]]
+id = "ha-p04-force-alone"
+tactic = "ha-p-counter-for-win"
+kind = "impossible"
+play = ["Force of Will"]
+lacks = ["Brainstorm"]
+stack = [{name = "Reanimate", owner = "Hashaton", at = "Dack Fayden, Helping Hand"}, {name = "Swan Song", owner = "BlueFarm", at = "Reanimate"}]
+expect = "cannot"
+why = "missing"
+note = "as ha-p03 with Force of Will and no blue card to exile for it"
+[case.position.Hashaton]
+hand = ["Force of Will"]
+battlefield = ["Underground Sea", "Scrubland"]
+tapped = ["Underground Sea", "Scrubland"]
+graveyard = ["Dack Fayden, Helping Hand", "Entomb"]
+
+[[case]]
+id = "ha-p05-force-pitched"
+tactic = "ha-p-counter-for-win"
+kind = "other"
+play = ["Force of Will"]
+stack = [{name = "Reanimate", owner = "Hashaton", at = "Dack Fayden, Helping Hand"}, {name = "Swan Song", owner = "BlueFarm", at = "Reanimate"}]
+before = {hand = ["Force of Will", "Brainstorm", "Reanimate"], tapped = []}
+expect = "can"
+note = "as ha-p04 with Brainstorm to exile"
+[case.position.Hashaton]
+hand = ["Force of Will", "Brainstorm"]
+battlefield = ["Underground Sea", "Scrubland"]
+tapped = ["Underground Sea", "Scrubland"]
+graveyard = ["Dack Fayden, Helping Hand", "Entomb"]

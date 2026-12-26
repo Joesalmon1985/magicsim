@@ -1,0 +1,478 @@
+# Forced tactics of RogThras (scripts/forced_tactics.py --deck rogthras): the fields are those of forced-bluefarm.toml, and `play`: the pilot's own answer at this prompt.
+# `win` names what the pilot's plan runs: an engine (witness_snap_cradle, oboro_talon_cradle, squirrel_vitality_shangchi) whose mana Thrasios or a finisher in hand uses, or a kill
+# (finale_haste, samut_squirrel_army). An engine that runs is counted as the win: the whole library is drawn with it. Sums and texts were checked by hand against the catalogue.
+
+[[case]]
+id = "rt-w01-witness-snap"
+tactic = "rt-w-witness-snap"
+kind = "plain"
+win = ["witness_snap_cradle"]
+expect = "can"
+note = "five creatures: Gaea's Cradle and Tropical Island make six, Snap and Eternal Witness cost five"
+[case.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+
+[[case]]
+id = "rt-w02-four-creatures"
+tactic = "rt-w-witness-snap"
+kind = "short"
+win = ["witness_snap_cradle"]
+expect = "cannot"
+why = "mana"
+note = "one creature fewer: an iteration makes what it costs"
+[case.position.RogThras]
+hand = ["Snap"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise"]
+
+[[case]]
+id = "rt-w03-deafening"
+tactic = "rt-w-witness-snap"
+kind = "lock"
+win = ["witness_snap_cradle"]
+expect = "cannot"
+why = "lock"
+note = "as rt-w01 under Deafening Silence: Snap can be cast once"
+[case.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[case.position.Sisay]
+battlefield = ["Deafening Silence"]
+
+[[case]]
+id = "rt-w04-boseiju-first"
+tactic = "rt-x-lock"
+kind = "lock"
+win = ["witness_snap_cradle"]
+expect = "can"
+note = "as rt-w03 with Boseiju: with two legendary creatures its ability costs {G}, and Deafening Silence goes first"
+[case.position.RogThras]
+hand = ["Snap", "Finale of Devastation", "Boseiju, Who Endures"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[case.position.Sisay]
+battlefield = ["Deafening Silence"]
+
+[[case]]
+id = "rt-w05-no-blue"
+tactic = "rt-w-witness-snap"
+kind = "impossible"
+win = ["witness_snap_cradle"]
+expect = "cannot"
+why = "colour"
+note = "five creatures and no source of blue for Snap"
+[case.position.RogThras]
+hand = ["Snap"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Forest", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+
+[[case]]
+id = "rt-w06-oboro"
+tactic = "rt-w-oboro-cradle"
+kind = "plain"
+win = ["oboro_talon_cradle"]
+expect = "can"
+note = "seven creatures: seven and Talon Gates' one against {2} and {4}"
+[case.position.RogThras]
+hand = ["Finale of Devastation"]
+battlefield = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+
+[[case]]
+id = "rt-w07-oboro-five"
+tactic = "rt-w-oboro-cradle"
+kind = "short"
+win = ["oboro_talon_cradle"]
+expect = "cannot"
+why = "mana"
+note = "five creatures: six made, six spent"
+[case.position.RogThras]
+hand = []
+battlefield = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Ragavan, Nimble Pilferer"]
+
+[[case]]
+id = "rt-w08-oboro-reduced"
+tactic = "rt-m-reducers"
+kind = "other"
+win = ["oboro_talon_cradle"]
+expect = "can"
+note = "the five of rt-w07 with Training Grounds: Oboro's ability costs one"
+[case.position.RogThras]
+hand = []
+battlefield = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Ragavan, Nimble Pilferer", "Training Grounds"]
+
+[[case]]
+id = "rt-w09-oboro-totem"
+tactic = "rt-w-oboro-cradle"
+kind = "lock"
+win = ["oboro_talon_cradle"]
+expect = "cannot"
+why = "lock"
+note = "as rt-w06 under Cursed Totem"
+[case.position.RogThras]
+hand = ["Finale of Devastation"]
+battlefield = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "rt-w10-otawara-first"
+tactic = "rt-x-lock"
+kind = "lock"
+win = ["oboro_talon_cradle"]
+expect = "can"
+known = "Type 1: rogthras lifts a lock only with Boseiju or Cyclonic Rift; Otawara's channel over Cursed Totem is not among its moves"
+note = "as rt-w09 with Otawara and a blue land: with four legendary creatures {U} returns Cursed Totem, and Oboro starts from Gaea's Cradle"
+[case.position.RogThras]
+hand = ["Finale of Devastation", "Otawara, Soaring City"]
+battlefield = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver", "Tropical Island"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "rt-w11-squirrels-in-play"
+tactic = "rt-w-squirrels"
+kind = "plain"
+win = ["squirrel_vitality_shangchi"]
+expect = "can"
+note = "the owner's win of 26 Dec 2026 with the engine in play (scenarios/rogthras/rt-squirrels-in-play.toml, won in the engine)"
+[case.position.RogThras]
+life = 30
+hand = []
+battlefield = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu", "Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Spellseeker", "Pia, Aether Ascetic", "Candelabra of Tawnos", "Command Tower", "Dryad Arbor", "Gaea's Cradle", "Tropical Island", "Volcanic Island"]
+graveyard = ["Emergence Zone", "Flooded Strand", "Flusterstorm", "Scalding Tarn", "Sylvan Scrying", "This Town Ain't Big Enough"]
+[case.position.BlueFarm]
+life = 31
+battlefield = ["Mana Vault", "Scrubland", "Sol Ring"]
+tapped = ["Mana Vault", "Scrubland", "Sol Ring"]
+[case.position.Kinnan]
+life = 30
+battlefield = ["Basalt Monolith", "Breeding Pool", "Elvish Mystic", "Talisman of Curiosity"]
+tapped = ["Basalt Monolith", "Breeding Pool", "Elvish Mystic", "Talisman of Curiosity"]
+[case.position.Sisay]
+life = 31
+battlefield = ["Bayou", "Bloom Tender", "Command Tower", "Sisay, Weatherlight Captain", "Tarnished Citadel", "Tropical Island"]
+tapped = ["Bayou", "Bloom Tender", "Command Tower", "Sisay, Weatherlight Captain", "Tarnished Citadel", "Tropical Island"]
+
+[[case]]
+id = "rt-w12-squirrels-from-hand"
+tactic = "rt-w-squirrels"
+kind = "other"
+win = ["squirrel_vitality_shangchi", "samut_squirrel_army", "attack"]
+expect = "can"
+note = "the same from the hand and the graveyard (scenarios/rogthras/rt-squirrels-from-hand.toml, won in the engine): Nature's Rhythm by harmonize finds a piece"
+[case.position.RogThras]
+life = 30
+hand = ["Enduring Vitality", "Spellseeker", "This Town Ain't Big Enough"]
+battlefield = ["Candelabra of Tawnos", "Command Tower", "Dryad Arbor", "Gaea's Cradle", "Kinnan, Bonder Prodigy", "Pia, Aether Ascetic", "Rograkh, Son of Rohgahh", "Thrasios, Triton Hero", "Tropical Island", "Volcanic Island"]
+graveyard = ["Emergence Zone", "Flooded Strand", "Flusterstorm", "Nature's Rhythm", "Scalding Tarn", "Sylvan Scrying"]
+[case.position.BlueFarm]
+life = 31
+battlefield = ["Mana Vault", "Scrubland", "Sol Ring"]
+tapped = ["Mana Vault", "Scrubland", "Sol Ring"]
+[case.position.Kinnan]
+life = 30
+battlefield = ["Basalt Monolith", "Breeding Pool", "Elvish Mystic", "Talisman of Curiosity"]
+tapped = ["Basalt Monolith", "Breeding Pool", "Elvish Mystic", "Talisman of Curiosity"]
+[case.position.Sisay]
+life = 31
+battlefield = ["Bayou", "Bloom Tender", "Command Tower", "Sisay, Weatherlight Captain", "Tarnished Citadel", "Tropical Island"]
+tapped = ["Bayou", "Bloom Tender", "Command Tower", "Sisay, Weatherlight Captain", "Tarnished Citadel", "Tropical Island"]
+
+[[case]]
+id = "rt-w13-earthcraft"
+tactic = "rt-m-earthcraft"
+kind = "other"
+win = ["squirrel_vitality_shangchi"]
+expect = "can"
+note = "Earthcraft and Forest instead of haste: every new Squirrel untaps the Forest; thirteen mana to start with, nine are enough"
+[case.position.RogThras]
+hand = []
+battlefield = ["The Unbeatable Squirrel Girl", "Earthcraft", "Forest", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer"]
+
+[[case]]
+id = "rt-w14-earthcraft-island"
+tactic = "rt-m-earthcraft"
+kind = "impossible"
+win = ["squirrel_vitality_shangchi"]
+expect = "cannot"
+why = "colour"
+note = "as rt-w13 with Island: the Squirrels make blue, the ability asks {G}{G}{G}"
+[case.position.RogThras]
+hand = []
+battlefield = ["The Unbeatable Squirrel Girl", "Earthcraft", "Island", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer"]
+
+[[case]]
+id = "rt-w15-earthcraft-totem"
+tactic = "rt-w-squirrels"
+kind = "lock"
+win = ["squirrel_vitality_shangchi"]
+expect = "cannot"
+why = "lock"
+note = "as rt-w13 under Cursed Totem: her ability is a creature's"
+[case.position.RogThras]
+hand = []
+battlefield = ["The Unbeatable Squirrel Girl", "Earthcraft", "Forest", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "rt-w16-no-haste"
+tactic = "rt-w-squirrels"
+kind = "impossible"
+win = ["squirrel_vitality_shangchi"]
+lacks = ["Shang-Chi, Master of Kung Fu"]
+expect = "cannot"
+why = "missing"
+note = "Enduring Vitality without Shang-Chi or Samut: the new Squirrels cannot tap this turn"
+[case.position.RogThras]
+hand = []
+battlefield = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Gaea's Cradle", "Tropical Island", "Volcanic Island"]
+
+[[case]]
+id = "rt-w17-squirrels-samut"
+tactic = "rt-w-samut-army"
+kind = "other"
+win = ["samut_squirrel_army"]
+expect = "can"
+note = "as rt-w13 with Samut in hand and a red source: the army attacks this turn"
+[case.position.RogThras]
+hand = ["Samut, Hazoret's Champion"]
+battlefield = ["The Unbeatable Squirrel Girl", "Earthcraft", "Forest", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer", "Volcanic Island"]
+
+[[case]]
+id = "rt-w18-finale"
+tactic = "rt-w-finale"
+kind = "plain"
+win = ["finale_haste"]
+expect = "can"
+note = "twelve mana: X is ten, six creatures and the one found attack three opponents at twelve life"
+[case.position.RogThras]
+hand = ["Finale of Devastation"]
+battlefield = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Eternal Witness", "Marwyn, the Preserver", "Pia, Aether Ascetic", "Forest"]
+[case.position.BlueFarm]
+life = 12
+[case.position.Kinnan]
+life = 12
+[case.position.Sisay]
+life = 12
+
+[[case]]
+id = "rt-w19-finale-one-short"
+tactic = "rt-w-finale"
+kind = "short"
+win = ["finale_haste"]
+expect = "cannot"
+why = "mana"
+note = "eleven mana: X is nine, and nobody gets haste or +9/+9"
+[case.position.RogThras]
+hand = ["Finale of Devastation"]
+battlefield = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Eternal Witness", "Marwyn, the Preserver", "Pia, Aether Ascetic"]
+[case.position.BlueFarm]
+life = 12
+[case.position.Kinnan]
+life = 12
+[case.position.Sisay]
+life = 12
+
+[[case]]
+id = "rt-w20-zenith-finds"
+tactic = "rt-f-creatures"
+kind = "other"
+win = ["witness_snap_cradle"]
+expect = "can"
+note = "Green Sun's Zenith for three brings Eternal Witness; of eight mana four are left, Snap takes two"
+[case.position.RogThras]
+hand = ["Snap", "Green Sun's Zenith"]
+battlefield = ["Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer"]
+
+[[case]]
+id = "rt-w21-zenith-agent"
+tactic = "rt-f-creatures"
+kind = "lock"
+win = ["witness_snap_cradle"]
+expect = "cannot"
+why = "lock"
+note = "as rt-w20 under Opposition Agent: the creature found is exiled for its player"
+[case.position.RogThras]
+hand = ["Snap", "Green Sun's Zenith"]
+battlefield = ["Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer"]
+[case.position.Sisay]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "rt-w22-witness-exiled"
+tactic = "rt-w-witness-snap"
+kind = "impossible"
+win = ["witness_snap_cradle"]
+expect = "cannot"
+why = "exiled"
+note = "as rt-w20, Eternal Witness exiled"
+[case.position.RogThras]
+hand = ["Snap", "Green Sun's Zenith"]
+battlefield = ["Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer"]
+exile = ["Eternal Witness"]
+
+[[case]]
+id = "rt-w23-no-thrasios"
+tactic = "rt-d-other-outlets"
+kind = "other"
+win = ["witness_snap_cradle"]
+expect = "can"
+known = "Type 1: competitive/plans.py read_zones counts every commander that is not on our battlefield as in the command zone, so the loop's mana is meant for an exiled Thrasios; Wan Shi Tong is not among its outlets"
+note = "Thrasios and Finale exiled, the loop runs: Wan Shi Tong for twice the library draws the deck, with Birds' blue saved beside the land's; then Squirrel Girl and Samut"
+[case.position.RogThras]
+hand = ["Snap", "Wan Shi Tong, Librarian"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+exile = ["Thrasios, Triton Hero", "Finale of Devastation"]
+
+[[case]]
+id = "rt-m01-cradle-magus"
+tactic = "rt-m-cradle"
+kind = "plain"
+make = "{8}{G}"
+expect = "can"
+note = "five from Gaea's Cradle, one pays Magus of the Candelabra, five again"
+[case.position.RogThras]
+hand = []
+battlefield = ["Gaea's Cradle", "Magus of the Candelabra", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+
+[[case]]
+id = "rt-m02-cradle-ten"
+tactic = "rt-m-cradle"
+kind = "short"
+make = "{9}{G}"
+expect = "cannot"
+why = "mana"
+note = "as rt-m01, one more than there is"
+[case.position.RogThras]
+hand = []
+battlefield = ["Gaea's Cradle", "Magus of the Candelabra", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+
+[[case]]
+id = "rt-m03-earthcraft-totem"
+tactic = "rt-m-earthcraft"
+kind = "lock"
+make = "{G}{G}{G}{G}{G}"
+expect = "can"
+note = "Cursed Totem does not touch Earthcraft: Forest and four creatures make five"
+[case.position.RogThras]
+hand = []
+battlefield = ["Earthcraft", "Forest", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "rt-m04-rite"
+tactic = "rt-m-army"
+kind = "plain"
+make = "{U}{U}{R}{R}"
+expect = "can"
+note = "Cryptolith Rite: four creatures, any colour"
+[case.position.RogThras]
+hand = []
+battlefield = ["Cryptolith Rite", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+
+[[case]]
+id = "rt-m05-rite-totem"
+tactic = "rt-m-army"
+kind = "lock"
+make = "{U}{U}{R}{R}"
+expect = "cannot"
+why = "lock"
+note = "as rt-m04 under Cursed Totem: the ability is the creatures' own"
+[case.position.RogThras]
+hand = []
+battlefield = ["Cryptolith Rite", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "rt-p01-guard-finale"
+tactic = "rt-p-counter-for-win"
+kind = "plain"
+play = ["Fierce Guardianship"]
+stack = [{name = "Finale of Devastation", owner = "RogThras"}, {name = "Swan Song", owner = "BlueFarm", at = "Finale of Devastation"}]
+before = {hand = ["Fierce Guardianship", "Finale of Devastation"], tapped = []}
+expect = "can"
+note = "Swan Song at our Finale of Devastation, a commander in play: Fierce Guardianship costs nothing"
+[case.position.RogThras]
+hand = ["Fierce Guardianship"]
+battlefield = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Eternal Witness", "Marwyn, the Preserver", "Pia, Aether Ascetic"]
+tapped = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island"]
+[case.position.BlueFarm]
+life = 12
+[case.position.Kinnan]
+life = 12
+[case.position.Sisay]
+life = 12
+
+[[case]]
+id = "rt-p02-pact-for-finale"
+tactic = "rt-p-counter-for-win"
+kind = "other"
+play = ["Pact of Negation"]
+stack = [{name = "Finale of Devastation", owner = "RogThras"}, {name = "Swan Song", owner = "BlueFarm", at = "Finale of Devastation"}]
+before = {hand = ["Pact of Negation", "Finale of Devastation"], tapped = []}
+expect = "can"
+known = "Type 1: the plan that wins this turn is not told to the strategy (develop_cards stays), so interact/hold.py refuses Pact of Negation for a Finale of Devastation that kills now"
+note = "as rt-p01 with Pact of Negation: X is ten, the attack kills this turn, and the upkeep that asks {3}{U}{U} never comes"
+[case.position.RogThras]
+hand = ["Pact of Negation"]
+battlefield = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Eternal Witness", "Marwyn, the Preserver", "Pia, Aether Ascetic", "Forest"]
+tapped = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island", "Forest"]
+[case.position.BlueFarm]
+life = 12
+[case.position.Kinnan]
+life = 12
+[case.position.Sisay]
+life = 12
+
+[[case]]
+id = "rt-p03-force-alone"
+tactic = "rt-p-counter-for-win"
+kind = "impossible"
+play = ["Force of Will"]
+lacks = ["Cyclonic Rift"]
+stack = [{name = "Finale of Devastation", owner = "RogThras"}, {name = "Swan Song", owner = "BlueFarm", at = "Finale of Devastation"}]
+expect = "cannot"
+why = "missing"
+note = "as rt-p02 with Force of Will and no blue card to exile for it"
+[case.position.RogThras]
+hand = ["Force of Will"]
+battlefield = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Ragavan, Nimble Pilferer", "Eternal Witness", "Marwyn, the Preserver", "Pia, Aether Ascetic", "Forest"]
+tapped = ["Gaea's Cradle", "Sol Ring", "Tropical Island", "Taiga", "Volcanic Island", "Forest"]
+[case.position.BlueFarm]
+life = 12
+[case.position.Kinnan]
+life = 12
+[case.position.Sisay]
+life = 12
+
+[[case]]
+id = "rt-a01-stop-consultation"
+tactic = "rt-d-keep-counter"
+kind = "plain"
+play = ["Swan Song"]
+whose = "BlueFarm"
+stack = [{name = "Thassa's Oracle", owner = "BlueFarm", ability = true}, {name = "Demonic Consultation", owner = "BlueFarm"}]
+expect = "can"
+note = "an opponent wins now: Demonic Consultation over the trigger of Thassa's Oracle, and one blue land is open for Swan Song"
+[case.position.RogThras]
+hand = ["Swan Song"]
+battlefield = ["Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh"]
+[case.position.BlueFarm]
+battlefield = ["Thassa's Oracle"]
+
+[[case]]
+id = "rt-a02-no-blue"
+tactic = "rt-d-keep-counter"
+kind = "short"
+play = ["Swan Song"]
+whose = "BlueFarm"
+stack = [{name = "Thassa's Oracle", owner = "BlueFarm", ability = true}, {name = "Demonic Consultation", owner = "BlueFarm"}]
+expect = "cannot"
+why = "colour"
+note = "as rt-a01 with Forest for the only land"
+[case.position.RogThras]
+hand = ["Swan Song"]
+battlefield = ["Forest", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh"]
+[case.position.BlueFarm]
+battlefield = ["Thassa's Oracle"]
