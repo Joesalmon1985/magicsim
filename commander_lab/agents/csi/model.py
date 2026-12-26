@@ -652,10 +652,12 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             continue
         out.extend(_cast_options(s, name, k, catalogue, relevant))
     if s.breach:
-        # one escaped tutor is enough: the cheapest to-hand one in the graveyard, else the cheapest
-        gy_tutors = sorted((knowledge(g).params.get("kind") != "direct", card_cost(g, catalogue).total, g)
-                           for g in s.graveyard if (knowledge(g) is not None and knowledge(g).fx == "tutor"))
-        escape_tutor = gy_tutors[0][2] if gy_tutors else None
+        # one escaped tutor is enough: the cheapest to-hand one in the graveyard, else the cheapest; of two alike the one that asks no card types,
+        # and none whose three exiled cards leave too few of them (Demonic Counsel hid Demonic Tutor by the alphabet: test_r21_older_turbo)
+        gy_tutors = sorted((knowledge(g).params.get("kind") != "direct", card_cost(g, catalogue).total, turbo.asks_types(g, catalogue), g)
+                           for g in s.graveyard if (knowledge(g) is not None and knowledge(g).fx == "tutor")
+                           and (not turbo.asks_types(g, catalogue) or turbo.exile_beside(sorted(s.graveyard - {g}), 3, catalogue)))
+        escape_tutor = gy_tutors[0][3] if gy_tutors else None
         for name in sorted(s.graveyard):
             k = knowledge(name)
             if k is None or "Land" in card_types(name, catalogue) or not _timing_ok(s, name, catalogue):

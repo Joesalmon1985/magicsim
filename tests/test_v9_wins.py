@@ -169,8 +169,27 @@ def test_the_counsel_itself_is_no_card_type_in_the_graveyard():
     assert turbo.asks_types(COUNSEL, CAT) and not turbo.asks_types("Demonic Tutor", CAT)
 
 
-def test_no_win_by_a_counsel_that_finds_a_demon():
-    assert "[win]" not in ask("Counsel without its types")[1]                     # row 163: "verified", and all its steps were taken for nothing
+def test_no_win_by_a_counsel_that_finds_a_demon(monkeypatch):
+    lines, plain = [], planner.Valuer.win
+
+    def win(self, s, *a, **k):
+        r = plain(self, s, *a, **k)
+        if r.won and not a:
+            lines.append({(x.card, x.target) for x in r.acts})
+        return r
+    monkeypatch.setattr(planner.Valuer, "win", win)
+    assert "[win]" in ask("Counsel without its types")[1]                         # row 163: the Counsel's "verified" win took all its steps for nothing;
+    assert ("Diabolic Intent", "Brain Freeze") in lines[0] and (COUNSEL, "Brain Freeze") not in lines[0]     # the Intent asks no types (the rest: next turn's draws)
+
+
+def test_a_counsel_that_finds_nothing_does_not_hide_the_other_tutor():
+    from commander_lab.agents.csi.model import actions
+    def tutors(*names):
+        return {a.card for a in actions(yard(*names), CAT) if a.kind == "escape" and a.target == "Brain Freeze"}
+    # one escaped tutor is tried a position; both cost {1}{B}, and the alphabet chose (test_r21_older_turbo, "talisman-find": a win of this turn missed)
+    assert tutors(COUNSEL, "Demonic Tutor", *FOUR) == {"Demonic Tutor"}
+    assert tutors(COUNSEL, "Demonic Tutor", *FOUR, "Brainstorm", "Mental Misstep") == {"Demonic Tutor"}
+    assert tutors(COUNSEL, *FOUR, "Vampiric Tutor", "Brainstorm", "Mental Misstep") == {COUNSEL} and tutors(COUNSEL, *FOUR) == set()
 
 
 def test_the_escape_exiles_beside_the_four_types():
