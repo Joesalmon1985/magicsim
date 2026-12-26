@@ -17,7 +17,7 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ...staple.combos import COMBOS
 from .. import bound, posture
-from ..cardfacts import helps_target, is_blue, stops_spells
+from ..cardfacts import comes_back, helps_target, is_blue, stops_spells
 from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
 from ..stackread import handled
@@ -60,6 +60,7 @@ class Effect:
     again: bool = False              # a trigger that comes back
     max_mv: int | None = None
     only: str = ""                   # the colour without which nothing happens to it
+    dies: bool = False               # it goes to the graveyard: destroyed or dealt damage, not exiled
 
 
 @lru_cache(maxsize=1024)
@@ -69,10 +70,10 @@ def effect_of(text: str) -> Effect | None:
     again = t.startswith("whenever") or " and whenever " in t
     m = DAMAGE.search(t)
     if m:
-        return Effect(GONE, "creature", int(m.group(1)), again)
+        return Effect(GONE, "creature", int(m.group(1)), again, dies=True)
     m = SHRINK.search(t)
     if m:
-        return Effect(GONE, "creature", int(m.group(1)))
+        return Effect(GONE, "creature", int(m.group(1)), dies=True)
     m = TARGET.search(t)
     if m is None:
         return None
@@ -84,7 +85,7 @@ def effect_of(text: str) -> Effect | None:
     kinds = " or ".join([kinds, *(x.group(2).strip() for x in TARGET.finditer(t, m.end()))])      # another mode or cost of the same card
     to = {"destroy": GONE, "exile": GONE, "return": HAND}.get(verb, TAKEN)
     only = ONLY_IF.search(rest[:60])
-    return Effect(to, kinds, 0, again, int(mv.group(1)) if mv else None, {"blue": "U"}.get(only.group(1), only.group(1)[0].upper()) if only else "")
+    return Effect(to, kinds, 0, again, int(mv.group(1)) if mv else None, {"blue": "U"}.get(only.group(1), only.group(1)[0].upper()) if only else "", verb == "destroy")
 
 
 def card_effect(name: str, catalogue: Any, hand: bool = False) -> Effect | None:
@@ -203,6 +204,16 @@ class Aiming:
             self._worth = (key, worth)
         return self._worth[1] | {i: max(self._worth[1].get(i, 0.0), v) for i, v in killers(table).items()}     # the step decides these
 
+    def _worth_for(self, ctx: Any, e: Effect) -> dict[str, float]:
+        """The same for this effect: one that comes back by itself loses nothing by dying, except its place in an attack (tr-v9 ia-seen-05 s3 rows
+        118 and 119: Boseiju at Enduring Vitality, beside Gaea's Cradle)."""
+        worth = self._values(ctx, e.to)
+        back = [str(p.id) for o in ctx.view.opponents for p in o.battlefield if comes_back(p)] if e.dies else []
+        if not back:
+            return worth
+        fights = killers(ctx)
+        return worth | {i: fights.get(i, 0.0) for i in back}
+
     def aim(self, ctx: Context) -> list[Recommendation]:
         """The target of our removal, bounce, theft or damage: the opposing permanent the clock says it slows the most."""
         if self.player.goldfish or ctx.kind != "target":
@@ -226,7 +237,7 @@ class Aiming:
         turn, card, at = ctx.memory.__dict__.get("csi_moment") or (None, "", "")
         if turn == ctx.view.turn and card == top.get("name") and (c := next((c for c in cands if str(choice_key(c)) == at), None)) is not None:
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} at {_name(c)}: without it they do not win this turn", purpose=AIM, csi_level=2)]
-        worth = self._values(ctx, e.to)
+        worth = self._worth_for(ctx, e)
         if e.damage:
             return self._ping(ctx, top, e, cands, theirs, worth)
         floor = HOLDS_US if e.again and any(str(p.id) in {str(choice_key(c)) for c in ctx.choices} for p in ctx.view.me.battlefield) else SEEN
@@ -237,8 +248,11 @@ class Aiming:
             named = [c for c in cands if _name(c) == said] if turn == ctx.view.turn and card == top.get("name") and not text else []
             if not named:                           # what an answer of ours on the stack already takes is no target for another
                 gone = leaving(ctx)
+                back = [c for c in cands if e.dies and comes_back(theirs[str(choice_key(c))][1])]
                 return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} leaves already: our own answer is aimed at it", purpose=AIM, csi_level=4)
-                        for c in cands if str(choice_key(c)) in gone]
+                        for c in cands if str(choice_key(c)) in gone] + \
+                       [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} comes back as it dies", purpose=AIM, csi_level=4)
+                        for c in back if len(back) < len(cands)]
             c = min(named, key=lambda c: (theirs[str(choice_key(c))][1].tapped, str(choice_key(c))))
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} was cast for {said}", purpose=AIM, csi_level=2)]
         o, _p = theirs[str(choice_key(c))]
@@ -432,9 +446,9 @@ class Aiming:
                 continue
             if (stops_spells(name) or "counter target" in self._rules(ctx, name)) and any(not _ours_item(ctx, it) for it in ctx.view.stack or []):
                 continue                            # it may be meant for the stack
-            if e.to not in cache:
-                cache[e.to] = self._values(ctx, e.to)
-            best = max(((cache[e.to].get(str(p.id), 0.0), p.name, o.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)),
+            if (e.to, e.dies) not in cache:
+                cache[e.to, e.dies] = self._worth_for(ctx, e)
+            best = max(((cache[e.to, e.dies].get(str(p.id), 0.0), p.name, o.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)),
                        default=(0.0, "nothing", ""))
             # announced for one permanent and going to another by our aim: then it has to be worth the card there
             said = {p.name for o in ctx.view.opponents for p in o.battlefield if any(p.name in r.reason for r in asks)}

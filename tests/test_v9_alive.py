@@ -169,3 +169,24 @@ def test_nobody_goes_where_the_way_back_would_kill_us(monkeypatch):
     def low(row, me):
         me["life"] = 6
     assert "p9" not in attackers("four cards left", low, monkeypatch)
+
+
+# -- removal at what comes back by itself (ia-seen-05 s3 rows 118, 119) --------------------------------------------------
+def test_boseiju_goes_to_the_land_and_not_to_what_comes_back():
+    pick, why = ask("boseiju beside a cradle")
+    assert pick == "Gaea's Cradle", why
+
+
+def test_what_comes_back_is_worth_nothing_to_removal_that_kills():
+    from commander_lab.agents.csi.cardfacts import comes_back
+    from commander_lab.agents.csi.interact import aim
+    from commander_lab.agents.generalist.view import Perm
+    text = "When {this} dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment."
+    p = Perm("p1", "Enduring Vitality", "x", is_creature=True, rules=[text])
+    assert comes_back(p)
+    p.is_creature = False                                       # as it came back, an enchantment, it stays away
+    assert not comes_back(p)
+    p.is_creature = True
+    p.rules = ["When {this} dies, return target creature card from your graveyard to the battlefield."]
+    assert not comes_back(p)
+    assert aim.effect_of("Destroy target artifact.").dies and not aim.effect_of("Exile target artifact.").dies

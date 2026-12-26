@@ -126,6 +126,16 @@ def helps_target(text: str, asked: str = "") -> bool:
     return bool(helps) and not any(_HARMS.search(s) for s in said) and not _EITHER.search(str(text).lower())
 
 
+_RETURNS_ITSELF = re.compile(r"\bwhen (?:\{this\}|this \w+) (?:dies|is put into a graveyard)[^|]*?\breturn (?:it|\{this\}|this card) to the battlefield|(?:^|\| )(?:undying|persist)\b")
+
+
+def comes_back(p: Any) -> bool:
+    """This permanent is on the battlefield again as soon as it dies, as long as it is a creature (Enduring Vitality): as the enchantment it comes back
+    as, it stays away."""
+    text = " | ".join(re.sub(r"<[^>]+>", " ", str(r)).strip().lower() for r in getattr(p, "rules", None) or ())
+    return bool(getattr(p, "is_creature", False) and _RETURNS_ITSELF.search(text))
+
+
 def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
     kinds = COUNTERS.get(counter) or COUNTER_BODIES.get(counter)
     if not kinds:
