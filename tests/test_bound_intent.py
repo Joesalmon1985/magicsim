@@ -200,6 +200,6 @@ def test_the_part_that_cast_it_for_the_library_declines_each_card(monkeypatch):
 
 def test_an_ability_stays_with_the_permanent_it_was_let_go_for():
     (used, made, _), (at, _, _) = play("ability")
-    # one target from the play to the prompt: the one the interaction part let the channel go for ("goes to Sisay"); it would have held it for Derevi alone,
-    # the adviser's target (tr-v9 ia-seen-04 Blue Farm rows 95 and 96)
+    # one target from the play to the prompt: the one the interaction part weighed the channel for ("goes to Sisay"), not
+    # Derevi, the adviser's (tr-v9 ia-seen-04 Blue Farm rows 95 and 96)
     assert used == "Otawara, Soaring City" and made[-1]["target"] == at == "Sisay, Weatherlight Captain"
