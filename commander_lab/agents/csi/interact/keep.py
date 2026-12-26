@@ -17,7 +17,7 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ..arbiter import level_of
 from ..bf_model import actions, apply
-from ..cardfacts import REDIRECTS, stops_spells
+from ..cardfacts import COUNTER_BODIES, REDIRECTS, stops_spells
 from ..card_use import _name
 from .. import ledger, posture, spelltax
 from ..model import Cost, Src, card_cost, parse, pay
@@ -34,6 +34,8 @@ from .resolve import ANY, NUMBERS, Search, arrive
 KEEP = "keep an answer"
 ENTERS = re.compile(r"\bwhen(?:ever)? \{this\}[^|,]* enters\b")
 
+FLASH = re.compile(r"flash\b(?!back)")
+BODY = "csi_body_waits"         # (turn, the creatures that our plan asked for and that wait for the end step before our turn)
 NEW_HAND = re.compile(r"\beach player (?:discards|shuffles) their hand\b|\b(?:discard|shuffle) your hand\b[^|:]*\bdraw")
 EVERY_HAND = re.compile(r"\beach player (?P<may>may )?(?P<where>discard|shuffle)s? their hand\b[^|]*?\bdraws? (?:(?P<n>\w+) )?cards")
 P_GAIN = 0.1                     # a step of our plan that adds less to our chance to win next turn is not worth an answer, or a new hand for everybody
@@ -394,7 +396,7 @@ class Keeping:
         if self.player.goldfish or ctx.kind != "priority" or theirs or not v.my_turn or not v.is_main_phase:
             return []
         quick = [c for c in ctx.choices if c.get("action") == "cast" and "Creature" in ((cat.get(_name(c)) or {}).get("types") or [])
-                 and any(re.match(r"flash\b(?!back)", str(r).strip().lower()) for r in (cat.get(_name(c)) or {}).get("rules") or ())]
+                 and any(FLASH.match(str(r).strip().lower()) for r in (cat.get(_name(c)) or {}).get("rules") or ())]
         planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5 and (r.features or {}).get("part") != "interact"}
         quick = [c for c in quick if str(choice_key(c)) not in planned]
         kept = self.worth_keeping(ctx) if quick else ()
@@ -409,6 +411,56 @@ class Keeping:
         return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits for the end step before our turn: {kept[0][1]} needs this mana", purpose=KEEP,
                          csi_level=4, any_payment=True)
                 for c in quick if not any(with_it(c, n, text) for _w, n, text in kept)]
+
+    def body_waits(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A creature with flash that counters as it enters is an answer in hand (Ertai Resurrected, Subtlety): on an empty stack in our main phase it is
+        a body and no more. It waits for their turns, and comes at the end step before ours with the same mana, ready for the same turn of ours
+        (F-258, tr-r22 ia-seen-04 Sisay row 199, ia-seen-09 Sisay row 305). A step of our plan that leaves mana for another play this turn may
+        need the body now."""
+        v, cat, mem = ctx.view, ctx.catalogue, ctx.memory.__dict__
+        if self.player.goldfish or ctx.kind != "priority" or v.stack:
+            return []
+        bodies = [c for c in ctx.choices if c.get("action") == "cast" and _name(c) in COUNTER_BODIES
+                  and any(FLASH.match(str(r).strip().lower()) for r in (cat.get(_name(c)) or {}).get("rules") or ())]
+        if not bodies:
+            return []
+        if not v.my_turn:
+            asked = mem.get(BODY) or (0, ())
+            if v.step != "END_TURN" or self.ledger.after.get(v.active_player, v.me.name) != v.me.name:
+                return []
+            return [self.rec({"choice": choice_key(c)}, 20.0, f"{_name(c)} comes before our turn, as our plan asked: its mana comes back", purpose=KEEP, csi_level=5)
+                    for c in bodies if _name(c) in asked[1] and v.turn - asked[0] < 1 + len(v.opponents)]
+        csi, race = getattr(ctx, "csi", None), self._race(ctx)
+        if not v.is_main_phase or not race or csi is not None and csi.base.win_now.won:
+            return []
+        state = without_floating(self._held_mana(ctx))
+        steps = {str(r.action.get("choice")): level_of(r) for r in sorted(recs, key=level_of, reverse=True) if r.score > 0 and level_of(r) <= 5
+                 and (r.features or {}).get("part") != "interact"}
+        out = []
+        for c in bodies:
+            level = steps.get(str(choice_key(c)), 6)
+            if level <= 3 or not self._payable(ctx, state, _name(c)) or self._works(ctx, _name(c), race) < WORKS or level == 5 and self._goes_on(ctx, c, state):
+                continue
+            if level == 5:
+                mem[BODY] = (v.turn, (*(n for n in (mem.get(BODY) or (0, ()))[1] if n != _name(c)), _name(c)))
+            out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} counters as it enters: it waits for their turns, and comes at the end step before "
+                                "ours", purpose=KEEP, csi_level=4, any_payment=True))
+        return out
+
+    def _goes_on(self, ctx: Any, c: dict[str, Any], state: Any) -> bool:
+        """Another play on offer that costs mana is still payable after this cast."""
+        cat = ctx.catalogue
+        price = str((cat.get(_name(c)) or {}).get("mana_cost") or "")
+        for o in ctx.choices:
+            if o is c or o.get("action") not in ("cast", "activate") or stops_spells(_name(o)):
+                continue
+            costs = [str((cat.get(_name(o)) or {}).get("mana_cost") or "")] if o["action"] == "cast" and not _casts_commander(o) else \
+                [_commander_cost(ctx, _name(o))] if _casts_commander(o) else [str(a).split(":")[0] for a in o.get("playable_abilities") or [] if ":" in str(a)]
+            for k in costs:
+                if parse(k).total and (ledger.beside(state, price, _name(c), k, _name(o)) if isinstance(state, ledger.Mana)
+                                       else pay(state, both(parse(price), parse(k))) is not None):
+                    return True
+        return False
 
     def _keep_card(self, ctx: Context, spend: list[dict], race: list, planned: set[str], first: bool) -> list[Recommendation]:
         """An answer that needs no mana needs a card to exile with it (Force of Will): the cast that takes the last one waits."""

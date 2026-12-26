@@ -111,3 +111,41 @@ def test_and_at_the_end_of_that_turn():
     def end(row, _board, _me):
         row["step"] = row["observation"]["step"] = "END_TURN"
     assert ask("lock-target", end)[0] == "Collector Ouphe"
+
+
+# F-258: a creature with flash that counters as it enters, in our main phase with nothing on the stack
+
+ERTAI = "Ertai Resurrected"
+
+
+@pytest.mark.parametrize("key", ["flash-body", "flash-body-2"])
+def test_a_flash_creature_that_counters_as_it_enters_is_no_body_for_our_main_phase(key):
+    assert ask(key)[0] != ERTAI
+
+
+def test_it_comes_at_the_end_step_before_our_turn_where_our_plan_asked_for_it(monkeypatch):
+    monkeypatch.setitem(ROWS, "flash-body", dict(ROWS["flash-body"], rows=ROWS["flash-body"]["rows"] * 2))
+    seen = []
+
+    def later(row, board, _me):
+        seen.append(1)
+        if len(seen) == 2:
+            row["step"], row["active_player"], row["context"] = "END_TURN", "BlueFarm", ""
+            row["message"] = "Play instants and activated abilities"
+            row["observation"].update(step="END_TURN", active_player="BlueFarm", phase="END")
+            for name, part in board.items():
+                part["is_active"] = name == "BlueFarm"
+    pick, why, _ = ask("flash-body", later)
+    assert pick == ERTAI and "before our turn" in why
+
+
+def test_it_comes_now_where_the_plan_has_mana_for_another_play_this_turn():
+    def rich(row, board, me):
+        board[me]["battlefield"].append({"id": "p900", "name": "Sol Ring", "types": ["Artifact"], "rules": ["{T}: Add {C}{C}."], "tapped": False, "mana_value": 1})
+        row["legal"]["choices"][1]["playable_abilities"] = ["{2}: Two target players each draw a card."]
+    assert ask("flash-body", rich)[0] == ERTAI
+
+
+def test_it_stays_a_body_where_no_opponent_has_a_win_to_counter(monkeypatch):
+    monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.Fetching._race", lambda *_a, **_k: [])
+    assert ask("flash-body")[0] == ERTAI
