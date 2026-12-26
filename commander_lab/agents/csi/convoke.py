@@ -95,11 +95,11 @@ def _danger(view: Any, tapped: set[str]) -> int:
 
 def creatures(ctx: Any, card: dict, cost: Cost) -> list[tuple[Any, frozenset]]:
     """Our creatures that may be tapped for ``card`` and their colours, the least useful first; no more than ``cost`` can use."""
-    from . import payment
+    from . import attack_set, payment
     from .combat import our_lethal_attack, table_lethal
-    v = ctx.view
+    v, spared = ctx.view, attack_set.needed(ctx)
     makes = {s.id for s in payment.legal_sources(ctx, card, resources.read(ctx, relic=True))}
-    ours = sorted((p for p in v.me.battlefield if p.is_creature and not p.tapped and str(p.id) not in makes), key=_worth)
+    ours = sorted((p for p in v.me.battlefield if p.is_creature and not p.tapped and str(p.id) not in makes | spared), key=_worth)
     need = Counter(c for pip in cost.pips for c in pip & frozenset(WUBRG))
     lethal, life = our_lethal_attack(v) is not None, int(v.me.life or 0)
     dead = _danger(v, set()) >= life

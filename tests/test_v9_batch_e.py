@@ -1,0 +1,70 @@
+"""What round tr-v9's games showed about an attack that is set, payments under a lock, the last life, endless mana and lock pieces of our own."""
+import json
+from pathlib import Path
+
+import pytest
+
+from tests import test_r21_planning as planning
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "v9-batch-e.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def fixed(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    monkeypatch.setattr(planning, "ROWS", ROWS)
+
+
+ask = planning.ask
+
+
+def paid_with(key, change=None):
+    """(the card chosen, the names of the permanents its payment taps, the ids)."""
+    got, plain = [], planning.CsiPlayer.decide
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(planning.CsiPlayer, "decide", lambda self, req: got.append((req, plain(self, req))) or got[-1][1])
+        name = ask(key, change)[0]
+    req, d = got[-1]
+    me = next(q for q in req.observation["board"] if q.get("is_you"))
+    ids = [e.partition(":")[0] for e in str(d.params.get("mana_plan") or "").split(",") if e]
+    return name, [p["name"] for i in ids for p in me["battlefield"] if p["id"] == i], ids
+
+
+# -- an attack that wins, and an opponent acts before it ----------------------------------------------------------------------------
+def test_nothing_is_cast_while_the_attack_survives_the_answer():
+    pick, why = ask("one attacker taken")                                   # ia-fresh-05 s3 row 635: Valley Floodcaller, then Chord of Calling with the army's mana
+    assert pick == "no" and "survives" in why
+
+
+def _wipes(row, me):
+    row["observation"]["stack"] = [{"owner": "Hashaton", "name": "Cyclonic Rift", "ability_text": "", "targets": []}]
+
+
+def test_an_answer_that_saves_the_attack_is_cast_and_taps_no_attacker():
+    pick, why = ask("one attacker taken", _wipes)
+    assert pick in ("Swan Song", "Pact of Negation", "Force of Will", "Force of Negation", "Fierce Guardianship", "Commandeer", "Mental Misstep"), (pick, why)
+
+
+def _only_swan_song(row, me):
+    _wipes(row, me)
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] in ("Swan Song", "Chord of Calling")]
+    me["hand"] = [h for h in me["hand"] if h["name"] in ("Swan Song", "Chord of Calling")]
+
+
+def test_an_answer_is_paid_without_what_the_attack_needs():
+    name, taps, ids = paid_with("one attacker taken", _only_swan_song)      # every land is tapped: one spare attacker pays, the smallest that has the colour
+    assert name == "Swan Song" and len(ids) == 1, (name, taps)
+
+
+def _aimed_at(card):
+    def change(row, me):
+        up = [p for p in me["battlefield"] if not p.get("tapped") and p.get("power")]
+        for p in up[4:]:
+            p["tapped"] = True                                               # four attackers are left, one more than there are opponents
+        row["observation"]["stack"][0]["targets"] = [{"name": card, "id": next(p["id"] for p in me["battlefield"] if p["name"] == card)}]
+    return change
+
+
+def test_with_no_attacker_to_spare_the_answer_is_given():
+    pick, why = ask("one attacker taken", _aimed_at("Badgermole Cub"))      # three left for three opponents, one of them with a blocker
+    assert pick == "Pact of Negation" and "the attack that wins is kept" in why

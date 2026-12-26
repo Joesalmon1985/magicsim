@@ -101,13 +101,15 @@ def holds(ctx: Any, request: Request | None = None) -> tuple[Hold, ...]:
     book = ctx.__dict__.setdefault("csi_holds", {}) if hasattr(ctx, "__dict__") else {}
     if request in book:
         return book[request]
-    from . import pact, payment
+    from . import attack_set, pact, payment
     card, line = (request.card, request.line) if request else ("", "")
     out: list[Hold] = []
     if (debt := pact.hold(ctx)) is not None:
         out += [Hold("pact", "the debt that loses the game", "mana", cost=k, rank=DEBT, until="pool") for k in debt.keep]
         if debt.out:
             out.append(Hold("pact", "it pays the debt of our next upkeep", "source", sources=tuple(sorted(debt.out)), rank=DEBT, until="next_upkeep"))
+    if line != "win" and (attack := attack_set.needed(ctx)):
+        out.append(Hold("attack", "the attack that wins this turn", "source", sources=tuple(sorted(attack)), rank=WIN))
     if getattr(ctx.view.me, "life", None) is not None:
         out.append(Hold("life", "our last life", "life", amount=1, rank=LAST_LIFE))
     named = [(n, w) for n, w in answers(ctx) if n != card] if line != "win" else []
@@ -225,7 +227,8 @@ class _Till:
         self.cost = payment.parse_cost(request.cost)
         self.price = resources.parse(request.cost)
         self.debts = [h.cost for h in book if h.rank == DEBT and h.kind == "mana"]
-        self.banned = {i for h in book if h.rank == DEBT and h.kind == "source" for i in h.sources}
+        self.banned = {i for h in book if h.kind == "source" for i in h.sources}
+        self.owed = {i for h in book if h.kind == "source" and h.rank == DEBT for i in h.sources}
         self.payer = next((p for p in self.me.battlefield if request.payer and str(p.id) == request.payer), None)
         self.creature = bool(getattr(self.payer, "is_creature", False))
         self.any_colour = self.creature and any(p.name == payment.CAULDRON for p in self.me.battlefield)
@@ -318,8 +321,10 @@ class _Till:
         if self.request.mode == "kicked" and (self.given_units is None or resources.pay_units(self.given_units, self.price.pips, self.price.generic) is None):
             return "the kicker its reason needs is paid too"
         ids = {e.partition(":")[0] for e in self.entries}
-        if self.banned & ids:
+        if self.owed & ids:
             return "it takes what the debt needs"
+        if self.banned & ids or given is None and self.banned & {s.id for s in self.legal}:
+            return "it could tap an attacker of the attack that wins"
         if self.debts:
             words = Counter(resources.WORD_COLOUR[e] for e in self.entries if e in resources.WORD_COLOUR)
             left = [s for s in self.have if s.id not in ids and not s.cost.total]

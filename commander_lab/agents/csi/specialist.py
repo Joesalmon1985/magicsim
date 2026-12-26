@@ -382,7 +382,8 @@ class CsiSpecialist(Specialist):
                 and ctx.memory.__dict__["csi_kinnan"].get("finale_cast")):
             # Finale cast this turn: it resolves, then straight to combat (bench k4 kb-l1-finale: with Finale gone
             # the engine no longer proved a win, the general advisers cast Mirage Mirror with both dorks)
-            return self._kinnan_step(ctx, csi.state) + kinnan_dev.guards(self, ctx)
+            from . import attack_set
+            return self._kinnan_step(ctx, csi.state) + kinnan_dev.guards(self, ctx) + attack_set.hold(self, ctx)
         if ctx.kind == "priority" and csi.state.deck == "kinnan" and (
                 kn.check_win_cached(csi.state, None).won or self._kinnan_draw_engine(ctx, csi.state)):
             # Kinnan's engine and outlet are in place: CSI runs the loop to its outlet with an exact goal
@@ -920,7 +921,7 @@ class CsiSpecialist(Specialist):
         attackers for mana first (pod round 4 g47-9bf7, RogThras: 32 untapped Squirrels against Sisay at 7 life
         with two untapped creatures; about 36 Talon Gates activations were paid with the Squirrels' mana, and the
         combat came with every Squirrel tapped; each one in response to its own last activation). Land drops stay
-        open; spending waits until after combat. An opposing item on the stack is left to the other experts."""
+        open; spending waits until after combat. With an opposing item on the stack: attack_set.hold."""
         if any(not _ours_item(ctx, it) for it in ctx.view.stack or []):
             return []
         from .combat import our_lethal_attack
@@ -1172,8 +1173,9 @@ class CsiSpecialist(Specialist):
         - a spell cast for its free alternative cost while an opponent controls Lavinia, Azorius Renegade (or any
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
-        from . import pact
-        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx) + pact.vetoes(self, ctx)
+        from . import attack_set, pact
+        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx) + pact.vetoes(self, ctx) + \
+            attack_set.hold(self, ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
         if not casts:
