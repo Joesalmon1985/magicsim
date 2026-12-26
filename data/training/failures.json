@@ -7049,19 +7049,21 @@
    "seen": [
     "tr-r22 ia-fresh-05 s1 r122-124"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "86cc5da3"
+    "86cc5da3",
+    "0d13162e"
    ],
    "tests": [
     "tests/test_copies.py",
     "tests/test_kin_own_mana.py",
-    "tests/test_r22_spending.py"
+    "tests/test_r22_spending.py",
+    "tests/test_turn_owner.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Left: ia-fresh-05 s1 r122.",
+   "note": "Left: ia-fresh-05 s1 r122. turn_owner on: a pass in our main phase is compared with the casts left; a card without instant speed is no counterspell to hold.",
    "cause": "planning"
   },
   {
@@ -7651,13 +7653,17 @@
    "seen": [
     "tr-r22 ia-fresh-16 s3 r226-235"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "7d438a16"
+   ],
+   "tests": [
+    "tests/test_plan_rank.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "plan_rank on: a set-up gives way to an answer at level 1 or 2, and what only our main phase can cast is an answer when the win comes before our next turn.",
    "cause": "conflict"
   },
   {
