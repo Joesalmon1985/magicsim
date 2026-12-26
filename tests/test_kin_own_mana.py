@@ -23,6 +23,7 @@ def test_his_mana_is_floated_before_his_look(row, config):
 def test_with_the_mana_in_the_pool_the_look_follows():
     def floated(me):
         me["mana_pool"] = {"G": 10, "U": 1, "W": 1}
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Green Sun's Zenith"]          # (with it the set-up finds an elf first, then looks)
         next(p for p in me["battlefield"] if p["id"] == KINNAN)["tapped"] = True
     d = ask(pilot(), ROWS["own-mana"][0], floated)
     assert d.params["choice"] == KINNAN and KINNAN not in d.params["mana_plan"].split(",") and len(d.params["mana_plan"].split(",")) == 7
@@ -50,7 +51,7 @@ def test_the_colour_named_is_the_one_the_look_needs():
     row["turn"], row["observation"] = ROWS["own-mana"][0]["turn"], ROWS["own-mana"][0]["observation"]
     d = ask(ag, row)
     picked = next(c["description"] for c in row["legal"]["choices"] if str(c["index"]) == str(d.params["choice"]))
-    assert picked == "Green" and "kinnan dev: colour G" in d.rationale
+    assert picked == "Green" and ("kinnan dev: colour G" in d.rationale or "committed set-up: colour G" in d.rationale)
 
 
 def test_a_colour_asked_for_another_source_is_not_his():

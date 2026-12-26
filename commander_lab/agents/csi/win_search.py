@@ -213,6 +213,7 @@ class Pos:
     """What this seat sees, as the search changes it."""
     casts_now: int | None = None        # our spells cast this turn, when the seat knows
     answer: tuple = ()                  # (a card in hand, its mana): the answer to an opponent's win a set-up should leave payable
+    going = False                       # a set-up has begun this turn, and its later steps are still to come
 
     def __init__(self) -> None:
         self.bf: list[Perm] = []

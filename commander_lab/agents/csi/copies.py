@@ -8,7 +8,9 @@ nor that a permanent is no creature now. Each of these was read wrongly:
 * Phyrexian Metamorph as a creature is an artifact as well, Mockingbird is a Bird as well (Valley Floodcaller untaps it): the seat that controls a copy sees the card
   it was (``original_card``), and the "except" is read from that card;
 * a bestowed Springheart Nantuko, or Enduring Vitality after its death, is no creature while the engine shows no power for it;
-* a token that copies a card is a token, and a copy of our commander is not our commander: neither makes Fierce Guardianship free.
+* a token that copies a card is a token, and a copy of our commander is not our commander: neither makes Fierce Guardianship free;
+* a commander cast again says "Commander 2 times played", and the view looks for "1 time played": from his second cast on Kinnan was no commander,
+  no set-up turn was searched for (tr-r22 ia-seen-09 s2 row 263, ia-seen-12 s0 row 101) and Fierce Guardianship cost mana.
 """
 
 from __future__ import annotations
@@ -25,8 +27,11 @@ def _put_right(p: Any, raw: dict, catalogue: Any) -> None:
     rules = [str(r) for r in p.rules or ()]
     if raw.get("token"):
         p.is_token = True
-    if raw.get("copy") and p.is_commander and not any(PLAYED.search(r) for r in rules):
+    played = any(PLAYED.search(r) for r in rules)
+    if raw.get("copy") and p.is_commander and not played:
         p.is_commander = False
+    elif played:
+        p.is_commander = True
     if not p.card:
         return
     types, kinds = list(p.card.get("types") or ()), list(p.card.get("subtypes") or ())

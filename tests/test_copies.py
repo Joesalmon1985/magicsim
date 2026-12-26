@@ -81,3 +81,4 @@ def test_a_copy_of_our_commander_is_not_our_commander():
     kinnan = "Kinnan, Bonder Prodigy"
     assert not seen(name=kinnan, copy=True, original_card="Phantasmal Image", **BODY).is_commander
     assert seen(name=kinnan, rules=["Commander 1 time played from the command zone."], **BODY).is_commander
+    assert seen(name=kinnan, rules=["Commander 2 times played from the command zone."], **BODY).is_commander       # cast again

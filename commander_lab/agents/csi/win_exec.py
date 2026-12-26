@@ -512,6 +512,19 @@ def _turns_over(pos: W.Pos) -> int:
     return _next_cast(pos)
 
 
+def _leaves_the_rest(ctx: Any, pos: W.Pos, n: int) -> bool:
+    """What the plan still pays for before an engine runs stays payable beside a tax of ``n``: Rhystic Study's {1} came out of the mana for
+    Kinnan, the next step of the set-up, and he stayed in the command zone (tr-r22 ia-seen-08 s1 row 71)."""
+    from .coordinator import win_plan
+    plan = win_plan(getattr(ctx, "memory", None))
+    rest = ""
+    for s in plan.route.steps[1:] if plan is not None and not pos.inf and not W.engines(pos) else []:
+        if s.kind in ("engine", "bounce"):
+            break
+        rest += (s.cost or "").replace("{X}", "{%d}" % (s.x or 0))
+    return not rest or bool(W.pays(pos, "{%d}" % n + rest))
+
+
 def _next_cast(pos: W.Pos) -> int:
     """What the rock in hand costs while the one in play is tapped: a payoff that takes this too stops the loop (tr-r11d
     fresh-02: the dig took all seven mana, it missed, and nothing paid Mana Vault's {1})."""
@@ -725,7 +738,7 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
             n = int(re.match(r"pay \{(\d+)\}", low).group(1))
             # an inert table's Treasures answer nothing, and paying doubles the length of the draw
             # and what turns the engine over next is not for it (tr-r14 ia-seen-03: Rhystic Study's {1} left two for Basalt Monolith)
-            yes = pos.pool.get("C", 0) >= n + _turns_over(pos) and not pos.goldfish
+            yes = pos.pool.get("C", 0) >= n + _turns_over(pos) and not pos.goldfish and _leaves_the_rest(ctx, pos, n)
             return {"choice": "yes" if yes else "no"}, f"tax {{{n}}} {'paid from the engine' if yes else 'declined'}"
         if "pay {x}" in low and step is not None and step.give:
             n = re.search(r"\{(\d+)\}$", step.cost)          # the last part of its cost is the difference (_tutor_moves)
