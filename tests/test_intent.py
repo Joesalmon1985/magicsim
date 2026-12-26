@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from commander_lab.agents.csi import intent
+from commander_lab.agents.csi import bound, intent
 from commander_lab.agents.generalist.core import Recommendation
 from tests import test_answer_mode as mode
 from tests.test_competitive import _replay
@@ -101,13 +101,14 @@ def test_an_answer_against_the_intention_is_logged_with_who_gave_it():
     p = pilot()
     war(p, "redirect", "storm")
     said = p.memory.__dict__[intent.OPEN][-1]
-    said.target, said.notes = "Daze", {}                        # as if it had been cast for the other spell
+    said.target, said.notes, said.aim = "Daze", {}, bound.Aim(("Daze",), bound.SPELL, "test")                        # as if it had been cast for the other spell
 
     def other(row):
         row["legal"]["choices"].append({"name": "Daze", "target_type": "card", "index": len(row["legal"]["choices"]), "id": "p536"})
     name, log = ask(p, "storm_at", other)
     logged = [r for r in log if "against" in r]
-    assert (name == "Daze" and not logged) or [(r["for"], r["target"], r["against"]) for r in logged] == [("Flusterstorm", "Daze", name)]
+    assert (name == "Daze" and not logged) or [(r["for"], r["target"], r["against"]) for r in logged] == [("Flusterstorm", "Daze", name)] \
+        or [r["replanned"] for r in log if "replanned" in r] == ["another answer of ours has the target"]          # Misdirection has it (bound.py)
 
 
 def test_passing_and_lands_make_no_intention():

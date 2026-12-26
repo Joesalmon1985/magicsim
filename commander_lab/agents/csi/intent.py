@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
+from . import bound
 from .arbiter import decided_level, level_of
 
 OPEN, ENDED = "csi_intents", "csi_intents_ended"
@@ -51,6 +52,12 @@ class Intent:
     notes: dict[str, Any] = field(default_factory=dict)
     told: set[str] = field(default_factory=set)
     seen: bool = False                          # it has been on the stack
+    aim: bound.Aim | None = None                # what its prompt is held to (bound.py), from the module that proposed it
+    clock: dict[str, float] = field(default_factory=dict)          # each opponent's turns to a win as it was chosen
+    outcome: dict[str, str] | None = None       # what became of the aim: kept, or replanned and why
+
+    def wins(self) -> bool:
+        return _of_a_win(self)
 
     def record(self) -> dict[str, Any]:
         out = {"for": self.card, "purpose": self.purpose[:140], "by": self.by, "level": self.level}
@@ -104,9 +111,20 @@ def note(ctx: Any, action: dict[str, Any], reason: str, by: str, level: int, tar
     return i
 
 
-def note_verdict(ctx: Any, verdict: Any) -> Intent | None:
+def note_verdict(ctx: Any, verdict: Any, player: Any = None) -> Intent | None:
     if ctx.kind != "priority" or verdict.action.get("choice") in (None, "no"):
         return None
+    if player is not None and bound.on():
+        aim = bound.of_play(player, ctx, verdict)
+        i = note(ctx, verdict.action, verdict.reason, verdict.lead, decided_level(verdict), aim.names[0] if aim else _named(ctx, verdict))
+        if i is not None and aim is not None:
+            i.aim, i.target, i.target_id, i.clock = aim, aim.names[0], (aim.ids or ("",))[0], bound.clock_now(player, ctx)
+        return i
+    return note(ctx, verdict.action, verdict.reason, verdict.lead, decided_level(verdict), _named(ctx, verdict))
+
+
+def _named(ctx: Any, verdict: Any) -> str:
+    """The target as the reason names it, where the proposal does not give it as data."""
     # whoever decided it says what for: others who would have used it otherwise do not (tr-r19 ia-seen-09 seat 2 row 7: a search for Sol Ring)
     named = next((str(c["features"]["target"]) for c in verdict.contributions if c.get("specialist") == verdict.lead and c.get("score", 0) > 0
                   and isinstance(c.get("features"), dict) and c["features"].get("target")), "")
@@ -116,7 +134,7 @@ def note_verdict(ctx: Any, verdict: Any) -> Intent | None:
     if not named:                               # else the opposing permanent that the first reason names for this step (tr-r22 ia-fresh-02 seat 2
         why = LATER_STEPS.sub("", why)          # row 119: our plan went on with "cast Rograkh", and the untap for Gaea's Cradle went to RogSi's Rograkh)
         named = max((p.name for o in ctx.view.opponents for p in o.battlefield if re.search(rf"(?<!\w){re.escape(p.name)}(?!\w)", why)), key=len, default="")
-    return note(ctx, verdict.action, verdict.reason, verdict.lead, decided_level(verdict), named)
+    return named
 
 
 def of(ctx: Any) -> Intent | None:
@@ -203,7 +221,12 @@ def heard(ctx: Any, verdict: Any, i: Intent | None) -> list[dict[str, Any]]:
         return out
     names = {str(choice_key(c)): str(c.get("name") or c.get("description")) for c in ctx.choices or []}
     took = names.get(str(verdict.action.get("choice")), str(verdict.action.get("choice", "no")))
+    if i.outcome is not None:
+        out.append(i.record() | i.outcome | {"took": took})
+        i.outcome = None
     against = ctx.kind == "target" and i.target in names.values() and took != i.target and "aimed" not in i.told
+    if against and bound.on() and (i.aim is None or "bound" in i.told or took in i.aim.names):
+        against = False                         # nobody proposed that name as an aim, or the change has its reason
     if ctx.kind == "target" and i.target in names.values():
         i.told.add("aimed")
     if against:

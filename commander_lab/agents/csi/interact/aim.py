@@ -6,6 +6,7 @@ whether an answer in our hand has a target worth it now: an instant spent on a s
 
 from __future__ import annotations
 
+import copy
 import math
 import re
 from dataclasses import dataclass, replace
@@ -15,6 +16,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ...staple.combos import COMBOS
+from .. import bound
 from ..cardfacts import helps_target, is_blue, stops_spells
 from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
@@ -44,6 +46,7 @@ STOPS = re.compile(r"\b(?:your opponents|opponents|each player|players) (?:can't
 
 
 HELPS = re.compile(r"target (?:creature|permanent)[^|]*\bgains? [^|.]*\b(?:hexproof|indestructible|shroud|protection from)")
+ONLY_IF = re.compile(r"if it's (white|blue|black|red|green)\b")              # Pyroblast may be aimed at anything
 GIFTED = re.compile(r"([^.|]*)\. if the gift was promised, instead ([^|]*)")          # what the spell does, and what it does with the gift
 
 
@@ -54,6 +57,7 @@ class Effect:
     damage: int = 0
     again: bool = False              # a trigger that comes back
     max_mv: int | None = None
+    only: str = ""                   # the colour without which nothing happens to it
 
 
 @lru_cache(maxsize=1024)
@@ -77,7 +81,8 @@ def effect_of(text: str) -> Effect | None:
     mv = re.search(r"mana value (\d+) or less", rest[:40])
     kinds = " or ".join([kinds, *(x.group(2).strip() for x in TARGET.finditer(t, m.end()))])      # another mode or cost of the same card
     to = {"destroy": GONE, "exile": GONE, "return": HAND}.get(verb, TAKEN)
-    return Effect(to, kinds, 0, again, int(mv.group(1)) if mv else None)
+    only = ONLY_IF.search(rest[:60])
+    return Effect(to, kinds, 0, again, int(mv.group(1)) if mv else None, {"blue": "U"}.get(only.group(1), only.group(1)[0].upper()) if only else "")
 
 
 def card_effect(name: str, catalogue: Any, hand: bool = False) -> Effect | None:
@@ -101,6 +106,8 @@ def may_hit(e: Effect, p: Any) -> bool:
         return False
     if e.damage:
         return p.is_creature and int(p.toughness or 0) <= e.damage
+    if e.only and bound.on() and e.only not in str(card.get("mana_cost") or ""):
+        return False
     if "blue" in e.kinds and "U" not in str(card.get("mana_cost") or ""):
         return False
     if "nonblack" in e.kinds and "B" in str(card.get("mana_cost") or ""):
@@ -203,6 +210,8 @@ class Aiming:
             return []
         theirs = {str(p.id): (o, p) for o in ctx.view.opponents for p in o.battlefield}
         cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
+        if e.only and bound.on():                   # the engine offers what the spell does nothing to (tr-r22 ia-seen-09 RogSi row 89: Pyroblast at Sisay)
+            cands = [c for c in cands if may_hit(e, theirs[str(choice_key(c))][1])]
         if not cands:
             return []
         turn, card, at = ctx.memory.__dict__.get("csi_moment") or (None, "", "")
@@ -226,6 +235,37 @@ class Aiming:
             "what it shuts is worth more to us" if 2 * (self.frees(ctx, str(choice_key(c))) or 0.0) > v else "it slows their win the most"
         return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): {why} "
                          f"(danger {v:.2f})", purpose=AIM, csi_level=2, danger=round(v, 3))]
+
+    def taken(self, ctx: Any) -> dict[str, str]:
+        """The opposing permanents that another answer of ours on the stack takes."""
+        return leaving(ctx)
+
+    def meant(self, ctx: Any, ch: dict[str, Any]) -> bound.Aim | None:
+        """What the answer that goes out now will be aimed at, for its intention (bound.py): the spell it was chosen for (note_answer), else this
+        part's own reply to the target prompt that is about to come, asked with the answer on the stack and nothing noted."""
+        card, mem = _name(ch), ctx.memory.__dict__
+        if self.player.goldfish or ch.get("action") not in ("cast", "activate"):
+            return None
+        said = mem.get("csi_answer_intent") or {}
+        if said.get("turn") == ctx.view.turn and said.get("card") == card and ch["action"] == "cast":
+            return bound.Aim((str(said["target"]),), bound.SPELL, "interact")
+        lines = [str(r) for r in (ctx.catalogue.get(card) or {}).get("rules") or []] if ctx.catalogue is not None else []
+        text = "" if ch["action"] == "cast" else next((r for r in lines if "Discard this card" in r and effect_of(r) is not None), None)
+        e = None if text is None else effect_of(text) if text else card_effect(card, ctx.catalogue)
+        if e is None or e.damage:                   # damage counts what it has dealt as it is aimed (_ping)
+            return None
+        there = [{"id": p.id, "name": p.name, "target_type": "permanent"} for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)]
+        if not there:
+            return None
+        item = {"name": card, "owner": ctx.view.me.name, "source_card": card} | ({"ability_text": text} if text else {})
+        req = replace(ctx.req, message="Select a permanent", legal=replace(ctx.req.legal, choices=there))
+        then = copy.copy(ctx)
+        then.view, then.memory = copy.copy(ctx.view), copy.copy(ctx.memory)
+        then.req, then.kind, then.view.stack = req, "target", [*(ctx.view.stack or []), item]
+        then.memory.__dict__.update({k: dict(v) if isinstance(v, dict) else v for k, v in mem.items()})
+        got = next(iter(self.stop_target(then) or self.lock_target(then) or self.aim(then)), None)
+        hit = next((c for c in there if got is not None and str(c["id"]) == str(got.action.get("choice"))), None)
+        return bound.Aim((hit["name"],), bound.PERMANENT, "interact", (str(hit["id"]),)) if hit else None
 
     def note_removal(self, ctx: Any, ch: dict[str, Any], verdict: Any) -> None:
         """Remember the opposing permanent our removal is cast for, as the reasons that decided it name it (tr-r16 ia-fresh-01 rows 325

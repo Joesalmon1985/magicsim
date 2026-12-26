@@ -33,7 +33,7 @@ from ..generalist.player import _pattern
 from ..generalist.view import build_view
 from . import own_draws, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
-from . import intent
+from . import bound, intent
 from .arbiter import decided_level
 from . import copies, textswap
 from .context import StrategicContext, build_context
@@ -504,6 +504,8 @@ class CsiPlayer(CompetitivePlayer):
                 self.memory.unsupported[f"validate_error:{type(e).__name__}"] += 1
         if meant is not None and plan_rec is None:
             recs = recs + (self._intent(intent.answers, self, ctx, recs) or [])
+            recs = recs + (self._intent(bound.hold, self, ctx, meant, recs, weights, req.legal) or [])
+            recs = recs + (self._intent(bound.own, self, ctx, meant, recs, weights, req.legal) or [])
         verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
         if kind == "priority" and csi is not None and plan_rec is None and self.turn_plan is None and self.turn_plans_enabled:
             plan_event = "; ".join(x for x in (plan_event, self._plan_found(ctx, csi, verdict.action)) if x)
@@ -534,7 +536,7 @@ class CsiPlayer(CompetitivePlayer):
                          if verdict.lead == "csi" and words in str(verdict.reason)[:40]), None)
             self.memory.__dict__["csi_loop_lead"] = (view.turn, lead) if lead else None
             self.csi.interact.note_answer(ctx, verdict)
-            made = self._intent(intent.note_verdict, ctx, verdict)
+            made = self._intent(intent.note_verdict, ctx, verdict, self)
             ch = next((c for c in ctx.choices if choice_key(c) == str(verdict.action.get("choice"))), None)
             if ch is not None and ch.get("action") == "cast" and decided_level(verdict) == 1 and verdict.lead == "csi":
                 # a win step's cast (a plan step, the Kinnan loop's Finale ...): defended if an opponent aims at it

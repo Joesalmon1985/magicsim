@@ -27,7 +27,7 @@ from .port import NOBODY
 from .knowledge import knowledge
 from . import ability_named, turbo, turbo_far, win_order
 from . import kinnan as kn
-from . import borrowed_dig, coordinator, fetch_colours
+from . import borrowed_dig, bound, coordinator, fetch_colours
 from .decks import new_deck_of
 from . import kinnan_dev
 from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
@@ -3236,10 +3236,10 @@ class CsiSpecialist(Specialist):
                 level = 3 if val.p_next >= self.p("csi_next_turn_execution", 0.6) and base.p_next < val.p_next - 0.2 else 5
                 score = min(80.0, 25.0 + 4.0 * gain)
                 out.append(self.rec(key, score, f"progress: {a.label()} (+{gain:.1f}; next-turn win p="
-                                    f"{val.p_next:.2f} vs {base.p_next:.2f})", csi_level=level, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3)))
+                                    f"{val.p_next:.2f} vs {base.p_next:.2f})", csi_level=level, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3), **bound.of_act(a)))
             elif v - base_v >= margin:
                 out.append(self.rec(key, min(20.0, 4.0 + 2.0 * (v - base_v)), f"progress: {a.label()} "
-                                    f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3)))
+                                    f"(+{v - base_v:.1f})", csi_level=5, csi_value=round(v, 1), p_gain=round(val.p_next - base.p_next, 3), **bound.of_act(a)))
             elif s.top and a.kind == "cast" and _shuffles(a) and v <= base_v:
                 # the card on top is next turn's draw: a search has to bring more than it, however little less it brings (tr-r17
                 # ia-seen-01 row 136: Vampiric Tutor had put Thassa's Oracle there, Diabolic Intent for Intuition was worth 106 to
