@@ -76,6 +76,9 @@ KNOWN = (
     _w("Windfall", "wheel", "wheel", "discard hands, draw the largest", deals="largest"),
     _w("Blood Crypt", "dual_land", "land", "{B} or {R}", colours="BR", types=("Swamp", "Mountain")),
     _w("Steam Vents", "dual_land", "land", "{U} or {R}", colours="UR", types=("Island", "Mountain")),
+    # two lands of this list alone; without an entry no plan ever played them from the hand
+    _w("Wooded Foothills", "fetch_land", "fetch", "fetch land (Mountain/Forest)", finds=("Mountain", "Forest")),
+    _w("Phyrexian Tower", "utility_land", "land", "{C}, or {B}{B} for a creature", colours="C"),
 )
 # the fx here by the kind of the model's that the search orders alike
 LIKE = {"t_amber": "rock", "t_drum": "rock", "t_blank": "rock", "t_jeska": "ritual", "t_treasure": "ritual", "t_reversal": "ritual",
@@ -123,6 +126,9 @@ def closing(view: Any) -> bool:
         any(_FLASH.search(str(r)) for p in view.me.battlefield for r in p.rules or (p.card or {}).get("rules") or ())
 
 
+_EXILED = re.compile(r"\bwhenever you discard a card, exile that card from your graveyard\b", re.I)
+
+
 def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
     """`s`, just built from the game, with what a kit state holds besides."""
     from .model import ANY, Src, _Same, replace
@@ -150,6 +156,10 @@ def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
         # used: it goes to an opponent once its search has resolved (tr-r16 ia-seen-05 rows 250 and 352: the card it was to find was
         # taken for a win that used it once more)
         s = replace(s, battlefield=s.battlefield - {WISHCLAW}, artifacts=max(0, s.artifacts - 1))
+    # Necropotence's trigger waits on the stack: the card it names is as good as exiled, and no Underworld Breach casts it (Gamble's discard)
+    gone = {str(t.get("name")) for i in ctx.view.stack or [] if _EXILED.search(str(i.get("ability_text") or "")) for t in i.get("targets") or [] if isinstance(t, dict)}
+    if gone & s.graveyard:
+        s = replace(s, graveyard=s.graveyard - gone, exile=s.exile | gone & s.graveyard)
     if s.flash == 1 and closing(ctx.view):
         s = replace(s, main=True, closing=True)
     bodies = [p for p in me.battlefield if p.is_creature]
@@ -504,6 +514,7 @@ def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
     from ..generalist.core import choice_key
     from . import card_worth
     from .model import Src, colours_of, replace
+    from .turbo_far import outlook
     fuel = [n for n in _fuel(names, ctx.catalogue) if n not in PIECES]
     if not fuel:
         return []
@@ -517,7 +528,8 @@ def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
         V = ctx.csi_valuer
         v = V.value(y)
         more = max(0.0, upkeep_win(V, y, ctx.catalogue) - v.p_next)
-        return -round(v.value + V.p.win_next * more, 1), *(card_worth.what(planner, n) if planner else (_free(n, ctx.catalogue), n))
+        # with the draw it pays for: Wheel of Fortune was exiled on turn 1 beside the three mana that cast it (tr-v9 ia-fresh-15 row 22)
+        return -round(max(v.value + V.p.win_next * more, outlook(V, y)), 1), *(card_worth.what(planner, n) if planner else (_free(n, ctx.catalogue), n))
     at = {n: left(n) for n in fuel}
     line = sorted(fuel, key=lambda n: (at[n], n))
     if planner:
@@ -1201,6 +1213,121 @@ def most_mana(s: Any, cat: Any) -> int:
     if s.breach and len(s.graveyard) >= 4:
         m += 6 if LED in s.graveyard | s.battlefield | set(s.hand) else 3
     return m
+
+
+# ---- one goal at a time ------------------------------------------------------------------------------------------------
+GOAL_NODES, GOAL_DEPTH = 300, 18          # what one goal may cost, and how many steps its line may have
+MORE_MANA = ("Dark Ritual", "Lion's Eye Diamond", "Lotus Petal", "Mana Vault", "Jeska's Will")      # what a tutor to spare brings to pay for the rest
+
+
+def _finders(s: Any) -> list[str]:
+    """The cards of ours that put a card of our choice into the hand this turn."""
+    top = any(c in s.hand for c in CANTRIPS)
+    out = [h for h in s.hand if (k := entry(h)) is not None and k.fx == "tutor" and (top or k.params.get("kind") != "top") or h == WISHCLAW]
+    return out + [WISHCLAW] * (WISHCLAW in s.battlefield and not s.artifact_lock)
+
+
+def directed(s: Any, cat: Any, limit: int, search: Any) -> list[tuple[tuple, float, int]]:
+    """Wins of this turn, each looked for by itself: the pieces of one finish, tutors for those of them that are missing and for nothing else,
+    every other card of ours left out. A hand of fifteen or twenty cards, as Necropotence, Ad Nauseam and a wheel leave it, holds more orders of
+    its mana and more targets of its tutors than the search of all plays can try: of 36 dealt hands of twenty cards beside three lands that search
+    alone wins with 16 on 400 nodes and with 22 on 1500, and with this after it with 19 and 22. ``search`` (state, nodes, tutor targets, depth) is the
+    planner's. (line, its risk, nodes) each, replayed from `s` itself."""
+    from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, replace
+    if s.won or s.library_gone or s.oracle_trigger or s.top and not any(c in s.hand for c in CANTRIPS) and s.top[0] in PIECES:
+        return []
+    hand, found, spent = set(s.hand), [], 0
+    tools = [] if s.no_search else _finders(s)
+    goals = []
+    for goal in ((ORACLE, CONSULT), (ORACLE, PACT), (BREACH, LED, FREEZE)):
+        here = hand | s.battlefield | (s.graveyard if s.breach or BREACH in goal else set())
+        lacks = [c for c in goal if c not in here or c == BREACH and not s.breach and c not in hand]
+        if len(lacks) <= len(tools) and all(c in s.library for c in lacks) and not (ORACLE in goal and ORACLE not in hand | set(lacks)):
+            goals.append((len(lacks), goal, lacks))
+    for _n, goal, lacks in sorted(goals):
+        out = {n for n in hand if (k := entry(n)) is not None and (k.fx in ("ad_nauseam", "necro", "wheel") or n in PIECES and n not in (*goal, ORACLE)
+                                                                  or k.fx == "tutor" and n not in tools)}
+        rest = [n for n in s.hand if n not in out]
+        if BREACH in goal:                     # they feed its escapes all the same: a card that does nothing stands for each
+            idle = [n for n in IDLE if n not in hand | s.graveyard | s.exile | s.library]
+            rest += idle[:len(out)]
+        x = replace(s, hand=tuple(rest))
+        for more in ((), MORE_MANA) if len(tools) > len(lacks) else ((),):
+            left = min(GOAL_NODES, limit - spent)
+            if left <= 0:
+                return found
+            r = search(x, left, {*lacks, *(c for c in more if c in s.library)}, GOAL_DEPTH)
+            spent += r.nodes
+            if r.won and (line := replayed(s, r.acts, cat)) is not None:
+                found.append((*line, spent))
+                if line[1] <= s.risk:
+                    return found
+                break
+    return found or ([((), 1.0, spent)] if spent else [])
+
+
+IDLE = tuple(f"(card {i})" for i in range(12))
+
+
+def replayed(s: Any, acts: tuple, cat: Any) -> tuple[tuple, float] | None:
+    """This line from `s`, without the steps it wins as surely without; None when it does not win there."""
+    from .bf_model import apply as step
+
+    def end(line: tuple) -> float | None:
+        x = s
+        for i, a in enumerate(line):
+            if a.kind in ("cast", "land", "guide") and a.card not in x.hand:
+                return None                       # the step that brought it was left out
+            x = step(x, a, cat)
+            if x is None:
+                return None
+            if x.won:
+                return x.risk if i == len(line) - 1 else None
+        return None
+    risk = end(acts)
+    if risk is None:
+        return None
+    i = len(acts) - 1
+    while i >= 0:
+        less = acts[:i] + acts[i + 1:]
+        r = end(less) if less else None
+        if r is not None and r <= risk:
+            acts, risk = less, r
+        i -= 1
+    return acts, risk
+
+
+# ---- cards we have not seen yet ----------------------------------------------------------------------------------------
+# What unknown new cards beside this much lasting mana are worth: the share of dealt hands that win on the turn after they come, and what the
+# turns after that add (planner units, with the best seven kept). Measured by scripts/rogsi_fresh.py on
+# this deck's list, 24 deals a cell, and smoothed so that more mana and more cards are never worth less; no game is in it.
+FRESH: dict[tuple[bool, int], dict[int, tuple[float, float]]] = {
+    (False, 1): {7: (0.01, 3.4), 14: (0.06, 3.2), 21: (0.10, 3.1)},
+    (False, 2): {7: (0.03, 4.3), 14: (0.12, 3.9), 21: (0.32, 3.0)},
+    (False, 3): {7: (0.06, 5.1), 14: (0.17, 4.5), 21: (0.42, 3.1)},
+    (False, 4): {7: (0.09, 6.1), 14: (0.21, 5.3), 21: (0.52, 3.2)},
+    (False, 5): {7: (0.11, 7.1), 14: (0.24, 6.1), 21: (0.58, 3.4)},
+    (True, 1): {12: (0.01, 3.4), 19: (0.09, 3.1)},
+    (True, 2): {12: (0.03, 4.3), 19: (0.14, 3.8)},
+    (True, 3): {12: (0.10, 4.9), 19: (0.24, 4.1)},
+    (True, 4): {12: (0.13, 5.8), 19: (0.28, 4.8)},
+    (True, 5): {12: (0.15, 6.8), 19: (0.30, 5.6)},
+}
+
+
+def fresh(n: int, mana: int, necro: bool) -> tuple[float, float]:
+    """``FRESH`` for ``n`` cards, between the counts it was dealt for. Under Necropotence the hand that cleanup takes is exiled."""
+    row = FRESH.get((necro, min(max(mana, 1), 5))) or {}
+    if n <= 0 or not row:
+        return 0.0, 0.0
+    ks = sorted(row)
+    if n <= ks[0]:
+        return row[ks[0]][0] * n / ks[0], row[ks[0]][1] * n / ks[0]
+    for a, b in zip(ks, ks[1:]):
+        if n <= b:
+            t = (n - a) / (b - a)
+            return tuple(x + t * (y - x) for x, y in zip(row[a], row[b]))
+    return row[ks[-1]]
 
 
 TUTOR_COST = {"Demonic Tutor": 2, "Diabolic Intent": 2, "Gamble": 1, "Beseech the Mirror": 0, "Demonic Counsel": 2, WISHCLAW: 3}

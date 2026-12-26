@@ -288,7 +288,7 @@ LANDS = {
         **dict.fromkeys(CHOSEN, "facts: the chosen colour as well")}),
     "model.land_source": (lambda n: set(s.colours) if (s := model.land_source(n)) else FACTS[n].land_colours(), {
         "Cavern of Souls": "both: its colours are for one creature type", "Command Tower": "both: the table has Blue Farm's identity",
-        "Exotic Orchard": "both: 'opponents'", "Starting Town": "facts: colourless as well", "Yavimaya Coast": "facts: colourless as well"}),
+        "Exotic Orchard": "both: 'opponents'", "Phyrexian Tower": "facts: {B}{B} costs a creature, a play of its own (turbo.TOWER)", "Starting Town": "facts: colourless as well", "Yavimaya Coast": "facts: colourless as well"}),
 }
 
 

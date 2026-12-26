@@ -312,6 +312,13 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, 
         if out.won:
             out.nodes = first.nodes
             return out
+    if s.kit and not first.won and not s.pact and budget > p.spent_budget:
+        # a large hand: one goal at a time, with nodes of its own (turbo.directed)
+        out = _one_goal(s, catalogue, p, budget, relevant, memo, deep)
+        first.nodes += out.nodes
+        if out.won:
+            out.nodes = first.nodes
+            return out
     left = budget - first.nodes if wide is None else min(wide, budget - first.nodes)
     if first.won or s.deck or left <= 1 or not in_reach(s, catalogue):
         return first
@@ -319,6 +326,26 @@ def search_win(s: AState, catalogue: Any, p: Params, budget: int | None = None, 
     out.wide = out.nodes
     out.nodes += first.nodes
     return out
+
+
+def _one_goal(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str] | None, memo: dict | None, deep: bool) -> SearchResult:
+    """The surest win `turbo.directed` finds; with a random discard in the line, at the odds the whole hand gives it."""
+    best = SearchResult()
+    for acts, risk, nodes in turbo.directed(s, catalogue, min(4 * turbo.GOAL_NODES, 2 * budget), lambda x, n, rel, depth: _search(
+            x, catalogue, replace(p, depth=depth), n, rel, None, False, False, sure=True)):
+        best.nodes = nodes
+        if not acts:
+            continue
+        if any(random_discard(a) for a in acts):
+            weigh = _Chances(catalogue, p, relevant if relevant is not None else _tutor_relevance(s, catalogue), memo, deep)
+            acts, risk = weigh.best(s, acts, False)
+            best.nodes += weigh.nodes
+        if risk < 1.0 and (not best.won or risk < best.risk):
+            end = s
+            for a in acts:
+                end = apply(end, a, catalogue) or end
+            best = SearchResult(end.won or "win", tuple(a.label() for a in acts), acts, risk, nodes=best.nodes, fail_next=end.fail_next)
+    return best
 
 
 def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str] | None = None, memo: dict | None = None,
@@ -769,6 +796,8 @@ class Valuer:
         extra = tymna_draws(s)
         bought = NECRO in s.battlefield
         come = extra + (not bought or s.main and self._bought(replace(s, life=s.life - extra)) > 0)
+        if s.kit and not bought:
+            come += s.dug               # an unknown card drawn already is as good as the one our next draw step brings
         rel = sorted(relevant_cards(s, self.catalogue)) if come else []
         blank = self.win(next_turn(s, None), self.p.draw_budget)
         p_blank = 1.0 - blank.risk if blank.won else 0.0
@@ -815,6 +844,8 @@ class Valuer:
         if n == 0 and s.dug == 0:
             return None
         p = dig_probability(s, n, self.catalogue)
+        if s.kit:           # dealt out: the formula knows Thassa's Oracle's routes alone, and is good where we hold a half of one already
+            p = max(p if {ORACLE, CONSULT, PACT} & {*s.hand, *s.top} else 0.0, turbo.fresh(n + s.dug, sum(x.amount for x in lasting(s) if not x.one_shot), NECRO in s.battlefield)[0])
         return max(p, self._dealt(s, n)) if n and s.top and not s.dug and not s.deck else p
 
     def _dealt(self, s: AState, n: int) -> float:

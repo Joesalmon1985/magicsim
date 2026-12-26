@@ -4274,7 +4274,7 @@ def _far_values(V, valued: list, nodes: float, splits: dict[int, list] | None = 
     turn (tr-r18 ia-fresh-04 row 105: 70 for a pile of which the opponent's best choice leaves 10)."""
     from .bf_far import Far
     kit = bool(valued and valued[0][0].kit)
-    far = (turbo_far.Look if kit else Far)(V, int(nodes))
+    far = turbo_far.Look(V, int(nodes) * turbo_far.WIDER) if kit else Far(V, int(nodes))
     if splits:
         V.start_decision(whole=False)       # the first look read some splits with nothing left to read them with
     out = []

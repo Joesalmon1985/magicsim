@@ -275,7 +275,8 @@ def test_mana_waits_for_our_permanent_on_the_stack():
 
 # ---- the library's top is set up at the last moment before our draw
 def test_the_vault_waits_for_the_last_moment_before_our_draw(monkeypatch):
-    for key in ("vault in our main phase", "vault in our combat", "vault in their turn"):
+    assert ask("vault in our main phase")[0] != "Lim-Dul's Vault"                 # (Diabolic Intent for Ad Nauseam, which next turn's six mana cast)
+    for key in ("vault in our combat", "vault in their turn"):
         assert ask(key)[0] == "no", key                                           # ia-fresh-06 s0 row 72, ia-fresh-09 s1 row 92, ia-seen-13 s1 row 235
 
     from commander_lab.agents.csi import skips

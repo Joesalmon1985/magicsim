@@ -1421,7 +1421,8 @@ def _draw(s: AState, n: int) -> AState:
             c = top.pop(0)
             hand.append(c)
             lib.discard(c)
-    return replace(s, hand=tuple(hand), top=tuple(top), library=frozenset(lib), library_size=max(0, s.library_size - n))
+    unseen = n - (len(hand) - len(s.hand)) if s.kit else 0          # they are in hand all the same: next turn's odds count them (Valuer.p_next)
+    return replace(s, hand=tuple(hand), top=tuple(top), library=frozenset(lib), library_size=max(0, s.library_size - n), dug=s.dug + unseen)
 
 
 def _tutor(s: AState, a: Act, k, catalogue: Any) -> AState | None:
