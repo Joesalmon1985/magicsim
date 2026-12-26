@@ -57,8 +57,8 @@ def without_permanents(*names):
     return change
 
 
-def test_off_the_set_up_holds_the_turn():
-    assert not parts.on("plan_rank")
+def test_off_the_set_up_holds_the_turn(monkeypatch):
+    monkeypatch.setitem(parts.ON, "plan_rank", False)
     got, d = ask(pilot())
     assert got != "Gilded Drake" and "set-up" in d.rationale
 

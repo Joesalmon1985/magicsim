@@ -360,16 +360,18 @@ class Moment:
         said = (effect_of(r) for r in rules if "Sorcery" in types or ENTERS.match(r))
         return next((e for e in said if e is not None and not e.damage), None)
 
-    def before_theirs(self, ctx: Context) -> list[Recommendation]:
+    def before_theirs(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """Our main phase, and an opponent whose turn comes before our next one has a win in play. What answers it at instant speed waits for that
         turn (``strike``); a card that only our own main phase can cast (Gilded Drake) answers it now or never (F-270, tr-r22 ia-fresh-16
-        Kinnan row 226: Sisay's Ioreth and Marvin in play, and a set-up took the mana). Not before a win of our own."""
+        Kinnan row 226: Sisay's Ioreth and Marvin in play, and a set-up took the mana). Not before a win of our own, nor before an engine of
+        ours that runs from its next step on (Eternal Witness, Snap and Gaea's Cradle)."""
         v, cat = ctx.view, ctx.catalogue
         if not parts.on(RANK) or self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack or not v.is_main_phase:
             return []
         csi, line = getattr(ctx, "csi", None), ctx.memory.__dict__.get(WIN_LINE) or {}
         shots = [(c, e) for c in ctx.choices if c.get("action") == "cast" and (e := self._only_now(ctx, _name(c))) is not None]
-        if not shots or csi is not None and csi.base.win_now.won or line.get("turn") == v.turn:
+        if not shots or csi is not None and csi.base.win_now.won or line.get("turn") == v.turn or \
+                any((r.features or {}).get("engine_now") and r.score > 0 for r in recs):
             return []
         locked, best = clock._locked(v), None
         for o in v.opponents:

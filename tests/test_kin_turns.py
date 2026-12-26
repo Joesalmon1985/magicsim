@@ -145,7 +145,7 @@ def test_what_starts_a_waiting_loop():
 
 
 def test_without_a_waiting_loop_a_draw_is_worth_what_it_was():
-    p = board([KINNAN, THRASIOS, VAULT, RING, "Forest", "Breeding Pool"], (), lib=("Lotus Petal", "Forest"))
+    p = board([KINNAN, THRASIOS, VAULT, RING, "Forest", "Breeding Pool"], (), lib=("Lotus Petal", "Forest", "Island"))
     got = [q.looked for st, q in K._look_moves(p) if st.kind == "draw"]
     assert got and all(v == pytest.approx(K.DRAW) for v in got)
     p.starts = 0.5

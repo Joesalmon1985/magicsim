@@ -3,7 +3,7 @@
 import pytest
 
 from commander_lab.agents.csi import win_search as W
-from tests.test_win_exec import BASALT, KINNAN, board
+from tests.test_win_exec import BASALT, CAT, KINNAN, board
 
 FINALE, SPIDER = "Finale of Devastation", "Spider-Woman, Stunning Savior"       # hers makes our creatures enter tapped
 
@@ -29,6 +29,7 @@ def test_there_is_colour_for_both():
 def test_nothing_in_the_library_draws():
     drawers = [n for n in board([KINNAN]).lib if look_draws(n)]
     assert "Thrasios, Triton Hero" in drawers
+    drawers += [n for n in board([KINNAN]).lib if W.gives_back(CAT.get(n))]        # nor brings the finisher back: Finale would win after all
     assert look(["Breeding Pool", "Forest"], without=drawers) is None              # as before: its colours are kept
 
 

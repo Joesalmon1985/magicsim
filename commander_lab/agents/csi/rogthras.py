@@ -3418,6 +3418,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["step"]["paying"] = [str(e).split(":")[0] for e in (step.payment.entries if step.payment else [])]
     # pieces without an engine this turn or next are development: a veto that keeps an answer's mana (level 4) goes before them
     feats = {"csi_level": 5 if plan.reason in (GATHERED, CROWDED, RUSHED) else 3, "rog_lines": plan.summary()}
+    if plan.line and plan.kind in ("win", "dig") and plan.finisher != "army":
+        feats["engine_now"] = True              # an engine that pays for itself runs from this step on: our game is decided this turn
     rec = {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line, "finisher": plan.finisher}
     if latched:
         rec["latched"] = latched

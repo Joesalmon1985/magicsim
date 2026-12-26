@@ -46,8 +46,8 @@ def ask(row, change=lambda row: None, ended="", also=None):
 
 
 @pytest.mark.parametrize("name", list(ROWS))
-def test_off_the_turn_is_passed(name):
-    assert not parts.on("turn_owner")
+def test_off_the_turn_is_passed(name, monkeypatch):
+    monkeypatch.setitem(parts.ON, "turn_owner", False)
     got, rec = ask(ROWS[name], ended="no route is left")
     assert got == "pass" and "turn_owner" not in rec
 
