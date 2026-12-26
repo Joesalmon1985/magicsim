@@ -38,11 +38,13 @@ def test_a_fixed_failure_is_opened_again_only_when_the_build_had_the_fix():
 
 def test_new_findings_with_one_title_are_one_entry_and_a_second_reading_adds_nothing():
     led = ledger()
-    new = [finding(failure="new", title="A land is kept"), finding(failure="new", title="a land is kept", rows=[40])]
+    new = [finding(failure="new", title="A land is kept", cause="evaluation"), finding(failure="new", title="a land is kept", rows=[40])]
     F.add(led, "tr-r18", new)
     F.add(led, "tr-r18", new)
     assert [e["id"] for e in led["failures"]] == ["F-001", "F-002"] and len(led["failures"][1]["seen"]) == 2
     assert led["failures"][1]["status"] == "open" and F.problems(led) == []
+    F.add(led, "tr-r18", [finding(failure="new", title="Another one")])
+    assert F.problems(led) == ["F-003: open needs a cause"]                 # the reviewer says where the repair belongs
 
 
 def test_what_is_not_entered():

@@ -185,7 +185,8 @@ def add(led: dict, round_id: str, findings: list[dict], holds=in_build) -> list[
                 done.append(f"NOT TAKEN {at}: a new failure needs a title, a known class and a known capability ({title!r}, {f.get('class')!r}, {f.get('capability')!r})")
                 continue
             e = {"id": f"F-{len(led['failures']) + 1:03d}", "title": title, "class": f["class"], "capability": f["capability"], "decks": [f["deck"]],
-                 "first_seen": round_id, "seen": [at], "status": "open", "commits": [], "tests": [], "scenarios": [], "played": "", "cost": "tempo", "note": ""}
+                 "first_seen": round_id, "seen": [at], "status": "open", "commits": [], "tests": [], "scenarios": [], "played": "", "cost": "tempo", "note": "",
+                 **({"cause": f["cause"]} if f.get("cause") in CAUSES else {})}
             led["failures"].append(e)
             by_id[e["id"]] = by_title[title.lower()] = e
             done.append(f"{e['id']} new: {title} ({at})")

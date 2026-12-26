@@ -73,13 +73,20 @@
     "00ad7ec",
     "8c7b224",
     "a1ac52f",
-    "ea103bd"
+    "ea103bd",
+    "bb2f364c",
+    "51a1366d",
+    "e8cd00f3"
    ],
    "tests": [
     "tests/test_answer_mode.py",
     "tests/test_live_through.py",
     "tests/test_r21_answers.py",
-    "tests/test_r21_interact.py"
+    "tests/test_r21_interact.py",
+    "tests/test_r22_interact.py",
+    "tests/test_r22_targets.py",
+    "tests/test_bound_intent.py",
+    "tests/test_intent.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-otawara-aim.toml",
@@ -94,7 +101,8 @@
    "signatures": [
     "wrong_target_or_mode | aimed at another permanent than its reason | *",
     "wrong_target_or_mode | wrong_target_or_mode: target against the reason | *"
-   ]
+   ],
+   "cause": "conflict"
   },
   {
    "id": "F-002",
@@ -170,7 +178,8 @@
     "abandoned_win | verified win broken off | *",
     "abandoned_win | win_abandoned: left its line | *",
     "abandoned_win | win_abandoned: broken off | *"
-   ]
+   ],
+   "cause": "conflict"
   },
   {
    "id": "F-004",
@@ -191,21 +200,24 @@
     "tr-r22 ia-seen-18 s1 r163",
     "tr-r22 ia-seen-16 s1 r135-197"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "6c51763",
-    "e136324"
+    "e136324",
+    "f61c4058"
    ],
    "tests": [
     "tests/test_r21_lines.py",
-    "tests/test_win_commit.py"
+    "tests/test_win_commit.py",
+    "tests/test_r22_develop.py"
    ],
    "scenarios": [
     "scenarios/rogsi/int-sentinel-tax.toml"
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Won in the engine from the position (scenario). Round 22: was fixed, seen again."
+   "note": "Won in the engine from the position (scenario). Round 22: was fixed, seen again.",
+   "cause": "accounting"
   },
   {
    "id": "F-005",
@@ -286,7 +298,8 @@
    "note": "Certain that the plan was dropped; whether it would have won is arguable.",
    "signatures": [
     "plan_change | set-up dropped before its last cast | *"
-   ]
+   ],
+   "cause": "conflict"
   },
   {
    "id": "F-008",
@@ -408,21 +421,25 @@
     "2c23372",
     "43082d2",
     "635ea5a",
-    "c69fb45"
+    "c69fb45",
+    "21e97f56",
+    "49162311"
    ],
    "tests": [
     "tests/test_payment_r15.py",
     "tests/test_r21_develop.py",
     "tests/test_r21_planning.py",
-    "tests/test_unpayable.py"
+    "tests/test_unpayable.py",
+    "tests/test_r22_develop.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "small",
-   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet. Confirmed in the engine after round 21. Round 22: was fixed, seen again.",
+   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet. Confirmed in the engine after round 21. Round 22: was fixed, seen again. 5 of the 7 casts of round 22 still allowed are refused since 49162311; Snapback and Endurance have another price and stay allowed.",
    "signatures": [
     "failed_payment | * | *"
-   ]
+   ],
+   "cause": "accounting"
   },
   {
    "id": "F-012",
@@ -494,7 +511,8 @@
     "failed_payment | * | Silas Renn, Seeker Adept",
     "failed_payment | * | Sisay, Weatherlight Captain",
     "failed_payment | * | Hashaton, Scarab's Fist"
-   ]
+   ],
+   "cause": "state"
   },
   {
    "id": "F-014",
@@ -580,7 +598,8 @@
    "scenarios": [],
    "played": "yes: tr-r20 gf-seen-03 s1 r25-28",
    "cost": "tempo",
-   "note": "Both times Wishclaw Talisman's {1} came from the black source with Sol Ring untapped. RogSi's payment is being changed in turbo.py; the general rule is csi/reserve.py."
+   "note": "Both times Wishclaw Talisman's {1} came from the black source with Sol Ring untapped. RogSi's payment is being changed in turbo.py; the general rule is csi/reserve.py.",
+   "cause": "accounting"
   },
   {
    "id": "F-017",
@@ -786,7 +805,8 @@
    ],
    "played": "in part: Earthcraft pays for a card already offered (tr-r17 gf-seen-04), not for one that only becomes payable with it",
    "cost": "tempo",
-   "note": "ia-seen-03: passes after one look with four mana through Cryptolith Rite. tr-r19 ia-seen-04 r81 is no mistake: the tutor is the only search for the missing piece."
+   "note": "ia-seen-03: passes after one look with four mana through Cryptolith Rite. tr-r19 ia-seen-04 r81 is no mistake: the tutor is the only search for the missing piece.",
+   "cause": "accounting"
   },
   {
    "id": "F-025",
@@ -856,14 +876,17 @@
     "tr-r16 ia-seen-03 s3 r1064-1103",
     "tr-r22 ia-fresh-16 s2 r221"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "925d1e8",
-    "b5d8df2"
+    "b5d8df2",
+    "0ef46189",
+    "20c73d01"
    ],
    "tests": [
     "tests/test_sis_round16.py",
-    "tests/test_win_loops.py"
+    "tests/test_win_loops.py",
+    "tests/test_r22_loops.py"
    ],
    "scenarios": [
     "scenarios/sisay/selvala-ioreth-doom.toml",
@@ -873,7 +896,8 @@
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "planning"
   },
   {
    "id": "F-028",
@@ -908,7 +932,8 @@
    ],
    "played": "in part: in tr-r17 ia-seen-03 the loop runs, but pays one look only",
    "cost": "decided",
-   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used. All four rows."
+   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used. All four rows.",
+   "cause": "planning"
   },
   {
    "id": "F-029",
@@ -996,7 +1021,8 @@
    ],
    "played": "",
    "cost": "decided",
-   "note": "Counted by hand, not played in the engine. A search now shuffles the known top card away. The goldfish rows and ia-seen-06 r95 are no mistake (Necropotence off the Diamond wins 11%). At r95 it now passes: Diabolic Intent lies on top, and Demonic Tutor would shuffle it away (66 against 44 by the plan)."
+   "note": "Counted by hand, not played in the engine. A search now shuffles the known top card away. The goldfish rows and ia-seen-06 r95 are no mistake (Necropotence off the Diamond wins 11%). At r95 it now passes: Diabolic Intent lies on top, and Demonic Tutor would shuffle it away (66 against 44 by the plan).",
+   "cause": "planning"
   },
   {
    "id": "F-032",
@@ -1114,7 +1140,8 @@
    ],
    "played": "repaired again after round 21",
    "cost": "decided",
-   "note": "Work in csi/turbo_far.py, not committed when this was written. Confirmed in the engine after round 21."
+   "note": "Work in csi/turbo_far.py, not committed when this was written. Confirmed in the engine after round 21.",
+   "cause": "planning"
   },
   {
    "id": "F-036",
@@ -1213,15 +1240,18 @@
     "tr-r21 ia-seen-06 s2 r102",
     "tr-r22 ia-fresh-02 s3 r105"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "e136324",
-    "e1d0ded"
+    "e1d0ded",
+    "e91a6270",
+    "e2edea8d"
    ],
    "tests": [
     "tests/test_nauseam.py",
     "tests/test_r21_lines.py",
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r22_lines.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-ad-nauseam-payable.toml"
@@ -1231,7 +1261,8 @@
    "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py. Round 22: was fixed, seen again.",
    "signatures": [
     "missed_win | castable in our own turn at 20 life or more and not cast | Ad Nauseam"
-   ]
+   ],
+   "cause": "evaluation"
   },
   {
    "id": "F-040",
@@ -1411,14 +1442,19 @@
     "tr-r21 ia-fresh-18 s0 r216",
     "tr-r22 ia-seen-12 s3 r226-231"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "965bcc7",
-    "a06dcd5"
+    "a06dcd5",
+    "83f5f4a9",
+    "cf07c7e5",
+    "b36d0304"
    ],
    "tests": [
     "tests/test_r21_develop.py",
-    "tests/test_shared_prompts.py"
+    "tests/test_shared_prompts.py",
+    "tests/test_r22_develop.py",
+    "tests/test_r22_spending.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
@@ -1426,7 +1462,8 @@
    "note": "Round 22: was fixed, seen again.",
    "signatures": [
     "wasted_action | borrowed or exiled card cast because it can be | *"
-   ]
+   ],
+   "cause": "conflict"
   },
   {
    "id": "F-047",
@@ -1457,7 +1494,8 @@
    "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them.",
    "signatures": [
     "plan_change | cast against its own note: its note says only with its line | Mnemonic Betrayal"
-   ]
+   ],
+   "cause": "knowledge"
   },
   {
    "id": "F-048",
@@ -1493,7 +1531,8 @@
    "signatures": [
     "wasted_action | our counterspell is aimed at our own spell | *",
     "wrong_target_or_mode | wrong_target_or_mode: at its own spell | *"
-   ]
+   ],
+   "cause": "conflict"
   },
   {
    "id": "F-049",
@@ -1516,14 +1555,16 @@
     "tr-r21 ia-fresh-18 s3 r315-447",
     "tr-r22 ia-fresh-12 s1 r76-83"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "8eca31e",
-    "e136324"
+    "e136324",
+    "cd75079c"
    ],
    "tests": [
     "tests/test_r21_lines.py",
-    "tests/test_win_shield.py"
+    "tests/test_win_shield.py",
+    "tests/test_r22_lines.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
@@ -1531,7 +1572,8 @@
    "note": "Hashaton's case (Grand Abolisher) is arguable: the mana for both may not have been there. Engine: RogSi wins T14 (recorded: Sisay T19). Round 22: was fixed, seen again.",
    "signatures": [
     "missed_protection | * | *"
-   ]
+   ],
+   "cause": "planning"
   },
   {
    "id": "F-050",
@@ -1587,7 +1629,8 @@
    "scenarios": [],
    "played": "no: seen again at tr-r18 ia-fresh-05 s2 r6-7 on 363928f, which has the fix",
    "cost": "decided",
-   "note": "Sisay: da51546; Hashaton gives up a spare land before a free counterspell."
+   "note": "Sisay: da51546; Hashaton gives up a spare land before a free counterspell.",
+   "cause": "conflict"
   },
   {
    "id": "F-052",
@@ -1630,17 +1673,23 @@
     "tr-r16 ia-seen-03 s3 r323-324",
     "tr-r22 ia-seen-08 s2 r168-179"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "da51546"
+    "da51546",
+    "beb7467f",
+    "7ac55afb",
+    "814046b7"
    ],
    "tests": [
-    "tests/test_sis_round16.py"
+    "tests/test_sis_round16.py",
+    "tests/test_r22_interact.py",
+    "tests/test_r22_targets.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "An estimate from an edited position. Round 22: was fixed, seen again."
+   "note": "An estimate from an edited position. Round 22: was fixed, seen again.",
+   "cause": "evaluation"
   },
   {
    "id": "F-054",
@@ -1658,22 +1707,25 @@
     "tr-r16 ia-seen-04 s0 r285-299",
     "tr-r22 ia-seen-09 s0 r285-298"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "3d4acb1",
-    "5b85f3e"
+    "5b85f3e",
+    "83f5f4a9"
    ],
    "tests": [
-    "tests/test_pact_debt.py"
+    "tests/test_pact_debt.py",
+    "tests/test_r22_develop.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "No unpaid Pact in round 17, and no close case known there. Round 22: was fixed, seen again.",
+   "note": "No unpaid Pact in round 17, and no close case known there. Round 22: was fixed, seen again. tr-r22 ia-seen-09 s0 r285: the cast was right. The Pact could be paid then; damage at r293 took the life. With a pass the seat dies the same turn (runs/branch-dv-pact).",
    "signatures": [
     "self_inflicted_loss | its own Pact of Negation* | *",
     "self_inflicted_loss | unforced_loss: own card | Pact of Negation"
-   ]
+   ],
+   "cause": "accounting"
   },
   {
    "id": "F-055",
@@ -1711,7 +1763,8 @@
    "signatures": [
     "wasted_action | card put on top is shuffled away | *",
     "wasted_action | wasted_action: card on top shuffled away | *"
-   ]
+   ],
+   "cause": "planning"
   },
   {
    "id": "F-056",
@@ -1972,7 +2025,8 @@
    "commits": [
     "e9a836f",
     "f33ac57",
-    "09fe9dd"
+    "09fe9dd",
+    "6785441a"
    ],
    "tests": [
     "tests/test_sacrifice_or_pay.py",
@@ -1981,7 +2035,8 @@
    "scenarios": [],
    "played": "no: seen again at tr-r19 ia-fresh-07 s3 r55-58 on b0806b5, which has the fix",
    "cost": "tempo",
-   "note": "Both rows of round 20 are right with these."
+   "note": "Both rows of round 20 are right with these.",
+   "cause": "evaluation"
   },
   {
    "id": "F-066",
@@ -2064,7 +2119,8 @@
    "scenarios": [],
    "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "knowledge"
   },
   {
    "id": "F-069",
@@ -2112,22 +2168,25 @@
     "tr-r21 ia-seen-06 s1 r107",
     "tr-r22 ia-fresh-18 s1 r72-166"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1566639",
     "1bce16a",
     "bc5197c",
-    "ca132b7"
+    "ca132b7",
+    "24aa04f4"
    ],
    "tests": [
     "tests/test_r21_answers.py",
     "tests/test_r21_interact.py",
-    "tests/test_rescue.py"
+    "tests/test_rescue.py",
+    "tests/test_r22_kept.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "planning"
   },
   {
    "id": "F-071",
@@ -2152,19 +2211,23 @@
     "tr-r21 ia-fresh-13 s2 r45-46",
     "tr-r22 ia-fresh-18 s2 r69"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "5a6f627"
+    "5a6f627",
+    "66d5a6f7"
    ],
    "tests": [
-    "tests/test_r21_older_answers.py"
+    "tests/test_r21_older_answers.py",
+    "tests/test_goldfish_mode.py",
+    "tests/test_r22_interact.py"
    ],
    "scenarios": [
     "scenarios/regression/kin-last-hit.toml"
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124. Checked again: Force of Will stays for Hashaton, who moves next and reads 0.0 turns; Sisay's chance falls only from 0.50 to 0.46 and 0.42. tr-r21 ia-fresh-13 r45: no mistake, Gamble gained less than the two cards of Force of Negation. Round 22: was fixed, seen again."
+   "note": "Force of Negation at the last piece, by earlier fixes and kept by the test. tr-r17 ia-seen-02 s0 r168-177 is right: each step gains 0.07 to 0.32 of a turn. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r124. Checked again: Force of Will stays for Hashaton, who moves next and reads 0.0 turns; Sisay's chance falls only from 0.50 to 0.46 and 0.42. tr-r21 ia-fresh-13 r45: no mistake, Gamble gained less than the two cards of Force of Negation. Round 22: was fixed, seen again.",
+   "cause": "evaluation"
   },
   {
    "id": "F-072",
@@ -2198,7 +2261,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Arguable. The reason named a third creature: see F-001. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-fresh-06 s2 r80. Removal waits when its target's owner is as near a win without it."
+   "note": "Arguable. The reason named a third creature: see F-001. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-fresh-06 s2 r80. Removal waits when its target's owner is as near a win without it.",
+   "cause": "evaluation"
   },
   {
    "id": "F-073",
@@ -2270,25 +2334,32 @@
     "tr-r22 ia-fresh-14 s2 r74",
     "tr-r22 ia-fresh-13 s0 r166-168"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1566639",
     "4d49670",
     "680dfe4",
-    "6d953fe"
+    "6d953fe",
+    "66d5a6f7",
+    "21e97f56",
+    "aa2c05f2"
    ],
    "tests": [
     "tests/test_keep_answer.py",
     "tests/test_new_hand.py",
     "tests/test_r21_interact.py",
-    "tests/test_two_clocks.py"
+    "tests/test_two_clocks.py",
+    "tests/test_goldfish_mode.py",
+    "tests/test_r22_interact.py",
+    "tests/test_r22_develop.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-only-answer-kept.toml"
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today. Of 12 places of round 21 four changed; the others are judged right: a set-up that starts an engine or wins next turn outweighs one held answer (ia-fresh-16 s2 r172, ia-seen-17 s3 r133, ia-seen-09 s3 r109). Round 22: was fixed, seen again."
+   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today. Of 12 places of round 21 four changed; the others are judged right: a set-up that starts an engine or wins next turn outweighs one held answer (ia-fresh-16 s2 r172, ia-seen-17 s3 r133, ia-seen-09 s3 r109). Round 22: was fixed, seen again.",
+   "cause": "accounting"
   },
   {
    "id": "F-075",
@@ -2303,17 +2374,20 @@
     "tr-r16 ia-seen-04 s1 r96-107",
     "tr-r22 ia-seen-05 s0 r99-196"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "4d49670"
+    "4d49670",
+    "8e1a4cae"
    ],
    "tests": [
-    "tests/test_new_hand.py"
+    "tests/test_new_hand.py",
+    "tests/test_r22_interact.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "knowledge"
   },
   {
    "id": "F-076",
@@ -2359,14 +2433,16 @@
     "tr-r20 ia-fresh-05 s3 r166",
     "tr-r22 ia-fresh-06 s0 r243"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "7af40de",
-    "cc7bd81"
+    "cc7bd81",
+    "aa2c05f2"
    ],
    "tests": [
     "tests/test_r21_answers.py",
-    "tests/test_r21_bluefarm_answers.py"
+    "tests/test_r21_bluefarm_answers.py",
+    "tests/test_r22_interact.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
@@ -2374,7 +2450,8 @@
    "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-seen-02 s2 r109, tr-r18 ia-seen-04 s0 r85. A wheel no plan asks for waits when the opponents gain more from it. Round 22: was fixed, seen again.",
    "signatures": [
     "wasted_action | wheel throws away our own answers | *"
-   ]
+   ],
+   "cause": "evaluation"
   },
   {
    "id": "F-078",
@@ -2392,19 +2469,22 @@
     "tr-r21 ia-seen-11 s3 r64-66",
     "tr-r22 ia-seen-04 s1 r240"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "8c7b224",
-    "d56249a"
+    "d56249a",
+    "554f9aeb"
    ],
    "tests": [
     "tests/test_r21_interact.py",
-    "tests/test_storm_tax.py"
+    "tests/test_storm_tax.py",
+    "tests/test_r22_interact.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "knowledge"
   },
   {
    "id": "F-079",
@@ -2464,19 +2544,23 @@
     "tr-r22 ia-fresh-09 s0 r86-87",
     "tr-r22 ia-seen-07 s3 r13"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1b2b825",
     "1fb5328",
     "205c49d",
     "b53d497",
     "df811ae",
-    "eac4781"
+    "eac4781",
+    "83f5f4a9",
+    "51b19da4"
    ],
    "tests": [
     "tests/test_r21_answers.py",
     "tests/test_r21_bluefarm_answers.py",
-    "tests/test_r21_develop.py"
+    "tests/test_r21_develop.py",
+    "tests/test_r22_develop.py",
+    "tests/test_r22_lines.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
@@ -2484,7 +2568,8 @@
    "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74. tr-r16 ia-fresh-03 r74: Rite is cast and Boseiju kept with its channel payable. Round 22: was fixed, seen again.",
    "signatures": [
     "wasted_action | land that is an answer is played with another land in hand | *"
-   ]
+   ],
+   "cause": "evaluation"
   },
   {
    "id": "F-081",
@@ -2638,7 +2723,8 @@
    ],
    "played": "no: for round 20",
    "cost": "decided",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
   },
   {
    "id": "F-087",
@@ -2707,19 +2793,23 @@
     "tr-r21 ia-fresh-14 s1 r67-84",
     "tr-r22 ia-fresh-17 s0 r73-74"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "52c402e",
-    "8c7b224"
+    "8c7b224",
+    "64dfe04b",
+    "1566639"
    ],
    "tests": [
     "tests/test_r21_answers.py",
-    "tests/test_r21_interact.py"
+    "tests/test_r21_interact.py",
+    "tests/test_r22_interact.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Chord of Calling puts an answer into play when an opponent wins first. Round 22: was fixed, seen again."
+   "note": "Chord of Calling puts an answer into play when an opponent wins first. Round 22: was fixed, seen again.",
+   "cause": "strategy"
   },
   {
    "id": "F-090",
@@ -2802,7 +2892,8 @@
    "signatures": [
     "wasted_action | ritual with nothing after it | *",
     "wasted_action | wasted_action: ritual, nothing paid | *"
-   ]
+   ],
+   "cause": "planning"
   },
   {
    "id": "F-092",
@@ -3036,7 +3127,8 @@
    "scenarios": [],
    "played": "yes: tr-r20 gf-seen-02 s2 r34",
    "cost": "small",
-   "note": "Switched on for RogThras only (csi/waiting.py). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-02 s1 r172."
+   "note": "Switched on for RogThras only (csi/waiting.py). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-02 s1 r172.",
+   "cause": "planning"
   },
   {
    "id": "F-100",
@@ -3065,7 +3157,8 @@
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": ""
+   "note": "",
+   "cause": "conflict"
   },
   {
    "id": "F-101",
@@ -3173,7 +3266,8 @@
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again."
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again.",
+   "cause": "conflict"
   },
   {
    "id": "F-104",
@@ -3253,7 +3347,8 @@
    "note": "tr-r20: digging for the only answer at two life; the pieces put back were the price of living.",
    "signatures": [
     "wasted_action | win piece given up: put on the bottom | *"
-   ]
+   ],
+   "cause": "evaluation"
   },
   {
    "id": "F-107",
@@ -3310,7 +3405,8 @@
    "scenarios": [],
    "played": "yes: tr-r19 ia-seen-03 s1 r63",
    "cost": "decided",
-   "note": ""
+   "note": "",
+   "cause": "strategy"
   },
   {
    "id": "F-109",
@@ -3401,27 +3497,30 @@
     "tr-r22 ia-seen-11 s2 r38-40",
     "tr-r22 ia-seen-14 s2 r21"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "205c49d",
     "23ab45d",
     "2d707d6",
     "38a5899",
     "693f4c7",
-    "e9a1a64"
+    "e9a1a64",
+    "1ec8d5b8"
    ],
    "tests": [
     "tests/test_r21_develop.py",
     "tests/test_r21_older_turbo.py",
     "tests/test_r21_planning.py",
-    "tests/test_top_card.py"
+    "tests/test_top_card.py",
+    "tests/test_r22_searches.py"
    ],
    "scenarios": [
     "scenarios/regression/sis-fetch-brings-the-colour.toml"
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed. Engine (branch-v13-dev-f111c): Blue Farm wins ia-fresh-04 on round 3 through Daze. Round 22: was fixed, seen again."
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed. Engine (branch-v13-dev-f111c): Blue Farm wins ia-fresh-04 on round 3 through Daze. Round 22: was fixed, seen again.",
+   "cause": "evaluation"
   },
   {
    "id": "F-112",
@@ -3454,16 +3553,19 @@
     "cc61a3a",
     "205c49d",
     "a81baa1",
-    "1b2b825"
+    "1b2b825",
+    "fb28129d"
    ],
    "tests": [
     "tests/test_r21_planning.py",
-    "tests/test_r21_bluefarm_answers.py"
+    "tests/test_r21_bluefarm_answers.py",
+    "tests/test_r22_wins.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left. Blue Farm: the tapped land goes down on the turn that needs no mana."
+   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left. Blue Farm: the tapped land goes down on the turn that needs no mana.",
+   "cause": "planning"
   },
   {
    "id": "F-113",
@@ -3548,15 +3650,22 @@
     "tr-r22 ia-seen-02 s2 r71",
     "tr-r22 ia-seen-17 s2 r26"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "089ec0f",
     "20660de",
-    "5ed8637"
+    "5ed8637",
+    "6a5e5aab",
+    "1c10850e"
    ],
    "tests": [
     "tests/test_upkeep_tutor.py",
-    "tests/test_skips.py"
+    "tests/test_skips.py",
+    "tests/test_one_top.py",
+    "tests/test_r21_hashaton_land.py",
+    "tests/test_r22_searches.py",
+    "tests/test_csi.py",
+    "tests/test_payment_r15.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
@@ -3564,7 +3673,8 @@
    "note": "The round is lost only against our own upkeep, not against the end step before it: both that end step and our main phase before it feed the same draw. Counted over tr-r16 to tr-r18 (72 games): 68 casts in our own turn, 29 of them on turn 1; of the 39 later ones 15 had the card in hand and its mana in play before the turn began, so an upkeep question would have brought the card that turn. Now our upkeep is asked while we hold such a card (csi_upkeep), and the card found was drawn that turn in all four moments played again in the engine. The first try of Sisay's also cast Eladamri's Call there; searches to the hand now wait for the main phase. The games were cut two turns later: that it wins more games is not shown. Round 22: was fixed, seen again.",
    "signatures": [
     "wasted_action | instant tutor for the top of the library in our own turn, after the draw | *"
-   ]
+   ],
+   "cause": "planning"
   },
   {
    "id": "F-116",
@@ -3643,7 +3753,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Work in csi/turbo_far.py (next_five), not committed when this was written."
+   "note": "Work in csi/turbo_far.py (next_five), not committed when this was written.",
+   "cause": "evaluation"
   },
   {
    "id": "F-119",
@@ -3761,7 +3872,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-03 s2 r18, tr-r19 ia-seen-03 s0 r32. Hashaton: 31c5ef5. Blue Farm: a tutor to the top that costs the only mana of its colour is played out against keeping it."
+   "note": "tr-r20 ia-seen-03 s1 r17-20 is right: over 32 draw orders no choice is better by the margin, and no turn was lost. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-03 s2 r18, tr-r19 ia-seen-03 s0 r32. Hashaton: 31c5ef5. Blue Farm: a tutor to the top that costs the only mana of its colour is played out against keeping it.",
+   "cause": "planning"
   },
   {
    "id": "F-123",
@@ -3814,7 +3926,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Gitaxian Probe after Hexing Squelcher; Vexing Bauble kept with mana floating. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-05 s1 r15."
+   "note": "Gitaxian Probe after Hexing Squelcher; Vexing Bauble kept with mana floating. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-05 s1 r15.",
+   "cause": "planning"
   },
   {
    "id": "F-125",
@@ -3921,7 +4034,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "On odds."
+   "note": "On odds.",
+   "cause": "planning"
   },
   {
    "id": "F-129",
@@ -3973,24 +4087,27 @@
     "tr-r21 ia-fresh-08 s0 r140-141",
     "tr-r22 ia-fresh-03 s3 r116-120"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "205c49d",
     "59eb11f",
     "926764b",
     "ac1afa9",
     "b53d497",
-    "f818613"
+    "f818613",
+    "1953e8fe"
    ],
    "tests": [
     "tests/test_r21_answers.py",
     "tests/test_r21_develop.py",
-    "tests/test_r21_older_planning.py"
+    "tests/test_r21_older_planning.py",
+    "tests/test_r22_kept.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay. Round 22: was fixed, seen again."
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay. Round 22: was fixed, seen again.",
+   "cause": "evaluation"
   },
   {
    "id": "F-131",
@@ -4106,19 +4223,22 @@
     "tr-r22 ia-fresh-08 s2 r159-161",
     "tr-r22 ia-seen-02 s0 r363"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "5d21b63"
+    "5d21b63",
+    "554f9aeb"
    ],
    "tests": [
-    "tests/test_two_clocks.py"
+    "tests/test_two_clocks.py",
+    "tests/test_r22_interact.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-one-of-many-counters.toml"
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "knowledge"
   },
   {
    "id": "F-136",
@@ -4237,19 +4357,23 @@
     "tr-r19 ia-seen-04 s3 r65-66",
     "tr-r22 ia-fresh-11 s3 r71-115"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "22b4dba",
     "bea9d25",
-    "335d5ad"
+    "335d5ad",
+    "51b19da4"
    ],
    "tests": [
-    "tests/test_r21_older_turbo.py"
+    "tests/test_r21_older_turbo.py",
+    "tests/test_r22_develop.py",
+    "tests/test_r22_lines.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "RogSi: 31 to 43% instead of 1% next turn. Hashaton tr-r19 ia-seen-04 r65 is no mistake: the line wins one time in three. Only the first play of the win was tested before: the Pact itself is cast since 335d5ad (engine: branch-v12-pact). Round 22: was fixed, seen again."
+   "note": "RogSi: 31 to 43% instead of 1% next turn. Hashaton tr-r19 ia-seen-04 r65 is no mistake: the line wins one time in three. Only the first play of the win was tested before: the Pact itself is cast since 335d5ad (engine: branch-v12-pact). Round 22: was fixed, seen again.",
+   "cause": "planning"
   },
   {
    "id": "F-141",
@@ -4279,7 +4403,8 @@
    "scenarios": [],
    "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "strategy"
   },
   {
    "id": "F-142",
@@ -4312,19 +4437,27 @@
     "tr-r22 ia-seen-15 s2 r92-94",
     "tr-r22 ia-seen-18 s2 r52-55"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1e4fc9c",
-    "5a6f627"
+    "5a6f627",
+    "66d5a6f7",
+    "77ccf72c"
    ],
    "tests": [
     "tests/test_r21_interact.py",
-    "tests/test_r21_older_answers.py"
+    "tests/test_r21_older_answers.py",
+    "tests/test_goldfish_mode.py",
+    "tests/test_r22_interact.py",
+    "tests/test_goldfish_m3.py",
+    "tests/test_pay_legal_mana.py",
+    "tests/test_rescue.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "strategy"
   },
   {
    "id": "F-143",
@@ -4465,7 +4598,8 @@
    ],
    "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": "Engine: goes on to the Oracle; the winner did not change."
+   "note": "Engine: goes on to the Oracle; the winner did not change.",
+   "cause": "knowledge"
   },
   {
    "id": "F-148",
@@ -4602,17 +4736,22 @@
     "tr-r20 ia-seen-02 s3 r90-219",
     "tr-r22 ia-seen-16 s1 r253-259"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "ae0a705"
+    "ae0a705",
+    "1953e8fe",
+    "6785441a"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r22_kept.py",
+    "tests/test_spare_answer.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "accounting"
   },
   {
    "id": "F-154",
@@ -4646,7 +4785,8 @@
    "scenarios": [],
    "played": "yes: runs/branch-v11-log4, all three opponents hold Sevinne's Reclamation as known, the same game twice",
    "cost": "tempo",
-   "note": "Each seat reads from the public messages (engine patch 0024) what a search showed the table. Checked against the true hands of rounds 18 to 20: every card right in rounds 19 and 20."
+   "note": "Each seat reads from the public messages (engine patch 0024) what a search showed the table. Checked against the true hands of rounds 18 to 20: every card right in rounds 19 and 20.",
+   "cause": "state"
   },
   {
    "id": "F-155",
@@ -4677,7 +4817,8 @@
    "scenarios": [],
    "played": "repaired again after round 21",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "accounting"
   },
   {
    "id": "F-156",
@@ -4698,15 +4839,20 @@
    ],
    "status": "fixed",
    "commits": [
-    "5a6f627"
+    "5a6f627",
+    "77ccf72c"
    ],
    "tests": [
-    "tests/test_r21_older_answers.py"
+    "tests/test_r21_older_answers.py",
+    "tests/test_goldfish_m3.py",
+    "tests/test_pay_legal_mana.py",
+    "tests/test_rescue.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "knowledge"
   },
   {
    "id": "F-157",
@@ -4770,17 +4916,20 @@
     "tr-r19 ia-seen-03 s0 r113",
     "tr-r22 ia-seen-04 s2 r201-204"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "d57ba13"
+    "d57ba13",
+    "1ec8d5b8"
    ],
    "tests": [
-    "tests/test_r21_older_answers.py"
+    "tests/test_r21_older_answers.py",
+    "tests/test_r22_searches.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "state"
   },
   {
    "id": "F-160",
@@ -4807,7 +4956,8 @@
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "evaluation"
   },
   {
    "id": "F-161",
@@ -5194,17 +5344,20 @@
     "tr-r20 ia-fresh-04 s3 r222-224",
     "tr-r22 ia-fresh-02 s1 r278-286"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "ae0a705"
+    "ae0a705",
+    "aeccc095"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_r22_danger.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "knowledge"
   },
   {
    "id": "F-177",
@@ -5980,15 +6133,18 @@
    ],
    "status": "open",
    "commits": [
-    "054b5d5"
+    "054b5d5",
+    "497dea50"
    ],
    "tests": [
-    "tests/test_r21_develop.py"
+    "tests/test_r21_develop.py",
+    "tests/test_r22_loops.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again. Done for RogThras (Dryad Arbor); left: ia-fresh-05 s1 r122.",
+   "cause": "evaluation"
   },
   {
    "id": "F-209",
@@ -6220,18 +6376,21 @@
     "tr-r22 ia-fresh-05 s3 r80-116",
     "tr-r22 ia-fresh-09 s2 r101-143"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "d9248b4",
-    "e136324"
+    "e136324",
+    "21e97f56"
    ],
    "tests": [
-    "tests/test_r21_develop.py"
+    "tests/test_r21_develop.py",
+    "tests/test_r22_develop.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Confirmed in the engine after round 21. Round 22: was fixed, seen again."
+   "note": "Confirmed in the engine after round 21. Round 22: was fixed, seen again.",
+   "cause": "strategy"
   },
   {
    "id": "F-219",
@@ -6450,7 +6609,8 @@
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "knowledge"
   },
   {
    "id": "F-228",
@@ -6560,17 +6720,20 @@
     "tr-r21 ia-seen-15 s0 r163",
     "tr-r22 ia-seen-01 s3 r52"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "35b0265"
+    "35b0265",
+    "a20d901b"
    ],
    "tests": [
-    "tests/test_r21_interact.py"
+    "tests/test_r21_interact.py",
+    "tests/test_r22_interact.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again."
+   "note": "Round 22: was fixed, seen again.",
+   "cause": "knowledge"
   },
   {
    "id": "F-233",
@@ -6801,13 +6964,18 @@
    "seen": [
     "tr-r22 ia-fresh-02 s0 r277-279"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "21e97f56"
+   ],
+   "tests": [
+    "tests/test_r22_develop.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "state"
   },
   {
    "id": "F-243",
@@ -6827,7 +6995,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
   },
   {
    "id": "F-244",
@@ -6841,13 +7010,18 @@
    "seen": [
     "tr-r22 ia-fresh-03 s2 r78-86"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "dfa235fd"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "accounting"
   },
   {
    "id": "F-245",
@@ -6862,12 +7036,19 @@
     "tr-r22 ia-fresh-05 s1 r122-124"
    ],
    "status": "open",
-   "commits": [],
-   "tests": [],
+   "commits": [
+    "86cc5da3"
+   ],
+   "tests": [
+    "tests/test_copies.py",
+    "tests/test_kin_own_mana.py",
+    "tests/test_r22_spending.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Left: ia-fresh-05 s1 r122.",
+   "cause": "planning"
   },
   {
    "id": "F-246",
@@ -6881,13 +7062,18 @@
    "seen": [
     "tr-r22 ia-fresh-08 s0 r235-259"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "35e6dd6b"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-247",
@@ -6907,7 +7093,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "state"
   },
   {
    "id": "F-248",
@@ -6927,7 +7114,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "state"
   },
   {
    "id": "F-249",
@@ -6943,13 +7131,18 @@
     "tr-r22 ia-seen-12 s0 r111-116",
     "tr-r22 ia-seen-12 s1 r116"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "78daea8b"
+   ],
+   "tests": [
+    "tests/test_r22_danger.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "strategy"
   },
   {
    "id": "F-250",
@@ -6963,13 +7156,18 @@
    "seen": [
     "tr-r22 ia-seen-12 s3 r63"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0cc77856"
+   ],
+   "tests": [
+    "tests/test_r22_spending.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-251",
@@ -6983,13 +7181,18 @@
    "seen": [
     "tr-r22 ia-seen-03 s2 r185-189"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1d942af8"
+   ],
+   "tests": [
+    "tests/test_ledger.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Repaired by pay_request (ledger.py), switched on in bf212378.",
+   "cause": "accounting"
   },
   {
    "id": "F-252",
@@ -7003,13 +7206,18 @@
    "seen": [
     "tr-r22 ia-seen-03 s1 r206-254"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "dfa235fd"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-253",
@@ -7023,13 +7231,18 @@
    "seen": [
     "tr-r22 ia-seen-03 s3 r83-156"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "b34bb741"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "strategy"
   },
   {
    "id": "F-254",
@@ -7049,7 +7262,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "accounting"
   },
   {
    "id": "F-255",
@@ -7063,13 +7277,18 @@
    "seen": [
     "tr-r22 ia-seen-02 s1 r51-57"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "dfa235fd"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-256",
@@ -7085,13 +7304,18 @@
     "tr-r22 ia-seen-02 s1 r278-286",
     "tr-r22 ia-seen-02 s3 r305-390"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "da1c8da7"
+   ],
+   "tests": [
+    "tests/test_r22_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
   },
   {
    "id": "F-257",
@@ -7111,7 +7335,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
   },
   {
    "id": "F-258",
@@ -7132,7 +7357,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "knowledge"
   },
   {
    "id": "F-259",
@@ -7153,7 +7379,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
   },
   {
    "id": "F-260",
@@ -7167,13 +7394,18 @@
    "seen": [
     "tr-r22 ia-seen-05 s2 r174"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "3c489c8b"
+   ],
+   "tests": [
+    "tests/test_r22_danger.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "conflict"
   },
   {
    "id": "F-261",
@@ -7193,7 +7425,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-262",
@@ -7207,13 +7440,18 @@
    "seen": [
     "tr-r22 ia-seen-06 s3 r59-63"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "dfa235fd"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-263",
@@ -7227,13 +7465,18 @@
    "seen": [
     "tr-r22 ia-seen-07 s3 r99-104"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "d090f69d"
+   ],
+   "tests": [
+    "tests/test_r22_targets.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "state"
   },
   {
    "id": "F-264",
@@ -7247,13 +7490,18 @@
    "seen": [
     "tr-r22 ia-seen-10 s3 r139-144"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "dfa235fd"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-265",
@@ -7267,13 +7515,18 @@
    "seen": [
     "tr-r22 ia-seen-10 s2 r61-63"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "7b28553a"
+   ],
+   "tests": [
+    "tests/test_r22_targets.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
   },
   {
    "id": "F-266",
@@ -7287,13 +7540,18 @@
    "seen": [
     "tr-r22 ia-seen-11 s2 r181-201"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "814046b7"
+   ],
+   "tests": [
+    "tests/test_r22_targets.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
   },
   {
    "id": "F-267",
@@ -7307,13 +7565,19 @@
    "seen": [
     "tr-r22 ia-seen-14 s3 r79-235"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "da1c8da7",
+    "c68cc9c9"
+   ],
+   "tests": [
+    "tests/test_r22_interact.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "knowledge"
   },
   {
    "id": "F-268",
@@ -7327,13 +7591,18 @@
    "seen": [
     "tr-r22 ia-seen-14 s1 r37-39"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "b5461f99"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-269",
@@ -7353,7 +7622,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "execution"
   },
   {
    "id": "F-270",
@@ -7373,7 +7643,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "conflict"
   },
   {
    "id": "F-271",
@@ -7393,7 +7664,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "accounting"
   },
   {
    "id": "F-272",
@@ -7413,7 +7685,8 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-273",
@@ -7427,13 +7700,18 @@
    "seen": [
     "tr-r22 ia-seen-13 s1 r117-119"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1d942af8"
+   ],
+   "tests": [
+    "tests/test_ledger.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "Repaired by pay_request (ledger.py), switched on in bf212378.",
+   "cause": "accounting"
   },
   {
    "id": "F-274",
@@ -7447,13 +7725,19 @@
    "seen": [
     "tr-r22 ia-seen-13 s2 r162"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "f8d826db",
+    "e2edea8d"
+   ],
+   "tests": [
+    "tests/test_r22_lines.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "planning"
   },
   {
    "id": "F-275",
@@ -7467,13 +7751,18 @@
    "seen": [
     "tr-r22 gf-fresh-03 s0 r25"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "b07f3671"
+   ],
+   "tests": [
+    "tests/test_r22_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "accounting"
   },
   {
    "id": "F-276",
@@ -7487,13 +7776,197 @@
    "seen": [
     "tr-r22 gf-fresh-06 s1 r162-171"
    ],
+   "status": "fixed",
+   "commits": [
+    "cd36db3b",
+    "b20eca48"
+   ],
+   "tests": [
+    "tests/test_r22_wins.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "",
+   "cause": "knowledge"
+  },
+  {
+   "id": "F-277",
+   "title": "A play whose mana stays on the table is refused because the look at our next turn stops too early (Strike It Rich, after two life for an untapped Blood Crypt)",
+   "class": "shared_planner",
+   "capability": "development",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-fresh-06 s0 r253-254"
+   ],
+   "status": "fixed",
+   "commits": [
+    "0a6308a5"
+   ],
+   "tests": [
+    "tests/test_r22_wins.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "",
+   "cause": "planning"
+  },
+  {
+   "id": "F-278",
+   "title": "A removal spell turned away by a second answer is not credited with what it takes instead",
+   "class": "threat_assessment",
+   "capability": "answer_choice",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-fresh-08 s0 r49"
+   ],
    "status": "open",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": ""
+   "note": "",
+   "cause": "evaluation"
+  },
+  {
+   "id": "F-279",
+   "title": "A free counterspell is paid for with a card worth more than what it stops (Rhystic Study for Force of Will, with a lesser blue card in hand)",
+   "class": "resources",
+   "capability": "answer_choice",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-seen-13 s3 r36-38"
+   ],
+   "status": "fixed",
+   "commits": [
+    "db929a80"
+   ],
+   "tests": [
+    "tests/test_r22_kept.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "",
+   "cause": "evaluation"
+  },
+  {
+   "id": "F-280",
+   "title": "Our attackers never go at an opponent's planeswalker, so its loyalty wins the game (Tevesh Szat)",
+   "class": "shared_planner",
+   "capability": "combat_and_life",
+   "decks": [
+    "BlueFarm",
+    "RogThras",
+    "Sisay"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 play-20261226 s0"
+   ],
+   "status": "fixed",
+   "commits": [
+    "d806a74d"
+   ],
+   "tests": [
+    "tests/test_blocks_and_walkers.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Seen in a finished game of the owner; the place names the day, not a row.",
+   "cause": "strategy"
+  },
+  {
+   "id": "F-281",
+   "title": "An ability is aimed at a card that only a later step of the plan names",
+   "class": "execution",
+   "capability": "bind_execution",
+   "decks": [
+    "Sisay"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-fresh-02 s2 r119"
+   ],
+   "status": "fixed",
+   "commits": [
+    "7b2df5c3"
+   ],
+   "tests": [
+    "tests/test_r22_loops.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "",
+   "cause": "conflict"
+  },
+  {
+   "id": "F-282",
+   "title": "The pilots know only the cards of the six decks: of an opponent's other cards they see the rules text of permanents, but no type, and nothing of a spell",
+   "class": "game_state",
+   "capability": "card_role",
+   "decks": [
+    "BlueFarm",
+    "Kinnan",
+    "Sisay",
+    "RogThras",
+    "RogSi",
+    "Hashaton"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 play-20261226 s0"
+   ],
+   "status": "fixed",
+   "commits": [
+    "a180caae"
+   ],
+   "tests": [
+    "tests/test_more_cards.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "note": "43 of 99 cards of a list the owner brought. scripts/race.py now looks the unknown cards of the list up once (runs/human-race/more-cards.json); Catalogue.load adds them, never in place of an entry it has, and the pilots look cards up by name only. Tried on five real cards; no game played with it yet.",
+   "cause": "knowledge"
+  },
+  {
+   "id": "F-283",
+   "title": "A fetch land is not seen to find the basic Forest that Earthcraft untaps",
+   "class": "deck_planner",
+   "capability": "complete_combination",
+   "decks": [
+    "RogThras"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-fresh-13 s0 r164"
+   ],
+   "status": "fixed",
+   "commits": [
+    "b2a86ca9"
+   ],
+   "tests": [
+    "tests/test_r22_loops.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "",
+   "cause": "planning"
   }
  ]
 }
