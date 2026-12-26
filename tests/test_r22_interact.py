@@ -110,8 +110,6 @@ def test_the_record_names_the_permanent_the_removal_goes_to():
     assert card == "Deadly Rollick" and "goes to Kinnan, Bonder Prodigy" in why
 
 
-
-
 # F-053: a lock that keeps our own win away is removed on our turn (our commander in play, its line known)
 def test_the_totem_that_stops_our_line_goes():
     assert ask("decay under a totem")[0] == "Abrupt Decay"
@@ -120,6 +118,8 @@ def test_the_totem_that_stops_our_line_goes():
         for b in row["observation"]["board"]:
             b["battlefield"] = [p for p in b["battlefield"] if p["name"] != "Cursed Totem"]
     assert ask("decay under a totem", free)[0] != "Abrupt Decay"
+
+
 # F-077: a new hand for everybody helps whoever wins sooner with it
 def test_no_wheel_for_the_player_who_wins_next():
     assert ask("wheel for their hands")[0] != "Windfall"
@@ -141,8 +141,6 @@ def test_a_tutor_in_our_upkeep_finds_the_answer():
     assert ask("tutor in the upkeep", calm)[0] == "no"
 
 
-
-
 # F-075: a search for one kind of card our deck does not hold finds nothing
 def test_demonic_counsel_waits_for_delirium():
     assert ask("counsel without a demon")[0] != "Demonic Counsel"
@@ -150,6 +148,8 @@ def test_demonic_counsel_waits_for_delirium():
     def delirium(row, me):
         me["graveyard"] = [{"name": n} for n in ("Badlands", "Lotus Petal", "Dark Ritual", "Rograkh, Son of Rohgahh", "Gamble")]
     assert ask("counsel without a demon", delirium)[0] == "Demonic Counsel"
+
+
 # F-078: a tax they can pay twice over is no answer
 def test_a_small_tax_is_not_spent_on_nine_open_sources():
     assert ask("flusterstorm at nine lands")[0] != "Flusterstorm"
