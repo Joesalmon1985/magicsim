@@ -19,7 +19,7 @@ CFG = {"RogThras": ("rogthras", "csi-001-basic-goldfish"), "BlueFarm": ("bluefar
 
 
 @pytest.mark.parametrize("key,want", [
-    ("rp07", "Oboro Breezecaller"),       # not Eternal Witness with the last mana: Snap could not follow
+    ("rp07", "Badgermole Cub"),           # the loop only digs; the cards in hand kill (test_a_loop_that_only_digs_...)
     ("rp09", "Eternal Witness"),          # not a Thrasios draw with the mana Witness is paid from
     ("rp10", "Eternal Witness"),
     ("rp13", "Earthcraft"),               # Squirrel Girl is not offered before the mana is there
@@ -43,7 +43,16 @@ CFG = {"RogThras": ("rogthras", "csi-001-basic-goldfish"), "BlueFarm": ("bluefar
     ("r10b-tithe", "no"),                 # an opponent's trigger over our dig: nothing is cast in response
 ])
 def test_the_loop_goes_on(key, want):
-    rows = ROWS[key]
+    d, name = play(ROWS[key])
+    assert name == want, d.rationale
+    if key == "bp03":
+        assert "Petal loop" in d.rationale
+    if key == "r11-transmute-paid":
+        assert d.params["mana_plan"] == "BLUE,BLUE,GREEN" and d.params["text"] == "transmute"
+
+
+def play(rows):
+    """(the last decision, the name of what it chooses)."""
     seat = rows[0]["player"]
     deck, cfg = CFG[seat]
     ag = CsiPlayer(config=AgentConfig.load(ROOT / f"configs/agents/{cfg}.toml"))
@@ -55,11 +64,23 @@ def test_the_loop_goes_on(key, want):
         d = ag.decide(q)
     names = {str(c.get("id")): c.get("name") for c in rows[-1]["legal"].get("choices") or []}
     got = str(d.params.get("choice"))
-    assert names.get(got, got) == want, d.rationale
-    if key == "bp03":
-        assert "Petal loop" in d.rationale
-    if key == "r11-transmute-paid":
-        assert d.params["mana_plan"] == "BLUE,BLUE,GREEN" and d.params["text"] == "transmute"
+    return d, names.get(got, got)
+
+
+def test_a_loop_that_only_digs_gives_way_to_a_kill_in_hand_and_to_nothing_less():
+    """rp07: Oboro's loop makes one mana a pass and needs about sixteen draws to find a finisher. Badgermole Cub ({G} and Talon Gates), Snap (Oboro's
+    mana, doubled by the Cub; Gaea's Cradle and Tropical Island untap) and Spellseeker for Finale of Devastation are all payable, leave six
+    green, both loops and five attackers for three opponents: a kill this turn without a draw. Without Spellseeker there is none, and the loop
+    goes on: not Eternal Witness with the last mana, as Snap could not follow."""
+    d, name = play(ROWS["rp07"])
+    assert name == "Badgermole Cub" and "Spellseeker -> Finale of Devastation" in d.rationale, d.rationale
+    rows = json.loads(json.dumps(ROWS["rp07"]))
+    for r in rows:
+        me = next(q for q in r["observation"]["board"] if q.get("is_you"))
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Spellseeker"]
+        r["legal"]["choices"] = [c for c in r["legal"].get("choices") or [] if c.get("name") != "Spellseeker"]
+    d, name = play(rows)
+    assert name == "Oboro Breezecaller" and "set-up" not in d.rationale, d.rationale
 
 
 def test_a_mulligan_trial_answers_only_its_own_hand(tmp_path, monkeypatch):

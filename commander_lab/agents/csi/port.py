@@ -82,6 +82,10 @@ class NoInteraction:
         """The held answers whose mana a payment should leave, the best first."""
         return ()
 
+    def for_the_win(self, ctx: Any) -> tuple:
+        """The held counterspells that need mana, while no free one is held: what a win about to be cast should leave payable."""
+        return ()
+
     def braces(self, ctx: Any, name: str) -> bool:
         """This held card gets us through an attack that we would not live through before our next turn."""
         return False
@@ -162,3 +166,9 @@ class NoInteraction:
 
 
 NOBODY = NoInteraction()
+
+
+def part(ctx: Any) -> NoInteraction:
+    """The interaction part of the pilot whose decision this is, or the one that answers "nothing"."""
+    spec = getattr(getattr(ctx, "memory", None), "__dict__", {}).get("csi_spec")
+    return getattr(spec, "interact", None) or NOBODY

@@ -195,6 +195,8 @@ class Board:
     storm: int = 0                              # our spells cast this turn (player.py 'csi_casts'): a storm floor
     dig: dict | None = None                     # this turn's draw-the-deck state (evaluate; None: no draw-the-deck)
     away: tuple = ()                            # living opponents our damage cannot reach this turn (The One Ring)
+    gifts: tuple = ()                           # what our draws give the opponents (drawpain.Gift)
+    shields: tuple = ()                         # the costs of the counterspells we hold that need mana (interactive games)
     tithes: int = 0                             # opposing Smothering Tithes: {2} and two decisions per draw of ours
     dig_seconds: float = 100.0                  # draw-the-deck wall-clock bounds (Kinnan's: 100 s dig, 180 s turn)
     turn_seconds: float = 180.0
@@ -553,7 +555,9 @@ def read_board(ctx: Context, budget: int) -> Board:
                  choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps,
                  interactive=not ctx.p("csi_goldfish", 0),
                  storm=int(casts[1]) if casts[0] == view.turn else 0,
-                 tithes=sum(1 for o in opps for p in o.battlefield if p.name == "Smothering Tithe"),
+                 gifts=tuple(found := gifts(view)), tithes=sum(1 for g in found if g.tax),
+                 shields=() if ctx.p("csi_goldfish", 0) else tuple(str((ctx.catalogue.get(n) or {}).get("mana_cost") or "")
+                                                                  for n in port.part(ctx).for_the_win(ctx)) if ctx.catalogue is not None else (),
                  life=int(me.life or 0), draw_pain=draw_damage(view),
                  convoke=ctx if convoke.on(ctx) else None,
                  host=nantuko_host(me.battlefield, ctx.catalogue, (ctx.memory.__dict__.get(MEM) or {}).get("nantuko", "")),
@@ -561,7 +565,8 @@ def read_board(ctx: Context, budget: int) -> Board:
 
 
 from .combat import answerable, empty_library, shielded  # noqa: E402  (an opposing object worth keeping priority for)
-from .drawpain import draw_damage  # noqa: E402  (F-009: the dig counts its draws' life loss)
+from .drawpain import asked_for_casts, draw_damage, given, gifts  # noqa: E402  (what our draws cost us and give the table)
+from . import port  # noqa: E402  (what we hold to protect a win)
 from .killbudget import kill_extra  # noqa: E402  (a verified kill's interactions)
 from . import coordinator  # noqa: E402  (M4: the budget counter, abandonments with their reasons)
 
@@ -1873,6 +1878,15 @@ def dig_clocks(ctx: Context) -> tuple[float, float]:
     return float(ctx.p("rog_dig_seconds", 100.0)), float(ctx.p("rog_turn_seconds", 180.0))
 
 
+def draws_give(b: Board, eng: Engine, line: str) -> str:
+    """'' when the loop may draw on, else what that gives an opponent (drawpain.given), against opponents alone. Eternal Witness and Snap are cast
+    again for each pass: where a tax is asked for a cast (Rhystic Study) the loop has to earn it, or each pass gives a card."""
+    if not b.interactive:
+        return ""
+    asked = sum(n * (1 if noncreature else 2) for n, noncreature in asked_for_casts(b.opps)) if line == "witness_snap_cradle" else 0
+    return given(b.gifts) or (f"each pass gives a card: the tax of {asked} is more than it makes" if asked and eng.net - asked < 1 else "")
+
+
 def draw_deck(b: Board, eng: Engine, line: str, per_iter: int, win: Plan) -> Plan | None:
     """Parity with Kinnan's rule (Joe, 19 Dec 2026: 'draw the whole deck'): with an unbounded engine, Thrasios and a
     kill verified this turn, Thrasios draws until the library is empty or a bound: the interactions left (the kill's
@@ -1881,6 +1895,8 @@ def draw_deck(b: Board, eng: Engine, line: str, per_iter: int, win: Plan) -> Pla
     st = b.dig
     if st is None or st.get("stop") or line not in CUSHION_LINES:
         # the Squirrel engine's mana is its attackers (Squirrels, Enduring Vitality): its kill goes now
+        return None
+    if draws_give(b, eng, line):
         return None
     if not (b.has(THRASIOS) or b.castable(THRASIOS) is not None) or (b.locks or {}).get("creatures_off"):
         return None
@@ -2058,6 +2074,8 @@ def _simulate(b: Board) -> Plan:
             dig = draw_deck(b, eng, line, per_iter, kill)
             if dig is not None:
                 return dig
+            if b.has(THRASIOS) and (why := draws_give(b, eng, line)):
+                return replace(kill, reason=f"{kill.reason}; no draws first: {why}")
         return kill
     if kill is not None:
         return kill
@@ -2443,6 +2461,20 @@ def attacker_ids(b: Board) -> set[str]:
 
 
 def finale_payment(b: Board, x_min: int) -> tuple[int, Payment] | None:
+    """``_finale_payment``, leaving the mana of a counterspell we hold where Finale still kills without it: what the draws found to protect the
+    win has to be payable while the win is on the stack (a large X took every blue land)."""
+    for cost in b.shields:
+        kept = pay(b, cost, avoid=attacker_ids(b) | x_suspects(b))
+        if kept is None:
+            continue
+        rest = replace(b, pool=Counter(kept.pool), taps={s: t for s, t in b.taps.items() if s not in kept.used})
+        got = _finale_payment(rest, x_min)
+        if got is not None and got[0] >= x_min and not set(got[1].used) & attacker_ids(b):
+            return got
+    return _finale_payment(b, x_min)
+
+
+def _finale_payment(b: Board, x_min: int) -> tuple[int, Payment] | None:
     """Finale of Devastation's explicit payment and its X: the floating pool and noncreature sources first, never a
     creature that attacks (tr-r07 d0d9 RogThras2 row 375: X=20 tapped Rograkh, Shang-Chi, Eternal Witness and
     Enduring Vitality through Cryptolith Rite, and only Collector Ouphe attacked). X is as large as that payment
@@ -3509,12 +3541,7 @@ def _note_order(ctx: Context) -> None:
 
 def draw_punisher(ctx: Context) -> str:
     """An opposing permanent that punishes our extra draws (Orcish Bowmasters, Smothering Tithe...): its name, or ''."""
-    for o in ctx.view.opponents:
-        for p in o.battlefield:
-            if any(re.search(r"opponent draws|player draws a card except", str(r), re.I) for r in p.rules or []) or \
-                    p.name == "Orcish Bowmasters":
-                return p.name
-    return ""
+    return next((g.name for g in gifts(ctx.view)), "")
 
 
 def shot_piece(b: Board, line: str) -> str:

@@ -265,24 +265,20 @@ def _texts(pl: Any) -> list[str]:
 
 def draw_cost(ctx: Any, n: int) -> tuple[int, float, str]:
     """(cards we really get of n, what the rest costs us, why)."""
-    from .drawpain import draw_damage, draw_kills
+    from .drawpain import CARD, DAMAGE, LIMIT, TAKEN, draw_damage, draw_kills, gifts
     view = ctx.view
     cost, why = 0.0, []
-    for pl in [view.me, *(o for o in view.opponents if getattr(o, "alive", True))]:
-        mine = pl is view.me
-        for t in _texts(pl):
-            if re.search(r"can't draw more than one card each turn", t) and not (mine and re.search(r"opponents? can't draw", t)):
-                n = min(n, 0 if view.my_turn else 1)
-                why.append("one card a turn")
-            if mine:
-                continue
-            if re.search(r"if an opponent would draw a card\b", t):
-                return 0, 0.0, "our draws are taken"
-            m = re.search(r"whenever an opponent draws (?:a card|their second card)([^/]*)", t)
-            if m and not re.search(r"deals? \d+ damage|loses? \d+ life", m[1]):
-                gain = 1.0 if "their second card" in m[0] else n * (TAKES if "draw two" in m[1] else PUNISH) if "only once each turn" not in m[1] else PUNISH
-                cost += gain
-                why.append(f"an opponent gains by our draws ({gain:.1f})")
+    found = gifts(view)
+    if any(g.what == TAKEN for g in found):
+        return 0, 0.0, "our draws are taken"
+    if any(g.what == LIMIT for g in found) or any(re.search(r"players can't draw more than one card each turn", t) for t in _texts(view.me)):
+        n = min(n, 0 if view.my_turn else 1)
+        why.append("one card a turn")
+    for g in found:
+        if g.what not in (DAMAGE, LIMIT):
+            gain = 1.0 if g.second else n * (TAKES if g.what == CARD and g.amount > 1 else PUNISH) if g.each else PUNISH
+            cost += gain
+            why.append(f"an opponent gains by our draws ({gain:.1f})")
     if n and (dead := draw_kills(view, n)):
         return 0, 0.0, dead
     hurt = draw_damage(view) * n

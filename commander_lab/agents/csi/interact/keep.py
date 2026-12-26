@@ -26,7 +26,7 @@ from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from ..win_search import grants_mana
 from . import clock
 from .aim import card_effect, may_hit
-from .answers import channel_cost, channel_price, full_cost, stand_in
+from .answers import channel_cost, channel_price, full_cost, mana_answers, stand_in
 from .fetch import WORKS
 from .lines import clean, lines
 from .rescue import NAMED
@@ -200,6 +200,10 @@ class Keeping:
         held = self._held(ctx, self._held_mana(ctx), given=False)[0]
         ctx.csi_held_worth = {n: b for b, n in held}        # for the book (ledger.answers)
         return tuple(n for _b, n in held)
+
+    def for_the_win(self, ctx: Any) -> tuple[str, ...]:
+        """The counterspells in hand that need mana, while no free one is held: a win about to be cast leaves one of them payable."""
+        return () if self.player.goldfish else tuple(mana_answers(ctx.view))
 
     def worth_keeping(self, ctx: Any, within: float = 2.0) -> tuple[tuple[float, str, str], ...]:
         """((worth, answer, its mana), ...) of what we hold and can pay now against the nearest opponent's win, the best first; worth: the turns it

@@ -35,7 +35,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import silenced, spelltax, unpayable, win_deckout, win_loops, work
+from . import drawpain, silenced, spelltax, unpayable, win_deckout, win_loops, work
 from .stackread import names_target
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
@@ -61,6 +61,7 @@ class Hate:
     no_draw: bool = False               # Narset, Hullbreacher, Notion Thief
     draw_pain: int = 0                  # life lost a card drawn (Orcish Bowmasters, Sheoldred)
     draw_tax: int = 0                   # optional {2} taxes a card drawn (Smothering Tithe)
+    draw_gift: str = ""                 # what each draw of ours gives an opponent whatever mana we have (drawpain.given)
     cage: bool = False                  # creatures cannot enter from libraries or graveyards
     enter_tapped: bool = False          # our creatures enter tapped
     no_attack: bool = False             # an attack tax or ban on us
@@ -120,15 +121,12 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
                 elif re.search(r"can't search libraries|search the top four cards|while they're searching their libraries|"
                                r"if an opponent would search a library", low):
                     h.no_search = True
-                elif re.search(r"(opponents?|players?) can't draw more than one card each turn|"
-                               r"if an opponent would draw a card", low):
-                    h.no_draw = True
-                elif "whenever an opponent draws a card" in low and re.search(r"loses? (\d+) life|deals (\d+) damage", low):
-                    m = re.search(r"loses? (\d+) life|deals (\d+) damage", low)
-                    h.draw_pain += int(m.group(1) or m.group(2))
-                elif "whenever an opponent draws a card" in low and re.search(r"pays? \{2\}", low):
-                    h.draw_tax += 1
-                elif (m := re.search(r"whenever an opponent casts (?:a|their first)( noncreature)? spell[^.]* unless that player pays \{(\d+)\}", low)):
+                elif (g := drawpain.gift(low, getattr(view, "my_turn", True))) is not None:
+                    h.no_draw = h.no_draw or g.what in (drawpain.TAKEN, drawpain.LIMIT)
+                    h.draw_pain += g.amount if g.what == drawpain.DAMAGE and g.each else 0
+                    h.draw_tax += bool(g.tax)
+                    h.draw_gift = h.draw_gift or drawpain.given([replace(g, name=p.name)])
+                elif (m := drawpain.CAST_ASK.search(low)):
                     h.cast_asks += ((int(m.group(2)), bool(m.group(1))),)
                 elif re.search(r"creature cards in graveyards and libraries can't enter|"
                                r"nontoken creature would enter .*wasn't cast", low):
@@ -246,6 +244,8 @@ class Pos:
         self.kill = False               # our untapped attackers kill every opponent now: combat, and nothing before it
         self.own: frozenset | None = None       # our commanders by name (None: not known, every commander in play is taken for ours)
         self.again = False              # a used finisher is back (_again): what is in the library is drawn once more
+        self.draws_first = False        # against opponents: a certain win waits until the deck is drawn (draw_first)
+        self.shields: tuple = ()        # the costs of the counterspells we hold that need mana (interactive games)
         self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
@@ -521,6 +521,10 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     p.shared_draws = sd[1] if sd[0] == v.turn else 0
     p.casts_now = unpayable.casts_now(ctx) if mem else 0
     p.hate = read_hate(v, nc[1] if nc[0] == v.turn else 0, p.casts_now)
+    if p.main and not goldfish and mem:
+        from . import coordinator, port
+        p.draws_first = coordinator.budget_left(ctx) >= coordinator.REACH_BUDGET
+        p.shields = tuple(str(p.card(n).get("mana_cost") or "") for n in port.part(ctx).for_the_win(ctx))
     if p.main and not p.loops and {"maker", "digger"} <= _commander_roles(p):
         from .kinnan_dev import kill_on_the_board
         p.kill = kill_on_the_board(ctx) is not None
@@ -1013,6 +1017,14 @@ def finish(pos: Pos) -> tuple[list[Step], int, str] | None:
     return got
 
 
+def _bares(pos: Pos, pay: Any) -> bool:
+    """This payment leaves none of the counterspells we hold payable, while one is payable now: their colours, the engine makes the rest."""
+    def can(gone: Iterable[str]) -> bool:
+        left = [s for s in pos.sources() if s.key not in gone]
+        return any(R.pay(re.sub(r"\{\d+\}", "", k), left, None) is not None for k in pos.shields)
+    return bool(pos.shields) and can(()) and not can(pay.used)
+
+
 def _finish_at(pos: Pos, least: int, later: int = 0) -> tuple[list[Step], int, str] | None:
     """``later``: the spells cast before the finisher, which its price counts."""
     if not pos.inf or pos.hate.no_attack or pos.hate.unknown:
@@ -1032,7 +1044,7 @@ def _finish_at(pos: Pos, least: int, later: int = 0) -> tuple[list[Step], int, s
     options = pays(pos, cost_of(pos, name, later), prefer=[s.key for s in pos.sources() if s.key not in bodies and s.rank != (1,)])
     if not options:
         return None
-    pay = min(options, key=lambda p: (len(p.used & bodies), any(s.rank == (1,) for s, _c in p.taps), len(p.used)))
+    pay = min(options, key=lambda p: (len(p.used & bodies), any(s.rank == (1,) for s, _c in p.taps), _bares(pos, p), len(p.used)))
     base = [p for p in pos.bf if p.is_creature and not p.tapped and str(p.id) not in pay.used and not p.has("defender")
             and not p.has("can't attack")]
     if any(s.rank == (1,) for s, _c in pay.taps) and base:       # Springleaf Drum taps one of them
@@ -1138,6 +1150,7 @@ def _affordable(q: Pos, pairs: list) -> list | None:
             [p for p in pays(q, cost, x=st.x) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
         if not opts:
             return None
+        opts.sort(key=lambda p: _bares(q, p))
         q.paid(opts[0])
         if st.kind == "activate":
             q.leave(st.pid)
@@ -1185,10 +1198,11 @@ def _next_body(q: Pos, order: str, mine: list[Perm]) -> tuple[Step, Perm] | None
         opts = [p for p in pays(q, cost_of(q, n), x=x) if not any(str(b.id) in p.used for b in q.bf if b.is_creature)]
         if not opts:
             continue
+        opts.sort(key=lambda p: _bares(q, p))
         cost = R.parse(cost_of(q, n)).total + x + (R.parse(cl.cost).total if cl and cl.cost else 0)
         noisy = M.spell_bounce(c.get("rules")) or "{X}" in str(c.get("mana_cost") or "")
         tr = copy_of is not None or _has(q, n, "trample")
-        cands.append(((not tr) if order == "trample" else False, noisy, copy_of is not None, "Creature" not in types, cost, n,
+        cands.append((((not tr) if order == "trample" else False, _bares(q, opts[0])), noisy, copy_of is not None, "Creature" not in types, cost, n,
                       opts[0], copy_of, cl, x))
     # a permanent in play that becomes a copy for mana (Mirage Mirror)
     for p in q.bf:
@@ -2477,6 +2491,23 @@ def moves(pos: Pos) -> list[tuple[Step, Pos]]:
 
 # ---- the proof -----------------------------------------------------------------------------------------------------
 
+LAST_CARD = 1                   # left in the library when a draw is only for our protection: the attack may yet be stopped
+
+
+def draw_first(pos: Pos) -> tuple[Step, Pos] | None:
+    """The draw of our whole library that goes before a win the board already holds, so that the win meets the table with every counterspell we
+    have; None when no ability in play draws, or when the draws would give an opponent something (Joe, 26 Dec 2026). A loop that casts its two
+    rocks again and again gives a card with each cast where the table asks a tax for it (Rhystic Study)."""
+    if pos.lib_size <= LAST_CARD or not can_draw_out(pos) or pos.hate.draw_gift or pos.rock == "bounce" and pos.hate.cast_asks:
+        return None
+    got = next(((p, d) for _k, p, d in outlets(pos) if not d.everyone), None)
+    if got is None:
+        return None
+    q = pos.copy()
+    q.hand, q.lib, q.lib_size = q.hand + tuple(sorted(q.lib)), frozenset(), LAST_CARD
+    return Step("draw", got[0].name, pid=str(got[0].id), cost=got[1].cost, text=got[1].text), q
+
+
 def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES,
           note: dict | None = None) -> Route | None:
     """A win this turn from ``pos``, or None. ``hint``: the keys of the steps a committed plan still holds, followed
@@ -2511,6 +2542,9 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
         if p.inf:
             f = win_deckout.finish(p) if p.instant else finish(p)
             if f is not None and not any(s.key in banned for s in f[0]):
+                got = draw_first(p) if p.draws_first and not p.instant else None
+                if got is not None and got[0].key not in banned and (after := finish(got[1])) is not None:
+                    return Route(steps + [got[0]] + after[0], after[1], after[2] + ", the deck is drawn first", n)
                 return Route(steps + f[0], f[1], f[2], n)
         for st, q in moves(p):
             if st.key in banned or q.life < LIFE_FLOOR:

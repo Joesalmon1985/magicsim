@@ -471,6 +471,8 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         pay.need += 2 * q.hate.draw_tax         # Smothering Tithe's tax is paid, so the table gets no mana to answer with
     elif kind in ("cast", "copy", "drawx") and pay.need and not pay.mixed and not q.goldfish:
         pay.need += W.cast_asks(q, step.name)   # Rhystic Study's as well, on top of what the engine keeps for its next untap
+    if kind == "drawx" and q.hate.draw_tax and not q.goldfish:
+        pay.need += _taxed_draws(ctx, q, step)
     if pay.mixed and pay.need and (pay.short or q.rock == "bounce"):
         a = _pair_tick(ctx, q, pay.short or "G")
         if a is not None:
@@ -502,6 +504,16 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
 
 def _used(step: W.Step) -> frozenset:
     return frozenset(step.pay.used) if step.pay is not None else frozenset()
+
+
+def _taxed_draws(ctx: Any, q: W.Pos, step: W.Step) -> int:
+    """The taxes on all the cards that one spell draws: they are asked at once, so the pool holds them before it is cast, as long as the turn's
+    interactions reach (tr-r22 ia-fresh-18 s0 rows 1124 to 1254: Wan Shi Tong took the whole pool, drew 58 cards, and Smothering Tithe made 58 Treasures)."""
+    from . import coordinator
+    d = M.draw_outlet(q.card(step.name).get("rules"))
+    tax = 2 * q.hate.draw_tax * (step.x // d.x_per_card) if d is not None and d.x_per_card else 0
+    passes = tax // max(1, q.net or 1) * 3                 # tap, untap and its resolution
+    return tax if coordinator.budget_left(ctx) - passes >= coordinator.REACH_BUDGET else 0
 
 
 def _turns_over(pos: W.Pos) -> int:

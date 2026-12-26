@@ -1,44 +1,97 @@
-"""Life our own extra draws cost us (F-009): opposing permanents that punish an opponent's draw.
+"""What a draw of ours outside the draw step gives an opponent, read from the rules texts of the permanents in play.
 
-tr-r08 ia-fresh-single g03-ae54 (RogThras seat, rows 520-545): RogThras dug with Thrasios at 2 life under BlueFarm's
-Orcish Bowmasters; each draw outside the draw step cost 1 life, 2 -> 1 -> 0, and it died mid-dig. Kinnan g13 (F-009)
-dug from 29 life to 3 the same way. The rule, shared by every dig executor (RogThras's Thrasios dig, Kinnan's
-Thrasios dig): before each draw the life it costs is counted, and the draw is taken only while our life stays above it.
+One reading for every deck and every question about our own draws. A ``Gift`` is what one permanent of an opponent makes of them: mana (Smothering
+Tithe), a card (Consecrated Sphinx), damage to us (Orcish Bowmasters, Sheoldred), a token, or the draw itself (Notion Thief, Narset). It comes with
+each draw or once a turn ("their second card each turn", "triggers only once each turn"), and it may ask a tax that keeps it away. An
+instant that may be in a hand is hidden and is not guessed at.
 
-Seat-visible: the opposing permanents' rules text. Bowmasters' 'any target' may hit a creature instead; we assume us.
+Who asks: the digs that draw the deck before a kill that is already certain (``given``: Joe, 26 Dec 2026, "decks that can draw themselves should draw
+themselves so they can protect the win, unless this is giving resources to an opponent such as treasure or card draws"), the life a dig costs
+(``draw_damage``, ``draw_kills``: F-009, tr-r08 g03-ae54, dead in the middle of a dig under Orcish Bowmasters), the restrictions of the win search
+(``win_search.read_hate``), and an offer of new cards (``refill.draw_cost``).
+
+Bowmasters' "any target" may hit a creature instead; we assume us.
 """
 
 from __future__ import annotations
 
 import re
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Iterable
 
-# whenever an opponent (we) draw(s) a card ...: the life it costs us; "except the first one they draw in each of their
-# draw steps" (Bowmasters) still hits every dig draw
-_TRIGGER = re.compile(r"whenever (?:an opponent|a player|each opponent) draws? a card", re.I)
-_DAMAGE = re.compile(r"deals? (\d+) damage", re.I)
-_LOSE = re.compile(r"(?:they|that player) loses? (\d+) life", re.I)
-KNOWN = {"Orcish Bowmasters": 1, "Sheoldred, the Apocalypse": 2, "Underworld Dreams": 1, "Nekusar, the Mindrazer": 1}
+MANA, CARD, DAMAGE, TOKEN, OTHER = "mana", "a card", "damage", "a token", "a gain"
+TAKEN, LIMIT = "the draw itself", "a limit on our draws"
+
+_DRAWS = re.compile(r"whenever (?:an opponent|a player|each opponent) draws? (a card|their \w+ card each turn)(.*)", re.I)
+_DAMAGE = re.compile(r"deals? (\d+) damage|loses? (\d+) life", re.I)
+_TAX = re.compile(r"\bpays? \{(\d+)\}", re.I)
+_CARDS = re.compile(r"\byou (?:may )?draw (a|two|three) cards?", re.I)
+CAST_ASK = re.compile(r"whenever an opponent casts (?:a|their first)( noncreature)? spell[^.]* unless that player pays \{(\d+)\}")
+NUM = {"a": 1, "two": 2, "three": 3}
+KNOWN = {"Orcish Bowmasters": 1, "Sheoldred, the Apocalypse": 2, "Underworld Dreams": 1, "Nekusar, the Mindrazer": 1}      # where the view has no rules
 
 
-def _per_draw(p: Any) -> int:
-    text = " ".join(str(r) for r in (getattr(p, "rules", None) or []))
-    if _TRIGGER.search(text):
-        m = _DAMAGE.search(text) or _LOSE.search(text)
-        if m:
-            return int(m.group(1))
-    return KNOWN.get(getattr(p, "name", ""), 0)
+@dataclass(frozen=True)
+class Gift:
+    what: str
+    amount: int = 1
+    each: bool = True           # with every draw; else once a turn
+    tax: int = 0                # the mana that keeps it away, each time
+    second: bool = False        # at a certain card of the turn, whoever draws it
+    name: str = ""
+
+
+def gift(rule: Any, our_turn: bool = True) -> Gift | None:
+    """What one rules line of an opponent's permanent makes of a draw of ours."""
+    low = re.sub(r"\s+", " ", re.sub(r"<[^>]+>|&mdash;", " ", str(rule))).lower().replace("\u2019", "'")
+    if "if an opponent would draw a card" in low:
+        return Gift(TAKEN)
+    if re.search(r"(opponents?|players?) can't draw more than one card each turn", low):
+        return Gift(LIMIT)
+    m = _DRAWS.search(low)
+    if m is None or our_turn and "if it isn't that player's turn" in m[2]:
+        return None
+    nth, then = m[1] != "a card", m[2]
+    how = dict(each=not nth and "triggers only once each turn" not in then, second=nth, tax=int(t[1]) if (t := _TAX.search(then)) else 0)
+    if hit := _DAMAGE.search(then):
+        return Gift(DAMAGE, int(hit[1] or hit[2]), **how)
+    if drawn := _CARDS.search(then):
+        return Gift(CARD, NUM[drawn[1]], **how)
+    if "treasure token" in then or re.search(r"\badd (\{|\w+ mana)", then):
+        return Gift(MANA, **how)
+    return Gift(TOKEN if re.search(r"\bcreate\b|\bamass\b|\bcounter", then) else OTHER, **how)
+
+
+def gifts(view: Any) -> list[Gift]:
+    """Every gift the living opponents' permanents make of our draws, as the turn is now."""
+    ours, out = bool(getattr(view, "my_turn", True)), []
+    for o in getattr(view, "opponents", None) or []:
+        if not getattr(o, "alive", True):
+            continue
+        for p in getattr(o, "battlefield", None) or []:
+            name = str(getattr(p, "name", ""))
+            rules = getattr(p, "rules", None) or (getattr(p, "card", None) or {}).get("rules") or []
+            got = [Gift(**{**g.__dict__, "name": name}) for r in rules if (g := gift(r, ours)) is not None]
+            out += got or ([Gift(DAMAGE, KNOWN[name], name=name)] if name in KNOWN and not rules else [])
+    return out
+
+
+def given(found: Iterable[Gift]) -> str:
+    """'' when drawing on with mana without end gives no opponent anything, else what it gives and through what. A gift that comes once does not
+    grow with the draws, and a tax is paid from that mana."""
+    return next((f"{g.name} makes {g.what} of each draw" for g in found if g.each and not g.tax), "")
+
+
+def asked_for_casts(view_or_opps: Any) -> list[tuple[int, bool]]:
+    """(mana, noncreature spells alone) that opponents' permanents ask for each spell of ours, their owner drawing a card if we do not pay."""
+    opps = getattr(view_or_opps, "opponents", view_or_opps) or []
+    return [(int(m[2]), bool(m[1])) for o in opps for p in o.battlefield for r in p.rules or (getattr(p, "card", None) or {}).get("rules") or ()
+            if (m := CAST_ASK.search(re.sub(r"<[^>]+>", " ", str(r)).lower())) and "their first" not in m[0]]
 
 
 def draw_damage(view: Any) -> int:
     """Life one extra draw of ours costs us from living opponents' permanents."""
-    total = 0
-    for o in getattr(view, "opponents", []) or []:
-        if not getattr(o, "alive", True):
-            continue
-        for p in getattr(o, "battlefield", []) or []:
-            total += _per_draw(p)
-    return total
+    return sum(g.amount for g in gifts(view) if g.what == DAMAGE and g.each)
 
 
 def draw_kills(view: Any, draws: int = 1) -> str:

@@ -1730,6 +1730,10 @@ class CsiSpecialist(Specialist):
             from . import modules
             from .rogthras import read_locks
             kill_reach = not modules.finale_x(lives, locks=read_locks(ctx)).blocked
+        if kn.FINALE in s.hand and kill_reach and not getattr(self, "goldfish", False) and not ctx.p("csi_goldfish", 0):
+            from .drawpain import given, gifts
+            if given(gifts(ctx.view)):
+                return False                         # each draw would give an opponent something, and the kill is in hand
         floor = 0 if kill_reach else self.LIBRARY_FLOOR
         mem["dig_floor"] = floor
         lib = int(getattr(ctx.view.me, "library_size", None) or getattr(s, "library_size", 0) or 0)
