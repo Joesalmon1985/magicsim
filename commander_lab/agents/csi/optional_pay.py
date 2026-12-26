@@ -21,6 +21,7 @@ payment is declined, with the play named. Otherwise this module says nothing and
 from __future__ import annotations
 
 import re
+from collections import Counter
 from itertools import combinations
 from typing import Any
 
@@ -100,10 +101,11 @@ def _sisay_steps(ctx: Any, seen: set[str]) -> list[tuple[str, list, int]]:
     return out
 
 
-def check(ctx: Any, n: int, refund: list | None = None, plays_all: list | None = None, soon: tuple = ()) -> tuple[bool, str]:
+def check(ctx: Any, n: int, refund: list | None = None, plays_all: list | None = None, soon: tuple = (), whole: bool = False) -> tuple[bool, str]:
     """(True, why) when paying {n} now, whichever sources the engine taps, leaves every planned play that fits now
     payable (``refund``: units the payment gives back); (False, why) naming the play it can cost. ``plays_all``: these
-    instead of the planned plays; ``soon``: units still to come before they are paid (our land drop)."""
+    instead of the planned plays; ``soon``: units still to come before they are paid (our land drop); ``whole``: a win or set-up
+    under way, where a play that does not fit yet waits for mana that is still coming, and nothing is spare."""
     pool_units, srcs, src_names = _sources_named(ctx)
     avail = len(pool_units) + sum(len(x) for x in srcs)
     if avail < n:
@@ -117,41 +119,43 @@ def check(ctx: Any, n: int, refund: list | None = None, plays_all: list | None =
         if nxt is not None:
             plays.append((name, pips, generic))
             left = nxt
+        elif whole:
+            return False, f"{name} is still to be paid, and what we have does not cover it"
     if not plays:
         return True, "nothing planned this turn"
     names = " and ".join(p[0] for p in plays)
     back = [*(refund or []), *soon]
-    # the pool pays first (the engine spends floating mana before tapping), then whole sources
-    k = min(n, len(pool_units))
-    rest = n - k
-    after_pool = list(pool_units[k:])
-    if rest == 0:
-        bad = _pay_all(tuple(after_pool) + tuple(u for x in srcs for u in x) + tuple(back), plays)
-        return (bad is None, f"paid from the pool; {names} still payable" if bad is None
-                else f"paying {{{n}}} costs {bad}")
+    # the engine takes the floating mana, whole sources, or some of each (tax_ways.py): every way has to leave the plays payable
     checked = 0
-    for size in range(1, min(len(srcs), rest) + 1):     # each source makes one or more: no more of them are needed
-        any_cover = False
-        for combo in combinations(range(len(srcs)), size):
-            tot = sum(len(srcs[i]) for i in combo)
-            if tot < rest:
-                continue
-            any_cover = True
-            if any(tot - len(srcs[i]) >= rest for i in combo):
-                continue                             # not minimal: the engine stops tapping once paid
-            checked += 1
-            if checked > CHECK_CAP:
-                spare = avail - n + len(back) - sum(len(p[1]) + p[2] for p in plays)
-                return spare >= 0, f"too many tap choices to check; {spare} spare after {names}"
-            # a source tapped for more than the payment leaves the excess floating (wasted at upkeep)
-            remain = tuple(after_pool) + tuple(u for i, x in enumerate(srcs) if i not in combo for u in x)
-            bad = _pay_all(remain + tuple(back), plays)
-            if bad is not None:
-                tapped = ", ".join(src_names[i] for i in combo)
-                return False, f"paying {{{n}}} can tap {tapped}, and then {bad} cannot be paid"
-        if not any_cover and size > n:
-            break
+    for part in _floats(pool_units, n):
+        rest, after_pool = n - len(part), list(pool_units)
+        for u in part:
+            after_pool.remove(u)
+        for size in range(min(len(srcs), rest) + 1):    # each source makes one or more: no more of them are needed
+            for combo in combinations(range(len(srcs)), size):
+                tot = sum(len(srcs[i]) for i in combo)
+                if tot < rest or any(tot - len(srcs[i]) >= rest for i in combo):
+                    continue                         # not enough, or not minimal: the engine stops tapping once paid
+                checked += 1
+                if checked > CHECK_CAP:
+                    spare = avail - n + len(back) - sum(len(p[1]) + p[2] for p in plays)
+                    return spare >= 0, f"too many tap choices to check; {spare} spare after {names}"
+                # a source tapped for more than the payment leaves the excess floating (wasted at upkeep)
+                remain = tuple(after_pool) + tuple(u for i, x in enumerate(srcs) if i not in combo for u in x)
+                bad = _pay_all(remain + tuple(back), plays)
+                if bad is not None:
+                    tapped = ", ".join(src_names[i] for i in combo)
+                    return False, f"paying {{{n}}} can {f'tap {tapped}' if tapped else 'take the floating mana'}, and then {bad} cannot be paid"
     return True, f"{names} still payable whichever sources pay {{{n}}}"
+
+
+def _floats(pool: list, n: int) -> list[tuple]:
+    """Every different part of the floating mana that a payment of {n} may take."""
+    kinds = [(u, min(n, k)) for u, k in Counter(pool).items()]
+    out = [()]
+    for u, k in kinds:
+        out = [part + (u,) * i for part in out for i in range(k + 1) if len(part) + i <= n]
+    return out
 
 
 LIFE_FLOOR = 10            # a source that costs life pays no tax below this
@@ -188,19 +192,20 @@ def _card_comes(ctx: Any) -> str:
 
 def idle(ctx: Any, n: int) -> tuple[bool, str]:
     """(True, why) when {n} can be paid and nothing of ours has another use for that mana before our next turn: every planned play, and each
-    held card, commander and ability of ours that is payable now, stays payable whichever sources the engine taps. For the decks without
-    the card model (tr-r18 ia-fresh-03: Rhystic Study's {1} was declined with {G} floating that could cast nothing, and the opponent drew)."""
+    held card, commander and ability of ours that is payable now, stays payable whichever sources the engine taps (tr-r18
+    ia-fresh-03: Rhystic Study's {1} was declined with {G} floating that could cast nothing, and the opponent drew)."""
     from . import payment, resources
     v = ctx.view
     short = n - len(resources.pool_units(resources.floating(ctx)))
-    if short > 0:
-        have = [s for s in resources.read(ctx) if not s.cost.total and s.spend not in ("other", "creature_ability") and s.crew is None]
-        if sum(len(u) for _n, u in resources.group_units(have)) < short:
-            return False, "our untapped sources do not cover it"
-        if any(s.sac for s in have):
-            return False, "the engine could sacrifice a source for it"
-        if v.me.life - sum(s.life for s in have) < LIFE_FLOOR and any(s.life for s in have):
-            return False, f"it could cost life at {v.me.life}"
+    have = [s for s in resources.read(ctx) if not s.cost.total and s.spend not in ("other", "creature_ability") and s.crew is None]
+    if sum(len(u) for _n, u in resources.group_units(have)) < short:
+        return False, "our untapped sources do not cover it"
+    tokens = {str(p.id) for p in v.me.battlefield if p.is_token}
+    if any(s.sac and (n > 1 or s.key not in tokens) for s in have):     # a Treasure for their one card is an even trade; it goes with enough
+        # floating too (tr-r22 ia-fresh-18 rows 468 to 781: fourteen Treasures)
+        return False, "the engine could sacrifice a source for it"
+    if v.me.life - sum(s.life for s in have) < LIFE_FLOOR and any(s.life for s in have):
+        return False, f"it could cost life at {v.me.life}"
     soon = ()
     if v.my_turn and not v.land_drops_used and any("Land" in (payment._card(ctx, h.name).get("types") or []) for h in v.hand):
         soon = (frozenset("WUBRG"),)

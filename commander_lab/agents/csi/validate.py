@@ -112,13 +112,15 @@ UNTAPS_ALL = re.compile(r"^untap all (?:nonland )?permanents you control", re.I)
 
 
 def due_next_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
-    """A card of another zone that nobody planned, paid with one-use mana which makes a dearer card of our hand castable next turn (F-046, tr-r22
+    """A card of another zone, or an instant or sorcery of ours, that nobody planned, paid with one-use mana which makes a dearer card of our hand castable next turn (F-046, tr-r22
     ia-fresh-09 s1 row 133: Gleaming Splendor, exiled by Ragavan, took the Treasure that cast Ad Nauseam with the lands on the next turn)."""
     name = str(c.get("name"))
-    if player.goldfish or c.get("action") == "cast" or not _casts(c):
+    if player.goldfish or not _casts(c):
         return ""
     from . import pact, payment, resources
     card = ctx.catalogue.get(name) if ctx.catalogue is not None else None
+    if c.get("action") == "cast" and not {"Instant", "Sorcery"} & set((card or {}).get("types") or ()):
+        return ""
     cost, pool = str((card or {}).get("mana_cost") or ""), resources.floating(ctx)
     have = payment.legal_sources(ctx, card or {}, resources.read(ctx)) if resources.parse(cost).total else []
     if not have or resources.pay(cost, [s for s in have if not s.sac], pool) is not None or (got := resources.pay(cost, have, pool)) is None:

@@ -50,9 +50,13 @@ def test_no_tax_is_paid_with_the_mana_of_the_next_step():
 
     def rich(row, me):
         if row["message"].startswith("Pay"):
-            me["battlefield"] += [dict(next(p for p in me["battlefield"] if p["name"] == "Forest"), id=f"more{i}", name="Island", rules=["({T}: Add {U}.)"],
-                                       tapped=False) for i in range(2)]
-    assert ask("tax in a set-up", rich)[0] == "yes"         # beside Kinnan's {2}{G}{U}
+            me["battlefield"] += [dict(next(p for p in me["battlefield"] if p["name"] == "Forest"), id=f"more{i}", name=n, rules=[f"({{T}}: Add {{{c}}}.)"],
+                                       tapped=False) for i, (n, c) in enumerate(more)]
+    more = [("Island", "U"), ("Island", "U")]
+    pick, why = ask("tax in a set-up", rich)                # enough beside Kinnan's {2}{G}{U}, but the engine may tap the only Forest
+    assert pick == "no" and "can tap Forest" in why
+    more.append(("Forest", "G"))
+    assert ask("tax in a set-up", rich)[0] == "yes"
 
 
 # -- what comes first --------------------------------------------------------------------------------------------------------------

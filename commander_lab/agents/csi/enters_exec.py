@@ -14,7 +14,7 @@ from typing import Any
 
 from ..generalist.core import choice_key
 from . import resources as R
-from . import trigger_order
+from . import tax_ways, trigger_order
 from . import win_deckout
 from . import win_enters as E
 from . import win_exec as X
@@ -246,6 +246,9 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
                 yes = low.startswith("put " + named.lower() + " into your hand")
                 return {"choice": "yes" if yes else "no"}, f"{named}, the card it was cast for" if yes else f"on to {named}"
             return {"choice": "no"}, "the whole library goes"
+        if (n := tax_ways.asked(ctx)) is not None:
+            yes, why = tax_ways.answer(ctx, n)
+            return {"choice": "yes" if yes else "no"}, f"tax {{{n}}} {'paid' if yes else 'declined'}: {why}"
         if step is None:
             return None
         if "2 life" in low:
@@ -443,7 +446,7 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
                 C._bump(mem.setdefault("csi_win_prompts", {}), f"{kind}: {C._reason(ctx.req.message)[:80]}")
             return None, event, None
         return got[0], f"{'committed win' if plan is not None else 'triggers'}: {got[1]}", record() if plan is not None else None
-    if mem.get("csi_win_off") == view.turn:
+    if mem.get("csi_win_off") == view.turn or plan is None and tax_ways.waits(ctx):
         return None, event, None
     pool = C._floating(ctx)
     sig = C._position_key(view, pool) + (view.step, tuple((str(i.get("id")), str(i.get("name")), str(i.get("ability_text"))[:40]) for i in view.stack or []),
@@ -475,6 +478,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         else:
             route = E.shielded(pos, route, banned) or win_order.commander_first(pos, route, player.commander_names, banned)
     if plan is None:
+        if not tax_ways.starts(player, ctx, route, lambda n: ctx.catalogue.get(n) or {}):
+            return None, tax_ways.WAITS, None
         plan = mem[C.WIN] = C.WinPlan(view.turn, route)
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
         st["committed"] += 1

@@ -12,7 +12,7 @@ import pytest
 
 from commander_lab.agents.csi import bf_station as B
 from commander_lab.agents.csi.model import FREEZE, LED, ORACLE, AState
-from commander_lab.agents.csi.specialist import _cast_tax
+from commander_lab.agents.csi.tax_ways import per_cast
 from tests.test_bf_payoff import CAT, interactive
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "bf-tax.json").read_text(encoding="utf-8"))["loop"]
@@ -86,11 +86,11 @@ def test_a_tax_is_paid_from_the_pool_and_never_with_the_treasure():
 
 def test_the_tax_is_read_from_the_card_and_goldfish_has_none():
     ctx = NS(catalogue=CAT, view=NS(opponents=[NS(alive=True, battlefield=[NS(name="Rhystic Study"), NS(name="Smothering Tithe")])]))
-    assert _cast_tax(ctx) == 1
+    assert per_cast(ctx) == 1
     ctx.view.opponents[0].alive = False
-    assert _cast_tax(ctx) == 0
+    assert per_cast(ctx) == 0
     ctx.view.opponents[0].alive, ctx.csi_goldfish = True, True
-    assert _cast_tax(ctx) == 0
+    assert per_cast(ctx) == 0
 
 
 def with_study(row, freeze=False):

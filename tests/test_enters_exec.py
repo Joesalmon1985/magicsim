@@ -528,7 +528,7 @@ def test_the_moxs_yes_is_not_an_answer_to_a_tax(mode):
     """Every deck without the card model, at a table that answers too: Chrome Mox waits under Esper Sentinel's trigger, and "Pay {1}?" is
     not its imprint. The imprint itself is still answered with yes."""
     got = ask(pilot(mode), copy.deepcopy(R16["tax"]))
-    assert got.params["choice"] == "no" and "own question" in got.rationale
+    assert got.params["choice"] == "no" and "Esper Sentinel's {1} not paid" in got.rationale
     row = copy.deepcopy(R16["tax"])
     row["observation"]["stack"] = [s for s in row["observation"]["stack"] if s.get("name") == "Chrome Mox"]
     row["message"] = "Imprint &mdash; When Chrome Mox enters, you may exile a nonartifact, nonland card from your hand."

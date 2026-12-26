@@ -27,7 +27,7 @@ from .port import NOBODY
 from .knowledge import knowledge
 from . import ability_named, modes, turbo, turbo_far, win_order
 from . import kinnan as kn
-from . import borrowed_dig, bound, coordinator, fetch_colours
+from . import borrowed_dig, bound, coordinator, fetch_colours, tax_ways
 from .decks import new_deck_of
 from . import kinnan_dev
 from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
@@ -212,21 +212,6 @@ def pool_mana_plan_safe(ctx, generic: int):
     from ..competitive.combo import pool_mana_plan
     return pool_mana_plan(ctx, "{%d}" % generic)
 
-CAST_TAX = re.compile(r"whenever an opponent casts a (?:noncreature )?spell,[^.]*unless that player pays \{(\d)\}", re.I)
-
-
-def _cast_tax(ctx: Any) -> int:
-    """What the opponents' permanents ask for each spell of ours, or a card for them (Rhystic Study); none in goldfish."""
-    if getattr(ctx, "csi_goldfish", False):
-        return 0
-    cat = getattr(ctx, "catalogue", None)
-    out = 0
-    for o in ctx.view.opponents:
-        for p in o.battlefield if getattr(o, "alive", True) else ():
-            m = CAST_TAX.search(" ".join(((cat.get(p.name) if cat is not None else None) or {}).get("rules") or ()))
-            out += int(m.group(1)) if m else 0
-    return out
-
 
 class CsiSpecialist(Specialist):
     id = "csi"
@@ -259,7 +244,7 @@ class CsiSpecialist(Specialist):
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
         if ctx.kind == "priority":
             from . import spend, turn_order, walkers
-            out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx) + turn_order.over_hand(self, ctx)
+            out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx, out) + turn_order.over_hand(self, ctx)
             out = exchange.play(self, ctx, out)     # a stuck hand for new cards, where nothing above plays
         if ctx.kind == "amount":
             from . import payment
@@ -1543,7 +1528,7 @@ class CsiSpecialist(Specialist):
                 return self._kinnan_abandon(mem, f"the kill needs the dig and it has stopped "
                                                  f"({mem.get('dig_stop') or 'no draw step'})", ctx)
             perm = next((p for p in v.me.battlefield if p.name == rock), None)
-            tax = cushion.tax_per_draw(ctx)
+            tax = tax_ways.per_draw(ctx.view)
             # each draw leaves the monolith's untap in the pool when it is tapped (bench k3 kb-l1-thrasios: the first
             # draw spent the 4 the tap made, the monolith stayed tapped and the loop died), and the opposing draw
             # taxes it triggers (c145: {2} per Smothering Tithe), paid from the pool as they resolve
@@ -1737,7 +1722,7 @@ class CsiSpecialist(Specialist):
         floor = 0 if kill_reach else self.LIBRARY_FLOOR
         mem["dig_floor"] = floor
         lib = int(getattr(ctx.view.me, "library_size", None) or getattr(s, "library_size", 0) or 0)
-        tax = cushion.tax_per_draw(ctx)
+        tax = tax_ways.per_draw(ctx.view)
         it = self.KINNAN_ITERATION
         per_dig = 3 + tax + (4 + tax) * it          # activation, its resolution, the scry; a pass and an answer per
                                                      # tax; the monolith cycles that make the 4 and the taxes
@@ -2399,7 +2384,7 @@ class CsiSpecialist(Specialist):
                                  "above it)", csi_level=1)]
             return []
         up = any(p.name == STATION and not p.tapped for p in ctx.view.me.battlefield)
-        tax = _cast_tax(ctx)
+        tax = tax_ways.per_cast(ctx)
         pos = bf_station.under_tax(s, up, tax)
         if tax and pos is not None and bf_model.freeze_first(s, bf_station.casts_left(pos), mem.get("freeze") == ctx.view.turn):
             mem.clear()

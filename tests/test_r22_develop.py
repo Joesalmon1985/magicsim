@@ -179,11 +179,12 @@ def test_a_borrowed_card_does_not_take_the_mana_of_the_next_turn():
 
     def rich(row, me):
         more(me, "Treasure Token", 1)
-    assert ask("borrowed Splendor", rich)[0] == "Gleaming Splendor"                 # and one for each
+    free = ("Gleaming Splendor", "Lim-Dul's Vault")                                 # that mana is free: Mystic Remora's tax holds back neither
+    assert ask("borrowed Splendor", rich)[0] in free                                # and one for each
 
     def land(row, me):
         me["hand"] = [*me["hand"], {**me["hand"][0], "id": "p999", "name": "Swamp"}]
-    assert ask("borrowed Splendor", land)[0] == "Gleaming Splendor"                 # the land of the next turn makes up for it
+    assert ask("borrowed Splendor", land)[0] in free                                # the land of the next turn makes up for it
 
 
 def test_the_debt_of_a_pact_is_paid_with_life_left():

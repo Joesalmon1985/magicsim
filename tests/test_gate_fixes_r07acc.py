@@ -253,7 +253,7 @@ def test_bluefarm_lock_moves_to_the_line_a_tutor_pick_verifies(monkeypatch):
 
 def _tax_answer(row):
     a = kinnan_agent(seat=row["seat"])
-    a.config.params["csi_goldfish"] = 1
+    a.config.params["csi_goldfish"] = 0
     return _decide(row, a)
 
 
@@ -264,7 +264,7 @@ def test_kinnan_tithe_tax_keeps_mana_for_its_dig():
     row = _row("gf-fresh-single-g01-Kinnan-106")
     d = _tax_answer(row)
     assert d.params.get("choice") == "no", d.rationale
-    assert "Kinnan's dig" in d.rationale, d.rationale
+    assert "cannot be paid" in d.rationale, d.rationale
 
 
 def test_kinnan_remora_tax_is_not_paid_out_of_the_plan():
@@ -273,19 +273,18 @@ def test_kinnan_remora_tax_is_not_paid_out_of_the_plan():
     row = _row("gf-fresh-single-g01-Kinnan-110")
     d = _tax_answer(row)
     assert d.params.get("choice") == "no", d.rationale
-    assert "Thrasios" in d.rationale, d.rationale
+    assert "Kinnan's dig" in d.rationale, d.rationale
 
 
-def test_tax_need_packs_engine_plays_into_what_is_available():
+def test_the_planned_plays_are_the_engine_plays_of_our_own_turn():
     from types import SimpleNamespace as NS
     from commander_lab.agents.csi import cushion
     perms = [NS(name="Sisay, Weatherlight Captain", tapped=False), NS(name="Thrasios, Triton Hero", tapped=False)]
     ctx = NS(catalogue=None, view=NS(my_turn=True, me=NS(battlefield=perms), hand=[]))
     s = NS(deck="sisay")
-    assert cushion.tax_need(ctx, s, 9) == (9, "Sisay's search and a Thrasios draw")
-    assert cushion.tax_need(ctx, s, 6) == (5, "Sisay's search")
+    assert [n for _c, n, _t in cushion.planned_plays(ctx, s, 9)] == ["Sisay's search", "a Thrasios draw"]
     ctx.view.my_turn = False                         # engine activations count on our turn only
-    assert cushion.tax_need(ctx, s, 9) == (0, "nothing planned")
+    assert cushion.planned_plays(ctx, s, 9) == []
 
 
 # ---- 4. Fetch tie-break -------------------------------------------------------------------------------------------

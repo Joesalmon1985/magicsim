@@ -92,7 +92,10 @@ def test_a_spell_of_the_line_is_paid_beside_the_answer_too(monkeypatch):
 
 
 def test_a_tax_takes_mana_that_nothing_can_use():
+    """{G} floats and pays it; the engine may tap the only blue source instead, so it is paid only without a blue answer in hand."""
     d, _row = decided("tax")
+    assert d.params["choice"] == "no" and "An Offer You Can't Refuse" in d.rationale, d.rationale
+    d, _row = decided("tax", lambda row: me(row).update(hand=[h for h in me(row)["hand"] if h["name"] != "An Offer You Can't Refuse"]))
     assert d.params["choice"] == "yes", d.rationale
 
 

@@ -108,6 +108,8 @@ def build(request: Any, valuations: dict[str, Any] | None = None, posture: Any =
     table = _Table(request, about.pop("order", None))
     state = table.state(request)
     derived = dict(v.get("derived") or {})
+    for t in (derived.get("taxes") or {}).get("in_play") or []:
+        t["seat_offset"] = table.seat.get(str(t.pop("seat")))
     derived["clock"] = [{"seat_offset": table.seat.get(str(c["seat"])), "turns": c["turns"], "pressure": c["pressure"]} for c in derived.get("clock") or []]
     legal = [(key_of(c), {"action": c.get("action"), "name": _name(c), "n": table.number.get(str(c.get("id")))}) for c in request.legal.choices or []]
     if request.legal.can_pass:
@@ -149,6 +151,7 @@ class Points:
     def began(self, player: Any, ctx: Any, action: dict[str, Any], why: str) -> None:
         """A committed win or set-up begins: no other choice was valued, so the values are null and only the choice and its purpose stand."""
         from ..generalist.core import choice_key
+        from . import tax_ways
         from .coordinator import WIN
         plan = ctx.memory.__dict__.get(WIN)
         new, self._committed = plan is not self._committed, plan
@@ -157,7 +160,7 @@ class Points:
             return
         chosen, setup = str(action.get("choice")), "committed set-up" in why
         name = next((str(c.get("name")) for c in ctx.choices if str(choice_key(c)) == chosen), None)
-        self.last = build(ctx.req, {"about": self.about(player), "chosen": chosen, "expected": {"win_turn": None if setup else 0, "p_win": None, "gain": None},
+        self.last = build(ctx.req, {"about": self.about(player), "derived": {"taxes": tax_ways.table(ctx)}, "chosen": chosen, "expected": {"win_turn": None if setup else 0, "p_win": None, "gain": None},
                                     "intention": {"purpose": "set-up" if setup else "win", "card": name, "target": None, "level": 1, "plan": "committed"}},
                           player.posture.now)
 
@@ -195,6 +198,7 @@ class Points:
         from . import intent
         from .arbiter import level_of
         from .controller import Controller
+        from . import tax_ways
         from .posture import SIGNALS, Signals
         names = {str(choice_key(c)): str(c.get("name") or "") for c in ctx.choices if c.get("action") != "land"}
         by: dict[str, list] = {}
@@ -227,7 +231,8 @@ class Points:
         signals = Signals(player, ctx)
         derived = {"p_next": round(base.p_next, 3) if base is not None else None, "p_now": round(now, 3) if base is not None else None,
                    "answer_risk": player.csi.interact.answer_risk(ctx),
-                   "clock": player.csi.interact.read_clock(ctx), "signals": {s: signals[s] for s in SIGNALS if s != "always"}}
+                   "clock": player.csi.interact.read_clock(ctx), "signals": {s: signals[s] for s in SIGNALS if s != "always"},
+                   "taxes": tax_ways.table(ctx)}
         i = (ctx.memory.__dict__.get(intent.OPEN) or [None])[-1]
         i = i if i is not None and i.key == chosen and i.turn == ctx.view.turn and not i.seen else None
         took, wins = options.get(chosen) or {}, planned or bool(chosen in values and values[chosen][2])

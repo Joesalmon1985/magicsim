@@ -49,7 +49,7 @@ from .strategy import choose as choose_strategy
 from .decks import new_deck_of
 from .turnplan import TurnPlan, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick, uncounterable
 from .state import build_state, fingerprint
-from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, parse, pay, pile_in, petal_loop, resolve_stack
+from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, card_types, parse, pay, pile_in, petal_loop, resolve_stack
 from . import validate, win_order
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -399,6 +399,7 @@ class CsiPlayer(CompetitivePlayer):
         self._count_commanders(ctx)                   # before a committed win or set-up answers and nothing else is asked
         self._intent(intent.sweep, ctx)
         meant = self._intent(intent.recall, ctx)      # what the object that asks was cast for
+        early = kind == "priority" and self._intent(self.posture.before_a_win, ctx)
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
             return won
@@ -414,12 +415,11 @@ class CsiPlayer(CompetitivePlayer):
             self.csi.interact.loop_defence(ctx)
         if self.csi_valuer is not None:
             self.csi_valuer.start_decision()
-        point = plan_rec is None and self._intent(self.posture.look, ctx, self.points is not None)
+        point = plan_rec is None and (self._intent(self.posture.look, ctx, self.points is not None) or early)
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
                                        (req.message or "").lower().startswith(("bargain", "discard land", "reveal the top card", "put ",
                                                                                "pay {4} to untap mana vault", vault.QUESTION)))
-        # an opposing tax prompt ('Pay {2} to prevent this effect?'): the tax rule reads the card model's untapped
-        # mana and our hand (cushion.untapped_tax_answer; game 5 82bd, three Kinnan Tithe taxes declined)
+        # an opposing tax prompt ('Pay {2} to prevent this effect?'): what the card model plans is asked too (tax_ways.py)
         free_cast = free_cast or (kind == "ask" and (req.message or "").lower().startswith("pay {"))
         if plan_rec is None and self.model_enabled and (kind in SIGNIFICANT or free_cast) and kind != "mulligan" \
                 and len(ctx.choices) <= BULK:
@@ -496,11 +496,12 @@ class CsiPlayer(CompetitivePlayer):
             from .combat import empty_library
             from .card_use import card_use_vetoes       # Rain of Filth, channel lands (card_use.py); Pact, evoke (interact)
             wrong = {id(r) for r in self.csi.interact.misread(ctx, recs) + ability_named.misread(self, ctx, recs) + convoke.misread(ctx, recs)
-                     + coordinator.void_reserves(self, ctx, recs) + pact.misread(ctx, recs)}
+                     + coordinator.void_reserves(self, ctx, recs) + pact.misread(ctx, recs) + tax_ways.unheld(ctx, recs)}
             recs = ([r for r in recs if id(r) not in wrong] if wrong else recs) + convoke.answer(ctx)
             recs = recs + card_use_vetoes(self, ctx, recs, kind)
             recs = recs + empty_library(self.csi, ctx)          # no deck draws itself out (combat.py)
             recs = recs + own_pieces.guard(self, ctx, kind)     # no card of a win of ours that is near pays for something smaller
+            recs = recs + tax_ways.held_back(self, ctx)
             recs = recs + waiting.guard(self, ctx, kind)        # mana waits for the card our own draw or search on the stack brings
             recs = recs + self.csi.interact.hold_back(ctx, recs, kind) + own_draws.before_draw(self, ctx, csi) + self.csi.interact.shield_found(ctx, csi, recs)
         weights = dict(self.config.weights)
@@ -634,6 +635,8 @@ class CsiPlayer(CompetitivePlayer):
             details["csi"] = rec
         if not self.posture.now.neutral:
             details["posture"] = self.posture.now.record()
+        if (taxes := tax_ways.record(ctx)) is not None:
+            details["taxes"] = taxes
         if point and self.points is not None:
             self._intent(self.points.take, self, ctx, recs, weights, verdict, plan_rec is not None)
         source = "fallback" if verdict.fallback else SOURCE
@@ -1073,6 +1076,8 @@ class CsiPlayer(CompetitivePlayer):
     def _plan_start(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
         res = csi.base.win_now
         lead = self.memory.__dict__.get("csi_loop_lead")
+        if tax_ways.waits(ctx):
+            return None, ""
         if res.risk > 0 and (lead and lead[0] == ctx.view.turn or not committable(csi.state, tuple(res.acts), res.risk, self.catalogue)):
             # a win that rests on a random outcome (Ad Nauseam's dig, Gamble's discard) is not committed to: each
             # step after the reveal is planned afresh, and no such plan replaces a loop under way (csi-dev40h g10: an
@@ -1097,6 +1102,10 @@ class CsiPlayer(CompetitivePlayer):
                          f"verified win ({res.won})" + (f" {self.win_mode_note}" if self.win_mode_note else ""))
         if plan is None:
             return None, ""
+        s0, end = plan.steps[0].before, plan.steps[-1].after               # its rituals and rocks counted
+        spells = [(a.card, "Creature" in card_types(a.card, self.catalogue), 0) for a in acts if a.kind in ("cast", "escape", "flashback")]
+        if not tax_ways.begins(self, ctx, spells, 0, max(0, s0.mana_total - end.mana_total)):
+            return None, tax_ways.WAITS
         self.turn_plan = plan
         self.csi_stats["turn_plans"]["made"] += 1
         plan.log.append(f"T{ctx.view.turn} planned {plan.objective}: " + " ; ".join(plan.labels()))
@@ -1107,7 +1116,7 @@ class CsiPlayer(CompetitivePlayer):
         """The play chosen is the first step of a win that only the look behind it found (the search of the position itself ran out
         first): committed when the whole line, this play first, wins from the present state with the mana that is there."""
         a, res = (getattr(ctx, "csi_found", None) or {}).get(str(action.get("choice")), (None, None))
-        if a is None or ctx.view.stack or not committable(csi.state, (a, *res.acts), res.risk, self.catalogue):
+        if a is None or ctx.view.stack or tax_ways.waits(ctx) or not committable(csi.state, (a, *res.acts), res.risk, self.catalogue):
             return ""
         acts = (a, *res.acts)
         if (guard := self.csi.interact.guard_commander(ctx, csi, acts)) is not None and guard[0][0] == a:
@@ -1130,7 +1139,8 @@ class CsiPlayer(CompetitivePlayer):
         v = ctx.view
         top = (v.stack or [{}])[-1]
         cost = optional_cost(ctx.req.message or "", top, v.me.name) if v.my_turn and v.is_main_phase and self.csi_valuer is not None else ""
-        if not cost:
+        taxed = bool(cost) and tax_ways.asked(ctx) is not None
+        if not cost or taxed and self.goldfish:
             return None
         live = plan if plan is not None and plan.turn == v.turn and plan.kind == "victory" else None
         self.csi_valuer.start_decision()            # this question comes before the decision's own reset: the last one's search is spent
@@ -1151,10 +1161,13 @@ class CsiPlayer(CompetitivePlayer):
                                 csi_level=1)
         # with a win under way the payment has to leave it whole; where the model cannot replay the rest from here (our answers and theirs
         # still on the stack), the mana stays (tr-r22 ia-fresh-13 rows 132 to 155: four taxes, and Underworld Breach was never cast)
-        if not tax_ways.survives(s, parse(cost), wins) and (live is not None or wins(s)):
+        stays = tax_ways.survives(s, parse(cost), wins)
+        if not stays and (live is not None or wins(s)):
             return self.csi.rec({"choice": "no"}, 1000.0, f"tax: {top.get('name')}'s {cost} is not paid, the verified win needs that mana",
                                 csi_level=1)
-        return None
+        if not taxed or not stays or tax_ways.stance(ctx) == "keep":
+            return None                             # an offer of our own; no win under way; or kept back, as was decided where it began
+        return self.csi.rec({"choice": "yes"}, 1000.0, f"tax: pay {top.get('name')}'s {cost}: the win stands whichever sources pay it", csi_level=1)
 
     def _plan_development(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
         from .planner import _tutor_relevance

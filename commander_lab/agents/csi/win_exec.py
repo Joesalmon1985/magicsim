@@ -24,6 +24,7 @@ from typing import Any
 from ..generalist.core import choice_key
 from . import modules as M
 from . import resources as R
+from . import tax_ways
 from . import win_deckout
 from . import win_loops
 from . import win_search as W
@@ -467,10 +468,11 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     pay = live_pay(q, step.cost, x, step, keep)
     if pay is None:
         return None, f"{step.label()}: its coloured cost cannot be paid"
+    bare = pay.need                             # what the step itself costs: a tax is paid from the loop, and holds nothing back (tax_ways.py)
     if step.kind == "draw" and not q.goldfish:
-        pay.need += 2 * q.hate.draw_tax         # Smothering Tithe's tax is paid, so the table gets no mana to answer with
+        pay.need += 2 * q.hate.draw_tax
     elif kind in ("cast", "copy", "drawx") and pay.need and not pay.mixed and not q.goldfish:
-        pay.need += W.cast_asks(q, step.name)   # Rhystic Study's as well, on top of what the engine keeps for its next untap
+        pay.need += W.cast_asks(q, step.name)   # on top of what the engine keeps for its next untap
     if kind == "drawx" and q.hate.draw_tax and not q.goldfish:
         pay.need += _taxed_draws(ctx, q, step)
     if pay.mixed and pay.need and (pay.short or q.rock == "bounce"):
@@ -482,7 +484,8 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
             return None, "the rock loop cannot be turned over"
     if q.pool.get("C", 0) < pay.need:
         a = tick(ctx, q, pay.need, first)
-        return (a, "") if a is not None else (None, "the engine cannot be turned over")
+        if a is not None or q.pool.get("C", 0) < bare:
+            return (a, "") if a is not None else (None, "the engine cannot be turned over")
     if kind in ("cast", "cycle", "drawx", "finish", "copy", "transmute", "bounce"):
         c = _choice(ctx, name=step.name, actions=("cast", "commander")) or _choice(ctx, name=step.name)
         text = (step.text.lower() or "transmute") if kind == "transmute" else "cast"        # an ability of a card in hand, by its words
@@ -524,17 +527,9 @@ def _turns_over(pos: W.Pos) -> int:
     return _next_cast(pos)
 
 
-def _leaves_the_rest(ctx: Any, pos: W.Pos, n: int) -> bool:
-    """What the plan still pays for before an engine runs stays payable beside a tax of ``n``: Rhystic Study's {1} came out of the mana for
-    Kinnan, the next step of the set-up, and he stayed in the command zone (tr-r22 ia-seen-08 s1 row 71)."""
-    from .coordinator import win_plan
-    plan = win_plan(getattr(ctx, "memory", None))
-    rest = ""
-    for s in plan.route.steps[1:] if plan is not None and not pos.inf and not W.engines(pos) else []:
-        if s.kind in ("engine", "bounce"):
-            break
-        rest += (s.cost or "").replace("{X}", "{%d}" % (s.x or 0))
-    return not rest or bool(W.pays(pos, "{%d}" % n + rest))
+def runs(pos: W.Pos) -> bool:
+    """An endless engine of ours is in play."""
+    return bool(pos.inf or W.engines(pos) or W.colour_pair(pos) or W.bounce_pair(pos))
 
 
 def _next_cast(pos: W.Pos) -> int:
@@ -747,11 +742,12 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         return None
     if kind == "ask":
         if re.match(r"pay \{(\d+)\}", low):
-            n = int(re.match(r"pay \{(\d+)\}", low).group(1))
+            n = tax_ways.asked(ctx)
+            if n is None:                       # a counterspell's, or a cost of our own: not this rule's
+                return None
             # an inert table's Treasures answer nothing, and paying doubles the length of the draw
-            # and what turns the engine over next is not for it (tr-r14 ia-seen-03: Rhystic Study's {1} left two for Basalt Monolith)
-            yes = pos.pool.get("C", 0) >= n + _turns_over(pos) and not pos.goldfish and _leaves_the_rest(ctx, pos, n)
-            return {"choice": "yes" if yes else "no"}, f"tax {{{n}}} {'paid from the engine' if yes else 'declined'}"
+            yes, why = (False, "nobody at this table does anything with it") if pos.goldfish else tax_ways.answer(ctx, n, pos)
+            return {"choice": "yes" if yes else "no"}, f"tax {{{n}}} {'paid' if yes else 'declined'}: {why}"
         if "pay {x}" in low and step is not None and step.give:
             n = re.search(r"\{(\d+)\}$", step.cost)          # the last part of its cost is the difference (_tutor_moves)
             return {"choice": "yes"}, f"X={n.group(1) if n else 0} for {step.picks[0] if step.picks else 'it'}"

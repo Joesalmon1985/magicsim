@@ -1,7 +1,7 @@
-"""How this seat means to play: ten numbers, each from -1 to 1, that shift what the pilot weighs and nothing else (docs/cedh/architecture/POSTURE.md).
+"""How this seat means to play: eleven numbers, each from -1 to 1, that shift what the pilot weighs and nothing else (docs/cedh/architecture/POSTURE.md).
 
 0 is today's pilot, exactly: every factor is then the number 1.0 and no signal is even read. The numbers come from the configuration (weights on
-what the table shows), or all ten from outside (``Keeper.source``, where a network would stand). They are set at a planning point and held until the
+what the table shows), or all from outside (``Keeper.source``, where a network would stand). They are set at a planning point and held until the
 play, plan or prompts that follow from it are over. They say nothing about rules, legality, payment, or the steps of a win that is found."""
 from __future__ import annotations
 
@@ -10,11 +10,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import parts
+from . import parts, tax_ways
 
-DIMENSIONS = ("aggression", "proactivity", "daring", "immediacy", "expenditure", "interaction", "commitment", "disruption", "acceleration", "life")
+DIMENSIONS = ("aggression", "proactivity", "daring", "immediacy", "expenditure", "interaction", "commitment", "disruption", "acceleration", "life",
+              "taxes")
+FIRST = DIMENSIONS[:10]                     # the numbers a source or record from before ``taxes`` gives: that one is 0 then
 IDLE = ("commitment", "acceleration")       # kept and recorded, read by nothing yet
-SIGNALS = ("always", "threat", "p_next", "answer_risk", "low_life", "hand", "turn", "mana", "commander")
+SIGNALS = ("always", "threat", "p_next", "answer_risk", "low_life", "hand", "turn", "mana", "commander", "taxes", "taxhand")
 STRENGTH = 0.5              # f(x) = 2 ** (STRENGTH * x): a full setting multiplies by 1.41, or by 0.71
 LIFE = 5                    # the life one unit of strength moves the floor
 LEAST_LIFE = 3
@@ -33,6 +35,7 @@ class Posture:
     disruption: float = 0.0         # answers at the others' plays / for our own
     acceleration: float = 0.0       # mana for this turn / lasting mana
     life: float = 0.0               # pay life / keep it
+    taxes: float = 0.0              # wait a turn until optional taxes can be paid / push on and keep the mana (tax_ways.begins)
     why: tuple = ()                 # (dimension, signal, contribution)
 
     def values(self) -> tuple[float, ...]:
@@ -50,12 +53,15 @@ ZERO = Posture()
 
 
 def direct(numbers: Mapping[str, float] | Sequence[float], why: str = "set") -> Posture:
-    """The posture given from outside: all ten numbers, by name or in the order of DIMENSIONS."""
+    """The posture given from outside: every number, by name or in the order of DIMENSIONS. Ten numbers without ``taxes`` leave
+    that one at 0."""
     if isinstance(numbers, Mapping):
-        if set(numbers) != set(DIMENSIONS):
+        if set(numbers) not in (set(DIMENSIONS), set(FIRST)):
             raise ValueError(f"a posture has exactly the numbers {', '.join(DIMENSIONS)}")
-        numbers = [numbers[d] for d in DIMENSIONS]
+        numbers = [numbers.get(d, 0.0) for d in DIMENSIONS]
     got = [float(x) for x in numbers]
+    if len(got) == len(FIRST):
+        got.append(0.0)
     if len(got) != len(DIMENSIONS) or not all(math.isfinite(x) and -1.0 <= x <= 1.0 for x in got):
         raise ValueError(f"a posture is {len(DIMENSIONS)} numbers from -1 to 1, not {got}")
     got = [round(x, 2) + 0.0 for x in got]
@@ -145,6 +151,12 @@ class Signals(Mapping):
     def _mana(self) -> float:               # sources in play, of eight
         return sum(1 for p in self.ctx.view.me.battlefield if p.is_land or any(": Add " in str(r) for r in p.rules or ())) / 8.0
 
+    def _taxes(self) -> float:              # the price of the optional taxes opponents have in play, of eight
+        return sum(t.price for t in tax_ways.in_play(self.ctx.view, getattr(self.ctx, "catalogue", None))) / 8.0
+
+    def _taxhand(self) -> float:            # the largest hand among those who would get something for them, of seven
+        return max((t.hand for t in tax_ways.in_play(self.ctx.view, getattr(self.ctx, "catalogue", None))), default=0) / 7.0
+
     def _commander(self) -> float:
         own = set(self.player.commander_names)
         return float(any(p.name in own for p in self.ctx.view.me.battlefield))
@@ -201,7 +213,7 @@ def params(memory: Any, own: Any) -> Any:
 
 
 class Keeper:
-    """The posture of one seat over one game. ``source``: called at a planning point with (signals, the request) and gives the ten numbers, or None for
+    """The posture of one seat over one game. ``source``: called at a planning point with (signals, the request) and gives the numbers, or None for
     the configuration's; it sees what the seat sees and no more (plan_point.state makes a record of the request)."""
 
     def __init__(self, player: Any):
@@ -237,9 +249,19 @@ class Keeper:
                 tuple(tuple(sorted(p.name for p in pl.battlefield)) for pl in (v.me, *v.opponents)),
                 tuple((c["seat"], round(4 * min(99.0, c["turns"])) / 4) for c in self.player.csi.interact.read_clock(ctx)))
 
+    @property
+    def acts(self) -> bool:
+        return parts.on("posture") and (self.source is not None or self.fixed is not None or bool(self.weights) and not self.player.goldfish)
+
+    def before_a_win(self, ctx: Any) -> bool:
+        """The same look before a win or set-up may begin, where a setting acts and an opponent has an optional tax in play."""
+        from . import coordinator
+        plan = coordinator.win_plan(self.player.memory)
+        return self.acts and (plan is None or plan.turn != ctx.view.turn) and bool(tax_ways.in_play(ctx.view, ctx.catalogue)) and self.look(ctx)
+
     def look(self, ctx: Any, recording: bool = False) -> bool:
         """Sets the posture where this is a planning point; says whether it is one."""
-        acts = parts.on("posture") and (self.source is not None or self.fixed is not None or bool(self.weights) and not self.player.goldfish)
+        acts = self.acts
         if not acts and not recording or self.held_by(ctx):
             return False
         key = self._key(ctx)

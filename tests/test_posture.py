@@ -52,10 +52,12 @@ def test_neutral_is_one_exactly():
     assert posture.params(Memory(), own) is own and posture.valuing(Memory()) == "" and posture.profile(Memory(), own, None) is own
 
 
-def test_ten_numbers_and_only_ten():
-    assert len(posture.DIMENSIONS) == 10 == len(posture.ZERO.values())
-    assert posture.direct([0.5] * 10).aggression == 0.5 and posture.direct(dict.fromkeys(posture.DIMENSIONS, 0)).neutral
-    for bad in ([0.0] * 9, [0.0] * 9 + [1.5], [0.0] * 9 + [float("nan")], {"daring": 1.0}):
+def test_eleven_numbers_or_the_ten_from_before():
+    assert len(posture.DIMENSIONS) == 11 == len(posture.ZERO.values())
+    assert posture.direct([0.5] * 11).taxes == 0.5 and posture.direct(dict.fromkeys(posture.DIMENSIONS, 0)).neutral
+    old = posture.direct([0.5] * 10)                              # a source or record from before `taxes`
+    assert old.life == 0.5 and old.taxes == 0.0 and posture.direct(dict.fromkeys(posture.DIMENSIONS[:10], 0.5)) == old
+    for bad in ([0.0] * 12, [0.0] * 9, [0.0] * 9 + [1.5], [0.0] * 9 + [float("nan")], {"daring": 1.0}):
         with pytest.raises(ValueError):
             posture.direct(bad)
 
@@ -68,7 +70,7 @@ def test_the_configuration_weighs_signals_and_its_own_deck_goes_before():
     p = posture.of(signals, w)
     assert p.daring == -0.3 and p.why == (("daring", "threat", -0.5), ("daring", "p_next", 0.2)) and p == posture.of(signals, w)
     assert posture.of({"threat": 1.0, "p_next": 0.0}, {("daring", "threat"): 7.0}).daring == 1.0
-    assert posture.of(signals, {}) is posture.ZERO and posture.settings({"ps_set_life": 1}, "")[2][-1] == 1.0
+    assert posture.of(signals, {}) is posture.ZERO and posture.settings({"ps_set_life": 1}, "")[2][-2:] == [1.0, 0.0]
     for wrong in ("ps_darring_threat", "ps_daring_thread", "ps_set_fun", "ps_kinnan_daring_x"):
         with pytest.raises(ValueError):
             posture.settings({wrong: 1.0}, "kinnan")

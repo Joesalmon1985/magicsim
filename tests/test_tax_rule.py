@@ -52,18 +52,17 @@ def _me(row):
     return next(p for p in row["observation"]["board"] if p.get("is_you"))
 
 
-def test_g5_kinnan1_117_tithe_declined_by_the_tax_rule_for_tezzeret():
-    """Four untapped (five with the land drop): paying 2 leaves no Tezzeret the Seeker (5), the turn's planned
-    step toward Basalt Monolith (recorded next decisions: Scalding Tarn, Tezzeret)."""
+def test_g5_kinnan1_117_tithe_declined_for_what_the_mana_can_still_cast():
+    """Four untapped: paying 2 can take what the hand's next spell needs, whichever it is."""
     d = _decide("Kinnan1-117")
     assert d.params == {"choice": "no"}, d.rationale
-    assert "[csi] tax:" in d.rationale and "Tezzeret the Seeker" in d.rationale, d.rationale
+    assert "[csi] tax:" in d.rationale and "cannot be paid" in d.rationale, d.rationale
 
 
 def test_g5_kinnan2_161_tithe_declined_for_basalt_monolith():
     d = _decide("Kinnan2-161")
     assert d.params == {"choice": "no"}, d.rationale
-    assert "[csi] tax:" in d.rationale and "Basalt Monolith" in d.rationale, d.rationale
+    assert "[csi] tax:" in d.rationale and "cannot be paid" in d.rationale, d.rationale
 
 
 def test_the_tax_is_paid_when_the_mana_left_covers_the_planned_plays():
@@ -75,7 +74,6 @@ def test_the_tax_is_paid_when_the_mana_left_covers_the_planned_plays():
         me["battlefield"].append({"name": name, "id": f"x{i}", "tapped": False, "types": ["Land"]})
     d = _decide("Kinnan2-161", row)
     assert d.params == {"choice": "yes"}, d.rationale
-    assert "untapped sources" in d.rationale, d.rationale
 
 
 def test_on_an_opponents_turn_only_held_instants_are_kept():

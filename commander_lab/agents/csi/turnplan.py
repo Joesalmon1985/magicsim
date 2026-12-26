@@ -32,6 +32,7 @@ from . import own_draws, silenced
 from .bf_model import apply as as_searched
 from .model import CAVERN, CONSULT, LED, ORACLE, Act, AState, actions, apply, card_cost, kinds_of, pay, pay_typed, pile_in, random_discard, taxed
 from .cardfacts import LIBRARY_EXILERS
+from .tax_ways import cost_asked
 from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
 
 # the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
@@ -195,11 +196,6 @@ def still_wins(plan: "TurnPlan", s: AState, catalogue: Any) -> bool:
     return bool(s.won)
 
 
-# "you may draw a card unless that player pays {1}", "that player creates a Treasure": what an optional tax gives when it is not paid
-GIVES = re.compile(r"\b(?:draws?|creates?)\b", re.I)
-COUNTERS = re.compile(r"\bcounter\b[^.]*\bunless\b", re.I)
-
-
 OFFER = re.compile(r"pay ((?:\{[^{}]+\})+) and (?:create|draw|put|return)", re.I)
 
 
@@ -210,11 +206,7 @@ def optional_cost(message: str, top: dict, me: str) -> str:
     msg = message.strip()
     if (offer := OFFER.match(msg)) and "life" not in msg.lower():
         return offer[1]
-    m = re.match(r"pay (\{\d+\})\?", msg, re.I)
-    text = str(top.get("ability_text") or "")
-    if m is None or (top.get("controller") or top.get("owner")) in (None, "", me) or COUNTERS.search(text) or not GIVES.search(text):
-        return ""
-    return m[1]
+    return cost_asked(msg, top, me)
 
 
 # steps after which the rest of the turn is planned afresh: they bring unknown cards (a draw, a wheel, a dig)

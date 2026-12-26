@@ -553,7 +553,7 @@ def win_behind(pos: Any, name: str) -> Any:
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
-    from . import enters_exec, trigger_order, win_exec, win_loops, win_search
+    from . import enters_exec, tax_ways, trigger_order, win_exec, win_loops, win_search
     from .specialist import _commander_cost, _ours_item
     from .stackread import aimed_elsewhere
     if kind != "priority":
@@ -657,6 +657,9 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if player.goldfish or all(o or _passive(it) for o, it in zip(ours, view.stack)) or \
                 (ours[-1] and _covered(ctx)) or \
                 all(o or _passive(it) or aimed_elsewhere(it, view.stack, view.me.name) for o, it in zip(ours, view.stack)):
+            turned = _for_the_taxes(player, ctx, plan, position)
+            if turned is not None:
+                return *turned, record()
             return {"choice": "no"}, f"{plan.word}: let our step resolve", record()
         got = _reach(player, ctx, plan, position, ours[-1])
         if got is not None:
@@ -677,7 +680,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     if away:
         sig += (view.step, len(view.stack or []), tuple(o.library_size for o in view.opponents))
     if plan is None:
-        if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig):
+        if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig) or tax_ways.waits(ctx):
             return None, event, None
         pos = position()
         route = win_search.way_first(pos, win_search.prove(pos), win_search.prove)
@@ -694,6 +697,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                     return {"choice": "no"}, "a win is on the board for our main phase: " + "; ".join(later.labels()[:6]), None
             mem["csi_win_no"] = (view.turn, sig)
             return None, event, None
+        if not tax_ways.starts(player, ctx, route, pos.card):
+            return None, tax_ways.WAITS, None
         plan = WinPlan(view.turn, route)
         plan.base = len(view.stack or []) if away else 0
         plan.hushed = pos.hate.hushed
@@ -766,6 +771,31 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"{plan.word}: {act.why}", record()
+
+
+def _for_the_taxes(player: Any, ctx: Any, plan: WinPlan, position: Any) -> tuple[dict, str] | None:
+    """Our draws have put taxes on the stack and nothing of ours lies under them: the engine goes on above them until it pays the top one
+    (tr-r22 ia-fresh-18 rows 1139 to 1254: 58 cards drawn at once with four mana floating, and Smothering Tithe made 58 Treasures)."""
+    from . import tax_ways, win_exec, win_search
+    view, me = ctx.view, ctx.view.me.name
+    asks = [tax_ways.price_of(it, me) for it in view.stack]
+    if player.goldfish or not (view.my_turn and view.is_main_phase) or not all(asks) or budget_left(ctx, "kill_turn_budget", 5990) < REACH_BUDGET:
+        return None
+    pos = position()
+    rocks = win_search.engines(pos)
+    if not rocks:
+        return None
+    perm = rocks[0][1]
+    need = asks[-1] + win_exec._turns_over(pos)
+    if pos.pool.get("C", 0) >= need:
+        return None
+    act = win_exec.tick(ctx, win_exec.live(pos, win_search.Step("engine", perm.name, pid=str(perm.id))), need)
+    if act is None:
+        return None
+    plan.act, plan.act_sig, plan.live, plan.waiting = act, None, None, None
+    plan.colours, plan.over = list(act.colours), stack_top(view)
+    plan.decisions += 1
+    return act.action, f"{plan.word}: {act.why}, for the tax on the stack"
 
 
 REACH_BUDGET = 800              # interactions kept for the answer and the rest of the win

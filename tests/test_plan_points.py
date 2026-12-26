@@ -67,7 +67,7 @@ def test_a_line_names_every_legal_choice_and_the_one_taken(game, plain):
         took = rows[k - 1]["decision"]["choice"]
         name = next((c["name"] for c in legal if c["id"] == took), None)
         assert line["options"][line["chosen"]]["name"] == name and (line["options"][line["chosen"]]["action"] == "pass") is (took == "no")
-        assert line["label"] is None and len(line["posture"]) == 11
+        assert line["label"] is None and len(line["posture"]) == 12
     assert any(o["value"] is not None for _k, line in plain for o in line["options"]) and any(o["value"] is None for _k, line in plain for o in line["options"])
 
 

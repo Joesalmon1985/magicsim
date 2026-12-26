@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Any, Iterable, Iterator
 
 from ..generalist.core import choice_key
 from ..generalist.view import build_perm
@@ -513,24 +513,25 @@ def over_hand(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": choice_key(c)}, 12.0, f"{c.get('name')} is cast rather than discarded: {len(v.hand)} cards in hand", csi_level=GENERAL) for c in out[:1]]
 
 
-TAXED = re.compile(r"whenever an opponent casts (?:a|their first) (?:noncreature )?spell\b.*\bdraw a card", re.I)
 FEW_LANDS = 3
 
 
-def end_step_draw(spec: Any, ctx: Any) -> list:
+def end_step_draw(spec: Any, ctx: Any, recs: Iterable = ()) -> list:
     """An instant that draws, with the mana that is idle at the end of the turn before ours, while our lands are few and none is in hand (F-208,
-    tr-r21 ia-fresh-08 s0: Borne Upon a Wind stayed in hand from round 3 on with two unused lands, and the hand was discarded to seven). One
-    opponent who draws for it is no reason to hold it; two are."""
+    tr-r21 ia-fresh-08 s0: Borne Upon a Wind stayed in hand from round 3 on with two unused lands, and the hand was discarded to seven).
+    An opponent's optional tax on it is no reason to hold it (tax_ways.py); a better use of the mana now, among ``recs``, is."""
     from .skips import _last_turn_before_ours
     v = ctx.view
     if spec.p("csi_goldfish", 0) or v.my_turn or v.stack or str(v.step or "").upper() not in ("END_TURN", "END") or not _last_turn_before_ours(ctx.memory, ctx.req):
         return []
-    if any(h.is_land for h in v.hand) or sum(p.is_land for p in v.me.battlefield) > FEW_LANDS or \
-            sum(any(TAXED.search(r) for r in _rules(ctx, p.name)) for o in v.opponents for p in o.battlefield) > 1:
+    if any(h.is_land for h in v.hand) or sum(p.is_land for p in v.me.battlefield) > FEW_LANDS:
         return []
     out = [c for c in ctx.choices or [] if c.get("action") == "cast" and _types(ctx, str(c.get("name"))) == {"Instant"}
            and any(re.search(r"(?:^|\. |<br>)draw (?:a card|two cards)", r, re.I) for r in _rules(ctx, str(c.get("name"))))
            and not any(re.search(r"\btarget\b|additional cost|discard|lose \d", r, re.I) for r in _rules(ctx, str(c.get("name"))))]
+    casts = {str(choice_key(c)) for c in ctx.choices or [] if c.get("action") in ("cast", "commander")}
+    if any(r.score > 0 and (r.features or {}).get("csi_level", GENERAL) < PROGRESS and str((r.action or {}).get("choice")) in casts for r in recs):
+        return []                                                   # tr-r21 ia-fresh-02 row 390: Intuition's pile wins with what is in hand
     # level 2: mana held for an answer until here is untapped again before the next opponent's turn
     return [spec.rec({"choice": choice_key(c)}, 20.0, f"{c.get('name')} with the idle mana before our turn: few lands, none in hand", csi_level=2) for c in out[:1]]
 

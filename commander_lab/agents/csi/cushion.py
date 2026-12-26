@@ -28,7 +28,7 @@ import re
 from collections import Counter
 from typing import Any, Iterable
 
-from . import parts
+from . import tax_ways
 
 PER_COLOUR = 50
 COLOURLESS = 250
@@ -114,10 +114,9 @@ __all__ = ["PER_COLOUR", "COLOURLESS", "X_CAP", "X_FLOOR", "MARGIN", "target", "
 # Tithes ("Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure
 # token."); the pilot answered all 30 'Pay {2} to prevent this effect?' prompts 'no' and the opponents made about 30
 # Treasures, enough for the human Sisay to win on their own turn after Kinnan failed to finish. With unbounded mana the
-# tax is free: it is paid from the floating pool, never from the kill's reserve.
+# tax is free: it is paid from the floating pool, never from the kill's reserve (the rule: tax_ways.py).
 TAX = re.compile(r"\bpay \{(\d+)\}", re.I)
 TAX_TEXT = re.compile(r"\bmay pay\b|\bunless\b[^.]*\bpays?\b", re.I)
-OWN_QUESTION = re.compile(r"\bimprint\b|\bwould enter\b[^.]*\byou may discard\b", re.I)      # a card of ours asked for as it enters
 LOOP_MEM = "csi_loop_running"
 
 
@@ -160,46 +159,16 @@ def _stack_text(ctx: Any, top: dict) -> str:
 
 
 def tax_answer(spec: Any, ctx: Any) -> list:
-    """Pay the opposing tax from the floating pool while our loop runs this turn and the pool covers it beyond the
-    kill's reserve; otherwise no answer here (the general advisers decline, as before)."""
+    """An opponent's "unless you pay {N}": a counterspell's here, any other by the one rule for optional taxes (tax_ways.py)."""
     n = tax_amount(ctx)
     if n is None:
         return []
-    run = ctx.memory.__dict__.get(LOOP_MEM) or {}
-    kin = ctx.memory.__dict__.get("csi_kinnan") or {}
-    if kin.get("finale_cast") and kin.get("turn") == getattr(ctx.view, "turn", None):
-        # the loop is over and the attack is next: the engine may pay the tax by tapping an attacker (tr-r07acc
-        # replay gf-seen-single g01 row 989: Rhystic Study's {1} 'from the pool' tapped Prophet of Distortion)
-        return [spec.rec({"choice": "no"}, 1000.0, "tax: not paid after Finale of Devastation: the attack is next and "
-                         "paying could tap an attacker", csi_level=3)]
-    if run.get("turn") != getattr(ctx.view, "turn", None):
-        return untapped_tax_answer(spec, ctx, n)
-    from ..competitive.combo import pool
-    from .modules import restart_need
-    fl = pool(ctx)
-    reserve = sum(int(v) for v in (run.get("reserve") or {}).values())
-    # M2: the loop's own requirement is kept too (round 9 fresh-09 row 206, fresh-11 rows 492-551: Smothering Tithe's
-    # and Esper Sentinel's taxes took the pool with Basalt Monolith tapped, 'reserve 0', and the untap was never paid)
-    keep, keep_why = restart_need(ctx, str(run.get("deck") or ""))
-    reserve += keep
-    spare = pool_total(fl) - reserve
-    top = (getattr(ctx.view, "stack", None) or [{}])[-1]
-    who = top.get("source_card") or top.get("name") or "the trigger"
-    log = ctx.memory.__dict__.setdefault("csi_tax_log", {"turn": None, "paid": 0, "declined": 0})
-    if log.get("turn") != run.get("turn"):
-        log.update(turn=run.get("turn"), paid=0, declined=0)
-    if spare < n:
-        log["declined"] += 1
-        return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who} {{{n}}} not paid: the pool ({pool_total(fl)}) holds "
-                         f"no {n} beyond the kill's reserve ({reserve}{', with ' + keep_why if keep else ''})",
-                         csi_level=3)]
-    log["paid"] += 1
-    return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} from the floating pool ({pool_total(fl)}, "
-                     f"reserve {reserve}{', with ' + keep_why if keep else ''}): our {run.get('deck')} loop runs, so "
-                     f"the opponent gets nothing", csi_level=3)]
+    if tax_ways.COUNTERS.search(_stack_text(ctx, ctx.view.stack[-1])):
+        return counter_tax(spec, ctx, n)
+    return tax_ways.prompt(spec, ctx, n)
 
 
-# spells the tax reserve does not count: castable without mana (pitch, Pact, free on the opponent's turn)
+# spells the planned plays do not count: castable without mana (pitch, Pact, free on the opponent's turn)
 FREE_SPELLS = frozenset({"Force of Will", "Force of Negation", "Pact of Negation", "Fierce Guardianship",
                          "Mental Misstep", "Mindbreak Trap", "Deflecting Swat", "Deadly Rollick", "Flawless Maneuver",
                          "Commandeer", "Misdirection", "Endurance", "Subtlety", "Solitude", "Snapback",
@@ -213,28 +182,11 @@ SISAY_SEARCH = 5        # Sisay, Weatherlight Captain's {W}{U}{B}{R}{G}
 MONOLITH_UNTAP = {"Basalt Monolith": 3, "Grim Monolith": 4}
 
 
-def tax_need(ctx: Any, s: Any, avail: int) -> tuple[int, str]:
-    """The mana our planned plays still need this turn cycle, for the tax rule: the plays that fit in ``avail``,
-    packed in order: a tapped monolith's untap, Kinnan's dig ({5}{G}{U}) while his engine is not assembled, Sisay's
-    search, the largest spell in hand we could otherwise cast (on an opponent's turn, the largest instant-speed one),
-    then a Thrasios draw. Engine activations count on our turn only. Free spells and lands do not count. A tax is
-    paid only from what is left after these (tr-r07acc gf-fresh-single g01 Kinnan turn 4, rows 106-110: Smothering
-    Tithe's {2} and Mystic Remora's {4} took 6 of 7 mana, '0 kept for nothing planned', and Kinnan's dig, which the
-    old count skipped with Thrasios on the battlefield, never happened)."""
-    need, names = 0, []
-    for cost, name, _text in planned_plays(ctx, s, avail):
-        if need + cost <= avail:
-            need += cost
-            names.append(name)
-    return need, (" and ".join(names) if names else "nothing planned")
-
-
 def planned_plays(ctx: Any, s: Any, avail: int) -> list[tuple[int, str, str]]:
-    """The plays tax_need counts, in its order, as (mana value, name, mana cost): a tapped monolith's untap, Kinnan's
+    """What our mana is planned for, in order, as (mana value, name, mana cost): a tapped monolith's untap, Kinnan's
     dig while his engine is not assembled, Sisay's search, the largest spell in hand of mana value <= ``avail`` (on
     an opponent's turn the largest instant-speed one), a Thrasios draw. ``s`` (the card model's state) may be None
-    (RogThras and Sisay play without it): then Kinnan's dig is not counted. Shared with optional_pay.py, which pays
-    the same plays in colour."""
+    (RogThras and Sisay play without it): then Kinnan's dig is not counted. optional_pay.py pays them in colour, one after another."""
     from .model import card_cost, card_types, parse
     cat = getattr(ctx, "catalogue", None)
     mine = bool(getattr(ctx.view, "my_turn", False))
@@ -283,73 +235,21 @@ def planned_plays(ctx: Any, s: Any, avail: int) -> list[tuple[int, str, str]]:
     return plays
 
 
-COUNTER_TAX = re.compile(r"\bcounter target\b[^.]*\bunless\b", re.I)
-
-
-def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
-    """The coordinator's rule (game 5, 19 Dec 2026: three Kinnan Tithe taxes declined by the generic 'decline costs
-    that hurt us', a Treasure paid for the human Sisay's win search): an opposing draw tax is paid from untapped
-    sources when what is left still covers the mana our planned plays need this turn cycle (tax_need), on any turn and
-    for every deck. Otherwise declined, with the reason. Without the card model it is paid with mana that nothing of ours can use
-    (optional_pay.idle), and otherwise the advisers decide."""
+def counter_tax(spec: Any, ctx: Any, n: int) -> list:
+    """'Counter target spell unless its controller pays {N}' aimed at our spell (tr-r08 ia 6068 RogThras1 rows 118-124: Flusterstorm's {1} on our
+    Green Sun's Zenith was declined with Chrome Mox and Mox Amber untapped): the spell is already paid for and lost without it, so the tax is paid
+    whenever our untapped sources cover it."""
+    from . import optional_pay
     s = getattr(getattr(ctx, "csi", None), "state", None)
-    top = (getattr(ctx.view, "stack", None) or [{}])[-1]
+    top = ctx.view.stack[-1]
     who = top.get("source_card") or top.get("name") or "the trigger"
-    if COUNTER_TAX.search(_stack_text(ctx, top)):
-        # 'counter target spell unless its controller pays {N}' aimed at our spell (tr-r08 ia 6068 RogThras1 rows
-        # 118-124: Flusterstorm's {1} on our Green Sun's Zenith declined by the generic 'decline costs that hurt us'
-        # with Chrome Mox and Mox Amber untapped): the spell is already paid for, so the tax is paid whenever our
-        # untapped sources cover it. Counted from the untapped sources, not the floating pool.
-        from . import optional_pay
-        firm = ctx.memory.__dict__.get("csi_uncounterable") or (None, "")
-        if firm[0] == ctx.view.turn and {str(t.get("name") if isinstance(t, dict) else t) for t in top.get("targets") or []} == {firm[1]}:
-            # Cavern of Souls paid for it: the mana is for the rest of the win (tr-r21 ia-fresh-04 s3, replayed from row 70: Daze's {1} was Tainted Pact's)
-            return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} is not paid: {firm[1]} cannot be countered", csi_level=1)]
-        avail = int(s.mana_total) if s is not None else optional_pay.untapped_total(ctx)
-        if avail >= n:
-            return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} (counter unless paid) from "
-                             f"untapped sources ({avail}): our spell resolves", csi_level=3)]
-        return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} (counter unless paid) cannot be paid: "
-                         f"{avail} untapped", csi_level=3)]
-    if s is None:
-        # the advisers take the question for one of the spell under the tax: Chrome Mox's "yes" to its imprint and Mox Diamond's to its
-        # discard paid Mystic Remora's {4} with the only land (20 of 1424 recorded taxes); as for any other spell, it is declined
-        ours = next((it for it in reversed(ctx.view.stack[:-1]) if isinstance(it, dict) and (it.get("controller") or it.get("owner")) == ctx.view.me.name), {})
-        if OWN_QUESTION.search(_stack_text(ctx, {"name": ours.get("name")})):
-            return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} is not {ours.get('name')}'s own question", csi_level=3)]
-        if ctx.p("csi_goldfish", 0):
-            return []
-        from . import optional_pay
-        try:
-            ok, why = optional_pay.idle(ctx, n)
-        except Exception as e:  # noqa: BLE001 - the advisers decline, as before
-            ctx.memory.unsupported[f"optional_pay_error:{type(e).__name__}"] += 1
-            return []
-        return [spec.rec({"choice": "yes" if ok else "no"}, 1000.0, f"tax: {'pay' if ok else 'not paid:'} {who}'s {{{n}}}: {why}", csi_level=3)]
-    from .model import HAND_GUIDES, card_types
-    avail = int(s.mana_total)
-    if parts.on("sources"):                          # a card of our hand that is one mana (a spirit guide) is worth more than their Treasure
-        avail -= sum(x.amount for x in s.sources if x.name in HAND_GUIDES and x.name in s.hand)
-    cat = getattr(ctx, "catalogue", None)
-    drop = bool(getattr(ctx.view, "my_turn", False)) and s.land_drop and any(
-        "Land" in card_types(h, cat) and not ((cat.get(h) if cat is not None else None) or {}).get("enters_tapped")
-        for h in s.hand)
-    avail_turn = avail + (1 if drop else 0)          # our land drop this turn adds to what the plays can use
-    need, why = tax_need(ctx, s, avail_turn)
-    log = ctx.memory.__dict__.setdefault("csi_tax_log", {"turn": None, "paid": 0, "declined": 0})
-    if log.get("turn") != getattr(ctx.view, "turn", None):
-        log.update(turn=getattr(ctx.view, "turn", None), paid=0, declined=0)
-    if avail >= n and avail_turn - n >= need:
-        log["paid"] += 1
-        return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} from untapped sources ({avail} now, "
-                         f"{avail_turn} this turn; {need} kept for {why}): the opponent gets no Treasure or card",
-                         csi_level=3)]
-    log["declined"] += 1
-    return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who} {{{n}}} not paid: {avail} untapped ({avail_turn} with "
-                     f"the land drop) and {need} needed for {why}", csi_level=3)]
-
-
-def tax_per_draw(ctx: Any) -> int:
-    """Mana a draw of ours costs in opposing draw taxes we pay: {2} per opposing Smothering Tithe."""
-    return sum(2 for o in getattr(ctx.view, "opponents", []) or [] if getattr(o, "alive", True)
-               for p in getattr(o, "battlefield", []) or [] if getattr(p, "name", "") == "Smothering Tithe")
+    firm = ctx.memory.__dict__.get("csi_uncounterable") or (None, "")
+    if firm[0] == ctx.view.turn and {str(t.get("name") if isinstance(t, dict) else t) for t in top.get("targets") or []} == {firm[1]}:
+        # Cavern of Souls paid for it: the mana is for the rest of the win (tr-r21 ia-fresh-04 s3, replayed from row 70: Daze's {1} was Tainted Pact's)
+        return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} is not paid: {firm[1]} cannot be countered", csi_level=1)]
+    avail = int(s.mana_total) if s is not None else optional_pay.untapped_total(ctx)
+    if avail >= n:
+        return [spec.rec({"choice": "yes"}, 1000.0, f"tax: pay {who}'s {{{n}}} (counter unless paid) from "
+                         f"untapped sources ({avail}): our spell resolves", csi_level=3)]
+    return [spec.rec({"choice": "no"}, 1000.0, f"tax: {who}'s {{{n}}} (counter unless paid) cannot be paid: "
+                     f"{avail} untapped", csi_level=3)]

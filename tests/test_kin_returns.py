@@ -120,7 +120,11 @@ def test_the_tax_is_read_from_the_card():
     (4, True, False, "yes"), (3, True, False, "no"), (1, False, False, "yes"), (0, False, False, "no"), (9, True, True, "no")])
 def test_the_tax_is_paid_from_what_the_engine_does_not_need(pool, tapped, goldfish, want):
     p = board([KINNAN, BASALT, "Island"], [], tapped=[BASALT] if tapped else [], pool={"C": pool}, goldfish=goldfish, theirs=[STUDY])
-    ctx = SimpleNamespace(kind="ask", choices=[], req=SimpleNamespace(message="Pay {1}?"))
+    from commander_lab.agents.generalist.core import Memory
+    asks = {"name": STUDY, "controller": "Sisay", "ability_text": "you may draw a card unless that player pays {1}."}
+    ctx = SimpleNamespace(kind="ask", choices=[], memory=Memory(), p=lambda _k, d=0: d,
+                          req=SimpleNamespace(message="Pay {1}?", observation={"board": [{"is_you": True, "mana_pool": {"C": pool}}]}),
+                          view=SimpleNamespace(turn=1, my_turn=True, hand=[], stack=[asks], me=SimpleNamespace(name="Kinnan")))
     got = E.answer(ctx, E.Act({}, "", W.Step("cast", "Sol Ring")), p, [])
     assert got[0]["choice"] == want
 

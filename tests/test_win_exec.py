@@ -288,10 +288,16 @@ def test_prompts():
     pick = [{"id": "c1", "name": "Spellskite"}, {"id": "c2", "name": NYX}]
     assert win_exec.answer(context(p, "Select a creature card", "target", pick), act, p, [])[0] == {"choice": "c2"}
     tax = context(p, "Pay {2} to prevent this effect?", "ask", [])
+    from commander_lab.agents.generalist.core import Memory
+    tithe = {"name": "Smothering Tithe", "controller": "Sisay", "ability_text": "that player may pay {2}. If the player doesn't, you create a Treasure token."}
+    tax.memory, tax.p = Memory(), lambda _k, d=0: d
+    tax.req.observation = {"board": [{"is_you": True, "mana_pool": {"C": 60}}]}
+    tax.view = SimpleNamespace(turn=1, my_turn=True, hand=[], stack=[tithe], me=SimpleNamespace(name="Kinnan"))
     assert win_exec.answer(tax, act, p, [])[0] == {"choice": "no"}          # an inert table's Treasures do nothing
     p.goldfish = False
     assert win_exec.answer(tax, act, p, [])[0] == {"choice": "yes"}
     p.pool = Counter({"C": 1})
+    tax.req.observation["board"][0]["mana_pool"] = {"C": 1}
     assert win_exec.answer(tax, act, p, [])[0] == {"choice": "no"}
     cols = [{"id": "0", "name": "Blue"}, {"id": "1", "name": "Green"}]
     assert win_exec.answer(context(p, "Pick a mana color", "choose_choice", cols), act, p, ["U"])[0] == {"choice": "0"}
