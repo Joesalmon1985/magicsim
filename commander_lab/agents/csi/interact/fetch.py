@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from .. import ledger
 from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, stops_spells
 from ..model import Src, card_cost, parse, pay
@@ -21,7 +22,7 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled
 from . import clock, tonight
 from .aim import Effect, card_effect, effect_of, may_hit
-from .answers import TAXES, free_now, full_cost, stand_in
+from .answers import TAXES, channel_cost, free_now, full_cost, stand_in
 from .lines import clean, lines, read
 from .resolve import ANY, Search, arrive, delirious, read_spell
 
@@ -106,7 +107,9 @@ class Fetching:
             if gone is not None:
                 hand.remove(gone)
         later = SimpleNamespace(view=SimpleNamespace(hand=hand, me=v.me, my_turn=False), catalogue=ctx.catalogue)
-        return free_now(later, name) or bool(stand_in(v, name, ctx.catalogue)) or state is not None and pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None
+        return free_now(later, name) or bool(stand_in(v, name, ctx.catalogue)) or state is not None and \
+            (ledger.can_pay(state, full_cost(v, name, ctx.catalogue), "" if channel_cost(name, ctx.catalogue) else name) if isinstance(state, ledger.Mana)
+             else pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None)
 
     def _payable_at_all(self, ctx: Any, state: Any, name: str) -> bool:
         """``_payable``, with the basic land that Earthcraft untaps for each creature of ours that is up."""

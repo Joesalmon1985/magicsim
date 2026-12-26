@@ -71,21 +71,26 @@ def kicker(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": "yes"}, 300.0, f"{name}: cast for its {m[1]}", csi_level=3)] if needed else []
 
 
+def needed(ctx: Any, name: str, cost: str) -> str:
+    """The kicker that the reason for this cast needs, or ''."""
+    from . import payment
+    if getattr(ctx, "kind", "") != "priority" or not ctx.memory.__dict__.get(NEEDED) or _needed(ctx, name) is not True:
+        return ""
+    m = re.search(r"\bkicker ((?:\{[^{}]+\})+)", " ".join(str(r) for r in payment._card(ctx, name).get("rules") or []), re.I)
+    return m[1] if m and "{X}" not in (cost + m[1]).upper() else ""
+
+
 def plan(ctx: Any, action: dict, given: str | None) -> str | None:
     """``given``, or the payment of the spell with the kicker its reason needs: the plan is made before the engine asks for it."""
     from . import pact, payment, resources
     if getattr(ctx, "kind", "") != "priority" or not ctx.memory.__dict__.get(NEEDED):
         return given
     sent = payment.spell_sent(ctx, action)
-    if sent is None or not sent[1] or _needed(ctx, sent[0]) is not True:
+    if sent is None or not sent[1] or not (more := needed(ctx, *sent)):
         return given
-    text = " ".join(str(r) for r in payment._card(ctx, sent[0]).get("rules") or [])
-    m = re.search(r"\bkicker ((?:\{[^{}]+\})+)", text, re.I)
-    if not m or "{X}" in (sent[1] + m[1]).upper():
-        return given
-    p = resources.pay(sent[1] + m[1], payment.legal_sources(ctx, payment._card(ctx, sent[0]), resources.read(ctx, exclude=[sent[0]])),
+    p = resources.pay(sent[1] + more, payment.legal_sources(ctx, payment._card(ctx, sent[0]), resources.read(ctx, exclude=[sent[0]])),
                       resources.floating(ctx), keep=pact.kept(ctx))
     return (resources.plan_of(p) or given) if p is not None else given
 
 
-__all__ = ["kicker", "plan", "together"]
+__all__ = ["kicker", "needed", "plan", "together"]

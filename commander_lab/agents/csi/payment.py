@@ -190,6 +190,40 @@ def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
     return None
 
 
+BACK = re.compile(r"(flashback|escape)\b\W*?(?:&mdash;)?\W*?((?:\{[^{}]+\})+)", re.I)       # "Flashback {2}{R}", as the engine names the ability
+
+
+def request(ctx: Any, action: dict[str, Any]) -> Any:
+    """What ``action`` asks our mana for (ledger.Request): a spell, our commander, a card from the graveyard, an ability; None where it asks for none."""
+    from . import extra_cost, ledger, unpayable
+    from ..generalist.core import choice_key
+    mem = ctx.memory.__dict__
+    chosen = str(action.get("choice", ""))
+    plan = action.get("mana_plan")
+    booked = ((mem.get("csi_payment") or (0, {}))[1] or {}).get(chosen) or plan and plan == mem.get("csi_ordered_plan")
+    line = "win" if booked or not ctx.p("csi_goldfish", 0) and wins_now(ctx) else \
+        "line" if plan or getattr(mem.get("csi_win"), "turn", None) == ctx.view.turn else ""
+    act = activated(ctx, action)
+    if act is not None:
+        text = next(str(t) for t in act[0]["playable_abilities"])
+        return ledger.Request(act[2].name, symbols(text), "ability", payer=str(act[2].id), text=text, line=line)
+    c = next((c for c in ctx.choices if choice_key(c) == chosen), None)
+    sent = spell_sent(ctx, action)
+    if sent is None or not sent[1]:
+        back = [m for t in (c or {}).get("playable_abilities") or [] if (m := BACK.match(str(t).strip()))]
+        if len(back) != 1 or not (more := parse_cost(back[0][2])).total or more.x:
+            return None
+        name = str(c.get("name") or "")
+        tax = unpayable.tax(ctx, _card(ctx, name))
+        return ledger.Request(name, back[0][2] + "{%d}" % tax * bool(tax), back[0][1].lower(), line=line)
+    name, cost = sent
+    undone = (mem.get("csi_rolled_back") or {}).get(name) or {}
+    tries = tuple(b for t in undone["at"].values() for b in t) if undone.get("turn") == ctx.view.turn and "{X}" not in cost.upper() else ()
+    kicker = extra_cost.needed(ctx, name, cost)
+    return ledger.Request(name, cost + kicker, "kicked" if kicker else "cast" if c.get("action") == "cast" else "commander", line=line,
+                          serves=() if line else ledger.serves(ctx, name), undone=tries)
+
+
 def askers(ctx: Any, plan: str | None) -> list[str]:
     """The permanents of ``plan`` that may ask for a colour, in its order."""
     from . import resources
@@ -485,10 +519,10 @@ def ability_payment(ctx: Any, cost: str, payer: Any) -> str | None:
 HAND_WANTS = 6          # cards asked for, the first of ``wanted``
 
 
-def wanted(ctx: Any, name: str) -> list[tuple[dict, str]]:
+def wanted(ctx: Any, name: str, by_mana: Any = ()) -> list[tuple[dict, str]]:
     """(card, mana cost) of the spells our mana may still be needed for, ``name`` being cast now: the instants held first, the
     answers before the others, then in our main phase what else could be cast, the cheapest first. A goldfish game casts no
-    answers. A spell with a free way to be cast needs nothing."""
+    answers. A spell with a free way to be cast needs nothing, but for those of ``by_mana``: their other price cannot be paid."""
     from .goldfish import forbidden_choice, interaction_cards
     from .specialist import _commander_cost
     v = ctx.view
@@ -506,7 +540,7 @@ def wanted(ctx: Any, name: str) -> list[tuple[dict, str]]:
         text = " ".join(str(r) for r in card.get("rules") or []).lower()
         cost = _commander_cost(ctx, n) if zone else str(card.get("mana_cost") or "")
         k = parse_cost(cost)
-        if not k.total or k.phyrexian or "rather than pay this spell's mana cost" in text or \
+        if not k.total or k.phyrexian or "rather than pay this spell's mana cost" in text and n not in by_mana or \
                 "without paying its mana cost" in text and "if you control a commander" in text and any(p.is_commander for p in v.me.battlefield):
             continue
         instant = "Instant" in (card.get("types") or []) or re.search(r"(^|[ ,])flash\b(?! ?back)", text[:40]) is not None
@@ -860,10 +894,26 @@ def spare_once(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None
 def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
     """``_repair``, what the hand still needs left untapped and our last life unspent, with the colour-asking sources last. A debt that
     loses the game (pact.py) comes before what the hand needs."""
-    from . import extra_cost, pact
+    from . import extra_cost, pact, parts
+    if parts.on("pay_request"):
+        try:
+            return _asked(ctx, st, action, plan)
+        except Exception as e:  # noqa: BLE001 - the older stages still pay if the request breaks
+            ctx.memory.unsupported[f"pay_request_error:{type(e).__name__}:{str(e)[:80]}"] += 1
     plan = pact.spare(ctx, action, another_way(ctx, action, spare_life(ctx, action, untapped_after(ctx, action, keep_hand(
         ctx, action, spare_once(ctx, action, _repair(ctx, st, action, plan)))))))
     plan = extra_cost.plan(ctx, action, plan)
+    return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
+
+
+def _asked(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
+    """The same as one request (ledger.pay): a legal payment first, then what it may not take, then how it is written for the bridge."""
+    from . import ledger
+    plan = _repair(ctx, st, action, plan)
+    ask = request(ctx, action) if getattr(ctx, "memory", None) is not None and ctx.kind == "priority" else None
+    if ask is not None:
+        ctx.csi_paid = paid = ledger.pay(ctx, ask, given=plan)
+        plan = paid.plan
     return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
 
 

@@ -615,6 +615,8 @@ class CsiPlayer(CompetitivePlayer):
         source = "fallback" if verdict.fallback else SOURCE
         if kind == "priority" and st is not None:
             mp = self._mana_plan(ctx, st, verdict.action)
+            if getattr(ctx, "csi_paid", None) is not None:
+                details["pay"] = ctx.csi_paid.record()              # what this payment keeps and gives up (ledger.py)
             if mp:
                 from . import sisay_dev
                 from .payment import name_filters

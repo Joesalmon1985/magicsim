@@ -19,7 +19,7 @@ from ..arbiter import level_of
 from ..bf_model import actions, apply
 from ..cardfacts import REDIRECTS, stops_spells
 from ..card_use import _name
-from .. import spelltax
+from .. import ledger, spelltax
 from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from ..win_search import grants_mana
@@ -69,6 +69,17 @@ def permanent(name: str, cat: Any) -> bool:
     return not {"Instant", "Sorcery"} & set((cat.get(name) or {}).get("types") or ["Sorcery"])
 
 
+def cost_of(view: Any, name: str, cat: Any) -> str:
+    """``mana_of`` as text."""
+    more = 0 if channel_price(view, name, cat) else grid(view)
+    return (channel_price(view, name, cat) or str((cat.get(name) or {}).get("mana_cost") or "")) + f"{{{more}}}" * bool(more)
+
+
+def spell(name: str, cat: Any) -> str:
+    """The card its mana is spent on; '' for a channel, which is no spell."""
+    return "" if channel_cost(name, cat) else name
+
+
 def without_floating(state: Any) -> Any:
     return replace(state, pool=())
 
@@ -88,6 +99,10 @@ class Keeping:
             return state
         known = {x.name for x in (*state.sources, *state.tapped)}
         return with_creatures(state, SimpleNamespace(battlefield=[p for p in me.battlefield if p.name not in known]))
+
+    def _held_mana(self, ctx: Any) -> Any:
+        """The mana that the answers held are asked of: the exact payer's for the decks whose sources the card model does not know (ledger.exact)."""
+        return ledger.mana_of(ctx) if ledger.exact(self.player) else self._mana_state(ctx)
 
     def _works(self, ctx: Any, name: str, race: list) -> float:
         """The turns this answer takes from the nearest win. While an engine runs, what wins with it is often a spell. Every opponent who is about to
@@ -148,7 +163,8 @@ class Keeping:
         # one that is cast without mana frees it where it buys as much as the best: Mental Misstep does not stop Kinnan's monolith, and Snap's mana
         # went on Silas Renn (tr-r22 ia-fresh-14 RogSi row 74)
         free = {n for _b, n in got if self._payable(ctx, None, n) or (stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None)
-                and pay(state, mana_of(ctx.view, n, ctx.catalogue)) is None}
+                and not (ledger.can_pay(state, cost_of(ctx.view, n, ctx.catalogue), spell(n, ctx.catalogue)) if isinstance(state, ledger.Mana)
+                         else pay(state, mana_of(ctx.view, n, ctx.catalogue)) is not None)}
         if any(n in free for b, n in got if b >= max(x[0] for x in got)):
             return [], race
         return sorted((x for x in got if x[1] not in free), key=lambda x: (-x[0], x[1])), race
@@ -163,7 +179,8 @@ class Keeping:
             return 0.0
         named = NAMED.search(" | ".join(clean(tuple(str(r) for r in card.get("rules") or ()))))
         search = None if named else self._to_hand(name, cat)
-        left = pay(state, card_cost(name, cat)) if named or search is not None else None
+        left = None if not named and search is None else state.after(str(card.get("mana_cost") or ""), name) if isinstance(state, ledger.Mana) else \
+            pay(state, card_cost(name, cat))
         if left is None:
             return 0.0
         deck = set(self.player.deck_cards) - {h.name for h in ctx.view.hand} - {p.name for p in me.battlefield} - {str(g.get("name")) for g in me.graveyard or [] if isinstance(g, dict)}
@@ -175,7 +192,9 @@ class Keeping:
         """The answers in hand whose mana should stay, the best first (for the payment)."""
         if self.player.goldfish:
             return ()
-        return tuple(n for _b, n in self._held(ctx, self._mana_state(ctx))[0])
+        held = self._held(ctx, self._held_mana(ctx))[0]
+        ctx.csi_held_worth = {n: b for b, n in held}        # for the book (ledger.answers)
+        return tuple(n for _b, n in held)
 
     def worth_keeping(self, ctx: Any, within: float = 2.0) -> tuple[tuple[float, str, str], ...]:
         """((worth, answer, its mana), ...) of what we hold and can pay now against the nearest opponent's win, the best first; worth: the turns it
@@ -185,7 +204,7 @@ class Keeping:
         if self.player.goldfish:
             return ()
         try:
-            state, race = self._mana_state(ctx), self._race(ctx)
+            state, race = self._held_mana(ctx), self._race(ctx)
             if state is None or not race or race[0][2].turns >= within:
                 return ()
             from ..win_search import read_hate
@@ -205,7 +224,7 @@ class Keeping:
                         continue
                     tax = theirs + int(hate.spell_tax or 0) + int(hate.noncreature_tax or 0) * noncreature
                     text += f"{{{tax}}}" * bool(tax)
-                if pay(state, parse(text)) is not None:
+                if ledger.can_pay(state, text, spell(n, cat)) if isinstance(state, ledger.Mana) else pay(state, parse(text)) is not None:
                     out.append((round(buys * clock.chance(race[0][2].turns), 3), n, text))
             if free and out and free * clock.chance(race[0][2].turns) >= max(x[0] for x in out) - 0.001:
                 return ()                                # one that needs no mana does as much
@@ -273,7 +292,8 @@ class Keeping:
         if not spend or csi is not None and csi.base.win_now.won or self._ours_next(ctx):
             return []
         state = self._mana_state(ctx)
-        held, race = self._held(ctx, state)
+        mana = self._held_mana(ctx) if ledger.exact(self.player) else None
+        held, race = self._held(ctx, mana or state)
         if not race or race[0][2].turns >= clock.NEAR:
             return []
         from ..planner import _tutor_relevance
@@ -291,6 +311,11 @@ class Keeping:
         # row 160: Selvala for the mana of Cyclonic Rift, with an endless engine in play across the table)
         lives = prod(1.0 - clock.chance(c.turns) for _o, _s, c in race if c.turns < clock.NEAR)
         for c in spend:
+            if mana is not None and self._leaves(ctx, c, mana, held):
+                if other := self._crowds(ctx, c, mana, spend, held):
+                    out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} for its tax alone waits: {other} and {name} need that mana", purpose=KEEP,
+                                        csi_level=4 if first else 3, any_payment=True))
+                continue
             if c["action"] == "cast" and not state.pool and any(pay(state, both(card_cost(_name(c), cat), k)) is not None for k in costs):
                 continue
             nexts = [x for x in (apply(state, a, cat) for a in _acts_for_choice(c, opts, state)) if x is not None]
@@ -331,6 +356,33 @@ class Keeping:
                                 f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
         return out
 
+    @staticmethod
+    def _leaves(ctx: Any, c: dict[str, Any], mana: Any, held: list) -> bool:
+        """The exact payer finds this play's price and an answer held paid together, with what the play brings."""
+        cat, name = ctx.catalogue, _name(c)
+        if c["action"] == "cast" or _casts_commander(c):
+            prices = [(str((cat.get(name) or {}).get("mana_cost") or "") if c["action"] == "cast" else _commander_cost(ctx, name), name)]
+        else:
+            prices = [(str(a).split(":")[0], "") for a in c.get("playable_abilities") or [] if ":" in str(a)]
+        later = mana.without_floating()
+        return any(ledger.beside(m, k, card, cost_of(ctx.view, n, cat), spell(n, cat)) for k, card in prices if "{X}" not in k for _b, n in held
+                   for m in ((later, mana) if mana.pool else (later,)) if m is later or not ledger.can_pay(later, k, card))
+
+    @staticmethod
+    def _crowds(ctx: Any, c: dict[str, Any], mana: Any, spend: list, held: list) -> str:
+        """``_crowded``, asked of the exact payer."""
+        cat, name = ctx.catalogue, _name(c)
+        tax = _commander_cost(ctx, name) if _casts_commander(c) and (cat.get(name) or {}).get("mana_value") == 0 else ""
+        after = mana.after(tax, name) if parse(tax).total else None
+        for o in spend if after is not None else ():
+            if o is c or o.get("action") != "cast" or _casts_commander(o) or not permanent(_name(o), cat):
+                continue
+            price = str((cat.get(_name(o)) or {}).get("mana_cost") or "")
+            if any(ledger.beside(mana, price, _name(o), cost_of(ctx.view, n, cat), spell(n, cat)) for _b, n in held) and \
+                    not any(ledger.beside(after, price, _name(o), cost_of(ctx.view, n, cat), spell(n, cat)) for _b, n in held):
+                return _name(o)
+        return ""
+
     def flash_waits(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """A creature with flash comes at the end step before our turn, ready for that turn all the same: while a win is within two turns it does not
         take the mana of an answer in our main phase (tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind on the two lands that pay Boseiju's channel).
@@ -346,10 +398,15 @@ class Keeping:
         kept = self.worth_keeping(ctx) if quick else ()
         if not kept:
             return []
-        state = without_floating(self._mana_state(ctx))
+        state = without_floating(self._held_mana(ctx))
+
+        def with_it(c: dict, name: str, text: str) -> bool:
+            if isinstance(state, ledger.Mana):
+                return ledger.beside(state, str((cat.get(_name(c)) or {}).get("mana_cost") or ""), _name(c), text, spell(name, cat))
+            return pay(state, both(card_cost(_name(c), cat), parse(text))) is not None
         return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits for the end step before our turn: {kept[0][1]} needs this mana", purpose=KEEP,
                          csi_level=4, any_payment=True)
-                for c in quick if not any(pay(state, both(card_cost(_name(c), cat), parse(text))) is not None for _w, _n, text in kept)]
+                for c in quick if not any(with_it(c, n, text) for _w, n, text in kept)]
 
     def _keep_card(self, ctx: Context, spend: list[dict], race: list, planned: set[str], first: bool) -> list[Recommendation]:
         """An answer that needs no mana needs a card to exile with it (Force of Will): the cast that takes the last one waits."""
@@ -437,7 +494,7 @@ class Keeping:
         """An attack that taps the creatures whose mana pays for the answer: they stay home. A lethal one is another level's."""
         if self.player.goldfish or ctx.kind != "attackers":
             return []
-        state = self._mana_state(ctx)
+        state = self._held_mana(ctx)
         held, race = self._held(ctx, state)
         if not held:
             return []
@@ -445,6 +502,10 @@ class Keeping:
         mine = {str(p.id): p for p in ctx.view.me.battlefield}
 
         def pays(ids: list[str]) -> bool:
+            if isinstance(state, ledger.Mana):
+                gone = {i for i in ids if (p := mine.get(i)) is not None and not any("vigilance" in str(r).lower() for r in p.rules or ())}
+                left = replace(state, sources=tuple(s for s in state.sources if s.key.removeprefix("relic:") not in gone))
+                return any(ledger.can_pay(left, cost_of(ctx.view, n, ctx.catalogue), spell(n, ctx.catalogue)) for _b, n in held)
             left = list(state.sources)
             for i in ids:
                 p = mine.get(i)

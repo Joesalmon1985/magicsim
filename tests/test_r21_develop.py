@@ -296,7 +296,8 @@ def test_a_tutor_for_the_top_waits_for_the_turn_before_ours_and_leaves_the_petal
 
 
 def test_lotus_petal_is_spared_while_an_untapped_land_pays(monkeypatch):
-    from commander_lab.agents.csi import payment
+    from commander_lab.agents.csi import parts, payment
+    monkeypatch.setitem(parts.ON, "pay_request", False)                            # the old stage by itself; the request's own: test_ledger.py
     seen = []
     old = payment.spare_once
     monkeypatch.setattr(payment, "spare_once", lambda c, a, p: seen.append((p, old(c, a, p))) or seen[-1][1])

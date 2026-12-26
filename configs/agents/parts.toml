@@ -4,3 +4,4 @@
 # A part is switched on here only once the comparison named in docs/cedh/architecture/REVIEW-2026-12.md speaks for it.
 [parts]
 card_facts = false      # csi/capability.py: one reading of a card (colour, what a tutor finds, free ways to cast)
+pay_request = false     # csi/ledger.py: one book of what is held back, one request for every payment
