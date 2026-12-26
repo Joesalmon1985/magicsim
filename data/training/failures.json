@@ -935,23 +935,25 @@
     "tr-r19 ia-seen-01 s2 r189-191",
     "tr-v9 ia-seen-03 s3 r180-183"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "715eeaf",
     "28287d9",
-    "f5ef047"
+    "f5ef047",
+    "50adf0cc"
    ],
    "tests": [
-    "tests/test_kin_r16ia.py",
     "tests/test_kin_r16.py",
-    "tests/test_r21_older_planning.py"
+    "tests/test_kin_r16ia.py",
+    "tests/test_r21_older_planning.py",
+    "tests/test_v9_known.py"
    ],
    "scenarios": [
     "scenarios/regression/kin-colourless-into-looks.toml"
    ],
    "played": "no: seen again at tr-v9 ia-seen-03 s3 r180-183 on 5e0da4f, which has the fix",
    "cost": "decided",
-   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used. All four rows.",
+   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used. All four rows. tr-v9: repaired in 50adf0cc.",
    "cause": "planning"
   },
   {
@@ -1466,7 +1468,7 @@
     "tr-r22 ia-seen-12 s3 r226-231",
     "tr-v9 ia-seen-18 s3 r236"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "965bcc7",
     "a06dcd5",
@@ -1483,7 +1485,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-18 s3 r236 on 5e0da4f, which has the fix",
    "cost": "decided",
-   "note": "Round 22: was fixed, seen again.",
+   "note": "Round 22: was fixed, seen again. Sighting of tr-v9 examined: right as played. Wheel of Fortune beside Orcish Bowmasters makes 21 hits and refills a hand of one.",
    "signatures": [
     "wasted_action | borrowed or exiled card cast because it can be | *"
    ],
@@ -2280,7 +2282,7 @@
     "tr-v9 ia-seen-02 s1 r116",
     "tr-v9 ia-seen-01 s3 r47"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "79cf2d4",
     "cc7bd81"
@@ -2292,7 +2294,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-02 s1 r116 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Arguable. The reason named a third creature: see F-001. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-fresh-06 s2 r80. Removal waits when its target's owner is as near a win without it.",
+   "note": "Arguable. The reason named a third creature: see F-001. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 ia-fresh-06 s2 r80. Removal waits when its target's owner is as near a win without it. Sightings of tr-v9 examined: right as played. A counterspell does not stop Kinnan's engine, and the other seat's nearness was in the price already.",
    "cause": "evaluation"
   },
   {
@@ -3286,7 +3288,7 @@
     "tr-r22 ia-fresh-18 s1 r25-29",
     "tr-v9 ia-fresh-17 s3 r84"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "18f666d",
@@ -3298,14 +3300,16 @@
     "f18f133d",
     "61cc00db",
     "0f396282",
-    "817cb437"
+    "817cb437",
+    "9bc63f44"
    ],
    "tests": [
+    "tests/test_card_worth.py",
     "tests/test_given_up.py",
     "tests/test_r21_answers.py",
     "tests/test_r21_develop.py",
     "tests/test_r21_older_turbo.py",
-    "tests/test_card_worth.py"
+    "tests/test_v9_known.py"
    ],
    "scenarios": [
     "scenarios/regression/caverns-gives-commander.toml",
@@ -3313,7 +3317,7 @@
    ],
    "played": "no: seen again at tr-v9 ia-fresh-17 s3 r84 on 5e0da4f, which has the fix",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (on since 26 Dec 2026): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name; a cost that gains nothing is not paid.",
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (on since 26 Dec 2026): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name; a cost that gains nothing is not paid. tr-v9: repaired in 9bc63f44.",
    "cause": "conflict"
   },
   {
@@ -3556,7 +3560,7 @@
     "tr-r22 ia-seen-14 s2 r21",
     "tr-v9 ia-seen-06 s0 r44-47"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "205c49d",
     "23ab45d",
@@ -3564,21 +3568,23 @@
     "38a5899",
     "693f4c7",
     "e9a1a64",
-    "1ec8d5b8"
+    "1ec8d5b8",
+    "b928d5e3"
    ],
    "tests": [
     "tests/test_r21_develop.py",
     "tests/test_r21_older_turbo.py",
     "tests/test_r21_planning.py",
+    "tests/test_r22_searches.py",
     "tests/test_top_card.py",
-    "tests/test_r22_searches.py"
+    "tests/test_v9_known.py"
    ],
    "scenarios": [
     "scenarios/regression/sis-fetch-brings-the-colour.toml"
    ],
    "played": "no: seen again at tr-v9 ia-seen-06 s0 r44-47 on 5e0da4f, which has the fix",
    "cost": "decided",
-   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed. Engine (branch-v13-dev-f111c): Blue Farm wins ia-fresh-04 on round 3 through Daze. Round 22: was fixed, seen again.",
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed. Engine (branch-v13-dev-f111c): Blue Farm wins ia-fresh-04 on round 3 through Daze. Round 22: was fixed, seen again. tr-v9: repaired in b928d5e3.",
    "cause": "evaluation"
   },
   {
@@ -4149,7 +4155,7 @@
     "tr-r22 ia-fresh-03 s3 r116-120",
     "tr-v9 ia-seen-16 s1 r194-201"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "205c49d",
     "59eb11f",
@@ -4160,19 +4166,21 @@
     "1953e8fe",
     "bedd193a",
     "f18f133d",
-    "61cc00db"
+    "61cc00db",
+    "b928d5e3"
    ],
    "tests": [
+    "tests/test_card_worth.py",
     "tests/test_r21_answers.py",
     "tests/test_r21_develop.py",
     "tests/test_r21_older_planning.py",
     "tests/test_r22_kept.py",
-    "tests/test_card_worth.py"
+    "tests/test_v9_known.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-16 s1 r194-201 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay. Round 22: was fixed, seen again. Part card_worth (switch off until decided) answers all 11 clean-up discards of round 22 above the rule of the mana value.",
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay. Round 22: was fixed, seen again. Part card_worth (switch off until decided) answers all 11 clean-up discards of round 22 above the rule of the mana value. tr-v9: repaired in b928d5e3.",
    "cause": "evaluation"
   },
   {
@@ -4572,20 +4580,22 @@
     "tr-r20 ia-fresh-07 s0 r77",
     "tr-v9 ia-seen-02 s2 r104-108"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "e1d0ded",
     "9757ac3",
-    "31c5ef5"
+    "31c5ef5",
+    "d4340bc6"
    ],
    "tests": [
+    "tests/test_r21_hashaton_land.py",
     "tests/test_r21_planning.py",
-    "tests/test_r21_hashaton_land.py"
+    "tests/test_v9_known.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-02 s2 r104-108 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-05 s2 r44. Hashaton: 31c5ef5.",
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-fresh-05 s2 r44. Hashaton: 31c5ef5. tr-v9: repaired in d4340bc6.",
    "cause": "planning"
   },
   {
@@ -5589,18 +5599,20 @@
     "tr-r20 ia-fresh-06 s2 r6-8",
     "tr-v9 ia-seen-06 s3 r9-11"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "6524a9e",
-    "abc100f"
+    "abc100f",
+    "d4340bc6"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_v9_known.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-06 s3 r9-11 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "",
+   "note": "tr-v9: repaired in d4340bc6.",
    "cause": "planning"
   },
   {
@@ -6742,7 +6754,7 @@
     "tr-r21 ia-fresh-16 s0 r164-185",
     "tr-v9 ia-seen-16 s1 r244-248"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "ea1a027"
    ],
@@ -6752,7 +6764,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-16 s1 r244-248 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Played in the engine (branch-v13-spider): RogSi wins that turn with the mana that is there.",
+   "note": "Played in the engine (branch-v13-spider): RogSi wins that turn with the mana that is there. Sightings of tr-v9 examined: right as played. Chrome Mox enters tapped under Spider-Woman, so the turn before is when casting it helps.",
    "cause": "state"
   },
   {
@@ -7613,17 +7625,19 @@
     "tr-v9 ia-seen-02 s3 r55-58",
     "tr-v9 ia-fresh-08 s3 r265-267"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "d090f69d"
+    "d090f69d",
+    "adbd1f22"
    ],
    "tests": [
-    "tests/test_r22_targets.py"
+    "tests/test_r22_targets.py",
+    "tests/test_v9_known.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-02 s3 r55-58 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "",
+   "note": "tr-v9: repaired in adbd1f22.",
    "cause": "state"
   },
   {
@@ -7766,7 +7780,7 @@
     "tr-r22 ia-fresh-15 s2 r73-123",
     "tr-v9 ia-fresh-03 s0 r33-34"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "f399fd23",
     "4b09d063"
@@ -7777,7 +7791,7 @@
    "scenarios": [],
    "played": "yes: tr-v9 ia-fresh-15 s2 r74",
    "cost": "tempo",
-   "note": "A cast of a planner's step pays the mana cost; any other cast is dashed only where the creature gets through and nothing else needs the mana.",
+   "note": "A cast of a planner's step pays the mana cost; any other cast is dashed only where the creature gets through and nothing else needs the mana. Sighting of tr-v9 examined: right as played. Nothing else used the mana and the dashed creature hit that turn.",
    "cause": "execution"
   },
   {
@@ -7793,17 +7807,19 @@
     "tr-r22 ia-fresh-16 s3 r226-235",
     "tr-v9 ia-seen-03 s3 r211-216"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "7d438a16"
+    "7d438a16",
+    "d66241f1"
    ],
    "tests": [
-    "tests/test_plan_rank.py"
+    "tests/test_plan_rank.py",
+    "tests/test_v9_known.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-03 s3 r211-216 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "plan_rank on: a set-up gives way to an answer at level 1 or 2, and what only our main phase can cast is an answer when the win comes before our next turn.",
+   "note": "plan_rank on: a set-up gives way to an answer at level 1 or 2, and what only our main phase can cast is an answer when the win comes before our next turn. tr-v9: repaired in d66241f1.",
    "cause": "conflict"
   },
   {
@@ -7924,17 +7940,19 @@
     "tr-r22 gf-fresh-03 s0 r25",
     "tr-v9 ia-seen-16 s2 r116"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "b07f3671"
+    "b07f3671",
+    "1d0fe8f0"
    ],
    "tests": [
-    "tests/test_r22_wins.py"
+    "tests/test_r22_wins.py",
+    "tests/test_v9_known.py"
    ],
    "scenarios": [],
    "played": "yes: tr-v9 gf-fresh-03 s0 r25",
    "cost": "tempo",
-   "note": "",
+   "note": "tr-v9: repaired in 1d0fe8f0.",
    "cause": "accounting"
   },
   {
