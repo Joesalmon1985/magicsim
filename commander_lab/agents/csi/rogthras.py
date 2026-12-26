@@ -4677,14 +4677,17 @@ def _sym_mv(cost: str, x: int) -> int:
     return n
 
 
+def _lasting(b: Board) -> list:
+    """What pays every turn: ``b.taps`` without a spirit guide in hand, which pays once."""
+    return [(sid, opts) for sid, opts in b.taps.items() if not parts.on("sources") or sid not in b.hand.values()]
+
+
 def mana_per_turn(b: Board) -> int:
     """Mana our permanents make in one of our turns (seat-visible): every untapped source's best ability, plus one
     for each tapped land or mana permanent (Gaea's Cradle counts our creatures either way)."""
     n = sum(b.pool.values())
     seen = set()
-    for sid, opts in b.taps.items():
-        if parts.on("sources") and sid in b.hand.values():
-            continue                    # a spirit guide pays once
+    for sid, opts in _lasting(b):
         seen.add(sid)
         n += max((len(t.units) for t in opts), default=0)
     for sid, p in b.perms.items():
@@ -4947,7 +4950,7 @@ def land_choice(b: Board, want_blue: bool = False) -> tuple[dict[str, Any], str]
     if not lands:
         return None
     have: set[str] = set()
-    for opts in b.taps.values():
+    for _sid, opts in _lasting(b):
         for t in opts:
             for u in t.units:
                 have |= set(u.colors)

@@ -592,7 +592,7 @@ def relic_sources(ctx: Any, *, now: bool = True, ouphe: bool | None = None) -> l
     return out
 
 
-LAST = (10,)                        # the rank of what is spent only when nothing else pays
+GUIDE, LAST = (9,), (10,)           # the ranks of what is spent only when nothing else pays: a card of our hand, then a land of ours
 RAIN = re.compile(r"sacrifice this land: add \{(\w)\}", re.I)
 
 
@@ -652,7 +652,7 @@ def hand_sources(ctx: Any, exclude: Iterable[str] = ()) -> list[Source]:
     cast back, then the guide itself was cast for {2}{G})."""
     ex = {str(x) for x in exclude}
     return [Source(id=str(h.id), name=h.name, entry=str(h.id), units=(frozenset(HAND_GUIDES[h.name]),),
-                   group=str(h.id), sac=True, rank=(9,))
+                   group=str(h.id), sac=True, rank=GUIDE)
             for h in getattr(ctx.view, "hand", None) or [] if h.name in HAND_GUIDES and str(h.id) not in ex
             and h.name not in ex]
 
@@ -801,14 +801,15 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         fresh: Counter | dict | None = None, gone: Iterable[str] = ()) -> Payment | None:
     """``_pay``; a source that taps a creature besides (Springleaf Drum) may stand in the way of the creatures' own mana, so
     without a payment it is tried without those; and once more with every permanent making the most it can. With the part ``sources``, what is
-    kept for last (Rain of Filth's lands) pays only when nothing else does, and then two life pay for a Phyrexian symbol, as few as will do,
+    kept for last (a spirit guide, then Rain of Filth's lands) pays only when nothing else does, and then two life pay for a Phyrexian symbol, as few as will do,
     where the caller tells our ``life``."""
     srcs = list(sources)
     kw: dict = dict(keep=keep, exclude=exclude, ability=ability, legendary=legendary, creature_ability=creature_ability,
                     any_colour=any_colour, unbounded=unbounded, life=life, floor=floor, prefer=prefer, x=x, pool_first=pool_first,
                     generic_order=generic_order, fresh=fresh, gone=gone)
     if parts.on("sources"):
-        if any(s.rank == LAST for s in srcs) and (got := pay(cost, [s for s in srcs if s.rank != LAST], pool, **kw)) is not None:
+        last = max((s.rank for s in srcs), default=())
+        if last >= GUIDE and (got := pay(cost, [s for s in srcs if s.rank != last], pool, **kw)) is not None:
             return got
         if life is not None and isinstance(cost, str) and "/P}" in cost.upper():
             for n, k in enumerate(by_life(cost, life, floor or 0)):
