@@ -75,8 +75,12 @@ WAITS = {"bluefarm-chain-of-vapor", "bluefarm-snapback", "kinnan-pongify", "rogt
 
 def _without_the_waiting(monkeypatch):
     """Without the interaction part's own rules that an instant answer waits for a target worth it (interact/aim.py) and that the
-    clock, not a fixed danger for each card, says which spell is worth a counter (interact/counters.py)."""
+    clock, not a fixed danger for each card, says which spell is worth a counter (interact/counters.py); and without the rule that our mana
+    waits for our own permanent on the stack (waiting.py): Legolas's Quick Reflexes took turn 1's only mana over our Lotus Petal, for an
+    opponent's creature, since we had none."""
+    from commander_lab.agents.csi import waiting
     from commander_lab.agents.csi.interact import Interaction
+    monkeypatch.setattr(waiting, "guard", lambda *a: [])
     monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
     monkeypatch.setattr(Interaction, "replaces", lambda *a: frozenset(), raising=False)
     monkeypatch.setattr(Interaction, "counter_by_clock", lambda *a: [])
