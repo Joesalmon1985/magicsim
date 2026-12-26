@@ -30,6 +30,7 @@ FREE = re.compile(r"\((free|pitch|life|sacrifice|land|commander|evoke)\)", re.I)
 STRONGER = re.compile(r"do not win this turn|live through their attack|stop a win", re.I)
 FINDS = re.compile(r"\bcast [^>\[]* -> (?!pile)([^(\[]+?)(?: \[| \(|$)")        # "cast Enlightened Tutor -> Sol Ring (+3.2; ..."
 X = re.compile(r"\bX=(\d+)")
+LATER_STEPS = re.compile(r" \[[^\]]*\]")         # "[towards next turn: ...]": the steps after this one, which name cards of their own
 WINNING = 3                     # a step of a verified win, or the answer that keeps one alive
 MOST = 12
 
@@ -112,7 +113,8 @@ def note_verdict(ctx: Any, verdict: Any) -> Intent | None:
     why = str(verdict.reason).split("; [", 1)[0]
     if not named and (m := FINDS.search(why)):
         named = m[1]
-    if not named:                               # else the opposing permanent that the first reason names
+    if not named:                               # else the opposing permanent that the first reason names for this step (tr-r22 ia-fresh-02 seat 2
+        why = LATER_STEPS.sub("", why)          # row 119: our plan went on with "cast Rograkh", and the untap for Gaea's Cradle went to RogSi's Rograkh)
         named = max((p.name for o in ctx.view.opponents for p in o.battlefield if re.search(rf"(?<!\w){re.escape(p.name)}(?!\w)", why)), key=len, default="")
     return note(ctx, verdict.action, verdict.reason, verdict.lead, decided_level(verdict), named)
 
