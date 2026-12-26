@@ -12,20 +12,26 @@ against it, what is built in which order, and what was assumed where the brief l
 | structured proposals | `controller.Proposal` (action, purpose, score); routes and plans with full steps in `win_search.Route`, `turnplan.TurnPlan`, `planner.Valuation`, `turbo` | five shapes; none has cost, exposure, what is kept, and known apart from estimated |
 | the choice on record | `plan_point.py` writes state, options, posture, choice and label; off in play. The controller's own list of proposals is not in the game logs | no probability of the choice, no proposals |
 | forced tactics | `scripts/line_bench.py` sets positions up in XMage for winning lines; 250-odd scenario files; `scenario_suite.py` asks recorded rows | wins mostly; hardly any "protect", "recover", "remove the lock", or "this cannot be done" |
-| Type 1 and Type 2 | register with class, capability and cause; 10 of 324 have the cause "strategy", 163 have none | no type, so strategic choices were patched like mistakes |
+| Type 1 and Type 2 | register with class, capability and cause; 10 of 324 have the cause "strategy", 163 have none | now typed (`data/training/failure-types.json`): 36 of 324 hold a strategic choice, 28 were settled by a fixed preference |
 | recorded levels | most plays carry out a plan already chosen | right: the choice belongs at the planning point, as the brief says |
 
 ## The line between the two types
 
-One test, in this order:
-1. Could it not work, or was it carried out otherwise than meant? **Type 1.**
-2. Was another way open to the *same objective* that is no worse in chance, time, cost, risk and what is kept, and better in one of them, from what the seat could
-   see? **Type 1** (dominated).
-3. Was a useful tactic open that no part of the pilot proposed? **Type 1** (not found), whatever would have been chosen.
-4. Everything else is **Type 2**: recorded with the alternatives and the attributes that should decide, not patched.
+One test, in this order (worded again after all 324 entries were typed, `docs/cedh/training/FAILURE-TYPES.md`):
+1. Could it not work, or was it carried out otherwise than meant by the part that had the decision? One part spending what another holds belongs here. **Type 1.**
+2. Did it rest on a wrong or missing *fact*: a card, mana, life, a piece the seat had seen? **Type 1.** How much *weight* a right fact gets is Type 2.
+3. Was another way open to the *same objective* that is no worse in chance, time, cost, risk and what is kept, and better in one of them, from what the seat could
+   see? **Type 1** (dominated). Two set-ups share an objective only if they lead to the same board.
+4. Was a useful tactic open that no part of the pilot proposed? **Type 1** (not found), whatever would have been chosen. A tactic that was weighed and turned down is not
+   "not found": the record has to show it, which it does not today.
+5. Everything else is **Type 2**: recorded with the alternatives and the attributes that should decide, not patched.
 
-A loss is no evidence for either. A certain win this turn against waiting, and the only answer to a win that is about to resolve, count as dominated cases: they are not
-left to chance.
+Never left to chance: a certain win of this turn; the only answer to a win that is about to resolve; surviving a deadly attack that is on the table. The owner's rulings (Silas
+Renn, the limits) are facts of the project, neither type. A loss is no evidence for either.
+
+**What the register holds:** 288 entries of Type 1, 20 of Type 2, 16 mixed; 23 are unsure. So most repairs were competence. 28 entries were settled by a fixed preference; those
+rules are the first to become alternatives. Met most: an answer now or for a greater threat (39 sightings), developing or holding the answer's mana (20), which engine or
+upkeep first (16). An attribute for what our play gives the others (`sharing`: wheels, group draws, shelter) is missing.
 
 ## Design
 

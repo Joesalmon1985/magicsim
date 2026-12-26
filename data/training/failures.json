@@ -6756,13 +6756,17 @@
    "seen": [
     "tr-r21 ia-fresh-14 s1 r43"
    ],
-   "status": "no_mistake",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "40308f0d"
+   ],
+   "tests": [
+    "tests/test_two_way_counterspell.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Red Elemental Blast countered Mystic Remora one turn later."
+   "note": "Red Elemental Blast countered Mystic Remora one turn later. That was hindsight: the hold rested on a wrong fact (\"nothing to answer\"). The hold is gone; now or later is a choice."
   },
   {
    "id": "F-229",
