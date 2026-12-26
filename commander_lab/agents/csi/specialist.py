@@ -293,7 +293,7 @@ class CsiSpecialist(Specialist):
             return split + (self._engine_guard(ctx) if ctx.kind == "attackers" else [])
         if ctx.kind == "blockers":
             from . import blocks
-            alive = blocks.survive(self, ctx)
+            alive = blocks.survive(self, ctx) or blocks.spare(self, ctx)
             if alive:
                 return alive
         if ctx.kind == "priority":

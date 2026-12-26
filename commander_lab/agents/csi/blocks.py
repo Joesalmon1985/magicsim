@@ -7,19 +7,23 @@ Lotho (2 damage) and the 7/7 beside it killed us; blocking the 7/7 left us at 3.
 Here the reference's blocks are kept whenever we live through them. When we would not (life, or 21 from one commander), every way to
 give our blockers to the attackers is looked at, and among those we survive the one that costs least is made: what dies on either
 side, and the damage taken, which weighs more near the end. When none is found the reason says so and the reference's blocks
-stand: no creature more is thrown away. The engine's combat rules as seen on the board: menace needs two blockers, trample goes over what blocks it
+stand: no creature more is thrown away. And a block that only spares us some life is left out where it gives up a creature worth more and the
+same attack again would not kill us (``spare``). The engine's combat rules as seen on the board: menace needs two blockers, trample goes over what blocks it
 (deathtouch counts one for each blocker), flying, shadow, fear, intimidate and skulk are heeded. Tricks are not predicted."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from ..generalist.combat import Fighter, can_block, duel, fighter_from, kills, plan_blocks
 from ..generalist.core import Context, Recommendation, choice_key
+from . import marked
 
 NODES = 40000                   # assignments looked at (a count, not a time: the same board gives the same blocks)
 NEAR = 10                       # life at or below which damage weighs like a card
 COMMANDER = 21
+DEAR = 1.5                      # a creature is worth more than the life it spares from this much value a point of damage
 
 
 def _colours(ctx: Context, f: Fighter) -> set[str]:
@@ -114,8 +118,14 @@ def best_blocks(ctx: Context, attackers: list[Fighter], blockers: list[Fighter])
     return best[1] if best else {}, bool(best), nodes[0] <= NODES
 
 
+def _hurt(ctx: Context, f: Fighter) -> Fighter:
+    """The fighter with the damage it has taken this turn off its toughness."""
+    n = marked.on(ctx, f.id)
+    return replace(f, toughness=max(1, f.toughness - n)) if n else f
+
+
 def fighters(ctx: Context) -> tuple[list[Fighter], list[Fighter]]:
-    """Who attacks us, and who the engine lets block: as the reference block specialist reads the prompt."""
+    """Who attacks us, and who the engine lets block: as the reference block specialist reads the prompt, and the damage already marked."""
     view = ctx.view
     foes: dict[str, Fighter] = {}
     for a in [a for g in view.combat if g.get("defending") in (view.me.name, None) for a in g.get("attackers") or []] or view.incoming:
@@ -127,7 +137,7 @@ def fighters(ctx: Context) -> tuple[list[Fighter], list[Fighter]]:
         if (p is not None and not p.is_creature) or (p is None and c.get("power") is None) or i in ctx.memory.bad_blockers.get(view.turn, set()):
             continue
         mine.setdefault(i, fighter_from(p, c, ctx.valuer, view))
-    return list(foes.values()), list(mine.values())
+    return [_hurt(ctx, f) for f in foes.values()], [_hurt(ctx, f) for f in mine.values()]
 
 
 def only_blockers(ctx: Context) -> None:
@@ -144,15 +154,16 @@ def only_blockers(ctx: Context) -> None:
     ctx.memory.bad_blockers.setdefault(ctx.view.turn, set()).update(choice_key(c) for c in ctx.choices if c.get("action") and choice_key(c) not in may)
 
 
-def survive(spec: Any, ctx: Context) -> list[Recommendation]:
-    """The blocks we live through, when the reference's are not among them."""
+def _usual(ctx: Context) -> tuple[list[Fighter], list[Fighter], dict[str, list[Fighter]]] | None:
+    """(who attacks us, who may block, the reference's blocks by attacker); None: no such question, or the same one keeps coming back and
+    the reference's loop guard answers."""
     view = ctx.view
     if ctx.kind != "blockers" or not ctx.choices:
-        return []
+        return None
     foes, mine = fighters(ctx)
     if not foes or not mine or ctx.memory.block_prompts.get((view.turn, view.active_player, frozenset(f.id for f in foes)), 0) > \
             int(ctx.p("max_same_block_prompt", 2)):
-        return []                               # the same prompt keeps coming back: the reference's loop guard answers
+        return None
     by = {f.id: f for f in mine}
     usual: dict[str, list[Fighter]] = {}
     taken: set[str] = set()
@@ -160,7 +171,52 @@ def survive(spec: Any, ctx: Context) -> list[Recommendation]:
         if b not in taken:
             taken.add(b)
             usual.setdefault(a, []).append(by[b])
-    usual = {a.id: usual[a.id] for a in foes if a.id in usual and not ("menace" in a.keywords and len(usual[a.id]) < 2)}
+    return foes, mine, {a.id: usual[a.id] for a in foes if a.id in usual and not ("menace" in a.keywords and len(usual[a.id]) < 2)}
+
+
+def _said(foes: list[Fighter], blocks: dict[str, list[Fighter]]) -> str:
+    names = {f.id: f.name for f in foes}
+    return ", ".join(f"{' and '.join(b.name for b in bs)} on {names[a]}" for a, bs in blocks.items()) or "no block"
+
+
+def _act(blocks: dict[str, list[Fighter]]) -> dict[str, str]:
+    return {"blockers": ",".join(f"{b.id}:{a}" for a, bs in blocks.items() for b in bs)} if blocks else {"choice": "no"}
+
+
+def spare(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The usual blocks without those that give up a creature for a little life: what is lost, less what the attacker's death wins, is worth more
+    than the damage, and we would live through all that this attack deals twice over and through what the others can deal before our next turn (tr-v9
+    ia-fresh-18 s0 row 261: Consecrated Sphinx for 5 damage at 13 life)."""
+    from .life import coming
+    got = _usual(ctx)
+    if got is None:
+        return []
+    foes, _mine, usual = got
+    me, life = ctx.view.me.name, int(ctx.view.me.life)
+    kept, left_out = dict(usual), []
+    for a in sorted(foes, key=lambda a: a.damage):
+        bs = kept.get(a.id)
+        if not bs or a.triggers or a.commander and a.commander_damage.get(me, 0) + 2 * a.damage >= COMMANDER:
+            continue
+        without = {k: v for k, v in kept.items() if k != a.id}
+        more = a.damage - goes_through(a, bs)
+        dies, dealt = fatal(me, life, foes, without)
+        if dies or -_exchange(a, bs) <= DEAR * more or life - 2 * dealt <= 0 or life - dealt <= coming(ctx.view):
+            continue
+        kept = without
+        left_out.append(f"{' and '.join(b.name for b in bs)} is worth more than the {more} damage of {a.name}")
+    if not left_out:
+        return []
+    return [spec.rec(_act(kept), 100.0, f"{_said(foes, kept)}: {'; '.join(left_out)}, at {life} life", csi_level=2)]
+
+
+def survive(spec: Any, ctx: Context) -> list[Recommendation]:
+    """The blocks we live through, when the reference's are not among them."""
+    view = ctx.view
+    got = _usual(ctx)
+    if got is None:
+        return []
+    foes, mine, usual = got
     life = int(view.me.life)
     dies, dealt = fatal(view.me.name, life, foes, usual)
     if not dies:
@@ -168,14 +224,12 @@ def survive(spec: Any, ctx: Context) -> list[Recommendation]:
     blocks, lives, whole = best_blocks(ctx, foes, mine)
     blocks = blocks if lives else usual
     _d, left = fatal(view.me.name, life, foes, blocks)
-    names = {f.id: f.name for f in foes}
-    said = ", ".join(f"{' and '.join(b.name for b in bs)} on {names[a]}" for a, bs in blocks.items()) or "no block"
+    said = _said(foes, blocks)
     if lives:
         why = f"survive first: {said} lets {left} of {life} life through (the usual blocks let {dealt} through)"
     else:
         why = f"no block survives this attack{'' if whole else ' that was found'}: {left} comes through against {life} life; the usual: {said}"
-    act = {"blockers": ",".join(f"{b.id}:{a}" for a, bs in blocks.items() for b in bs)} if blocks else {"choice": "no"}
-    return [spec.rec(act, 100.0, why, csi_level=2)]
+    return [spec.rec(_act(blocks), 100.0, why, csi_level=2)]
 
 
-__all__ = ["survive", "only_blockers", "best_blocks", "fatal", "goes_through", "may_block", "fighters"]
+__all__ = ["survive", "spare", "only_blockers", "best_blocks", "fatal", "goes_through", "may_block", "fighters"]

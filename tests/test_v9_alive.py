@@ -122,3 +122,20 @@ def test_a_creature_that_blocks_comes_before_development():
         me["hand"] = [h for h in me["hand"] if h["name"] not in ("Faerie Mastermind", "Otawara, Soaring City")]
     pick, why = ask("signet first", grounded)
     assert "it blocks" in why, (pick, why)
+
+
+# -- a block that only spares life (ia-fresh-18 s0 row 261) --------------------------------------------------------------
+def test_a_draw_engine_hurt_this_turn_does_not_block_for_a_little_life():
+    # Orcish Bowmasters has hit Consecrated Sphinx (4/6) twice: the 5/5 kills it, and 5 of 13 life is cheaper
+    pick, why = ask("sphinx hit twice")
+    assert pick == "no" and "worth more" in why
+
+
+def test_unhurt_it_blocks_for_nothing_lost():
+    assert "chump" in planning.ask("sphinx hit twice", lambda row, me: row["observation"].update(stack=[]))[1]
+
+
+def test_when_the_same_attack_again_would_kill_us_it_blocks():
+    def lower(row, me):
+        me["life"] = 10
+    assert "worth more" not in ask("sphinx hit twice", lower)[1]
