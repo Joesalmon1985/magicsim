@@ -10,4 +10,4 @@ pay_request = true     # csi/ledger.py: one book of what is held back, one reque
 plan_rank = true       # csi/plan.py: a set-up gives way to an answer of the interaction part at level 1 or 2; what can only be answered in our own turn is
 turn_owner = true      # csi/player.py _turn_owner: when a plan ends, and before our main phase is passed, the rest of the turn is planned and passing is compared with what is offered
 posture = false         # csi/posture.py: ten numbers for how the seat means to play; without weights in the configuration none of them moves
-sources = false         # csi/state.py own_sources: the card model's mana from resources.py, which reads three more kinds
+sources = true         # csi/state.py own_sources: the card model's mana from resources.py, which reads three more kinds
