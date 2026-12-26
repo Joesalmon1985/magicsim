@@ -212,9 +212,11 @@ class Table:
 
         def worth(p: float, life: int, share: float = SHARE) -> float:
             return lives(life) * (p + (1.0 - p) * share)
-        # next turn's win meets the same open mana whether this turn's was tried or not
-        go = 1.0 - risk + risk * worth(fail_next * later, min(life, LIFE_LEFT) if digs else life, SHARE * left)
-        return go < max(worth(hold * later, life, SHARE * again), worth(0.0, life)) + surer
+
+        def ahead(p: float, life: int, left: float = 1.0) -> float:
+            """Next turn with its chance `p`, taken or left alone; it meets the same open mana whether this turn's was tried or not."""
+            return max(worth(p * later, life, SHARE * left * again), worth(0.0, life, SHARE * left))
+        return 1.0 - risk + risk * ahead(fail_next, min(life, LIFE_LEFT) if digs else life, left) < ahead(hold, life) + surer
 
 
 def _makes_mana(p: Any) -> bool:

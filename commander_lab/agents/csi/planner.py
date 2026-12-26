@@ -19,7 +19,6 @@ all equal. Every number here is a parameter the configuration can override (``cs
 
 from __future__ import annotations
 
-import math
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -969,13 +968,13 @@ class Valuer:
         return attempt.left(s, acts, self.catalogue, apply, turbo.LIFE_LEFT if s.kit else self.nauseam_floor or bf_dig.FLOOR)
 
     def _again(self, end: AState, hold: float, how: dict[str, Any]) -> float:
-        """What a failure of next turn's win leaves of a later one, where that win is a gamble that waits on no draw (tr-r21 "pact": Tainted Pact
+        """How often a failure of next turn's win leaves a route to a later one, where that win is a gamble that waits on no draw (tr-r21 "pact": Tainted Pact
         for the pieces of the Breach loop wins 47% now and as often next turn; nothing is left after it on either)."""
         if self.p.goldfish or not how.get("without_draw") or 1.0 - hold <= RISKY:
             return 1.0
         n = next_turn(end, None)
         r = self.win(n, self.p.draw_budget)
-        return math.prod(self._left(n, r.acts)) if r.won and r.acts else 1.0
+        return self._left(n, r.acts)[0] if r.won and r.acts else 1.0        # the cards an attempt spends are spent by any plan: the routes alone
 
     def _end_of_turn(self, s: AState) -> AState:
         """Before the turn passes, play the land drop and deploy permanent mana the model knows is free to keep

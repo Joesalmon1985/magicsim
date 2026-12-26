@@ -299,6 +299,8 @@ def test_the_same_gamble_next_turn_leaves_as_little():
     gamble = (36, 0.533, 0.0, 0.462, False)
     assert t.waits(*gamble, left=0.0) and not t.waits(*gamble, left=0.0, again=0.0)
     assert t.waits(36, 0.82, 0.0, 0.18, False, left=0.0, again=0.0)                # and no gamble at all may still be the best
+    long_shot = (37, 0.917, 0.183, 0.333, True)                                    # after a failure next turn's gamble leaves as little
+    assert t.waits(*long_shot) and t.waits(*long_shot, again=0.75)
 
 
 def test_protection_over_their_trigger_does_not_wait_for_our_permanent():
