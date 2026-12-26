@@ -38,7 +38,7 @@ when every living opponent is a kill, as extra margin over the kills.
 from __future__ import annotations
 
 import re
-from itertools import combinations, permutations
+from itertools import accumulate, combinations, permutations
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
@@ -81,10 +81,14 @@ def shielded(ctx) -> dict[str, str]:
     return {name: why for name, why in protected_opponents(ctx).items() if name in fresh}
 
 
+def _plain(attackers: list) -> bool:
+    """Ground attackers any blocker stops."""
+    return not any(a.has("flying") or a.has("shadow") or a.has("menace") or a.has("trample") or a.has("can't be blocked") for a in attackers)
+
+
 def through(attackers: list, blockers: list) -> int:
     """Damage that reaches the player when each blocker stops the biggest attacker it legally can."""
-    if not any(a.has("flying") or a.has("shadow") or a.has("menace") or a.has("trample") or a.has("can't be blocked")
-               for a in attackers):
+    if _plain(attackers):
         d = sorted((_dmg(a) for a in attackers), reverse=True)        # plain ground attackers: any blocker stops any
         return sum(d[len(blockers):])
     # the defender's blocks, greedily: each blocker in turn (narrowest first: ground before flying/reach, then the
@@ -153,13 +157,22 @@ def _window(pool: list, opp) -> list | None:
     n_all = len(pool)
     best: tuple[int, int] | None = None
     step = max(1, n_all // START_STEPS)
+    dmg = [_dmg(p) for p in pool]
+    if n_all and _plain(pool) and all(a >= b for a, b in zip(dmg, dmg[1:])):         # an army of tokens: ``through`` by running totals
+        total, k = [0, *accumulate(dmg)], len(blockers)
+
+        def hits(i: int, n: int) -> int:
+            return total[i + n] - total[i + min(k, n)]
+    else:
+        def hits(i: int, n: int) -> int:
+            return through(pool[i:i + n], blockers)
     for i in sorted(set(list(range(0, n_all, step)) + [n_all - 1])):
         lo, hi = 1, n_all - i
-        if through(pool[i:i + hi], blockers) < life:
+        if hits(i, hi) < life:
             continue
         while lo < hi:
             mid = (lo + hi) // 2
-            if through(pool[i:i + mid], blockers) >= life:
+            if hits(i, mid) >= life:
                 hi = mid
             else:
                 lo = mid + 1

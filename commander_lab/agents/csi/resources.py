@@ -466,8 +466,13 @@ def _spend(eff: str) -> str:
 CUB_RE = re.compile(r"whenever you tap a creature for mana, add an additional \{g\}")
 
 
+@lru_cache(maxsize=4096)
+def _cub(rules: tuple) -> bool:
+    return CUB_RE.search(" ".join(rules).lower()) is not None
+
+
 def _cubs(view: Any) -> int:
-    return sum(CUB_RE.search(" ".join(_rules(q)).lower()) is not None for q in view.me.battlefield)
+    return sum(_cub(tuple(_rules(q))) for q in view.me.battlefield)
 
 
 cubs = _cubs

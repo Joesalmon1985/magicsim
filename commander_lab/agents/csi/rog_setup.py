@@ -85,14 +85,21 @@ class SetupPos(W.Pos):
 
     def sources(self) -> list:
         if self._src is None:
+            key = ("setup", self.basics, self._board())         # a payment from the pool, a card drawn: the board makes what it made
+            if (known := self._seen.get(key)) is not None:
+                self._src = known[0]
+                return self._src
             ctx = _view(self)
             n = sum(p.is_creature for p in self.bf)
             kinnan = any(p.name == KINNAN for p in self.bf)      # his extra mana triggers: Cursed Totem does not stop it
+            cubs, haste = R.cubs(ctx.view), R.haste_for_abilities(ctx.view)     # once for the board, not once for each permanent of an army
             got = [s for p in self.bf if not p.tapped and (p.rules or not p.is_token) and not self.off(p)
-                   for s in R.perm_sources(ctx, p, creatures=n, kinnan=kinnan, ouphe=False)]     # (Ouphe: ``off``)
+                   and not (p.is_creature and p.summoning_sick and not (haste or p.has("haste")))
+                   for s in R.perm_sources(ctx, p, creatures=n, kinnan=kinnan, ouphe=False, check_tap=False, cubs=cubs)]     # (Ouphe: ``off``)
             got += [R.Source(id=self.ids[h], name=h, entry=self.ids[h], units=(frozenset(c),), group=self.ids[h], sac=True,
                              rank=(9,)) for h, c in R.HAND_GUIDES.items() if h in self.hand and h in self.ids]
             self._src = got + earth_sources(self, got)
+            self._seen[key] = (self._src, self.bf[:], self.opps)        # held, so that no other object takes over an id of the key
         return self._src
 
     def paid(self, pay: Any) -> None:
