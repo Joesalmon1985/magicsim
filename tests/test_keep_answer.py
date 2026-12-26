@@ -121,3 +121,14 @@ def test_a_creature_with_flash_leaves_the_mana_of_an_answer(monkeypatch):
     assert quick(1.6, 3) == []                                       # enough for both
     assert quick(3.5, 2) == [] and quick(1.6, 2, goldfish=True) == [] and quick(1.6, 2, planned=True) == []
     assert quick(1.6, 2, stack=[{"owner": "Sisay", "name": "Sol Ring"}]) == []
+
+
+@pytest.mark.parametrize("gains, way, held_back", [(0.9, 0, True), (0.9, -1, False), (1.1, 0, False), (1.1, 1, True), (0.6, -1, True), (1.6, 1, False)])
+def test_the_posture_weighs_the_answer_against_our_own_play(gains, way, held_back, monkeypatch):
+    """posture.interaction: the play is worth ``gains`` times what the answer buys."""
+    from commander_lab.agents.csi import posture
+    race = [(NS(name="Sisay"), None, NS(turns=0.0))]
+    monkeypatch.setattr(keep.Keeping, "_held", lambda self, ctx, state: ([(1.0, "Pongify")], race))
+    monkeypatch.setattr(keep.Keeping, "_gains", lambda self, ctx, c: gains * clock.chance(0.0) / (1.0 - clock.chance(0.0)))
+    monkeypatch.setattr(posture, "held", lambda memory: posture.Held(posture.Posture(interaction=float(way)), dict.fromkeys(posture.DIMENSIONS, 0.5)))
+    assert ("Rhystic Study" in waits(NEAR, ["Rhystic Study", "Pongify"], mana=3)) is held_back

@@ -24,23 +24,36 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 def points_of(gdir: Path, i: int, change=None, turns: int = 0) -> list[tuple[int, dict]]:
     """[(row, line without its outcome)] of one seat, the first row being 1. ``change``: a test's alteration of (row, request) before the pilot sees it."""
-    from agent_replay import request_from_row
     from pilot_replay import build_player
 
     from commander_lab.agents.csi import plan_point
+
+    game = json.loads((gdir / "game.json").read_text(encoding="utf-8"))
+    player, out = build_player(game, game["seats"][i]), []
+    player.points = plan_point.Points()
+    for k, req, row in asked(gdir, game, i, player, change, turns):
+        dec = player.decide(req)
+        if dec.is_pass:
+            player.skip_for(req)
+        line = player.points.pop()
+        if line is not None:
+            out.append((k, as_recorded(line, row, req)))
+    return out
+
+
+def asked(gdir: Path, game: dict, i: int, player, change=None, turns: int = 0):
+    """Starts the game for a fresh pilot and gives (row, request, record) for each prompt it has to decide itself."""
+    from agent_replay import request_from_row
+
     from commander_lab.deterministic import try_resolve
     from commander_lab.players.base import SeatInfo
     from commander_lab.pool import fresh_process_state
 
     fresh_process_state()
-    game = json.loads((gdir / "game.json").read_text(encoding="utf-8"))
     s = game["seats"][i]
-    player = build_player(game, s)
-    player.points = plan_point.Points()
     player.on_game_start(SeatInfo(game_id=game["game_id"], seat=i, name=s["name"], commander=s.get("commander") or "unknown", decklist=s.get("decklist") or [],
                                   deck_name=s.get("deck_name") or "", opponents=[{"name": o["name"], "commander": o.get("commander")}
                                                                                 for j, o in enumerate(game["seats"]) if j != i]))
-    out = []
     with open(gdir / "decisions" / f"seat{i}.jsonl", encoding="utf-8") as f:
         for k, text in enumerate(f, 1):
             row = json.loads(text)
@@ -51,13 +64,10 @@ def points_of(gdir: Path, i: int, change=None, turns: int = 0) -> list[tuple[int
                 req = change(row, req)
             player.on_prompt(req)
             dec = None if player.wants_empty(req) else try_resolve(req)
-            dec = dec or player.decide(req)
-            if dec.is_pass:
+            if dec is None:
+                yield k, req, row
+            elif dec.is_pass:
                 player.skip_for(req)
-            line = player.points.pop()
-            if line is not None:
-                out.append((k, as_recorded(line, row, req)))
-    return out
 
 
 def as_recorded(line: dict, row: dict, req) -> dict:
