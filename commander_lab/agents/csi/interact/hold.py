@@ -31,10 +31,12 @@ def _evoke_choice(c: dict[str, Any]) -> str | None:
     return src if src in PITCH_CREATURES else None
 
 
-def evoke_reason(ctx, name: str) -> str | None:
+def evoke_reason(ctx, name: str, player=None) -> str | None:
     """A reason, from public information, to pay two cards for Endurance's or Subtlety's enter trigger."""
     view = ctx.view
     if name == "Endurance":
+        if player is not None and (who := player.csi.interact.last_yard(ctx)):
+            return f"{who}'s graveyard may feed a win this turn, and later in it nothing of ours can be paid for"
         if who := fed(view):
             return f"{who}'s graveyard feeds a win"
         return f"{who} is about to win with an empty library" if (who := emptied(ctx)) else None
@@ -59,7 +61,7 @@ def evoke_vetoes(player, ctx, rec, recs: list[Recommendation]) -> list[Recommend
         vetoed = False
         for c in ctx.choices:
             src = _evoke_choice(c)
-            if src is None or evoke_reason(ctx, src):
+            if src is None or evoke_reason(ctx, src, player):
                 continue
             vetoed = True
             out.append(rec({"choice": choice_key(c)}, -1000.0, f"{src} evoked for nothing: no target worth two "
@@ -71,7 +73,7 @@ def evoke_vetoes(player, ctx, rec, recs: list[Recommendation]) -> list[Recommend
         return []
     s = player._plan_state(ctx)
     for c in ctx.choices:
-        if c.get("action") == "cast" and _name(c) in PITCH_CREATURES and not evoke_reason(ctx, _name(c)):
+        if c.get("action") == "cast" and _name(c) in PITCH_CREATURES and not evoke_reason(ctx, _name(c), player):
             try:
                 payable = pay(s, card_cost(_name(c), ctx.catalogue)) is not None
             except Exception:  # noqa: BLE001
@@ -149,7 +151,7 @@ class Holding:
         if self.player.goldfish:
             return []
         out = (evoke_vetoes(self.player, ctx, self.rec, recs)
-                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.early(ctx) + self.before_discard(ctx) + self.last_call(ctx) + self.gift(ctx) + self.hush(ctx) + self.calm(ctx) + self.hold_on(ctx) + self.refill(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx, recs) + self.reply(ctx, recs) + self.keep_mana(ctx, recs) + self.brace(ctx) + self.brace_discard(ctx) + self.flash_waits(ctx, recs) + self.keep_hand(ctx, recs) + self.dear_hand(ctx, recs) + self.keep_home(ctx, recs)
+                      + self.small_target_vetoes(ctx, recs, kind) + self.covered_vetoes(ctx) + self.counter_by_clock(ctx) + self.strike(ctx) + self.early(ctx) + self.before_discard(ctx) + self.last_call(ctx) + self.gift(ctx) + self.hush(ctx) + self.calm(ctx) + self.hold_on(ctx) + self.refill(ctx) + self.refill_now(ctx) + self.one_spell(ctx, recs) + self.fetch_answer(ctx, recs) + self.reply(ctx, recs) + self.keep_mana(ctx, recs) + self.brace(ctx) + self.brace_discard(ctx) + self.flash_waits(ctx, recs) + self.keep_hand(ctx, recs) + self.dear_hand(ctx, recs) + self.keep_home(ctx, recs)
                       + self.ours_only(ctx, recs) + self.shelter(ctx) + self.spare_answer(ctx, recs) + self.spare_cleanup(ctx, recs) + self.spare_free(ctx, recs) + self.spare_channel(ctx, recs) + self.spare_land(ctx, recs) + self.answer_mode(ctx) + self.cast_trigger(ctx) + self.turn_which(ctx) + self.tax_in_vain(ctx) + self.spare_player(ctx) + self.keep_lock(ctx) + self.last_use(ctx) + self.mill_reply(ctx) + self.engine_out(ctx) + self.not_yet(ctx, recs) + self.no_slower(ctx, recs) + self.take_back(ctx, recs) + self.shuts_all(ctx, recs) + self.source_out(ctx) + self.before_wheel(ctx) + self.our_wheel(ctx) + self.draws_for_life(ctx) + self.gives_cards(ctx) + self.searched_for(ctx) + self.opens_us(ctx))
         out = out + self.overload(ctx, recs, out)
         return out + self.rescue(ctx, recs, out)

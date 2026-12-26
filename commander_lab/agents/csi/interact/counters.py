@@ -51,6 +51,7 @@ class Case:
     now: bool = False            # the caster's own turn runs: below 0 it wins this turn
     own: float = -1.0            # our own clock once our spell it is aimed at resolves: below 0 that spell wins, or is a step of a win
     frees: bool = False          # an opposing answer: stopping it lets another answer through to the spell it guards
+    last: bool = False           # once it has resolved we cannot pay for an answer this turn (shut.py)
 
 
 class Countering:
@@ -147,6 +148,8 @@ class Countering:
         raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
         w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp),
                   back=next((str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict)), ""))
+        if raw is not None and seen is None and w.turns >= 0 and (last := self.shut_out(ctx, it)) is not None:
+            return Case(it, max(w.gain, last[2]), f"with it each answer of ours costs {last[1]} more, too much for {opp.name}'s turn", turns=w.turns, before=w.before, now=True, last=True)
         return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, finish=w.finish, now=raw is not None)
 
     def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: Any) -> Case | None:
@@ -203,7 +206,7 @@ class Countering:
         """The part of an answer's price that is left when this spell may be its last use: nothing the line still needs could be
         stopped with it, and its caster wins this turn, or on its next as often as such clocks do. A caster who wins this
         turn without the spell as well is not stopped by the answer, so all of the price stays, but for the spell they finish with."""
-        if case.finish:
+        if case.finish or case.last:
             return WINS_NOW
         if case.ours or case.now and case.before < 0 or case.turns > clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing if not isinstance(m, clock.Fetched)):
             return 1.0
@@ -298,7 +301,7 @@ class Countering:
             if case.ours and case.own >= 0 and (soon := self.only_stop(ctx, cn)) > 0:
                 case = replace(case, gain=round(case.gain * (1.0 - soon), 3))          # our spell brings nothing in a game that ends before
                 cost = max(cost, LATER * max((r["pressure"] for r in self.read_clock(ctx)), default=0.0))
-            if not case.ours and not case.finish and not (case.now and case.turns < 0):
+            if not case.ours and not case.finish and not case.last and not (case.now and case.turns < 0):
                 cost = max(cost, still_to_come(cn, how, self._rules(ctx, cn), len(wide)) / tax_share(ctx, cn, case.item)
                            * (1.0 - COMES * (1.0 - self.later(ctx, cn, case))))
             if case.gain < cost:

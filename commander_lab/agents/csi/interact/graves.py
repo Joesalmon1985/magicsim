@@ -58,7 +58,7 @@ class Graves:
         if self.player.goldfish or ctx.kind not in ("priority", "target"):
             return []
         ours = [it for it in ctx.view.stack or [] if _ours_item(ctx, it) and self.refills(ctx, str(it.get("name")))]
-        who = emptied(ctx) or ctx.kind == "target" and fed(ctx.view)
+        who = emptied(ctx) or ctx.kind == "target" and (self.last_yard(ctx) or fed(ctx.view))
         if not who:
             return self.pieces_in_yard(ctx, ours[0]) if ctx.kind == "target" and ours else []
         if ctx.kind == "target":

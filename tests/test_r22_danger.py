@@ -77,3 +77,38 @@ def test_the_discard_leaves_what_gets_us_through_the_attack():
             if p["name"] == "Orc Army Token":
                 p["power"] = p["toughness"] = "5"
     assert ask("two cards too many", weak)[0] == "Deadly Rollick"
+
+
+def test_an_answer_goes_at_the_tax_after_which_none_can_be_paid():
+    pick, why = ask("Grid: Strix Serenade")                                        # F-249: ia-seen-12 s1 row 116, RogSi won behind its Defense Grid
+    assert pick == "Strix Serenade" and "costs 3 more" in why
+
+    def rich(row, me):
+        me["battlefield"] += [{**next(p for p in me["battlefield"] if p["name"] == "Tundra"), "id": f"p99{i}"} for i in range(4)]
+    assert ask("Grid: Strix Serenade", rich)[0] == "no"                            # a later answer can still be paid for: it waits for what they win with
+
+    def spent(row, me):
+        for p in player(row, "RogSi")["battlefield"]:
+            p["tapped"] = True
+    assert ask("Grid: Strix Serenade", spent)[0] == "no"                           # the last spell of its turn: no win comes behind it
+
+    def alone(row, me):
+        player(row, "RogSi")["hand_size"] = 1
+    assert ask("Grid: Strix Serenade", alone)[0] == "no"
+
+
+def test_a_graveyard_is_put_away_before_the_tax_makes_that_too_dear():
+    pick, why = ask("Grid: Endurance")                                             # F-249: s0 row 111; three rows later its evoke cost asked {3} more
+    assert pick == "Endurance" and "RogSi" in why
+    assert ask("Grid: evoke")[0] == "0"                                            # a green card is exiled for it
+    assert ask("Grid: whose graveyard")[0] == "RogSi"
+
+    def small(row, me):
+        b = player(row, "RogSi")
+        b["graveyard"] = b["graveyard"][:3]
+    assert ask("Grid: Endurance", small)[0] == "no"
+
+    def other(row, me):
+        for it in row["observation"]["stack"]:
+            it["name"] = "Arcane Signet"
+    assert ask("Grid: Endurance", other)[0] == "no"
