@@ -509,14 +509,16 @@ class Keeping:
 
     def new_hands(self, ctx: Context, name: str) -> float:
         """How much nearer to their wins the wheel ``name`` brings the opponents, asked before the mana for it is made (exchange.py); without
-        end where it throws away an answer that has to be kept."""
+        end where it throws away an answer that has to be kept, or that this decision's strategy holds for an opponent one piece from winning."""
         card = next((h for h in ctx.view.hand if h.name == name), None)
         m = EVERY_HAND.search(self._rules(ctx, name).lower())
         if self.player.goldfish or m is None:
             return 0.0
         then = copy.copy(ctx)
         then.req = replace(ctx.req, legal=replace(ctx.req.legal, choices=[{"action": "cast", "name": name, "id": getattr(card, "id", None) or name}]))
-        return float("inf") if self.keep_hand(then, []) else sum(g for g, _n in self._brought(ctx, name, m)[1])
+        st = getattr(ctx, "csi_strategy", None)
+        waits = st is not None and st.name == "conserve" and any(h.name in st.answers for h in ctx.view.hand)
+        return float("inf") if waits or self.keep_hand(then, []) else sum(g for g, _n in self._brought(ctx, name, m)[1])
 
     def _brought(self, ctx: Context, name: str, m: re.Match) -> tuple[float, list[tuple[float, str]]]:
         """(how much nearer the new hands bring our win, the same for each opponent)."""
