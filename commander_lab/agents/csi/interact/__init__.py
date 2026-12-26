@@ -23,6 +23,8 @@
   reply.py     a search at instant speed that brings the answer to what is on the stack
   prime.py     the ritual that pays for an answer, and a flash permanent that takes what is searched for
   ours.py      what would end the win we have committed to, and the cards that stop it
+  safe.py      a permanent of ours that the win needs is put out of reach, and its mana goes to no other board
+  wards.py     small damage where nothing is near a win: at what dies of it, and at no ward we cannot pay
   vain.py      a spell of ours that one opposing answer takes whatever we do: nothing is spent on another
   locks.py     what a lock on the table costs a spell of ours
   keep.py      mana for an answer we hold while an opponent is about to win
@@ -65,17 +67,19 @@ from .protect import Protection
 from .redirects import Redirecting
 from .reply import Replying
 from .rescue import Rescuing
+from .safe import Safe
 from .seen import Ledger, Shown, item_key
 from .shut import Shutting
 from .spare import Sparing
 from .table import Table
 from .threats import answer_risk
 from .vain import InVain
+from .wards import Warding
 
 PART = "interact"
 
 
-class Interaction(InVain, Ours, Piles, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, NoInteraction):
+class Interaction(Safe, InVain, Ours, Piles, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, Warding, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

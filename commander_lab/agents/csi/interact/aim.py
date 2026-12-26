@@ -24,6 +24,7 @@ from ..stackread import handled
 from . import clock
 from .clock import GONE, HAND, TAKEN
 from .lines import clean
+from .wards import unpaid_ward
 
 AIM = "aim an answer"
 WORTH = 0.25                # the danger from which an instant answer is spent; below it the card waits
@@ -206,8 +207,9 @@ class Aiming:
 
     def _worth_for(self, ctx: Any, e: Effect) -> dict[str, float]:
         """The same for this effect: one that comes back by itself loses nothing by dying, except its place in an attack (tr-v9 ia-seen-05 s3 rows
-        118 and 119: Boseiju at Enduring Vitality, beside Gaea's Cradle)."""
+        118 and 119: Boseiju at Enduring Vitality, beside Gaea's Cradle), and one with a ward we cannot pay loses nothing at all."""
         worth = self._values(ctx, e.to)
+        worth = {**worth, **{str(p.id): 0.0 for o in ctx.view.opponents for p in o.battlefield if worth.get(str(p.id)) and unpaid_ward(ctx, p)}}
         back = [str(p.id) for o in ctx.view.opponents for p in o.battlefield if comes_back(p)] if e.dies else []
         if not back:
             return worth
@@ -347,7 +349,7 @@ class Aiming:
         def value(c: dict) -> tuple[float, int]:
             _o, p = theirs[str(choice_key(c))]
             left = int(p.toughness or 0) - dealt.get(str(p.id), 0)
-            if not p.is_creature or left <= 0:
+            if not p.is_creature or left <= 0 or unpaid_ward(ctx, p):
                 return 0.0, 0
             hits = math.ceil(left / e.damage)
             return worth.get(str(p.id), 0.0) * more ** max(0, hits - max(1, len(waiting))), hits
@@ -357,11 +359,16 @@ class Aiming:
         c = max(cands, key=lambda c: (value(c)[0], _name(c)))
         v, hits = value(c)
         if v < SEEN / 3:
-            return []
+            small = self.small_hit(ctx, str(top.get("name")), e.damage * max(1, len(waiting)), cands, theirs, dealt)
+            if not small or small[0].score < 0:
+                return small
+            c = next(c for c in cands if choice_key(c) == small[0].action["choice"])
         key, now = str(choice_key(c)), getattr(ctx.req, "seq", None)
         if now is None or now != seq:                # the same prompt asked twice is one hit
             dealt = {**dealt, key: dealt.get(key, 0) + e.damage}
             mem["csi_damage"] = (now_turn, dealt, times + 1, now)
+        if v < SEEN / 3:
+            return small
         o, _p = theirs[key]
         return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): {hits} hit(s) to go, "
                          f"danger {worth.get(key, 0.0):.2f}", purpose=AIM, csi_level=2, danger=round(v, 3))]

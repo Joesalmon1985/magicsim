@@ -243,3 +243,79 @@ def test_mox_opal_makes_nothing_without_two_more_artifacts():
         return N(catalogue=CAT, view=N(me=N(battlefield=[N(name=n, card=None) for n in names])))
     assert makes_mana(board("Sol Ring"), "Mox Opal") == 0 and makes_mana(board("Sol Ring", "Mana Vault"), "Mox Opal") == 2
     assert makes_mana(board(), "Mox Amber") == 0 and makes_mana(board(), "Lotus Petal") == 1
+
+
+# -- our win under way, and a bounce at what it needs (F-003: ia-seen-05 s3 rows 147 to 159) -------------------------------
+LEGOLAS = "Legolas's Quick Reflexes"
+
+
+def draw_done(row, me):
+    """Esper Sentinel's trigger has resolved, Into the Flood Maw is next; and the target prompt is Legolas's."""
+    stack = [it for it in row["observation"].get("stack") or [] if it["name"] != "Esper Sentinel"]
+    for it in stack:
+        it["name"] = LEGOLAS if it["name"] == "Abrupt Decay" else it["name"]
+    row["observation"]["stack"] = stack
+
+
+def test_the_mana_of_our_win_goes_to_no_other_board():
+    pick, why = ask("tender bounced", upto=12)                  # our own trigger is on top: it draws first
+    assert pick == "no", why
+
+
+def test_the_creature_that_the_win_needs_is_made_safe():
+    pick, why = ask("tender bounced", draw_done, upto=12)
+    assert pick == LEGOLAS and "safe from Into the Flood Maw" in why
+    assert ask("tender bounced", draw_done)[0] == "Bloom Tender"
+
+
+def test_a_bounce_at_something_else_of_ours_is_let_be():
+    def elsewhere(row, me):
+        draw_done(row, me)
+        other = next(p for p in me["battlefield"] if p["name"] == "Esper Sentinel")
+        for it in row["observation"]["stack"]:
+            if it["name"] == "Into the Flood Maw":
+                it["targets"] = [{"name": "Esper Sentinel (1/1) (yours)", "id": other["id"]}]
+    pick, why = ask("tender bounced", elsewhere, upto=12)
+    assert pick == "no", why
+
+
+# -- one damage, a ward and a mana creature (F-186: ia-fresh-18 s2 rows 131, 133) -----------------------------------------
+def test_one_damage_goes_to_the_creature_that_dies_of_it():
+    pick, why = ask("bowmasters and a ward")
+    assert pick == "Fyndhorn Elves" and "it dies" in why
+
+
+def test_damage_that_kills_nothing_goes_to_a_player():
+    def sturdy(row, _me):
+        for q in row["observation"]["board"]:
+            for p in q["battlefield"]:
+                if str(p.get("toughness")) == "1" and not q.get("is_you"):
+                    p["toughness"] = type(p["toughness"])(3)
+    assert ask("bowmasters and a ward", sturdy)[0] in ("Kinnan", "Hashaton", "RogSi")
+
+
+def test_a_ward_is_no_shield_against_mana_that_is_there():
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi.interact import wards
+    from commander_lab.agents.csi import resources
+    p = N(rules=["Flying", "Ward {2}"])
+    ctx = N(view=N(me=N(life=13)))
+    for pays in (True, False):
+        old = resources.pay, resources.read, resources.floating
+        resources.pay, resources.read, resources.floating = (lambda *a: pays or None), (lambda c: []), (lambda c: {})
+        try:
+            assert wards.unpaid_ward(ctx, p) is not pays
+        finally:
+            resources.pay, resources.read, resources.floating = old
+    assert wards.unpaid_ward(ctx, N(rules=["Ward&mdash;Pay 13 life."])) and not wards.unpaid_ward(ctx, N(rules=["Flying"]))
+
+
+# -- a channel nothing pays (F-011: ia-fresh-16 s0 rows 235, 236) ---------------------------------------------------------
+def test_a_channel_that_nothing_pays_is_not_chosen():
+    assert ask("otawara without mana")[0] == "no"               # Lion's Eye Diamond alone is up, and it discards Otawara
+
+
+def test_one_blue_pays_the_channel_beside_three_legends():
+    def island(row, me):
+        next(p for p in me["battlefield"] if p["name"] == "Volcanic Island")["tapped"] = False
+    assert ask("otawara without mana", island)[0] == "Otawara, Soaring City"
