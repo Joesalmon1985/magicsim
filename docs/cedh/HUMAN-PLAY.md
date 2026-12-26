@@ -79,6 +79,10 @@ Its key (`runs\human-goldfish\<deck>\key.json`) is private: do not show it to Jo
 
 ## Playing the three best pilots (`race.cmd`, 22 Dec 2026; asks for a deck and always a new deal since 25 Dec)
 
+Since 26 Dec 2026 `..\CommanderAILab-race-current` has the newer pilots (365bae52) beside it, with `runs` of its own and
+`Play the 3 best pilots (current).exe` (`build-three-best.cmd current`); the window's title names the build and the pilots. Its
+`engine-tools\patch-0025` holds the classes of pending engine patch 0025: delete that folder once the shared engine has the patch.
+
 In the play worktree `..\CommanderAILab-race-tested` (detached at a build that passed the full checks, with the launcher files of the
 newest commit; `upstream` -> `mage-bench-b16-up`, the engine the rounds use, so no setup.ps1):
 

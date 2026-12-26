@@ -400,7 +400,8 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
             if outcome_now["turns"] != last_turns:
                 last_turns, last_progress = outcome_now["turns"], time.monotonic()
                 watch.progress(controllers)
-            elif not last_turns and time.monotonic() - last_progress > START_STALL_S:
+            elif not last_turns and not waiting_humans and time.monotonic() - last_progress > START_STALL_S:
+                # (a person has 10 minutes to join and may think over a mulligan: 26 Dec 2026, a game of Joe's ended here)
                 # no first turn: a bridge missed the game's start (gate run csi-dev40e g02/g03: two inert seats
                 # ignored GAME_ASK 'no currentGameId' and the mulligan waited for ever). The game never started
                 # (sim.never_started replays it) instead of waiting stall_minutes

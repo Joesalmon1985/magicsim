@@ -12,4 +12,7 @@ chcp 65001 >nul
 set PYTHONUTF8=1
 set PYTHONHASHSEED=0
 set COMMANDER_LAB_DETERMINISTIC=1
-"%~dp0..\CommanderAILab\.venv\Scripts\python.exe" scripts\race.py %*
+set LAB_PYTHON=%~dp0..\CommanderAILab\.venv\Scripts\python.exe
+if not exist "%LAB_PYTHON%" echo I can't find Python at %LAB_PYTHON%. Has a folder been moved or renamed?
+if not exist "%LAB_PYTHON%" exit /b 2
+"%LAB_PYTHON%" scripts\race.py %*

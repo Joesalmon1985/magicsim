@@ -105,12 +105,56 @@ def test_the_commands_he_types(folder, monkeypatch):
     calls = []
     monkeypatch.setattr(race, "my_folder", lambda: folder)
     monkeypatch.setattr(race, "ask", lambda _f: folder / "0 Sisay.dck")
+    monkeypatch.setattr(race, "open_games", lambda: [])
+    monkeypatch.setattr(race, "missing", lambda: None)
     monkeypatch.setattr(race, "play", lambda deck, interactive, run=None, mirror=True: calls.append((Path(deck).name, interactive, run, mirror)) or 0)
     for argv in ([], ["rogsi"], ["rogthras", "--interactive"], ["play", "Ral V2", "--no-mirror"], ["--goldfish"], ["deal", "tr-x-ia-seen-01", "Sisay"]):
         assert race.main(argv) == 0
     assert calls == [("0 Sisay.dck", True, None, True), ("rogsi.txt", True, None, True), ("rogthras.txt", True, None, True),
                      ("B5.0 Ral V2.dck", True, None, False), ("0 Sisay.dck", False, None, True), ("sisay", True, "tr-x-ia-seen-01", True)]
     assert race.main(["najeela"]) == 2 and len(calls) == 6
+
+
+def test_no_second_game_beside_an_open_one_and_none_without_an_engine(folder, monkeypatch, capsys):
+    monkeypatch.setattr(race, "my_folder", lambda: folder)
+    monkeypatch.setattr(race, "play", lambda *a, **k: pytest.fail("a game began"))
+    monkeypatch.setattr(race, "open_games", lambda: [4711])
+    assert race.main(["sisay"]) == 2 and "open already (process 4711)" in capsys.readouterr().out
+    monkeypatch.setattr(race, "open_games", lambda: [])
+    monkeypatch.setattr(race, "missing", lambda: race._missing(folder))
+    assert race.main(["sisay"]) == 2 and "can't find the game engine" in capsys.readouterr().out
+
+
+race._missing = race.missing
+
+
+def test_an_open_game_is_told_from_training_tests_and_itself():
+    p = lambda pid, parent, line: dict(ProcessId=pid, ParentProcessId=parent, CommandLine=line)
+    mine = [p(10, 1, r'"C:\x\python.exe" scripts\race.py'), p(11, 10, r'"C:\x\python.exe" scripts\race.py')]
+    others = [p(20, 1, "python.exe -m commander_lab.pool --dir w1"), p(21, 1, "python.exe -m pytest tests/test_race.py"),
+              p(22, 1, r"python.exe scripts\race.py review"), p(23, 1, "python.exe -m commander_lab sim --config x"), p(24, 1, None)]
+    assert race.open_games(mine + others, me=11) == []
+    games = [p(30, 1, r'"C:\y\python.exe" scripts\race.py rogsi'), p(31, 1, "python.exe -m commander_lab play --config x"), p(32, 1, "python scripts/human_goldfish.py")]
+    assert race.open_games(mine + others + games, me=11) == [30, 31, 32]
+
+
+def test_an_error_is_told_in_a_sentence(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(race, "OUT", tmp_path)
+    assert race.safely(lambda: 1 / 0) == 1 and race.safely(lambda: 0) == 0
+    shown = capsys.readouterr().out
+    assert "stopped with an error: division by zero" in shown and "Traceback" not in shown
+    assert "ZeroDivisionError" in (tmp_path / "last-error.txt").read_text(encoding="utf-8")
+
+
+def test_a_folder_with_patch_classes_plays_with_them_and_one_without_as_before(tmp_path, monkeypatch):
+    name = "COMMANDER_LAB_PATCH_CLASSES"
+    monkeypatch.setenv(name, "")
+    monkeypatch.delenv(name)
+    race.use_patch(tmp_path)
+    assert name not in os.environ
+    (tmp_path / race.PATCH).mkdir(parents=True)
+    race.use_patch(tmp_path)
+    assert Path(os.environ[name]) == (tmp_path / race.PATCH).resolve()
 
 
 def test_the_window_opens_at_the_deck_you_chose(tmp_path):

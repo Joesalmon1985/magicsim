@@ -17,9 +17,11 @@ import json
 import os
 import random
 import re
+import subprocess
 import sys
 import threading
 import time
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,6 +37,82 @@ CEDH = re.compile(r"(0|B5(\.\d+)?)\b", re.I)   # how Joe names his own cEDH list
 YOU = "Joe"
 TAG = re.compile(r"<[^>]+>")
 SEED = re.compile(r'"(?:game_|engine_|run_)?seeds?":\s*\[?\s*(\d{4,})')
+
+
+# ---- before the start ------------------------------------------------------------------------------------------------
+
+PATCH = "engine-tools/patch-0025"
+GAME = re.compile(r"(?<!\w)(race|human_goldfish|human_bench)\.py(?!\"?\s+(review|list))|commander_lab(\.cli)?\"?\s+play\b", re.I)
+
+
+def build() -> str:
+    """The commit this folder stands at, with its date."""
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--abbrev=8", "--format=%h of %cd", "--date=format:%d %b %Y"],
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+    return r.stdout.strip() or "unknown"
+
+
+def headline(pilots: list[str]) -> str:
+    """Which pilots this copy of the launcher has, as the window's title and first line."""
+    text = f"You against {', '.join(pilots)} - build {build()}"
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.kernel32.SetConsoleTitleW(text)
+    return text
+
+
+def use_patch(root: Path = ROOT) -> None:
+    """Classes of an engine patch that the shared engine does not have yet: a play folder that holds them runs its games with them
+    (commander_lab/engine.py puts them before the built ones), a folder without them runs as ever."""
+    if (root / PATCH).is_dir():
+        os.environ.setdefault("COMMANDER_LAB_PATCH_CLASSES", str((root / PATCH).resolve()))
+
+
+def missing(root: Path = ROOT) -> str | None:
+    """What a game needs and this folder has not, in words."""
+    from commander_lab.engine import EngineError, find_java
+    for d in ("upstream/mage-bench/Mage.Server/target/classes", "upstream/mage-bench/Mage.Client/target/classes",
+              "upstream/mage-bench/Mage.Client.Bridge/target/classes", "engine-tools/target/classes"):
+        if not (root / d).is_dir():
+            return f"I can't find the game engine: {root / d} is not there. Has a folder been moved or renamed?"
+    try:
+        find_java()
+    except EngineError:
+        return "I can't find Java 21 or newer, which the game engine needs."
+    return None
+
+
+def open_games(processes: list[dict] | None = None, me: int | None = None) -> list[int]:
+    """Games of yours that are open now, in any play folder: a second one would not fit beside it."""
+    if processes is None:
+        if os.name != "nt":
+            return []
+        ask_windows = ("ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
+                       "Select-Object ProcessId,ParentProcessId,CommandLine)")
+        try:
+            processes = json.loads(subprocess.run(["powershell", "-NoProfile", "-Command", ask_windows], capture_output=True, text=True,
+                                                  encoding="utf-8", errors="replace", timeout=30).stdout or "[]")
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return []                       # not knowing is no reason to refuse a game
+    parent, mine, p = {q["ProcessId"]: q["ParentProcessId"] for q in processes}, set(), me or os.getpid()
+    while p in parent and p not in mine:    # this program is two processes: the .venv's python.exe and the real one it starts
+        mine.add(p)
+        p = parent[p]
+    return [q["ProcessId"] for q in processes if q["ProcessId"] not in mine and GAME.search(q["CommandLine"] or "")]
+
+
+def safely(job) -> int:
+    """Run a game; what goes wrong is told in a sentence, and the details go to a file."""
+    try:
+        return job()
+    except Exception as e:  # noqa: BLE001
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "last-error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        print(f"\nThe game stopped with an error: {str(e).strip()[:500] or type(e).__name__}\nThe details are in {OUT / 'last-error.txt'}.", flush=True)
+        return 1
 
 
 # ---- your deck -------------------------------------------------------------------------------------------------------
@@ -224,6 +302,7 @@ def play(deck: Path | str, interactive: bool, run: str | None = None, mirror: bo
     print("Type a remark here at any time and press Enter: it is kept with the time and shows up in the review.\n", flush=True)
     threading.Thread(target=take_notes, args=(notes, sys.stdin), daemon=True).start()
     os.environ.setdefault("COMMANDER_LAB_PORT_BASE", str(own_port()))
+    use_patch()
     end_with_me()
     if not run:
         tell_pilots(Path(deck))
@@ -233,6 +312,10 @@ def play(deck: Path | str, interactive: bool, run: str | None = None, mirror: bo
         print(f"\nXMage does not accept a deck, so there is no game:\n{e}")
         return 2
     for g in set(games()) - before:
+        end = json.loads((g / "game.json").read_text(encoding="utf-8"))
+        if end.get("status") == "failed":
+            why = [str(e.get("message") or "").strip()[:500] for e in end.get("errors") or []]
+            print(f"\nThe game broke off ({end.get('termination_reason')}): {why[-1] if why else 'no reason recorded'}\nIts logs are in {g}.")
         if notes.exists():
             (g / "notes.jsonl").write_bytes(notes.read_bytes())
         print(f"\nReview of this game: {write_review(g)}")
@@ -394,6 +477,14 @@ def main(argv: list[str] | None = None) -> int:
     if not argv or argv[0] not in (*sub.choices, "-h", "--help"):
         argv = ["play", *argv]
     a = ap.parse_args(argv)
+    if a.cmd in ("play", "deal"):
+        print(headline([p[0] for p in PILOTS[:3]]) if a.cmd == "play" else f"Build {build()}", flush=True)
+        if others := open_games():
+            print(f"\nA game of yours is open already (process {others[0]}). Finish it or close its window, then start this again.")
+            return 2
+        if wrong := missing():
+            print(f"\n{wrong}")
+            return 2
     if a.cmd == "play":
         try:
             folder = my_folder()
@@ -401,9 +492,9 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as e:
             print(e)
             return 2
-        return play(deck, not a.goldfish, mirror=not a.no_mirror)
+        return safely(lambda: play(deck, not a.goldfish, mirror=not a.no_mirror))
     if a.cmd == "deal":
-        return play(a.deck.lower(), True, a.run)
+        return safely(lambda: play(a.deck.lower(), True, a.run))
     if a.cmd == "list":
         for g in games():
             j = json.loads((g / "game.json").read_text(encoding="utf-8"))
