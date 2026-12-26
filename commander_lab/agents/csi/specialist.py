@@ -1035,7 +1035,9 @@ class CsiSpecialist(Specialist):
             if not any(not _ours_item(ctx, it) and not it.get("ability_text") for it in stack):
                 return borrowed_dig.guard(ctx, self)
             why = "an opposing spell is on the stack"
-        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would {'empty' if _name(c) == FREEZE_CARD else 'exile'} our library: {why}", csi_level=2)
+        # no Oracle trigger waits: a dig for a card we name (interact/rescue.py) leaves the library, and may speak over this
+        return [self.rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} would {'empty' if _name(c) == FREEZE_CARD else 'exile'} our library: {why}", csi_level=2,
+                         **({"unless_named": True} if oracle is None else {}))
                 for c in ctx.choices if c.get("action") in ("cast", "escape", "flashback", "activate")
                 and _name(c) in names]
 
