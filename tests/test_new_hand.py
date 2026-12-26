@@ -78,7 +78,7 @@ def test_and_is_free_otherwise(rogsi, change, level):
     assert waits(rogsi, change, level) == []
 
 
-def test_a_commander_offered_as_an_ability_has_a_price(rogsi):
+def test_a_commander_offered_as_an_ability_has_a_price(rogsi, monkeypatch):
     """tr-r16 ia-fresh-04 row 73: all four mana went into Silas Renn, with Mindbreak Trap in the hand and Sisay about to win."""
     assert ask(rogsi, ROWS["silas"]) != "Silas Renn, Seeker Adept"
 
@@ -86,4 +86,7 @@ def test_a_commander_offered_as_an_ability_has_a_price(rogsi):
         me = seat(row, "RogSi")
         land = next(p for p in me["battlefield"] if p["name"] == "Underground Sea")
         me["battlefield"] += [dict(land, id=f"x{i}") for i in range(5)]
+    assert ask(rogsi, ROWS["silas"], rich) == "Red Elemental Blast"      # at Kinnan: Silas Renn is never cast (owner's ruling, F-324)
+    from commander_lab.agents.csi import specialist
+    monkeypatch.setattr(specialist, "COLOURS_ALONE", frozenset())        # a commander that may be cast is, once the answers' mana is there too
     assert ask(rogsi, ROWS["silas"], rich) == "Silas Renn, Seeker Adept"

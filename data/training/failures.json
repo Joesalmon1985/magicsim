@@ -4944,20 +4944,18 @@
    "status": "fixed",
    "commits": [
     "5a6f627",
-    "77ccf72c",
-    "b345ec60"
+    "77ccf72c"
    ],
    "tests": [
     "tests/test_goldfish_m3.py",
     "tests/test_pay_legal_mana.py",
     "tests/test_r21_older_answers.py",
-    "tests/test_rescue.py",
-    "tests/test_v9_batch_d.py"
+    "tests/test_rescue.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-07 s2 r83 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "",
+   "note": "Sighting of tr-v9 examined: no mistake, the bounce removes what it should; the rule tried in b345ec60 changed no recorded answer and was taken out (2e406afb).",
    "cause": "knowledge"
   },
   {
