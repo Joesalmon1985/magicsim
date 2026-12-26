@@ -2345,8 +2345,6 @@ def pay_outside(b: Board, line: str, cost: str, **kw) -> Payment | None:
     return None
 
 
-def tapped_power(b: Board, p: Payment, haste: bool = True) -> int:
-    """Power of the attackers (creatures able to attack this turn) that payment ``p`` taps for mana."""
 def draw_payment(ctx: Context, b: Board, line: str) -> Payment | None:
     """Thrasios's draw paid with what keeps the answers in our hand payable left untapped, where another payment of it does that (tr-v9
     ia-seen-11 s1 row 275: Breeding Pool was tapped beside a Gaea's Cradle for six, and no blue was left for Swan Song before Breach). The
@@ -2366,6 +2364,8 @@ def draw_payment(ctx: Context, b: Board, line: str) -> Payment | None:
     return None
 
 
+def tapped_power(b: Board, p: Payment, haste: bool = True) -> int:
+    """Power of the attackers (creatures able to attack this turn) that payment ``p`` taps for mana."""
     return sum(max(0, int(q.power or 0)) for sid in p.used for q in [b.perms.get(sid)]
                if q is not None and q.is_creature and not q.tapped and not q.has("defender")
                and (haste or b.haste_all or not q.summoning_sick or q.has("haste")))

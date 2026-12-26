@@ -191,10 +191,10 @@ def _used_for(player: Any, ctx: Any, i: Intent, recs: Any) -> list[Recommendatio
     if not hits or any(r.score > 0 and level_of(r) <= 2 and STRONGER.search(str(r.reason)) for r in recs):
         return []
     c = next((c for c in hits if str(choice_key(c)) == i.target_id), hits[0])
-    return [player.csi.rec({"choice": choice_key(c)}, 700.0, f"{i.card} was used for {i.target}", csi_level=2)]
-
     if "destroy target" in str((_items(ctx) or [{}])[-1].get("ability_text")).lower() and comes_back(ctx.view.perms_by_id.get(str(choice_key(c)))):
         return []                               # nothing is gained by it (tr-v9 ia-seen-05 s3 row 119): our aim chooses again
+    return [player.csi.rec({"choice": choice_key(c)}, 700.0, f"{i.card} was used for {i.target}", csi_level=2)]
+
 
 def answers(player: Any, ctx: Any, recs: Any = ()) -> list[Recommendation]:
     """What the intention itself answers: the target of an ability, and the price. An answer that keeps a win of ours alive, announced as free,
