@@ -233,8 +233,8 @@ class CsiSpecialist(Specialist):
             from . import given_up
             out = given_up.answer(self, ctx)
         if ctx.kind == "target":
-            from . import card_worth, given_up, top_card
-            out = out or given_up.answer(self, ctx)
+            from . import card_worth, cast_back, given_up, top_card
+            out = out or given_up.answer(self, ctx) or cast_back.answer(self, ctx)
             out = out if any(r.score > 0 for r in out) else out + given_up.discarded(self, ctx)
             if parts.on("card_worth"):
                 out = out + card_worth.answer(self, ctx, out)       # where no rule of the deck has chosen

@@ -216,3 +216,30 @@ def test_with_no_answer_in_hand_no_source_is_kept_for_one(monkeypatch):
     monkeypatch.setattr(reserve, "held_answers", lambda ctx: asked.append(1) or [])
     assert ask_plan(monkeypatch, "swan song beside a dig", sources("Breeding Pool", "Command Tower", "Boseiju, Who Endures", "Volcanic Island"))[1] != "None"
     assert asked
+
+
+# -- an artifact cast from the graveyard (F-143: ia-seen-05 s0 row 155) ---------------------------------------------------
+def test_silas_brings_back_what_can_be_cast():
+    pick, why = ask("silas connects")
+    assert pick == "Mox Amber" and "Defense Grid cannot be paid" in why
+
+
+def test_with_the_mana_for_it_the_dearer_artifact_comes_back():
+    assert ask("silas connects", sources("Sol Ring"))[0] == "Defense Grid"
+
+
+def test_a_goldfish_game_chooses_as_before():
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi import cast_back
+    assert cast_back.answer(N(p=lambda k, d: 1), N(view=N(stack=[{}]))) == []
+
+
+def test_mox_opal_makes_nothing_without_two_more_artifacts():
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi.cast_back import makes_mana
+    from tests.test_r21_planning import CAT
+
+    def board(*names):
+        return N(catalogue=CAT, view=N(me=N(battlefield=[N(name=n, card=None) for n in names])))
+    assert makes_mana(board("Sol Ring"), "Mox Opal") == 0 and makes_mana(board("Sol Ring", "Mana Vault"), "Mox Opal") == 2
+    assert makes_mana(board(), "Mox Amber") == 0 and makes_mana(board(), "Lotus Petal") == 1
