@@ -683,9 +683,29 @@ def _snaps(q: Any) -> list[tuple[Move, Any]]:
 
 def _lands(q: Any) -> list[tuple[Move, Any]]:
     out = []
-    for st, s in W._land_moves(q):
+    for st, s in W._land_moves(q) + _basic_fetched(q):
         _grant(s)
         out.append((Move(st.kind, st.name, pid=st.pid, picks=tuple(st.picks)), s))
+    return out
+
+
+def _basic_fetched(q: Any) -> list:
+    """A fetch land for the basic that Earthcraft untaps, with Earthcraft in play or in hand and no such basic in play: the shared moves take the
+    two lands with the most colours (tr-r22 ia-fresh-13 s0 row 164: Misty Rainforest, The Unbeatable Squirrel Girl and Spellseeker in hand)."""
+    if getattr(q, "goldfish", False) or rog.EARTHCRAFT not in {p.name for p in q.bf} | set(q.hand) or "Forest" not in q.lib or q.hate.no_search or any(
+            p.is_land and "Basic" in ((p.card or {}).get("supertypes") or []) and any("{G}" in str(r) for r in p.rules or []) for p in q.bf):
+        return []
+    out = []
+    for p in q.bf:
+        text = " ".join(str(r) for r in q.rules(p)).lower()
+        m = R.FETCH_RE.search(text)
+        if p.is_land and not p.tapped and m and "sacrifice" in text and "forest" in m.groups():
+            s = q.copy()
+            s.leave(str(p.id))
+            s.life -= 1
+            s.lib, s.lib_size = s.lib - {"Forest"}, s.lib_size - 1
+            W._enter_land(s, "Forest")
+            out.append((W.Step("crack", p.name, pid=str(p.id), picks=("Forest",), text="Search your library"), s))
     return out
 
 
