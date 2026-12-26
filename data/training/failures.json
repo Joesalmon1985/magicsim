@@ -1266,7 +1266,7 @@
     "tr-r22 ia-fresh-02 s3 r105",
     "tr-v9 ia-fresh-08 s2 r220"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "e136324",
     "e1d0ded",
@@ -1284,7 +1284,7 @@
    ],
    "played": "no: seen again at tr-v9 ia-fresh-08 s2 r220 on 5e0da4f, which has the fix",
    "cost": "decided",
-   "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py. Round 22: was fixed, seen again.",
+   "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py. Round 22: was fixed, seen again. Sighting of tr-v9 examined: right as played. 21 damage was possible before our next turn at 20 life, so nothing was left to pay with.",
    "signatures": [
     "missed_win | castable in our own turn at 20 life or more and not cast | Ad Nauseam"
    ],
@@ -4927,16 +4927,18 @@
     "tr-r19 play-20261224-231353 s0 r40-42",
     "tr-v9 ia-fresh-07 s2 r83"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "5a6f627",
-    "77ccf72c"
+    "77ccf72c",
+    "b345ec60"
    ],
    "tests": [
-    "tests/test_r21_older_answers.py",
     "tests/test_goldfish_m3.py",
     "tests/test_pay_legal_mana.py",
-    "tests/test_rescue.py"
+    "tests/test_r21_older_answers.py",
+    "tests/test_rescue.py",
+    "tests/test_v9_batch_d.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-07 s2 r83 on 5e0da4f, which has the fix",
@@ -5036,14 +5038,16 @@
     "tr-r22 ia-fresh-07 s3 r107-141",
     "tr-v9 ia-fresh-03 s3 r130-134"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "f35ae12",
     "45f7eb5",
-    "0f879046"
+    "0f879046",
+    "9b0ffc14"
    ],
    "tests": [
     "tests/test_r21_answers.py",
+    "tests/test_v9_batch_d.py",
     "tests/test_v9_interact.py"
    ],
    "scenarios": [],
@@ -7571,7 +7575,7 @@
     "tr-r22 ia-seen-05 s0 r39-42",
     "tr-v9 ia-fresh-15 s0 r21-25"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "5c54b23f",
     "cb2ce53d"
@@ -7583,7 +7587,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-15 s0 r21-25 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Both hands are played on with the deck's own search over deals of our list: 16% of the new hands win within three turns, of the hand held none. What the opponents draw is weighed by how much nearer it brings their wins. No exchange while the strategy holds an answer in that hand. Decks with the card model only (RogSi, Blue Farm). Will of the Jeskai's two modes at once are not planned.",
+   "note": "Both hands are played on with the deck's own search over deals of our list: 16% of the new hands win within three turns, of the hand held none. What the opponents draw is weighed by how much nearer it brings their wins. No exchange while the strategy holds an answer in that hand. Decks with the card model only (RogSi, Blue Farm). Will of the Jeskai's two modes at once are not planned. Sighting of tr-v9 examined: right on odds, and close. Our new hand wins more often, but an opponent with one card would draw seven: 0.16 net where 0.20 is asked.",
    "cause": "planning"
   },
   {
@@ -7655,12 +7659,14 @@
     "tr-r22 ia-seen-10 s3 r139-144",
     "tr-v9 ia-seen-10 s3 r146-148"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "dfa235fd"
+    "dfa235fd",
+    "ef311879"
    ],
    "tests": [
-    "tests/test_r22_lines.py"
+    "tests/test_r22_lines.py",
+    "tests/test_v9_batch_d.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-10 s3 r146-148 on 5e0da4f, which has the fix",
@@ -8713,9 +8719,13 @@
    "seen": [
     "tr-v9 ia-fresh-08 s0 r146-152"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "07108e04"
+   ],
+   "tests": [
+    "tests/test_v9_batch_d.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8734,9 +8744,13 @@
    "seen": [
     "tr-v9 ia-fresh-08 s0 r310-324"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "99f7eb7b"
+   ],
+   "tests": [
+    "tests/test_v9_batch_d.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8755,9 +8769,13 @@
    "seen": [
     "tr-v9 ia-fresh-08 s2 r110"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "382c2b88"
+   ],
+   "tests": [
+    "tests/test_v9_batch_d.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8776,9 +8794,13 @@
    "seen": [
     "tr-v9 ia-fresh-12 s3 r307-331"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "382c2b88"
+   ],
+   "tests": [
+    "tests/test_v9_batch_d.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
