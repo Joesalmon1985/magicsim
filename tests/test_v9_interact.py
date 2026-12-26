@@ -16,7 +16,7 @@ def fixed(monkeypatch):
     monkeypatch.setattr(asked, "ROWS", ROWS)
 
 
-ask, drop = asked.ask, asked.drop
+ask, bare, drop = asked.ask, asked.bare, asked.drop
 
 
 def named(part, name):
@@ -149,3 +149,42 @@ def test_it_comes_now_where_the_plan_has_mana_for_another_play_this_turn():
 def test_it_stays_a_body_where_no_opponent_has_a_win_to_counter(monkeypatch):
     monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.Fetching._race", lambda *_a, **_k: [])
     assert ask("flash-body")[0] == ERTAI
+
+
+# F-271: an answer that a ritual in our hand makes payable (Arcane Signet up, Dark Ritual and Opposition Agent, their Demonic Tutor on the stack)
+
+AGENT, RITUAL = "Opposition Agent", "Dark Ritual"
+
+
+def test_a_ritual_pays_for_the_answer():
+    pick, why, _ = ask("primed")
+    assert pick == RITUAL and AGENT in why
+
+
+def test_and_the_answer_follows_when_the_mana_floats():
+    def floats(row, board, me):
+        board[me]["mana_pool"] = {"B": 3}
+        named(board[me], "Arcane Signet")["tapped"] = True
+        row["observation"]["hand"] = [h for h in row["observation"].get("hand") or [] if h["name"] != RITUAL]
+        row["legal"]["choices"] = [{"id": "p77", "name": AGENT, "action": "cast", "index": 0, "mana_cost": "{2}{B}"}]
+    pick, why, _ = ask("primed", floats)
+    assert pick == AGENT and "searches for" in why
+
+
+def test_no_ritual_where_it_does_not_pay():
+    assert ask("primed", lambda _r, board, me: drop(board[me], "Arcane Signet"))[0] == "no"
+
+
+def test_no_ritual_for_a_spell_that_searches_for_nothing():
+    def other(row, _board, _me):
+        row["observation"]["stack"] = [dict(row["observation"]["stack"][-1], name="Sign in Blood")]
+    assert ask("primed", other)[0] == "no"
+
+
+def test_no_ritual_where_the_search_wins_nothing_soon():
+    def far(row, board, me):
+        """The caster has a land and nothing else: the card it finds is not cast this turn or the next."""
+        bare("Hashaton")(row, board, me)
+        board["Hashaton"]["battlefield"] = board["Hashaton"]["battlefield"][:1]
+        board["Hashaton"]["hand_size"] = 0
+    assert ask("primed", far)[0] == "no"
