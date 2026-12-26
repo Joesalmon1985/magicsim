@@ -34,6 +34,7 @@ RECAST = 2                  # what a commander costs more the next time
 HELD = 0.5                  # of the wait for an unknown card: one the seat has searched for, which may be another piece or an answer
 DRAWN = 0.5                 # of the cards an engine in play brings in a round: the hand already holds what it has brought
 JUST_MANA = 0.5             # the weight of a permanent that only makes mana: another source takes its place
+ARMY = 100                  # the tokens that kill three players in one attack
 NEAR = 1.0                  # turns: below it the opponent is about to win
 
 
@@ -377,6 +378,27 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
     return wait + max(0.0, cost / max(1.0, m) - 1.0), tuple(Fetched(s.name) if s.name in uncast else s.name for s in left if not s.free and not s.yard), ", ".join(how)
 
 
+def _army(seat: Seat, m: float, catalogue: Any) -> tuple[float, str] | None:
+    """(turns, how) of the attack by an army that an ability in play doubles with each use, while its mana is there: the tokens of one turn attack
+    on the next (F-259, tr-r22 ia-seen-05 Hashaton row 133: The Unbeatable Squirrel Girl beside Gaea's Cradle made 118 squirrels of eight)."""
+    best = None
+    for p in seat.pieces:
+        if p.card.doubles is None or m < p.card.doubles[0]:
+            continue
+        price, kind = p.card.doubles
+        have = sum(q.creature and (kind in q.name.lower() or kind in (str(t).lower() for t in ((catalogue.get(q.name) if catalogue is not None else None) or {}).get("subtypes") or ()))
+                   for q in seat.pieces)
+        per = sum(n for n, q in produced(seat) if q.card.output == "creatures")
+        others, turns = sum(q.creature for q in seat.pieces) - have, 0
+        while have < ARMY and turns < 4:
+            grown = have * 2 ** int(m // price)
+            m += (grown - have) if per else 0.0
+            have, turns = grown, turns + 1
+        if have + others >= ARMY and (best is None or turns < best[0]):
+            best = (float(turns), f"{p.name} makes an army of {kind}s")
+    return best
+
+
 def read_seat(seat: Seat, catalogue: Any, locked: Any = NONE) -> Clock:
     """The seat's clock: its closest line and the pressure of them all. ``locked``: the locks in play (``_locked``)."""
     seat = stilled(seat, locked)
@@ -390,6 +412,10 @@ def read_seat(seat: Seat, catalogue: Any, locked: Any = NONE) -> Clock:
         rank += 2.0 ** -(max(0.0, r[0]) if ln.outcome != "win" else r[0])
         if best is None or (r[0], ln.id) < (best[0], best[3]):
             best = (r[0], r[1], r[2], ln.id)
+    if (army := _army(seat, m, catalogue)) is not None:
+        total, rank = total + 2.0 ** -army[0], rank + 2.0 ** -army[0]
+        if best is None or army[0] < best[0]:
+            best = (army[0], (), army[1], "army")
     if best is None:
         return Clock(seat.name, 9.0, "", (), "no known line in these colours", 0.0)
     return Clock(seat.name, best[0], best[3], best[1], f"{best[2]}; {m:g} mana", total, rank)

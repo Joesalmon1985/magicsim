@@ -217,3 +217,46 @@ def test_the_search_itself_counts_only_the_cards_that_work(monkeypatch):
     first(monkeypatch, "shut-dig")
     assert ask("shut-dig")[0] != PACT
     assert ask("shut-dig", lambda _r, board, _me: drop(board["RogThras"], OUPHE))[0] == PACT
+
+
+# F-259: a token engine that doubles its army with each use (The Unbeatable Squirrel Girl beside Gaea's Cradle)
+
+GIRL = "The Unbeatable Squirrel Girl"
+
+
+def army_clock(change=None):
+    """RogThras's clock at the case's row."""
+    from commander_lab.agents.csi.interact import clock
+    got, plain = {}, clock.read_seat
+
+    def seen(seat, *a, **k):
+        r = plain(seat, *a, **k)
+        if seat.name == "RogThras":
+            got.setdefault("first", r)
+        return r
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(clock, "read_seat", seen)
+        ask("army", change)
+    return got["first"]
+
+
+def test_an_army_that_doubles_wins_with_the_attack_after_next_turn():
+    now = army_clock()
+    assert now.line == "army" and now.turns == 1.0                                 # it did: 118 squirrels, and the attack a turn later
+
+
+def test_no_army_without_the_mana_for_it():
+    def poor(_row, board, _me):
+        board["RogThras"]["battlefield"] = [p for p in board["RogThras"]["battlefield"] if p["name"] in (GIRL, "Forest", "Squirrel Token")]
+    assert army_clock(poor).line != "army"
+
+
+def test_no_army_once_the_engine_has_gone():
+    assert army_clock(lambda _r, board, _me: drop(board["RogThras"], GIRL)).line != "army"
+
+
+def test_the_answer_goes_to_the_engine_where_no_win_is_nearer():
+    def alone(_row, board, _me):
+        drop(board["Sisay"], "Sisay, Weatherlight Captain", "Tyvar, Jubilant Brawler")
+    assert ask("army", alone)[0] == GIRL
+    assert ask("army")[0] == "Sisay, Weatherlight Captain"                         # 0.4 turns with mana up, against 1.0

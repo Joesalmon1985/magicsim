@@ -88,6 +88,7 @@ class Card:
     grey: bool = False                     # its mana has no colour
     draws: int = 0                         # cards it brings in a round of turns
     cheaper: int = 0                       # what the abilities of its controller's creatures cost less
+    doubles: tuple[int, str] | None = None     # (mana, their kind) of a token for each creature of a kind that its controller has
 
 
 KINDS = ("permanent", "land", "creature", "artifact")
@@ -137,11 +138,15 @@ def _grey(rules: tuple[str, ...]) -> bool:
     return bool(adds) and all(set(SYMBOL.findall(a)) == {"c"} for a in adds)
 
 
+DOUBLES = re.compile(r"create x \d+/\d+ (?:\w+ )*?(?P<made>\w+) creature tokens, where x is the number of (?P<had>\w+)s you control")
+
+
 @lru_cache(maxsize=4096)
 def read(rules: tuple[str, ...]) -> Card:
     """The card's jobs. ``rules``: the lines as the seat sees them on the battlefield (or the catalogue's)."""
     rules = clean(rules)
     jobs, fetch, dig, pips = set(), None, None, frozenset()
+    doubles = None
     for cost, eff in activated(rules):
         n, col = mana_cost(cost)
         once = "sacrifice {this}" in cost
@@ -158,6 +163,8 @@ def read(rules: tuple[str, ...]) -> Card:
                 dig, pips = (n, WORDS.get(look.group(1), 1)), col
             elif re.search(r"reveal the top card of your library|^draw a card|^each player draws", eff):
                 dig, pips = (n, 1), col
+        if n and "{t}" not in cost and "sacrifice" not in cost and (m := DOUBLES.match(eff)) and m["made"] == m["had"]:
+            doubles = (n, m["made"])
         if re.match(r"untap \{this\}", eff) and n:
             jobs.add(f"untaps itself for {n}")
         if "{t}" in cost and re.search(r"untap two other target legendary", eff):
@@ -187,7 +194,7 @@ def read(rules: tuple[str, ...]) -> Card:
     out, burst = _output(rules)
     if (out in ("creatures", "colours", "power") or out.isdigit() and int(out) >= 3) and "sacrifice" not in " ".join(c for c, _ in activated(rules)):
         jobs.add("taps for many")
-    return Card(frozenset(jobs), fetch, dig, out, burst, _again(rules), pips, _grey(rules), draws(rules), int(less.group(1)) if less else 0)
+    return Card(frozenset(jobs), fetch, dig, out, burst, _again(rules), pips, _grey(rules), draws(rules), int(less.group(1)) if less else 0, doubles)
 
 
 @dataclass(frozen=True)
