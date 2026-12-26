@@ -103,6 +103,17 @@ def test_without_the_copy_the_line_is_not_there():
     assert "Formidable Speaker giving" not in why, why
 
 
+def test_a_copier_is_no_discard_while_it_could_search():
+    from types import SimpleNamespace as P
+    from commander_lab.agents.csi import rog_setup
+    from tests.test_bf_payoff import CAT
+    hand, card = ("Flesh Duplicate", "Gemstone Caverns", "Force of Negation"), lambda n: CAT.get(n) or {}
+    against, alone = P(goldfish=False, card=card), P(goldfish=True, card=card)
+    assert rog_setup.given(against, hand, True) == "Gemstone Caverns" and rog_setup.given(against, hand[::2], True) == "Force of Negation"
+    assert rog_setup.given(against, hand, False) == "Flesh Duplicate"              # nothing to copy: as before
+    assert rog_setup._searcher(alone) is None                                      # goldfish games are planned as they were
+
+
 def test_no_loop_with_a_spell_the_turn_forbids():
     why = ask("hushed setup")[1]                                                   # F-274, the replay: Ranger-Captain of Eos sacrificed over the Image
     assert "sets up an engine that runs this turn" not in why, why

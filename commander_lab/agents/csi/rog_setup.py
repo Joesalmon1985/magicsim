@@ -507,8 +507,8 @@ def _clones(q: Any, name: str) -> list[tuple[Move, Any]]:
 
 
 def _searcher(q: Any) -> Any:
-    """A Formidable Speaker on any battlefield: a copy of it searches as it enters."""
-    return next((p for p in list(q.bf) + _theirs(q) if p.name == rog.SPEAKER and p.card), None)
+    """A Formidable Speaker on any battlefield: a copy of it searches as it enters. (Goldfish games are planned as they were.)"""
+    return None if getattr(q, "goldfish", False) else next((p for p in list(q.bf) + _theirs(q) if p.name == rog.SPEAKER and p.card), None)
 
 
 def _clone_searches(q: Any, name: str) -> list[tuple[Move, Any]]:
@@ -516,7 +516,7 @@ def _clone_searches(q: Any, name: str) -> list[tuple[Move, Any]]:
     Image in hand, the Speaker and mana for all of it in play, and Samut, Hazoret's Champion in the library; Chord of Calling was too dear
     under Lavinia.)"""
     t = _searcher(q)
-    give = min((h for h in q.hand if h != name and h not in PIECES), key=lambda h: (h in rog.table()[1], *_spared(q, h), h), default="")
+    give = given(q, [h for h in q.hand if h != name], True)
     if t is None or not give or q.hate.no_search or not q.lib:
         return []
     x = max(0, int(t.card.get("mana_value") or 0) - 1) if name == MOCKINGBIRD else 0
@@ -578,6 +578,12 @@ def _spared(q: Any, h: str) -> tuple:
     return h in HELP or h in (CLOUD, rog.CHATTERSTORM) or answers and not alone, answers != alone
 
 
+def given(q: Any, names: Any, searches: bool) -> str:
+    """The card a discard of ours takes, "" when every one is a piece. ``searches``: a Formidable Speaker is there to be copied, and a copier is a
+    tutor too (by the names alone Flesh Duplicate went before a land that answers nothing, Gemstone Caverns)."""
+    return min((h for h in names if h not in PIECES), key=lambda h: (h in rog.table()[1] or searches and h in rog.COPIERS, *_spared(q, h), h), default="")
+
+
 def _tutors(q: Any) -> list[tuple[Move, Any]]:
     if q.hate.no_search or not q.lib:
         return []
@@ -605,8 +611,7 @@ def _tutors(q: Any) -> list[tuple[Move, Any]]:
                                    key=lambda l: (not l.tapped, l.name in PIECES, l.name))
                     gives = [str(l.id) for l in lands[:2]]
                 elif "discard" in t.extra:
-                    cards = sorted((h for h in s.hand if h not in PIECES), key=lambda h: (h in rog.table()[1], *_spared(q, h), h))
-                    gives = cards[:1]
+                    gives = [c for c in [given(q, s.hand, not getattr(q, "goldfish", False) and n == rog.SPEAKER)] if c]
                 for g in gives:
                     u = s.copy()
                     name = g

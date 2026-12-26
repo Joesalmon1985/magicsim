@@ -56,9 +56,15 @@ def _named_type(me: Any) -> str:
 GRANTED = re.compile(r"^\{t\}: add (?:one mana of any colou?r|\{([wubrg])\})\.?$")
 
 
-def granted_mana(p: Any) -> str:
+TO_ALL = re.compile(r'^creatures you control have "\{t\}: add ')
+
+
+def granted_mana(p: Any, ours: Any = ()) -> str:
     """The colours of a mana ability a creature of ours was given and does not print. (F-039, tr-r22 ia-fresh-02 row 105: Rograkh wears Paradise
-    Mantle and paid for Silas Renn; the model saw four mana of five, and Ad Nauseam at 36 life was never weighed.)"""
+    Mantle and paid for Silas Renn; the model saw four mana of five, and Ad Nauseam at 36 life was never weighed.) What a permanent gives them all
+    (Cryptolith Rite, Enduring Vitality) is counted there, as that permanent's own mana."""
+    if any(TO_ALL.match(str(r).lower().strip()) for q in ours for r in q.rules or ()):
+        return ""
     printed = {str(r).lower().strip() for r in (p.card or {}).get("rules") or ()}
     got = [m for r in p.rules or () if (t := str(r).lower().strip()) not in printed and (m := GRANTED.match(t))]
     return "" if not got else "WUBRG" if any(m.group(1) is None for m in got) else "".join(sorted({m.group(1).upper() for m in got}))
@@ -116,7 +122,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         # g36: the catalogue's rules hid a white imprint and Chrome Mox made nothing in the model
         card["rules"] = list(p.rules or []) + list(card.get("rules") or [])
         src = source_for_permanent(p.name, card, opp, ctx.catalogue)
-        if src is None and p.is_creature and not ctx.p("csi_goldfish", 0) and (made := granted_mana(p)):
+        if src is None and p.is_creature and not ctx.p("csi_goldfish", 0) and (made := granted_mana(p, me.battlefield)):
             src = Src(p.name, made)
         if src is None or not model_source(p.rules):   # a no-tap filter is no source (tr-r05 g06-7d1f, kinnan.py)
             continue

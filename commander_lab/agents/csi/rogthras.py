@@ -5773,6 +5773,14 @@ def discard_keep(spec: Any, ctx: Context) -> list[Recommendation]:
     lines, tutors = table()
     keep = {c for ln in lines.values() for pc in ln.pieces for c in ln.slot_cards(pc)} | set(tutors) | \
         {FINALE, SAMUT, CHATTERSTORM}
+    top = next(iter(ctx.view.stack or []), {})
+    if not ctx.p("csi_goldfish", 0) and SPEAKER in str(top.get("ability_text")):
+        # Formidable Speaker's own discard with no plan for it (F-274: the plan before it had been another one): in the order of the set-up
+        from .rog_setup import given
+        card = given(SimpleNamespace(goldfish=False, card=lambda n: ctx.catalogue.get(n) or {}), [n for n in names if n not in keep] or names, True)
+        c = next((c for c in ctx.choices if str(c.get("name") or "") == card), None)
+        if c is not None:
+            return [spec.rec({"choice": choice_key(c)}, 60.0, f"rog lines: {card} is missed least by the lines", csi_level=5)]
     spare = [c for c in ctx.choices if str(c.get("name") or "") not in keep]
     kept = [c for c in ctx.choices if str(c.get("name") or "") in keep]
     if not spare or not kept:
