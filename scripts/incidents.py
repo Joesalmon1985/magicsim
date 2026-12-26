@@ -341,15 +341,19 @@ def wars(events: list[tuple]) -> list[tuple]:
 # ---- what the round's own statistics say
 
 def from_quality(path: Path) -> list[dict]:
+    return from_items([json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()])
+
+
+def from_items(said: list[dict], mode: str = "ia") -> list[dict]:
+    """The items of quality.py that are incidents, in the games of one mode."""
     out = []
-    said = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     won = {(q["cell"], q["seat"], q.get("turn")) for q in said if q.get("metric") == "win_done"}
     for q in said:
         kind = QUALITY.get(q.get("metric"))
         if "its own Pact could not have been paid" in (q.get("note") or "") or \
                 q.get("result") == "after an opposing answer" and (q["cell"], q["seat"], q.get("turn")) in won:
             continue                                       # a Pact we cannot pay for loses the game, and a win that went on was not given up
-        if not kind or q.get("mode") != "ia" or (q["metric"] in ("protection", "disruption") and q.get("result") != "missed") or \
+        if not kind or q.get("mode") != mode or (q["metric"] in ("protection", "disruption") and q.get("result") != "missed") or \
                 q.get("result") == "cannot tell":
             continue
         out.append(dict(cell=q["cell"], seat=q["seat"], deck=q.get("deck"), kind=kind, turn=q.get("turn"), rows=q.get("rows") or [], sure=q.get("sure") or "suspected",
@@ -490,6 +494,12 @@ def of_game(cell: str, seats: dict[int, list[dict]], events: list[tuple]) -> lis
                  turn=rows[x[3][0] - 1]["turn"] if x[3] else None) for s, rows, x in out]
 
 
+def beside(raw: list[dict], said: list[dict]) -> list[dict]:
+    """The detectors' finds, and what quality.py says of other rows."""
+    mine = {(x["cell"], x["seat"], x["kind"], r) for x in raw if x["kind"] in ("wasted_action", "wrong_target_or_mode") for r in x["rows"]}
+    return raw + [x for x in said if not any((x["cell"], x["seat"], x["kind"], r) in mine for r in x["rows"])]
+
+
 def of_round(round_id: str, runs: Path, stats: Path | None = None) -> tuple[list[dict], str]:
     raw, seats, turns = [], {}, {}
     for d in sorted(p for p in runs.glob(f"{round_id}-ia-*/2*/") if p.is_dir()):
@@ -501,8 +511,7 @@ def of_round(round_id: str, runs: Path, stats: Path | None = None) -> tuple[list
     stats = stats or runs / round_id / "stats"
     source = "nothing else (the round has no stats)"
     if (stats / "quality.jsonl").exists():
-        mine = {(x["cell"], x["seat"], x["kind"], r) for x in raw if x["kind"] in ("wasted_action", "wrong_target_or_mode") for r in x["rows"]}
-        raw += [x for x in from_quality(stats / "quality.jsonl") if not any((x["cell"], x["seat"], x["kind"], r) in mine for r in x["rows"])]
+        raw = beside(raw, from_quality(stats / "quality.jsonl"))
         source = "quality.jsonl"
     elif (stats / "summary.json").exists():
         raw += from_summary(json.loads((stats / "summary.json").read_text(encoding="utf-8")), seats)

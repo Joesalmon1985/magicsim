@@ -1,8 +1,9 @@
 """One report on a finished round, goldfish and interactive games kept strictly apart.
 
-    python scripts/round_stats.py tr-r11g [--against tr-r11e] [--runs runs]
+    python scripts/round_stats.py tr-r11g [--against tr-r11e] [--runs runs] [--out DIR]
 
-Writes runs/<round>/stats/{summary.json, summary.md, quality.jsonl, cards.csv, cards.md}. Read-only on everything else. A game's mode (gf / ia)
+Writes runs/<round>/stats/{summary.json, summary.md, quality.jsonl, cards.csv, cards.md}, and beside incidents.jsonl in runs/<round>/ scorecard.jsonl (the
+places behind the scorecard of brief v9) and rules.csv (how often each rule decided); --out puts all of them into one other folder. Read-only on everything else. A game's mode (gf / ia)
 and deals (seen / fresh) come from the manifest; no number in the report mixes the two modes.
 
 Reused: round_table (winning round = the round in the winner's own last row), win_audit (wins available and not taken, and what
@@ -34,6 +35,7 @@ import combo_reader                                                         # no
 import kept_promises                                                        # noqa: E402
 import quality                                                              # noqa: E402
 import scorecard                                                            # noqa: E402
+import scorecard_v9                                                         # noqa: E402
 import round_table                                                          # noqa: E402
 import undone_casts                                                         # noqa: E402
 import self_losses                                                              # noqa: E402
@@ -291,8 +293,9 @@ def scan_seat(path: Path, winner: str | None, win_round: int | None, lines: dict
 
 def scan_events(path: Path) -> dict:
     """casts / activations per (player, card), tutor choices per (player, card, tutor), cards seen in each hand, the hands
-    at the first decision with a step, and the turn order. `messages`, `found`: the same with their place in the game, for the scorecard."""
-    messages, found = [], []
+    at the first decision with a step, and the turn order. `messages`, `found`: the same with their place in the game, for the scorecard; `asked`:
+    every question of the engine, for the scorecard of brief v9."""
+    messages, found, asked = [], [], []
     casts, acts, tutored = collections.Counter(), collections.Counter(), collections.Counter()
     in_hand: dict[str, set] = collections.defaultdict(set)
     opening: dict[str, list] = {}
@@ -305,6 +308,8 @@ def scan_events(path: Path) -> dict:
             ev = json.loads(line)
             kind = ev.get("type")
             if kind == "decision":
+                asked.append((ev.get("seq", 0), ev.get("player"), ev.get("query_type"), ev.get("message") or "",
+                              *((None, True) if ev.get("query_type") in ("PLAY_MANA", "SELECT") else scorecard_v9.options_of(ev))))
                 state = ev.get("state") or {}
                 if state.get("step"):
                     active = state.get("active_player")
@@ -330,7 +335,7 @@ def scan_events(path: Path) -> dict:
                 casts[(m[1], m[2])] += 1
             elif m := ACTIVATE.match(msg):
                 acts[(m[1], m[2])] += 1
-    return dict(casts=casts, activations=acts, tutored=tutored, in_hand=in_hand, opening=opening, order=order, messages=messages, found=found)
+    return dict(casts=casts, activations=acts, tutored=tutored, in_hand=in_hand, opening=opening, order=order, messages=messages, found=found, asked=asked)
 
 
 # ---------------------------------------------------------------- one round
@@ -354,7 +359,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
     """Everything the report needs from one game."""
     r = dict(cell=g["cell"], mode=g["mode"], seeds=g["seeds"], game_seed=g["game_seed"], k=g["k"], finished=False, winner=None,
              round=None, turns=None, position=None, missed=[], stopped=[], broken=[], stopped_promises=[], kept=0, undone=[],
-             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False, losses=None, score=None, quality=([], {}))
+             disruption=[], cards={}, notes=[], audit={}, win_line=None, events=False, losses=None, score=None, quality=([], {}), v9=None)
     d = g["dir"]
     if d is None:
         r["notes"].append("not played")
@@ -387,7 +392,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
         lost = [e for e in self_losses.game_losses(d) or [] if e["player"] in decks]
         r["losses"] = [dict(deck=decks[e["player"]], cls=e["cls"], cause=e["cause"], row=e["row"]) for e in lost if e["cls"] != self_losses.OPPONENT]
 
-    undone, fed, watched, said_turns, halted, notes = [], {}, {}, {}, collections.defaultdict(dict), {}
+    undone, fed, watched, said_turns, halted, notes, nine = [], {}, {}, {}, collections.defaultdict(dict), {}, {}
     for n, log in logs.items():
         if not log.exists():
             r["notes"].append(f"seat {n}: decision log missing")
@@ -400,6 +405,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
                                                               lambda row, cards: hollow(row, cards, cats, catalogue)) if g["mode"] == "ia" else \
             scorecard.Watch(name, n)
         note = notes[name] = quality.Seat(name, n)
+        card = nine[name] = scorecard_v9.Seat(name, scorecard_v9.catalogue_of(cats, seats[n].get("commander")))
         said, cancelled = [], Undone()                             # said: what kept_promises needs of each row
         with open(log, "rb") as fh:
             for i, raw in enumerate(fh):
@@ -407,6 +413,7 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
                 cancelled.see(raw, i)
                 row = json.loads(raw)
                 note.see(row, i)
+                card.see(row, i)
                 audit.see(row)
                 said.append(dict(rationale=row.get("rationale"), turn=row.get("turn")))
                 if answers:
@@ -460,9 +467,12 @@ def analyse_game(g: dict, lines: dict, catalogue, cats: dict) -> dict:
                                {n: a.stops.all() for n, a in audits.items()})
         if g["mode"] == "ia":
             r["score"] = game_.result()
-        r["quality"] = quality.items(dict(cell=g["cell"], k=g["k"], mode=g["mode"], seats=notes, game=game_, score=r["score"], audited=audited, missed=r["missed"],
+        judged = quality.Game(dict(cell=g["cell"], k=g["k"], mode=g["mode"], seats=notes, game=game_, score=r["score"], audited=audited, missed=r["missed"],
                                           losses=lost, undone=r["undone"], messages=ev["messages"], disruption=r["disruption"], catalogue=catalogue,
                                           winner=winner, won_round=r["round"], decks=decks))
+        r["quality"] = judged.run()
+        r["v9"] = scorecard_v9.of_game(g, nine, judged, r["quality"], ev["asked"], (game.get("perf") or {}).get("seats") or {}, decks,
+                                       {s["name"]: n for n, s in seats.items()}, r["round"], winner)
 
     if ev:
         cards: dict = collections.defaultdict(lambda: dict.fromkeys(CARD_COLS, 0) | {"tutored_by": collections.Counter()})
@@ -618,6 +628,11 @@ def analyse_all(todo: list[dict], catalogue=None, procs: int = 1) -> list[dict]:
     return [done[i] for i in range(len(todo))]
 
 
+def build_of(round_id: str, runs: Path) -> str | None:
+    """The commit a round was played on."""
+    return scorecard_v9.incidents.manifest_build(runs / round_id / "manifest.json")
+
+
 def summarise(round_id: str, runs: Path, catalogue=None, procs: int = 1) -> tuple[dict, list[dict]]:
     games = analyse_all(list(games_of(round_id, runs)), catalogue, procs)
     modes = {}
@@ -630,7 +645,8 @@ def summarise(round_id: str, runs: Path, catalogue=None, procs: int = 1) -> tupl
     ia, gf = ([g for g in games if g["mode"] == m] for m in ("ia", "gf"))
     cards = {d: scorecard.of_deck(d, [g for g in ia if d in g.get("decks", [])], [g for g in gf if d in g.get("decks", [])])
              for d in sorted({x for g in ia if g["score"] for x in g["decks"]})}
-    return dict(round=round_id, modes=modes, scorecard=cards, quality=quality.tally(games, quality.reviews(runs / round_id / "verdicts")), games=detail), games
+    return dict(round=round_id, modes=modes, scorecard=cards, quality=quality.tally(games, quality.reviews(runs / round_id / "verdicts")),
+                v9=scorecard_v9.tally(games, scorecard_v9.came_back(games, build_of(round_id, runs))), games=detail), games
 
 
 def card_rows(games: list[dict]) -> list[dict]:
@@ -729,6 +745,8 @@ def markdown(s: dict) -> str:
     out = [f"# Round {s['round']}: statistics", ""]
     if s.get("scorecard"):
         out += scorecard.markdown(s["scorecard"], s["games"])
+    if s.get("v9"):
+        out += scorecard_v9.markdown(s["v9"], s.get("v9_against"), s.get("against_round"))
     for mode, groups in s["modes"].items():
         out += [f"## {MODES.get(mode, mode).capitalize()} games", ""]
         names = list(groups)
@@ -775,7 +793,7 @@ def markdown(s: dict) -> str:
     notes = sorted({f"{g['cell']}: {n}" for g in s["games"] for n in g["notes"]})
     if notes:
         out += ["## Gaps in the data", ""] + [f"- {n}" for n in notes] + [""]
-    return "\n".join(out + quality.definitions()) + "\n" + LIMITS
+    return "\n".join(out + scorecard_v9.definitions() + quality.definitions()) + "\n" + LIMITS
 
 
 def shown(v) -> str:
@@ -844,20 +862,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--against", help="an older round to compare with, deal by deal")
     ap.add_argument("--runs", default=str(HERE.parent / "runs"))
     ap.add_argument("--procs", type=int, default=PROCS, help=f"games read at the same time (default {PROCS}); the figures do not depend on it")
+    ap.add_argument("--out", type=Path, help="one folder for all files (default: the round's folder and its stats folder)")
     a = ap.parse_args(argv)
     runs, t0 = Path(a.runs), time.time()
     name = Path(a.round).name
     catalogue = load_catalogue()
     s, games = summarise(name, runs, catalogue, a.procs)
     if a.against:
-        old, _ = summarise(Path(a.against).name, runs, catalogue, a.procs)
-        s.update(against_round=old["round"], against=against(s, old))
+        old, before = summarise(Path(a.against).name, runs, catalogue, a.procs)
+        s.update(against_round=old["round"], against=against(s, old), v9_against=scorecard_v9.compare(games, before))
     rows = card_rows(games)
-    out = runs / name / "stats"
-    out.mkdir(exist_ok=True)
+    out = a.out or runs / name / "stats"
+    out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(s, indent=1, ensure_ascii=False), encoding="utf-8")
     with open(out / "quality.jsonl", "w", encoding="utf-8", newline="\n") as f:
         f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for g in games for x in g["quality"][0])
+    scorecard_v9.write(a.out or out.parent, games, build_of(name, runs))
     md = markdown(s)
     (out / "summary.md").write_text(md, encoding="utf-8")
     with open(out / "cards.csv", "w", newline="", encoding="utf-8") as f:
@@ -866,7 +886,7 @@ def main(argv: list[str] | None = None) -> int:
         w.writerows(rows)
     (out / "cards.md").write_text(cards_markdown(name, rows), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    print(md.split("## What the decision quality")[0])
+    print(md.split("## What the scorecard of brief v9")[0])
     print(f"{len(games)} games in {time.time() - t0:.0f} s -> {out}")
     return 0
 

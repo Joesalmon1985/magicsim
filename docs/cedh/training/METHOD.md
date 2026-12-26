@@ -42,6 +42,18 @@ Metrics: `win_available`, `win_recognised`, `win_attempted` (each the earliest o
 `win_missed`, `win_misverified`, `attempt_protected`, `protection` (taken, missed), `disruption` (taken, missed), `recovery`, `unforced_loss`,
 `payment_failed`, `wrong_target_or_mode`, `wasted_action`, `resources` (mana and cards left unused), `alternative_win`.
 
+**The scorecard of brief v9** (`scripts/scorecard_v9.py`, printed by `round_stats.py`): one table a mode with a column a deck, in `summary.md` and under the key
+`v9` of `summary.json`; the definition of each row stands below the tables. It keeps **execution** errors (the pilot did not do what it had decided, or missed what
+the rules prove) apart from **judgement**, and what only hindsight shows in a row of its own. A *relevant decision* has at least two different legal answers, was
+not answered by the harness and is not a step of a committed plan. "not measured" is never a zero. A target other than the first one named is only suspected.
+
+- `runs/<round>/scorecard.jsonl`: every place behind a figure (cell, seat, turn, rows), to open the game there.
+- `runs/<round>/rules.csv`: how often each rule decided, supported or vetoed, by deck, with the rules of the build's source that never fired. A rule whose text is
+  put together at run time can be missing or listed as never fired by mistake: look at the code before one is removed.
+- `--against <round>`: for each deck and figure better, worse or same. `yes` (p at most 0.01) or `hint` (0.05) by shuffling whole games between the rounds; `no` means
+  these games cannot carry the conclusion, with the number of games it would take. Many figures are tested at once, so one `hint` alone proves nothing.
+- `--out DIR` writes all files into another folder and leaves the round's own alone.
+
 ## 3. Incidents and the ledger of failures
 
 `scripts/incidents.py <round>` reads every interactive game and lists incidents of the kinds in brief section 6: `runs/<round>/incidents.jsonl`,
@@ -120,7 +132,7 @@ One branch, `wip/arch-mig`, one work tree. An agent changes only its own files a
 | part | files |
 |---|---|
 | Rounds, tournament, frozen builds | `scripts/train_round.py`, `scripts/tournament.py`, `commander_lab/agents/frozen.py`, `data/training/frozen-builds.json`, `docs/cedh/seeds.md` |
-| Quality figures | `scripts/scorecard.py`, `scripts/round_stats.py`, `scripts/quality.py`, `scripts/win_audit.py`, `scripts/{kept_promises,undone_casts,self_losses}.py` |
+| Quality figures | `scripts/scorecard.py`, `scripts/scorecard_v9.py`, `scripts/round_stats.py`, `scripts/quality.py`, `scripts/win_audit.py`, `scripts/{kept_promises,undone_casts,self_losses}.py` |
 | Incidents, ledger, review guides | `scripts/incidents.py`, `data/training/failures.json`, `FAILURES.md`, `INTERACTIVE-REVIEW.md`, `REVIEW-GUIDE.md` |
 | Goldfish benchmark | `scripts/goldfish_gate.py`, `scripts/gate_compare.py`, `docs/cedh/goldfish-gate.md` |
 | Playing a moment again | `scripts/branch_replay.py`, `commander_lab/agents/scripted.py` |
