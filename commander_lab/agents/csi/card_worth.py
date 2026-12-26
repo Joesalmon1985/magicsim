@@ -188,7 +188,7 @@ def what(planner: Planner, name: str) -> tuple:
     use, land, makes = role_of(name, cat).adviser, "Land" in f.types, f.can("mana", zone="battlefield")
     free = any(_open(planner, name, w) for w in f.ways)
     near = f.mana_value <= planner.mana + 2 or free
-    stops = not planner.race and (bool(f.answers()) or use in ("protection_spell", "silence"))
+    stops = not planner.race and bool(f.answers() or f.can("remove", timing="enters") or use in ("protection_spell", "silence"))
     if "Legendary" in f.supertypes and name in field:
         kind = NOTHING                              # a second copy of a legend
     elif name in planner.pieces():

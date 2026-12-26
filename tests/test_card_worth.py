@@ -74,7 +74,7 @@ GONE = {
     # clean-ups and discards: a tutor, a piece and an answer that can be paid stay, what is no part of a line goes
     "ia-fresh-05 s3 r85": "Flare of Denial", "ia-fresh-05 s3 r86": "Flare of Denial", "ia-fresh-05 s3 r87": "Flare of Denial",
     "ia-fresh-08 s3 r63": "Savannah", "ia-fresh-08 s3 r64": "Tropical Island",       # sisay_dev's rule of the spare land (F-105) stands
-    "ia-fresh-16 s2 r143": "Touch the Spirit Realm", "ia-fresh-16 s2 r231": "Touch the Spirit Realm", "ia-fresh-16 s2 r232": "Touch the Spirit Realm",
+    "ia-fresh-16 s2 r143": "Mockingbird", "ia-fresh-16 s2 r231": "Mockingbird", "ia-fresh-16 s2 r232": "Mockingbird",
     "ia-seen-02 s3 r302": "Flesh Duplicate", "ia-seen-13 s2 r200": "Wild Growth", "ia-seen-13 s2 r201": "Wild Growth",
     "gf-fresh-04 s3 r429": "Mindbreak Trap", "gf-seen-05 s3 r82": "Force of Will", "ia-fresh-16 s2 r47": "Touch the Spirit Realm",
     "ia-fresh-05 s3 r97": "Louisoix's Sacrifice",                                    # Spellseeker went as "a spare card"
