@@ -1292,6 +1292,29 @@ def best_copy(pos: Pos, cl: M.Clone, rules: Iterable[Any], only: Iterable[str] |
     return next((t for t in targets if t.name == memo[key]), None)
 
 
+def looks_copy(pos: Pos, only: Iterable[str]) -> Perm | None:
+    """The rock that a clone a look put into play enters as, while an engine makes endless mana and only colours are short: the one whose colours pay for more
+    looks than there are without it (F-028, tr-v9 ia-seen-03 s3 row 180: Phyrexian Metamorph became a second Faerie Mastermind beside Talisman of
+    Curiosity, whose two blue were two more looks). None where a copy draws the library, or where it enters tapped."""
+    q = pos if pos.inf else next((x for _st, x in _live(pos)[:1]), None)
+    d = next((d for p in q.bf if (d := M.digger(q.rules(p))) is not None and not q.off(p) and dig_takes(q, d)), None) if q is not None else None
+    targets = [t for t in copy_targets(q, M.Clone()) if t.name in set(only)] if d is not None else []
+    if not targets or q.hate.enter_tapped:
+        return None
+    best = digs_paid(q, d), None
+    for t in sorted(targets, key=lambda t: t.name):
+        x = q.copy()
+        add_copy(x, (), t)
+        if can_draw_out(q) and outlets(x):
+            return None
+        lines = [str(r).lower() for r in (t.card or {}).get("rules") or t.rules or []]
+        if t.is_creature or not R.mana_lines(lines) or any(w in r for r in lines for w in ("would enter", "imprint", "discard")):
+            continue                            # summoning sick, or it gives nothing without a card of ours (Mox Diamond, Chrome Mox, Lion's Eye Diamond)
+        if (n := digs_paid(x, d)) > best[0]:
+            best = n, t
+    return best[1]
+
+
 def copy_x(pos: Pos, name: str, t: Perm) -> int:
     """The X that lets the clone ``name`` enter as ``t``: 0 but for one that copies what the mana spent on it reaches (Mockingbird).
     All its cost is mana spent: the coloured part, a tax."""

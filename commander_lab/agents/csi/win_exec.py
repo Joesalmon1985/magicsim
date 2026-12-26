@@ -853,7 +853,8 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
                 e = pos.card(str(c.get("name")))
                 return (not W.roles(e) & {"outlet", "converter"}, not W._has(pos, str(c.get("name")), "trample"),
                         "Creature" not in (e.get("types") or []), -W._num(c.get("power")), str(c.get("name")))
-            t = W.best_copy(pos, M.Clone(), (), {str(c.get("name")) for c in ctx.choices})
+            offered = {str(c.get("name")) for c in ctx.choices}
+            t = W.looks_copy(pos, offered) or W.best_copy(pos, M.Clone(), (), offered)
             c = _by_name(ctx, [t.name]) if t is not None else None
             if c is not None:
                 return {"choice": choice_key(c)}, f"copies {t.name}"
