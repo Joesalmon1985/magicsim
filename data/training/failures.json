@@ -4773,13 +4773,18 @@
     "tr-r19 ia-fresh-01 s3 r106",
     "tr-v9 ia-fresh-04 s1 r72"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e3f10aea",
+    "ba5ddc60"
+   ],
+   "tests": [
+    "tests/test_rogsi_turbo_plan.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Over 60 deals and three turns keeping the hand scores 8.8 and the new hand 6.4.",
+   "note": "Over 60 deals and three turns keeping the hand scores 8.8 and the new hand 6.4. Asked again on 5b12d9c6: Silas Renn is never cast, and with both rows the mana stays for the draw (tr-r19 ia-fresh-01 s3 r106 keeps the hand, the better play over 60 deals; tr-v9 ia-fresh-04 s1 r72 casts Borne Upon a Wind).",
    "cause": "planning"
   },
   {
