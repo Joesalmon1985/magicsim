@@ -59,8 +59,8 @@ left to chance.
 * **Independent coins make an incoherent player** (all in at noon, cautious at one). Held intent helps; a style drawn once a game may be the better second step.
 * **Over-wide choice:** the more vetoes become alternatives, the more nonsense is on offer. Dominance and forced tests come before exploration for that reason.
 
-## Assumed until the owner decides
-| question | taken for now |
+## Decided by the owner (26 Dec 2026, the first four; the last two are ours)
+| question | decision |
 |---|---|
 | round 23 | with today's strategy; exploration from round 24 |
 | the owner's limits (Necropotence and Ad Nauseam life and cards, draw first, optional taxes) | stay as they are, outside exploration. Silas Renn is deck knowledge and stays banned |
