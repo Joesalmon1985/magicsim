@@ -236,6 +236,21 @@ def test_a_tutor_with_no_line_in_reach_takes_a_draw_engine(monkeypatch):
     assert ask("tutor resolves")[0] == "Necropotence"
 
 
+def test_in_our_upkeep_only_for_an_engine_this_turn_casts():
+    def upkeep(row, me):
+        row.update(step="UPKEEP", active_player=row["player"], context=f"T7 Beginning/Upkeep ({row['player']})")
+        for b in row["observation"]["board"]:
+            b["is_active"] = b is me
+        for p in me["battlefield"]:
+            p["tapped"] = False
+
+    def three(row, me):
+        upkeep(row, me)
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] in ("Tundra", "Scrubland", "Arcane Signet", "Hashaton, Scarab's Fist")]
+    assert ask(CARDS, upkeep)[0] == TUTOR
+    assert ask(CARDS, three)[0] == "no"                                            # one of three mana goes: the end of the turn before our next is as soon
+
+
 def test_no_second_draw_engine_and_none_we_cannot_cast():
     def study(row, me):
         me["battlefield"].append({"name": "Rhystic Study", "id": "p900", "tapped": False, "rules": ["Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."]})

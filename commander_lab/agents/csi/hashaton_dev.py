@@ -293,7 +293,11 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             if view.stack or not got or got[0][0] >= FAR + 10 or got[0][0] >= base - 0.4 and not base >= got[0][0] >= FAR:
                 if r.kind == "walker" and len(c.get("playable_abilities") or []) > 1:
                     continue                # its other ability is the shared pilot's
-                if not view.stack and not gold and base >= FAR and (engine := _cards_instead(ctx, at, left, name, lib)):
+                # on top in our upkeep it is drawn at once: only for a card this turn's mana still casts. Else the end of the turn before our next
+                # brings it as soon, and today's draw and mana stay ours (tests/test_r22_interact.py, Vampiric Tutor for Rhystic Study with three mana)
+                early = r.kind == "top" and view.my_turn and "MAIN" not in str(view.step or "").upper()
+                if not view.stack and not gold and base >= FAR and (engine := _cards_instead(ctx, at, left, name, lib)) and not (
+                        early and not ("UPKEEP" in str(view.step).upper() and _paid(at, name, engine))):
                     ctx.memory.__dict__["csi_enters_engine"] = (view.turn, name, engine)
                     out.append(spec.rec(act, 6.0, f"{name} for {engine}: no line is in reach, it draws the cards for one", csi_level=4, finds_nothing=True))
                     continue
