@@ -1,13 +1,16 @@
 # Training method v8: decision quality first
 
 Carries out the owner's brief `docs/briefs/training-methodology-v8.md` (24 Dec 2026). Where this page and `PROGRAMME.md` differ, this page holds.
+**Since 26 Dec 2026 the brief `docs/briefs/pilot-architecture-v9.md` leads**: architecture before single misplays, rounds of 96, validations of 192. Where it
+and this page differ, the brief holds. Written review and roadmap: `docs/cedh/architecture/REVIEW-2026-12.md`.
 Aim: pilots that are demonstrably better at playing Magic, not only winners of more simulated games. Six decks, lists unchanged, no new decks.
 
 ## 1. What is played
 
 | | when | games | command |
 |---|---|---|---|
-| Development round | rounds 19 to 28 (ten) | rounds 19 and 20: 24, 6 goldfish and 18 interactive; **from round 21: 48**, 12 goldfish and 36 interactive (owner, 25 Dec 2026); half seen, half fresh in each mode | `train_round.py --layout dev24`, from round 21 `--layout dev48` |
+| Development round | rounds 19 to 28 (ten) | rounds 19 and 20: 24, 6 goldfish and 18 interactive; rounds 21 and 22: 48, 12 goldfish and 36 interactive; **from round 23: 96**, 24 each of goldfish seen, goldfish unseen, interactive seen, interactive unseen (owner, 26 Dec 2026) | `train_round.py --layout dev96` (before: `dev24`, `dev48`) |
+| Validation | once the main architectural changes are stable | 192, the same four groups of 48; the unseen half is held out | `train_round.py --layout val192` |
 | Tournament (evaluation) | after rounds 23 and 28 | 60 interactive: all 15 sets of four decks, four games each, every deck once in every seat | `train_round.py --layout eval60` |
 | Same deals, older pilots | with each tournament | the tournament's deals with frozen builds (section 5) | see section 5 |
 | Scenario library | before every round and before a fix is accepted | positions and recorded moments, no full games | `scenario_suite.py` |
@@ -19,7 +22,10 @@ a round is examined. A fix is checked on every row in the entry's `seen`, not on
 Balance of `dev24` (`dev48` is two such blocks): 18 interactive games are 72 seats, 12 a deck, 3 in each seat. 6 goldfish games are 24 seats, 4 a deck, one in each seat. Pods are
 chosen so that pairs of decks meet evenly in a round and over the rounds. Seen deals are the previous round's fresh ones with their own pods.
 
-Seeds: development rounds 19 to 28 use 1736 to 1745. Tournaments use 1761 and 1762, each once. **Tournament deals are held out:** no development round,
+Balance of `dev96`: in each mode every deck plays 32 of the 48 games, 8 in each seat, so goldfish and interactive figures now rest on equally many games. Seen
+deals are the previous round's unseen ones, filled up from earlier rounds. `val192` doubles every count.
+
+Seeds: validations use 1763 and 1764, closed like the tournaments' until spent. Development rounds 19 to 28 use 1736 to 1745. Tournaments use 1761 and 1762, each once. **Tournament deals are held out:** no development round,
 replay, scenario or fix may use them, the tools refuse them, and once a tournament is analysed its seed is spent and its deals may become seen deals.
 A figure from a spent seed is never compared as if it were unseen. Reserved human benchmark games stay closed (`runs/human-*`).
 
@@ -44,6 +50,10 @@ Metrics: `win_available`, `win_recognised`, `win_attempted` (each the earliest o
 `data/training/failures.json` is the ledger: one entry for each **distinct underlying failure**, `{id: "F-001", title, class, capability, decks, first_seen, seen: [..],
 status: open|in_work|fixed|accepted_limit|no_mistake, commits, scenarios, note}`. Incidents with a known signature are only counted against their entry; time goes to new
 ones. A fixed entry seen again is reopened. `docs/cedh/training/FAILURES.md` is generated from it.
+
+`cause` says where the repair belongs, by the brief's eight causes: `knowledge`, `state`, `accounting`, `evaluation`, `strategy`, `planning`, `execution`,
+`conflict` (two components that disagree). Every open entry has one. The repair goes to the cause, for every card and deck it covers; a new exception for one
+card is not a repair.
 
 `class` is one of: `engine`, `game_state`, `card_specialist`, `deck_planner`, `shared_planner`, `execution`, `threat_assessment`, `resources`.
 
