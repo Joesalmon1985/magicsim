@@ -285,7 +285,7 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             if view.stack or not got or got[0][0] >= FAR + 10 or got[0][0] >= base - 0.4 and not base >= got[0][0] >= FAR:
                 if r.kind == "walker" and len(c.get("playable_abilities") or []) > 1:
                     continue                # its other ability is the shared pilot's
-                out.append(spec.rec(act, VETO, f"{name}: no card it finds brings the win nearer", csi_level=3))
+                out.append(spec.rec(act, VETO, f"{name}: no card it finds brings the win nearer", csi_level=3, finds_nothing=True))
             elif r.kind == "bury" and got[0][0] >= FAR and (not gold or _rock(ctx, todo)):
                 # tr-r17 ia-fresh-01 row 19: Entomb for Dack on the first turn, nothing in hand to bring them back, and Sol Ring not cast
                 out.append(spec.rec(act, VETO, f"{name}: nothing at hand brings back what it buries", csi_level=3))

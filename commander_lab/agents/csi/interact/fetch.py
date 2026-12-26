@@ -29,7 +29,9 @@ BASIC = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": 
 STAYS_TAPPED = re.compile(r"\{this\} doesn.t untap during your untap step")
 UNTAPS_BASIC = re.compile(r"tap an untapped creature you control: untap target basic land")
 WORKS = 0.5                      # turns an answer must buy to be one
+AHEAD = 2.0                      # turns: how far off a win may be that a search answers which our own plan has no use for
 COUNTERED = 1.0                  # turns a countered piece costs its caster
+SURE = -0.75                     # tonight's reading of a win whose mana is there: from -1.0 on for what the hand may add, 0.0 for one that needs twice as much
 
 
 class Fetching:
@@ -165,14 +167,14 @@ class Fetching:
         locked = clock._locked(ctx.view)
         with_it = replace(seat, found=((replace(search, cost=0), play),))
         best = clock.read_seat(with_it, ctx.catalogue, locked).turns
-        if play:                                        # what is left after its price says whether we win this turn
-            board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
-            now = tonight.tonight_of(me, seat, next((b for b in board if b.get("is_you")), {}))
-            now = replace(now, pool=now.pool - search.cost * (ctx.kind == "priority"))
-            wins = tonight.read_tonight(with_it, ctx.catalogue, now, locked, not tonight.endless(with_it, ctx.catalogue, locked)
-                                        or tonight.outlet(with_it, ctx.catalogue, now, locked)).turns < 0
-        else:
-            wins = best <= 0
+        # what is left after its price says whether we win this turn. A card for the hand has to be paid with that too: on our own turn a win "next turn"
+        # is a round away, and no reason to let another win before it (tr-r16 ia-seen-04 RogSi row 98)
+        board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
+        now = tonight.tonight_of(me, seat, next((b for b in board if b.get("is_you")), {}))
+        if ctx.kind == "priority":
+            now = replace(now, pool=now.pool - (int((ctx.catalogue.get(less) or {}).get("mana_value") or 0) if less else search.cost))
+        out = not play or not tonight.endless(with_it, ctx.catalogue, locked) or tonight.outlet(with_it, ctx.catalogue, now, locked)
+        wins = tonight.read_tonight(with_it, ctx.catalogue, now, locked, out).turns < (0.0 if play else SURE)
         return 99.0 if wins else max(0.0, clock.read_seat(seat, ctx.catalogue, locked).turns - best)
 
     @staticmethod
@@ -187,6 +189,12 @@ class Fetching:
         if len(s.found) != 1 or s.found[0][1] or "into your hand" not in text or "opponent chooses" in text or "search your library" not in text:
             return None
         return Search(ANY) if delirious(rules, yard, cat) else s.found[0][0]
+
+    def _on_top(self, name: str, cat: Any) -> Search | None:
+        """The search of an instant that puts one card of our choice on top of the library (Vampiric Tutor): in our upkeep it is drawn next."""
+        card = (cat.get(name) if cat is not None else None) or {}
+        rules = tuple(str(r) for r in card.get("rules") or ())
+        return self._to_top(" | ".join(clean(rules)), rules) if "Instant" in (card.get("types") or []) else None
 
     @staticmethod
     def _to_play(name: str, cat: Any) -> Search | None:
@@ -217,10 +225,14 @@ class Fetching:
         yard = {str(g.get("name")) for g in ctx.view.me.graveyard or [] if isinstance(g, dict)}
         if ctx.kind == "priority":
             tutors = [(c, s) for c in ctx.choices if c.get("action") == "cast" and (s := self._to_hand(_name(c), cat, yard)) is not None] if not stack else []
+            if not stack and str(ctx.view.step) == "UPKEEP":         # what goes on top is drawn at once, and can still be paid on their turn
+                tutors += [(c, s) for c in ctx.choices if c.get("action") == "cast" and (s := self._on_top(_name(c), cat)) is not None]
             tutors += [(c, s) for c in ctx.choices if c.get("action") == "activate" and (s := self._searcher(ctx, _name(c))) is not None] if not stack else []
         else:
             top = next((it for it in reversed(stack) if _ours_item(ctx, it)), None)
             s = None if top is None else self._searcher(ctx, str(top.get("source_card") or top.get("name"))) if top.get("ability_text") else self._to_hand(str(top.get("name")), cat, yard)
+            if s is None and top is not None and not top.get("ability_text") and str(ctx.view.step) == "UPKEEP":
+                s = self._on_top(str(top.get("name")), cat)
             put = s is None and top is not None and not top.get("ability_text")
             s = self._to_play(str(top.get("name")), cat) if put else s          # what it puts into play answers as it enters (Gilded Drake)
             tutors = [(None, s)] if s is not None and not any(c.get("target_type") == "permanent" for c in ctx.choices) else []
@@ -228,7 +240,11 @@ class Fetching:
         if not tutors or csi is not None and csi.base.win_now.won:
             return []
         race = self._race(ctx)
-        if not race or race[0][2].turns >= clock.NEAR:
+        # a search our own plan has no use for costs it nothing: then a win a little further off is reason enough
+        idle = {str(r.action.get("choice")) for r in recs or () if (r.features or {}).get("finds_nothing")}
+        told = ctx.memory.__dict__.get("csi_fetch_for") or (None, "", "")
+        free = bool(idle) if ctx.kind == "priority" else told[:2] == (ctx.view.turn, str(top.get("name")))
+        if not race or race[0][2].turns >= (AHEAD if free else clock.NEAR):
             return []
         state = self.player._plan_state(ctx)
         if self._best(ctx, {h.name for h in ctx.view.hand}, race, state)[1]:
@@ -238,6 +254,8 @@ class Fetching:
             names, play = {_name(c) for c in ctx.choices}, bool(top.get("ability_text")) or put
             buys, name = self._best_in_play(ctx, names, race) if play else self._best(ctx, names, race, state)
             loses = self._loses(ctx, tutors[0][1], play=play)
+            if told == (ctx.view.turn, str(top.get("name")), name):
+                loses = 0.0                              # it was cast for that
             if name and not play and buys <= loses and (asked := self._asked(ctx, recs)) is not None:
                 loses = min(loses, asked)
             c = next((c for c in ctx.choices if _name(c) == name), None)
@@ -248,6 +266,8 @@ class Fetching:
         found = []
         for c, s in tutors:
             if c.get("action") == "activate":
+                if race[0][2].turns >= clock.NEAR:
+                    continue
                 buys, name = self._best_in_play(ctx, {n for n in deck if s.finds(cat.get(n))}, race)
                 loses = self._loses(ctx, s, play=True) if name else 0.0
                 if name and buys > loses:
@@ -257,11 +277,15 @@ class Fetching:
             if left is None:
                 continue
             buys, name = self._best(ctx, {n for n in deck if s.finds(cat.get(n))}, race, left, _name(c))
-            loses = self._loses(ctx, s, _name(c))
+            loses = 0.0 if str(choice_key(c)) in idle else self._loses(ctx, s, _name(c))
+            if loses and race[0][2].turns >= clock.NEAR:
+                continue
             if name and buys > loses:
                 found.append((buys - loses, _name(c), name, buys, loses, c))
         if not found:
             return []
         _net, tutor, name, buys, loses, c = max(found, key=lambda x: x[:3])
+        if str(choice_key(c)) in idle:
+            ctx.memory.__dict__["csi_fetch_for"] = (ctx.view.turn, tutor, name)
         return [self.rec({"choice": choice_key(c)}, 480.0, f"{tutor} for {name}: {who} wins in {turns:.1f} turns, it buys {buys:.1f} and our plan "
                          f"loses {loses:.1f}", purpose=FETCH, csi_level=2, target=name)]

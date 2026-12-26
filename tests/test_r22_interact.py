@@ -128,3 +128,14 @@ def test_no_wheel_for_the_player_who_wins_next():
         sis = seat(row, "Sisay")
         sis["battlefield"] = [p for p in sis["battlefield"] if p["name"] in ("Bayou", "Plateau", "Savannah")]
     assert ask("wheel for their hands", quiet)[0] == "Windfall"
+
+
+# F-089: what goes on top in our upkeep is drawn at once, so it can be the answer for the next player's win
+def test_a_tutor_in_our_upkeep_finds_the_answer():
+    assert ask("tutor in the upkeep")[0] == "Vampiric Tutor"
+
+    def calm(row, me):
+        for b in row["observation"]["board"]:
+            if not b.get("is_you"):
+                b["battlefield"] = [p for p in b["battlefield"] if "Land" in (p.get("types") or [])][:2]
+    assert ask("tutor in the upkeep", calm)[0] == "no"
