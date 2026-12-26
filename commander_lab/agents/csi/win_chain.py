@@ -28,6 +28,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm
 from . import modules as M
 from . import resources as R
+from . import work
 
 MAX_STATES = 420                # states expanded in our main phase
 MAX_STATES_AWAY = 60            # in another step, where only abilities can be used
@@ -1127,9 +1128,9 @@ class Chain:
         return next(((got, line) for line in halves if (got := self.other(self.prove, line)) is not None), None)
 
     # -- the turns ahead
-    def ahead(self, turns: int, max_states: int) -> list | None:
+    def ahead(self, turns: int, max_states: int, until: float = float("inf")) -> list | None:
         """The plays, a ``turn`` between two turns, that bring an engine soonest, with the kill proved in the last turn from
-        the cards in hand and in reach now; None when the bound finds none."""
+        the cards in hand and in reach now; None when the bound finds none. ``until``: the count of work (work.py) that ends it too."""
         heap: list = [(self.far(self.start), 0, self.start)]
         seen: set = set()
         pushed = 0
@@ -1137,7 +1138,7 @@ class Chain:
         end = Move("turn", "")
         self.turns = turns
         self.start.hit = not getattr(self.pos, "precombat", False)
-        while heap and self.nodes < max_states:
+        while heap and self.nodes < max_states and work.NOW.spent < until:
             _f, _i, st = heapq.heappop(heap)
             k = st.key()
             if k in seen or best is not None and st.turn >= best[0]:

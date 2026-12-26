@@ -74,7 +74,7 @@ from typing import Any, Iterable
 
 from ..generalist.view import Perm
 from .decks import NEW_DECKS, new_deck_of
-from . import capability as K, parts, resources as R
+from . import capability as K, parts, resources as R, work
 from .planner import _Shuffler
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -735,8 +735,10 @@ def _distance(plan: DeckPlan, st: _Seat) -> int:
 
 
 def _sample(plan: DeckPlan, hand: list[str], library: list[str], on_play: bool,
-            horizon: int, start: Iterable[Any] = ()) -> tuple[float, str, bool]:
+            horizon: int, start: Iterable[Any] = (), seat: list | None = None) -> tuple[float, str, bool]:
     st = _Seat(plan, hand, library, on_play)
+    if seat is not None:
+        seat.append(st)
     for x in start:                                # what is on the battlefield already; (Mox, card) names the card it was given
         name, given = x if isinstance(x, tuple) else (x, None)
         if name in st.command:
@@ -830,6 +832,43 @@ def hand_turns(plan: DeckPlan, hand: Iterable[str], on_play: bool = False, mode:
     reason = (f"{plan.deck} plan: expected turn {exp:.2f} to " + (goal or "no goal") +
               f" ({hits}/{samples} samples by turn {horizon})")
     return Estimate(round(exp, 3), hits / max(1, samples), reason, goal, firsts)
+
+
+@dataclass
+class Hand:
+    """One of the hands ``compare`` plays: ``less``, the card it lacks beside the hand named ``of``; ``drawn``, the card it has more, which is not drawn again."""
+    cards: list[str]
+    start: Iterable[Any] = ()
+    of: str | None = None
+    less: str = ""
+    drawn: str = ""
+
+
+def compare(plan: DeckPlan, hands: dict[str, Hand], library: list[str], deal: str, samples: int, until: float = float("inf")) -> tuple[dict[str, float], int]:
+    """``hand_turns`` for several hands at once, over the same draws: (the expected turn of each, how many draws each was played over). Where the hand with a
+    card never used it, the hand without that card played the same game, and it is not played again. ``until``: the count of work (work.py) after which
+    no further draw is begun, so that every hand has met the same ones."""
+    lib, rng, horizon = sorted(library), _Shuffler(_seed([deal], plan.deck)), HORIZONS.get(plan.deck, HORIZON)
+    total, done = dict.fromkeys(hands, 0.0), 0
+    while done < samples and work.NOW.spent < until:
+        order, left, turn = list(lib), {}, {}
+        rng.shuffle(order)
+        for key, h in hands.items():
+            seat: list = []
+            if h.of is not None and left[h.of].count(h.less) >= hands[h.of].cards.count(h.less):
+                turn[key] = turn[h.of]
+                continue
+            draws = order
+            if h.drawn in order:
+                draws = list(order)
+                draws[draws.index(h.drawn)] = draws[-1]
+                draws.pop()
+            turn[key] = _sample(plan, h.cards, draws, False, horizon, h.start, seat)[0]
+            left[key] = seat[0].hand
+        for key, t in turn.items():
+            total[key] += t
+        done += 1
+    return {key: round(t / done, 3) if done else 0.0 for key, t in total.items()}, done
 
 
 def bottom(plan: DeckPlan, hand: Iterable[str], k: int = 1, on_play: bool = False, **kw: Any) -> list[str]:

@@ -206,10 +206,11 @@ def test_is_a_tutor(reader):
 
 # name -> who is right. "alone": only the older reader takes it for an answer; else only the facts do
 SPARE = {"Go for the Throat": "facts: a nonartifact creature is a target too", "Orcish Bowmasters": "facts: flash, and its damage kills",
-         "Orim's Chant": "facts: it stops the rest of a turn", "Silence": "facts: the same", "Trickbind": "facts: it stops an ability"}
+         "Orim's Chant": "facts: it stops the rest of a turn", "Silence": "facts: the same", "Trickbind": "facts: it stops an ability",
+         "Touch the Spirit Realm": "facts: its channel exiles at any time, until the end of the turn"}
 LOCKS = {"Collector Ouphe", "Deafening Silence", "Frontline Medic", "Grand Abolisher", "Lavinia, Azorius Renegade", "Opposition Agent", "Voice of Victory",
          "Samut, Tyrant of Naktamun", "Spider-Woman, Stunning Savior"}         # permanents: "stax" and shields, a kind the facts do not read yet
-ENTERS = {"Gilded Drake", "Loki's Scepter", "Teferi, Time Raveler", "Touch the Spirit Realm"}         # at sorcery speed: ``answers()`` is about any time
+ENTERS = {"Gilded Drake", "Loki's Scepter", "Teferi, Time Raveler"}         # at sorcery speed: ``answers()`` is about any time
 SHIELDS = {"Legolas's Quick Reflexes", "Veil of Summer"}                                                # they protect our own: not read yet
 GIVEN_UP_MISSES = {"Boseiju, Who Endures", "Colossal Skyturtle", "Deadly Rollick", "Deflecting Swat", "Generous Gift", "Go for the Throat", "Misdirection",
                    "Orcish Bowmasters", "Orim's Chant", "Otawara, Soaring City", "Path to Exile", "Poison the Cup", "Putrefy", "Redirect Lightning", "Snap",

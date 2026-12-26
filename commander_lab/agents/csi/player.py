@@ -616,6 +616,8 @@ class CsiPlayer(CompetitivePlayer):
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
         if held := self._intent(plans.note, self):
             details["plan_record"] = held
+        if getattr(ctx, "csi_worth_planner", None):
+            details["card_worth"] = ctx.csi_worth_planner.note()  # type: ignore[attr-defined]   (card_worth.py: its draws, and whether the bound cut them)
         if getattr(ctx, "csi_owner", None):
             details["turn_owner"] = ctx.csi_owner  # type: ignore[attr-defined]
         if strategy is not None:

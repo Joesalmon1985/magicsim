@@ -20,10 +20,12 @@ from ..competitive.combo import hand_cost_prompt
 from ..competitive.roles import role_of
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import target_intent
-from . import capability as K, handplan, parts
+from . import capability as K, handplan, parts, work
 
 SAME = 0.1                      # turns: closer than this two cards are alike
 SAMPLES, FEW = 60, 20           # draws a hand is played over; for each card of a library
+LEAST = 5                       # fewer draws than this say nothing: then what the card is decides alone
+BUDGET = 800.0                  # the work of one question (work.py), counted and not timed, so that a replay stops where the game did; about a second
 MANA, RICH = 6, 10              # mana a turn from which one more changes little, and nothing
 LOOK = re.compile(r"up to one card to put on the bottom of your library \(scry\)", re.I)
 PIECE, SEARCH, FREE, USEFUL, REST, NOTHING = 5, 4, 3, 2, 1, 0
@@ -71,17 +73,18 @@ class Planner:
                 left.remove(n)
         self.library = sorted(left)
         self._pieces: frozenset | None = None
+        self.draws, self.cut = 0, False
         makers = [n for n in self.field if K.facts(n, self.cat).can("mana", zone="battlefield")]
         self.mana = sum(sum(p.is_creature for p in me.battlefield) if n == handplan.CRADLE else 1 for n in makers)      # what our permanents make in a turn, about
         self.colours = frozenset().union(*(K.facts(n, self.cat).land_colours() for n in makers))
 
     # -- our own win -----------------------------------------------------------------------------------------------------
-    def _plan_turns(self, hand: list[str], samples: int) -> float:
-        lib = list(self.library)
-        for n in hand:
-            if n in lib and n not in self.hand:
-                lib.remove(n)
-        return handplan.hand_turns(self.plan, hand, library=lib, samples=samples, start=self.field, deal="|".join(sorted(self.hand))).turn
+    def _play(self, hands: dict[str, handplan.Hand], samples: int, until: float) -> dict[str, float] | None:
+        """The plan played over all these hands; None where the bound left too few draws to tell them apart."""
+        got, done = handplan.compare(self.plan, hands, self.library, "|".join(sorted(self.hand)), samples, until)
+        self.draws = done
+        self.cut = self.cut or done < samples
+        return got if done >= LEAST else None
 
     def _lines(self) -> Any:
         """RogThras: hand -> how far its nearest line is."""
@@ -101,24 +104,46 @@ class Planner:
     def loss(self, names: list[str]) -> dict[str, float] | None:
         if self.plan is None:
             return None
-        whole = self._plan_turns(self.hand, SAMPLES)
-        out = {n: max(0.0, self._plan_turns(self._less(n), SAMPLES) - whole) for n in names}
+        start = work.NOW.spent
+        hands = {"": handplan.Hand(self.hand, self.field), **{n: handplan.Hand(self._less(n), self.field, of="", less=n) for n in names}}
+        got = self._play(hands, SAMPLES, start + (BUDGET / 2 if self.deck == "sisay" else BUDGET))
+        out = {n: max(0.0, got[n] - got[""]) for n in names} if got else None
         if self.deck == "rogthras":
             far = self._lines()
             now = far(self.hand)
-            out = {n: max(t, far(self._less(n)) - now) for n, t in out.items()}
-        elif self.deck == "sisay" and max(out.values()) < SAME:
-            from . import sis_ahead
-            pos = sis_ahead.position(self.ctx)
-
-            def made(n: str) -> Any:                        # "": the whole hand, so that a search that happens to look elsewhere without a card is no gain
-                q = pos.copy()
-                q.hand = tuple(self._less(n) if n else self.hand)
-                return q
-            seen = sis_ahead._values(self.ctx, pos, ["", *names], made) if pos is not None else {}
-            if seen and seen[""] < 99:                      # 99: no win in sight, which says nothing of any card
-                out = {n: max(0.0, float(min(seen[n], sis_ahead.TURNS + 1) - seen[""])) for n in names}
+            out = {n: max((out or {}).get(n, 0.0), far(self._less(n)) - now) for n in names}
+        elif self.deck == "sisay" and (out is None or max(out.values()) < SAME):
+            out = self._line_loss(names, start + BUDGET) or out
         return out
+
+    def _line_loss(self, names: list[str], until: float) -> dict[str, float] | None:
+        """Sisay's win search from the whole hand: a card its line never names is not missed, and only for the others is it asked again."""
+        from . import sis_ahead, win_chain
+        pos = sis_ahead.position(self.ctx)
+        if pos is None:
+            return None
+
+        def ahead(hand: list[str]) -> list | None:
+            q = pos.copy()
+            q.hand = tuple(hand)
+            line = win_chain.Chain(q).ahead(sis_ahead.TURNS, sis_ahead.EACH, until)
+            self.cut = self.cut or line is None and work.NOW.spent >= until
+            return line
+        whole = ahead(self.hand)
+        if whole is None:                                   # no win in sight, which says nothing of any card
+            return None
+        used = {x for m in whole for x in (m.name, m.pick)}
+        out = dict.fromkeys(names, 0.0)
+        for n in names:
+            if n in used:
+                line = ahead(self._less(n))
+                out[n] = max(0.0, float((sis_ahead.TURNS + 1 if line is None else sis_ahead.turns_of(line)) - sis_ahead.turns_of(whole)))
+        return out
+
+    def _idle(self, n: str) -> bool:
+        """The plan never casts it: as a draw it brings what any other such card brings, nothing."""
+        p = self.plan
+        return not (p.is_land(n) or n in p.mana or n in p.tutors or n in p.pieces or n in p.bodies or n in handplan.DRAW_ENGINES or n in (handplan.NECRO, handplan.ADNAUS))
 
     def gain(self, names: list[str]) -> dict[str, float] | None:
         if self.plan is None:
@@ -127,9 +152,13 @@ class Planner:
             far = self._lines()
             now = far(self.hand)
             return {n: max(0.0, now - far([*self.hand, n], n)) for n in names}
-        got = {n: self._plan_turns([*self.hand, n], FEW) for n in names}
-        high = max(got.values())
-        return {n: high - t for n, t in got.items()}
+        hands = {"": handplan.Hand(self.hand, self.field), **{n: handplan.Hand([*self.hand, n], self.field, drawn=n) for n in names if not self._idle(n)}}
+        got = self._play(hands, FEW, work.NOW.spent + BUDGET)
+        return {n: max(0.0, got[""] - got.get(n, got[""])) for n in names} if got else None
+
+    def note(self) -> dict[str, Any]:
+        """For the decision's record: over how many draws the plan was played, and whether the bound of work cut a look short (then what the card is decides more)."""
+        return {"draws": self.draws, "cut": self.cut}
 
     # -- what a card is ----------------------------------------------------------------------------------------------------
     def pieces(self) -> frozenset:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from commander_lab.agents.csi import card_worth, parts
+from commander_lab.agents.csi import card_worth, given_up, handplan, parts
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
 from commander_lab.players.base import SeatInfo
@@ -79,7 +79,7 @@ GONE = {
     "gf-fresh-04 s3 r429": "Mindbreak Trap", "gf-seen-05 s3 r82": "Force of Will", "ia-fresh-16 s2 r47": "Touch the Spirit Realm",
     "ia-fresh-05 s3 r97": "Louisoix's Sacrifice",                                    # Spellseeker went as "a spare card"
     # the 23 imprints
-    "gf-fresh-02 s1 r16": "Deafening Silence", "gf-fresh-02 s2 r20": "Mirrormade", "gf-fresh-06 s3 r10": "Force of Will", "gf-seen-02 s1 r7": "Seedborn Muse",
+    "gf-fresh-02 s1 r16": "Deafening Silence", "gf-fresh-02 s2 r20": "Mirrormade", "gf-fresh-06 s3 r10": "Force of Will", "gf-seen-02 s1 r7": "Flusterstorm",
     "gf-seen-02 s3 r14": "Tainted Pact", "gf-seen-04 s2 r15": "Dramatic Reversal", "ia-fresh-02 s0 r15": "Cabal Ritual", "ia-fresh-02 s3 r255": "Birgi, God of Storytelling",
     "ia-fresh-03 s2 r24": "Windfall", "ia-fresh-13 s2 r22": "Deadly Rollick", "ia-fresh-14 s3 r7": "Llanowar Elves", "ia-fresh-15 s0 r25": "Wheel of Fortune",
     "ia-fresh-17 s0 r8": "Trickbind", "ia-fresh-17 s3 r86": "Dramatic Reversal", "ia-fresh-18 s1 r29": "Cabal Ritual", "ia-seen-03 s1 r133": "Smothering Tithe",
@@ -132,6 +132,65 @@ def test_will_i_and_which_are_one_answer():
     assert yes == "yes"
     pick, _ = put(a, copy.deepcopy(CASES["rows"]["ia-seen-03 s1 r133"]["row"]))
     assert f"Chrome Mox: {pick}," in why
+
+
+PAYS = {    # round 22's "will I": yes only where the mana brings our plan nearer
+    "ia-fresh-07 s0 r30": "no",      # Mox Diamond: Gemstone Caverns, 3.32 turns away with and without
+    "ia-seen-18 s3 r174": "yes",     # Gemstone Caverns would gain nothing, another land does
+    "ia-fresh-11 s0 r22": "yes", "ia-seen-08 s1 r42": "yes", "ia-fresh-02 s0 r14": "yes", "gf-seen-02 s1 r6": "yes",
+    "ia-seen-11 s0 r6": "yes",       # a small gain over the same draws is one
+}
+
+
+@pytest.mark.parametrize("key", PAYS)
+def test_a_cost_that_gains_nothing_is_not_paid(key):
+    pick, why = ask(key)
+    assert pick == PAYS[key] and "if nothing is given" in why, why
+
+
+def _pays(monkeypatch, given, bare):
+    monkeypatch.setattr(given_up, "_gifts", lambda planner, hand, names, out, source: (dict.fromkeys(names, given), bare))
+    return [ask(k)[0] for k in ("ia-fresh-07 s0 r30", "ia-fresh-11 s0 r22", "ia-fresh-02 s0 r14", "ia-seen-03 s1 r132")]
+
+
+def test_whatever_the_card_equal_turns_keep_it(monkeypatch):
+    assert _pays(monkeypatch, 4.0, 4.0) == ["no"] * 4
+    assert _pays(monkeypatch, 4.5, 4.0) == ["no"] * 4 and _pays(monkeypatch, 3.5, 4.0) == ["yes"] * 4
+
+
+LONG = ["ia-fresh-16 s2 r143", "ia-fresh-16 s2 r138", "ia-fresh-08 s3 r63", "gf-fresh-06 s3 r365", "ia-fresh-05 s3 r85", "gf-seen-02 s1 r6"]     # 3 to 11 s without a bound
+
+
+@pytest.mark.parametrize("key", LONG)
+def test_a_question_stays_within_its_work(key):
+    from commander_lab.agents.csi import work
+    a, row = pilot(key)
+    first = put(a, row)
+    assert work.NOW.spent < 1.25 * card_worth.BUDGET + 150
+    spent = work.NOW.spent
+    a, row = pilot(key)
+    assert put(a, row) == first and work.NOW.spent == spent        # counted, not timed: again the same
+
+
+def test_without_room_for_a_look_the_kind_of_card_decides_and_the_record_says_so(monkeypatch):
+    monkeypatch.setattr(card_worth, "BUDGET", 0.0)
+    a, row = pilot("ia-fresh-16 s2 r143")
+    req = _replay(row)
+    req.player_name = row["player"]
+    a.on_prompt(req)
+    d = a.decide(req)
+    assert json.loads(d.plan)["card_worth"] == {"draws": 0, "cut": True} and "no plan" in d.rationale and not frozen(d.rationale)
+
+
+def test_a_hand_whose_card_was_never_used_is_not_played_again():
+    a, row = pilot("ia-fresh-08 s3 r63")
+    plan = handplan.plan_for(CAT, a.deck_cards, a.commander_names)
+    hand = [c["name"] for c in next(q for q in row["observation"]["board"] if q.get("is_you"))["hand"]]
+    H, lib = handplan.Hand, handplan.library_of(plan, hand)
+    less = lambda n: [x for i, x in enumerate(hand) if i != hand.index(n)]
+    quick, _ = handplan.compare(plan, {"": H(hand), **{n: H(less(n), of="", less=n) for n in hand}}, lib, "x", 20)
+    full, _ = handplan.compare(plan, {"": H(hand), **{n: H(less(n)) for n in hand}}, lib, "x", 20)
+    assert quick == full
 
 
 def test_switched_off_the_rule_of_the_mana_value_decides(monkeypatch):

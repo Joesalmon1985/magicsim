@@ -303,10 +303,11 @@ _HUSH = re.compile(r"\b(?:opponents|target player) can't cast (?:noncreature )?s
 
 
 def _removes(line: str) -> bool:
+    """A permanent of an opponent goes, if only until the end of the turn; one that comes back at once is a flicker."""
     low = line.lower()
     m = _REMOVE.search(low)
-    return bool(_SHRINK.search(low)) or m is not None and "you control" not in m[1][:30] and "return it to the battlefield" not in low \
-        and not re.search(r"return target [^.]*from ", low)
+    return bool(_SHRINK.search(low)) or m is not None and "you control" not in m[1][:30] \
+        and ("return it to the battlefield" not in low or "beginning of the next end step" in low) and not re.search(r"return target [^.]*from ", low)
 
 
 def _stop(kinds: tuple[str, ...]) -> Filter:

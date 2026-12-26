@@ -149,6 +149,25 @@ ASKED = "csi_given_up"          # (turn, source, the hand): the card chosen, why
 WILL = ((CHROME, re.compile(r"when chrome mox enters, you may exile a nonartifact, nonland card", re.I)), (DIAMOND, re.compile(r"^discard land\?", re.I)))
 
 
+def _gifts(planner: Any, hand: list[str], names: list[str], out: list[str], source: str) -> tuple[dict[str, float], float]:
+    """(the turns to our plan's goal for each card given, the turns if none is), all over the same draws and within card_worth's bound of work. What is bought
+    depends on the card given only by its colours (Chrome Mox): one hand for each that still holds the card tells where the card was never used."""
+    from . import capability, card_worth, work
+    H = handplan.Hand
+    hands = {"": H(hand, [*out, CHROME] if source == CHROME else out)} if source != CAVERNS else {}
+    for n in names:
+        dye = "".join(sorted(capability.facts(n, planner.cat).colours)) if source == CHROME else ""
+        start = out if source == CAVERNS else [*out, (source, n)]
+        hands.setdefault(f"given {dye}", H(hand, start))
+        rest = list(hand)
+        rest.remove(n)
+        hands[n] = H(rest, start, of=f"given {dye}", less=n)
+    got, done = handplan.compare(planner.plan, hands, handplan.library_of(planner.plan, [*hand, *out]), "|".join(sorted(hand)), SAMPLES,
+                                 work.NOW.spent + card_worth.BUDGET)
+    planner.draws, planner.cut = done, done < SAMPLES
+    return {n: got[n] for n in names}, got.get("", 99.0)
+
+
 def _chosen(spec: Any, ctx: Context, source: str, names: list[str]) -> tuple[str, str, bool]:
     """(the card that goes, why, whether what it buys is worth it), the same for both prompts of one event. Where the turns are alike what the card is decides
     (card_worth.what), never its name: Nyxbloom Ancient went before a mana creature (tr-r22 ia-fresh-14 s3 row 7)."""
@@ -161,14 +180,16 @@ def _chosen(spec: Any, ctx: Context, source: str, names: list[str]) -> tuple[str
     planner, race = card_worth.planner_of(ctx), bool(spec.p("csi_goldfish", 0))
     hand = [h.name for h in ctx.view.hand if h.name != source]
     out = [p.name for p in ctx.view.me.battlefield if p.name != source or source == CAVERNS]
-    left = prices(planner.plan, hand, names, out, source)
+    left, bare = _gifts(planner, hand, sorted(set(names)), out, source)
     answers = {n for n in left if role_of(n, ctx.catalogue).adviser in ANSWERS}
     cost = {n: t + (ANSWER if not race and n in answers else 0.0) for n, t in left.items()}
+    # A cost that gains nothing is not paid, the card stays (tr-r22 ia-fresh-07 s0 row 30, a land for Mox Diamond). The draws are the same with and without it, so
+    # any difference is a game that went quicker; a piece, or a search for one, asks for a clear one.
+    gains = lambda x: left[x] < bare - (SAME if card_worth.what(planner, x)[0] >= card_worth.SEARCH else 0.0)
     near = [n for n in names if cost[n] <= min(cost.values()) + SAME]
+    near = [n for n in near if gains(n)] or near
     n = min(near, key=lambda x: (card_worth.what(planner, x), _alike(planner.plan, x, x in answers, race), cost[x]))
-    bare = handplan.hand_turns(planner.plan, hand, library=handplan.library_of(planner.plan, [*hand, *out]), samples=SAMPLES,
-                               start=[*out, CHROME] if source == CHROME else out, deal="|".join(sorted(hand))).turn if source != CAVERNS else 99.0
-    pays = left[n] <= bare + SAME and (left[n] < bare - SAME or card_worth.what(planner, n)[0] < card_worth.SEARCH)
+    pays = gains(n)
     why = f"{source}: {n}, without which the plan is {left[n]:.2f} turns away (the others {min((t for x, t in left.items() if x != n), default=left[n]):.2f} or more" \
           + (")" if source == CAVERNS else f"; {bare:.2f} if nothing is given)")
     mem[ASKED] = key, (n, why, pays)
