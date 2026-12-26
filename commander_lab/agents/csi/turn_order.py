@@ -22,6 +22,7 @@ from typing import Any
 
 from ..generalist.core import choice_key
 from ..generalist.view import build_perm
+from . import spend
 
 GENERAL, PROGRESS, EXECUTION = 6, 5, 3
 DRAWS = re.compile(r"\bdraws? (?:a|an|one|two|three|four|five|x|that many|cards)\b", re.I)
@@ -374,6 +375,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
         return [], [], ""
     if not _costs(ctx, c):
         return [], [], ""
+    if (kept := spend.before_the_wheel(ctx, c, recs)) is not None:
+        return [], [kept], f"{kept.get('name')} first: {name} takes the hand away"
     liked = {str(r.action.get("choice")) for r in recs if r.score > 0}
     free = _free_draw(ctx, liked - {str(r.action.get("choice")) for r in recs if r.score < 0 and r.specialist in ("csi", "staple", "card_adviser")})
     if free is not None and free is not c:
