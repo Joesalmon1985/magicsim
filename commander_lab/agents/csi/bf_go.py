@@ -135,11 +135,11 @@ def after_combat(ctx: Any, scored: list, floor: float) -> list:
             ((k := knowledge(_name(c))) is None or k.fx not in ("rock", "mox_opal", "mox_diamond", "fetch"))]
 
 
-def next_step(now: Any, a: Any, then: Any) -> bool:
+def next_step(now: Any, a: Any, then: Any, sure: float = RISKY) -> bool:
     """`a` is the first act of a win this turn that likely fails and was found sooner than waiting (Valuer._better_later), and it
-    leaves the win as likely as it was. A win that seldom fails is a plan, executed as one."""
+    leaves the win as likely as it was. A win that seldom fails is a plan, executed as one; ``sure``: how often a plan may fail."""
     first = now.acts[0] if now.won and now.acts else None
-    if first is None or now.risk <= RISKY or (a.kind, a.card) != (first.kind, first.card):
+    if first is None or now.risk <= sure or (a.kind, a.card) != (first.kind, first.card):
         return False
     return len(now.acts) == 1 or bool(then.won) and then.risk <= now.risk + 0.12       # the last act: what follows is the chance itself
 

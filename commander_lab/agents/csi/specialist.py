@@ -3214,7 +3214,8 @@ class CsiSpecialist(Specialist):
                     line.update(turn=ctx.view.turn, cards=set())
                 line["cards"] |= {a.card} | {x.card for x in val.win_now.acts}
             elif (self.p("csi_goldfish", 0) or s.kit and not _rain_long_shot(a, val, self._rain_limit())) \
-                    and bf_go.next_step(csi.base.win_now, a, val.win_now):
+                    and bf_go.next_step(csi.base.win_now, a, val.win_now, *((1.0 - win_v / V.p.win_now,) if s.kit else ())):
+                # (the kit: every win that is no plan above, or one of 68% stops after its first step: test_r21_lines, "pact_chance")
                 # the position's own value has this win in it, so its next step never shows a gain
                 _note_payment(ctx, key["choice"], s, a)
                 out.append(self.rec(key, 250.0, f"{a.label()}: {csi.base.win_now.won} this turn fails {csi.base.win_now.risk:.0%}, and is still "

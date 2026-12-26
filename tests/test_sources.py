@@ -186,7 +186,7 @@ def test_the_model_and_the_shared_reading_agree_on_every_card(switch):
 # What the search plays itself it still finds in the model's own table (land_source, rock_source); RogSi and Blue Farm alone plan with it.
 TABLE = {
     "bluefarm": {},
-    "rogsi": {"Mox Amber": "turbo.amber gives it the colours of our legends", "Phyrexian Tower": "turbo.py plays both abilities",
+    "rogsi": {"Mox Amber": "turbo.amber gives it the colours of our legends",
               "Paradise Mantle": "turbo.fill leaves it out: the mana is the creature's"},
 }
 

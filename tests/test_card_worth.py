@@ -81,7 +81,7 @@ GONE = {
     # the 23 imprints
     "gf-fresh-02 s1 r16": "Deafening Silence", "gf-fresh-02 s2 r20": "Mirrormade", "gf-fresh-06 s3 r10": "Force of Will", "gf-seen-02 s1 r7": "Flusterstorm",
     "gf-seen-02 s3 r14": "Tainted Pact", "gf-seen-04 s2 r15": "Dramatic Reversal", "ia-fresh-02 s0 r15": "Cabal Ritual", "ia-fresh-02 s3 r255": "Birgi, God of Storytelling",
-    "ia-fresh-03 s2 r24": "Windfall", "ia-fresh-13 s2 r22": "Deadly Rollick", "ia-fresh-14 s3 r7": "Llanowar Elves", "ia-fresh-15 s0 r25": "Wheel of Fortune",
+    "ia-fresh-03 s2 r24": "Windfall", "ia-fresh-13 s2 r22": "Deadly Rollick", "ia-fresh-14 s3 r7": "Llanowar Elves", "ia-fresh-15 s0 r25": "Infernal Plunge",
     "ia-fresh-17 s0 r8": "Trickbind", "ia-fresh-17 s3 r86": "Dramatic Reversal", "ia-fresh-18 s1 r29": "Cabal Ritual", "ia-seen-03 s1 r133": "Smothering Tithe",
     "ia-seen-08 s0 r204": "Ragavan, Nimble Pilferer", "ia-seen-08 s2 r21": "Dismember", "ia-seen-11 s0 r7": "Orcish Bowmasters", "ia-seen-11 s3 r12": "Trickbind",
     "ia-seen-13 s0 r18": "Ranger-Captain of Eos", "ia-seen-14 s0 r15": "Badgermole Cub", "ia-seen-18 s3 r25": "Borne Upon a Wind",

@@ -201,3 +201,13 @@ def test_chrome_mox_exiles_the_card_we_miss_least(named):
     d = decide(a, row)
     names = {str(c["id"]): c["name"] for c in row["legal"]["choices"]}
     assert names[str(d.params["choice"])] == "Demonic Counsel", d.rationale
+
+
+# ---- a pile of Lim-Dul's Vault is worth the win its card makes ----------------------------------------------------------
+@pytest.mark.parametrize("key,choice", [("a pile with Lion's Eye Diamond", "no"), ("a pile without a win", "yes")])
+def test_the_pile_that_wins_next_turn_stays(key, choice):
+    """Diabolic Intent and Rograkh are there: Lion's Eye Diamond on top is Underworld Breach's win next turn. At the usual nodes for a draw it was not seen, and
+    a life bought another five."""
+    row = json.loads(json.dumps(ROWS[key]))
+    d = decide(agent(row), row)
+    assert d.params["choice"] == choice, d.rationale

@@ -7,6 +7,7 @@ Without the names no life is paid for a pile nobody sees. The question comes at 
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from typing import Any, Callable, Iterable
 
@@ -14,6 +15,7 @@ QUESTION = "pay 1 life and look at the next"
 PILE = 5
 FLOOR = 10                      # life is not paid below this
 LIFE = 1.5                      # what the first life paid must bring, in the card model's value: 1.5% to win next turn
+LOOK = 1600                     # search nodes for next turn with one card of a pile drawn: a named card is looked at once, not as one of ninety draws
 LIKELY = 0.5                    # the least chance that the life we can spare finds the piece
 
 
@@ -99,8 +101,12 @@ def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
         s = replace(s, top=(), library=s.library | set(s.top))
         plain = V.value(replace(s, top=())).value
         rel = relevant_cards(s, V.catalogue) | set(names)
-        mem.update(turn=ctx.view.turn, mana=(s.hand, len(s.sources), s.pool), seen=set(), plain=plain,
-                   worth={n: V.value(replace(s, top=(n,), library=s.library - {n})).value for n in sorted(s.library) if n in rel})
+        usual, V.p = V.p, dataclasses.replace(V.p, draw_budget=max(V.p.draw_budget, LOOK))
+        try:
+            mem.update(turn=ctx.view.turn, mana=(s.hand, len(s.sources), s.pool), seen=set(), plain=plain,
+                       worth={n: V.value(replace(s, top=(n,), library=s.library - {n})).value for n in sorted(s.library) if n in rel})
+        finally:
+            V.p = usual
     worth, plain = mem["worth"], mem["plain"]
     mem["seen"] |= set(names)
     here = max(worth.get(n, plain) for n in names)
