@@ -9004,7 +9004,9 @@
    "commits": [
     "8138fbf6"
    ],
-   "tests": [],
+   "tests": [
+    "tests/test_v9_wins.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
