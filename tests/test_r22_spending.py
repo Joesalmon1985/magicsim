@@ -1,0 +1,55 @@
+"""What round 22's games showed about spending a turn's mana: what it is paid with, what it is for, and what is left unspent."""
+import json
+from pathlib import Path
+
+import pytest
+
+from commander_lab.agents.csi import kinnan_dev
+from tests import test_r21_planning as planning
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "r22-spending.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def fixed(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    monkeypatch.setattr(planning, "ROWS", ROWS)
+
+
+ask = planning.ask
+
+
+# -- Kinnan's set-up turn: what he pays for once he is in play ------------------------------------------------------------------
+def test_a_commander_cast_again_is_still_our_commander():
+    pick, why = ask("ring under kinnan")                    # ia-seen-09 s2 row 263: his second cast, and no set-up was searched for
+    assert pick.startswith("mana:") and "for cast The One Ring" in why
+
+    def a_copy(row, me):
+        next(p for p in me["battlefield"] if p["name"].startswith("Kinnan")).update(copy=True, rules=[])
+    assert ask("ring under kinnan", a_copy)[0] == "Nature's Rhythm"         # another creature that copies him is no commander: as before
+
+
+@pytest.mark.parametrize("key, card", [("mirrormade after kinnan", "Mirrormade"), ("talisman after kinnan", "Talisman of Curiosity")])
+def test_a_set_up_goes_on_after_kinnan_with_the_mana_he_adds(key, card):
+    pick, why = ask(key)                                    # ia-fresh-17 s2 row 66, ia-seen-12 s0 row 101: the engine offers neither card
+    assert pick.startswith("mana:") and f"for cast {card}" in why
+
+
+def test_an_answer_in_hand_that_needs_the_mana_ends_the_set_up(monkeypatch):
+    seen, plain = [], kinnan_dev.setup_route
+    monkeypatch.setattr(kinnan_dev, "setup_route", lambda pos: seen.append(pos.copy()) or plain(pos))
+    ask("mirrormade after kinnan")
+    pos = seen[-1]
+    assert pos.going and not pos.answer and plain(pos) is not None
+    pos.answer = ("Swan Song", "{U}")
+    assert plain(pos) is None
+
+
+def test_no_tax_is_paid_with_the_mana_of_the_next_step():
+    assert ask("tax in a set-up")[0] == "no"                # ia-seen-08 s1 row 71: Rhystic Study's {1}, and Kinnan could not be cast
+
+    def rich(row, me):
+        if row["message"].startswith("Pay"):
+            me["battlefield"] += [dict(next(p for p in me["battlefield"] if p["name"] == "Forest"), id=f"more{i}", name="Island", rules=["({T}: Add {U}.)"],
+                                       tapped=False) for i in range(2)]
+    assert ask("tax in a set-up", rich)[0] == "yes"         # beside Kinnan's {2}{G}{U}

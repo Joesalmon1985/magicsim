@@ -1640,6 +1640,13 @@ def _untapped_for(pos: Any) -> Any:
     return None
 
 
+def _to_the_end(pos: Any) -> bool:
+    """A set-up that has begun is played to its end while no answer in hand asks for the mana: what it counted on after Kinnan is paid with
+    the mana he adds, the engine offers no such spell, and nobody else casts it. Mirrormade as a second Arcane Signet, a Talisman (tr-r22
+    ia-fresh-17 s2 row 66, ia-seen-12 s0 row 101): each would have paid for itself at once."""
+    return pos.going and not pos.answer
+
+
 def _before_kinnan(pos: Any) -> bool:
     """The mana maker still waits in the command zone and no answer in hand needs this turn's mana: the lands and the mana go where they
     bring it soonest, at a full table too. Gemstone Caverns and Mana Vault went down with nothing colourless to pay for, before the land
@@ -1671,7 +1678,7 @@ def setup_route(pos: Any) -> Any:
         return W.Route(now, why="a set-up: the engine our hand would bring next turn, this turn")
     if not steps:
         return _untapped_for(pos)
-    if w < ENGINE_NEXT and not ((pos.goldfish or _before_kinnan(pos)) and w > idle + 0.3) or w <= idle + 0.05:
+    if w < ENGINE_NEXT and not ((pos.goldfish or _before_kinnan(pos) or _to_the_end(pos)) and w > idle + 0.3) or w <= idle + 0.05:
         return _untapped_for(pos)
     first = next((i for i, st in enumerate(steps) if st.kind in ("dig", "draw")), len(steps))   # after a look, a new comparison
     why = "a set-up: " + ("the next turn wins with the cards known now, " + "; ".join(route.labels()[:5]) if route is not None else

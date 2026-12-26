@@ -562,6 +562,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         """Without a win, the engine still pays for looks at the library (win_search.look)."""
         if {"maker", "digger"} <= win_search._commander_roles(p):       # the decks a set-up turn is searched for
             p.answer = next(iter(worth_keeping(player.csi, ctx)), ())
+            p.going = plan is not None and plan.word == "committed set-up"
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
         return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None
 
