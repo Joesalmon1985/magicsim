@@ -579,11 +579,13 @@ class Answers:
         opp = next((o for o in v.opponents if o.name == who), None)
         if opp is None or not k:
             return True
-        at_us = {str(a.get("id")) for g in v.combat or [] if str(g.get("defending")) == v.me.name and not g.get("blocked") for a in g.get("attackers") or []}
-        crs = [p for p in opp.battlefield if p.is_creature and (str(p.id) in at_us if at_us else not p.has("defender") and not p.tapped and (
-            not p.summoning_sick or p.has("haste")))]
-        ours = [] if at_us else [p for p in v.me.battlefield if p.is_creature and not p.tapped]
-        if not at_us and any(HASTENS.search(str(r)) for p in crs for r in p.rules or []):
+        # once its damage is dealt the attack to live through is their next one (tr-r20 ia-seen-08 Kinnan: six life left, and a 13/13 comes again)
+        dealt = v.step in ("COMBAT_DAMAGE", "END_COMBAT")
+        at_us = set() if dealt else {str(a.get("id")) for g in v.combat or [] if str(g.get("defending")) == v.me.name and not g.get("blocked") for a in g.get("attackers") or []}
+        crs = [p for p in opp.battlefield if p.is_creature and (str(p.id) in at_us if at_us else not p.has("defender") and (dealt or not p.tapped and (
+            not p.summoning_sick or p.has("haste"))))]
+        ours = [] if at_us else [p for p in v.me.battlefield if p.is_creature and (dealt or not p.tapped)]
+        if not at_us and not dealt and any(HASTENS.search(str(r)) for p in crs for r in p.rules or []):
             crs = [p for p in crs if not p.summoning_sick]
         crs.sort(key=lambda p: -int(p.power or 0))
         life = int(v.me.life or 0)
