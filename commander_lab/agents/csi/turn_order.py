@@ -84,9 +84,9 @@ def _useful(ctx: Any, name: str) -> bool:
     return not THEIRS.search(text) or any(not p.is_land for o in ctx.view.opponents for p in o.battlefield)
 
 
-def with_land(ctx: Any, land: str) -> list:
-    """Our mana sources with ``land`` in play untapped; a fetch land counts as what it finds (F-080, tr-r22 ia-fresh-09 s0 row 86: Otawara went down
-    with Flooded Strand beside it, which paid for nothing by our count)."""
+def with_land(ctx: Any, land: str, read: Any = None) -> list:
+    """Our mana sources with ``land`` in play untapped (``read``: another count of them, ``pact.next_upkeep``); a fetch land counts as what it finds
+    (F-080, tr-r22 ia-fresh-09 s0 row 86: Otawara went down with Flooded Strand beside it, which paid for nothing by our count)."""
     from . import resources
     view, was = ctx.view, ctx.view.me.battlefield
     new = build_perm({"id": "~land", "name": land, "tapped": False, "types": ["Land"], "rules": [str(r) for r in _card(ctx, land).get("rules") or []]},
@@ -94,7 +94,7 @@ def with_land(ctx: Any, land: str) -> list:
     view.me.battlefield = [*was, new]
     found = None if ctx.p("csi_goldfish", 0) else resources.fetch_source(ctx, new)
     try:
-        return resources.read(ctx, hand=True, relic=True) + ([found] if found is not None else [])
+        return (read(ctx) if read is not None else resources.read(ctx, hand=True, relic=True)) + ([found] if found is not None else [])
     finally:
         view.me.battlefield = was
 
@@ -141,7 +141,7 @@ def _through_rocks(ctx: Any, land: str) -> tuple[set[str], set[str]]:
 def answer_kept(player: Any, ctx: Any, name: str) -> dict | None:
     """The land that goes down in place of ``name``, whose channel answers a permanent from the hand: one that enters untapped and pays for all
     that ``name`` pays for this turn (F-080, tr-r21: Boseiju with Tundra in hand, Otawara with Vault of Champions and with Taiga), by way of a mana
-    rock as well (tr-r22 ia-seen-10 s2 row 6). An answer whose colour nothing else of ours makes is none in hand, and goes down as our source of it."""
+    rock as well (tr-r22 ia-seen-10 s2 row 6), where the colour of the channel is made without ``name`` (not so ia-fresh-06 s3 row 3: the only blue)."""
     from . import payment
     from .model import land_cost_rank
     if player.goldfish or not any(ANSWER_LAND.search(r) for r in _rules(ctx, name)):
@@ -149,8 +149,11 @@ def answer_kept(player: Any, ctx: Any, name: str) -> dict | None:
     mine, colours = set(uses(ctx, name)), set(re.findall(r"\{([WUBRG])\}", payment.answer_cost(ctx, name)))
 
     def does(n: str) -> bool:
+        own = set(uses(ctx, n))
+        if mine <= own:
+            return True
         paid, made = _through_rocks(ctx, n)
-        return colours <= made and mine <= paid | set(uses(ctx, n))
+        return colours <= made and mine <= paid | own
     others = [x for x in lands(ctx) if (n := str(x.get("name"))) != name and not any(ANSWER_LAND.search(r) for r in _rules(ctx, n))
               and not enters_tapped(ctx, n) and not _idle(ctx, n) and _makes_mana(ctx, n) and does(n)]
     return min(others, key=lambda x: (land_cost_rank(str(x.get("name")), ctx.catalogue), str(x.get("name"))), default=None)

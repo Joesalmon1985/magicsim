@@ -168,12 +168,22 @@ def test_a_land_that_answers_is_played_for_the_blue_nothing_else_makes(key):
     assert ask(key)[0] == "Otawara, Soaring City"
 
 
+def test_a_land_that_answers_waits_where_its_mana_is_for_nothing():
+    def no_use(row, me):
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Mental Misstep"]
+    assert ask("only blue land", no_use)[0] in ("Deserted Temple", "Sokenzan, Crucible of Defiance")
+
+
 def test_a_borrowed_card_does_not_take_the_mana_of_the_next_turn():
     assert ask("borrowed Splendor")[0] == "no"                                      # F-046, ia-fresh-09 row 133: that Treasure casts Ad Nauseam
 
     def rich(row, me):
         more(me, "Treasure Token", 1)
     assert ask("borrowed Splendor", rich)[0] == "Gleaming Splendor"                 # and one for each
+
+    def land(row, me):
+        me["hand"] = [*me["hand"], {**me["hand"][0], "id": "p999", "name": "Swamp"}]
+    assert ask("borrowed Splendor", land)[0] == "Gleaming Splendor"                 # the land of the next turn makes up for it
 
 
 def test_the_debt_of_a_pact_is_paid_with_life_left():

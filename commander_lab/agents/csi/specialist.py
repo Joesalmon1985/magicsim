@@ -2968,8 +2968,8 @@ class CsiSpecialist(Specialist):
         # library (csi-dev40a g36: ~70 Diabolic Intent targets spent the decision budget before the Consultation win)
         from .planner import _tutor_relevance
         relevant = _tutor_relevance(s, cat) | {n for n, _v in csi.tutor_targets}
-        if s.kit and csi.base.win_now.won and turbo.by_pact(s, csi.base.win_now.acts, cat):
-            s = replace(s, pact=True)            # the plays below hold the one that win needs
+        if s.kit and csi.base.win_now.won and (by := turbo.by_pact(s, csi.base.win_now.acts, cat)):
+            s = replace(s, pact=by)            # the plays below hold the one that win needs
         opts = actions(s, cat, relevant)
         stack = ctx.view.stack or []
         # an opponent's triggered ability above our spells (Rhystic Study's trigger) does not change what passing does:
@@ -3129,7 +3129,7 @@ class CsiSpecialist(Specialist):
             elif a.card in ("Demonic Consultation", "Tainted Pact"):
                 pending.pop(a.card, None)
                 if a.target:                        # cast to find a card (bf_model._named): the name prompt reads it
-                    pending[a.card] = (ctx.view.turn, a.target, ())
+                    pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
         scored = self._look_ahead(ctx, csi, s, V, scored, nxt_of, base_v, own_stack)
         # a tutor recommended for a target is committed to it (_library_pick): read with the hand it was chosen from
         ctx.memory.__dict__["csi_tutor_for"] = {
@@ -3253,7 +3253,7 @@ class CsiSpecialist(Specialist):
                                     f"it on ({v:.1f} vs {base_v:.1f})", csi_level=4, csi_value=round(v, 1)))
         out.extend(self._deploy_rock(ctx, base, base_v, scored, margin, own_stack))
         if s.kit:
-            out.extend(turbo.mox_waits(self, ctx, s) + turbo.search(self, ctx, s) + turbo.after_combat(self, ctx, s, scored))
+            out.extend(turbo.mox_waits(self, ctx, s) + turbo.search(self, ctx, s) + turbo.after_combat(self, ctx, s, scored) + win_order.under_the_search(self, ctx, s))
         out.extend(win_order.rock_for_the_search(self, ctx, s))
         if not base.win_now.won and not own_stack and not any(v - base_v >= margin for v, *_ in scored):
             out.extend(bf_board.tutor_land(self, ctx, s, scored))

@@ -53,14 +53,16 @@ def diamond(spec: Any, ctx: Any, csi: Any) -> list:
 
 def pact(spec: Any, ctx: Any, csi: Any) -> list:
     """Tainted Pact's 'Put <card> into your hand?' when it was cast for a named card: that one, and none before it. Once the
-    Oracle has been exiled the loop has no end: the first tutor or draw engine is taken, before the library is gone."""
+    Oracle has been exiled the loop has no end: the first tutor or draw engine is taken, before the library is gone. RogSi's Ad Nauseam is
+    no part of the loop, and the mana made for it buys little else (F-140, the replay of tr-r22 ia-fresh-11 s3 row 71: the Pact stopped at
+    Demonic Counsel with Lion's Eye Diamond cracked for {B}{B}{B})."""
     m = PUT.match(ctx.req.message or "") if ctx.kind == "ask" else None
     pend = ctx.memory.__dict__.get("csi_pending", {}).get(PACT)
     if m is None or not pend or pend[0] != ctx.view.turn or pend[1] in ("", ORACLE) or PACT not in _ours(ctx):
         return []
     if m.group(1).strip() == pend[1]:
         return [spec.rec({"choice": "yes"}, 900.0, f"Tainted Pact: {pend[1]}, the card it was cast for", csi_level=2)]
-    if ORACLE in csi.state.exile:
+    if ORACLE in csi.state.exile and not (csi.state.kit and pend[1] == bf_dig.AD_NAUSEAM):
         k = knowledge(m.group(1).strip())
         found = k is not None and k.fx in TAKE
         return [spec.rec({"choice": "yes" if found else "no"}, 900.0, "Tainted Pact: the Oracle is exiled, " +

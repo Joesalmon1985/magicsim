@@ -96,6 +96,24 @@ def commander_first(pos: Any, route: Any, commanders: Iterable[str], banned: Ite
     return route
 
 
+def under_the_search(spec: Any, ctx: Any, s: AState) -> list:
+    """Lion's Eye Diamond cracked under a search of ours that was chosen with its mana (``csi_pending`` holds the way): a win at odds has no
+    committed plan to do it. (F-140, the replay of tr-r22 ia-fresh-11: Tainted Pact resolved with the Diamond whole, and what it was to find
+    could not be paid.)"""
+    from ..generalist.core import choice_key
+    from .model import LED
+    stack = list(ctx.view.stack or [])
+    if spec.p("csi_goldfish", 0) or not stack or LED not in s.battlefield or stack[0].get("ability_text") \
+            or (stack[0].get("controller") or stack[0].get("owner")) not in (None, ctx.view.me.name):
+        return []
+    turn, find, way = (ctx.memory.__dict__.get("csi_pending", {}).get(str(stack[0].get("name"))) or (None, "", ()))[:3]
+    c = next((c for c in ctx.choices if c.get("name") == LED), None)
+    if turn != ctx.view.turn or way[:1] != ("led",) or c is None:
+        return []
+    ctx.__dict__.setdefault("csi_crack", {})[choice_key(c)] = way[1]
+    return [spec.rec({"choice": choice_key(c)}, 340.0, f"{LED} for {way[1]} under {stack[0].get('name')}: it pays for {find}", csi_level=3)]
+
+
 FINDS = frozenset({"tutor", "ad_nauseam", "necro", "wheel"})
 DRAWS_ONE = re.compile(r"\bdraw a card\b", re.I)
 

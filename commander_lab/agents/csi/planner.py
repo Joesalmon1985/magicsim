@@ -548,6 +548,7 @@ class Valuer:
         self.wide = dict(WIDE_NODES)   # nodes left for second searches, without the cheap gate
         self.nauseam_floor: float | None = None      # against opponents: the life our reveals leave us; None: the race's, as ever
         self.outlooks = OUTLOOKS
+        self.own: Any = None           # the key of the position the decision is asked at (context.build_context)
         self.digs, self.dug_nodes = DIGS, 0        # Ad Nauseams still to be dealt out, and the nodes they took
         self.exhausted = 0             # searches cut short by the decision budget
         self.late_cuts = 0             # of those, cut by wall time alone (the node budget not yet spent)
@@ -574,7 +575,8 @@ class Valuer:
     def win(self, s: AState, budget: int | None = None, sure: bool = False) -> SearchResult:
         """The win this search finds. A look at the next turn, and ``sure``, ask only whether and how surely there is one: not the
         shortest line, which on a board with the Station loop is a hundred more proofs of it (tr-r15 ia-fresh-05 row 148: 20 s)."""
-        k = ("w", s.key(), s.library_size // 10, budget, s.risk, pending(s))
+        own = budget is None and self.own is not None and s.key() == self.own and s.kit and not self.p.goldfish and turbo.nauseam_near(s, self.catalogue)
+        k = ("own" if own else "w", s.key(), s.library_size // 10, budget, s.risk, pending(s))        # (valued before as what a play leads to, without that look)
         r = self.cache.get(k)
         if sure and budget is None and not s.deck and r is None:
             k = ("sure", *k)
@@ -604,6 +606,8 @@ class Valuer:
                     r = self._search(s, left, sure)
                     return r
             r = self._search(s, budget, sure)
+            if own and not r.won:
+                r = self._by_nauseam(s) or r
             self.cache[k] = r
         return r
 
@@ -677,13 +681,32 @@ class Valuer:
         return Valuation(self.p.win_now * (1.0 - w.risk) + self.p.win_next * fail, w, round(1.0 - w.risk + fail, 3), 0.0,
                          {"win": w.won, "sequence": [], "risk": w.risk})
 
+    def _by_nauseam(self, s: AState) -> SearchResult | None:
+        """Tainted Pact for Ad Nauseam this turn, and what its failure leaves the next. What waiting is worth (`_better_later`) is asked before the
+        cards are dealt out: after them the decision's nodes, work and time were spent, and the next turn counted for nothing. All three are put
+        back, so a decision to wait is made as if this had not been asked."""
+        t, used, spent, t_mark = time.perf_counter(), self.nodes - self.mark, work.NOW.spent, self.t_mark
+        self.mark, self.t_mark, got = self.nodes, t, None
+        self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s))         # (kept: next_cache)
+        for way in turbo.BY_NAUSEAM:
+            got = _search(replace(s, pact=way), self.catalogue, self.p, self.p.budget, memo=None)
+            self.dug_nodes += got.nodes
+            if got.won:
+                break
+        if got is not None and got.won == "ad_nauseam":
+            got = self._dug(s, got)
+            x = bf_dig.on_the_stack(s, got.acts, self.catalogue, apply) if got.won and s.table is not None else None
+            got = got if x is None else replace(got, fail_next=self.dug_next(x))            # (the formula has the whole library)
+        self.mark, work.NOW.spent, self.t_mark = self.nodes - used, spent, t_mark + time.perf_counter() - t
+        return got if got is not None and got.won else None
+
     def dig_chance(self, x: AState) -> tuple[float, str] | None:
         """The chance that Ad Nauseam, on the stack in `x`, wins this turn, and the colour to crack Lion's Eye Diamond for
         ('' for none). Asked once for what decides it: the mana left, the life, the pieces held. None when this decision has
         asked for DIGS already."""
         k = ("dig", x.pool, tuple(sorted((y.amount, "".join(sorted(y.colours)), y.one_shot) for y in x.sources)), x.life, x.land_drop,
              tuple(sorted(h for h in x.hand if (n := knowledge(h)) is not None and n.fx not in ("", "none"))),
-             frozenset({LED, BREACH, STATION}) & x.battlefield, x.creatures > 0, self.nauseam_floor)
+             frozenset({LED, BREACH, STATION}) & x.battlefield, x.creatures > 0, self.nauseam_floor, *((x.gone, x.library_size) if x.gone else ()))
         if k not in self.cache:
             if self.digs <= 0:
                 return None
@@ -915,7 +938,8 @@ class Valuer:
         what the failure leaves next turn, or LATER more), against holding it for the next turn's chance."""
         hold = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s))[0]
         if s.table is not None:             # opponents who play: their clocks, their attackers and their mana count too
-            return s.table.waits(s.life, w.risk, w.fail_next, hold, any(a.card == bf_dig.AD_NAUSEAM for a in w.acts))
+            pact = any(a.card == PACT and a.target == bf_dig.AD_NAUSEAM for a in w.acts)
+            return s.table.waits(s.life, w.risk, w.fail_next, hold, any(a.card == bf_dig.AD_NAUSEAM for a in w.acts), turbo.DEALT if pact else turbo.SURER)
         # Rain of Filth's mana is our lands: when that fails nothing is left for the next turn, and the turns after it are slower
         # (80 shuffled libraries each: tr-r11 seen-06, 1 win at once, 4.45 turns against 3.50 for waiting; tr-r12 fresh-02,
         # 17% at once, 3.68 against 4.35)
