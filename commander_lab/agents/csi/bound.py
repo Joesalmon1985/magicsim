@@ -128,11 +128,21 @@ def lost(ctx: Any, aim: Aim) -> str:
     return "the card is not there to be found"
 
 
+def _weighed(verdict: Any) -> bool:
+    """The answer is our own search's, which values every card it may find, keeps to the one the cast was for while nothing has changed
+    (``csi_tutor_for``) and has seen what a draw since then brought: no name given at the cast is better than that. (Imperial Seal cast for
+    Demonic Tutor: Grinding Station itself wins next turn as surely and leaves the tutor's mana over.)"""
+    return verdict.lead == "csi" and any(c.get("specialist") == "csi" and c.get("score", 0) > 0 and isinstance(c.get("features"), dict)
+                                         and "csi_value" in c["features"] for c in verdict.contributions)
+
+
 def replan(player: Any, ctx: Any, i: Any, verdict: Any) -> str:
     """The reason that lets the prompt go to another answer than the play was for, or none."""
     level = decided_level(verdict)
     if i.aim.what == CARD:
-        return "the card found wins now" if level <= WINS < i.level else ""
+        if level <= WINS < i.level:
+            return "the card found wins now"
+        return "our search weighed the card it was cast for" if _weighed(verdict) else ""
     choice = str(verdict.action.get("choice"))
     if i.aim.what == SPELL and _covered(ctx, i.aim.names[0], next((str(c.get("name")) for c in ctx.choices if str(choice_key(c)) == choice), "")):
         return "another answer of ours has the target"
