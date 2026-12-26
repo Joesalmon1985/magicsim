@@ -18,7 +18,8 @@ A step of a win, of a line or of the interaction part (levels 1 to 4 of arbiter.
 from __future__ import annotations
 
 import re
-from typing import Any
+from contextlib import contextmanager
+from typing import Any, Iterator
 
 from ..generalist.core import choice_key
 from ..generalist.view import build_perm
@@ -84,16 +85,23 @@ def _useful(ctx: Any, name: str) -> bool:
     return not THEIRS.search(text) or any(not p.is_land for o in ctx.view.opponents for p in o.battlefield)
 
 
+@contextmanager
+def _played(ctx: Any, land: str, kind: str = "") -> Iterator[None]:
+    """The board with ``land`` in play untapped; ``kind``: the creature type named for it (Cavern of Souls)."""
+    view, was = ctx.view, ctx.view.me.battlefield
+    rules = [str(r) for r in _card(ctx, land).get("rules") or []] + ([f"Chosen type: {kind}"] if kind else [])
+    view.me.battlefield = [*was, build_perm({"id": "~land", "name": land, "tapped": False, "types": ["Land"], "rules": rules}, view.me.name, ctx.catalogue, [])]
+    try:
+        yield
+    finally:
+        view.me.battlefield = was
+
+
 def with_land(ctx: Any, land: str) -> list:
     """Our mana sources with ``land`` in play untapped."""
     from . import resources
-    view, was = ctx.view, ctx.view.me.battlefield
-    view.me.battlefield = [*was, build_perm({"id": "~land", "name": land, "tapped": False, "types": ["Land"], "rules": [str(r) for r in _card(ctx, land).get("rules") or []]},
-                                            view.me.name, ctx.catalogue, [])]
-    try:
+    with _played(ctx, land):
         return resources.read(ctx, hand=True, relic=True)
-    finally:
-        view.me.battlefield = was
 
 
 ANSWER_LAND = re.compile(r"discard (?:\{this\}|this card)[^:]*:\s*(?:destroy|return|exile) target", re.I)
@@ -171,6 +179,57 @@ def uses(ctx: Any, land: str) -> list[str]:
     if not wanted or resources.pay("".join(c for _n, c in wanted), without, pool) is not None:
         return []
     return [n for n, _c in wanted]
+
+
+SEEKS = re.compile(r"search your library for|\bdraws? (?:a|two|three|four|five|seven|x|that many) cards?\b", re.I)
+YIELDS = re.compile(r"^(?:whenever|at the beginning of)\b(?!.*combat damage).*\b(?:create\b[^.]*\btreasure|add )", re.I | re.S)
+LEAVES = re.compile(r"when you play another land, sacrifice \{this\}", re.I)
+
+
+def develops(ctx: Any, land: str) -> tuple[int, int, str]:
+    """What ``land``, or the land a fetch land finds, lets us cast this turn and nothing of ours pays for without it: (the best of it, how many,
+    its name). 3: a permanent that draws or makes mana again and again. 2: another permanent, a search, a draw. An answer, a ritual and a piece of
+    a line are no reason for a land, and no creature is sacrificed for the mana (Phyrexian Tower)."""
+    from . import payment, resources
+    from .card_use import search_taken
+    from .specialist import _commander_cost, draws_on
+    view, fetch = ctx.view, any("search your library" in r.lower() for r in _rules(ctx, land))
+    if enters_tapped(ctx, land) or _idle(ctx, land) or fetch and search_taken(view):
+        return 0, 0, ""
+    here, pool = {p.name for p in view.me.battlefield}, resources.floating(ctx)
+    typed = any("choose a creature type" in r.lower() for r in _rules(ctx, land))
+
+    def pays(cost: str, card: dict) -> bool:
+        have = [s for s in resources.read(ctx, hand=True, relic=True, fetch=fetch) if not (s.sac and s.land and s.id)]
+        return resources.pay(cost, payment.legal_sources(ctx, card, have), pool) is not None
+    found = []
+    for n in sorted({h.name for h in view.hand if not h.is_land} | {c for c in view.me.commanders or [] if c not in here}):
+        spell, card = bool({"Instant", "Sorcery"} & _types(ctx, n)), _card(ctx, n)
+        if spell and not SEEKS.search(" ".join(_rules(ctx, n))):
+            continue
+        cost = _commander_cost(ctx, n) if n in (view.me.commanders or []) else str(card.get("mana_cost") or "")
+        if not resources.parse(cost).total or pays(cost, card):
+            continue
+        with _played(ctx, land, str(next(iter(card.get("subtypes") or []), "")) if typed else ""):
+            if pays(cost, card):
+                found.append((3 if not spell and (draws_on(ctx.catalogue, n) or makes(ctx, n) or any(YIELDS.search(r) for r in _rules(ctx, n))) else 2, n))
+    return (max(found)[0], len(found), max(found)[1]) if found else (0, 0, "")
+
+
+def _casts_now(ctx: Any, name: str, recs: list) -> tuple[dict, str] | None:
+    """The land that goes down in place of ``name`` because it casts something better this turn, and what it casts (F-111, tr-r22 ia-seen-11 s2 row
+    38: Blood Crypt with Steam Vents and Rhystic Study in hand, two other mana in play; ia-seen-10 s3 row 3: Badlands with Watery Grave and Mystic
+    Remora; ia-seen-14 s2 row 21: Underground Sea with two fetch lands and Esper Sentinel)."""
+    rated = {k: max((r.score for r in recs if str(r.action.get("choice")) == k), default=0) for k in (str(choice_key(x)) for x in lands(ctx))}
+    mine, best = develops(ctx, name)[0], None
+    for x in lands(ctx):
+        n = str(x.get("name"))
+        rank, many, what = develops(ctx, n) if n != name and not any(LEAVES.search(r) for r in _rules(ctx, n)) else (0, 0, "")
+        answer = any(ANSWER_LAND.search(r) for r in _rules(ctx, n))
+        if rank > max(mine, 2 if answer else 0):
+            key = (rank, not answer, many, rated[str(choice_key(x))], n)
+            best = max(best or (key, x, what), (key, x, what), key=lambda t: t[0])
+    return best[1:] if best else None
 
 
 # a permanent that keeps opponents from casting in our own turn, or draws from what they cast, does its work from the moment it is there: combat
@@ -319,6 +378,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
         drops = lands(ctx)
         if who and len({str(x.get("name")) for x in drops}) > 1 and not any(uses(ctx, str(x.get("name"))) for x in drops):
             return drops, [], f"the land waits for what {who} draws: nothing to cast with it before combat"
+        if level == GENERAL and not player.goldfish and (other := _casts_now(ctx, name, recs)) is not None:
+            return [], [other[0]], f"{other[0].get('name')} casts {other[1]} this turn, {name} nothing as good"
         if level == GENERAL or _idle(ctx, name):
             late = [x for x in drops if enters_tapped(ctx, str(x.get("name")))]
             if late and not enters_tapped(ctx, name) and not uses(ctx, name):

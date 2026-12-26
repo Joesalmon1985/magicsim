@@ -43,6 +43,8 @@ LINE_SPECIALISTS = frozenset({"win_planner", "breach_loop", "loop"})
 SEARCHES_TAKEN = re.compile(r"control your opponents while they're searching their libraries", re.I)
 PHYREXIAN = re.compile(r"Pay \d+ life instead of (\{\w\}) \(phyrexian cost\)\?")
 SEARCH = re.compile(r"\bsearch your library for\b")
+COMES_SEARCHING = re.compile(r"^when (?:\{this\} enters|you cast this spell)\b.*?\bsearch your library for\b", re.I | re.S)
+OPTIONAL = re.compile(r"\byou may (?:search|discard|sacrifice|pay)\b", re.I)
 REAL_THREAT_WORDS = ("stop a win", "remove_now", "imminent", "verified win")
 
 
@@ -174,22 +176,44 @@ def _text(ctx, name: str) -> str:
     return " | ".join(str(r) for r in ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or ()).lower()
 
 
+def search_taken(view) -> str:
+    """The permanent of an opponent that takes what our searches find (Opposition Agent), or ''."""
+    return next((p.name for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield if any(SEARCHES_TAKEN.search(str(r)) for r in p.rules or ())), "")
+
+
+def _only_searches(ctx, c: dict[str, Any]) -> bool:
+    """Every ability offered here searches our library; the bridge cuts a long text short."""
+    rules = [re.sub(r"<[^>]+>", "", str(r)).strip().lower() for r in (ctx.catalogue.get(_name(c)) or {}).get("rules") or ()]
+    offers = [str(a).lower().replace(_name(c).lower(), "{this}").removesuffix("...").strip() for a in c.get("playable_abilities") or ()]
+    return bool(offers) and all(SEARCH.search(a) or any(r.startswith(a) and SEARCH.search(r) for r in rules) for a in offers)
+
+
 def search_vetoes(player, ctx) -> list[Recommendation]:
     """What an opponent's Opposition Agent takes is not searched for: the fetch land and the tutor go, and their card is that player's to play
-    (F-159, tr-r19 ia-seen-03 Hashaton row 113: Bloodstained Mire for the only black source). A win of this turn goes first (level 1)."""
-    lock = next((p.name for o in ctx.view.opponents if getattr(o, "alive", True) for p in o.battlefield
-                 if any(SEARCHES_TAKEN.search(str(r)) for r in p.rules or ())), "")
+    (F-159, tr-r19 ia-seen-03 Hashaton row 113: Bloodstained Mire for the only black source). So do the abilities that search, and the permanents
+    whose arrival does (tr-r22 ia-seen-04 RogThras row 201: Vibrance, evoked for the land it finds). A win of this turn goes first (level 1), and a
+    step of a line before a body whose search we may decline."""
+    lock = search_taken(ctx.view)
     if not lock:
         return []
     out = []
     for c in ctx.choices:
         name = _name(c)
-        types = (ctx.catalogue.get(name) or {}).get("types") or []
-        fetch = c.get("action") == "activate" and "Land" in types and SEARCH.search(_text(ctx, name)) and "sacrifice" in _text(ctx, name)
-        tutor = c.get("action") == "cast" and {"Instant", "Sorcery"} & set(types) and SEARCH.search(_text(ctx, name))
-        if fetch or tutor:
-            out.append(player.csi.rec({"choice": choice_key(c)}, -1000.0, f"{name}: {lock} takes the card we would find", csi_level=2, purpose="cannot do anything"))
+        card = ctx.catalogue.get(name) or {}
+        rules = [re.sub(r"<[^>]+>", "", str(r)).strip() for r in card.get("rules") or ()]
+        cast = c.get("action") == "cast"
+        comes = [r for r in rules if COMES_SEARCHING.search(r)] if cast and not {"Instant", "Sorcery"} & set(card.get("types") or []) else []
+        tutor = cast and {"Instant", "Sorcery"} & set(card.get("types") or []) and SEARCH.search(_text(ctx, name))
+        if tutor or comes or c.get("action") == "activate" and _only_searches(ctx, c):
+            out.append(player.csi.rec({"choice": choice_key(c)}, -1000.0, f"{name}: {lock} takes the card we would find",
+                                      csi_level=4 if comes and all(OPTIONAL.search(r) for r in comes) else 2, purpose="cannot do anything"))
     return out
+
+
+def declined(player, ctx) -> list[Recommendation]:
+    """The search we may do without is declined while an opponent takes what it finds."""
+    lock = search_taken(ctx.view) if "search your library" in str(ctx.req.message or "").lower() else ""
+    return [player.csi.rec({"choice": "no"}, 900.0, f"no search: {lock} takes the card we would find", csi_level=1)] if lock else []
 
 
 def coloured(cost: str) -> str:
@@ -234,7 +258,7 @@ def card_use_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[
     """Rain of Filth, the channel lands and a tutor to the top in our upkeep. Pact of Negation and evoke are the interaction part's (interact/hold.py), asked right after."""
     out: list[Recommendation] = []
     if kind == "ask":
-        out += pays_mana(player, ctx)
+        out += pays_mana(player, ctx) + declined(player, ctx)
     if kind == "target":
         out += copy_vetoes(player, ctx)
     if kind == "priority":

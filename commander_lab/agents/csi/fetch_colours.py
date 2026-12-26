@@ -16,7 +16,7 @@ from typing import Any, Iterable
 
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.view import build_perm
-from . import resources
+from . import resources, turn_order
 from .model import land_cost_rank
 
 COST = re.compile(r"^((?:\{[^}]+\})+)(?:, [^:]*)?:")          # what an activated ability costs, at the start of its line
@@ -160,11 +160,16 @@ def among(ctx: Any, best: str, near: list[str], close: list[str] = ()) -> str:
     if more:
         return max(more, key=lambda x: (need.plays(x), len(need.paid(x)), -close.index(x)))
     n, plays = len(need.paid(best)), need.plays(best)
+    cast = {x: (0, 0) if ctx.p("csi_goldfish", 0) else turn_order.develops(ctx, x)[:2] for x in (best, *close)}
+    early = [x for x in close if cast[x][0] > cast[best][0] and need.plays(x) >= plays]
+    if early:                                       # a draw engine or a search of this turn goes before a colour for later, as the land drop does
+        return max(early, key=lambda x: (cast[x], len(need.paid(x)), -close.index(x)))
     if n == len(need.wanted):
         # every colour comes either way: the land with which more of the symbols are paid at once, if it costs no play of this turn. tr-r21
         # ia-seen-01 row 64: Volcanic Island at 4.5 before Badlands at 4.4 with Necropotence in hand and one black source in play
         short, stays, rank = need.short(best), need.stays(best), land_cost_rank(best, ctx.catalogue)
-        more = [x for x in close if need.short(x) < short and need.plays(x) >= plays and need.stays(x) >= stays and
+        # (F-111, tr-r22 ia-seen-01 s2 row 20: a second red source for later, and Imperial Seal had no black this turn nor the next)
+        more = [x for x in close if need.short(x) < short and need.plays(x) >= plays and need.stays(x) >= stays and cast[x] >= cast[best] and
                 len(need.paid(x)) == n and land_cost_rank(x, ctx.catalogue) <= rank]
         return min(more, key=lambda x: (need.short(x), close.index(x))) if more else best
     better = [x for x in near if need.plays(x) >= plays and len(need.paid(x)) > n]
