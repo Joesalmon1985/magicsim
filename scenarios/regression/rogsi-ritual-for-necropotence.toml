@@ -7,7 +7,6 @@ source = { round = "tr-r16", cell = "gf-fresh-04", seat = 2, rows = "23-35" }
 know = "One black source, Rograkh for nothing, Culling the Weak and Necropotence in hand: four black mana pay for Necropotence this turn, with 35 life to draw from."
 intent = "The ritual and the card it pays for are seen as one play. In the game both stayed in hand for turns."
 code = ["csi/turbo_far.py", "csi/turbo.py", "csi/progress*"]
-open = "valued apart, neither is cast; csi/turbo_far.py is being built for this"
 rows = { file = "rogsi-ritual-necro", ask = [35] }
 [answer]
 35 = { play = "Culling the Weak" }
@@ -16,7 +15,6 @@ rows = { file = "rogsi-ritual-necro", ask = [35] }
 id = "less-life"
 why = "20 life still buys a hand"
 change = { RogSi = { life = 20 } }
-open = "as the scenario itself"
 
 [[variation]]
 id = "nothing-to-spend-it-on"

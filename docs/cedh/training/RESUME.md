@@ -4,7 +4,21 @@ Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (26 Dec 2026, 00:35: closed down for the night on the owner's word)
+## Resume here (26 Dec 2026, noon: architecture programme, brief v9)
+
+Read `docs/briefs/pilot-architecture-v9.md` (the owner's brief, it leads), then `docs/cedh/architecture/REVIEW-2026-12.md` (assessment, roadmap, and in section 6 what each part has shown),
+then `METHOD.md`. The owner's orders of 26 Dec: architecture before single misplays; the brief's go-ahead covers the rounds of 96 games; at most four agents at once, all on the one
+branch `wip/arch-mig`. The rule that no round starts while an earlier mistake is open stays.
+
+* **Baseline** to compare with: `v9-base` = `bdfd5d3a` (`scripts/baseline.py check v9-base`, `data/training/frozen-builds.json`).
+* **main** = `3cdc1ea4`: all repairs of round 22 joined, `card_facts` and `pay_request` on. Full suite 5,921 passed and none failed, 83 row scenarios, no old mistake back.
+* **Switches** of the new parts: `configs/agents/parts.toml`. A part is judged switched on against switched off (`COMMANDER_LAB_PARTS`), then goes on by a commit that states the numbers.
+* **Checks** before `main` moves: `runs/handover-20261226/r22/check.sh HASH PROCS BASE` (suite, rows, 337 + 184 old mistakes, replay of round 20 against the state BASE).
+* **Parked:** tags `r22-w1-danger` (F-257) and `r22-w4-spending` (F-254, F-269). The checkouts `..\CommanderAILab-w1` to `-w6` can go once those two are settled (junctions `runs` and
+  `upstream` first, without recursion).
+* **Round 23:** seed 1740, `--layout dev96`; validations 1763 and 1764 (`val192`), tournaments 1761 and 1762: all held out.
+
+## Before that (26 Dec 2026, 00:35: closed down for the night on the owner's word; joined since)
 
 Read `METHOD.md` (method v8), then `ROUND-22.md` and `FIX-GUIDE.md`. The owner's orders of 25 Dec: 48 games a round; no round before every earlier mistake is dealt with; every game
 examined; nothing solved before may break. **Round 23 does not start before the owner says so**, even when everything is ready. At most three agents at a time, lifted for the repairs
