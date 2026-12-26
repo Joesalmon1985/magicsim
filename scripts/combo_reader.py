@@ -537,6 +537,13 @@ class S:
         if name == "cradle": return len(s.creatures()) + (2 if cub else 0)
         if name == "cradle_reduced": return s.num("cradle") + s.num("reducer")
         if name == "witness_cradle": return s.num("cradle") + 1
+        if name == "witness_loop":
+            # the first pass pays Snap and leaves three for Witness (five in all), or Cradle gains though it pays for her too (seven)
+            runs = lambda c, m: c >= 6 and m >= (5 if c < 7 else 2)
+            c, m = s.num("witness_cradle"), s.num("mana")
+            cloud = "Cloud of Faeries" in s.hand or "Cloud of Faeries" in s.gy and "Snap" in s.hand and (s.get("Eternal Witness") or {}).get("new")
+            # Cloud of Faeries first, from the hand or as the card Witness returns: a creature more, and Cradle and the blue land untap
+            return int(runs(c, m) or bool(cloud) and m >= 2 and any("U" in u or "*" in u for u in s.pay_units) and runs(c + 1, m - 2 + c + 1))
         if name == "sg_runs_basic":
             basics = [n for n in ("Forest", "Island") if has(n)]; wg = has("Wild Growth")
             # Earthcraft taps any untapped creature, sick or not, Squirrels too: those that make no mana themselves add the basic's

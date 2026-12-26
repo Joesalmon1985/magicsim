@@ -30,6 +30,7 @@
   "sg_runs_any": "the same through Vitality or Rite; y = 1, +1 Kinnan, +1 Badgermole Cub",
   "cradle": "Gaea's Cradle's yield: creatures, and with Badgermole Cub on the battlefield and Cradle earthbent +1 for Cradle itself and +1 for tapping it",
   "witness_cradle": "cradle's yield with Eternal Witness on the battlefield, plus one for the blue land",
+  "witness_loop": "1 when the Witness, Snap and Cradle loop gains and gets going: witness_cradle at 6 with five mana left once Eternal Witness is in play (Snap's two and three that float for her), or at 7 with two; Cloud of Faeries, from the hand or returned by her, adds a creature and untaps Cradle and the blue land first",
   "reducer": "1 with Training Grounds or Biomancer's Familiar in play",
   "blue_lands": "lands in play that make {U}",
   "arbor_yield": "mana one fresh Dryad Arbor gives at once: 0 without ability haste, else 1, +1 Badgermole Cub; or through Earthcraft: 1, +1 Wild Growth on the basic",
@@ -1928,7 +1929,7 @@
     ],
     "bf:Gaea's Cradle",
     "num:blue_lands>=1",
-    "num:witness_cradle>=6"
+    "num:witness_loop>=1"
    ],
    "pay": "",
    "gives": [

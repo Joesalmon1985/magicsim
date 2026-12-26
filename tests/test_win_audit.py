@@ -595,3 +595,55 @@ def test_hullbreakers_loop_needs_a_first_spell():
     assert not live("Dispel") and not live() and not live("Force of Negation", "Forest")
     assert live("Sink into Stupor") and live("Delighted Halfling")
     assert live("Sol Ring", board=[b for b in board if b != "Sol Ring"])
+
+
+# ------------------------------------------------------------------ round 22: bans, redirections and the first pass of a loop
+
+def test_an_ability_can_forbid_the_noncreature_spells_too():
+    """tr-r22 ia-fresh-08 s0 row 151: Ranger-Captain of Eos had been sacrificed, and Snap in hand was still called a win."""
+    text = "Sacrifice Ranger-Captain of Eos: Your opponents can't cast noncreature spells this turn."
+    a = wa.SeatAudit({"rogthras": cat("rogthras")}, me="Me")
+    row = dict(player="Me", active_player="Me", turn=5, commander="Thrasios, Triton Hero", decision_type="GAME_SELECT", step="PRECOMBAT_MAIN", message="",
+               observation=dict(stack=[], board=[dict(name="Me", is_you=True, hand=["Snap", "Eternal Witness", "Taiga"], graveyard=["Snap"], battlefield=[])])) | _choices(
+                   "Eternal Witness")
+    held = lambda r: wa.own_view(a.as_it_is(r))["hand"]        # noqa: E731
+    assert held(row) == ["Snap", "Eternal Witness", "Taiga"]
+    ban = dict(owner="Foe", name="Ranger-Captain of Eos", ability_text=text)
+    a.stops.see(dict(row, observation=dict(row["observation"], stack=[ban])), 1)
+    a.stops.see(row, 2)
+    assert held(row) == ["Eternal Witness", "Taiga"]
+    assert held(row | _choices("Snap")) == ["Snap", "Eternal Witness", "Taiga"]            # the engine offers it: the ban was answered
+    assert held(row | dict(turn=6)) == ["Snap", "Eternal Witness", "Taiga"]
+
+
+def test_a_ban_stopped_nothing_when_a_win_was_still_there_after_it():
+    ban = [dict(kind="lock", round=3, i=11, card="Silence", by="Foe", stopper="Silence")]
+    rows = [WIN, row(12, text="L6 general: [develop] hold")]
+    assert wa.classify(rows, 3, WIN, False, (), ban, 10)[0] == "stopped"
+    assert wa.classify(rows, 3, WIN, False, (), ban, 12)[0] == "recognition"
+
+
+def test_an_ability_given_another_target_was_stopped():
+    """tr-r22 ia-fresh-14 s0 rows 124 to 126: Deflecting Swat turned Oboro Breezecaller's untap to a land of Kinnan's."""
+    on = ["Oboro Breezecaller", "Gaea's Cradle"]
+    untap = lambda t: dict(owner="me", name=on[0], ability_text="{2}, Return a land you control to its owner's hand: Untap target land.", targets=[dict(name=t, id=t)])        # noqa: E731
+    swat = dict(owner="them", name="Deflecting Swat", targets=[dict(name="Ability", id="p388")])
+    before = [logged(0, [untap("Cradle")], on), logged(1, [swat, untap("Cradle")], on)]
+    assert [(e["card"], e["stopper"]) for e in stops(*before, logged(2, [untap("Shifting Woodland")], on))] == [("Oboro Breezecaller", "Deflecting Swat")]
+    assert stops(*before, logged(2, [untap("Cradle")], on), logged(3, board=on)) == []
+
+
+def _witness(others, hand=("Snap",), graveyard=(), **kw):
+    board = ["Gaea's Cradle", "Volcanic Island", *others]
+    return cr.solve(*position("rogthras", ["Eternal Witness", *hand], board, graveyard=list(graveyard), **kw))
+
+
+def test_the_witness_loop_needs_three_mana_beside_cradle_at_five_creatures():
+    """tr-r22 gf-fresh-01 s3 row 61: Gaea's Cradle paid for Eternal Witness on every pass, which left nothing, for ever."""
+    four = ["Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Spellseeker", "Collector Ouphe"]
+    engine = lambda r: "R-E4" in " ".join(r["line"])        # noqa: E731
+    assert not engine(_witness(four))
+    assert engine(_witness(four + ["Taiga", "Sokenzan, Crucible of Defiance", "Command Tower"]))
+    assert engine(_witness(four + ["Sowing Mycospawn"]))                                    # six creatures: a gain on every pass
+    assert engine(_witness(four[:3] + ["Taiga"], graveyard=["Cloud of Faeries"]))           # she returns it, and both lands untap
+    assert not engine(_witness(four[:3] + ["Taiga"]))

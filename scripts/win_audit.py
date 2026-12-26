@@ -58,6 +58,7 @@ TAG = re.compile(r"L(\d) (\w+):")
 # rows whose words name the pieces the pilot is working with
 PLAN_MARK = re.compile(LOOP_MARK.pattern + r"|committed|rog lines|set-up for", re.I)
 LOCK_SPELLS = ("Silence", "Orim's Chant")       # no target: they stop the turn they are cast in
+LOCK_TEXT = re.compile(r"opponents can't cast (noncreature )?spells this turn", re.I)       # an ability that does the same, for every spell or some
 LOYALTY = re.compile(r"^(?:[+\-\u2212]?(?:\d+|X)): ")
 LOYALTY_ONLY = ("Tezzeret the Seeker",)         # planeswalkers the catalogues use for a loyalty ability alone: once used, no use this turn
 
@@ -165,7 +166,7 @@ class Shields:
 
 class Stops:
     """What an opponent stopped, seen in one seat's rows: an opposing spell or ability that targets one of the seat's spells,
-    abilities or permanents, and the target gone (or never arrived) once it has left the stack."""
+    abilities or permanents, and the target gone (or never arrived), or given another target of its own, once it has left the stack."""
     def __init__(s, me): s.me, s.open, s.found = me, {}, []
 
     def see(s, row, i):
@@ -175,10 +176,12 @@ class Stops:
         ours = {x.get("name"): "ability" if x.get("ability_text") else "spell" for x in stack if x.get("owner") == s.me}
         only_ours = not any(x.get("ability_text") and x.get("owner") != s.me for x in stack)
         theirs = {(x.get("owner"), x.get("name")) for x in stack if x.get("owner") and x.get("owner") != s.me}
+        aims = {x.get("name"): [str(t.get("id") or t.get("name")) for t in x.get("targets") or []] for x in stack if x.get("owner") == s.me}
         for key in [k for k in s.open if k[:2] not in theirs]:
             e = s.open.pop(key)
             gone = dict(lock=True, ability=e["card"] not in ours, permanent=e["card"] not in board, spell=e["card"] not in ours and e["card"] not in board)
-            if gone[e["kind"]]: s.found.append(e)
+            turned = e["aim"] and aims.get(e["card"], e["aim"]) != e["aim"]          # Deflecting Swat on Oboro Breezecaller's untap
+            if gone[e["kind"]] or turned: s.found.append(e)
         for x in stack:
             who, card = x.get("owner"), x.get("name")
             if not who or who == s.me: continue
@@ -191,9 +194,13 @@ class Stops:
                     continue
                 # the engine calls an ability on the stack "Ability" (Trickbind's target): with none but ours there, the one that goes was it
                 hit += [(n, k) for n, k in ours.items() if is_(n) or t == "Ability" and k == "ability" and only_ours]
-            if card in LOCK_SPELLS and not x.get("ability_text") and row.get("active_player") == s.me: hit.append((card, "lock"))
+            text = x.get("ability_text") or ""
+            ban = LOCK_TEXT.search(text) or card in LOCK_SPELLS and not text
+            if ban and row.get("active_player") == s.me: hit.append((card, "lock"))
             for victim, kind in hit:
-                s.open.setdefault((who, card, victim), dict(round=row.get("turn"), i=i, card=victim, kind=kind, by=who, stopper=card))
+                s.open.setdefault((who, card, victim), dict(round=row.get("turn"), i=i, card=victim, kind=kind, by=who, stopper=card,
+                                                           aim=aims.get(victim) if kind != "permanent" else None,
+                                                           creatures=kind == "lock" and "noncreature" in text.lower()))
 
     def all(s):
         """Everything stopped, including what was still on the stack when the log ended (the seat lost there)."""
@@ -230,7 +237,8 @@ class SeatAudit:
 
     def as_it_is(s, row):
         """The row without what the catalogues would use though it is spent: a planeswalker that has used its ability this turn, and, under an
-        opponent's resolved Silence, every card but the lands. A line from the board alone still counts then."""
+        opponent's resolved Silence, every card but the lands (and the creatures, where only the other spells are forbidden). A line from the
+        board alone still counts then."""
         choices = (row.get("legal") or {}).get("choices") or []
         ours = {str(x.get("id") or x.get("name")) for x in (row.get("observation") or {}).get("stack") or [] if x.get("owner") == row.get("player")
                 and not x.get("ability_text")}
@@ -243,14 +251,16 @@ class SeatAudit:
             c = next((c for c in choices if str(c.get("id")) == str((row.get("decision") or {}).get("choice"))), None) or {}
             if c.get("action") == "activate" and c.get("name") in LOYALTY_ONLY and any(LOYALTY.match(str(x)) for x in c.get("playable_abilities") or ()):
                 s.walked[str(c["id"])] = row.get("turn")
-        hushed = (row.get("active_player") == row.get("player") and any(e["kind"] == "lock" and e["round"] == row.get("turn") for e in s.stops.found)
-                  and not any(c.get("action") == "cast" for c in choices))
+        cards = (s.cats.get(deck_of(row.get("commander"))) or {}).get("cards", {})
+        bans = [e for e in s.stops.found if e["kind"] == "lock" and e["round"] == row.get("turn")] if row.get("active_player") == row.get("player") else []
+        free = {"land", "creature"} if bans and all(e.get("creatures") for e in bans) else {"land"}
+        kept = lambda x: free & set(cards.get(x if isinstance(x, str) else x["name"], {}).get("types", ()))
+        hushed = bans and not any(c.get("action") == "cast" and not kept(c.get("name") or "") for c in choices)
         me = own_view(row)
         if me is None or not hushed and not any(str(p.get("id")) in gone for p in me.get("battlefield") or ()): return row
         me = dict(me, battlefield=[p for p in me.get("battlefield") or () if str(p.get("id")) not in gone])
         if hushed:
-            cards = (s.cats.get(deck_of(row.get("commander"))) or {}).get("cards", {})
-            me.update(hand=[x for x in me.get("hand") or () if "land" in cards.get(x if isinstance(x, str) else x["name"], {}).get("types", ())], graveyard=[])
+            me.update(hand=[x for x in me.get("hand") or () if kept(x)], graveyard=[x for x in me.get("graveyard") or () if "creature" in free and kept(x)])
         obs = row["observation"]
         return dict(row, observation=dict(obs, board=[me if b.get("is_you") else b for b in obs["board"]]))
 
@@ -298,8 +308,10 @@ def audit_seat(path, seat, deck_name, cats, stats, order=()):
 
 # ---------------------------------------------------------------- classification
 
-def classify(rows, rnd, first_win_row, game_error, line=(), stops=()):
-    """Why a win that was available in round `rnd` was not taken. Evidence is the seat's own rows of that round."""
+def classify(rows, rnd, first_win_row, game_error, line=(), stops=(), last_win=0):
+    """Why a win that was available in round `rnd` was not taken. Evidence is the seat's own rows of that round. A ban on spells stopped
+    nothing when a win was still there at a later row (`last_win`)."""
+    stops = [e for e in stops if e["kind"] != "lock" or e["i"] >= last_win]
     own = [r for r in rows if r["turn"] == rnd and r["mine"]]
     ev = {"rows": []}
     def quote(r, why):
@@ -393,7 +405,7 @@ def audit_game(gdir, cats_loaded=None, fed=None):
                 if not rec["taken"]:
                     rows_r = rows
                     first_row = next(r for r in rows if r["i"] == fw["i"])
-                    kind, detail = classify(rows_r, rnd, first_row, game_error, fw.get("line") or (), stops)
+                    kind, detail = classify(rows_r, rnd, first_row, game_error, fw.get("line") or (), stops, max(e["i"] for e in wins))
                     rec["failure"] = kind; rec["failure_detail"] = detail
                     rec["won_later"] = seat == win_seat
             recs.append(rec)
