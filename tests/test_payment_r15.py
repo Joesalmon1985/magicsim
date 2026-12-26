@@ -11,6 +11,7 @@ import pytest
 
 from commander_lab.agents.csi import payment
 from tests.test_pay_legal_mana import _agent, _decide, _me
+from tests.test_r21_develop import _end_step_before_ours
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "payment-r15-rows.json").read_text(encoding="utf-8"))
 
@@ -58,9 +59,14 @@ def test_a_free_spell_is_not_paid_for():
 def test_one_coloured_mana_names_the_source_that_makes_it():
     """{B}: Fellwar Stone alone, where Chrome Mox (blue) and Tundra were tapped before it."""
     fellwar = next(p["id"] for p in _me(ROWS["vampiric"])["battlefield"] if p["name"] == "Fellwar Stone")
-    assert _asks("vampiric") == {"choice": "p45", "mana_plan": fellwar}
+
+    def last(row):                                  # the recorded prompt is our main phase, where Vampiric Tutor waits for this step (F-115)
+        _end_step_before_ours(row, _me(row))
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] == "Vampiric Tutor"]
+    assert _asks("vampiric", last) == {"choice": "p45", "mana_plan": fellwar}
 
     def only(row):
+        last(row)
         _me(row)["battlefield"] = [p for p in _me(row)["battlefield"] if p["name"] not in ("Chrome Mox", "Tundra")]
     got = _asks("vampiric", only)
     assert got["choice"] != "p45" or "mana_plan" not in got             # near miss: whatever is tapped pays it

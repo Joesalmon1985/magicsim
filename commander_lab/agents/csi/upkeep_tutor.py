@@ -31,6 +31,7 @@ TO_TOP = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? then shuffle 
 TO_HAND = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? into your hand", re.I)
 TAKES = re.compile(r"\bdraws? (?:a|two|three|four|five|six|seven|that many|x|cards)\b|(?:exile|reveal|look at) the top\b|top \w+ cards? of your library", re.I)
 MANA = re.compile(r"\{(?!T\}|Q\})[^}]+\}", re.I)
+THEIRS = re.compile(r"^whenever (?:an opponent|a player|another player)\b[^.]*?,(?: you may)? draws? (?:a|two|that many) cards?\b", re.I)
 LOSS = re.compile(r"you lose (\d+) life", re.I)
 MARGIN = 1.0                    # smaller differences are the card model's noise (csi_progress_margin)
 NAMES, FULL, PLAYS = 24, 3, 4   # cards looked at for this turn alone; of those, in full; first plays tried in each main phase
@@ -71,6 +72,8 @@ def now(ctx: Any, c: dict[str, Any]) -> str:
         return "it costs more in their turns"
     if who := turn_order.combat_draws(ctx):
         return f"{who} draws after combat"
+    if who := next((p.name for p in view.me.battlefield if any(THEIRS.search(r) for r in _rules(ctx, p.name))), ""):
+        return f"{who} draws it in their turns"
     price = turn_order._price(ctx, name)
     if resources.pay(price, [], pool) is not None:
         return "its mana floats"
@@ -101,15 +104,27 @@ def promise(ctx: Any, name: str, level: int) -> None:
         ctx.memory.__dict__["csi_top_later"] = (ctx.view.turn, name, level)
 
 
+def owed(ctx: Any) -> tuple[str, int]:
+    """(the search that waits since our last turn began, the level it was asked for at), or ('', 0): its mana is not for a lesser play until then,
+    whether or not the search is named again in the decision at hand."""
+    view, mem = ctx.view, ctx.memory.__dict__
+    kept = mem.get("csi_top_later")
+    if kept is None:
+        return "", 0
+    if view.my_turn and view.turn != kept[0] or view.turn - kept[0] > 1 or kept[1] not in {h.name for h in view.hand}:
+        mem.pop("csi_top_later")                    # our next turn has come, or it is cast
+        return "", 0
+    return kept[1], kept[2]
+
+
 def promised(player: Any, ctx: Any) -> list[Recommendation]:
     """The end of the turn before ours: the search that waited for it since our last turn."""
     from .skips import END_STEPS, _last_turn_before_ours
-    view, kept = ctx.view, ctx.memory.__dict__.get("csi_top_later")
-    if kept is None or view.my_turn or view.stack or str(view.step or "").upper() not in END_STEPS or not _last_turn_before_ours(ctx.memory, ctx.req) or \
-            view.turn - kept[0] > len(view.opponents):
+    view, (name, level) = ctx.view, owed(ctx)
+    if not name or view.my_turn or view.stack or str(view.step or "").upper() not in END_STEPS or not _last_turn_before_ours(ctx.memory, ctx.req):
         return []
-    return [player.csi.rec({"choice": choice_key(c)}, 45.0, f"{kept[1]} at the end of the turn before ours: its card is our next draw", csi_level=kept[2])
-            for c in ctx.choices if c.get("action") == "cast" and c.get("name") == kept[1]][:1]
+    return [player.csi.rec({"choice": choice_key(c)}, 45.0, f"{name} at the end of the turn before ours: its card is our next draw", csi_level=level)
+            for c in ctx.choices if c.get("action") == "cast" and c.get("name") == name][:1]
 
 
 def _best(V: Any, s: AState, cat: Any, rel: set[str]) -> Any:
@@ -225,4 +240,4 @@ def _mean(ctx: Any, name: str, card: str) -> None:
     ctx.memory.__dict__.setdefault("csi_tutor_for", {})[name] = (_pick_position(ctx, name), card)
 
 
-__all__ = ["advise", "compare", "held", "now", "promise", "promised", "to_top", "waits"]
+__all__ = ["advise", "compare", "held", "now", "owed", "promise", "promised", "to_top", "waits"]

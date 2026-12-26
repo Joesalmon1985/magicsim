@@ -122,8 +122,16 @@ def test_planner_verifies_the_protected_turn_two_oracle_win_the_reference_passed
 
 
 def test_turn_one_vampiric_tutor_goes_for_the_piece_that_wins_next_turn():
+    """Against opponents it is cast at the end of the turn before ours (F-115): the same card for the same turn, and nobody sees it for a round. The
+    recorded prompt asks for it in our main phase; the same position is asked again at that end step."""
     a = csi_agent()
     r, req = _row("csi-bf-final50b-g15.json", "5")
+    d = a.decide(req)
+    assert _pick(r, d) != "Vampiric Tutor" and d.is_pass, d.rationale
+    them = next(q["name"] for q in req.observation["board"] if not q.get("is_you"))
+    req.step, req.active_player = "END_TURN", them
+    for q in req.observation["board"]:
+        q["is_active"] = q["name"] == them
     d = a.decide(req)
     assert _pick(r, d) == "Vampiric Tutor", d.rationale
     r, req = _row("csi-bf-final50b-g15.json", "8")

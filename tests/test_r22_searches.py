@@ -112,10 +112,81 @@ def test_a_search_for_the_top_waits_for_the_end_of_the_turn_before_ours():
         assert ask(key, end_step)[0] == card
 
 
+WAITS = [("wait: Sisay's Tyvar", "Vampiric Tutor"), ("wait: Hashaton's Diamond", "Enlightened Tutor"), ("wait: RogSi's Cabal Ritual", "Mystical Tutor"),
+         ("wait: Blue Farm's first search", "Enlightened Tutor"), ("wait: RogSi's attack", "Mystical Tutor"), ("wait: Sisay under a Seal", "Enlightened Tutor")]
+
+
+@pytest.mark.parametrize("key,card", WAITS)
+def test_a_search_that_waits_is_cast_before_our_turn(key, card):
+    """tr-r20 ia-seen-07 Sisay row 36, ia-seen-05 Hashaton 19, RogSi 13 and Blue Farm 4, ia-seen-03 RogSi 17, ia-fresh-09 Sisay 7: the recorded moment, then
+    the last prompt before our next turn (its end step), the table as it was then and our side as the pilot left it."""
+    rows = ROWS[key]["rows"]
+    ROWS["first half"] = {**ROWS[key], "rows": rows[:-1]}
+    assert ask("first half")[0] != card
+    assert ask(key)[0] == card
+
+
+def seen(monkeypatch):
+    """The contexts of the decisions, as the last check gets them."""
+    from commander_lab.agents.csi import validate
+    got, old = [], validate.settle
+    monkeypatch.setattr(validate, "settle", lambda player, ctx, *a, **k: got.append(ctx) or old(player, ctx, *a, **k))
+    return got
+
+
+def test_the_search_that_waits_keeps_its_mana(monkeypatch):
+    from commander_lab.agents.csi import upkeep_tutor, validate
+    key, got = "wait: Sisay's Tyvar", seen(monkeypatch)
+    ROWS["first half"] = {**ROWS[key], "rows": ROWS[key]["rows"][:2]}
+    assert ask("first half")[0] == "Tyvar, Jubilant Brawler"                        # five mana, and Mox Diamond is left for the search
+
+    def no_diamond(_row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Mox Diamond"]
+    ask("first half", no_diamond)                                                   # Underground Sea is the only black source
+    ctx = got[-1]
+    upkeep_tutor.promise(ctx, "Vampiric Tutor", validate.turn_order.PROGRESS)
+    tyvar = next(c for c in ctx.choices if c["name"] == "Tyvar, Jubilant Brawler")
+    level = validate.GENERAL
+    assert upkeep_tutor.owed(ctx)[0] == "Vampiric Tutor"
+    assert "its mana is for Vampiric Tutor" in validate.takes_the_search(ctx, tyvar, level, "")         # a later decision that does not name the search
+    assert not validate.takes_the_search(ctx, tyvar, validate.turn_order.EXECUTION, "")                 # what is wanted more than the search
+    ability = {"name": "Mirage Mirror", "action": "activate", "playable_abilities": ["{2}: {this} becomes a copy of target artifact."]}
+    assert not validate.takes_the_search(ctx, ability, level, "")                                       # Savannah and Sol Ring pay for it
+    ability["playable_abilities"] = ["{4}: Draw a card."]
+    assert validate.takes_the_search(ctx, ability, level, "")
+    ctx.view.turn += 1
+    assert upkeep_tutor.owed(ctx) == ("", 0)                                        # our next turn: nothing is owed any more
+
+
+def test_it_is_cast_at_once_where_the_card_is_drawn_in_their_turns():
+    study = (lambda _row, me: me["battlefield"].append({"name": "Rhystic Study", "id": "p9003", "tapped": False, "types": ["Enchantment"], "rules": [
+        "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."]}))
+    assert ask("tutor for next turn's win", study)[0] == "Enlightened Tutor"
+
+
 def test_it_is_cast_at_once_where_the_card_is_drawn_today():
     assert ask("tutor and a Tymna attack")[0] == "Vampiric Tutor"                   # r22 ia-seen-18 s3 row 213: she draws after combat
     assert ask("tutor for next turn's win", holding("Gitaxian Probe", mana_cost="{U/P}"))[0] == "Enlightened Tutor"
-    assert ask("eight cards")[0] == "Worldly Tutor"                                 # one of them would be discarded
+
+
+def test_it_is_cast_at_once_where_a_card_would_be_discarded():
+    # r22 ia-seen-11 s2: our commander first, and seven cards are left: the search may wait. With eight left one of them would be discarded
+    assert ask("eight cards")[0] == "Sisay, Weatherlight Captain"
+
+    def after(more):
+        def change(row, me):
+            sisay = next(c for c in row["legal"]["choices"] if c["name"] == "Sisay, Weatherlight Captain")
+            me["commanders"], me["lands_played"] = [], 1
+            for p in me["battlefield"]:
+                p["tapped"] = p["name"] in ("Bayou", "Tropical Island", "Command Tower", "Ignoble Hierarch")
+            me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Rhystic Study"]              # it would draw the card in their turns
+            me["battlefield"] += [{"name": sisay["name"], "id": "p10", "tapped": False, "is_creature": True, "summoning_sick": True, "power": "2", "toughness": "2", "types": ["Creature"]},
+                                  {"name": "Forest", "id": "p9004", "tapped": False, "types": ["Land"], "rules": ["{T}: Add {G}."]}]
+            me["hand"] = [h for h in me["hand"] if h["name"] != "Boseiju, Who Endures"] + [{"name": "Force of Will", "id": f"p91{i}", "mana_cost": "{3}{U}{U}"} for i in range(more)]
+            row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] == "Worldly Tutor"]
+        return change
+    assert ask("eight cards", after(0))[0] == "no"
+    assert ask("eight cards", after(1))[0] == "Worldly Tutor"
 
 
 def test_it_is_cast_at_once_where_their_turn_is_closed_to_it():
@@ -138,7 +209,7 @@ def test_what_waited_in_our_turn_is_cast_when_its_time_comes():
         rows.append(row)
         if len(rows) > 1:
             end_step(row, me)
-            row["turn"] += 3
+            row["turn"] += 1                                                        # the record counts rounds
     said.append(ask("Sisay's tutor, then the end step", later))
     assert said[0][0] == "Bloom Tender"                                             # the search still takes the piece the plan was made for
     rows.clear()

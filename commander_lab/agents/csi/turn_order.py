@@ -401,12 +401,12 @@ def _price(ctx: Any, name: str) -> str:
     return _commander_cost(ctx, name) if name in (ctx.view.me.commanders or []) else str(_card(ctx, name).get("mana_cost") or "")
 
 
-def takes_held(ctx: Any, name: str, held: str) -> bool:
-    """Our mana does not pay for ``name`` and for the better play that waits until after combat."""
+def takes_held(ctx: Any, name: str, held: str, cost: str = "") -> bool:
+    """Our mana does not pay for ``name`` (for its ability at ``cost``) and for the better play that waits until after combat."""
     from . import resources
     if not held or held == name:
         return False
-    return resources.pay(_price(ctx, held) + _price(ctx, name), resources.read(ctx, hand=True, relic=True), resources.floating(ctx)) is None
+    return resources.pay(_price(ctx, held) + (cost or _price(ctx, name)), resources.read(ctx, hand=True, relic=True), resources.floating(ctx)) is None
 
 
 TREASURE = re.compile(r"^create (?:a|two|three|x) treasure", re.I)

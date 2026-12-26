@@ -18,7 +18,7 @@ from typing import Any
 from ..generalist.core import Recommendation, choice_key
 from . import turn_order
 from .arbiter import arbitrate_levels, decided_level
-from .cardfacts import COUNTERS, can_counter
+from .cardfacts import COUNTERS, can_counter, stops_spells
 
 TRIES = 6                       # refusals in one decision
 GENERAL = 6                     # the level of an action that no part gave a purpose
@@ -234,6 +234,25 @@ def before_our_turn(player: Any, ctx: Any, c: dict[str, Any], level: int = GENER
     return f"{name} waits for the end of the turn before ours"
 
 
+def takes_the_search(ctx: Any, c: dict[str, Any], level: int, search: str) -> str:
+    """The search that waits for the end of the turn before ours keeps its mana: a lesser play that leaves none for it waits instead, an ability as
+    well as a spell, in our turn and in theirs. An answer to a spell of theirs comes first; so does a play asked for more urgently."""
+    from . import upkeep_tutor
+    name, at = str(c.get("name")), turn_order.EXECUTION
+    if not search:
+        search, at = upkeep_tutor.owed(ctx)
+        if not search or not ctx.view.my_turn and (ctx.view.stack or stops_spells(name)):
+            return ""
+    if level < at or name == search:
+        return ""
+    if _casts(c):
+        taken = turn_order.takes_held(ctx, name, search) and not turn_order.pays_back(ctx, name, search)
+    else:
+        costs = ["".join(re.findall(r"\{(?!T\}|Q\})[^}]+\}", str(a).split(":", 1)[0], re.I)) for a in c.get("playable_abilities") or [] if ":" in str(a)]
+        taken = bool(costs) and all(k and turn_order.takes_held(ctx, name, search, k) for k in costs)
+    return f"{name}: its mana is for {search}, at the end of the turn before ours" if taken else ""
+
+
 def blank(ctx: Any, c: dict[str, Any]) -> str:
     """A rock that makes no mana: Chrome Mox with no card to imprint (F-094: tr-r17 ia-fresh-06 seat 0 row 138), Mox Diamond without a land.
     A copy with nothing in play to be a copy of (F-192: Copy Enchantment, tr-r20 ia-fresh-08 seat 1 row 60)."""
@@ -369,8 +388,8 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
             why = before_our_turn(player, ctx, c, level)
             if why:
                 search = search or str(c.get("name"))
-            elif _casts(c) and turn_order.takes_held(ctx, str(c.get("name")), search) and not turn_order.pays_back(ctx, str(c.get("name")), search):
-                why = f"{c.get('name')}: its mana is for {search}, at the end of the turn before ours"
+            else:
+                why = takes_the_search(ctx, c, level, search)
         if not why:
             break
         seen.add(key)
