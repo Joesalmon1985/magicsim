@@ -363,6 +363,21 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     return [], [], ""
 
 
+def _finds_some(spec: Any, ctx: Any, name: str) -> bool:
+    """Not where it looks for one kind of creature that our deck does not hold (Demonic Counsel for a Demon), unless four card types in our
+    graveyard let it take any card (F-075, tr-r22 ia-seen-05 RogSi row 99: ninety prompts, nothing found)."""
+    text = " ".join(_rules(ctx, name))
+    m = re.search(r"[Ss]earch your library for an? ([A-Z][a-z]+) card\b", text)
+    if m is None:
+        return True
+    yard = {t for g in ctx.view.me.graveyard or [] if isinstance(g, dict) for t in _types(ctx, str(g.get("name")))}
+    if re.search(r"delirium", text, re.I) and len(yard) >= 4:
+        return True
+    gone = {h.name for h in ctx.view.hand} | {p.name for p in ctx.view.me.battlefield} | {str(g.get("name")) for g in ctx.view.me.graveyard or [] if isinstance(g, dict)}
+    return any(m.group(1) in [*(_card(ctx, n).get("subtypes") or []), *_types(ctx, n)] for n in set(spec.deck_cards)
+               if n not in gone or "Basic" in (_card(ctx, n).get("supertypes") or []))
+
+
 def over_hand(spec: Any, ctx: Any) -> list:
     """A cheap tutor rather than nothing when more than seven cards are held and one would be discarded this turn (F-224, tr-r21 ia-seen-11 s3 rows
     49-52: Enlightened Tutor discarded with its {W} unused). No better than any other play: it only beats the pass."""
@@ -372,7 +387,7 @@ def over_hand(spec: Any, ctx: Any) -> list:
     # (the last word on what waits for a better moment stays with the vetoes)
     out = [c for c in ctx.choices or [] if c.get("action") == "cast" and {"Instant", "Sorcery"} & _types(ctx, n := str(c.get("name")))
            and float(_card(ctx, n).get("mana_value") or 0) <= 2 and not any(re.search(r"additional cost|lose \d+ life|sacrifice|discard", r, re.I) for r in _rules(ctx, n))
-           and any(re.search(r"search your library for (?:a|an) [\w ,]*\bcard\b", r, re.I) for r in _rules(ctx, n))]
+           and any(re.search(r"search your library for (?:a|an) [\w ,]*\bcard\b", r, re.I) for r in _rules(ctx, n)) and _finds_some(spec, ctx, n)]
     return [spec.rec({"choice": choice_key(c)}, 12.0, f"{c.get('name')} is cast rather than discarded: {len(v.hand)} cards in hand", csi_level=GENERAL) for c in out[:1]]
 
 

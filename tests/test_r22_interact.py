@@ -141,6 +141,15 @@ def test_a_tutor_in_our_upkeep_finds_the_answer():
     assert ask("tutor in the upkeep", calm)[0] == "no"
 
 
+
+
+# F-075: a search for one kind of card our deck does not hold finds nothing
+def test_demonic_counsel_waits_for_delirium():
+    assert ask("counsel without a demon")[0] != "Demonic Counsel"
+
+    def delirium(row, me):
+        me["graveyard"] = [{"name": n} for n in ("Badlands", "Lotus Petal", "Dark Ritual", "Rograkh, Son of Rohgahh", "Gamble")]
+    assert ask("counsel without a demon", delirium)[0] == "Demonic Counsel"
 # F-078: a tax they can pay twice over is no answer
 def test_a_small_tax_is_not_spent_on_nine_open_sources():
     assert ask("flusterstorm at nine lands")[0] != "Flusterstorm"
