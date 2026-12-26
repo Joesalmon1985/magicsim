@@ -319,3 +319,21 @@ def test_one_blue_pays_the_channel_beside_three_legends():
     def island(row, me):
         next(p for p in me["battlefield"] if p["name"] == "Volcanic Island")["tapped"] = False
     assert ask("otawara without mana", island)[0] == "Otawara, Soaring City"
+
+
+def test_a_run_of_triggers_kills_what_needs_several():
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi.interact.wards import Warding
+
+    class Part(Warding):
+        def rec(self, action, score, why, **_):
+            return N(action=action, score=score, reason=why)
+    big = N(id="b", name="Big", toughness=3, is_creature=True, is_commander=False, rules=[])
+    kin = N(name="Kinnan")
+    ctx = N(choices=[{"id": "b", "name": "Big"}, {"id": "k", "name": "Kinnan"}], view=N(opponents=[kin]), valuer=N(permanent=lambda p, v: 5.0))
+    cands, theirs = ctx.choices[:1], {"b": (kin, big)}
+    alone = Part().small_hit(ctx, "Orcish Bowmasters", 1, cands, theirs, {})
+    assert [r.score for r in alone] == [-150.0]
+    run = Part().small_hit(ctx, "Orcish Bowmasters", 1, cands, theirs, {}, 0.8)
+    assert run[0].action == {"choice": "b"} and run[0].score > 0
+    assert Part().small_hit(ctx, "Orcish Bowmasters", 1, cands, theirs, {"b": 3}, 0.8)[0].score < 0          # it is dead already

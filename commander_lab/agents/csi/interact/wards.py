@@ -29,19 +29,20 @@ def unpaid_ward(ctx: Any, p: Any) -> bool:
 
 
 class Warding:
-    def small_hit(self, ctx: Any, name: str, hit: int, cands: list, theirs: dict, dealt: dict) -> list[Recommendation]:
+    def small_hit(self, ctx: Any, name: str, hit: int, cands: list, theirs: dict, dealt: dict, run: float = 0.0) -> list[Recommendation]:
         """``hit``: the damage that comes before their creatures heal, ``dealt`` what they have taken already. The best creature that dies of it; where
-        none does and a player may be chosen, no creature."""
+        none does and a player may be chosen, no creature. ``run``: the triggers come one after another (a wheel under Orcish Bowmasters), and this
+        is the chance of each further one: then a creature that needs several counts as well."""
         def left(c: dict) -> int:
             p = theirs[str(choice_key(c))][1]
             return int(p.toughness or 0) - dealt.get(str(p.id), 0) if p.is_creature else 99
-        dies = [c for c in cands if 0 < left(c) <= hit and not unpaid_ward(ctx, theirs[str(choice_key(c))][1])]
+        dies = [c for c in cands if 0 < left(c) and (left(c) <= hit or run and left(c) < 99) and not unpaid_ward(ctx, theirs[str(choice_key(c))][1])]
         if dies:
             def value(c: dict) -> tuple[float, str]:
                 p = theirs[str(choice_key(c))][1]
-                return ctx.valuer.permanent(p, ctx.view) * (0.5 if p.is_commander else 1.0), _name(c)          # a commander is cast again
+                return ctx.valuer.permanent(p, ctx.view) * (0.5 if p.is_commander else 1.0) * run ** max(0, left(c) - hit), _name(c)     # a commander is cast again
             c = max(dies, key=value)
-            return [self.rec({"choice": choice_key(c)}, 60.0, f"{name} at {_name(c)} ({theirs[str(choice_key(c))][0].name}): it dies", purpose=PURPOSE, csi_level=4)]
+            return [self.rec({"choice": choice_key(c)}, 60.0, f"{name} at {_name(c)} ({theirs[str(choice_key(c))][0].name}): it dies" + ("" if left(c) <= hit else f" of {left(c)} hits"), purpose=PURPOSE, csi_level=4)]
         players = {o.name for o in ctx.view.opponents}
         if not any(_name(c) in players for c in ctx.choices):
             return []

@@ -362,7 +362,7 @@ class Aiming:
         c = max(cands, key=lambda c: (value(c)[0], _name(c)))
         v, hits = value(c)
         if v < SEEN / 3:
-            small = self.small_hit(ctx, str(top.get("name")), e.damage * max(1, len(waiting)), cands, theirs, dealt)
+            small = self.small_hit(ctx, str(top.get("name")), e.damage * max(1, len(waiting)), cands, theirs, dealt, PING_RUN if more == PING_RUN else 0.0)
             if not small or small[0].score < 0:
                 return small
             c = next(c for c in cands if choice_key(c) == small[0].action["choice"])
