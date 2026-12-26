@@ -222,7 +222,8 @@ class Aiming:
             c = min(named, key=lambda c: (theirs[str(choice_key(c))][1].tapped, str(choice_key(c))))
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} was cast for {said}", purpose=AIM, csi_level=2)]
         o, _p = theirs[str(choice_key(c))]
-        why = "without it we live through their attack" if killers(ctx).get(str(choice_key(c))) == v else "it slows their win the most"
+        why = "without it we live through their attack" if killers(ctx).get(str(choice_key(c))) == v else \
+            "what it shuts is worth more to us" if 2 * (self.frees(ctx, str(choice_key(c))) or 0.0) > v else "it slows their win the most"
         return [self.rec({"choice": choice_key(c)}, 500.0, f"{top.get('name')} at {_name(c)} ({o.name}): {why} "
                          f"(danger {v:.2f})", purpose=AIM, csi_level=2, danger=round(v, 3))]
 

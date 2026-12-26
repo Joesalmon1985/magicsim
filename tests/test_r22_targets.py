@@ -36,3 +36,16 @@ def test_it_goes_when_the_first_is_countered_or_aims_at_another():
         elf = next(p for p in board["Sisay"]["battlefield"] if p["name"] == "Ignoble Hierarch")
         row["observation"]["stack"][0]["targets"] = [{"id": elf["id"], "name": elf["name"]}]
     assert ask("second-answer", another)[0] == "Snuff Out"
+
+
+# F-266: a lock over the searches in our hand
+
+def test_the_free_exile_takes_the_lock_over_our_tutors():
+    pick, why, _ = ask("agent-target")
+    assert pick == "Opposition Agent" and "what it shuts" in why                   # Vampiric and Mystical Tutor, Demonic Counsel in hand
+
+
+def test_without_a_tutor_in_hand_it_takes_what_stops_our_plays():
+    def change(row, board, me):
+        board[me]["hand"] = [c for c in board[me]["hand"] if "Tutor" not in c["name"] and c["name"] != "Demonic Counsel"]
+    assert ask("agent-target", change)[0] == "Grand Abolisher"
