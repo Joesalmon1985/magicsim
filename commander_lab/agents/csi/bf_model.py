@@ -18,7 +18,7 @@ from typing import Any, Iterator
 
 from .castable import ways
 from .knowledge import knowledge
-from . import bf_station, model, searching, turbo
+from . import borrowed, bf_station, model, searching, turbo
 from .model import (dear, BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
                     STATION, ANY, Act, AState, Src, card_cost, max_mana, any_split, land_source, parse, pay, pile_splits, replace, tutor_can_find)
 
@@ -112,6 +112,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
     """The model's actions, a pile tutor's piles replaced by the ones above, and the tutors it leaves out."""
     if s.no_search:
         return searching.without(actions(replace(s, no_search=False), catalogue, relevant), catalogue)
+    if s.lent:
+        return borrowed.offers(s, lambda x: actions(x, catalogue, relevant))
     if s.kit:
         return turbo.actions(s, catalogue, relevant, actions)
     acts = model.actions(s, catalogue, relevant)
@@ -376,6 +378,8 @@ def _discarded(nxt: AState, a: Act) -> AState:
 def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None:
     """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won. Without
     ``loop`` a loop already in place is not taken as the end: the state as it is, to search on for a shorter win."""
+    if a.kind == "cast" and a.card in s.lent and a.card not in s.hand:
+        return borrowed.cast(s, a, lambda x, b: apply(x, b, catalogue, loop))
     dig = (a.kind == "cast" or s.kit and a.kind == "escape" and a.card == PACT) and a.target and (a.card == CONSULT or a.card == PACT and a.target != ORACLE)
     nxt = _consulted(s, a, catalogue) if dig else model.apply(s, a, catalogue)
     if nxt is not None and not s.deck and not nxt.won:
@@ -402,6 +406,8 @@ def may_win(s: AState, catalogue: Any) -> bool:
     """The model's cheap necessary condition, and two it leaves out: the Breach loop whose Oracle is still in the library,
     and the Station route one tutor away (the model wants Underworld Breach and Grinding Station in hand already). Both are cheap and can say no to a turn that
     wins; a search they leave empty is asked again with `in_reach` (planner.search_win)."""
+    if s.lent or s.graves:
+        s = borrowed.as_held(s, any(borrowed.lends(h, catalogue) for h in s.hand))
     if s.kit:
         return turbo.may_win(s, catalogue)
     if model.may_win(s, catalogue):
@@ -476,6 +482,8 @@ def in_reach(s: AState, catalogue: Any) -> bool:
         return True
     if s.deck or s.kit or ORACLE in s.exile:
         return False
+    if s.lent or s.graves:
+        s = borrowed.as_held(s, any(borrowed.lends(h, catalogue) for h in s.hand))
     need = mana_short_of(s.hand, s.graveyard, s.library, s.battlefield & IN_PLAY, s.breach, s.oracle_trigger, _Same(catalogue))
     return need < UNLIMITED and max_mana(s, catalogue) >= need
 

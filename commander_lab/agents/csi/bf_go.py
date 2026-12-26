@@ -9,6 +9,7 @@ from typing import Any
 
 from ..generalist.core import choice_key
 from . import bf_dig, own_draws
+from .borrowed import lends
 from .knowledge import knowledge
 from .planner import RISKY
 from .model import dear, BREACH, CONSULT, LED, NO_SPELL, ORACLE, PACT, TYMNA, card_cost, card_types, pay, replace, taxed
@@ -87,9 +88,6 @@ def too_few_spells(spec: Any, ctx: Any, csi: Any) -> list:
             and knowledge(_name(c)) is not None]
 
 
-THEIR_YARDS = re.compile(r"exile all opponents' graveyards\. you may cast spells from among those cards this turn", re.I)
-
-
 def nothing_to_borrow(spec: Any, ctx: Any, csi: Any) -> list:
     """A spell that lets us cast from the opponents' graveyards this turn, with mana left for none of the cards there, does nothing: they
     go back at the end step. (tr-r17 ia-seen-02 row 160: Mnemonic Betrayal took the last three lands after combat, read as a board wipe.)"""
@@ -98,7 +96,7 @@ def nothing_to_borrow(spec: Any, ctx: Any, csi: Any) -> list:
     out = []
     for c in ctx.choices:
         n = _name(c)
-        if c.get("action") != "cast" or not any(THEIR_YARDS.search(str(r)) for r in (ctx.catalogue.get(n) or {}).get("rules") or []):
+        if c.get("action") != "cast" or not lends(n, ctx.catalogue) or any(a.kind == "cast" and a.card == n for a in csi.base.win_now.acts):
             continue
         x = pay(csi.state, taxed(csi.state, card_cost(n, ctx.catalogue)))
         if x is None:

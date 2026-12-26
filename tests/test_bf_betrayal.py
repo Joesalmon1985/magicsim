@@ -29,7 +29,7 @@ def held(lands, graves, **kw):
     s = replace(state((), hand=(CARD,)), sources=tuple(Src("Underground Sea", "UB", land=True) for _ in range(lands)), **{"land_drop": False, **kw})
     ctx = NS(kind="priority", catalogue=CAT, choices=[{"id": "p1", "name": CARD, "action": "cast"}, {"id": "p2", "name": "Sol Ring", "action": "cast"}],
              view=NS(opponents=[NS(graveyard=list(g)) for g in graves]))
-    return [a for a in bf_go.nothing_to_borrow(NS(rec=lambda act, score, why, **k: act["choice"]), ctx, NS(state=s))]
+    return [a for a in bf_go.nothing_to_borrow(NS(rec=lambda act, score, why, **k: act["choice"]), ctx, NS(state=s, base=NS(win_now=NS(acts=()))))]
 
 
 def test_it_waits_only_while_nothing_there_can_be_paid():

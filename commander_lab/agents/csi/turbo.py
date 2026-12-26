@@ -23,7 +23,7 @@ from functools import cached_property, lru_cache
 from itertools import combinations
 from typing import Any
 
-from . import capability as K, life, parts
+from . import borrowed, capability as K, life, parts
 from .decks import COLOURS_ALONE, ROGSI, new_deck_of
 from .knowledge import Knowledge
 
@@ -1236,7 +1236,7 @@ def directed(s: Any, cat: Any, limit: int, search: Any) -> list[tuple[tuple, flo
     from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, replace
     if s.won or s.library_gone or s.oracle_trigger or s.top and not any(c in s.hand for c in CANTRIPS) and s.top[0] in PIECES:
         return []
-    hand, found, spent = set(s.hand), [], 0
+    hand, found, spent = {*s.hand, *s.lent, *(s.graves if any(borrowed.lends(h, cat) for h in s.hand) else ())}, [], 0
     tools = [] if s.no_search else _finders(s)
     goals = []
     for goal in ((ORACLE, CONSULT), (ORACLE, PACT), (BREACH, LED, FREEZE)):
@@ -1276,7 +1276,7 @@ def replayed(s: Any, acts: tuple, cat: Any) -> tuple[tuple, float] | None:
     def end(line: tuple) -> float | None:
         x = s
         for i, a in enumerate(line):
-            if a.kind in ("cast", "land", "guide") and a.card not in x.hand:
+            if a.kind in ("cast", "land", "guide") and a.card not in x.hand and not (a.kind == "cast" and a.card in x.lent):
                 return None                       # the step that brought it was left out
             x = step(x, a, cat)
             if x is None:

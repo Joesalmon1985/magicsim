@@ -1,0 +1,28 @@
+line = "mnemonic_betrayal"
+level = 2
+expect = "win"
+own_turns = 1
+note = "Demonic Consultation lies in Blue Farm's graveyard and Lotus Petal in Sisay's (tr-r22 ia-fresh-16 s0 row 227): Mnemonic Betrayal lends both for the turn, and with Thassa's Oracle in hand they win"
+
+[position.RogSi]
+life = 29
+hand = ["Mnemonic Betrayal", "Thassa's Oracle", "Dark Ritual", "Culling the Weak"]
+battlefield = ["Arcane Signet", "Badlands", "Command Tower", "Rograkh, Son of Rohgahh", "Underground Sea", "Volcanic Island", "Watery Grave"]
+
+[position.BlueFarm]
+life = 23
+battlefield = ["Badlands", "Underground Sea"]
+tapped = ["Badlands", "Underground Sea"]
+graveyard = ["Arid Mesa", "Demonic Consultation", "Diabolic Intent", "Imperial Seal"]
+
+[position.Kinnan]
+life = 34
+battlefield = ["Ancient Tomb", "Breeding Pool"]
+tapped = ["Ancient Tomb", "Breeding Pool"]
+graveyard = ["Misty Rainforest", "Nature's Rhythm"]
+
+[position.Sisay]
+life = 32
+battlefield = ["Bayou", "Savannah"]
+tapped = ["Bayou", "Savannah"]
+graveyard = ["Lotus Petal", "Mental Misstep", "Worldly Tutor"]

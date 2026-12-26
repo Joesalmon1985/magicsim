@@ -24,7 +24,7 @@ from dataclasses import replace as _dc_replace
 from typing import Any, Iterable
 
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
-from . import capability as K, kinnan as kn, parts, searching
+from . import borrowed, capability as K, kinnan as kn, parts, searching
 
 ANY = "WUBRG"
 # Simian Spirit Guide's exile-for-{R} as a model action: off, the engine never offers it (see actions())
@@ -184,6 +184,12 @@ class AState:
     teferi: bool = False              # a living opponent controls Teferi, Time Raveler: we cast spells only when we could
                                       # cast a sorcery (empty stack, our main phase); no response to our own spell or trigger
 
+    # the opponents' cards a spell of ours lets us cast this turn (borrowed.py)
+    graves: frozenset = frozenset()   # what it would lend, while we have it
+    lent: frozenset = frozenset()     # what we may cast from exile now
+    theirs: frozenset = frozenset()   # what we have cast of it: it never comes to our graveyard
+    any_mana: bool = False            # the spell being cast is theirs: mana of any type pays for it
+
     # read only in a kit state (turbo.py); every other state leaves them as they are
     kit: str = ""                     # turbo mana and a commander's body are modelled ("" for the other decks)
     bodies: tuple[str, ...] = ()      # our creatures in play by name
@@ -212,7 +218,7 @@ class AState:
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
             + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ()) \
             + ((self.dearer, self.storm) if self.dearer else ()) + ((self.cavern,) if self.cavern else ()) \
-            + (("no search",) if self.no_search else ())
+            + (("no search",) if self.no_search else ()) + (("lent", self.lent, self.theirs) if self.lent or self.theirs else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -583,6 +589,8 @@ def blue_pips(name: str, catalogue: Any) -> int:
 
 def taxed(s: AState, cost: Cost, creature: bool = False) -> Cost:
     """What a spell of ours costs to cast now: a free one, and one cast from the graveyard, pay a Damping Sphere as well."""
+    if s.any_mana:
+        cost = Cost((), len(cost.pips) + cost.generic, cost.life_pips, cost.life_colours)
     if not s.dearer:
         return cost
     return _dc_replace(cost, generic=cost.generic + s.dearer.on(s.storm, creature, s.my_turn))
@@ -617,6 +625,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
         return []
     if s.no_search:
         return searching.without(actions(replace(s, no_search=False), catalogue, relevant), catalogue)
+    if s.lent:
+        return borrowed.offers(s, lambda x: actions(x, catalogue, relevant))
     if s.kit:
         return turbo.actions(s, catalogue, relevant, actions)
     out: list[Act] = []
@@ -647,6 +657,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             # is our finisher in play coming back to hand: it wins on entering, and here it enters again
             if ORACLE in s.battlefield and not s.oracle_trigger and not s.deck and _timing_ok(s, name, catalogue) and takes_back(name, catalogue):
                 out.append(Act("cast", name, ORACLE))
+            elif s.graves and s.sorcery and borrowed.lends(name, catalogue):
+                out.append(Act("cast", name))
             continue
         if not _timing_ok(s, name, catalogue):
             continue
@@ -905,7 +917,7 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
         # Demonic Consultation and Tainted Pact resolve too (only reached with no Oracle trigger waiting): they exile
         # the library (csi-clean4 g02, csi-clean5 g46: our Valley Floodcaller's trigger gave us priority over our own
         # Consultation; passing looked like no win, an adviser cast Gifts Ungiven, and Flash Photography never came)
-        if k is None or k.fx in ("none", "oracle"):
+        if k is None or k.fx == "oracle" or k.fx == "none" and not (s.graves and borrowed.lends(n, catalogue)):
             continue
         tgt = (targets or {}).get(n, "")
         if n in bargained_spells and k.params.get("kind") == "beseech" and tgt in s.library:
@@ -954,7 +966,13 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
     if s.asleep and (a.kind in ("crack", "activate") and a.card in s.asleep):
         return None
+    if a.kind == "cast" and a.card in s.lent and a.card not in s.hand:
+        return borrowed.cast(s, a, lambda x, b: apply(x, b, catalogue))
+    if s.theirs and borrowed.opens_loop(s, a):
+        return None
     nxt = turbo.apply(s, a, catalogue, _apply) if s.kit else _apply(s, a, catalogue)
+    if nxt is not None and s.theirs:
+        nxt = borrowed.back(s, nxt)
     if nxt is not None and any(g in s.hand and g not in nxt.hand for g in HAND_GUIDES):
         # a card that pays from the hand is a source only while it is there: exiled under Chrome Mox, discarded, it pays no more (bf-w23)
         nxt = replace(nxt, sources=tuple(x for x in nxt.sources if x.name not in HAND_GUIDES or x.name in nxt.hand))
@@ -1183,6 +1201,8 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
                 devotion=s.devotion + (blue_pips(a.card, catalogue) if perm else 0))
     if s.kit and a.card in turbo.CARDS:
         return turbo.resolve(s, a, catalogue)
+    if fx == "none" and s.graves and borrowed.lends(a.card, catalogue):
+        return replace(s, lent=s.graves, graves=frozenset(), graveyard=s.graveyard - {a.card}, exile=s.exile | {a.card})
     if fx == "none" and a.target == ORACLE and takes_back(a.card, catalogue):
         if ORACLE not in s.battlefield:
             return None
@@ -2000,7 +2020,7 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
         hand.append(draw)
         lib.discard(draw)
     vault = "Mana Vault" in s.battlefield and all(x.name != "Mana Vault" for x in s.sources)      # tapped: 1 damage at our draw step
-    nxt = replace(s, asleep=frozenset(), hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
+    nxt = replace(s, asleep=frozenset(), graves=frozenset(), lent=frozenset(), hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, closing=False, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - (step or len(top) < len(s.top))), trail=(), later=True,

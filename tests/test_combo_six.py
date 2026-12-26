@@ -22,7 +22,8 @@ HASH = "Hashaton, Scarab's Fist"
 # int-sentinel-tax (Breach, then Wishclaw Talisman for Lion's Eye Diamond) is won in the engine, 24 Dec 2026, but not read;
 # Phyrexian Tower's sacrifice, Jeska's Will and Dramatic Reversal are not read;
 # a position that wins only on a later turn is not a win now
-NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "int-sentinel-tax", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower"},
+NOT_READ = {"rogsi": {"adn-l1", "adn-ritual", "int-sentinel-tax", "intent-rograkh", "jeska", "plunge-breach", "reversal-adn", "tower",
+                      "betrayal-consultation"},   # its pieces lie in the opponents' graveyards, which the reader does not see
             "hashaton": {"regain-oracle"}}
 # positions the pilot wins only on a later turn (a draw, an end step or a Saga chapter lies between): the audit judges one turn,
 # so the reader must claim no win on them

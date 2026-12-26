@@ -12,7 +12,7 @@ import hashlib
 import re
 from typing import Any
 
-from . import elsewhere, model, own_draws, parts, resources, searching, spelltax, turbo
+from . import borrowed, elsewhere, model, own_draws, parts, resources, searching, spelltax, turbo
 from .knowledge import knowledge
 from .kinnan import KINNAN, model_source
 from .silenced import ALL, ban
@@ -225,7 +225,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
         for c in sorted(command):
             base = ((ctx.catalogue.get(c) if ctx.catalogue else None) or {}).get("mana_cost") or ""
             zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
-    out = AState(deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
+    out = AState(**borrowed.read(ctx, hand, on_stack, bf), deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
                   artifact_lock=lock, slow=slow, no_search=bool(searching.stopped(view)[0]), storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
                   dearer=price, cavern=_named_type(me),
@@ -282,6 +282,8 @@ def fingerprint(ctx, extra: str = "") -> str:
              ",".join(sorted(str(c.get("name")) for c in (getattr(v, "my_exile", None) or []) if isinstance(c, dict))),
              ",".join(str(it.get("name")) for it in (v.stack or [])),
              ",".join(sorted(f"{o.name}:{p.name}" for o in v.opponents for p in o.battlefield)), extra]
+    if lent := borrowed.read(ctx, [h.name for h in v.hand], [str(it.get("name")) for it in (v.stack or []) if _ours(ctx, it)], {p.name for p in me.battlefield}):
+        parts.append(";".join(f"{k}={','.join(sorted(n))}" for k, n in sorted(lent.items())))
     return hashlib.blake2s("|".join(parts).encode("utf-8"), digest_size=8).hexdigest()
 
 
