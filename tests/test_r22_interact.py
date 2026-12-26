@@ -108,3 +108,13 @@ def test_a_graveyard_goes_back_where_the_pieces_lie():
 def test_the_record_names_the_permanent_the_removal_goes_to():
     card, why = ask("rollick at kinnan")
     assert card == "Deadly Rollick" and "goes to Kinnan, Bonder Prodigy" in why
+
+
+# F-077: a new hand for everybody helps whoever wins sooner with it
+def test_no_wheel_for_the_player_who_wins_next():
+    assert ask("wheel for their hands")[0] != "Windfall"
+
+    def quiet(row, me):
+        sis = seat(row, "Sisay")
+        sis["battlefield"] = [p for p in sis["battlefield"] if p["name"] in ("Bayou", "Plateau", "Savannah")]
+    assert ask("wheel for their hands", quiet)[0] == "Windfall"

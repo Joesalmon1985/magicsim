@@ -36,6 +36,7 @@ ENTERS = re.compile(r"\bwhen(?:ever)? \{this\}[^|,]* enters\b")
 
 NEW_HAND = re.compile(r"\beach player (?:discards|shuffles) their hand\b|\b(?:discard|shuffle) your hand\b[^|:]*\bdraw")
 EVERY_HAND = re.compile(r"\beach player (?P<may>may )?(?P<where>discard|shuffle)s? their hand\b[^|]*?\bdraws? (?:(?P<n>\w+) )?cards")
+P_GAIN = 0.1                     # a step of our plan that adds less to our chance to win next turn is not worth an answer, or a new hand for everybody
 DRAWN = {"four": 4, "five": 5, "six": 6, "seven": 7}
 SILENT = re.compile(r"during your turn, your opponents can't cast|opponents can't cast spells during your turn")
 PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card, while
@@ -306,11 +307,11 @@ class Keeping:
             if c["action"] == "cast" and grants_mana((cat.get(_name(c)) or {}).get("rules")):      # Cryptolith Rite: our creatures pay from now on
                 nexts = [with_creatures(x, ctx.view.me) for x in nexts]
             if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
-                continue
-            if any(r.score > 0 and str(r.action.get("choice")) == str(choice_key(c)) and level_of(r) <= 3 for r in self.shelter(ctx)):
                 if nexts and (other := self._crowded(ctx, c, spend, state, nexts, costs)):
                     out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} for its tax alone waits: {other} and {name} need that mana", purpose=KEEP,
                                         csi_level=4 if first else 3, any_payment=True))
+                continue
+            if any(r.score > 0 and str(r.action.get("choice")) == str(choice_key(c)) and level_of(r) <= 3 for r in self.shelter(ctx)):
                 continue
             # what it makes of the turn's mana is what it costs, without the tax on a commander: Rograkh for {2} is no turn's development (F-074,
             # tr-r21 ia-seen-04 RogThras row 183)
@@ -402,7 +403,10 @@ class Keeping:
         cat, v = ctx.catalogue, ctx.view
         wheels = [(c, EVERY_HAND.search(self._rules(ctx, _name(c)).lower())) for c in ctx.choices if c.get("action") == "cast"]
         csi = getattr(ctx, "csi", None)
-        planned = {str(r.action.get("choice")) for r in [*recs, *self.our_wheel(ctx)] if r.score > 0 and level_of(r) <= 5}
+        # a step that hardly raises our chance to win next turn is no plan for it (tr-r22 ia-fresh-06 RogSi row 243: Windfall for 0.04 gave Sisay, with an
+        # empty hand and Gleaming Splendor, nine cards)
+        planned = {str(r.action.get("choice")) for r in [*recs, *self.our_wheel(ctx)] if r.score > 0 and level_of(r) <= 5
+                   and float((r.features or {}).get("p_gain", 1.0)) >= P_GAIN}
         wheels = [(c, m) for c, m in wheels if m and str(choice_key(c)) not in planned]
         if not wheels or csi is not None and csi.base.win_now.won:
             return []

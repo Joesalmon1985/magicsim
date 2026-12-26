@@ -19,7 +19,7 @@ from .aim import STOPS, WORTH, card_effect, killers, may_hit
 from .answers import PRICE, STILL, STOP, price
 from .counters import WINS_NOW
 from .fetch import WORKS
-from .keep import both
+from .keep import P_GAIN, both
 from .lines import clean, lines
 from .resolve import arrive, read_spell
 from .threats import combat_threats
@@ -27,7 +27,6 @@ from .threats import combat_threats
 
 HAND_SIZE = 7
 DEAR = 5                         # the mana value from which casting a returned permanent again takes most of a turn
-P_GAIN = 0.1                     # a step of our plan that adds less to our chance to win next turn is not worth an answer
 HUSH = "no more spells"
 CALMS = "creatures can't attack this turn"
 
