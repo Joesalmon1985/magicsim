@@ -3245,7 +3245,7 @@
     "tr-r22 ia-fresh-15 s0 r25-28",
     "tr-r22 ia-fresh-18 s1 r25-29"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "18f666d",
@@ -3256,7 +3256,8 @@
     "bedd193a",
     "f18f133d",
     "61cc00db",
-    "0f396282"
+    "0f396282",
+    "817cb437"
    ],
    "tests": [
     "tests/test_given_up.py",
@@ -3271,7 +3272,7 @@
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (switch off until decided): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name; a cost that gains nothing is not paid.",
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (on since 26 Dec 2026): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name; a cost that gains nothing is not paid.",
    "cause": "conflict"
   },
   {
@@ -3343,11 +3344,12 @@
     "tr-r20 ia-fresh-04 s1 r195-197",
     "tr-r22 ia-fresh-03 s1 r94"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "bedd193a",
     "f18f133d",
-    "61cc00db"
+    "61cc00db",
+    "817cb437"
    ],
    "tests": [
     "tests/test_card_worth.py"
@@ -3355,7 +3357,7 @@
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": "tr-r20: digging for the only answer at two life; the pieces put back were the price of living. Part card_worth (switch off until decided): a looked-at card stays unless at least half of the known library is better; the sighting of tr-r22 is in its test.",
+   "note": "tr-r20: digging for the only answer at two life; the pieces put back were the price of living. Part card_worth (on since 26 Dec 2026): a looked-at card stays unless at least half of the known library is better; the sighting of tr-r22 is in its test.",
    "signatures": [
     "wasted_action | win piece given up: put on the bottom | *"
    ],
