@@ -503,8 +503,7 @@ class Answers:
         if shield is not None and str(ctx.view.active_player or "") != shield.opponent and not self.beaten_to_it(ctx, shield.opponent):
             # bounce or remove the shield now: on its owner's turn nothing of ours can be cast
             for c in ctx.choices:
-                if c.get("action") in ("cast", "activate") and (_name(c) in ENGINE_ANSWERS
-                                                                or _name(c) in COMBAT_ANSWERS) and not needed_land(ctx, _name(c)) \
+                if c.get("action") in ("cast", "activate") and self._removes(ctx, _name(c)) and not needed_land(ctx, _name(c)) \
                         and self._takes(ctx, _name(c), shield.opponent, shield.target):
                     ctx.memory.__dict__["csi_shield_target"] = (ctx.view.turn, shield.opponent, shield.target)
                     out.append(self.rec({"choice": choice_key(c)}, 380.0, f"disrupt: {shield.opponent}'s {shield.why}: "
@@ -535,6 +534,13 @@ class Answers:
         """The answer's words allow this permanent (F-068, tr-r21 ia-seen-15 Sisay row 44: Boseiju, Who Endures at Voice of Victory, a creature)."""
         e = card_effect(name, ctx.catalogue, hand=True) or card_effect(name, ctx.catalogue)
         return e is None or any(p.name == what and may_hit(e, p) for o in ctx.view.opponents if o.name == who for p in o.battlefield)
+
+    @staticmethod
+    def _removes(ctx: Context, name: str) -> bool:
+        """An answer from the hand to a permanent: the tables, or its own words at instant speed (F-270, tr-v9 ia-seen-03 Kinnan row 211: Into
+        the Flood Maw was in neither table, and Grand Abolisher stayed in play while a set-up took the mana)."""
+        e = card_effect(name, ctx.catalogue, hand=True)
+        return name in ENGINE_ANSWERS or name in COMBAT_ANSWERS or e is not None and not e.damage
 
     def enough(self, ctx: Context, spell: str, wins: bool) -> bool:
         """An answer already stands against every such spell. One that wins as it resolves gets a second while an opponent
@@ -954,8 +960,7 @@ class Answers:
         mem = ctx.memory.__dict__.get("csi_shield_target")
         if not mem or mem[0] != ctx.view.turn:
             return []
-        answers = set(ENGINE_ANSWERS) | set(COMBAT_ANSWERS)
-        if not any(_ours_item(ctx, it) and str(it.get("name")) in answers for it in ctx.view.stack or []):
+        if not any(_ours_item(ctx, it) and self._removes(ctx, str(it.get("name"))) for it in ctx.view.stack or []):
             return []
         opp = next((o for o in ctx.view.opponents if o.name == mem[1]), None)
         if opp is None:
