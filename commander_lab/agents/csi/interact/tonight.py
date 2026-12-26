@@ -47,7 +47,7 @@ def _ready(p: Any, seat: Seat, now: Tonight) -> bool:
 
 def mana_left(seat: Seat, now: Tonight) -> float:
     """What the seat can still make: each source that is untapped, and what a permanent that can still be used untaps."""
-    each = produced(seat)
+    each = produced(seat, True)
     total = float(now.pool) + sum(n for n, p in each if _ready(p, seat, now))
     return total + sum(max(0.0, uses_again(u, each)) for u in seat.pieces if u.card.again is not None and _ready(u, seat, now))
 

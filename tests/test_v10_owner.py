@@ -47,3 +47,54 @@ def test_it_waits_where_the_spell_it_saves_does_not_win():
         row["observation"]["board"] = [dict(b, hand=[h for h in b.get("hand") or [] if h["name"] != DACK]) if b.get("hand") else b for b in row["observation"]["board"]]
         row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if c["name"] != DACK]
     assert ask("own-pact", small)[0] == "no"
+
+
+# a commander on the stack is read as what she is once she is there
+
+SISAY = "Sisay, Weatherlight Captain"
+
+
+def without_card(name):
+    def change(row, board, me):
+        board[me]["hand"] = [h for h in board[me]["hand"] if h["name"] != name]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != name]
+    return change
+
+
+def test_the_commander_who_wins_as_she_arrives_is_answered():
+    pick, why, _ = ask("sisay-kinnan")                      # haste and Bloom Tender for all five colours: she searches at once
+    assert pick == "Subtlety" and "-1.0 turns" in why
+
+
+def test_the_pact_too_although_it_costs_five_next_turn():
+    assert ask("sisay-kinnan", without_card("Subtlety"))[0] == PACT
+
+
+def test_a_piece_of_our_own_win_is_given_up_for_her():
+    assert ask("sisay-hashaton")[0] == "Force of Will"
+
+
+def tapped_out(_row, board, _me):
+    for p in board["Owner"]["battlefield"]:
+        p["tapped"] = True
+
+
+def test_no_piece_of_ours_goes_for_her_where_no_mana_is_left_this_turn():
+    assert ask("sisay-hashaton", tapped_out)[0] == "no"
+
+
+def test_nor_where_the_tender_shows_too_few_colours():
+    def few(_row, board, _me):
+        asked.drop(board["Owner"], "Lotho, Corrupt Shirriff", "Samut, Hazoret's Champion")
+    assert ask("sisay-hashaton", few)[0] == "no"
+
+
+def test_her_size_is_that_of_the_board_she_comes_to():
+    from commander_lab.agents.csi.interact import clock, resolve
+    from tests.test_aim import CAT
+    def piece(name):
+        c = CAT.get(name)
+        return clock.Piece(name, name, clock._card(name, CAT), colours=clock.own_colours(c), legend="Legendary" in c["supertypes"])
+    kinnan, bloom, samut = piece("Kinnan, Bonder Prodigy"), piece("Bloom Tender"), piece("Samut, Hazoret's Champion")
+    assert resolve.size(CAT.get(SISAY), [bloom]) == 2 and resolve.size(CAT.get(SISAY), [kinnan, bloom, samut]) == 5
+    assert resolve.size(CAT.get("Kinnan, Bonder Prodigy"), [samut]) == 2

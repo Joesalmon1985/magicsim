@@ -181,6 +181,16 @@ def loyal(card: dict[str, Any]) -> tuple[tuple[Search, bool], ...]:
     return tuple((replace(w, most=min(w.most, has)) if n == "x" else w, free) for n, text in uses if n == "x" or int(n) <= has for w, free in read_spell((text,), False).found)
 
 
+GROWS = re.compile(r"\{this\} gets \+(\d+)/\+\d+ for each color among other legendary permanents you control")
+
+
+def size(card: dict[str, Any], pieces: list[Any]) -> int:
+    """The power this creature has beside these permanents: the card says 2/2 of a Sisay who is 7/7 on the board she comes to."""
+    power = int(card.get("power") or 0) if str(card.get("power") or "0").isdigit() else 0
+    more = next((int(m.group(1)) for r in clean(tuple(str(r) for r in card.get("rules") or ())) if (m := GROWS.search(r))), 0)
+    return power + more * len(frozenset().union(*(p.colours for p in pieces if p.legend and p.name != card.get("name")))) if more else power
+
+
 def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     """The seat with the spell resolved."""
     card = (catalogue.get(name) if catalogue is not None else None) or {}
@@ -196,10 +206,10 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     most = int(clock.mana(seat)) if "{X}" in str(card.get("mana_cost") or "") else 99
     found = tuple((replace(w, most=min(most, int(m.group(1)) if (m := re.search(r"mana value (\d+)", w.what)) else 99)), free) for w, free in s.found)
     if permanent:
-        power = int(card.get("power") or 0) if str(card.get("power") or "0").isdigit() else 0
+        power = size(card, pieces)
         mine = next((p for p in zone if p.name == name), None)
         pieces.append(clock.Piece(f"stack:{name}", name, read(rules), power, int(card.get("mana_value") or 0), mine is not None,
-                                  "Artifact" in types, "Creature" in types, "Land" in types))
+                                  "Artifact" in types, "Creature" in types, "Land" in types, colours=clock.own_colours(card), legend="Legendary" in (card.get("supertypes") or [])))
         zone = [p for p in zone if p is not mine]
         found += from_board(pieces[-1:], catalogue)
         found += loyal(card)

@@ -58,6 +58,8 @@ class Piece:
     counters: frozenset[str] | None = None       # the kinds of counter on it; None: it has just entered, with those it enters with
     spent: bool = False              # it wins as it enters, and it entered before this turn
     lent: tuple[tuple[str, Card], ...] = ()      # (another creature's id, what this one is without the abilities it has from that one)
+    colours: frozenset[str] = frozenset()        # its own
+    legend: bool = False
 
 
 class Fetched(str):
@@ -109,6 +111,10 @@ def _card(name: str, catalogue: Any) -> Card:
     return read(tuple(((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
 
 
+def own_colours(card: Any) -> frozenset[str]:
+    return frozenset(re.findall(r"[WUBRG]", str((card or {}).get("mana_cost") or "")))
+
+
 BORROWS = re.compile(r"\{this\} has all activated abilities of creatures you control")
 WINS_ENTERING = re.compile(r"when [^,]{1,40} enters\b.*you win the game")
 
@@ -119,7 +125,8 @@ def _piece(p: Any, commanders: set[str], catalogue: Any) -> Piece:
     return Piece(str(p.id), p.name, read(rules), int(getattr(p, "power", 0) or 0), _mv(c), bool(getattr(p, "is_commander", False)) or p.name in commanders,
                  "Artifact" in (c.get("types") or []), bool(getattr(p, "is_creature", False)), bool(getattr(p, "is_land", False)),
                  frozenset(k for k, n in (getattr(p, "counters", None) or {}).items() if n),
-                 bool(getattr(p, "is_creature", False)) and not getattr(p, "summoning_sick", True) and any(WINS_ENTERING.match(r.lower()) for r in rules))
+                 bool(getattr(p, "is_creature", False)) and not getattr(p, "summoning_sick", True) and any(WINS_ENTERING.match(r.lower()) for r in rules),
+                 colours=own_colours(c), legend="Legendary" in (c.get("supertypes") or []))
 
 
 def _lent(p: Any, battlefield: list[Any], catalogue: Any) -> tuple[tuple[str, Card], ...]:
@@ -168,7 +175,7 @@ def seat_of(opp: Any, catalogue: Any, commanders: tuple[str, ...] = (), shown: A
         colours |= identity(n, catalogue)
         if n not in here and (n not in taken or n in (opp.commanders or [])):
             power = int(c.get("power") or 0) if str(c.get("power") or "0").isdigit() else 0
-            zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c) + RECAST * (shown.casts.get(n, 0) if shown else 0), True, False, True))
+            zone.append(Piece("", n, read(tuple(c.get("rules") or ())), power, _mv(c) + RECAST * (shown.casts.get(n, 0) if shown else 0), True, False, True, colours=own_colours(c), legend=True))
     seat = Seat(opp.name, pieces, zone, frozenset(str(g.get("name")) for g in opp.graveyard or [] if isinstance(g, dict)),
                 int(opp.hand_size or 0), int(opp.library_size or 0), frozenset(colours),
                 _deck(names | {p.name for p in pieces if p.commander}, catalogue), life=int(opp.life or 0), known=getattr(shown, "known", None) or frozenset())
@@ -187,7 +194,7 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
         return replace(seat, pieces=rest)
     if p.commander:
         power = 2 if p.card.fetch and p.card.fetch.below_power else p.power      # its size came from the board
-        back = Piece("", p.name, p.card, min(p.power, power), p.mana_value + (RECAST if to == GONE else 0), True, p.artifact, p.creature)
+        back = Piece("", p.name, p.card, min(p.power, power), p.mana_value + (RECAST if to == GONE else 0), True, p.artifact, p.creature, colours=p.colours, legend=p.legend)
         return replace(seat, pieces=rest, command=seat.command + [back])
     known = seat.known | {p.name} if to == HAND else seat.known
     yard = seat.graveyard if to == HAND else seat.graveyard | {p.name}
@@ -252,8 +259,9 @@ def uses_again(u: Piece, each: list[tuple[float, Piece]]) -> float:
     return sum([n for n, p in best if "permanent" in kinds or any(getattr(p, k, False) for k in kinds)][:many]) - price
 
 
-def produced(seat: Seat) -> list[tuple[float, Piece]]:
-    """The mana of each source from one tap."""
+def produced(seat: Seat, here: bool = False) -> list[tuple[float, Piece]]:
+    """The mana of each source from one tap. ``here``: one that counts the colours in play is read from this board, not as it mostly is."""
+    colours = len(frozenset().union(*(p.colours for p in seat.pieces))) if here else min(len(seat.colours), 3)
     creatures = sum(p.creature for p in seat.pieces)
     power = max([p.power for p in seat.pieces if p.creature] or [0])
     more = any("multiplies mana" in p.card.jobs for p in seat.pieces)
@@ -262,7 +270,7 @@ def produced(seat: Seat) -> list[tuple[float, Piece]]:
     each = []
     for p in seat.pieces:
         out = p.card.output
-        n = {"creatures": creatures, "colours": min(len(seat.colours), 3), "power": power}.get(out, int(out) if out.isdigit() else 0)
+        n = {"creatures": creatures, "colours": colours, "power": power}.get(out, int(out) if out.isdigit() else 0)
         if not n and dorks and p.creature:
             n = 1
         if not n:
