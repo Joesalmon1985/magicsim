@@ -276,7 +276,7 @@ def _free_draw(ctx: Context) -> dict | None:
     pos = _pos(ctx)
     if pos is None or pos.hate.no_draw or pos.hate.draw_pain:
         return None
-    ids = {str(p.id) for p in pos.bf if not p.tapped and not pos.off(p) and _drawer(pos, p.card) is not None}
+    ids = {str(p.id) for p in pos.bf if not p.tapped and not pos.off(p) and (t := _drawer(pos, p.card)) is not None and _leaves_one(pos, p, t)}
     return next((c for c in ctx.choices or [] if c.get("action") == "activate" and str(c.get("id")) in ids), None)
 
 
@@ -1268,6 +1268,12 @@ def _promise(pos: Any) -> float:
     return DIG * _engine_looks(pos) + 1.5 * sum(bool(W.roles(pos.card(n)) & {"tutor", "finisher", "outlet", "xoutlet", "converter"}) for n in pos.hand)
 
 
+def _leaves_one(pos: Any, p: Any, a: Any) -> bool:
+    """This draw leaves a card for our next draw step, or for the draw that follows: a set-up does not win this turn."""
+    from .combat import sure_draws
+    return max(1, sure_draws(a.effect, p.counters)) < pos.lib_size
+
+
 def _drawer(pos: Any, card: dict | None) -> Any:
     """The ability of a permanent that draws for a tap alone (The One Ring)."""
     from . import modules as M
@@ -1340,10 +1346,10 @@ def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
                 seen(W.Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=W.dig_picks(pos, d), pay=pay, text=d.text), DIG)
         if pos.hate.no_draw or pos.hate.draw_pain:
             continue
-        if o is not None and not o.x_per_card and not o.everyone:
+        if o is not None and not o.x_per_card and not o.everyone and pos.lib_size > 1:
             for pay in ways(o.cost):
                 seen(W.Step("draw", p.name, pid=str(p.id), cost=o.cost, pay=pay, text=o.text), DRAW)
-        if t is not None and not p.tapped and not (p.is_creature and p.summoning_sick):
+        if t is not None and not p.tapped and not (p.is_creature and p.summoning_sick) and _leaves_one(pos, p, t):
             seen(W.Step("draw", p.name, pid=str(p.id), text=t.effect), 2 * DRAW)
     return out
 

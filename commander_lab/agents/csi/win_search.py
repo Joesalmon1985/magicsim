@@ -1410,7 +1410,7 @@ def worth_searching(pos: Pos) -> bool:
     for n in set(pos.hand) | set(pos.command):
         have |= roles(pos.card(n))
     if "finisher" not in have and not any("finisher" in roles(pos.card(n)) for n in pos.lib) \
-            and not (_used_finishers(pos) and any(gives_back(pos.card(n)) for n in set(pos.hand) | pos.lib)):
+            and not (_used_finishers(pos) and (any(gives_back(pos.card(n)) for n in set(pos.hand) | pos.lib) or _givers_in_play(pos))):
         return False
     if "bounce" in have and (bounce_pair(pos) or _rocks(pos) >= 2 or rock_loop(pos)):
         return True
@@ -2388,6 +2388,37 @@ def _used_finishers(pos: Pos) -> list[str]:
     return sorted(n for n in pos.gy if "finisher" in roles(pos.card(n)))
 
 
+def _givers_in_play(pos: Pos) -> list[Perm]:
+    """Our permanents that give a used card back once they are in hand again, where a spell-bounce creature of ours returns them."""
+    if not any(M.spell_bounce(pos.rules(p)) for p in pos.bf):
+        return []
+    return [p for p in pos.bf if not p.is_token and str(p.id) != pos.rock and str(p.id) not in pos.copies and gives_back(pos.card(p.name))]
+
+
+def _taken_up(pos: Pos) -> list[tuple[Step, Pos]]:
+    """A spell cast for the trigger that returns such a permanent to our hand: it is cast, or its ability used, once more. tr-j1 ia-seen-02 s0
+    row 1558: endless mana, Thrasios, Finale of Devastation used; Endurance and Colossal Skyturtle lay beside Hullbreaker Horror and the
+    turn ended with 8 cards in the library and no win."""
+    if any(gives_back(pos.card(n)) for n in pos.hand):
+        return []
+    loop = (bounce_pair(pos) or colour_pair(pos) or ())[:2] if pos.rock == "bounce" else ()
+    spells = [n for n in _return_spells(pos) if n not in loop]
+    out = []
+    for p in sorted(_givers_in_play(pos), key=lambda p: (gives_back(pos.card(p.name)) == "library", p.name)):
+        for n in spells:
+            spell = {"Instant", "Sorcery"} & set(pos.card(n).get("types") or [])
+            got = (_cast(pos, n) if spell else _permanent(pos, n))[:1]
+            if got and any(str(b.id) == str(p.id) for b in got[0][1].bf):
+                st, q = got[0]
+                st.clear = str(p.id)
+                q.leave(str(p.id))
+                q.hand += (p.name,)
+                q.again = True
+                out.append((st, q))
+                break
+    return out
+
+
 def _again(pos: Pos) -> list[tuple[Step, Pos]]:
     """The finisher has done its work as a tutor, or was discarded, and no other is left: what gives it back (tr-r14 gf-fresh-01:
     Finale of Devastation found Thrasios, the library was drawn, and Endurance puts Finale back to be drawn once more)."""
@@ -2415,7 +2446,7 @@ def _again(pos: Pos) -> list[tuple[Step, Pos]]:
             q.drop(n)
             q.hand, q.gy, q.again = q.hand + (gone[0],), (q.gy | {n}) - {gone[0]}, True
             out.append((Step("transmute", n, cost=m[1], picks=(gone[0],), pay=p, text=m[2]), q))
-    return out
+    return out or _taken_up(pos)
 
 
 def moves(pos: Pos) -> list[tuple[Step, Pos]]:

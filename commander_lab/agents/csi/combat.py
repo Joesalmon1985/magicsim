@@ -298,6 +298,42 @@ _DRAWS = re.compile(r"(^|[.,:;>)]\s*|then |you )draws? (a card|an additional car
                     r"each player draws")
 
 
+_NUMBER = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+_FIXED = re.compile(r"(may |target (?:player|opponent) )?\bdraws? (a|an|one|two|three|four|five|six|seven|eight|nine|ten)(?: additional)? cards?( for each (\w+) counter on)?")
+
+
+def sure_draws(text: str, counters: dict | None = None) -> int:
+    """How many cards of our own library one use of this rules text takes, as far as it says so: a draw we may decline or aim elsewhere, one of
+    several modes and a library filled up first count nothing. 'A card for each burden counter' counts the counter the use itself adds."""
+    t = re.sub(r"<[^>]+>", " ", str(text)).lower()
+    if re.search(r"into (?:their|your|its owner's) librar|choose (?:one|two|up to)|\bbull\b", t):
+        return 0
+    n = 0
+    for m in _FIXED.finditer(t):
+        if not m[1]:
+            n += _NUMBER[m[2]] * (int((counters or {}).get(m[4], 0)) + len(re.findall(rf"put an? {m[4]} counter on", t[:m.start()])) if m[3] else 1)
+    return n
+
+
+def _draws_of(ctx, c: dict) -> int:
+    """What the offered play draws for sure as it resolves."""
+    norm = lambda s: re.sub(r"[^a-z0-9{}]+", " ", re.sub(r"<[^>]+>", " ", str(s)).lower()).strip()
+    e = (ctx.catalogue.get(str(c.get("name") or "")) if ctx.catalogue is not None else None) or {}
+    if c.get("action") == "activate":
+        p = next((p for p in ctx.view.me.battlefield if str(p.id) == str(c.get("id"))), None)
+        rules = (p.rules if p is not None and p.rules else e.get("rules")) or []
+        offered = [norm(str(a).rstrip(". ")) for a in c.get("playable_abilities") or []]
+        got = [sure_draws(str(r).split(":", 1)[-1], p.counters if p is not None else None)
+               for r in rules if any(a and norm(r).startswith(a) for a in offered)]
+        return min(got) if got and len(got) == len(offered) else 0          # the ability is asked for later: all of them must draw too many
+    if c.get("action") != "cast":
+        return 0
+    rules = [str(r) for r in e.get("rules") or []]
+    if set(e.get("types") or []) & {"Instant", "Sorcery"}:
+        return sum(sure_draws(r) for r in rules if not re.match(r"\W*(?:cycling|flashback|whenever|at the)", r.lower()))
+    return sum(sure_draws(r) for r in rules if re.match(r"when \{this\} enters,", r.lower()))
+
+
 def empty_library(spec, ctx) -> list[Recommendation]:
     """With no library left, a draw of ours loses the game: a "may draw" is declined, and no spell or ability that draws
     (cycling with it) is chosen. A creature offered outside a main phase without flash is offered for its cycling, whatever
@@ -306,14 +342,22 @@ def empty_library(spec, ctx) -> list[Recommendation]:
 
     With cards left, a spell that draws "X" or "half X" cards is vetoed while our mana could make X more than the library
     holds: X is announced as large as it can be paid (bench r11rog rs03: Wan Shi Tong for X = 352 with one card left, Finale
-    of Devastation held)."""
+    of Devastation held).
+
+    A play that draws a fixed number of cards, more than are left, is vetoed as well, and on another player's turn a "may draw" that
+    takes the last ones (tr-j1 ia-seen-02 s0 row 2061: The One Ring drew two cards from a library of one)."""
     view = ctx.view
     left = int(view.me.library_size or 0)
-    if ctx.kind not in ("priority", "ask") or left > 0 and ctx.kind == "ask" or any(
+    if ctx.kind not in ("priority", "ask") or any(
             _WINS_EMPTY.search(str(r).lower()) for p in view.me.battlefield for r in p.rules or []):
         return []
     if ctx.kind == "ask":
         msg = (ctx.req.message or "").lower()
+        if left > 0:
+            m = _FIXED.search(msg)
+            n = _NUMBER[m[2]] if m and not m[3] and not (m[1] or "").startswith("target") and "pay" not in msg else 0
+            return [spec.rec({"choice": "no"}, 1000.0, f"no optional draw of the last {left} cards before our own draw step", csi_level=2)] \
+                if n > left or n == left and not view.my_turn else []
         return [spec.rec({"choice": "no"}, 1000.0, "our library is empty: no optional draw", csi_level=2)] \
             if re.search(r"\bdraws? ", msg) and "pay" not in msg else []
     out = []
@@ -322,6 +366,9 @@ def empty_library(spec, ctx) -> list[Recommendation]:
         mana = sum(floating(ctx).values()) + \
             sum(not p.tapped for p in view.me.battlefield)
         for c in ctx.choices:
+            if (n := _draws_of(ctx, c)) > left:
+                out.append(spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} draws {n} cards and {left} are left", csi_level=2))
+                continue
             if c.get("action") != "cast" or "{X}" not in str(c.get("mana_cost") or (ctx.catalogue.get(str(c.get("name") or "")) or {}).get(
                     "mana_cost") or "" if ctx.catalogue is not None else ""):
                 continue
