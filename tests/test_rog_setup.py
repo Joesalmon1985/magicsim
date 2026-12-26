@@ -82,7 +82,7 @@ def test_no_plan_is_offered_where_nothing_assembles():
 
 
 @pytest.mark.parametrize("key,line,first", [
-    ("seen-03:69", "squirrel_vitality_shangchi", "Nature's Rhythm"), ("fresh-04:143", "squirrel_vitality_shangchi", "Earthcraft"),
+    ("seen-03:69", "squirrel_vitality_shangchi", "Nature's Rhythm"), ("fresh-04:143", "witness_snap_cradle", "Earthcraft"),
     ("seen-06:60", "witness_snap_cradle", "Sokenzan, Crucible of Defiance"), ("fresh-07:93", "oboro_talon_cradle", "Crop Rotation")])
 def test_round_10s_missed_turns_are_found(key, line, first):
     d, name, _who = play("RogThras " + key)

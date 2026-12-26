@@ -1412,6 +1412,22 @@ def returned_finisher(b: Board) -> str:
     return GIRL if GIRL in b.gy and samut_ready(b) and not b.has(GIRL) else ""
 
 
+def finale_returns(b: Board, line: str) -> bool:
+    """The Eternal Witness loop runs and Finale of Devastation lies in our graveyard: the finisher needs no draw, she brings it back
+    (tr-r22 ia-fresh-08 s0 rows 183 to 256: Finale, spent on a piece of the loop the turn before, lay there while Thrasios looked for one)."""
+    return line == "witness_snap_cradle" and FINALE in b.gy and FINALE not in b.hand and not finale_ok(b)
+
+
+def finale_back(b: Board, line: str, x: int) -> Step | str:
+    """Eternal Witness returns Finale instead of Snap once what she leaves pays it at ``x`` without its attackers; until then the loop makes
+    mana."""
+    step = engine_step(b, line)
+    if not isinstance(step, Step) or step.kind != "witness" or finale_cushion(b, line)[0]:
+        return step
+    left = replace(b, pool=Counter(step.payment.pool), taps={s: t for s, t in b.taps.items() if s not in step.payment.used})
+    return replace(step, text="cast Eternal Witness, return Finale of Devastation", names=[FINALE]) if finale_payment(left, x) is not None else step
+
+
 def colours_of(b: Board, card: str) -> set[str]:
     """The colours of mana ``card`` in hand makes this turn once it is cast: its own abilities, or what it grants a creature that can tap."""
     from types import SimpleNamespace
@@ -1486,9 +1502,10 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
     # Finale of Devastation in hand: X >= 10 and >= every life total; Squirrel Girl's or Chatterstorm's tokens add
     # hasty attackers
     no = finale_ok(b) if FINALE in b.hand else ""
+    back = finale_returns(b, line)
     if no:
         reasons.append(f"Finale of Devastation cannot be cast: {no}")
-    elif FINALE in b.hand:
+    elif FINALE in b.hand or back:
         x = max(10, lives_max)
         # the Witness loop between Snap and the recast (tr-r07 13f8 RogThras1 rows 471-476: 'Finale X=27: 8 attackers'
         # while Witness was on the battlefield, 7 once Snap had bounced it, and the verified kill became a dig): the
@@ -1511,19 +1528,19 @@ def _kill_plan(b: Board, eng: Engine | None, line: str, per_iter: int, reasons: 
                 more = finale_mana(b) if got is None else None
                 x = got[0] if got is not None else more[1] if more is not None else x
                 have = 2 + x if more is not None else have
-            mana = 2 + x + 4 * d + (2 if chat else 0)
+            mana = 2 + x + 4 * d + (2 if chat else 0) + (3 if back else 0)
             if not unbounded and have >= mana and not d and not chat and finale_payment(b, x) is None and finale_mana(b) is None:
                 # the mana is there only by tapping the attackers (tr-r07 d0d9 row 375): counted after the payment
                 reasons.append(f"Finale X={x}: {have} mana only by tapping attackers it needs "
                                f"({finale_need(b)} needed past blockers)")
             elif unbounded or have >= mana:
                 iters = 0 if have >= mana else math.ceil((mana - have) / max(1, eng.net))
-                iters = max(iters, s_iters)
+                iters = max(iters, s_iters, 1 - pending if back else 0)
                 need = COST["finale"] + d * COST["squirrel"] + iters * per_iter + COST["attack"] + \
                     ((COST["cast"] + short) if chat else 0)
-                how = f"; Chatterstorm with {storm} storm copies" if chat else ""
+                how = (f"; Chatterstorm with {storm} storm copies" if chat else "") + ("; Eternal Witness returns it" if back else "")
                 if need <= _kill_budget(b):
-                    return Plan("win", line if iters else "", "finale_haste",
+                    return Plan("win", line if iters or back else "", "finale_haste",
                                 f"Finale X={x}: {attackers_now(b, True) + 1 + pending + (2 ** d - 1) * max(1, b.squirrels) * (d > 0)} "
                                 f"attackers for {finale_need(b)} needed; {d} doublings, {iters} iterations{how}", d, x,
                                 need, storm=storm)
@@ -2762,12 +2779,15 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
         return haste_attack_step(b, line or engine_line(b))
     if plan.kind == "win" and plan.finisher == "finale_haste":
         c = b.castable(FINALE)
-        if line == "witness_snap_cradle" and WITNESS in b.hand and not b.has(WITNESS):
+        back = finale_returns(b, line)
+        if line == "witness_snap_cradle" and WITNESS in b.hand and not b.has(WITNESS) and not back:
             # the bounced Witness first (tr-r07 13f8 row 476): the loop's next cast and an attacker under the haste
             step = engine_step(b, line)
             if isinstance(step, Step):
                 return step
-        short = finale_need(b) - (attackers_now(b, True) + 1)
+        short = finale_need(b) - (attackers_now(b, True) + 1) - (1 if back and not b.has(WITNESS) else 0)
+        if back and short <= 0:
+            return finale_back(b, line, plan.x or max([10] + list(b.lives)))
         if short > 0 and b.has(GIRL) and not tokens_enter_tapped(b):
             s = squirrel_step(b, line)
             if s is not None:
@@ -3291,6 +3311,13 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         setup = rog_setup.haste(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
         if setup is not None:
             plan = Plan("setup", "squirrel_vitality_shangchi", "", "the Squirrels need haste, not more cards")
+    if setup is None and plan.kind == "dig" and plan.finisher == "thrasios_dig" and not plan.then and ctx.p("rog_setup", 1):
+        # the engine runs, and the cards we hold may finish without a look at the library
+        from . import rog_setup
+        from .specialist import _commander_cost as cost_of
+        setup = rog_setup.step(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of, digs=True)
+        if setup is not None:
+            plan = Plan("setup", "", "", "every step of it is payable now")
     mem["plan"] = plan.summary()
     if b.locks.get("deafening") and plan.kind in ("win", "dig"):
         b.locks["kept"] = (FINALE,) if FINALE in b.hand and not finale_ok(b) else FINISHER_SPELLS

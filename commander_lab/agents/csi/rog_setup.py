@@ -29,6 +29,8 @@ TOKEN = {"name": "Squirrel Token", "types": ["Creature"], "subtypes": ["Squirrel
 MAX_NODES = 750                 # positions expanded (a count, so replays repeat exactly)
 MAX_STEPS = 9                   # actions before the engine runs
 ARMY_NODES, ARMY_STEPS = 300, 14        # the second search, for the army that attacks this turn (``army``)
+SURE_NODES = 250                # the search past an engine that only digs, for one that wins with the cards we hold (``sure``)
+SURE_LOOKS = 12                 # how often a turn that search is asked anew while an engine digs: a long dig draws a new hand each time
 MAX_PLAYS = 24                  # set-up steps a turn: a plan that keeps moving without arriving is dropped
 PIECES = (rog.GIRL, rog.VITALITY, rog.RITE, rog.SHANGCHI, rog.SAMUT, rog.EARTHCRAFT, rog.OBORO, rog.TALON, rog.CRADLE,
           rog.WITNESS, rog.SNAP)
@@ -1097,8 +1099,14 @@ def _score(q: Any, steps: int) -> float:
         - 0.6 * min(8, sum(p.is_creature for p in q.bf))
 
 
-def follow(q: Any, b: Any, hint: tuple) -> tuple[list, str]:
-    """The moves of ``hint`` (their keys) from here up to the position that is live, or none when they no longer lead to one."""
+def wins(q: Any, b: Any) -> bool:
+    """The pilot's own plan from this position is a kill this turn, not a look at the library for one."""
+    return rog.simulate(replace(board_of(q, b), dig=None)).kind == "win"
+
+
+def follow(q: Any, b: Any, hint: tuple, surely: bool = False) -> tuple[list, str]:
+    """The moves of ``hint`` (their keys) from here up to the position that is live (``surely``: that wins), or none when they no longer
+    lead to one."""
     done: list = []
     for key in hint:
         got = next(((m, s) for m, s in moves(q) if m.key == key), None)
@@ -1107,21 +1115,21 @@ def follow(q: Any, b: Any, hint: tuple) -> tuple[list, str]:
         done.append(got[0])
         q = got[1]
         line = live(q, b)
-        if line:
+        if line and (not surely or line == "attack" or wins(q, b)):
             return done, line
     return [], ""
 
 
-def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visited: list | None = None
+def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visited: list | None = None, surely: bool = False
           ) -> tuple[list, str, int]:
     """(the moves that leave an engine running, the engine, positions expanded); no moves when none was found. ``visited``
-    takes every position expanded."""
+    takes every position expanded. ``surely``: only an engine that kills this turn with what we hold ends the search."""
     if pos.hate.unknown or not reachable(pos):
         return [], "", 0
     pos = SetupPos.of(pos)
     pos.paid_for = {}
     if hint:                                        # the plan of the last decision, while it still works
-        done, line = follow(pos, b, hint)
+        done, line = follow(pos, b, hint, surely)
         if line:
             return done, line, len(done)
     heap: list = [(0.0, 0, Node(pos))]
@@ -1136,7 +1144,7 @@ def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visite
             visited.append(n)
         if n.moves:
             line = live(n.pos, b)
-            if line:
+            if line and (not surely or line == "attack" or wins(n.pos, b)):
                 return n.moves, line, nodes
         if len(n.moves) >= MAX_STEPS:
             continue
@@ -1146,6 +1154,17 @@ def solve(pos: Any, b: Any, hint: tuple = (), max_nodes: int = MAX_NODES, visite
             pushed += 1
             heapq.heappush(heap, (_score(q, len(n.moves)), pushed, Node(q, n.moves + [m])))
     return [], "", nodes
+
+
+def sure(pos: Any, b: Any) -> tuple[list, str, int, bool]:
+    """The moves to a kill this turn with the cards we hold: (moves, engine, positions, whether ``army`` found it). An engine that runs is
+    not yet a win, its mana still has to find a finisher (tr-r22 ia-seen-13 s2 row 162: the first engine found, Eternal Witness's, dug for
+    Samut, while Chord of Calling or a copied Formidable Speaker brought her beside the Squirrel Girl in hand)."""
+    plan, line, nodes = army(pos, b)
+    if plan:
+        return plan, line, nodes, True
+    plan, line, more = solve(pos, b, max_nodes=SURE_NODES, surely=True)
+    return plan, line, nodes + more, False
 
 
 def lacks_army(q: Any) -> int:
@@ -1198,23 +1217,38 @@ def _cradle_left(q: Any) -> int:
 
 # ---- the step the seat plays --------------------------------------------------------------------------------------------
 
-def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) -> Any:
-    """The next step of a set-up that ends in a running engine this turn (a rogthras.Step), or None."""
+def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any, digs: bool = False) -> Any:
+    """The next step of a set-up that ends in a running engine this turn (a rogthras.Step), or None. A kill with the cards we hold goes
+    before an engine that has to look for its finisher. ``digs``: such an engine runs already, only a kill will do."""
     pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
                       pool=b.pool, apool=mem.get("stuck"))
     pos.storm, pos.host = b.storm, b.host
     _grant(pos)
     st = mem.setdefault("setup", {"n": 0, "hint": (), "none": set(), "bad": set()})
     k = pos.key()
-    if st["n"] >= MAX_PLAYS or k in st["none"]:
+    held = (tuple(sorted(pos.hand)), pos.gy, tuple(sorted({p.name for p in pos.bf})), _mana(pos) // 8) if digs else k
+    if st["n"] >= MAX_PLAYS or held in st["none"]:
         return None
     visited: list = []
     plan, line, nodes = army(pos, b, st["hint"], 0) if st.get("army") else ([], "", 0)
-    if not plan:
-        plan, line, nodes = solve(pos, b, () if st.get("army") else st["hint"], visited=visited)
-        st["army"] = False
+    if not plan and (st.get("sure") or digs):
+        plan, line, nodes = solve(pos, b, st["hint"] if st.get("sure") else (), 0, surely=True)
+    if not plan and digs:
+        st["looks"] = st.get("looks", 0) + 1
+        plan, line, nodes, st["army"] = sure(pos, b) if st["looks"] <= SURE_LOOKS else ([], "", 0, False)
+        st["sure"] = bool(plan)
+    elif not plan:
+        hint = () if st.get("army") else st["hint"]
+        plan, line, nodes = solve(pos, b, hint, visited=visited)
+        st["army"] = st["sure"] = False
+        if plan and line != "attack" and (not hint or nodes != len(plan)) and not follow(pos, b, tuple(m.key for m in plan), True)[0]:
+            # the engine only digs (a plan that is followed was weighed when it was made)
+            better, end, more, large = sure(pos, b)
+            nodes += more
+            if better:
+                plan, line, st["army"], st["sure"] = better, end, large, True
     ctx.rog_seen = visited              # what this decision's search saw, for ``ahead``
-    if not plan:
+    if not plan and not digs:
         plan, line, more = army(pos, b)
         st["army"], nodes = bool(plan), nodes + more
     while plan:
@@ -1230,7 +1264,7 @@ def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any) 
             s.text += f" [set-up for {line}: " + "; ".join(x.label() for x in plan) + f"; {nodes} positions]"
             return s
         break
-    st["none"].add(k)
+    st["none"].add(held)
     st["hint"] = ()
     return None
 

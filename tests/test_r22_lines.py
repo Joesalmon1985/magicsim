@@ -94,7 +94,8 @@ def test_the_card_that_empties_the_library_is_not_spent_as_the_tutor(monkeypatch
 
 
 def test_a_copy_of_a_searching_creature_searches():
-    name, why = ask("chord for samut")                                             # F-274: Phantasmal Image as Formidable Speaker for Spellseeker, Snap
+    # F-274: Phantasmal Image as Formidable Speaker for Spellseeker, Snap (with Squirrel Girl in hand the same copy finds Samut: a kill, no dig)
+    name, why = ask("chord for samut", without("The Unbeatable Squirrel Girl"))
     assert name == "Phantasmal Image" and "tutor Spellseeker -> Snap" in why, why
 
 

@@ -180,8 +180,12 @@ def test_colourless_mana_does_not_count_as_squirrel_mana():
     assert "land Ancient Tomb; 1 positions" not in d.rationale, d.rationale
 
 
-def test_a_thin_dig_casts_the_creatures_it_drew():
+def test_a_thin_dig_casts_the_creatures_it_drew(monkeypatch):
     """rs05: one mana an iteration, and Marwyn, Formidable Speaker and Training Grounds stayed in hand for a thousand decisions."""
+    from commander_lab.agents.csi import rog_setup
+    _name, d = play("board-rs05-dig")[-1]
+    assert "Spellseeker -> Finale of Devastation" in d.rationale, d.rationale       # Formidable Speaker in hand finds the kill: no dig
+    monkeypatch.setattr(rog_setup, "sure", lambda *_a: ([], "", 0, False))
     _name, d = play("board-rs05-dig")[-1]
     assert "during the dig" in d.rationale, d.rationale
 
