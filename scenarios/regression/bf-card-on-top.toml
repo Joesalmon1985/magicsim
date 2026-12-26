@@ -19,6 +19,7 @@ change = { BlueFarm = { battlefield_add = ["Volcanic Island", "Tundra"] } }
 
 [[variation]]
 id = "nothing-known-on-top"
-why = "the same search with no card to lose: the safeguard may not keep it in the hand"
+why = "the same search with no card to lose: the safeguard may not keep it in the hand (without Collector Ouphe, who stops the Breach loop the search is for)"
+change = { Kinnan = { battlefield_remove = ["Collector Ouphe"] } }
 rows = { file = "bf-card-on-top", ask = [134, 136, 137], earlier = "any" }
 answer = { 137 = { play = "Diabolic Intent" } }
