@@ -3255,7 +3255,8 @@
     "e867371",
     "bedd193a",
     "f18f133d",
-    "61cc00db"
+    "61cc00db",
+    "0f396282"
    ],
    "tests": [
     "tests/test_given_up.py",
@@ -3270,7 +3271,7 @@
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (switch off until decided): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name.",
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (switch off until decided): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name; a cost that gains nothing is not paid.",
    "cause": "conflict"
   },
   {
