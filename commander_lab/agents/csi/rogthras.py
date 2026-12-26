@@ -4358,7 +4358,7 @@ def _payable(ctx: Context, b: Board, cost: str, card: dict | None, payer: Any = 
     from .payment import legal_sources, spell_pool
     out = [str(payer.id)] if payer is not None else [str((card or {}).get("name") or "")]
     srcs = resources.read(ctx, exclude=out, hand=True)
-    srcs += [s for s in _sources(b) if s.id not in {x.id for x in srcs} and s.id not in out]      # Mox Amber's red from Rograkh
+    srcs += [s for s in _sources(b) if s.id not in {x.id for x in srcs} and s.id not in out and (s.id in b.perms or s.name not in out)]      # Mox Amber's red from Rograkh
     if card is not None:
         return resources.pay(cost, legal_sources(ctx, card, srcs), spell_pool(ctx),
                              legendary="Legendary" in (card.get("supertypes") or [])) is not None

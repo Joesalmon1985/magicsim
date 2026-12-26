@@ -510,6 +510,15 @@ def as_src(name: str, rows: Any, once: bool = False, fed: Any = None) -> Src | N
     return Src(name, cols or "C", n, once or r.sac, max(paid), r.land, bool(cols and max(paid)) and any(not x.life and "C" in x.colours for x in rows))
 
 
+def as_played(src: Src, known: Src | None, opp: str) -> Src:
+    """``known``, the source the search plays that card as, where it means the same as ``src``: a position the search has foreseen is then the
+    position that comes, and what it has worked out for it still counts (with Exotic Orchard written two ways Blue Farm searched a turn anew
+    until its nodes were spent, and passed on Diabolic Intent)."""
+    def means(x: Src) -> tuple:
+        return frozenset(src_colours(x, opp)), x.amount, x.one_shot, x.land, x.pain, _hurts(x, False)
+    return known if known is not None and means(known) == means(src) else src
+
+
 # ---- actions ----------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Act:

@@ -205,3 +205,18 @@ def test_the_table_the_search_plays_from(deck, switch):
         if (old and (cols, old.amount)) != new:
             differ.add(name)
     assert differ == set(TABLE[deck])
+
+
+def test_a_land_foreseen_is_the_land_that_comes(switch):
+    """The search's own memory of a position holds only where the source it played and the one then read are one and the same."""
+    switch(True)
+    for name in ("Exotic Orchard", "Starting Town", "Underground Sea", "Fellwar Stone", "Mana Vault"):
+        src = next(s for s in state.own_sources(board(name, "bluefarm"), "UBG")[0] if s.name == name)
+        assert src == model.source_for_permanent(name, CARDS[name], "UBG", CAT)
+
+
+def test_the_guide_never_pays_for_itself(switch, monkeypatch):
+    from tests.test_rog_unpaid import chosen
+    switch(True)
+    assert chosen("r13b-fresh-01-16", monkeypatch) != "Elvish Spirit Guide"          # {2}{G} from Sol Ring and its own green: the engine undoes it
+    assert chosen("r13b-fresh-01-16", monkeypatch, ("Tropical Island",)) == "Elvish Spirit Guide"

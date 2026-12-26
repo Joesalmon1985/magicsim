@@ -70,7 +70,7 @@ def granted_mana(p: Any, ours: Any = ()) -> str:
     return "" if not got else "WUBRG" if any(m.group(1) is None for m in got) else "".join(sorted({m.group(1).upper() for m in got}))
 
 
-def own_sources(ctx: Any) -> tuple[list[Src], list[Src]]:
+def own_sources(ctx: Any, opp: str = "") -> tuple[list[Src], list[Src]]:
     """Part ``sources``: our untapped sources and those that untap with our next turn, each as the shared reading (resources.py) has it: colours by
     our commanders' identity, by the imprint, by the opponents' lands, mana given to creatures, nothing where an ability cannot be used. A creature that
     came this turn is in neither list, as before: what untaps permanents would count it."""
@@ -99,7 +99,7 @@ def own_sources(ctx: Any) -> tuple[list[Src], list[Src]]:
         once = resources.stays_tapped(p)
         src = None if once and p.tapped else model.as_src(p.name, got, once, fed(p))
         if src is not None:
-            (down if p.tapped else up).append(src)
+            (down if p.tapped else up).append(model.as_played(src, source_for_permanent(p.name, p.card, opp, ctx.catalogue), opp))
     up += [model.as_src(s.name, [s]) for s in resources.relic_sources(ctx, ouphe=off)]
     return up, down
 
@@ -115,7 +115,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     price = dearer(view, ctx.catalogue)
     tapped: list[Src] = []
     if shared:
-        sources, tapped = own_sources(ctx)
+        sources, tapped = own_sources(ctx, opp)
     bf: set[str] = set()
     creatures = artifacts = tapped_bodies = 0
     devotion = 0
