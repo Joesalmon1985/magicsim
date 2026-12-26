@@ -189,3 +189,15 @@ def test_new_cards_are_worth_more_with_more_mana_and_more_of_them():
             assert row == sorted(row)
         assert [turbo.fresh(n, 3, necro)[0] for n in (0, 5, 10, 21)] == sorted(turbo.fresh(n, 3, necro)[0] for n in (0, 5, 10, 21))
     assert turbo.fresh(0, 3, False) == (0.0, 0.0)
+
+
+# ---- the card a tutor has just found is not Chrome Mox's mana -----------------------------------------------------------
+@pytest.mark.parametrize("named", ["Ad Nauseam", "Demonic Counsel"])
+def test_chrome_mox_exiles_the_card_we_miss_least(named):
+    """No win this turn: whichever card the cast of Chrome Mox was priced with, Ad Nauseam stays and the tutor that finds nothing yet goes."""
+    row = json.loads(json.dumps(ROWS["what Chrome Mox exiles"]))
+    a = agent(row)
+    a.memory.__dict__["csi_pending"] = {"Chrome Mox": (row["turn"], named)}
+    d = decide(a, row)
+    names = {str(c["id"]): c["name"] for c in row["legal"]["choices"]}
+    assert names[str(d.params["choice"])] == "Demonic Counsel", d.rationale

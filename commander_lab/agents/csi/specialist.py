@@ -474,7 +474,7 @@ class CsiSpecialist(Specialist):
                     and any(p.name == "Chrome Mox" for p in ctx.view.me.battlefield):
                 # (the engine lists cards it does not name too: only those of our hand count)
                 planned = self._planned_card(ctx, names)
-                if s.table is not None and (not csi.base.win_now.won or csi.base.win_now.risk > 0):
+                if (s.table is not None or s.kit) and (not csi.base.win_now.won or csi.base.win_now.risk > 0):     # a plan names a card for a sure win only
                     return turbo.imprint(self, ctx, s, names) or planned
                 if planned and (csi.base.win_now.won or s.kit):
                     return planned
