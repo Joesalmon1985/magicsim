@@ -169,8 +169,8 @@ def _chosen(spec: Any, ctx: Context, source: str, names: list[str]) -> tuple[str
     bare = handplan.hand_turns(planner.plan, hand, library=handplan.library_of(planner.plan, [*hand, *out]), samples=SAMPLES,
                                start=[*out, CHROME] if source == CHROME else out, deal="|".join(sorted(hand))).turn if source != CAVERNS else 99.0
     pays = left[n] <= bare + SAME and (left[n] < bare - SAME or card_worth.what(planner, n)[0] < card_worth.SEARCH)
-    why = f"{source}: {n}, without which the plan is {left[n]:.2f} turns away (the others {min((t for x, t in left.items() if x != n), default=left[n]):.2f} or more; " \
-          f"{bare:.2f} if nothing is given)"
+    why = f"{source}: {n}, without which the plan is {left[n]:.2f} turns away (the others {min((t for x, t in left.items() if x != n), default=left[n]):.2f} or more" \
+          + (")" if source == CAVERNS else f"; {bare:.2f} if nothing is given)")
     mem[ASKED] = key, (n, why, pays)
     return n, why, pays
 

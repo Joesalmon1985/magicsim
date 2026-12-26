@@ -182,7 +182,8 @@ def _made(planner: Planner, name: str) -> frozenset:
 
 def what(planner: Planner, name: str) -> tuple:
     """What the card is here, the least first: its kind, then whether it answers something as well, whether our mana casts it before long, the colours it adds,
-    and the cheaper before the dearer. Lands and rocks do nothing beside endless mana, nor an answer where nobody is there to be answered."""
+    the dearer before the cheaper, and what does fewer things. The first card that halves the cost of Thrasios's draws counts as a search.
+    Lands and rocks do nothing beside endless mana, nor an answer where nobody is there to be answered."""
     cat, field, f = planner.cat, planner.field, K.facts(name, planner.cat)
     use, land, makes = role_of(name, cat).adviser, "Land" in f.types, f.can("mana", zone="battlefield")
     free = any(_open(planner, name, w) for w in f.ways)
@@ -192,7 +193,8 @@ def what(planner: Planner, name: str) -> tuple:
         kind = NOTHING                              # a second copy of a legend
     elif name in planner.pieces():
         kind = PIECE
-    elif use in DIGS or not land and any(f.finds(K.facts(p, cat)) for p in planner.pieces() if p in planner.library):
+    elif use in DIGS or name in handplan.REDUCERS and handplan.THRASIOS in field and not set(handplan.REDUCERS) & set(field) \
+            or not land and any(f.finds(K.facts(p, cat)) for p in planner.pieces() if p in planner.library):
         kind = SEARCH
     elif planner.race and not f.types & set(K.PERMANENTS) and (f.answers() or use in ("protection_spell", "silence")):
         kind = NOTHING
@@ -205,7 +207,7 @@ def what(planner: Planner, name: str) -> tuple:
     else:
         kind = REST
     adds = len(_made(planner, name) - planner.colours - {"C"}) if land and planner.mana < RICH else 0
-    return max(kind, REST) if stops else kind, stops, near, adds, -f.mana_value
+    return max(kind, REST) if stops else kind, stops, near, adds, -f.mana_value, len({c.kind for c in f.capabilities})
 
 
 def answers_too(ctx: Context) -> frozenset:
@@ -232,7 +234,7 @@ def _weigh(ctx: Context, names: list[str], zone: str, purpose: str, planner: Pla
             cost = K.facts(n, planner.cat).mana_value
             w.use_now = w.possess if purpose != "bottom" and ctx.view.my_turn and ctx.view.is_main_phase and cost <= up else 0.0
             w.future = 0.0 if w.kind[2] else w.possess
-        name = ("nothing here", "no part of a line", "mana, a draw or an answer", "a free answer", "it finds a piece", "a piece")[w.kind[0]]
+        name = ("nothing here", "no part of a line", "mana, a draw or an answer", "a free answer", "it finds a piece or draws for one", "a piece")[w.kind[0]]
         w.why = f"{'no plan' if w.possess is None else f'{w.possess:.1f} turns of ours'}" + (f", {w.reserve:.2f} of theirs" if w.reserve else "") + f", {name}"
         out[n] = w
     return out
@@ -246,9 +248,9 @@ def look(spec: Any, ctx: Context) -> list[Recommendation]:
         return []
     c, planner = ctx.choices[0], planner_of(ctx)
     name = str(c.get("name") or "")
-    if not planner.library or name not in planner.library:
+    if not planner.library or not name:
         return []
-    got = _weigh(ctx, sorted(set(planner.library)), "library_top", "bottom", planner, spec.interact)
+    got = _weigh(ctx, sorted({*planner.library, name}), "library_top", "bottom", planner, spec.interact)
     mine = got[name].order
     better = sum(got[n].order > mine for n in planner.library)
     keep = 2 * better < len(planner.library)
