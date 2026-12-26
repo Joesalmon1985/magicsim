@@ -2497,14 +2497,16 @@ LAST_CARD = 1                   # left in the library when a draw is only for ou
 def draw_first(pos: Pos) -> tuple[Step, Pos] | None:
     """The draw of our whole library that goes before a win the board already holds, so that the win meets the table with every counterspell we
     have; None when no ability in play draws, or when the draws would give an opponent something (Joe, 26 Dec 2026). A loop that casts its two
-    rocks again and again gives a card with each cast where the table asks a tax for it (Rhystic Study)."""
-    if pos.lib_size <= LAST_CARD or not can_draw_out(pos) or pos.hate.draw_gift or pos.rock == "bounce" and pos.hate.cast_asks:
+    rocks again and again gives a card with each cast where the table asks a tax for it (Rhystic Study). More cards stay where a permanent of ours
+    may be made to draw (Wan Shi Tong, at an opponent's search)."""
+    left = SPARE if spare(pos, "") else LAST_CARD
+    if pos.lib_size <= left or not can_draw_out(pos) or pos.hate.draw_gift or pos.rock == "bounce" and pos.hate.cast_asks:
         return None
     got = next(((p, d) for _k, p, d in outlets(pos) if not d.everyone), None)
     if got is None:
         return None
     q = pos.copy()
-    q.hand, q.lib, q.lib_size = q.hand + tuple(sorted(q.lib)), frozenset(), LAST_CARD
+    q.hand, q.lib, q.lib_size = q.hand + tuple(sorted(q.lib)), frozenset(), left
     return Step("draw", got[0].name, pid=str(got[0].id), cost=got[1].cost, text=got[1].text), q
 
 

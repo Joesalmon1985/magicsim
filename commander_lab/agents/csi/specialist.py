@@ -1403,7 +1403,7 @@ class CsiSpecialist(Specialist):
         goal, why = None, ""
         perm = next((p for p in v.me.battlefield if p.name == rock), None)
         reserve = untap if perm is not None and perm.tapped else 0
-        dig = self._kinnan_dig(ctx, s, mem, lives, budget) if thr and not tax_goal else False
+        dig = self._kinnan_dig(ctx, s, mem, lives, budget, fl) if thr and not tax_goal else False
         drawn = thr and bool(mem.get("dig_stop"))
         if tax_goal:
             if total >= tax_goal + reserve:
@@ -1696,7 +1696,7 @@ class CsiSpecialist(Specialist):
     KINNAN_DIG_FIND_SECONDS = 240.0     # param kinnan_dig_find_seconds (wall-time mode)
     KINNAN_DIG_WITHOUT_KILL = True   # dig with Finale gone too, down to LIBRARY_FLOOR (no kill this turn)
 
-    def _kinnan_dig(self, ctx: Context, s: AState, mem: dict, lives: list[int], budget: int) -> bool:
+    def _kinnan_dig(self, ctx: Context, s: AState, mem: dict, lives: list[int], budget: int, fl: dict | None = None) -> bool:
         """Joe (19 Dec 2026): "Once it's got the Basalt monolith combo online with Thrasios out, there is no reason not
         to just draw the whole deck." Thrasios draws until the library is empty when the kill is this turn (Finale in
         hand or library), else down to LIBRARY_FLOOR; each draw is bounded by the turn's interactions with the Finale
@@ -1717,8 +1717,10 @@ class CsiSpecialist(Specialist):
             kill_reach = not modules.finale_x(lives, locks=read_locks(ctx)).blocked
         if kn.FINALE in s.hand and kill_reach and not getattr(self, "goldfish", False) and not ctx.p("csi_goldfish", 0):
             from .drawpain import given, gifts
-            if given(gifts(ctx.view)):
-                return False                         # each draw would give an opponent something, and the kill is in hand
+            # each draw would give an opponent something, and the kill is ready: with no green for Finale, or too few attackers, it is not, and
+            # the draws are what finds them
+            if given(gifts(ctx.view)) and isinstance(plan := self._finale_plan(ctx, s, lives, fl or {}), tuple) and not plan[5]:
+                return False
         floor = 0 if kill_reach else self.LIBRARY_FLOOR
         mem["dig_floor"] = floor
         lib = int(getattr(ctx.view.me, "library_size", None) or getattr(s, "library_size", 0) or 0)

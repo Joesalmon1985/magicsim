@@ -99,6 +99,15 @@ def test_with_the_deck_drawn_the_win_goes():
     assert "draw" not in kinds(W.prove(p))
 
 
+@pytest.mark.parametrize("ours", ["Wan Shi Tong, Librarian", FAERIE])
+def test_cards_stay_for_a_permanent_of_ours_that_may_have_to_draw(ours):
+    """An opponent's search or draw in response would draw the last card, and the next one loses the game before the attack."""
+    p = board((KINNAN, BASALT, THRASIOS, ours) + LANDS, (FINALE,), goldfish=False)
+    assert W.draw_first(p)[1].lib_size == W.SPARE > W.LAST_CARD == W.draw_first(win()[0])[1].lib_size
+    p.lib, p.lib_size = frozenset(sorted(p.lib)[:W.SPARE]), W.SPARE
+    assert W.draw_first(p) is None
+
+
 def test_the_steps_of_the_win_leave_a_held_counterspell_its_mana():
     def blue_left(shields):
         p, r = win(shields=shields)
@@ -168,6 +177,21 @@ def test_kinnan_draws_first_only_against_opponents(agent, draws):
     from tests.test_kinnan_drawall import ROWS, _agent, _req
     why = _agent(agent).decide(_req(copy.deepcopy(ROWS["435"]))).rationale
     assert "finish Finale of Devastation" in why and (f"draw {THRASIOS}" in why) == draws, why
+
+
+@pytest.mark.parametrize("theirs", [(), (SPHINX,), (BOWMASTERS,)])
+def test_a_kill_that_is_not_ready_is_dug_for_whatever_the_draws_give(theirs):
+    """Finale of Devastation in hand and no green but the engine's: the draws find the rock that pays for it. Each gives an opponent a card or a point
+    of damage, and without them the turn, with its endless mana, is lost."""
+    from commander_lab.agents.csi import coordinator
+    from tests.test_r08_finish import _kinnan, _req, _row
+    row = copy.deepcopy(_row("fde3-404"))
+    pilot = _kinnan(row["seat"])
+    seat = next(q for q in row["observation"]["board"] if not q.get("is_you"))
+    seat["battlefield"] += [{"id": f"gift{i}", "name": n, "rules": CAT.get(n)["rules"], "tapped": False, "power": "1", "toughness": "1"} for i, n in enumerate(theirs)]
+    coordinator.seed_budget(pilot.memory, row["turn"], row["active_player"], 100)
+    d = pilot.decide(_req(row))
+    assert str(d.params.get("choice")) != "no", d.rationale
 
 
 def test_the_interaction_part_names_the_counterspells_a_win_leaves_payable():
