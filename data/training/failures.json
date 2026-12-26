@@ -73,7 +73,7 @@
     "tr-r22 ia-seen-15 s1 r72-73",
     "tr-v9 ia-seen-18 s3 r390-409"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "8c7b224",
@@ -82,18 +82,21 @@
     "bb2f364c",
     "51a1366d",
     "e8cd00f3",
-    "4b09d063"
+    "4b09d063",
+    "0b7197be",
+    "929604dc"
    ],
    "tests": [
     "tests/test_answer_mode.py",
+    "tests/test_bound_intent.py",
+    "tests/test_intent.py",
     "tests/test_live_through.py",
     "tests/test_r21_answers.py",
     "tests/test_r21_interact.py",
     "tests/test_r22_interact.py",
+    "tests/test_r22_settled.py",
     "tests/test_r22_targets.py",
-    "tests/test_bound_intent.py",
-    "tests/test_intent.py",
-    "tests/test_r22_settled.py"
+    "tests/test_v9_batch_e.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-otawara-aim.toml",
@@ -3014,11 +3017,13 @@
     "tr-r17 ia-fresh-06 s0 r138-141",
     "tr-v9 ia-fresh-05 s3 r644-685"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "49c1d8b"
+    "49c1d8b",
+    "1a6ab83c"
    ],
    "tests": [
+    "tests/test_v9_batch_e.py",
     "tests/test_validate_uses.py"
    ],
    "scenarios": [
@@ -5251,12 +5256,14 @@
     "tr-r19 ia-fresh-08 s0 r189",
     "tr-v9 ia-fresh-05 s2 r473-494"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "5c5da6e"
+    "5c5da6e",
+    "1d705b16"
    ],
    "tests": [
-    "tests/test_last_life.py"
+    "tests/test_last_life.py",
+    "tests/test_v9_batch_e.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-05 s2 r473-494 on 5e0da4f, which has the fix",
@@ -5526,7 +5533,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-04 s2 r106 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "",
+   "note": "tr-v9: no Squirrel line is planned under Cursed Totem any more; she is still cast there as general development.",
    "cause": "state"
   },
   {
@@ -7096,12 +7103,15 @@
     "tr-v9 ia-seen-18 s2 r347-349",
     "tr-v9 ia-seen-18 s3 r411"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "21e97f56"
+    "21e97f56",
+    "66da78a4",
+    "5faf15eb"
    ],
    "tests": [
-    "tests/test_r22_develop.py"
+    "tests/test_r22_develop.py",
+    "tests/test_v9_batch_e.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-18 s2 r347-349 on 5e0da4f, which has the fix",
@@ -8852,9 +8862,13 @@
    "seen": [
     "tr-v9 ia-seen-18 s0 r309-442"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8a427606"
+   ],
+   "tests": [
+    "tests/test_v9_batch_e.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8873,9 +8887,13 @@
    "seen": [
     "tr-v9 ia-fresh-05 s3 r634-692"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ef260d47"
+   ],
+   "tests": [
+    "tests/test_v9_batch_e.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8894,9 +8912,13 @@
    "seen": [
     "tr-v9 ia-fresh-05 s3 r698-721"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "fd3cf7b9"
+   ],
+   "tests": [
+    "tests/test_v9_batch_e.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8915,9 +8937,13 @@
    "seen": [
     "tr-v9 ia-fresh-05 s1 r257-265"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8a427606"
+   ],
+   "tests": [
+    "tests/test_v9_batch_e.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8936,9 +8962,14 @@
    "seen": [
     "tr-v9 ia-fresh-05 s2 r381-383"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0b7197be",
+    "929604dc"
+   ],
+   "tests": [
+    "tests/test_v9_batch_e.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",

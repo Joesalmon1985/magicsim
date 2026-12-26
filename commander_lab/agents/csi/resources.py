@@ -222,13 +222,17 @@ def _stays(rules: tuple) -> bool:
     return any("doesn't untap during your untap step" in r.lower() for r in rules)
 
 
+_OF_OTHERS = re.compile(r"activated abilities of (?!\{this\}|this\b)", re.I)
+
+
 def restricted(p: Any) -> bool:
     return _restricted(tuple(_rules(p)))
 
 
 @lru_cache(maxsize=4096)
 def _restricted(rules: tuple) -> bool:
-    return any("can't use activated abilities" in r.lower() or "can't be activated" in r.lower() for r in rules)
+    """By what it says of itself: a card that switches off the abilities of others (Collector Ouphe, Cursed Totem, Phyrexian Revoker) still taps for mana."""
+    return any("can't use activated abilities" in r.lower() or "can't be activated" in r.lower() and not _OF_OTHERS.search(r) for r in rules)
 
 
 def lands_colourless(view: Any) -> bool:
