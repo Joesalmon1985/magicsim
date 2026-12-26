@@ -194,6 +194,7 @@ class Board:
     protected: bool = True                      # this turn's protection is cast or not wanted (evaluate: rog_protect)
     storm: int = 0                              # our spells cast this turn (player.py 'csi_casts'): a storm floor
     dig: dict | None = None                     # this turn's draw-the-deck state (evaluate; None: no draw-the-deck)
+    attacked: bool = False                      # this turn's combat is over: no finisher of ours, all of them attacks, wins before the next
     away: tuple = ()                            # living opponents our damage cannot reach this turn (The One Ring)
     gifts: tuple = ()                           # what our draws give the opponents (drawpain.Gift)
     shields: tuple = ()                         # the costs of the counterspells we hold that need mana (interactive games)
@@ -553,7 +554,7 @@ def read_board(ctx: Context, budget: int) -> Board:
                  haste_all=SAMUT in names or any(HASTE_ALL.match(str(r)) for p in me.battlefield for r in p.rules or []),
                  filters=[x for x in _filters(ctx) if x.units], ability_haste=bool(names & {SHANGCHI, SAMUT}), budget=budget,
                  choices=list(ctx.choices), catalogue=ctx.catalogue, locks=read_locks(ctx), opps=opps,
-                 interactive=not ctx.p("csi_goldfish", 0),
+                 interactive=not ctx.p("csi_goldfish", 0), attacked=view.my_turn and view.step == "POSTCOMBAT_MAIN",
                  storm=int(casts[1]) if casts[0] == view.turn else 0,
                  gifts=tuple(found := gifts(view)), tithes=sum(1 for g in found if g.tax),
                  shields=() if ctx.p("csi_goldfish", 0) else tuple(str((ctx.catalogue.get(n) or {}).get("mana_cost") or "")
@@ -1280,6 +1281,7 @@ RUSHED = "mana for the draws that find the last piece this turn"
 CROWDED = "the most this turn's mana casts, Earthcraft's with it"
 PAYABLE = "every step of it is payable now"
 HASTE = "the Squirrels need haste, not more cards"
+ATTACKED = "this turn's attack is over: the finisher waits for the next"
 
 
 @dataclass
@@ -2049,7 +2051,7 @@ def _simulate(b: Board) -> Plan:
                     return Plan("dig", "witness_snap_cradle", "unlock",
                                 f"remove Deafening Silence ({lk['deafening'][1]}) with {name} first, then the Witness loop",
                                 route=name)
-    if already_lethal(b):
+    if already_lethal(b) and not b.attacked:
         return Plan("win", "", "attack", f"the attack already deals {attack_power(b, False)} past blockers for "
                                          f"{sum(b.lives)} life: combat decides")
     engs = engines(b)
@@ -2062,8 +2064,14 @@ def _simulate(b: Board) -> Plan:
     line = eng.id if eng else ""
     reasons = [f"{e.id}: {e.why}" for e in engs if not e.ready and e.why and not e.why.startswith("missing")]
     per_iter = COST.get({"witness_snap_cradle": "snap", "oboro_talon_cradle": "oboro", COPIES: "oboro"}.get(line, "squirrel"), 5) * 2
-    kill = _kill_plan(b, eng, line, per_iter, reasons) or haste_attack(b, eng, line, per_iter, reasons)
-    if kill is None and lk.get("deafening") and lk.get("noncreature_left", 0) < 1 and b.choice(UNLOCKERS[0][0], "activate") is not None \
+    if b.attacked:
+        # (tr-v9 ia-fresh-05 s3 rows 698 to 721: "wins this turn" by Samut and the Squirrels, after combat)
+        if FINALE in b.hand or b.has(GIRL) and (b.haste_all or SAMUT in b.hand):
+            return Plan("none", line, "", "; ".join([ATTACKED, *reasons]))
+        kill = None
+    else:
+        kill = _kill_plan(b, eng, line, per_iter, reasons) or haste_attack(b, eng, line, per_iter, reasons)
+    if kill is None and not b.attacked and lk.get("deafening") and lk.get("noncreature_left", 0) < 1 and b.choice(UNLOCKERS[0][0], "activate") is not None \
             and pay_outside(b, line, "{1}{G}") is not None:
         # the turn's one spell is spent, and a channel is none: Deafening Silence goes, and the finisher in hand is castable
         free = replace(b, locks={**lk, "deafening": None, "noncreature_left": 99})

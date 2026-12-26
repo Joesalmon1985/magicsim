@@ -68,3 +68,15 @@ def _aimed_at(card):
 def test_with_no_attacker_to_spare_the_answer_is_given():
     pick, why = ask("one attacker taken", _aimed_at("Badgermole Cub"))      # three left for three opponents, one of them with a blocker
     assert pick == "Pact of Negation" and "the attack that wins is kept" in why
+
+
+# -- a win by attack belongs to the turn's attack ------------------------------------------------------------------------------------
+def test_after_combat_the_army_is_for_the_next_turn():
+    pick, why = ask("after combat")                                         # ia-fresh-05 s3 row 702: "wins this turn" with no attack left
+    assert pick == "The Unbeatable Squirrel Girl" and "wins this turn" not in why and "next turn" in why
+
+
+def test_before_combat_the_same_army_wins_this_turn():
+    def before(row, me):
+        row["step"] = "PRECOMBAT_MAIN"
+    assert "wins this turn" in ask("after combat", before)[1]
