@@ -3252,13 +3252,17 @@
     "1cbaadd",
     "693f4c7",
     "d9248b4",
-    "e867371"
+    "e867371",
+    "bedd193a",
+    "f18f133d",
+    "61cc00db"
    ],
    "tests": [
     "tests/test_given_up.py",
     "tests/test_r21_answers.py",
     "tests/test_r21_develop.py",
-    "tests/test_r21_older_turbo.py"
+    "tests/test_r21_older_turbo.py",
+    "tests/test_card_worth.py"
    ],
    "scenarios": [
     "scenarios/regression/caverns-gives-commander.toml",
@@ -3266,7 +3270,7 @@
    ],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again.",
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (switch off until decided): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name.",
    "cause": "conflict"
   },
   {
@@ -3339,12 +3343,18 @@
     "tr-r22 ia-fresh-03 s1 r94"
    ],
    "status": "open",
-   "commits": [],
-   "tests": [],
+   "commits": [
+    "bedd193a",
+    "f18f133d",
+    "61cc00db"
+   ],
+   "tests": [
+    "tests/test_card_worth.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "small",
-   "note": "tr-r20: digging for the only answer at two life; the pieces put back were the price of living.",
+   "note": "tr-r20: digging for the only answer at two life; the pieces put back were the price of living. Part card_worth (switch off until decided): a looked-at card stays unless at least half of the known library is better; the sighting of tr-r22 is in its test.",
    "signatures": [
     "wasted_action | win piece given up: put on the bottom | *"
    ],
@@ -4095,18 +4105,22 @@
     "ac1afa9",
     "b53d497",
     "f818613",
-    "1953e8fe"
+    "1953e8fe",
+    "bedd193a",
+    "f18f133d",
+    "61cc00db"
    ],
    "tests": [
     "tests/test_r21_answers.py",
     "tests/test_r21_develop.py",
     "tests/test_r21_older_planning.py",
-    "tests/test_r22_kept.py"
+    "tests/test_r22_kept.py",
+    "tests/test_card_worth.py"
    ],
    "scenarios": [],
    "played": "no: seen again in tr-r22 on bdfd5d3",
    "cost": "tempo",
-   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay. Round 22: was fixed, seen again.",
+   "note": "Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r18 ia-seen-01 s1 r1303. The second Thrasios and Grim Monolith go, both free counterspells stay. Round 22: was fixed, seen again. Part card_worth (switch off until decided) answers all 11 clean-up discards of round 22 above the rule of the mana value.",
    "cause": "evaluation"
   },
   {
