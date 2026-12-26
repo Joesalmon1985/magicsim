@@ -6,7 +6,7 @@ import pytest
 
 from tests import test_r21_interact as asked
 
-ROWS = json.loads((Path(__file__).parent / "fixtures" / "v9-interact.json").read_text(encoding="utf-8"))
+ROWS = {k: v for f in ("v9-interact", "modes") for k, v in json.loads((Path(__file__).parent / "fixtures" / f"{f}.json").read_text(encoding="utf-8")).items()}
 ERTAI = "Ertai Resurrected"
 COUNTER, DESTROY, DONE, CANCEL = ("1. Counter target spell, activated ability, or triggered ability. Its controller draws a card.",
                                   "2. Destroy another target creature or planeswalker. Its controller draws a card.", "Done", "Cancel")
@@ -76,3 +76,14 @@ def test_the_trigger_of_each_new_cast_is_a_new_question(casts, first):
             ctx.memory.cast_attempts[(5, f"p{i}", "Sol Ring")] = 1
         got = modes.each_cast(spec, ctx)
     assert bool(got) == first
+
+
+def test_the_free_return_goes_where_its_mode_was_chosen_for():
+    """Hullbreaker Horror's trigger above our Pongify at Emiel: the mode was chosen for Marvin, and the target was Emiel all the same."""
+    pick, why, _ = asked.ask("pongify")
+    assert pick == "Marvin, Murderous Mimic" and "chosen for" in why
+
+
+def test_no_second_answer_at_what_our_own_already_takes(monkeypatch):
+    monkeypatch.setitem(ROWS, "pongify", dict(ROWS["pongify"], rows=ROWS["pongify"]["rows"][1:]))            # the target question alone
+    assert asked.ask("pongify")[0] not in ("Emiel the Blessed", "no")

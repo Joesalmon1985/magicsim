@@ -45,6 +45,8 @@ STOPS = re.compile(r"\b(?:your opponents|opponents|each player|players) (?:can't
                    r"activated abilities of (?:artifacts|creatures|\w+) can't be activated")
 
 
+RETURNS = "csi_returns"     # (turn, card, permanent): what the mode of a free return was chosen for (answers.cast_trigger)
+
 HELPS = re.compile(r"target (?:creature|permanent)[^|]*\bgains? [^|.]*\b(?:hexproof|indestructible|shroud|protection from)")
 ONLY_IF = re.compile(r"if it's (white|blue|black|red|green)\b")              # Pyroblast may be aimed at anything
 GIFTED = re.compile(r"([^.|]*)\. if the gift was promised, instead ([^|]*)")          # what the spell does, and what it does with the gift
@@ -218,6 +220,9 @@ class Aiming:
             cands = [c for c in cands if may_hit(e, theirs[str(choice_key(c))][1])]
         if not cands:
             return []
+        turn, card, at = ctx.memory.__dict__.pop(RETURNS, None) or (None, "", "")
+        if turn == ctx.view.turn and card == top.get("name") and (c := next((c for c in cands if str(choice_key(c)) == at), None)) is not None:
+            return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} at {_name(c)}: what the return was chosen for", purpose=AIM, csi_level=2)]
         turn, card, at = ctx.memory.__dict__.get("csi_moment") or (None, "", "")
         if turn == ctx.view.turn and card == top.get("name") and (c := next((c for c in cands if str(choice_key(c)) == at), None)) is not None:
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} at {_name(c)}: without it they do not win this turn", purpose=AIM, csi_level=2)]
@@ -230,8 +235,10 @@ class Aiming:
         if v < floor:                               # nothing here is close to winning: what the cast was for, else the general value decides
             turn, card, said = ctx.memory.__dict__.get("csi_removal_for") or (None, "", "")
             named = [c for c in cands if _name(c) == said] if turn == ctx.view.turn and card == top.get("name") and not text else []
-            if not named:
-                return []
+            if not named:                           # what an answer of ours on the stack already takes is no target for another
+                gone = leaving(ctx)
+                return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} leaves already: our own answer is aimed at it", purpose=AIM, csi_level=4)
+                        for c in cands if str(choice_key(c)) in gone]
             c = min(named, key=lambda c: (theirs[str(choice_key(c))][1].tapped, str(choice_key(c))))
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} was cast for {said}", purpose=AIM, csi_level=2)]
         o, _p = theirs[str(choice_key(c))]

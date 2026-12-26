@@ -16,7 +16,7 @@ from ..port import win_played
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target, open_threats
 from . import clock
-from .aim import WORTH, card_effect, effect_of, may_hit
+from .aim import RETURNS, WORTH, card_effect, effect_of, may_hit
 from .lines import clean
 from .redirects import turns_abilities
 from .seen import item_key
@@ -778,9 +778,10 @@ class Answers:
         if threats and spell is not None:
             return [self.rec({"choice": choice_key(spell)}, 500.0, f"{threats[-1].get('name')} goes back: it is aimed at our spell", purpose=AIM, csi_level=2)]
         worth = self._values(ctx, clock.HAND) if thing is not None else {}
-        best = max(((worth.get(str(p.id), 0.0), p.name, o.name) for o in ctx.view.opponents for p in o.battlefield if not p.is_land), default=None)
+        best = max(((worth.get(str(p.id), 0.0), p.name, o.name, str(p.id)) for o in ctx.view.opponents for p in o.battlefield if not p.is_land), default=None)
         if best is None or best[0] <= 0:
             return []
+        ctx.memory.__dict__[RETURNS] = (ctx.view.turn, str(stack[-1].get("name")), best[3])      # the next question asks for it
         return [self.rec({"choice": choice_key(thing)}, 40.0, f"the free return takes {best[1]} ({best[2]}, danger {best[0]:.2f})", purpose=AIM, csi_level=4)]
 
     def stop_target(self, ctx: Context) -> list[Recommendation]:
