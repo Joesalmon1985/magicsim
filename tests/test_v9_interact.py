@@ -188,3 +188,32 @@ def test_no_ritual_where_the_search_wins_nothing_soon():
         board["Hashaton"]["battlefield"] = board["Hashaton"]["battlefield"][:1]
         board["Hashaton"]["hand_size"] = 0
     assert ask("primed", far)[0] == "no"
+
+
+# F-248: Tainted Pact as a search, with Collector Ouphe across the table
+
+OUPHE, COOKBOOK, PACT = "Collector Ouphe", "The Underworld Cookbook", "Tainted Pact"
+
+
+def first(monkeypatch, key):
+    monkeypatch.setitem(ROWS, key, dict(ROWS[key], rows=ROWS[key]["rows"][:1]))
+
+
+def test_an_outlet_whose_ability_is_forbidden_is_not_searched_for():
+    assert ask("shut-dig")[0] == "no"                                              # "Put The Underworld Cookbook into your hand?"
+
+
+def test_it_is_taken_where_nothing_forbids_it():
+    assert ask("shut-dig", lambda _r, board, _me: drop(board["RogThras"], OUPHE))[0] == "yes"
+
+
+def test_a_tutor_is_taken_under_the_same_lock():
+    def tutor(row, _board, _me):
+        row["message"] = row["message"].replace(COOKBOOK, "Demonic Tutor")
+    assert ask("shut-dig", tutor)[0] == "yes"
+
+
+def test_the_search_itself_counts_only_the_cards_that_work(monkeypatch):
+    first(monkeypatch, "shut-dig")
+    assert ask("shut-dig")[0] != PACT
+    assert ask("shut-dig", lambda _r, board, _me: drop(board["RogThras"], OUPHE))[0] == PACT

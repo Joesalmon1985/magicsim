@@ -115,6 +115,13 @@ def reach(pos: E.Table) -> float:
     return FAR + 10.0 * (1 - outs / len(pos.lib))
 
 
+def dead(pos: E.Table, name: str) -> bool:
+    """What this card is for is forbidden by a permanent in play, as the line search reads it: an artifact's ability (Collector Ouphe), a search
+    (Opposition Agent)."""
+    kind, hate = E.role(pos.card(name)).kind, pos.hate
+    return kind in ("outlet", "diamond", "wish") and hate.artifacts_off or kind in ("tutor", "top", "transmute", "wish", "walker", "bury") and hate.no_search
+
+
 def with_card(pos: E.Table, name: str, instead: str = "", buried: bool = False) -> E.Table:
     """The position once ``name`` was found in the library (with ``instead`` spent for it)."""
     q = pos.copy()
@@ -258,7 +265,7 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             out.append(spec.rec(act, 12.0, f"{name} first: every discarded creature is a token from then on", csi_level=4))
         elif r.kind == "outlet" and view.my_turn and not view.stack and _commander_after_land(ctx, player, name):
             out.append(spec.rec(act, VETO, f"{name} after the land: with it our commander can be cast first", csi_level=4))
-        elif r.kind == "outlet" and view.my_turn and not view.stack:
+        elif r.kind == "outlet" and view.my_turn and not view.stack and not dead(enters_exec.position(player, ctx), name):
             out.append(spec.rec(act, 8.0, f"{name}: a discard outlet", csi_level=4))
         elif r.kind in ("tutor", "top", "bury", "wish", "transmute", "walker"):
             if r.kind == "walker" and c.get("action") == "cast" or r.kind == "wish" and c.get("action") == "cast":
@@ -635,7 +642,8 @@ def _life_cards(spec: Any, ctx: Any, player: Any) -> list:
 
 def _dig_odds(ctx: Any, player: Any, name: str) -> float:
     """Tainted Pact as a tutor: the chance that a card we look for comes before Leveler, Oracle or Dack are exiled. We look for one with
-    which we win next turn; with two pieces missing, for any outlet, any tutor or Dack. 0 when the win is near without it, and when the
+    which we win next turn; with two pieces missing, for any outlet, any tutor or Dack that nothing in play forbids (F-248, tr-r22 ia-fresh-08 s1 row 111: The Underworld Cookbook under
+    Collector Ouphe). 0 when the win is near without it, and when the
     Pact is itself the other half of a win we hold (tr-r17 ia-fresh-06 row 81: Oracle and Pact in hand, the fourth land due, and the Pact
     went for a tutor): with that win next turn it finds nothing earlier, and where it would only find a tutor, nothing nearer."""
     pos = _now(player, ctx)
@@ -647,7 +655,7 @@ def _dig_odds(ctx: Any, player: Any, name: str) -> float:
         pos.drop(name)
         base = reach(pos)
         good = set() if base < 2 or held < 1 or held < FAR <= base else {n for d, _, n in ranked(pos, pos.lib) if d < 0.5} if base < FAR else {
-            n for n in pos.lib if (r := E.role(pos.card(n))).enters == "reveal" or r.kind in ("diamond", "outlet", "tutor")}
+            n for n in pos.lib if (r := E.role(pos.card(n))).enters == "reveal" or r.kind in ("diamond", "outlet", "tutor") and not dead(pos, n)}
         needed = {n for n in pos.lib if E.role(pos.card(n)).enters in ("empty", "check", "reveal")} - good
         mem[key] = len(good) / (len(good) + len(needed)) if good else 0.0
         ctx.memory.__dict__["csi_enters_sought"] = (ctx.view.turn, good)
