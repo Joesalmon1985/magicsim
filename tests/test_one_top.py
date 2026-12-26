@@ -5,6 +5,7 @@ import json
 
 from commander_lab.agents.csi import enters_exec, one_top
 from tests.test_pact_debt import ROOT, _ctx, _me, _pilot, _request
+from tests.test_r21_develop import _end_step_before_ours
 
 ROW = json.loads((ROOT / "tests/fixtures/hashaton-one-top.json").read_text(encoding="utf-8"))
 SMALL, BEST, BLUE, PETAL, STUDY = "Enlightened Tutor", "Vampiric Tutor", "Mystical Tutor", "Lotus Petal", "Rhystic Study"
@@ -23,10 +24,15 @@ def _row(less=(), petal_in_play=False):
     return row
 
 
-def _play(row, top=()):
+def _play(row, top=(), end=False):
+    """The answer in our main phase, or (``end``) at the end of the turn before ours, for which a search for the top waits (F-115)."""
     p = _pilot("Hashaton")
     p.csi_top = list(top)
-    got = p.decide(_request(row))
+    if end:
+        _end_step_before_ours(row, _me(row))
+    req = _request(row)
+    p.on_prompt(req)
+    got = p.decide(req)
     return next((c["name"] for c in row["legal"]["choices"] if c["id"] == got.params["choice"]), "no"), got.rationale
 
 
@@ -35,24 +41,25 @@ def test_the_source_that_pays_for_the_better_search_goes_first():
 
 
 def test_then_the_better_search_and_not_the_other():
-    assert _play(_row(petal_in_play=True))[0] == BEST
+    assert _play(_row(petal_in_play=True))[0] not in (SMALL, BEST, BLUE)
+    assert _play(_row(petal_in_play=True), end=True)[0] == BEST
 
 
 def test_without_the_better_one_the_blue_search_goes_before_the_white_one():
     """Both are payable with the one land; Demonic Tutor is nearer to the win than Wishclaw Talisman."""
-    assert _play(_row(less=(BEST,)))[0] == BLUE
+    assert _play(_row(less=(BEST,)), end=True)[0] == BLUE
 
 
 def test_a_single_search_is_cast_as_before():
-    assert _play(_row(less=(BEST, BLUE)))[0] == SMALL
+    assert _play(_row(less=(BEST, BLUE)), end=True)[0] == SMALL
 
 
 def test_a_better_search_that_nothing_pays_for_holds_nothing_back():
-    assert _play(_row(less=(PETAL, BLUE)))[0] == SMALL
+    assert _play(_row(less=(PETAL, BLUE)), end=True)[0] == SMALL
 
 
 def test_no_second_search_over_a_card_as_good():
-    name, why = _play(_row(less=(BEST, SMALL)), top=("Demonic Tutor",))
+    name, why = _play(_row(less=(BEST, SMALL)), top=("Demonic Tutor",), end=True)
     assert name not in (BLUE, SMALL), why
 
 

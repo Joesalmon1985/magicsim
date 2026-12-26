@@ -352,8 +352,9 @@ def _land_ahead(spec: Any, ctx: Any, player: Any, out: list) -> list:
 
 
 def _better_top(ctx: Any, player: Any, at: E.Table, name: str, mine: float) -> tuple | None:
-    """Another search in hand that puts its card on top, payable this turn, and leaves the win nearer than ``name`` does."""
-    if ctx.view.stack or not ctx.view.my_turn:
+    """Another search in hand that puts its card on top, payable this turn, and leaves the win nearer than ``name`` does. At the end of the turn
+    before ours as well: that is when they are cast (validate.before_our_turn)."""
+    if ctx.view.stack or not ctx.view.my_turn and player.goldfish:
         return None
     asked = ctx.memory.__dict__.setdefault("csi_enters_top", {})
     sig = (ctx.view.turn, at.key())

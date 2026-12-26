@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests import test_r21_older_answers as T
+from tests.test_r21_develop import _end_step_before_ours
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "r21-hashaton-land.json").read_text(encoding="utf-8"))
 LANDS, ONE = "two lands and a tutor", "one land and a tutor"
@@ -38,4 +39,5 @@ def test_with_a_second_land_out_mystical_tutor_is_cast():
     def change(_row, me, _all):
         land = next(c for c in me["battlefield"] if c["name"] == "Sea of Clouds")
         me["battlefield"].append({**land, "id": "x9", "tapped": True})
+        _end_step_before_ours(_row, me)                                            # its time: the end of the turn before ours (F-115)
     assert T.ask(ONE, change)[0] == "Mystical Tutor"
