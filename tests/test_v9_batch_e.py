@@ -107,3 +107,33 @@ def test_a_petal_is_not_cast_for_mana_it_cannot_make():
     assert ask("petal under a lock", _seven_cards)[0] != "Lotus Petal"
     assert ask("petal under a lock")[0] == "Lotus Petal"                    # ia-seen-18 s3 row 411: with eight cards it saves us a discard
     assert ask("petal under a lock", lambda row, me: (_no_lock(row, me), _seven_cards(row, me)))[0] == "Lotus Petal"
+
+
+# -- our last life pays for nothing (F-168) ---------------------------------------------------------------------------------------------
+def test_a_counter_is_not_paid_with_our_last_life():
+    assert ask("one life")[0] == "no"                                       # ia-fresh-05 s2 row 479: Force of Will with Mana Confluence at 1 life
+
+
+def _more_land(row, me):
+    me["battlefield"].append({**next(p for p in me["battlefield"] if p["name"] == "Tundra"), "id": "p999"})
+
+
+def test_with_another_land_the_counter_is_cast_and_the_life_stays():
+    name, taps, _ids = paid_with("one life", _more_land)
+    assert name == "Force of Will" and len(taps) == 5 and "Mana Confluence" not in taps
+
+
+def test_a_card_to_exile_is_no_way_out_at_one_life():
+    def blue(row, me):
+        me["hand"].append({"name": "Twincast", "id": "p998", "mana_cost": "{U}{U}"})
+    assert ask("one life", blue)[0] == "no"
+
+    def two(row, me):
+        blue(row, me)
+        me["life"] = 2
+    assert ask("one life", two)[0] == "Force of Will"
+
+
+def test_what_saves_us_takes_the_life_that_is_lost_anyway():
+    name, taps, _ids = paid_with("grace")                                   # row 473: Godless Shrine paid, and the five lands left for Force of Will held Mana Confluence
+    assert name == "Angel's Grace" and taps == ["Mana Confluence"]

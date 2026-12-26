@@ -242,6 +242,9 @@ class _Till:
         self.once = {str(p.id) for p in self.me.battlefield if any("doesn't untap during your untap step" in str(r).lower() for r in p.rules or [])}
         self.makes = [] if self.ability or request.line else payment.its_own_mana(ctx, request.card) if ctx.catalogue is not None else []
         self.ritual = bool(request.serves)
+        # Angel's Grace against the damage that kills us: the life a source costs now is lost anyway, and at the 1 life that is left it pays for nothing more
+        self.spent = not ctx.view.my_turn and int(self.me.life or 0) > 1 and any(
+            "reduces it to 1 instead" in str(r) for r in payment._card(ctx, request.card).get("rules") or [])
         if self.ritual:
             self.makes = [*self.makes, *made(ctx, request.card)]
         self.gone = {request.payer} if self.ability and re.search(r"\{T\}", request.text.split(":", 1)[0]) else set()
@@ -274,7 +277,7 @@ class _Till:
     def one(self, row: tuple, ids: set, words: Counter, keep: list) -> bool:
         from . import resources
         _h, srcs, k, floats = row
-        return resources.pay(k, [s for s in srcs if s.id not in ids], (floats - words) if floats else None, keep=keep) is not None
+        return resources.pay(k, [s for s in srcs if s.id not in ids], (floats - words) if floats else None, keep=keep, **({"life": 1, "floor": 0} if self.spent else {})) is not None
 
     def kept(self, rows: list, ids: set, words: Counter) -> list[int]:
         """Which of these holds what is left still pays, one beside another in their order."""
@@ -401,7 +404,7 @@ def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, s
     if r.line:
         legal = [s for s in legal if not s.prompt or s.entry in asks] if given else legal
     # what nothing held first may spend (Shang-Chi's mana) pays first
-    useless = [s.key for s in legal if first and not any(s.id == q.id for _h, srcs, _k, _f in rows[:first] for q in srcs)]
+    useless = [s.key for s in legal if first and (t.spent and s.life or not any(s.id == q.id for _h, srcs, _k, _f in rows[:first] for q in srcs))]
 
     def pay(keep: list[int]) -> Any:
         if not t.makes or not keep:
@@ -438,7 +441,7 @@ def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, s
         if p is None or not p.explicit or t.refused(t.written(p)):
             continue
         more = [a > b for a, b in zip(t.dear([s for s, _c in p.taps]), t.dear(taps))]
-        if any(more[1:]) or more[0] and not (i < first and i not in named):         # a life for our commander a turn sooner, or for what the ritual casts
+        if any(more[1:]) or more[0] and not t.spent and not (i < first and i not in named):         # a life for our commander a turn sooner, or for what the ritual casts
             continue
         now = t.used(p)
         got = t.kept(rows, *now)

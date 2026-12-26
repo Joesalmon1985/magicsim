@@ -56,6 +56,18 @@ def nth_spell(ctx: Any, c: dict, life: int) -> str:
     return f"{lost[0][0]} takes {sum(n for _p, n in lost)} life for this spell of the turn" if lost and sum(n for _p, n in lost) >= life else ""
 
 
+def _other_way(ctx: Any, name: str, rules: list[str], life: int) -> bool:
+    """Something besides its mana may pay for this spell. A card given up from our hand does not where there is none, or where the life it takes too is
+    our last (F-168, tr-v9 ia-fresh-05 s2 row 479: Force of Will at 1 life, no blue card beside it, paid with Mana Confluence)."""
+    from . import unpayable
+    for r in (unpayable.TAGS.sub("", str(r)).strip() for r in rules):
+        if UNREAD.search(r):
+            way = unpayable.PITCH.match(r)
+            if way is None or unpayable._pitch_there(ctx, way, name) and int((LIFE.search(r) or [0, 0])[1]) < life:
+                return True
+    return False
+
+
 def mana(ctx: Any, c: dict, name: str, rules: list[str], life: int) -> str:
     """Why the mana for this cast or ability would take the ``life`` we have, or '' (it does not, nothing pays it, or we do not know)."""
     from . import payment, resources, unpayable
@@ -64,7 +76,7 @@ def mana(ctx: Any, c: dict, name: str, rules: list[str], life: int) -> str:
     sent, used = payment.spell_sent(ctx, act), payment.activated(ctx, act)
     if sent is not None and sent[1]:
         price, card = sent[1], payment._card(ctx, name)
-        if payment.parse_cost(price).x or UNREAD.search(" ".join(rules)):
+        if payment.parse_cost(price).x or _other_way(ctx, name, rules, life):
             return ""
         more = unpayable.tax(ctx, card)
         price += "{%d}" % more if more else ""
@@ -95,8 +107,13 @@ def prompt(spec: Any, ctx: Any) -> list:
     if ctx.req.legal.response_type != "boolean":
         if not msg.lower().startswith("you may choose an alternative cost"):
             return []
-        return [spec.rec({"choice": choice_key(c)}, -1000.0, f"takes our last life: {m[0]} of {life}", csi_level=2, any_payment=True) for c in ctx.choices
-                if (m := LIFE.search(str(c.get("description") or ""))) and int(m[1]) >= life]
+        dead = {choice_key(c): f"{m[0]} of {life}" for c in ctx.choices if (m := LIFE.search(str(c.get("description") or ""))) and int(m[1]) >= life}
+        normal = next((c for c in ctx.choices if "no alternative cost" in str(c.get("description") or "").lower()), None)
+        if normal is not None and len(dead) < len(ctx.choices) - 1 and "X}" not in (price := "".join(re.findall(r"\{[^{}]+\}", str(normal["description"]))).upper()):
+            legal, pool = [s for s in resources.read(ctx, hand=True) if not s.spend], resources.floating(ctx)
+            if sum(s.life for s in legal) >= life and not _spares(price, legal, pool, life) and _any(price, legal, pool):
+                dead[choice_key(normal)] = f"only a payment that takes the {life} we have could pay {price}"
+        return [spec.rec({"choice": k}, -1000.0, f"takes our last life: {why}", csi_level=2, any_payment=True) for k, why in dead.items()]
     why = ""
     if (m := LIFE.search(msg)) and int(m[1]) >= life:
         why = f"{m[0]} of the {life} we have"
