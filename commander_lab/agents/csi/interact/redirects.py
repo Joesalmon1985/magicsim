@@ -14,6 +14,7 @@ from ...generalist.core import Recommendation, choice_key
 from ..cardfacts import REDIRECTS
 from ..specialist import _name, _ours_item
 from . import clock, tonight
+from .aim import card_effect, may_hit
 from .lines import clean
 
 AIMED = re.compile(r"\b(?P<other>another |other )?target (?P<legend>legendary )?(?P<kind>creature|permanent|artifact|enchantment|land)s?(?P<whose> you control| you don't control| an opponent controls)?")
@@ -78,6 +79,18 @@ class Redirecting:
         same = [o for o in ctx.view.stack or [] if o.get("ability_text") and not _ours_item(ctx, o) and str(o.get("source_card") or o.get("name")) == source]
         there, many = self.elsewhere(ctx, it), len(it.get("targets") or [])
         return len(same) == 1 and len(there) >= many > 0 and there[many - 1][0] < USELESS
+
+    def hits_instead(self, ctx: Any, card: str, case: Any) -> tuple[float, str]:
+        """(the pressure that goes, the permanent) where a redirect gives the removal aimed at a permanent of ours to the opposing permanent that is
+        worth the most: that is where its target prompt sends it (F-278, tr-r22 ia-fresh-08 RogThras row 49)."""
+        it = case.item
+        if card not in REDIRECTS or not case.ours or it.get("ability_text") or not {str(t.get("id")) for t in it.get("targets") or []} & {str(p.id) for p in ctx.view.me.battlefield}:
+            return 0.0, ""
+        e = card_effect(str(it.get("name")), ctx.catalogue)
+        if e is None or e.damage:
+            return 0.0, ""
+        worth = self._values(ctx, e.to)
+        return max(((worth.get(str(p.id), 0.0), p.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)), default=(0.0, ""))
 
     def new_target(self, ctx: Any, card: str, source: str) -> list[Recommendation]:
         """The target our redirect gives the ability it took: the next one, where it has several (``turned``: those given)."""

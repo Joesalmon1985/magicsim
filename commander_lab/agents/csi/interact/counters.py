@@ -288,7 +288,10 @@ class Countering:
                 opts = [(p + (self.given_up(ctx, cn) if how == "sacrifice" else 0.0), i, c, cn, how) for p, i, c, cn, how in opts]
             # what meets every copy is worth the whole storm, any other answer the one part of it that it stops
             part = storm_share(ctx, case.item)
-            cost, _i, c, cn, how = min(opts, key=lambda o: (o[0] * (part if self.meets_all(ctx, o[3]) else 1.0), o[1]))
+            hits = {o[3]: self.hits_instead(ctx, o[3], case) for o in opts}
+            cost, _i, c, cn, how = min(opts, key=lambda o: (o[0] * (part if self.meets_all(ctx, o[3]) else 1.0) - hits[o[3]][0], o[1]))
+            if hits[cn][0] > 0:
+                case = replace(case, gain=round(case.gain + hits[cn][0], 3), why=f"{case.why}, and {hits[cn][1]} instead")
             if 0.0 < part < 1.0 and self.meets_all(ctx, cn):
                 case = replace(case, gain=round(case.gain / part, 3))
             caster = case.item.get("controller") or case.item.get("owner")

@@ -260,3 +260,33 @@ def test_the_answer_goes_to_the_engine_where_no_win_is_nearer():
         drop(board["Sisay"], "Sisay, Weatherlight Captain", "Tyvar, Jubilant Brawler")
     assert ask("army", alone)[0] == GIRL
     assert ask("army")[0] == "Sisay, Weatherlight Captain"                         # 0.4 turns with mana up, against 1.0
+
+
+# F-278: a removal spell at our permanent that a redirect can give to one of theirs
+
+def test_what_it_takes_instead_is_too_little_here():
+    pick, _why, _ = ask("turned-removal")                                          # Deadly Rollick at The Unbeatable Squirrel Girl: 0.25, and 0.08 for Hashaton
+    assert pick == "no"
+
+
+def near(_row, board, _me):
+    """Sisay in play with the mana for her search: her loss slows a win."""
+    side = board["Sisay"]["battlefield"]
+    side += [dict(next(p for p in side if p["name"] == "Command Tower"), id=f"p80{i}", tapped=False) for i in range(4)]
+    side.append({"id": "p899", "name": "Sisay, Weatherlight Captain", "types": ["Creature"], "supertypes": ["Legendary"], "power": "3", "toughness": "3", "tapped": False,
+                 "mana_value": 3, "rules": ["{this} gets +1/+1 for each color among other legendary permanents you control.",
+                                            "{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than {this}'s power, put that card onto the battlefield, then shuffle."]})
+
+
+def test_a_redirect_is_worth_what_the_removal_takes_instead():
+    pick, why, _ = ask("turned-removal", near)
+    assert pick == SWAT and "Sisay, Weatherlight Captain instead" in why
+
+
+def test_nothing_is_credited_where_the_removal_cannot_hit_it():
+    def pinned(row, board, me):
+        near(row, board, me)
+        it = next(i for i in row["observation"]["stack"] if i["name"] == "Deadly Rollick")
+        ring = named(board[me], "Sol Ring")
+        it.update(name="Nature's Claim", targets=[{"id": ring["id"], "name": "Sol Ring (yours)"}])        # artifacts and enchantments alone
+    assert ask("turned-removal", pinned)[0] != SWAT
