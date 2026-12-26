@@ -18,6 +18,8 @@ SCHEMA = "commander-lab/plan-point/v1"
 VARIABLE = "COMMANDER_LAB_PLAN_POINTS"
 FACE_DOWN = "face down"
 ADDED = re.compile(r"( \(-?\d+/-?\d+\))?( \[tapped\])?( \((?:yours|[^()]*'s)\))?$")       # what the engine writes behind the name of a target
+UNKNOWN = "unknown"
+GONE = re.compile(r"Unknown \([0-9a-f]+\)")       # a target that has left: the engine gives a piece of its id for a name
 HELD_SHARE = 5              # one deal in five is kept from training
 NOT_INPUT = ("point", "label")
 
@@ -31,6 +33,8 @@ def _name(card: Any) -> str:
     """A card that lies face down has no name, whoever's it is: the bridge writes our own ones out ('Face Down: Lotus Petal' while Necropotence's
     cards wait in exile), and those are cards of the library we have not seen yet."""
     name = str((card.get("name") if isinstance(card, dict) else card) or "")
+    if GONE.fullmatch(name):
+        return UNKNOWN
     return FACE_DOWN if name.lower().startswith(FACE_DOWN) or isinstance(card, dict) and card.get("face_down") else name
 
 

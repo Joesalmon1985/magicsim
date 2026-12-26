@@ -142,7 +142,7 @@ def audit_plan_points(game_dir: Path, seat: int, points: list[tuple[int, dict[st
         said |= {(None, "combat", t.get("name")) for g in state["combat"] for t in g["attackers"] if t.get("name")}
         for who, z, name in sorted(said, key=str):
             checked += 1
-            if name in public or name == "face down" or any(s <= seq and name in text for s, text in reversed(log)):
+            if name in public or name in ("face down", "unknown") or any(s <= seq and name in text for s, text in reversed(log)):
                 continue
             bad.append({"row": k, "seat_offset": who, "zone": z, "card": name})
         text = json.dumps(line, ensure_ascii=False)

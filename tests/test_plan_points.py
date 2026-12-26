@@ -113,7 +113,7 @@ def test_the_audit_finds_a_shared_staple_from_a_hidden_hand(game, plain):
 def test_a_target_has_its_name_and_nothing_else():
     table = plan_point._Table(NS(observation={"board": [{"name": "Us", "is_you": True}, {"name": "RogSi"}]}, player_name="Us"), None)
     for text, name in (("Silas Renn, Seeker Adept (2/2) [tapped] (RogSi's)", "Silas Renn, Seeker Adept"), ("Breeding Pool (yours)", "Breeding Pool"),
-                       ("Forest [tapped] (RogThras's)", "Forest"), ("Thassa's Oracle", "Thassa's Oracle"), ("Face Down: Island", "face down")):
+                       ("Forest [tapped] (RogThras's)", "Forest"), ("Thassa's Oracle", "Thassa's Oracle"), ("Face Down: Island", "face down"), ("Unknown (03ef5ed5)", "unknown")):
         assert table.target({"name": text}) == {"name": name}
     assert table.target({"name": "Us (you)"}) == {"seat": 0} and table.target({"name": "RogSi"}) == {"seat": 1}
 
