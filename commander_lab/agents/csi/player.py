@@ -375,6 +375,7 @@ class CsiPlayer(CompetitivePlayer):
                 return Decision(params={"choice": forced}, source=SOURCE, latency_ms=(time.perf_counter() - t0) * 1000,
                                 rationale=f"mulligan trial: answer '{forced}' set by {FORCED_HANDS}")
         copies.put_right(view, req, self.catalogue)
+        copies.arrivals(self.memory, view, req)
         own_haste(view)
         token_cards(view)
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer,
