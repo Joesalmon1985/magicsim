@@ -18,7 +18,7 @@ from typing import Any, Iterator
 
 from .castable import ways
 from .knowledge import knowledge
-from . import bf_station, model, turbo
+from . import bf_station, model, searching, turbo
 from .model import (dear, BREACH, DIRECT_TUTOR_COST, CONSULT, FREEZE, LED, LOOP_ARTIFACTS, ORACLE, PACT, PARTNERS, NECRO, PILE_ORDER, RECLAIM, RECLAIM_TARGETS,
                     STATION, ANY, Act, AState, Src, card_cost, max_mana, any_split, land_source, parse, pay, pile_splits, replace, tutor_can_find)
 
@@ -110,6 +110,8 @@ def piles(s: AState, size: int, can_find) -> list[tuple[str, ...]]:
 
 def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list[Act]:
     """The model's actions, a pile tutor's piles replaced by the ones above, and the tutors it leaves out."""
+    if s.no_search:
+        return searching.without(actions(replace(s, no_search=False), catalogue, relevant), catalogue)
     if s.kit:
         return turbo.actions(s, catalogue, relevant, actions)
     acts = model.actions(s, catalogue, relevant)

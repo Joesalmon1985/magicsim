@@ -876,7 +876,7 @@ class Valuer:
             score -= self.p.no_route
         # the other routes count a little: a piece shared by several routes (Thassa's Oracle) keeps more ways to win
         score += self.p.route_breadth * (sum(fractions) - best_route)
-        tutors = sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
+        tutors = 0 if s.no_search else sum(1 for h in hand if (knowledge(h) and knowledge(h).fx == "tutor"))
         digs = sum(1 for h in hand if h in DIG)
         # a rock counts the same in play as in hand (tr-r16 gf-fresh-03 row 19: Sol Ring was two in hand and one in play, so Tymna was
         # cast without it, and it stayed in hand all game)

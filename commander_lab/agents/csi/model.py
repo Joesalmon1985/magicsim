@@ -24,7 +24,7 @@ from dataclasses import replace as _dc_replace
 from typing import Any, Iterable
 
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
-from . import capability as K, kinnan as kn, parts
+from . import capability as K, kinnan as kn, parts, searching
 
 ANY = "WUBRG"
 # Simian Spirit Guide's exile-for-{R} as a model action: off, the engine never offers it (see actions())
@@ -159,6 +159,7 @@ class AState:
                                       # Renegade: our land count); read by the Kinnan win check (kinnan.check_win)
     artifact_lock: bool = False       # an opponent's Collector Ouphe, Null Rod or Stony Silence: artifacts' activated
                                       # abilities (mana rocks, Basalt Monolith's untap) cannot be activated
+    no_search: bool = False           # a permanent takes, forbids or limits our searches: no tutor or fetch land finds its card (searching.py)
     slow: bool = False                # an opponent's permanent makes our artifacts enter tapped (Spider-Woman, Stunning Savior)
     asleep: frozenset = frozenset()   # our artifacts that entered so this turn: Lion's Eye Diamond, Wishclaw Talisman
     top: tuple[str, ...] = ()         # known cards on top of the library (Vampiric Tutor, Imperial Seal)
@@ -210,7 +211,8 @@ class AState:
                 self.exile, self.battlefield, self.land_drop, self.life // 5, self.sorcery, self.breach, self.flash,
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
             + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ()) \
-            + ((self.dearer, self.storm) if self.dearer else ()) + ((self.cavern,) if self.cavern else ())
+            + ((self.dearer, self.storm) if self.dearer else ()) + ((self.cavern,) if self.cavern else ()) \
+            + (("no search",) if self.no_search else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -613,6 +615,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
     """Legal-in-the-model actions from this state. ``relevant`` limits tutor targets to cards that matter."""
     if s.won:
         return []
+    if s.no_search:
+        return searching.without(actions(replace(s, no_search=False), catalogue, relevant), catalogue)
     if s.kit:
         return turbo.actions(s, catalogue, relevant, actions)
     out: list[Act] = []
@@ -1379,7 +1383,7 @@ def dig_probability(s: AState, n: int, catalogue: Any, *, mana_now: bool = False
     need_p = not any(x in reach for x in PARTNERS)
     n_o = 1 if ORACLE in s.library else 0
     n_p = sum(1 for c in PARTNERS if c in s.library)
-    n_t = sum(1 for c in DIRECT_TUTOR_COST if c in s.library and c not in ("Intuition", "Gifts Ungiven"))
+    n_t = 0 if s.no_search else sum(1 for c in DIRECT_TUTOR_COST if c in s.library and c not in ("Intuition", "Gifts Ungiven"))
     n_r = max(0, L - n_o - n_p - n_t)
     total = comb(L, n)
     p = 0.0

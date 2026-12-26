@@ -29,7 +29,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import parts, resources, upkeep_tutor
+from . import parts, resources, searching, upkeep_tutor
 from .arbiter import level_of
 from .model import SACRIFICE, card_cost, card_types, parse, pay
 
@@ -40,7 +40,6 @@ PITCH_CREATURES = ("Endurance", "Subtlety")
 CHANNEL_LANDS = ("Otawara, Soaring City", "Boseiju, Who Endures")
 UPKEEP_COST = "{3}{U}{U}"
 LINE_SPECIALISTS = frozenset({"win_planner", "breach_loop", "loop"})
-SEARCHES_TAKEN = re.compile(r"control your opponents while they're searching their libraries", re.I)
 PHYREXIAN = re.compile(r"Pay \d+ life instead of (\{\w\}) \(phyrexian cost\)\?")
 SEARCH = re.compile(r"\bsearch your library for\b")
 COMES_SEARCHING = re.compile(r"^when (?:\{this\} enters|you cast this spell)\b.*?\bsearch your library for\b", re.I | re.S)
@@ -200,8 +199,8 @@ def _text(ctx, name: str) -> str:
 
 
 def search_taken(view) -> str:
-    """The permanent of an opponent that takes what our searches find (Opposition Agent), or ''."""
-    return next((p.name for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield if any(SEARCHES_TAKEN.search(str(r)) for r in p.rules or ())), "")
+    """The permanent that keeps our searches from finding what we want (Opposition Agent, Aven Mindcensor, Ashiok: searching.py), or ''."""
+    return searching.stopped(view)[0]
 
 
 def _only_searches(ctx, c: dict[str, Any]) -> bool:
@@ -228,7 +227,7 @@ def search_vetoes(player, ctx) -> list[Recommendation]:
         comes = [r for r in rules if COMES_SEARCHING.search(r)] if cast and not {"Instant", "Sorcery"} & set(card.get("types") or []) else []
         tutor = cast and {"Instant", "Sorcery"} & set(card.get("types") or []) and SEARCH.search(_text(ctx, name))
         if tutor or comes or c.get("action") == "activate" and _only_searches(ctx, c):
-            out.append(player.csi.rec({"choice": choice_key(c)}, -1000.0, f"{name}: {lock} takes the card we would find",
+            out.append(player.csi.rec({"choice": choice_key(c)}, -1000.0, f"{name}: under {lock} the search does not find us its card",
                                       csi_level=4 if comes and all(OPTIONAL.search(r) for r in comes) else 2, purpose="cannot do anything"))
     return out
 
@@ -236,7 +235,7 @@ def search_vetoes(player, ctx) -> list[Recommendation]:
 def declined(player, ctx) -> list[Recommendation]:
     """The search we may do without is declined while an opponent takes what it finds."""
     lock = search_taken(ctx.view) if "search your library" in str(ctx.req.message or "").lower() else ""
-    return [player.csi.rec({"choice": "no"}, 900.0, f"no search: {lock} takes the card we would find", csi_level=1)] if lock else []
+    return [player.csi.rec({"choice": "no"}, 900.0, f"no search: under {lock} it does not find us its card", csi_level=1)] if lock else []
 
 
 def coloured(cost: str) -> str:

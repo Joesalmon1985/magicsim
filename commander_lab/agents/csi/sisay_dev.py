@@ -81,13 +81,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
-from . import sis_ahead
+from . import searching, sis_ahead
 
 SISAY, DEREVI, EMIEL, DOOM = ("Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed",
                               "Mount Doom")
 CRADLE, BLOOM, CAULDRON = "Gaea's Cradle", "Bloom Tender", "Agatha's Soul Cauldron"
 SELVALA = "Selvala, Heart of the Wilds"
-OUPHE, AGENT = "Collector Ouphe", "Opposition Agent"
+OUPHE = "Collector Ouphe"
 LOOP = (DEREVI, EMIEL)
 RELIC = "Relic of Legends"
 WUBRG = "WUBRG"
@@ -277,11 +277,8 @@ def ouphe_out(ctx: Context) -> bool:
 
 
 def agent_out(ctx: Context) -> str:
-    """The opponent whose Opposition Agent is on the battlefield ('' for none)."""
-    for o in ctx.view.opponents:
-        if o.alive and any(p.name == AGENT for p in o.battlefield):
-            return o.name
-    return ""
+    """The player whose Opposition Agent, or a card that forbids or limits our searches, is on the battlefield ('' for none)."""
+    return searching.stopped(ctx.view)[1]
 
 
 def units_now(ctx: Context) -> list[Unit]:

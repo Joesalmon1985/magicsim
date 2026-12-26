@@ -6,8 +6,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from commander_lab.agents.csi import attempt, planner, turbo
-from commander_lab.agents.csi.model import Act, AState, replace
+from commander_lab.agents.csi import attempt, bf_model, planner, searching, turbo
+from commander_lab.agents.csi.model import Act, AState, Src, replace
 from tests import test_r21_planning as planning
 from tests.test_bf_payoff import CAT
 
@@ -62,3 +62,40 @@ def test_the_hand_and_the_mana_a_failure_costs():
     t = turbo.Table(NS(view=NS(opponents=[]), memory=NS()))
     even = (40, 0.85, 0.1, 0.1, False)
     assert not t.waits(*even) and t.waits(*even, left=0.0)
+
+
+# ---- searches that opponents take, forbid or limit
+@pytest.mark.parametrize("row", [216, 240, 245])
+def test_no_win_by_a_search_that_an_opponent_takes(row):
+    assert "[win]" not in ask(f"win under an Agent {row}")[1]                      # ia-seen-11 s2: Gamble under Opposition Agent, "verified"
+
+
+def without_agent(row, me):
+    for q in row["observation"]["board"]:
+        q["battlefield"] = [p for p in q["battlefield"] if p["name"] != "Opposition Agent"]
+
+
+def test_the_same_search_wins_once_the_agent_is_gone():
+    assert "[win]" in ask("win under an Agent 216", without_agent)[1]
+
+
+BANS = {"Opposition Agent": "You control your opponents while they're searching their libraries.",
+        "Aven Mindcensor": "If an opponent would search a library, that player searches the top four cards of that library instead.",
+        "Ashiok, Dream Render": "Spells and abilities your opponents control can't cause their controller to search their library.",
+        "Stranglehold": "Your opponents can't search libraries.", "Mindlock Orb": "Players can't search libraries."}
+
+
+@pytest.mark.parametrize("name", BANS)
+def test_what_keeps_a_search_from_finding(name):
+    p = NS(name=name, rules=[BANS[name]], card={})
+    here, there = (NS(me=NS(name="us", battlefield=[p] * a), opponents=[NS(name="them", battlefield=[p] * b)]) for a, b in ((1, 0), (0, 1)))
+    assert searching.stopped(there) == (name, "them")
+    assert searching.stopped(here)[0] == (name if name == "Mindlock Orb" else "")               # ours binds the others
+
+
+def test_every_search_of_the_model_stops():
+    s = AState(hand=("Demonic Tutor", "Gamble", "Polluted Delta", "Tainted Pact", "Dark Ritual"), sources=(Src("Swamp", "B"), Src("Badlands", "BR"), Src("Swamp", "B")),
+               library=frozenset({ORACLE, "Underground Sea", "Demonic Consultation"}), library_size=60)
+    free, bound = ({a.card for a in bf_model.actions(replace(s, no_search=x), CAT) if a.target} for x in (False, True))
+    assert {"Demonic Tutor", "Gamble", "Polluted Delta"} <= free and not {"Demonic Tutor", "Gamble", "Polluted Delta"} & bound
+    assert any(a.card == "Dark Ritual" for a in bf_model.actions(replace(s, no_search=True), CAT))

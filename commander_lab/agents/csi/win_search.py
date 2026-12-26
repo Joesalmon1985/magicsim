@@ -35,7 +35,7 @@ from typing import Any, Iterable
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import drawpain, silenced, spelltax, unpayable, win_deckout, win_loops, work
+from . import drawpain, searching, silenced, spelltax, unpayable, win_deckout, win_loops, work
 from .stackread import names_target
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
@@ -107,6 +107,8 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
                 elif re.search(r"can't cast more than one spell each turn", low):
                     if not mine or sym:
                         h.spells_left = max(0, 1 - cast_all)
+                elif searching.stops(low, mine):
+                    h.no_search = True
                 elif "if no mana was spent to cast it, counter that spell" in low:
                     h.free_off = h.free_off or not mine or "whenever a player" in low
                 elif mine:
@@ -118,9 +120,6 @@ def read_hate(view: Any, cast_noncreature: int = 0, cast_all: int = 0) -> Hate:
                     h.mv_cap = min(h.mv_cap, 3)
                 elif re.search(r"can't cast spells from anywhere other than their hands", low):
                     h.hand_only = True
-                elif re.search(r"can't search libraries|search the top four cards|while they're searching their libraries|"
-                               r"if an opponent would search a library", low):
-                    h.no_search = True
                 elif (g := drawpain.gift(low, getattr(view, "my_turn", True))) is not None:
                     h.no_draw = h.no_draw or g.what in (drawpain.TAKEN, drawpain.LIMIT)
                     h.draw_pain += g.amount if g.what == drawpain.DAMAGE and g.each else 0
