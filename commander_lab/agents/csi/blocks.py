@@ -130,6 +130,20 @@ def fighters(ctx: Context) -> tuple[list[Fighter], list[Fighter]]:
     return list(foes.values()), list(mine.values())
 
 
+def only_blockers(ctx: Context) -> None:
+    """The engine's list for "Select blockers" also holds what may be cast or activated now (Endurance in hand); a creature that may block is marked. The
+    rest was named as a blocker all the same, and the engine refused the whole block (tr-r22 ia-seen-02 Kinnan row 73, ia-seen-04 BlueFarm row 267).
+    What cannot block is remembered for this attack alone: a creature tapped now may block the next opponent's."""
+    if ctx.kind != "blockers":
+        return
+    attack = (ctx.view.turn, ctx.view.active_player)
+    if ctx.memory.__dict__.get("csi_attack") != attack:
+        ctx.memory.__dict__["csi_attack"] = attack
+        ctx.memory.bad_blockers.pop(ctx.view.turn, None)
+    may = {choice_key(c) for c in ctx.choices if c.get("choice_type") == "blocker"}
+    ctx.memory.bad_blockers.setdefault(ctx.view.turn, set()).update(choice_key(c) for c in ctx.choices if c.get("action") and choice_key(c) not in may)
+
+
 def survive(spec: Any, ctx: Context) -> list[Recommendation]:
     """The blocks we live through, when the reference's are not among them."""
     view = ctx.view
@@ -164,4 +178,4 @@ def survive(spec: Any, ctx: Context) -> list[Recommendation]:
     return [spec.rec(act, 100.0, why, csi_level=2)]
 
 
-__all__ = ["survive", "best_blocks", "fatal", "goes_through", "may_block", "fighters"]
+__all__ = ["survive", "only_blockers", "best_blocks", "fatal", "goes_through", "may_block", "fighters"]

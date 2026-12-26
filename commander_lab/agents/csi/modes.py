@@ -22,6 +22,14 @@ def asked(ctx: Context) -> bool:
     return ctx.kind == "choose_ability" and str(ctx.req.message or "").lower().startswith("choose mode")
 
 
+def first_effect(spec: Any, ctx: Context) -> list[Recommendation]:
+    """"Choose replacement effect to resolve first": all of them apply, and the question cannot be declined (tr-r22 gf-fresh-06 Kinnan, 22 times:
+    two Nyxbloom Ancients, answered "no")."""
+    if not str(ctx.req.message or "").lower().startswith("choose replacement effect") or not ctx.choices:
+        return []
+    return [spec.rec({"choice": choice_key(ctx.choices[0])}, 100.0, "the effects all apply: the first one first", csi_level=5)]
+
+
 def each_cast(spec: Any, ctx: Context) -> list[Recommendation]:
     """The first mode on offer, for the trigger of a new cast. What our plan or the interaction part names goes before it."""
     if not asked(ctx) or not (stack := list(ctx.view.stack or [])):

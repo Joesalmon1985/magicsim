@@ -35,7 +35,7 @@ from . import own_draws, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from .arbiter import arbitrate_levels, decided_level
-from . import copies, plan_point, posture, textswap
+from . import blocks, copies, plan_point, posture, textswap
 from .context import StrategicContext, build_context
 from .controller import Controller, add_record
 from .knowledge import knowledge
@@ -464,6 +464,7 @@ class CsiPlayer(CompetitivePlayer):
             plan_event = "; ".join(x for x in (plan_event, started) if x)
         recs: list[Recommendation] = []
         bulk = len(ctx.choices) > BULK
+        blocks.only_blockers(ctx)
         silent = self.csi.interact.replaces()
         for sp in ([] if plan_rec is not None else [x for x in self.specialists if x.id not in silent]):
             if bulk and sp.id in ("sequencing", "csi") and kind not in ("attackers", "attack_target"):

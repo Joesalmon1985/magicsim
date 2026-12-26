@@ -87,3 +87,31 @@ def test_the_free_return_goes_where_its_mode_was_chosen_for():
 def test_no_second_answer_at_what_our_own_already_takes(monkeypatch):
     monkeypatch.setitem(ROWS, "pongify", dict(ROWS["pongify"], rows=ROWS["pongify"]["rows"][1:]))            # the target question alone
     assert asked.ask("pongify")[0] not in ("Emiel the Blessed", "no")
+
+
+def test_which_effect_first_is_answered():
+    """Two Nyxbloom Ancients: both apply, and "no" is no answer to the question."""
+    pick, why, params = asked.ask("two-nyxblooms")
+    assert params["choice"] == "0" and "all apply" in why
+
+
+def test_only_what_the_engine_marks_blocks():
+    """The list for "Select blockers" also holds what may be cast or activated: Professional Face-Breaker (tapped), Endurance in hand."""
+    _, _, params = asked.ask("tymna-blocks")
+    assert params["blockers"].startswith("p6:") and "p319" not in params["blockers"]
+    _, _, params = asked.ask("endurance-in-hand")
+    assert "p245" not in str(params)
+
+
+def test_a_blocker_refused_for_one_attack_may_block_the_next():
+    from types import SimpleNamespace
+    from commander_lab.agents.csi import blocks
+    memory = SimpleNamespace(bad_blockers={})
+    tapped = {"id": "p1", "name": "Elf", "action": "activate"}
+
+    def attack(player, *choices):
+        blocks.only_blockers(SimpleNamespace(kind="blockers", view=SimpleNamespace(turn=3, active_player=player), choices=list(choices), memory=memory))
+        return memory.bad_blockers[3]
+    assert attack("A", tapped) == {"p1"}
+    assert attack("A", tapped) == {"p1"}
+    assert attack("B", {"id": "p1", "name": "Elf", "choice_type": "blocker"}) == set()

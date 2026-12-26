@@ -25,7 +25,7 @@ from .cardfacts import LIBRARY_EXILERS
 from .stackread import still_comes
 from .port import NOBODY
 from .knowledge import knowledge
-from . import ability_named, turbo, turbo_far, win_order
+from . import ability_named, modes, turbo, turbo_far, win_order
 from . import kinnan as kn
 from . import borrowed_dig, bound, coordinator, fetch_colours
 from .decks import new_deck_of
@@ -268,6 +268,8 @@ class CsiSpecialist(Specialist):
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
         count_plays(ctx)
+        if ctx.kind == "choose_choice" and (first := modes.first_effect(self, ctx)):
+            return first
         ctx.memory.__dict__["csi_spec"] = self             # payment.keep_hand asks its interaction part which answers to keep payable
         kit = turbo.prompt(self, ctx) if ctx.kind in ("choose_ability", "choose_choice", "target", "ask") else []
         if kit:
@@ -286,7 +288,7 @@ class CsiSpecialist(Specialist):
                 return again
         if ctx.kind == "choose_ability":
             # every deck: a dual's colour that keeps the rest of the cost payable (colour_pay.py, hg2 game 3)
-            from . import colour_pay, modes
+            from . import colour_pay
             colour = colour_pay.answer(self, ctx) or modes.each_cast(self, ctx)
             if colour:
                 return colour
