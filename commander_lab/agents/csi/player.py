@@ -33,8 +33,8 @@ from ..generalist.player import _pattern
 from ..generalist.view import build_view
 from . import own_draws, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
-from . import bound, intent
-from .arbiter import decided_level
+from . import bound, intent, parts, plan as plans
+from .arbiter import arbitrate_levels, decided_level
 from . import copies, plan_point, posture, textswap
 from .context import StrategicContext, build_context
 from .controller import Controller, add_record
@@ -610,6 +610,8 @@ class CsiPlayer(CompetitivePlayer):
             details["committed_win"] = {"event": ctx.csi_win_event}  # type: ignore[attr-defined]
         if plan_event or self.turn_plan is not None:
             details["turn_plan"] = dict(self.turn_plan.record() if self.turn_plan else {}, event=plan_event)
+        if held := self._intent(plans.note, self):
+            details["plan_record"] = held
         if strategy is not None:
             details["strategy"] = dict(strategy.record(), acted=verdict.lead)
         if csi is not None:
@@ -841,6 +843,11 @@ class CsiPlayer(CompetitivePlayer):
             self.memory.__dict__[coordinator.WIN] = None
             ctx.csi_win_event = f"no set-up: {self.turn_plan.objective} still wins this turn"  # type: ignore[attr-defined]
             return None
+        if kind == "priority" and parts.on(plans.RANK) and (record or {}).get("rank") == plans.SETUP:
+            answer = self._intent(self._answer_first, ctx, action, why)
+            if answer:
+                ctx.csi_win_event = coordinator.give_way(ctx, coordinator.win_plan(self.memory), answer)  # type: ignore[attr-defined]
+                return None
         if self.turn_plan is not None:
             self.turn_plan = None                       # one plan holds the turn
         if kind == "priority":
@@ -863,6 +870,8 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_stats["win_exec_prompts"] = self.memory.__dict__.get("csi_win_prompts") or {}
         self.csi_stats["levels"]["1"] = self.csi_stats["levels"].get("1", 0) + 1
         details = {"kind": kind, "lead": "csi", "level": 1, "committed_win": record}
+        if held := self._intent(plans.note, self):
+            details["plan_record"] = held
         if m0 is not None:
             rec = m0.end(mem=self.memory.__dict__, unsupported=self.memory.unsupported,
                          turn_plans=self.csi_stats["turn_plans"], turn=ctx.view.turn, my_turn=ctx.view.my_turn, kind=kind,
@@ -874,6 +883,34 @@ class CsiPlayer(CompetitivePlayer):
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=add_record(json.dumps(details, separators=(",", ":"), default=str)[:24000],
                                         self.controller.committed(action, why)))
+
+    def _answer_first(self, ctx: Context, action: dict[str, Any], why: str) -> str:
+        """The set-up has ``action`` for this priority decision. The reason to answer first, where the interaction part has something at level 1 or 2
+        for it (an opponent's win, the protection of our game) that its own vetoes leave standing; "" otherwise. The answer itself is chosen by the
+        ordinary decision, which weighs all there is."""
+        if self.goldfish or ctx.view.stack:
+            return ""
+        mem = ctx.memory.__dict__
+        notes = {k: mem[k] for k in intent.NOTES if k in mem}
+        ctx.csi, ctx.csi_model_enabled, ctx.csi_reserved = None, self.model_enabled, set()
+        ctx.csi_valuer = self.csi_valuer
+        ctx.csi_strategy = choose_strategy(ctx.view, ctx.kind, None, ctx.choices, self.catalogue, self.strategy_weights())
+        part = self.csi.interact
+        step = self.csi.rec(action, 1000.0, why, csi_level=3)
+        recs = [step] + part.protect_win(ctx) + part.stop_win(ctx)
+        recs += part.hold_back(ctx, recs, ctx.kind)
+        best = arbitrate_levels(recs, {}, ctx.req.legal)
+        first = best.contributions[0] if best.contributions else {}
+        chosen = str(best.action.get("choice"))
+        if decided_level(best) <= plans.YIELDS_TO and (first.get("features") or {}).get("part") == "interact" \
+                and any(str(choice_key(c)) == chosen for c in ctx.choices):
+            return str(first.get("reason") or "")
+        for k in intent.NOTES:                     # nothing is answered: what the question left behind is no intent
+            if k in notes:
+                mem[k] = notes[k]
+            else:
+                mem.pop(k, None)
+        return ""
 
     def _win_goes_on(self, ctx: Context, kind: str) -> bool:
         """The win under way can still be carried out: every step left, paid from what the ones before it leave. Only when it cannot is

@@ -8,14 +8,17 @@ from dataclasses import replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from .. import parts
 from ..arbiter import level_of
 from ..cardfacts import LIBRARY_EXILERS, ORACLE, hushes, stops_spells
 from ..model import card_cost, parse, pay
+from ..plan import RANK
+from ..port import WIN_LINE
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
-from .aim import STOPS, WORTH, card_effect, killers, may_hit
+from .aim import STOPS, WORTH, Effect, card_effect, effect_of, killers, may_hit
 from .answers import PRICE, STILL, STOP, price
 from .counters import WINS_NOW
 from .fetch import WORKS
@@ -29,6 +32,7 @@ HAND_SIZE = 7
 DEAR = 5                         # the mana value from which casting a returned permanent again takes most of a turn
 HUSH = "no more spells"
 CALMS = "creatures can't attack this turn"
+ENTERS = re.compile(r"when(?:ever)? [^,.]{1,40} enters\b", re.I)
 
 
 class Moment:
@@ -345,6 +349,50 @@ class Moment:
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
         return [self.rec({"choice": choice_key(c)}, 20.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name} ({o.name}) before our turn begins: worth "
                          f"{gain + cost:.2f} against {cost:.2f}, and the mana comes back", purpose=STOP, csi_level=5, target=p.name)]
+
+    @staticmethod
+    def _only_now(ctx: Any, name: str) -> Effect | None:
+        """What a card that can be cast in our own main phase alone does to an opposing permanent: a sorcery, or a permanent as it enters."""
+        c = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+        types, rules = set(c.get("types") or []), [str(r) for r in c.get("rules") or []]
+        if "Instant" in types or "Land" in types or any(r.lower().startswith("flash") for r in rules):
+            return None
+        said = (effect_of(r) for r in rules if "Sorcery" in types or ENTERS.match(r))
+        return next((e for e in said if e is not None and not e.damage), None)
+
+    def before_theirs(self, ctx: Context) -> list[Recommendation]:
+        """Our main phase, and an opponent whose turn comes before our next one has a win in play. What answers it at instant speed waits for that
+        turn (``strike``); a card that only our own main phase can cast (Gilded Drake) answers it now or never (F-270, tr-r22 ia-fresh-16
+        Kinnan row 226: Sisay's Ioreth and Marvin in play, and a set-up took the mana). Not before a win of our own."""
+        v, cat = ctx.view, ctx.catalogue
+        if not parts.on(RANK) or self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack or not v.is_main_phase:
+            return []
+        csi, line = getattr(ctx, "csi", None), ctx.memory.__dict__.get(WIN_LINE) or {}
+        shots = [(c, e) for c in ctx.choices if c.get("action") == "cast" and (e := self._only_now(ctx, _name(c))) is not None]
+        if not shots or csi is not None and csi.base.win_now.won or line.get("turn") == v.turn:
+            return []
+        locked, best = clock._locked(v), None
+        for o in v.opponents:
+            if not getattr(o, "alive", True):
+                continue
+            seat = clock.seat_of(o, cat, self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o))
+            wins = clock.read_seat(seat, cat, locked)
+            if wins.turns >= 0 or wins.missing:
+                continue
+            for c, e in shots:
+                for p in o.battlefield:
+                    if not may_hit(e, p):
+                        continue
+                    then = clock.read_seat(clock.without(seat, str(p.id), e.to), cat, locked)
+                    gain = wins.pressure - then.pressure
+                    if then.turns >= 0 and gain >= PRICE * WINS_NOW and (best is None or gain > best[0]):
+                        best = (gain, c, p, o, wins, then)
+        if best is None:
+            return []
+        gain, c, p, o, wins, then = best
+        ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
+        return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: {o.name} wins on its next turn ({wins.line}) and "
+                         f"without it that line is broken; only our main phase can cast it", purpose=STOP, csi_level=2, target=p.name)]
 
     def strike(self, ctx: Context) -> list[Recommendation]:
         """Our removal at the piece without which the active opponent does not win this turn."""

@@ -7,5 +7,6 @@ card_facts = true      # csi/capability.py: one reading of a card (colour, what 
 bound_intent = true    # csi/bound.py: the prompt of a play is answered from what the play was chosen for
 card_worth = false      # csi/card_worth.py: what a card given up, discarded or put on the bottom is worth, in turns
 pay_request = true     # csi/ledger.py: one book of what is held back, one request for every payment
+plan_rank = false       # csi/plan.py: a set-up gives way to an answer of the interaction part at level 1 or 2; what can only be answered in our own turn is
 posture = false         # csi/posture.py: ten numbers for how the seat means to play; without weights in the configuration none of them moves
 sources = false         # csi/state.py own_sources: the card model's mana from resources.py, which reads three more kinds

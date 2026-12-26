@@ -24,6 +24,8 @@ import re
 from collections import Counter
 from typing import Any, Callable
 
+from . import plan as plans
+
 MEM = "csi_coord"
 PROMPT_KINDS = ("ask", "target", "choose_choice", "amount", "multi_amount", "choose_ability", "pile", "unknown")
 MAX_SAMPLES = 20
@@ -387,14 +389,20 @@ class WinPlan:
         self.hushed = ""                        # the ban on our spells the route was proved under (win_search.Hate.hushed)
         self.decisions = 0
         self.replans = 0
+        self.gave_way = 0                       # how often an answer went before a step of it (player._answer_first)
         self.log: list[str] = []
+        self.base = 0                           # on another player's turn: what was on the stack under our steps
+
+    @property
+    def rank(self) -> str:
+        """A win, or a set-up that ends short of one (kinnan_dev.setup, win_search.look). The search that found the route says which
+        (``win_step``); a route that came from elsewhere is read by its text."""
+        return getattr(self.route, "rank", "") or (plans.SETUP if str(self.route.why or "").startswith(("a set-up", "a look")) else plans.WIN)
 
     @property
     def word(self) -> str:
-        """"committed win", or "committed set-up" for a route that ends short of one (kinnan_dev.setup, win_search.look): the
-        record, the audit and scripts/kept_promises.py read a win only where one was proved."""
-        return "committed set-up" if str(self.route.why or "").startswith(("a set-up", "a look")) else "committed win"
-        self.base = 0                           # on another player's turn: what was on the stack under our steps
+        """The record, the audit and scripts/kept_promises.py read a win only where one was proved."""
+        return "committed set-up" if self.rank == plans.SETUP else "committed win"
 
 
 def win_answer_sent(memory: Any, action: dict) -> None:
@@ -420,6 +428,17 @@ def _resume(ctx: Any, plan: WinPlan | None) -> None:
     if plan.hand - Counter(h.name for h in ctx.view.hand) - Counter([step.name]) & Counter(s.name for s in plan.route.steps):
         return
     plan.act, plan.waiting = plan.waiting, None
+
+
+def give_way(ctx: Any, plan: WinPlan, why: str) -> str:
+    """An answer goes before the set-up's next step (player._answer_first): the step just named was not taken. The set-up stays, and is proved
+    again, its steps first, once the answer has resolved."""
+    plan.act = plan.act_sig = plan.live = plan.waiting = None
+    plan.gave_way += 1
+    plan.log.append(f"gave way: {_reason(why)}")
+    st = ctx.memory.__dict__["csi_win_stats"]
+    st["gave_way"] = st.get("gave_way", 0) + 1
+    return f"{plan.word} gives way: {_reason(why)}"
 
 
 def win_plan(memory: Any) -> WinPlan | None:
@@ -564,10 +583,12 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             p.answer = next(iter(worth_keeping(player.csi, ctx)), ())
             p.going = plan is not None and plan.word == "committed set-up"
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
+        if r is not None:
+            r.rank = plans.SETUP
         return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None
 
     def record() -> dict:
-        return {"route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
+        return {"rank": plan.rank, "route": plan.first[:14], "steps": len(plan.route.steps), "now": plan.route.labels()[:6], "x": plan.route.x, "why": plan.route.why,
                 "nodes": plan.route.nodes, "replans": plan.replans, "decisions": plan.decisions, "stale": plan.stale}
 
     if kind == "ask" and plan is None and mem.get("csi_win_waits") == view.turn and _optional_payment(ctx.req.message, str(view.stack[-1].get("ability_text") or "") if view.stack else ""):

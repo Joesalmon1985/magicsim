@@ -204,6 +204,7 @@ class Route:
     why: str = ""
     nodes: int = 0
     sigs: list = field(default_factory=list)    # a blink engine's plan: what the seat should see before each action
+    rank: str = ""                              # plan.WIN or plan.SETUP, where the search that made it says so
 
     def labels(self) -> list[str]:
         return [s.label() for s in self.steps]
