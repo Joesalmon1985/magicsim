@@ -99,7 +99,17 @@ def test_removal_goes_to_the_seat_that_wins():
     def nobody(row):
         bare(row)
         stopped(row)
-    assert ask(pilot("hashaton"), BREACH["211"], nobody) == "Snapback"
+    # nobody wins this turn: it waits for the turn of Kinnan, who untaps with Basalt Monolith first and would only cast Kinnan again (F-142, F-156; it
+    # went at once until round 22), and there it is cast
+    assert ask(pilot("hashaton"), BREACH["211"], nobody) == "pass"
+
+    def his_turn(row):
+        nobody(row)
+        row.update(active_player="Kinnan", step="UPKEEP")
+        row["observation"]["stack"] = []
+        for p in seat(row, "Kinnan")["battlefield"]:
+            p["tapped"] = False
+    assert ask(pilot("hashaton"), BREACH["211"], his_turn) == "Snapback"
 
 
 def test_extirpate_takes_a_card_they_win_with():

@@ -73,6 +73,7 @@ def test_the_unguarded_pilot_channelled_skyturtle(key, monkeypatch):
     monkeypatch.setattr(Interaction, "small_target_vetoes", lambda *a: [])
     monkeypatch.setattr("commander_lab.agents.csi.ability_named.misread", lambda *a: [])       # nor the rule that a creature it cannot cast is not developed
     monkeypatch.setattr("commander_lab.agents.csi.waiting.guard", lambda *a: [])               # nor the wait for what our fetch land finds
+    monkeypatch.setattr(Interaction, "not_yet", lambda *a: [])                                 # nor the wait for the turn of whose permanent it returns
     picked = _decide(key, "csi-001-basic", csi_goldfish=0, csi_sisay_dev=0)[2]
     assert picked == "Colossal Skyturtle"
 

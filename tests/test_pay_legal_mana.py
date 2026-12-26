@@ -5,6 +5,8 @@ import copy
 import json
 from pathlib import Path
 
+import pytest
+
 from commander_lab.agents.csi import payment
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
@@ -137,7 +139,20 @@ def _undone(row):
     return row
 
 
-def test_an_undone_cast_is_not_sent_again_on_the_same_mana():
+@pytest.fixture
+def bounce_at_once(monkeypatch):
+    """The rows are our own turn, where Cyclonic Rift now waits for the turn of whose permanent it returns (F-142, interact/moment.py). These tests are
+    about a cast that the engine undid, whichever it is: here it is sent as it was then."""
+    from commander_lab.agents.csi.interact import Interaction
+    monkeypatch.setattr(Interaction, "not_yet", lambda *a: [])
+
+
+def test_the_rift_waits_for_their_turn():
+    row = _row("Sisay-fresh-05-83")
+    assert _decide(_agent(row), row).params["choice"] != RIFT
+
+
+def test_an_undone_cast_is_not_sent_again_on_the_same_mana(bounce_at_once):
     first = _row("Sisay-fresh-05-83")
     a = _agent(first)
     sent = _decide(a, first).params
@@ -151,7 +166,7 @@ def test_an_undone_cast_is_not_sent_again_on_the_same_mana():
     assert _decide(a, third).params["choice"] != RIFT
 
 
-def test_a_cast_not_undone_may_be_sent_again_on_another_stack():
+def test_a_cast_not_undone_may_be_sent_again_on_another_stack(bounce_at_once):
     first = _row("Sisay-fresh-05-83")
     a = _agent(first)
     sent = _decide(a, first).params
