@@ -42,7 +42,7 @@ from functools import lru_cache
 from itertools import product
 from typing import Any, Callable, Iterable
 
-from . import spelltax, work
+from . import capability as K, parts, spelltax, work
 
 WUBRG = "WUBRG"
 ANY = frozenset(WUBRG)
@@ -284,7 +284,7 @@ def imprint_colours(ctx: Any, p: Any) -> frozenset:
         if r.startswith("[Imprinted card") and "-" in r:
             name = r.split("-", 1)[1].strip(" ]")
             e = (ctx.catalogue.get(name) if getattr(ctx, "catalogue", None) is not None else None) or {}
-            out |= set(re.findall(r"[WUBRG]", str(e.get("mana_cost") or "")))
+            out |= K.of(e).colours if parts.on("card_facts") else set(re.findall(r"[WUBRG]", str(e.get("mana_cost") or "")))
     return frozenset(out)
 
 

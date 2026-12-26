@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
 
+from .. import capability as K, parts
 from . import clock, tonight
 from .lines import WORDS, Card, activated, clean, mana_cost, read
 
@@ -49,6 +50,8 @@ class Search:
             return False
         if int(card.get("mana_value") or 0) > self.most:
             return False
+        if parts.on("card_facts"):
+            return any(f.allows(K.of(card)) for f in K.filters(self.what))
         colours = [s for w, s in COLOURS.items() if re.search(rf"\b{w}\b", self.what)]
         if colours and not any(s in str(card.get("mana_cost") or "") for s in colours):
             return False

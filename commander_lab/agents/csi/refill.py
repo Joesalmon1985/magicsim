@@ -24,6 +24,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
+from . import capability as K, parts
+
 SAMPLES = 60                    # deals compared
 TURNS = 3                       # our next turns looked at, after this one
 LATER = 0.65                    # what a turn's delay leaves of a play's worth
@@ -121,7 +123,7 @@ def _card(name: str, cat: Any, goldfish: bool, commander: bool) -> Card:
     text = " / ".join(rules)
     types = frozenset(str(t).lower() for t in e.get("types") or [])
     c = Card(name, int(e.get("mana_value") or 0), "land" in types, types=types,
-             pips=frozenset(re.findall(r"\{([WUBRG])\}", str(e.get("mana_cost") or ""))), blue="{U}" in str(e.get("mana_cost") or ""))
+             pips=frozenset(re.findall(r"\{([WUBRG])\}", str(e.get("mana_cost") or ""))), blue="U" in K.of(e).colours if parts.on("card_facts") else "{U}" in str(e.get("mana_cost") or ""))
     c.colours = frozenset(x.upper() for r in rules if "add" in r for x in re.findall(r"\{([wubrg])\}", r.split("add", 1)[1]))
     if re.search(r"mana of any|any color|that color|among", text) or c.land and "search your library" in text:
         c.colours = frozenset("WUBRG")

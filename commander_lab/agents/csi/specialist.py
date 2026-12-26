@@ -19,6 +19,7 @@ from typing import Any
 from ...catalogue import fold
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import Specialist
+from . import capability as K, parts
 from .advisers import _to_hand, _without
 from .cardfacts import LIBRARY_EXILERS
 from .stackread import still_comes
@@ -1141,6 +1142,8 @@ class CsiSpecialist(Specialist):
         hand = [h.name for h in ctx.view.hand]
 
         def blue(n: str) -> bool:
+            if parts.on("card_facts"):
+                return "U" in K.facts(n, cat).colours
             return int(((cat.get(n) or {}).get("pips") or {}).get("U", 0) or 0) > 0
         for c in casts:
             from ..competitive.roles import role_of
@@ -4079,8 +4082,9 @@ def _of_no_use(ctx: Context, s: AState, ev: dict, names: list[str]) -> dict[str,
     a rock while it is half of a win we have not got."""
     ours, out = {p.name for p in ctx.view.me.battlefield}, {}
     cat = ctx.catalogue
-    blue = [n for n in s.hand if "{U}" in str(((cat.get(n) if cat else None) or {}).get("mana_cost"))]
-    pitches = sum(n in FREE_PROTECTION or n in ("Force of Will", "Force of Negation") for n in s.hand)
+    blue = [n for n in s.hand if ("U" in K.facts(n, cat).colours if parts.on("card_facts") else "{U}" in str(((cat.get(n) if cat else None) or {}).get("mana_cost")))]
+    pitches = sum(any(w.fuel == K.Filter(colour="U") for w in K.facts(n, cat).ways) if parts.on("card_facts") else
+                  n in FREE_PROTECTION or n in ("Force of Will", "Force of Negation") for n in s.hand)
     plenty = len(s.sources) + len(s.tapped) >= RICH
     for n in names:
         e = (cat.get(n) if cat else None) or {}
@@ -4377,6 +4381,8 @@ def _searchable(name: str, k, catalogue) -> bool:
     """Whether the resolving search may find `name` (Ranger-Captain of Eos: a creature of mana value 1 or less)."""
     if k is None or k.fx != "tutor":
         return True
+    if parts.on("card_facts") and (got := K.reach(k.name, name, K.Same(catalogue))) is not None:
+        return got
     restrict = k.params.get("restrict")
     if restrict and not (card_types(name, catalogue) & set(restrict)):
         return False

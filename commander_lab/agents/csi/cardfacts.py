@@ -12,9 +12,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from . import capability as K, parts
+
 _LINES = Path(__file__).resolve().parents[3] / "data" / "cedh" / "lines.toml"
 
-INDICATOR = {"Rograkh, Son of Rohgahh": "R"}        # a colour printed as an indicator: neither the catalogue nor the {0} cost shows it
+INDICATOR = {"Rograkh, Son of Rohgahh": "R"}        # (capability.INDICATOR has them all) a colour printed as an indicator: neither the catalogue nor the {0} cost shows it
 
 
 def identity(name: str, catalogue: Any) -> frozenset[str]:
@@ -26,6 +28,8 @@ def is_blue(card: Any) -> bool:
     """A blue card, for what exiles one: by its mana cost, as the colour of its abilities does not count (Sisay, Weatherlight Captain is
     white; tr-r20 ia-seen-02 row 219). One whose cost holds no mana by its identity, unless it is an artifact: Pact of Negation for {0} is blue,
     and the last card that paid for Force of Negation went as if it were not (tr-r22 ia-seen-16 row 259)."""
+    if parts.on("card_facts"):
+        return "U" in K.of(card).colours
     c = card or {}
     if (cost := str(c.get("mana_cost") or "")) not in ("", "{0}"):
         return "U" in cost
@@ -137,7 +141,7 @@ def can_counter(counter: str, spell: str, catalogue: Any) -> bool:
             return True
         if k.startswith("mv") and card and int(card.get("mana_value") or 0) == int(k[2:]):
             return True
-        if k == "blue" and "U" in str((card or {}).get("mana_cost") or ""):      # its colour, not its identity: Sisay is white
+        if k == "blue" and ("U" in K.of(card).colours if parts.on("card_facts") else "U" in str((card or {}).get("mana_cost") or "")):      # its colour, not its identity: Sisay is white
             return True
         if k in types:
             return True

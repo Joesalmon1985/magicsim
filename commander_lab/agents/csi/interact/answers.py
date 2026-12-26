@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from .. import own_pieces
+from .. import own_pieces, parts
 from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST, is_blue,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
@@ -408,7 +408,7 @@ def mana_answers(view: Any) -> list[str]:
 def _blue(name: str, view: Any) -> bool:
     for h in view.hand:
         if h.name == name:
-            return "U" in str(h.mana_cost or "")
+            return is_blue(h.card) if parts.on("card_facts") else "U" in str(h.mana_cost or "")
     return False
 
 

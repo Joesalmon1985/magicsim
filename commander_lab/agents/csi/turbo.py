@@ -22,7 +22,7 @@ from types import SimpleNamespace
 from functools import cached_property, lru_cache
 from typing import Any
 
-from . import life
+from . import capability as K, life, parts
 from .decks import ROGSI, new_deck_of
 from .knowledge import Knowledge
 
@@ -548,6 +548,8 @@ COSTS_NOTHING = ("pact", "commander", "pitch", "trap", "phyrexian", "pitch2")   
 def _free(name: str, cat: Any) -> bool:
     """An answer that costs no mana."""
     from ..competitive.roles import role_of
+    if parts.on("card_facts"):
+        return bool((f := K.facts(name, cat)).ways and f.answers())
     r = role_of(name, cat)
     return r.adviser in ("counterspell", "redirect") and r.get("free", "none") in COSTS_NOTHING
 
@@ -577,7 +579,7 @@ def _affords(s: Any, answer: str, kept: tuple[str, ...], cat: Any) -> bool:
     Offer You Can't Refuse discarded)."""
     from ..competitive.roles import role_of
     need = PITCHED.get(role_of(answer, cat).get("free", "none"), 0)
-    return sum(int(((cat.get(h) or {}).get("pips") or {}).get("U", 0) or 0) > 0 for h in kept if h != answer) >= need
+    return sum("U" in K.facts(h, cat).colours if parts.on("card_facts") else int(((cat.get(h) or {}).get("pips") or {}).get("U", 0) or 0) > 0 for h in kept if h != answer) >= need
 
 
 MODES = {"jeska's will": ("add {r}", "exile the top"), "will of the jeskai": ("graveyard",)}      # as the model plays them, in order

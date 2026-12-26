@@ -26,6 +26,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from . import capability as K, parts
+
 MEM = "csi_untap_loop"
 G, C, FLEX, TOKENS = "G", "C", "FLEX", "tokens"
 
@@ -592,6 +594,8 @@ class Tutor:
 
 def card_colours(card: dict[str, Any] | None) -> frozenset:
     """A card's colours: its mana cost's, none for devoid."""
+    if parts.on("card_facts"):
+        return K.of(card).colours
     return _card_colours(str((card or {}).get("mana_cost") or ""), tuple((card or {}).get("rules") or ()))
 
 

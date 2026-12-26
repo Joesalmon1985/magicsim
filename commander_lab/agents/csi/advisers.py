@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from . import capability as K, parts
 from .evaluation import CardEvaluation, Need, Provide
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, Knowledge, knowledge, table
 from .model import (replace, ANY, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, AState, card_cost, card_types,
@@ -319,6 +320,8 @@ class TutorAdviser(Adviser):
 
 
 def _tutor_allows(k: Knowledge, card: str, catalogue) -> bool:
+    if parts.on("card_facts") and (got := K.reach(k.name, card, K.Same(catalogue))) is not None:
+        return got
     if k.params.get("restrict") and not card_types(card, catalogue) & set(k.params["restrict"]):
         return False
     if k.params.get("max_mv") is not None and card_cost(card, catalogue).total > k.params["max_mv"]:

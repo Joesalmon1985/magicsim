@@ -74,7 +74,7 @@ from typing import Any, Iterable
 
 from ..generalist.view import Perm
 from .decks import NEW_DECKS, new_deck_of
-from . import resources as R
+from . import capability as K, parts, resources as R
 from .planner import _Shuffler
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -345,6 +345,8 @@ class DeckPlan:
         return out
 
     def finds(self, tutor: str, card: str) -> bool:
+        if parts.on("card_facts") and (got := K.reach(tutor, card, K.Same(self.cat))) is not None:
+            return got
         what = self.tutors[tutor][1]
         e = self.entry(card)
         types = set(e.get("types") or [])

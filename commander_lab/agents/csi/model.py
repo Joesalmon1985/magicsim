@@ -24,7 +24,7 @@ from dataclasses import replace as _dc_replace
 from typing import Any, Iterable
 
 from .knowledge import DUAL_TYPES, FETCH_TYPES, TYPE_COLOUR, knowledge
-from . import kinnan as kn
+from . import capability as K, kinnan as kn, parts
 
 ANY = "WUBRG"
 # Simian Spirit Guide's exile-for-{R} as a model action: off, the engine never offers it (see actions())
@@ -425,6 +425,9 @@ def imprinted(card: dict | None) -> str | None:
 
 
 def colours_of(name: str, catalogue: Any) -> str:
+    """The colours of the card, for what exiles it (Chrome Mox); without the part ``card_facts``, of its mana that no life can pay."""
+    if parts.on("card_facts"):
+        return "".join(p for p in "WUBRG" if p in K.facts(name, catalogue).colours)
     return "".join(p for p in "WUBRG" if any(p in x for x in card_cost(name, catalogue).pips))
 
 
@@ -693,18 +696,7 @@ def tutor_can_find(tutor: str, card: str, catalogue: Any) -> bool:
     return _can_find(tutor, card, _Same(catalogue))
 
 
-class _Same:
-    """The catalogue as a part of a question: this very object (it has no hash of its own), held, so that no other takes its id."""
-    __slots__ = ("of",)
-
-    def __init__(self, of: Any) -> None:
-        self.of = of
-
-    def __hash__(self) -> int:
-        return id(self.of)
-
-    def __eq__(self, other: Any) -> bool:
-        return self.of is other.of
+_Same = K.Same          # the catalogue as a part of a question
 
 
 @lru_cache(maxsize=1 << 14)                 # a search asks it for every card of every position
@@ -713,6 +705,8 @@ def _can_find(tutor: str, card: str, same: _Same) -> bool:
     k = knowledge(tutor)
     if k is None or k.fx not in ("tutor", "pile_tutor"):
         return False
+    if parts.on("card_facts") and (got := K.reach(tutor, card, K.Same(catalogue))) is not None:
+        return got
     restrict = k.params.get("restrict")
     if restrict and not (card_types(card, catalogue) & set(restrict)):
         return False

@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..competitive.roles import role_of
+from . import capability as K, parts
 from .bf_keep import _core, winning
 from .knowledge import knowledge
 from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, STATION, AState, card_cost, card_types, replace
@@ -45,6 +46,8 @@ def beside(ctx: Any, V: Any, s: AState, kept: tuple[str, ...]) -> tuple[str, ...
         gone.remove(c)
 
     def blue(n: str) -> bool:
+        if parts.on("card_facts"):
+            return any(c != n and "Land" not in card_types(c, ctx.catalogue) and "U" in K.facts(c, ctx.catalogue).colours for c in (*spare, *gone))
         return any(c != n and "Land" not in card_types(c, ctx.catalogue) and "U" in str(((ctx.catalogue.get(c) or {}).get("mana_cost") or "")) for c in (*spare, *gone))
     order = sorted({c for c in (*spare, *gone) if rank(ctx, c, blue(c))}, key=lambda c: (-rank(ctx, c, blue(c)), c not in spare, c))[:MOST]
     # then what a second attempt is made of, should this one be stopped: the pieces, the tutors, and the rest

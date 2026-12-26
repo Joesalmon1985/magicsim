@@ -40,6 +40,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
+from . import capability as K, parts
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data/csi/rogthras-lines.toml"
@@ -132,6 +133,8 @@ def table() -> tuple[dict[str, Line], dict[str, Tutor]]:
 
 def tutor_finds(tutor: Tutor, card: str, catalogue: Any) -> bool:
     """``tutor`` can find ``card`` (by the card's types, colour and creature types in the catalogue)."""
+    if parts.on("card_facts") and (got := K.reach(tutor.name, card, K.Same(catalogue))) is not None:
+        return got
     e = (catalogue.get(card) if catalogue is not None else None) or {}
     types = set(e.get("types") or [])
     subtypes = set(e.get("subtypes") or [])
