@@ -68,7 +68,7 @@
     "tr-r22 ia-fresh-16 s0 r71-73",
     "tr-r22 ia-seen-15 s1 r72-73"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "8c7b224",
@@ -76,7 +76,8 @@
     "ea103bd",
     "bb2f364c",
     "51a1366d",
-    "e8cd00f3"
+    "e8cd00f3",
+    "4b09d063"
    ],
    "tests": [
     "tests/test_answer_mode.py",
@@ -86,7 +87,8 @@
     "tests/test_r22_interact.py",
     "tests/test_r22_targets.py",
     "tests/test_bound_intent.py",
-    "tests/test_intent.py"
+    "tests/test_intent.py",
+    "tests/test_r22_settled.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-otawara-aim.toml",
@@ -95,9 +97,9 @@
     "scenarios/regression/rt-rift-aim.toml",
     "scenarios/regression/hash-trap-spares-an-ally.toml"
    ],
-   "played": "no: seen again in tr-r22 on bdfd5d3",
+   "played": "",
    "cost": "decided",
-   "note": "a1ac52f: the attacker that kills; 00ad7ec: no gift of a creature when the spell is for an attack. The other rows of round 20 take a better target by the clock than the one the reason names. Round 22: was fixed, seen again.",
+   "note": "a1ac52f: the attacker that kills; 00ad7ec: no gift of a creature when the spell is for an attack. The other rows of round 20 take a better target by the clock than the one the reason names. With bound_intent on, all four places of round 22 hold: Gaea's Cradle, BlueFarm for Endurance, Kinnan for Deadly Rollick with the reason naming him, and no Swords to Plowshares. Asked again on the rows listed here from the simulated games of rounds 16 to 21: the target is the one named, or the one whose loss slows a win the most, and the reason says so. Of 44 targets that differed from the note, 23 were better, 8 as good, 6 worse and 7 errors of the note (review of round 22, before bound_intent).",
    "signatures": [
     "wrong_target_or_mode | aimed at another permanent than its reason | *",
     "wrong_target_or_mode | wrong_target_or_mode: target against the reason | *"
@@ -413,7 +415,7 @@
     "tr-r22 ia-fresh-03 s3 r65-101",
     "tr-r22 ia-fresh-16 s0 r56-80"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "054b5d5",
     "19100f7",
@@ -423,19 +425,22 @@
     "635ea5a",
     "c69fb45",
     "21e97f56",
-    "49162311"
+    "49162311",
+    "4b09d063",
+    "7b97b0ba"
    ],
    "tests": [
     "tests/test_payment_r15.py",
     "tests/test_r21_develop.py",
     "tests/test_r21_planning.py",
     "tests/test_unpayable.py",
-    "tests/test_r22_develop.py"
+    "tests/test_r22_develop.py",
+    "tests/test_r22_settled.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r22 on bdfd5d3",
+   "played": "",
    "cost": "small",
-   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet. Confirmed in the engine after round 21. Round 22: was fixed, seen again. 5 of the 7 casts of round 22 still allowed are refused since 49162311; Snapback and Endurance have another price and stay allowed.",
+   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet. Confirmed in the engine after round 21. 5 of the 7 casts of round 22 still allowed are refused since 49162311; Snapback and Endurance have another price and stay allowed. The rows of round 22 on today's code: Snapback takes its free way where nothing pays {1}{U}; Tymna is cast and paid; the others pass. Endurance (tr-r22 ia-seen-12 s0 row 114) was undone because RogSi's Defense Grid asks {3} more in RogSi's turn, which evoke does not pay: it is refused there, and cast where the {3} can be paid.",
    "signatures": [
     "failed_payment | * | *"
    ],
@@ -1481,17 +1486,20 @@
     "tr-r17 ia-seen-02 s3 r160",
     "tr-r22 ia-fresh-16 s0 r227-257"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "80ffa70"
+    "80ffa70",
+    "49162311",
+    "4b09d063"
    ],
    "tests": [
-    "tests/test_r21_older_turbo.py"
+    "tests/test_r21_older_turbo.py",
+    "tests/test_r22_settled.py"
    ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them.",
+   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them. Round 22's two rows cast Rograkh and Wishclaw Talisman instead. Transmute Artifact, castable at row 286 through Mnemonic Betrayal, waits (5c54b23f): it would take a permanent of ours for nothing planned. Not done, and another matter: at row 227 of ia-fresh-16 s0 a win lay in the opponents' graveyards (Lotus Petal, Demonic Consultation, Thassa's Oracle in hand); the card model does not know borrowed cards.",
    "signatures": [
     "plan_change | cast against its own note: its note says only with its line | Mnemonic Betrayal"
    ],
@@ -2871,24 +2879,26 @@
     "tr-r21 ia-seen-12 s1 r99",
     "tr-r22 ia-seen-13 s1 r162-166"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "6524a9e",
     "a06dcd5",
-    "ca36705"
+    "ca36705",
+    "4b09d063"
    ],
    "tests": [
     "tests/test_bf_r16.py",
     "tests/test_r21_develop.py",
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r22_settled.py"
    ],
    "scenarios": [
     "scenarios/regression/hash-ritual-wrong-colour.toml",
     "scenarios/regression/hash-ritual-takes-its-own-source.toml"
    ],
-   "played": "no: seen again in tr-r22 on bdfd5d3",
+   "played": "",
    "cost": "tempo",
-   "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; Hashaton's Cabal Ritual is open. Round 22: was fixed, seen again.",
+   "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; All older rows are played right today, Hashaton's Cabal Ritual for Mindbreak Trap too (refused: the Trap could not be paid). Round 22's row is no mistake: Cabal Ritual's {B}{B}{B} went into Hexing Squelcher and Silas Renn in the same turn, five mana from four sources.",
    "signatures": [
     "wasted_action | ritual with nothing after it | *",
     "wasted_action | wasted_action: ritual, nothing paid | *"
@@ -6150,19 +6160,21 @@
     "tr-r21 ia-fresh-08 s0 r54-179",
     "tr-r22 ia-seen-02 s3 r70-199"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "054b5d5",
-    "497dea50"
+    "497dea50",
+    "4b09d063"
    ],
    "tests": [
     "tests/test_r21_develop.py",
-    "tests/test_r22_loops.py"
+    "tests/test_r22_loops.py",
+    "tests/test_r22_settled.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r22 on bdfd5d3",
+   "played": "",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again. Done for RogThras (Dryad Arbor); left: ia-fresh-05 s1 r122.",
+   "note": "Done for RogThras (Dryad Arbor); ia-fresh-05 s1 r122 casts Spellskite (turn_owner). RogSi's Borne Upon a Wind is kept for the end of the turn before ours (turn_order.end_step_draw); the main phase, where Rhystic Study or Mystic Remora draws for it, is not the time.",
    "cause": "evaluation"
   },
   {
@@ -7112,13 +7124,18 @@
    "seen": [
     "tr-r22 ia-fresh-11 s1 r107-125"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "bd031caa",
+    "4b09d063"
+   ],
+   "tests": [
+    "tests/test_r22_settled.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "The engine tells summoning sickness of creatures only; what was not there as our turn began is marked, whatever it is.",
    "cause": "state"
   },
   {
@@ -7285,13 +7302,18 @@
    "seen": [
     "tr-r22 ia-seen-03 s3 r156"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0b01e02d",
+    "4b09d063"
+   ],
+   "tests": [
+    "tests/test_r22_settled.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "For every permanent that multiplies what a tap makes. Round 22's row takes a better line today; the test asks the payment itself.",
    "cause": "accounting"
   },
   {
@@ -7460,13 +7482,17 @@
    "seen": [
     "tr-r22 ia-seen-05 s0 r39-42"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5c54b23f"
+   ],
+   "tests": [
+    "tests/test_r22_settled.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Both hands are played on with the deck's own search over deals of our list: 16% of the new hands win within three turns, of the hand held none. What the opponents draw is weighed by how much nearer it brings their wins. Decks with the card model only (RogSi, Blue Farm). Will of the Jeskai's two modes at once are not planned.",
    "cause": "planning"
   },
   {
@@ -7657,13 +7683,18 @@
    "seen": [
     "tr-r22 ia-fresh-15 s2 r73-123"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "f399fd23",
+    "4b09d063"
+   ],
+   "tests": [
+    "tests/test_r22_settled.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "A cast of a planner's step pays the mana cost; any other cast is dashed only where the creature gets through and nothing else needs the mana.",
    "cause": "execution"
   },
   {
@@ -7728,13 +7759,18 @@
    "seen": [
     "tr-r22 ia-seen-15 s2 r89-93"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "66d5a6f7",
+    "4b09d063"
+   ],
+   "tests": [
+    "tests/test_r22_settled.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "The bounce waits for its owner's turn, and with no win to stop it is not cast there either, so that nothing is exiled for it. When it stops Kinnan's assembled combination, the fetched card is well spent. With a second blue card in hand that one is exiled.",
    "cause": "planning"
   },
   {
