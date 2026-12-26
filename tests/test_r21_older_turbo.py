@@ -362,4 +362,6 @@ def test_chrome_mox_keeps_the_tutor_that_wins_from_the_upkeep(monkeypatch):
         def rec(self, params, score, why, csi_level=None):
             return params["choice"], score, why
     got = turbo.imprint(Spec(), ctx, s, [str(c["name"]) for c in ctx.choices])
-    assert "Daze" in got[0][2] and [g[1] for g in got] == sorted((g[1] for g in got), reverse=True) and len(got) == 4
+    from commander_lab.agents.csi import parts
+    first = "Final Fortune" if parts.on("card_facts") else "Daze"                  # the facts know Daze as an answer that needs no mana: last among equals
+    assert first in got[0][2] and [g[1] for g in got] == sorted((g[1] for g in got), reverse=True) and len(got) == 4
