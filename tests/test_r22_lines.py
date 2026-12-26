@@ -178,8 +178,13 @@ def test_without_the_mana_for_all_of_it_the_dig_goes_on():
     assert ask("finale for the engine", poorer)[0] != "Finale of Devastation"
 
 
-def test_tainted_pact_finds_ad_nauseam():
-    name, why = ask("pact for nauseam")                                            # F-140: 40 life, five mana and Lion's Eye Diamond, no Oracle in hand
+def test_tainted_pact_finds_ad_nauseam(monkeypatch):
+    # F-140 had the Pact cast in both positions; the game of tr-v9 (ia-fresh-11 s3 rows 50-131) showed what it costs: 82% to fail, and then no win
+    # is left in the deck. It goes where waiting loses (tests/test_v9_wins.py)
+    from commander_lab.agents.csi import turbo
+    assert ask("pact for nauseam")[0] != "Tainted Pact" != ask("pact for nauseam later")[0]
+    monkeypatch.setattr(turbo.Table, "read", lambda self: (0.9, 0.0, 1.0))         # an opponent wins before our next turn, nine times in ten
+    name, why = ask("pact for nauseam")                                            # 40 life, five mana and Lion's Eye Diamond, no Oracle in hand
     assert name == "Tainted Pact" and "-> Ad Nauseam [led, B]" in why, why
     assert ask("pact for nauseam later")[0] == "Tainted Pact"                      # a turn later, with a land more: the Diamond is kept
 

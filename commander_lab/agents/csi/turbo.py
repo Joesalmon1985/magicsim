@@ -199,17 +199,19 @@ class Table:
             self._read = (1.0 - stay, power / max(1, len(alive)), later)
         return self._read
 
-    def waits(self, life: int, risk: float, fail_next: float, hold: float, digs: bool, surer: float = SURER) -> bool:
+    def waits(self, life: int, risk: float, fail_next: float, hold: float, digs: bool, surer: float = SURER, left: float = 1.0) -> bool:
         """Whether a win this turn that fails with ``risk`` is better held for the next turn's chance ``hold``. ``digs``: it pays our
-        life (Ad Nauseam), and when it fails the opponents' attackers meet what is left. ``surer``: what going now must be worth more."""
+        life (Ad Nauseam), and when it fails the opponents' attackers meet what is left. ``surer``: what going now must be worth more.
+        ``left``: what the failure leaves of a later win (attempt.py); after our library and hand are spent there is none."""
         end, power, later = self.read()
 
         def lives(left: int) -> float:
             return ROUND * (1.0 - end) * (1.0 - min(1.0, power / max(1, left)) ** 2)
 
-        def worth(p: float, left: int) -> float:
-            return lives(left) * (p + (1.0 - p) * SHARE)
-        go = 1.0 - risk + risk * worth(fail_next, min(life, LIFE_LEFT) if digs else life)
+        def worth(p: float, life: int, share: float = SHARE) -> float:
+            return lives(life) * (p + (1.0 - p) * share)
+        # next turn's win meets the same open mana whether this turn's was tried or not
+        go = 1.0 - risk + risk * worth(fail_next * later, min(life, LIFE_LEFT) if digs else life, SHARE * left)
         return go < worth(hold * later, life) + surer
 
 

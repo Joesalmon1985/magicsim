@@ -35,7 +35,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from . import bf_dig, bf_station, kinnan as kn, life, turbo, work
+from . import attempt, bf_dig, bf_station, kinnan as kn, life, turbo, work
 from .model import (NECRO, replace, discards, lasting, pending, random_discard, draws, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
@@ -276,6 +276,8 @@ class _Chances:
 
 RISKY = 0.35                 # a win this turn that fails more often is weighed against waiting (`Valuer._better_later`)
 LATER, GO_MARGIN = 2.0, 0.15 # turns a win takes when it comes neither now nor next turn; turns a long shot must gain
+LOST = 4.0                   # against opponents: the turns that stand for no win at all, once the failed one left no route. As much as the later win
+#                              it cost is worth among four seats (turbo.SHARE)
 NO_LANDS = 0.3               # further turns it takes when the failed win sacrificed our lands
 NECRO_DEALS = 10             # hands Necropotence's payments are dealt out to beside a card we know (`Valuer._dealt`)
 SEVEN = 7                    # what cleanup leaves of them
@@ -549,6 +551,7 @@ class Valuer:
         self.nauseam_floor: float | None = None      # against opponents: the life our reveals leave us; None: the race's, as ever
         self.outlooks = OUTLOOKS
         self.own: Any = None           # the key of the position the decision is asked at (context.build_context)
+        self.held = 0.0                # the next turn's chance if we do nothing there: a step towards a long shot gives it up
         self.digs, self.dug_nodes = DIGS, 0        # Ad Nauseams still to be dealt out, and the nodes they took
         self.exhausted = 0             # searches cut short by the decision budget
         self.late_cuts = 0             # of those, cut by wall time alone (the node budget not yet spent)
@@ -918,6 +921,8 @@ class Valuer:
             return Valuation(v, w, round(1.0 - w.risk + fail, 3), 0.0,
                              {"win": w.won, "sequence": list(w.sequence), "risk": w.risk})
         pn, det = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s)) if horizon else (0.0, {})
+        if horizon and s.key() == self.own:
+            self.held = pn
         if pn and pending(s):
             # the discard comes first, then the rest of this turn and the next one's draw: the mean over the hand. Once the
             # decision's nodes are well spent, none for the discards after which no route is left at all
@@ -935,15 +940,25 @@ class Valuer:
 
     def _better_later(self, s: AState, w: SearchResult) -> bool:
         """Whether holding a win that likely fails is the sooner win on average: the turns until we win when we go now (0, or
-        what the failure leaves next turn, or LATER more), against holding it for the next turn's chance."""
+        what the failure leaves next turn, or LATER more), against holding it for the next turn's chance. A failure that spends what a
+        later win is made of (attempt.py) is no slower win but a lost one."""
         hold = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s))[0]
+        routes, goods = (1.0, 1.0) if self.p.goldfish else \
+            attempt.left(s, w.acts, self.catalogue, apply, turbo.LIFE_LEFT if s.kit else self.nauseam_floor or bf_dig.FLOOR)
         if s.table is not None:             # opponents who play: their clocks, their attackers and their mana count too
+            if s.key() == self.own:
+                self.held = hold
+            # a step already taken lowers what waiting is worth, and the long shot after it looked the better for it (tr-v9 ia-fresh-18 s1
+            # row 24: Chrome Mox took Demonic Consultation out of the next turn's win for an Ad Nauseam that fails nine times in ten)
+            hold = max(hold, self.held)
             pact = any(a.card == PACT and a.target == bf_dig.AD_NAUSEAM for a in w.acts)
-            return s.table.waits(s.life, w.risk, w.fail_next, hold, any(a.card == bf_dig.AD_NAUSEAM for a in w.acts), turbo.DEALT if pact else turbo.SURER)
+            return s.table.waits(s.life, w.risk, w.fail_next, hold, any(a.card == bf_dig.AD_NAUSEAM for a in w.acts), turbo.DEALT if pact else turbo.SURER,
+                                 routes * goods)
         # Rain of Filth's mana is our lands: when that fails nothing is left for the next turn, and the turns after it are slower
         # (80 shuffled libraries each: tr-r11 seen-06, 1 win at once, 4.45 turns against 3.50 for waiting; tr-r12 fresh-02,
         # 17% at once, 3.68 against 4.35)
-        fails = 1 + LATER + NO_LANDS if _rain(w) else 1 + LATER * (1 - w.fail_next)
+        later = LATER * routes + LOST * (1.0 - routes)
+        fails = 1 + later + NO_LANDS if _rain(w) else 1 + later * (1 - w.fail_next)
         return w.risk * fails > 1 + LATER * (1 - hold) - GO_MARGIN
 
     def _end_of_turn(self, s: AState) -> AState:
