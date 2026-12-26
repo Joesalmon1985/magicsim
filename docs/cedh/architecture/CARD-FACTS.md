@@ -25,7 +25,7 @@ on this board, or what a card is worth.
 ## Who asks it while the switch is on
 | Question | Old readers that now ask |
 |---|---|
-| Is it blue, what colour is it | `cardfacts.is_blue`, `can_counter`, `modules.card_colours`, `model.colours_of`, `_pitch_guard`, `_of_no_use`, `refill._card`, `bf_shields`, `answers._blue`, `turbo._affords` |
+| Is it blue, what colour is it | `cardfacts.is_blue`, `can_counter`, `modules.card_colours`, `model.colours_of`, `_pitch_guard`, `_of_no_use`, `refill._card`, `bf_shields`, `answers._blue`, `turbo._affords`, `handplan._spare` |
 | What an exiled card gives Chrome Mox | `resources.imprint_colours` |
 | What a tutor finds | `model.tutor_can_find`, `_searchable`, `advisers._tutor_allows`, `rogthras.tutor_finds`, `handplan.finds`, `resolve.Search.finds`; `modules.Tutor.finds` for the colour |
 | Is it a free answer | `turbo._free`, `_keep_tier`; which cards pitch a blue one, in `_of_no_use` |

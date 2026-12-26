@@ -333,6 +333,15 @@ def test_the_mox_makes_the_colour_of_the_card_it_exiled(switch):
     assert resources.imprint_colours(NS(catalogue=CAT), mox) == {"U"}
 
 
+def test_the_hand_plan_exiles_no_devoid_card_for_mana(switch):
+    """Prophet of Distortion under Chrome Mox gives no mana (tr-r22 gf-fresh-02 Kinnan row 2: the hand was kept for that blue)."""
+    plan = handplan.DeckPlan(CAT, ["Prophet of Distortion", "Endurance", "Pact of Negation"], [])
+    assert handplan._spare(plan, NS(hand=["Prophet of Distortion", "Endurance"]), set()) == "Prophet of Distortion"
+    switch(True)
+    assert handplan._spare(plan, NS(hand=["Prophet of Distortion", "Endurance"]), set()) == "Endurance"
+    assert handplan._spare(plan, NS(hand=["Pact of Negation"]), set()) == "Pact of Negation"
+
+
 @pytest.mark.parametrize("tutor, card, finds", [
     ("Invasion of Ikoria", "Kinnan, Bonder Prodigy", False), ("Invasion of Ikoria", "Nyxbloom Ancient", True), ("Trophy Mage", "Chrome Mox", False),
     ("Trophy Mage", "Basalt Monolith", True), ("Green Sun's Zenith", "Dryad Arbor", True), ("Green Sun's Zenith", "Sowing Mycospawn", False),

@@ -570,7 +570,7 @@ def _play_land(plan: DeckPlan, st: _Seat) -> None:
 
 def _spare(plan: DeckPlan, st: _Seat, keep: set[str]) -> str | None:
     """The least useful nonland, nonartifact card of colour in hand (a Chrome Mox imprint): interaction first."""
-    cands = [h for h in st.hand if not plan.is_land(h) and "Artifact" not in plan.types(h) and plan.pips(h)
+    cands = [h for h in st.hand if not plan.is_land(h) and "Artifact" not in plan.types(h) and (K.of(plan.entry(h)).colours if parts.on("card_facts") else plan.pips(h))
              and h not in keep]
     if not cands:
         return None
