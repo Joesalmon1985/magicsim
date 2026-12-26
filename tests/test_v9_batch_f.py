@@ -86,3 +86,117 @@ def test_a_caverns_mana_pays_its_creature_spell_and_no_tax():
     assert s.see({"U": 1}, "c") == {}
     human, other = {"types": ["Creature"], "subtypes": ["Human"]}, {"types": ["Creature"], "subtypes": ["Elf"]}
     assert payment.spell_pool(s, human) == Counter("U") and not payment.spell_pool(s, other)
+
+
+# -- an engine whose finisher lies in the graveyard (F-029) ------------------------------------------------------------------------------
+class Game:
+    """One seat asked prompt after prompt, each made from the recorded one."""
+    def __init__(self, key):
+        self.case = json.loads(json.dumps(ROWS[key]))
+        row = self.case["rows"][0]
+        self.player = planning.CsiPlayer(config=planning.AgentConfig.load(planning.ROOT / "configs/agents" / f"{self.case['agent']}.toml"), catalogue=planning.CAT)
+        self.player.csi_params.decision_ms = 0
+        self.player.on_game_start(planning.SeatInfo(game_id="t", seat=row["seat"], name=row["player"], commander=self.case["commander"],
+                                                    decklist=self.case["decklist"], opponents=self.case["opponents"]))
+
+    def ask(self, change=None, message="", kind="", names=None, stack=()):
+        row = json.loads(json.dumps(self.case["rows"][0]))
+        me = next(q for q in row["observation"]["board"] if q.get("is_you"))
+        if message:
+            row["message"], row["decision_type"] = message, kind
+            row["legal"] = {"response_type": "index" if names else "boolean", "choices": [{"id": i, "name": n} for i, n in (names or {}).items()]}
+        row["observation"]["stack"] = [dict(x, owner=row["player"], controller=row["player"], id="top") for x in stack]
+        if change:
+            change(row, me)
+        req = planning._replay(row)
+        req.player_name = row["player"]
+        self.player.on_prompt(req)
+        d = self.player.decide(req)
+        pick = str(d.params.get("choice"))
+        return next((c["name"] for c in row["legal"].get("choices") or [] if str(c.get("id")) == pick), pick), d.rationale or ""
+
+
+def test_the_engine_goes_on_for_a_finisher_that_a_clone_of_eternal_witness_returns():
+    """ia-fresh-13 s0 row 373: Finale of Devastation and Squirrel Girl in the graveyard, Eternal Witness in play, Nature's Rhythm in hand, Flesh Duplicate
+    in the library: "no finisher left", and the mana went into Birds of Paradise."""
+    g = Game("engine without a finisher drawn")
+
+    def more(row, me):
+        me["mana_pool"] = {"G": 6}
+    pick, why = g.ask(more)
+    assert pick == "Nature's Rhythm" and "X=2 for Flesh Duplicate" in why
+    search = [{"name": "Nature's Rhythm", "rules": ["Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle."]}]
+    assert g.ask(message="Select a creature card with mana value 2 or less", kind="GAME_TARGET", stack=search,
+                 names={"a": "Cloud of Faeries", "b": "Flesh Duplicate"})[0] == "Flesh Duplicate"
+    assert g.ask(message="Use effect of Flesh Duplicate?", kind="GAME_ASK", stack=search)[0] == "yes"
+    assert g.ask(message="Select a creature", kind="GAME_TARGET", stack=search, names={"p8": "Thrasios, Triton Hero", "w": "Eternal Witness"})[0] == "Eternal Witness"
+    enters = [{"name": "Eternal Witness", "source_card": "Eternal Witness", "ability_text": "When Eternal Witness enters, you may return target card from your graveyard to your hand."}]
+    assert g.ask(message="Select a card from your graveyard", kind="GAME_TARGET", stack=enters,
+                 names={"s": "Snap", "f": "Finale of Devastation"})[0] == "Finale of Devastation"
+
+
+def test_without_eternal_witness_a_clone_returns_nothing():
+    def gone(row, me):
+        me["battlefield"] = [x for x in me["battlefield"] if x["name"] != "Eternal Witness"]
+        me["mana_pool"] = {"G": 6}
+    pick, why = Game("engine without a finisher drawn").ask(gone)
+    assert "Flesh Duplicate" not in why
+    assert pick == "Nature's Rhythm" and "for Eternal Witness" in why or pick != "Nature's Rhythm"     # she herself may still be found
+
+
+# -- a priority with nothing listed, beside a tap for mana that costs mana ---------------------------------------------------------------
+def _empty(change=None):
+    g = Game("a tap that costs mana")
+    row = json.loads(json.dumps(g.case["rows"][0]))
+    if change:
+        change(next(q for q in row["observation"]["board"] if q.get("is_you")))
+    req = planning._replay(row)
+    req.player_name = row["player"]
+    assert not req.legal.choices                                            # the engine lists nothing
+    g.player.on_prompt(req)
+    return g.player, req
+
+
+def test_a_priority_with_nothing_listed_is_asked_when_a_tap_that_costs_mana_pays_an_ability():
+    """ia-fresh-13 s1 row 192: Selvala's {G}, {T}: Add X pays Sisay's search beside Shang-Chi's mana; the engine does not count it, and the turn was passed."""
+    player, req = _empty()
+    assert player.wants_empty(req)
+    d = player.decide(req)
+    assert str(d.params["choice"]).startswith("mana:") and "float Shang-Chi" in d.rationale
+
+
+def test_without_the_mana_that_tap_costs_the_priority_is_passed():
+    def tapped(me):
+        me["mana_pool"] = {}
+        for x in me["battlefield"]:
+            x["tapped"] = x["name"] != "Selvala, Heart of the Wilds"
+    player, req = _empty(tapped)
+    assert not player._unlisted(req)
+
+
+# -- a new hand against one that holds a piece and the search for the other ---------------------------------------------------------------
+def test_a_search_in_hand_finds_the_other_piece_of_a_line_in_the_estimate_of_a_hand():
+    """ia-fresh-13 s3 row 46: Lim-Dul's Vault beside Thassa's Oracle was read as a plain spell, and the hand was given up for five new cards."""
+    pick, why = Game("five new cards for a search and a piece").ask()
+    assert pick == "no" and "new cards" in why
+
+
+def test_without_that_search_the_new_cards_are_taken():
+    def other(row, me):
+        me["hand"] = [h for h in me["hand"] if h["name"] not in ("Lim-Dul's Vault", "Thassa's Oracle")]
+    pick, why = Game("five new cards for a search and a piece").ask(other)
+    assert pick == "yes" and "new cards" in why
+
+
+# -- a creature that searches by a later ability only, under Opposition Agent -------------------------------------------------------------
+def test_a_creature_whose_cast_searches_nothing_is_cast_under_opposition_agent():
+    """ia-seen-15 s0 rows 135 to 228: Magda, Brazen Outlaw ("Sacrifice five Treasures: Search your library") was kept as if she were a tutor."""
+    assert Game("Magda under Opposition Agent").ask()[0] == "Magda, Brazen Outlaw"
+
+
+def test_what_searches_when_it_is_cast_or_enters_is_no_such_card():
+    from commander_lab.agents.csi.searching import later_only
+    for name in ("Magda, Brazen Outlaw", "Tezzeret the Seeker"):
+        assert later_only(name, planning.CAT), name
+    for name in ("Spellseeker", "Trophy Mage", "Sowing Mycospawn", "Ranger-Captain of Eos", "Demonic Tutor", "Wishclaw Talisman", "Bloom Tender"):
+        assert not later_only(name, planning.CAT), name

@@ -6,7 +6,10 @@ permanents that face us: Opposition Agent takes the card, Aven Mindcensor shows 
 from __future__ import annotations
 
 import re
+from types import SimpleNamespace
 from typing import Any
+
+from ..generalist.core import choice_key
 
 SEARCH = re.compile(r"\bsearch(?:es)? (?:your|their) library\b", re.I)
 _TAKEN = r"control your opponents while they're searching their libraries"
@@ -40,6 +43,24 @@ def searches(name: str, catalogue: Any) -> bool:
     return any(SEARCH.search(str(r)) for r in card.get("rules") or ())
 
 
+ARRIVES = re.compile(r"^(?:when|whenever|as|if)\b[^.]*\b(?:enters|cast this spell)\b", re.I)
+
+
+def later_only(name: str, catalogue: Any) -> bool:
+    """A creature or a planeswalker that searches by an ability of its own only: its cast and its entering search for nothing."""
+    card = (catalogue.get(name) if catalogue is not None else None) or {}
+    lines = [r for r in _rules(SimpleNamespace(rules=card.get("rules") or ())) if SEARCH.search(r)]
+    return bool(lines and {"Creature", "Planeswalker"} & set(card.get("types") or ()) and not any(ARRIVES.match(r.strip()) for r in lines))
+
+
+def misread(ctx: Any, recs: list) -> list:
+    """The advice that keeps such a card in hand because an opponent takes what we search for (tr-v9 ia-seen-15 s0 rows 135 to 228:
+    Magda, Brazen Outlaw, whose five Treasures search, stayed in hand under Opposition Agent for three turns, the mana unused)."""
+    kept = [r for r in recs if r.score < 0 and ((r.features or {}).get("state") or {}).get("restriction") == "search"]
+    cast = {str(choice_key(c)) for c in ctx.choices or [] if c.get("action") == "cast" and later_only(str(c.get("name")), ctx.catalogue)} if kept else set()
+    return [r for r in kept if str(r.action.get("choice")) in cast]
+
+
 def without(acts: list, catalogue: Any) -> list:
     """The planner's actions without those that would search for something."""
     known: dict[str, bool] = {}
@@ -52,4 +73,4 @@ def without(acts: list, catalogue: Any) -> list:
     return out
 
 
-__all__ = ["searches", "stopped", "stops", "without"]
+__all__ = ["later_only", "misread", "searches", "stopped", "stops", "without"]

@@ -142,6 +142,8 @@ def _card(name: str, cat: Any, goldfish: bool, commander: bool) -> Card:
         m = re.search(r"search your library for (?:a|an|up to \w+) ([\w ,]*?)cards?\b", text)
         if m and "land" not in m[1]:
             c.finds, c.worth = m[1].strip() or "card", FINDS
+        elif "look at the top" in text and "as many times as you choose" in text:       # Lim-Dul's Vault: the library, five cards at a time
+            c.finds, c.worth = "card", FINDS
         elif re.search(r"\bdraws? (?:a|two|three|four|five|seven|that many|x|cards)\b|put that card into your hand", text):
             c.worth = PLAY if re.search(r"sacrifice \{this\}: draw a card", text) else FINDS
         role = role_of(name, cat)
@@ -204,6 +206,19 @@ def _finished(b: Board, hand: list[str], done: set, mana: int, colours: frozense
     return best
 
 
+def _found(b: Board, t: Card, held: list[str], done: set, colours: frozenset, yard: frozenset) -> str:
+    """The card a search cast before the line can be paid for finds: the one piece that a line still misses beside what we hold and have out."""
+    best: tuple = (0.0, 0, "")
+    for ln in b.lines:
+        gap = [p for p in ln.pieces if p not in ln.yard and p not in held and p not in done and p not in b.out and p not in b.command]
+        if len(gap) != 1 or len(ln.pieces) < 2 or gap[0] not in b.cards or b.life < ln.life or not ln.yard <= yard or t.name in ln.pieces:
+            continue
+        c = b.cards[gap[0]]
+        if not c.land and c.pips <= colours and (t.finds == "card" or any(w in t.finds for w in c.types)):
+            best = max(best, (ln.worth, -sum(b.cards[p].cost for p in ln.pieces if p in b.cards and p not in ln.free and p not in b.out), c.name))
+    return best[2]
+
+
 def played(b: Board, hand: Iterable[str], draws: Iterable[str], yard: Iterable[str] = ()) -> float:
     """What this hand does this turn and in the next ones, with these draws."""
     held, coming, grave = list(hand), list(draws), b.yard | frozenset(yard)
@@ -248,6 +263,9 @@ def played(b: Board, hand: Iterable[str], draws: Iterable[str], yard: Iterable[s
                 done.add(n)
                 mana -= c.cost
                 total += c.worth * rate
+                if c.finds and (got := _found(b, c, held, done, colours, grave)):
+                    held.append(got)                 # its line is finished in a later turn (tr-v9 ia-fresh-13 s3 row 46: Lim-Dul's Vault
+                    #                                  beside Thassa's Oracle was worth a search and no more)
             for n in sorted(n for n in held if b.cards[n].answer):
                 c = b.cards[n]
                 if c.cost <= mana and c.pips <= colours:

@@ -107,6 +107,7 @@ def _pays_with_pain(plan: str, taps: dict) -> bool:
 # what adds to the mana a source makes: Kinnan, Badgermole Cub, Wild Growth; Nyxbloom Ancient
 ADDS_MANA = re.compile(r"whenever (?:you tap an? (?!\{this\})|enchanted \w+ is tapped)[^.]*for mana,[^.]*\badds? |if you tap a \w+ for mana, it produces", re.I)
 TRIPLES = re.compile(r"if you tap a permanent for mana, it produces three times", re.I)
+PAID_TAP = re.compile(r"^\{[^}T]+\}(?:\{[^}T]+\})*, \{T\}: Add ", re.I)          # a tap for mana that costs mana (Selvala, the Signets)
 ABILITY_COST = re.compile(r"^((?:\{[^}]+\}(?:, )?)+): ")
 
 FREE_CAST = re.compile(r"cast spell without paying its mana cost \((.+)\)\?", re.I)
@@ -497,11 +498,11 @@ class CsiPlayer(CompetitivePlayer):
             from .goldfish import goldfish_channel_vetoes
             recs = recs + goldfish_channel_vetoes(self, ctx, recs, kind)
         if plan_rec is None:
-            from . import ability_named, asked_by, convoke, own_pieces, pact, waiting
+            from . import ability_named, asked_by, convoke, own_pieces, pact, searching, waiting
             from .combat import empty_library
             from .card_use import card_use_vetoes       # Rain of Filth, channel lands (card_use.py); Pact, evoke (interact)
             wrong = {id(r) for r in self.csi.interact.misread(ctx, recs) + ability_named.misread(self, ctx, recs) + asked_by.misread(ctx, recs) + convoke.misread(ctx, recs)
-                     + coordinator.void_reserves(self, ctx, recs) + pact.misread(ctx, recs) + tax_ways.unheld(ctx, recs)}
+                     + coordinator.void_reserves(self, ctx, recs) + pact.misread(ctx, recs) + tax_ways.unheld(ctx, recs) + searching.misread(ctx, recs)}
             recs = ([r for r in recs if id(r) not in wrong] if wrong else recs) + convoke.answer(ctx)
             recs = recs + card_use_vetoes(self, ctx, recs, kind)
             recs = recs + asked_by.no_harm(self, ctx, recs, kind)     # an optional target of harm is none of ours
@@ -749,13 +750,14 @@ class CsiPlayer(CompetitivePlayer):
     def _unlisted(self, req: DecisionRequest) -> bool:
         """Our main phase, an empty stack and nothing listed, but something of ours is payable once a source is tapped beside a
         permanent that adds to it: the engine lists a spell only when it finds the mana, and it does not count what Kinnan adds
-        (tr-r10f seen-10: Spellseeker's {U}{U} for Snap, and the turn was passed with the win in hand). A position is asked once."""
+        (tr-r10f seen-10: Spellseeker's {U}{U} for Snap, and the turn was passed with the win in hand), nor what a tap makes that costs
+        mana itself (tr-v9 ia-fresh-13 s1 row 185: Selvala's {G}, {T}, and Sisay's search of a win under way). A position is asked once."""
         if req.action_type != "GAME_SELECT" or req.legal.choices or req.legal.combat_phase is not None or \
                 req.active_player != req.player_name or "MAIN" not in str(req.step or "").upper():
             return False
         me = next((p for p in (req.observation or {}).get("board") or [] if p.get("is_you")), None) or {}
         text = [str(r) for c in me.get("battlefield") or [] for r in c.get("rules") or []]
-        if not any(ADDS_MANA.search(r) for r in text):
+        if not any(ADDS_MANA.search(r) or PAID_TAP.match(r) for r in text):
             return False
         key = self._position(req)
         asked = self.memory.__dict__.setdefault("csi_unlisted", {})
@@ -776,6 +778,8 @@ class CsiPlayer(CompetitivePlayer):
         thrice = any(TRIPLES.search(r) for r in text)
         plain = []
         for s in full:
+            if s.cost.total:
+                continue
             units = s.units[:len(s.units) - s.plus] if s.plus else s.units
             plain.append(replace(s, extra=False, plus=0, units=units[:max(1, len(units) // 3)] if thrice else units))
         have = resources.floating(ctx)
