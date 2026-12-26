@@ -1,0 +1,6 @@
+# The shared parts of brief v9 (docs/briefs/pilot-architecture-v9.md), each with its own switch, for the whole process.
+# false = the pilots answer as before the part existed. A single run may differ from this file through the environment:
+#   COMMANDER_LAB_PARTS="card_facts=off,card_worth=on"
+# A part is switched on here only once the comparison named in docs/cedh/architecture/REVIEW-2026-12.md speaks for it.
+[parts]
+card_facts = false      # csi/capability.py: one reading of a card (colour, what a tutor finds, free ways to cast)
