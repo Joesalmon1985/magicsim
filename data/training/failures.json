@@ -1519,20 +1519,24 @@
     "tr-r22 ia-fresh-16 s0 r227-257",
     "tr-v9 ia-seen-11 s2 r246"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "80ffa70",
     "49162311",
-    "4b09d063"
+    "4b09d063",
+    "a96148f2"
    ],
    "tests": [
     "tests/test_r21_older_turbo.py",
-    "tests/test_r22_settled.py"
+    "tests/test_r22_settled.py",
+    "tests/test_borrowed_cards.py"
    ],
-   "scenarios": [],
+   "scenarios": [
+    "scenarios/rogsi/betrayal-consultation.toml"
+   ],
    "played": "no: seen again at tr-v9 ia-seen-11 s2 r246 on 5e0da4f, which has the fix",
    "cost": "tempo",
-   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them. Round 22's two rows cast Rograkh and Wishclaw Talisman instead. Transmute Artifact, castable at row 286 through Mnemonic Betrayal, waits (5c54b23f): it would take a permanent of ours for nothing planned. Not done, and another matter: at row 227 of ia-fresh-16 s0 a win lay in the opponents' graveyards (Lotus Petal, Demonic Consultation, Thassa's Oracle in hand); the card model does not know borrowed cards. tr-v9 ia-seen-11 s2 r246 was no mistake.",
+   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them. Round 22's two rows cast Rograkh and Wishclaw Talisman instead. Transmute Artifact, castable at row 286 through Mnemonic Betrayal, waits (5c54b23f): it would take a permanent of ours for nothing planned. At row 227 of ia-fresh-16 s0 a win lay in the opponents' graveyards (Lotus Petal, Demonic Consultation, Thassa's Oracle in hand): the card model knows borrowed cards now (csi/borrowed.py) and finds it, and the engine position with it is won. Limits: no tutor for the spell, no win of the next turn through it, no Underworld Breach loop with a card of theirs. tr-v9 ia-seen-11 s2 r246 was no mistake.",
    "signatures": [
     "plan_change | cast against its own note: its note says only with its line | Mnemonic Betrayal"
    ],

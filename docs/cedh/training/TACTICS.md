@@ -1,17 +1,17 @@
 # Tactics of the six decks: what is covered, what is missing, and tests by force
 
 The catalogue is `data/training/tactics.json` (167 tactics): cards, mana, prerequisites, the code that finds and the code that carries out each one, tests, positions, coverage and gap.
-Read from the code, tests and positions of 26 December 2026. **No engine game was run for this page**; that a position exists does not say it passes today. Card facts are the catalogue's.
+Read from the code, tests and positions of 26 December 2026. **No engine game was run for this page** (but RogSi's scenarios/rogsi/betrayal-consultation.toml, won); that a position exists does not say it passes today. Card facts are the catalogue's.
 
 **Full**: found, carried out, with a unit test and a position for the engine. **Partial**: in part of its cases, or without a position. **Recognised**: some code names it, none does it. **Missing**: only the general rules.
 
 | deck | tactics | full | partial | recognised | missing |
 |---|---|---|---|---|---|
-| Blue Farm | 36 | 13 | 18 | 1 | 4 |
+| Blue Farm | 36 | 13 | 19 | 1 | 3 |
 | Kinnan | 25 | 14 | 10 | 0 | 1 |
 | Sisay | 23 | 9 | 11 | 0 | 3 |
 | RogThras | 27 | 7 | 15 | 1 | 4 |
-| RogSi | 28 | 9 | 16 | 0 | 3 |
+| RogSi | 28 | 9 | 17 | 0 | 2 |
 | Hashaton | 28 | 18 | 9 | 0 | 1 |
 
 ## Gaps of every deck, most important first
@@ -26,7 +26,7 @@ Read from the code, tests and positions of 26 December 2026. **No engine game wa
 
 | for | full | partial | recognised or missing |
 |---|---|---|---|
-| win | oracle consultation, oracle pact, photo oracle, breach station, goes on | consult and pact, breach freeze, breach petal, breach opponents, fortune | wheel kill, wheel punish, betrayal |
+| win | oracle consultation, oracle pact, photo oracle, breach station, goes on | consult and pact, breach freeze, breach petal, breach opponents, fortune, betrayal | wheel kill, wheel punish |
 | mana | rain of filth | rituals, rocks, diamond, land drop | own counter, chain rocks |
 | find | tutor for a win, beseech, piles, breach tutors | top | - |
 | recover | reclamation | oracle again, escape | - |
@@ -37,11 +37,11 @@ Read from the code, tests and positions of 26 December 2026. **No engine game wa
 
 1. **A lock and a win are never one plan.** The card model has no action that removes an opposing permanent. With Thassa's Oracle, Demonic Tutor and Snapback and
    seven lands under Opposition Agent the pilot passes (bf-w25); under Lavinia it casts Lion's Eye Diamond for nothing and loses it, Chain of Vapor in hand (bf-w24).
-2. **Two wins are claimed that are not there**, and begun: the Breach loop under Collector Ouphe (`model._breach_loop` does not ask `artifact_lock`), and any line that puts Simian
-   Spirit Guide under Chrome Mox and then takes its mana as well (`model._move` leaves it among the sources). Both are in RogSi's games too: same code.
+2. **Two wins were claimed that are not there**, and begun (mended in 4b1ee452): the Breach loop under Collector Ouphe (`model._breach_loop` did not ask `artifact_lock`), and any line that puts Simian
+   Spirit Guide under Chrome Mox and then takes its mana as well (`model._move` left it among the sources). Both were in RogSi's games too: same code.
 3. Under Underworld Breach win pieces, rituals and tutors escape, Ad Nauseam and Necropotence do not, and the Diamond makes blue only (bf-m08, bf-m15).
 4. The opponents, milled out, are left to draw on their own turns; Wheel of Fortune, Gleaming Splendor or Faerie Mastermind end it at once.
-5. Mnemonic Betrayal is only ever held back (F-047); no part reads what the graveyards of the others offer.
+5. Mnemonic Betrayal wins this turn with what the graveyards of the others offer (F-047, csi/borrowed.py); it is not tutored for, nor counted for the next turn.
 6. Lion's Eye Diamond under Necropotence at the end step; An Offer You Can't Refuse and Chain of Vapor on our own cheap cards for mana; City of Traitors tapped before the next land.
 
 ## Kinnan
@@ -107,7 +107,7 @@ Read from the code, tests and positions of 26 December 2026. **No engine game wa
 
 | for | full | partial | recognised or missing |
 |---|---|---|---|
-| win | oracle consultation, oracle pact | breach freeze, breach petal, breach opponents, fortune, end step, goes on | betrayal |
+| win | oracle consultation, oracle pact | breach freeze, breach petal, breach opponents, fortune, end step, goes on, betrayal | - |
 | mana | rograkh, untap, diamond | rituals | flare |
 | find | top | hand, beseech, vault | - |
 | recover | flashback | escape | - |
@@ -116,9 +116,9 @@ Read from the code, tests and positions of 26 December 2026. **No engine game wa
 | develop | - | keep counter | - |
 | draw | ad nauseam, necropotence | wheels | one ring |
 
-1. The two false wins and the missing removal of Blue Farm (1 and 2 there): same model, each checked with a RogSi position.
+1. The missing removal of Blue Farm (1 there): same model. The two false wins are mended, each with a RogSi position.
 2. Tutors are counted under Opposition Agent, and delirium after the escape has taken it (F-295, F-293).
-3. Mnemonic Betrayal has no plan; Flare of Duplication on our own ritual or tutor, for which Rograkh is the price, has no code.
+3. Mnemonic Betrayal is planned for a win of this turn alone; Flare of Duplication on our own ritual or tutor, for which Rograkh is the price, has no code.
 4. After a failed attempt nothing is left (F-301): no part prices the second attempt before the first is made.
 5. The One Ring's turn of protection and Jeska's Will's three cards are not counted.
 6. The opponents milled out are not made to draw, with Windfall, Timetwister and Wheel of Fortune in the deck.

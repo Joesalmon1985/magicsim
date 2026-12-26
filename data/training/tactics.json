@@ -148,12 +148,12 @@
     "cards": ["Mnemonic Betrayal"],
     "mana": "{1}{U}{B}",
     "prerequisites": "cards worth casting in the opponents' graveyards, and mana for them",
-    "finds": [],
-    "carries_out": [],
-    "tests": [],
+    "finds": ["csi/borrowed.py:read", "csi/borrowed.py:offers"],
+    "carries_out": ["csi/turnplan.py:make_plan", "csi/turnplan.py:next_action"],
+    "tests": ["tests/test_borrowed_cards.py", "tests/test_bf_betrayal.py"],
     "scenarios": [],
-    "coverage": "missing",
-    "gap": "F-047: only held back where there is nothing to borrow; what it would bring is not read"
+    "coverage": "partial",
+    "gap": "a win of this turn alone: no tutor for it, no win of the next turn through it, no Underworld Breach loop with a card of theirs"
    },
    {
     "id": "bf-w-fortune",
@@ -1550,12 +1550,12 @@
     "tactic": "Mnemonic Betrayal: the opponents' rituals, tutors and wins",
     "cards": ["Mnemonic Betrayal"],
     "mana": "{1}{U}{B}",
-    "finds": [],
-    "carries_out": [],
-    "tests": [],
-    "scenarios": [],
-    "coverage": "missing",
-    "gap": "F-047, primer P-10: the third most played finish of the deck when the table has cast spells"
+    "finds": ["csi/borrowed.py:read", "csi/borrowed.py:offers"],
+    "carries_out": ["csi/turnplan.py:make_plan", "csi/turnplan.py:next_action"],
+    "tests": ["tests/test_borrowed_cards.py", "tests/test_bf_betrayal.py"],
+    "scenarios": ["scenarios/rogsi/betrayal-consultation.toml"],
+    "coverage": "partial",
+    "gap": "a win of this turn alone: no tutor for it, no win of the next turn through it, no Underworld Breach loop with a card of theirs"
    },
    {
     "id": "rs-w-end-step",
