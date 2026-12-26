@@ -9,6 +9,9 @@ both main phases to the card model, each with its best first play: this hand wit
 left. A win this turn that needs the mana goes first. The card model is Blue Farm's and RogSi's; Sisay's plans weigh it themselves
 (sisay_dev._upkeep_veto), and Hashaton's say what the search is for (hashaton_dev), without weighing the mana.
 
+In our main phase it waits as well, for the end of the turn before ours, unless something of ours takes the top card this turn (``now``,
+asked by validate.before_our_turn).
+
 ``waits`` holds for every deck: being asked in our upkeep is no reason to cast the rest there. A search to the hand finds the same card in the
 main phase, after the draw and the land (v8-live, up-sisay: Eladamri's Call in the upkeep took the mana the Bloom Tender just found
 could have been cast with), and a second search to the top would be shuffled away by the first.
@@ -26,6 +29,8 @@ from .model import (AState, actions, apply, card_cost, card_types, never_drawn, 
 TAGS = re.compile(r"<[^>]+>")
 TO_TOP = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? then shuffle and put that card on top", re.I)
 TO_HAND = re.compile(r"search your library for [^.]*?\bcard\b[^.]*? into your hand", re.I)
+TAKES = re.compile(r"\bdraws? (?:a|two|three|four|five|six|seven|that many|x|cards)\b|(?:exile|reveal|look at) the top\b|top \w+ cards? of your library", re.I)
+MANA = re.compile(r"\{(?!T\}|Q\})[^}]+\}", re.I)
 LOSS = re.compile(r"you lose (\d+) life", re.I)
 MARGIN = 1.0                    # smaller differences are the card model's noise (csi_progress_margin)
 NAMES, FULL, PLAYS = 24, 3, 4   # cards looked at for this turn alone; of those, in full; first plays tried in each main phase
@@ -41,6 +46,70 @@ def held(cards: Iterable[Any]) -> list[str]:
     """The cards of a hand, as the bridge shows them, that search for a card and put it on top (their text does not say whether they
     are instants: with a sorcery the question is asked for nothing)."""
     return [str(c.get("name")) for c in cards or [] if isinstance(c, dict) and to_top(c.get("rules"))]
+
+
+def _rules(ctx: Any, name: str) -> list[str]:
+    return [TAGS.sub("", str(r)).strip() for r in ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or []]
+
+
+def now(ctx: Any, c: dict[str, Any]) -> str:
+    """Why a search for the top of the library is cast in our own main phase and not at the end of the turn before our next one, or '': it wins
+    this turn, its mana floats, that turn is closed to our spells, or something of ours draws the card today: an attack, a draw in hand or an
+    ability in play that our mana pays for besides."""
+    from types import SimpleNamespace
+
+    from . import payment, resources, silenced, spelltax
+    view, name, pool = ctx.view, str(c.get("name")), resources.floating(ctx)
+    if str(choice_key(c)) in (ctx.__dict__.get("csi_found") or {}):
+        return "it wins this turn"
+    others = [o for o in view.opponents if getattr(o, "alive", True)]
+    before = (ctx.memory.__dict__.get("csi_skip_order") or {}).get("before_us")
+    for o in [o for o in others if o.name == before] or others:
+        if silenced.board(SimpleNamespace(active_player=o.name, me=view.me, opponents=view.opponents)).what:
+            return f"no spell of ours in the turn of {o.name}"
+    if spelltax.read((p.rules or (p.card or {}).get("rules"), pl is view.me) for pl in [view.me, *view.opponents] for p in pl.battlefield).theirs:
+        return "it costs more in their turns"
+    if who := turn_order.combat_draws(ctx):
+        return f"{who} draws after combat"
+    price = turn_order._price(ctx, name)
+    if resources.pay(price, [], pool) is not None:
+        return "its mana floats"
+    drops = [] if view.land_drops_used else sorted({h.name for h in view.hand if h.is_land and not turn_order.enters_tapped(ctx, h.name)})
+    ways = [resources.read(ctx, hand=True, relic=True)] + [turn_order.with_land(ctx, n) for n in drops]
+
+    def paid(cost: str, card: str = "") -> bool:
+        return any(resources.pay(price + cost, payment.legal_sources(ctx, ctx.catalogue.get(card) or {}, w) if card else w, pool, ability=not card) is not None for w in ways)
+    for h in view.hand:
+        spell = {"Instant", "Sorcery"} & set(card_types(h.name, ctx.catalogue))
+        if h.name != name and any(TAKES.search(r) and (spell and "{t}" not in r.lower() or re.match(r"when \{this\} enters", r, re.I)) for r in _rules(ctx, h.name)) \
+                and paid(turn_order._price(ctx, h.name), h.name):
+            return f"{h.name} draws it"
+    for p in view.me.battlefield:
+        for r in _rules(ctx, p.name):
+            cost, _, does = r.partition(":")
+            if not does or not TAKES.search(does) or re.search(r"\bsacrifice\b|\bdiscard\b", cost, re.I) or \
+                    "{t}" in cost.lower() and (p.tapped or p.is_creature and p.summoning_sick and not p.has("haste")):
+                continue
+            if paid("".join(m[0] for m in MANA.finditer(cost))):
+                return f"{p.name} draws it"
+    return ""
+
+
+def promise(ctx: Any, name: str, level: int) -> None:
+    """Refused before its time: it is cast when the time comes, whichever part of the pilot asked for it."""
+    if ctx.view.my_turn:
+        ctx.memory.__dict__["csi_top_later"] = (ctx.view.turn, name, level)
+
+
+def promised(player: Any, ctx: Any) -> list[Recommendation]:
+    """The end of the turn before ours: the search that waited for it since our last turn."""
+    from .skips import END_STEPS, _last_turn_before_ours
+    view, kept = ctx.view, ctx.memory.__dict__.get("csi_top_later")
+    if kept is None or view.my_turn or view.stack or str(view.step or "").upper() not in END_STEPS or not _last_turn_before_ours(ctx.memory, ctx.req) or \
+            view.turn - kept[0] > len(view.opponents):
+        return []
+    return [player.csi.rec({"choice": choice_key(c)}, 45.0, f"{kept[1]} at the end of the turn before ours: its card is our next draw", csi_level=kept[2])
+            for c in ctx.choices if c.get("action") == "cast" and c.get("name") == kept[1]][:1]
 
 
 def _best(V: Any, s: AState, cat: Any, rel: set[str]) -> Any:
@@ -156,4 +225,4 @@ def _mean(ctx: Any, name: str, card: str) -> None:
     ctx.memory.__dict__.setdefault("csi_tutor_for", {})[name] = (_pick_position(ctx, name), card)
 
 
-__all__ = ["advise", "compare", "held", "to_top", "waits"]
+__all__ = ["advise", "compare", "held", "now", "promise", "promised", "to_top", "waits"]

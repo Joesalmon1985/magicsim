@@ -214,19 +214,23 @@ def before_main(player: Any, ctx: Any, c: dict[str, Any]) -> str:
     return f"{name} waits for our main phase"
 
 
-def before_our_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
-    """An instant that puts a card on top of the library, cast after our main phase for no more than progress: the end of the turn before ours does the
-    same, shows nobody the card for a round and leaves the mana for an answer (F-226, tr-r21 ia-seen-12 s1 row 15: Mystical Tutor in our own combat)."""
-    v, name = ctx.view, str(c.get("name"))
+def before_our_turn(player: Any, ctx: Any, c: dict[str, Any], level: int = GENERAL) -> str:
+    """An instant that puts a card on top of the library, before the end of the turn before ours: cast there it does the same, shows nobody the card for
+    a round and leaves the mana for an answer (F-226, tr-r21 ia-seen-12 s1 row 15: Mystical Tutor in our own combat; F-115, tr-r22 ia-seen-02 s2 row
+    71: Enlightened Tutor in our main phase, for the next turn's win). In our main phase it goes at once where something of ours draws the card
+    today, or where that turn is closed to it (upkeep_tutor.now)."""
+    from . import upkeep_tutor
     from .skips import _last_turn_before_ours
+    v, name = ctx.view, str(c.get("name"))
     step = str(v.step or "").upper()
-    if player.goldfish or not _casts(c) or v.my_turn and (v.is_main_phase or step in ("UPKEEP", "DRAW") or len(v.hand) > 7) \
+    if player.goldfish or not _casts(c) or v.my_turn and (step in ("UPKEEP", "DRAW") or len(v.hand) > 7) or level < turn_order.PROGRESS and v.stack \
             or not v.my_turn and step in ("END_TURN", "END") and _last_turn_before_ours(ctx.memory, ctx.req):
         return ""
-    if "Instant" not in (((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()):
+    if "Instant" not in (((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ()) or not upkeep_tutor.to_top(_rules(ctx, name)):
         return ""
-    if not any(re.search(r"search your library for .*put (?:that card|it) on top", r, re.I) for r in _rules(ctx, name)):
+    if v.my_turn and v.is_main_phase and upkeep_tutor.now(ctx, c):
         return ""
+    upkeep_tutor.promise(ctx, name, level)
     return f"{name} waits for the end of the turn before ours"
 
 
@@ -334,7 +338,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
     _note_failure(ctx)
     refused: list[dict[str, str]] = []
     seen: set[str] = set()
-    held = ""
+    held = search = ""
     for _ in range(TRIES):
         v = arbitrate_levels(recs, weights, legal)
         c = _choice(ctx, v.action)
@@ -359,7 +363,14 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         if not why and level >= GENERAL:
             why = due_next_turn(player, ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
-            why = blank(ctx, c) or answer_given(player, ctx, c) or (before_main(player, ctx, c) or before_our_turn(player, ctx, c) if level >= PROTECTS + 1 else "")
+            why = blank(ctx, c) or answer_given(player, ctx, c) or (before_main(player, ctx, c) if level > PROTECTS else "")
+        if not why and level >= turn_order.EXECUTION:
+            veto = min(PROTECTS, level)
+            why = before_our_turn(player, ctx, c, level)
+            if why:
+                search = search or str(c.get("name"))
+            elif _casts(c) and turn_order.takes_held(ctx, str(c.get("name")), search) and not turn_order.pays_back(ctx, str(c.get("name")), search):
+                why = f"{c.get('name')}: its mana is for {search}, at the end of the turn before ours"
         if not why:
             break
         seen.add(key)

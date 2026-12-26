@@ -409,6 +409,17 @@ def takes_held(ctx: Any, name: str, held: str) -> bool:
     return resources.pay(_price(ctx, held) + _price(ctx, name), resources.read(ctx, hand=True, relic=True), resources.floating(ctx)) is None
 
 
+TREASURE = re.compile(r"^create (?:a|two|three|x) treasure", re.I)
+
+
+def pays_back(ctx: Any, name: str, held: str) -> bool:
+    """What ``name`` leaves us makes the colour of ``held`` this turn and later: a Treasure, a rock (a creature must wait to tap)."""
+    from . import fetch_colours
+    if any(TREASURE.search(r) for r in _rules(ctx, name)):
+        return True
+    return "Creature" not in _types(ctx, name) and all(p & fetch_colours.makes(ctx, name) for p in fetch_colours.pips(ctx, held)) and not enters_tapped(ctx, name)
+
+
 def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "") -> tuple[list[dict], list[dict], str]:
     """(what waits, what goes first, why): nothing where the action chosen comes at its time. ``held``: the best play of this moment that
     waits until after combat already."""
