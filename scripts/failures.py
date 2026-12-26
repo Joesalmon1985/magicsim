@@ -46,6 +46,10 @@ CAPABILITIES = {
     "card_role": "what a card is for",
     "engine_bridge": "the engine asks, shows and accepts what the rules allow",
 }
+# the eight causes of docs/briefs/pilot-architecture-v9.md, section 7: where the repair belongs, not where the mistake showed
+CAUSES = {"knowledge": "1 missing or incorrect card knowledge", "state": "2 incorrect state representation", "accounting": "3 incorrect resource accounting",
+          "evaluation": "4 incorrect evaluation", "strategy": "5 poor strategic selection", "planning": "6 planning failure", "execution": "7 execution failure",
+          "conflict": "8 conflict between components"}
 STATUS = {"open": "Open", "in_work": "In work", "fixed": "Fixed", "accepted_limit": "Accepted limit", "no_mistake": "No mistake"}
 COST = {"decided": "decided a game, or lost a win", "tempo": "cost a turn, a card or an answer", "small": "small"}
 SEEN = re.compile(r"^(tr-r\w+) ((?:ia|gf|ev|play)-?[\w-]*) s([0-3])(?: r(\d+)(?:-(\d+))?)?$")
@@ -67,14 +71,16 @@ def problems(led: dict, root: Path = ROOT) -> list[str]:
         out += [f"{who}: no {k}" for k in NEEDS if k not in e]
         if e.get("id") != f"F-{i:03d}":
             out.append(f"{who}: expected F-{i:03d}; ids are given once, in order, and never used again")
-        for key, known in (("class", CLASSES), ("capability", CAPABILITIES), ("status", STATUS), ("cost", COST)):
-            if e.get(key) not in known and (key != "cost" or key in e):
+        for key, known in (("class", CLASSES), ("capability", CAPABILITIES), ("status", STATUS), ("cost", COST), ("cause", CAUSES)):
+            if e.get(key) not in known and (key not in ("cost", "cause") or key in e):
                 out.append(f"{who}: {key} {e.get(key)!r} is none of {', '.join(known)}")
         out += [f"{who}: place not readable: {s!r}" for s in e.get("seen") or [] if not SEEN.match(s)]
         if not e.get("seen"):
             out.append(f"{who}: seen nowhere")
         if e.get("status") == "fixed" and e.get("class") != "engine" and not (e.get("commits") and (e.get("tests") or e.get("scenarios"))):
             out.append(f"{who}: fixed needs a commit and a test or scenario")
+        if e.get("status") in ("open", "in_work") and "cause" not in e:
+            out.append(f"{who}: open needs a cause")
         if e.get("status") == "no_mistake" and not e.get("note"):
             out.append(f"{who}: no_mistake needs the evidence in its note")
         out += [f"{who}: no file {p}" for p in (e.get("tests") or []) + (e.get("scenarios") or []) if not (root / p).exists()]
@@ -131,6 +137,11 @@ def page(led: dict) -> str:
             last = "; ".join(x for x in (" ".join(e["commits"]), _short(str(e.get("played") or "")), e["note"] if e["class"] == "engine" else "") if x) if fixed else _short(e["note"])
             cells = [e["id"], e["title"], f"{e['class']}, {e['capability']}", ", ".join(e["decks"]), str(len(games(e))), where, last, e.get("cost") or ""]
             out.append("| " + " | ".join(c.replace("|", "/") for c in cells) + " |")
+    causes = [e for e in all_ if e.get("cause")]
+    out += ["", "## Causes", "", "Where the repair belongs (brief v9, section 7). Sorted so far: every open entry and the ones seen most often.", "",
+            "| cause | open | settled | places seen |", "|---|---|---|---|"]
+    out += [f"| {v} | {sum(e['cause'] == k and e['status'] in ('open', 'in_work') for e in causes)} | {sum(e['cause'] == k and e['status'] not in ('open', 'in_work') for e in causes)} | "
+            f"{sum(len(e['seen']) for e in causes if e['cause'] == k)} |" for k, v in CAUSES.items()]
     out += ["", "## Capabilities", ""] + [f"* `{k}`: {v} ({sum(e['capability'] == k and e['status'] in ('open', 'in_work') for e in all_)} open or in work)"
                                          for k, v in CAPABILITIES.items()]
     return "\n".join(out) + "\n"

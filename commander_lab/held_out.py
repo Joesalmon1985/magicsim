@@ -1,7 +1,8 @@
 """Deals that no development tool may use: the tournaments' (until their seed is spent) and reserved human games.
 
 The only source is the seed register, docs/cedh/seeds.md: a table row whose use begins with "tournament" names a tournament
-seed R, whose deals are the first 60 draws of Random(R*100 + 90) (scripts/train_round.py, layout eval60); a row whose use
+seed R, whose deals are the first 60 draws of Random(R*100 + 90) (scripts/train_round.py, layout eval60), one that begins with
+"validation" the first 96 of Random(R*100 + 95) (layout val192); a row whose use
 begins with "reserved human" names game seeds themselves, or a base seed whose games are its draws. Such a row is closed until its state begins with "spent".
 A tool that picks deals calls ``refuse(game_seeds, "what for")`` before it uses them, and ``refuse_run(name)`` before it opens
 a run by name: runs whose folder begins with "human-" are never opened, whatever the register says.
@@ -18,6 +19,8 @@ from typing import Iterable
 REGISTER = Path(__file__).resolve().parents[1] / "docs" / "cedh" / "seeds.md"
 TOURNAMENT_BASE = 90
 TOURNAMENT_GAMES = 60
+VALIDATION_BASE = 95       # a validation round (layout val192): 48 goldfish, then 48 interactive deals
+VALIDATION_GAMES = 96
 CLOSED_RUNS = ("human-",)
 
 
@@ -39,7 +42,7 @@ class Row:
     @property
     def kind(self) -> str:
         u = self.use.lower()
-        return "tournament" if u.startswith("tournament") else "human" if u.startswith("reserved human") else "other"
+        return "tournament" if u.startswith("tournament") else "validation" if u.startswith("validation") else "human" if u.startswith("reserved human") else "other"
 
 
 def register(path: Path | None = None) -> list[Row]:
@@ -56,10 +59,19 @@ def register(path: Path | None = None) -> list[Row]:
     return out
 
 
+def draws(base: int, n: int) -> list[int]:
+    rng = random.Random(base)
+    return [rng.randrange(2**31) for _ in range(n)]
+
+
 def tournament_deals(seed: int) -> list[int]:
     """The game seeds of the tournament with registered seed R, in order."""
-    rng = random.Random(seed * 100 + TOURNAMENT_BASE)
-    return [rng.randrange(2**31) for _ in range(TOURNAMENT_GAMES)]
+    return draws(seed * 100 + TOURNAMENT_BASE, TOURNAMENT_GAMES)
+
+
+def validation_deals(seed: int) -> list[int]:
+    """The unseen game seeds of the validation round with registered seed R, in order."""
+    return draws(seed * 100 + VALIDATION_BASE, VALIDATION_GAMES)
 
 
 def closed_deals(rows: list[Row] | None = None) -> dict[int, str]:
@@ -69,8 +81,8 @@ def closed_deals(rows: list[Row] | None = None) -> dict[int, str]:
         if r.spent or r.kind == "other":
             continue
         for s in r.seeds:
-            if r.kind == "tournament":
-                out.update({g: f"tournament seed {s}" for g in tournament_deals(s)})
+            if r.kind in ("tournament", "validation"):
+                out.update({g: f"{r.kind} seed {s}" for g in (tournament_deals if r.kind == "tournament" else validation_deals)(s)})
             else:
                 rng = random.Random(s)
                 out.update({g: f"reserved human games, seed {s}" for g in [s, *(rng.randrange(2**31) for _ in range(r.games))]})

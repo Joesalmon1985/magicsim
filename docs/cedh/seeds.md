@@ -114,6 +114,13 @@ interactive). A tournament (`--layout eval60`) needs one of its own: draws 0-59 
 begins with the word "tournament"; until its state begins with "spent" its deals are held out: no development round, replay,
 scenario or fix uses them. Mark it spent once the tournament is analysed, then register a new one.
 
+## Registering a seed for a dev96 or a val192 round (brief v9)
+
+A `--layout dev96` round needs one new seed R: its 48 unseen deals are draws 0-47 of `Random(R*100+45)`, 24 goldfish then 24
+interactive. The seen halves are the previous round's unseen deals, filled up from earlier rounds. A validation (`--layout
+val192`) needs a seed of its own whose use begins with the word "validation": its 96 unseen deals are `Random(R*100+95)`, held
+out from everything else until the row's state begins with "spent".
+
 ## Registering a seed for a gf24 round (methodology v5)
 
 A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5") needs one new registered seed R for its
@@ -142,11 +149,13 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1737 | 24 | training round 20 (tr-r20, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(173780); 12 seen deals, the unseen ones of round 19) (registered 24 Dec before any game) | held-out |
 | 1738 | 24 | training round 21 (tr-r21, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(173880); 12 seen deals, the unseen ones of round 20) (registered 24 Dec before any game) | held-out |
 | 1739 | 24 | training round 22 (tr-r22, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(173980); 12 seen deals, the unseen ones of round 21) (registered 24 Dec before any game) | held-out |
-| 1740 | 24 | training round 23 (tr-r23, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(174080); 12 seen deals, the unseen ones of round 22) (registered 24 Dec before any game) | held-out |
-| 1741 | 24 | training round 24 (tr-r24, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(174180); 12 seen deals, the unseen ones of round 23) (registered 24 Dec before any game) | held-out |
-| 1742 | 24 | training round 25 (tr-r25, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(174280); 12 seen deals, the unseen ones of round 24) (registered 24 Dec before any game) | held-out |
-| 1743 | 24 | training round 26 (tr-r26, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(174380); 12 seen deals, the unseen ones of round 25) (registered 24 Dec before any game) | held-out |
-| 1744 | 24 | training round 27 (tr-r27, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(174480); 12 seen deals, the unseen ones of round 26) (registered 24 Dec before any game) | held-out |
-| 1745 | 24 | training round 28 (tr-r28, dev24 layout: 3 goldfish + 9 interactive unseen = draws 0-11 of Random(174580); 12 seen deals, the unseen ones of round 27) (registered 24 Dec before any game) | held-out |
+| 1740 | 96 | training round 23 (tr-r23, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174045); 48 seen deals) (registered 24 Dec before any game) | held-out |
+| 1741 | 96 | training round 24 (tr-r24, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174145); 48 seen deals) (registered 24 Dec before any game) | held-out |
+| 1742 | 96 | training round 25 (tr-r25, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174245); 48 seen deals) (registered 24 Dec before any game) | held-out |
+| 1743 | 96 | training round 26 (tr-r26, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174345); 48 seen deals) (registered 24 Dec before any game) | held-out |
+| 1744 | 96 | training round 27 (tr-r27, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174445); 48 seen deals) (registered 24 Dec before any game) | held-out |
+| 1745 | 96 | training round 28 (tr-r28, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174545); 48 seen deals) (registered 24 Dec before any game) | held-out |
 | 1761 | 60 | tournament after round 23 (eval60 layout, interactive: draws 0-59 of Random(176190)) (registered 24 Dec before any game) | held-out |
 | 1762 | 60 | tournament after round 28 (eval60 layout, interactive: draws 0-59 of Random(176290)) (registered 24 Dec before any game) | held-out |
+| 1763 | 192 | validation 1 (val192 layout: 48 goldfish + 48 interactive unseen = draws 0-95 of Random(176395); the seen half are earlier rounds' deals) (registered 26 Dec before any game) | held-out |
+| 1764 | 192 | validation 2 (val192 layout: 48 goldfish + 48 interactive unseen = draws 0-95 of Random(176495)) (registered 26 Dec before any game) | held-out |
