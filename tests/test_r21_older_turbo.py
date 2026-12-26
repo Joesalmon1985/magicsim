@@ -363,5 +363,6 @@ def test_chrome_mox_keeps_the_tutor_that_wins_from_the_upkeep(monkeypatch):
             return params["choice"], score, why
     got = turbo.imprint(Spec(), ctx, s, [str(c["name"]) for c in ctx.choices])
     from commander_lab.agents.csi import parts
-    first = "Final Fortune" if parts.on("card_facts") else "Daze"                  # the facts know Daze as an answer that needs no mana: last among equals
+    # Cursed Totem: Rograkh's Paradise Mantle makes no mana, which the part ``sources`` reads, so only a blue card pays for Oracle in that upkeep
+    first = "Final Fortune" if parts.on("card_facts") and not parts.on("sources") else "Daze"      # the facts know Daze as an answer that needs no mana: last among equals
     assert first in got[0][2] and [g[1] for g in got] == sorted((g[1] for g in got), reverse=True) and len(got) == 4

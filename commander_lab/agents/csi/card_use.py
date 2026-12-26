@@ -29,7 +29,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import upkeep_tutor
+from . import parts, resources, upkeep_tutor
 from .arbiter import level_of
 from .model import SACRIFICE, card_cost, card_types, parse, pay
 
@@ -84,6 +84,29 @@ def _rain_for_necropotence(player, ctx) -> bool:
         return pay(player._plan_state(ctx), card_cost(NECRO, ctx.catalogue)) is None
     except Exception:  # noqa: BLE001
         return False
+
+
+_CYCLING = re.compile(r"^cycling ((?:\{[0-9wubrgc]+\})+)", re.I)
+
+
+def cycled(player, ctx) -> list[Recommendation]:
+    """Part ``sources``: a card in hand that our mana cannot cast (Cloud of Faeries without blue) and can cycle is exchanged for another, in our own
+    main phase and with mana that nothing else wants: said just above passing. A spirit guide and a permanent given up do not pay for it."""
+    v = ctx.view
+    if not parts.on("sources") or not v.my_turn or not v.is_main_phase or v.stack or int(v.me.library_size or 0) < 2 or ctx.catalogue is None:
+        return []
+    out, srcs = [], None
+    for c in ctx.choices:
+        e = (ctx.catalogue.get(_name(c)) or {}) if c.get("action") == "cast" else {}
+        price = next((m[1] for r in e.get("rules") or () for m in [_CYCLING.match(str(r))] if m), None)
+        if price is None:
+            continue
+        if srcs is None:
+            srcs, pool = resources.read(ctx), resources.floating(ctx)
+        if resources.pay(str(e.get("mana_cost") or ""), srcs, pool) is None and \
+                resources.pay(price, [x for x in srcs if not x.sac], pool, ability=True) is not None:
+            out.append(player.csi.rec({"choice": choice_key(c)}, 1.5, f"cycle {_name(c)}: no mana of ours casts it, and {price} is left over", csi_level=6))
+    return out
 
 
 def rain_vetoes(player, ctx, recs: list[Recommendation]) -> list[Recommendation]:
@@ -264,7 +287,7 @@ def card_use_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[
     if kind == "priority":
         out += search_vetoes(player, ctx)
         out += rain_vetoes(player, ctx, recs)
-        out += channel_vetoes(player, ctx, recs)
+        out += channel_vetoes(player, ctx, recs) + cycled(player, ctx)
         out += upkeep_tutor.advise(player, ctx)
         out += upkeep_tutor.waits(player, ctx) + upkeep_tutor.promised(player, ctx)
     return out

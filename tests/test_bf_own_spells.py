@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from commander_lab.agents.csi import specialist as S
+from commander_lab.agents.csi import parts, specialist as S
 from commander_lab.agents.csi.player import CsiPlayer
 from commander_lab.agents.generalist.core import AgentConfig
 from commander_lab.players.base import SeatInfo
@@ -53,7 +53,8 @@ def test_only_a_cost_is_a_cost():
 def test_the_search_takes_the_card_the_tutor_was_cast_for(pilot):
     seen = {}
     name, d = pilot(ROWS["reshape"], lambda ag: seen.update(ag.memory.__dict__["csi_tutor_for"]))
-    assert name == seen["Reshape"][1] == "Grim Monolith", d.rationale
+    # Delighted Halfling's colours are for legendary spells alone, which the part ``sources`` reads: no Finale for Thrasios is paid there, and Reshape is for Sol Ring
+    assert name == seen["Reshape"][1] == ("Sol Ring" if parts.on("sources") else "Grim Monolith"), d.rationale
 
 
 def test_after_a_change_the_search_chooses_afresh(pilot):

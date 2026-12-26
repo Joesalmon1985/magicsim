@@ -5316,6 +5316,20 @@ def land_by_search(b: Board, best: Distance | None) -> tuple[dict[str, Any], Pay
 
 
 def develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) -> list[Recommendation]:
+    """``_develop``, first without the mana of a card in our hand (part ``sources``: a spirit guide): that is a card for one mana, so it develops
+    only where nothing else does. A win and a set-up that runs an engine count it from the start."""
+    lean = {k: v for k, v in b.taps.items() if k in b.perms} if parts.on("sources") else b.taps
+    if len(lean) < len(b.taps):
+        before = dict(mem)
+        recs = _develop(spec, ctx, mem, replace(b, taps=lean), plan)
+        if recs or "kinnan_step" in mem:
+            return recs
+        mem.clear()
+        mem.update(before)
+    return _develop(spec, ctx, mem, b, plan)
+
+
+def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan) -> list[Recommendation]:
     """The development direction every own main phase (planner, level 5; tr-r06 review: 'no line this turn' on
     nearly every turn): a target line (target_line) and the next step towards it, in this order: the land drop
     (a line piece, else land_choice), rocks that pay for themselves, the line's piece, a tutor for a missing piece

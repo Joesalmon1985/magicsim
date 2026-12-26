@@ -96,4 +96,8 @@ def test_g5_kinnan2_163_basalt_with_the_land_drop_before_packbeast():
     row = ROWS["Kinnan2-163"]
     d = _decide("Kinnan2-163")
     pick = next(c.get("name") for c in row["legal"]["choices"] if c.get("id") == d.params.get("choice"))
-    assert pick == "Scalding Tarn" and "before cast Basalt Monolith" in d.rationale, d.rationale
+    from commander_lab.agents.csi import parts
+    if parts.on("sources"):                 # the Guide's {G} makes it a win this turn, which is worth the card; the tapped land costs that win nothing
+        assert pick == "Hedge Maze" and "verified win (kinnan_basalt_thrasios)" in d.rationale, d.rationale
+    else:
+        assert pick == "Scalding Tarn" and "before cast Basalt Monolith" in d.rationale, d.rationale

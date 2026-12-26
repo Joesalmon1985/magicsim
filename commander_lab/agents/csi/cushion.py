@@ -28,6 +28,8 @@ import re
 from collections import Counter
 from typing import Any, Iterable
 
+from . import parts
+
 PER_COLOUR = 50
 COLOURLESS = 250
 X_CAP = 500
@@ -324,8 +326,10 @@ def untapped_tax_answer(spec: Any, ctx: Any, n: int) -> list:
             ctx.memory.unsupported[f"optional_pay_error:{type(e).__name__}"] += 1
             return []
         return [spec.rec({"choice": "yes" if ok else "no"}, 1000.0, f"tax: {'pay' if ok else 'not paid:'} {who}'s {{{n}}}: {why}", csi_level=3)]
-    from .model import card_types
+    from .model import HAND_GUIDES, card_types
     avail = int(s.mana_total)
+    if parts.on("sources"):                          # a card of our hand that is one mana (a spirit guide) is worth more than their Treasure
+        avail -= sum(x.amount for x in s.sources if x.name in HAND_GUIDES and x.name in s.hand)
     cat = getattr(ctx, "catalogue", None)
     drop = bool(getattr(ctx.view, "my_turn", False)) and s.land_drop and any(
         "Land" in card_types(h, cat) and not ((cat.get(h) if cat is not None else None) or {}).get("enters_tapped")

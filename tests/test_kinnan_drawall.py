@@ -212,8 +212,14 @@ def test_exact_replay_mode_counts_interactions_not_seconds(monkeypatch):
     a = _agent()
     a.decide(_req(row, seq=4))
     d = a.decide(_req(row, seq=400))                  # about 400 interactions into the turn
+    from commander_lab.agents.csi import parts
+    if parts.on("sources"):
+        # Basalt Monolith and the Spirit Guide are mana there: the kill is proved but for the tramplers Thrasios finds, so the dig has its own
+        # bound (kinnan_dig_find_interactions, 900), and stops there
+        assert "kinnan_dig" not in json.loads(d.plan)
+        d = a.decide(_req(row, seq=950))
     dig = json.loads(d.plan)["kinnan_dig"]
-    assert dig["stop"].startswith("turn length") and dig["interactions"] > 300, dig
+    assert dig["stop"].startswith("turn length") and dig["interactions"] > (900 if parts.on("sources") else 300), dig
     row = _drawn(pool=60, signet=True)               # lethal X (40) payable, short of 100
     a = _agent()
     # the X = 100 build itself (since tr-r07acc it stops at a lethal X with enough attackers unless this is 0)
