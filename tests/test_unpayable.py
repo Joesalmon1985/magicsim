@@ -202,3 +202,60 @@ def test_an_ability_is_not_paid_with_the_mana_of_what_it_taps():
     assert "for its ability" in unpayable.reason(_ctx(_pilot("Hashaton"), row), c)
     _me(row)["battlefield"].append({"id": "p970", "name": "Island", "tapped": False, "types": ["Land"], "rules": ["{T}: Add {U}."]})
     assert not unpayable.reason(_ctx(_pilot("Hashaton"), row), c)
+
+
+# ---- round 22: seven casts the engine undid and nobody refused (F-011) ------------------------------------------------------
+R22 = json.loads((ROOT / "tests/fixtures/unpayable-r22.json").read_text(encoding="utf-8"))
+
+
+def _r22(key, more=()):
+    row = copy.deepcopy(R22[key])
+    _me(row)["battlefield"] += [{"id": f"p96{i}", "name": n, "tapped": False, "types": ["Land"], "subtypes": [n], "rules": [f"{{T}}: Add {{{c}}}."]}
+                                for i, (n, c) in enumerate(more)]
+    c = next(c for c in row["legal"]["choices"] if str(c.get("id")) == str(row["decision"]["choice"]))
+    return unpayable.reason(_ctx(_pilot("RogSi"), row), c)
+
+
+@pytest.mark.parametrize("key, lands", [
+    ("beseech", [("Swamp", "B")] * 4), ("beseech_2", [("Swamp", "B")] * 4),           # "without paying" is said of the card it finds
+    ("betrayal", [("Swamp", "B"), ("Swamp", "B"), ("Island", "U")]), ("betrayal_2", [("Swamp", "B"), ("Swamp", "B"), ("Island", "U")]),      # "Exile {this}." as it resolves
+    ("grove", [("Swamp", "B")])])                                                      # it taps itself, and nothing else makes mana
+def test_a_cast_of_round_22_that_nothing_paid_is_refused(key, lands):
+    assert "nothing of ours can pay" in _r22(key)
+    assert not _r22(key, lands), "with the lands for it, it is paid"
+
+
+@pytest.mark.parametrize("key", ["snapback_ouphe", "endurance"])
+def test_another_price_of_its_own_leaves_the_cast_allowed(key):
+    """A card to exile pays for these: the offer is right, the choice of the price was wrong."""
+    assert not _r22(key)
+
+
+@pytest.mark.parametrize("text, own", [
+    ("If you control a commander, you may cast this spell without paying its mana cost.", True),
+    ("You may exile a blue card from your hand rather than pay this spell's mana cost.", True),
+    ("This spell costs {2} less to cast if it targets a creature you control.", True),
+    ("If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less.", False),
+    ("You may cast a spell with mana value 5 or less from your hand without paying its mana cost.", False)])
+def test_only_words_about_this_spell_are_another_way_to_pay(text, own):
+    assert bool(unpayable.OTHERWISE.search(text)) == own
+
+
+@pytest.mark.parametrize("text, own", [
+    ("Exile {this} from your hand: Add {R}.", True), ("Channel - {1}{W}, Discard this card: Exile target artifact.", True),
+    ("During your turn, you may pay {2} and exile this card from your hand face down.", True), ("Draw two cards. Exile {this}.", False)])
+def test_a_use_from_the_hand_is_a_cost_and_not_what_a_spell_does(text, own):
+    assert bool(unpayable.FROM_HAND.search(text)) == own
+
+
+@pytest.mark.parametrize("where, rule, refused", [
+    ("me", "Channel - {3}{U}, Discard this card: Return target creature. This ability costs {1} less to activate for each legendary creature you control.", True),
+    ("me", "Activated abilities you activate cost {2} less to activate.", False),
+    ("them", "Activated abilities of creatures you control cost {2} less to activate.", True)])
+def test_what_makes_an_ability_cheaper(where, rule, refused):
+    """Our Urza's Saga with one Mox beside it: a channel speaks of itself, and an opponent's Training Grounds is not ours."""
+    row = _row("saga")
+    c = next(c for c in row["legal"]["choices"] if c["name"] == "Urza's Saga")
+    seat = _me(row) if where == "me" else next(b for b in row["observation"]["board"] if not b.get("is_you"))
+    seat["battlefield"].append({"id": "p971", "name": "Test Grounds", "tapped": False, "types": ["Enchantment"], "rules": [rule]})
+    assert bool(unpayable.reason(_ctx(_pilot("Hashaton"), row), c)) == refused

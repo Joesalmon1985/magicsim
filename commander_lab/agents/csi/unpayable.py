@@ -21,12 +21,14 @@ import re
 from dataclasses import replace
 from typing import Any
 
-OTHERWISE = re.compile(r"rather than pay|without paying|delve|improvise|affinity|emerge|assist|surge|spectacle|alternative cost|\bless to cast|costs? [^.]*\bless\b", re.I)
+# "without paying" only of this spell: what it lets us cast later pays nothing for it (Beseech the Mirror, tr-r22 ia-fresh-16 rows 273 and 286)
+OTHERWISE = re.compile(r"rather than pay|cast (?:this spell|\{this\}) without paying|delve|improvise|affinity|emerge|assist|surge|spectacle|alternative cost|\bless to cast|costs? [^.]*(?<!or )\bless\b", re.I)
 # ("Add {B}{B}{B}{B}." is what a ritual makes, no other way to pay for it: Culling the Weak on Volcanic Island alone, tr-r22 ia-fresh-16 rows 56 to 80)
 KEYWORD = re.compile(r"^(?!add |kicker|multikicker|buyback|entwine|equip|ward|echo)[a-z' ]{3,25}(?:&mdash;|\u2014|-)? ?(?:\{[0-9WUBRGCXP/]+\})+", re.I)
 CHEAPER = re.compile(r"spells?\b[^.]*\bless to cast|cast [^.]*(?:without paying|rather than pay)", re.I)      # said by a permanent of other spells
 # a use from the hand that the engine offers under the same choice (Colossal Skyturtle's channel, Cloud of Faeries' cycling, Subtlety's evoke)
-FROM_HAND = re.compile(r"\b(?:channel|evoke|\w*cycling|transmute|reinforce|ninjutsu|foretell|suspend|plot)\b|(?:discard|exile) (?:this card|\{this\})", re.I)
+# ("Exile {this}." at the end of what a spell does is no such use: Mnemonic Betrayal, tr-r22 ia-fresh-16 rows 247 and 257)
+FROM_HAND = re.compile(r"\b(?:channel|evoke|\w*cycling|transmute|reinforce|ninjutsu|foretell|suspend|plot)\b|(?:discard|exile) (?:this card|\{this\})(?: from your hand|[^.]*:)", re.I)
 SPEND_AS = re.compile(r"spend mana as though it were mana of any", re.I)
 # the other way to pay that takes cards from our hand (Snapback, Misdirection, Force of Will, Force of Negation, Commandeer)
 PITCH = re.compile(r"(?P<when>if it's not your turn, )?you may (?:pay \d+ life and )?exile (?P<n>an?|two) (?P<colour>white|blue|black|red|green) cards? "
@@ -71,10 +73,11 @@ def tax(ctx: Any, card: dict) -> int:
     return spelltax.read((_rules(p), pl is v.me) for pl in table for p in pl.battlefield).on(casts, "Creature" in (card.get("types") or []), v.my_turn)
 
 
-def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] | None:
-    """(what can pay for the spell now, whether colours count for nothing); None: a permanent of ours makes mana we cannot count."""
+def _sources(ctx: Any, name: str, card: dict, price: str, but: str = "") -> tuple[list, bool] | None:
+    """(what can pay for the spell now, whether colours count for nothing); None: a permanent of ours makes mana we cannot count.
+    ``but``: the permanent that its own ability taps or sacrifices."""
     from . import convoke, payment, resources
-    have = resources.read(ctx, exclude=[name], hand=True, relic=True)
+    have = resources.read(ctx, exclude=[x for x in (name, but) if x], hand=True, relic=True)
     legal, known, free = payment.legal_sources(ctx, card, have), {s.id for s in have}, False
     # Kinnan's extra mana from a source that casts only some spells is free of that limit
     legal += [replace(s, units=s.units[:1], spend="", extra=False) for s in have if s.spend and s.extra]
@@ -85,7 +88,7 @@ def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] |
             free = True
         if legal and any(MORE_MANA.search(r) and "add" in r.lower() for r in rules):
             return None
-        if p.name == "Lion's Eye Diamond" or resources.restricted(p) or ouphe and "Artifact" in resources._types(ctx, p):
+        if p.name == "Lion's Eye Diamond" or str(p.id) == but or resources.restricted(p) or ouphe and "Artifact" in resources._types(ctx, p):
             continue
         for r in rules:
             cost, _, effect = r.partition(":")
@@ -103,23 +106,35 @@ def _sources(ctx: Any, name: str, card: dict, price: str) -> tuple[list, bool] |
     return [replace(s, units=(resources.ANY,)) if s.name == "Mox Amber" else s for s in legal], free
 
 
+def _less(ctx: Any, p: Any) -> bool:
+    """Something may make an ability of our permanent ``p`` cheaper. "This ability costs {1} less" speaks of itself, and a channel is used from the
+    hand (Otawara, Boseiju); an opponent's "you control" is not us."""
+    for pl in [ctx.view.me, *ctx.view.opponents]:
+        for q in pl.battlefield:
+            for r in _rules(q):
+                if LESS.search(r) and ((q is p and not FROM_HAND.search(r)) if "this ability costs" in r.lower() else
+                                       pl is ctx.view.me or "you control" not in r.lower()):
+                    return True
+    return False
+
+
 def _ability(ctx: Any, c: dict) -> str:
     """Why no ability of a permanent of ours that is offered here can be paid, or ''."""
     from . import resources
     p = next((p for p in ctx.view.me.battlefield if str(p.id) == str(c.get("id"))), None)
     texts = [TAGS.sub("", str(t)) for t in c.get("playable_abilities") or []]
-    if p is None or c.get("action") != "activate" or not texts or \
-            any(LESS.search(r) for pl in [ctx.view.me, *ctx.view.opponents] for q in pl.battlefield for r in _rules(q)
-                if q is p or "this ability costs" not in r.lower()):         # Boseiju's channel speaks of itself only
+    if p is None or c.get("action") != "activate" or not texts or _less(ctx, p):
         return ""
     prices = []
     for t in texts:
         cost, colon, _ = t.partition(":")
-        price = "".join(x for x in re.findall(r"\{[^{}]+\}", cost) if x.upper() not in ("{T}", "{Q}", "{X}") and not x.upper().endswith("/P}"))
+        price = "".join(x for x in re.findall(r"\{[^{}]+\}", cost) if x.upper() not in ("{T}", "{Q}", "{X}", "{THIS}") and not x.upper().endswith("/P}"))
         if not colon or not resources.parse(price).total:
             return ""
         prices.append((price, bool(re.search(r"\{T\}|sacrifice \{this\}|sacrifice " + re.escape(p.name), cost, re.I))))
-    got = _sources(ctx, "", p.card or {}, prices[0][0])                      # its own mana is taken out below, only where its cost uses it
+    # its own mana is taken out below, only where its cost uses it; where every cost does, it is no source at all (Waterlogged Grove's {1}, {T} beside a
+    # creature that makes no mana: what Badgermole Cub adds to a creature's tap was called mana we cannot count, tr-r22 ia-fresh-09 row 185)
+    got = _sources(ctx, "", p.card or {}, prices[0][0], str(p.id) if all(own for _x, own in prices) else "")
     if got is None:
         return ""
     # mana for some spells only may be good for abilities as well: it is not known not to be
@@ -165,6 +180,26 @@ def _pitch_tax(ctx: Any, name: str, cost: str, card: dict, rules: list[str]) -> 
     return f"nothing of ours can pay the {{{more}}} it costs more now, a card given up or not"
 
 
+def lacks_pitch(ctx: Any, name: str, gone: str = "") -> bool:
+    """The other way to pay for this spell takes cards of our hand that are not there, ``gone`` being cast before it, or is not for our turn: only its
+    mana casts it. False for a spell without such a way."""
+    from . import payment
+    way = next((m for r in payment._card(ctx, name).get("rules") or [] if (m := PITCH.match(TAGS.sub("", str(r)).strip()))), None)
+    return way is not None and not _pitch_there(ctx, way, name, gone)
+
+
+def _pitch_there(ctx: Any, way: re.Match, *gone: str) -> bool:
+    from . import payment
+    if way["when"] and ctx.view.my_turn:
+        return False
+    hand = [h.name for h in ctx.view.hand]
+    for n in gone:
+        if n in hand:
+            hand.remove(n)
+    colour = COLOURS[way["colour"].lower()]
+    return sum(bool(re.search(r"\{[^}]*" + colour, str(payment._card(ctx, n).get("mana_cost") or ""))) for n in hand) >= (2 if way["n"].lower() == "two" else 1)
+
+
 def costs_a_card(ctx: Any, c: dict) -> str:
     """Why this cast would cost us a second card: its mana cannot be paid now, and its only other way to pay exiles cards from our hand
     that we have. '' when mana, life or nothing pays for it, when nothing does (``reason``), or when we do not know."""
@@ -175,13 +210,7 @@ def costs_a_card(ctx: Any, c: dict) -> str:
     rules = [TAGS.sub("", str(r)).strip() for r in card.get("rules") or []]
     other = [r for r in rules if OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r)]
     way = PITCH.match(other[0]) if len(other) == 1 and "*" not in cost and "//" not in name else None
-    if not way or way["when"] and ctx.view.my_turn:
-        return ""
-    hand = [h.name for h in ctx.view.hand]
-    if name in hand:
-        hand.remove(name)
-    colour = COLOURS[way["colour"].lower()]
-    if sum(bool(re.search(r"\{[^}]*" + colour, str(payment._card(ctx, n).get("mana_cost") or ""))) for n in hand) < (2 if way["n"].lower() == "two" else 1):
+    if not way or not _pitch_there(ctx, way, name):
         return ""
     no = _no_mana(ctx, name, cost, card)
     return no and f"{no}; it would exile {way['n'].lower()} {way['colour'].lower()} card{'s' if way['n'].lower() == 'two' else ''} from our hand"
@@ -211,4 +240,4 @@ def _no_mana(ctx: Any, name: str, cost: str, card: dict) -> str:
     return f"nothing of ours can pay {cost or '{0}'}" + (f" and the {{{more}}} it costs more now" if more else "")
 
 
-__all__ = ["costs_a_card", "note_undone", "reason", "tax"]
+__all__ = ["costs_a_card", "lacks_pitch", "note_undone", "reason", "tax"]
