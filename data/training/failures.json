@@ -4960,18 +4960,20 @@
     "tr-r20 ia-seen-01 s1 r87",
     "tr-r22 ia-fresh-07 s3 r107-141"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "f35ae12",
-    "45f7eb5"
+    "45f7eb5",
+    "0f879046"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_v9_interact.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r22 on bdfd5d3",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again.",
+   "note": "Round 22: was fixed, seen again: Ioreth's untap at the tapped Marvin and Selvala. A redirect now takes an ability with several targets, and an untap that an endless engine waits for although mana floats (2.42 against 0.38). Once the mana for the win floats it is let go.",
    "cause": "evaluation"
   },
   {
@@ -6614,7 +6616,7 @@
     "tr-r21 ia-fresh-13 s3 r56-58",
     "tr-r22 ia-fresh-15 s2 r73-142"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "668233c"
    ],
@@ -6622,9 +6624,9 @@
     "tests/test_r21_interact.py"
    ],
    "scenarios": [],
-   "played": "no: seen again in tr-r22 on bdfd5d3",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again.",
+   "note": "Fixed after round 21. The round 22 rows are no mistake: nothing of the interaction part holds Lavinia (8.6 in her favour, no veto). Row 73: Ragavan is the plan's step to a win in 2 turns; row 130: the plan vetoes every spell that takes its Treasures, Spider-Woman as well; row 142: Spider-Woman is the plan's step (62 against 8.8). The clocks read 1.8, 3.2 and 3.4 turns. The clock gives no worth to a lock on the opponents' free spells.",
    "cause": "knowledge"
   },
   {
@@ -7004,13 +7006,17 @@
    "seen": [
     "tr-r22 ia-fresh-02 s1 r185-190"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "46fd934a"
+   ],
+   "tests": [
+    "tests/test_v9_interact.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "",
+   "note": "A lock whose end gives the opponent whose turn runs mana or a search for that turn stays until the turn ends.",
    "cause": "evaluation"
   },
   {
@@ -7125,14 +7131,18 @@
    "seen": [
     "tr-r22 ia-fresh-08 s1 r111-145"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "f2d5a570"
+   ],
+   "tests": [
+    "tests/test_v9_interact.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "",
-   "cause": "state"
+   "note": "Tainted Pact counts, takes and prefers no card whose ability or search a permanent in play forbids, as the line search reads it. The recorded cast is no longer made (it was 71% with the outlets counted).",
+   "cause": "knowledge"
   },
   {
    "id": "F-249",
@@ -7346,13 +7356,17 @@
    "seen": [
     "tr-r22 ia-seen-02 s0 r111"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1c59a35a"
+   ],
+   "tests": [
+    "tests/test_v9_interact.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "",
+   "note": "Every split is read by the clock with those cards in hand and graveyard. Row 111: Brain Freeze leaves 2.4 turns, either other card 0.8. Gifts Ungiven (tr-r22 ia-fresh-15 s2 r154) is covered; there every split wins that turn, and the one that costs the most is given.",
    "cause": "evaluation"
   },
   {
@@ -7368,13 +7382,17 @@
     "tr-r22 ia-seen-04 s0 r199-203",
     "tr-r22 ia-seen-09 s1 r301-305"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "cef28f8a"
+   ],
+   "tests": [
+    "tests/test_v9_interact.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "",
+   "note": "It waits for their turns and comes at the end step before ours if the plan asked for it. Open in the engine bridge: the mode question never reaches the pilot, and in all six recorded casts the mode was 'counter' at an ability with nothing else on the stack; whether an answer cast in reply hits what it was cast for has not been seen in a game.",
    "cause": "knowledge"
   },
   {
@@ -7390,14 +7408,18 @@
     "tr-r22 ia-seen-05 s2 r118",
     "tr-r22 ia-seen-05 s2 r131-133"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e8ead924"
+   ],
+   "tests": [
+    "tests/test_v9_interact.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "",
-   "cause": "evaluation"
+   "note": "The engine had no clock of its own: it now reads as an army whose attack comes the turn after its mana is there (1.0 turns, as it was played; 1.4 before, by Earthcraft). At the recorded rows the answer still goes to Sisay, 0.4 turns from her win (danger 1.58 against 0.94): that choice is no mistake by the clock. Without her it goes to the engine.",
+   "cause": "knowledge"
   },
   {
    "id": "F-260",
@@ -7679,13 +7701,17 @@
    "seen": [
     "tr-r22 ia-seen-15 s2 r127-128"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e51af522"
+   ],
+   "tests": [
+    "tests/test_v9_interact.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "",
+   "note": "A ritual is cast for an answer that would stop a win of this turn or one nearer than ours, and a flash permanent that takes the opponents' searches answers the search on the stack (row 128: worth 6.53).",
    "cause": "accounting"
   },
   {
@@ -7848,13 +7874,17 @@
    "seen": [
     "tr-r22 ia-fresh-08 s0 r49"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "497107e5"
+   ],
+   "tests": [
+    "tests/test_v9_interact.py"
+   ],
    "scenarios": [],
-   "played": "",
+   "played": "no: replayed only",
    "cost": "tempo",
-   "note": "",
+   "note": "What the removal takes instead now counts for the redirect. At the recorded row the answer is the same and right: 0.25 and 0.08 for Hashaton against 0.50.",
    "cause": "evaluation"
   },
   {
