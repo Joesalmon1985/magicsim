@@ -5,4 +5,5 @@
 [parts]
 card_facts = false      # csi/capability.py: one reading of a card (colour, what a tutor finds, free ways to cast)
 bound_intent = false    # csi/bound.py: the prompt of a play is answered from what the play was chosen for
+card_worth = false      # csi/card_worth.py: what a card given up, discarded or put on the bottom is worth, in turns
 pay_request = true     # csi/ledger.py: one book of what is held back, one request for every payment

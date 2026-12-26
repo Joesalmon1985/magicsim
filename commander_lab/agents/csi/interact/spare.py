@@ -110,6 +110,18 @@ class Sparing:
         return (1.0 - IDLE) * sum(w for n, w in worth.items() if n != name and not free_late(n, ctx.catalogue) and self._payable(ctx, now, n, taken)
                    and not self._payable(ctx, now, n, (*taken, name)))
 
+    def reserves(self, ctx: Any, names: list[str], held: bool = True) -> dict[str, float]:
+        """For card_worth.py: what each card takes from the nearest win, itself and as the last fuel of an answer. ``held``: they are our hand's, valued
+        together; else each is a card we would draw, valued beside the hand."""
+        race, taken = self._race(ctx) if not self.player.goldfish else [], _already(ctx)
+        if not race:
+            return {}
+        hand = sorted((Counter(h.name for h in ctx.view.hand) - Counter(taken)).elements())
+        if held:
+            worth = self._answer_worth(ctx, hand, race, taken)
+            return {n: worth.get(n, 0.0) + self._feeds(ctx, n, worth, taken) for n in names}
+        return {n: self._answer_worth(ctx, [*hand, n], race, taken).get(n, 0.0) for n in names if is_answer(n, ctx.catalogue)}
+
     def _our_loss(self, ctx: Any, name: str) -> float:
         """The turns our own win moves away without this card in the hand, or that a search or a draw brings it nearer once cast. Where it is the price
         of a spell, for the part of that time which is left once our mana can cast it: a creature for six does nothing yet on turn 2."""

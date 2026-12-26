@@ -495,10 +495,13 @@ def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
     position with its colours, an answer that costs no mana last among equals. The next best follow, for where the best is an answer
     that the interaction part keeps (F-103: tr-r16 ia-seen-04 row 192 exiled Vampiric Tutor, which wins next turn from the upkeep)."""
     from ..generalist.core import choice_key
+    from . import card_worth
     from .model import Src, colours_of, replace
     fuel = [n for n in _fuel(names, ctx.catalogue) if n not in PIECES]
     if not fuel:
         return []
+
+    planner = card_worth.planner_of(ctx) if parts.on("card_worth") else None        # equal positions: what the card is, not its name
 
     def left(n: str) -> tuple:
         hand = list(s.hand)
@@ -507,7 +510,7 @@ def imprint(spec: Any, ctx: Any, s: Any, names: list[str]) -> list:
         V = ctx.csi_valuer
         v = V.value(y)
         more = max(0.0, upkeep_win(V, y, ctx.catalogue) - v.p_next)
-        return -round(v.value + V.p.win_next * more, 1), _free(n, ctx.catalogue), n
+        return -round(v.value + V.p.win_next * more, 1), *(card_worth.what(planner, n) if planner else (_free(n, ctx.catalogue), n))
     out = []
     for k, n in enumerate(sorted(fuel, key=left)):
         c = next(c for c in ctx.choices if str(c.get("name")) == n)

@@ -17,7 +17,7 @@ from ..competitive.combo import hand_cost_prompt
 from ..competitive.roles import role_of
 from ..generalist.core import Context, Recommendation, choice_key
 from ..generalist.specialists import pending_source
-from . import handplan
+from . import handplan, parts
 from .decks import NEW_DECKS
 
 CAVERNS, DIAMOND, CHROME = "Gemstone Caverns", "Mox Diamond", "Chrome Mox"
@@ -113,7 +113,9 @@ def discarded(spec: Any, ctx: Context) -> list[Recommendation]:
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     if out := pitched(spec, ctx):
         return out
-    if ctx.kind != "target" or ctx.view.turn > EARLY:
+    if ctx.kind == "ask" and parts.on("card_worth"):
+        return _asked(spec, ctx)
+    if ctx.kind != "target" or ctx.view.turn > EARLY and not parts.on("card_worth"):
         return []
     source = _source(ctx)
     cards, commanders = getattr(ctx, "csi_deck", None) or ([], [])
@@ -124,6 +126,9 @@ def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     names = [ours[k] for c in ctx.choices if (k := choice_key(c)) in ours]
     if len(set(names)) < 2 or len(names) != len(ctx.choices):
         return []
+    if parts.on("card_worth"):
+        n, why, _pays = _chosen(spec, ctx, source, names)
+        return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if ours[choice_key(c)] == n)}, 150.0, why, csi_level=4)]
     hand = [h.name for h in ctx.view.hand if h.name != source]
     out = [p.name for p in ctx.view.me.battlefield if p.name != source or source == CAVERNS]
     plan = handplan.plan_for(ctx.catalogue, cards, commanders)
@@ -135,3 +140,50 @@ def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     c = next(c for c in ctx.choices if ours[choice_key(c)] == n)
     return [spec.rec({"choice": choice_key(c)}, 150.0, f"{source}: {n}, without which the plan is {left[n]:.2f} turns away (the others "
                      f"{min(t for x, t in left.items() if x != n):.2f} or more)", csi_level=4)]
+
+
+# ---- one answer for "will I" and "which" (card_worth) ----------------------------------------------------------------------------
+
+ASKED = "csi_given_up"          # (turn, source, the hand): the card chosen, why, and whether what is bought is worth it
+WILL = ((CHROME, re.compile(r"when chrome mox enters, you may exile a nonartifact, nonland card", re.I)), (DIAMOND, re.compile(r"^discard land\?", re.I)))
+
+
+def _chosen(spec: Any, ctx: Context, source: str, names: list[str]) -> tuple[str, str, bool]:
+    """(the card that goes, why, whether what it buys is worth it), the same for both prompts of one event. Where the turns are alike what the card is decides
+    (card_worth.what), never its name: Nyxbloom Ancient went before a mana creature (tr-r22 ia-fresh-14 s3 row 7)."""
+    from . import card_worth
+    key = ctx.view.turn, source, tuple(sorted(h.name for h in ctx.view.hand))
+    mem = ctx.memory.__dict__
+    known = mem.get(ASKED)
+    if known and known[0] == key and known[1][0] in names:
+        return known[1]
+    planner, race = card_worth.planner_of(ctx), bool(spec.p("csi_goldfish", 0))
+    hand = [h.name for h in ctx.view.hand if h.name != source]
+    out = [p.name for p in ctx.view.me.battlefield if p.name != source or source == CAVERNS]
+    left = prices(planner.plan, hand, names, out, source)
+    answers = {n for n in left if role_of(n, ctx.catalogue).adviser in ANSWERS}
+    cost = {n: t + (ANSWER if not race and n in answers else 0.0) for n, t in left.items()}
+    near = [n for n in names if cost[n] <= min(cost.values()) + SAME]
+    n = min(near, key=lambda x: (card_worth.what(planner, x), _alike(planner.plan, x, x in answers, race), cost[x]))
+    bare = handplan.hand_turns(planner.plan, hand, library=handplan.library_of(planner.plan, [*hand, *out]), samples=SAMPLES,
+                               start=[*out, CHROME] if source == CHROME else out, deal="|".join(sorted(hand))).turn if source != CAVERNS else 99.0
+    pays = left[n] <= bare + SAME and (left[n] < bare - SAME or card_worth.what(planner, n)[0] < card_worth.SEARCH)
+    why = f"{source}: {n}, without which the plan is {left[n]:.2f} turns away (the others {min((t for x, t in left.items() if x != n), default=left[n]):.2f} or more; " \
+          f"{bare:.2f} if nothing is given)"
+    mem[ASKED] = key, (n, why, pays)
+    return n, why, pays
+
+
+def _asked(spec: Any, ctx: Context) -> list[Recommendation]:
+    """"You may exile a card for Chrome Mox", "Discard land?": yes where the card that would go is worth less than the mana."""
+    from . import capability, card_worth
+    msg = ctx.req.message or ""
+    source = next((s for s, m in WILL if m.search(msg)), None)
+    if source is None or card_worth.planner_of(ctx).plan is None:
+        return []
+    kind = lambda n: capability.facts(n, ctx.catalogue)
+    names = [h.name for h in ctx.view.hand if ("Land" in kind(h.name).types if source == DIAMOND else not kind(h.name).types & {"Land", "Artifact"} and kind(h.name).colours)]
+    if not names:
+        return []
+    _n, why, pays = _chosen(spec, ctx, source, names)
+    return [spec.rec({"choice": "yes" if pays else "no"}, 60.0, why, csi_level=5)]

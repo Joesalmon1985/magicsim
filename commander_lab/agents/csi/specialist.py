@@ -244,10 +244,15 @@ class CsiSpecialist(Specialist):
         out = (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
+        if not out and ctx.kind == "ask" and parts.on("card_worth"):
+            from . import given_up
+            out = given_up.answer(self, ctx)
         if ctx.kind == "target":
-            from . import given_up, top_card
+            from . import card_worth, given_up, top_card
             out = out or given_up.answer(self, ctx)
             out = out if any(r.score > 0 for r in out) else out + given_up.discarded(self, ctx)
+            if parts.on("card_worth"):
+                out = out + card_worth.answer(self, ctx, out)       # where no rule of the deck has chosen
             out = out + top_card.put_back(self, ctx) + gift.answer(self, ctx)          # Wishclaw Talisman's next owner, every deck
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
@@ -442,6 +447,8 @@ class CsiSpecialist(Specialist):
                                                                             for n in names):
                 # Thrasios's scry: choosing the card puts it on the bottom (bench k4 fin-l4: the library pick read it
                 # as a tutor's choice and bottomed Finale of Devastation, the one card the draws were for)
+                if parts.on("card_worth") and kn.FINALE not in names and not kn.engine(s):
+                    return []                            # the digs are for more than Finale: card_worth.look
                 if kn.FINALE in names:
                     return [self.rec({"choice": "no"}, 1000.0, "scry: keep Finale of Devastation on top", csi_level=1)]
                 c = ctx.choices[0]
