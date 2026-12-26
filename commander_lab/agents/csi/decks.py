@@ -19,6 +19,9 @@ DECKS = {
     ROGSI: ("RogSi", "decks/benchmark/cedh-six-v1/rogsi.txt"),
     HASHATON: ("Hashaton", "decks/benchmark/cedh-six-v1/hashaton.txt"),
 }
+# commanders that are there for their colours alone. Owner's ruling of 26 Dec 2026: RogSi is a turbo deck, and with Silas Renn on the stack it is played
+# wrong (docs/cedh/training/PRIMERS.md, P-52): no plan counts on him, and no adviser casts him, whatever else is in hand
+COLOURS_ALONE = frozenset({SILAS})
 NEW_DECKS = (ROGSI, HASHATON)      # no calibrated keep-plan table yet
 
 

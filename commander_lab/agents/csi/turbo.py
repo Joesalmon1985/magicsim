@@ -24,7 +24,7 @@ from itertools import combinations
 from typing import Any
 
 from . import capability as K, life, parts
-from .decks import ROGSI, new_deck_of
+from .decks import COLOURS_ALONE, ROGSI, new_deck_of
 from .knowledge import Knowledge
 
 KITS = (ROGSI,)
@@ -156,7 +156,7 @@ def fill(s: Any, ctx: Any, commanders: list[str]) -> Any:
     hands = [int(o.hand_size) for o in ctx.view.opponents if getattr(o, "alive", True)]
     s = replace(s, kit=kit_of(commanders), cards=_Same(cat), sources=tuple(sources), tapped=tuple(tapped), spent=tuple(spent),
                 bodies=tuple(p.name for p in bodies), opp_hand=max(hands, default=0),
-                command=tuple(sorted((c, k) for c, k in costs.items() if c not in away)),
+                command=tuple(sorted((c, k) for c, k in costs.items() if c not in away and c not in COLOURS_ALONE)),
                 tax=tuple(sorted(costs.items())), regrown=_regrown(ctx, s), table=table_of(ctx), guard=guarded(ctx))
     return amber(s, cat)
 

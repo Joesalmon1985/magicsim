@@ -28,7 +28,7 @@ from .knowledge import knowledge
 from . import ability_named, modes, turbo, turbo_far, win_order
 from . import kinnan as kn
 from . import borrowed_dig, bound, coordinator, fetch_colours, tax_ways
-from .decks import new_deck_of
+from .decks import COLOURS_ALONE, new_deck_of
 from . import kinnan_dev
 from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
@@ -180,6 +180,12 @@ def note_cast_try(ctx: Context, action: dict) -> None:
         asked = _owed(ctx)
         last = ctx.memory.__dict__.get("csi_pay_tries")
         ctx.memory.__dict__["csi_pay_tries"] = (asked, (last[1] if last and last[0] == asked else frozenset()) | {str(action.get("choice"))})
+
+
+def colours_alone(ctx: Context, rec: Any) -> list[Recommendation]:
+    """A commander that is there for its colours stays in the command zone (decks.COLOURS_ALONE)."""
+    return [rec({"choice": choice_key(c)}, -1000.0, f"{_name(c)} is this deck's colours, never a play: the mana is for the win", csi_level=2)
+            for c in ctx.choices or [] if _name(c) in COLOURS_ALONE and (c.get("action") == "cast" or _casts_commander(c))] if ctx.kind == "priority" else []
 
 
 def _casts_commander(c: dict) -> bool:
@@ -1175,7 +1181,7 @@ class CsiSpecialist(Specialist):
           'if no mana was spent to cast it, counter that spell'): it is countered on cast and the pitched cards are
           gone (tr-r03 g05-74ad row 323: Commandeer for Clever Impersonator and Thrasios, countered by Lavinia)."""
         from . import attack_set, pact
-        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx) + pact.vetoes(self, ctx) + \
+        out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + colours_alone(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx) + pact.vetoes(self, ctx) + \
             attack_set.hold(self, ctx)
         v = ctx.view
         casts = [c for c in ctx.choices if c.get("action") == "cast"]
