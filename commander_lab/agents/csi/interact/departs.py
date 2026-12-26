@@ -44,7 +44,7 @@ class Departing:
         else's comes nearer by as much (F-053, tr-r22 ia-seen-08 Sisay rows 168 to 179: Abrupt Decay waited for two turns under Cursed Totem, with
         Sisay and three mana creatures of ours shut)."""
         v = ctx.view
-        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack or not v.is_main_phase:
+        if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack or not v.is_main_phase or not clock._locked(v):
             return []
         locks = [(p, o, free) for o in v.opponents for p in o.battlefield if (free := self.frees(ctx, str(p.id))) is not None and free >= RELEASES]
         shots = [(c, p, o, free) for p, o, free in locks for c in ctx.choices if c.get("action") == "cast" and (e := card_effect(_name(c), ctx.catalogue)) is not None
