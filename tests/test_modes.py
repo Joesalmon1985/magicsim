@@ -135,3 +135,8 @@ def test_a_counterspell_we_took_goes_to_a_spell_of_theirs():
 
 def test_a_theft_we_took_may_stay_on_our_own_spell():
     assert "taken by" not in asked.ask("commandeer-commandeer")[1]
+
+
+def test_a_creature_that_counters_waits_in_our_combat_too():
+    """Subtlety cast behind our own attack with nothing on the stack: a body for four mana, and the free answer was gone."""
+    assert asked.ask("subtlety-in-combat")[0] != "Subtlety"

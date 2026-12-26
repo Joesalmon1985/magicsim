@@ -413,8 +413,8 @@ class Keeping:
                 for c in quick if not any(with_it(c, n, text) for _w, n, text in kept)]
 
     def body_waits(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
-        """A creature with flash that counters as it enters is an answer in hand (Ertai Resurrected, Subtlety): on an empty stack in our main phase it is
-        a body and no more. It waits for their turns, and comes at the end step before ours with the same mana, ready for the same turn of ours
+        """A creature with flash that counters as it enters is an answer in hand (Ertai Resurrected, Subtlety): on an empty stack in our own turn, in its combat
+        too (a game against a person on 26 Dec 2026, Kinnan row 97: Subtlety for four mana behind the attack), it is a body and no more. It waits for their turns, and comes at the end step before ours with the same mana, ready for the same turn of ours
         (F-258, tr-r22 ia-seen-04 Sisay row 199, ia-seen-09 Sisay row 305). A step of our plan that leaves mana for another play this turn may
         need the body now."""
         v, cat, mem = ctx.view, ctx.catalogue, ctx.memory.__dict__
@@ -431,7 +431,7 @@ class Keeping:
             return [self.rec({"choice": choice_key(c)}, 20.0, f"{_name(c)} comes before our turn, as our plan asked: its mana comes back", purpose=KEEP, csi_level=5)
                     for c in bodies if _name(c) in asked[1] and v.turn - asked[0] < 1 + len(v.opponents)]
         csi, race = getattr(ctx, "csi", None), self._race(ctx)
-        if not v.is_main_phase or not race or csi is not None and csi.base.win_now.won:
+        if not race or csi is not None and csi.base.win_now.won:
             return []
         state = without_floating(self._held_mana(ctx))
         steps = {str(r.action.get("choice")): level_of(r) for r in sorted(recs, key=level_of, reverse=True) if r.score > 0 and level_of(r) <= 5
