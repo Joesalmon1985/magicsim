@@ -1278,6 +1278,8 @@ def _legendary(b: Board, p: Any) -> bool:
 GATHERED = "all pieces this turn's mana finds"
 RUSHED = "mana for the draws that find the last piece this turn"
 CROWDED = "the most this turn's mana casts, Earthcraft's with it"
+PAYABLE = "every step of it is payable now"
+HASTE = "the Squirrels need haste, not more cards"
 
 
 @dataclass
@@ -3361,14 +3363,14 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         from .specialist import _commander_cost as cost_of
         setup = rog_setup.haste(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
         if setup is not None:
-            plan = Plan("setup", "squirrel_vitality_shangchi", "", "the Squirrels need haste, not more cards")
+            plan = Plan("setup", "squirrel_vitality_shangchi", "", HASTE)
     if setup is None and plan.kind == "dig" and plan.finisher == "thrasios_dig" and not plan.then and ctx.p("rog_setup", 1):
         # the engine runs, and the cards we hold may finish without a look at the library
         from . import rog_setup
         from .specialist import _commander_cost as cost_of
         setup = rog_setup.step(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of, digs=True)
         if setup is not None:
-            plan = Plan("setup", "", "", "every step of it is payable now")
+            plan = Plan("setup", "", "", PAYABLE)
     mem["plan"] = plan.summary()
     if b.locks.get("deafening") and plan.kind in ("win", "dig"):
         b.locks["kept"] = (FINALE,) if FINALE in b.hand and not finale_ok(b) else FINISHER_SPELLS
@@ -3427,7 +3429,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                     GATHERED if "[pieces this turn:" in step_text(setup) else
                     RUSHED if "[mana for the draws:" in step_text(setup) else
                     CROWDED if "[Earthcraft pays:" in step_text(setup) else
-                    "every step of it is payable now" if "[next turn:" not in step_text(setup) else
+                    PAYABLE if "[next turn:" not in step_text(setup) else
                     "with the cards now in hand the engine runs next turn")
         mem["plan"] = plan.summary()
     if plan.finisher == "attack":
@@ -3442,7 +3444,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         from .specialist import _commander_cost as cost_of
         setup = rog_setup.step(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of)
         if setup is not None and not isinstance(setup, str):
-            step, plan = setup, Plan("setup", "", "", "every step of it is payable now")
+            step, plan = setup, Plan("setup", "", "", PAYABLE)
             mem["plan"] = plan.summary()
     stall = "" if isinstance(step, str) else _stalled(mem, b, plan, step) or ("" if plan.kind == "setup" else _glut(mem, b, plan, step))
     if plan.then and b.dig is not None and (isinstance(step, str) or stall):
@@ -3498,6 +3500,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     feats = {"csi_level": 5 if plan.reason in (GATHERED, CROWDED, RUSHED) else 3, "rog_lines": plan.summary()}
     if plan.line and plan.kind in ("win", "dig") and plan.finisher != "army":
         feats["engine_now"] = True              # an engine that pays for itself runs from this step on: our game is decided this turn
+    mem["step"]["runs"] = "engine_now" in feats or plan.kind == "setup" and plan.reason in (PAYABLE, HASTE)       # ... or once this step has brought its piece
     rec = {"plan": plan.summary(), "step": step.kind, "text": step.text, "line": plan.line, "finisher": plan.finisher}
     if latched:
         rec["latched"] = latched
@@ -3956,6 +3959,9 @@ def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] |
 
 def _prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] | None:
     out = _step_prompt(spec, ctx, mem)
+    if out and ctx.kind == "target" and mem.get("active") and (mem.get("step") or {}).get("runs"):
+        for r in out:
+            r.features["engine_now"] = True         # the piece of an engine that runs this turn: no search of ours brings anything else (interact/fetch.py)
     return out if out is not None else _aim(spec, ctx, mem)
 
 

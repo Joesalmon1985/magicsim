@@ -226,8 +226,11 @@ class Fetching:
     def fetch_answer(self, ctx: Context, recs: Any = ()) -> list[Recommendation]:
         """The cheapest search that finds an answer to the nearest win, and at its search that answer, where our own plan loses less by it than the
         answer buys: less than its best piece could bring, or, at a search into the hand, than the card it asks for does (F-089, tr-r21 ia-fresh-14 RogSi row 84: Diabolic
-        Intent for City of Brass, Kinnan at 0.9 turns)."""
-        if self.player.goldfish or ctx.kind not in ("priority", "target") or not ctx.view.my_turn:
+        Intent for City of Brass, Kinnan at 0.9 turns). Nothing in place of the piece of an engine that runs this turn: that is a win of ours, though the clock
+        reads the engine as a line for the next one (tr-v9 ia-fresh-08 s0 row 152: Gilded Drake for Spellseeker, whose Snap, Eternal Witness and
+        Gaea's Cradle drew the deck)."""
+        if self.player.goldfish or ctx.kind not in ("priority", "target") or not ctx.view.my_turn or \
+                any((r.features or {}).get("engine_now") and r.score > 0 for r in recs or ()):
             return []
         cat, stack = ctx.catalogue, ctx.view.stack or []
         yard = {str(g.get("name")) for g in ctx.view.me.graveyard or [] if isinstance(g, dict)}

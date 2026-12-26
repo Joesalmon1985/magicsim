@@ -43,3 +43,15 @@ def test_a_search_is_not_declined_by_the_rule_for_tainted_pact():
         row["message"] = "Put Swamp into your hand?"
         row["observation"]["stack"] = [{"name": "Tainted Pact", "owner": row["player"], "source_card": "Tainted Pact"}]
     assert ask("ranger-captain search", the_pact)[0] == "no"
+
+
+# -- a search that completes our own engine this turn ---------------------------------------------------------------------------------
+def test_the_piece_of_an_engine_that_runs_this_turn_is_not_given_up_for_an_answer():
+    assert ask("engine this turn")[0] == "Spellseeker"                      # ia-fresh-08 s0 rows 146 to 152: Gilded Drake, "our plan loses 0.2"
+
+
+def test_with_no_engine_of_ours_under_way_the_search_still_brings_the_answer(monkeypatch):
+    case = ROWS["engine this turn"]
+    monkeypatch.setitem(ROWS, "search alone", dict(case, rows=case["rows"][-1:]))       # the same search, cast for nothing of ours that runs this turn
+    pick, why = ask("search alone")
+    assert pick == "Gilded Drake" and "it buys" in why
