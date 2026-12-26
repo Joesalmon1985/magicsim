@@ -45,14 +45,18 @@ def test_a_bounce_still_goes_at_what_stops_our_plays():
 
 
 # F-142, F-074: and its mana is there on that turn
-def test_a_weak_free_answer_does_not_release_the_mana_of_a_strong_one():
+def test_a_weak_free_answer_does_not_release_the_mana_of_a_strong_one(monkeypatch):
     assert ask("snap mana")[0] == "no"                                 # Mental Misstep does not stop Kinnan's monolith, Snap does
 
     def calm(row, me):
         for b in row["observation"]["board"]:
             if not b.get("is_you"):
                 b["battlefield"] = [p for p in b["battlefield"] if p["name"] in ("Breeding Pool", "Llanowar Elves", "City of Brass")]
-    assert ask("snap mana", calm)[0] == "Silas Renn, Seeker Adept"     # nobody is near a win
+    assert ask("snap mana", calm)[0] == "no"                           # nothing else to buy: Silas Renn is never cast (owner's ruling, F-324)
+    from commander_lab.agents.csi import specialist
+    monkeypatch.setattr(specialist, "COLOURS_ALONE", frozenset())      # with a commander that may be cast, the mana is free: nobody is near a win
+    assert ask("snap mana", calm)[0] == "Silas Renn, Seeker Adept"
+    assert ask("snap mana")[0] == "no"
 
 
 # F-071: endless mana in play and nothing to spend it on: what finds the outlet is the win
