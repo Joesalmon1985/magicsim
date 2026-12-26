@@ -45,6 +45,16 @@ def test_a_treasure_nothing_needs_becomes_a_card():
     assert "(2 to spare)" in ask("spare treasures", dear)[1]                       # Kraum costs five: three of the Treasures are his
 
 
+def test_mana_that_would_be_lost_becomes_a_treasure():
+    # ia-fresh-06 RogSi row 254: two life for an untapped Blood Crypt, then nothing was cast with it
+    assert ask("treasure for the next turn")[0] == "Strike It Rich"
+
+    def taken(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Blood Crypt"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Strike It Rich"]
+    assert ask("treasure for the next turn", taken)[0] == "no"
+
+
 def test_a_card_turned_over_is_played_before_the_next():
     pick, why = ask("cards turned over")                                           # Cavern of Souls and Diabolic Intent lie in exile, playable
     assert pick == "Cavern of Souls" and "before it is lost" in why

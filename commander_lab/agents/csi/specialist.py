@@ -3090,6 +3090,19 @@ class CsiSpecialist(Specialist):
                 if p > base.p_next:
                     base = replace(base, value=base.value + V.p.win_next * (p - base.p_next), p_next=p)
                     base_v = base.value
+            for k, (i, c, a, nxt, val, _v) in enumerate(valued):
+                # and so large a loss by a play that leaves its mana on the table (tr-r22 ia-fresh-06 row 254: two life for an untapped
+                # Blood Crypt, then Strike It Rich stayed in hand; with its Treasure out the next turn's win lay 23 nodes past a next-turn
+                # search's 400)
+                if _leaves_mana(a) and base.p_next - val.p_next >= 0.3 and not val.win_now.won:
+                    deep = V.win(next_turn(V._end_of_turn(nxt)), V.p.budget)
+                    p = 1.0 - deep.risk if deep.won else 0.0
+                    if p > val.p_next:
+                        val = replace(val, value=val.value + V.p.win_next * (p - val.p_next), p_next=p)
+                        valued[k] = (i, c, a, nxt, val, val.value)
+                        if val.value > best_of[i][0]:
+                            best_of[i] = (val.value, a, val, c)
+                            nxt_of[i] = nxt
         if horizon and not s.deck and not stack and ctx.view.my_turn and ctx.view.is_main_phase and \
                 max([base.p_next] + [v[4].p_next for v in valued]) < 0.5:
             far = _far_values(V, [(_passive(s, V), base)] + [(v[3], v[4]) for v in valued], self.p("csi_far_nodes", 8000),
@@ -4325,6 +4338,12 @@ def _shuffles(a: Act) -> bool:
 def _mana_neutral(a: Act) -> bool:
     k = knowledge(a.card)
     return a.kind in ("land", "fetch") or bool(k and k.fx in ("rock", "petal", "guide"))
+
+
+def _leaves_mana(a: Act) -> bool:
+    """A play whose mana is still there next turn: a land, a rock, a Lotus Petal, the Treasure of Strike It Rich."""
+    k = knowledge(a.card) or turbo.CARDS.get(a.card)
+    return a.kind in ("land", "fetch") or a.kind in ("cast", "flashback") and bool(k and k.fx in ("rock", "petal", "t_treasure"))
 
 
 def _acts_for_choice(c: dict[str, Any], opts: list[Act], s: AState) -> list[Act]:
