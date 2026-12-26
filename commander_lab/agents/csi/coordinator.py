@@ -370,6 +370,16 @@ REFUSED = 2                     # the same action accepted without effect this o
 OBJECTIVE = "committed_win"
 
 
+REFUSED_HERE = "csi_win_refused"
+
+
+def _refused_here(mem: dict, turn: Any, sig: Any) -> set:
+    """The steps the engine took and that changed nothing in this very position: the next plan is not begun with them either. (A mana tap the table
+    showed and the engine did not have was sent 350 times, by one plan after another.)"""
+    where, keys = mem.get(REFUSED_HERE) or (None, set())
+    return set(keys) if where == (turn, sig) else set()
+
+
 class WinPlan:
     """The committed win of one turn."""
 
@@ -683,10 +693,13 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig) or tax_ways.waits(ctx):
             return None, event, None
         pos = position()
-        route = win_search.way_first(pos, win_search.prove(pos), win_search.prove)
+        gone = _refused_here(mem, view.turn, sig)
+        route = win_search.way_first(pos, win_search.prove(pos, banned=gone) if gone else win_search.prove(pos), win_search.prove)
         if route is not None and view.my_turn and view.is_main_phase and not player.goldfish:
             route = player.csi.interact.shield_win(ctx, lambda name: win_behind(pos, name)) or route
         route = route or look(pos)
+        if route is not None and any(s.key in gone for s in route.steps):
+            route = None
         if route is None:
             if loops and view.my_turn and view.step in ("UPKEEP", "DRAW"):
                 # a win that needs our main phase is already on the board: nothing is cast before it (I-049, the draw step's
@@ -700,6 +713,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         if not tax_ways.starts(player, ctx, route, pos.card):
             return None, tax_ways.WAITS, None
         plan = WinPlan(view.turn, route)
+        plan.banned |= gone
         plan.base = len(view.stack or []) if away else 0
         plan.hushed = pos.hate.hushed
         mem[WIN] = plan
@@ -720,6 +734,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             plan.refused[key] = plan.refused.get(key, 0) + 1
             if plan.refused[key] >= REFUSED:
                 plan.banned.add(key)
+                mem[REFUSED_HERE] = ((view.turn, sig), _refused_here(mem, view.turn, sig) | {key})
                 plan.live = None
                 plan.log.append(f"refused: {key}")
         if done is not None and done.kind == "dig" and plan.act_sig != sig:

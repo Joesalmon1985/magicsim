@@ -46,7 +46,16 @@ def position(ctx: Context) -> Any:
     cast = ctx.memory.__dict__.get("csi_casts") or (None, 0)
     p.casts_now = cast[1] if cast[0] == ctx.view.turn else 0        # our second spell makes a Treasure (Lotho)
     p.precombat = bool(ctx.view.my_turn and ctx.view.is_main_phase and ctx.view.precombat)
-    return p
+    return _spent(p, ctx)
+
+
+def _spent(pos: Any, ctx: Context) -> Any:
+    """The position with each source the engine took no tap of this turn read as tapped: the search does not count on it again."""
+    mem = ctx.memory.__dict__.get(MEM) or {}
+    dead = mem.get("dead") if mem.get("turn") == ctx.view.turn else None
+    if dead:
+        pos.bf = [replace(p, tapped=True) if str(p.id) in dead else p for p in pos.bf]
+    return pos
 
 
 REMOVES = re.compile(r"\b(return|destroy|exile) (up to one )?(other |another )?target (?!card|player|opponent)", re.I)
@@ -145,11 +154,15 @@ def _begin(ctx: Context, pos: Any) -> tuple[dict, tuple]:
     if mem["turn"] != ctx.view.turn:
         line = mem["line"] or []
         cut = next((i for i, m in enumerate(line) if m.kind == "turn"), None)
-        mem.update(turn=ctx.view.turn, act=None, sig=None, banned=set(), none=None, new=True,
+        mem.update(turn=ctx.view.turn, act=None, sig=None, banned=set(), dead=set(), none=None, new=True,
                    line=line[cut + 1:] if cut is not None else None)
     sig = _sig(pos)
     if mem["act"] is not None and mem["sig"] == sig:
         mem["banned"].add(mem["act"].key)       # sent, and nothing changed: the engine undid it; not again this turn
+        if mem["act"].kind == "tap":
+            mem["dead"].add(str(mem["act"].pid))
+            _spent(pos, ctx)
+            sig = _sig(pos)
         mem["none"] = None
     mem["act"] = None
     return mem, sig

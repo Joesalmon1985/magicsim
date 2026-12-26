@@ -42,6 +42,8 @@ def position(path: Path, **change) -> W.Pos:
     p.bf, p.hand, p.gy = T.perms(bf, "Sisay", k.get("tapped", []), 1), tuple(k.get("hand", [])), frozenset(k.get("graveyard", []))
     seen = set(bf) | set(p.hand) | p.gy | set(k.get("exile", []))
     p.lib = frozenset(d for d in DECK if d not in seen and d != SISAY)
+    if SISAY not in bf:
+        p.command, p.casts_now = {SISAY: T.CAT.get(SISAY)["mana_cost"]}, 0         # our turn begins: the second spell is still to come (Lotho)
     p.lib_size, p.ids = len(p.lib), {n: f"h{i}" for i, n in enumerate(p.hand)}
     p.opps = tuple(PlayerView(name=o, life=t.get(o, {}).get("life", 40), is_you=False, is_active=False, hand_size=7, library_size=92,
                               commanders=[], graveyard=[{"name": n} for n in t.get(o, {}).get("graveyard", [])],
