@@ -47,3 +47,23 @@ def test_a_draw_engine_out_of_reach_or_beside_an_answer_still_pays():
 def test_the_card_that_pays_for_a_redirect_is_not_its_new_target():
     # tr-r21 ia-fresh-16 row 121: the staple adviser read Misdirection's payment as its target, and Rhystic Study went beside two clones and a creature for seven
     assert ask("pitch for a redirect")[0] != "Rhystic Study"
+
+
+PYRO = {"name": "Pyroblast", "mana_cost": "{R}", "types": ["Instant"],
+        "rules": ["Choose one &mdash;", "Counter target spell if it's blue.", "Destroy target permanent if it's blue."]}
+
+
+def test_a_dig_for_an_answer_goes_on_under_the_spell_that_wins():
+    # F-070, tr-r22 ia-fresh-18 RogSi row 72: the search for an answer spoke, and the guard on our library refused it under any opposing spell
+    pick, why = ask("dig under a spell")
+    assert pick == "Demonic Consultation" and "for Pyroblast" in why          # not An Offer You Can't Refuse: two Treasures are all that Kinnan lacks
+    assert "name Pyroblast" in ask("dig names a card")[1]
+    assert ask("dig under a spell", instead("Demonic Consultation", PYRO))[0] == "Pyroblast"          # and once it is found it goes at Tezzeret
+
+
+def test_our_library_stays_where_the_spell_wins_nothing():
+    def harmless(row, me):
+        kinnan = next(b for b in row["observation"]["board"] if b["name"] == "Kinnan")
+        kinnan["battlefield"] = [p for p in kinnan["battlefield"] if p["name"] != "Basalt Monolith"]
+        row["observation"]["stack"][0]["name"] = "Arcane Signet"
+    assert ask("dig under a spell", harmless)[0] == "no"

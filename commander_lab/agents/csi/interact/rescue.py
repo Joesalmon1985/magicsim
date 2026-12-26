@@ -17,6 +17,7 @@ from typing import Any
 
 from ...competitive.roles import role_of
 from ...generalist.core import Context, Recommendation, choice_key
+from ..arbiter import level_of
 from ..card_use import PACT
 from ..cardfacts import COUNTER_BODIES, REDIRECTS, hushes, stops_spells
 from ..model import SACRIFICE, card_cost, parse, pay, replace
@@ -25,7 +26,7 @@ from .. import pact
 from . import clock, tonight
 from .abilities import wins_as_it_resolves
 from .aim import card_effect, may_hit
-from .answers import applies
+from .answers import TAXES, applies
 from .lines import activated, clean
 from .resolve import ANY, NUMBERS, Search, arrive, read_spell
 from .threats import _untapped_mana
@@ -172,9 +173,14 @@ class Rescuing:
         size = max(1, int(v.me.library_size or 0))
 
         def saving(left: Any, less: str) -> list[str]:
-            blind = danger[1] is None               # with no spell to see, the counter that stops any of them first: many of these wins end on a creature
-            return sorted((n for n in deck if self._saves(ctx, n, danger, left, less)), key=lambda n: (
-                blind and stops_spells(n) and "counter target spell" not in " | ".join(clean(tuple(str(r) for r in (cat.get(n) or {}).get("rules") or ()))), n == PACT, int((cat.get(n) or {}).get("mana_value") or 0), n))
+            def order(n: str) -> tuple:
+                text = " | ".join(clean(tuple(str(r) for r in (cat.get(n) or {}).get("rules") or ())))
+                # A spell to stop is countered: to a bounce they make their endless mana in reply. With none to see, the counter that stops any of
+                # them first: many of these wins end on a creature. One that pays them comes late: two Treasures are the colours that endless
+                # colourless mana still wants (An Offer You Can't Refuse); and one that only taxes them
+                late = stops_spells(n) and "counter target spell" not in text if danger[1] is None else not stops_spells(n) or not applies(ctx, n, danger[1])
+                return late, n == PACT, "its controller creates two treasure" in text, bool(TAXES.search(text)), int((cat.get(n) or {}).get("mana_value") or 0), n
+            return sorted((n for n in deck if self._saves(ctx, n, danger, left, less)), key=order)
         top = mem.get(TOP) or (None, "")
         threat = (v.turn, danger[0].name, str(danger[1].get("name")) if danger[1] else "")
         spent = mem.get(ONCE) == threat
@@ -218,8 +224,12 @@ class Rescuing:
             mem[ONCE] = threat
             if p < 1.0:
                 mem.setdefault("csi_pending", {})[name] = (v.turn, names[0])          # what the prompt will name (specialist._consultation_name)
+        # the guard on our library knows this card as what exiles all of it: no word against a dig for a card we name (F-070, tr-r22 ia-fresh-18
+        # RogSi row 72: Demonic Consultation waited under Tezzeret, the spell that won)
+        never = [r for r in recs if r.score < 0 and level_of(r) == 2 and str(r.action.get("choice")) == str(choice_key(c))]
+        over = bool(never) and p < 1.0 and all((r.features or {}).get("unless_named") for r in never)
         return [self.rec({"choice": choice_key(c)}, 460.0, f"{name} for {what} ({p:.0%}): {danger[0].name} wins this turn"
-                         + (f" with {danger[1].get('name')}" if danger[1] else "") + " and nothing we hold stops it", purpose=RESCUE, csi_level=2, target=what)] + idle
+                         + (f" with {danger[1].get('name')}" if danger[1] else "") + " and nothing we hold stops it", purpose=RESCUE, csi_level=1 if over else 2, target=what)] + idle
 
     def mill_reply(self, ctx: Context) -> list[Recommendation]:
         """An opponent wins with the cards that a trigger of theirs reveals from the top of their library (Dack Fayden, Helping Hand), and nothing we hold
