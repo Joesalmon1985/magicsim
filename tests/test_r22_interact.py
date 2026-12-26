@@ -41,7 +41,13 @@ def test_a_bounce_still_goes_at_what_stops_our_plays():
         seat(row, "Sisay")["battlefield"].append({"name": "Drannith Magistrate", "id": "dm1", "is_creature": True, "power": 1, "toughness": 3, "tapped": False,
                                                   "types": ["Creature"], "mana_cost": "{1}{W}", "mana_value": 2,
                                                   "rules": ["Your opponents can't cast spells from anywhere other than their hands."]})
-    assert ask("maw at Sisay", locked)[0] == "Into the Flood Maw"
+    assert ask("maw at Sisay", locked)[0] == "no"                      # our Mirage Mirror is on the stack: the mana waits for it (waiting.py)
+
+    def resolved(row, me):
+        locked(row, me)
+        row["message"], row["observation"]["stack"] = "Play spells and abilities", []
+        me["battlefield"].append({"name": "Mirage Mirror", "id": "mm1", "tapped": False, "types": ["Artifact"], "rules": []})
+    assert ask("maw at Sisay", resolved)[0] == "Into the Flood Maw"    # in the same main phase
 
 
 # F-142, F-074: and its mana is there on that turn
