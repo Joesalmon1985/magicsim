@@ -111,6 +111,15 @@ def test_the_order_of_the_offer_does_not_matter(key):
     assert ask(key, reverse)[0] == GONE[key]
 
 
+def test_of_two_free_answers_the_one_that_takes_a_permanent_of_ours_goes():
+    from types import SimpleNamespace as NS
+    plan = lambda field: NS(cat=CAT, field=field, hand=["Daze", "Force of Will", "Swan Song"], race=False, mana=1, colours=frozenset("U"), commanders=set(),
+                            library=[], pieces=frozenset)
+    kinds = {f: [card_worth.what(plan([f]), n) for n in ("Daze", "Force of Will")] for f in ("Underground Sea", "Badlands")}
+    assert kinds["Underground Sea"][0][0] == card_worth.FREE and kinds["Badlands"][0][0] < card_worth.FREE         # no Island to return
+    assert all(daze < force for daze, force in kinds.values())
+
+
 def test_a_name_that_comes_first_or_last_in_the_alphabet_does_not_matter():
     # a second mana creature of the same cost in the place of Llanowar Elves goes as it does; both names lie on another side of Nyxbloom Ancient
     assert ask("ia-fresh-14 s3 r7", swap("Llanowar Elves", "Wild Growth"))[0] == "Wild Growth"

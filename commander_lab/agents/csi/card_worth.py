@@ -36,7 +36,8 @@ class Worth:
     """All in turns: how much later we win without the card, or how much sooner an opponent does."""
     possess: float | None = None    # our win without it, less our win with it; None: no planner knows
     use_now: float = 0.0            # the part of ``possess`` that this turn's mana could already have
-    reserve: float = 0.0            # what it takes from the nearest opposing win until our next turn, by its chance; as fuel for a free answer too
+    reserve: float = 0.0            # what it takes from the nearest opposing win, by its chance; as fuel for a free answer too; from our hand also what it stops later
+    held: bool = False              # it leaves our hand: a missing piece of a line goes after every card that is none
     in_sequence: float = 0.0        # a step of the plan under way: a veto, no price
     opportunity: float = 0.0        # what the same mana would do instead: 0 for a card that leaves, which asks for none
     future: float = 0.0             # the part of ``possess`` that waits for mana we have not got
@@ -50,7 +51,7 @@ class Worth:
     @property
     def order(self) -> tuple:
         """The least first."""
-        return self.in_sequence, round(self.turns / SAME), self.kind
+        return self.in_sequence, self.held and self.kind[0] == PIECE, round(self.turns / SAME), self.kind
 
 
 class Planner:
@@ -190,6 +191,8 @@ def _open(planner: Planner, name: str, way: K.Way) -> bool:
     if way.needs == "commander" and not planner.commanders & set(field) or way.needs.startswith("you control") and not any(
             way.needs.rsplit(" ", 1)[1].capitalize() in K.facts(n, cat).subtypes for n in field):
         return False
+    if any(c.kind == "return" and not any(c.what.rsplit(" ", 1)[-1].capitalize() in K.facts(n, cat).subtypes for n in field) for c in way.costs):
+        return False
     if way.fuel is None:
         return True
     hand = list(planner.hand)
@@ -211,11 +214,12 @@ def _made(planner: Planner, name: str) -> frozenset:
 
 def what(planner: Planner, name: str) -> tuple:
     """What the card is here, the least first: its kind, then whether it answers something as well, whether our mana casts it before long, the colours it adds,
-    the dearer before the cheaper, and what does fewer things. The first card that halves the cost of Thrasios's draws counts as a search.
+    the dearer before the cheaper (of free answers the one that takes a permanent of ours), and what does fewer things. The first card that halves the cost of Thrasios's draws counts as a search.
     Lands and rocks do nothing beside endless mana, nor an answer where nobody is there to be answered."""
     cat, field, f = planner.cat, planner.field, K.facts(name, planner.cat)
     use, land, makes = role_of(name, cat).adviser, "Land" in f.types, f.can("mana", zone="battlefield")
-    free = any(_open(planner, name, w) for w in f.ways)
+    open_ways = [w for w in f.ways if _open(planner, name, w)]
+    free = bool(open_ways)
     near = f.mana_value <= planner.mana + 2 or free
     stops = not planner.race and bool(f.answers() or f.can("remove", timing="enters") or use in ("protection_spell", "silence"))
     if "Legendary" in f.supertypes and name in field:
@@ -231,12 +235,14 @@ def what(planner: Planner, name: str) -> tuple:
         kind = USEFUL if planner.mana < MANA else NOTHING if planner.mana >= RICH else REST
     elif stops:
         kind = FREE if free else USEFUL if near else REST
-    elif near and (use == "draw_engine" or name in handplan.REDUCERS or use == "stax" and not planner.race):
+    elif use == "combo_piece" or near and (use == "draw_engine" or name in handplan.REDUCERS or use == "stax" and not planner.race):
         kind = USEFUL
     else:
         kind = REST
     adds = len(_made(planner, name) - planner.colours - {"C"}) if land and planner.mana < RICH else 0
-    return max(kind, REST) if stops else kind, stops, near, adds, -f.mana_value, len({c.kind for c in f.capabilities})
+    # what a free answer would cost in mana says nothing of it; one that takes a land or a creature of ours is the less free
+    dear = -f.mana_value if kind != FREE else -all(any(c.kind in ("return", "sacrifice") for c in w.costs) for w in open_ways)
+    return max(kind, REST) if stops else kind, stops, near, adds, dear, len({c.kind for c in f.capabilities})
 
 
 def answers_too(ctx: Context) -> frozenset:
@@ -257,7 +263,7 @@ def _weigh(ctx: Context, names: list[str], zone: str, purpose: str, planner: Pla
     steps = getattr(ctx, "csi_reserved", None) or ()
     out = {}
     for n in names:
-        w = Worth(None if turns is None else turns[n], reserve=answers.get(n, 0.0), in_sequence=float(n in steps), kind=what(planner, n))
+        w = Worth(None if turns is None else turns[n], reserve=answers.get(n, 0.0), held=zone == "hand", in_sequence=float(n in steps), kind=what(planner, n))
         if w.possess:
             up = sum(1 for p in ctx.view.me.battlefield if not p.tapped and K.facts(p.name, planner.cat).can("mana", zone="battlefield"))
             cost = K.facts(n, planner.cat).mana_value

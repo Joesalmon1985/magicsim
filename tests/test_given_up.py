@@ -12,6 +12,7 @@ from commander_lab.catalogue import Catalogue
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "tests/fixtures/r21-given-up.json").read_text(encoding="utf-8"))
 CAT = Catalogue.load(ROOT / "data/catalogue/lab-decks-v1.json")
+CARDS = {c["name"]: c for c in CAT.cards.values()}
 
 
 def _pick(r, race=None, offered=None):
@@ -21,12 +22,12 @@ def _pick(r, race=None, offered=None):
         h = next(h for h in left if h.name == n)
         left.remove(h)
         choices.append({"id": h.id, "name": n})
-    me = NS(name="me", battlefield=[NS(id=f"b{i}", name=n) for i, n in enumerate(r["field"])])
+    me = NS(name="me", graveyard=[], battlefield=[NS(id=f"b{i}", name=n, is_creature="Creature" in CARDS[n]["types"], tapped=False) for i, n in enumerate(r["field"])])
     view = NS(turn=r["turn"], me=me, hand=hand, stack=[{"name": n, "owner": "me"} for n in r["stack"]], perms_by_id={})
-    ctx = NS(kind="target", view=view, req=NS(message=r["message"], step=r["step"]), choices=choices, catalogue=CAT, csi_deck=(r["cards"], r["commanders"]),
+    p = lambda k, d=None: float(r["race"] if race is None else race) if k == "csi_goldfish" else d
+    ctx = NS(kind="target", p=p, view=view, req=NS(message=r["message"], step=r["step"]), choices=choices, catalogue=CAT, csi_deck=(r["cards"], r["commanders"]),
              memory=NS(last_choice_name=None))
-    spec = NS(p=lambda k, d=None: float(r["race"] if race is None else race) if k == "csi_goldfish" else d,
-              rec=lambda params, score, reason, **f: NS(params=params, reason=reason))
+    spec = NS(p=p, rec=lambda params, score, reason, **f: NS(params=params, reason=reason))
     got = given_up.answer(spec, ctx)
     return next(c["name"] for c in choices if c["id"] == got[0].params["choice"]) if got else None
 

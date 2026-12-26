@@ -18,6 +18,7 @@ from ...competitive.roles import role_of
 from ...generalist.core import Context, Recommendation, choice_key
 from ...generalist.specialists import pending_source, target_intent
 from ..arbiter import level_of
+from ..capability import facts
 from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
 from ..given_up import ANSWER, FROM_HAND
 from ..model import card_cost, parse, pay
@@ -119,7 +120,10 @@ class Sparing:
         hand = sorted((Counter(h.name for h in ctx.view.hand) - Counter(taken)).elements())
         if held:
             worth = self._answer_worth(ctx, hand, race, taken)
-            return {n: worth.get(n, 0.0) + self._feeds(ctx, n, worth, taken) for n in names}
+            # an answer, or a search that finds one, is there for the turns after this one too: WHOLE, as wherever a card that is none could go in its place
+            left = {n for n in (getattr(ctx, "csi_deck", None) or ([],))[0] if n not in hand and is_answer(n, ctx.catalogue)}
+            later = {n for n in names if worth.get(n) or any(facts(n, ctx.catalogue).finds(facts(x, ctx.catalogue)) for x in left)}
+            return {n: worth.get(n, 0.0) + self._feeds(ctx, n, worth, taken) + WHOLE * (n in later) for n in names}
         return {n: self._answer_worth(ctx, [*hand, n], race, taken).get(n, 0.0) for n in names if is_answer(n, ctx.catalogue)}
 
     def _our_loss(self, ctx: Any, name: str) -> float:

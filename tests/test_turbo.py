@@ -357,6 +357,7 @@ def test_chrome_mox_never_takes_a_piece_of_the_win():
 def test_chrome_mox_exiles_neither_a_piece_nor_the_free_answer():
     names = ["Ad Nauseam", "Daze", "Force of Will"]
     q = ask("Select a nonartifact, nonland card", [{"id": f"p{i}", "name": n} for i, n in enumerate(names)], "target")
+    q.view.me, q.view.hand = SimpleNamespace(battlefield=[SimpleNamespace(name="Underground Sea", is_creature=False)], graveyard=[]), [SimpleNamespace(name=n) for n in names]
     s = st(hand=names, sources=[SWAMP], play=["Chrome Mox"], table=table(seat()))
     assert turbo.imprint(Spec(), q, s, names)[0].params == {"choice": "p1"}        # not the piece, not the free answer
     assert turbo.imprint(Spec(), q, st(hand=names[:1], table=table(seat())), names[:1]) == []
