@@ -1,24 +1,79 @@
-# Where the training loop stands (20 Dec 2026, about 23:10; closing down for the night)
+# Where the training loop stands
 
 Brief v5 applies (docs/briefs/goldfish-architecture-v5.md): layered architecture, goldfish-only training, replays of
 the 24 round 9 deals (tr-r09, seed 1726) until no step improves them. One code branch at a time: `wip/arch-mig`
 (worktree ..\CommanderAILab-mig, ports 46000-47999), merged into `cedh-agent-v1` after each accepted step.
 
-## Resume here (25 Dec 2026, about midnight)
+## Resume here (26 Dec 2026, 00:35: closed down for the night on the owner's word)
 
 Read `METHOD.md` (method v8), then `ROUND-22.md` and `FIX-GUIDE.md`. The owner's orders of 25 Dec: 48 games a round; no round before every earlier mistake is dealt with; every game
 examined; nothing solved before may break. **Round 23 does not start before the owner says so**, even when everything is ready. At most three agents at a time, lifted for the repairs
 of round 22 only ("as many sub agents as needed").
 
-* **Round 22** (seed 1739, 48 games, on `bdfd5d3`) is played and every game and every incident is reviewed: `ROUND-22.md`, four reports in `reports/r22-*`. `main` = `bdfd5d3`.
-* **Repairs under way** (`FIX-GUIDE.md`), nine agents. Three in this work tree: winning lines (`tests/test_r22_lines.py`), answers to opponents (`tests/test_r22_interact.py`), mana and
-  development (`tests/test_r22_develop.py`). Six in checkouts of their own, `..\CommanderAILab-w1` to `-w6`, detached from `bfeeacc`, each with its own test file `tests/test_r22_<area>.py`:
-  their commits are cherry-picked onto `wip/arch-mig` once this work tree is clean. Remove such a checkout only after deleting its junctions `runs` and `upstream` without recursion.
-* Then: ledger, full suite, row scenarios, replay of round 20, the check that old mistakes stay repaired (all four finished before `main` moves), `main`; then round 23 (seed 1740) is made
-  ready and waits.
-* **The owner plays against the three best pilots** with a launcher of their own (`HUMAN-PLAY.md`, "Playing the three best pilots"): `..\CommanderAILab-race-tested`. Its deals lie above
-  2^31 and are never used for a round or a test. While such a game runs: no engine changes, no update of that checkout, a light load.
-* After round 23: tournament 1 (seed 1761); after round 28: tournament 2 (seed 1762). Both are held out.
+**State.** Round 22 (seed 1739, 48 games, on `bdfd5d3`) is played, and every game and every incident is reviewed. `main` = `bdfd5d3`, fully checked. `wip/arch-mig` holds the repairs of
+the three agents of this work tree; six more agents worked in checkouts of their own. **Nothing after `bdfd5d3` has seen the full suite, the row scenarios or a replay.** All agents were
+stopped on purpose; they can be woken by id with their memory intact. No game, server or test of ours was left running.
+
+**Where the rest lies**
+
+* Tags on GitHub, one for each checkout `..\CommanderAILab-w1` to `-w6` (detached from `bfeeacc`): `r22-w1-danger`, `r22-w2-targets`, `r22-w3-kept`, `r22-w4-spending`,
+  `r22-w5-searches`, `r22-w6-lines`. A commit that starts with "WIP (unfinished)" is not to be joined before it is finished. Delete the tags once all is joined.
+* `r22-tree`: the unfinished edits of this work tree as they were at closing time (they are also still in the tree, uncommitted).
+
+* The scratch tools and lists of round 22 (`check.sh`, `ledger.py` and `ledger-extra.json`, `sight.py` with its lists, `bring.sh`, the agents' own scripts) are kept on this machine in
+  `runs/handover-20261226/`; the working copies lie in the session's scratch folder. `r22/check.sh HASH PROCS` runs all the checks of step 4.
+
+**Do in this order**
+
+1. Finish or drop what is open (list below), then join: `git cherry-pick` of each checkout's commits after `bfeeacc` onto `wip/arch-mig`, work tree clean. A trial merge at 00:23 found two
+   conflicts only: `interact/hold.py` (w1) and `turn_order.py` (w5). Remove a checkout only after deleting its junctions `runs` and `upstream` without recursion.
+2. The replay of round 22 with and without F-277 (`0a6308a5`) was cut off: the whole replay of step 4 covers it; look at RogSi and Blue Farm there.
+3. Ledger: the new entries F-277 (RogSi, `0a6308a5`), F-278 (a removal turned elsewhere), F-279 (which card pays for Force of Will: `3d044fff` in w3), F-280 (planeswalkers, `d806a74d`), F-281 (an
+   ability aimed by a later step's card, `a472b3c` in w6), F-282 (cards the catalogue does not know, open, see below); commits and tests of all the others; `scripts/failures.py --check`.
+4. Full suite, row scenarios, replay of round 20, the check that old mistakes stay repaired and the one for round 22's: all of them to the end before `main` moves. Then the owner's playable copy.
+5. Engine games for the repairs that only a recorded position has shown (each agent's list), and worn mana in goldfish (`tr-r22-gf-seen-04` 0:26; then `granted_mana` in `state.py`).
+6. Round 23 (seed 1740) made ready; it waits for the owner's word. After it tournament 1 (seed 1761), after round 28 tournament 2 (seed 1762); both are held out.
+
+**From the owner's own games (26 Dec)**
+
+* **F-282, open: the pilots know only the cards of our six decks.** 43 of the 99 cards of a list the owner brought were unknown to them (Tevesh Szat, Obliterate, Sire of Insanity, Blood Moon,
+  Trinisphere): what a permanent in play says reaches them from the engine, but not its card type, nor what a spell does. Plan: `scripts/race.py` looks the unknown cards of the chosen list up once
+  (`catalogue.dump_cards`, cached in `runs/human-race/`), and `Catalogue.load` adds them from a file named in the environment, never in place of an entry it has. The pilots look cards up by
+  name only, so this tells them nothing about a hand or a library; keep it so.
+* To check: does Sisay's search use Loki's Scepter on an *opponent's* creature (`win_chain._untaps` knows it as an untapper that gives haste)? The owner won with it on Derevi.
+* Finished games in `runs/human-race/play-2026122[56]-*` may be read for lessons. While one is open: no engine changes, no update of `..\CommanderAILab-race-tested`, a light load.
+
+**Open repairs, by agent**
+
+* **Winning lines** (a6addfebe643c153e; this tree): all done but **F-140** (Tainted Pact for Ad Nauseam), uncommitted in planner, turbo, context, bf_dig, bf_go, nauseam, win_order, specialist
+  (its three hunks: `pact=by`, `tuple(a.extra)`, `under_the_search`), `tests/test_r22_lines.py`, `tests/fixtures/r22-wins.json`. The Pact is cast at both recorded positions; left: the stop at the
+  last four cards has never run, drop the fixture case "pact after the land", run `test_r22_lines`, `test_r21_older_turbo`, `test_r21_answers`, `test_r21_bluefarm_answers`, `test_kin_work` and the
+  tests that name nauseam, bf_dig or bf_go, commit, then replay ia-fresh-11 at 3:71. Never played: F-039 F-246 F-252 F-255 F-262 F-264 F-268 and `e2edea8d`.
+* **Mana and development** (aea830a5f82bb90cc; this tree): all eight settled. Two refinements uncommitted: A, F-080, `turn_order.answer_kept` (its test passes; run `test_r21_develop` and
+  `test_r21_planning`, commit); B, F-046, `validate.due_next_turn` and `with_land(read=)`: its new check fails, cause unknown (print `settle`'s refusals), and until then
+  `test_a_borrowed_card_does_not_take_the_mana_of_the_next_turn` fails in the working tree and passes as committed. Engine games open for F-046 and F-080.
+* **Answers to opponents** (a75536a7767826c79; this tree): all twelve done; no engine game yet for any, first F-142 (does the bounce that waits then go on the opponent's turn?).
+* **w1, danger** (a1839ce46688b41d7): done F-260, F-176, F-249. WIP F-257 (`pile.py`, not called yet: `Piles.opp_choice` and tests are missing). Open without code: F-270 (`coordinator.win_step`: a set-up
+  that does not win yields when an opponent's board wins next turn and we can pay for an answer), F-243 (`departs.frees` reads tonight's clock for the active opponent), F-259 (an engine that
+  multiplies tokens has no clock).
+* **w2, targets** (a78b4e3fdcb2b1b28): done F-263, F-266 (its test needs `beb7467d` from this branch), F-265, F-001 at ia-seen-15; F-227 is no mistake; F-278 may stay as it is (0.33 against 0.50). Open without
+  code: F-258 (Ertai waits on our turn while an opponent's clock is ahead; the bridge answers its mode question itself, a Java repair), F-160 (`AIMED`, `elsewhere`, `turn_which`, `ability_worth`), and
+  why Redirect Lightning went before the free Swat at ia-seen-07 s2 r166 (print `opts` there).
+* **w3, kept** (ad2b52126c94cb05b): done F-279 (`3d044fff`), F-070 (`8825e8c5`). Rest: see the commits of the tag and `runs/handover-20261226`.
+* **w4, spending** (ab0a7fb95c732dab7): done `1d15e430` (a commander cast a second time is still our commander; a set-up is played on after Kinnan), F-250 (`71a8eeec`); F-091 is no mistake. WIP commit
+  `22f692b5`, not to be joined yet: F-273 (own test passes; `test_held_mana` and `test_pay_legal_mana` lost one test each, suspect `payment.spare_once`), and never run: F-251 (ia-seen-03 s2 r185), F-254
+  (ia-seen-03 s3 r156), F-269 (ia-fresh-09 s1 r48, counter-example ia-fresh-15 s2 r74), F-245 and F-208 (ia-fresh-05 s1 r122, ia-seen-02 s3 r36), F-011 (ia-fresh-16 s0 r273 and r286, ia-fresh-09 s0 r185).
+  Each needs: the row asked again, fixture, test, counter-example. `test_csi::test_a_decision_past_its_wall_time_cuts_next_turn_searches_short` failed once, not looked at.
+* **w5, searches** (a27abc4ec2cfc299b): done F-111, F-159, F-115 (a tutor to the top now waits for the end step before our turn: 16 of 21 recorded casts change, so play it first: `branch_replay` of
+  ia-seen-02 at 2:71). Open: F-248 (edit script ready, never run), F-047 (a real missed win at ia-fresh-16 s0 r227; `bf_go.nothing_to_borrow` must refuse what we cannot pay for), F-247 (Mirage Mirror
+  cast this turn counts as able to tap), F-261 (idea only). The place of F-046 it names (ia-seen-12 s3 r226) is done in this tree.
+* **w6, RogThras wins and Sisay loops** (adcb990b996ac906b): done F-027 (`043611c3`), F-281 (`a472b3c3`), and a new one that needs its entry: a fetch land also finds the basic Forest that Earthcraft
+  untaps (`c7bba097`, ia-fresh-13 s0 r164). WIP `5a722879`: F-208, Nature's Rhythm for Dryad Arbor (own tests pass; run the rest of the older RogThras tests). Open: a running Eternal Witness, Snap and
+  Cradle loop never takes Finale of Devastation back from the graveyard (ia-fresh-08 s0 r183-256; patch `w6/e4.py`, never applied); Gamble left out of the whole-turn search (ia-seen-04 s2 r249); F-106
+  (27 of 35 looks put on the bottom: `_scry` keeps only finishers and their tutors); ia-seen-07 s0 r246 (no move found with twelve mana). ia-seen-02 s2 r255 is no mistake. Not looked at: Kinnan
+  gf-fresh-06 s3 r340, Blue Farm ia-seen-16 s1 r128, RogThras ia-seen-18 s0 r108-115, ia-seen-10 and ia-seen-11.
+* A test that fails at `bfeeacc` already, so in every checkout: `test_r22_develop.py::test_a_commander_that_costs_only_its_tax_leaves_the_mana_to_better_cards`; see whether it still does here. So do
+  `test_goldfish_m3` "channelled Skyturtle" (two cases) and `test_held_mana` "spares the blue land of the best answer".
 
 ## Before that (24 Dec 2026, about 14:25)
 
