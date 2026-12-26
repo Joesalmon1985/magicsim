@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from types import MappingProxyType
 from typing import Any
 
 WUBRG = "WUBRG"
@@ -124,7 +125,7 @@ class Same:
         return self.of is other.of
 
 
-_NONE: dict = {}
+_NONE = MappingProxyType({})
 
 
 def facts(name: str, catalogue: Any) -> CardFacts:
