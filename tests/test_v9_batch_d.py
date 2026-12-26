@@ -74,3 +74,15 @@ def test_protection_is_spent_where_it_saves_the_spell(way):
                 [{"name": "Force of Will", "owner": "BlueFarm", "targets": [{"name": ERTAI, "id": "p900"}]}, *stack]
     pick, why = ask("ertai below the offer", change)
     assert pick in ("Flusterstorm", "Mental Misstep") and OFFER in why
+
+
+# -- a redirect against an untap of theirs -------------------------------------------------------------------------------------------------
+def test_a_redirect_takes_the_untap_that_pays_for_their_win():
+    pick, why = ask("untap that pays for the win")                          # F-160 again, ia-fresh-03 s3 row 130: Loki's Scepter at Bloom Tender
+    assert pick == "Redirect Lightning" and "Loki's Scepter" in why
+
+
+def test_a_redirect_waits_where_the_win_is_paid_without_the_untap():
+    def rich(row, me):
+        next(b for b in row["observation"]["board"] if b["name"] == "Sisay")["mana_pool"] = {"W": 2, "U": 2, "B": 2, "R": 2, "G": 3}
+    assert ask("untap that pays for the win", rich)[0] == "no"

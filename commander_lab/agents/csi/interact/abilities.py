@@ -20,7 +20,7 @@ from .redirects import turns_abilities
 from .resolve import FINISH, SET_BACK, arrive, read_spell
 
 AIM = "aim an answer"
-UNTAPS = re.compile(r"\buntap (?:x|\w+)? ?(?:other )?target\b")
+UNTAPS = re.compile(r"\buntap (?:x|\w+)? ?(?:other )?target\b|\btarget [^|]*?\. untap (?:that|those) (?:creature|permanent|artifact|land)s?\b")
 AGAIN = 0.5                      # of a line in play that is still there on the next turn when one step of it is stopped
 
 
@@ -107,6 +107,10 @@ class Abilities:
             no = clock.read_seat(seat, cat, locked)
             no = replace(no, turns=max(0.0, no.turns), pressure=min(no.pressure, AGAIN * yes.pressure))
             kept = no.pressure
+        elif UNTAPS.search(text) and v.active_player == opp.name and back and \
+                (got := self._untap_wins(seat, cat, now, back, locked)) is not None:
+            yes, no = got
+            kept = min(no.pressure, AGAIN * yes.pressure)
         elif src is not None:                               # a step of a line that is in play: stopped, the line waits for the next turn
             yes, no = read(seat), read(clock.without(seat, src.id))
             if yes.turns >= 0 or no.turns < 0 or yes.missing:
@@ -118,6 +122,19 @@ class Abilities:
         if not yes.turns < 0 <= no.turns:
             gain *= min(1.0, max(0.0, no.turns - yes.turns) / SET_BACK)
         return (round(gain, 3), yes.turns, no.turns, yes.line, yes.missing) if gain > 0 else None
+
+    @staticmethod
+    def _untap_wins(seat: clock.Seat, cat: Any, now: Any, back: frozenset, locked: Any) -> tuple[clock.Clock, clock.Clock] | None:
+        """(the turn with what the ability untaps, the turn without it) where some mana is left, and with the untapped source it pays for a win
+        that waits a turn without: Sisay's next search asks for five, and Bloom Tender untapped makes three of them (F-160 again, tr-v9
+        ia-fresh-03 s3 rows 130 to 134: Loki's Scepter, Tyvar and Derevi at the one Bloom Tender, and Redirect Lightning in our hand)."""
+        def read(at: Any) -> clock.Clock:
+            return tonight.read_tonight(seat, cat, at, locked, not tonight.endless(seat, cat, locked) or tonight.outlet(seat, cat, at, locked))
+        then = replace(now, up=now.up | back)
+        if tonight.mana_left(seat, then) <= tonight.mana_left(seat, now):
+            return None
+        yes, no = read(then), read(now)
+        return (yes, no) if yes.turns < 0 <= no.turns else None
 
     def ability_target(self, ctx: Context) -> list[Recommendation]:
         """Our answer to an ability asks for its target: the opposing ability that brings the most. The engine names the objects by their
