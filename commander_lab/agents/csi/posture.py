@@ -118,8 +118,7 @@ class Signals(Mapping):
         return 1.0
 
     def _threat(self) -> float:             # the nearest opposing win: 1 when it comes on their next turn
-        from .interact import clock
-        return max((2.0 * clock.chance(c["turns"]) for c in self.player.csi.interact.read_clock(self.ctx)), default=0.0)
+        return self.player.csi.interact.nearest_win(self.ctx)
 
     def _p_next(self) -> float:             # the card model's chance to win by our next turn; 0 for a deck without one
         if not self.player.model_enabled:
@@ -128,8 +127,7 @@ class Signals(Mapping):
         return csi.base.p_next if csi is not None else 0.0
 
     def _answer_risk(self) -> float:
-        from .interact.threats import answer_risk
-        return 0.0 if self.player.goldfish else answer_risk(self.ctx.view, self.ctx.memory.__dict__.get("csi_opp_spells"))[0]
+        return self.player.csi.interact.answer_risk(self.ctx) or 0.0
 
     def _low_life(self) -> float:           # 1 at the floor or under it, 0 at 40
         from . import life

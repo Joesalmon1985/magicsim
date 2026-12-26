@@ -145,6 +145,14 @@ class NoInteraction:
         """How many turns each opponent is from winning, the closest first: for the record."""
         return []
 
+    def nearest_win(self, ctx: Any) -> float:
+        """From 0 to 1, how near the closest opposing win is: 1 when it comes on that player's next turn (posture.py)."""
+        return 0.0
+
+    def answer_risk(self, ctx: Any) -> float | None:
+        """The chance that an opponent answers a win tried now, from what everyone sees; None where nobody can."""
+        return None
+
     def note_answer(self, ctx: Any, verdict: Any) -> None:
         """Remembers what the answer just cast was cast for."""
 

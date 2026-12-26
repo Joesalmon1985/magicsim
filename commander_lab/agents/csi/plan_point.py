@@ -189,7 +189,6 @@ class Points:
         from . import intent
         from .arbiter import level_of
         from .controller import Controller
-        from .interact.threats import answer_risk
         from .posture import SIGNALS, Signals
         names = {str(choice_key(c)): str(c.get("name") or "") for c in ctx.choices if c.get("action") != "land"}
         by: dict[str, list] = {}
@@ -221,7 +220,7 @@ class Points:
             options.setdefault("no", {}).update(value=round(base.value, 2), p_next=round(base.p_next, 3))
         signals = Signals(player, ctx)
         derived = {"p_next": round(base.p_next, 3) if base is not None else None, "p_now": round(now, 3) if base is not None else None,
-                   "answer_risk": None if player.goldfish else answer_risk(ctx.view, ctx.memory.__dict__.get("csi_opp_spells"))[0],
+                   "answer_risk": player.csi.interact.answer_risk(ctx),
                    "clock": player.csi.interact.read_clock(ctx), "signals": {s: signals[s] for s in SIGNALS if s != "always"}}
         i = (ctx.memory.__dict__.get(intent.OPEN) or [None])[-1]
         i = i if i is not None and i.key == chosen and i.turn == ctx.view.turn and not i.seen else None

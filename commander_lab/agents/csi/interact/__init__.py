@@ -64,6 +64,7 @@ from .seen import Ledger, Shown, item_key
 from .shut import Shutting
 from .spare import Sparing
 from .table import Table
+from .threats import answer_risk
 
 PART = "interact"
 
@@ -137,6 +138,12 @@ class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protecti
             if getattr(ctx, "memory", None) is not None:
                 ctx.memory.unsupported[f"clock_error:{type(e).__name__}"] += 1
             return []
+
+    def nearest_win(self, ctx: Any) -> float:
+        return max((2.0 * clock.chance(c["turns"]) for c in self.read_clock(ctx)), default=0.0)
+
+    def answer_risk(self, ctx: Any) -> float | None:
+        return None if self.player.goldfish else answer_risk(ctx.view, ctx.memory.__dict__.get("csi_opp_spells"))[0]
 
     def castable_answers(self, ctx: Any, item: dict, win_this_turn: bool) -> list[str]:
         """The answers to an opposing stack item we can cast now, best first (never in goldfish mode)."""
