@@ -7981,6 +7981,56 @@
    "cost": "decided",
    "note": "",
    "cause": "planning"
+  },
+  {
+   "id": "F-284",
+   "title": "With endless mana the used finisher is not brought back by a card already in play (Endurance or Colossal Skyturtle, returned to hand by Hullbreaker Horror)",
+   "class": "deck_planner",
+   "capability": "win_planning",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-seen-02 s0"
+   ],
+   "status": "fixed",
+   "commits": [
+    "cb4dc356"
+   ],
+   "tests": [
+    "tests/test_last_cards.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Round 22's deal ia-seen-02 played again on 3cdc1ea4 (runs tr-j1), row numbers of that game.",
+   "cause": "planning"
+  },
+  {
+   "id": "F-285",
+   "title": "A draw of more cards than the library holds: the guard against it was asked for RogThras alone, and knew no fixed number of cards",
+   "class": "shared_planner",
+   "capability": "validate_action",
+   "decks": [
+    "Kinnan"
+   ],
+   "first_seen": "tr-r22",
+   "seen": [
+    "tr-r22 ia-seen-02 s0"
+   ],
+   "status": "fixed",
+   "commits": [
+    "cb4dc356"
+   ],
+   "tests": [
+    "tests/test_last_cards.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "decided",
+   "note": "Same game, row 2062: The One Ring drew two cards from a library of one. Now one rule for all six decks.",
+   "cause": "conflict"
   }
  ]
 }
