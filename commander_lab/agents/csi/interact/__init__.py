@@ -25,6 +25,7 @@
   keep.py      mana for an answer we hold while an opponent is about to win
   hold.py      keeping an answer payable, and answers not worth what they cost
   table.py     a tax on everybody's answers, a hand about to be taken, free mana put down for an answer
+  shut.py      an opponent's tax on the stack, after which our answers cannot be paid for on its turn: the last moment for them
   brink.py     the attack we would not live through: mana kept for what stops it, and the card after which we cannot lose
   spare.py     an answer discarded, exiled for a free spell or played as a land
 
@@ -60,13 +61,14 @@ from .redirects import Redirecting
 from .reply import Replying
 from .rescue import Rescuing
 from .seen import Ledger, Shown, item_key
+from .shut import Shutting
 from .spare import Sparing
 from .table import Table
 
 PART = "interact"
 
 
-class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Brink, Keeping, Sparing, Table, Moment, Departing, Redirecting, NoInteraction):
+class Interaction(Ours, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):
