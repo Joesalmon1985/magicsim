@@ -169,11 +169,13 @@
     "tr-r20 ia-fresh-06 s1 r144-146",
     "tr-v9 ia-seen-05 s3 r158"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "6c51763"
+    "6c51763",
+    "efad5f10"
    ],
    "tests": [
+    "tests/test_v9_alive.py",
     "tests/test_win_commit.py"
    ],
    "scenarios": [
@@ -426,7 +428,7 @@
     "tr-v9 ia-seen-04 s1 r105-107",
     "tr-v9 ia-seen-18 s0 r447-448"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "054b5d5",
     "19100f7",
@@ -438,15 +440,17 @@
     "21e97f56",
     "49162311",
     "4b09d063",
-    "7b97b0ba"
+    "7b97b0ba",
+    "7b7ab926"
    ],
    "tests": [
     "tests/test_payment_r15.py",
     "tests/test_r21_develop.py",
     "tests/test_r21_planning.py",
-    "tests/test_unpayable.py",
     "tests/test_r22_develop.py",
-    "tests/test_r22_settled.py"
+    "tests/test_r22_settled.py",
+    "tests/test_unpayable.py",
+    "tests/test_v9_alive.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-16 s0 r235-236 on 5e0da4f, which has the fix",
@@ -4225,13 +4229,16 @@
     "tr-r18 ia-seen-06 s1 r106",
     "tr-v9 ia-seen-11 s1 r275-278"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "4e90af1"
+    "4e90af1",
+    "82e6007d",
+    "dc440f72"
    ],
    "tests": [
     "tests/test_held_answers.py",
-    "tests/test_reserve.py"
+    "tests/test_reserve.py",
+    "tests/test_v9_alive.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-11 s1 r275-278 on 5e0da4f, which has the fix",
@@ -4552,12 +4559,14 @@
     "tr-r18 ia-fresh-05 s1 r206-227",
     "tr-v9 ia-seen-05 s0 r155"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "5a6f627"
+    "5a6f627",
+    "d7a54285"
    ],
    "tests": [
-    "tests/test_r21_older_answers.py"
+    "tests/test_r21_older_answers.py",
+    "tests/test_v9_alive.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-seen-05 s0 r155 on 5e0da4f, which has the fix",
@@ -5706,12 +5715,15 @@
     "tr-r20 ia-fresh-07 s3 r58",
     "tr-v9 ia-fresh-18 s2 r131-133"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "087659f"
+    "087659f",
+    "efad5f10",
+    "c21a86be"
    ],
    "tests": [
-    "tests/test_r21_answers.py"
+    "tests/test_r21_answers.py",
+    "tests/test_v9_alive.py"
    ],
    "scenarios": [],
    "played": "no: seen again at tr-v9 ia-fresh-18 s2 r131-133 on 5e0da4f, which has the fix",
@@ -8480,9 +8492,14 @@
    "seen": [
     "tr-v9 ia-seen-05 s3 r118-119"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "4bed4380",
+    "dc440f72"
+   ],
+   "tests": [
+    "tests/test_v9_alive.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8501,13 +8518,17 @@
    "seen": [
     "tr-v9 ia-fresh-18 s0 r295"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e5acc07b"
+   ],
+   "tests": [
+    "tests/test_v9_alive.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "The engine pays with Ancient Tomb first where it picks the source; not yet seen in a live game.",
    "cause": "evaluation"
   },
   {
@@ -8522,9 +8543,13 @@
    "seen": [
     "tr-v9 ia-fresh-18 s0 r261"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "b2d289f0"
+   ],
+   "tests": [
+    "tests/test_v9_alive.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8543,9 +8568,13 @@
    "seen": [
     "tr-v9 ia-fresh-18 s2 r168-181"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e5acc07b"
+   ],
+   "tests": [
+    "tests/test_v9_alive.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
@@ -8588,9 +8617,13 @@
    "seen": [
     "tr-v9 ia-fresh-18 s1 r332-346"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "f858522e"
+   ],
+   "tests": [
+    "tests/test_v9_alive.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
