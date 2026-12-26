@@ -5070,7 +5070,25 @@ def colour_first(b: Board, names, card: str) -> str:
                                 [h for h in b.hand if "Land" in _types(b, h)]))
     lands = [n for n in names if n in b.library and "Land" in _types(b, n)]
     more = [n for n in by_colours(b, lands) if (land_colours(b, n) & asked) - have - land_colours(b, card) and new_colours(b, n) > new_colours(b, card)]
-    return more[0] if more else card
+    if more:
+        return more[0]
+    # every colour is there, but tapped: the land that leaves an answer of our hand open until our next turn (F-111, tr-v9 ia-seen-06 s0 row 47:
+    # Tropical Island had paid for Thrasios, the Forest came, and Flusterstorm could not be cast at the Consultation of that round)
+    opened = {n: answers_open(b, n) for n in (card, *lands)}
+    best = max(by_colours(b, lands), key=lambda n: opened[n], default=card)
+    return best if opened[best] > opened[card] else card
+
+
+def answers_open(b: Board, land: str) -> int:
+    """The answers of our hand that our untapped mana and ``land``, come into play untapped, pay for."""
+    from . import capability as K
+    from .model import land_cost_rank
+    if land_cost_rank(land, b.catalogue) > 1:
+        return 0
+    up = [set().union(*(u.colors for t in opts for u in t.units if not u.restricted)) for _sid, opts in _lasting(b)] + [{c} for c, k in b.pool.items() for _ in range(k)]
+    up = [c for c in up if c] + [land_colours(b, land)]
+    return sum(1 for n in b.hand if K.facts(n, b.catalogue).answers() and "Land" not in _types(b, n) and K.facts(n, b.catalogue).mana_value <= len(up)
+               and all(any(c in have for have in up) for c in re.findall(r"\{([WUBRG])\}", _cost_of(b, n))))
 
 
 _CHANNEL_ANSWER = re.compile(r"discard \{?this[^:]*:\s*(?:destroy|return|exile) target", re.I)

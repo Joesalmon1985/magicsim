@@ -3979,6 +3979,11 @@ class CsiSpecialist(Specialist):
                         tier[n] = 2
                     elif rich and tier[n] == 1:
                         tier[n] = 0
+            if (ctx.view.step or "") == "CLEANUP" and lands and tier[lands[0]] == 1 and not self.p("csi_goldfish", 0) \
+                    and len(csi.state.sources) + len(csi.state.tapped) < 6:
+                # the next land drop, while mana is short, goes after the shields and the tutors it pays for; the second one not (F-130, tr-v9 ia-seen-16
+                # s1 rows 194-201: with three lands in play and Necropotence, which draws nothing, all three lands of the hand went and three shields stayed)
+                tier[lands[0]] = 2.5
             dead = _of_no_use(ctx, csi.state, ev, [t[2] for t in cands]) if "discard" in (ctx.req.message or "").lower() else {}
             if dead:                                            # before anything that still does something, whatever its kind
                 most = max(t[0] for t in cands)
