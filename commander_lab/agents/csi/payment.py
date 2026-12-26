@@ -995,7 +995,7 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     whose text names no card cost as 'free', so Ragavan's Dash ({1}{R}) was chosen over its {R} with one red source
     and a Deathrite Shaman that had no land to exile, and the cast was rolled back (tr-m1-s5 g02-9672 Sisay rows
     32-33). An alternative that costs more mana than the normal cost and cannot be paid is declined while the normal
-    cost can (csi/resources.py, spirit guides in hand included); a payable Dash (haste) stays the reference's call.
+    cost can (csi/resources.py, spirit guides in hand included); a payable Dash is for spend.dearer_way, then the reference's call.
 
     A step of a committed win is cast for the cost the plan counted, its normal one: tr-r13 ia-seen-05 row 110, Ragavan's {R} floated
     for it, Dash was taken, and the green it spent was the one Sisay's next activation needed."""
@@ -1036,7 +1036,14 @@ def alternative_cost(spec: Any, ctx: Context) -> list[Recommendation]:
     srcs, pool = resources.read(ctx, hand=True), resources.floating(ctx)
     dearer = [c for c in ctx.choices if c is not normal and mana(c) is not None and mana(c).total > base.total
               and not resources.payable(mana(c), srcs, pool)]
-    if not dearer or not resources.payable(base, srcs, pool):
+    if not resources.payable(base, srcs, pool):
+        return []
+    from . import spend
+    for c in ctx.choices:
+        if c is not normal and mana(c) is not None and mana(c).total > base.total and c not in dearer and source and \
+                (why := spend.dearer_way(ctx, source, str(c.get("description")), base, mana(c), srcs, pool)):
+            return [spec.rec({"choice": choice_key(normal)}, 460.0, f"alternative cost: {why}", csi_level=3)]
+    if not dearer:
         return []
     names = ", ".join(str(c.get("description", "")).split(":", 1)[0] for c in dearer)
     return [spec.rec({"choice": choice_key(normal)}, 30.0, f"alternative cost: {names} cannot be paid; the normal cost "

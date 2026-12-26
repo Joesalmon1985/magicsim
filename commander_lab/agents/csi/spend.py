@@ -1,6 +1,7 @@
 """A turn's mana spent well: rules round 22's games asked for, each called from the page whose decision it is.
 
-* what the hand would lose is played first: a land before the wheel that discards it (``before_the_wheel``, turn_order.better).
+* what the hand would lose is played first: a land before the wheel that discards it (``before_the_wheel``, turn_order.better);
+* a creature is cast for its mana cost, not for its dearer Dash, unless its haste brings something now (``dearer_way``, payment.alternative_cost).
 """
 from __future__ import annotations
 
@@ -41,4 +42,43 @@ def before_the_wheel(ctx: Any, c: dict, recs: list) -> dict | None:
     return max(lands or free, key=rated, default=None)
 
 
-__all__ = ["before_the_wheel"]
+DASH = re.compile(r"^\W*(?:cast with )?dash\b", re.I)
+OWN_RULE = "Thrasios, Triton Hero"          # RogThras counts its creatures and asks its lines (rogthras.budget_prompt)
+HIT = re.compile(r"\bdeals combat damage to a player\b[^.]*\bcreate a Treasure\b", re.I)
+PLANNED = 5                                 # the level a deck planner's own steps go out at, or a better one (arbiter.py)
+
+
+def dearer_way(ctx: Any, name: str, text: str, base: Any, dear: Any, srcs: list, pool: Any) -> str:
+    """Why a creature is cast for its mana cost ``base`` though its Dash (``text``, for ``dear``) can be paid as well; '' where the haste brings something. A dashed
+    creature is back in the hand at the end of the turn and asks for its price again (F-269, tr-r22 ia-fresh-15 s2 rows 74 and 123: Sisay's plan for the next two
+    turns began with Ragavan in play, he was dashed as a "free alternative", and two turns later the plan began with him still).
+
+    A step of a planner's was cast for the price it counted, to stay. Any other cast is dashed only where the creature gets through to an opponent in this turn's
+    combat, with mana that nothing else of ours needs; the Treasure its hit makes is mana for the rest of the turn."""
+    from . import combat, intent, payment, resources
+    from ..generalist.view import build_perm
+    v, card = ctx.view, _card(ctx, name)
+    if not DASH.match(text) or not card or OWN_RULE in ((getattr(ctx, "csi_deck", None) or (0, ()))[1] or ()):
+        return ""
+    why = f"{name} stays in play for its mana cost"
+    i = intent.of(ctx)
+    if i is not None and i.card == name and i.by == "csi" and i.level <= PLANNED:
+        return f"{why}: the plan it was cast for goes on with it"
+    if ctx.p("csi_goldfish", 0):
+        return ""
+    if not v.my_turn or str(v.step or "").upper() != "PRECOMBAT_MAIN":
+        return f"{why}: no combat of ours follows"
+    him = build_perm({"id": "~cast", "name": name, "tapped": False, "types": card.get("types") or [], "rules": card.get("rules") or [],
+                      "power": card.get("power"), "toughness": card.get("toughness")}, v.me.name, ctx.catalogue, [])
+    safe = combat.shielded(ctx)
+    if not any(combat.through([him], combat.blockers_of(o)) for o in v.opponents if getattr(o, "alive", True) and o.name not in safe):
+        return f"{why}: every opponent can block it"
+    hit = [resources.Source(id="~hit", name="Treasure Token", entry="~hit", units=(frozenset("WUBRG"),), group="~hit", sac=True)] if any(HIT.search(r) for r in _rules(ctx, name)) else []
+    for other, cost in payment.wanted(ctx, name):
+        if resources.pay(cost, srcs, pool, keep=[base]) is not None and \
+                resources.pay(cost, srcs + hit, pool, keep=[dear]) is None:
+            return f"{why}: {other.get('name')} needs the mana that Dash takes"
+    return ""
+
+
+__all__ = ["before_the_wheel", "dearer_way"]
