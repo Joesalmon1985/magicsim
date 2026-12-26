@@ -2336,6 +2336,25 @@ def pay_outside(b: Board, line: str, cost: str, **kw) -> Payment | None:
 
 def tapped_power(b: Board, p: Payment, haste: bool = True) -> int:
     """Power of the attackers (creatures able to attack this turn) that payment ``p`` taps for mana."""
+def draw_payment(ctx: Context, b: Board, line: str) -> Payment | None:
+    """Thrasios's draw paid with what keeps the answers in our hand payable left untapped, where another payment of it does that (tr-v9
+    ia-seen-11 s1 row 275: Breeding Pool was tapped beside a Gaea's Cradle for six, and no blue was left for Swan Song before Breach). The
+    line's own reserve goes before it. No source is tapped beside others that pay all of it: it is a colour less for what comes next."""
+    from .reserve import spared
+    cost, how = draw_ability(b), {"creature_ability": True, "by": THRASIOS}
+    his = {str(q.id) for q in b.bf.get(THRASIOS) or []}
+    kept = [set(k) for k in reserve(b, line)] if line else [set()]
+    for avoid in kept:
+        gone = spared(ctx, cost, [s for s in _sources(b) if s.id not in avoid | his], b.pool, creature_ability=True)
+        p = (pay(b, cost, avoid=avoid | {s.id for s in _sources(b) if s.key in gone}, **how) if gone else None) or pay(b, cost, avoid=avoid, **how)
+        for sid in sorted(p.used) if p is not None and not ctx.p("csi_goldfish", 0) else ():
+            q = pay(b, cost, avoid={str(i) for i in b.taps} - (p.used - {sid}), **how)
+            p = q if q is not None and len(q.used) < len(p.used) else p
+        if p is not None:
+            return p
+    return None
+
+
     return sum(max(0, int(q.power or 0)) for sid in p.used for q in [b.perms.get(sid)]
                if q is not None and q.is_creature and not q.tapped and not q.has("defender")
                and (haste or b.haste_all or not q.summoning_sick or q.has("haste")))
@@ -5723,8 +5742,7 @@ def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan)
             return done(act_of(u.choice, u.payment), f"{u.text}: more mana for Thrasios draws", "untap for digs")
         # the target line's reserve kept where possible (M1 replay of tr-r08fix-int g03-29e9 row 189: the shared
         # payer's narrow-first order tapped Island, the Witness loop's only blue land, with Snap cast seven rows later)
-        p = None if c is None else pay_outside(b, best.line, draw_ability(b), creature_ability=True, by=THRASIOS) if best is not None else \
-            pay(b, draw_ability(b), creature_ability=True, by=THRASIOS)
+        p = None if c is None else draw_payment(ctx, b, best.line if best is not None else "")
         if p is None and c is not None and best is not None and best.deficit > 0:
             # short of creatures, the loop does not run this turn whatever is drawn: its blue land pays too (tr-r16 gf-seen-03 row 29)
             p = pay(b, draw_ability(b), creature_ability=True, by=THRASIOS)

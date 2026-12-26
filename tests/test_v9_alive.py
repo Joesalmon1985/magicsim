@@ -190,3 +190,29 @@ def test_what_comes_back_is_worth_nothing_to_removal_that_kills():
     p.rules = ["When {this} dies, return target creature card from your graveyard to the battlefield."]
     assert not comes_back(p)
     assert aim.effect_of("Destroy target artifact.").dies and not aim.effect_of("Exile target artifact.").dies
+
+
+# -- a draw that leaves the answer its colour (F-132: ia-seen-11 s1 rows 275, 278) ----------------------------------------
+def ask_plan(monkeypatch, key, change=None):
+    """(name, the payment sent with it)."""
+    sent, plain = [], planning.CsiPlayer.decide
+    monkeypatch.setattr(planning.CsiPlayer, "decide", lambda self, req: sent.append(plain(self, req)) or sent[-1])
+    return ask(key, change)[0], str(sent[-1].params.get("mana_plan"))
+
+
+def test_the_draw_leaves_the_blue_for_the_answer(monkeypatch):
+    assert ask_plan(monkeypatch, "swan song beside a dig") == ("Thrasios, Triton Hero", "p321")         # Gaea's Cradle for six pays {4} alone
+
+
+def test_without_the_cradle_other_sources_pay_and_a_blue_one_is_left(monkeypatch):
+    lands = ("Breeding Pool", "Command Tower", "Boseiju, Who Endures", "Volcanic Island")           # Volcanic Island makes two: Badgermole Cub
+    pick, plan = ask_plan(monkeypatch, "swan song beside a dig", sources(*lands))
+    assert pick == "Thrasios, Triton Hero" and "p47" not in plan
+
+
+def test_with_no_answer_in_hand_no_source_is_kept_for_one(monkeypatch):
+    from commander_lab.agents.csi import reserve
+    asked = []
+    monkeypatch.setattr(reserve, "held_answers", lambda ctx: asked.append(1) or [])
+    assert ask_plan(monkeypatch, "swan song beside a dig", sources("Breeding Pool", "Command Tower", "Boseiju, Who Endures", "Volcanic Island"))[1] != "None"
+    assert asked
