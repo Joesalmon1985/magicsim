@@ -52,7 +52,7 @@ CAUSES = {"knowledge": "1 missing or incorrect card knowledge", "state": "2 inco
           "conflict": "8 conflict between components"}
 STATUS = {"open": "Open", "in_work": "In work", "fixed": "Fixed", "accepted_limit": "Accepted limit", "no_mistake": "No mistake"}
 COST = {"decided": "decided a game, or lost a win", "tempo": "cost a turn, a card or an answer", "small": "small"}
-SEEN = re.compile(r"^(tr-r\w+) ((?:ia|gf|ev|play)-?[\w-]*) s([0-3])(?: r(\d+)(?:-(\d+))?)?$")
+SEEN = re.compile(r"^(tr-[rv]\w+) ((?:ia|gf|ev|play)-?[\w-]*) s([0-3])(?: r(\d+)(?:-(\d+))?)?$")
 NEEDS = ("id", "title", "class", "capability", "decks", "first_seen", "seen", "status", "commits", "scenarios", "note")
 
 
