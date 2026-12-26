@@ -19,7 +19,7 @@ from ..arbiter import level_of
 from ..bf_model import actions, apply
 from ..cardfacts import REDIRECTS, stops_spells
 from ..card_use import _name
-from .. import ledger, spelltax
+from .. import ledger, posture, spelltax
 from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost
 from ..win_search import grants_mana
@@ -352,7 +352,7 @@ class Keeping:
         for c, gains, share in blocked:
             if share:
                 gains = max(gains, turn)
-            if gains >= clock.chance(turns) * buys:
+            if gains * posture.f(ctx, "interaction", -1) >= clock.chance(turns) * buys:
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and needs "
                                 f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
@@ -422,7 +422,7 @@ class Keeping:
             if c["action"] != "cast" or any(self._payable(ctx, None, n, _name(c)) for _b, n in free):
                 continue
             gains = max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0)
-            if gains < clock.chance(turns) * buys:
+            if gains * posture.f(ctx, "interaction", -1) < clock.chance(turns) * buys:
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and "
                                     f"exiles this card, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
         return out
@@ -449,7 +449,7 @@ class Keeping:
         for c in wheels:
             step = any(r.score > 0 and level_of(r) <= 3 for r in recs if str(r.action.get("choice")) == str(choice_key(c)))
             gains = self._gains(ctx, c)
-            if not step and gains < clock.chance(turns) * buys:
+            if not step and gains * posture.f(ctx, "interaction", -1) < clock.chance(turns) * buys:
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} in our hand buys "
                                     f"{buys:.1f}, the new hand {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
         return out

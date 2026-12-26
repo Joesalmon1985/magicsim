@@ -35,7 +35,7 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from . import bf_dig, bf_station, kinnan as kn, turbo, work
+from . import bf_dig, bf_station, kinnan as kn, life, turbo, work
 from .model import (NECRO, replace, discards, lasting, pending, random_discard, draws, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
 from .bf_model import actions, apply, in_reach, may_win
@@ -78,7 +78,7 @@ class Params:
     win_next: float = 100.0
     dig_life_floor: int = 12
     necro_hand: int = 18               # Necropotence pays for cards up to this hand size (Joe, 16 Dec: 15-20)
-    necro_life_floor: int = 10         # ... while life stays at this or more (Joe: not below 10)
+    necro_life_floor: int = life.NECRO         # ... while life stays at this or more (Joe: not below 10)
     route_breadth: float = 0.5
     no_route: float = 6.0              # progress lost when every route has a piece in exile (Thassa's Oracle exiled)
     tymna_draw: float = 1.5            # progress per card Tymna draws each turn after combat

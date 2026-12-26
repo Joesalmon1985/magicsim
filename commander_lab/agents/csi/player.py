@@ -35,7 +35,7 @@ from . import own_draws, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent
 from .arbiter import decided_level
-from . import copies, textswap
+from . import copies, plan_point, posture, textswap
 from .context import StrategicContext, build_context
 from .controller import Controller, add_record
 from .knowledge import knowledge
@@ -123,6 +123,8 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_params = Params.from_config(self._param)
         self.csi = CsiSpecialist(self._param)
         self.csi.interact = Interaction(self)
+        self.posture = posture.Keeper(self)       # how we mean to play: neutral unless weighted or set (posture.py)
+        self.points = plan_point.Points() if plan_point.wanted() else None
         self.specialists = list(self.specialists) + [self.csi]
         from .goldfish import install_goldfish_staple
         install_goldfish_staple(self)             # M3: the goldfish configs' staple specialist (interaction off)
@@ -147,6 +149,8 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_last: StrategicContext | None = None
         self.csi_valuer: Valuer | None = None
         self.csi_valuer_turn = -1
+        self.csi_valuing = ""                     # the posture its values rest on (posture.valuing)
+        self.posture.start()
         self.csi_snapshots: set[str] = set()
         self.csi_stats: dict[str, Any] = {"full": 0, "incremental": 0, "cached": 0, "full_ms": 0.0,
                                           "incremental_ms": 0.0, "errors": 0, "levels": {}, "tutor_targets": [],
@@ -173,7 +177,8 @@ class CsiPlayer(CompetitivePlayer):
     # -- the shared strategic context ------------------------------------------------------------------------
     def _csi_context(self, ctx: Context) -> StrategicContext | None:
         # the floating mana is part of the state (a context cached across a change of pool saw none floating)
-        fp = fingerprint(ctx, ",".join(self.csi_top) + "|" + ",".join(f"{k}{v}" for k, v in sorted(pool(ctx).items())))
+        fp = fingerprint(ctx, ",".join(self.csi_top) + "|" + ",".join(f"{k}{v}" for k, v in sorted(pool(ctx).items()))
+                         + posture.valuing(self.memory))
         if self.csi_last is not None and self.csi_last.fingerprint == fp:
             self.csi_stats["cached"] += 1
             return self.csi_last
@@ -208,9 +213,9 @@ class CsiPlayer(CompetitivePlayer):
                 self.csi_last = c
                 return c
         self.csi_stats["loop_light_run"] = 0
-        if self.csi_valuer is None or self.csi_valuer_turn != ctx.view.turn:
+        if self.csi_valuer is None or self.csi_valuer_turn != ctx.view.turn or self.csi_valuing != posture.valuing(self.memory):
             # a full evaluation at the start of every turn (and the first decision after a mulligan)
-            self.csi_valuer = Valuer(self.catalogue, self.csi_params)
+            self.csi_valuer, self.csi_valuing = Valuer(self.catalogue, posture.params(self.memory, self.csi_params)), posture.valuing(self.memory)
             self.csi_valuer_turn = ctx.view.turn
             previous = None
         else:
@@ -372,8 +377,8 @@ class CsiPlayer(CompetitivePlayer):
         copies.put_right(view, req, self.catalogue)
         own_haste(view)
         token_cards(view)
-        ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer, profile=self.profile,
-                      config=self.config, memory=self.memory, seat_name=req.player_name)
+        ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer,
+                      profile=posture.profile(self.memory, self.profile, self.config), config=self.config, memory=self.memory, seat_name=req.player_name)
         ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
         try:
             ctx.cedh = self._cedh_state(view, pool(ctx))  # type: ignore[attr-defined]
@@ -408,6 +413,7 @@ class CsiPlayer(CompetitivePlayer):
             self.csi.interact.loop_defence(ctx)
         if self.csi_valuer is not None:
             self.csi_valuer.start_decision()
+        point = plan_rec is None and self._intent(self.posture.look, ctx, self.points is not None)
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
                                        (req.message or "").lower().startswith(("bargain", "discard land", "reveal the top card", "put ",
                                                                                "pay {4} to untap mana vault", vault.QUESTION)))
@@ -614,6 +620,10 @@ class CsiPlayer(CompetitivePlayer):
                 self.csi_snapshots.add(csi.fingerprint)
                 rec["snapshot"] = csi.snapshot()
             details["csi"] = rec
+        if not self.posture.now.neutral:
+            details["posture"] = self.posture.now.record()
+        if point and self.points is not None:
+            self._intent(self.points.take, self, ctx, recs, weights, verdict, plan_rec is not None)
         source = "fallback" if verdict.fallback else SOURCE
         if kind == "priority" and st is not None:
             mp = self._mana_plan(ctx, st, verdict.action)

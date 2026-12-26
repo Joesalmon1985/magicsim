@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from .. import posture
 from ..cardfacts import (ALL_IN_LINES, LIBRARY_EXILERS, ORACLE, PROTECT_SPELLS, SHIELDS, can_counter, combo_lines, hushes, stops_spells)
 from ..model import Act, actions, apply, replace
 from ..specialist import _name, _ours_item
@@ -59,14 +60,15 @@ WAIT_COST = 0.10                      # a turn given away (the hand may be broke
 
 
 def win_mode(view: Any, line: str, shield_with_win: bool, shield_alone: bool, seen: set | None = None,
-             weights: dict[str, float] | None = None, forced: str = "") -> tuple[str, dict[str, Any]]:
+             weights: dict[str, float] | None = None, forced: str = "", caution: float = 1.0, haste: float = 1.0) -> tuple[str, dict[str, Any]]:
     """Speed (go now), protected (a shield first, the win this turn) or wait (the shield now, the win next turn),
     each valued as weight x chance the win lands - chance it is answered x what a failed attempt costs, less what
     protection or waiting costs (waiting: the win is worth less by the opponents' clock). `line`: the verified win's line (an attempt that exiles our library and fails
-    loses the game: cost 1.0; others 0.5)."""
+    loses the game: cost 1.0; others 0.5). `caution` and `haste` (posture.py) weigh the risk and the turn given away."""
     w = dict(WIN_MODE_WEIGHTS)
     w.update(weights or {})
     r, per = answer_risk(view, seen)
+    r = min(1.0, r * caution)
     cost = 1.0 if any(x in line for x in ("oracle", "consultation", "pact", "tainted")) else 0.5
     rp = r * SHIELD_RESIDUAL
     clock = max([t.score for t in board_threats(view) + combat_threats(view)] or [0.0])
@@ -74,7 +76,7 @@ def win_mode(view: Any, line: str, shield_with_win: bool, shield_alone: bool, se
     if shield_with_win:
         u["protected"] = w["protected"] * (1 - rp) - rp * cost - SHIELD_COST
     if shield_alone and not shield_with_win:
-        u["wait"] = w["wait"] * (1 - rp) * (1 - 0.8 * clock) - rp * cost - WAIT_COST
+        u["wait"] = w["wait"] * (1 - rp) * (1 - 0.8 * clock) - rp * cost - WAIT_COST * haste
     mode = max(u, key=lambda k: (round(u[k], 6), -WIN_MODES.index(k)))
     if forced and forced in u:
         mode = forced             # protection first is mandatory (an all-in attempt, or responders with the weights neutral)
@@ -347,7 +349,7 @@ class Protection:
         if after is not None and (all_in or (resp and weights["speed"] <= weights["protected"])):
             forced = "protected"
         mode, info = win_mode(view, str(res.won), after is not None, after is None and not temporary,
-                              seen, weights, forced)
+                              seen, weights, forced, posture.f(ctx, "daring", -1), posture.f(ctx, "immediacy"))
         modes = self.player.csi_stats.setdefault("win_mode", {})
         modes[mode] = modes.get(mode, 0) + 1
         why = ""

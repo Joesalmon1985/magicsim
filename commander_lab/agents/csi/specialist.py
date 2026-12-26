@@ -36,7 +36,7 @@ from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at
 
 from .bf_model import actions, apply, resolve_stack
 from .skips import END_STEPS
-from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, bf_top, life, nauseam, own_draws, vault, work
+from . import bf_board, bf_go, bf_mana, bf_model, bf_shields, bf_station, bf_top, life, nauseam, own_draws, posture, vault, work
 
 FINISHER_ONLY = ("Flash Photography", "Demonic Consultation", "Tainted Pact", "Brain Freeze")
 FREE_CAST = re.compile(r"without paying its mana cost \((.+?)\)\?", re.I)
@@ -2972,7 +2972,7 @@ class CsiSpecialist(Specialist):
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         # the hand is hidden, so an opponent's choice from a pile is not always the worst one; against interaction we trust that less
         V.pile_mean = 0.5 if self.p("csi_goldfish", 0) else 0.0 if s.kit or s.deck else 0.25
-        V.nauseam_floor = None if self.p("csi_goldfish", 0) or s.kit or s.deck else max(self.p("csi_adn_life_floor", 10), life.floor(ctx))
+        V.nauseam_floor = None if self.p("csi_goldfish", 0) or s.kit or s.deck else life.nauseam(ctx)
         if V.nauseam_floor is not None and not ctx.view.stack:
             ctx.memory.__dict__.pop(nauseam.MEM, None)       # it says what the cast on the stack is for
         cat = ctx.catalogue
@@ -3143,22 +3143,24 @@ class CsiSpecialist(Specialist):
                 if a.target:                        # cast to find a card (bf_model._named): the name prompt reads it
                     pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
         scored = self._look_ahead(ctx, csi, s, V, scored, nxt_of, base_v, own_stack)
+        # what every play here is worth, for the training record (plan_point.py)
+        ctx.csi_values = {str(choice_key(c)): (round(v, 2), round(val.p_next, 3), bool(val.win_now.won), a.target) for v, c, a, val in scored}  # type: ignore[attr-defined]
+        margin = self.p("csi_progress_margin", 1.0) * posture.f(ctx, "proactivity", -1)
         # a tutor recommended for a target is committed to it (_library_pick): read with the hand it was chosen from
         ctx.memory.__dict__["csi_tutor_for"] = {
             a.card: (_pick_position(ctx, a.card), a.target) for v, _c, a, _val in scored
-            if a.target and pile_in(a) is None and a.kind == "cast" and v - base_v >= self.p("csi_progress_margin", 1.0)
+            if a.target and pile_in(a) is None and a.kind == "cast" and v - base_v >= margin
             and knowledge(a.card) is not None and knowledge(a.card).fx == "tutor"}
         ctx.csi_candidates = [(round(v, 2), a.label()) for v, _c, a, _val in sorted(scored, key=lambda t: -t[0])[:5]]  # type: ignore[attr-defined]
         ctx.csi_baseline = round(base_v, 2)  # type: ignore[attr-defined]
         if self.p("csi_goldfish", 0) and not csi.base.win_now.won and not stack:
-            wait = bf_go.after_combat(ctx, scored, base_v + self.p("csi_progress_margin", 1.0))
+            wait = bf_go.after_combat(ctx, scored, base_v + margin)
             if wait:
                 return [self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} waits until Tymna has attacked and drawn",
                                  csi_level=4) for c in wait]
         out: list[Recommendation] = []
         win_v = V.p.win_now * 0.9
-        margin = self.p("csi_progress_margin", 1.0)
-        veto_margin = self.p("csi_veto_margin", 4.0)
+        veto_margin = self.p("csi_veto_margin", 4.0) * posture.f(ctx, "expenditure")
         if self.p("csi_goldfish", 0):
             from .goldfish import interaction_cards
             skip = interaction_cards()
@@ -3528,10 +3530,10 @@ class CsiSpecialist(Specialist):
         # Joe, 16 Dec: draw most of the deck. Above the floor (10) reveal on; at or below it, down to the minimum (3),
         # only while a win is likely but not yet assembled; never reveal a card that could take life under the minimum
         dearest = max((card_cost(n, ctx.catalogue).total for n in s.library), default=0)
-        floor = self.p("csi_adn_life_floor", 10)
+        floor = life.nauseam(ctx)
         least = self.p("csi_adn_life_min", 3)
         if not self.p("csi_goldfish", 0):
-            floor, least = max(floor, life.floor(ctx)), max(least, life.coming(ctx.view) + 1)      # their creatures attack before our next turn
+            least = max(least, life.coming(ctx.view) + 1)      # their creatures attack before our next turn
         if s.life - dearest < least:
             return [self.rec({"choice": "no"}, 40.0, f"Ad Nauseam: stop at {s.life} life (the next card could cost "
                              f"{dearest}; minimum {least:g})", csi_level=4)]

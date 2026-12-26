@@ -424,6 +424,9 @@ class SeatController(threading.Thread):
         t0 = time.perf_counter()
         self.rec.decision(req, dec, seat_info=self.seat_meta, engine_result=result, accepted=error is None,
                           engine_error=str(error) if error else None)
+        points = getattr(self.player, "points", None)          # the planning points of a pilot that keeps them (csi/plan_point.py)
+        if points is not None:
+            points.write(self.rec.dir, self.info.seat, self.stats.decisions)
         self.timing["record_s"] += time.perf_counter() - t0
         chat = getattr(self.player, "pending_chat", None)
         if chat:

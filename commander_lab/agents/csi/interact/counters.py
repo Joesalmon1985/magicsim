@@ -16,7 +16,7 @@ from ..cardfacts import ABILITY_COUNTERS, COPIES, COUNTER_BODIES, REDIRECTS, can
 from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
-from .. import pact
+from .. import pact, posture
 from . import clock, tonight
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, free_beside, price, stand_in, still_to_come, storm_share, tax_share
@@ -304,6 +304,8 @@ class Countering:
             if not case.ours and not case.finish and not case.last and not (case.now and case.turns < 0):
                 cost = max(cost, still_to_come(cn, how, self._rules(ctx, cn), len(wide)) / tax_share(ctx, cn, case.item)
                            * (1.0 - COMES * (1.0 - self.later(ctx, cn, case))))
+            if not case.finish and not case.last and not (case.now and case.turns < 0):       # (what stops a win of this turn is no matter of taste)
+                cost *= posture.f(ctx, "expenditure", -1) * posture.f(ctx, "disruption", 1 if case.ours else -1)
             if case.gain < cost:
                 continue
             name = str(case.item.get("name"))

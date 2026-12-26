@@ -7,6 +7,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from . import posture
+
+NECRO = 10          # Necropotence: csi_necro_life_floor (planner.Params for a race, `floor` for a table of opponents)
+NAUSEAM = 10        # Ad Nauseam with no win yet: csi_adn_life_floor (`nauseam`); at most down to csi_adn_life_min, 3, for a likely win
 FULL = 25           # the old floor's top: above this nobody asks what the board can do
 
 
@@ -33,7 +37,18 @@ def coming(view: Any) -> int:
     return left
 
 
-def floor(ctx: Any) -> int:
-    """The life our payments for cards leave us at least."""
-    base = int(ctx.p("csi_necro_life_floor", 10))
+def today(ctx: Any) -> int:
+    """The life our payments for cards leave us at least, before the posture is asked."""
+    base = int(ctx.p("csi_necro_life_floor", NECRO))
     return base if ctx.p("csi_goldfish", 0) else max(base, min(FULL, coming(ctx.view) + 1))
+
+
+def floor(ctx: Any) -> int:
+    """The same, moved by how readily we pay life (posture.py). In a race it is the owner's limit and does not move."""
+    return today(ctx) if ctx.p("csi_goldfish", 0) else posture.floor(ctx, today(ctx))
+
+
+def nauseam(ctx: Any) -> float:
+    """The life Ad Nauseam's reveals leave us while no win is found: its own limit, and against opponents never less than `floor`."""
+    own = ctx.p("csi_adn_life_floor", NAUSEAM)
+    return own if ctx.p("csi_goldfish", 0) else max(own, floor(ctx))
