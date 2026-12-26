@@ -124,13 +124,21 @@ def due_next_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
     if not have or resources.pay(cost, [s for s in have if not s.sac], pool) is not None or (got := resources.pay(cost, have, pool)) is None:
         return ""
     once, later = {s.key for s, _colour in got.taps if s.sac}, pact.next_upkeep(ctx)
+    # the land of the next turn makes up for that mana, one that enters tapped only if it goes down in this one
+    lands = []
+    for n in sorted({h.name for h in ctx.view.hand if "Land" in ((ctx.catalogue.get(h.name) or {}).get("types") or ())}):
+        if not turn_order.enters_tapped(ctx, n) or not ctx.view.land_drops_used and ctx.view.is_main_phase:
+            with turn_order._played(ctx, n):
+                found = resources.fetch_source(ctx, ctx.view.me.battlefield[-1])
+                lands.append(pact.next_upkeep(ctx) + ([found] if found is not None else []))
     for h in ctx.view.hand:
         big = ctx.catalogue.get(h.name) or {}
         if "Land" in (big.get("types") or ()) or int(big.get("mana_value") or 0) <= max(3, int((card or {}).get("mana_value") or 0)) or \
                 (text := " ".join(_rules(ctx, h.name))) and (AT_THE_STACK.search(text) or MOVES.search(text)):
             continue
         then, price = payment.legal_sources(ctx, big, later), str(big.get("mana_cost") or "")
-        if resources.pay(price, then) is not None and resources.pay(price, [s for s in then if s.key not in once]) is None:
+        if resources.pay(price, then) is not None and not any(resources.pay(price, [s for s in payment.legal_sources(ctx, big, more) if s.key not in once]) is not None
+                                                              for more in [later, *lands]):
             return f"{name}: its one-use mana casts {h.name} next turn"
     return ""
 

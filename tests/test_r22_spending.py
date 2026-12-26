@@ -57,9 +57,17 @@ def test_no_tax_is_paid_with_the_mana_of_the_next_step():
 
 # -- what comes first --------------------------------------------------------------------------------------------------------------
 def test_the_land_is_played_before_the_wheel_that_discards_it():
-    pick, why = ask("wheel before the land")                # F-250: Windfall with Steam Vents and Phyrexian Tower in hand
+    def full(row, me):                                      # seven cards in each other hand, no answer in ours: the wheel brings nobody more than us
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Deadly Rollick"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Deadly Rollick"]
+        for q in row["observation"]["board"]:
+            if not q.get("is_you"):
+                q["hand_size"] = 7
+    pick, why = ask("wheel before the land", full)          # F-250: Windfall with Steam Vents and Phyrexian Tower in hand
     assert pick in ("Phyrexian Tower", "Steam Vents") and "takes the hand away" in why
+    assert ask("wheel before the land")[0] in ("Phyrexian Tower", "Steam Vents")       # as recorded the wheel itself waits now (F-077), and the land comes anyway
 
     def dropped(row, me):
+        full(row, me)
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("action") != "land"]
     assert ask("wheel before the land", dropped)[0] == "Windfall"       # the turn's land is played: the wheel is as good as before
