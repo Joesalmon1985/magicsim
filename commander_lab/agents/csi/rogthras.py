@@ -1206,29 +1206,30 @@ def oboro_step(b: Board, line: str = "", kill: frozenset[str] | None = None) -> 
     return None
 
 
-LAND_UNTAP = re.compile(r"^(\{[1-9WUBRG]\}), \{T\}: Untap target (land|legendary permanent)\.", re.I)
+LAND_UNTAP = re.compile(r"^(\{[1-9WUBRG]\}), \{T\}: Untap (?:another )?target (land|(?:legendary )?permanent)\.", re.I)
 
 
 def land_untap_step(b: Board, avoid: frozenset[str] = frozenset()) -> Step | None:
-    """A permanent of ours that untaps a land for one mana and its own tap (Deserted Temple; Minamo for a legendary land), on the land
-    that makes most, when that is more than the ability takes (tr-r18 ia-seen-06 row 133). A land's other ability is sent without a
+    """A permanent of ours that untaps a land for one mana and its own tap (Deserted Temple; Minamo for a legendary land; Formidable Speaker for any
+    permanent), on the land that makes most, when that is more than the ability takes (tr-r18 ia-seen-06 row 133; tr-v9 ia-seen-13 row 325). A land's other ability is sent without a
     mana plan (the bridge would take its mana ability), so the target's mana floats first, in an action of its own."""
     made = {str(p.id): _land_yield(b, p) for p in b.perms.values() if p.is_land}
     for u in sorted(b.perms.values(), key=lambda p: str(p.id)):
         m = next((m for r in u.rules or [] for m in [LAND_UNTAP.match(str(r))] if m), None)
         c = next((c for c in b.choices if str(c.get("id")) == str(u.id) and c.get("action") == "activate"), None) if m and not u.tapped else None
-        lands = [p for p in b.perms.values() if p.is_land and p is not u and (m[2].lower() == "land" or _legendary(b, p))] if c else []
+        lands = [p for p in b.perms.values() if p.is_land and p is not u and ("legendary" not in m[2].lower() or _legendary(b, p))] if c else []
         land = max(lands, key=lambda p: (made[str(p.id)], str(p.id)), default=None)
-        if land is None or made[str(land.id)] <= 1 + made.get(str(u.id), 0):
+        own = made.get(str(u.id), int(str(u.id) in b.taps))         # what its own tap would make (a creature under Cryptolith Rite, too)
+        if land is None or made[str(land.id)] <= 1 + own:
             continue
         after = replace(b, taps={s: t for s, t in b.taps.items() if s != str(u.id)})       # its own tap is the cost
         paid = pay_forced(after, m[1], [str(land.id)] if str(land.id) in b.taps else [], by=u.name, avoid=avoid)
         if paid is not None:
-            gain = made[str(land.id)] - 1 - made.get(str(u.id), 0)
+            gain = made[str(land.id)] - 1 - own
             if str(land.id) in b.taps:
                 return Step("float", {"id": f"mana:{land.id}", "name": land.name}, None, f"float {land.name}'s mana before {u.name} untaps it",
                             x=gain)
-            return Step("untap", c, paid, f"{u.name}: untap {land.name} (+{gain} mana)", targets=[str(land.id)], ability="untap target", x=gain)
+            return Step("untap", c, paid, f"{u.name}: untap {land.name} (+{gain} mana)", targets=[str(land.id)], ability="untap", x=gain)
     return None
 
 
@@ -3304,7 +3305,10 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     view = ctx.view
     _note_order(ctx)
     if not view.my_turn:
-        return offturn_dig(spec, ctx)
+        top = _top(ctx)
+        aimed = _own_target(spec, ctx, str(top.get("name") or "")) if ctx.kind == "target" and ctx.choices and not top.get("ability_text") and \
+            (top.get("controller") or top.get("owner")) == view.me.name else None
+        return aimed if aimed is not None else offturn_dig(spec, ctx)
     left, mem = _budget_left(ctx)
     out = _prompt(spec, ctx, mem)
     if out is not None:
@@ -4044,6 +4048,11 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
             if c is not None:
                 return _pick(ctx, spec, c, f"earthbend {land.name}: it taps for one more")
     tut = mem.get("tutor")
+    top = _top(ctx)
+    said = [top.get("ability_text"), *((ctx.catalogue.get(str(top.get("name"))) or {}).get("rules") or () if ctx.catalogue is not None and not top.get("ability_text") else ())]
+    if tut and str(tut.get("by")) not in (str(top.get("name")), str(top.get("source_card"))) and not any("search your library" in str(t).lower() for t in said):
+        tut = None                                  # another object asks (tr-v9 ia-seen-04 row 293: Gamble was countered, and Thrasios's scry put
+        #                                             the card it was for on the bottom)
     if tut and tut.get("turn") == ctx.view.turn and kind in ("target", "choose_choice") and ctx.choices:
         want = [w for w in tut.get("want", []) if w]
         names = [str(c.get("name") or "") for c in ctx.choices]
@@ -4440,7 +4449,11 @@ def _own_target(spec: Any, ctx: Context, name: str) -> list[Recommendation] | No
     ids = {str(c.get("id")): c for c in ctx.choices or []}
     mine = [p for p in ctx.view.me.battlefield if str(p.id) in ids and not p.is_land and not getattr(p, "is_token", False)]
     p = min(mine, key=lambda p: (_mv(b, p.name), not p.is_creature, p.name), default=None)
-    return _pick(ctx, spec, ids[str(p.id)], f"{name} at our {p.name}: {less} instead of {full}", 2) if p is not None else None
+    if p is None:
+        return None
+    # before the target that the interaction part has for it: that one is the second (F-011, tr-v9 ia-seen-02 rows 141-144: Thrasios and Kinnan
+    # across the table, {1}{U} up, undone)
+    return [spec.rec({"choice": choice_key(ids[str(p.id)])}, 1000.0, f"rog lines: {name} at our {p.name}: {less} instead of {full}", csi_level=2, pays=True)]
 
 
 def _payable(ctx: Context, b: Board, cost: str, card: dict | None, payer: Any = None) -> bool:
