@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
-from . import resources
+from . import payment, resources
 
 THIS_TURN = re.compile(r"target .*card (?:in|from) your graveyard.*\byou may cast (?:that card|it) this turn", re.I | re.S)
 
@@ -36,7 +36,7 @@ def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     if spec.p("csi_goldfish", 0) or ctx.kind != "target" or top is None or not ctx.choices or not THIS_TURN.search(str(top.get("ability_text") or "")):
         return []
     v = ctx.view
-    pool = resources.floating(ctx) if v.is_main_phase else None         # what floats in combat is gone before a sorcery's time
+    pool = payment.spell_pool(ctx) if v.is_main_phase else None         # what floats in combat is gone before a sorcery's time
     sources = resources.read(ctx)
     cards = {str(choice_key(c)): (str(c.get("name")), ctx.catalogue.get(str(c.get("name"))) or {}) for c in ctx.choices}
     price = {k: float(e.get("mana_value") or 0) for k, (_n, e) in cards.items()}

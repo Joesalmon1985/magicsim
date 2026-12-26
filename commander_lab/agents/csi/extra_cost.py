@@ -47,7 +47,7 @@ def together(ctx: Any, name: str, extra: str) -> bool:
         return False
     cost, plan = sent
     legal = payment.legal_sources(ctx, payment._card(ctx, name), resources.read(ctx, relic=True))
-    pool, keep = resources.floating(ctx), pact.kept(ctx)
+    pool, keep = payment.spell_pool(ctx, payment._card(ctx, name)), pact.kept(ctx)
     if resources.pay(cost + extra, legal, pool, keep=keep) is None:
         return False
     named = {e.partition(":")[0] for e in plan.split(",") if e}
@@ -89,7 +89,7 @@ def plan(ctx: Any, action: dict, given: str | None) -> str | None:
     if sent is None or not sent[1] or not (more := needed(ctx, *sent)):
         return given
     p = resources.pay(sent[1] + more, payment.legal_sources(ctx, payment._card(ctx, sent[0]), resources.read(ctx, exclude=[sent[0]])),
-                      resources.floating(ctx), keep=pact.kept(ctx))
+                      payment.spell_pool(ctx, payment._card(ctx, sent[0])), keep=pact.kept(ctx))
     return (resources.plan_of(p) or given) if p is not None else given
 
 

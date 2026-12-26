@@ -118,7 +118,7 @@ def _through_rocks(ctx: Any, land: str) -> tuple[set[str], set[str]]:
     what stays in play makes then): Emergence Zone pays for Springleaf Drum, and the Drum makes the blue."""
     from . import payment, resources
     from .specialist import _commander_cost
-    view, was, pool, used = ctx.view, ctx.view.me.battlefield, resources.floating(ctx), set()
+    view, was, pool, used = ctx.view, ctx.view.me.battlefield, payment.spell_pool(ctx), set()
     mine, here = view.me.commanders or [], {p.name for p in was}
     price = {n: _commander_cost(ctx, n) if n in mine else str(_card(ctx, n).get("mana_cost") or "")
              for n in [h.name for h in view.hand if not h.is_land] + [c for c in mine if c not in here]}
@@ -193,7 +193,7 @@ def engine_kept(ctx: Any, name: str) -> str:
     if not hand:
         return ""
     ways = [resources.read(ctx, hand=True, relic=True)] + [with_land(ctx, n) for n in sorted({h.name for h in ctx.view.hand if h.is_land}) if not enters_tapped(ctx, n)]
-    pool = resources.floating(ctx)
+    pool = payment.spell_pool(ctx)
     price = str(_card(ctx, name).get("mana_cost") or "")
     for n in sorted(set(hand) - {name}):
         cost = str(_card(ctx, n).get("mana_cost") or "")
@@ -219,7 +219,7 @@ def uses(ctx: Any, land: str) -> list[str]:
     for n in [h.name for h in view.hand if not h.is_land] + [c for c in view.me.commanders or [] if c not in here]:
         cost = _commander_cost(ctx, n) if n in (view.me.commanders or []) else str(_card(ctx, n).get("mana_cost") or "")
         if resources.parse(cost).total and not (_types(ctx, n) == {"Instant"} and not _useful(ctx, n)) and \
-                resources.pay(cost, payment.legal_sources(ctx, _card(ctx, n), with_it), pool) is not None:
+                resources.pay(cost, payment.legal_sources(ctx, _card(ctx, n), with_it), payment.spell_pool(ctx, _card(ctx, n))) is not None:
             wanted.append((n, cost))
     for p in view.me.battlefield:
         wanted += [(p.name, m[1]) for r in _rules(ctx, p.name) if (m := SINK.match(r)) and resources.parse(m[1]).total
@@ -244,7 +244,7 @@ def develops(ctx: Any, land: str) -> tuple[int, int, str]:
     view, fetch = ctx.view, any("search your library" in r.lower() for r in _rules(ctx, land))
     if enters_tapped(ctx, land) or _idle(ctx, land) or fetch and search_taken(view):
         return 0, 0, ""
-    here, pool = {p.name for p in view.me.battlefield}, resources.floating(ctx)
+    here, pool = {p.name for p in view.me.battlefield}, payment.spell_pool(ctx)
     typed = any("choose a creature type" in r.lower() for r in _rules(ctx, land))
 
     def pays(cost: str, card: dict) -> bool:
@@ -333,7 +333,7 @@ def _engine(player: Any, ctx: Any, c: dict, liked: set[str]) -> dict | None:
     for x in ctx.choices or []:
         if x is c or x.get("action") != "cast" or str(choice_key(x)) not in liked or not draws(str(x.get("name"))):
             continue
-        have, pool = resources.read(ctx, hand=True, relic=True), resources.floating(ctx)
+        have, pool = resources.read(ctx, hand=True, relic=True), payment.spell_pool(ctx)
         if paid(str(x.get("name"))) and resources.pay(cost(x) + cost(c), have, pool) is None:
             return x
     return None
@@ -373,12 +373,12 @@ RITUAL = re.compile(r"^add ((?:\{[WUBRGC]\})+)\.", re.I)
 def _ritual_for_engine(player: Any, ctx: Any, c: dict, liked: set[str]) -> tuple[dict, str] | None:
     """The ritual offered beside ``c`` whose mana casts the card engine in hand that our lands alone do not (F-035, tr-r21 ia-fresh-16 s1 row
     32: Faerie Mastermind took both lands, with Cabal Ritual and Necropotence in hand), with the engine's name."""
-    from . import resources
+    from . import payment, resources
     from .specialist import draws_on
     engines = sorted({h.name for h in ctx.view.hand if h.name != c.get("name") and draws_on(ctx.catalogue, h.name)})
     if player.goldfish or not engines:
         return None
-    have, pool = resources.read(ctx, hand=True, relic=True), resources.floating(ctx)
+    have, pool = resources.read(ctx, hand=True, relic=True), payment.spell_pool(ctx)
     for x in ctx.choices or []:
         n = str(x.get("name"))
         made = next((m[1] for r in _rules(ctx, n) if (m := RITUAL.match(r))), "")
@@ -403,10 +403,10 @@ def _price(ctx: Any, name: str) -> str:
 
 def takes_held(ctx: Any, name: str, held: str, cost: str = "") -> bool:
     """Our mana does not pay for ``name`` (for its ability at ``cost``) and for the better play that waits until after combat."""
-    from . import resources
+    from . import payment, resources
     if not held or held == name:
         return False
-    return resources.pay(_price(ctx, held) + (cost or _price(ctx, name)), resources.read(ctx, hand=True, relic=True), resources.floating(ctx)) is None
+    return resources.pay(_price(ctx, held) + (cost or _price(ctx, name)), resources.read(ctx, hand=True, relic=True), resources.floating(ctx) if cost else payment.spell_pool(ctx)) is None
 
 
 TREASURE = re.compile(r"^create (?:a|two|three|x) treasure", re.I)

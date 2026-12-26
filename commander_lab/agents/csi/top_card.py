@@ -48,7 +48,7 @@ def cast_now(ctx: Any, most: int = 3) -> frozenset:
     have = resources.read(ctx, hand=True, relic=True)
     for k in range(min(2, len(rocks)) + 1):
         for first in permutations(rocks, k):
-            left, pool = have, resources.floating(ctx)
+            left, pool = have, payment.spell_pool(ctx)
             for n in first:
                 paid = resources.pay(str(turn_order._card(ctx, n)["mana_cost"]), payment.legal_sources(ctx, turn_order._card(ctx, n), left), pool)
                 if paid is None:

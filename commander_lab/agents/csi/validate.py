@@ -121,7 +121,7 @@ def due_next_turn(player: Any, ctx: Any, c: dict[str, Any]) -> str:
     card = ctx.catalogue.get(name) if ctx.catalogue is not None else None
     if c.get("action") == "cast" and not {"Instant", "Sorcery"} & set((card or {}).get("types") or ()):
         return ""
-    cost, pool = str((card or {}).get("mana_cost") or ""), resources.floating(ctx)
+    cost, pool = str((card or {}).get("mana_cost") or ""), payment.spell_pool(ctx, card)
     have = payment.legal_sources(ctx, card or {}, resources.read(ctx)) if resources.parse(cost).total else []
     if not have or resources.pay(cost, [s for s in have if not s.sac], pool) is not None or (got := resources.pay(cost, have, pool)) is None:
         return ""
@@ -273,6 +273,11 @@ def blank(ctx: Any, c: dict[str, Any]) -> str:
 
     def types(h: Any) -> set[str]:
         return set((ctx.catalogue.get(h.name) or {}).get("types") or ())
+    from . import resources
+    kind = set((ctx.catalogue.get(name) or {}).get("types") or ())
+    if "Artifact" in kind and not kind & {"Creature", "Land"} and resources.ouphe_out(ctx.view) and len(ctx.view.hand) <= 7 and \
+            (lines := _rules(ctx, name)) and all(r in resources.mana_lines(lines) or re.search(r"\benters tapped|doesn't untap|deals \d+ damage to you", r) for r in lines):
+        return f"{name} makes no mana while the abilities of artifacts cannot be activated"        # F-242, tr-v9 ia-seen-18 s3 row 411
     if IMPRINTS.search(text) and not any(types(h) and not types(h) & {"Artifact", "Land"} for h in hand):
         return f"{name}: no card in hand to imprint, it would make no mana"
     if WANTS_LAND.search(text) and not any("Land" in types(h) for h in hand):
@@ -327,7 +332,7 @@ def upkeep_due(ctx: Any, c: dict[str, Any]) -> str:
     if what is None:
         return ""
     cost = due[1][1] * (int((what.counters or {}).get("age", 0)) + 1)
-    have, pool = resources.read(ctx, hand=True), resources.floating(ctx)
+    have, pool = resources.read(ctx, hand=True), payment.spell_pool(ctx)
     if resources.pay(cost, have, pool) is None or resources.pay(cost + sent[1], have, pool) is not None:
         return ""
     return f"{sent[0]} waits: its mana is for the upkeep of {what.name}"

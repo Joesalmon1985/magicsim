@@ -97,7 +97,8 @@ CAST_FAILS_TURN = 4             # and in one turn
 def retry_payment(ctx: Context, name: str, last: str | None) -> str | None:
     """Another way to pay for a cast the engine undid: "" the bridge's own payment (auto_tap), or an explicit plan. None
     when there is no other: the explicit plan does not exist or is the one that failed. A free spell always has one."""
-    from .resources import floating, parse, pay, plan_of, read
+    from .payment import spell_pool
+    from .resources import parse, pay, plan_of, read
     cat = getattr(ctx, "catalogue", None)
     cost = str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or "")
     if last:
@@ -106,7 +107,7 @@ def retry_payment(ctx: Context, name: str, last: str | None) -> str | None:
         return None
     if not parse(cost).total:
         return "" if cost else None                 # {0}: tried once more, any plan the bridge held cleared
-    p = pay(cost, read(ctx), floating(ctx), life=ctx.view.me.life, floor=1)
+    p = pay(cost, read(ctx), spell_pool(ctx, cat.get(name)), life=ctx.view.me.life, floor=1)
     return (plan_of(p) or None) if p is not None and p.explicit else None
 
 
@@ -2313,7 +2314,7 @@ class CsiSpecialist(Specialist):
         if m is None:
             return [], False
         cat, idle, lands = ctx.catalogue, interaction_cards() | shield_cards(), sorted({h.name for h in ctx.view.hand if h.is_land})
-        ways, pool = [resources.read(ctx, hand=True, relic=True)], resources.floating(ctx)
+        ways, pool = [resources.read(ctx, hand=True, relic=True)], payment.spell_pool(ctx)
         ways += [with_land(ctx, x) for x in lands if not enters_tapped(ctx, x)]
         costs = {h.name: str((cat.get(h.name) or {}).get("mana_cost") or "") for h in ctx.view.hand if not h.is_land and h.name not in idle}
         costs.update({n: _commander_cost(ctx, n) for n in ctx.view.me.commanders or []})
@@ -2335,7 +2336,7 @@ class CsiSpecialist(Specialist):
         mine = [h.name for h in ctx.view.hand if draws_on(ctx.catalogue, h.name)]
         if n is None or not mine:
             return ""
-        ways, pool = [resources.read(ctx, hand=True, relic=True)], resources.floating(ctx)
+        ways, pool = [resources.read(ctx, hand=True, relic=True)], payment.spell_pool(ctx)
         ways += [with_land(ctx, x) for x in sorted({h.name for h in ctx.view.hand if h.is_land}) if not enters_tapped(ctx, x)]
         for name in mine:
             card = ctx.catalogue.get(name) or {}

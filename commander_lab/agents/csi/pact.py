@@ -216,7 +216,7 @@ class Hold:
             return False                                # a ritual of ours is on the stack: nothing is spent until its mana is there
         if payer is None:
             have = payment.legal_sources(self.ctx, payment._card(self.ctx, name), have)
-            return resources.pay(cost, have, pool, keep=self.keep) or False
+            return resources.pay(cost, have, payment.spell_pool(self.ctx, payment._card(self.ctx, name)), keep=self.keep) or False
         creature = bool(getattr(payer, "is_creature", False))
         return resources.pay(cost, [s for s in have if s.id != str(payer.id)], pool, keep=self.keep, ability=True, creature_ability=creature) or False
 

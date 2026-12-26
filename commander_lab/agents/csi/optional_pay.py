@@ -106,10 +106,12 @@ def check(ctx: Any, n: int, refund: list | None = None, plays_all: list | None =
     payable (``refund``: units the payment gives back); (False, why) naming the play it can cost. ``plays_all``: these
     instead of the planned plays; ``soon``: units still to come before they are paid (our land drop); ``whole``: a win or set-up
     under way, where a play that does not fit yet waits for mana that is still coming, and nothing is spare."""
+    from . import held_mana
     pool_units, srcs, src_names = _sources_named(ctx)
     avail = len(pool_units) + sum(len(x) for x in srcs)
-    if avail < n:
-        return False, f"{avail} untapped, {n} asked"
+    bound = held_mana.bound(ctx)                    # floating mana that pays for some things only (Shang-Chi's) pays no {n}
+    if avail - sum(bound.values()) < n:
+        return False, f"{avail - sum(bound.values())} untapped or floating free for it, {n} asked"
     plays_all = _plays(ctx, avail) if plays_all is None else plays_all
     units = tuple(pool_units) + tuple(u for x in srcs for u in x) + tuple(soon)
     plays, left = [], units
@@ -127,7 +129,10 @@ def check(ctx: Any, n: int, refund: list | None = None, plays_all: list | None =
     back = [*(refund or []), *soon]
     # the engine takes the floating mana, whole sources, or some of each (tax_ways.py): every way has to leave the plays payable
     checked = 0
-    for part in _floats(pool_units, n):
+    pays = list(pool_units)
+    for c in bound.elements():
+        pays.remove(frozenset(c))
+    for part in _floats(pays, n):
         rest, after_pool = n - len(part), list(pool_units)
         for u in part:
             after_pool.remove(u)
@@ -206,9 +211,9 @@ def idle(ctx: Any, n: int) -> tuple[bool, str]:
     """(True, why) when {n} can be paid and nothing of ours has another use for that mana before our next turn: every planned play, and each
     held card, commander and ability of ours that is payable now, stays payable whichever sources the engine taps (tr-r18
     ia-fresh-03: Rhystic Study's {1} was declined with {G} floating that could cast nothing, and the opponent drew)."""
-    from . import payment, resources
+    from . import held_mana, payment, resources
     v = ctx.view
-    short = n - len(resources.pool_units(resources.floating(ctx)))
+    short = n - len(resources.pool_units(held_mana.free(ctx)))
     have = [s for s in resources.read(ctx) if not s.cost.total and s.spend not in ("other", "creature_ability") and s.crew is None]
     if sum(len(u) for _n, u in resources.group_units(have)) < short:
         return False, "our untapped sources do not cover it"

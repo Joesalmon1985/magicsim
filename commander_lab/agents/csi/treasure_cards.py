@@ -51,7 +51,7 @@ USEFUL = ("tutor", "draw_engine", "necropotence", "cantrip_flash", "generic_crea
 def turned(ctx: Any) -> list[tuple]:
     """The cards already turned over that are worth playing and can be paid, the land first: (choice, card, why). They are gone at the end of the turn,
     so they come before the next one (branch of tr-r21 ia-fresh-10 s1: Cavern of Souls and Diabolic Intent lay there while three more were turned)."""
-    from . import resources
+    from . import payment, resources
     from ..competitive.roles import role_of
     v, cat = ctx.view, ctx.catalogue
     ours = {str(c.get("id")): c for c in getattr(v, "my_exile", None) or [] if isinstance(c, dict)}
@@ -68,7 +68,7 @@ def turned(ctx: Any) -> list[tuple]:
             continue
         r, cost = role_of(name, cat), str((cat.get(name) or {}).get("mana_cost") or "")
         if r.adviser in USEFUL or r.adviser == "fast_mana" and r.get("kind") in ("rock", "mox"):
-            if not resources.parse(cost).total or resources.pay(cost, resources.read(ctx), resources.floating(ctx)) is not None:
+            if not resources.parse(cost).total or resources.pay(cost, resources.read(ctx), payment.spell_pool(ctx, cat.get(name))) is not None:
                 out.append((1 if r.adviser == "fast_mana" else 2, c, name, "it can be paid"))
     return [t[1:] for t in sorted(out, key=lambda t: (t[0], t[2]))]
 

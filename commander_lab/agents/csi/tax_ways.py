@@ -153,6 +153,9 @@ def answer(ctx: Any, n: int, pos: Any = None) -> tuple[bool, str]:
         return from_loop(ctx, n, win_exec._turns_over(pos), [p for _name, pips, _g in rest for p in pips if len(p)], "the next untap")
     if stance(ctx) == "keep":
         return False, "the mana is kept, as was decided where this win began (posture)"
+    acts = engine_acts(ctx)
+    if acts:
+        return beside_engine(ctx, n, acts)
     if not rest:
         return optional_pay.idle(ctx, n)
     plan = coordinator.win_plan(ctx.memory)
@@ -175,13 +178,54 @@ def attack_next(ctx: Any) -> bool:
 def from_loop(ctx: Any, n: int, keep: int, pips: list, why: str = "") -> tuple[bool, str]:
     """Whether the floating mana of an endless loop covers {n} beside the ``keep`` it goes on with, while the coloured ``pips`` still to come, which
     the loop may not make, stay payable: the engine may take the {n} from our lands all the same."""
-    from . import optional_pay, resources
-    floats = len(resources.pool_units(resources.floating(ctx)))
+    from . import held_mana, optional_pay, resources
+    floats = len(resources.pool_units(held_mana.free(ctx)))
     what = f"{floats} floating, {keep} kept{f' with {why}' if why and keep else ''}"
     if floats < n + keep:
         return False, f"the loop has no {{{n}}} beyond what it goes on with ({what})"
     ok, broken = optional_pay.check(ctx, n, plays_all=[("the win's colours", pips, 0)]) if pips else (True, "")
     return (True, f"from the floating pool of our loop ({what}): the opponent gets nothing") if ok else (False, broken)
+
+
+def engine_acts(ctx: Any) -> list:
+    """What is still to come of a blink engine's plan (win_loops), its taps and payments named one by one."""
+    from . import coordinator
+    plan = coordinator.win_plan(ctx.memory)
+    if plan is None or plan.turn != ctx.view.turn or not plan.route.steps or any(s.act is None for s in plan.route.steps):
+        return []
+    return [s.act for s in plan.route.steps[1:]]
+
+
+def beside_engine(ctx: Any, n: int, acts: list) -> tuple[bool, str]:
+    """Whether {n} is paid while such a plan is under way: only from what it never uses. It names every tap, so a source of its own that the engine could
+    take for the tax holds it, and so does floating mana that a later step is paid with (tr-v9 ia-fresh-13 s1 row 249: "nothing of ours can use that
+    mana", Selvala was tapped for it, and Sisay's search, the next step of the win, was never paid)."""
+    from . import held_mana, optional_pay, resources
+    used = {str(i) for a in acts for i in (a.pid, a.target if a.kind == "crew" else "") if i}
+    have = [s for s in resources.read(ctx, relic=True) if s.spend not in ("other", "creature_ability")]
+    if mine := next((s for s in have if s.id in used or s.key in used), None):
+        return False, f"the engine could tap {mine.name}, which the win under way taps itself"
+    pool, free = resources.floating(ctx), resources.pool_units(held_mana.free(ctx))
+    rest = sum(len(u) for _n, u in resources.group_units(have))
+    if len(free) + rest < n:
+        return False, f"{len(free) + rest} free for it, {n} asked"
+    for part in optional_pay._floats(free, n):
+        if n - len(part) <= rest and not _runs_on(pool - Counter(c for u in part for c in u), acts):
+            return False, "the win under way is paid with that mana"
+    return True, "the win under way uses neither that mana nor what could be tapped for it"
+
+
+def _runs_on(pool: Counter, acts: list) -> bool:
+    """Whether every payment of the plan is there when its step comes."""
+    pool = Counter(pool)
+    for a in acts:
+        for c in a.words:
+            if pool[c] <= 0:
+                return False
+            pool[c] -= 1
+        if a.kind in ("tap", "crew", "food", "grave"):
+            pool.update(a.split or ({a.colour: 1} if a.colour else {}))
+    return True
 
 
 def under_way(ctx: Any) -> list[tuple[str, list, int]]:

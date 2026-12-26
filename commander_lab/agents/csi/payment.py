@@ -164,15 +164,20 @@ def legal_sources(ctx: Any, card: dict, sources: list | None = None) -> list:
     return out
 
 
-def spell_pool(ctx: Any) -> Any:
-    """The floating mana that pays for a spell: all of it but what is known to be for creatures' abilities (win_loops.Pool)."""
-    from . import resources, win_loops
-    pool = resources.floating(ctx)
+def loop_held(ctx: Any, pool: Any) -> Any:
+    """The part of the pool that an engine's own plan keeps as mana for creatures' abilities (win_loops.Pool)."""
+    from collections import Counter
+    from . import win_loops
     where, items = getattr(getattr(ctx, "memory", None), "__dict__", {}).get("csi_pool_items") or (None, None)
     v = ctx.view
-    if items is None or where != (v.turn, v.step, v.me.name):
-        return pool
-    return pool - win_loops.track(items, pool).held
+    return win_loops.track(items, pool).held if items is not None and where == (v.turn, v.step, v.me.name) else Counter()
+
+
+def spell_pool(ctx: Any, card: dict | None = None) -> Any:
+    """The floating mana that pays for a spell (``card``): all of it but what is known to be for something else (win_loops.Pool, held_mana.py)."""
+    from . import held_mana, resources
+    pool = resources.floating(ctx)
+    return pool - (loop_held(ctx, pool) | held_mana.barred(ctx, card, spell=True))
 
 
 def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
@@ -407,7 +412,7 @@ def barred_mana(ctx: Any, c: dict[str, Any]) -> bool:
         return False
     have = resources.read(ctx, exclude=[name], hand=True, relic=True)
     legal = legal_sources(ctx, card, have)
-    pool, mine = resources.floating(ctx), spell_pool(ctx)
+    pool, mine = resources.floating(ctx), spell_pool(ctx, card)
     if len(legal) == len(have) and pool == mine or resources.pay(cost, legal, mine) is not None:
         return False
     return resources.pay(cost, [replace(s, spend="") for s in have], pool) is not None
@@ -471,7 +476,7 @@ def clone_payment(ctx: Any, name: str, cost: str) -> tuple[int, str, str] | None
     from ..staple.categories.combo import CopyEffect
     from ..staple.state import StapleState
     s = StapleState(ctx=ctx, registry=None, book=None)
-    legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx)
+    legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx, _card(ctx, name))
     base, met = resources.parse(cost).total, {}
     for t, worth in CopyEffect.candidates(None, s):
         if worth < COPY_WORTH:
@@ -488,7 +493,7 @@ def clone_payment(ctx: Any, name: str, cost: str) -> tuple[int, str, str] | None
 def most_x(ctx: Any, name: str, cost: str) -> tuple[int, str] | None:
     """(the largest X an exact payment reaches, that payment)."""
     from . import resources
-    legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx)
+    legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx, _card(ctx, name))
     for x in range(max(0, _plainly(legal, pool) + sum(s.amount for s in legal if s.cost.total) - resources.parse(cost).total), -1, -1):
         p = _pay(ctx, resources.parse(cost, x), legal, pool)
         if p is not None and (new := _written(ctx, p, resources.parse(cost, x))):
@@ -648,7 +653,7 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
     if not named and (own or act is not None or c.x):
         return plan
     have = [s for s in resources.read(ctx, exclude=[name] if name else (), hand=True) if s.crew is None]
-    pool = spell_pool(ctx) if act is None else resources.floating(ctx)
+    pool = spell_pool(ctx, _card(ctx, name)) if act is None else resources.floating(ctx)
     if act is None:
         legal = legal_sources(ctx, _card(ctx, name), have)
     else:
@@ -801,7 +806,7 @@ def spare_life(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None
     elif sent is not None and sent[1]:
         (name, cost), creature, any_colour = sent, False, False
         have = [s for s in have if s.name != name]
-        legal, pool = legal_sources(ctx, _card(ctx, name), have), spell_pool(ctx)
+        legal, pool = legal_sources(ctx, _card(ctx, name), have), spell_pool(ctx, _card(ctx, name))
     else:
         return plan
     k = parse_cost(cost)
@@ -835,7 +840,7 @@ def another_way(ctx: Any, action: dict[str, Any], plan: str | None) -> str | Non
     bad = [b for tries in f["at"].values() for b in tries]
     if not any(same_payment(plan, b) for b in bad):
         return plan
-    legal, pool = legal_sources(ctx, _card(ctx, sent[0]), resources.read(ctx, exclude=[sent[0]], hand=True)), spell_pool(ctx)
+    legal, pool = legal_sources(ctx, _card(ctx, sent[0]), resources.read(ctx, exclude=[sent[0]], hand=True)), spell_pool(ctx, _card(ctx, sent[0]))
     named = [e.partition(":")[0] for b in bad for e in b.split(",") if e]
     for out in ("", *dict.fromkeys(named)):
         p = _pay(ctx, sent[1], [s for s in legal if s.id != out], pool)

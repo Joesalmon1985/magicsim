@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import elsewhere, marked, own_draws, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
+from . import elsewhere, held_mana, marked, own_draws, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from .arbiter import arbitrate_levels, decided_level
@@ -314,6 +314,7 @@ class CsiPlayer(CompetitivePlayer):
         marked.note(self.memory, req)
         elsewhere.note(self.memory, req, self.deck_cards or ())
         top_card.note(self.memory, req)
+        held_mana.note(self.memory, req, self.catalogue)
         if not self.goldfish:
             self.csi.interact.count_casts(req)
 

@@ -76,7 +76,7 @@ def castable_now(ctx: Context, name: str) -> bool:
     """An answer that can still be cast before our lands untap: our untapped mana pays for it, or a creature of its colour does."""
     from . import payment, resources
     card = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
-    if resources.pay(str(card.get("mana_cost") or "{99}"), payment.legal_sources(ctx, card, resources.read(ctx, hand=True)), resources.floating(ctx),
+    if resources.pay(str(card.get("mana_cost") or "{99}"), payment.legal_sources(ctx, card, resources.read(ctx, hand=True)), payment.spell_pool(ctx, card),
                      life=ctx.view.me.life if parts.on("sources") else None) is not None:
         return True
     body = next((LETTER[m[1].lower()] for r in card.get("rules") or [] if (m := BODY_PAYS.search(str(r)))), None)
