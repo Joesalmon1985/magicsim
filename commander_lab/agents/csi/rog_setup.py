@@ -21,6 +21,7 @@ from typing import Any
 from . import resources as R
 from . import rogthras as rog
 from . import win_search as W
+from . import work
 
 CUB, KINNAN, CLOUD, HALFLING = "Badgermole Cub", "Kinnan, Bonder Prodigy", "Cloud of Faeries", "Delighted Halfling"
 GRANT = "{T}: Add one mana of any color."
@@ -92,12 +93,38 @@ class SetupPos(W.Pos):
                 self._src = known[0]
                 return self._src
             ctx = _view(self)
-            n = sum(p.is_creature for p in self.bf)
-            kinnan = any(p.name == KINNAN for p in self.bf)      # his extra mana triggers: Cursed Totem does not stop it
-            cubs, haste = R.cubs(ctx.view), R.haste_for_abilities(ctx.view)     # once for the board, not once for each permanent of an army
-            got = [s for p in self.bf if not p.tapped and (p.rules or not p.is_token) and not self.off(p)
-                   and not (p.is_creature and p.summoning_sick and not (haste or p.has("haste")))
-                   for s in R.perm_sources(ctx, p, creatures=n, kinnan=kinnan, ouphe=False, check_tap=False, cubs=cubs)]     # (Ouphe: ``off``)
+            traits = self._seen.setdefault("setup traits", {})      # what each permanent says for the whole board, read once
+            says = [traits.get(id(p)) or traits.setdefault(id(p), (p.is_creature, p.name == KINNAN, R._cub(tuple(R._rules(p))), R._lands_c(
+                tuple(map(str, p.rules or ()))), p.name in R.HASTE_FOR_ABILITIES, p)) for p in self.bf]
+            n, cubs = sum(s[0] for s in says), sum(s[2] for s in says)
+            kinnan = any(s[1] for s in says)            # his extra mana triggers: Cursed Totem does not stop it
+            haste = any(s[4] for s in says)
+            few = any(s[3] for s in says)
+            if not few:
+                theirs = self._seen.get(at := ("setup lands", id(self.opps)))
+                if theirs is None:
+                    theirs = self._seen[at] = (any(R._lands_c(tuple(map(str, p.rules or ()))) for o in self.opps for p in o.battlefield), self.opps)
+                few = theirs[0]
+            # a permanent whose mana the others do not change is read once (``R._alone``); what a decision may spend does not depend on that
+            made = self._seen.setdefault(("setup perm", kinnan, cubs, haste, few, self.hate.artifacts_off, self.hate.creatures_off), {})
+            legends, got = None, []
+            for p in self.bf:
+                own = id(p)
+                if p.name == "Mox Amber":
+                    legends = legends or frozenset((getattr(q, "body", q.name), q.is_creature, str((q.card or {}).get("mana_cost")),
+                                                    "Legendary" in ((q.card or {}).get("supertypes") or [])) for q in self.bf)
+                    own = (own, legends)
+                known = made.get(own)
+                if known is None:
+                    if p.tapped or not (p.rules or not p.is_token) or self.off(p) or p.is_creature and p.summoning_sick and not (haste or p.has("haste")):
+                        known = made[own] = ((), p)     # ``p`` is held, so that no other object takes over its id
+                    else:
+                        known = R.perm_sources(ctx, p, creatures=n, kinnan=kinnan, ouphe=False, check_tap=False, cubs=cubs), p, True      # (Ouphe: ``off``)
+                        if legends and p.name == "Mox Amber" or R._alone(p.name, tuple(R._rules(p))):
+                            made[own] = known
+                elif len(known) > 2:
+                    work.spend(work.READ)
+                got += known[0]
             got += [R.Source(id=self.ids[h], name=h, entry=self.ids[h], units=(frozenset(c),), group=self.ids[h], sac=True,
                              rank=(9,)) for h, c in R.HAND_GUIDES.items() if h in self.hand and h in self.ids]
             self._src = got + earth_sources(self, got)
@@ -225,7 +252,7 @@ def earthbend(perms: Any) -> Any:
 def _grant(q: Any) -> None:
     """Creatures' mana ability from Enduring Vitality or Cryptolith Rite on the ones that lack it."""
     if any(p.name in (rog.VITALITY, rog.RITE) for p in q.bf):
-        q.bf = [replace(p, rules=list(p.rules or []) + [GRANT]) if p.is_creature and GRANT.lower() not in
+        q.bf = [replace(p, rules=list(p.rules or []) + [GRANT]) if p.is_creature and GRANT not in (p.rules or ()) and GRANT.lower() not in
                 [str(r).lower() for r in p.rules or []] else p for p in q.bf]
         q._src = None
 
@@ -798,7 +825,7 @@ def _girl(q: Any) -> list[tuple[Move, Any]]:
             if n > SQUIRRELS:
                 continue
             one = enter_token(s)
-            s.bf += [replace(one, id=f"{one.id}.{i}") for i in range(n)]
+            s.bf += [_named(one, f"{one.id}.{i}") for i in range(n)]
             _grant(s)
             s._src = None
             yield p, s
@@ -822,6 +849,13 @@ def _girl(q: Any) -> list[tuple[Move, Any]]:
         if k > 1:
             out.append((Move("girl", rog.GIRL, cost=cost, x=k, pay=p, first=first), last))
     return out
+
+
+def _named(p: Any, pid: str) -> Any:
+    """``replace(p, id=pid)``, for an army of them."""
+    q = object.__new__(type(p))
+    q.__dict__.update(p.__dict__, id=pid)
+    return q
 
 
 def enter_token(q: Any) -> Any:

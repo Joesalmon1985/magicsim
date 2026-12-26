@@ -9,6 +9,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from .. import modes, own_pieces, parts
+from ..attack_set import WIDER
 from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST, is_blue,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
@@ -40,6 +41,7 @@ UPKEEP = 0.5                     # Pact of Negation: most of the next turn's man
 # place is decided by the caller: free only when the win completes this turn or the upkeep can be paid)
 _HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "land": 4, "pitch": 4, "evoke": 4, "free": 4, "mana": 5, "piece": 6}
 
+HASTENS = re.compile(r"\bcreatures you control (?:have|gain)\b[^.]*\bhaste\b", re.I)
 THEFT = re.compile(r"gain control of target [\w ]*spell")
 AT_A_SPELL = re.compile(r"\btarget (?:[\w-]+ )?spell\b", re.I)      # a mode that is aimed at the stack
 DANGEROUS = 5                   # ``danger`` from which a spell is countered without a plan that named it
@@ -553,12 +555,33 @@ class Answers:
         if t.score < 1.0 and not ctx.view.precombat:
             return []
         out = []
-        for c in ctx.choices:
-            if c.get("action") in ("cast", "activate") and takes_attacker(_name(c), ctx.catalogue):
+        can = [c for c in ctx.choices if c.get("action") in ("cast", "activate") and takes_attacker(_name(c), ctx.catalogue)]
+        spared = self._survives(ctx, t.opponent, len({_name(c) for c in can}))
+        for c in can:
+            if spared or WIDER.search(" ".join(str(r) for r in (ctx.catalogue.get(_name(c)) or {}).get("rules") or [])):
                 ctx.memory.__dict__["csi_combat_target"] = (ctx.view.turn, t.opponent)
                 out.append(self.rec({"choice": choice_key(c)}, 400.0 - len(out), f"stop a win: {t.opponent}'s {t.why}: "
                                     f"{_name(c)} at {t.target}", purpose=STOP, csi_level=2))
         return out
+
+    @staticmethod
+    def _survives(ctx: Context, who: str, k: int) -> bool:
+        """We live through the attack with ``k`` of its creatures gone (tr-v9 ia-fresh-05 s2 rows 381, 383: Into the Flood Maw at one of 43 attackers, with
+        2246 damage against 23 life). One that gives the others haste takes them along."""
+        from .brink import deadly
+        v = ctx.view
+        opp = next((o for o in v.opponents if o.name == who), None)
+        if opp is None or not k:
+            return True
+        at_us = {str(a.get("id")) for g in v.combat or [] if str(g.get("defending")) == v.me.name and not g.get("blocked") for a in g.get("attackers") or []}
+        crs = [p for p in opp.battlefield if p.is_creature and (str(p.id) in at_us if at_us else not p.has("defender") and not p.tapped and (
+            not p.summoning_sick or p.has("haste")))]
+        ours = [] if at_us else [p for p in v.me.battlefield if p.is_creature and not p.tapped]
+        if not at_us and any(HASTENS.search(str(r)) for p in crs for r in p.rules or []):
+            crs = [p for p in crs if not p.summoning_sick]
+        crs.sort(key=lambda p: -int(p.power or 0))
+        life = int(v.me.life or 0)
+        return not deadly(v.me.name, life, crs[k:], ours) or any(not deadly(v.me.name, life, [q for q in crs if q is not p], ours) for p in crs)
 
     def stop_combo(self, ctx: Context) -> list[Recommendation]:
         """Counter an opposing spell that completes a visible combination (interaction.py). Level 2: it overrides

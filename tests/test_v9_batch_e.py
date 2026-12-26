@@ -214,3 +214,70 @@ def test_without_artifacts_of_ours_it_may_still_come_down_for_its_mana():
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] in ("Collector Ouphe", "no") or not c.get("name")]
         me["hand"] = [h for h in me["hand"] if h["name"] == "Collector Ouphe"]
     assert ask("own Ouphe", bare)[0] == "Collector Ouphe"
+
+
+# -- a permanent's mana is read once for a search (tr-v9 ia-fresh-05 s3 rows 267, 268: 34 s a prompt) -----------------------------------------
+def test_what_a_search_remembers_of_a_permanent_is_what_it_would_read(monkeypatch):
+    from commander_lab.agents.csi import resources, rog_setup, work
+    plain, seen = rog_setup.SetupPos.sources, []
+
+    def both(self):
+        if self._src is None:
+            before = work.NOW.spent
+            got, spent = plain(self), work.NOW.spent - before
+            ctx = rog_setup._view(self)
+            haste = resources.haste_for_abilities(ctx.view)
+            up = [p for p in self.bf if not p.tapped and (p.rules or not p.is_token) and not self.off(p)
+                  and not (p.is_creature and p.summoning_sick and not (haste or p.has("haste")))]
+            read = [s for p in up for s in resources.perm_sources(ctx, p, creatures=sum(q.is_creature for q in self.bf), ouphe=False, check_tap=False,
+                                                                  kinnan=any(q.name == rog_setup.KINNAN for q in self.bf), cubs=resources.cubs(ctx.view))]
+            seen.append(([s for s in got if s.rank not in ((2,), (9,))] == read, spent in (0, pytest.approx(len(up) * work.READ))))
+        return plain(self)
+    monkeypatch.setattr(rog_setup.SetupPos, "sources", both)
+    ask("own Ouphe")
+    ask("one attacker taken", lambda row, me: row["observation"].update(stack=[]))
+    assert len(seen) > 20 and all(a and b for a, b in seen), (len(seen), sum(not a for a, _b in seen), sum(not b for _a, b in seen))
+
+
+# -- an answer that takes one attacker of an attack that stays lethal (tr-v9 ia-fresh-05 s2) --------------------------------------------------
+def test_one_of_many_attackers_is_no_answer():
+    assert ask("one of many")[0] == "no"                                    # row 381: 43 attackers, 2246 damage against 23 life
+
+
+def test_the_attacker_that_makes_it_lethal_is_answered():
+    def alone(row, me):
+        them = next(q for q in row["observation"]["board"] if q["name"] == "RogThras")
+        them["battlefield"] = [p for p in them["battlefield"] if not p.get("power") or p["name"] == "Sowing Mycospawn"]
+        me["battlefield"] = [p for p in me["battlefield"] if not p.get("power")]
+    assert ask("one of many", alone)[0] == "Into the Flood Maw"
+
+
+# -- a spell whose worth is our own permanent back in hand goes at that permanent (F-001) -------------------------------------------------------
+def _meant_for(monkeypatch, target):
+    """Chain of Vapor on the stack, asked for its target, cast by the planner for ``target``."""
+    from types import SimpleNamespace
+
+    from commander_lab.agents.csi import bound, intent
+    act, plain = SimpleNamespace(kind="cast", card="Chain of Vapor", target=target, extra=()), planning.CsiPlayer.decide
+
+    def decide(self, req):
+        view = SimpleNamespace(me=SimpleNamespace(battlefield=_perms(req, True)), opponents=[SimpleNamespace(battlefield=_perms(req, False))])
+        aim = bound.of_act(act, view).get("aim")
+        spell = req.observation["stack"][-1]
+        self.memory.__dict__[intent.OPEN] = [intent.Intent(req.turn, "Chain of Vapor", str(spell.get("id")), "progress", "csi", 5, aim=aim, clock={"RogThras": 0.0})] if aim else []
+        return plain(self, req)
+    monkeypatch.setattr(planning.CsiPlayer, "decide", decide)
+    return ask("Chain at our Oracle")
+
+
+def _perms(req, ours):
+    from types import SimpleNamespace
+    return [SimpleNamespace(name=p["name"], id=p["id"]) for q in req.observation["board"] if bool(q.get("is_you")) == ours for p in q["battlefield"]]
+
+
+def test_a_bounce_cast_for_our_own_permanent_goes_at_it(monkeypatch):
+    assert _meant_for(monkeypatch, "Thassa's Oracle")[0] == "Thassa's Oracle"          # ia-seen-18 s3 rows 390, 391
+
+
+def test_a_bounce_cast_at_an_opponent_is_still_aimed_when_it_is_asked(monkeypatch):
+    assert _meant_for(monkeypatch, "Mana Vault")[0] == "The Unbeatable Squirrel Girl"

@@ -45,9 +45,13 @@ def on() -> bool:
     return parts.on(PART)
 
 
-def of_act(a: Any) -> dict[str, Aim]:
-    """What the planner's proposal of a search says it is for (a feature of its recommendation)."""
+def of_act(a: Any, view: Any = None) -> dict[str, Aim]:
+    """What the planner's proposal of a search says it is for (a feature of its recommendation), and a spell whose worth is what comes back to our own
+    hand (tr-v9 ia-seen-18 s3 rows 390, 391: Chain of Vapor for our Thassa's Oracle went at a creature of an opponent, and its copies took two commanders)."""
     k = knowledge(a.card)
+    if a.kind == "cast" and a.target and view is not None and (ids := tuple(str(p.id) for p in view.me.battlefield if p.name == a.target)) \
+            and not any(p.name == a.target for o in view.opponents for p in o.battlefield):
+        return {"aim": Aim((a.target,), PERMANENT, "planner", ids=ids)}
     if a.kind != "cast" or not a.target or k is None or k.fx not in ("tutor", "pile_tutor"):
         return {}
     return {"aim": Aim(tuple(a.extra) if a.target == "pile" else (a.target,), CARD, "planner")}
