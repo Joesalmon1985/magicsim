@@ -19,7 +19,7 @@ from ..stackread import handled, names_target
 from .. import pact
 from . import clock, tonight
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, stand_in, still_to_come, storm_share, tax_share
+from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, free_beside, price, stand_in, still_to_come, storm_share, tax_share
 from .fetch import WORKS
 from .graves import PRICE as GRAVE
 from .lines import read
@@ -220,15 +220,15 @@ class Countering:
         return {o.name for o, seat, c in self._race(ctx) if c.turns < 0 and any(ln.id == c.line and ln.outcome != "win" for ln in clock.lines(ctx.catalogue))
                 and tonight.quiet_outlet(seat, ctx.catalogue, tonight.Tonight(frozenset(p.id for p in seat.pieces)))}
 
-    def only_stop(self, ctx: Any, name: str) -> float:
+    def only_stop(self, ctx: Any, name: str, race: list | None = None) -> float:
         """The chance of the win that comes next at the table, where this answer is all we hold against it; 0 where it does not stop that one, or
         another does (tr-r20 ia-seen-07 Blue Farm row 179: Red Elemental Blast saved Necropotence with Sisay's engine in play, Derevi blue)."""
-        race = self._race(ctx)
+        race = self._race(ctx) if race is None else race
         if not race or race[0][2].turns >= clock.NEAR or self._works(ctx, name, race) < WORKS:
             return 0.0
         state = self.player._plan_state(ctx)
         if any(h.name != name and (stops_spells(h.name) or card_effect(h.name, ctx.catalogue, hand=True) is not None)
-               and self._works(ctx, h.name, race) >= WORKS and self._payable(ctx, state, h.name) for h in ctx.view.hand):
+               and self._works(ctx, h.name, race) >= WORKS and (self._payable(ctx, state, h.name) or free_beside(ctx, h.name)) for h in ctx.view.hand):
             return 0.0
         return min(1.0, clock.chance(race[0][2].turns))
 

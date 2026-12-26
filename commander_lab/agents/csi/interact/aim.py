@@ -384,14 +384,19 @@ class Aiming:
                 continue                            # it may be meant for the stack
             if e.to not in cache:
                 cache[e.to] = self._values(ctx, e.to)
-            best = max(((cache[e.to].get(str(p.id), 0.0), p.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)),
-                       default=(0.0, "nothing"))
+            best = max(((cache[e.to].get(str(p.id), 0.0), p.name, o.name) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)),
+                       default=(0.0, "nothing", ""))
             # announced for one permanent and going to another by our aim: then it has to be worth the card there
             said = {p.name for o in ctx.view.opponents for p in o.battlefield if any(p.name in r.reason for r in asks)}
+            # all we hold against the win that comes next is not spent on a later one (F-001, tr-r22 ia-seen-15 Hashaton row 72: Swords to Plowshares
+            # at Bloom Tender, Sisay 2.6 turns from its win, with Basalt Monolith in Kinnan's hand and its turn next)
+            race = self._race(ctx, stack=True) if best[0] >= WORTH else []
+            soon = self.only_stop(ctx, name, race) if race and race[0][0].name != best[2] else 0.0
             # (more than the card: 0.50 for Grand Abolisher alone took the free Deadly Rollick meant for Kraum, F-001, tr-r21 ia-fresh-11 RogSi row 144)
-            if best[0] < (WORTH if not said or best[1] in said else ELSEWHERE + 0.001) + self._exiles(ctx, name):
-                out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: the most it can hit is {best[1]} (danger {best[0]:.2f})",
-                                    purpose="keep an answer", csi_level=4))
+            if best[0] * (1.0 - soon) < (WORTH if best[1] in (said or best) and not soon else ELSEWHERE + 0.001) + self._exiles(ctx, name):
+                why = f"the most it can hit is {best[1]} (danger {best[0]:.2f})" + (
+                    f", and it is all we hold against {race[0][0].name}, who wins next ({race[0][2].turns:.1f} turns)" if soon else "")
+                out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: {why}", purpose="keep an answer", csi_level=4))
             elif said and best[1] not in said:                # the record names the permanent it will go to, not the adviser's
                 out.append(self.rec({"choice": key}, 0.01, f"{name} goes to {best[1]} (danger {best[0]:.2f}): its loss slows a win the most",
                                     purpose=AIM, csi_level=6, target=best[1]))
