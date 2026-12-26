@@ -1,6 +1,7 @@
 """Necropotence is worth what the hands it buys win, dealt from the names left in the library: every route counts, not Thassa's Oracle's
 alone. tr-r19 ia-fresh-05 row 44, turn 2, 39 life: thirteen cards win next turn in a third of the hands (the formula said 18%), and the
 mana went into Tymna the Weaver."""
+import copy
 import json
 from pathlib import Path
 
@@ -18,10 +19,26 @@ def fixed(monkeypatch):
     monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
 
 
-@pytest.mark.parametrize("key", ["tymna", "ritual"])
-def test_necropotence_goes_first(key):
-    got, d, _ = interactive(ROWS[key])
+def test_necropotence_goes_first():
+    got, d, _ = interactive(ROWS["tymna"])
     assert got == NECRO, d.rationale
+
+
+def test_necropotence_goes_first_but_for_the_land_that_pays_for_its_guard():
+    """Three sources pay for Necropotence, and Volcanic Island then pays for Flusterstorm while it is on the stack. Its cards come at the end step, so
+    the land drop could be no better after it (F-144). Dark Ritual stays in hand either way."""
+    got, d, _ = interactive(ROWS["ritual"])
+    assert got == "Volcanic Island", d.rationale
+    rows = copy.deepcopy(ROWS["ritual"])
+    row = rows[-1]
+    me = next(q for q in row["observation"]["board"] if q.get("is_you"))
+    land = next(h for h in me["hand"] if h["name"] == "Volcanic Island")
+    me["hand"].remove(land)
+    me["battlefield"].append({**land, "tapped": False})
+    row["observation"]["land_drops_used"] = 1
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("action") != "land"]
+    got, d, _ = interactive(rows)
+    assert got == NECRO and land["id"] not in d.params["mana_plan"], d.rationale
 
 
 def test_with_no_life_to_pay_it_is_worth_no_more():
