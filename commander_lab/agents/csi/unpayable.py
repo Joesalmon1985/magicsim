@@ -120,11 +120,32 @@ def _less(ctx: Any, p: Any) -> bool:
     return False
 
 
+def _from_hand(ctx: Any, c: dict, texts: list[str]) -> str:
+    """Why the channel of a card in our hand cannot be paid, or '' (F-011 again, tr-v9 ia-fresh-16 s0 row 235: Otawara, {U} after three legends, was
+    to stop a win with a Lion's Eye Diamond alone untapped, which would discard it). What counts legends is in the price already."""
+    from . import payment, resources
+    name = str(c.get("name"))
+    if len(texts) != 1 or "channel" not in texts[0].lower() or not any(h.name == name for h in ctx.view.hand) or any(
+            LESS.search(r) and (pl is ctx.view.me or "you control" not in r.lower()) and "this ability costs" not in r.lower()
+            for pl in [ctx.view.me, *ctx.view.opponents] for p in pl.battlefield for r in _rules(p)):
+        return ""
+    price = payment.answer_cost(ctx, name)
+    got = _sources(ctx, "", {}, price) if price and resources.parse(price).total else None
+    if got is None:
+        return ""
+    have = got[0] + [replace(s, spend="") for s in resources.read(ctx, hand=True, relic=True) if s.spend]
+    if resources.pay("{%d}" % resources.parse(price).total if got[1] else price, have, resources.floating(ctx)) is not None:
+        return ""
+    return f"nothing of ours can pay {price} for its channel"
+
+
 def _ability(ctx: Any, c: dict) -> str:
     """Why no ability of a permanent of ours that is offered here can be paid, or ''."""
     from . import resources
     p = next((p for p in ctx.view.me.battlefield if str(p.id) == str(c.get("id"))), None)
     texts = [TAGS.sub("", str(t)) for t in c.get("playable_abilities") or []]
+    if p is None and c.get("action") == "activate" and texts:
+        return _from_hand(ctx, c, texts)
     if p is None or c.get("action") != "activate" or not texts or _less(ctx, p):
         return ""
     prices = []
