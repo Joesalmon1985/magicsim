@@ -1103,7 +1103,7 @@ class CsiPlayer(CompetitivePlayer):
         if plan is None:
             return None, ""
         s0, end = plan.steps[0].before, plan.steps[-1].after               # its rituals and rocks counted
-        spells = [(a.card, "Creature" in card_types(a.card, self.catalogue), 0) for a in acts if a.kind in ("cast", "escape", "flashback")]
+        spells = [(a.card, "Creature" in card_types(a.card, self.catalogue), 0) for a in acts if a.kind in ("cast", "commander", "escape", "flashback")]
         if not tax_ways.begins(self, ctx, spells, 0, max(0, s0.mana_total - end.mana_total)):
             return None, tax_ways.WAITS
         self.turn_plan = plan

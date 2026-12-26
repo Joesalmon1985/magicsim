@@ -200,3 +200,13 @@ def test_the_record_holds_what_a_training_needs(monkeypatch):
     assert got["plan"]["choice"] == "start" and got["plan"]["gives"] == 2 and got["plan"]["gives_next"] == 0 and got["plan"]["price"] == 2
     signals = posture.Signals(player, ctx)
     assert signals["taxes"] == 0.125 and signals["taxhand"] == round(3 / 7, 3)
+
+
+def test_no_spell_goes_alone_while_the_win_waits():
+    cards = {"Rograkh, Son of Rohgahh": ("activate", "Cast Rograkh, Son of Rohgahh"), "Tainted Pact": ("cast", ""), "Mana Vault": ("cast", ""), "Sol Ring": ("activate", "{T}: Add {C}{C}")}
+    ctx = NS(kind="priority", memory=Memory(), catalogue=CAT, view=NS(turn=5, stack=[]),
+             choices=[{"id": n, "name": n, "action": a, "playable_abilities": [t] if t else []} for n, (a, t) in cards.items()])
+    player = NS(csi=NS(rec=lambda action, score, why, **kw: action["choice"]))
+    assert tax_ways.held_back(player, ctx) == []
+    ctx.memory.__dict__[tax_ways.MEM] = {"turn": 5, "choice": "wait"}
+    assert tax_ways.held_back(player, ctx) == ["Rograkh, Son of Rohgahh", "Tainted Pact"]       # a rock is mana for the next turn

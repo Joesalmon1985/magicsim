@@ -323,13 +323,14 @@ def held_back(player: Any, ctx: Any) -> list:
         return []
     from ..generalist.core import choice_key
     from . import payment
+    from .validate import _casts
 
     def lasting(c: dict) -> bool:
         card = payment._card(ctx, str(c.get("name")))
         text = " ".join(str(r) for r in card.get("rules") or []).lower()
         return not {"Instant", "Sorcery"} & set(card.get("types") or []) and ("add {" in text or "add one mana" in text) and "sacrifice" not in text
     return [player.csi.rec({"choice": choice_key(c)}, -1000.0, "the win waits a turn for the mana its taxes ask (posture)", csi_level=2, any_payment=True)
-            for c in ctx.choices or [] if c.get("action") in ("cast", "commander") and not lasting(c)]
+            for c in ctx.choices or [] if (c.get("action") == "commander" or _casts(c)) and not lasting(c)]
 
 
 def record(ctx: Any) -> dict | None:
