@@ -151,3 +151,14 @@ def test_a_round_the_ledger_does_not_know_takes_its_build_from_the_manifest(tmp_
     (tmp_path / "manifest.json").write_text('{"build": {"head": "abc123"}}', encoding="utf-8")
     assert incidents.manifest_build(tmp_path / "manifest.json") == "abc123"
     assert incidents.manifest_build(tmp_path / "none.json") is None
+
+
+def test_a_round_played_again_is_read_and_a_persons_games_are_not(tmp_path, capsys):
+    """The games of ``train_round --replay-of`` lie in folders with "rp-" before the cell (tr-v9-rp-ia-seen-01-g1)."""
+    for cell in ("ia-seen-01", "rp-ia-seen-02-g1", "rp-gf-seen-01-g1"):
+        (tmp_path / f"tr-v9-{cell}" / "20260101-000000-g01-aaaa").mkdir(parents=True)
+    assert [d.parent.name for k in I.PLAYED for d in sorted(tmp_path.glob(f"tr-v9-{k}*/2*/"))] == ["tr-v9-ia-seen-01", "tr-v9-rp-ia-seen-02-g1"]
+    for name in ("human-race", "human-goldfish", "human-bench", "tr-v", "play-v9"):
+        with pytest.raises(SystemExit):
+            I.main([name, "--runs", str(tmp_path)])
+        assert "games with a person are never read" in capsys.readouterr().err

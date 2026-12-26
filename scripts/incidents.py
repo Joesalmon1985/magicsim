@@ -500,9 +500,12 @@ def beside(raw: list[dict], said: list[dict]) -> list[dict]:
     return raw + [x for x in said if not any((x["cell"], x["seat"], x["kind"], r) in mine for r in x["rows"])]
 
 
+PLAYED = ("ia-", "rp-ia-")            # a round's interactive games; those of a round played again (train_round --replay-of)
+
+
 def of_round(round_id: str, runs: Path, stats: Path | None = None) -> tuple[list[dict], str]:
     raw, seats, turns = [], {}, {}
-    for d in sorted(p for p in runs.glob(f"{round_id}-ia-*/2*/") if p.is_dir()):
+    for d in sorted(p for k in PLAYED for p in runs.glob(f"{round_id}-{k}*/2*/") if p.is_dir()):
         cell = d.parent.name[len(round_id) + 1:]
         game = {int(f.stem[-1]): rows_of(f) for f in sorted((d / "decisions").glob("seat?.jsonl"))}
         seats |= {(cell, rows[0]["me"]): s for s, rows in game.items() if rows}
@@ -527,10 +530,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, help="folder for the two files (default: the round's folder)")
     ap.add_argument("--stats", type=Path, help="folder with quality.jsonl or summary.json (default: the round's stats)")
     a = ap.parse_args(argv)
-    if not re.fullmatch(r"[a-z]{2}-r\w+", a.round):
+    if not re.fullmatch(r"[a-z]{2}-r\w+|tr-v\d\w*", a.round):         # tr-v9: a round played again by a version under test
         ap.error("a training round is wanted, such as tr-r18; games with a person are never read")
     print(_low_priority())
-    if not list(a.runs.glob(f"{a.round}-ia-*")):
+    if not any(list(a.runs.glob(f"{a.round}-{k}*")) for k in PLAYED):
         print(f"no interactive games of {a.round} under {a.runs}")
         return 2
     led = failures.load()
