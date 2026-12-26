@@ -27,7 +27,7 @@ from ..stackread import handled
 from .abilities import wins_as_it_resolves
 from .aim import card_effect, may_hit
 from .answers import takes_attacker
-from .keep import FLASH, both, mana_of, without_floating
+from .keep import FLASH, WITH_COMMANDER, both, mana_of, without_floating
 from .lines import clean
 from .moment import CALMS
 
@@ -37,7 +37,6 @@ HITS = re.compile(r"\bdeals (\d+) damage to (any target|target (?:player|opponen
 PURPOSE = "we cannot lose this turn"
 BRACE = "live through their attack"
 AFTER_BLOCKS = ("DECLARE_BLOCKERS", "FIRST_COMBAT_DAMAGE")
-WITH_COMMANDER = "if you control a commander, you may cast this spell without paying its mana cost"
 KICKED = re.compile(r"\bkicker ((?:\{[^}]+\})+)")
 NO_WALL = re.compile(r"\{this\}[^.]*\b(?:can't block|enters tapped|can block only)|\bcan't block\b[^.]*\{this\}|^(?:sacrifice \{this\}|evoke)|sacrifice \{this\} unless")
 
