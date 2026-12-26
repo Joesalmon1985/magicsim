@@ -49,7 +49,7 @@ class Priming:
             wins = case.now and case.turns < 0
             first = case.turns < clock.read_seat(self._our_seat(ctx), ctx.catalogue, clock._locked(v)).turns
             return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(case.gain, 3.0), f"{_name(c)} takes what {it.get('name')} searches for: {case.why}, worth "
-                             f"{case.gain:.2f}", purpose=STOP if wins else DISRUPT, csi_level=2 if wins else 3 if first else 6, target=str(it.get("name"))) for c in cards[:1]]
+                             f"{case.gain:.2f}", purpose=STOP if wins else DISRUPT, csi_level=2 if wins else 3 if first else 6, target=str(it.get("name")), at=self.place(ctx, it)) for c in cards[:1]]
         return []
 
     def prime(self, ctx: Context) -> list[Recommendation]:

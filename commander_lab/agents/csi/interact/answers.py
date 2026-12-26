@@ -14,7 +14,7 @@ from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNT
 from ..model import card_types
 from ..port import win_played
 from ..specialist import _name, _ours_item
-from ..stackread import handled, names_target, open_threats
+from ..stackread import handled, names_target, open_threats, place_of, spell_ids
 from . import clock
 from .aim import RETURNS, WORTH, card_effect, effect_of, may_hit
 from .lines import clean
@@ -222,6 +222,14 @@ def _pitches_a_piece(ctx: Any, name: str, free: str) -> bool:
     return free == "pitch" and blue >= 1 and ctx.view.me.life > 1 or free == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn or free == "pitch2" and blue >= 2
 
 
+def sprung(ctx: Any) -> bool:
+    """An offered trap is offered for its condition, three spells of one opponent, and not for mana that cannot pay for it: the engine counts what
+    Lion's Eye Diamond would make, and its cost is the hand (F-011, tr-v9 ia-seen-04 RogSi row 105: two spells, undone, and Daze went after it)."""
+    seen = getattr(getattr(getattr(ctx.memory.__dict__.get("csi_spec"), "interact", None), "ledger", None), "cast_now", None)
+    return seen is not None and seen(ctx.view) >= 3 or not any(
+        not p.tapped and any(re.search(r"discard your hand[^:]*:\s*add\b", str(r), re.I) for r in p.rules or ()) for p in ctx.view.me.battlefield)
+
+
 def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = False) -> list[tuple[dict, str, str]]:
     """(choice, card, how) for every offered cast that answers the opposing stack `item`, best first: counters whose
     scope covers it, bounce-as-counter (Sink into Stupor), theft (Commandeer) and redirects of a spell with a target
@@ -272,7 +280,7 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
             ok, how = True, "sacrifice"     # a commander too, which counter_castable leaves out
         if not ok and cn in COPIES:
             ok, how = True, "sacrifice"     # offered without the mana for it: a red creature of ours pays
-        if not ok and role.get("free") == "trap":
+        if not ok and role.get("free") == "trap" and sprung(ctx):
             ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
         if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and is_blue(h.card) and not h.is_land for h in ctx.view.hand):
             ok, how = True, "evoke"
@@ -430,6 +438,29 @@ def needed_land(ctx: Any, name: str) -> bool:
 class Answers:
     """The part's answers; ``self.rec`` is Interaction's."""
 
+    @staticmethod
+    def place(ctx: Any, item: dict) -> int:
+        """Where the item lies on the stack, for the note of what an answer is cast at (``at``): two spells may have one name."""
+        return place_of(item, list(ctx.view.stack or []))
+
+    @staticmethod
+    def spell_called(ctx: Any, name: str) -> dict:
+        """The opposing spell of this name that nobody's answer stands against, the topmost first; else the topmost."""
+        stack = list(ctx.view.stack or [])
+        at = [i for i in reversed(range(len(stack))) if str(stack[i].get("name")) == name and not _ours_item(ctx, stack[i])]
+        return stack[next((i for i in at if not handled(i, stack)), at[0])] if at else {}
+
+    @staticmethod
+    def meant_at(mem: dict, stack: list[dict], ids: dict[str, int]) -> int:
+        """Where the spell lies that this answer was cast at (note_answer), -1 when it has left: by its id once that is known, else by its place
+        under the answer, which nothing changes until the answer is aimed."""
+        if mem.get("id") in ids:
+            return ids[mem["id"]]
+        at = int(mem.get("at", -1))
+        if 0 <= at < len(stack) and str(stack[at].get("name")) == mem["target"]:
+            return at
+        return next((i for i in reversed(range(len(stack))) if str(stack[i].get("name")) == mem["target"]), -1)
+
     def beaten_to_it(self, ctx: Any, name: str) -> bool:
         """Another opponent is about to win and comes before this one: our answer is for them, not for this one's shield."""
         race = self._race(ctx)
@@ -452,7 +483,7 @@ class Answers:
             t = st.threats[0]
             if self.enough(ctx, t.target, t.score >= 1.0):
                 return []
-            item = next((it for it in ctx.view.stack or [] if str(it.get("name")) == t.target and not _ours_item(ctx, it)), {})
+            item = self.spell_called(ctx, t.target)
             if t.score < 1.0 and runs_already(ctx.view, t.opponent, t.target):
                 return []
             hows = {cn: how for _c, cn, how in answer_options(ctx, item, False)} if item else {}
@@ -461,7 +492,7 @@ class Answers:
                                            price(_name(c), hows.get(_name(c), "mana"), _text(cat, c)), _name(c)))
             for i, c in enumerate(ranked):
                 out.append(self.rec({"choice": choice_key(c)}, 500.0 - i, f"stop a win: {t.opponent}'s {t.why}: counter "
-                                    f"{t.target} with {_name(c)}", purpose=STOP, csi_level=2, target=t.target))
+                                    f"{t.target} with {_name(c)}", purpose=STOP, csi_level=2, target=t.target, at=self.place(ctx, item)))
             if out:
                 ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, t.target)
                 return out
@@ -538,14 +569,14 @@ class Answers:
         spell, owner, lid = found
         if self.enough(ctx, spell, False) or runs_already(ctx.view, owner, spell):
             return []
-        item = next((it for it in ctx.view.stack or [] if str(it.get("name")) == spell and not _ours_item(ctx, it)), {})
+        item = self.spell_called(ctx, spell)
         cat = getattr(ctx, "catalogue", None)
         out = []
         for c in ctx.choices:
             n = _name(c)
             if can_counter(n, spell, cat) and not beyond(ctx, n, item):
                 out.append(self.rec({"choice": choice_key(c)}, 500.0 - len(out),
-                                    f"stop {owner}'s {lid}: counter {spell} with {n}", purpose=STOP, csi_level=2, target=spell))
+                                    f"stop {owner}'s {lid}: counter {spell} with {n}", purpose=STOP, csi_level=2, target=spell, at=self.place(ctx, item)))
         if out:
             ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, spell)
         return out
@@ -589,6 +620,8 @@ class Answers:
             #                                 above Redirect Lightning took Ad Nauseam as its "new target"), or asks for the order of our triggers
         mine = {str(p.id) for p in ctx.view.me.battlefield}
         tname = mem["target"]
+        ids = spell_ids(ctx)
+        at = self.meant_at(mem, stack, ids)
         if not top.get("targets") and not mem.get("picked"):
             covered = {str(tg.get("id")) for it in stack if it is not top and _ours_item(ctx, it)
                        for tg in it.get("targets") or []}
@@ -596,9 +629,11 @@ class Answers:
                      and str(choice_key(c)) not in mine]
             if not cands:
                 return []
-            # the stack object over a permanent of the same name (a spell is offered as 'card' or 'spell')
-            c = min(cands, key=lambda c: (c.get("target_type") == "permanent", ctx.choices.index(c)))
-            mem["picked"] = True
+            # the very spell, where the engine's ids tell it from another of its name (tr-v9 ia-seen-09 RogSi row 163: Deflecting Swat was for the Force
+            # of Will that guarded Sevinne's Reclamation and took the one that was to stop it); else the stack object over a permanent of the same
+            # name (a spell is offered as 'card' or 'spell')
+            c = min(cands, key=lambda c: (ids.get(str(choice_key(c)), at) != at, c.get("target_type") == "permanent", ctx.choices.index(c)))
+            mem["picked"], mem["id"] = True, str(choice_key(c))
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']} at {tname}: the stack object it was "
                              "cast for", purpose=AIM, csi_level=2)]
         if mem.get("picked") and "any number of target spells" in self._rules(ctx, mem["card"]).lower():
@@ -606,16 +641,23 @@ class Answers:
         if mem.get("copy") and (mem.get("picked") or top.get("targets")):
             # the copy is ours: it takes the spell it was copied from
             return [self.rec({"choice": choice_key(c)}, 800.0, f"the copy {mem['card']} makes counters {tname} itself", purpose=AIM, csi_level=2)
-                    for c in ctx.choices if _name(c) == tname and str(choice_key(c)) not in mine][:1]
+                    for c in sorted(ctx.choices, key=lambda c: ids.get(str(choice_key(c)), at) != at) if _name(c) == tname and str(choice_key(c)) not in mine][:1]
         if mem.get("redirect") and (mem.get("picked") or top.get("targets")) \
                 and not {str(choice_key(c)) for c in ctx.choices} & {str(h.id) for h in ctx.view.hand}:
             if there := self.new_target(ctx, mem["card"], tname):
                 return there
             # the redirect's new target: never ours, never the old target (our spell), an opponent's object first
             ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
-            old = {_plain(tg) for it in stack if str(it.get("name")) == tname for tg in it.get("targets") or []}
-            cands = [c for c in ctx.choices if str(choice_key(c)) not in mine and _name(c) not in ours | old
-                     and _name(c) != tname and not str(_name(c)).endswith("(you)") and _name(c) != ctx.view.me.name]
+            was = stack[at].get("targets") or [] if at >= 0 else []
+            old, gone = {_plain(tg) for tg in was}, {str(tg.get("id")) for tg in was}
+
+            def free(c: dict) -> bool:
+                """Neither ours nor the spell itself nor what it is aimed at: by the ids where they are known, else by name."""
+                key = str(choice_key(c))
+                if key in ids:
+                    return ids[key] != at and key not in gone and not _ours_item(ctx, stack[ids[key]])
+                return key not in mine | gone and _name(c) not in ours | old | {tname}
+            cands = [c for c in ctx.choices if free(c) and not str(_name(c)).endswith("(you)") and _name(c) != ctx.view.me.name]
             if not cands:
                 spare = [mem["card"]] + sorted(n for n in ours if stops_spells(n) and n != mem["card"])
                 own = sorted((c for c in ctx.choices if _name(c) in spare and _name(c) not in old and str(choice_key(c)) not in mine),
@@ -624,7 +666,8 @@ class Answers:
                                  purpose=AIM, csi_level=2) for c in own[:1]]
             e = card_effect(tname, ctx.catalogue)
             worth = self._values(ctx, e.to) if e is not None else {}
-            c = max(cands, key=lambda c: worth.get(str(choice_key(c)), 0.0))          # the first of the best
+            # the first of the best, and what an answer may guard before the answer itself
+            c = max(cands, key=lambda c: (worth.get(str(choice_key(c)), 0.0), str(choice_key(c)) not in ids or not stops_spells(_name(c))))
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']}: new target {_name(c)} (not ours)",
                              purpose=AIM, csi_level=2)]
         return []
@@ -659,8 +702,10 @@ class Answers:
         def helps(it: dict) -> bool:
             return any(who(o) != who(it) and not _ours_item(ctx, o) and names_target(it, str(o.get("name"))) for o in stack if not o.get("ability_text"))
         theirs = [it for it in stack if not it.get("ability_text") and not _ours_item(ctx, it)]
+        ids = spell_ids(ctx)
         for c in ctx.choices:
-            named = [it for it in theirs if str(it.get("name")) == _name(c)]
+            known = ids.get(str(choice_key(c)))
+            named = [it for it in theirs if str(it.get("name")) == _name(c) and (known is None or it is stack[known])]
             if named and not all(helps(it) for it in named):
                 return [self.rec({"choice": choice_key(c)}, 800.0, f"{card} takes {_name(c)} too", purpose=AIM, csi_level=2)]
         return [self.rec({"choice": "no"}, 800.0, f"{card}: what is left is ours or answers the same spells", purpose=AIM, csi_level=2)]
@@ -713,7 +758,9 @@ class Answers:
             return [self.rec({"choice": "no"}, 500.0, f"the copy of {mem['card']} stays on {mem['target']}", purpose=AIM, csi_level=2)]
         if ctx.kind != "target":
             return []
-        go = [c for c in ctx.choices if _name(c) in more] or [c for c in ctx.choices if _name(c) == mem["target"]]
+        ids = spell_ids(ctx)
+        at = self.meant_at(mem, stack, ids)
+        go = [c for c in ctx.choices if _name(c) in more] or sorted((c for c in ctx.choices if _name(c) == mem["target"]), key=lambda c: ids.get(str(choice_key(c)), at) != at)
         return [self.rec({"choice": choice_key(c)}, 800.0, f"the copy of {mem['card']} goes to {_name(c)}", purpose=AIM, csi_level=2) for c in go[:1]]
 
     def turn_which(self, ctx: Context) -> list[Recommendation]:
@@ -791,8 +838,9 @@ class Answers:
         if ctx.kind == "target":
             if not any(c.get("target_type") in ("spell", "stack") or _name(c) in {str(t.get("name")) for t in threats} for c in ctx.choices):
                 return []                                    # a permanent: aim.py
-            c = next((c for t in reversed(threats) for c in ctx.choices if _name(c) == str(t.get("name")) and not any(str(p.id) == str(choice_key(c))
-                      for o in ctx.view.opponents for p in o.battlefield)), None)
+            ids = spell_ids(ctx)
+            c = next((c for t in reversed(threats) for c in ctx.choices if _name(c) == str(t.get("name")) and stack[ids.get(str(choice_key(c)), stack.index(t))] is t
+                      and not any(str(p.id) == str(choice_key(c)) for o in ctx.view.opponents for p in o.battlefield)), None)
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{_name(c)} goes back: it is aimed at our spell", purpose=AIM, csi_level=2)] if c is not None else []
         texts = {str(c.get("description") or c.get("text") or "").lower(): c for c in ctx.choices}
         spell = next((c for t, c in texts.items() if AT_A_SPELL.search(t)), None)
@@ -850,8 +898,8 @@ class Answers:
         ours = {str(it.get("name")) for it in stack if _ours_item(ctx, it)}
         threats = [it for it in stack[:-1] if not _ours_item(ctx, it) and not it.get("ability_text")
                    and any(str(tg.get("name")) in ours for tg in it.get("targets") or [])]
-        names = {str(it.get("name")) for it in threats}
-        pick = [c for c in free if _name(c) in names]
+        names, ids = {str(it.get("name")) for it in threats}, spell_ids(ctx)
+        pick = [c for c in free if _name(c) in names and (str(choice_key(c)) not in ids or any(stack[ids[str(choice_key(c))]] is it for it in threats))]
         if not pick:
             return []
         c = pick[0]
@@ -942,21 +990,22 @@ class Answers:
         theirs = [it for it in stack if not _ours_item(ctx, it)]
         if not theirs:
             return
-        named = [str(c.get("features", {}).get("target")) for c in verdict.contributions
+        named = [(str(c["features"]["target"]), c["features"].get("at", -1)) for c in verdict.contributions
                  if isinstance(c.get("features"), dict) and c["features"].get("target")]
         d = mem.get("csi_defend")
         if d and d[0] == ctx.view.turn:
-            named.append(str(d[2].get("name")))
+            named.append((str(d[2].get("name")), self.place(ctx, d[2])))
         for key in ("csi_counter_target",):
             m = mem.get(key)
             if m and m[0] == ctx.view.turn:
-                named.append(str(m[1]))
+                named.append((str(m[1]), -1))
         m = (mem.get("cedh_counter_target") or {}).get(ctx.view.turn)
         if m:
-            named.append(str(m))
+            named.append((str(m), -1))
         target = None
-        for n in named:
-            target = next((it for it in reversed(theirs) if str(it.get("name")) == n), None)
+        for n, at in named:
+            it = stack[at] if isinstance(at, int) and 0 <= at < len(stack) else {}
+            target = it if any(it is x for x in theirs) and str(it.get("name")) == n else self.spell_called(ctx, n) or None
             if target is not None:
                 break
         if target is None and card in COPIES:
@@ -969,5 +1018,5 @@ class Answers:
         if target is None:
             mem.pop("csi_answer_intent", None)
             return
-        mem["csi_answer_intent"] = {"turn": ctx.view.turn, "card": card, "target": str(target.get("name")),
+        mem["csi_answer_intent"] = {"turn": ctx.view.turn, "card": card, "target": str(target.get("name")), "at": self.place(ctx, target),
                                     "redirect": role.adviser == "redirect", "copy": card in COPIES, "picked": False}

@@ -65,7 +65,7 @@ class Ours:
         if it is None or item_key(it, ctx.view.turn) != said[1]:
             return out
         name = str(it.get("name"))
-        return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our win: {cn} ({how}) at {name}, which ends it", purpose=PROTECT, csi_level=2, target=name)
+        return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our win: {cn} ({how}) at {name}, which ends it", purpose=PROTECT, csi_level=2, target=name, at=self.place(ctx, it))
                 for i, (c, cn, how) in enumerate(answer_options(ctx, it, True))]
 
     def protect_line(self, ctx: Context) -> list[Recommendation]:
@@ -82,4 +82,4 @@ class Ours:
             return []
         name = str(it.get("name"))
         return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our win under way: {cn} ({how}) at {name}, " + (f"aimed at our {hit}" if hit else "which ends it"),
-                         purpose=PROTECT, csi_level=2, target=name) for i, (c, cn, how) in enumerate(answer_options(ctx, it, True))]
+                         purpose=PROTECT, csi_level=2, target=name, at=self.place(ctx, it)) for i, (c, cn, how) in enumerate(answer_options(ctx, it, True))]

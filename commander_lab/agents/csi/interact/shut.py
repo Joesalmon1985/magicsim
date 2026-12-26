@@ -10,7 +10,7 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from .. import spelltax
 from ..card_use import PITCH_CREATURES, _name
-from ..cardfacts import stops_spells
+from ..cardfacts import hushes, stops_spells
 from ..model import Cost, pay
 from . import clock, tonight
 from .aim import card_effect
@@ -21,20 +21,23 @@ LAST = "the last moment for it"
 BEHIND = 2                       # cards its caster still holds, and mana it can still make: with less it is no prelude to a win this turn
 OURS = 4 / 3                     # what stopping it is worth where another answer of ours can still be paid for beside it: a win of this turn, at two of three
 THEIRS = 2 / 3                   # and where only the others' answers profit
+SILENCED = 99                    # mana nobody has
 YARD = 6                         # cards in a graveyard from which a line that casts from there takes two steps
 
 
 class Shutting:
     def shut_out(self, ctx: Any, it: dict) -> tuple[Any, int, float] | None:
         """(its caster, the mana more, what stopping it is worth): every answer that we could cast now is too
-        dear once this has resolved, and its caster, whose turn it is, has cards and mana for more."""
+        dear once this has resolved, and its caster, whose turn it is, has cards and mana for more. Or it is a Silence of theirs, and no spell can be
+        cast (99 more: tr-v9 ia-fresh-02 Hashaton row 134, An Offer You Can't Refuse kept for a turn on which it could not be cast any more)."""
         v, cat = ctx.view, ctx.catalogue
         opp = next((o for o in v.opponents if o.name == (it.get("controller") or it.get("owner"))), None)
         name = str(it.get("name"))
-        if self.player.goldfish or opp is None or it.get("ability_text") or v.active_player != opp.name or not permanent(name, cat) or int(opp.hand_size or 0) < BEHIND:
+        if self.player.goldfish or opp is None or it.get("ability_text") or v.active_player != opp.name or not (permanent(name, cat) or hushes((cat.get(name) or {}).get("rules") or ())) or int(opp.hand_size or 0) < BEHIND:
             return None
         here = [(p.rules, i == 0) for i, seat in enumerate((v.me, *v.opponents)) for p in seat.battlefield]
         more = spelltax.read([*here, ((cat.get(name) or {}).get("rules"), False)]).theirs - spelltax.read(here).theirs
+        more = more if permanent(name, cat) else SILENCED
         state = self._mana_state(ctx) if more > 0 else None
         if state is None:
             return None

@@ -21,7 +21,7 @@ from ..generalist.core import Recommendation, choice_key
 from . import parts
 from .arbiter import arbitrate_levels, decided_level
 from .knowledge import knowledge
-from .stackread import handled, names_target
+from .stackread import handled, names_target, spell_ids
 
 PART = "bound_intent"
 PERMANENT, SPELL, CARD = "permanent", "spell", "card"
@@ -38,6 +38,7 @@ class Aim:
     what: str
     by: str                             # the module that said so
     ids: tuple[str, ...] = ()           # where the name alone does not tell which
+    at: int = -1                        # and for a spell its place on the stack: its id is not known until the prompt names it
 
 
 def on() -> bool:
@@ -81,7 +82,7 @@ def fits(ctx: Any, aim: Aim) -> list[dict[str, Any]]:
     """The choices of this prompt that are what the play was for."""
     theirs = {str(p.id) for o in ctx.view.opponents for p in o.battlefield}
     mine = {str(p.id) for p in ctx.view.me.battlefield}
-    out = []
+    out, spells = [], spell_ids(ctx) if aim.what == SPELL and aim.at >= 0 else {}
     for c in ctx.choices or []:
         key = str(choice_key(c))
         if aim.ids:
@@ -89,7 +90,7 @@ def fits(ctx: Any, aim: Aim) -> list[dict[str, Any]]:
         elif str(c.get("name")) not in aim.names:
             hit = False
         else:
-            hit = key in theirs if aim.what == PERMANENT else key not in theirs | mine
+            hit = key in theirs if aim.what == PERMANENT else key not in theirs | mine and spells.get(key, aim.at) == aim.at
         if hit:
             out.append(c)
     return out
@@ -168,6 +169,8 @@ def hold(player: Any, ctx: Any, i: Any, recs: list[Recommendation], weights: dic
             i.told.add("bound")
             i.outcome = {"replanned": lost(ctx, i.aim)}
         return []
+    if any(r.score > 0 and (r.features or {}).get("pays") for r in recs):
+        return []                                   # this target makes the spell payable, and the one it was chosen for comes next
     i.told.add("bound")
     if len(i.aim.names) > 1:                        # a pile: its cards come one by one, in any order
         return []

@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from .. import elsewhere
 from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES, REDIRECTS, stops_spells
 from ..model import card_cost, parse, pay
 from ..specialist import _name, _ours_item
@@ -84,7 +85,7 @@ class Replying:
             if c is None:
                 return []
             if play:                                           # it answers as it enters: its mode and target prompts follow the same object
-                mem["csi_answer_intent"] = {"turn": v.turn, "card": name, "target": for_, "redirect": False, "copy": False, "picked": False}
+                mem["csi_answer_intent"] = {"turn": v.turn, "card": name, "target": for_, "at": self.place(ctx, item), "redirect": False, "copy": False, "picked": False}
             return [self.rec({"choice": choice_key(c)}, 1000.0, f"fetch {name}: it answers {for_}", purpose=REPLY, csi_level=2, target=name)]
         offered = []
         for c in ctx.choices:
@@ -102,7 +103,7 @@ class Replying:
             return []                      # nothing to stop, not yet (what lies over it resolves first), searched for already, or one we hold will do
         state = self.player._plan_state(ctx)
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("is_you")), {})
-        deck = set(self.player.deck_cards) - {str(g.get("name") if isinstance(g, dict) else g) for g in raw.get("exile") or []} - {h.name for h in v.hand} - {p.name for p in v.me.battlefield} \
+        deck = set(self.player.deck_cards) - elsewhere.away(ctx) - {str(g.get("name") if isinstance(g, dict) else g) for g in raw.get("exile") or []} - {h.name for h in v.hand} - {p.name for p in v.me.battlefield} \
             - {str(g.get("name")) for g in v.me.graveyard or [] if isinstance(g, dict)} - {str(it.get("name")) for it in v.stack}
         for c, cost, s, play in offered:
             left = pay(state, cost) if state is not None else None

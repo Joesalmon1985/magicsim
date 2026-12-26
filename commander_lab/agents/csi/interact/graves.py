@@ -115,9 +115,10 @@ class Graves:
         return ""
 
     def grave_target(self, ctx: Context) -> list[Recommendation]:
-        turn, name = ctx.memory.__dict__.get("csi_grave_target") or (None, "")
+        turn, name, who = ctx.memory.__dict__.get("csi_grave_target") or (None, "", "")
         top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
         if ctx.kind != "target" or turn != ctx.view.turn or top is None or not self.takes_from_graveyard(ctx, str(top.get("name"))):
             return []
+        theirs = {str(g.get("id")) for o in ctx.view.opponents if o.name == who for g in o.graveyard or [] if isinstance(g, dict)}
         return [self.rec({"choice": choice_key(c)}, 800.0, f"{top.get('name')} at {name}: they win with it", purpose=AIM, csi_level=2)
-                for c in ctx.choices if _name(c) == name][:1]
+                for c in sorted((c for c in ctx.choices if _name(c) == name), key=lambda c: str(choice_key(c)) not in theirs)][:1]      # not another player's copy

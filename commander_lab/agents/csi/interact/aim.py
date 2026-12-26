@@ -246,7 +246,7 @@ class Aiming:
         c = max(cands, key=lambda c: (worth.get(str(choice_key(c)), 0.0), _name(c)))
         v = worth.get(str(choice_key(c)), 0.0)
         if v < floor:                               # nothing here is close to winning: what the cast was for, else the general value decides
-            turn, card, said = ctx.memory.__dict__.get("csi_removal_for") or (None, "", "")
+            turn, card, said, which = ctx.memory.__dict__.get("csi_removal_for") or (None, "", "", "")
             named = [c for c in cands if _name(c) == said] if turn == ctx.view.turn and card == top.get("name") and not text else []
             if not named:                           # what an answer of ours on the stack already takes is no target for another
                 gone = leaving(ctx)
@@ -255,7 +255,7 @@ class Aiming:
                         for c in cands if str(choice_key(c)) in gone] + \
                        [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} comes back as it dies", purpose=AIM, csi_level=4)
                         for c in back if len(back) < len(cands)]
-            c = min(named, key=lambda c: (theirs[str(choice_key(c))][1].tapped, str(choice_key(c))))
+            c = min(named, key=lambda c: (str(choice_key(c)) != which, theirs[str(choice_key(c))][1].tapped, str(choice_key(c))))
             return [self.rec({"choice": choice_key(c)}, 500.0, f"{card} was cast for {said}", purpose=AIM, csi_level=2)]
         o, _p = theirs[str(choice_key(c))]
         why = "without it we live through their attack" if killers(ctx).get(str(choice_key(c))) == v else \
@@ -276,7 +276,7 @@ class Aiming:
             return None
         said = mem.get("csi_answer_intent") or {}
         if said.get("turn") == ctx.view.turn and said.get("card") == card:
-            return bound.Aim((str(said["target"]),), bound.SPELL, "interact")
+            return bound.Aim((str(said["target"]),), bound.SPELL, "interact", at=int(said.get("at", -1)))
         e = card_effect(card, ctx.catalogue)
         if e is None or e.damage:                   # damage counts what it has dealt as it is aimed (_ping)
             return None
@@ -301,7 +301,8 @@ class Aiming:
         e = card_effect(card, ctx.catalogue)
         if self.player.goldfish or e is None:
             return
-        theirs = {p.name for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)}
+        there = [(o.name, p) for o in ctx.view.opponents for p in o.battlefield if may_hit(e, p)]
+        theirs = {p.name for _o, p in there}
         for c in verdict.contributions:
             if c.get("score", 0) > 0:
                 said = str((c.get("features") or {}).get("target") or "")
@@ -309,7 +310,9 @@ class Aiming:
                 broken = next((n for k in COMBOS if k.id in str(c.get("reason")) and hit in k.pieces for n in k.pieces
                                if n in theirs and f"remove {n}" in k.interrupt), "") if hit else ""
                 if hit := broken or hit:
-                    ctx.memory.__dict__["csi_removal_for"] = (ctx.view.turn, card, hit)
+                    called = [(o, str(p.id)) for o, p in there if p.name == hit]          # two players may have one: whose it is, the reason says
+                    named = called if len(called) == 1 else [x for x in called if re.search(rf"\b{re.escape(x[0])}\b", str(c.get("reason")))]
+                    ctx.memory.__dict__["csi_removal_for"] = (ctx.view.turn, card, hit, named[0][1] if len(named) == 1 else "")
                     return
         ctx.memory.__dict__.pop("csi_removal_for", None)
 

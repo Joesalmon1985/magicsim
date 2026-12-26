@@ -4,6 +4,9 @@ covers it. An executor waits, goes on or gives its plan up by it; whether and ho
 
 from __future__ import annotations
 
+import re
+from typing import Any
+
 # opposing permanents whose abilities on the stack do interfere with a plan (a trigger or ability from any other
 # permanent, Mystic Remora, Rhystic Study, The Queen of Dale ..., only taxes or draws: the plan waits for it)
 DISRUPTIVE_ABILITIES = frozenset({"Ranger-Captain of Eos", "Spellskite", "Orcish Bowmasters"})
@@ -17,6 +20,40 @@ def names_target(item: dict, name: str) -> bool:
         if n == name or n.startswith(name + " ("):
             return True
     return False
+
+
+def id_of(i: int, stack: list[dict], offered: Any = (), aside: Any = ()) -> str:
+    """The id of the spell ``stack[i]``, "" where it cannot be told. The engine names what a spell is aimed at by id, and the choices of a target
+    prompt, but not the spells on the stack: with two of one name the ids are theirs in the order they were cast, as the engine numbers what
+    comes onto the stack. With fewer known than there are such spells: the one that nothing else can be, since no spell is aimed at itself
+    or was cast before its target. ``aside``: the ids of what is not on the stack (a graveyard's card of that name)."""
+    name = str(stack[i].get("name"))
+    same = [k for k, it in enumerate(stack) if not it.get("ability_text") and str(it.get("name")) == name]
+    aims = [{str(t["id"]) for t in it.get("targets") or [] if isinstance(t, dict) and t.get("id")} for it in stack]
+    ids = {str(t["id"]) for it in stack for t in it.get("targets") or [] if isinstance(t, dict) and t.get("id") and str(t.get("name")) == name}
+    ids |= {str(c["id"]) for c in offered or () if c.get("id") and str(c.get("name")) == name and c.get("target_type") != "permanent"}
+    ids -= set(aside)
+    if i not in same:
+        return ""
+    if len(ids) == len(same):
+        return sorted(ids, key=lambda x: (int(re.sub(r"\D", "", x) or 0), x))[same.index(i)]
+    fits = [x for x in sorted(ids) if [k for k in same if not any(x in a for a in aims[:k + 1])] == [i]]
+    return fits[0] if len(fits) == 1 else ""
+
+
+def spell_ids(ctx: Any) -> dict[str, int]:
+    """id -> place in the stack, for the spells whose id can be told at this prompt."""
+    v, stack = ctx.view, list(ctx.view.stack or [])
+    aside = {str(p.id) for pl in [v.me, *v.opponents] for p in pl.battlefield} | {str(h.id) for h in v.hand} | \
+        {str(g.get("id")) for pl in [v.me, *v.opponents] for g in pl.graveyard or [] if isinstance(g, dict)}
+    out = {id_of(i, stack, ctx.choices, aside): i for i in range(len(stack))}
+    out.pop("", None)
+    return out
+
+
+def place_of(item: dict, stack: list[dict]) -> int:
+    """Where this item lies, the topmost of equal ones; -1: nowhere."""
+    return next((i for i in reversed(range(len(stack))) if stack[i] is item), next((i for i in reversed(range(len(stack))) if stack[i] == item), -1))
 
 
 def answered(i: int, stack: list[dict], mine: set[int]) -> bool:

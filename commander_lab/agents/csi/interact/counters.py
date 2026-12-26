@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from ..cardfacts import ABILITY_COUNTERS, COPIES, COUNTER_BODIES, REDIRECTS, can_counter, stops_spells
+from ..cardfacts import ABILITY_COUNTERS, COPIES, COUNTER_BODIES, REDIRECTS, can_counter, hushes, stops_spells
 from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
@@ -25,12 +25,14 @@ from .graves import PRICE as GRAVE
 from .lines import read
 from .redirects import turns_abilities
 from .resolve import worth
+from .shut import SILENCED
 
 KEEP = "keep an answer"
 WINS_NOW = 1 / 3                 # of an answer's later use when a spell wins this turn unless it is stopped: two of three such did
 COMES = 0.5                      # of `clock.chance`: 23 of 100 clocks below half a turn won on the next turn (1,348 looks, rounds 14 to 17)
 ESCAPE = 3                       # other cards a spell cast from the graveyard under Underworld Breach exiles
 STEP = 1.0                       # what a spell of ours is worth that carries out a line under way: half a win of this turn, for one not proved
+LIKELY = 0.5                     # our own chance to win on our next turn from which an answer in hand is the guard of it
 FIRM = 0.2                       # the price of a card that makes our spells uncounterable for the turn: it stops nothing of theirs, and mostly draws a card
 FIRM_TURN = re.compile(r"spells you control can't be countered this turn")
 SOME = 0.34                      # of a storm: with three or more of its kind on the stack one counterspell stops nothing
@@ -113,6 +115,10 @@ class Countering:
                     # its copies beat the answer to that spell whatever we do with the original: the spell itself needs another
                     out.append(replace(guarded, frees=False, why=f"the answer to it falls to {it.get('name')}'s copies: {guarded.why.split(': ', 1)[-1]}"))
                 continue
+            kept = self._guards_ours(ctx, i, stack, mine)
+            if kept is not None and kept.gain > 0:
+                out.append(kept)
+                continue
             hit = next((n for n in spells if names_target(it, n)), None)
             taken = next((perms[str(t.get("id"))] for t in it.get("targets") or [] if str(t.get("id")) in perms), None)
             if hit is not None:
@@ -149,7 +155,7 @@ class Countering:
         w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp),
                   back=next((str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict)), ""))
         if raw is not None and seen is None and w.turns >= 0 and (last := self.shut_out(ctx, it)) is not None:
-            return Case(it, max(w.gain, last[2]), f"with it each answer of ours costs {last[1]} more, too much for {opp.name}'s turn", turns=w.turns, before=w.before, now=True, last=True)
+            return Case(it, max(w.gain, last[2]), f"after it we cast nothing on {opp.name}'s turn" if last[1] >= SILENCED else f"with it each answer of ours costs {last[1]} more, too much for {opp.name}'s turn", turns=w.turns, before=w.before, now=True, last=True)
         return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, finish=w.finish, now=raw is not None)
 
     def _guarded(self, ctx: Any, i: int, stack: list[dict], mine: set[int], locked: Any) -> Case | None:
@@ -161,10 +167,40 @@ class Countering:
                 continue
             for k, spell in enumerate(stack[:j]):
                 if k not in mine and not spell.get("ability_text") and not stops_spells(str(spell.get("name"))) and names_target(it, str(spell.get("name"))):
+                    if handled(k, stack):           # another answer stands against that spell, and this one guards nothing any more (tr-v9 ia-seen-08 RogSi
+                        return None                 # row 160: Mindbreak Trap had Basalt Monolith, and Misdirection went at Force of Will)
                     case = self._opposing(ctx, spell, locked)
                     if case is not None and case.gain > 0:
                         whose = "our" if j in mine else f"{it.get('controller') or it.get('owner')}'s"
                         return replace(case, why=f"it guards {spell.get('name')} from {whose} {it.get('name')}: {case.why}", frees=True)
+        return None
+
+    def _guards_ours(self, ctx: Any, i: int, stack: list[dict], mine: set[int]) -> Case | None:
+        """``stack[i]`` is an opposing answer to an answer of ours that is aimed at no spell: to a Silence on the turn of a player who wins with
+        spells still to cast, or to a removal without whose target they do not win this turn. It is worth what ours stops (tr-v9 ia-fresh-14
+        Sisay row 65: Sink into Stupor took Silence back, "the most on the stack is Thrasios", and Deflecting Swat was free)."""
+        v = ctx.view
+        opp = next((o for o in v.opponents if o.name == v.active_player), None)
+        if opp is None or not stops_spells(str(stack[i].get("name"))):
+            return None
+        for j in sorted(mine):
+            ours, name = stack[j], str(stack[j].get("name"))
+            if j > i or ours.get("ability_text") or not names_target(stack[i], name):
+                continue
+            at = {str(t.get("id")) for t in ours.get("targets") or [] if isinstance(t, dict)}
+            aimed = next((p for p in opp.battlefield if str(p.id) in at), None)
+            if hushes((ctx.catalogue.get(name) or {}).get("rules") or ()):
+                needs = self.needs_spells(ctx, opp, [it for k, it in enumerate(stack) if k != j and k != i])
+                gain, why = (needs[1], needs[0]) if needs is not None else (0.0, "")
+            elif aimed is not None and (e := card_effect(name, ctx.catalogue)) is not None:
+                now, read = self.tonight(ctx, opp)
+                wins, then = read(now), read(clock.without(now, str(aimed.id), e.to))
+                holds = not e.damage and wins.turns < 0 <= then.turns and not wins.missing
+                gain, why = (max(STEP, round(wins.pressure - then.pressure, 3)), f"without {aimed.name} {opp.name} does not win this turn") if holds else (0.0, "")
+            else:
+                continue
+            if gain > 0:
+                return Case(stack[i], gain, f"our {name} goes with it: {why}", turns=-1.0, now=True, frees=True)
         return None
 
     def _turns_on(self, ctx: Any, redirect: str, case: Case) -> bool:
@@ -232,6 +268,12 @@ class Countering:
             return 0.0
         return min(1.0, clock.chance(race[0][2].turns))
 
+    @staticmethod
+    def _sure_next(ctx: Any) -> float:
+        """Our chance to win on our next turn by the card model, where it is the likely course."""
+        p = float(getattr(getattr(getattr(ctx, "csi", None), "base", None), "p_next", 0.0) or 0.0)
+        return p if p >= LIKELY else 0.0
+
     def note_step(self, ctx: Any, verdict: Any) -> None:
         """Remember this turn's casts that a line of ours carries out (levels 1 to 3 of the decision)."""
         from ..arbiter import decided_level
@@ -276,7 +318,7 @@ class Countering:
             opts = [o for o in opts if not self.comes_back(ctx, o[3], case)]
             for c in offered:
                 if self.takes_from_graveyard(ctx, _name(c)) and (hit := self.grave_answer(ctx, case)):
-                    ctx.memory.__dict__["csi_grave_target"] = (ctx.view.turn, hit)
+                    ctx.memory.__dict__["csi_grave_target"] = (ctx.view.turn, hit, case.item.get("controller") or case.item.get("owner"))
                     opts.append((GRAVE, len(opts), c, _name(c), f"exiles {hit}"))
             if case.ours and not case.item.get("ability_text") and stops_spells(str(case.item.get("name"))):
                 # our spells can't be countered this turn (Veil of Summer): the counterspell resolves and does nothing (F-206, tr-r21 ia-fresh-05 RogThras
@@ -294,6 +336,10 @@ class Countering:
                 case = replace(case, gain=round(case.gain + hits[cn][0], 3), why=f"{case.why}, and {hits[cn][1]} instead")
             if 0.0 < part < 1.0 and self.meets_all(ctx, cn):
                 case = replace(case, gain=round(case.gain / part, 3))
+            if case.now and not case.ours and not case.finish and not case.last and case.turns >= 0:
+                # it does not win on this turn, its caster's next comes after ours, and we win on ours as often as a win that is there is won: the answer
+                # guards that one (tr-v9 ia-fresh-09 RogSi row 190: Fierce Guardianship at Demonic Tutor, our own win known for the turn after)
+                case = replace(case, gain=round(case.gain * (1.0 - clock.chance(0.0) * self._sure_next(ctx)), 3))
             caster = case.item.get("controller") or case.item.get("owner")
             wide = [h.name for h in ctx.view.hand if h.name != cn and stops_spells(h.name) and price(h.name, "") >= PRICE and h.name not in REDIRECTS]
             if not case.ours and not wide and cost >= PRICE:
@@ -316,7 +362,7 @@ class Countering:
             wins = case.now and case.turns < 0
             first = case.ours or case.turns < clock.read_seat(self._our_seat(ctx), ctx.catalogue, clock._locked(ctx.view)).turns
             out = [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(case.gain, 3.0), f"counter {name} with {cn} ({how}): {case.why}, worth "
-                             f"{case.gain:.2f} against {cost:.2f}", purpose=STOP if wins else DISRUPT, csi_level=2 if wins else 3 if first else 6, target=name)]
+                             f"{case.gain:.2f} against {cost:.2f}", purpose=STOP if wins else DISRUPT, csi_level=2 if wins else 3 if first else 6, target=name, at=self.place(ctx, case.item))]
             ctx.memory.__dict__["csi_counter_target"] = (ctx.view.turn, name)
             offered = [o for o in offered if o is not c]
             break

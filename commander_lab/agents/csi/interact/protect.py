@@ -124,7 +124,7 @@ class Protection:
             threat = d[2] or {}
             tname = str(threat.get("name"))
             return [self.rec({"choice": choice_key(c)}, 900.0 - i, f"protect our win: {cn} ({how}) at {tname} (aimed at "
-                             f"our {d[1]}; the win resumes when it resolves)", purpose=PROTECT, csi_level=2, target=tname)
+                             f"our {d[1]}; the win resumes when it resolves)", purpose=PROTECT, csi_level=2, target=tname, at=self.place(ctx, threat))
                     for i, (c, cn, how) in enumerate(answer_options(ctx, threat, True))]
         stack = ctx.view.stack or []
         pieces = {ORACLE, *LIBRARY_EXILERS} | {p for _i, pc, _o in combo_lines() for p in pc}
@@ -141,7 +141,7 @@ class Protection:
                         key=lambda c: (_name(c) == "Pact of Negation", going and not free_now(ctx, _name(c)),
                                        _name(c) == "Force of Will", _name(c)))
         return [self.rec({"choice": choice_key(c)}, 450.0 - i, f"protect our win: counter {target} over our "
-                         f"{ours[0].get('name')} with {_name(c)}", purpose=PROTECT, csi_level=2, target=target)
+                         f"{ours[0].get('name')} with {_name(c)}", purpose=PROTECT, csi_level=2, target=target, at=self.place(ctx, theirs[-1]))
                 for i, c in enumerate(ranked)]
 
     def covered_vetoes(self, ctx: Context) -> list[Recommendation]:

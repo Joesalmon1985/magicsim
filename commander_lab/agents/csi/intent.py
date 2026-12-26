@@ -105,7 +105,9 @@ def note(ctx: Any, action: dict[str, Any], reason: str, by: str, level: int, tar
         i.x = int(m[1])
     held = {**{str(p.id): p.name for pl in [ctx.view.me, *ctx.view.opponents] for p in pl.battlefield}}
     ids = [k for k, n in held.items() if n == i.target]
-    i.target_id = ids[0] if len(ids) == 1 and not said else ""
+    # which of two of one name: as the note of the part that chose it says
+    chosen = [str(n[k]) for n, k in ((notes.get("csi_moment") or (), 2), (removal, 3)) if len(n) > k and n[1] == card and held.get(str(n[k])) == i.target]
+    i.target_id = chosen[0] if chosen and not said else ids[0] if len(ids) == 1 and not said else ""
     out = _open(ctx)
     out.append(i)
     del out[:-MOST]

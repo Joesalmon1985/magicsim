@@ -31,6 +31,9 @@ from .threats import combat_threats
 HAND_SIZE = 7
 DEAR = 5                         # the mana value from which casting a returned permanent again takes most of a turn
 HUSH = "no more spells"
+RETURNS = re.compile(r"return target [^|.]*\bfrom your graveyard to the battlefield")
+ENDS = re.compile(r"at the beginning of the end step, sacrifice \{this\}")
+OF_A_TURN = 1.0                  # what it is worth at least that they do not win this turn
 CALMS = "creatures can't attack this turn"
 ENTERS = re.compile(r"when(?:ever)? [^,.]{1,40} enters\b", re.I)
 
@@ -51,15 +54,36 @@ class Moment:
         if any(_ours_item(ctx, it) and hushes([self._rules(ctx, str(it.get("name")))]) for it in stack):
             return []
         c = min(cards, key=lambda c: (c["action"] != "cast", _name(c)))
+        needs = self.needs_spells(ctx, opp, stack)
+        if needs is None:
+            return []
+        self._waits(ctx, c, opp.name, False)
+        return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {needs[0]}", purpose=HUSH, csi_level=2, target=opp.name)]
+
+    def _for_this_turn(self, ctx: Context, opp: Any, stack: list[dict]) -> str:
+        """The permanent of this player, in play or about to be, that lets it cast from the graveyard and is sacrificed at the end step (Underworld
+        Breach): it is there to win now. In rounds 20 to 22 and tr-v9 16 of 24 such turns with a card in hand were won, and what was missing was in that hand
+        (F-256, tr-v9 ia-seen-09 Sisay row 166: Sevinne's Reclamation returned it, no Thassa's Oracle in sight, and Silence waited for her)."""
+        if not opp.hand_size:
+            return ""
+        names = [p.name for p in opp.battlefield]
+        for i, it in enumerate(stack):
+            if (it.get("controller") or it.get("owner")) == opp.name and not it.get("ability_text") and not handled(i, stack):
+                name = str(it.get("name"))
+                names += [name] + [str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict) and RETURNS.search(self._rules(ctx, name).lower())]
+        return next((n for n in names if "escape" in clock._card(n, ctx.catalogue).jobs and ENDS.search(self._rules(ctx, n).lower())), "")
+
+    def needs_spells(self, ctx: Context, opp: Any, stack: list[dict]) -> tuple[str, float] | None:
+        """(why, the pressure that goes) when the player whose turn it is wins on it with spells it has still to cast, and does not without them,
+        after what is on this stack. None: it does not win, or a Silence comes too late."""
+        v, cat = ctx.view, ctx.catalogue
         theirs = {str(it.get("name")) for i, it in enumerate(stack) if (it.get("controller") or it.get("owner")) == opp.name and not handled(i, stack)}
         if ORACLE in theirs:
             # it wins with an empty library: the spell that exiles it is still to be cast, or already on the stack and past stopping by this
             if theirs & set(LIBRARY_EXILERS) or int(opp.library_size or 0) <= _devotion(opp) + 2 or not (opp.hand_size or any(
                     "escape" in clock._card(p.name, cat).jobs for p in opp.battlefield)):
-                return []
-            self._waits(ctx, c, opp.name, False)
-            return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name}'s {ORACLE} still needs a spell that exiles the library",
-                             purpose=HUSH, csi_level=2, target=opp.name)]
+                return None
+            return f"{opp.name}'s {ORACLE} still needs a spell that exiles the library", OF_A_TURN
         locked = clock._locked(v)
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
         seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
@@ -83,7 +107,8 @@ class Moment:
                                         or any(tonight._in_play(s, ln) for ln in graves))
         wins = read(seat)
         if wins.turns >= 0:
-            return []
+            card = self._for_this_turn(ctx, opp, stack)
+            return (f"{card} stays for this turn alone, and {opp.name} casts from the graveyard with it", OF_A_TURN) if card else None
         # an endless engine whose outlet only draws: what kills is still to be cast, unless it is on the stack
         ends = not wins.missing and any(case is not None and case.finish for i, it in enumerate(stack) if not it.get("ability_text") and not handled(i, stack)
                                         for case in [self._opposing(ctx, it, locked)])
@@ -91,16 +116,15 @@ class Moment:
         # under Underworld Breach every step of the line is a cast from the graveyard, with all of its pieces in play too
         again = not wins.missing and not ends and any(ln.id == wins.line for ln in graves)
         if not wins.missing and not digs and not again:
-            return []
+            return None
         # what it still finds without casting: a search that puts the card into play, an ability of a permanent. What it casts from its
         # graveyard (flashback, escape) is cast too
         still = read(replace(seat, hand=0, command=[], pieces=[p for p in seat.pieces if "escape" not in p.card.jobs],
                              found=tuple(f for f in seat.found[len(casts):] if f[1])))
         if not digs and still.turns < 0 and not (still.missing and "to find" in still.why):
-            return []
-        self._waits(ctx, c, opp.name, False)
-        return [self.rec({"choice": choice_key(c)}, 32.0, f"{_name(c)}: {opp.name} wins this turn with {', '.join(wins.missing) or ('its graveyard' if again else 'what it draws')} still to be cast "
-                         f"({wins.line}; {wins.why})", purpose=HUSH, csi_level=2, target=opp.name)]
+            return None
+        return f"{opp.name} wins this turn with {', '.join(wins.missing) or ('its graveyard' if again else 'what it draws')} still to be cast ({wins.line}; {wins.why})", \
+            max(OF_A_TURN, round(wins.pressure - still.pressure, 3))
 
     def calm(self, ctx: Context) -> list[Recommendation]:
         """An instant that keeps every creature from attacking (Orim's Chant, kicked), at the last look before attackers are declared: the
@@ -409,20 +433,25 @@ class Moment:
             return []
         seat, read = self.tonight(ctx, opp)
         wins = read(seat)
-        if wins.turns >= 0 or wins.missing:
-            return []                                       # not this turn, or a piece is still to come: its spell or its first use is a later moment
+        # not this turn, or a piece is still to come: its spell or its first use is a later moment. But where what is in play searches for each of them
+        # and one search is on the stack, the next one's mana is what they win with: an untapped source of much of it goes now, or taps for it
+        # (tr-v9 ia-fresh-06 Kinnan row 172: Sisay's second search and Gaea's Cradle, Boseiju kept because "only 2 lands in play")
+        dry = wins.missing and wins.turns <= -1.0 and stack and stack[-1].get("ability_text") and read_spell((str(stack[-1]["ability_text"]),), False).found
+        if wins.turns >= 0 or wins.missing and not dry:
+            return []
+        gives = {str(q.id) for n, q in clock.produced(seat) if n > 1} if dry else set()
         best = None
         for c, e in shots:
             for p in opp.battlefield:
-                if not may_hit(e, p):
+                if not may_hit(e, p) or dry and (p.tapped or str(p.id) not in gives):
                     continue
                 then = read(clock.without(seat, str(p.id), e.to))
                 gain = wins.pressure - then.pressure
-                if then.turns >= 0 and gain >= PRICE * WINS_NOW and (best is None or gain > best[0]):
+                if (then.turns >= 0 or dry and then.turns - wins.turns >= clock.NEAR / 2) and gain >= PRICE * WINS_NOW and (best is None or gain > best[0]):
                     best = (gain, c, p, then)
         if best is None:
             return []
         gain, c, p, then = best
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
         return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: {opp.name} wins this turn ({wins.line}) "
-                         f"and without it in {then.turns:.1f} turns", purpose=STOP, csi_level=2, target=p.name)]
+                         + (f"and without it has not the mana for {' and '.join(wins.missing)}" if dry else f"and without it in {then.turns:.1f} turns"), purpose=STOP, csi_level=2, target=p.name)]
