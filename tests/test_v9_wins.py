@@ -282,3 +282,24 @@ def test_what_sets_the_top_is_read_from_the_card():
 
 def test_the_walker_finds_the_colours_for_the_monolith():
     assert "[win]" in ask("monolith and the walker")[1]          # the audit, ia-fresh-09 s0 row 123: it was "a set-up, the next turn wins"
+
+
+def test_a_pact_for_the_loop_wins_without_the_oracle_too():
+    lib = frozenset({ORACLE, "Lion's Eye Diamond", "Brain Freeze", *map(str, range(82))})
+    s = AState(hand=("Tainted Pact",), library=lib, library_size=len(lib), sources=(), kit="rogsi")
+    x = turbo.dug_for(s, s, "Lion's Eye Diamond")
+    both = 1 - turbo.dug_for(x, x, "Brain Freeze").risk                            # a third of the orders have her last; 95% where 30 cards are left
+    assert abs(both - 0.50) < 0.02                                                 # 200000 dealt orders of 84 cards: 0.497
+    small = turbo.dug_for(replace(s, library_size=30), s, "Lion's Eye Diamond")
+    assert abs(1 - turbo.dug_for(small, small, "Brain Freeze").risk - 1 / 3) < 0.05
+
+
+def test_the_same_gamble_next_turn_leaves_as_little():
+    t = turbo.Table(NS(view=NS(opponents=[]), memory=NS()))
+    gamble = (36, 0.533, 0.0, 0.462, False)
+    assert t.waits(*gamble, left=0.0) and not t.waits(*gamble, left=0.0, again=0.0)
+    assert t.waits(36, 0.82, 0.0, 0.18, False, left=0.0, again=0.0)                # and no gamble at all may still be the best
+
+
+def test_protection_over_their_trigger_does_not_wait_for_our_permanent():
+    assert ask("veil over a trigger")[0] == "Veil of Summer"                       # tr-r22 ia-seen-04 row 191: our Magus lies below Bowmasters' trigger

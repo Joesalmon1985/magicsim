@@ -19,6 +19,7 @@ all equal. Every number here is a parameter the configuration can override (``cs
 
 from __future__ import annotations
 
+import math
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -551,6 +552,7 @@ class Valuer:
         self.nauseam_floor: float | None = None      # against opponents: the life our reveals leave us; None: the race's, as ever
         self.outlooks = OUTLOOKS
         self.own: Any = None           # the key of the position the decision is asked at (context.build_context)
+        self.held_again = 1.0
         self.held = 0.0                # the next turn's chance if we do nothing there: a step towards a long shot gives it up
         self.digs, self.dug_nodes = DIGS, 0        # Ad Nauseams still to be dealt out, and the nodes they took
         self.exhausted = 0             # searches cut short by the decision budget
@@ -920,9 +922,10 @@ class Valuer:
             v = self.p.win_now * (1.0 - w.risk) + self.p.win_next * fail
             return Valuation(v, w, round(1.0 - w.risk + fail, 3), 0.0,
                              {"win": w.won, "sequence": list(w.sequence), "risk": w.risk})
-        pn, det = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s)) if horizon else (0.0, {})
+        end = self._end_of_turn(replace(s, at_risk="") if pending(s) else s) if horizon else s
+        pn, det = self.p_next(end) if horizon else (0.0, {})
         if horizon and s.key() == self.own:
-            self.held = pn
+            self.held, self.held_again = pn, self._again(end, pn, det) if s.table is not None else 1.0
         if pn and pending(s):
             # the discard comes first, then the rest of this turn and the next one's draw: the mean over the hand. Once the
             # decision's nodes are well spent, none for the discards after which no route is left at all
@@ -942,24 +945,37 @@ class Valuer:
         """Whether holding a win that likely fails is the sooner win on average: the turns until we win when we go now (0, or
         what the failure leaves next turn, or LATER more), against holding it for the next turn's chance. A failure that spends what a
         later win is made of (attempt.py) is no slower win but a lost one."""
-        hold = self.p_next(self._end_of_turn(replace(s, at_risk="") if pending(s) else s))[0]
-        routes, goods = (1.0, 1.0) if self.p.goldfish else \
-            attempt.left(s, w.acts, self.catalogue, apply, turbo.LIFE_LEFT if s.kit else self.nauseam_floor or bf_dig.FLOOR)
+        end = self._end_of_turn(replace(s, at_risk="") if pending(s) else s)
+        hold, how = self.p_next(end)
+        routes, goods = (1.0, 1.0) if self.p.goldfish else self._left(s, w.acts)
         if s.table is not None:             # opponents who play: their clocks, their attackers and their mana count too
+            again = self._again(end, hold, how)
             if s.key() == self.own:
-                self.held = hold
+                self.held, self.held_again = hold, again
             # a step already taken lowers what waiting is worth, and the long shot after it looked the better for it (tr-v9 ia-fresh-18 s1
             # row 24: Chrome Mox took Demonic Consultation out of the next turn's win for an Ad Nauseam that fails nine times in ten)
-            hold = max(hold, self.held)
+            hold, again = max((hold, again), (self.held, self.held_again))
             pact = any(a.card == PACT and a.target == bf_dig.AD_NAUSEAM for a in w.acts)
             return s.table.waits(s.life, w.risk, w.fail_next, hold, any(a.card == bf_dig.AD_NAUSEAM for a in w.acts), turbo.DEALT if pact else turbo.SURER,
-                                 routes * goods)
+                                 routes * goods, again)
         # Rain of Filth's mana is our lands: when that fails nothing is left for the next turn, and the turns after it are slower
         # (80 shuffled libraries each: tr-r11 seen-06, 1 win at once, 4.45 turns against 3.50 for waiting; tr-r12 fresh-02,
         # 17% at once, 3.68 against 4.35)
         later = LATER * routes + LOST * (1.0 - routes)
         fails = 1 + later + NO_LANDS if _rain(w) else 1 + later * (1 - w.fail_next)
         return w.risk * fails > 1 + LATER * (1 - hold) - GO_MARGIN
+
+    def _left(self, s: AState, acts: tuple[Act, ...]) -> tuple[float, float]:
+        return attempt.left(s, acts, self.catalogue, apply, turbo.LIFE_LEFT if s.kit else self.nauseam_floor or bf_dig.FLOOR)
+
+    def _again(self, end: AState, hold: float, how: dict[str, Any]) -> float:
+        """What a failure of next turn's win leaves of a later one, where that win is a gamble that waits on no draw (tr-r21 "pact": Tainted Pact
+        for the pieces of the Breach loop wins 47% now and as often next turn; nothing is left after it on either)."""
+        if self.p.goldfish or not how.get("without_draw") or 1.0 - hold <= RISKY:
+            return 1.0
+        n = next_turn(end, None)
+        r = self.win(n, self.p.draw_budget)
+        return math.prod(self._left(n, r.acts)) if r.won and r.acts else 1.0
 
     def _end_of_turn(self, s: AState) -> AState:
         """Before the turn passes, play the land drop and deploy permanent mana the model knows is free to keep

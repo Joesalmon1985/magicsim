@@ -97,14 +97,16 @@ def guard(player: Any, ctx: Context, kind: str) -> list[Recommendation]:
     own = next((e for e in ours if finds(ctx, e)), None) or next((e for e in ours if comes(ctx, e)), None)
     if own is None:
         return []
+    from .cardfacts import PROTECT_SPELLS
     from .goldfish import interaction_cards
+    answers = interaction_cards() | PROTECT_SPELLS          # (tr-r22 ia-seen-04 row 191: Veil of Summer over their Orcish Bowmasters' trigger)
     theirs = any(str(e.get("owner") or "") not in ("", me) for e in stack)
     others = OTHERS.search(str(own.get("ability_text") or "") or _text(ctx, own))
     top = any(str(e.get("owner") or "") == me and ON_TOP.search(str(e.get("ability_text") or "") or _text(ctx, e)) for e in stack)
     out = []
     for c in ctx.choices or []:
         text = _text(ctx, c)
-        if not costs_mana(c) or COPIES.search(text) or theirs and str(c.get("name")) in interaction_cards() \
+        if not costs_mana(c) or COPIES.search(text) or theirs and str(c.get("name")) in answers \
                 or others and re.search(r"\bdraws?\b", text) or top and "shuffle" in text.lower():
             continue
         out.append(player.csi.rec({"choice": choice_key(c)}, -150.0, f"the mana waits for " + (f"what {own.get('name')} finds" if finds(ctx, own) else str(own.get("name"))), csi_level=4,

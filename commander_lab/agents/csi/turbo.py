@@ -200,10 +200,11 @@ class Table:
             self._read = (1.0 - stay, power / max(1, len(alive)), later)
         return self._read
 
-    def waits(self, life: int, risk: float, fail_next: float, hold: float, digs: bool, surer: float = SURER, left: float = 1.0) -> bool:
+    def waits(self, life: int, risk: float, fail_next: float, hold: float, digs: bool, surer: float = SURER, left: float = 1.0, again: float = 1.0) -> bool:
         """Whether a win this turn that fails with ``risk`` is better held for the next turn's chance ``hold``. ``digs``: it pays our
         life (Ad Nauseam), and when it fails the opponents' attackers meet what is left. ``surer``: what going now must be worth more.
-        ``left``: what the failure leaves of a later win (attempt.py); after our library and hand are spent there is none."""
+        ``left``: what the failure leaves of a later win (attempt.py); after our library and hand are spent there is none. ``again``: the
+        same for next turn's win, which may be this very gamble, or be left alone too."""
         end, power, later = self.read()
 
         def lives(left: int) -> float:
@@ -213,7 +214,7 @@ class Table:
             return lives(life) * (p + (1.0 - p) * share)
         # next turn's win meets the same open mana whether this turn's was tried or not
         go = 1.0 - risk + risk * worth(fail_next * later, min(life, LIFE_LEFT) if digs else life, SHARE * left)
-        return go < worth(hold * later, life) + surer
+        return go < max(worth(hold * later, life, SHARE * again), worth(0.0, life)) + surer
 
 
 def _makes_mana(p: Any) -> bool:
@@ -912,7 +913,8 @@ def nauseam_near(s: Any, cat: Any) -> bool:
 
 def dug_for(s: Any, nxt: Any, card: str) -> Any:
     """`nxt`, our Pact resolved with `card` found: what lay above it is exiled. Of two cards sought the first one comes after a third of the
-    library, the other still below; Thassa's Oracle is the third card of the draw, and without her the line is counted as lost."""
+    library, the other still below; Thassa's Oracle is the third card of the draw. Where she lies above them the loop still mills the opponents, if
+    the last piece lies high enough (MILLS)."""
     from .model import FREEZE, LED, MILLS, ORACLE, replace
     if card == NAUSEAM:
         rest = max(1, s.library_size - 1)
@@ -925,8 +927,12 @@ def dug_for(s: Any, nxt: Any, card: str) -> Any:
     # games (branch-v12-endstep3 seat 1 row 232: Lion's Eye Diamond was card 63 of 69, and four cards were left)
     short = min(1.0, MILLS / rest)
     fed = 1 - short * short if other else 1 - short
+    # she lies above the last piece, and enough of the library below it: one piece among `rest` cards, or the second of two (a third of them is gone)
+    second = s.gone and not other
+    high = max(0.0, 1 - MILLS / (rest * (1.5 if second else 1)))
+    without = 0.95 * high ** 3 if second else 0.95 * high ** 2 / 2
     return replace(nxt, hand=nxt.hand + (card,), library_gone=False, library=frozenset(other | ({ORACLE} if held else set())), library_size=left,
-                   maybe=s.library - {card}, gone=rest - left, top=(), risk=1 - (1 - nxt.risk) * ((2 / 3 if other else 1 / 2) if held else fed))
+                   maybe=s.library - {card}, gone=rest - left, top=(), risk=1 - (1 - nxt.risk) * ((2 / 3 if other else 1 / 2 + without) if held else fed))
 
 
 PACT_FOR = "csi_pact_for"                # (turn, the cards our Pact stops at)
