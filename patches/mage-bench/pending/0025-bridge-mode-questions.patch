@@ -1,0 +1,76 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index 1bb68d9..2c674c5 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -1329,6 +1329,13 @@ public final class BridgeDecisionFlowService {
+                 : NonDecisionActionStatus.NOT_HANDLED;
+         }
+ 
++        // commander-lab patch 0025: a plan says how to pay, not which mode to take; the engine asks "Choose mode" for a spell
++        // before its payment and for a trigger after it, while the plan of the last cast is still held
++        if (isModeQuestion(picker)
++                && choices.values().stream().filter(text -> !"Cancel".equals(text)).count() > 1) {
++            return NonDecisionActionStatus.NOT_HANDLED;
++        }
++
+         if (choices.size() == 1 || processorState.interactionState().manaPlan() != null) {
+             if (clearPendingActionIfCurrent(action)) {
+                 // the index of the plan entry just tapped; any other prompt in between has dropped it
+@@ -1370,6 +1377,10 @@ public final class BridgeDecisionFlowService {
+         return NonDecisionActionStatus.NOT_HANDLED;
+     }
+ 
++    private static boolean isModeQuestion(AbilityPickerView picker) {
++        return picker.getMessage() != null && picker.getMessage().startsWith("Choose mode");
++    }
++
+     private void logChoiceOutOfRangeDiagnostic(
+             ClientCallbackMethod method,
+             Integer index,
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index dc40089..a958bd8 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -4887,6 +4887,10 @@ class BridgeCallbackHandlerTest {
+         }
+ 
+         String pick(String... abilities) throws Exception {
++            return pickFor("Choose spell or ability to play", abilities);
++        }
++
++        String pickFor(String message, String... abilities) throws Exception {
+             AbilityPickerView picker = (AbilityPickerView) UNSAFE.allocateInstance(AbilityPickerView.class);
+             Map<UUID, String> choices = new LinkedHashMap<>();
+             for (String ability : abilities) {
+@@ -4895,7 +4899,7 @@ class BridgeCallbackHandlerTest {
+                 choices.put(id, ability);
+             }
+             setField(picker, "choices", choices);
+-            setField(picker, "message", "Choose spell or ability to play");
++            setField(picker, "message", message);
+             return ask(new PendingAction(gameId, ClientCallbackMethod.GAME_CHOOSE_ABILITY, picker, "Choose", seq));
+         }
+ 
+@@ -4930,6 +4934,22 @@ class BridgeCallbackHandlerTest {
+         return new BridgeManaPlanEntry("tap", shortId, index);
+     }
+ 
++    // -- commander-lab patch 0025: a mode is the player's to choose, whatever plan is held -------------------------------
++
++    @Test
++    void modeQuestionReachesThePlayerWhileAManaPlanIsHeld() throws Exception {
++        Payment h = new Payment();
++        String question = "Choose mode (selected 0 of 1, min 0)<br>Ertai Resurrected";
++        h.plan(tap("p1", 0));
++        assertThat(h.pickFor(question, "1. Counter target spell.", "2. Destroy another target creature.", "Done", "Cancel")).isEqualTo("READY");
++        assertThat(h.pickFor(question, "2. Return target nonland permanent.", "Done", "Cancel")).isEqualTo("READY");
++        assertThat(h.sent).isEmpty();
++        // the only mode there is, and a source's own abilities, are answered as before
++        assertThat(h.pickFor("Choose mode (selected 0 of 1, min 1)<br>Pyroblast", "2. Destroy target permanent if it's blue.", "Cancel"))
++            .contains("2. Destroy target permanent");
++        assertThat(h.pick("{T}: Add {C}.", "{T}: Add {U}.")).contains("{T}: Add {C}.");
++    }
++
+     // -- commander-lab patch 0023: convoke ---------------------------------------------------------------------------------
+ 
+     private static BridgeManaPlanEntry convoke(String shortId, String colour) {

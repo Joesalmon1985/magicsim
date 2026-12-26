@@ -191,7 +191,9 @@ class Engine:
         classes = mod / "target" / "classes"
         if not cp_file.is_file() or not classes.is_dir():
             raise EngineError(f"{module} is not built ({cp_file} missing). Run scripts/setup.ps1.")
-        return os.pathsep.join([str(classes), cp_file.read_text().strip()])
+        # test games of an engine patch that is not installed yet: its classes go before the built ones
+        first = os.environ.get("COMMANDER_LAB_PATCH_CLASSES", "")
+        return os.pathsep.join([*filter(None, [first]), str(classes), cp_file.read_text().strip()])
 
     def version(self) -> dict[str, str]:
         head = "unknown"

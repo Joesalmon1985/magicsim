@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from .. import own_pieces, parts
+from .. import modes, own_pieces, parts
 from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST, is_blue,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
@@ -16,7 +16,7 @@ from ..port import win_played
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target, open_threats
 from . import clock
-from .aim import card_effect, effect_of, may_hit
+from .aim import WORTH, card_effect, effect_of, may_hit
 from .lines import clean
 from .redirects import turns_abilities
 from .seen import item_key
@@ -41,6 +41,7 @@ UPKEEP = 0.5                     # Pact of Negation: most of the next turn's man
 _HOW_ORDER = {"pact": 0, "commander": 1, "life": 2, "sacrifice": 3, "land": 4, "pitch": 4, "evoke": 4, "free": 4, "mana": 5, "piece": 6}
 
 AT_A_SPELL = re.compile(r"\btarget (?:[\w-]+ )?spell\b", re.I)      # a mode that is aimed at the stack
+DANGEROUS = 5                   # ``danger`` from which a spell is countered without a plan that named it
 
 
 def _text(cat: Any, item: dict) -> str:
@@ -725,6 +726,34 @@ class Answers:
             return []
         return [self.rec({"choice": choice_key(hits[0])}, 800.0, f"{mem['card']} was cast for {mem['target']}: the mode that reaches a spell",
                          purpose=AIM, csi_level=2)]
+
+    def enter_mode(self, ctx: Context) -> list[Recommendation]:
+        """A creature of ours enters and may counter or remove (Ertai Resurrected). Cast for a stack object it counters that (``answer_mode``). Else
+        the opposing permanent whose loss costs the most, where it is worth the card its owner draws, or a spell on the stack that is dangerous by
+        itself; else no mode: with nothing of theirs on the stack the counter took its own trigger, and the removal may be left with a creature of
+        ours (F-258, tr-r22 ia-seen-04, ia-seen-09, ia-seen-13 Sisay)."""
+        stack = list(ctx.view.stack or [])
+        if not modes.asked(ctx) or not stack or not _ours_item(ctx, stack[-1]) or not re.match(r"when(?:ever)? (?!you )", str(stack[-1].get("ability_text") or "").lower()):
+            return []
+        texts = [(c, modes.text_of(c)) for c in ctx.choices]
+        done = next((c for c, t in texts if t.lower() == "done"), None)
+        counter = next((c for c, t in texts if AT_A_SPELL.search(t)), None)
+        removal = next(((c, e) for c, t in texts if c is not counter and (e := effect_of(re.sub(r"^\d+\. ", "", t))) is not None), None)
+        if done is None or counter is None and removal is None:
+            return []
+        name, goldfish = str(stack[-1].get("name")), self.player.goldfish
+        worth = self._values(ctx, removal[1].to) if removal is not None and not goldfish else {}
+        best = max(((worth.get(str(p.id), 0.0), p.name, o.name) for o in ctx.view.opponents for p in o.battlefield if removal and may_hit(removal[1], p)),
+                   default=(0.0, "", ""))
+        spell = max((self.danger(str(it.get("name"))) for i, it in enumerate(stack) if not _ours_item(ctx, it) and not it.get("ability_text")
+                     and not handled(i, stack)), default=0) if counter is not None and not goldfish else 0
+        if spell >= DANGEROUS:
+            pick, why = counter, "a dangerous spell is on the stack"
+        elif best[0] >= WORTH:
+            pick, why = removal[0], f"{best[1]} ({best[2]}, danger {best[0]:.2f})"
+        else:
+            pick, why = done, "nothing of theirs is worth it"
+        return [self.rec({"choice": choice_key(pick)}, 500.0, f"{name} enters: {why}", purpose=AIM, csi_level=2)]
 
     def cast_trigger(self, ctx: Context) -> list[Recommendation]:
         """The free return that our own spell sets off (Hullbreaker Horror): the opposing spell that is aimed at one of ours and that nothing of ours
