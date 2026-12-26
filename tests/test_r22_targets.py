@@ -75,3 +75,17 @@ def test_it_goes_where_we_hold_another_answer_or_nobody_wins_before():
         board[me]["hand"].append({**board[me]["hand"][0], "name": "Deadly Rollick", "id": "h1", "mana_cost": "{3}{B}", "is_land": False, "rules": []})
     assert ask("next-winner", another)[0] == "Swords to Plowshares"
     assert ask("next-winner", asked.bare("Kinnan"))[0] == "Swords to Plowshares"
+
+
+# F-265: the piece, not the mana it borrows
+
+def test_the_exchange_takes_the_piece_of_the_line_not_the_mana_creature():
+    assert ask("exchange-target")[0] == "Marvin, Murderous Mimic"                  # it has Avacyn's Pilgrim's mana ability beside it
+
+
+def test_a_creature_that_makes_the_mana_itself_is_replaced_by_the_next():
+    def change(row, board, me):
+        marvin = next(p for p in board["Sisay"]["battlefield"] if p["name"].startswith("Marvin"))
+        marvin.update(name="Birds of Paradise", rules=["Flying", "{T}: Add one mana of any color."], power="0", toughness="1")
+        next(c for c in row["legal"]["choices"] if c["id"] == marvin["id"])["name"] = "Birds of Paradise"
+    assert ask("exchange-target", change)[0] == "Esper Sentinel"
