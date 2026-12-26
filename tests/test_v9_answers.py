@@ -286,3 +286,14 @@ def test_the_creature_that_untaps_the_cradle_pays_for_the_kill():
 
 def test_with_the_creature_tapped_there_is_no_kill():
     assert ask("speaker", floating(0, SPEAKER))[0] == "Thrasios, Triton Hero"
+
+
+# what the mana of the turn pays beside the looks comes before them (tr-v9 ia-fresh-06 s2)
+
+def test_what_leaves_as_many_looks_is_cast_before_them():
+    pick, why = answers("nyxbloom")[0][1:]
+    assert pick == "Nyxbloom Ancient" and "as many looks as without it" in why
+
+
+def test_the_look_comes_first_where_the_card_would_take_its_mana():
+    assert ask("nyxbloom")[0] == "Kinnan, Bonder Prodigy"           # row 161: seven mana are left, and Lotus Petal waits for nothing

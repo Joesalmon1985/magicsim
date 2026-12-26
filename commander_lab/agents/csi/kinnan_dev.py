@@ -262,6 +262,8 @@ def plan(ctx: Context, s) -> dict[str, Any]:
         held = _held_engine(ctx)
         if held is not None:
             nxt = (f"cast {_name(held)}", held, "it draws from now on, and a look at five cards may find nothing")
+        elif dig is not None and (more := _pays_for_itself(ctx)) is not None:
+            nxt = (f"cast {_name(more)}", more, "with its mana the turn has as many looks as without it")
         elif dig is not None and dig_affordable(ctx, s):
             nxt = ("activate Kinnan's dig", dig, "nothing better: Kinnan's dig for a non-Human creature (Thrasios, "
                    "Nyxbloom Ancient)")
@@ -291,6 +293,37 @@ def _held_engine(ctx: Context) -> dict | None:
     hand = {h.name for h in ctx.view.hand}
     return next((c for c in ctx.choices or [] if c.get("action") == "cast" and _name(c) in hand
                  and any(DRAWS_ON.match(str(r)) for r in (ctx.catalogue.get(_name(c)) or {}).get("rules") or [])), None)
+
+
+def _looks(pos: Any) -> tuple[int, Any]:
+    """How many of Kinnan's looks the mana of this turn pays, one after the other, and the board they leave."""
+    from . import win_search
+    q, n = pos.copy(), 0
+    while n < 9 and (ways := win_search.pays(q, DIG_COST, ability=True)):
+        q.paid(ways[0])
+        n += 1
+    return n, q
+
+
+def _pays_for_itself(ctx: Context) -> dict | None:
+    """A permanent offered from our hand after which this turn pays as many of Kinnan's looks as before it, and which those looks would leave unpaid
+    (tr-v9 ia-fresh-06 s2 rows 155 to 161: two looks for a creature, and Nyxbloom Ancient, which triples the mana, stayed in the hand)."""
+    from . import win_search
+    pos = _pos(ctx)
+    if pos is None or pos.goldfish or ctx.p("csi_goldfish", 0) or not ctx.view.my_turn:
+        return None
+    now, left = _looks(pos)
+    if not now:
+        return None
+    out = []
+    for c in ctx.choices or []:
+        n = _name(c)
+        if c.get("action") != "cast" or n not in pos.hand or {"Land", "Instant", "Sorcery"} & set(pos.card(n).get("types") or ["Land"]):
+            continue
+        after = max((_looks(q)[0] for _st, q in win_search._permanent(pos, n)), default=0)
+        if after >= now and not win_search._permanent(left, n) and _develops(pos)[0] & {n}:
+            out.append((after, _name(c), c))
+    return max(out, key=lambda x: x[:2])[2] if out else None
 
 
 def _dig_payment(ctx: Context) -> Any:
