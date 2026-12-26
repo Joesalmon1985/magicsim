@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
+from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
@@ -17,6 +18,7 @@ from ...staple.combos import COMBOS
 from ..cardfacts import helps_target, is_blue, stops_spells
 from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
+from ..stackread import handled
 from . import clock
 from .clock import GONE, HAND, TAKEN
 from .lines import clean
@@ -143,6 +145,25 @@ def killers(ctx: Any) -> dict[str, float]:
     return out
 
 
+def leaving(ctx: Any) -> dict[str, str]:
+    """Opposing permanent id -> where an answer of ours on the stack sends it, while nobody's answer stands against that one."""
+    stack, theirs, out = list(ctx.view.stack or []), {str(p.id): p for o in ctx.view.opponents for p in o.battlefield}, {}
+    for i, it in enumerate(stack):
+        hit = [theirs[str(t.get("id"))] for t in it.get("targets") or [] if str(t.get("id")) in theirs] if _ours_item(ctx, it) else []
+        if not hit or handled(i, stack):
+            continue
+        text = str(it.get("ability_text") or "")
+        e = effect_of(text) if text else card_effect(str(it.get("name")), ctx.catalogue)
+        out |= {str(p.id): e.to for p in hit if e is not None and may_hit(e, p)}
+    return out
+
+
+def settled(view: Any, gone: dict[str, str]) -> Any:
+    """The table once those have left."""
+    return replace(view, opponents=[replace(o, battlefield=[p for p in o.battlefield if str(p.id) not in gone],
+                                            hand_size=o.hand_size + sum(gone.get(str(p.id)) == HAND for p in o.battlefield)) for o in view.opponents])
+
+
 def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]], shown: dict[str, Any] | None = None) -> dict[str, float]:
     """Permanent id -> what its loss is worth to us: the winning lines it slows, or the plays it stops us from making."""
     out = clock.dangers(ctx.view, ctx.catalogue, to, commanders, shown)
@@ -155,15 +176,19 @@ def values(ctx: Any, to: str, commanders: dict[str, tuple[str, ...]], shown: dic
 
 class Aiming:
     def _values(self, ctx: Any, to: str) -> dict[str, float]:
-        key = (to, self.table_key(ctx))
+        """What the loss of each opposing permanent is worth, once what our answers on the stack take has left: a second one at the same creature
+        does nothing (F-263, tr-r22 ia-seen-07 Hashaton row 102: Snuff Out at Sisay over Into the Flood Maw at Sisay)."""
+        gone = leaving(ctx)
+        key = (to, self.table_key(ctx), tuple(sorted(gone.items())))
+        table = ctx if not gone else SimpleNamespace(view=settled(ctx.view, gone), catalogue=ctx.catalogue, memory=getattr(ctx, "memory", None), req=getattr(ctx, "req", None))
         if key != self._worth[0]:
-            worth = values(ctx, to, self.commanders(), self.shown(ctx))
-            for o in ctx.view.opponents:                 # a lock that holds the others more than us is better left alone
+            worth = values(table, to, self.commanders(), self.shown(ctx))
+            for o in table.view.opponents:               # a lock that holds the others more than us is better left alone
                 for p in o.battlefield:
                     if (frees := self.frees(ctx, str(p.id))) is not None:
                         worth[str(p.id)] = worth.get(str(p.id), 0.0) + frees
             self._worth = (key, worth)
-        return self._worth[1] | {i: max(self._worth[1].get(i, 0.0), v) for i, v in killers(ctx).items()}       # the step decides these
+        return self._worth[1] | {i: max(self._worth[1].get(i, 0.0), v) for i, v in killers(table).items()}     # the step decides these
 
     def aim(self, ctx: Context) -> list[Recommendation]:
         """The target of our removal, bounce, theft or damage: the opposing permanent the clock says it slows the most."""
