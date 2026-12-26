@@ -12,6 +12,12 @@
    "commit": "363928fd2088834bcb039a7f6f11cc6fb31c4acb",
    "played": "tr-r18",
    "note": "the last round before method v8"
+  },
+  {
+   "name": "v9-base",
+   "commit": "bdfd5d3af37e5bafe0b17be4481e924e5aae77eb",
+   "played": "tr-r22",
+   "note": "the baseline of brief v9 (architecture review); every check passed on it; manifest: data/training/baseline-v9-base.json"
   }
  ]
 }
