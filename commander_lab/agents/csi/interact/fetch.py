@@ -97,13 +97,14 @@ class Fetching:
                                    for p in o.battlefield if may_hit(e, p)])
         return round(min(after, rest) - now.turns, 2)
 
-    def _payable(self, ctx: Any, state: Any, name: str, less: str = "") -> bool:
-        """On another player's turn, from what we have left; ``less``: a card that leaves the hand first."""
+    def _payable(self, ctx: Any, state: Any, name: str, less: str | tuple = "") -> bool:
+        """On another player's turn, from what we have left; ``less``: a card that leaves the hand first, or several."""
         v = ctx.view
         hand = list(v.hand)
-        gone = next((h for h in hand if h.name == less), None)
-        if gone is not None:
-            hand.remove(gone)
+        for n in (less,) if isinstance(less, str) else less:
+            gone = next((h for h in hand if h.name == n), None)
+            if gone is not None:
+                hand.remove(gone)
         later = SimpleNamespace(view=SimpleNamespace(hand=hand, me=v.me, my_turn=False), catalogue=ctx.catalogue)
         return free_now(later, name) or bool(stand_in(v, name, ctx.catalogue)) or state is not None and pay(state, parse(full_cost(v, name, ctx.catalogue))) is not None
 

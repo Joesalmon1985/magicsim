@@ -67,3 +67,35 @@ def test_our_library_stays_where_the_spell_wins_nothing():
         kinnan["battlefield"] = [p for p in kinnan["battlefield"] if p["name"] != "Basalt Monolith"]
         row["observation"]["stack"][0]["name"] = "Arcane Signet"
     assert ask("dig under a spell", harmless)[0] == "no"
+
+
+FLASH = {"name": "Flash Photography", "mana_cost": "{2}{U}{U}", "types": ["Sorcery"], "rules": [
+    "You may cast this spell as though it had flash if it targets a permanent you control.", "Create a token that's a copy of target permanent."]}
+
+
+def test_the_last_card_that_pays_for_the_free_counterspell_stays_with_it():
+    # F-153, tr-r22 ia-seen-16 BlueFarm row 259: seven of eight cards chosen, and Pact of Negation went from beside Force of Negation
+    def both(*changes):
+        def change(row, me):
+            for c in changes:
+                c(row, me)
+        return change
+    assert ask("last fuel")[0] == "Ranger-Captain of Eos"
+    photo = instead("Pact of Negation", FLASH)
+    assert ask("last fuel", photo)[0] == "Ranger-Captain of Eos"                                           # whatever the blue card is
+    assert ask("last fuel", both(photo, instead("Force of Negation", SONG)))[0] == "Flash Photography"      # beside an answer that mana pays for it goes
+
+
+def test_the_next_card_the_planners_take_is_weighed_as_the_first_was():
+    # F-130, tr-r22 ia-fresh-03 BlueFarm row 116: Redirect Lightning stayed, and Swan Song went before a creature that nobody misses
+    assert ask("song beside a redirect")[0] == "Delney, Streetwise Lookout"
+
+    def no_blue(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] not in ("Exotic Orchard", "Treasure Token")]
+    assert ask("song beside a redirect", no_blue)[0] == "Swan Song"                                        # nothing pays for it: no answer
+
+
+def test_pact_of_negation_is_blue():
+    from commander_lab.agents.csi.cardfacts import is_blue
+    from tests.test_aim import CAT
+    assert is_blue(CAT.get("Pact of Negation")) and not is_blue(CAT.get("Spellskite")) and not is_blue(CAT.get("Mox Opal"))

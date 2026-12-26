@@ -24,9 +24,12 @@ def identity(name: str, catalogue: Any) -> frozenset[str]:
 
 def is_blue(card: Any) -> bool:
     """A blue card, for what exiles one: by its mana cost, as the colour of its abilities does not count (Sisay, Weatherlight Captain is
-    white; tr-r20 ia-seen-02 row 219). One without a mana cost by its identity."""
+    white; tr-r20 ia-seen-02 row 219). One whose cost holds no mana by its identity, unless it is an artifact: Pact of Negation for {0} is blue,
+    and the last card that paid for Force of Negation went as if it were not (tr-r22 ia-seen-16 row 259)."""
     c = card or {}
-    return "U" in (c.get("mana_cost") or c.get("color_identity") or ())
+    if (cost := str(c.get("mana_cost") or "")) not in ("", "{0}"):
+        return "U" in cost
+    return "U" in (c.get("color_identity") or ()) and "Artifact" not in (c.get("types") or ())
 
 
 ORACLE = "Thassa's Oracle"
