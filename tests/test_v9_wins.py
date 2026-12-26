@@ -278,3 +278,7 @@ def test_what_sets_the_top_is_read_from_the_card():
     tops = {n for n in ("Lim-Dul's Vault", "Vampiric Tutor", "Mystical Tutor", "Brainstorm", "Demonic Tutor", "Impulse", "Poison the Cup")
             if U.sets_top((CAT.get(n) or {}).get("rules"))}
     assert tops == {"Lim-Dul's Vault", "Vampiric Tutor", "Mystical Tutor"}
+
+
+def test_the_walker_finds_the_colours_for_the_monolith():
+    assert "[win]" in ask("monolith and the walker")[1]          # the audit, ia-fresh-09 s0 row 123: it was "a set-up, the next turn wins"
