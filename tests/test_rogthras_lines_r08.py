@@ -137,8 +137,16 @@ def test_turn_order_is_learned_from_the_active_player():
 def test_6068_wan_shi_tong_is_paid_explicitly_and_announced_at_the_x_that_payment_covers():
     """6068 RogThras1 row 155 (T5): the reference cast Wan Shi Tong with the plan 'p67' (one colourless source for
     {U}{U}) and row 156 announced X = 4 ('mana 6'); the engine undid the cast with no event, on four turns. Now the
-    cast carries the planner's explicit payment (both blue sources) and the X prompt announces the X it covers."""
-    row, d, a = _decide("6068-155", INTERACTIVE)
+    cast carries the planner's explicit payment (both blue sources) and the X prompt announces the X it covers.
+    In the record our Gilded Drake is still on the stack: the mana waits for it (waiting.py) and the cast follows."""
+    row, d, _ = _decide("6068-155", INTERACTIVE)
+    assert d.params == {"choice": "no"}, d.rationale
+    there = ROWS["6068-155"]["observation"]
+    drake, there["stack"] = there["stack"], []
+    try:
+        row, d, a = _decide("6068-155", INTERACTIVE)
+    finally:
+        there["stack"] = drake
     assert row["decision"]["mana_plan"] == "p67"
     assert _name(row, d) == "Wan Shi Tong, Librarian"
     assert d.params["mana_plan"] != "p67" and "p218" in d.params["mana_plan"], d.params
