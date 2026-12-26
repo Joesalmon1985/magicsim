@@ -732,9 +732,14 @@ def free_play(s: Any, cat: Any) -> Any | None:
 FOUR_TYPES = re.compile(r"four or more card types among cards in your graveyard", re.I)
 
 
+@lru_cache(maxsize=1 << 12)
+def _asks_types(name: str, same: Any) -> bool:
+    return any(FOUR_TYPES.search(str(r)) for r in ((same.of.get(name) if same.of is not None else None) or {}).get("rules") or ())
+
+
 def asks_types(name: str, cat: Any) -> bool:
     """The card does what we cast it for only with four card types in our graveyard (Demonic Counsel)."""
-    return any(FOUR_TYPES.search(str(r)) for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or ())
+    return _asks_types(name, K.Same(cat))
 
 
 def four_types(names: Any, cat: Any) -> bool:
