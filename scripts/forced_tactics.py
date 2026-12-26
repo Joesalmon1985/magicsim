@@ -15,6 +15,9 @@ It shares no code with the pilot's model and reads the card catalogue. "-": the 
 The decks of ROUTED (Kinnan, Sisay) go another way to the same table: ``win`` names the card a win ends with, "forced" is win_search.prove and its moves,
 the referee is ``Steps``. ``play = ["Force of Will"]`` asks the whole pilot for its answer over a ``stack`` (bottom first; ``whose`` turn it is, ``pool`` the
 mana floating when it began its own spell there); an impossible answer is one the engine would not offer, so such a refusal proves less than the others.
+The decks of PLANS (RogThras, Hashaton) are asked in the same way for the plan of their own modules: ``win`` names RogThras's engine or attack, or how Hashaton
+empties the library; the referee is ``referee_planned``, and '-' where a set-up in several steps is not judged. ``before = {hand, tapped}``: our zones a prompt
+earlier, when the same pilot casts the spell at the bottom of the ``stack`` itself: protection is then judged with what the pilot knows of its own plan.
 Results: pass | said it cannot (as expected, for the right reason) | FAIL. ``known`` in a case names a failure found and not mended yet; the exit code is 1
 only for a failure that is new."""
 from __future__ import annotations
@@ -26,6 +29,7 @@ import sys
 import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,9 +40,10 @@ from train_round import DECKS as DECK_LISTS  # noqa: E402
 
 SEATS = {"BlueFarm": "Kraum, Ludevic's Opus + Tymna the Weaver", "Kinnan": "Kinnan, Bonder Prodigy",
          "Sisay": "Sisay, Weatherlight Captain", "RogThras": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}
-DECKS = {"bluefarm": "BlueFarm", "rogsi": "RogSi", "kinnan": "Kinnan", "sisay": "Sisay"}        # the sets of cases, and whose they are
+DECKS = {"bluefarm": "BlueFarm", "rogsi": "RogSi", "kinnan": "Kinnan", "sisay": "Sisay", "rogthras": "RogThras", "hashaton": "Hashaton"}        # the sets of cases, and whose they are
 ROUTED = ("Kinnan", "Sisay")    # their wins are proved by win_search, not by the card model
-COMMANDERS = SEATS | {"RogSi": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"}
+PLANS = ("RogThras", "Hashaton")        # theirs are planned by rogthras with rog_setup, and by win_enters
+COMMANDERS = SEATS | {"RogSi": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept", "Hashaton": "Hashaton, Scarab's Fist"}
 ZONES = ("battlefield", "graveyard", "exile", "hand")
 PIECES = ("Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Grinding Station")
 NODES = 6000                    # of one forced search; a "cannot" that ran out of them is no proof
@@ -52,7 +57,7 @@ def load(deck: str = "bluefarm") -> list[dict]:
     for c in cases:
         c["seat"] = DECKS[deck]
         assert sum(k in c for k in ("win", "make", "cast", "play")) == 1 and c["expect"] in ("can", "cannot"), c["id"]
-        assert c["expect"] == "can" or c.get("why") in ("mana", "colour", "lock", "exiled", "missing"), c["id"]
+        assert c["expect"] == "can" or c.get("why") in ("mana", "colour", "lock", "exiled", "missing", "life"), c["id"]
     return cases
 
 
@@ -70,9 +75,9 @@ def offers(card: dict, zone: str, mana: int) -> list[str]:
     for r in card["rules"]:
         r = re.sub(r"<[^>]+>", "", r)
         if zone == "hand":
-            if not r.startswith(("Channel", "Transmute")):
+            if not r.startswith(("Channel", "Transmute")) and "from your hand onto" not in r:
                 continue
-        elif not re.match(r"(\{|[+-]\d|Sacrifice|Tap )[^.]*?: ", r) or re.search(r": (Add |Exile target land card from a graveyard)", r):
+        elif not re.match(r"(\{|[+-]\d|Sacrifice|Tap )[^.]*?: ", r) or re.search(r": (Add |Exile target land card from a graveyard|Put \{this\} from your hand)", r):
             continue
         cost = "".join(re.findall(r"\{[^}]+\}", r.partition(": ")[0] if zone != "hand" else r.partition(",")[0].partition(" (")[0]))
         need = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", cost) if x not in "TX")
@@ -96,7 +101,7 @@ def _real(cards: list[dict]) -> None:
 
 def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5, stack: list[dict] = (), whose: str = "") -> dict:
     """The priority prompt of our main phase in this position: turn five, nothing on the stack, the land drop open. ``stack``: objects on it, the
-    first at the bottom ({name, owner, at?}); ``whose``: the player whose turn it is, when it is not ours."""
+    first at the bottom ({name, owner, at?}: ``at`` names another of them, or a card anywhere); ``whose``: the player whose turn it is, when it is not ours."""
     n, board = 0, []
     for name, commander in seats(seat).items():
         p, me = position.get(name) or {}, name == seat
@@ -137,11 +142,16 @@ def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5, stack:
         if int(_catalogue().get(name)["mana_value"]) <= lands:                  # as the engine lists one that can be cast
             choices.append({"name": name, "id": f"p{n + 1 + len(choices)}", "index": len(choices), "action": "activate", "playable_abilities": [f"Cast {name}"]})
     locks = {c["name"] for p in board for c in p["battlefield"]}
+    legends = sum({"Creature"} <= set(_types(c["name"])) and "Legendary" in (_catalogue().get(c["name"]).get("supertypes") or []) for c in mine["battlefield"])
+    for c in mine["graveyard"] if not stack and not whose else ():
+        if said := [f"Harmonize {m[1]}" for r in c["rules"] if (m := re.match(r"Harmonize ((?:\{[^}]+\})+)", r)) and m[1].count("{G}") <= rich]:
+            choices.append({"name": c["name"], "id": c["id"], "index": len(choices), "action": "activate", "playable_abilities": said})
     for zone in ("battlefield", "hand"):
         for c in mine[zone]:
             if zone == "battlefield" and any(lock in locks and kind in _types(c["name"]) for lock, kind in (("Cursed Totem", "Creature"), ("Collector Ouphe", "Artifact"))):
                 continue
-            if said := offers(c, zone, rich):
+            less = legends if zone == "hand" else 2 * bool("Creature" in _types(c["name"]) and {"Training Grounds", "Biomancer's Familiar"} & locks)
+            if said := offers(c, zone, rich + less):
                 choices.append({"name": c["name"], "id": c["id"], "index": len(choices), "action": "activate", "playable_abilities": said})
     ours = whose in ("", seat)
     if not ours and "Grand Abolisher" in [c["name"] for p in board if p["name"] == whose for c in p["battlefield"]]:
@@ -151,7 +161,8 @@ def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5, stack:
         e = _catalogue().get(x["name"])
         items.append({"name": x["name"], "owner": x["owner"], "id": f"s{i}", "rules": list(e["rules"])} | ({"ability_text": next(r for r in e["rules"] if "enters" in r)} if x.get("ability") else {})
                      | ({"mana_cost": e["mana_cost"]} if e.get("mana_cost") and not x.get("ability") else {})
-                     | ({"targets": [{"id": next(y["id"] for y in items if y["name"] == x["at"]), "name": x["at"]}]} if x.get("at") else {}))
+                     | ({"targets": [{"id": next(y["id"] for y in [*items, *(c for p in board for z in ZONES for c in p.get(z) or [])] if y["name"] == x["at"]), "name": x["at"]}]}
+                        if x.get("at") else {}))
     return {"game_id": "forced", "decision_id": "forced:1", "game_seq": 1, "seat": list(seats(seat)).index(seat), "player": seat, "turn": turn,
             "step": "PRECOMBAT_MAIN", "active_player": whose or seat, "context": f"T{turn} Precombat Main/Precombat Main ({whose or seat})" + " YOUR_MAIN" * ours,
             "decision_type": "GAME_SELECT", "message": "Play spells and abilities" if ours and not stack else "Play instants and activated abilities",
@@ -289,6 +300,7 @@ class Table:
     land: bool = True
     breach: bool = False
     won: bool = False
+    identity: str = "WUBR"
 
 
 def _types(card: str) -> list[str]:
@@ -323,7 +335,9 @@ def units(card: str, t: Table, imprint: str = "") -> list[str]:
         elif "Spend this mana only" in what or "a land an opponent controls" in what:
             continue                                  # counted for nothing: the narrow reading
         elif "commander's color identity" in what:
-            single += "WUBR"
+            single += t.identity
+        elif "for each creature you control" in what:
+            best = ["G"] * sum("Creature" in _types(c) for c in t.bf)
         elif "one mana of any color" in what:
             single += ANY
         else:
@@ -361,6 +375,7 @@ def _table(position: dict, state: Any, seat: str) -> Table:
             if x[:1].isdigit()}
     t.lib_cards = deck - {c for z in (t.hand, t.bf, t.gy, t.exile) for c in z} - set(COMMANDERS[seat].split(" + "))
     t.breach = "Underworld Breach" in t.bf
+    t.identity = "".join(sorted({c for x in deck for c in _colours(x)}))
     tapped = list(p.get("tapped") or [])
     t.ways = {()}
     for c in t.bf:
@@ -697,6 +712,8 @@ def routed(case: dict, pos: Any) -> Found:
 
 
 def done(case: dict, position: dict | None = None) -> bool:
+    if case["seat"] in PLANS:
+        return planned(case, position)[0].done
     route, said, pos, won = view_of(case, position)
     return said.get("play") in case["play"] if "play" in case else routed(case, pos).done
 
@@ -711,13 +728,19 @@ def why_not_routed(case: dict) -> tuple[str, str]:
     bf, exile = list(mine.get("battlefield") or []), list(mine.get("exile") or [])
     for who, p in pos.items():
         for lock in p.get("battlefield") or [] if who != seat else ():
-            if "Land" not in _types(lock) and done(case, {**pos, who: dict(p, battlefield=[c for c in p["battlefield"] if c != lock])}):
+            if "Land" not in _types(lock) and done(case, {**pos, who: dict(p, **{k: [c for c in p.get(k) or [] if c != lock] for k in ("battlefield", "tapped")})}):
                 return "lock", f"{lock} stops it"
-    if done(case, with_(battlefield=["Mana Confluence" if "Land" in _types(c) else c for c in bf], tapped=["Mana Confluence" if "Land" in _types(c) else c for c in mine.get("tapped") or []])):
-        return "colour", "the mana is there, not in these colours"
+    for land in ("Mana Confluence", "Forest")[:1 + ("Earthcraft" in bf)]:
+        other = {k: [land if "Land" in _types(c) and "for each" not in " ".join(_catalogue().get(c)["rules"]) else c for c in mine.get(k) or []] for k in ("battlefield", "tapped")}
+        if done(case, with_(**other)):
+            return "colour", "the mana is there, not in these colours"
     for n in (1, 2, 3):
         if done(case, with_(battlefield=bf + ["City of Brass"] * n)):
             return "mana", f"{n} mana short"
+    if "Gaea's Cradle" in bf and done(case, with_(battlefield=[*bf, "Spellseeker"])):
+        return "mana", "one creature short for Gaea's Cradle"
+    if mine.get("life", 40) < 40 and done(case, with_(life=40)):
+        return "life", f"{mine['life']} life is not enough"
     for card in exile:
         rest = [c for c in exile if c != card]
         for k in ({}, {"hand": [*(mine.get("hand") or []), card]}, {"battlefield": [*bf, card]}):
@@ -1156,7 +1179,8 @@ def referee_route(case: dict, found: Found) -> str:
 
 def run_routed(case: dict) -> dict:
     """``run`` for the decks of ROUTED, and for a goal ``play``: the pilot's own answer to what is on the stack."""
-    route, play, pos, won = view_of(case)
+    own = case["seat"] in PLANS
+    route, play, pos, won = planned(case) if own else view_of(case)
     out = {"id": case["id"], "tactic": case["tactic"], "kind": case["kind"], "expect": case["expect"], "known": case.get("known", ""),
            "pilot": "", "referee": "", "steps": [], "forced": "-"}
     can, wrong = case["expect"] == "can", []
@@ -1164,15 +1188,15 @@ def run_routed(case: dict) -> dict:
         out["pilot"] = str(play.get("play") or "passes")
         f = Found(done=out["pilot"] in case["play"])
     else:
-        f = routed(case, pos)
+        f = route if own else routed(case, pos)
         out["steps"], out["forced"] = [s.label() for s in f.acts], "yes" if f.done else "nodes ran out" if f.cut else "no"
     if "win" in case:
-        out["pilot"] = finisher(route) if won else "no win"
+        out["pilot"] = (route.line if own else finisher(route)) if won else "no win"
         if f.done and not won:
             wrong.append(f"the pilot does not begin the win it can prove: it plays {play.get('play') or 'nothing'}")
-    if f.done and f.acts:
+    if f.done and (f.acts or own and "play" not in case):
         try:
-            bad = referee_route(case, f)
+            bad = (referee_planned if own else referee_route)(case, f)
             out["referee"] = bad or "holds"
             if bad:
                 wrong.append(f"the steps do not hold: {bad}")
@@ -1190,12 +1214,336 @@ def run_routed(case: dict) -> dict:
     return out | {"result": "said it cannot" if ok else "FAIL", "said": words if ok else f"{words}; the reason is: {case['why']}"}
 
 
+# --- RogThras and Hashaton: loops, set-ups and creatures that enter ------------------------------------------------------------------------------------
+
+class Said(str):
+    """A step the pilot names in words."""
+
+    def label(self) -> str:
+        return str(self)
+
+
+def planned(case: dict, position: dict | None = None) -> tuple[Found, dict, Any, bool]:
+    """(this goal alone by the pilot's own search, its play, the position it read, does the pilot itself play for the goal)."""
+    from commander_lab.agents.csi import coordinator, enters_exec, rogthras
+    seat, position = case["seat"], case["position"] if position is None else position
+    doc = {"seat": list(seats(seat)).index(seat), "seats": [{"name": n, "commander": c} for n, c in seats(seat).items()]}
+    pilot, r = _player(doc, case.get("mode", "ia")), row(position, seat, stack=case.get("stack") or (), whose=case.get("whose", ""))
+    if not r["legal"]["choices"]:
+        r["legal"]["response_type"] = "boolean"
+    if case.get("before"):                                  # our own spell on the stack: the same pilot casts it, a prompt earlier
+        first = row({**position, seat: {**position[seat], **case["before"]}}, seat)
+        ask0 = request_from_row(first | {"decision_id": "forced:0", "game_seq": 0})
+        pilot.on_prompt(ask0)
+        said = _said(first, pilot.decide(ask0).params)
+        if said.get("play") != case["stack"][0]["name"]:
+            return Found(), {"play": f"first {said.get('play')}"}, None, False
+    where, name = (rogthras, "read_board") if seat == "RogThras" else (enters_exec, "position")
+    req, read, real = request_from_row(r), [], getattr(where, name)
+
+    def spy(*a: Any) -> Any:
+        read.append((*a, real(*a)))
+        return read[-1][-1]
+    pilot.on_prompt(req)
+    setattr(where, name, spy)
+    try:
+        d = pilot.decide(req)
+    finally:
+        setattr(where, name, real)
+    said = _said(r, d.params)
+    if "play" in case or not read:
+        return Found(done=said.get("play") in case.get("play", ())), said, None, False
+    if seat == "RogThras":
+        found, own = rog_goal(case, pilot, read[0][0], read[0][-1], str(d.rationale or ""))
+    else:
+        plan = coordinator.win_plan(pilot.memory)
+        found, own = enters_goal(case, read[0][-1], plan.route if plan is not None else None)
+    return found, said, read[0][-1], own
+
+
+def rog_goal(case: dict, pilot: Any, ctx: Any, board: Any, why: str) -> tuple[Found, bool]:
+    """Its own plan: an engine that runs and what the mana is for ("digs": Thrasios draws until a finisher comes), a kill, or the set-up of one."""
+    from commander_lab.agents.csi import rog_setup as S, win_search as W
+    from commander_lab.agents.csi.specialist import _commander_cost
+    if "win" in case:
+        plan = str((pilot.memory.__dict__.get("rog_lines") or {}).get("plan") or "")
+        m = re.search(r"\[set-up for (\w+): (.*); \d+ positions\]", why)
+        line = m[1] if m else next((w for w in case["win"] if w in plan and re.match(r"wins|digs|kills", plan)), "")
+        return Found(tuple(map(Said, m[2].split("; "))) if m else (Said(f"plan: {plan}"),) if line else (), line in case["win"], 0, False, line), line in case["win"]
+    pos = S.SetupPos.of(W.position(ctx, pilot.deck_cards, pilot.commander_names, commander_cost=_commander_cost, goldfish=False), pool=board.pool)
+    S._grant(pos)
+    return amount(case, pos, S.moves, S._pays), False
+
+
+def enters_goal(case: dict, pos: Any, route: Any) -> tuple[Found, bool]:
+    from commander_lab.agents.csi import win_enters as E, win_search as W
+    if "win" in case:
+        own, banned, got = route is not None and ending(route) in case["win"], [], route
+        for _ in range(0 if own else 4):
+            got = E.solve(pos.copy(), banned)
+            if got is None or ending(got) in case["win"]:
+                break
+            banned.append(got.steps[0].key)
+        ok = got is not None and ending(got) in case["win"]
+        return Found(tuple(got.steps), True, got.nodes, False, ending(got)) if ok else Found(), own
+    colours = {p for p in ANY if p in case.get("make", ANY)}
+    return amount(case, pos, lambda q: E._mana_moves(q, {case.get("cast")}, q.main, colours), W.pays), False
+
+
+def ending(route: Any) -> str:
+    """How the line empties the library and wins, by its steps: dack | leveler | consultation | pact."""
+    names = {s.name for s in route.steps if s.kind in ("cast", "resolve")}
+    return "dack" if any(s.kind == "resolve" and s.text == "reveal" for s in route.steps) else "leveler" if "Leveler" in names else \
+        "consultation" if "Demonic Consultation" in names else "pact" if "Tainted Pact" in names else "?"
+
+
+def amount(case: dict, pos: Any, moves: Any, pays: Any) -> Found:
+    """An amount of mana, or one spell: the pilot's own moves, breadth first."""
+    out, level, seen = Found(), [(pos, ())], set()
+    cost = case.get("make") or _catalogue().get(case["cast"])["mana_cost"]
+    for _ in range(6):
+        deeper = []
+        for p, steps in level:
+            if p.key() in seen:
+                continue
+            seen.add(p.key())
+            if ("make" in case or case["cast"] in (*p.hand, *p.command)) and pays(p, cost):
+                return replace(out, acts=steps, done=True)
+            for st, q in moves(p):
+                out.nodes += 1
+                if out.nodes > NODES // 3:
+                    out.cut = True
+                    return out
+                deeper.append((q, (*steps, st)))
+        level = deeper
+    out.cut = bool(level)
+    return out
+
+
+def referee_planned(case: dict, found: Found) -> str:
+    """``referee`` for these two: Hashaton's steps on a stack, RogThras's loops by their sums. A set-up in steps is not judged."""
+    seat = case["seat"]
+    mine = case["position"][seat]
+    library = 100 - len(COMMANDERS[seat].split(" + ")) - sum(len(mine.get(z) or []) for z in ZONES) + sum(c in COMMANDERS[seat] for c in mine.get("battlefield") or [])
+    t = _table(case["position"], type("S", (), {"library_size": library}), seat)
+    try:
+        if seat == "Hashaton":
+            _entering(case, t, found)
+        elif "win" in case and not str(found.acts[0]).startswith("plan: ") or "win" not in case and any(getattr(a, "name", "") != "Magus of the Candelabra" for a in found.acts):
+            raise NoRule("a set-up in several steps")
+        else:
+            _loops(case, t, found)
+    except Illegal as e:
+        return str(e)
+    return ""
+
+
+def _entering(case: dict, t: Table, found: Found) -> None:
+    """The steps of win_enters: what they cost, where each card is, and the stack they resolve from."""
+    stack: list[tuple[str, str, str]] = []
+    life, used = case["position"][case["seat"]].get("life", 40), set()
+    if "Damping Sphere" in t.theirs or "Damping Sphere" in t.bf:
+        raise NoRule("costs under Damping Sphere")
+
+    def enters(name: str) -> None:
+        t.bf.append(name)
+        if name in ("Leveler", "Thassa's Oracle", "Dack Fayden, Helping Hand"):
+            stack.append((name, "enters", ""))
+
+    def discards(name: str) -> None:
+        t.hand.remove(name)
+        t.gy.append(name)
+        if "Creature" in _types(name) and "Hashaton, Scarab's Fist" in t.bf:
+            stack.append((name, "token", ""))
+
+    def artifact(name: str) -> None:
+        if name not in t.bf or name in used or "Collector Ouphe" in t.theirs:
+            raise Illegal(f"{name} cannot be used")
+
+    def finds(name: str) -> None:
+        if "Opposition Agent" in t.theirs:
+            raise Illegal(f"{name} is found for the player of Opposition Agent")
+        if name not in t.lib_cards:
+            raise Illegal(f"{name} is not in the library")
+        t.lib_cards.remove(name)
+        t.library -= 1
+    for a in found.acts:
+        pick = a.picks[0] if a.picks else ""
+        if a.kind == "cast":
+            fast = "Instant" in _types(a.name)
+            if stack and not fast:
+                raise Illegal(f"{a.name} is cast over {stack[-1][0]}")
+            zone = t.hand if a.name in t.hand else [c for c in COMMANDERS[case["seat"]].split(" + ") if c not in t.bf]
+            _begin(t, a.name, zone, _catalogue().get(a.name).get("mana_cost") or "")
+            if fast and "Ritual" in a.name:
+                _resolves(t, SimpleNamespace(card=a.name, target=""), False)
+            elif fast or "Sorcery" in _types(a.name):
+                stack.append((a.name, "spell", pick))
+            elif a.name in ("Chrome Mox", "Mox Diamond"):
+                raise NoRule(a.name)
+            else:
+                enters(a.name)
+                _add(t, units(a.name, t))
+        elif a.kind == "diamond":
+            artifact(a.name)
+            t.bf.remove(a.name)
+            t.gy.append(a.name)
+            for c in list(t.hand):
+                discards(c)
+            _add(t, [a.give] * 3)
+        elif a.kind == "activate" and a.name == "The Underworld Cookbook":
+            artifact(a.name)
+            used.add(a.name)
+            if a.text == "discard a card":
+                discards(pick)
+            else:
+                _pay(t, "{4}", a.name)
+                t.bf.remove(a.name)
+                stack.append((a.name, "back", pick))
+        elif a.kind == "resolve":
+            name, what, aim = stack.pop() if stack else ("", "", "")
+            if a.name and a.name != name:
+                raise Illegal(f"{a.name} is not on top of the stack")
+            if what == "token":
+                if a.text == "token":
+                    _pay(t, "{2}{U}", f"the token of {name}")
+                    enters(name)
+            elif what == "back":
+                t.gy.remove(aim)
+                t.hand.append(aim)
+            elif name == "Dack Fayden, Helping Hand":
+                came = [c for c in t.lib_cards if "Creature" in _types(c)]
+                if len(came) > 3:
+                    raise NoRule("more creatures in the library than opponents")
+                t.lib_cards -= set(came)
+                t.library -= len(came)
+                stack += [(c, "enters", "") for c in ("Thassa's Oracle", "Leveler") if c in came]         # ours to order: Leveler resolves first
+            elif name == "Leveler":
+                t.library, t.lib_cards = 0, set()
+            elif name == "Thassa's Oracle":
+                t.won = t.won or t.library <= sum((_catalogue().get(c).get("mana_cost") or "").count("{U}") for c in t.bf if "Land" not in _types(c))
+            elif name in ("Demonic Consultation", "Tainted Pact") and not aim:
+                t.library, t.lib_cards = 0, set()
+            elif name == "Entomb":
+                finds(aim)
+                t.gy.append(aim)
+            elif name == "Demonic Tutor":
+                finds(aim)
+                t.hand.append(aim)
+            elif name == "Reanimate":
+                if aim not in t.gy:
+                    raise Illegal(f"{aim} is in no graveyard")
+                life -= int(_catalogue().get(aim)["mana_value"])
+                if life < 1:
+                    raise Illegal("Reanimate takes the last of our life")
+                t.gy.remove(aim)
+                enters(aim)
+            else:
+                raise NoRule(name)
+        else:
+            raise NoRule(a.label())
+    if "win" in case and not t.won:
+        raise Illegal("at the end nothing has won")
+    if "make" in case:
+        _pay(t, case["make"], "the goal")
+    if "cast" in case:
+        _begin(t, case["cast"], t.hand, _catalogue().get(case["cast"])["mana_cost"])
+
+
+def _loops(case: dict, t: Table, found: Found) -> None:
+    """RogThras's mana as the cards on the battlefield make it, and one round of the loop named, or the attack, counted by hand's rules."""
+    mine, bodies = case["position"][case["seat"]], [c for c in t.bf if "Creature" in _types(c)]
+    tapped, n, cradle = list(mine.get("tapped") or []), len(bodies), "Gaea's Cradle" in t.bf
+    totem, granted = "Cursed Totem" in t.theirs, {"Enduring Vitality", "Cryptolith Rite"} & set(t.bf)
+    twice = "Kinnan, Bonder Prodigy" in t.bf
+    basic = next((_catalogue().get(c)["rules"][0][-3] for c in t.bf if "Basic" in (_catalogue().get(c).get("supertypes") or [])), "") if "Earthcraft" in t.bf else ""
+    legends = sum("Legendary" in (_catalogue().get(c).get("supertypes") or []) for c in bodies)
+    t.ways = {()}
+    for c in t.bf:
+        if c in tapped:
+            tapped.remove(c)
+            continue
+        got = [] if totem and c in bodies else units(c, t) or [ANY] * bool(granted and c in bodies)
+        got = got + got[:1] * (twice and bool(got) and "Land" not in _types(c)) + ["G"] * ("Badgermole Cub" in t.bf and bool(got) and c in bodies)
+        _add(t, got or [basic] * bool(basic and c in bodies))
+    magus = [c for c in ("Magus of the Candelabra", "Candelabra of Tawnos") if c in t.bf and not (totem and c in bodies)]
+    if cradle and "Gaea's Cradle" not in (mine.get("tapped") or []):
+        for c in magus:                                          # one of its green pays, and it is tapped again
+            _pay(t, "{1}", c)
+            _add(t, ["G"] * n)
+    if "make" in case:
+        return _pay(t, case["make"], "the goal")
+    # a lock goes first where the hand holds what lifts it: the ability costs one less for each legendary creature
+    if "Deafening Silence" in t.theirs and "Boseiju, Who Endures" in t.hand:
+        _pay(t, f"{{{max(0, 1 - legends)}}}{{G}}", "Boseiju, Who Endures")
+        t.theirs.discard("Deafening Silence")
+    if totem and "Otawara, Soaring City" in t.hand:
+        _pay(t, f"{{{max(0, 3 - legends)}}}{{U}}", "Otawara, Soaring City")
+        t.theirs.discard("Cursed Totem")
+        totem = False
+    away = [c for z in ("graveyard", "exile") for c in mine.get(z) or []]
+    outlet = "Thrasios, Triton Hero" not in away and not totem        # in play, or cast from the command zone
+    if found.line == "witness_snap_cradle":
+        blue = any("U" in u for c in t.bf if "Land" in _types(c) for u in units(c, t))
+        if not {"Eternal Witness", "Gaea's Cradle"} <= set(t.bf) or "Snap" not in t.hand or not blue or "Deafening Silence" in t.theirs or n + 1 - 5 < 1:
+            raise Illegal(f"Snap and Eternal Witness: {n + 1} mana for five, or a piece or its colour is not there")
+    elif found.line == "oboro_talon_cradle":
+        ask = 1 if {"Training Grounds", "Biomancer's Familiar"} & set(t.bf) else 2
+        if not {"Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle"} <= set(t.bf) or totem or n + 1 - 4 - ask < 1:
+            raise Illegal(f"Oboro: {n + 1} mana for {4 + ask}, or a piece is not there")
+    elif found.line in ("squirrel_vitality_shangchi", "samut_squirrel_army"):
+        quick = {"Shang-Chi, Master of Kung Fu", "Samut, Hazoret's Champion"} & {*t.bf, *(t.hand if found.line == "samut_squirrel_army" else ())}
+        each = 1 + twice + ("Badgermole Cub" in t.bf) if granted and quick else int(basic == "G")
+        if "The Unbeatable Squirrel Girl" not in t.bf or totem or not each:
+            raise Illegal("the Squirrels do not pay for one another")
+        if found.line == "samut_squirrel_army":
+            if "Samut, Hazoret's Champion" not in t.hand + t.bf:
+                raise NoRule("Samut from somewhere else")
+            if "Samut, Hazoret's Champion" in t.hand:
+                _pay(t, "{1}{R}", "Samut, Hazoret's Champion")
+            outlet = True
+        squirrels = 1
+        while squirrels < 64:
+            _pay(t, "{1}{G}{G}{G}", "The Unbeatable Squirrel Girl")
+            _add(t, ["G"] * each * squirrels)
+            squirrels *= 2
+            t.ways = set(sorted(t.ways, key=lambda w: (-sum("G" in u for u in w), len(w), w))[:200])       # the greenest are enough
+    elif found.line == "finale_haste":
+        x = 0
+        while _pays_x(t, x + 1):
+            x += 1
+        foes = [case["position"].get(s) or {} for s in seats(case["seat"]) if s != case["seat"]]
+        if any("Creature" in _types(c) for p in foes for c in p.get("battlefield") or []):
+            raise NoRule("an attack past blockers")
+        hits = sorted((x + int(_catalogue().get(c)["power"]) for c in bodies if not (c in ("Birds of Paradise", "Delighted Halfling") or granted)), reverse=True)
+        for life in sorted((p.get("life", 40) for p in foes), reverse=True):
+            while life > 0 and hits:
+                life -= hits.pop(0)
+            if life > 0 or x < 10:
+                raise Illegal(f"Finale of Devastation for {x}: the attack does not kill")
+        return
+    else:
+        raise NoRule(found.line)
+    if not outlet and "Finale of Devastation" not in t.hand:
+        if "thrasios_dig" in str(found.acts[0]):
+            raise Illegal("the loop runs, and its mana is meant for Thrasios, who is neither in play nor in the command zone")
+        raise NoRule("the loop runs; what its mana is spent on is not counted here")
+
+
+def _pays_x(t: Table, x: int) -> bool:
+    try:
+        _pay(replace(t), f"{{{x}}}{{G}}{{G}}", "Finale of Devastation")
+    except Illegal:
+        return False
+    return True
+
+
 # --- a case -----------------------------------------------------------------------------------------------------------------------------------------
 
 def run(case: dict) -> dict:
     """{id, result, said, steps, pilot, forced, referee}."""
     seat = case["seat"]
-    if seat in ROUTED:
+    if seat in ROUTED + PLANS:
         return run_routed(case)
     seen, play, state = ask(case["position"], seat)
     out = {"id": case["id"], "tactic": case["tactic"], "kind": case["kind"], "expect": case["expect"], "known": case.get("known", ""),
