@@ -715,6 +715,8 @@ class Answers:
         m = TURN.match(str(ctx.req.message or "")) if ctx.kind == "ask" else None
         if not m or not mem or not mem.get("redirect") or mem["turn"] != ctx.view.turn:
             return []
+        if any(str(it.get("name")) == mem["target"] and it.get("ability_text") and self.turns_away(ctx, it) for it in ctx.view.stack or []):
+            return []                               # an ability of theirs loses each of its targets
         ours = {p.name for p in ctx.view.me.battlefield} | {str(it.get("name")) for it in ctx.view.stack or [] if _ours_item(ctx, it)}
         if m.group(1) in ours or m.group(1).split(" (")[0] == ctx.view.me.name:
             return []                               # the general rule accepts

@@ -242,9 +242,13 @@ def mana(seat: Seat) -> float:
 
 def uses_again(u: Piece, each: list[tuple[float, Piece]]) -> float:
     price, many, kinds = u.card.again
-    best = sorted((n for n, p in each if p is not u and ("permanent" in kinds or p.land and "land" in kinds
-                                                         or p.creature and "creature" in kinds or p.artifact and "artifact" in kinds)), reverse=True)
-    return sum(best[:many]) - price
+    best = sorted(((n, p) for n, p in each if p is not u), key=lambda x: -x[0])
+    if len(kinds) == many > 1:                          # one of each kind (Teferi, Who Slows the Sunset): two creatures are not among them
+        used: list[Piece] = []
+        for k in sorted(kinds):
+            used += [p for _n, p in best if getattr(p, k, False) and p not in used][:1]
+        return sum(n for n, p in best if p in used) - price
+    return sum([n for n, p in best if "permanent" in kinds or any(getattr(p, k, False) for k in kinds)][:many]) - price
 
 
 def produced(seat: Seat) -> list[tuple[float, Piece]]:

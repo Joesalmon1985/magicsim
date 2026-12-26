@@ -92,6 +92,20 @@ def turning(seat: Seat, catalogue: Any, now: Tonight) -> bool:
     return False
 
 
+RUNS_ON = ("blink", "untaps on entering", "untaps itself")      # the jobs by which an endless engine goes on although its pieces are tapped
+
+
+def stands_still(seat: Seat, catalogue: Any, now: Tonight, step: frozenset[str]) -> bool:
+    """An endless engine in play that runs on tapping alone has all its pieces tapped, and what the ability on the stack untaps (``step``) is one of
+    them: without it nothing goes on (Ioreth of the Healing House and Marvin, Murderous Mimic untap each other)."""
+    for ln in lines(catalogue):
+        if ln.outcome != "win" and _in_play(seat, ln):
+            its = [p for p in seat.pieces if any(s.fits(p.name, p.card) for s in ln.slots)]
+            if step & {p.id for p in its} and not any(_ready(p, seat, now) or j.startswith(RUNS_ON) for p in its for j in p.card.jobs or ("",)):
+                return True
+    return False
+
+
 def quiet_outlet(seat: Seat, catalogue: Any, now: Tonight) -> bool:
     """An outlet that wins although its player casts nothing more (Silence): a search that puts what it finds into play, or a look that
     puts creatures into play which may attack at once. Cards that are only drawn have to be cast."""

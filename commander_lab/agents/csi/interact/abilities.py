@@ -90,10 +90,16 @@ class Abilities:
             yes = read(replace(seat, found=seat.found + tuple((w, free) for w, (_w, free) in zip(grown, found))))
             no = clock.read_seat(seat, cat, locked) if self._shuts(ctx) and v.active_player == opp.name and re.match(r"[^\".]*:", text) else read(seat)
             kept = no.pressure
+        elif (back := frozenset(str(t.get("id")) for t in it.get("targets") or []) & {p.id for p in seat.pieces}) and UNTAPS.search(text) \
+                and v.active_player == opp.name and tonight.stands_still(seat, cat, now, back):
+            # the engine waits for this untap alone: without it the turn has what is up and floating (F-160, tr-r22 ia-fresh-07 row 107: Ioreth at
+            # the tapped Marvin and Selvala, one mana floating, and Deflecting Swat free in our hand)
+            yes = tonight.read_tonight(seat, cat, replace(now, up=now.up | back), locked, tonight.outlet(seat, cat, replace(now, up=now.up | back), locked))
+            no = tonight.read_tonight(seat, cat, now, locked, False)
+            kept = min(no.pressure, AGAIN * yes.pressure) if no.turns >= 0 else no.pressure
         elif UNTAPS.search(text) and v.active_player == opp.name and tonight.mana_left(seat, now) <= 0:
             # their sources are used up: what it untaps is the mana the turn goes on with (tr-r20 ia-seen-01 row 87: Magus of the Candelabra
             # at the tapped Gaea's Cradle, nothing else of theirs untapped, and Deflecting Swat in our hand)
-            back = frozenset(str(t.get("id")) for t in it.get("targets") or []) & {p.id for p in seat.pieces}
             then = replace(now, up=now.up | back)
             if not back or tonight.mana_left(seat, then) <= 0:
                 return None
