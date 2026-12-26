@@ -352,7 +352,9 @@ def _untaps(ctx: Any, name: str) -> bool:
 
 def _rock_first(ctx: Any, c: dict, liked: set[str]) -> dict | None:
     """The mana rock that untaps by itself and pays for ``c``, one that does not, when it is cast first (tr-r20 ia-fresh-06 s2 row 6: Mana
-    Vault paid for Sol Ring and stayed tapped; Sol Ring pays for Mana Vault, and all of its mana is there next turn)."""
+    Vault paid for Sol Ring and stayed tapped; Sol Ring pays for Mana Vault, and all of its mana is there next turn). It need not pay for all of
+    ``c``: one that gives back its own price leaves the rest of our mana for it (tr-v9 ia-seen-06 s3 rows 9-11: Sol Ring's two were for Grim Monolith,
+    and Springleaf Drum was then paid by the Monolith; the Drum first, and both are cast with the Monolith untapped)."""
     from . import resources
     name = str(c.get("name"))
     if _untaps(ctx, name) or not makes(ctx, name):
@@ -362,9 +364,42 @@ def _rock_first(ctx: Any, c: dict, liked: set[str]) -> dict | None:
         if any(re.search(r"\bamong\b|activate (?:this ability )?only if", r, re.I) for r in _rules(ctx, n)):
             continue                                 # Mox Amber, Mox Opal: what they make asks for more than being there (tr-r16: two rows)
         if x.get("action") == "cast" and str(choice_key(x)) in liked and _untaps(ctx, n) and "Artifact" in _types(ctx, n) and \
-                makes(ctx, n) >= resources.parse(str(_card(ctx, name).get("mana_cost") or "")).total and "sacrifice" not in " ".join(_rules(ctx, n)).lower():
+                (makes(ctx, n) >= resources.parse(str(_card(ctx, name).get("mana_cost") or "")).total or _both(ctx, n, name)) and "sacrifice" not in " ".join(_rules(ctx, n)).lower():
             return x
     return None
+
+
+CREW = re.compile(r"\{T\}, tap an untapped creature you control: add", re.I)
+
+
+def _both(ctx: Any, first: str, then: str) -> bool:
+    """Our mana casts the rock ``first``, and what it leaves with what the rock makes casts ``then``."""
+    from . import resources
+    made = makes(ctx, first)
+    if any(CREW.search(r) for r in _rules(ctx, first)) and not any(p.is_creature and not p.tapped for p in ctx.view.me.battlefield) \
+            or any("Artifact" in _types(ctx, first) and re.search(r"artifacts\b[^.]*\byour opponents control enter tapped", str(r), re.I)
+                   for o in ctx.view.opponents for p in o.battlefield for r in p.rules or []):
+        return False
+    a, b = (str(_card(ctx, n).get("mana_cost") or "") for n in (first, then))
+    c = resources.parse(b)
+    if c.pips or resources.parse(a).total > made:
+        return False
+    return resources.pay(f"{a}{{{max(0, c.generic - made)}}}", resources.read(ctx, hand=True, relic=True), resources.floating(ctx)) is not None
+
+
+UNTAP = re.compile(r"^((?:\{[^}]+\})+): untap \{this\}", re.I)
+
+
+def _spends_a_burst(ctx: Any, name: str) -> str:
+    """The rock that does not untap and would alone pay for ``name``, a rock that makes less, or ''. Next turn it pays for the same rock and has mana left;
+    tapped now it stays tapped. One that its own mana untaps again (Basalt Monolith) is no burst."""
+    from . import resources
+    have, cost = resources.read(ctx, hand=True, relic=True), str(_card(ctx, name).get("mana_cost") or "")
+    if not resources.parse(cost).total or resources.floating(ctx) or "Artifact" not in _types(ctx, name):
+        return ""
+    once = {p.name for p in ctx.view.me.battlefield if not p.tapped and not _untaps(ctx, p.name) and makes(ctx, p.name) > makes(ctx, name) and not any(
+        (m := UNTAP.match(r)) and resources.parse(m[1]).total <= makes(ctx, p.name) for r in _rules(ctx, p.name))}
+    return min(once) if once and resources.pay(cost, [s for s in have if s.name not in once], None) is None else ""
 
 
 RITUAL = re.compile(r"^add ((?:\{[WUBRGC]\})+)\.", re.I)
@@ -420,6 +455,41 @@ def pays_back(ctx: Any, name: str, held: str) -> bool:
     return "Creature" not in _types(ctx, name) and all(p & fetch_colours.makes(ctx, name) for p in fetch_colours.pips(ctx, held)) and not enters_tapped(ctx, name)
 
 
+def _shield_open(player: Any, ctx: Any, c: dict, recs: list) -> tuple[dict, str] | None:
+    """(the land that goes down before the spell ``c``, the counterspell of our hand it leaves payable): with the land the mana is there for both, without
+    it not (F-144, tr-v9 ia-seen-02 s2 rows 104-108: Intuition from all three lands, Otawara after it, and Swan Song had no blue when theirs came).
+    Not before a draw, nor a search that takes a land: that one may be the better land; nor in the middle of a plan, which knows its own lands."""
+    from . import payment, resources
+    from .cardfacts import PROTECT_SPELLS, stops_spells
+    name = str(c.get("name"))
+    if player.goldfish or getattr(ctx, "csi_reserved", None) or getattr(player, "turn_plan", None) is not None or name in PROTECT_SPELLS or not lands(ctx) or not ctx.catalogue:
+        return None
+    text = " ".join(_rules(ctx, name))
+    aims = [n for r in recs if str(r.action.get("choice")) == str(choice_key(c)) and r.score > 0 and (a := (r.features or {}).get("aim")) is not None for n in a.names]
+    if {"Instant", "Sorcery"} & _types(ctx, name) and (HAND_LAND.search(text) or DRAWS.search(text) or FINDS.search(text) and (not aims or any("Land" in _types(ctx, n) for n in aims))):
+        return None
+    shields = sorted({h.name for h in ctx.view.hand if h.name != name and stops_spells(h.name) and resources.parse(str(_card(ctx, h.name).get("mana_cost") or "")).total})
+    if not shields:
+        return None
+    price, pool = _price(ctx, name), resources.floating(ctx)
+
+    def both(shield: str, have: list) -> bool:
+        return resources.pay(price + str(_card(ctx, shield).get("mana_cost") or ""), have, pool) is not None
+    now = resources.read(ctx, hand=True, relic=True)
+    if any(both(n, now) for n in shields):
+        return None
+    rated = {k: max((r.score for r in recs if str(r.action.get("choice")) == k), default=0) for k in (str(choice_key(x)) for x in lands(ctx))}
+    refused = {str(r.action.get("choice")) for r in recs if r.score < 0}
+    for x in sorted(lands(ctx), key=lambda x: (-rated[str(choice_key(x))], str(x.get("name")))):
+        n = str(x.get("name"))
+        if rated[str(choice_key(x))] <= 0 or str(choice_key(x)) in refused or enters_tapped(ctx, n) or _idle(ctx, n):
+            continue
+        have = with_land(ctx, n)
+        if shield := next((s for s in shields if both(s, have)), None):
+            return x, shield
+    return None
+
+
 def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "") -> tuple[list[dict], list[dict], str]:
     """(what waits, what goes first, why): nothing where the action chosen comes at its time. ``held``: the best play of this moment that
     waits until after combat already."""
@@ -427,9 +497,11 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     if c.get("action") == "land" and level >= EXECUTION and (twin := untapped_twin(player, ctx, str(c.get("name")))) is not None \
             and (not enters_tapped(ctx, str(c.get("name"))) or uses(ctx, str(twin.get("name")))):      # a tapped one goes down when no mana has a use (F-112)
         return [c], [twin], f"{twin.get('name')} makes the same colours and is untapped at no cost"
+    name = str(c.get("name"))
+    if level >= EXECUTION and v.my_turn and v.is_main_phase and not v.stack and _costs(ctx, c) and (found := _shield_open(player, ctx, c, recs)) is not None:
+        return [c], [found[0]], f"the land goes down before {name}: {found[1]} can then be paid as well"
     if level < PROGRESS or not v.my_turn or not v.is_main_phase or v.stack:
         return [], [], ""
-    name = str(c.get("name"))
     if c.get("action") == "land":
         if (other := answer_kept(player, ctx, name)) is not None:
             return [c], [other], f"{name} stays in hand as an answer: {other.get('name')} pays for the same"
@@ -468,6 +540,9 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     rock = _rock_first(ctx, c, liked)
     if rock is not None:
         return [], [rock], f"{rock.get('name')} first: it pays for {name}, which would stay tapped"
+    if adds and not player.goldfish and (burst := _spends_a_burst(ctx, name)) and not any(
+            x is not c and x.get("action") in ("cast", "commander") and str(choice_key(x)) in liked for x in ctx.choices or []):
+        return [c], [], f"{burst} would pay for {name} alone and stay tapped: next turn it pays for more"
     if adds:
         return [], [], ""                       # what makes mana takes little from the plays after it
     drops = lands(ctx)
