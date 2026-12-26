@@ -1,5 +1,7 @@
 """Who decides? A count over recorded games, per deck: deciding level and adviser, the part that acted, committed plans,
-prompts answered by another adviser than the one that began the action, undone casts, and time.
+prompts answered by another adviser than the one that began the action, what became of the targets our plays were chosen for
+(kept, replanned with its reason, ignored: csi/bound.py), undone casts, and time. Rows without an adviser (the only legal answer, a skip,
+a pass with nothing to play) are counted apart: nobody decided them.
 
     python scripts/arch_measure.py ../CommanderAILab-perfbase/runs/tr-r22-ia-* [--json out.json]
 
@@ -35,6 +37,19 @@ def one(path: str) -> dict:
         c["source"][r.get("source")] += 1
         c["kind"][kind] += 1
         c["keys"].update(p.keys())
+        for x in p.get("intent") or []:
+            if x.get("made"):
+                c["aim"]["made"] += 1
+                c["aim"]["with a target"] += bool(x.get("target"))
+            for what in ("kept", "replanned", "against", "unanswered"):
+                if what in x:
+                    c["aim"][{"against": "ignored"}.get(what, what)] += 1
+                    if what == "replanned":
+                        c["replanned"][x[what]] += 1
+                    c["aim"]["kept over another answer"] += what == "kept" and "over" in x
+        if not p.get("lead") and not p.get("turn_plan") and not p.get("cut"):
+            c["no adviser"][r.get("source")] += 1
+            continue
         lead = p.get("lead") or ("plan" if p.get("turn_plan") else "?")
         lvl = min((x.get("level", 9) for x in p.get("contributions") or [] if x.get("score", 0) > 0), default=0)
         if kind == "priority" and not r.get("is_pass"):
@@ -48,7 +63,7 @@ def one(path: str) -> dict:
                 c["again"]["the same action again in the same step"] += 1
             last = key
             began = lead
-        elif kind != "priority" and began:
+        elif kind not in ("priority", "attackers", "attack_target", "blockers") and began:      # combat is a decision of its own
             c["prompt"]["same adviser" if lead == began else "another adviser"] += 1
             c["prompt_by"][f"{kind}:{lead}"] += 1
         if r.get("invalid_attempts"):
@@ -67,14 +82,14 @@ def main() -> int:
     by: dict = defaultdict(lambda: defaultdict(Counter))
     lat: dict = defaultdict(list)
     n: Counter = Counter()
-    with ProcessPoolExecutor(6) as ex:
+    with ProcessPoolExecutor(3) as ex:
         for r in ex.map(one, files, chunksize=4):
             n[r["deck"]] += 1
             lat[r["deck"]] += r["lat"]
             for k, v in r["c"].items():
                 by[k][r["deck"]].update({str(x): y for x, y in v.items()})
     print(f"{len(files)} seats", dict(n))
-    for k in ("act_layer", "act_level", "act_part", "act_lead", "prompt", "prompt_by", "source", "trouble", "again", "keys"):
+    for k in ("act_layer", "act_level", "act_part", "act_lead", "prompt", "prompt_by", "aim", "replanned", "no adviser", "source", "trouble", "again", "keys"):
         print(f"\n== {k}")
         for d in sorted(n):
             t = sum(by[k][d].values()) or 1
