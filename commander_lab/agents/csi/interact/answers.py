@@ -641,16 +641,20 @@ class Answers:
         to counter_target."""
         if hit := self.ability_target(ctx) or self.grave_target(ctx) or self.taken_counter(ctx):
             return hit
-        mem = ctx.memory.__dict__.get("csi_answer_intent")
+        mem, stack = ctx.memory.__dict__.get("csi_answer_intent"), list(ctx.view.stack or [])         # top last
+        if not mem or mem.get("turn") != ctx.view.turn or stack and mem["card"] != str(stack[-1].get("name")):
+            card = str(stack[-1].get("name")) if stack and _ours_item(ctx, stack[-1]) and not stack[-1].get("ability_text") else ""
+            if card and "any number of target spells" in self._rules(ctx, card).lower():
+                return self.more_spells(ctx, card, stack)               # whoever chose to cast it: an ally's answer is left alone
         if not mem or mem.get("turn") != ctx.view.turn:
             return []
-        stack = list(ctx.view.stack or [])         # top last
         top = next((it for it in reversed(stack) if _ours_item(ctx, it) and str(it.get("name")) == mem["card"]), None)
         if top is None or top is not stack[-1] or str(getattr(ctx.req, "message", "") or "").startswith("Pick triggered ability"):
             return []                       # the prompt is another spell's (tr-r21 ia-fresh-02 BlueFarm, played on: branch-v13-f200 row 596, our Gamble
             #                                 above Redirect Lightning took Ad Nauseam as its "new target"), or asks for the order of our triggers
         mine = {str(p.id) for p in ctx.view.me.battlefield}
         tname = mem["target"]
+        many = "any number of target spells" in self._rules(ctx, mem["card"]).lower()
         ids = spell_ids(ctx)
         at = self.meant_at(mem, stack, ids)
         if not top.get("targets") and not mem.get("picked"):
@@ -659,7 +663,7 @@ class Answers:
             cands = [c for c in ctx.choices if _name(c) == tname and str(choice_key(c)) not in covered
                      and str(choice_key(c)) not in mine]
             if not cands:
-                return []
+                return self.more_spells(ctx, mem["card"], stack) if many else []
             # the very spell, where the engine's ids tell it from another of its name (tr-v9 ia-seen-09 RogSi row 163: Deflecting Swat was for the Force
             # of Will that guarded Sevinne's Reclamation and took the one that was to stop it); else the stack object over a permanent of the same
             # name (a spell is offered as 'card' or 'spell')
@@ -667,7 +671,7 @@ class Answers:
             mem["picked"], mem["id"] = True, str(choice_key(c))
             return [self.rec({"choice": choice_key(c)}, 800.0, f"{mem['card']} at {tname}: the stack object it was "
                              "cast for", purpose=AIM, csi_level=2)]
-        if mem.get("picked") and "any number of target spells" in self._rules(ctx, mem["card"]).lower():
+        if many:
             return self.more_spells(ctx, mem["card"], stack)
         if mem.get("copy") and (mem.get("picked") or top.get("targets")):
             # the copy is ours: it takes the spell it was copied from

@@ -47,8 +47,16 @@ def test_a_ready_win_is_not_exiled_for_force_of_will():
     [FORCE, PACT, ORACLE, "Underground Sea", "Gitaxian Probe"],         # another blue card pays
     [FORCE, ORACLE, "Rite of Flame", "Simian Spirit Guide"],            # no win is near with it
 ])
-def test_the_spell_is_answered_where_no_near_win_pays_for_it(names):
+def test_the_spell_is_answered_where_no_near_win_pays_for_it(names, monkeypatch):
+    from commander_lab.agents.csi.interact.counters import Countering
+    monkeypatch.setattr(Countering, "_sure_next", staticmethod(lambda ctx: 0.0))
     assert ask(ROWS["pitch"], lambda row: hand(row, names)) == FORCE
+
+
+def test_it_is_let_through_where_we_win_first_and_the_answer_guards_that():
+    """The first of these hands wins on our next turn, and the search does not win on its caster's next, which is later: Force of Will and the blue card
+    it exiles are the two guards of our own win (tr-v9 ia-fresh-09 RogSi row 190)."""
+    assert ask(ROWS["pitch"], lambda row: hand(row, [FORCE, PACT, ORACLE, "Underground Sea", "Gitaxian Probe"])) == "pass"
 
 
 def test_the_piece_goes_when_they_win_now():

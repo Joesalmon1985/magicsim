@@ -121,9 +121,21 @@ def test_a_trap_leaves_another_players_answer_alone():
     """tr-r18 ia-seen-01 Hashaton rows 519 to 523: Mindbreak Trap at Kinnan's Pact and Finale also took RogThras's Louisoix's Sacrifice,
     which was aimed at that Finale."""
     p = pilot("hashaton")
-    assert ask(p, ROWS["trap"]) == "Mindbreak Trap"
-    assert ask(p, ROWS["trap-first"]) == "Pact of Negation"
+    # our Swan Song has that Finale already: the trap waits, and is as free after Kinnan's next answer (tr-v9 ia-seen-08 RogSi row 160)
+    assert ask(p, ROWS["trap"]) == "pass"
+
+    def alone(row):
+        row["observation"]["stack"] = [it for it in row["observation"]["stack"] if it["name"] != "Swan Song"]
+    p = pilot("hashaton")
+    assert ask(p, ROWS["trap"], alone) == "Mindbreak Trap"
+    assert ask(p, ROWS["trap-first"]) == "Finale of Devastation"         # what it was cast for, then the rest
     assert ask(p, ROWS["trap-second"]) == "Finale of Devastation"
+    assert ask(p, ROWS["trap-third"]) == "pass"
+
+
+def test_a_trap_that_another_rule_cast_leaves_it_alone_too():
+    p = pilot("hashaton")                                               # no note says what it was cast for
+    assert ask(p, ROWS["trap-first"]) in ("Pact of Negation", "Finale of Devastation")
     assert ask(p, ROWS["trap-third"]) == "pass"
 
 
