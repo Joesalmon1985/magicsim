@@ -33,6 +33,8 @@ SPEND_AS = re.compile(r"spend mana as though it were mana of any", re.I)
 # the other way to pay that takes cards from our hand (Snapback, Misdirection, Force of Will, Force of Negation, Commandeer)
 PITCH = re.compile(r"(?P<when>if it's not your turn, )?you may (?:pay \d+ life and )?exile (?P<n>an?|two) (?P<colour>white|blue|black|red|green) cards? "
                    r"from your hand rather than pay this spell's mana cost\.?$", re.I)
+# and evoke with a card for its price (Endurance, Subtlety)
+EVOKED = re.compile(r"evoke(?:&mdash;|\u2014|-| )*exile an? (?:white|blue|black|red|green) card from your hand\b", re.I)
 COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 LESS = re.compile(r"abilit(?:y|ies)[^.]*\bless to activate|costs? [^.]*less to activate", re.I)
 MORE_MANA = re.compile(r"\badditional\b|three times|twice that", re.I)
@@ -168,11 +170,12 @@ def reason(ctx: Any, c: dict) -> str:
 
 def _pitch_tax(ctx: Any, name: str, cost: str, card: dict, rules: list[str]) -> str:
     """Why a spell with a card given up for its mana cost still cannot be paid: what the table adds is mana all the same (F-011: Force of
-    Will and Force of Negation under Defense Grid, a card exiled and the cast undone: tr-r20 ia-fresh-01 s0 row 105, s3 row 68)."""
+    Will and Force of Negation under Defense Grid, a card exiled and the cast undone: tr-r20 ia-fresh-01 s0 row 105, s3 row 68; Endurance evoked on
+    another player's turn under that player's Grid: tr-r22 ia-seen-12 s0 row 114)."""
     from . import payment, resources
     more = tax(ctx, card)
     other = [r for r in rules if OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r)]
-    if not more or len(other) != 1 or not PITCH.match(other[0]) or _no_mana(ctx, name, cost, card) == "":
+    if not more or len(other) != 1 or not (PITCH.match(other[0]) or EVOKED.match(other[0])) or _no_mana(ctx, name, cost, card) == "":
         return ""
     got = _sources(ctx, name, card, "{%d}" % more)
     if got is None or resources.pay("{%d}" % more, got[0], payment.spell_pool(ctx)) is not None:

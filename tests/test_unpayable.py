@@ -225,10 +225,15 @@ def test_a_cast_of_round_22_that_nothing_paid_is_refused(key, lands):
     assert not _r22(key, lands), "with the lands for it, it is paid"
 
 
-@pytest.mark.parametrize("key", ["snapback_ouphe", "endurance"])
-def test_another_price_of_its_own_leaves_the_cast_allowed(key):
-    """A card to exile pays for these: the offer is right, the choice of the price was wrong."""
-    assert not _r22(key)
+def test_another_price_of_its_own_leaves_the_cast_allowed():
+    """A card to exile pays for it: the offer is right, the choice of the price was wrong."""
+    assert not _r22("snapback_ouphe")
+
+
+def test_a_card_exiled_for_evoke_leaves_the_tax_to_pay():
+    """Endurance in RogSi's turn under RogSi's Defense Grid: evoke was chosen, and the engine undid it for want of {3} (tr-r22 ia-seen-12 s0 row 114)."""
+    assert "the {3} it costs more now" in _r22("endurance")
+    assert not _r22("endurance", [("Forest", "G")] * 3)
 
 
 @pytest.mark.parametrize("text, own", [
