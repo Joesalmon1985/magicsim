@@ -137,3 +137,80 @@ def test_a_card_to_exile_is_no_way_out_at_one_life():
 def test_what_saves_us_takes_the_life_that_is_lost_anyway():
     name, taps, _ids = paid_with("grace")                                   # row 473: Godless Shrine paid, and the five lands left for Force of Will held Mana Confluence
     assert name == "Angel's Grace" and taps == ["Mana Confluence"]
+
+
+# -- an endless engine makes enough to start again (tr-v9 ia-fresh-05 s1) -----------------------------------------------------------------
+def test_an_endless_engine_keeps_its_next_untap_when_it_casts_the_finisher():
+    pick, why = ask("finisher countered")                                   # row 258: Finale took all 48 mana, Mindbreak Trap exiled it and Basalt Monolith stayed tapped
+    assert pick == "Basalt Monolith" and "pool 45 of 48" in why
+
+
+def _made(row, me):
+    me["mana_pool"] = {**me["mana_pool"], "C": 48}
+
+
+def test_with_the_untap_beside_it_the_finisher_is_cast():
+    assert ask("finisher countered", _made)[0] == "Finale of Devastation"
+
+
+def _countered(row, me):
+    me["mana_pool"] = {"C": 3, "U": 1}
+    me["exile"] = [*(me.get("exile") or []), next(h for h in me["hand"] if h["name"] == "Finale of Devastation")]
+    me["hand"] = [h for h in me["hand"] if h["name"] != "Finale of Devastation"]
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Finale of Devastation"]
+
+
+def test_after_the_counterspell_the_engine_starts_again():
+    pick, why = ask("finisher countered", _countered)
+    assert pick in ("Basalt Monolith", "Mana Vault") and "engine Basalt Monolith; dig Kinnan" in why, (pick, why)
+
+
+def _nothing_kept(row, me):
+    _countered(row, me)
+    me["mana_pool"] = {"U": 1}
+
+
+def test_without_that_mana_the_turn_was_over():
+    assert "engine Basalt Monolith" not in ask("finisher countered", _nothing_kept)[1]
+
+
+def _goldfish(monkeypatch):
+    from commander_lab.agents.csi import win_search
+    plain = win_search.position
+
+    def alone(*a, **k):
+        return plain(*a, **{**k, "goldfish": True})
+    monkeypatch.setattr(win_search, "position", alone)
+
+
+def test_alone_at_the_table_nothing_more_is_made(monkeypatch):
+    _goldfish(monkeypatch)
+    assert ask("finisher countered")[0] == "Finale of Devastation"
+
+
+# -- our own lock piece locks us too (tr-v9 ia-seen-18 s0) ----------------------------------------------------------------------------------
+ARTIFACTS = ("Mana Vault", "Treasure Token", "Springleaf Drum", "Lotus Petal", "Mox Amber")
+
+
+def test_our_ouphe_is_not_cast_for_mana_where_it_costs_us_more():
+    pick, why = ask("own Ouphe")                                            # row 334: one mana gained, Mana Vault, two Treasures and Springleaf Drum lost
+    assert pick != "Collector Ouphe", why
+
+
+def test_a_position_that_adds_it_counts_no_artifact_any_more():
+    from commander_lab.agents.csi import win_search
+    from tests.test_bf_payoff import CAT
+    pos = win_search.Pos.__new__(win_search.Pos)
+    pos.__dict__.update(cat=CAT, name="us", bf=[], opps=(), serial=0, copies={}, hate=win_search.Hate(), _src=None, _cards={})
+    vault = pos.add("Mana Vault")
+    assert not pos.off(vault)
+    pos.add("Collector Ouphe")
+    assert pos.off(vault)
+
+
+def test_without_artifacts_of_ours_it_may_still_come_down_for_its_mana():
+    def bare(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] not in ARTIFACTS]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] in ("Collector Ouphe", "no") or not c.get("name")]
+        me["hand"] = [h for h in me["hand"] if h["name"] == "Collector Ouphe"]
+    assert ask("own Ouphe", bare)[0] == "Collector Ouphe"

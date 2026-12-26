@@ -452,9 +452,12 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         return (Act(_send(c, None), f"crack {step.name}", step), "") if c else (None, f"{step.name} is not offered")
     # an untapped engine needs nothing kept; a tapped one keeps its next untap, so a payoff never strands the loop
     keep = 0
-    if perm is not None and perm.tapped and kind != "finish":
+    # the finisher may be countered: the engine is endless, so what starts it again is made too (tr-v9 ia-fresh-05 s1 row 258: Mindbreak Trap at a
+    # Finale of Devastation that took the whole pool, and three mana short of the untap the turn was over)
+    last = kind == "finish" and q.goldfish
+    if perm is not None and perm.tapped and not last:
         keep = M.untap_rock(q.rules(perm)).untap
-    elif q.rock == "bounce" and kind != "finish":
+    elif q.rock == "bounce" and not last:
         keep = _next_cast(q)
     x = step.x
     if step.clear == NOTHING and q.instant:
@@ -468,10 +471,10 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
     pay = live_pay(q, step.cost, x, step, keep)
     if pay is None:
         return None, f"{step.label()}: its coloured cost cannot be paid"
-    bare = pay.need                             # what the step itself costs: a tax is paid from the loop, and holds nothing back (tax_ways.py)
+    bare = pay.need - (keep if kind == "finish" and not pay.mixed else 0)       # what the step itself costs: a tax is paid from the loop, and holds nothing back (tax_ways.py)
     if step.kind == "draw" and not q.goldfish:
         pay.need += 2 * q.hate.draw_tax
-    elif kind in ("cast", "copy", "drawx") and pay.need and not pay.mixed and not q.goldfish:
+    elif kind in ("cast", "copy", "drawx", "finish") and pay.need and not pay.mixed and not q.goldfish:
         pay.need += W.cast_asks(q, step.name)   # on top of what the engine keeps for its next untap
     if kind == "drawx" and q.hate.draw_tax and not q.goldfish:
         pay.need += _taxed_draws(ctx, q, step)

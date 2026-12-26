@@ -364,6 +364,8 @@ class Pos:
             p.card = card
             self.copies = {**self.copies, str(p.id): ""}
         self.bf.append(p)
+        if not self.hate.artifacts_off and any("abilities of artifacts can't be activated" in str(r).lower() for r in p.rules or []):
+            self.hate = replace(self.hate, artifacts_off=True)          # our own Collector Ouphe switches ours off too (tr-v9 ia-seen-18 s0 row 334)
         self._src = None
         return p
 
