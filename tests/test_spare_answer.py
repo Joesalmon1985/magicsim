@@ -18,6 +18,7 @@ PRICE = "Exile a blue card from your hand"
 def pays(monkeypatch):
     """What an answer costs is always there: the payment has its own tests."""
     monkeypatch.setattr("commander_lab.agents.csi.interact.spare.Sparing._untapped", lambda self, ctx: 9)
+    monkeypatch.setattr("commander_lab.agents.csi.interact.spare.Sparing._ready", lambda self, ctx: 9)      # a blue card less strands none (F-153: test_r22_kept.py)
     monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.card_cost", lambda n, cat: 0)
     monkeypatch.setattr("commander_lab.agents.csi.interact.fetch.pay", lambda s, c: s)
 

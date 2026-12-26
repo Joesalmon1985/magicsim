@@ -85,6 +85,11 @@ class Sparing:
         s = self.player._plan_state(ctx)
         return None if s is None else replace(s, sources=(*s.sources, *(x for x in s.tapped if not x.one_shot)), tapped=(), pool=())
 
+    def _ready(self, ctx: Any) -> Any:
+        """Our mana as it is now, without what floats: what the opponents' next turns leave us."""
+        s = self.player._plan_state(ctx)
+        return None if s is None else replace(s, pool=())
+
     def _answer_worth(self, ctx: Any, names: list[str], race: list, taken: tuple = ()) -> dict[str, float]:
         """The turns each answer in the hand takes from the nearest win, by its chance: the best in full, the next for half, and one whose debt
         loses us the game (Pact of Negation) for the turns to come alone. ``taken``: the cards that leave the hand with this one."""
@@ -97,11 +102,12 @@ class Sparing:
         return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) else 0.0)) > 0}
 
     def _feeds(self, ctx: Any, name: str, worth: dict[str, float], taken: tuple = ()) -> float:
-        """What the answers are worth that nothing pays for any more without this card: the last blue one beside Force of Negation. Our sources
-        untap only after the turns in which the others can win (tr-r22 ia-seen-16 BlueFarm row 259: the free counterspell stayed alone, F-153)."""
-        now = self.player._plan_state(ctx)
-        now = replace(now, pool=()) if now is not None else None
-        return sum(w for n, w in worth.items() if n != name and not free_late(n, ctx.catalogue) and self._payable(ctx, now, n, taken)
+        """What the answers lose that nothing pays for any more without this card: the last blue one beside Force of Negation. Our sources
+        untap only after the turns in which the others can win (tr-r22 ia-seen-16 BlueFarm row 259: the free counterspell stayed alone, F-153).
+        Not all of it: the next blue card we draw pays for it again. IDLE is what such an answer is worth everywhere on this page; counted as worth
+        nothing, Force of Will went for Snapback and a Brain Freeze of no line stayed (F-065 again, tr-r20 ia-seen-07 Blue Farm row 58)."""
+        now = self._ready(ctx)
+        return (1.0 - IDLE) * sum(w for n, w in worth.items() if n != name and not free_late(n, ctx.catalogue) and self._payable(ctx, now, n, taken)
                    and not self._payable(ctx, now, n, (*taken, name)))
 
     def _our_loss(self, ctx: Any, name: str) -> float:
