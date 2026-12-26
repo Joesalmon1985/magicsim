@@ -325,7 +325,11 @@ class Keeping:
                     out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} for its tax alone waits: {other} and {name} need that mana", purpose=KEEP,
                                         csi_level=4 if first else 3, any_payment=True))
                 continue
-            if c["action"] == "cast" and not state.pool and any(pay(state, both(card_cost(_name(c), cat), k)) is not None for k in costs):
+            # what the exact payer has refused is not allowed by the card model's own count of the same mana (tr-v9 ia-fresh-08 s0 row 451: Springleaf
+            # Drum and its creature were two sources there); only what makes our creatures pay from now on is the card model's to say
+            rite = grants_mana((cat.get(_name(c)) or {}).get("rules"))
+            loose = mana is None or bool(rite)
+            if loose and c["action"] == "cast" and not state.pool and any(pay(state, both(card_cost(_name(c), cat), k)) is not None for k in costs):
                 continue
             nexts = [x for x in (apply(state, a, cat) for a in _acts_for_choice(c, opts, state)) if x is not None]
             if not nexts and _casts_commander(c):               # one the model does not play: its price with the tax
@@ -338,9 +342,9 @@ class Keeping:
                 if not nexts and prices and all(k.total for k in prices):
                     # offered, so a source the model does not know pays a part (Shang-Chi's mana for abilities), and what it knows the rest
                     nexts = [replace(state, sources=(), pool=())]
-            if c["action"] == "cast" and grants_mana((cat.get(_name(c)) or {}).get("rules")):      # Cryptolith Rite: our creatures pay from now on
+            if c["action"] == "cast" and rite:      # Cryptolith Rite: our creatures pay from now on
                 nexts = [with_creatures(x, ctx.view.me) for x in nexts]
-            if any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
+            if loose and any(pay(without_floating(x), k) is not None for x in nexts for k in costs) or not nexts and c["action"] != "cast":
                 if nexts and (other := self._crowded(ctx, c, spend, state, nexts, costs)):
                     out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} for its tax alone waits: {other} and {name} need that mana", purpose=KEEP,
                                         csi_level=4 if first else 3, any_payment=True))

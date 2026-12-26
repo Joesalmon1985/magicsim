@@ -803,7 +803,7 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
         unbounded: Iterable[str] = (), life: int | None = None, floor: int | None = None,
         prefer: Iterable[str] = (), x: int = 0, pool_first: bool = True,
         generic_order: Callable[[Counter, set], list[str]] | None = None,
-        fresh: Counter | dict | None = None, gone: Iterable[str] = ()) -> Payment | None:
+        fresh: Counter | dict | None = None, gone: Iterable[str] = (), manning: dict | None = None) -> Payment | None:
     """``_pay``; a source that taps a creature besides (Springleaf Drum) may stand in the way of the creatures' own mana, so
     without a payment it is tried without those; and once more with every permanent making the most it can. With the part ``sources``, what is
     kept for last (a spirit guide, then Rain of Filth's lands) pays only when nothing else does, and then two life pay for a Phyrexian symbol, as few as will do,
@@ -811,7 +811,7 @@ def pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | None
     srcs = list(sources)
     kw: dict = dict(keep=keep, exclude=exclude, ability=ability, legendary=legendary, creature_ability=creature_ability,
                     any_colour=any_colour, unbounded=unbounded, life=life, floor=floor, prefer=prefer, x=x, pool_first=pool_first,
-                    generic_order=generic_order, fresh=fresh, gone=gone)
+                    generic_order=generic_order, fresh=fresh, gone=gone, manning=manning)
     if parts.on("sources"):
         last = max((s.rank for s in srcs), default=())
         if last >= GUIDE and (got := pay(cost, [s for s in srcs if s.rank != last], pool, **kw)) is not None:
@@ -851,7 +851,7 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
          unbounded: Iterable[str] = (), life: int | None = None, floor: int | None = None,
          prefer: Iterable[str] = (), x: int = 0, pool_first: bool = True,
          generic_order: Callable[[Counter, set], list[str]] | None = None,
-         fresh: Counter | dict | None = None, gone: Iterable[str] = ()) -> Payment | None:
+         fresh: Counter | dict | None = None, gone: Iterable[str] = (), manning: dict | None = None) -> Payment | None:
     """An exact payment of ``cost`` (see the module docstring), or None.
 
     Order of spending: mana already floating (when ``pool_first``) and a tap's surplus before a new tap; pips with
@@ -861,7 +861,9 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
     ``floor``: a painful source only while life stays above the floor. Every cost in ``keep`` must still be payable,
     in order, from what is left; otherwise the next assignment is tried (None when none keeps them). ``fresh``: mana
     in the pool from taps already in the plan (spent like floating mana, but paid by those taps' entries: no words).
-    ``gone``: permanents an earlier payment tapped, a crewed source's own among them."""
+    ``gone``: permanents an earlier payment tapped, a crewed source's own among them. ``manning``: the crewed sources among those, each with the
+    creatures it may have tapped: one of them is spent too, and makes no mana for this cost (tr-v9 ia-fresh-08 s0 row 451: Springleaf Drum paid for
+    Rhystic Study, the creature beside it was counted for the answer we held, and that answer was not payable any more)."""
     work.spend(work.PAY)
     c = parse(cost, x)
     ex = {str(e) for e in exclude}
@@ -883,7 +885,7 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
     nodes = [0]
     tries = [0]
     gone = frozenset(gone)
-    crewed = {s.key: s.crew for s in srcs if s.crew is not None}
+    crewed = {**(manning or {}), **{s.key: s.crew for s in srcs if s.crew is not None}}
     filters = [s for s in srcs if s.cost.total and len(s.units) + bool(s.extra) > s.cost.total]
 
     def manned(st: _St, s: Source) -> bool:
@@ -1108,7 +1110,7 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
         if not both:
             both.append(_pay(Cost(c.pips + tuple(p for k in keeps for p in k.pips), c.generic + sum(k.generic for k in keeps)), srcs, pool,
                              ability=ability, legendary=legendary, creature_ability=creature_ability, any_colour=any_colour,
-                             unbounded=unb, life=life, floor=floor, fresh=fresh, gone=gone))
+                             unbounded=unb, life=life, floor=floor, fresh=fresh, gone=gone, manning=manning))
         return both[0]
 
     def pay_generic_all(st: _St, gen: int) -> _St | None:
@@ -1267,7 +1269,7 @@ def _pay(cost: str | Cost, sources: Iterable[Source], pool: Counter | dict | Non
                              for i, u in enumerate(multi)]
         p = pay(k, srcs2, plain, ability=ability, legendary=legendary, creature_ability=creature_ability,
                 any_colour=any_colour, unbounded=unb, life=(life - 0) if life is not None else None, floor=floor,
-                gone=used)
+                gone=used, manning={k: who for k, who in crewed.items() if k in used})
         if p is None:
             return None
         rest_srcs = [s for s in left_srcs if s.key not in p.used]

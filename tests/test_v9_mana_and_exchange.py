@@ -1,6 +1,7 @@
 """Two findings of the review before round 23: the colours a source makes for legendary spells alone are the card model's too, and hands are
 compared only until the answer is certain."""
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -54,3 +55,31 @@ def test_hands_are_compared_only_until_the_answer_is_certain(monkeypatch, seed):
     half = sum(w[1] for w in wins[:X.DEALS // 2]) <= sum(w[0] for w in wins[:X.DEALS // 2])
     assert (new * (1 - theirs) >= old + X.GAIN) == (not half and all_new * (1 - theirs) >= all_old + X.GAIN) or half and new <= old
     assert len(asked) <= 2 * X.DEALS and (theirs < .8 or len(asked) < 2 * X.DEALS)
+
+
+def _drum_and(creatures, plain=1):
+    ids = [f"c{i}" for i in range(creatures)]
+    any_ = (frozenset("WUBRG"),)
+    out = [resources.Source(id=i, name="Rite creature", entry=i, units=any_, group=i) for i in ids]
+    out += [resources.Source(id=f"l{i}", name="Island", entry=f"l{i}", units=(frozenset("U"),), group=f"l{i}") for i in range(plain)]
+    return [*out, resources.Source(id="d", name="Springleaf Drum", entry="d", units=any_, group="d", rank=(1,), crew=frozenset(ids))]
+
+
+@pytest.mark.parametrize("creatures", range(1, 6))
+def test_the_creature_a_drum_taps_pays_nothing_for_the_answer_we_hold(creatures):
+    """tr-v9 ia-fresh-08 s0 row 451. With a Drum and creatures that all make mana, the Drum adds nothing: one of them is its cost."""
+    srcs, have = _drum_and(creatures), creatures + 1
+    for first in range(1, have):
+        held = have - first
+        assert resources.pay("{%d}" % first, srcs, keep=["{%d}" % held]) is not None
+        assert resources.pay("{%d}" % first, srcs, keep=["{%d}" % (held + 1)]) is None, (creatures, first)
+        assert resources.pay("{%d}" % first, srcs, keep=["{%d}" % (held + 1)], prefer=["d"]) is None
+    if creatures > 2:
+        assert resources.pay("{1}", srcs, keep=["{1}", "{%d}" % (have - 1)]) is None         # and through two costs held
+        assert resources.pay("{1}", srcs, keep=["{1}", "{%d}" % (have - 2)]) is not None
+
+
+def test_a_creature_that_makes_no_mana_mans_the_drum():
+    srcs = _drum_and(2)
+    srcs[-1] = replace(srcs[-1], crew=srcs[-1].crew | {"bear"})
+    assert resources.pay("{2}", srcs, keep=["{2}"]) is not None

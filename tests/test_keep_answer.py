@@ -132,3 +132,13 @@ def test_the_posture_weighs_the_answer_against_our_own_play(gains, way, held_bac
     monkeypatch.setattr(keep.Keeping, "_gains", lambda self, ctx, c: gains * clock.chance(0.0) / (1.0 - clock.chance(0.0)))
     monkeypatch.setattr(posture, "held", lambda memory: posture.Held(posture.Posture(interaction=float(way)), dict.fromkeys(posture.DIMENSIONS, 0.5)))
     assert ("Rhystic Study" in waits(NEAR, ["Rhystic Study", "Pongify"], mana=3)) is held_back
+
+
+@pytest.mark.parametrize("leaves, waiting", [(False, ["Rhystic Study"]), (True, [])])
+def test_what_the_exact_payer_refuses_the_card_models_count_does_not_allow(monkeypatch, leaves, waiting):
+    """tr-v9 ia-fresh-08 s0 row 451: the card model counted Springleaf Drum and the creature it taps as two sources (here one mana too many)."""
+    monkeypatch.setattr(keep.ledger, "exact", lambda player: True)
+    monkeypatch.setattr(keep.Keeping, "_held_mana", lambda self, ctx: Mana(4))
+    monkeypatch.setattr(keep.Keeping, "_leaves", staticmethod(lambda ctx, c, mana, held: leaves))
+    monkeypatch.setattr(keep.Keeping, "_crowds", staticmethod(lambda *a: ""))
+    assert waits(NEAR, ["Rhystic Study", "Pongify"], mana=4) == waiting
