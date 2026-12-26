@@ -2,7 +2,7 @@
 
 What each card is worth to us is counted in turns by one clock: what our own win loses without it, and what it takes from the
 opponent nearest to winning, by the chance that they win on their next turn at all. The part does not say what to give up: when the
-pick is an answer it leaves only the cards that cost less and that nobody asks to keep, and the planners' order stands among them.
+pick is an answer, or pays for one, it leaves only the cards that cost less and that nobody asks to keep, and the planners' order stands among them.
 A redirect is never offered instead: the clock has no price for it. Opening hands, a verified win and a planned payment are none of its business.
 """
 
@@ -13,10 +13,12 @@ from dataclasses import replace
 from typing import Any
 
 from ...competitive.combo import hand_cost_prompt
+from ...competitive.roles import role_of
 from ...generalist.core import Context, Recommendation, choice_key
 from ...generalist.specialists import pending_source, target_intent
 from ..arbiter import level_of
 from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
+from ..given_up import ANSWER, FROM_HAND
 from ..model import card_cost, parse, pay
 from ..specialist import _commander_cost, _name, _ours_item
 from ..win_search import grants_mana
@@ -31,6 +33,7 @@ from .resolve import arrive
 SPARE = "keep the answer card"
 LIKE = 0.05                      # turns by which another answer must cost less: there the clock compares like with like
 LESS = 0.1                      # turns by which another card must cost less
+WHOLE = 1.0                     # and an answer, before it goes in the place of a card that is none
 SMALL_X = 2                     # an X spell cast for less is no use for the mana of a land
 ANY = 0.5                       # turns, for each unit of its price (answers.py), that a counterspell is worth while nobody is near: some win is stopped with it
 LANDS = 3                       # a deck of cheap spells plays from three
@@ -42,6 +45,11 @@ _LATE = re.compile(r"if an opponent cast (?:two|three|four) or more spells this 
 
 def is_answer(name: str, cat: Any) -> bool:
     return stops_spells(name) or card_effect(name, cat, hand=True) is not None
+
+
+def _pays(ctx: Any) -> bool:
+    """The prompt asks for the card of our hand that a spell exiles instead of its mana (Force of Will)."""
+    return FROM_HAND.match(str(getattr(ctx.req, "message", "") or "")) is not None
 
 
 def free_late(name: str, cat: Any) -> bool:
@@ -84,13 +92,23 @@ class Sparing:
         return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) else 0.0)) > 0}
 
     def _our_loss(self, ctx: Any, name: str) -> float:
-        """The turns our own win moves away without this card in the hand, or that a search or a draw brings it nearer once cast."""
+        """The turns our own win moves away without this card in the hand, or that a search or a draw brings it nearer once cast. Where it is the price
+        of a spell, for the part of that time which is left once our mana can cast it: a creature for six does nothing yet on turn 2."""
         seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
         gone = replace(seat, known=seat.known - {name}, hand=max(0, seat.hand - 1))
         without = clock.read_seat(gone, ctx.catalogue, locked).turns
         there = arrive(gone, name, ctx.catalogue)
         cast = clock.read_seat(there, ctx.catalogue, locked).turns if there.found != gone.found or there.hand != gone.hand else without
+        if cast < without and _pays(ctx):
+            cast = without - (without - cast) * max(0.0, 1.0 - self._wait(ctx, name) / max(without, 1.0))
         return max(0.0, without - min(cast, clock.read_seat(seat, ctx.catalogue, locked).turns))
+
+    def _wait(self, ctx: Any, name: str) -> int:
+        """The turns after our next one until our mana can cast the card: a land a turn from the hand, then one every other turn."""
+        state = self._untapped(ctx)
+        short = card_cost(name, ctx.catalogue).total - (sum(x.amount for x in state.sources) if state is not None else 0)
+        lands = sum(1 for h in ctx.view.hand if h.is_land)
+        return max(0, (short if short <= lands else lands + 2 * (short - lands)) - 1)
 
     def spare_answer(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """A card of ours has to go."""
@@ -111,14 +129,21 @@ class Sparing:
         asks = [r for r in recs if r.score < min(0.0, also.get(r.specialist, 0.0))]      # who asks to keep a card rather than the pick
         race = self._race(ctx)
         worth = self._answer_worth(ctx, sorted(hand.values()), race)
-        if worth.get(name, 0.0) <= LIKE:
+        # What a spell of ours exiles instead of its mana (Force of Will) is weighed whatever it is: the shared rule goes by the kind of card alone, a
+        # draw engine as "a spare card" before anything "useful" (tr-r22 ia-seen-13 Sisay row 38: Rhystic Study went and Lavinia stayed). Where it
+        # names no answer, one goes instead only if it is worth a whole turn less. The clock has no price for what a stax piece keeps the others from:
+        # the one of the opening turns
+        pays = bool(race) and _pays(ctx)
+        answer = worth.get(name, 0.0) > LIKE
+        if not answer and not pays:
             return []
-        price = {k: worth.get(hand[k], 0.0) + self._our_loss(ctx, hand[k]) for k in keys if k not in never}
+        price = {k: worth.get(hand[k], 0.0) + self._our_loss(ctx, hand[k]) + ANSWER * (pays and role_of(hand[k], ctx.catalogue).adviser == "stax")
+                 for k in keys if k not in never}
         cost = price[pick]
 
         def cheaper(kept: set) -> set:
             return {k for k, p in price.items() if k not in kept and hand[k] not in REDIRECTS
-                    and p < cost - (LIKE if is_answer(hand[k], ctx.catalogue) else LESS)}
+                    and p < cost - (LESS if not is_answer(hand[k], ctx.catalogue) else LIKE if answer else WHOLE)}
         less = cheaper({str(r.action.get("choice")) for r in asks})
         if not less and hand_cost_prompt(ctx, set(hand)):
             # as a price "a combination piece" of no line that lives may go then: the clock has priced what we lose with it (F-065)
