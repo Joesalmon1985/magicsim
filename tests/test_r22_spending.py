@@ -53,3 +53,13 @@ def test_no_tax_is_paid_with_the_mana_of_the_next_step():
             me["battlefield"] += [dict(next(p for p in me["battlefield"] if p["name"] == "Forest"), id=f"more{i}", name="Island", rules=["({T}: Add {U}.)"],
                                        tapped=False) for i in range(2)]
     assert ask("tax in a set-up", rich)[0] == "yes"         # beside Kinnan's {2}{G}{U}
+
+
+# -- what comes first --------------------------------------------------------------------------------------------------------------
+def test_the_land_is_played_before_the_wheel_that_discards_it():
+    pick, why = ask("wheel before the land")                # F-250: Windfall with Steam Vents and Phyrexian Tower in hand
+    assert pick in ("Phyrexian Tower", "Steam Vents") and "takes the hand away" in why
+
+    def dropped(row, me):
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("action") != "land"]
+    assert ask("wheel before the land", dropped)[0] == "Windfall"       # the turn's land is played: the wheel is as good as before
