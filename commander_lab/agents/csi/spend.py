@@ -1,7 +1,8 @@
 """A turn's mana spent well: rules round 22's games asked for, each called from the page whose decision it is.
 
 * what the hand would lose is played first: a land before the wheel that discards it (``before_the_wheel``, turn_order.better);
-* a creature is cast for its mana cost, not for its dearer Dash, unless its haste brings something now (``dearer_way``, payment.alternative_cost).
+* a creature is cast for its mana cost, not for its dearer Dash, unless its haste brings something now (``dearer_way``, payment.alternative_cost);
+* a card that is not ours takes a permanent of ours only for a plan of ours (``borrowed``, specialist.evaluate).
 """
 from __future__ import annotations
 
@@ -81,4 +82,20 @@ def dearer_way(ctx: Any, name: str, text: str, base: Any, dear: Any, srcs: list,
     return ""
 
 
-__all__ = ["before_the_wheel", "dearer_way"]
+GIVES_UP = re.compile(r"(?:^|cost to cast this spell, |[.,] )sacrifice (?:an?|two|three) (?!\{this\})", re.I)
+
+
+def borrowed(spec: Any, ctx: Any, recs: list) -> list:
+    """Another player's spell that we may cast this turn, and that takes a permanent of ours, waits where no part of ours says what for: the general adviser casts
+    whatever is offered "from an alternative zone" (tr-r22 ia-fresh-16 s0 row 286, Transmute Artifact through Mnemonic Betrayal: Lion's Eye Diamond and the
+    Treasure for an artifact that costs nothing)."""
+    v = ctx.view
+    own = {*(h.name for h in v.hand), *(p.name for p in v.me.battlefield), *(v.me.commanders or []),
+           *(str(g.get("name")) for z in (v.me.graveyard, getattr(v, "my_exile", None)) for g in z or () if isinstance(g, dict))}
+    planned = {str(r.action.get("choice")) for r in recs if r.score > 0}
+    return [spec.rec({"choice": choice_key(c)}, -150.0, f"{c.get('name')} is not ours, and takes a permanent of ours for nothing we have planned", csi_level=4)
+            for c in ctx.choices or [] if any(str(t).lower().startswith("cast") for t in c.get("playable_abilities") or [c.get("action")]) and c.get("name") not in own
+            and str(choice_key(c)) not in planned and any(GIVES_UP.search(r) for r in _rules(ctx, str(c.get("name"))) if ":" not in r)]
+
+
+__all__ = ["before_the_wheel", "borrowed", "dearer_way"]

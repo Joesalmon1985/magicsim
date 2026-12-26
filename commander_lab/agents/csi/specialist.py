@@ -240,8 +240,8 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
-        from . import extra_cost, gift, idle_land, last_life, offered_pay, refill, treasure_cards
-        out = (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
+        from . import exchange, extra_cost, gift, idle_land, last_life, offered_pay, refill, treasure_cards
+        out = exchange.prompt(self, ctx) or (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
         if not out and ctx.kind == "ask" and parts.on("card_worth"):
@@ -258,8 +258,9 @@ class CsiSpecialist(Specialist):
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
         if ctx.kind == "priority":
-            from . import turn_order, walkers
-            out = out + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx) + turn_order.over_hand(self, ctx)
+            from . import spend, turn_order, walkers
+            out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx) + turn_order.over_hand(self, ctx)
+            out = exchange.play(self, ctx, out)     # a stuck hand for new cards, where nothing above plays
         if ctx.kind == "amount":
             from . import payment
             out = out + payment.clone_answer(self, ctx)

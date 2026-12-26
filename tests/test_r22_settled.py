@@ -1,4 +1,5 @@
 """Entries of the failure register that round 22 showed again, each asked on its recorded rows (tests/fixtures/r22-settled.json) and on variations."""
+import copy
 import json
 from pathlib import Path
 
@@ -128,8 +129,20 @@ def test_a_free_way_is_taken_where_the_mana_is_not_there():
 
 def test_a_cast_that_can_be_paid_is_chosen_and_others_are_not():
     assert ask("tymna first")[0] == "Tymna the Weaver"      # ia-fresh-03 s3 row 65
-    assert ask("transmute")[0] == "Transmute Artifact"      # ia-fresh-16 s0 row 286: castable through Mnemonic Betrayal
+    # ia-fresh-16 s0 row 286: Beseech the Mirror cannot be paid; Transmute Artifact, through Mnemonic Betrayal, can, and would take our own
+    # Lion's Eye Diamond for nothing planned
+    assert ask("transmute")[0] == "no"
     assert ask("nothing pays")[0] == "no"                   # ia-fresh-16 s0 row 61
+
+
+def test_a_tax_is_paid_whatever_else_is_given_for_the_spell():
+    assert ask("evoke under a tax")[0] == "no"              # ia-seen-12 s0 row 114: Endurance evoked in RogSi's turn, {3} dearer under Defense Grid
+    assert ask("evoke under a tax", without("Defense Grid"))[0] == "Endurance"      # Legolas's Quick Reflexes is the green card
+
+    def lands(row, me):
+        for p in me["battlefield"]:
+            p["tapped"] = p["tapped"] and p["name"] not in ("Tropical Island", "Breeding Pool", "Arcane Signet")
+    assert ask("evoke under a tax", lands)[0] == "Endurance"
 
 
 # -- Mnemonic Betrayal is no board wipe (F-047), a ritual has something to pay (F-091) -----------------------------------------------------
@@ -163,3 +176,74 @@ def test_a_fetched_card_is_not_exiled_for_a_tempo_play():
     assert ask("snapback")[0] == "no"
     assert ask("snapback", _turn_of("Kinnan"))[0] == "Snapback"                                  # his combination is assembled: that is what it is for
     assert ask("snapback", _turn_of("Kinnan", without("Basalt Monolith")))[0] == "no"
+
+
+# -- a stuck hand for new cards: the ritual and the wheel it pays for are one play (F-261) ------------------------------------------------------
+def _me(row):
+    return next(q for q in row["observation"]["board"] if q.get("is_you"))
+
+
+def _stuck(monkeypatch, *steps):
+    """ia-seen-05 s0 row 39, then the same turn a step further each time."""
+    case = copy.deepcopy(ROWS["stuck hand"])
+    for step in steps:
+        row = copy.deepcopy(case["rows"][-1])
+        step(row, _me(row))
+        case["rows"].append(row)
+    monkeypatch.setitem(ROWS, "stuck hand, on", case)
+    return ask("stuck hand, on")
+
+
+def _floated(row, me):
+    next(p for p in me["battlefield"] if p["name"] == "Mox Amber")["tapped"] = True
+    me["mana_pool"] = {"R": 1}
+
+
+def _sacrificed(row, me):
+    next(p for p in me["battlefield"] if p["name"] == "Mana Confluence")["tapped"] = True
+    me["battlefield"] = [p for p in me["battlefield"] if not p["name"].startswith("Rograkh")]
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Culling the Weak"]
+    me["mana_pool"] = {"R": 1, "B": 4}
+    wheel = next(c for c in me["hand"] if c["name"] == "Will of the Jeskai")
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Culling the Weak"] + \
+        [{"mana_cost": "{3}{R}", "name": "Will of the Jeskai", "index": 9, "action": "cast", "id": wheel["id"]}]
+
+
+def test_a_stuck_hand_is_exchanged_by_a_ritual_and_the_wheel_it_pays_for(monkeypatch):
+    pick, why = _stuck(monkeypatch)
+    assert pick.startswith("mana:") and "Mox Amber's mana is floated" in why
+    pick, why = _stuck(monkeypatch, _floated)
+    assert pick == "Culling the Weak" and "pays for it" in why
+    pick, why = _stuck(monkeypatch, _floated, _sacrificed)
+    assert pick == "Will of the Jeskai", why
+
+
+def _asked(row, me):
+    row["decision_type"], row["message"], row["legal"] = "GAME_ASK", "Discard your hand and draw five?", {"response_type": "boolean", "respond_with": "choice=yes or choice=no"}
+
+
+def test_the_new_cards_it_was_cast_for_are_taken(monkeypatch):
+    assert _stuck(monkeypatch, _floated, _sacrificed, _asked)[0] == "yes"
+
+
+def test_no_exchange_that_gives_more_than_it_brings():
+    def thief(row, me):
+        other = next(q for q in row["observation"]["board"] if not q.get("is_you"))
+        other["battlefield"].append({"name": "Notion Thief", "id": "p990", "types": ["Creature"], "tapped": False, "power": "3", "toughness": "1",
+                                     "rules": ["Flash", "If an opponent would draw a card except the first one they draw in each of their draw steps, instead that "
+                                               "player skips that draw and you draw a card."]})
+
+    def empty(row, me):                                     # the others hold nothing: five cards each
+        for q in row["observation"]["board"]:
+            if not q.get("is_you"):
+                q["hand_size"] = 0
+    for change in (thief, empty):
+        assert ask("stuck hand", change)[0] == "no"
+
+
+def test_a_hand_that_wins_soon_is_not_exchanged():
+    def rich(row, me):
+        for n, name in enumerate(("Underground Sea", "Badlands", "Volcanic Island")):
+            me["battlefield"].append({"name": name, "id": f"p99{n}", "types": ["Land"], "tapped": False, "rules": ["{T}: Add {%s}." % c for c in {"Underground Sea": "UB", "Badlands": "BR", "Volcanic Island": "UR"}[name]]})
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Defense Grid"] + [{"name": "Ad Nauseam", "id": "p980"}]
+    assert "new cards by" not in ask("stuck hand", rich)[1]

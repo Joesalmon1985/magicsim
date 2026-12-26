@@ -94,6 +94,10 @@ class NoInteraction:
         """{answer: the turns it takes from the nearest opposing win until our next turn}, as fuel for a free one too (card_worth.py)."""
         return {}
 
+    def new_hands(self, ctx: Any, name: str) -> float:
+        """How much nearer to their wins this wheel in our hand brings the opponents, 1 for a win at once (exchange.py)."""
+        return 0.0
+
     def waiting_land(self, ctx: Any) -> dict:
         """{land: whose win it answers}: the land drop a planner leaves out when no step of its own needs the mana."""
         return {}
