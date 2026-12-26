@@ -1648,6 +1648,18 @@ def _before_kinnan(pos: Any) -> bool:
     return not pos.answer and any("maker" in W.roles(pos.card(n)) for n in pos.command) and not any("maker" in W.roles(p.card) for p in pos.bf)
 
 
+def _engine_now(pos: Any) -> list:
+    """The steps to an engine that runs from this turn on, without a win in sight. (F-253, tr-r22 ia-seen-03 s3 rows 83 to 156: Finale of
+    Devastation for Trophy Mage, and Basalt Monolith from her, was there for eight mana in every turn. It counted for the turn after, each turn
+    again, and the mana went to digs that took an elf.)"""
+    from . import win_search as W
+    note: dict = {}
+    if W.prove(pos, max_nodes=SETUP_PROOF_NODES, note=note) is not None:
+        return []
+    ways = [[st for st in steps if st.kind != "engine"] for steps in note.get("engine_steps") or [] if sum(st.kind == "engine" for st in steps) == 1]
+    return min((s for s in ways if s), key=len, default=[])
+
+
 def setup_route(pos: Any) -> Any:
     """The set-up worth a committed plan (win_search.Route), or None: a win of the next turn proved, an engine closer, or, where
     no mana is held for answers, a better use of what would stay idle once the mana maker is out."""
@@ -1655,6 +1667,8 @@ def setup_route(pos: Any) -> Any:
     if W.outlets(pos) and any(st.kind == "engine" for st, _q in W._live(pos)):
         return None                             # an engine and its outlet run now: the loop's executor plays on
     w, idle, steps, route = setup(pos, pos.answer)
+    if route is None and not pos.goldfish and not pos.answer and ENGINE_NEXT <= w < ENGINE_UP and (now := _engine_now(pos)):
+        return W.Route(now, why="a set-up: the engine our hand would bring next turn, this turn")
     if not steps:
         return _untapped_for(pos)
     if w < ENGINE_NEXT and not ((pos.goldfish or _before_kinnan(pos)) and w > idle + 0.3) or w <= idle + 0.05:

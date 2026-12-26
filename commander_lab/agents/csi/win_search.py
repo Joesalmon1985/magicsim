@@ -2454,6 +2454,7 @@ def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), ma
             note["nodes"] = n
             if p.inf and len(note.setdefault("engine", [])) < 4:
                 note["engine"].append(p)
+                note.setdefault("engine_steps", []).append(steps)
         if p.inf:
             f = win_deckout.finish(p) if p.instant else finish(p)
             if f is not None and not any(s.key in banned for s in f[0]):

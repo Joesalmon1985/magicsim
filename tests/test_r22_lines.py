@@ -162,3 +162,16 @@ def test_a_search_and_its_copy_bring_both_halves():
 
 def test_the_talisman_waits_with_nothing_to_copy_its_search():
     assert "committed win" not in ask("talisman and twincast", without("Twincast"))[1]
+
+
+def test_the_engine_in_hand_is_played_this_turn():
+    name, why = ask("finale for the engine")                                       # F-253: Finale for Trophy Mage for Basalt Monolith, eight mana
+    assert name == "Finale of Devastation" and "Trophy Mage" in why and "cast Basalt Monolith" in why, why
+
+
+def test_without_the_mana_for_all_of_it_the_dig_goes_on():
+    def poorer(row, me):
+        for p in me["battlefield"]:
+            if p["name"] == "Talisman of Curiosity":
+                p["tapped"] = True
+    assert ask("finale for the engine", poorer)[0] != "Finale of Devastation"
