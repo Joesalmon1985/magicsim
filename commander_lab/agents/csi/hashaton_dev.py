@@ -794,7 +794,7 @@ def _discarded(ctx: Any, player: Any) -> Any:
 
     def key(name: str) -> tuple:
         enters, kind, *rest = _missed(ctx, name)
-        live = up and role_of(name, ctx.catalogue).adviser in ANSWERS and castable_now(ctx, name)
+        live = up and role_of(name, ctx.catalogue).adviser in ANSWERS and castable_now(ctx, name) or player.csi.interact.braces(ctx, name)
         return enters and not spare(name), kind or live, *rest
     return key
 

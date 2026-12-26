@@ -82,6 +82,10 @@ class NoInteraction:
         """The held answers whose mana a payment should leave, the best first."""
         return ()
 
+    def braces(self, ctx: Any, name: str) -> bool:
+        """This held card gets us through an attack that we would not live through before our next turn."""
+        return False
+
     def worth_keeping(self, ctx: Any, within: float = 2.0) -> tuple:
         """((worth, held answer, the mana it needs), ...) against a win ``within`` so many turns, for a choice among ways to the same end."""
         return ()
