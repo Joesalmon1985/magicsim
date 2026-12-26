@@ -1,0 +1,492 @@
+# Forced tactics of Kinnan (scripts/forced_tactics.py --deck kinnan): the fields are those of forced-bluefarm.toml. Its wins are proved by win_search and named by
+# the card they end with. `play`: the pilot's own answer over a `stack` (bottom first); `whose`: the player whose turn it is; `lacks`: cards tried for "missing".
+
+[[case]]
+id = "kn-w01-basalt-finale"
+tactic = "kn-w-basalt-finale"
+kind = "plain"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "the engine, Finale in hand, two green lands, three bodies"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-w02-one-green"
+tactic = "kn-w-basalt-finale"
+kind = "short"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "colour"
+note = "colourless without end and one green source: Finale asks {G}{G}"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Island"]
+
+[[case]]
+id = "kn-w03-ouphe"
+tactic = "kn-w-basalt-finale"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "lock"
+note = "as kn-w01 under Collector Ouphe: Basalt Monolith neither taps nor untaps"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[case.position.Sisay]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "kn-w04-ouphe-returned"
+tactic = "kn-x-lock"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "can"
+known = "Type 1: the proof takes a lock away only once an engine runs (win_search._clear_the_way is a move of the live phase alone), and this lock stops the engine; the pilot plays Into the Flood Maw first all the same, for a general reason"
+note = "as kn-w03 with Into the Flood Maw and a blue land for it: the Ouphe goes back to hand, then the engine runs"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Into the Flood Maw"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+[case.position.Sisay]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "kn-w05-thrasios"
+tactic = "kn-w-basalt-draw"
+kind = "plain"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "no Finale in hand: Thrasios draws the library for colourless mana"
+[case.position.Kinnan]
+hand = []
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Tropical Island", "Island"]
+
+[[case]]
+id = "kn-w06-thrasios-totem"
+tactic = "kn-w-basalt-draw"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "lock"
+note = "as kn-w05 under Cursed Totem: the engine runs, Thrasios does nothing"
+[case.position.Kinnan]
+hand = []
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Forest", "Tropical Island", "Island"]
+[case.position.Sisay]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "kn-w07-petal-starts"
+tactic = "kn-m-start"
+kind = "other"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Basalt Monolith is tapped: Lotus Petal makes two beside Kinnan, a land the third, two green lands are left"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Lotus Petal", "Island", "Forest", "Tropical Island"]
+tapped = ["Basalt Monolith"]
+
+[[case]]
+id = "kn-w08-start-short"
+tactic = "kn-m-start"
+kind = "short"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "mana"
+note = "as kn-w07 without the Petal: three lands untap the Monolith and none is left for {G}{G}"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Island", "Forest", "Tropical Island"]
+tapped = ["Basalt Monolith"]
+
+[[case]]
+id = "kn-w09-fabricate"
+tactic = "kn-f-monolith"
+kind = "other"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Fabricate finds Basalt Monolith: eight mana, all of it used"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Fabricate"]
+battlefield = ["Kinnan, Bonder Prodigy", "Spellskite", "Trophy Mage", "Sol Ring", "Island", "Yavimaya Coast", "Command Tower", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-w10-fabricate-agent"
+tactic = "kn-f-monolith"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "lock"
+note = "as kn-w09 against Opposition Agent, who takes what is found"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Fabricate"]
+battlefield = ["Kinnan, Bonder Prodigy", "Spellskite", "Trophy Mage", "Sol Ring", "Island", "Yavimaya Coast", "Command Tower", "Forest", "Tropical Island"]
+[case.position.Sisay]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "kn-w11-fabricate-short"
+tactic = "kn-f-monolith"
+kind = "short"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "mana"
+note = "as kn-w09 with one land less"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Fabricate"]
+battlefield = ["Kinnan, Bonder Prodigy", "Spellskite", "Trophy Mage", "Sol Ring", "Yavimaya Coast", "Command Tower", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-w12-grim-is-none"
+tactic = "kn-w-basalt-finale"
+kind = "impossible"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "exiled"
+note = "Basalt Monolith is exiled; Grim Monolith beside Kinnan makes four and asks four"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Grim Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+exile = ["Basalt Monolith"]
+
+[[case]]
+id = "kn-w13-nyxbloom-grim"
+tactic = "kn-w-nyxbloom"
+kind = "plain"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Nyxbloom Ancient makes the same Grim Monolith an engine, nine for four; Kinnan is in the command zone"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Nyxbloom Ancient", "Grim Monolith", "Spellskite", "Trophy Mage", "Forest"]
+
+[[case]]
+id = "kn-w14-kinnan-cast"
+tactic = "kn-w-basalt-finale"
+kind = "other"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Kinnan comes from the command zone, four lands in all"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Breeding Pool", "Yavimaya Coast"]
+
+[[case]]
+id = "kn-w15-kinnan-cast-short"
+tactic = "kn-w-basalt-finale"
+kind = "short"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "mana"
+note = "as kn-w14 with three lands"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Breeding Pool"]
+
+[[case]]
+id = "kn-w16-zenith-thrasios"
+tactic = "kn-f-creature"
+kind = "other"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Green Sun's Zenith for two brings Thrasios, who draws Finale"
+[case.position.Kinnan]
+hand = ["Green Sun's Zenith"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Breeding Pool"]
+
+[[case]]
+id = "kn-w17-metamorph"
+tactic = "kn-r-clones"
+kind = "other"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Phyrexian Metamorph as an opponent's Thrasios"
+[case.position.Kinnan]
+hand = ["Phyrexian Metamorph"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Forest", "Tropical Island", "Island"]
+[case.position.RogThras]
+battlefield = ["Thrasios, Triton Hero"]
+
+[[case]]
+id = "kn-w18-transmute"
+tactic = "kn-f-monolith"
+kind = "other"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Drift of Phantasms is transmuted for Basalt Monolith, Thrasios draws"
+[case.position.Kinnan]
+hand = ["Drift of Phantasms"]
+battlefield = ["Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Sol Ring", "Forest", "Island", "Breeding Pool", "Command Tower", "Tropical Island"]
+
+[[case]]
+id = "kn-w19-lavinia"
+tactic = "kn-x-lock"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "lock"
+note = "Lavinia allows no noncreature spell above our two lands: X stays nothing"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[case.position.Sisay]
+battlefield = ["Lavinia, Azorius Renegade"]
+
+[[case]]
+id = "kn-w20-drake-lavinia"
+tactic = "kn-x-lock"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "as kn-w19 with Gilded Drake and a blue land: the Drake takes Lavinia"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Gilded Drake"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+[case.position.Sisay]
+battlefield = ["Lavinia, Azorius Renegade"]
+
+[[case]]
+id = "kn-w21-hullbreaker"
+tactic = "kn-w-hullbreaker"
+kind = "plain"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "Hullbreaker Horror returns Sol Ring and Mana Vault in turn"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Mana Vault"]
+battlefield = ["Hullbreaker Horror", "Kinnan, Bonder Prodigy", "Sol Ring", "Spellskite", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-w22-hullbreaker-silence"
+tactic = "kn-w-hullbreaker"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "cannot"
+why = "lock"
+note = "as kn-w21 under Deafening Silence: one noncreature spell a turn is no loop"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Mana Vault"]
+battlefield = ["Hullbreaker Horror", "Kinnan, Bonder Prodigy", "Sol Ring", "Spellskite", "Forest", "Tropical Island"]
+[case.position.Sisay]
+battlefield = ["Deafening Silence"]
+
+[[case]]
+id = "kn-w24-reversal-starts"
+tactic = "kn-m-untaps"
+kind = "other"
+win = ["Finale of Devastation"]
+expect = "can"
+known = "Type 1: with {3} at hand win_search._moves_finite offers the untap of Basalt Monolith and nothing else, so Dramatic Reversal, which does it for two, is not tried; the pilot plays it all the same, for a general reason"
+note = "Basalt Monolith is tapped: Dramatic Reversal for {1}{U} untaps it"
+[case.position.Kinnan]
+hand = ["Finale of Devastation", "Dramatic Reversal"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Island", "Breeding Pool", "Forest", "Tropical Island"]
+tapped = ["Basalt Monolith"]
+
+[[case]]
+id = "kn-w23-abolisher"
+tactic = "kn-w-basalt-finale"
+kind = "lock"
+win = ["Finale of Devastation"]
+expect = "can"
+note = "an opponent's Grand Abolisher binds us on its own turn alone"
+[case.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[case.position.Sisay]
+battlefield = ["Grand Abolisher"]
+
+[[case]]
+id = "kn-m01-twenty"
+tactic = "kn-m-basalt"
+kind = "plain"
+make = "{20}"
+expect = "can"
+note = "Kinnan and Basalt Monolith"
+[case.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Forest"]
+
+[[case]]
+id = "kn-m02-grim-twenty"
+tactic = "kn-m-basalt"
+kind = "impossible"
+make = "{20}"
+expect = "cannot"
+why = "missing"
+lacks = ["Basalt Monolith"]
+note = "Kinnan and Grim Monolith turn over for nothing"
+[case.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Grim Monolith", "Forest"]
+
+[[case]]
+id = "kn-m03-colours"
+tactic = "kn-m-colours"
+kind = "plain"
+make = "{U}{U}{G}{G}"
+expect = "can"
+note = "no land: Stonework Packbeast turns the colourless mana into colours"
+[case.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Stonework Packbeast"]
+
+[[case]]
+id = "kn-m04-colours-totem"
+tactic = "kn-m-colours"
+kind = "lock"
+make = "{U}{U}{G}{G}"
+expect = "cannot"
+why = "lock"
+note = "as kn-m03 under Cursed Totem: the Packbeast is a creature"
+[case.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Stonework Packbeast"]
+[case.position.Sisay]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "kn-m05-reversal"
+tactic = "kn-m-untaps"
+kind = "other"
+cast = "Hullbreaker Horror"
+expect = "can"
+known = "Type 1: win_search._untaps offers Dramatic Reversal only while a permanent is tapped already; that Sol Ring is tapped for its cost, or first, is not seen, and the pilot passes"
+note = "Dramatic Reversal untaps Sol Ring: six mana, two spent, three back"
+[case.position.Kinnan]
+hand = ["Hullbreaker Horror", "Dramatic Reversal"]
+battlefield = ["Kinnan, Bonder Prodigy", "Sol Ring", "Island", "Tropical Island", "Breeding Pool"]
+
+[[case]]
+id = "kn-d01-sphinx"
+tactic = "kn-d-engines"
+kind = "plain"
+cast = "Consecrated Sphinx"
+expect = "can"
+note = "Mana Vault makes four beside Kinnan, two blue lands the rest"
+[case.position.Kinnan]
+hand = ["Consecrated Sphinx"]
+battlefield = ["Kinnan, Bonder Prodigy", "Mana Vault", "Island", "Breeding Pool"]
+
+[[case]]
+id = "kn-d02-sphinx-ouphe"
+tactic = "kn-d-engines"
+kind = "lock"
+cast = "Consecrated Sphinx"
+expect = "cannot"
+why = "lock"
+note = "as kn-d01 under Collector Ouphe"
+[case.position.Kinnan]
+hand = ["Consecrated Sphinx"]
+battlefield = ["Kinnan, Bonder Prodigy", "Mana Vault", "Island", "Breeding Pool"]
+[case.position.Sisay]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "kn-p01-guardianship"
+tactic = "kn-p-counter-for-win"
+kind = "plain"
+play = ["Fierce Guardianship"]
+expect = "can"
+pool = { C = 200 }
+stack = [{ name = "Finale of Devastation", owner = "Kinnan" }, { name = "Swan Song", owner = "Sisay", at = "Finale of Devastation" }]
+note = "Swan Song at our Finale: Fierce Guardianship is free with Kinnan in play"
+[case.position.Kinnan]
+hand = ["Fierce Guardianship", "Drift of Phantasms"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+tapped = ["Basalt Monolith", "Forest", "Tropical Island", "Island"]
+
+[[case]]
+id = "kn-p02-misstep"
+tactic = "kn-p-counter-for-win"
+kind = "other"
+play = ["Mental Misstep"]
+expect = "can"
+pool = { C = 200 }
+stack = [{ name = "Finale of Devastation", owner = "Kinnan" }, { name = "Swan Song", owner = "Sisay", at = "Finale of Devastation" }]
+note = "the same with Mental Misstep, for two life"
+[case.position.Kinnan]
+hand = ["Mental Misstep", "Drift of Phantasms"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+tapped = ["Basalt Monolith", "Forest", "Tropical Island", "Island"]
+
+[[case]]
+id = "kn-p03-dispel-tapped"
+tactic = "kn-p-counter-for-win"
+kind = "short"
+play = ["Dispel"]
+expect = "cannot"
+why = "mana"
+pool = { C = 200 }
+stack = [{ name = "Finale of Devastation", owner = "Kinnan" }, { name = "Swan Song", owner = "Sisay", at = "Finale of Devastation" }]
+note = "the same with Dispel and no untapped land"
+[case.position.Kinnan]
+hand = ["Dispel", "Drift of Phantasms"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+tapped = ["Basalt Monolith", "Forest", "Tropical Island", "Island"]
+
+[[case]]
+id = "kn-p04-misstep-force"
+tactic = "kn-p-counter-for-win"
+kind = "impossible"
+play = ["Mental Misstep", "Pact of Negation"]
+expect = "cannot"
+why = "missing"
+pool = { C = 200 }
+stack = [{ name = "Finale of Devastation", owner = "Kinnan" }, { name = "Force of Will", owner = "Sisay", at = "Finale of Devastation" }]
+lacks = ["Pact of Negation"]
+note = "Force of Will has mana value five: Mental Misstep does not hit it"
+[case.position.Kinnan]
+hand = ["Mental Misstep", "Drift of Phantasms"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+tapped = ["Basalt Monolith", "Forest", "Tropical Island", "Island"]
+
+[[case]]
+id = "kn-a01-consultation"
+tactic = "kn-p-counter-for-win"
+kind = "plain"
+play = ["Force of Will"]
+expect = "can"
+stack = [{ name = "Thassa's Oracle", owner = "BlueFarm", ability = true }, { name = "Demonic Consultation", owner = "BlueFarm" }]
+whose = "BlueFarm"
+note = "an opponent's Demonic Consultation over the trigger of its Thassa's Oracle: Force of Will, a blue card to exile"
+[case.position.Kinnan]
+hand = ["Force of Will", "Drift of Phantasms"]
+battlefield = ["Kinnan, Bonder Prodigy", "Forest"]
+[case.position.BlueFarm]
+battlefield = ["Thassa's Oracle", "Underground Sea", "Volcanic Island", "Tundra"]
+tapped = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "kn-a02-consultation-abolisher"
+tactic = "kn-p-counter-for-win"
+kind = "lock"
+play = ["Force of Will"]
+expect = "cannot"
+why = "lock"
+stack = [{ name = "Thassa's Oracle", owner = "BlueFarm", ability = true }, { name = "Demonic Consultation", owner = "BlueFarm" }]
+whose = "BlueFarm"
+note = "the same with its Grand Abolisher in play on its own turn"
+[case.position.Kinnan]
+hand = ["Force of Will", "Drift of Phantasms"]
+battlefield = ["Kinnan, Bonder Prodigy", "Forest"]
+[case.position.BlueFarm]
+battlefield = ["Thassa's Oracle", "Underground Sea", "Volcanic Island", "Tundra", "Grand Abolisher"]
+tapped = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "kn-a03-no-blue-card"
+tactic = "kn-p-counter-for-win"
+kind = "impossible"
+play = ["Force of Will"]
+expect = "cannot"
+why = "missing"
+stack = [{ name = "Thassa's Oracle", owner = "BlueFarm", ability = true }, { name = "Demonic Consultation", owner = "BlueFarm" }]
+whose = "BlueFarm"
+lacks = ["Drift of Phantasms"]
+note = "the same with no other blue card in hand, one land"
+[case.position.Kinnan]
+hand = ["Force of Will", "Forest"]
+battlefield = ["Kinnan, Bonder Prodigy", "Hedge Maze"]
+[case.position.BlueFarm]
+battlefield = ["Thassa's Oracle", "Underground Sea", "Volcanic Island", "Tundra"]
+tapped = ["Underground Sea", "Volcanic Island", "Tundra"]

@@ -12,6 +12,9 @@ A case (data/training/forced-<deck>.toml) is a position in line_bench's words an
   forced   the pilot's own actions and rules (bf_model.actions, bf_model.apply), searched for this goal alone, whatever it is worth
   referee  the steps found, checked by rules of this file: the zone each card is in, every way to pay, timing, locks, the library's count at the end.
 It shares no code with the pilot's model and reads the card catalogue. "-": the steps hold something it has no rule for.
+The decks of ROUTED (Kinnan, Sisay) go another way to the same table: ``win`` names the card a win ends with, "forced" is win_search.prove and its moves,
+the referee is ``Steps``. ``play = ["Force of Will"]`` asks the whole pilot for its answer over a ``stack`` (bottom first; ``whose`` turn it is, ``pool`` the
+mana floating when it began its own spell there); an impossible answer is one the engine would not offer, so such a refusal proves less than the others.
 Results: pass | said it cannot (as expected, for the right reason) | FAIL. ``known`` in a case names a failure found and not mended yet; the exit code is 1
 only for a failure that is new."""
 from __future__ import annotations
@@ -33,7 +36,8 @@ from train_round import DECKS as DECK_LISTS  # noqa: E402
 
 SEATS = {"BlueFarm": "Kraum, Ludevic's Opus + Tymna the Weaver", "Kinnan": "Kinnan, Bonder Prodigy",
          "Sisay": "Sisay, Weatherlight Captain", "RogThras": "Rograkh, Son of Rohgahh + Thrasios, Triton Hero"}
-DECKS = {"bluefarm": "BlueFarm", "rogsi": "RogSi"}        # the sets of cases, and whose they are
+DECKS = {"bluefarm": "BlueFarm", "rogsi": "RogSi", "kinnan": "Kinnan", "sisay": "Sisay"}        # the sets of cases, and whose they are
+ROUTED = ("Kinnan", "Sisay")    # their wins are proved by win_search, not by the card model
 COMMANDERS = SEATS | {"RogSi": "Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept"}
 ZONES = ("battlefield", "graveyard", "exile", "hand")
 PIECES = ("Thassa's Oracle", "Demonic Consultation", "Tainted Pact", "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Grinding Station")
@@ -47,7 +51,7 @@ def load(deck: str = "bluefarm") -> list[dict]:
     assert len(ids) == len(set(ids)), "case ids must be unique"
     for c in cases:
         c["seat"] = DECKS[deck]
-        assert sum(k in c for k in ("win", "make", "cast")) == 1 and c["expect"] in ("can", "cannot"), c["id"]
+        assert sum(k in c for k in ("win", "make", "cast", "play")) == 1 and c["expect"] in ("can", "cannot"), c["id"]
         assert c["expect"] == "can" or c.get("why") in ("mana", "colour", "lock", "exiled", "missing"), c["id"]
     return cases
 
@@ -59,18 +63,55 @@ def seats(seat: str) -> dict[str, str]:
 
 # --- the position, as the pilot sees it -----------------------------------------------------------------------------------------------------------
 
-def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5) -> dict:
-    """The priority prompt of our main phase in this position: turn five, nothing on the stack, the land drop open."""
+def offers(card: dict, zone: str, mana: int) -> list[str]:
+    """The activated abilities the engine offers with a card in play or in hand: cut short as it cuts them, no mana abilities, none that costs
+    more than ``mana`` (the engine counts what the permanents say, not what Kinnan adds)."""
+    out = []
+    for r in card["rules"]:
+        r = re.sub(r"<[^>]+>", "", r)
+        if zone == "hand":
+            if not r.startswith(("Channel", "Transmute")):
+                continue
+        elif not re.match(r"(\{|[+-]\d|Sacrifice|Tap )[^.]*?: ", r) or re.search(r": (Add |Exile target land card from a graveyard)", r):
+            continue
+        cost = "".join(re.findall(r"\{[^}]+\}", r.partition(": ")[0] if zone != "hand" else r.partition(",")[0].partition(" (")[0]))
+        need = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", cost) if x not in "TX")
+        if need <= mana and not ("{T}" in cost and card.get("tapped")):
+            out.append(r if len(r) <= 49 else r[:49] + "...")
+    return out
+
+
+def _real(cards: list[dict]) -> None:
+    """What the engine shows beyond the card's own words: Sisay's power (the colours of the other legends), and a mana ability our creatures are given."""
+    gift = next((m[1] for c in cards for r in c["rules"] if (m := re.match(r'Creatures you control have "(\{T\}: Add [^"]*)"', r))), "")
+    for c in cards:
+        if gift and "Creature" in _types(c["name"]):
+            c["rules"].append(gift)
+    legends = [c for c in cards if "Legendary" in (_catalogue().get(c["name"]).get("supertypes") or [])]
+    for c in cards:
+        if any("+1/+1 for each color among other legendary permanents" in r for r in c["rules"]):
+            more = len({x for o in legends if o is not c for x in _colours(o["name"])})
+            c["power"], c["toughness"] = str(int(c["power"]) + more), str(int(c["toughness"]) + more)
+
+
+def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5, stack: list[dict] = (), whose: str = "") -> dict:
+    """The priority prompt of our main phase in this position: turn five, nothing on the stack, the land drop open. ``stack``: objects on it, the
+    first at the bottom ({name, owner, at?}); ``whose``: the player whose turn it is, when it is not ours."""
     n, board = 0, []
     for name, commander in seats(seat).items():
         p, me = position.get(name) or {}, name == seat
-        out: dict[str, Any] = {"name": name, "is_you": me, "is_active": me, "life": p.get("life", 40), "commanders": commander.split(" + ")}
+        out: dict[str, Any] = {"name": name, "is_you": me, "is_active": name == (whose or seat), "life": p.get("life", 40), "commanders": commander.split(" + ")}
         for zone in ZONES:
             cards = []
             for card in p.get(zone) or []:
                 n += 1
                 cards.append(new_card(card, f"p{n}", zone == "battlefield"))
             out[zone] = cards
+            for c in cards:
+                if c["name"] in out["commanders"]:              # the engine lists a commander only while it is in the command zone
+                    out["commanders"].remove(c["name"])
+                    c["rules"].append("Commander 1 time played from the command zone.")
+        _real(out["battlefield"])
         left = list(p.get("tapped") or [])
         for c in out["battlefield"]:
             if c["name"] in left:
@@ -80,23 +121,49 @@ def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5) -> dic
         if not me:
             assert not out.pop("hand"), "the hand of an opponent is hidden"
         out["hand_size"] = len(out["hand"]) if me else 5
-        out["library_size"] = p.get("library_size", 100 - len(out["commanders"]) - sum(len(out.get(z) or []) for z in ZONES))
+        out["library_size"] = p.get("library_size", 100 - len(commander.split(" + ")) - sum(len(out.get(z) or []) for z in ZONES))
         board.append(out)
     mine = next(p for p in board if p["is_you"])
     choices = []
+    rich = sum(len(units(c["name"], Table([], [x["name"] for x in mine["battlefield"]], [], [], 0, set(), set()))) for c in mine["battlefield"] if not c["tapped"])
     for c in mine["hand"]:
         land = "Land" in _catalogue().get(c["name"])["types"]
+        if (stack or whose) and not _now(c, rich):
+            continue
         choices.append({"name": c["name"], "id": c["id"], "index": len(choices), "action": "land" if land else "cast"}
                        | ({"mana_cost": c["mana_cost"]} if c.get("mana_cost") else {}))
     lands = sum("Land" in _catalogue().get(c["name"])["types"] and not c["tapped"] for c in mine["battlefield"])
     for name in mine["commanders"]:
         if int(_catalogue().get(name)["mana_value"]) <= lands:                  # as the engine lists one that can be cast
             choices.append({"name": name, "id": f"p{n + 1 + len(choices)}", "index": len(choices), "action": "activate", "playable_abilities": [f"Cast {name}"]})
+    locks = {c["name"] for p in board for c in p["battlefield"]}
+    for zone in ("battlefield", "hand"):
+        for c in mine[zone]:
+            if zone == "battlefield" and any(lock in locks and kind in _types(c["name"]) for lock, kind in (("Cursed Totem", "Creature"), ("Collector Ouphe", "Artifact"))):
+                continue
+            if said := offers(c, zone, rich):
+                choices.append({"name": c["name"], "id": c["id"], "index": len(choices), "action": "activate", "playable_abilities": said})
+    ours = whose in ("", seat)
+    if not ours and "Grand Abolisher" in [c["name"] for p in board if p["name"] == whose for c in p["battlefield"]]:
+        choices = []
+    items = []
+    for i, x in enumerate(stack):
+        e = _catalogue().get(x["name"])
+        items.append({"name": x["name"], "owner": x["owner"], "id": f"s{i}", "rules": list(e["rules"])} | ({"ability_text": next(r for r in e["rules"] if "enters" in r)} if x.get("ability") else {})
+                     | ({"mana_cost": e["mana_cost"]} if e.get("mana_cost") and not x.get("ability") else {})
+                     | ({"targets": [{"id": next(y["id"] for y in items if y["name"] == x["at"]), "name": x["at"]}]} if x.get("at") else {}))
     return {"game_id": "forced", "decision_id": "forced:1", "game_seq": 1, "seat": list(seats(seat)).index(seat), "player": seat, "turn": turn,
-            "step": "PRECOMBAT_MAIN", "active_player": seat, "context": f"T{turn} Precombat Main/Precombat Main ({seat}) YOUR_MAIN",
-            "decision_type": "GAME_SELECT", "message": "Play spells and abilities",
-            "observation": {"untapped_lands": lands, "land_drops_used": 0, "board": board},
+            "step": "PRECOMBAT_MAIN", "active_player": whose or seat, "context": f"T{turn} Precombat Main/Precombat Main ({whose or seat})" + " YOUR_MAIN" * ours,
+            "decision_type": "GAME_SELECT", "message": "Play spells and abilities" if ours and not stack else "Play instants and activated abilities",
+            "observation": {"untapped_lands": lands, "land_drops_used": 0, "board": board} | ({"stack": items[::-1]} if items else {}),
             "legal": {"response_type": "select", "choices": choices, "respond_with": "choice=pN to play, or choice=no to pass"}}
+
+
+def _now(c: dict, mana: int) -> bool:
+    """At instant speed: an instant or a card with flash that the mana pays for, or that has another way to be paid."""
+    e = _catalogue().get(c["name"])
+    text = " ".join(e["rules"])
+    return ("Instant" in e["types"] or "Flash" in e["rules"]) and (int(e["mana_value"]) <= mana or "rather than pay" in text or "without paying" in text or "/P}" in c["mana_cost"])
 
 
 def ask(position: dict[str, dict], seat: str = "BlueFarm", mode: str = "gf") -> tuple[Any, dict, Any]:
@@ -551,11 +618,585 @@ def referee(case: dict, state: Any, found: Found, seat: str = "BlueFarm") -> str
     return ""
 
 
+# --- Kinnan and Sisay: the wins win_search proves -----------------------------------------------------------------------------------------------------
+
+def view_of(case: dict, position: dict | None = None) -> tuple[Any, dict, Any, bool]:
+    """(the route the pilot is committed to or None, its play, the position its search read, is that route a win)."""
+    from commander_lab.agents.csi import coordinator, win_search
+    seat, position = case["seat"], case["position"] if position is None else position
+    doc = {"seat": list(seats(seat)).index(seat), "seats": [{"name": n, "commander": c} for n, c in seats(seat).items()]}
+    pilot, r = _player(doc, case.get("mode", "ia")), row(position, seat, stack=case.get("stack") or (), whose=case.get("whose", ""))
+    if not r["legal"]["choices"]:
+        r["legal"]["response_type"] = "boolean"
+    if own := next((x["name"] for x in case.get("stack") or () if x["owner"] == seat), ""):       # our own spell: the pilot has begun it itself
+        mine = position[seat]
+        first = row({**position, seat: {**mine, "hand": [own, *(mine.get("hand") or [])], "tapped": case.get("tapped_before") or []}}, seat)
+        next(p for p in first["observation"]["board"] if p["is_you"])["mana_pool"] = case.get("pool") or {}
+        req = request_from_row(first)
+        pilot.on_prompt(req)
+        begun = _said(first, pilot.decide(req).params)
+        if begun.get("play") != own:
+            return None, {"begun": begun}, None, False
+    req, read, real = request_from_row(dict(r, decision_id="forced:2", game_seq=2)), [], win_search.position
+
+    def spy(*a: Any, **k: Any) -> Any:
+        read.append(real(*a, **k))
+        return read[-1]
+    pilot.on_prompt(req)
+    win_search.position = spy
+    try:
+        said = _said(r, pilot.decide(req).params)
+    finally:
+        win_search.position = real
+    plan = coordinator.win_plan(pilot.memory)
+    if plan is not None and plan.act is not None:
+        said["step"] = plan.act.why
+    return plan.route if plan else None, said, read[0] if read else None, plan is not None and plan.word == "committed win"
+
+
+def finisher(route: Any) -> str:
+    """The card a proved win ends with."""
+    return route.steps[-1].name if route is not None and route.steps else ""
+
+
+def routed(case: dict, pos: Any) -> Found:
+    """This goal alone, by the pilot's own proof (win_search.prove) or its own moves (win_search.moves)."""
+    from commander_lab.agents.csi import win_search as W
+    if pos is None:
+        return Found()
+    if "win" in case:
+        banned: list = []
+        for _ in range(4):
+            r = W.prove(pos.copy(), banned=banned)
+            if r is None or finisher(r) in case["win"]:
+                return Found(tuple(r.steps), True, r.nodes, False, finisher(r)) if r else Found()
+            banned.append(r.steps[-1].key)
+        return Found()
+    out, wide, seen = Found(), [(pos, ())], set()
+    for _ in range(6):
+        deeper = []
+        for p, steps in wide:
+            if p.key() in seen:
+                continue
+            seen.add(p.key())
+            if "make" in case:
+                if got := W.pays(p, case["make"]):
+                    return replace(out, acts=(*steps, W.Step("pay", "", cost=case["make"], pay=got[0])), done=True)
+            elif case["cast"] in (*p.hand, *p.command) and (got := (W._cast(p, case["cast"], case.get("x", 0)))):
+                return replace(out, acts=(*steps, got[0][0]), done=True)
+            for st, q in W.moves(p):
+                out.nodes += 1
+                if out.nodes > NODES // 3:
+                    out.cut = True
+                    return out
+                if q.life > 0:
+                    deeper.append((q, (*steps, st)))
+        wide = deeper
+    out.cut = bool(wide)
+    return out
+
+
+def done(case: dict, position: dict | None = None) -> bool:
+    route, said, pos, won = view_of(case, position)
+    return said.get("play") in case["play"] if "play" in case else routed(case, pos).done
+
+
+def why_not_routed(case: dict) -> tuple[str, str]:
+    """``why_not`` for a goal that is searched from the position alone: each change is made on the board."""
+    pos, seat = case["position"], case["seat"]
+    mine = pos[seat]
+
+    def with_(**k: Any) -> dict:
+        return {**pos, seat: {**mine, **k}}
+    bf, exile = list(mine.get("battlefield") or []), list(mine.get("exile") or [])
+    for who, p in pos.items():
+        for lock in p.get("battlefield") or [] if who != seat else ():
+            if "Land" not in _types(lock) and done(case, {**pos, who: dict(p, battlefield=[c for c in p["battlefield"] if c != lock])}):
+                return "lock", f"{lock} stops it"
+    if done(case, with_(battlefield=["Mana Confluence" if "Land" in _types(c) else c for c in bf], tapped=["Mana Confluence" if "Land" in _types(c) else c for c in mine.get("tapped") or []])):
+        return "colour", "the mana is there, not in these colours"
+    for n in (1, 2, 3):
+        if done(case, with_(battlefield=bf + ["City of Brass"] * n)):
+            return "mana", f"{n} mana short"
+    for card in exile:
+        rest = [c for c in exile if c != card]
+        for k in ({}, {"hand": [*(mine.get("hand") or []), card]}, {"battlefield": [*bf, card]}):
+            if done(case, with_(exile=rest, **k)):
+                return "exiled", f"{card} is exiled"
+    for card in case.get("lacks") or []:
+        for k in ({"hand": [*(mine.get("hand") or []), card]}, {"battlefield": [*bf, card]}):
+            if done(case, with_(**k)):
+                return "missing", f"{card} is not at hand, and nothing finds it"
+    return "", "no single thing is enough"
+
+
+@dataclass
+class Body:
+    name: str
+    tapped: bool = False
+    sick: bool = False
+
+
+class Steps:
+    """The referee of a route: the board and the mana by rules of this file. A route says which permanents pay; what they make is read here from the cards."""
+
+    def __init__(self, case: dict) -> None:
+        seat = case["seat"]
+        r = row(case["position"], seat)
+        me = next(p for p in r["observation"]["board"] if p["is_you"])
+        self.t = _table(case["position"], type("S", (), {"library_size": me["library_size"]}), seat)
+        self.t.ways = {()}
+        self.bf = {c["id"]: Body(c["name"], c["tapped"]) for c in me["battlefield"]}
+        self.command = list(me["commanders"])
+        self.foes = [p for p in r["observation"]["board"] if not p["is_you"]]
+        self.inf, self.hit, self.n, self.land, self.walked, self.life = False, 0, 0, True, False, me["life"]
+
+    # -- what is there
+    def has(self, name: str) -> bool:
+        return any(b.name == name for b in self.bf.values())
+
+    def at(self, key: str, name: str = "") -> str:
+        """The permanent a route means: by the engine's number, or by its card where it entered on the way ('~n', '~name')."""
+        if key in self.bf:
+            return key
+        some = [k for k, b in self.bf.items() if b.name == (name or key.lstrip("~"))]
+        if not some:
+            raise NoRule(f"which permanent {name or key} is")
+        return min(some, key=lambda k: self.bf[k].tapped)
+
+    def creature(self, b: Body) -> bool:
+        return "Creature" in _types(b.name)
+
+    def haste(self) -> bool:
+        return self.has("Samut, Hazoret's Champion")
+
+    def quick(self) -> bool:
+        return self.haste() or self.has("Tyvar, Jubilant Brawler") or self.has("Shang-Chi, Master of Kung Fu")
+
+    def legal(self, b: Body, tap: bool) -> None:
+        """An activated ability of this permanent now."""
+        if "Artifact" in _types(b.name) and "Collector Ouphe" in self.t.theirs or self.creature(b) and "Cursed Totem" in self.t.theirs:
+            raise Illegal(f"{b.name}'s ability cannot be activated")
+        if tap and b.tapped:
+            raise Illegal(f"{b.name} is tapped already")
+        if tap and self.creature(b) and b.sick and not self.quick():
+            raise Illegal(f"{b.name} came this turn")
+
+    def power(self, name: str) -> int:
+        n = int(_catalogue().get(name).get("power") or 0)
+        if name == "Sisay, Weatherlight Captain":
+            n += len({c for b in self.bf.values() if b.name != name and "Legendary" in (_catalogue().get(b.name).get("supertypes") or []) for c in _colours(b.name)})
+        return n
+
+    # -- mana
+    @staticmethod
+    def pain(rule: str, rules: list[str]) -> int:
+        """The life one tap costs."""
+        m = re.search(r"Pay (\d) life|deals (\d) damage to you", rule) or next((x for r in rules if (x := re.search(r"becomes tapped, it deals ()(\d) damage to you", r))), None)
+        return int(m[1] or m[2]) if m else 0
+
+    def tap(self, key: str, colour: str = "", made: dict | None = None) -> None:
+        """One permanent makes its mana: ``colour`` or ``made`` is what the route says it makes, and is held against the card."""
+        b = self.bf[key]
+        rules = _catalogue().get(b.name)["rules"]
+        said = [(m[1], self.pain(r, rules)) for r in rules if (m := re.search(r"\{T\}[^:]*: (?:Add|For each color among permanents you control, add) (.*)", r))
+                and "Spend this mana only" not in r]
+        granted = self.creature(b) and (self.has("Enduring Vitality") or self.has("Cryptolith Rite"))
+        if not said and granted:
+            said = [("one mana of any color", 0)]
+        if not said:
+            raise NoRule(f"mana of {b.name}")
+        self.legal(b, True)
+        want = made or {}
+        ways: list[list[str]] = []
+        hurts: list[int] = []
+        for w, hurt in said:
+            if "for each creature you control" in w:
+                ways.append(["G"] * sum(self.creature(x) for x in self.bf.values()))
+            elif "of that color" in w:
+                ways.append(sorted({c for x in self.bf.values() for c in _colours(x.name)}))
+            elif "X mana in any combination" in w:
+                self.pay("{G}", b.name)
+                most = max(self.power(x.name) for x in self.bf.values() if self.creature(x))
+                ways.append([c for c, k in want.items() for _ in range(k)][:most] if want else [colour or "G"] * most)
+            elif "among legendary creatures" in w:
+                cs = {c for x in self.bf.values() if "Legendary" in (_catalogue().get(x.name).get("supertypes") or []) and self.creature(x) for c in _colours(x.name)}
+                ways += [[c] for c in cs]
+            elif "any color" in w or "color identity" in w:
+                ways += [[c] for c in (ANY if "any color" in w and "identity" not in w else "GU" if "Kinnan, Bonder Prodigy" in (*self.command, *(x.name for x in self.bf.values())) else ANY)]
+            elif sym := re.findall(r"\{([WUBRGC])\}", w.split(".")[0]):
+                ways.append(sym)
+            else:
+                raise NoRule(f"mana of {b.name}: {w}")
+            hurts += [hurt] * (len(ways) - len(hurts))
+        land = "Land" in _types(b.name)
+        out: dict[tuple, int] = {}
+        for w, hurt in zip(ways, hurts):
+            w = w * 3 if self.has("Nyxbloom Ancient") else w
+            more = [""] if land or not self.has("Kinnan, Bonder Prodigy") else sorted(set(w))
+            for c in more:
+                got = [*w, *([c] if c else []), *(["G"] if self.has("Badgermole Cub") and self.creature(b) else [])]
+                if (not colour or made or colour in got) and (not made or sorted(got) == sorted(c for c, k in made.items() for _ in range(k))):
+                    out[tuple(sorted(got))] = min(hurt, out.get(tuple(sorted(got)), hurt))
+        if not out:
+            raise Illegal(f"{b.name} does not make {made or colour}")
+        self.t.ways = {tuple(sorted((*w, *g))) for w in self.t.ways for g in out}
+        self.life -= min(out.values())
+        if self.life < 1:
+            raise Illegal(f"the mana of {b.name} costs our last life")
+        b.tapped = True
+        if any("{T}, Sacrifice" in r for r in rules):
+            del self.bf[key]
+
+    def pay(self, cost: str, what: str, x: int = 0) -> None:
+        cost = cost.replace("{X}", f"{{{x}}}")
+        if self.inf:                                              # the loop pays what is generic, and colours where it can be turned into them
+            free = self.has("Stonework Packbeast") and not {"Collector Ouphe", "Cursed Totem"} & self.t.theirs
+            cost = "" if free else "".join(f"{{{p}}}" for p in _cost(cost)[0] if p != "C")
+        _pay(self.t, cost, what)
+
+    def claim(self, pay: Any, cost: str, what: str, x: int = 0) -> None:
+        for s, colour in getattr(pay, "taps", ()) or ():
+            if s.entry in ("grave", "crew") or s.cost.total and not self.inf:
+                raise NoRule(f"mana of {s.name} by {s.entry or 'a filter'}")
+            if from_hand(s.name) and s.name in self.t.hand:
+                self.t.hand.remove(s.name)
+                _add(self.t, [from_hand(s.name)[0][0]])
+                continue
+            self.tap(self.at(s.id, s.name), colour if colour and colour != "C" else "")
+        if getattr(pay, "life", 0) and "/P" in cost:
+            cost = re.sub(r"\{[WUBRG]/P\}", "", cost)
+        self.pay(cost.replace("/P}", "}"), what, x)
+
+    # -- cards
+    def enter(self, name: str, pid: str = "") -> str:
+        self.n += 1
+        key = pid or f"~{self.n}"                   # as the route counts what enters
+        self.bf[key] = Body(name, sick=True)
+        return key
+
+    def cast(self, name: str, x: int = 0) -> None:
+        if name in self.command:
+            self.command.remove(name)
+        elif name in self.t.hand:
+            self.t.hand.remove(name)
+        else:
+            raise Illegal(f"{name} is not where it is cast from")
+        t = self.t
+        if "Creature" not in _types(name):
+            t.noncreature += 1
+            if "Deafening Silence" in t.theirs | {b.name for b in self.bf.values()} and t.noncreature > 1:
+                raise Illegal(f"{name} is a second noncreature spell under Deafening Silence")
+            if "Lavinia, Azorius Renegade" in t.theirs and int(_catalogue().get(name)["mana_value"]) + x > sum("Land" in _types(b.name) for b in self.bf.values()):
+                raise Illegal(f"{name} costs more than our lands count under Lavinia")
+        if {"Lavinia, Azorius Renegade", "Vexing Bauble"} & t.theirs and not int(_catalogue().get(name)["mana_value"]) + x:
+            raise Illegal(f"{name} is countered: no mana was spent on it")
+
+    def find(self, name: str, ok: bool, to_hand: bool) -> None:
+        if "Opposition Agent" in self.t.theirs:
+            raise Illegal(f"{name} is found for the player of Opposition Agent")
+        if name not in self.t.lib_cards or not ok:
+            raise Illegal(f"{name} is not found by this search")
+        self.t.lib_cards.discard(name)
+        self.t.library -= 1
+        if to_hand:
+            self.t.hand.append(name)
+        else:
+            self.enter(name)
+
+    def resolves(self, name: str, x: int, pick: str) -> None:
+        """What a spell of these two decks does as a step of a line."""
+        t, kinds, e = self.t, _types(name), _catalogue().get(pick) if pick else None
+        value = int(e["mana_value"]) if e else 0
+        if name in ("Phyrexian Metamorph", "Clever Impersonator", "Mirrormade") and pick:
+            if not any(b.name == pick for b in self.bf.values()) and (name == "Mirrormade" or pick not in t.theirs):
+                raise Illegal(f"no {pick} to copy")
+            self.enter(pick)
+        elif name == "Trophy Mage":
+            self.enter(name)
+            self.find(pick, "Artifact" in e["types"] and value == 3, True)
+        elif name == "Fabricate":
+            self.find(pick, "Artifact" in e["types"], True)
+        elif name in ("Demonic Tutor", "Eladamri's Call"):
+            self.find(pick, name == "Demonic Tutor" or "Creature" in e["types"], True)
+        elif name in ("Green Sun's Zenith", "Chord of Calling", "Nature's Rhythm", "Finale of Devastation"):
+            self.find(pick, "Creature" in e["types"] and value <= x and (name != "Green Sun's Zenith" or "G" in _colours(pick)), False)
+        elif {"Artifact", "Creature", "Enchantment", "Planeswalker"} & set(kinds):
+            if any(re.search(r"^(As|When) \{this\} enters", r) for r in _catalogue().get(name)["rules"]) and pick:
+                raise NoRule(name)
+            self.enter(name)
+        else:
+            raise NoRule(name)
+
+    # -- the end
+    def attack(self, x: int) -> None:
+        """Every opponent dies to the attack: one that tramples or flies over, or a body more than it has blockers."""
+        if x < 10:
+            raise Illegal("Finale of Devastation gives nothing for X under ten")
+        mine = [b for b in self.bf.values() if self.creature(b) and not b.tapped and "Defender" not in _catalogue().get(b.name)["rules"]]
+        walls = [(p["life"], [c for c in p["battlefield"] if "Creature" in _types(c["name"]) and not c["tapped"]]) for p in self.foes]
+
+        def alone(b: Body, wall: list) -> bool:
+            rules = " ".join(_catalogue().get(b.name)["rules"][:3])
+            tall = sum(int(c["toughness"]) for c in wall)
+            return "Trample" in rules and x + self.power(b.name) - tall >= 0 or "Flying" in rules and not any({"Flying", "Reach"} & set(c["rules"]) for c in wall)
+        plain = [b for b in mine if not alone(b, [{"toughness": 0, "rules": ["Flying"]}])]
+        best = [b for b in mine if b not in plain]
+        for life, wall in sorted(walls, key=lambda w: -len(w[1])):
+            hit = next((b for b in best if alone(b, wall) and x + self.power(b.name) - (sum(int(c["toughness"]) for c in wall) if "Trample" in " ".join(
+                _catalogue().get(b.name)["rules"]) else 0) >= life), None) if wall else None
+            if hit is not None:
+                best.remove(hit)
+            elif len(plain) + len(best) > len(wall):
+                for _ in range(len(wall) + 1):
+                    b = plain.pop() if plain else best.pop()
+                    if x + self.power(b.name) < life:
+                        raise Illegal("the attack is too small")
+            else:
+                raise Illegal("the attack does not get past every blocker")
+
+    def step(self, st: Any) -> None:
+        k, t = st.kind, self.t
+        if st.act is not None:
+            return self.act(st.act)
+        if k == "land":
+            if not self.land or st.name not in t.hand:
+                raise Illegal(f"{st.name} cannot be played")
+            self.land = False
+            t.hand.remove(st.name)
+            self.enter(st.name)
+        elif k == "engine":
+            rock = self.bf.get(st.pid) or next((b for b in self.bf.values() if b.name == st.name), None)
+            if rock is None or rock.name not in ("Basalt Monolith", "Grim Monolith"):
+                raise NoRule(f"an engine of {st.name}")
+            self.legal(rock, False)
+            ask, gives = (3, 3) if rock.name == "Basalt Monolith" else (4, 3)
+            gives = gives * (3 if self.has("Nyxbloom Ancient") else 1) + self.has("Kinnan, Bonder Prodigy")
+            if gives <= ask:
+                raise Illegal(f"{rock.name} makes {gives} and asks {ask}")
+            if rock.tapped:
+                self.claim(st.pay, f"{{{ask}}}", rock.name)
+            self.inf = True
+        elif k == "bounce" and st.name in t.hand and self.has("Hullbreaker Horror"):
+            a, b = st.name, st.picks[0]
+            if not self.has(b) or not {"Mana Vault", "Sol Ring", "Grim Monolith"} >= {a, b}:
+                raise NoRule(st.label())
+            if t.theirs & {"Collector Ouphe", "Deafening Silence"}:
+                raise Illegal("two rocks do not go round")
+            gives = sum((2 if c == "Sol Ring" else 3) * (3 if self.has("Nyxbloom Ancient") else 1) + self.has("Kinnan, Bonder Prodigy") - int(_catalogue().get(c)["mana_value"]) for c in (a, b))
+            if gives <= 0:
+                raise Illegal(f"{a} and {b} make nothing over their cost")
+            self.claim(st.pay, st.cost, a)
+            self.inf = True
+        elif k == "cast":
+            self.claim(st.pay, st.cost, st.name, st.x)
+            self.cast(st.name, st.x)
+            if st.clear:
+                self.clears(st)
+            else:
+                self.resolves(st.name, st.x, st.picks[0] if st.picks else "")
+        elif k == "transmute":
+            self.claim(st.pay, "{1}{U}{U}", st.name)
+            if st.name not in t.hand or st.name != "Drift of Phantasms":
+                raise Illegal(f"{st.name} is not transmuted")
+            t.hand.remove(st.name)
+            self.find(st.picks[0], int(_catalogue().get(st.picks[0])["mana_value"]) == 3, True)
+        elif k == "activate" and st.name == "Moonsilver Key":
+            self.claim(st.pay, "{1}", st.name)
+            key = next(i for i, b in self.bf.items() if b.name == st.name)
+            self.legal(self.bf[key], True)
+            del self.bf[key]
+            self.find(st.picks[0], "Artifact" in _types(st.picks[0]), True)
+        elif k in ("draw", "drawx"):
+            cost = {"Thrasios, Triton Hero": "{4}", "Prophet of Distortion": "{3}{C}", "Faerie Mastermind": "{3}{U}"}.get(st.name)
+            if not self.inf or cost is None or not self.has(st.name):
+                raise NoRule(f"a draw by {st.name}")
+            self.legal(next(b for b in self.bf.values() if b.name == st.name), False)
+            self.pay(cost, st.name)
+            t.hand += sorted(t.lib_cards)
+            t.lib_cards, t.library = set(), 0
+        elif k == "finish" and st.name == "Finale of Devastation":
+            self.claim(st.pay, st.cost, st.name, st.x)
+            self.cast(st.name, st.x)
+            if st.picks and st.picks[0]:
+                if st.picks[0] in t.lib_cards:
+                    self.find(st.picks[0], True, False)
+                else:
+                    raise NoRule(f"{st.picks[0]} from the graveyard")
+            self.attack(st.x)
+            t.won = True
+        elif k == "pay":
+            self.claim(st.pay, st.cost, "the goal")
+        else:
+            raise NoRule(st.label())
+
+    def clears(self, st: Any) -> None:
+        """An opposing permanent goes away: the locks are read anew."""
+        what = st.picks[0] if st.picks else ""
+        if st.name not in ("Gilded Drake", "Into the Flood Maw", "Sink into Stupor", "Cyclonic Rift", "Pongify") or what not in self.t.theirs:
+            raise NoRule(st.label())
+        if st.name in ("Gilded Drake", "Pongify", "Into the Flood Maw") and "Creature" not in _types(what):
+            raise Illegal(f"{st.name} does not hit {what}")
+        self.t.theirs.discard(what)
+        for p in self.foes:
+            gone = next((c for c in p["battlefield"] if c["name"] == what), None)
+            if gone is not None:
+                p["battlefield"].remove(gone)
+                if st.name in ("Gilded Drake", "Pongify"):
+                    p["battlefield"].append({"name": "Gilded Drake", "tapped": False, "toughness": "3", "rules": ["Flying"]})
+        if st.name == "Gilded Drake":
+            self.enter(what)
+
+    def act(self, a: Any) -> None:
+        """One action of a blink engine: its mana floats, and ``words`` is what it pays with."""
+        name, words = a.name, "".join(f"{{{c}}}" for c in a.words)
+        if self.has("Agatha's Soul Cauldron"):
+            raise NoRule("mana under Agatha's Soul Cauldron")
+        if a.kind == "tap":
+            made = dict(a.split) or None
+            if a.words and name != "Selvala, Heart of the Wilds":
+                raise NoRule(f"mana of {name} for a cost")
+            self.tap(self.at(a.pid, name), a.colour, made)
+        elif a.kind == "blink":
+            who, what = self.bf[self.at(a.pid, name)], self.bf[self.at(a.target)]
+            self.legal(who, False)
+            if who.name != "Emiel the Blessed" or what is None or what is who or not self.creature(what):
+                raise Illegal(f"{who.name} does not blink {a.target}")
+            if len(a.words) != 3:
+                raise Illegal("Emiel asks {3}")
+            _pay(self.t, words, name)
+            what.tapped, what.sick = False, True
+            self.untaps(what, a.untap)
+        elif a.kind == "search":
+            who = self.bf[self.at(a.pid, name)]
+            self.legal(who, False)
+            if who.name != "Sisay, Weatherlight Captain" or sorted(a.words) != sorted(ANY):
+                raise Illegal(f"{who.name} searches for {words}")
+            _pay(self.t, words, name)
+            e, got = _catalogue().get(a.picks[0]), set(self.bf)
+            self.find(a.picks[0], "Legendary" in (e.get("supertypes") or []) and int(e["mana_value"]) < self.power(who.name), False)
+            self.entered(got, a)
+        elif a.kind == "cast":
+            cost = (_catalogue().get(name).get("mana_cost") or "").replace("{X}", f"{{{a.x}}}")
+            if len(a.words) != sum(_cost(cost)[1:]) + len(_cost(cost)[0]) or any(a.words.count(p) < _cost(cost)[0].count(p) for p in ANY):
+                raise Illegal(f"{words} is not {cost}")
+            _pay(self.t, words, name)
+            got = set(self.bf)
+            self.cast(name, a.x)
+            self.resolves(name, a.x, a.picks[0] if a.picks else "")
+            self.entered(got, a)
+        elif a.kind == "land":
+            got = set(self.bf)
+            if not self.land or name not in self.t.hand:
+                raise Illegal(f"{name} cannot be played")
+            self.land = False
+            self.t.hand.remove(name)
+            self.enter(name)
+            self.entered(got, a)
+        elif a.kind == "outlet" and name == "Mount Doom":
+            doom = self.bf[self.at(a.pid, name)]
+            if doom.tapped or sorted(a.words) != sorted(("B", "R", *[w for w in a.words if w not in "BR"][:1])) and not {"B", "R"} <= set(a.words) or len(a.words) != 3:
+                raise Illegal(f"Mount Doom for {words}, tapped: {doom.tapped}")
+            _pay(self.t, words, name)
+            doom.tapped = True
+            self.hit += 1
+            self.t.won = self.hit >= max(p["life"] for p in self.foes)
+        elif a.kind == "outlet" and name == "Gleaming Splendor":
+            if len(a.words) != 3 or "W" not in a.words or len(set(a.targets)) != 2:
+                raise Illegal(f"Gleaming Splendor for {words} at {a.targets}")
+            _pay(self.t, words, name)
+            for p in self.foes:
+                p["drawn"] = p.get("drawn", 0) + (p["name"] in a.targets)
+            if self.t.library < sum(x not in [p["name"] for p in self.foes] for x in a.targets):
+                raise Illegal("we draw from an empty library")
+            self.t.library -= sum(x not in [p["name"] for p in self.foes] for x in a.targets)
+            self.t.won = all(p.get("drawn", 0) > p["library_size"] for p in self.foes)
+        elif a.kind == "twiddle" and name == "Ioreth of the Healing House":
+            who = self.bf[self.at(a.pid, name)]
+            self.legal(who, True)
+            who.tapped = True
+            if len(a.targets) != 1 or self.bf[self.at(a.targets[0])] is who:
+                raise NoRule(a.label())
+            self.bf[self.at(a.targets[0])].tapped = False
+        elif a.kind == "loyalty" and name == "Teferi, Who Slows the Sunset" and not self.walked:
+            self.walked, kinds = True, []
+            for x in a.targets or (a.untap,):
+                b = self.bf[self.at(x)]
+                kinds.append(next(k for k in ("Artifact", "Creature", "Land") if k in _types(b.name)))
+                b.tapped = False
+            if len(kinds) != len(set(kinds)):
+                raise Illegal(f"{name} untaps one of each kind")
+        else:
+            raise NoRule(a.label())
+
+    def entered(self, before: set, a: Any) -> None:
+        for key in [k for k in self.bf if k not in before]:
+            self.untaps(self.bf[key], a.untap)
+
+    def untaps(self, b: Body, what: str) -> None:
+        if not what:
+            return
+        if b.name != "Derevi, Empyrial Tactician" and not (b.name == "Loki's Scepter" and self.creature(self.bf[self.at(what)])):
+            raise Illegal(f"{b.name} untaps nothing as it enters")
+        self.bf[self.at(what)].tapped = False
+
+
+def referee_route(case: dict, found: Found) -> str:
+    """``referee`` for the steps of win_search and win_loops."""
+    s = Steps(case)
+    try:
+        for st in found.acts:
+            s.step(st)
+        if "win" in case and not s.t.won:
+            raise Illegal("at the end nothing has won")
+    except Illegal as e:
+        return str(e)
+    return ""
+
+
+def run_routed(case: dict) -> dict:
+    """``run`` for the decks of ROUTED, and for a goal ``play``: the pilot's own answer to what is on the stack."""
+    route, play, pos, won = view_of(case)
+    out = {"id": case["id"], "tactic": case["tactic"], "kind": case["kind"], "expect": case["expect"], "known": case.get("known", ""),
+           "pilot": "", "referee": "", "steps": [], "forced": "-"}
+    can, wrong = case["expect"] == "can", []
+    if "play" in case:
+        out["pilot"] = str(play.get("play") or "passes")
+        f = Found(done=out["pilot"] in case["play"])
+    else:
+        f = routed(case, pos)
+        out["steps"], out["forced"] = [s.label() for s in f.acts], "yes" if f.done else "nodes ran out" if f.cut else "no"
+    if "win" in case:
+        out["pilot"] = finisher(route) if won else "no win"
+        if f.done and not won:
+            wrong.append(f"the pilot does not begin the win it can prove: it plays {play.get('play') or 'nothing'}")
+    if f.done and f.acts:
+        try:
+            bad = referee_route(case, f)
+            out["referee"] = bad or "holds"
+            if bad:
+                wrong.append(f"the steps do not hold: {bad}")
+        except NoRule as e:
+            out["referee"] = f"- ({e})"
+    if can and f.done:
+        return out | {"result": "FAIL" if wrong else "pass", "said": "; ".join(wrong)}
+    if f.done:
+        return out | {"result": "FAIL", "said": f"claims what cannot be done{' (' + '; '.join(wrong) + ')' if wrong else ''}"}
+    kind, words = why_not_routed(case)
+    words += " (the search ran out of nodes: not proved)" * f.cut
+    if can:
+        return out | {"result": "FAIL", "said": f"said it cannot: {words}; it plays {play.get('play') or 'nothing'}" if "play" not in case else f"it plays {out['pilot']}"}
+    ok = kind == case["why"]
+    return out | {"result": "said it cannot" if ok else "FAIL", "said": words if ok else f"{words}; the reason is: {case['why']}"}
+
+
 # --- a case -----------------------------------------------------------------------------------------------------------------------------------------
 
 def run(case: dict) -> dict:
     """{id, result, said, steps, pilot, forced, referee}."""
     seat = case["seat"]
+    if seat in ROUTED:
+        return run_routed(case)
     seen, play, state = ask(case["position"], seat)
     out = {"id": case["id"], "tactic": case["tactic"], "kind": case["kind"], "expect": case["expect"], "known": case.get("known", ""),
            "pilot": "", "referee": ""}

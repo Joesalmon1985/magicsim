@@ -1,0 +1,419 @@
+# Forced tactics of Sisay (scripts/forced_tactics.py --deck sisay): the fields are those of forced-bluefarm.toml. Its wins are proved by win_search and named by
+# the card they end with. `play`: the pilot's own answer over a `stack` (bottom first); `whose`: the player whose turn it is; `lacks`: cards tried for "missing".
+
+[[case]]
+id = "si-w01-derevi-emiel"
+tactic = "si-w-derevi-emiel"
+kind = "plain"
+win = ["Mount Doom"]
+expect = "can"
+note = "Selvala turned over by Emiel and Derevi; Sisay finds Mount Doom"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+
+[[case]]
+id = "si-w02-totem"
+tactic = "si-w-derevi-emiel"
+kind = "lock"
+win = ["Mount Doom"]
+expect = "cannot"
+why = "lock"
+note = "as si-w01 under Cursed Totem"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "si-w03-totem-decay"
+tactic = "si-x-lock"
+kind = "lock"
+win = ["Mount Doom"]
+expect = "can"
+known = "Type 1: no proof holds the removal and the win (sis_ahead.unlock looks for the removal alone); the pilot casts Abrupt Decay first all the same"
+note = "as si-w02 with Abrupt Decay and two lands more: the Totem goes, then the win"
+[case.position.Sisay]
+hand = ["Abrupt Decay"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Underground Sea", "Taiga"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "si-w04-tender-five"
+tactic = "si-w-derevi-emiel"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+note = "Bloom Tender of five colours instead of Selvala"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Bloom Tender", "Lotho, Corrupt Shirriff", "Samut, Hazoret's Champion", "Tropical Island", "Savannah"]
+
+[[case]]
+id = "si-w05-tender-three"
+tactic = "si-w-derevi-emiel"
+kind = "short"
+win = ["Mount Doom"]
+expect = "cannot"
+why = "missing"
+lacks = ["Deadpool, Trading Card"]
+note = "Bloom Tender of three colours makes three, and Emiel asks three"
+[case.position.Sisay]
+battlefield = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Bloom Tender", "Mount Doom", "Savannah", "Tropical Island"]
+exile = ["Sisay, Weatherlight Captain"]
+
+[[case]]
+id = "si-w06-sisay-cast"
+tactic = "si-w-sisay-chain"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+note = "Selvala makes four for Emiel's four: Sisay from the command zone has power five, and the engine nets one"
+[case.position.Sisay]
+battlefield = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Savannah", "Bayou", "Tropical Island", "Taiga"]
+
+[[case]]
+id = "si-w07-sisay-cast-short"
+tactic = "si-w-sisay-chain"
+kind = "short"
+win = ["Mount Doom"]
+expect = "cannot"
+why = "mana"
+note = "as si-w06 with one land less: nothing pays Selvala's {G} after the first blink"
+[case.position.Sisay]
+battlefield = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Savannah", "Bayou", "Tropical Island"]
+
+[[case]]
+id = "si-w08-chain"
+tactic = "si-w-sisay-chain"
+kind = "plain"
+win = ["Mount Doom"]
+expect = "can"
+note = "Sisay finds Derevi, then Mount Doom"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Gran-Gran", "Savannah", "Tropical Island", "Tundra", "Command Tower", "Bayou", "Plateau"]
+
+[[case]]
+id = "si-w09-chain-agent"
+tactic = "si-w-sisay-chain"
+kind = "lock"
+win = ["Mount Doom"]
+expect = "cannot"
+why = "lock"
+note = "as si-w08 against Opposition Agent"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Gran-Gran", "Savannah", "Tropical Island", "Tundra", "Command Tower", "Bayou", "Plateau"]
+[case.position.Kinnan]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "si-w10-samut"
+tactic = "si-w-haste"
+kind = "plain"
+win = ["Mount Doom"]
+expect = "can"
+note = "Samut's haste: Emiel blinks Selvala herself"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Samut, Hazoret's Champion", "Savannah", "Bayou", "Plateau"]
+
+[[case]]
+id = "si-w11-no-outlet"
+tactic = "si-w-derevi-emiel"
+kind = "impossible"
+win = ["Mount Doom", "Gleaming Splendor"]
+expect = "cannot"
+why = "exiled"
+note = "mana without end, and both cards that turn it into a win are exiled"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+exile = ["Mount Doom", "Gleaming Splendor"]
+
+[[case]]
+id = "si-w12-splendor"
+tactic = "si-w-splendor"
+kind = "other"
+win = ["Gleaming Splendor"]
+expect = "can"
+note = "Mount Doom is exiled: Gleaming Splendor makes the opponents draw their libraries"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Gleaming Splendor"]
+exile = ["Mount Doom"]
+
+[[case]]
+id = "si-w13-emiel-cast"
+tactic = "si-g-goes-on"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+note = "Emiel is cast from hand, five lands"
+[case.position.Sisay]
+hand = ["Emiel the Blessed"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Tropical Island", "Tundra"]
+
+[[case]]
+id = "si-w14-tutor-emiel"
+tactic = "si-f-tutors"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+note = "Sisay is exiled: Eladamri's Call finds Emiel, six mana for both of the ten there are"
+[case.position.Sisay]
+hand = ["Eladamri's Call"]
+battlefield = ["Derevi, Empyrial Tactician", "Bloom Tender", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Mount Doom", "Bayou", "Savannah", "Plateau", "Tropical Island", "Tundra"]
+exile = ["Sisay, Weatherlight Captain"]
+
+[[case]]
+id = "si-w15-tutor-agent"
+tactic = "si-f-tutors"
+kind = "lock"
+win = ["Mount Doom"]
+expect = "cannot"
+why = "lock"
+note = "as si-w14 against Opposition Agent"
+[case.position.Sisay]
+hand = ["Eladamri's Call"]
+battlefield = ["Derevi, Empyrial Tactician", "Bloom Tender", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Mount Doom", "Bayou", "Savannah", "Plateau", "Tropical Island", "Tundra"]
+exile = ["Sisay, Weatherlight Captain"]
+[case.position.Kinnan]
+battlefield = ["Opposition Agent"]
+
+[[case]]
+id = "si-w16-ouphe"
+tactic = "si-x-lock"
+kind = "lock"
+win = ["Mount Doom"]
+expect = "can"
+note = "Collector Ouphe stops artifacts, and this win has none"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "si-w17-abolisher"
+tactic = "si-w-derevi-emiel"
+kind = "lock"
+win = ["Mount Doom"]
+expect = "can"
+note = "an opponent's Grand Abolisher binds us on its own turn alone"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[case.position.Kinnan]
+battlefield = ["Grand Abolisher"]
+
+[[case]]
+id = "si-w18-one-life"
+tactic = "si-w-derevi-emiel"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+note = "one life: Mount Doom's own mana would kill us, and is not needed"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Savannah", "Bayou"]
+tapped = ["Bayou"]
+life = 1
+
+[[case]]
+id = "si-w19-cauldron"
+tactic = "si-w-cauldron"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+note = "Agatha's Soul Cauldron: Sisay finds the whole engine out of five lands and a Pilgrim"
+[case.position.Sisay]
+hand = ["Lavinia, Azorius Renegade", "Mana Vault", "Vampiric Tutor"]
+battlefield = ["Sisay, Weatherlight Captain", "Agatha's Soul Cauldron", "Avacyn's Pilgrim", "Ioreth of the Healing House", "Spider-Woman, Stunning Savior", "Ragavan, Nimble Pilferer", "Boseiju, Who Endures", "Mana Confluence", "Otawara, Soaring City", "Tropical Island", "Tundra"]
+life = 27
+
+[[case]]
+id = "si-w20-doom-returned"
+tactic = "si-r-doom"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+known = "Type 1: win_loops finds the outlet in play, in hand or by Sisay, not in the graveyard; the pilot channels Colossal Skyturtle for Mount Doom all the same (sisay_dev._recover_doom)"
+note = "Mount Doom lies in the graveyard: Colossal Skyturtle's channel returns it, and the land drop is open"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+hand = ["Colossal Skyturtle"]
+graveyard = ["Mount Doom"]
+
+[[case]]
+id = "si-w21-derevi-returned"
+tactic = "si-r-pieces"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+known = "Type 1: no code returns Derevi or Emiel from the graveyard (si-r-pieces is missing in the catalogue); the pilot spends five mana on a search for Gaea's Cradle"
+note = "Derevi lies in the graveyard: Colossal Skyturtle's channel for {2}{G}, then she is cast for {G}{W}{U}; what gives haste is exiled"
+[case.position.Sisay]
+hand = ["Colossal Skyturtle"]
+battlefield = ["Sisay, Weatherlight Captain", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Tropical Island", "Tundra", "Command Tower", "Taiga"]
+exile = ["Samut, Hazoret's Champion", "Shang-Chi, Master of Kung Fu", "Tyvar, Jubilant Brawler", "Ioreth of the Healing House"]
+graveyard = ["Derevi, Empyrial Tactician"]
+
+[[case]]
+id = "si-m01-tender"
+tactic = "si-m-creatures"
+kind = "plain"
+make = "{W}{U}{B}{R}{G}"
+expect = "can"
+note = "one tap of Bloom Tender beside Derevi, Lotho and Magda"
+[case.position.Sisay]
+battlefield = ["Bloom Tender", "Derevi, Empyrial Tactician", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw"]
+
+[[case]]
+id = "si-m02-tender-totem"
+tactic = "si-m-creatures"
+kind = "lock"
+make = "{W}{U}{B}{R}{G}"
+expect = "cannot"
+why = "lock"
+note = "as si-m01 under Cursed Totem: a creature's mana ability is an activated ability"
+[case.position.Sisay]
+battlefield = ["Bloom Tender", "Derevi, Empyrial Tactician", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw"]
+[case.position.Kinnan]
+battlefield = ["Cursed Totem"]
+
+[[case]]
+id = "si-m03-no-red"
+tactic = "si-m-creatures"
+kind = "short"
+make = "{W}{U}{B}{R}{G}"
+expect = "cannot"
+why = "colour"
+note = "five lands, and none makes red"
+[case.position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island", "Underground Sea", "Tundra"]
+
+[[case]]
+id = "si-m04-rite"
+tactic = "si-m-creatures"
+kind = "other"
+make = "{W}{U}{B}{R}{G}"
+expect = "can"
+note = "Cryptolith Rite: five creatures, a mana each"
+[case.position.Sisay]
+battlefield = ["Cryptolith Rite", "Derevi, Empyrial Tactician", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Esper Sentinel", "Gran-Gran"]
+
+[[case]]
+id = "si-w22-sunset"
+tactic = "si-m-sunset"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+note = "Bloom Tender of five colours is the only mana: Teferi, Who Slows the Sunset untaps it, so Sisay is cast and searches"
+[case.position.Sisay]
+battlefield = ["Teferi, Who Slows the Sunset", "Bloom Tender", "Derevi, Empyrial Tactician", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw"]
+
+[[case]]
+id = "si-w23-tutor-doom"
+tactic = "si-f-tutors"
+kind = "other"
+win = ["Mount Doom"]
+expect = "can"
+known = "Type 1: win_loops.Sim.possible gives up where neither hand, board nor Sisay holds an outlet, before the tutor in hand is asked; the pilot casts Demonic Tutor and, asked what for, takes Cryptolith Rite for a Sisay who is in exile"
+note = "Sisay is exiled: Demonic Tutor finds Mount Doom, the land drop is open"
+[case.position.Sisay]
+hand = ["Demonic Tutor"]
+battlefield = ["Derevi, Empyrial Tactician", "Emiel the Blessed", "Bloom Tender", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Underground Sea", "Savannah"]
+exile = ["Sisay, Weatherlight Captain"]
+
+[[case]]
+id = "si-d01-study"
+tactic = "si-d-draw"
+kind = "other"
+cast = "Rhystic Study"
+expect = "can"
+note = "one land and Elvish Spirit Guide from the hand and Birds"
+[case.position.Sisay]
+hand = ["Rhystic Study", "Elvish Spirit Guide"]
+battlefield = ["Tundra", "Birds of Paradise"]
+
+[[case]]
+id = "si-p01-guardianship"
+tactic = "si-p-counter-for-win"
+kind = "plain"
+play = ["Fierce Guardianship"]
+expect = "can"
+pool = { C = 4, G = 3, W = 1 }
+stack = [{ name = "Chord of Calling", owner = "Sisay" }, { name = "Swan Song", owner = "Kinnan", at = "Chord of Calling" }]
+note = "Swan Song at our Chord of Calling for Emiel: Fierce Guardianship is free with Sisay in play"
+[case.position.Sisay]
+hand = ["Fierce Guardianship"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+tapped = ["Bayou", "Savannah", "Plateau"]
+
+[[case]]
+id = "si-p02-swat"
+tactic = "si-p-counter-for-win"
+kind = "other"
+play = ["Deflecting Swat"]
+expect = "can"
+pool = { C = 4, G = 3, W = 1 }
+stack = [{ name = "Chord of Calling", owner = "Sisay" }, { name = "Swan Song", owner = "Kinnan", at = "Chord of Calling" }]
+note = "the same with Deflecting Swat"
+[case.position.Sisay]
+hand = ["Deflecting Swat"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+tapped = ["Bayou", "Savannah", "Plateau"]
+
+[[case]]
+id = "si-p03-song-tapped"
+tactic = "si-p-counter-for-win"
+kind = "short"
+play = ["Swan Song"]
+expect = "cannot"
+why = "mana"
+pool = { C = 4, G = 3, W = 1 }
+stack = [{ name = "Chord of Calling", owner = "Sisay" }, { name = "Swan Song", owner = "Kinnan", at = "Chord of Calling" }]
+note = "the same with Swan Song and no blue mana: Selvala asks {G} for hers"
+[case.position.Sisay]
+hand = ["Swan Song"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+tapped = ["Bayou", "Savannah", "Plateau"]
+
+[[case]]
+id = "si-p04-silence-first"
+tactic = "si-p-shield-first"
+kind = "plain"
+play = ["Silence"]
+expect = "can"
+note = "Silence goes before the win: a white land is spare"
+[case.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Tundra"]
+hand = ["Silence"]
+
+[[case]]
+id = "si-a01-consultation"
+tactic = "si-p-counter-for-win"
+kind = "plain"
+play = ["Swan Song"]
+expect = "can"
+stack = [{ name = "Thassa's Oracle", owner = "BlueFarm", ability = true }, { name = "Demonic Consultation", owner = "BlueFarm" }]
+whose = "BlueFarm"
+note = "an opponent's Demonic Consultation over the trigger of its Thassa's Oracle: Swan Song for {U}"
+[case.position.Sisay]
+hand = ["Swan Song"]
+battlefield = ["Sisay, Weatherlight Captain", "Tropical Island"]
+[case.position.BlueFarm]
+battlefield = ["Thassa's Oracle", "Underground Sea", "Volcanic Island", "Tundra"]
+tapped = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "si-a02-song-at-creature"
+tactic = "si-p-counter-for-win"
+kind = "impossible"
+play = ["Swan Song", "Force of Will"]
+expect = "cannot"
+why = "missing"
+stack = [{ name = "Thassa's Oracle", owner = "BlueFarm" }]
+whose = "BlueFarm"
+lacks = ["Force of Will"]
+note = "Thassa's Oracle as a spell with the library gone: a creature is no target of Swan Song"
+[case.position.Sisay]
+hand = ["Swan Song"]
+battlefield = ["Sisay, Weatherlight Captain", "Tropical Island"]
+[case.position.BlueFarm]
+battlefield = ["Underground Sea", "Tundra"]
+tapped = ["Underground Sea", "Tundra"]
+library_size = 0
