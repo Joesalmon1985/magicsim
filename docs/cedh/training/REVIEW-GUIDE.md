@@ -8,6 +8,15 @@ You review losing seats of one training round, one batch at a time. You change n
 only the verdict file you are given. Read `PROGRAMME.md` (the three questions and the verdict format) and
 `FAILURES.md` (known failures: reuse the id when a loss shows the same thing) first; `FINDINGS.md` holds the root causes of rounds 1 to 15.
 
+## First: is the deck played to its plan?
+
+Before the single plays, one line for each seat: did it do what its deck is for, and by when? A play can be legal, paid and harmless and still be wrong for the deck. The plans are
+in `docs/cedh/strategy-guides.md` and `PRIMERS.md`. Enter a departure under question 0.
+
+* **RogSi** is a turbo deck: a win attempt, Ad Nauseam or Necropotence on turns 1 to 3. A seat without one by turn 3 needs its cause named: no mana, no card, or a play not
+  found. **Silas Renn cast is always a mistake** (owner's ruling, 26 Dec 2026; F-324): 18 of 32 seats of tr-v9 did it, and six reviewers read past it.
+* The same question for the others: Blue Farm's engine or fast win, Kinnan's big mana, Sisay's searches, RogThras's engine, Hashaton's discard and token.
+
 ## Inputs for each losing seat
 
 - Its entry in `runs/<round>/losses.json`: cell, mode, game folder, seat number, digest path.

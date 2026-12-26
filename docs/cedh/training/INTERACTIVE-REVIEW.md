@@ -7,6 +7,15 @@ normal priority. Never open anything under `runs/human-*`, or a `key.json`.
 The aim is better play, not an explanation for every loss. A seat that decided reasonably on what it saw and lost to better cards or better play has
 **nothing to improve**: that is a valid verdict, and a common one. Do not invent mistakes. Write "unsure" with what would settle it.
 
+## First: is the deck played to its plan?
+
+Before the single plays, one line for each seat: did it do what its deck is for, and by when? A play can be legal, paid and harmless and still be wrong for the deck. The plans are
+in `docs/cedh/strategy-guides.md` and `PRIMERS.md`. Enter a departure under question 0.
+
+* **RogSi** is a turbo deck: a win attempt, Ad Nauseam or Necropotence on turns 1 to 3. A seat without one by turn 3 needs its cause named: no mana, no card, or a play not
+  found. **Silas Renn cast is always a mistake** (owner's ruling, 26 Dec 2026; F-324): 18 of 32 seats of tr-v9 did it, and six reviewers read past it.
+* The same question for the others: Blue Farm's engine or fast win, Kinnan's big mana, Sisay's searches, RogThras's engine, Hashaton's discard and token.
+
 ## Where to start
 
 1. `docs/cedh/training/FAILURES.md`: the distinct failures already known, with their ids (F-001 ...).

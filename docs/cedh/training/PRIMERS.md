@@ -74,10 +74,37 @@ Status on 25 Dec 2026, before round 21: **does** (seen in a recorded game), **co
 | P-49 | Final Fortune is also mana: it untaps everything. It allows two attempts in a row before the table recovers. | code |
 | P-50 | Defense Grid comes down a turn early when the win is next turn, or in the winning turn: by position, not by a fixed rule. | partly |
 | P-51 | Wishclaw Talisman may be cast a turn early to spread its cost. | does |
-| P-52 | Silas Renn: a blocker that keeps attackers off our life total; after damage he returns a countered or discarded artifact. | partly |
+| P-52 | Silas Renn is never cast. The primer names him as a blocker and for his return of an artifact; **the owner ruled on 26 Dec 2026 that a RogSi that casts him is played wrong**, and two guides say the same (below). | does, since e3f10aea |
 | P-53 | Chrome Mox or Mox Diamond that cannot be used well is still cast before a wheel takes it, for metalcraft. | partly |
 | P-54 | Snap untaps lands that make two mana, and is then a ritual. City of Traitors can be tapped in reply to its own trigger. | partly |
 | P-55 | Timetwister puts used win pieces back into the library and empties the opponents' graveyards. | no, model wrong |
+
+## RogSi: what guides on the web say (read 26 Dec 2026)
+
+After the owner's ruling on Silas Renn. In our words; what no page says is marked.
+
+- **Plan.** A turbo deck: it acts on turns 1 to 3 with black rituals and fast mana, first of all Ad Nauseam or Necropotence, and means to win by turn 3 [1, 3, 4].
+  To tutor, play a land and pass is named as a mistake [4].
+- **Silas Renn.** Never worth his three mana; he is there for blue and black [1, 2]. Whoever casts him has probably lost already [2]. One page sees some
+  use for his artifact return in slow games [5]; the owner's ruling goes first.
+- **Rograkh.** On the table at once, every game. He pays for Culling the Weak, Infernal Plunge or Diabolic Intent, one of them, not two [1, 2, 3]. He makes
+  Fierce Guardianship, Deflecting Swat, Deadly Rollick and Flare of Duplication free.
+- **Necropotence.** With nothing left over: about 7 to 15 cards, and the win next turn. With mana for an enabler left (Borne Upon a Wind {1}{U}, Valley Floodcaller
+  {2}{U}, Final Fortune {R}{R}): deep, and the win in the same end step or in the extra turn [4, 5]. Our limits stand: at least 10 life, at most 20 cards.
+- **Ad Nauseam.** In the main phase, or when the opponents' blue mana is tapped; Final Fortune afterwards untaps the lands [4, 5].
+- **Oracle.** Three mana with Demonic Consultation, four with Tainted Pact [5]. The two-turn plan behind a big draw, as is Breach [4].
+- **After a failed attempt.** Wheels refill the hand for the next one [3]. The deck has no other engine and is weak then [4].
+- **Rhystic Study, Mystic Remora.** No longer the plan: too slow, and a hand that only hopes for them goes back [4]. In a mirror they are tutor targets [4].
+- **Protection.** Few opponents' answers in sight: go. A turn 3 attempt wants one counterspell, better two. Against three blue decks: Defense Grid, the win a turn later [4].
+- **Not found on any page:** how much life and mana Ad Nauseam needs here, which card a tutor takes in which position, steps for Wishclaw Talisman, Beseech the
+  Mirror, Birgi and Mnemonic Betrayal. The EPIC Storm's and Moxfield's pages refuse automated reading; the primer above is by the same author.
+
+**What our games showed the same day:** he was in play in 18 of 32 RogSi seats of round tr-v9 and in 76 of 176 since round 13, nearly always by the general rule "cast
+the commander", with Wheel of Fortune, Windfall or Ad Nauseam in hand; and 23 of 48 interactive seats of tr-r21 and tr-v9 never tried to win.
+
+[1] edhrec.com/articles/building-rogsi-rograkh-and-silas-renn-for-cedh (Mar 2026). [2] edhrec.com/articles/a-cedh-guide-to-rograkh-son-of-rohgahh (Jun 2026).
+[3] commandersherald.com/?p=25630 (Nov 2023, list out of date). [4] note.com/coffee_kei/n/n5fad886ab7aa (Aug 2025, translated by the site).
+[5] learncedh.com/decklists/rograkh-silas.
 
 ## Mulligans (noted, work paused)
 

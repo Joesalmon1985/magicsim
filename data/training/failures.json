@@ -9018,6 +9018,31 @@
    "cost": "tempo",
    "note": "",
    "cause": "planning"
+  },
+  {
+   "id": "F-324",
+   "title": "The general rule 'cast the commander' casts one that is there for its colours alone, instead of the turn's draw, tutor or ritual (Silas Renn)",
+   "class": "deck_planner",
+   "capability": "development",
+   "decks": [
+    "RogSi"
+   ],
+   "first_seen": "tr-v9",
+   "seen": [
+    "tr-v9 ia-seen-09 s3 r140"
+   ],
+   "status": "fixed",
+   "commits": [
+    "e3f10aea"
+   ],
+   "tests": [
+    "tests/test_rogsi_silas.py"
+   ],
+   "scenarios": [],
+   "played": "",
+   "cost": "tempo",
+   "cause": "strategy",
+   "note": "Owner's ruling of 26 Dec 2026: never cast. In play in 18 of 32 RogSi seats of tr-v9 and 76 of 176 since tr-r13; reviewers had not named it. What the mana is for instead is work of its own (PRIMERS.md)."
   }
  ]
 }
