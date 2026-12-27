@@ -214,6 +214,10 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
   `coordinator.begin` puts `unseen_item()` on `ctx.view.stack` for it, a trigger of nobody that no part answers.
 * **`tonight.read_tonight(seat, catalogue, now)`**: a seat's clock while its own turn runs, from the mana it has left
   (`tonight_of`, `mana_left`); `endless` and `outlet` say whether endless mana is there and whether anything uses it.
+* **`pace.holds(ctx, cards, chance, beside, covered)`**: asked wherever a win was found and would begin; whether the seat's pace (fast, shielded, patient; drawn once a game) holds it.
+  `pace.guard` keeps the cards, one-shot mana and answer mana of a held win; `pace.waits` tells other parts that it waits. Held to `data/training/forced-pace.toml`.
+* **`against_win`, `covered_by`, `cover_ahead`, `seek_cover`, `beaten`** (`interact/stand.py`, through the port): the chance that somebody answers our win now and next
+  turn, from public facts; what covers it; the search for protection; whether an opponent wins or kills us first.
 * **`answer_facts`** (`Effect`, `effect_of`, `card_effect`, `may_hit`, `free_now`, `clean`): what a removal text does to a permanent, what it may be aimed at and
   whether an answer costs no mana. Neutral, so that `unlock` and `upkeep_tutor` read it without the interaction part.
 * **`cardfacts`** (`COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`, `ABILITY_COUNTERS`, `LAND_COST`, `COMBAT_ANSWERS`): what each answer can hit and what
