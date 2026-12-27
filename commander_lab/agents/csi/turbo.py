@@ -905,6 +905,7 @@ def _spells(s: Any, cat: Any) -> list[str]:
     return sorted(g for g in s.graveyard if card_types(g, cat) & {"Instant", "Sorcery"})
 
 
+ROCKS = ("Mana Vault", "Grim Monolith", "Sol Ring")
 MANA_FX = ("ritual", "ritual_cabal", "ritual_culling", "t_jeska", "t_treasure", "t_reversal")
 
 
@@ -938,6 +939,10 @@ def actions(s: Any, cat: Any, relevant: set[str] | None, plain) -> list:
                                                             else _cast_options(s, n, k, cat, relevant)) if "free" not in a.extra]
     if s.breach and len(s.graveyard) > 3:
         out += [Act("escape", n) for n in sorted(s.graveyard) if (k := entry(n)) is not None and k.fx in MANA_FX[1:] and _timing_ok(s, n, cat)]
+        if s.sorcery and not s.artifact_lock:      # a rock that brings more than it costs, cast again (tr-r24 gf-fresh-06 s2 row 78)
+            out += [Act("escape", n) for n in ROCKS if n in s.graveyard and n not in s.battlefield and _timing_ok(s, n, cat)]
+            if DRUM in s.graveyard and DRUM not in s.battlefield and len(s.bodies) > s.tapped_bodies:
+                out.append(Act("escape", DRUM))
     out += [a for a in digs(s, cat) if _timing_ok(s, a.card, cat) and a not in out]
     if s.breach and s.main and FREEZE in s.hand:
         out.append(Act("cast", FREEZE))

@@ -885,10 +885,7 @@ def unseen_float(b: Board, name: str, cost: str, ability: bool = True) -> "Step 
         q, t = b.perms.get(sid), _tap_in(b, sid, p)
         if q is not None and t is not None and len(t.units) > 1 and (q.is_creature or not q.is_land or any("for each" in str(r) for r in q.rules or [])):
             return _floated(b, q, p, f"float {q.name}'s mana: {name}'s ability is not offered yet")
-    n = earth_mana(b) if p is None else 0
-    if n and pay(replace(b, pool=b.pool + Counter({"G": n})), cost, creature_ability=ability, by=name) is not None:
-        return earth_step(b)
-    return None
+    return earth_for(b, cost, creature_ability=ability, by=name)
 
 
 def _floated(b: Board, q: Any, p: "Payment", why: str) -> "Step":
@@ -910,6 +907,17 @@ def earth_step(b: Board, colour: str = "") -> "Step | None":
     if c is None or not crew:
         return None
     return Step("earth", c, None, f"Earthcraft: tap {crew[0].name}, untap {f.name}", targets=[str(f.id), str(crew[0].id)])
+
+
+def earth_for(b: Board, cost: str, **how) -> "Step | None":
+    """The next mana through Earthcraft for a cost that nothing else pays: from a Forest, or from whichever basic's colour pays it (an Island for a cost without a
+    colour: F-024, tr-r24 gf-fresh-03 s0 rows 39 and 82, four and five mana for Thrasios's {4} and a pass). Every idle creature counts, the one whose
+    ability is paid as well: neither has {T}. None where it is paid already, or not even so."""
+    n = sum(str(p.id) not in b.taps for p in earth_crew(b))
+    if not n or pay(b, cost, **how) is not None:
+        return None
+    return next((earth_step(b, c) for c in sorted(earth_lands(b), key=lambda c: (c != "G", c))
+                 if pay(replace(b, pool=b.pool + Counter({c: n})), cost, **how) is not None), None)
 
 
 def lands_dimmed(b: Board) -> str:
@@ -4738,14 +4746,9 @@ def earth_dig(b: Board) -> Step | None:
     """Earthcraft's {G} for each idle creature counted for a Thrasios draw nothing else uses the mana for (tr-r16 gf-fresh-04 row 61:
     a Forest and three creatures were {4}, and two of them attacked for 1). One step at a time, until the pool pays."""
     thrasios = b.perm(THRASIOS)
-    n = earth_mana(b)
-    if thrasios is None or not n or b.library_size < 1 or any("can't use activated abilities" in str(r).lower() for r in thrasios.rules or []):
+    if thrasios is None or b.library_size < 1 or any("can't use activated abilities" in str(r).lower() for r in thrasios.rules or []):
         return None
-    cost = draw_ability(b)
-    more = replace(b, pool=b.pool + Counter({"G": n}))
-    if pay(b, cost, creature_ability=True, by=THRASIOS) is not None or pay(more, cost, creature_ability=True, by=THRASIOS) is None:
-        return None
-    step = earth_step(b)
+    step = earth_for(b, draw_ability(b), creature_ability=True, by=THRASIOS)
     if step is not None:
         step.text += " for Thrasios' draw"
     return step
