@@ -64,19 +64,12 @@ def now(ctx: Any, c: dict[str, Any]) -> str:
     """Why a search for the top of the library is cast in our own main phase and not at the end of the turn before our next one, or '': it wins
     this turn, its mana floats, that turn is closed to our spells, or something of ours draws the card today: an attack, a draw in hand or an
     ability in play that our mana pays for besides."""
-    from types import SimpleNamespace
-
-    from . import payment, resources, silenced, spelltax
+    from . import payment, resources
     view, name, pool = ctx.view, str(c.get("name")), payment.spell_pool(ctx)
     if str(choice_key(c)) in (ctx.__dict__.get("csi_found") or {}):
         return "it wins this turn"
-    others = [o for o in view.opponents if getattr(o, "alive", True)]
-    before = (ctx.memory.__dict__.get("csi_skip_order") or {}).get("before_us")
-    for o in [o for o in others if o.name == before] or others:
-        if silenced.board(SimpleNamespace(active_player=o.name, me=view.me, opponents=view.opponents)).what:
-            return f"no spell of ours in the turn of {o.name}"
-    if spelltax.read((p.rules or (p.card or {}).get("rules"), pl is view.me) for pl in [view.me, *view.opponents] for p in pl.battlefield).theirs:
-        return "it costs more in their turns"
+    if why := closed(ctx):
+        return why
     if who := turn_order.combat_draws(ctx):
         return f"{who} draws after combat"
     if who := next((p.name for p in view.me.battlefield if any(THEIRS.search(r) for r in _rules(ctx, p.name))), ""):
@@ -105,6 +98,69 @@ def now(ctx: Any, c: dict[str, Any]) -> str:
     return ""
 
 
+def closed(ctx: Any) -> str:
+    """Why the turn before ours is no time for a spell of ours, or ''."""
+    from types import SimpleNamespace
+
+    from . import silenced, spelltax
+    view = ctx.view
+    others = [o for o in view.opponents if getattr(o, "alive", True)]
+    before = (ctx.memory.__dict__.get("csi_skip_order") or {}).get("before_us")
+    for o in [o for o in others if o.name == before] or others:
+        if silenced.board(SimpleNamespace(active_player=o.name, me=view.me, opponents=view.opponents)).what:
+            return f"no spell of ours in the turn of {o.name}"
+    if spelltax.read((p.rules or (p.card or {}).get("rules"), pl is view.me) for pl in [view.me, *view.opponents] for p in pl.battlefield).theirs:
+        return "it costs more in their turns"
+    return ""
+
+
+def for_later(ctx: Any, c: dict[str, Any], found: str) -> str:
+    """The answer in our hand that keeps its mana when this instant, which puts ``found`` into our hand, waits for the end of the turn before ours; '' where it is
+    cast now: ``found`` can be played this turn or is not known, both are payable, the mana floats, or that turn is closed to it. The card is there for our
+    next turn all the same, and the mana comes back (F-074, the owner's game 142445, Sisay row 116: Eladamri's Call for a Selvala that nothing could
+    cast that turn, with the last blue source, and Swan Song could not be cast at Demonic Consultation)."""
+    from . import ledger, payment, resources
+    from .goldfish import interaction_cards
+    view, name, cat = ctx.view, str(c.get("name")), ctx.catalogue
+    if cat is None or view.my_turn and (not found or cat.get(found) is None or len(view.hand) > 7) or resources.floating(ctx) or closed(ctx) \
+            or "Instant" not in ((cat.get(name) or {}).get("types") or ()) or not any(TO_HAND.search(r) for r in _rules(ctx, name)):
+        return ""
+    state, price = ledger.mana_of(ctx), turn_order._price(ctx, name)
+    left = state.after(price, name) if "{X}" not in price.upper() else None
+    if left is None:
+        return ""
+    if not view.my_turn:
+        pass                                        # nothing is cast from the hand here but an answer, and that is asked over their spell
+    elif "Land" in card_types(found, cat):
+        if not view.land_drops_used:
+            return ""
+    else:
+        drops = [] if view.land_drops_used else sorted({h.name for h in view.hand if h.is_land and not turn_order.enters_tapped(ctx, h.name)})
+        lands = [left, *(replace_sources(left, turn_order.with_land(ctx, n)) for n in drops)]
+        if any(ledger.can_pay(m, turn_order._price(ctx, found), found) for m in lands):
+            return ""
+    for n in sorted({h.name for h in view.hand} & interaction_cards()):
+        cost = payment.answer_cost(ctx, n)
+        if n != name and "Instant" in card_types(n, cat) and resources.parse(cost).total and "{X}" not in cost.upper() and not _free(ctx, n) \
+                and ledger.can_pay(state, cost, n) and not ledger.can_pay(left, cost, n):
+            return n
+    return ""
+
+
+def replace_sources(state: Any, sources: list) -> Any:
+    from dataclasses import replace as with_
+    return with_(state, sources=tuple(sources))
+
+
+def _free(ctx: Any, name: str) -> bool:
+    """It is cast on their turn without its mana (a commander of ours is there, a blue card for it)."""
+    from types import SimpleNamespace
+
+    from .interact.answers import free_now
+    v = ctx.view
+    return bool(free_now(SimpleNamespace(view=SimpleNamespace(hand=v.hand, me=v.me, my_turn=False), catalogue=ctx.catalogue), name))
+
+
 def promise(ctx: Any, name: str, level: int) -> None:
     """Refused before its time: it is cast when the time comes, whichever part of the pilot asked for it."""
     if ctx.view.my_turn:
@@ -130,7 +186,7 @@ def promised(player: Any, ctx: Any) -> list[Recommendation]:
     view, (name, level) = ctx.view, owed(ctx)
     if not name or view.my_turn or view.stack or str(view.step or "").upper() not in END_STEPS or not _last_turn_before_ours(ctx.memory, ctx.req):
         return []
-    return [player.csi.rec({"choice": choice_key(c)}, 45.0, f"{name} at the end of the turn before ours: its card is our next draw", csi_level=level)
+    return [player.csi.rec({"choice": choice_key(c)}, 45.0, f"{name} at the end of the turn before ours: its card is {'our next draw' if sets_top(_rules(ctx, name)) else 'there for our turn'}", csi_level=level)
             for c in ctx.choices if c.get("action") == "cast" and c.get("name") == name][:1]
 
 

@@ -244,6 +244,22 @@ def before_our_turn(player: Any, ctx: Any, c: dict[str, Any], level: int = GENER
     return f"{name} waits for the end of the turn before ours"
 
 
+def search_waits(ctx: Any, v: Any, c: dict[str, Any], level: int) -> str:
+    """An instant that finds a card for a later turn, before the end of the turn before ours, with the mana of an answer that we hold
+    (upkeep_tutor.for_later)."""
+    from . import intent, upkeep_tutor
+    from .skips import _last_turn_before_ours
+    view, name, step = ctx.view, str(c.get("name")), str(ctx.view.step or "").upper()
+    if ctx.p("csi_goldfish", 0) or level < turn_order.PROGRESS or not _casts(c) or view.stack or view.my_turn and step in ("UPKEEP", "DRAW") \
+            or not view.my_turn and step in ("END_TURN", "END") and _last_turn_before_ours(ctx.memory, ctx.req):
+        return ""
+    answer = upkeep_tutor.for_later(ctx, c, intent._named(ctx, v))
+    if not answer:
+        return ""
+    upkeep_tutor.promise(ctx, name, level)
+    return f"{name} waits for the end of the turn before ours: what it finds is for our next turn, and {answer} needs this mana"
+
+
 def takes_the_search(ctx: Any, c: dict[str, Any], level: int, search: str) -> str:
     """The search that waits for the end of the turn before ours keeps its mana: a lesser play that leaves none for it waits instead, an ability as
     well as a spell, in our turn and in theirs. An answer to a spell of theirs comes first; so does a play asked for more urgently."""
@@ -400,7 +416,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
             why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "") or (before_main(player, ctx, c) if level > PROTECTS else "")
         if not why and level >= turn_order.EXECUTION:
             veto = min(PROTECTS, level)
-            why = before_our_turn(player, ctx, c, level)
+            why = before_our_turn(player, ctx, c, level) or search_waits(ctx, v, c, level)
             if why:
                 search = search or str(c.get("name"))
             else:

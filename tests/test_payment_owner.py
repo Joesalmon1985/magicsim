@@ -75,3 +75,50 @@ def test_the_cost_that_our_mana_is_asked_for(monkeypatch, life, cost, left):
     monkeypatch.setattr(payment, "request", seen)
     ask("generic-for-dismember")
     assert got[-1] == left
+
+
+# an instant that finds a card for the next turn
+
+def turn_of(row, who, turn=5, step="END_TURN"):
+    """The same board in ``who``'s turn: nothing has been cast since."""
+    row.update(turn=turn, step=step, active_player=who)
+    for b in row["observation"]["board"]:
+        b["is_active"] = b["name"] == who
+
+
+def test_the_search_for_our_next_turn_keeps_the_mana_of_swan_song():
+    pick, _why, _params = ask("call-for-later")
+    assert pick == "no"
+
+
+def test_it_is_cast_at_the_end_of_the_turn_before_ours_and_finds_the_same_card():
+    rows = asked.ROWS["call-for-later"]["rows"]
+    rows.append(copy.deepcopy(rows[0]))
+    turn_of(rows[1], "Kinnan")
+    pick, why, _params = ask("call-for-later")
+    assert pick == CALL and "before ours" in why
+    rows.append(copy.deepcopy(asked.ROWS["call-found"]["rows"][0]))
+    turn_of(rows[2], "Kinnan")
+    assert ask("call-for-later")[0] == SELVALA
+
+
+def test_it_does_not_come_at_the_end_of_an_earlier_turn():
+    rows = asked.ROWS["call-for-later"]["rows"]
+    first = copy.deepcopy(rows[0])
+    turn_of(first, "Kinnan", 3, "PRECOMBAT_MAIN")
+    first["legal"]["choices"] = [c for c in first["legal"]["choices"] if c["name"] != CALL]
+    rows.insert(0, first)
+    rows.append(copy.deepcopy(rows[1]))
+    turn_of(rows[2], "Hashaton")
+    assert ask("call-for-later")[0] != CALL
+
+
+def test_without_an_answer_in_hand_it_is_cast_at_once():
+    assert ask("call-for-later", lambda row, board, me: discard(row, board, me, SONG))[0] == CALL
+
+
+def test_a_card_that_this_turn_can_cast_is_searched_for_at_once():
+    def change(_row, board, me):
+        for i in range(3):
+            land(board[me], f"x{i}")
+    assert ask("call-for-later", change)[0] == CALL
