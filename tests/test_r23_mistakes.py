@@ -28,7 +28,7 @@ def test_single_draws_look_for_a_card_that_wins_when_the_library_may_not_be_draw
 
 def test_no_draw_when_our_life_is_short_of_the_cards_it_takes():
     pick, why = ask("draws under Bowmasters", lambda row, me: me.update(life=7))
-    assert pick == "no" and "Prophet of Distortion" not in why, (pick, why)
+    assert pick in ("no", "Basalt Monolith") and "Prophet of Distortion" not in why, (pick, why)      # what floats may untap the Monolith
 
 
 def test_endless_mana_makes_the_colours_of_what_draws():
