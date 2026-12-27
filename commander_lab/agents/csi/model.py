@@ -162,6 +162,8 @@ class AState:
     no_search: bool = False           # a permanent takes, forbids or limits our searches: no tutor or fetch land finds its card (searching.py)
     slow: bool = False                # an opponent's permanent makes our artifacts enter tapped (Spider-Woman, Stunning Savior)
     asleep: frozenset = frozenset()   # our artifacts that entered so this turn: Lion's Eye Diamond, Wishclaw Talisman
+    locks: tuple = ()                 # what a card of our hand can take away of an opponent's that bars us from something, and what then holds of the fields
+                                      # above: (our card, the permanent, its owner may copy the spell, ((field, value), ...)); one a line (state._locks)
     top: tuple[str, ...] = ()         # known cards on top of the library (Vampiric Tutor, Imperial Seal)
     opp_colours: str = ""             # colours opponents' lands could produce (Exotic Orchard, Fellwar Stone)
     won: str = ""                     # the winning line, once the model reaches a win
@@ -218,7 +220,7 @@ class AState:
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
             + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ()) \
             + ((self.dearer, self.storm) if self.dearer else ()) + ((self.cavern,) if self.cavern else ()) \
-            + (("no search",) if self.no_search else ()) + (("lent", self.lent, self.theirs) if self.lent or self.theirs else ())
+            + (("no search",) if self.no_search else ()) + (("locked", len(self.locks)) if self.locks else ()) + (("lent", self.lent, self.theirs) if self.lent or self.theirs else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -663,6 +665,10 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
         if not _timing_ok(s, name, catalogue):
             continue
         out.extend(_cast_options(s, name, k, catalogue, relevant))
+    if s.locks:
+        # a copy its owner may make would take a permanent of ours: only while we have none but lands (unlock.first proves that way out)
+        bare = all("Land" in card_types(n, catalogue) for n in s.battlefield)
+        out.extend(Act("cast", n, lock, THEIRS) for n, lock, copied, _then in s.locks if n in hand and (bare or not copied) and _timing_ok(s, n, catalogue))
     if s.breach:
         # one escaped tutor is enough: the cheapest to-hand one in the graveyard, else the cheapest; of two alike the one that asks no card types,
         # and none whose three exiled cards leave too few of them (Demonic Counsel hid Demonic Tutor by the alphabet: test_r21_older_turbo)
@@ -698,6 +704,9 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
         for tgt in fetch_targets(f, s):
             out.append(Act("fetch", f, tgt))
     return out
+
+
+THEIRS = ("theirs",)                # Act.extra of an answer of ours at an opposing permanent
 
 
 _LIFE_ON_ENTRY = re.compile(r"\bpay \d+ life\b", re.I)
@@ -917,9 +926,12 @@ def resolve_stack(s: AState, names: list[str], catalogue: Any, targets: dict[str
         # Demonic Consultation and Tainted Pact resolve too (only reached with no Oracle trigger waiting): they exile
         # the library (csi-clean4 g02, csi-clean5 g46: our Valley Floodcaller's trigger gave us priority over our own
         # Consultation; passing looked like no win, an adviser cast Gifts Ungiven, and Flash Photography never came)
+        tgt = (targets or {}).get(n, "")
+        if any((c, lock) == (n, tgt) for c, lock, _copied, _then in s.locks):
+            s = _resolve_cast(replace(s, hand=s.hand + (n,), noncreature_left=max(1, s.noncreature_left)), Act("cast", n, tgt, THEIRS), catalogue, s.trail) or s
+            continue
         if k is None or k.fx == "oracle" or k.fx == "none" and not (s.graves and borrowed.lends(n, catalogue)):
             continue
-        tgt = (targets or {}).get(n, "")
         if n in bargained_spells and k.params.get("kind") == "beseech" and tgt in s.library:
             # the bargain is paid already: the find is cast free (or it goes to hand when that cannot be done)
             s2 = replace(s, hand=s.hand + (tgt,), library=s.library - {tgt}, library_size=s.library_size - 1)
@@ -1020,7 +1032,9 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         if CITY in s.battlefield and a.card != CITY:
             # City of Traitors is sacrificed when we play another land (csi-fresh100 g86: the plan played Verdant
             # Catacombs with City's {C}{C} still meant for Borne Upon a Wind; the trigger took City and the Oracle's
-            # trigger resolved unanswered). Mana from City before the land drop is already spent or floating
+            # trigger resolved unanswered). It is tapped with that trigger on the stack (turbo.leaving), and its mana lasts for the phase
+            if n := sum(x.amount for x in s2.sources if x.name == CITY):
+                s2 = s2.with_pool(s2.pool_counter() + Counter({"C": n}))
             s2 = replace(s2, battlefield=s2.battlefield - {CITY}, graveyard=s2.graveyard | {CITY},
                          sources=tuple(x for x in s2.sources if x.name != CITY),
                          tapped=tuple(x for x in s2.tapped if x.name != CITY))
@@ -1063,8 +1077,8 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         return replace(s2, storm=s2.storm + 1, trail=trail)
     if a.kind == "crack":
         c = s.pool_counter()
-        # three mana of one colour: blue for the Breach loop and Oracle (the colour the planner needs most)
-        c["U"] += 3
+        # three mana of one colour: blue for the Breach loop and Oracle where none is named (the colour the planner needs most)
+        c[a.target or "U"] += 3
         # one artifact fewer: Mox Opal may lose metalcraft (held-out 41421 g18: 'crack LED, escape Oracle, escape
         # Consultation' paid the Consultation's {B} from Mox Opal, which had only LED and itself left)
         s = metalcraft(replace(s, artifacts=max(0, s.artifacts - 1)))
@@ -1203,6 +1217,9 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         return turbo.resolve(s, a, catalogue)
     if fx == "none" and s.graves and borrowed.lends(a.card, catalogue):
         return replace(s, lent=s.graves, graves=frozenset(), graveyard=s.graveyard - {a.card}, exile=s.exile | {a.card})
+    if a.extra == THEIRS:
+        then = next((x for n, lock, _copied, x in s.locks if (n, lock) == (a.card, a.target)), None)
+        return None if then is None else replace(s, locks=(), **dict(then))
     if fx == "none" and a.target == ORACLE and takes_back(a.card, catalogue):
         if ORACLE not in s.battlefield:
             return None

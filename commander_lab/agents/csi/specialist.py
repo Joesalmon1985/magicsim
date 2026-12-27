@@ -30,7 +30,7 @@ from . import kinnan as kn
 from . import borrowed_dig, bound, coordinator, fetch_colours, tax_ways
 from .decks import COLOURS_ALONE, new_deck_of
 from . import kinnan_dev
-from .model import (NECRO, replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
+from .model import (NECRO, THEIRS, replace, never_drawn, mills_them_out, VAULT, found_at_random, COMMANDER_CREATURES, SACRIFICE, STATION, petal_escapes, petal_loop, cast_from_command, LED, ORACLE, PARTNERS, PILE_ORDER, Act, AState, bargain_victim, bargained, beseech_free,
                     card_cost, card_types, next_turn, pay, parse, rock_source,
                     fetch_targets, land_source, pile_in, shuffled)
 
@@ -3167,7 +3167,7 @@ class CsiSpecialist(Specialist):
             v, a, val, c = best_of[i]
             scored.append((v, c, a, val))
             k = knowledge(a.card)
-            if a.target and k is not None and k.fx in ("tutor", "mox_diamond", "mox_chrome", "reclamation"):
+            if a.target and (a.extra == THEIRS or k is not None and k.fx in ("tutor", "mox_diamond", "mox_chrome", "reclamation")):
                 # read by what the cast asks next: a sacrifice, Mox Diamond's discard, Chrome Mox's imprint,
                 # Sevinne's Reclamation's graveyard target (_recursion_target)
                 pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))

@@ -37,6 +37,10 @@ def diamond(spec: Any, ctx: Any, csi: Any) -> list:
         c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == COLOURS[said[1]]), None)
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"Lion's Eye Diamond: {COLOURS[said[1]]} for what Ad Nauseam draws", csi_level=2)] \
             if c is not None else []
+    said = mem.get("csi_crack_for")                 # cracked for the colour an escape needs (bf_model._dug_from_the_graveyard)
+    if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and said and said[0] == ctx.view.turn and not csi.state.kit:
+        c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == COLOURS[said[1]]), None)
+        return [spec.rec({"choice": choice_key(c)}, 1000.0, f"Lion's Eye Diamond was cracked for {COLOURS[said[1]]}", csi_level=2)] if c is not None else []
     stack = _ours(ctx)
     if ctx.kind != "priority" or not stack or stack[0] != bf_dig.AD_NAUSEAM or len(ctx.view.stack) != 1 or not ctx.view.my_turn \
             or not ctx.view.is_main_phase or LED not in csi.state.battlefield:

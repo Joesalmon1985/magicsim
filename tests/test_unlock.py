@@ -98,3 +98,30 @@ def test_a_channel_is_no_spell_and_makes_the_finisher_castable(monkeypatch):
     mine["hand"] += ["Boseiju, Who Endures"]
     found, said, _board, _own = F.planned(case)
     assert found.done and "Boseiju, Who Endures" in str(said)
+
+
+# ---- the card model of Blue Farm and RogSi takes the same step (state._locks, model.AState.locks)
+
+def seen(name, **more):
+    case = copy.deepcopy({c["id"][:6]: c for c in F.load("bluefarm")}[name])
+    for who, zones in more.items():
+        p = case["position"].setdefault(who, {})
+        for zone, cards in zones.items():
+            p[zone] = [*(p.get(zone) or []), *cards]
+    return F.ask(case["position"])
+
+
+@pytest.mark.parametrize("name, answer, lock", [("bf-w24", "Chain of Vapor", "Lavinia, Azorius Renegade"), ("bf-w25", "Snapback", "Opposition Agent")])
+def test_the_card_model_takes_the_lock_away_on_its_way(name, answer, lock):
+    won, said, state = seen(name)
+    assert won.won and (answer, lock) in [(a.card, a.target) for a in won.acts] and said["play"] == won.acts[0].card
+    assert [x[:2] for x in state.locks] == [(answer, lock)]
+
+
+@pytest.mark.parametrize("name, more", [
+    ("bf-w24", {"Sisay": {"battlefield": ["Deafening Silence"]}}),                              # a second lock stays
+    ("bf-w24", {"BlueFarm": {"battlefield": ["Rhystic Study"]}, "Sisay": {"battlefield": ["Forest"]}}),       # Chain of Vapor's copy would come back at us
+    ("bf-w25", {"Sisay": {"battlefield": ["Forest", "Bayou", "Savannah"]}}),                    # Opposition Agent has flash, and three lands bring it back
+])
+def test_the_card_model_sees_no_win_where_the_step_is_not_safe(name, more):
+    assert not seen(name, **more)[0].won

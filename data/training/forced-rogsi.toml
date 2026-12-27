@@ -52,3 +52,32 @@ note = "as rs-w03 with one land: the land and the Guide pay Underworld Breach"
 hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Simian Spirit Guide"]
 battlefield = ["Volcanic Island"]
 graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+
+[[case]]
+id = "rs-w05-ouphe-chain"
+tactic = "rs-x-lock"
+kind = "other"
+win = ["breach_led_brainfreeze"]
+expect = "can"
+note = "as rs-w02 with Chain of Vapor and {U} more: Collector Ouphe goes back to the hand, and the loop runs"
+[case.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Chain of Vapor"]
+battlefield = ["Volcanic Island", "Badlands", "Underground Sea"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]
+
+[[case]]
+id = "rs-w06-ouphe-chain-short"
+tactic = "rs-x-lock"
+kind = "short"
+win = ["breach_led_brainfreeze"]
+expect = "cannot"
+why = "lock"
+note = "as rs-w05 without the third land: Breach or the answer, not both"
+[case.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Chain of Vapor"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+[case.position.Kinnan]
+battlefield = ["Collector Ouphe"]

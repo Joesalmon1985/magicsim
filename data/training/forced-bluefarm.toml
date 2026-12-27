@@ -300,7 +300,6 @@ kind = "lock"
 win = ["breach_led_brainfreeze"]
 expect = "can"
 note = "as bf-w21 with Chain of Vapor in hand: Lavinia goes back to the hand for {U}, and the loop runs"
-known = "no action of the card model removes an opposing permanent, so no line begins with Chain of Vapor; the pilot casts Lion's Eye Diamond for nothing, and Lavinia counters it"
 [case.position.BlueFarm]
 hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Chain of Vapor"]
 battlefield = ["Volcanic Island", "Badlands", "Underground Sea"]
@@ -315,7 +314,6 @@ kind = "lock"
 win = ["oracle_consultation", "oracle_pact"]
 expect = "can"
 note = "as bf-w10 with Snapback in hand and seven lands: Opposition Agent goes, then Demonic Tutor finds"
-known = "no action of the card model removes an opposing permanent: the pilot passes with a certain win in hand"
 [case.position.BlueFarm]
 hand = ["Thassa's Oracle", "Demonic Tutor", "Snapback"]
 battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave", "Scrubland", "Plateau"]
@@ -411,7 +409,6 @@ kind = "plain"
 make = "{B}{B}{B}"
 expect = "can"
 note = "Lion's Eye Diamond makes three of any one colour"
-known = "model._apply cracks Lion's Eye Diamond for blue only; another colour exists only under a tutor (bf_model._under_the_diamond)"
 [case.position.BlueFarm]
 hand = []
 battlefield = ["Lion's Eye Diamond"]
@@ -494,7 +491,6 @@ kind = "other"
 cast = "Ad Nauseam"
 expect = "can"
 note = "under Underworld Breach the Diamond's black pays for Ad Nauseam out of the graveyard"
-known = "no action escapes Ad Nauseam under Underworld Breach (model.actions)"
 [case.position.BlueFarm]
 hand = []
 battlefield = ["Underworld Breach", "Lion's Eye Diamond", "Tundra", "Volcanic Island"]
@@ -507,7 +503,6 @@ kind = "other"
 make = "{2}{U}"
 expect = "can"
 note = "City of Traitors is tapped before the land that sends it away is played"
-known = "model._apply drops City of Traitors' mana when another land is played; that it could be tapped first is not offered"
 [case.position.BlueFarm]
 hand = ["Tundra"]
 battlefield = ["City of Traitors"]
@@ -534,3 +529,28 @@ note = "Simian Spirit Guide goes under Chrome Mox or is exiled for its own mana,
 [case.position.BlueFarm]
 hand = ["Chrome Mox", "Simian Spirit Guide"]
 battlefield = ["Underground Sea"]
+
+[[case]]
+id = "bf-m19-diamond-necro"
+tactic = "bf-m-diamond"
+kind = "plain"
+cast = "Necropotence"
+expect = "can"
+note = "under Underworld Breach the Diamond's three black are Necropotence out of the graveyard"
+[case.position.BlueFarm]
+hand = []
+battlefield = ["Underworld Breach", "Lion's Eye Diamond"]
+graveyard = ["Necropotence", "Esper Sentinel", "Rhystic Study", "Mystic Remora"]
+
+[[case]]
+id = "bf-m20-traitors-tapped"
+tactic = "bf-m-land-drop"
+kind = "impossible"
+make = "{2}{U}"
+expect = "cannot"
+why = "mana"
+note = "as bf-m16 with City of Traitors tapped already: nothing floats"
+[case.position.BlueFarm]
+hand = ["Tundra"]
+battlefield = ["City of Traitors"]
+tapped = ["City of Traitors"]

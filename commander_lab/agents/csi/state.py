@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from types import SimpleNamespace
 from typing import Any
 
 from . import borrowed, elsewhere, model, own_draws, parts, resources, searching, spelltax, turbo
@@ -45,6 +46,45 @@ def dearer(view, cat) -> tuple:
     tax = spelltax.read((((cat.get(p.name) if cat is not None else None) or {}).get("rules"), ours) for ours, held in
                         [(True, view.me.battlefield)] + [(False, o.battlefield) for o in view.opponents if getattr(o, "alive", True)] for p in held)
     return tax if any(tax) else ()
+
+
+def _bars(view: Any, cat: Any, noncreature: int) -> dict[str, Any]:
+    """What the permanents in play keep us from, as the fields of AState say it. ``noncreature``: our noncreature spells of this turn."""
+    theirs = [p for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield]
+    every = [(o is view.me, p) for o in [view.me, *view.opponents] if getattr(o, "alive", True) for p in o.battlefield]
+    # an opposing Lavinia, Azorius Renegade: our noncreature spells' mana value is capped by our land count
+    lavinia = any(p.name == "Lavinia, Azorius Renegade" for p in theirs)
+    cap = sum(1 for p in view.me.battlefield if p.is_land) if lavinia else 99
+    if not lavinia and any("if no mana was spent to cast it, counter that spell" in str(r).lower() and (not ours or "whenever a player" in str(r).lower())
+                           for ours, p in every for r in p.rules or []):
+        cap = 98                        # Vexing Bauble, ours too, counters the spell no mana was spent on, whatever its mana value (F-093)
+    # Deafening Silence anywhere: one noncreature spell a turn; the player counts ours (memory csi_noncreature)
+    silence = any(p.name == "Deafening Silence" for o in [view.me, *view.opponents] for p in o.battlefield)
+    return {"teferi": any(p.name == TEFERI for p in theirs), "artifact_lock": any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield),
+            "slow": any(ENTER_TAPPED.search(str(r)) for p in theirs for r in p.rules or ()), "noncreature_left": max(0, 1 - noncreature) if silence else 99,
+            "noncreature_mv_cap": cap, "no_search": bool(searching.stopped(view)[0]), "dearer": dearer(view, cat)}
+
+
+FREE = {"teferi": False, "artifact_lock": False, "slow": False, "noncreature_left": 99, "noncreature_mv_cap": 99, "no_search": False, "dearer": ()}
+
+
+def _locks(view: Any, cat: Any, noncreature: int, bars: dict[str, Any]) -> tuple:
+    """AState.locks: each opposing permanent that bars us from something and that a spell of our hand takes away, by the one description of that
+    step (unlock.ways: what protects it, what brings it back), with what holds once it is gone. Our artifacts' mana that a lock held back is not
+    counted again: the line stands without it."""
+    if cat is None or not view.my_turn or all(bars[k] == v or not bars[k] and not v for k, v in FREE.items()):
+        return ()
+    from . import unlock
+    out = []
+    for w in unlock.ways([h.name for h in view.hand], lambda n: cat.get(n) or {}, view.me.battlefield, [o for o in view.opponents if getattr(o, "alive", True)]):
+        if w.how != "cast":
+            continue
+        opps = unlock.without(view.opponents, w.lock)
+        then = _bars(SimpleNamespace(me=view.me, my_turn=view.my_turn, hushed=getattr(view, "hushed", None), opponents=list(opps)), cat, noncreature)
+        owner = next(o for o in view.opponents if any(p is w.lock for p in o.battlefield))
+        if (changed := tuple((k, v) for k, v in then.items() if v != bars[k])) and not any(x[:2] == (w.card, w.lock.name) for x in out):
+            out.append((w.card, w.lock.name, w.copied and any(p.is_land for p in owner.battlefield), changed))
+    return tuple(out)
 
 
 def _named_type(me: Any) -> str:
@@ -112,34 +152,23 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
     opp = "".join(c for c in ANY if c in resources.opposing_land_colours(view)) if shared else opponent_colours(view)
     hand = tuple(h.name for h in view.hand)
     sources: list[Src] = []
-    price = dearer(view, ctx.catalogue)
     tapped: list[Src] = []
     if shared:
         sources, tapped = own_sources(ctx, opp)
     bf: set[str] = set()
     creatures = artifacts = tapped_bodies = 0
     devotion = 0
-    teferi = any(p.name == TEFERI for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield)
-    lock = any(p.name in ARTIFACT_LOCKS for o in view.opponents for p in o.battlefield)
-    slow = any(ENTER_TAPPED.search(str(r)) for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield for r in p.rules or ())
-    # Deafening Silence anywhere: one noncreature spell a turn; the player counts ours (memory csi_noncreature)
     # our spells cast this turn are storm already (a floor: the others' are not counted). bench bp03: read as 0, the Petal
     # loop looked too small once Demonic Tutor and Breach had resolved, and the verified line was dropped
     ca = (ctx.memory.__dict__.get("csi_casts") or (None, 0)) if getattr(ctx, "memory", None) is not None else (None, 0)
     storm = ca[1] if ca[0] == view.turn else 0
-    silence = any(p.name == "Deafening Silence" for o in [me] + list(view.opponents) for p in o.battlefield)
     nc = (ctx.memory.__dict__.get("csi_noncreature") or (None, 0)) if getattr(ctx, "memory", None) is not None else (None, 0)
-    noncreature_left = max(0, 1 - (nc[1] if nc[0] == view.turn else 0)) if silence else 99
+    cast = nc[1] if nc[0] == view.turn else 0
+    bars = _bars(view, ctx.catalogue, cast)
+    lock, price = bars["artifact_lock"], bars["dearer"]
     hush = ban(view) if view.my_turn else None      # Orim's Chant on us: AState.noncreature_left below 0, for this turn alone
     if hush is not None and hush.what:
-        noncreature_left = NO_SPELL if hush.what == ALL else NO_NONCREATURE
-    # an opposing Lavinia, Azorius Renegade: our noncreature spells' mana value is capped by our land count
-    lavinia = any(p.name == "Lavinia, Azorius Renegade" for o in view.opponents if getattr(o, "alive", True)
-                  for p in o.battlefield)
-    mv_cap = sum(1 for p in me.battlefield if p.is_land) if lavinia else 99
-    if not lavinia and any("if no mana was spent to cast it, counter that spell" in str(r).lower() and (o is not me or "whenever a player" in str(r).lower())
-                           for o in [me, *view.opponents] if getattr(o, "alive", True) for p in o.battlefield for r in p.rules or []):
-        mv_cap = 98                     # Vexing Bauble, ours too, counters the spell no mana was spent on, whatever its mana value (F-093)
+        bars["noncreature_left"] = NO_SPELL if hush.what == ALL else NO_NONCREATURE
     fetches: list[str] = []
     for p in me.battlefield:
         bf.add(p.name)
@@ -228,8 +257,8 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
             zone += ((c, ("{%d}" % (2 * tax[c]) if tax.get(c) else "") + base),)
     out = AState(**borrowed.read(ctx, hand, on_stack, bf), deck=deck, command=zone, hand=hand, sources=tuple(sources), tapped=tuple(tapped), pool=pool_t, graveyard=gy, exile=exile,
                   library=library, library_size=int(me.library_size), battlefield=frozenset(bf),
-                  artifact_lock=lock, slow=slow, no_search=bool(searching.stopped(view)[0]), storm=storm, noncreature_left=noncreature_left, noncreature_mv_cap=mv_cap,
-                  dearer=price, cavern=_named_type(me),
+                  storm=storm, cavern=_named_type(me), **bars,
+                  locks=_locks(view, ctx.catalogue, cast, bars) if not deck and (hush is None or not hush.what) else (),
                   creatures=creatures, tapped_bodies=tapped_bodies, artifacts=artifacts,
                   walls=tuple(sorted((sum(1 for p in o.battlefield if p.is_creature and not p.tapped) for o in view.opponents
                                       if getattr(o, "alive", True)), reverse=True)), land_drop=view.land_drops_used == 0 and view.my_turn,
@@ -237,7 +266,7 @@ def build_state(ctx, deck_cards: list[str], commanders: list[str], top: tuple[st
                   own_turn=int(getattr(view, "turn", 0) or 0), main=view.my_turn and view.is_main_phase, breach="Underworld Breach" in bf,
                   flash=flash, oracle_trigger=oracle_trigger, library_gone=int(me.library_size) == 0,
                   devotion=devotion, top=known_top, opp_colours=opp, fetches=tuple(fetches),
-                  forced=len(own_draws.forced(ctx)), tithe_rate=_tithe(ctx, bf), teferi=teferi)
+                  forced=len(own_draws.forced(ctx)), tithe_rate=_tithe(ctx, bf))
     return turbo.fill(out, ctx, commanders) if turbo.kit_of(commanders) else out
 
 

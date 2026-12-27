@@ -29,7 +29,7 @@ WORST = 8                       # our permanents tried as the one a copied answe
 FORBIDS = ("artifacts_off", "creatures_off", "noncreature_left", "spells_left", "mv_cap", "hand_only", "no_search", "cage", "enter_tapped", "no_attack",
            "spell_tax", "noncreature_tax", "per_spell", "free_off", "unknown")
 _LOOKS = re.compile(r"can't|cannot|would (?:enter|be put into|die|search)|enters? tapped|more to cast|don't cause abilities|no mana was spent|"
-                    r"searches|exile it instead|produces \{c\} instead", re.I)
+                    r"search(?:es|ing)\b|exile it instead|produces \{c\} instead", re.I)
 _BEYOND = re.compile(r"don't cause abilities (?:of permanents )?to trigger|exile it instead|produces \{c\} instead", re.I)      # read by win_enters and win_loops themselves
 
 _CHANNEL = re.compile(r"((?:\{[^}]+\})+), discard (?:this card|\{this\}): ((return|destroy|exile) target [^.]*)", re.I)

@@ -978,6 +978,10 @@ class Answers:
         if not any(w in rules for w in ("destroy target", "exile target", "return target", "destroy up to")):
             return []
         mine = {str(p.id) for p in ctx.view.me.battlefield}
+        turn, meant, how = (*((getattr(ctx.memory, "csi_pending", None) or {}).get(str(top.get("name"))) or (None, "", ())), ())[:3]
+        c = next((c for c in ctx.choices if _name(c) == meant and str(choice_key(c)) not in mine), None) if turn == ctx.view.turn and "theirs" in how else None
+        if c is not None:                   # a win of this turn begins with it (model.AState.locks)
+            return [self.rec({"choice": choice_key(c)}, 620.0, f"{top.get('name')} at {meant}: it was cast for that", purpose=AIM, csi_level=2)]
         locks = [c for c in ctx.choices if _name(c) in ARTIFACT_LOCKS and str(choice_key(c)) not in mine
                  and ((frees := self.frees(ctx, str(choice_key(c)))) is None or frees > 0)]
         if not locks:

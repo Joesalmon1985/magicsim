@@ -202,7 +202,8 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
         pick = prompt_pick(plan, names, ctx.req.message or "")
         if pick:
             named = [c for c in ctx.choices if str(c.get("name")) == pick]
-            c = next((c for c in named if not c.get("controller")), named[0])        # a permanent of ours before an opponent's of that name
+            theirs = plan.picking is not None and "theirs" in plan.picking.extra      # an answer of ours at what bars the win (model.THEIRS)
+            c = next((c for c in named if bool(c.get("controller")) == theirs), named[0])        # else a permanent of ours before an opponent's of that name
             tp["prompts"] += 1
             label = plan.picking.label() if plan.picking else ""
             if plan.picking is not None and plan.picking.card == "Beseech the Mirror":

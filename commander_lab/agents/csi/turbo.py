@@ -384,7 +384,7 @@ def first(spec: Any, ctx: Any, s: Any, acts_for_choice: Any) -> list:
     is about to sacrifice is tapped first: its mana lasts for the phase (tr-r19 ia-fresh-01 row 105)."""
     from ..generalist.core import choice_key
     from .win_loops import MANA_TAP
-    land = leaving(ctx) if s.hand else None
+    land = leaving(ctx)
     if land is not None:
         return [spec.rec({"choice": MANA_TAP + str(land.id), "auto_tap": True}, 900.0, f"tap {land.name}: it is sacrificed next, and its mana stays for this phase",
                          csi_level=2)]

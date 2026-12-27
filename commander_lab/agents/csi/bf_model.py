@@ -123,7 +123,7 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
             acts.append(Act("escape", STATION))
         if not s.later and any(a.card == BESEECH and "free" in a.extra for a in acts):
             acts += _free_piles(s, catalogue)
-        acts += _under_the_diamond(s, acts, catalogue)
+        acts += _under_the_diamond(s, acts, catalogue) + _dug_from_the_graveyard(s, catalogue)
     names = () if s.deck else dict.fromkeys(a.card for a in acts if a.target == "pile")
     if not names:
         return acts
@@ -139,7 +139,8 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
     return out
 
 
-DIAMOND_FINDS = (BREACH, NECRO, "Ad Nauseam")      # what three mana of one colour go into, the rest of the hand gone
+NAUSEAM = "Ad Nauseam"
+DIAMOND_FINDS = (BREACH, NECRO, NAUSEAM)      # what three mana of one colour go into, the rest of the hand gone
 
 
 def _under_the_diamond(s: AState, acts: list[Act], catalogue: Any) -> list[Act]:
@@ -151,6 +152,12 @@ def _under_the_diamond(s: AState, acts: list[Act], catalogue: Any) -> list[Act]:
     return [replace(a, extra=("led", turbo._wants(a.target, catalogue))) for a in acts
             if a.kind == "cast" and not a.extra and a.target in DIAMOND_FINDS and (k := knowledge(a.card)) is not None and k.fx == "tutor"
             and k.params.get("kind") == "direct"]
+
+
+def _dug_from_the_graveyard(s: AState, catalogue: Any) -> list[Act]:
+    """Ad Nauseam or Necropotence cast again under Underworld Breach, and Lion's Eye Diamond cracked for its black (forced case bf-m15)."""
+    digs = [Act("escape", n) for n in (NAUSEAM, NECRO) if n in s.graveyard and model._timing_ok(s, n, catalogue)] if s.breach and len(s.graveyard) >= 4 else []
+    return digs + [Act("crack", LED, "B")] if digs and LED in s.battlefield and not s.artifact_lock else digs
 
 
 def _free_piles(s: AState, catalogue: Any) -> list[Act]:
