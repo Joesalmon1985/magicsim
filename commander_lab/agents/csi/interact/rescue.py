@@ -45,6 +45,8 @@ REVEALS = re.compile(r"reveals? cards from the top of (?:your|their) library unt
 MILLS = re.compile(r"(?:^|\| )target player mills (\w+) cards?")
 DIGS = re.compile(r"exile the top card of your library\. you may put that card into your hand .*repeat this process until")
 TAKES = re.compile(r"^put (.+?) into your hand\?", re.I)
+DEEP = 30                        # cards in our library from which a draw on another player's turn is no danger to it
+DRAWN_AT = re.compile(r"whenever an opponent draws a card|opponent draws a card except")       # Orcish Bowmasters, Sheoldred
 MILL = "csi_mill"                # (turn, our card, the player)
 RISK = 0.2                       # below this chance a card of our hand is kept: one in three of these wins is not one (resolve.DOUBT)
 
@@ -166,7 +168,7 @@ class Rescuing:
         if ctx.kind == "target":
             return self._rescue_picks(ctx)
         if ctx.kind == "ask":
-            return self._rescue_dig(ctx)
+            return self._rescue_dig(ctx) or self._full_hand(ctx)
         v, cat, mem, stack = ctx.view, ctx.catalogue, ctx.memory.__dict__, list(ctx.view.stack or [])
         if ctx.kind != "priority" or stack and _ours_item(ctx, stack[-1]) and not stack[-1].get("ability_text") \
                 or any(r.score > 0 and int((r.features or {}).get("csi_level") or 9) <= 2 for r in out) or self._runs(recs):
@@ -297,6 +299,16 @@ class Rescuing:
             return None
         s = read_spell(rules, False)
         return s.found[0][0] if s.found else Search(ANY)
+
+    def _full_hand(self, ctx: Context) -> list[Recommendation]:
+        """A card offered on another player's turn is taken with a full hand too: we keep the best seven at our own cleanup, and one of them may stop
+        what is happening now (F-107, tr-r23 ia-seen-06 Kinnan rows 207 to 244: Mystic Remora's cards declined seven times on the turn RogThras won,
+        "library 69, hand 11"). Not where the library runs low, nor where a draw costs life that we lack."""
+        v = ctx.view
+        if v.my_turn or not re.match(r"(?:you may )?draw (?:a|one|two) cards?\b", str(ctx.req.message or "").lower()) or int(v.me.library_size or 0) < DEEP \
+                or any(DRAWN_AT.search(" | ".join(clean(tuple(str(r) for r in p.rules or (p.card or {}).get("rules") or ())))) for o in v.opponents for p in o.battlefield):
+            return []
+        return [self.rec({"choice": "yes"}, 60.0, f"a card for nothing on their turn: {v.me.library_size} are left, and the best of the hand stay", purpose=RESCUE, csi_level=4)]
 
     def _rescue_dig(self, ctx: Context) -> list[Recommendation]:
         """Tainted Pact cast for an answer: the first one is taken, what comes before it is not."""

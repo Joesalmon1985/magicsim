@@ -185,3 +185,21 @@ def test_silence_keeps_an_army_of_this_turn_from_its_haste():
 
 def test_silence_is_too_late_with_the_haste_on_the_stack():
     assert ask("Samut is on the stack")[0] == "no"
+
+
+# ---- a card that is offered -------------------------------------------------------------------------------------------------------------------------
+
+def test_a_card_on_their_turn_is_taken_with_a_full_hand():
+    """F-107, tr-r23 ia-seen-06 Kinnan: seven cards of Mystic Remora declined on the turn RogThras won."""
+    assert ask("Mystic Remora's card with a full hand")[0] == "yes"
+
+
+@pytest.mark.parametrize("change", ["few cards left", "Bowmasters"])
+def test_a_card_that_costs_us_is_declined(change):
+    def worse(row, me):
+        if change == "few cards left":
+            me["library_size"] = 14
+        else:
+            seat(row, "RogSi")["battlefield"].append({"name": "Orcish Bowmasters", "id": "p991", "tapped": False, "rules": [
+                "Flash", "When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target."]})
+    assert ask("Mystic Remora's card with a full hand", worse)[0] == "no"
