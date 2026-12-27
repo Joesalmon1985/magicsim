@@ -18,6 +18,7 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from .. import choice, pact, posture
 from . import clock, onslaught, tonight
+from ..answer_facts import enters_and_takes, may_hit
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, free_beside, price, stand_in, still_to_come, storm_share, tax_share
 from .fetch import WORKS
@@ -139,11 +140,35 @@ class Countering:
                     now, then = clock.read_seat(seat, cat, locked), clock.read_seat(clock.without(seat, str(taken.id), e.to), cat, locked)
                     out.append(Case(it, round(now.pressure - then.pressure, 3), f"our {taken.name} goes: from {now.turns:.1f} to {then.turns:.1f} turns", True))
             elif not stops_spells(name) or name in COUNTER_BODIES:
-                case = self._opposing(ctx, it, locked)
+                case, taking = self._opposing(ctx, it, locked), self._takes_on_entering(ctx, it, locked)
+                case = taking if taking is not None and (case is None or taking.gain > case.gain) else case
                 if case is not None:
                     out.append(case)
         out = [replace(c, gain=round(c.gain * share, 3)) if (share := storm_share(ctx, c.item)) < 1.0 else c for c in out]
         return sorted(out, key=lambda c: (-c.gain, c.frees, str(c.item.get("name"))))
+
+    def _takes_on_entering(self, ctx: Any, it: dict, locked: Any) -> Case | None:
+        """A permanent spell that takes a permanent away as it enters names no target yet: it is worth the best it can take from us, while
+        nobody else at its caster's table is nearer to a win than we are, for that player it goes at first (tr-r23 ia-seen-24 Kinnan row 290:
+        Deadpool, against Kinnan beside Basalt Monolith, was worth what his body does for Sisay)."""
+        v, cat = ctx.view, ctx.catalogue
+        e = enters_and_takes((cat.get(str(it.get("name"))) or {}).get("rules") or ())
+        caster = it.get("controller") or it.get("owner")
+        if e is None or caster in (None, v.me.name):
+            return None
+        seat = self._our_seat(ctx)
+        now = clock.read_seat(seat, cat, locked)
+        if any(c.turns < now.turns for c in clock.clocks(v, cat, self.commanders(), self.shown(ctx)) if c.opponent != caster):
+            return None
+        best = None
+        for p in v.me.battlefield:
+            if not may_hit(e, p):
+                continue
+            then = clock.read_seat(clock.without(seat, str(p.id), e.to), cat, locked)
+            gain = round(now.pressure - then.pressure, 3)
+            if gain > 0 and (best is None or gain > best.gain):
+                best = Case(it, gain, f"it can take our {p.name}: from {now.turns:.1f} to {then.turns:.1f} turns", True)
+        return best
 
     def _opposing(self, ctx: Any, it: dict, locked: Any, seen: Any = None) -> Case | None:
         """What the spell brings its caster: this turn, while that is the caster's own. ``seen``: the caster as it would be, with less."""

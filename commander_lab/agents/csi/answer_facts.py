@@ -78,6 +78,20 @@ def card_effect(name: str, catalogue: Any, hand: bool = False) -> Effect | None:
     return None
 
 
+def enters_and_takes(rules: Iterable[str]) -> Effect | None:
+    """What a permanent does to another player's permanent as it enters. A creature whose text box is exchanged stays and does nothing more."""
+    for r in rules or ():
+        t = clean((r,))[0]
+        if not re.match(r"(?:when|as) [^,]* enters\b", t):
+            continue
+        if "exchange" in t and "text box" in t:
+            return Effect(TAKEN, "creature")
+        e = effect_of(str(r))
+        if e is not None and not e.damage:
+            return e
+    return None
+
+
 def may_hit(e: Effect, p: Any) -> bool:
     """Whether the words allow this permanent (the engine's own list decides at the target prompt; this is for the cast)."""
     card = p.card or {}

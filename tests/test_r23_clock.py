@@ -242,3 +242,26 @@ def test_without_spare_attackers_or_room_the_split_stays():
         chosen = {"alloc": {"A": pool[:1], "B": pool[1:2]}, "sweep": "B", "counts": {"A": 1, "B": 1}, "cost": 1}
         combat._spare(pool, tuple(foes), chosen, room)
         assert len(chosen["alloc"]["A"]) == want == chosen["counts"]["A"]
+
+
+# ---- a creature that takes a piece of ours as it enters ----------------------------------------------------------------------------------------
+
+def test_a_creature_that_can_switch_our_engine_off_is_countered():
+    """tr-r23 ia-seen-24 Kinnan: Deadpool may exchange text boxes with Kinnan beside Basalt Monolith; Force of Will stayed in hand."""
+    got, why = ask("Deadpool against our engine")
+    assert got == "Force of Will" and "can take our Kinnan" in why, why
+
+
+def test_with_nothing_of_ours_worth_taking_it_resolves():
+    def change(_row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] in ("Command Tower", "Breeding Pool", "Faerie Mastermind")]
+        me["hand"] = [h for h in me["hand"] if h["name"] in ("Force of Will", "Misdirection", "Tropical Island")]
+    got, why = ask("Deadpool against our engine", change)
+    assert "can take our" not in why, why
+
+
+def test_what_enters_and_takes():
+    from commander_lab.agents.csi.answer_facts import enters_and_takes
+    assert enters_and_takes(["When {this} enters, exile up to one target nonland permanent an opponent controls."]).to == "gone"
+    assert enters_and_takes(["As {this} enters, you may exchange his text box and another creature's."]).to == "taken"
+    assert enters_and_takes(["When {this} enters, draw a card.", "{T}: Destroy target creature."]) is None
