@@ -103,6 +103,9 @@ def worth(ctx: Any, s: Any) -> str:
     ours = not ctx.view.my_turn and bool(last) or ctx.view.my_turn and all(it.get("ability_text") and (it.get("controller") or it.get("owner")) == ctx.view.me.name for it in ctx.view.stack or [])
     if ctx.p("csi_goldfish", 0) or ctx.view.stack and not ours or not (ctx.view.my_turn or late or last) or shield_first(ctx, s):
         return ""
+    from .turn_order import combat_draws
+    if last and not s.pool and combat_draws(ctx):
+        return ""                                   # our attack draws first, and the second main phase has the same mana (tr-r21 ia-seen-01 s2 row 122)
     values = _values(s, ctx.catalogue)
     if not values:
         return ""
