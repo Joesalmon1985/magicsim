@@ -116,3 +116,11 @@ def test_only_a_real_limit_stops_the_two_spell_loop(drawn):
     why = lambda n: next(e.why for e in rog.engines(replace(  # noqa: E731
         drawn, locks={"spells_left": n}, bf={**drawn.bf, rog.WITNESS: drawn.bf[rog.OBORO]}, hand={rog.SNAP: "s"})) if e.id == "witness_snap_cradle")
     assert "one spell a turn" not in why(98) and "one spell a turn" in why(1)
+
+
+def test_a_channel_names_the_ability_to_the_engine():
+    """With a land drop open the card is offered as a land: without the word the bridge played Otawara and Boseiju (positions totem-otawara, silence-boseiju)."""
+    from commander_lab.agents.csi import rogthras as rog
+    card = {"id": "p28", "name": "Otawara, Soaring City", "action": "land", "playable_abilities": ["Channel - {3}{U}, Discard this card:..."]}
+    assert rog.Step("channel", card, None, "", ability="return target artifact").action() == {"choice": "p28", "text": "channel"}
+    assert "text" not in rog.Step("land", card, None, "").action()

@@ -2175,8 +2175,10 @@ class Step:
             a["mana_plan"] = ",".join(([self.payment.plan] if self.payment is not None and self.payment.plan else []) + list(self.tail))
         if self.copy and str((self.choice or {}).get("name")) == TALON and self.payment is None:
             a["text"] = "play " + TALON.lower()     # not its {4} ability
-        if self.kind == "unlock" and self.ability:
-            a["text"] = self.ability        # a land in hand is played or channelled
+        if self.kind == "channel":
+            a["text"] = "channel"           # a land in hand: with a land drop open the bridge would play it (position totem-otawara)
+        elif self.kind == "unlock" and self.ability:
+            a["text"] = self.ability
         if self.kind == "bestow":
             a["text"] = "bestow"            # which of the card's two casts: the bridge takes the ability named here
         return a
