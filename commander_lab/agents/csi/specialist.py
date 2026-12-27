@@ -617,8 +617,8 @@ class CsiSpecialist(Specialist):
         """Mana Vault's upkeep offer: {4} now (the lands' mana empties before the main phase) for its {C}{C}{C} later,
         one mana less this turn. Taken only when the model values it higher (bench b1 adn-l1: the staple paid with
         four lands at upkeep and Demonic Consultation, the verified win's last step, had no mana)."""
-        s: AState = csi.state
         from . import upkeep_pay
+        s: AState = csi.state
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         if csi.base.win_now.won:
             return [self.rec({"choice": "no"}, 200.0, f"keep the lands for the verified win ({csi.base.win_now.won})",
@@ -2356,7 +2356,6 @@ class CsiSpecialist(Specialist):
         if ctx.kind != "ask" or not msg.startswith("pay {") or not any(
                 "cumulative upkeep" in str(it.get("ability_text") or "").lower() for it in ctx.view.stack or []):
             return []
-        if better := self._upkeep_takes_engine(ctx, msg):
         # in goldfish too: {1}{1} for Mystic Remora were the last two mana of a win through Underworld Breach (tr-r24 gf-fresh-04 s3 row 59)
         from . import upkeep_pay
         price = re.match(r"pay ((?:\{\d+\})+)", msg)
@@ -2369,6 +2368,7 @@ class CsiSpecialist(Specialist):
             return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {draw}", csi_level=4)]
         if self.p("csi_goldfish", 0):
             return []
+        if better := self._upkeep_takes_engine(ctx, msg):
             return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {better}, which draws more", csi_level=4)]
         lost, full = self._upkeep_takes_plays(ctx, msg)
         return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {', '.join(lost[:3])}" + (", and the hand is full already" if full else ""), csi_level=4)] if lost else []

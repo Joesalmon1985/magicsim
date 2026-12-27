@@ -933,13 +933,13 @@ class CsiPlayer(CompetitivePlayer):
                          library=ctx.view.me.library_size)
             if rec:
                 details["m0"] = rec
+        from . import convoke
+        if convoke.named(action.get("mana_plan")):
+            action = dict(action, mana_plan=convoke.fed(ctx, str(action["mana_plan"])))
         return Decision(params=action, source=SOURCE, rationale=(("[set-up] " if "committed set-up" in why else "[win] ") + why)[:600],
                         latency_ms=(time.perf_counter() - t0) * 1000,
                         plan=add_record(json.dumps(details, separators=(",", ":"), default=str)[:24000],
                                         self.controller.committed(action, why)))
-        from . import convoke
-        if convoke.named(action.get("mana_plan")):
-            action = dict(action, mana_plan=convoke.fed(ctx, str(action["mana_plan"])))
 
     def _answer_first(self, ctx: Context, action: dict[str, Any], why: str) -> str:
         """The set-up has ``action`` for this priority decision. The reason to answer first, where the interaction part has something at level 1 or 2
@@ -1289,13 +1289,13 @@ class CsiPlayer(CompetitivePlayer):
             # 'Pay {2} Gifts Ungiven' with white and black floating was answered with the plan's 'waiting' pass)
             return None, ""
         if kind == "priority":
+            from . import given_source
+            if (tap := given_source.leaving(self.csi, ctx)) is not None:
+                return tap, "a land of ours is tapped before it goes"
             if plan.bare:
                 why = f"{plan.bare} was answered"
                 if not ctx.view.stack:
                     plan.log.append(why)
-            from . import given_source
-            if (tap := given_source.leaving(self.csi, ctx)) is not None:
-                return tap, "a land of ours is tapped before it goes"
                     return None, self._plan_abandon(f"{why}: the win is asked again without it")
                 return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: {why}, the mana for the rest of the win stays", csi_level=1), why
             s = self._plan_state(ctx)
