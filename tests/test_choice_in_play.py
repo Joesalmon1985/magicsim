@@ -309,3 +309,32 @@ def test_staying_home_takes_the_attack_away(monkeypatch, explore):
     choice.said(ctx.memory)
     ctx.memory.attack_plan = plan
     assert calls.attack(ctx, recs, {}, legal) is recs and choice.said(ctx.memory) == []
+
+
+# ---- what to build ---------------------------------------------------------------------------------------------------------------
+def build(monkeypatch, supports, beside=False, level=6):
+    from commander_lab.agents.csi import calls
+    _part, ctx = position({"Kinnan": LANDS}, kind="priority", hand=[(n, "cast") for n in supports])
+    monkeypatch.setattr(calls.ledger, "mana_of", lambda ctx: None)
+    monkeypatch.setattr(calls.ledger, "can_pay", lambda *a: True)
+    monkeypatch.setattr(calls.ledger, "beside", lambda *a: beside)
+    monkeypatch.setattr(calls, "decided_level", lambda v: level)
+    monkeypatch.setattr(calls, "arbitrate_levels", lambda recs, w, legal: NS(action=max(recs, key=lambda r: r.score).action, fallback=False))
+    recs = [Recommendation({"choice": c["id"]}, s, "develop", "curve", features={"csi_level": level}) for c, s in zip(ctx.choices, supports.values())]
+    names = {c["id"]: c["name"] for c in ctx.choices}
+    return ctx, recs, lambda: [names[r.action["choice"]] for r in calls.build(None, ctx, recs, {}, None)]
+
+
+def test_mana_or_cards_where_only_one_can_be_paid(monkeypatch, explore):
+    ctx, _recs, ask = build(monkeypatch, {"Sol Ring": 10.0, "Rhystic Study": 9.0})
+    assert drawn(ctx, "cards", "build")(ask) == ["Rhystic Study"] and ask() == ["Rhystic Study"]
+    assert "Sol Ring" in drawn(ctx, "mana", "build")(ask)
+
+
+@pytest.mark.parametrize("supports, kw", [({"Sol Ring": 10.0, "Rhystic Study": 9.0}, dict(beside=True)),      # both can be cast
+                                          ({"Sol Ring": 10.0, "Rhystic Study": 2.0}, {}),                    # one is much the better
+                                          ({"Sol Ring": 10.0, "Mana Vault": 9.0}, {}),                       # of one kind
+                                          ({"Sol Ring": 10.0, "Rhystic Study": 9.0}, dict(level=3))])        # a step of a line
+def test_what_is_no_question_of_building(monkeypatch, explore, supports, kw):
+    ctx, _recs, ask = build(monkeypatch, supports, **kw)
+    assert ask() == list(supports) and choice.said(ctx.memory) == []

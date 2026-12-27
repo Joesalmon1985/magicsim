@@ -65,6 +65,7 @@ LEANS: dict[str, dict[str, dict[str, float]]] = {      # attribute -> how far th
     "open_mana": {"play": {"interaction": -1}, "answer": {"interaction": 1}}, "new_hand": {"wheel": {"interaction": -1}, "keep": {"interaction": 1}},
     "life": {"now": {"life": 1, "immediacy": 1}, "later": {"life": -1, "immediacy": -1}},
     "find": {"piece": {"immediacy": 1}, "engine": {"acceleration": -1}, "mana": {"acceleration": 1}, "answer": {"interaction": 1}},
+    "build": {"mana": {"acceleration": 1}, "cards": {"acceleration": -1}, "commander": {"commitment": 1}, "body": {"aggression": 1}},
     "removal": {"now": {"expenditure": 1, "disruption": 1}, "keep": {"expenditure": -1, "disruption": -1}},
     "attack": {"attack": {"aggression": 1}, "home": {"aggression": -1}},
     "line": {"stay": {"commitment": 1}, "switch": {"commitment": -1}}}
