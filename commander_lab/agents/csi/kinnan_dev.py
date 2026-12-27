@@ -1389,10 +1389,20 @@ def _look_moves(pos: Any) -> list[tuple[Any, Any]]:
 
 def _burst_lands(pos: Any) -> set[str]:
     """Lands of the library whose tap alone makes two mana: what Crop Rotation is for where our rocks wait for a second mana (F-231, tr-r21
-    ia-fresh-18 s1 rows 31, 56, 180: City of Brass alone for three rounds, with Grim Monolith and two Signets in hand)."""
-    return {n for n in pos.lib if "Land" in (pos.card(n).get("types") or []) and "Legendary" not in (pos.card(n).get("supertypes") or [])
-            and any(re.match(r"\{t\}: add \{\w\}\{\w\}", str(r), re.I) for r in pos.card(n).get("rules") or [])
-            and not any(re.search(r"enters tapped|sacrifice (?:it|\{this\})|when you control no", str(r), re.I) for r in pos.card(n).get("rules") or [])}
+    ia-fresh-18 s1 rows 31, 56, 180: City of Brass alone for three rounds, with Grim Monolith and two Signets in hand). A land that counts our
+    creatures is one with two of them in play (tr-r23 ia-seen-06 s2 row 64: Treasure Vault, where Gaea's Cradle made five for Nyxbloom Ancient)."""
+    from . import win_search as W
+    bodies, here = sum(p.is_creature for p in pos.bf), {p.name for p in pos.bf}
+
+    def two(n: str) -> bool:
+        c = pos.card(n)
+        rules = [str(r) for r in c.get("rules") or []]
+        if any(re.search(r"enters tapped|sacrifice (?:it|\{this\})|when you control no", r, re.I) for r in rules):
+            return False
+        if bodies > 1 and n not in here and any(r.lower().startswith("{t}:") and W._BODIES.search(r) for r in rules):
+            return True
+        return "Legendary" not in (c.get("supertypes") or []) and any(re.match(r"\{t\}: add \{\w\}\{\w\}", r, re.I) for r in rules)
+    return {n for n in pos.lib if "Land" in (pos.card(n).get("types") or []) and two(n)}
 
 
 def _setup_moves(pos: Any, ramp: set[str], find: set[str]) -> list[tuple[Any, Any]]:

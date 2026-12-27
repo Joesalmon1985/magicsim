@@ -67,3 +67,18 @@ def test_a_mirror_cast_this_turn_becomes_no_creature_that_has_to_tap(monkeypatch
     assert pick == "Mirage Mirror" and "Bloom Tender" not in why and "Arcane Signet" in why, (pick, why)
     pick, why = ask("before", _mirror_in_play)
     assert pick == "Mirage Mirror" and "Bloom Tender" in why, (pick, why)
+
+
+# ---- Crop Rotation ---------------------------------------------------------------------------------------------------------------------
+
+def test_crop_rotation_brings_the_land_that_counts_our_creatures():
+    """Five creatures: Gaea's Cradle pays for Nyxbloom Ancient this turn; Treasure Vault left three mana floating."""
+    pick, why = ask("five creatures and Crop Rotation")
+    assert pick == "Crop Rotation" and "Gaea's Cradle" in why, (pick, why)
+
+
+def test_with_one_creature_that_land_is_not_asked_for():
+    def alone(row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] not in ("Badgermole Cub", "Enduring Vitality", "Spellskite", "Ancient Tomb")]
+    _pick, why = ask("five creatures and Crop Rotation", alone)
+    assert "Gaea's Cradle" not in why, why
