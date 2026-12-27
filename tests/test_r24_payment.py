@@ -378,3 +378,13 @@ def test_the_land_to_come_counts_for_a_new_hand(held, takes):
     def hand(_row, me):
         me["hand"] = [c for c in me["hand"] if c["name"] in held]
     assert upkeep_pay.takes_draw(context("F-372 Remora r23", hand), "{1}") == takes
+
+
+def test_a_doubled_rock_is_floated_for_with_a_creature_in_hand():
+    """F-343, tr-r23 ia-fresh-13 s0 row 32: Springleaf Drum beside Kinnan pays for Fellwar Stone. The rule asks every permanent of the hand, Sphinx above too."""
+    assert answers("F-343 rocks r23")[0]["choice"] == "mana:p43"
+
+
+def test_a_look_is_floated_for_where_other_plays_are_offered():
+    """F-325, tr-r23 ia-fresh-01 s2 row 59: Kinnan's look."""
+    assert answers("F-325 look r23")[2]["choice"] == "mana:p175"

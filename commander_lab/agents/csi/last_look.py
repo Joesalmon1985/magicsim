@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..generalist.core import choice_key
-from . import foresee, turn_order
+from . import foresee, land_before, turn_order
 from .arbiter import level_of
 from .cardfacts import COUNTERS, REDIRECTS, can_counter
 from .port import part, win_under_way
@@ -197,7 +197,7 @@ def makes_a_trap_free(p: Play) -> No | None:
 
 
 ALWAYS: tuple[Callable[[Play], No | None], ...] = (nowhere_else, triggered_already)
-RULES: tuple[Callable[[Play], No | None], ...] = (before_the_main_phase, promised, the_one_spell, makes_a_trap_free, answer_as_a_land, unused_mana)
+RULES: tuple[Callable[[Play], No | None], ...] = (before_the_main_phase, promised, the_one_spell, makes_a_trap_free, answer_as_a_land, unused_mana, land_before.rule)
 AGAINST_OPPONENTS = frozenset({answer_as_a_land, nowhere_else, triggered_already, makes_a_trap_free})
 
 
