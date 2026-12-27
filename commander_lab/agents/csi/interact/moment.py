@@ -24,7 +24,7 @@ from .counters import WINS_NOW
 from .fetch import WORKS
 from .keep import P_GAIN, both
 from .lines import clean, lines
-from .resolve import arrive, read_spell
+from .resolve import ability_found, arrive, read_spell
 from .threats import combat_threats
 
 
@@ -94,7 +94,7 @@ class Moment:
             if (it.get("controller") or it.get("owner")) != opp.name or handled(i, stack):
                 continue
             if it.get("ability_text"):                      # a search in play (Wishclaw Talisman) brings its card like a tutor's
-                seat = replace(seat, found=seat.found + tuple(read_spell((str(it["ability_text"]),), False).found))
+                seat = replace(seat, found=seat.found + ability_found(str(it["ability_text"]), str(it.get("source_card") or it.get("name")), cat))
             else:
                 seat = arrive(seat, str(it.get("name")), cat)
         seat = replace(seat, found=tuple(f for f in seat.found if not f[0].by))

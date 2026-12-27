@@ -17,7 +17,7 @@ from ..specialist import _name, _ours_item
 from . import clock, tonight
 from .lines import clean, mana_cost
 from .redirects import turns_abilities
-from .resolve import FINISH, SET_BACK, arrive, read_spell
+from .resolve import FINISH, SET_BACK, ability_found, arrive
 
 AIM = "aim an answer"
 UNTAPS = re.compile(r"\buntap (?:x|\w+)? ?(?:other )?target\b|\btarget [^|]*?\. untap (?:that|those) (?:creature|permanent|artifact|land)s?\b")
@@ -80,7 +80,7 @@ class Abilities:
         asks = re.search(r"you may pay ((?:\{[^}]+\})+)\. if you do", text)
         if asks and mana_cost(asks.group(1))[0] > tonight.mana_left(seat, now):
             return None                                     # they cannot pay for it
-        came, found = _arrives(text, opp, cat), read_spell((text,), False).found
+        came, found = _arrives(text, opp, cat), ability_found(text, source, cat)
         src = next((p for p in seat.pieces if p.name == source), None)
         if came:
             yes, no = read(arrive(seat, came, cat)), read(seat)

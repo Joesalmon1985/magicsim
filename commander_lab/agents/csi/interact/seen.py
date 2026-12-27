@@ -14,7 +14,7 @@ from typing import Any
 
 from .lines import clean
 from .open_hand import OpenHand, is_pile
-from .resolve import Search, read_spell
+from .resolve import ANY, Search, read_spell
 
 FIRM_MANA = re.compile(r"spend this mana only to cast an? (\w+) spell[^.]*, and that spell can't be countered")
 FIRM_BOARD = re.compile(r"(?:^|\| )(?:(\w+) )?spells you control can't be countered\.?(?: \||$)")
@@ -22,6 +22,7 @@ ANY_COLOUR = re.compile(r"any (?:one )?(?:color|type)|color identity|could produ
 MORE_MANA = re.compile(r"\btap(?:ped)?\b[^.|]*\bfor mana, (?:add|its controller adds)")
 MANY = 9                         # a source of an unknown amount
 PILE_FRESH = 3                   # rounds for the card of a pile, which was chosen to fit what lies in the graveyard
+EACH = "each of them searches their library for a card"      # Scheming Symmetry: whoever it names draws that card on their next turn
 FRESH = 1                        # rounds: later on the card is taken for one that did not fit
 
 
@@ -83,6 +84,7 @@ class Cast:
     name: str
     answered: bool = False
     during: str = ""             # whose turn it was: the engine's number is the same for all four players' turns
+    named: tuple[str, ...] = ()  # the players it names
 
 
 class Ledger:
@@ -111,7 +113,8 @@ class Ledger:
                 continue
             key = item_key(it, view.turn)
             here.add(key)
-            c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"]), during=str(getattr(view, "active_player", ""))))
+            c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"]), during=str(getattr(view, "active_player", "")),
+                                                    named=tuple(str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict))))
             c.answered = bool(answered(i, stack))
         self.stack = frozenset(here)
 
@@ -179,4 +182,11 @@ class Ledger:
                 held += [w for w, free in read_spell(tuple(str(r) for r in card.get("rules") or ()), False).found
                          if not free and not any(w.finds(x) for x in later)]
             out[who] = Shown(tuple(held), casts, self.open.of(who))
+        for c in done:                                  # F-351, tr-r23 ia-fresh-16 Sisay row 95: Hashaton's half of it was read as a card still to find
+            if c.answered or turn - c.turn > FRESH or EACH not in " ".join(clean(tuple(str(r) for r in ((catalogue.get(c.name) if catalogue is not None else None) or {}).get("rules") or ()))):
+                continue
+            later = {x.owner for x in done[done.index(c) + 1:] if x.name not in (commanders or {}).get(x.owner, ())}
+            for who in (n for n in c.named if n not in later and not n.endswith(" (you)")):
+                was = out.get(who) or Shown(known=self.open.of(who))
+                out[who] = Shown((*was.held, Search(ANY)), was.casts, was.known)
         return out | {who: Shown(known=self.open.of(who)) for who in dict.fromkeys([*self.open.held, *self.open.told]) if who not in out and self.open.of(who)}

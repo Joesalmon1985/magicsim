@@ -41,6 +41,7 @@ class Search:
     by: str = ""                 # the permanent whose ability it is
     of: str = ""                 # the spell whose search it is, where that brings a copy
     copy: str = ""               # it is the copy of this spell: there is none before the spell itself is used
+    least: int = 0               # the smallest mana value it can find
 
     def finds(self, card: dict[str, Any] | None) -> bool:
         if not card:
@@ -50,7 +51,7 @@ class Search:
             return False
         if "legendary" in self.what and "Legendary" not in (card.get("supertypes") or []):
             return False
-        if int(card.get("mana_value") or 0) > self.most:
+        if not self.least <= int(card.get("mana_value") or 0) <= self.most:
             return False
         if parts.on("card_facts"):
             return any(f.allows(K.of(card)) for f in K.filters(self.what))
@@ -101,6 +102,16 @@ def read_spell(rules: tuple[str, ...], permanent: bool) -> Spell:
         if m and not permanent:
             cards = NUMBERS.get(m.group(1), 0)
     return Spell(tuple(found), cards, refill)
+
+
+def ability_found(text: str, source: str, catalogue: Any) -> tuple[tuple[Search, bool], ...]:
+    """The searches of an ability on the stack. A transmute finds what costs as much as the card itself (tr-r23 ia-fresh-11 Blue Farm row 238: Tolaria West,
+    a land, was read as finding Dack Fayden, a card of three)."""
+    found = read_spell((text,), False).found
+    if "same mana value as this card" not in text.lower():
+        return found
+    n = int(((catalogue.get(source) if catalogue is not None else None) or {}).get("mana_value") or 0)
+    return tuple((replace(w, what=ANY, least=n, most=n), free) for w, free in found)
 
 
 def delirious(rules: tuple[str, ...], yard: Any, catalogue: Any) -> bool:

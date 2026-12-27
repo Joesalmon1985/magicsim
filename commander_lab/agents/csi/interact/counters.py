@@ -17,14 +17,14 @@ from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from .. import choice, pact, posture
-from . import clock, tonight
+from . import clock, onslaught, tonight
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, free_beside, price, stand_in, still_to_come, storm_share, tax_share
 from .fetch import WORKS
 from .graves import PRICE as GRAVE
 from .lines import read
 from .redirects import turns_abilities
-from .resolve import worth
+from .resolve import FINISH, worth
 from .shut import SILENCED
 
 KEEP = "keep an answer"
@@ -155,6 +155,10 @@ class Countering:
         raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
         w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp),
                   back=next((str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict)), ""))
+        if raw is not None and w.gain < FINISH:
+            seat = clock.seat_of(seen or opp, ctx.catalogue, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
+            if why := onslaught.kills(v, seen or opp, seat, raw, str(it.get("name")), ctx.catalogue):
+                return Case(it, FINISH, f"{opp.name} wins this turn: {why}", turns=-1.0, before=max(0.0, w.before), now=True)
         if raw is not None and seen is None and w.turns >= 0 and (last := self.shut_out(ctx, it)) is not None:
             return Case(it, max(w.gain, last[2]), f"after it we cast nothing on {opp.name}'s turn" if last[1] >= SILENCED else f"with it each answer of ours costs {last[1]} more, too much for {opp.name}'s turn", turns=w.turns, before=w.before, now=True, last=True)
         return Case(it, w.gain, f"{opp.name} from {w.before:.1f} to {w.turns:.1f} turns ({w.line})", turns=w.turns, before=w.before, missing=w.missing, finish=w.finish, now=raw is not None)

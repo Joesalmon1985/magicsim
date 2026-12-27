@@ -114,3 +114,59 @@ def test_silence_is_not_kept_against_abilities_alone():
 def test_a_plan_with_named_pieces_to_find_is_not_a_plan_of_next_turn():
     assert keep.LACKS.search("rog lines: towards oboro_talon_cradle (missing Oboro Breezecaller, Talon Gates of Madara): cast Biomancer's Familiar")
     assert not keep.LACKS.search("rog lines: cast Samut [next turn: squirrel_vitality_shangchi]")
+
+
+# ---- what the clock reads ---------------------------------------------------------------------------------------------------------------------
+
+def test_haste_for_an_army_that_an_ability_doubles_is_the_win():
+    """F-347, tr-r23 ia-fresh-14 Blue Farm: Samut on the stack beside The Unbeatable Squirrel Girl with 37 mana, and Pact of Negation "only stops a win"."""
+    got, why = ask("haste for the squirrels")
+    assert got == "Pact of Negation" and "attacks this turn" in why, why
+
+
+def test_haste_without_the_ability_that_doubles_them_is_no_win():
+    assert ask("haste for the squirrels", without("RogThras", "The Unbeatable Squirrel Girl"))[0] != "Pact of Negation"
+
+
+def test_haste_after_combat_is_no_win():
+    def late(row, _me):
+        row["step"] = "POSTCOMBAT_MAIN"
+        row["context"] = str(row.get("context")).replace("Precombat", "Postcombat").replace("PRECOMBAT", "POSTCOMBAT")
+    assert ask("haste for the squirrels", late)[0] != "Pact of Negation"
+
+
+def test_a_wheel_beside_a_permanent_that_deals_damage_for_each_card_is_the_win():
+    """F-349, tr-r23 ia-fresh-15 RogThras: Wheel of Fortune, Orcish Bowmasters and an army that can attack: 21 cards, and we were dead the same turn."""
+    got, why = ask("a wheel beside Bowmasters")
+    assert got == "Pact of Negation" and "Orcish Bowmasters" in why, why
+
+
+def test_the_same_wheel_without_it_is_no_win():
+    assert ask("a wheel beside Bowmasters", without("RogSi", "Orcish Bowmasters"))[0] != "Pact of Negation"
+
+
+def test_a_card_that_was_put_on_top_of_their_library_is_their_next_draw():
+    """F-351, tr-r23 ia-fresh-16 Sisay: Hashaton's half of Scheming Symmetry was counted as a card still to find."""
+    from commander_lab.agents.csi.interact import seen
+    who = [SimpleNamespace(name=n, battlefield=[], library_size=80) for n in ("Hashaton", "Kinnan")]
+    led = seen.Ledger()
+
+    def look(stack, turn=4):
+        led.note(SimpleNamespace(stack=stack, active_player="Hashaton", turn=turn, me=SimpleNamespace(name="Us"), opponents=who), lambda i, s: False, CAT)
+    look([{"name": "Scheming Symmetry", "owner": "Hashaton", "id": "s1", "targets": [{"name": "Hashaton"}, {"name": "Kinnan"}]}])
+    assert not led.shown(4, CAT)                                                  # still on the stack
+    look([])
+    assert [s.what for n in ("Hashaton", "Kinnan") for s in led.shown(4, CAT)[n].held] == ["a card", "a card"]
+    assert not any(s.held for s in led.shown(7, CAT).values())                    # rounds later it was one that did not fit
+    look([{"name": "Dark Ritual", "owner": "Kinnan", "id": "s2"}])
+    look([])
+    assert not led.shown(4, CAT)["Kinnan"].held and led.shown(4, CAT)["Hashaton"].held
+
+
+@pytest.mark.parametrize("cost,finds,other", [(0, "Lion's Eye Diamond", "Dack Fayden, Helping Hand"), (2, "Thassa's Oracle", "Lion's Eye Diamond")])
+def test_transmute_finds_what_costs_the_same(cost, finds, other):
+    """Tolaria West, a land, was read as finding Dack Fayden (tr-r23 ia-fresh-11 Blue Farm row 238)."""
+    from commander_lab.agents.csi.interact.resolve import ability_found
+    text = "Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle.)"
+    (w, _free), = ability_found(text, "it", {"it": {"mana_value": cost}})
+    assert w.finds(CAT.get(finds)) and not w.finds(CAT.get(other))
