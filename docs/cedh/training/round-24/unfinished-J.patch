@@ -1,0 +1,57 @@
+diff --git a/commander_lab/agents/csi/payment.py b/commander_lab/agents/csi/payment.py
+index 56cca1dc..6cab657f 100644
+--- a/commander_lab/agents/csi/payment.py
++++ b/commander_lab/agents/csi/payment.py
+@@ -515,18 +515,18 @@ COPY_WORTH = 5.0        # staple's Mockingbird is held below this
+ def clone_payment(ctx: Any, name: str, cost: str) -> tuple[int, str, str] | None:
+     """(X, payment, what it copies): the creature worth most (as staple ranks them) that an exact payment reaches. The mana spent
+     counts, the coloured part too: {X}{U} reaches a mana value of X + 1."""
+-    from . import resources
++    from . import resources, unpayable
+     from ..staple.categories.combo import CopyEffect
+     from ..staple.state import StapleState
+     s = StapleState(ctx=ctx, registry=None, book=None)
+     legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx, _card(ctx, name))
+-    base, met = resources.parse(cost).total, {}
++    base, met, more = resources.parse(cost).total, {}, "{%d}" % unpayable.tax(ctx, _card(ctx, name))      # (what the table adds is spent, and reaches as well)
+     for t, worth in CopyEffect.candidates(None, s):
+         if worth < COPY_WORTH:
+             return None
+-        x = max(0, int(t.mana_value or s.mv_of(t.name)) - base)
++        x = max(0, int(t.mana_value or s.mv_of(t.name)) - base - resources.parse(more).total)
+         if x not in met:
+-            p = _pay(ctx, resources.parse(cost, x), legal, pool)
++            p = _pay(ctx, resources.parse(cost + more, x), legal, pool)
+             met[x] = _written(ctx, p) if p is not None else None
+         if met[x]:
+             return x, met[x], t.name
+@@ -534,8 +534,9 @@ def clone_payment(ctx: Any, name: str, cost: str) -> tuple[int, str, str] | None
+ 
+ 
+ def most_x(ctx: Any, name: str, cost: str) -> tuple[int, str] | None:
+-    """(the largest X an exact payment reaches, that payment)."""
+-    from . import resources
++    """(the largest X an exact payment reaches, that payment), what the table adds to the cost paid too."""
++    from . import resources, unpayable
++    cost += "{%d}" % unpayable.tax(ctx, _card(ctx, name))
+     legal, pool = legal_sources(ctx, _card(ctx, name), resources.read(ctx, exclude=[name], hand=True)), spell_pool(ctx, _card(ctx, name))
+     for x in range(max(0, _plainly(legal, pool) + sum(s.amount for s in legal if s.cost.total) - resources.parse(cost).total), -1, -1):
+         p = _pay(ctx, resources.parse(cost, x), legal, pool)
+diff --git a/commander_lab/agents/csi/specialist.py b/commander_lab/agents/csi/specialist.py
+index caeed923..ee8f7e1a 100644
+--- a/commander_lab/agents/csi/specialist.py
++++ b/commander_lab/agents/csi/specialist.py
+@@ -99,8 +99,12 @@ def retry_payment(ctx: Context, name: str, last: str | None) -> str | None:
+     when there is no other: the explicit plan does not exist or is the one that failed. A free spell always has one."""
+     from .payment import spell_pool
+     from .resources import parse, pay, plan_of, read
++    from .unpayable import tax
+     cat = getattr(ctx, "catalogue", None)
+-    cost = str(((cat.get(name) if cat is not None else None) or {}).get("mana_cost") or "")
++    card = (cat.get(name) if cat is not None else None) or {}
++    cost = str(card.get("mana_cost") or "")
++    if cost and (more := tax(ctx, card)):
++        cost += "{%d}" % more                       # Damping Sphere's {1}
+     if last:
+         return ""                                   # a plan failed: the bridge pays by itself
+     if "{X}" in cost or "/P}" in cost:

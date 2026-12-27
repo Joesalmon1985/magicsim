@@ -1,6 +1,6 @@
 # Round 24 (27 December 2026)
 
-State at 23:20: played and reviewed; repairs on `wip/arch-mig` still under way, **not in main**.
+State at 22:55: played and reviewed; repairs on `wip/arch-mig` still under way, **not in main**.
 
 - 96 games, 95 finished. Interactive games: mean winning round 5.02 (round 23: 4.83); certain wins missed 8 (6); broken promises 11 (9).
 - Review: 156 tactical findings (round 23: 191). 45 have the same cause as an entry closed before, 59 are its kin, 13 were open, 38 are new, 1 is unsure. Distinct returning entries: 78 (53).
