@@ -172,3 +172,13 @@ def test_what_cleanup_discards_feeds_breach_in_a_race_too():
     V = Valuer(CAT, Params(goldfish=True))
     got = bf_keep.keep(V, s, hand, 7)
     assert "Underworld Breach" in got and bf_keep.winning(V, s, got) > 0.9, got
+
+
+# ---- a card of the hand is no mana for later -----------------------------------------------------------------------------------
+def test_spirit_guide_does_not_pay_for_an_equip():
+    """ia-seen-06 row 91: both lands tapped, the engine offers Paradise Mantle's equip through Simian Spirit Guide."""
+    assert ask("Guide for equip")[0] == "no"
+
+    def untap(row):
+        next(p for p in me(row)["battlefield"] if p["name"] == "Badlands")["tapped"] = False
+    assert ask("Guide for equip", untap)[0] == "Paradise Mantle"

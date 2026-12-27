@@ -830,6 +830,26 @@ def no_find(spec: Any, ctx: Any) -> list:
     return out
 
 
+_EQUIP = re.compile(r"^equip (\{\d+\})$", re.I)
+
+
+def guide_for_equip(spec: Any, ctx: Any) -> list:
+    """Not paid with a card of the hand: an equip that nothing in play can pay for, where the engine exiles Simian Spirit Guide for it (tr-r23
+    ia-seen-06 s0 row 91: Paradise Mantle on Rograkh with every land tapped, and Ad Nauseam a mana short a turn later)."""
+    from ..generalist.core import choice_key
+    from .model import HAND_GUIDES, parse, pay, replace
+    s = getattr(getattr(ctx, "csi", None), "state", None)
+    if s is None or not set(HAND_GUIDES) & set(s.hand):
+        return []
+    bare = replace(s, sources=tuple(x for x in s.sources if x.name not in HAND_GUIDES))
+    out = []
+    for c in ctx.choices or []:
+        costs = [_EQUIP.match(str(a).strip()) for a in c.get("playable_abilities") or []] if c.get("action") == "activate" else []
+        if costs and all(costs) and all(pay(bare, parse(m[1])) is None for m in costs):
+            out.append(spec.rec({"choice": choice_key(c)}, -300.0, f"{c.get('name')}: only a card exiled from our hand would pay for the equip", csi_level=2))
+    return out
+
+
 def _resolves(s: Any, a: Any, nxt: Any, cat: Any) -> Any | None:
     """`nxt`, or None when the spell that found its card finds none: the four card types are counted as it resolves, itself on the stack and the
     cards its escape exiled gone. (tr-v9 ia-fresh-06 s0 row 163: a "verified win" ended with Demonic Counsel escaped for Brain Freeze; five cards lay
