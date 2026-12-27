@@ -1194,14 +1194,15 @@ def _upkeep_veto(spec: Any, ctx: Context, b: Board) -> list[Recommendation]:
         return []
     pips, generic, anyc = step_cost(b, step)
     out = []
-    for c in ctx.choices:
+    drops = [()] if ctx.view.land_drops_used else [tuple(u) for u in b.lands] or [()]    # the main phase has its land drop too (tr-r23 gf-fresh-07 row 32: Enlightened
+    for c in ctx.choices:                                                              # Tutor took one of the three mana that Sisay asked for, and two stayed unused)
         name = str(c.get("name") or "")
         if c.get("action") != "cast" or name not in TUTORS:
             continue
         cd = card(ctx, name)
         left = pay(b.now, *parse_cost(cd.cost if cd else ""))
-        if left is None or pay(left, pips, generic, any_colour=anyc) is None:
-            if pay(b.now, pips, generic, any_colour=anyc) is not None:
+        if left is None or all(pay(tuple(left) + u, pips, generic, any_colour=anyc) is None for u in drops):
+            if any(pay(tuple(b.now) + u, pips, generic, any_colour=anyc) is not None for u in drops):
                 out.append(spec.rec({"choice": choice_key(c)}, -100.0,
                                     f"sisay dev: {name} now taps the mana for the main phase's {step[1]} {step[2]}",
                                     csi_level=4))
