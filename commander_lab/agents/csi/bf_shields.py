@@ -10,9 +10,9 @@ from typing import Any
 
 from ..competitive.roles import role_of
 from . import capability as K, parts
-from .bf_keep import _core, winning
+from .bf_keep import _built, _core, _turn, winning
 from .knowledge import knowledge
-from .model import BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, STATION, AState, card_cost, card_types, replace
+from .model import BREACH, CONSULT, FREEZE, LED, NECRO, ORACLE, PACT, STATION, AState, card_cost, card_types, replace
 
 ANSWERS = ("counterspell", "redirect", "silence")
 PIECES = (ORACLE, CONSULT, PACT, BREACH, LED, FREEZE, STATION)
@@ -53,6 +53,13 @@ def beside(ctx: Any, V: Any, s: AState, kept: tuple[str, ...]) -> tuple[str, ...
     # then what a second attempt is made of, should this one be stopped: the pieces, the tutors, and the rest
     rest = sorted((c for c in spare if c not in order), key=lambda c: 0 if c in PIECES else 1 if getattr(knowledge(c), "fx", "") == "tutor" else 2)
     got = (*core, *order, *rest)[:len(kept)]
+    if NECRO in s.battlefield and len(got) > len(core) and not any("Land" in card_types(c, ctx.catalogue) for c in got):
+        # no draw brings next turn's land: the win took all our mana, nothing was left for the answers beside it, and one Damping Sphere stopped it
+        # (tr-r23 ia-seen-24 rows 213-219 and 260). One land goes with them, the one that adds most at once, for the least of the others
+        lands = [c for c in sorted(set(s.hand)) if "Land" in card_types(c, ctx.catalogue)]
+        made = {c: _built(V, _turn(s, (c,))).sources for c in lands}
+        land = max(lands, key=lambda c: (sum(x.amount for x in made[c]), sum(len(x.colours) for x in made[c])), default=None)
+        got = got if land is None else (*got[:-1], land)
     return got if winning(V, s, got) >= winning(V, s, kept) - 0.02 else kept
 
 
