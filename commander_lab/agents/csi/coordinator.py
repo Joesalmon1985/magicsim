@@ -732,7 +732,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     else:
         pos = position()
         done = plan.act.step if plan.act is not None else None
-        if done is not None and done.kind == "finish" and done.name not in {h.name for h in view.hand}:
+        if done is not None and done.kind == "finish" and done.name not in {h.name for h in view.hand} and _took_hold(view, done):
             plan.attacking = True
             return {"choice": "no"}, "committed win: to the attack", record()
         if plan.act is not None and plan.act_sig == sig:
@@ -793,6 +793,17 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"{plan.word}: {act.why}", record()
+
+
+def _took_hold(view: Any, step: Any) -> bool:
+    """The finisher resolved: our creatures have its +X/+X. Countered, it leaves the engine that paid for it, and the next one is looked for (tr-r23
+    ia-seen-05 rows 272 to 275: Mindbreak Trap took Finale of Devastation, and the turn went to an attack for two)."""
+    def power(p: Any) -> int:
+        try:
+            return int(p.power or 0)
+        except (TypeError, ValueError):
+            return 0
+    return any(p.is_creature and power(p) >= step.x for p in view.me.battlefield)
 
 
 def _held(ctx: Any, pos: Any, route: Any, behind: Any, gone: Any) -> bool:

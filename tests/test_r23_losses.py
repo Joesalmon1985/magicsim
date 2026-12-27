@@ -84,3 +84,21 @@ def test_where_no_opponent_has_mana_the_tithe_pays_at_once(monkeypatch):
                 q["battlefield"] = [dict(c, tapped=True) for c in q["battlefield"]]
     ask("Smothering Tithe is still in hand", spent)
     assert any(a.kind == "cast" and a.name == "Smothering Tithe" for a in got[-1].acts)
+
+
+# ---- the finisher is countered and the engine still runs (tr-r23 ia-seen-05, Kinnan) --------------------------------------------------------
+
+def test_with_the_finisher_countered_the_engine_looks_for_the_next_one():
+    """Basalt Monolith, {C}{C}{C} floating, Mana Vault in hand: mana without end, and the turn went to an attack for two."""
+    pick, why = ask("a Trap took the Finale")
+    assert pick == "Mana Vault" and "engine" in why, (pick, why)
+
+
+def test_with_the_finisher_resolved_the_attack_comes():
+    def resolved(row, me):
+        if not row["observation"].get("stack") and "Finale of Devastation" not in [c["name"] for c in me["hand"]]:
+            for c in me["battlefield"]:
+                if c["name"] in ("Hullbreaker Horror", "Kinnan, Bonder Prodigy", "Spellskite"):
+                    c["power"] = str(int(c["power"]) + 46)
+    pick, why = ask("a Trap took the Finale", resolved)
+    assert pick == "no" and "to the attack" in why, (pick, why)
