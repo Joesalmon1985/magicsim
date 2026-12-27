@@ -46,7 +46,7 @@ def played(monkeypatch, core, chance):
     monkeypatch.setattr(B, "winning", lambda V, s, hand: chance(hand))
     monkeypatch.setattr(B, "replace", lambda s, **k: s)
     kept = ("Thassa's Oracle", "Tainted Pact", "Wheel of Fortune", "Gifts Ungiven")
-    s = NS(hand=(*kept, "Pact of Negation", "Fierce Guardianship", "Badlands"))
+    s = NS(hand=(*kept, "Pact of Negation", "Fierce Guardianship", "Badlands"), battlefield=frozenset())
     return kept, B.beside(ctx(), None, s, kept)
 
 
@@ -60,7 +60,7 @@ def test_a_second_attempts_piece_stays_before_a_wheel(monkeypatch):
     monkeypatch.setattr(B, "winning", lambda V, s, hand: 1.0)
     monkeypatch.setattr(B, "replace", lambda s, **k: s)
     kept = ("Beseech the Mirror", "Brain Freeze", "Wheel of Fortune", "Ranger-Captain of Eos", "Tainted Pact")
-    got = B.beside(ctx(), None, NS(hand=(*kept, "Pact of Negation", "Fierce Guardianship")), kept)
+    got = B.beside(ctx(), None, NS(hand=(*kept, "Pact of Negation", "Fierce Guardianship"), battlefield=frozenset()), kept)
     assert set(got) == {"Beseech the Mirror", "Brain Freeze", "Pact of Negation", "Fierce Guardianship", "Tainted Pact"}
 
 

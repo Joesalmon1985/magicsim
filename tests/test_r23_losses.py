@@ -134,3 +134,22 @@ def test_where_no_commander_has_such_an_ability_the_totem_goes_first(monkeypatch
     monkeypatch.setattr(planning, "ROWS", {"others": rows})
     pick, why = ask("others")
     assert pick == "Cursed Totem", (pick, why)
+
+
+# ---- the seven kept under our Necropotence (tr-r23 ia-seen-24, Blue Farm) --------------------------------------------------------------------
+
+def _why_kept(change=None):
+    pick, why = ask("seven kept under Necropotence", change) if change else ask("seven kept under Necropotence")
+    return why.split("cleanup: keep ")[1].split(";")[0]
+
+
+def test_a_land_stays_beside_the_win_where_no_draw_brings_one():
+    kept = _why_kept()
+    assert "Watery Grave" in kept and "Sevinne's Reclamation" in kept and "Tainted Pact" in kept, kept
+
+
+def test_with_a_draw_step_to_come_the_seven_are_the_same_as_before():
+    def no_necro(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Necropotence"]
+    kept = _why_kept(no_necro)
+    assert "Watery Grave" not in kept and "Starting Town" not in kept and "Tainted Pact" in kept, kept
