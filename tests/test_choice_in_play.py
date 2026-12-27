@@ -41,10 +41,10 @@ def test_under_baseline_the_rule_answers_and_nothing_is_written(monkeypatch):
     assert choice.put(ctx, "answer", "keep", never) == "keep" and not ctx.memory.__dict__ and choice.said(ctx.memory) == []
 
 
-def test_a_way_worth_nothing_or_less_than_half_is_not_offered():
+def test_a_way_worth_nothing_or_much_less_is_not_offered():
     def names(**worth):
         return [w.name for w in choice.sound("answer", **worth)]
-    assert names(spend=.4, keep=.5) == ["spend", "keep"] and names(spend=1.0, keep=.5) == ["spend", "keep"]
+    assert names(spend=.4, keep=.5) == ["spend", "keep"] and names(spend=1.0, keep=.7) == ["spend", "keep"]
     assert names(spend=1.1, keep=.5) == ["spend"] and names(spend=.02, keep=.03) == [] and names(spend=.04, keep=.06) == ["keep"]
 
 
@@ -247,6 +247,8 @@ def test_a_removal_goes_or_is_kept_where_the_figures_are_near(monkeypatch, explo
     ctx.view.step, ctx.view.active_player, part.ledger.after["Kinnan"] = "END_TURN", "Kinnan", "Us"
     assert part.last_call(ctx) == []                                                  # the other rule for the same reason keeps it too
     ctx.view.step, ctx.view.active_player = "", "Us"
+    for ctx.view.turn in range(5, 10):
+        assert ask() == [-1000.0]                                                         # nor is the coin thrown again on each player's turn
     assert drawn(ctx, "now", "removal")(ask) == [10.0]
     ctx.view.step, ctx.view.active_player = "END_TURN", "Kinnan"
     assert [r.features["target"] for r in part.last_call(ctx)] == ["Birds of Paradise"]

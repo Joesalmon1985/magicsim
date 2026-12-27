@@ -54,7 +54,7 @@ upkeep first (16). An attribute for what our play gives the others (`sharing`: w
 
 1. Close the running repairs; full checks; `main`; round 23 with today's strategy, as the last round of the old method and the measure for the new.
 2. Types in the register and in the reviewers' guide. Lists: strategic rules, tactics of each deck.
-3. `Tactic`, adapters, dominance; the record. Baseline unchanged row for row. **Built, not wired:** see "Wiring" below.
+3. `Tactic`, adapters, dominance; the record. Baseline unchanged row for row. **Built and wired:** see "Wiring" below.
 4. Forced-tactic tests, deck by deck; Type 1 repairs come from here.
 5. `choice.py` with `explore`; coverage report; the first exploration round of 96.
 6. Attributes on what step 2 listed; a sweep shows that each one moves choices and breaks no execution.
@@ -82,28 +82,30 @@ upkeep first (16). An attribute for what our play gives the others (`sharing`: w
 So `answer` and `line` are ready for a coin; `removal` and `attack` have two ways but one figure and a bar. `win`, `set_up`, `open_mana` hardly ever offer two, not because there is nothing
 to choose but because nobody works the second out. A small sample: no frequency by deck should be read from it, and none says which way is better.
 
-## Wiring (to do in one step once round 23 has started; lines at `83772b34`, the files of the other agent uncommitted)
-A helper `put(ctx, question, today, options, matters)` calls `choice.ask` with the seat, the turn and the posture the player left in memory. Under `baseline` it returns `today` and writes nothing.
-`options` is a function, so nothing is worked out for the baseline.
+## Wiring (done 27 Dec 2026; in force under `COMMANDER_LAB_CHOICE=explore`)
+A rule in play asks through `choice.put(ctx, question, today, ways, matters)`. Under `baseline` it returns `today` at once: nothing is worked out, nothing written, and the replays of 22
+seats of tr-v9 (all six decks) gave 0 changed rows after each step. `ways` holds the sound ways: `choice.sound` takes the figures in one unit and leaves out what is worth under .05 or
+under two thirds of the best, since a coin between a figure and its tenfold would be a mistake. One way left is no question. Every draw rests on the seed of the game, the seat, the question,
+the turn and `matters`.
 
-1. **Before `_committed_win`: `player.py:408`**, after `early = ...`: at a priority prompt, leave seat and posture in memory for `put`. The questions themselves stand where a route is held:
-   * `coordinator.py:713`, beside `tax_ways.starts`: `win` or `set_up` by `route.rank`, today "now" ("shield" where line 699 put one first), key `route.labels()`. "wait" or "hold": return as for the taxes.
-   * `enters_exec.py:481` the same (Sisay, Hashaton); `player.py:1119` beside `tax_ways.begins` in `_plan_start` for the card model.
-   * `win: wait` needs more than a line: `csi.base.win_now` must be taken away as `planner.py:948` does, or the level 3 plays "verified win" begin the win all the same, and `_plan_found` commits it.
-   * `win: wait` may be offered only where an opponent can answer (`answer_risk` above 0) and `choice.worth_a_coin` allows it; its chance has to be worked out for Kinnan, Sisay and RogThras first.
-2. **Inside the rules with both figures**; each comparison becomes `put(...)`, rule and level stay:
-   * `answer`: `counters.py:358` `if case.gain < cost: continue`, key the object on the stack. Only in the branch of line 356, so never against a spell that wins now.
-   * `open_mana`: `keep.py:373` and `502`. The loop asks for each card: ask once, before it, with the best play's gain, and use the answer for all.
-   * `new_hand`: `keep.py:529` and `585`. `removal`: `aim.py:471`, key (card, permanent).
-   * `win` behind a shield: `protect.py:360`, the answer as `forced`, where `forced` is empty.
-   * `line`: `rogthras.py:5530`, not inside `target_line`, which is also asked about boards that are only imagined (5885, 5893, 5913).
-   * `life`: `specialist.py:3239`. `find`: `specialist.py:3681` `_library_pick`, before the ranking, by class: only the best card leaves it, so place 3 is too late.
-   * `planner.py:948` `_better_later` is reached for imagined positions and its value is remembered: ask only where `s.key() == self.own`, and put the answer in the key of the valuer.
-3. **Before `controller.choose`: `player.py:530`**, at a priority or attack prompt with `plan_rec is None`: `build` and `attack`. Take the positive level 5 and 6 recommendations of the other kinds away
-   (`proposals.kind_of`); vetoes and the pass stay. `reserve` is drawn once a game.
-4. The record: `player.py:128` `plan_point.Points()` becomes `plan_point_v2.PointsV2()`. `take` runs after the choice, so the answers and their probability are in the line.
+| question | where | figures | one call for | not offered |
+|---|---|---|---|---|
+| `answer` | `counters.py`, `_answer_call` | what countering takes from the win, the price of the card | the object on the stack and the card; a kept card does not go at a smaller spell that turn | a spell that wins now or finishes a line, a win of this turn, a step of our own win, the last useful moment of the card |
+| `reserve` | same place, where our next turn wins with .25 or more | the same two | the game | as above |
+| `open_mana` | `keep.py`, `_open_mana` | our best play, the chance that the held answer is needed | the turn and the answer | a play worth under two thirds of the answer waits, whatever is drawn |
+| `new_hand` | `keep.py`, `keep_hand` and `dear_hand` | what it brings us, what it costs or gives the others | the turn and the card | a card that nobody proposes |
+| `life` | `specialist.py`, `_life_later` | our chance next turn with the cards of Ad Nauseam and without | the turn | RogSi's kit, goldfish. How much life and how many cards is the owner's rule |
+| `find` | `specialist.py`, `_called_find` (Blue Farm, RogSi, Hashaton) | the plan's value with the best card of each class | the search | a win of this turn, .6 or better next turn; an answer in goldfish; cards that are only put in an order (Lim-Dul's Vault) |
+| `line` | `rogthras.py`, `called_line` | the estimates of the two lines | until a piece of either comes or goes | `rush`; a first commitment; a line that is assembled or impossible |
+| `removal` | `aim.py`, `removal_call`, for `small_target_vetoes`, `last_call`, `engine_out` | the danger of the permanent; what the card is worth in hand: its price, or a quarter of the pressure of the others | the permanent, as long as the figures are near, whichever card and rule | `their_turn` (when is tactics: `not_yet`, `no_slower`), all we hold against the next win |
+| `attack` | `calls.py` | damage and bodies; what more comes back at us because the attackers are tapped | the turn | `part`; a lethal attack, one that leaves us dead, commanders and creatures with a trigger as they hit; going where today stays home |
+| `build` | `calls.py` | the plan's value where all have one, else the advisers' support | the turn, until the next cast | two casts that can both be paid (the order is tactics); any level below 5 |
+| `pace` | `pace.py` | none: three ways, each carried out | the game | see that module; it stands for `win` and `set_up` |
 
-First `answer` and `line`, one commit each, with `pilot_replay.py` at 0 changed rows under `baseline`. `test_nothing_in_play_uses_them_yet` (tests/test_plan_point_v2.py) goes with the first.
+`Necropotence`, the depth of Ad Nauseam, drawing first and optional taxes are the owner's and are never asked.
+
+The record: each decision holds its answers under `choices` (question, chosen, chance, offered, what today's rule says, the cards it concerns). The planning points are of version 2, whose
+`choice` has the answers since the line before and the probability of the new ones. `scripts/choice_coverage.py <round>` counts what was asked, offered, drawn and carried out, by deck.
 
 ## Risks
 * **Fifty-fifty shows whether both ways can be played, not which is better.** With about two contested points a seat and game, a round of 96 gives some hundreds of choices over

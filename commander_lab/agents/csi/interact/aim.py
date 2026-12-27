@@ -421,15 +421,15 @@ class Aiming:
         return max(price(name, how, self._rules(ctx, name)) + self._exiles(ctx, name), LATER * others)
 
     def removal_call(self, ctx: Any, name: str, how: str, at: str, owner: str, gain: float) -> str:
-        """"now" or "keep" where the removal is worth about as much at ``at`` as in our hand, by the seat's strategy (choice.py): one answer a turn for
-        that permanent, whichever rule and whichever of our cards asks; "" where there is no call: the figures lie apart, or the policy is the baseline."""
+        """"now" or "keep" where the removal is worth about as much at ``at`` as in our hand, by the seat's strategy (choice.py): one answer for that
+        permanent as long as the figures are near, whichever rule and card asks, or four turns of a round are four coins and nothing is ever kept; "" where there is no call: the figures lie apart, or the policy is the baseline."""
         if choice.policy() == "baseline":
             return ""
         keep = self.kept_worth(ctx, name, how, owner)
         ways = choice.sound("removal", now=gain, keep=keep)
         if len(ways) < 2 or (race := self._race(ctx, stack=True)) and race[0][0].name != owner and self.only_stop(ctx, name, race):
             return ""                               # all we hold against the win that comes next is no matter of strategy
-        return choice.put(ctx, "removal", "now" if gain >= keep else "keep", lambda: ways, (at, owner), about={"now": name, "keep": name, "at": at})
+        return choice.put(ctx, "removal", "now" if gain >= keep else "keep", lambda: ways, (at, owner), game=True, about={"now": name, "keep": name, "at": at})
 
     def _exiles(self, ctx: Any, name: str) -> float:
         """What the removal costs besides itself: with no mana for it a blue card is exiled, and where every other one is an answer too, that is

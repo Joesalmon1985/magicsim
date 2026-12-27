@@ -29,7 +29,8 @@ SEAT = "csi_choice_seat"    # and its place at the table
 SAID = "csi_choice_said"    # the answers of this decision
 SINCE = "csi_choice_since"  # and those since the last planning point
 LEAST = .05                 # a figure below this is none: such a way is pointless
-OUTWEIGHED = .5             # and one worth less than this part of the other is no second sound way, but the worse one
+OUTWEIGHED = 2 / 3          # and one worth less than this part of the other is no second sound way, but the worse one (at a half, Force of Negation and a
+#                             blue card went at a Brainstorm and at a Mana Vault on turn 2, .81 and .67 against 1.25: tr-v9 ia-seen-03, ia-seen-12)
 LEAST_CHANCE = .25          # owner, 26 Dec 2026: a win attempt below this is no option for the coin, unless waiting does not better it
 QUESTIONS = {               # STRATEGIC-RULES.md; taxes are outside exploration by the owner's word
     "pace": ("fast", "shielded", "patient"),       # drawn once a game: how this seat goes about its win, so that its single calls agree
@@ -118,7 +119,7 @@ def options(question: str, *names: str) -> list[Option]:
 
 def sound(question: str, **worth: float) -> list[Option]:
     """The ways that are sound by their figures, all in one unit and more being better: what brings less than LEAST is pointless, and what is worth less than
-    half of the best is outweighed. A coin between a figure and its tenfold would be a mistake, not a choice."""
+    two thirds of the best is outweighed. A coin between a figure and its tenfold would be a mistake, not a choice."""
     best = max(worth.values())
     return options(question, *(n for n, w in worth.items() if w >= LEAST and w >= OUTWEIGHED * best))
 

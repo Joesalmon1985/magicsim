@@ -3816,7 +3816,7 @@ class CsiSpecialist(Specialist):
             as_good = [n for n in ranked if n != best and full[n].p_next >= full[best].p_next - 0.005]
             best = fetch_colours.among(ctx, best, *([n for n in as_good if full[n].value >= full[best].value - m] for m in (near, fetch_colours.PLAY)))
             ranked = [best] + [n for n in ranked if n != best]
-        called = self._called_find(ctx, csi, best, ranked, full, kind, source)
+        called = self._called_find(ctx, csi, best, ranked, full, kind if k is not None and k.fx == "tutor" else "", source)     # no cards put in an order
         if called != best:
             best, ranked = called, [called] + [n for n in ranked if n != called]
         bv = full[best]
