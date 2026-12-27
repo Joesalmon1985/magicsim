@@ -5819,6 +5819,17 @@ def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan)
             p = pay_kindly(b, h, _cost_of(b, h)) if c is not None else None
             if p is not None:
                 return done(act_of(c, p), f"cast {h} (our {b.creatures} creatures make mana)", f"cast {h}")
+    # what adds a mana to every nonland tap costs nothing where two such taps are left after it: before Thrasios and his draws (tr-r23 gf-fresh-22 s3 rows 36 and
+    # 52: Kinnan beside Cryptolith Rite and three creatures came last, after four mana for a draw)
+    for h in sorted(b.hand):
+        c = b.castable(h) if KINNAN_TAP.search(_rules(b, h)) and not b.has(h) and not (b.locks or {}).get("creatures_off") else None
+        others = sorted(k for k in b.taps if k in b.perms and not b.perms[k].is_land) if c is not None else []
+        if c is None or len(others) < _mv(b, h):
+            continue
+        ways = (pay(b, _cost_of(b, h), legendary=True, avoid=set(others) - {k}) for k in ("", *others))     # the lands first, or one of those taps beside them
+        p = next((p for p in ways if p is not None and sum(k not in p.used for k in others) >= _mv(b, h)), None)
+        if p is not None:
+            return done(act_of(c, p), f"cast {h}: the taps left this turn give its mana back", f"cast {h}")
     # 5. Thrasios onto the battlefield, then a Thrasios draw with mana no other spell of ours uses
     c = b.castable(THRASIOS)
     if c is not None and not b.has(THRASIOS) and not (b.locks or {}).get("creatures_off"):

@@ -756,7 +756,11 @@ def keep_hand(ctx: Any, action: dict[str, Any], plan: str | None) -> str | None:
         def go(srcs: list, costs: list) -> Any:
             return resources.pay(price_of, srcs, pool, keep=costs, ability=act is not None, creature_ability=creature, prefer=useless)
         if not makes or not keep:
-            return go(legal, [fits[j][1] for j in keep])
+            p = go(legal, [fits[j][1] for j in keep])
+            # the payer lets the mana of this spell alone stand in for what is kept (F-074, tr-r23 ia-fresh-12 s0 row 72: Tropical Island went for Thrasios, and
+            # Delighted Halfling's blue, for legendary spells, was to pay for Swan Song): then one source is spared at a time
+            if p is None or not keep or act is not None or set(keep) <= set(kept({s.id for s, _c in p.taps}, Counter(colour[w] for w in p.words))):
+                return p
         for out in ((), *dict.fromkeys(s.id for s in legal)):       # what is kept may need mana that this payment brings: one source is spared at a time
             p = go([s for s in legal if s.id != out], [])
             if p is not None and set(keep) <= set(kept({s.id for s, _c in p.taps}, Counter(colour[w] for w in p.words))):
