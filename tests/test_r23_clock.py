@@ -265,3 +265,21 @@ def test_what_enters_and_takes():
     assert enters_and_takes(["When {this} enters, exile up to one target nonland permanent an opponent controls."]).to == "gone"
     assert enters_and_takes(["As {this} enters, you may exchange his text box and another creature's."]).to == "taken"
     assert enters_and_takes(["When {this} enters, draw a card.", "{T}: Destroy target creature."]) is None
+
+
+# ---- the attacker that comes at us ---------------------------------------------------------------------------------------------------------------
+
+def test_the_answer_to_an_attack_goes_at_the_creature_that_attacks_us():
+    """F-001, tr-r23 ia-seen-05 Hashaton: Birds of Paradise attacked us, and the bounce went at a creature that attacked Kinnan."""
+    got, why = ask("Into the Flood Maw at their attack")
+    assert got == "Birds of Paradise" and "hit Birds of Paradise" in why, why
+
+
+def test_another_creature_is_hit_when_that_one_attacks_us():
+    def other(row, _me):
+        for g in row["observation"].get("combat") or []:
+            if g["defending"] == "Hashaton":
+                g["defending"] = "BlueFarm"
+            elif g["attackers"][0]["name"] == "Cloud of Faeries":
+                g["defending"] = "Hashaton"
+    assert ask("Into the Flood Maw at their attack", other)[0] == "Cloud of Faeries"

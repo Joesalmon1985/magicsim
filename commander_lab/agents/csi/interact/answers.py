@@ -937,7 +937,8 @@ class Answers:
                          f"cover yet", purpose=AIM, csi_level=2)]
 
     def combat_target(self, ctx: Context) -> list[Recommendation]:
-        """Our creature answer's target: the opponent's biggest creature, attacking ones first."""
+        """Our creature answer's target: the opponent's biggest creature, those that attack us first, then any that attacks (F-001, tr-r23
+        ia-seen-05 Hashaton row 399: Into the Flood Maw for the one attacker of ours went at one of Kinnan's)."""
         mem = ctx.memory.__dict__.get("csi_combat_target")
         if not mem or mem[0] != ctx.view.turn:
             return []
@@ -947,11 +948,11 @@ class Answers:
         if opp is None:
             return []
         theirs = {str(p.id): p for p in opp.battlefield if p.is_creature}
-        attackers = {str(a.get("id")) for g in (ctx.view.combat or []) for a in g.get("attackers") or []}
+        attackers = {str(a.get("id")): 1 + (str(g.get("defending")) == ctx.view.me.name) for g in (ctx.view.combat or []) for a in g.get("attackers") or []}
         cands = [c for c in ctx.choices if str(choice_key(c)) in theirs]
         if not cands:
             return []
-        c = max(cands, key=lambda c: (str(choice_key(c)) in attackers, _power(theirs[str(choice_key(c))]),
+        c = max(cands, key=lambda c: (attackers.get(str(choice_key(c)), 0), _power(theirs[str(choice_key(c))]),
                                       _name(c)))
         return [self.rec({"choice": choice_key(c)}, 600.0, f"stop a win: hit {_name(c)} ({mem[1]}'s attack)",
                          purpose=AIM, csi_level=2)]
