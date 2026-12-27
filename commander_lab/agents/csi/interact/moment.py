@@ -19,7 +19,7 @@ from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
 from .aim import STOPS, WORTH, Effect, card_effect, effect_of, killers, may_hit
-from .answers import PRICE, STILL, STOP, price
+from .answers import HASTENS, PRICE, STILL, STOP, price
 from .counters import WINS_NOW
 from .fetch import WORKS
 from .keep import P_GAIN, both
@@ -106,15 +106,22 @@ class Moment:
             return tonight.read_tonight(s, cat, now, locked, not tonight.endless(s, cat, locked) or tonight.outlet(s, cat, now, locked)
                                         or any(tonight._in_play(s, ln) for ln in graves))
         wins = read(seat)
+        steps = frozenset(str(it.get("name")) for i, it in enumerate(stack) if it.get("ability_text") and (it.get("controller") or it.get("owner")) == opp.name and not handled(i, stack))
         if wins.turns >= 0:
+            if not wins.missing and opp.hand_size and tonight.endless(seat, cat, locked) and tonight.turning(seat, cat, now, steps) and not tonight.quiet_outlet(seat, cat, now):
+                return f"{opp.name} makes mana without end this turn, and what it pays for is still to be cast ({wins.line})", OF_A_TURN
             card = self._for_this_turn(ctx, opp, stack)
             return (f"{card} stays for this turn alone, and {opp.name} casts from the graveyard with it", OF_A_TURN) if card else None
         # an endless engine whose outlet only draws: what kills is still to be cast, unless it is on the stack
         ends = not wins.missing and any(case is not None and case.finish for i, it in enumerate(stack) if not it.get("ability_text") and not handled(i, stack)
                                         for case in [self._opposing(ctx, it, locked)])
-        digs = not wins.missing and not ends and tonight.turning(seat, cat, now) and not tonight.quiet_outlet(seat, cat, now)
+        digs = not wins.missing and not ends and tonight.turning(seat, cat, now, steps) and not tonight.quiet_outlet(seat, cat, now)
         # under Underworld Breach every step of the line is a cast from the graveyard, with all of its pieces in play too
         again = not wins.missing and not ends and any(ln.id == wins.line for ln in graves)
+        # an army made this turn attacks on the next one, unless a spell still to come gives it haste (F-058, tr-r23 ia-fresh-18 Sisay rows 213 to 223: The
+        # Unbeatable Squirrel Girl made a hundred of them, Thrasios dug for Samut, and Silence waited)
+        if not wins.missing and not digs and not again and opp.hand_size and "PRECOMBAT" in str(v.step) and self._army_waits(ctx, opp, stack, wins.line):
+            return f"{opp.name}'s army has no haste yet, and what gives it is still to be cast ({wins.line})", OF_A_TURN
         if not wins.missing and not digs and not again:
             return None
         # what it still finds without casting: a search that puts the card into play, an ability of a permanent. What it casts from its
@@ -125,6 +132,14 @@ class Moment:
             return None
         return f"{opp.name} wins this turn with {', '.join(wins.missing) or ('its graveyard' if again else 'what it draws')} still to be cast ({wins.line}; {wins.why})", \
             max(OF_A_TURN, round(wins.pressure - still.pressure, 3))
+
+    def _army_waits(self, ctx: Context, opp: Any, stack: list[dict], line: str) -> bool:
+        """The line in play wins with tokens that one of its permanents doubles, and nothing gives creatures haste, on the battlefield or on the stack."""
+        maker = any(clock._card(p.name, ctx.catalogue).doubles is not None for p in opp.battlefield)
+        if not maker or line != "army" and not any(clock._card(s.name, ctx.catalogue).doubles is not None for ln in lines(ctx.catalogue) if ln.id == line for s in ln.slots):
+            return False
+        theirs = [p.name for p in opp.battlefield] + [str(it.get("name")) for it in stack if (it.get("controller") or it.get("owner")) == opp.name]
+        return not any(HASTENS.search(self._rules(ctx, n)) for n in theirs)
 
     def calm(self, ctx: Context) -> list[Recommendation]:
         """An instant that keeps every creature from attacking (Orim's Chant, kicked), at the last look before attackers are declared: the

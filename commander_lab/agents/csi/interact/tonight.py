@@ -81,13 +81,15 @@ INTO_PLAY = re.compile(r"creature card[^.]*onto the battlefield")
 ITSELF = re.compile(r"untaps itself for (\d+)")
 
 
-def turning(seat: Seat, catalogue: Any, now: Tonight) -> bool:
-    """An endless engine that runs on abilities alone and can take its next step: its piece is untapped, or the pool pays to untap it."""
+def turning(seat: Seat, catalogue: Any, now: Tonight, steps: frozenset[str] = frozenset()) -> bool:
+    """An endless engine that runs on abilities alone and can take its next step: its piece is untapped, the mana that is left pays to untap it, or
+    that is paid already and on the stack (``steps``: whose abilities are; F-058, tr-r23 ia-seen-14 Sisay rows 54 to 61: Nyxbloom Ancient came beside
+    the tapped Grim Monolith with two lands open, and Silence waited until Thrasios was there to dig for an answer to it)."""
     for ln in lines(catalogue):
         if ln.outcome != "win" and _in_play(seat, ln):
             for p in seat.pieces:
                 cost = next((int(m.group(1)) for j in p.card.jobs if (m := ITSELF.match(j))), None)
-                if cost is not None and any(s.fits(p.name, p.card) for s in ln.slots) and (p.id in now.up or now.pool >= cost):
+                if cost is not None and any(s.fits(p.name, p.card) for s in ln.slots) and (p.id in now.up or p.name in steps or mana_left(seat, now) >= cost):
                     return True
     return False
 

@@ -93,3 +93,33 @@ def test_a_creature_that_pays_for_nothing_does_not_take_it():
             if it["name"] == "Dismember":
                 it["targets"] = [{"name": "Elvish Mystic (1/1) (yours)", "id": "p990"}]
     assert ask("Dismember at our commander", other)[0] == "no"
+
+
+# ---- endless mana ---------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("case", ["Nyxbloom beside a tapped Monolith", "the Monolith untaps"])
+def test_silence_goes_before_endless_mana_has_found_its_outlet(case):
+    """F-058, tr-r23 ia-seen-14 Sisay: it waited until Kinnan had Thrasios and eight mana to dig for an answer to it."""
+    pick, why = ask(case)
+    assert pick == "Silence" and "mana without end" in why, (pick, why)
+
+
+def test_silence_waits_while_the_monolith_cannot_be_untapped():
+    def spent(row, _me):
+        kinnan = seat(row, "Kinnan")
+        kinnan["mana_pool"] = {}
+        for c in kinnan["battlefield"]:
+            c["tapped"] = True
+    assert ask("Nyxbloom beside a tapped Monolith", spent)[0] != "Silence"
+
+
+# ---- what the mana is kept for ----------------------------------------------------------------------------------------------------------------------
+
+def test_silence_keeps_an_army_of_this_turn_from_its_haste():
+    """F-058, tr-r23 ia-fresh-18 Sisay: a hundred squirrels, and Thrasios digging for Samut."""
+    pick, why = ask("an army without haste")
+    assert pick == "Silence" and "haste" in why, (pick, why)
+
+
+def test_silence_is_too_late_with_the_haste_on_the_stack():
+    assert ask("Samut is on the stack")[0] == "no"
