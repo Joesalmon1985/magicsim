@@ -15,7 +15,7 @@ from typing import Any, Iterable
 
 from ..competitive.roles import role_of
 from ..generalist.core import choice_key
-from . import enters_exec, one_top, vault
+from . import enters_exec, gift, one_top, vault
 from . import win_enters as E
 
 FAR = 20.0
@@ -325,6 +325,9 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
                 out.append(spec.rec(act, VETO, f"{name} goes to an opponent, who searches before our next turn: only for a win this turn", csi_level=3))
             elif r.shared and not gold and got[0][0] >= 0.5:
                 out.append(spec.rec(act, VETO, f"{name} gives an opponent a card too: only for a win next turn", csi_level=3))
+            elif r.shared and not gold and (first := gift.wins_first(ctx)):
+                # tr-r23 ia-seen-11 row 70 asks: is there an opponent who may have a card? One who wins only after our next turn may
+                out.append(spec.rec(act, VETO, f"{name} gives an opponent a card too, and even {first} wins with it before our next turn", csi_level=3))
             elif view.my_turn or r.kind in ("top", "bury"):
                 if r.kind == "walker":
                     ability[name] = "search your library"

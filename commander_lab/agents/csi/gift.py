@@ -17,6 +17,7 @@ from . import skips
 
 _GOES = re.compile(r"search your library for a card.*an opponent gains control of", re.I | re.S)
 _PRICE = re.compile(r"^\s*\{(\d+)\}")
+SOON = 1.0                      # turns, counted from an opponent's next turn: below it they win in that turn
 SAME = 0.05                     # turns: less apart than this is equal
 
 
@@ -43,6 +44,14 @@ def furthest(ctx: Any, names: Any, cost: int = 0) -> tuple[str, str] | None:
     return who, f"{who} is {turns[who]:.1f} turns from a win with one card more, {', '.join(f'{n} {turns[n]:.1f}' for n in sorted(opps) if n != who)}"
 
 
+def wins_first(ctx: Any) -> str:
+    """The opponent least able to win with one card more, where even that one wins with it in their next turn, before ours; else ""."""
+    part = getattr(ctx.memory.__dict__.get("csi_spec"), "interact", None)
+    alive = [o.name for o in ctx.view.opponents if getattr(o, "alive", True)]
+    got = part.helped(ctx, alive, 0) if part is not None and alive else []
+    return got[0][1] if len(got) == len(alive) and got and got[0][0] < SOON else ""
+
+
 def answer(spec: Any, ctx: Any) -> list:
     """The opponent our Wishclaw Talisman goes to, below whatever a plan of ours says of that prompt."""
     top = (ctx.view.stack or [None])[-1]
@@ -58,4 +67,4 @@ def answer(spec: Any, ctx: Any) -> list:
     return [spec.rec({"choice": choice_key(named[who[0]])}, 60.0, who[1], csi_level=5)]
 
 
-__all__ = ["answer", "furthest"]
+__all__ = ["answer", "furthest", "wins_first"]
