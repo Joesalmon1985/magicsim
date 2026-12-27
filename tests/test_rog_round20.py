@@ -38,7 +38,13 @@ def test_a_land_that_answers_is_the_last_to_be_played_as_a_land():
     r = row("otawara91")
     assert chosen(pilot(), r) != OTAWARA
     r["legal"]["choices"] = [c for c in r["legal"]["choices"] if c.get("action") != "land" or c["name"] == OTAWARA]
-    assert chosen(pilot(), r) == OTAWARA                                                                # no other land will do
+    # no other land will do; but Sisay wins on her next turn (Marvin beside eleven mana), and the channel, payable without it, is all that stops her: it stays
+    # (F-080, tr-r24 ia-seen-05 s3 row 119, the same choice in a game). Until 27 Dec 2026 this test asked for the land here
+    assert chosen(pilot(), r) not in (OTAWARA, KINNAN)
+    for seat in r["observation"]["board"]:
+        if not seat.get("is_you"):
+            seat["battlefield"] = [c for c in seat["battlefield"] if "Land" in (c.get("types") or [])]
+    assert chosen(pilot(), r) == OTAWARA                                                                # nobody is near a win: a land drop missed costs more
 
 
 def test_the_squirrels_double_on_when_the_new_ones_pay_the_next_activation_exactly():

@@ -3579,6 +3579,8 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["step"]["paying"] = [str(e).split(":")[0] for e in (step.payment.entries if step.payment else [])]
     # pieces without an engine this turn or next are development: a veto that keeps an answer's mana (level 4) goes before them
     feats = {"csi_level": 5 if plan.reason in (GATHERED, CROWDED, RUSHED) else 3, "rog_lines": plan.summary()}
+    if plan.reason == GATHERED:
+        feats["whole_turn"] = True              # several plays of this turn that need each other's mana (last_look.answer_as_a_land)
     if plan.line and plan.kind in ("win", "dig") and plan.finisher != "army":
         feats["engine_now"] = True              # an engine that pays for itself runs from this step on: our game is decided this turn
     mem["step"]["runs"] = "engine_now" in feats or plan.kind == "setup" and plan.reason in (PAYABLE, HASTE)       # ... or once this step has brought its piece

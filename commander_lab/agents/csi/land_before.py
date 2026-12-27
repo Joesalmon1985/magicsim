@@ -1,6 +1,8 @@
 """The land of the turn goes down before a spell whose payment takes what another card of our hand needs (F-388): with the land first both are paid, or the better
 one is; after the spell not even the land brings it back (tr-r24 gf-fresh-03 s3 row 26: City of Brass, our only blue, for Mana Vault with Ancient Tomb in hand,
-and Rhystic Study a turn late; ia-seen-06 s2 row 149: Arcane Signet from the two sources that with the land pay {B}{B}{B})."""
+and Rhystic Study a turn late; ia-seen-06 s2 row 149: Arcane Signet from the two sources that with the land pay {B}{B}{B}). Where the land does not make both payable it is
+no question of order but which of the two is cast, and the land goes first only for an engine that brings cards as often as we like (Necropotence): a rock or an
+outlet does not wait for Smothering Tithe (tests/test_hashaton_round17.py) nor for Rhystic Study (tests/test_bf_free_pile.py)."""
 from __future__ import annotations
 
 from collections import Counter
@@ -26,7 +28,7 @@ def _ways(ctx: Any, cost: str, card: dict, have: list, pool: Counter) -> list[tu
 def kept_for(ctx: Any, name: str) -> tuple[dict, str] | None:
     """(the land that goes first, the card it keeps castable), or None."""
     from . import ledger, payment, resources
-    from .turn_order import enters_tapped, lands, with_land
+    from .turn_order import ENGINE, _rules, enters_tapped, lands, with_land
     cost = payment.asked_of_mana(ctx, str(payment._card(ctx, name).get("mana_cost") or ""))
     drops = [d for d in lands(ctx) if not enters_tapped(ctx, str(d.get("name")))]
     if not drops or not resources.parse(cost).total or "{X}" in cost.upper():
@@ -49,7 +51,10 @@ def kept_for(ctx: Any, name: str) -> tuple[dict, str] | None:
             if not pays(e, k, with_it, pool):
                 continue
             ways = _ways(ctx, cost, card, have, pool) if ways is None else ways
-            if ways and not any(pays(e, k, [*(s for s in with_it if s.key not in gone), *made], left) for gone, left in ways):
+            if not ways or any(pays(e, k, [*(s for s in with_it if s.key not in gone), *made], left) for gone, left in ways):
+                continue
+            both = any(pays(e, k, [*(s for s in with_it if s.key not in gone), *made], left) for gone, left in _ways(ctx, cost, card, with_it, pool))
+            if both or any(ENGINE.match(r) for r in _rules(ctx, str(e.get("name") or ""))):
                 return d, str(e.get("name") or "")
     return None
 

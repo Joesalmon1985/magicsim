@@ -19,7 +19,7 @@ from typing import Any
 from ..generalist.core import choice_key
 from . import foresee, land_before, turn_order
 from .arbiter import level_of
-from .cardfacts import COUNTERS, REDIRECTS, can_counter
+from .cardfacts import ABILITY_COUNTERS, COUNTERS, REDIRECTS, can_counter
 from .port import part, win_under_way
 
 EXECUTION, PROGRESS = 3, 5
@@ -89,11 +89,15 @@ def exempt(p: Play) -> bool:
 # -- the rules -----------------------------------------------------------------------------------------------------------------------
 def answer_as_a_land(p: Play) -> No | None:
     """A land whose ability answers from the hand (Otawara, Boseiju) stays there: another land in hand does the same this turn (F-080), or the ability answers
-    what stands on the table and the mana it is for is better kept (interact/spare.py), or the seat has drawn the answer against the play this turn."""
+    what stands on the table and the mana it is for is better kept (interact/spare.py), or the seat has drawn the answer against the play this turn. A turn
+    planned as a whole, whose plays all need the land (``whole_turn``: Boseiju, Cryptolith Rite and a search for the last piece, tests/test_rog_round18.py), is
+    not one card's mana: interact/spare.py weighs the cards one by one and does not see what they bring together."""
     if not p.land or not any(turn_order.ANSWER_LAND.search(r) for r in turn_order._rules(p.ctx, p.name)):
         return None
     if (other := turn_order.answer_kept(p.player, p.ctx, p.name)) is not None:
         return No(f"{p.name} stays in hand as an answer: {other.get('name')} pays for the same", other)
+    if any((r.features or {}).get("whole_turn") for r in p.voices()):
+        return None
     if whose := part(p.ctx).waiting_land(p.ctx).get(p.name):
         return No(f"{p.name} stays in hand: it is an answer to {whose}'s win, worth more than what its mana casts this turn")
     return None
@@ -175,8 +179,9 @@ def nowhere_else(p: Play) -> No | None:
 
 def triggered_already(p: Play) -> No | None:
     """Removal at a permanent for what it does as it enters comes too late once that ability is on the stack: it resolves without its source (F-068, tr-r24
-    ia-seen-24 s0 row 32: Deadly Rollick at the Dack Fayden token "wins this turn", its reveal waiting on the stack)."""
-    if not p.casts or p.name in COUNTERS:
+    ia-seen-24 s0 row 32: Deadly Rollick at the Dack Fayden token "wins this turn", its reveal waiting on the stack).
+    What aims at the ability itself, a redirection of it (Loki's Scepter: tests/test_v9_batch_d.py), is not too late."""
+    if not p.casts or p.name in COUNTERS or p.name in REDIRECTS or p.name in ABILITY_COUNTERS:
         return None
     for r in p.voices():
         at = str((r.features or {}).get("target") or "")
