@@ -276,3 +276,30 @@ def test_a_fetch_land_that_finds_no_such_colour_leaves_otawara_the_drop():
         swap(me["hand"], "Flooded Strand", "Marsh Flats")
         next(c for c in row["legal"]["choices"] if c["name"] == "Flooded Strand")["name"] = "Marsh Flats"
     assert ask("Otawara or Flooded Strand", black)[0] == "Otawara, Soaring City"
+
+
+def test_permanents_are_worth_no_more_of_the_turn_than_the_mana_that_is_left():
+    """F-074, ia-fresh-16 Sisay, row 106: three mana of five left, and two permanents for five counted as the whole turn against Cyclonic Rift."""
+    pick, _why = ask("The Cabbage Merchant or Cyclonic Rift")
+    assert pick not in ("The Cabbage Merchant", "Samut, Hazoret's Champion")
+
+
+def test_with_the_whole_turn_left_the_permanents_go_first():
+    def fresh(_row, me):
+        for c in me["battlefield"]:
+            c["tapped"] = False
+    assert ask("The Cabbage Merchant or Cyclonic Rift", fresh)[0] != "no"
+
+
+def test_a_bounce_held_for_the_greatest_danger_goes_at_no_lesser_one():
+    """F-001, ia-fresh-20 RogThras, row 53: Cyclonic Rift, held for Hashaton's Wishclaw Talisman, went at Blue Farm's Kraum in Blue Farm's turn."""
+    pick, why = ask("Cyclonic Rift held for the Talisman")
+    assert pick == "no", why
+
+
+def test_with_nothing_better_elsewhere_it_goes_at_the_one_whose_turn_it_is():
+    def alone(row, _me):
+        for p in row["observation"]["board"]:
+            if p["name"] in ("Hashaton", "Kinnan"):
+                p["battlefield"] = []
+    assert ask("Cyclonic Rift held for the Talisman", alone)[0] == "Cyclonic Rift"

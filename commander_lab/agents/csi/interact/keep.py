@@ -334,6 +334,13 @@ class Keeping:
         return max((have - mana(x) for x in left), default=0) / turn if turn else 0.0
 
     @staticmethod
+    def _left(state: Any) -> float:
+        """The share of this turn's mana that is not spent yet."""
+        have = sum(src.amount for src in state.sources) + len(state.pool)
+        turn = have + sum(src.amount for src in getattr(state, "tapped", ()))
+        return have / turn if turn else 1.0
+
+    @staticmethod
     def _crowded(ctx: Any, c: dict[str, Any], spend: list, state: Any, nexts: list, costs: list) -> str:
         """The permanent in hand that this turn's mana pays beside the answer, and no longer once a commander that costs nothing but its tax is
         cast ("" when there is none): Rograkh for {2} left Snap payable, and Springheart Nantuko then took it (F-074, tr-r22 ia-fresh-13 RogThras row
@@ -430,8 +437,10 @@ class Keeping:
             grows = (c["action"] == "cast" or _casts_commander(c)) and permanent(_name(c), cat)
             blocked.append((c, max(lives * self._gains(ctx, c), clock.chance(turns) * self._shuts_out(ctx, c, race), PLANNED if choice_key(c) in planned else 0.0), part * self._share(state, nexts) if grows else 0.0))
         # holding costs what the permanents that wait would have made of the turn together, not each alone
+        # (no more than the mana still there: F-074, tr-r23 ia-fresh-16 Sisay row 106: three of five were left, and Samut and The Cabbage Merchant, five mana
+        # together, counted as the whole turn against Cyclonic Rift)
         # (a counterspell stops the win in whatever form it comes and is worth the turn: tr-r18 ia-seen-01 row 476, tr-r16 ia-fresh-04 row 73)
-        turn = 0.0 if any(stops_spells(n) for _b, n in held) else DEVELOPS * min(1.0, sum(share for _c, _g, share in blocked))
+        turn = 0.0 if any(stops_spells(n) for _b, n in held) else DEVELOPS * min(self._left(state), sum(share for _c, _g, share in blocked))
         weighed, hold = [(c, max(gains, turn) if share else gains) for c, gains, share in blocked], clock.chance(turns) * buys
         call = self._open_mana(ctx, name, weighed, hold)
         for c, gains in weighed:

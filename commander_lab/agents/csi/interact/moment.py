@@ -33,6 +33,7 @@ DEAR = 5                         # the mana value from which casting a returned 
 HUSH = "no more spells"
 RETURNS = re.compile(r"return target [^|.]*\bfrom your graveyard to the battlefield")
 ENDS = re.compile(r"at the beginning of the end step, sacrifice \{this\}")
+LESSER = 0.5                     # the share of its best target's worth for which an answer goes at another now
 OF_A_TURN = 1.0                  # what it is worth at least that they do not win this turn
 CALMS = "creatures can't attack this turn"
 ENTERS = re.compile(r"when(?:ever)? [^,.]{1,40} enters\b", re.I)
@@ -327,9 +328,10 @@ class Moment:
             if str(p.id) in killing or STOPS.search(" | ".join(clean(tuple(p.rules or ())))):
                 continue
             # at a permanent of a player whose turn it is not: it answers nothing now, whatever lies on the stack (tr-r22 ia-seen-15 row 92: Snapback
-            # at Kinnan in Hashaton's upkeep). The player whose turn it is may have one worth it too: then it is aimed there
+            # at Kinnan in Hashaton's upkeep). The player whose turn it is may have one worth it too, and nearly as much: then it is aimed there (F-001,
+            # tr-r23 ia-fresh-20 RogThras row 53: Cyclonic Rift, held for Wishclaw Talisman, went at Kraum of a player three turns from a win)
             if e.to == clock.HAND and o.name != v.active_player and not any(str(r.action.get("choice")) == str(choice_key(c)) for r in self.last_call(ctx)):
-                here = [x for x in spots if x[3].name == v.active_player and x[0] >= WORTH + self._exiles(ctx, name)]
+                here = [x for x in spots if x[3].name == v.active_player and x[0] >= max(WORTH + self._exiles(ctx, name), LESSER * _w)]
                 if not here:
                     out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits for the turn of {o.name}, whose {p.name} it returns", purpose="keep an answer",
                                         csi_level=4))
