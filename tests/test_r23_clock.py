@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from commander_lab.agents.csi import last_turn
+from commander_lab.agents.csi.interact import keep
 from tests import test_r21_planning as planning
 from tests.test_bf_payoff import CAT
 
@@ -77,3 +78,39 @@ def test_what_is_kept_for_our_line_is_weighed_again_when_somebody_wins_first(why
     recs = [SimpleNamespace(score=-30.0, action={"choice": "p1"}, reason=why), SimpleNamespace(score=-30.0, action={"choice": "p2"}, reason=why)]
     assert last_turn.misread(table([("A", 0.0)]), recs) == recs[:1]
     assert last_turn.misread(table([("A", 0.6)]), recs) == []
+
+
+# ---- the mana of an answer that is held -------------------------------------------------------------------------------------------------------
+
+def test_the_mana_of_an_answer_is_not_spent_on_a_far_plan():
+    """F-074, tr-r23 ia-seen-08 RogThras: Birds of Paradise is the only blue source, and Biomancer's Familiar, "towards" a line that misses two pieces, took it."""
+    got, why = ask("Snap beside the Cradle")
+    assert got == "no", why
+
+
+def test_with_a_second_blue_source_the_creature_is_cast():
+    def island(row, me):
+        old = next(c for c in me["battlefield"] if c["name"] == "Birds of Paradise")
+        for k in "12":
+            e = CAT.get("Island")
+            me["battlefield"].append({**{x: e[x] for x in ("types", "subtypes", "supertypes", "rules", "mana_cost", "mana_value") if x in e},
+                                      "name": "Island", "id": f"p99{k}", "tapped": False, "is_land": True, "controller": old.get("controller")})
+    got, why = ask("Snap beside the Cradle", island)
+    assert got != "no", why
+
+
+def test_the_last_white_source_stays_home_for_orims_chant():
+    """F-210, tr-r23 ia-fresh-10 Hashaton: Sisay has her commander still to cast, and the attack tapped what pays for the Chant."""
+    got, why = ask("Orim's Chant at the attack")
+    assert got == "no" and "Orim's Chant" in why
+
+
+def test_silence_is_not_kept_against_abilities_alone():
+    """tr-r23 ia-fresh-17 Blue Farm: Sisay in play finds the rest by her ability; a Silence stops nothing of it, and our turn is played."""
+    got, why = ask("Silence against abilities")
+    assert got in ("Tymna the Weaver", "City of Traitors") and "Silence" not in why, why
+
+
+def test_a_plan_with_named_pieces_to_find_is_not_a_plan_of_next_turn():
+    assert keep.LACKS.search("rog lines: towards oboro_talon_cradle (missing Oboro Breezecaller, Talon Gates of Madara): cast Biomancer's Familiar")
+    assert not keep.LACKS.search("rog lines: cast Samut [next turn: squirrel_vitality_shangchi]")

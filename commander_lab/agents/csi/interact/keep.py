@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import copy
 import re
+from collections import Counter
+from itertools import combinations
 from math import prod
 from dataclasses import replace
 from types import SimpleNamespace
@@ -18,9 +20,9 @@ from typing import Any
 from ...generalist.core import Context, Recommendation, choice_key
 from ..arbiter import level_of
 from ..bf_model import actions, apply
-from ..cardfacts import COUNTER_BODIES, REDIRECTS, stops_spells
+from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES, REDIRECTS, hushes, stops_spells
 from ..card_use import _name
-from .. import choice, elsewhere, ledger, posture, spelltax
+from .. import choice, elsewhere, ledger, payment, posture, resources, spelltax
 from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost, _ours_item
 from ..win_search import grants_mana
@@ -46,6 +48,7 @@ ATTACKS = re.compile(r"\bwhenever (?:\{this\}|equipped creature|enchanted creatu
 SILENT = re.compile(r"during your turn, your opponents can't cast|opponents can't cast spells during your turn")
 PLANNED = 1.0                    # a step of our own plan that waits costs that plan a turn, whatever the clock reads in the card, while
                                  # our win is the nearer one: a win that comes after the opponent's is worth no turn
+LACKS = re.compile(r"\bmissing [A-Z]")      # nor does a plan whose own words name pieces that are still to be found: what the step is worth is what the clock reads in it
 
 DEVELOPS = 0.45                  # the turns that a whole turn's mana spent on permanents is worth, less for a part of it. An opponent the clock
                                  # calls next tried to win in 105 of 252 turns (rounds 16 to 20), and 102 of our 138 tap-outs met no attempt:
@@ -95,6 +98,22 @@ def with_creatures(state: Any, me: Any) -> Any:
     return replace(state, sources=(*state.sources, *(Src(p.name, "WUBRG") for p in up)))
 
 
+def stays(state: Any, cost: str, card: str, other: str, name: str) -> bool:
+    """``ledger.beside`` for an answer that is cast on a later turn: a source that makes several mana and pays a part of the play has none left by then
+    (F-074, tr-r23 ia-seen-08 RogThras row 159: three of the seven of Gaea's Cradle for Collector Ouphe, and a fourth was to pay for Snap)."""
+    if not ledger.beside(state, cost, card, other, name):
+        return False
+    if not resources.parse(cost).total or all(s.amount < 2 for s in state.sources) or any(ledger.can_pay(m, other, name) for m in ledger.brought(state, cost, card)):
+        return True
+    legal = payment.legal_sources(state.ctx, payment._card(state.ctx, card), list(state.sources)) if card else [s for s in state.sources if not s.spend]
+    keys = list(dict.fromkeys(s.key for s in legal))
+    for out in (o for n in range(3) for o in combinations(keys, n)):
+        p = resources.pay(cost, [s for s in legal if s.key not in out], Counter(dict(state.pool)))
+        if p is not None and ledger.can_pay(replace(state, sources=tuple(s for s in state.sources if s.key not in p.used), pool=()), other, name):
+            return True
+    return False
+
+
 class Keeping:
     def _mana_state(self, ctx: Any) -> Any:
         """Our mana as the plans see it, and that of our creatures while a permanent of ours lets them tap for it: Kinnan and Sisay beside Enduring
@@ -113,15 +132,35 @@ class Keeping:
         """The turns this answer takes from the nearest win. While an engine runs, what wins with it is often a spell. Every opponent who is about to
         win counts, one that comes later by its smaller chance: the nearest may win with creatures while the next needs the spell that we counter
         (F-074, tr-r21 ia-fresh-16 Kinnan row 172: Swan Song, Sisay at 0.4 turns and RogSi at 0.6, who won with Demonic Consultation)."""
-        buys, now = self._buys(ctx, name, race), race[0][2]
+        buys, now = max(self._buys(ctx, name, race), self._hushed(ctx, name, race)), race[0][2]
         endless = now.turns < 0 and any(ln.id == now.line and ln.outcome != "win" for ln in lines(ctx.catalogue))
         best = max(buys, WORKS) if endless and stops_spells(name) and name not in REDIRECTS else buys
         odds = clock.chance(now.turns)
         for k, (_o, _s, c) in enumerate(race):
             if c.turns < clock.NEAR:
-                at_once = self._buys(ctx, name, race[k:k + 1])      # where it finds something, that reading stands (tr-r20: a weak answer holds no turn)
+                at_once = max(self._buys(ctx, name, race[k:k + 1]), self._hushed(ctx, name, race[k:k + 1]))      # where it finds something, that reading stands (tr-r20: a weak answer holds no turn)
                 best = max(best, (at_once if at_once >= WORKS else max(at_once, self._in_reply(ctx, name, race[k]))) * clock.chance(c.turns) / odds)
         return round(min(best, max(buys, clock.NEAR)), 2)
+
+    def _hushed(self, ctx: Any, name: str, race: list) -> float:
+        """The turn that a Silence held for it takes from this win: all of it while something is still to be cast, nothing where abilities alone bring the
+        rest (F-210, tr-r23 ia-fresh-10 Hashaton row 162: Orim's Chant in hand, Sisay in her command zone, and the attack tapped the last white source;
+        ia-fresh-17 Blue Farm row 125: Sisay in play finds the rest herself, and Silence does nothing). An endless engine in play still casts what wins."""
+        if not self._silences(ctx, name):
+            return 0.0
+        now, cat = race[0][2], ctx.catalogue
+        line = next((ln for ln in lines(cat) if ln.id == now.line), None)
+        engine = now.turns < 0 and line is not None and line.outcome != "win"
+        cast = [m for m in now.missing if not isinstance(m, clock.Fetched) and "Land" not in ((cat.get(m) or {}).get("types") or ())]
+        return clock.NEAR if cast or engine else 0.0
+
+    def _silences(self, ctx: Any, name: str) -> bool:
+        """An instant after which they, or the one it names, cast nothing more this turn."""
+        return "Instant" in ((ctx.catalogue.get(name) or {}).get("types") or ()) and hushes(self._rules(ctx, name).split(" | "))
+
+    def _answers(self, ctx: Any, name: str) -> bool:
+        """The card in hand answers on another player's turn: it stops a spell or an ability, hits a permanent, or lets nobody cast."""
+        return stops_spells(name) or name in ABILITY_COUNTERS or card_effect(name, ctx.catalogue, hand=True) is not None or self._silences(ctx, name)
 
     def _in_reply(self, ctx: Any, name: str, who: tuple) -> float:
         """The turns that an instant removal or bounce takes from this opponent when it is kept for the turn they win on, and hits a piece of the line
@@ -157,7 +196,7 @@ class Keeping:
         state = without_floating(state)                  # what floats now is gone by their turn
         got = []
         for n in sorted({h.name for h in ctx.view.hand}):
-            if not stops_spells(n) and card_effect(n, ctx.catalogue, hand=True) is None:
+            if not self._answers(ctx, n):
                 if (buys := self._finds_one(ctx, n, race, state)) >= WORKS:
                     got.append((buys, n))
                 continue
@@ -169,7 +208,7 @@ class Keeping:
         # went on Silas Renn (tr-r22 ia-fresh-14 RogSi row 74)
         up = {n for _b, n in got if (ledger.can_pay(state, cost_of(ctx.view, n, ctx.catalogue), spell(n, ctx.catalogue)) if isinstance(state, ledger.Mana)
                                      else pay(state, mana_of(ctx.view, n, ctx.catalogue)) is not None)}
-        free = {n for _b, n in got if self._payable(ctx, None, n) or (stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None) and n not in up}
+        free = {n for _b, n in got if self._payable(ctx, None, n) or self._answers(ctx, n) and n not in up}
         if not given:                                   # with its mana up too, Flare of Denial does not cost a commander
             free -= {n for n in up if stand_in(ctx.view, n, ctx.catalogue)}
         if any(n in free for b, n in got if b >= max(x[0] for x in got)):
@@ -223,7 +262,7 @@ class Keeping:
             theirs = grid(ctx.view) if ctx.view.my_turn else 0
             silent = any(SILENT.search(" | ".join(clean(tuple(p.rules or ())))) for p in race[0][0].battlefield)
             for n in sorted({h.name for h in ctx.view.hand}):
-                if not stops_spells(n) and card_effect(n, cat, hand=True) is None or (buys := self._works(ctx, n, race)) < WORKS:
+                if not self._answers(ctx, n) or (buys := self._works(ctx, n, race)) < WORKS:
                     continue
                 text = full_cost(ctx.view, n, cat)
                 if not channel_cost(n, cat):             # a channel is no spell: nothing taxes or forbids it
@@ -313,7 +352,7 @@ class Keeping:
     @staticmethod
     def _spends(ctx: Any, c: dict[str, Any]) -> bool:
         """The choice is no answer itself. A card with a channel answers from the hand, not as the creature it is cast as."""
-        if c.get("action") not in ("cast", "activate") or stops_spells(_name(c)):
+        if c.get("action") not in ("cast", "activate") or stops_spells(_name(c)) or _name(c) in ABILITY_COUNTERS:
             return False
         card = ctx.catalogue.get(_name(c)) or {}
         return card_effect(_name(c), ctx.catalogue, hand=True) is None or c["action"] == "cast" and "Instant" not in (card.get("types") or [])
@@ -336,7 +375,8 @@ class Keeping:
         cat, out = ctx.catalogue, []
         # a step towards our win on the next turn stands at level 3: where the opponent's win comes first, so does the answer
         first = clock.read_seat(self._our_seat(ctx), cat, clock._locked(ctx.view)).turns < race[0][2].turns
-        planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5 and (r.features or {}).get("part") != "interact"} if first else set()
+        planned = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5 and (r.features or {}).get("part") != "interact"
+                   and not LACKS.search(str(r.reason))} if first else set()
         if not held:
             return [] if ctx.view.stack else self._keep_card(ctx, spend, race, planned, first)
         opts = actions(state, cat, _tutor_relevance(state, cat))
@@ -401,14 +441,18 @@ class Keeping:
 
     @staticmethod
     def _leaves(ctx: Any, c: dict[str, Any], mana: Any, held: list) -> bool:
-        """The exact payer finds this play's price and an answer held paid together, with what the play brings."""
+        """The exact payer finds this play's price and an answer held paid together, with what the play brings. The card that is cast makes no mana from the
+        hand any more (F-074, tr-r23 ia-fresh-01 RogThras row 75: Elvish Spirit Guide, cast for its body, was to pay for Snap)."""
         cat, name = ctx.catalogue, _name(c)
+        if c["action"] == "cast":
+            here = {str(p.id) for p in ctx.view.me.battlefield}
+            mana = replace(mana, sources=tuple(s for s in mana.sources if s.name != name or s.id in here))
         if c["action"] == "cast" or _casts_commander(c):
             prices = [(str((cat.get(name) or {}).get("mana_cost") or "") if c["action"] == "cast" else _commander_cost(ctx, name), name)]
         else:
             prices = [(str(a).split(":")[0], "") for a in c.get("playable_abilities") or [] if ":" in str(a)]
         later = mana.without_floating()
-        return any(ledger.beside(m, k, card, cost_of(ctx.view, n, cat), spell(n, cat)) for k, card in prices if "{X}" not in k for _b, n in held
+        return any(stays(m, k, card, cost_of(ctx.view, n, cat), spell(n, cat)) for k, card in prices if "{X}" not in k for _b, n in held
                    for m in ((later, mana) if mana.pool else (later,)) if m is later or not ledger.can_pay(later, k, card))
 
     @staticmethod
