@@ -198,10 +198,10 @@ class Brink:
             return f"{race[0][0].name} has a win complete in play"
         return ""
 
-    def _new_hand_goes(self, ctx: Any, recs: list[Recommendation], c: dict[str, Any], ours: float, other: float) -> bool:
+    def new_hand_goes(self, ctx: Any, recs: list[Recommendation], c: dict[str, Any], ours: float, other: float) -> bool:
         """A new hand waits for a better moment only where there is another turn of ours (F-207, tr-r24 ia-seen-09 RogSi row 275: Timetwister waited at
         5 life under 8 damage, for what it would give the opponents)."""
-        return bool(ctx.view.my_turn and self.no_more_turn(ctx)) or super()._new_hand_goes(ctx, recs, c, ours, other)
+        return bool(ctx.view.my_turn and self.no_more_turn(ctx)) or super().new_hand_goes(ctx, recs, c, ours, other)
 
     def brace_discard(self, ctx: Context) -> list[Recommendation]:
         """The discard to hand size leaves that card: their turn is next."""

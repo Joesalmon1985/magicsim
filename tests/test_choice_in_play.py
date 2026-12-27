@@ -192,11 +192,11 @@ def test_a_new_hand_is_one_call_whichever_rule_asks(explore):
     study = ctx.choices[0]
 
     def goes(ours, other):
-        return part._new_hand_goes(ctx, [], study, ours, other)
+        return part.new_hand_goes(ctx, [], study, ours, other)
     assert drawn(ctx, "keep", "new_hand")(lambda: goes(.6, .5)) is False and goes(.5, .4) is False
     assert drawn(ctx, "wheel", "new_hand")(lambda: goes(.4, .5)) is True and goes(.5, .6) is True and goes(.1, .5) is False
     choice.said(ctx.memory)
-    assert part._new_hand_goes(ctx, [NS(score=-1.0, action={"choice": "x"})], study, .6, .5) and choice.said(ctx.memory) == []    # nobody wants it
+    assert part.new_hand_goes(ctx, [NS(score=-1.0, action={"choice": "x"})], study, .6, .5) and choice.said(ctx.memory) == []    # nobody wants it
 
 
 def specialist(**params):

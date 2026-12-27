@@ -192,7 +192,8 @@ def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozens
         t, miss, how = r
         # an engine whose pieces are tapped, with no mana left to untap one, does not start this turn, nor with a creature that has just come (F-068, tr-r24
         # ia-seen-09 BlueFarm row 237: Derevi and Emiel tapped, Selvala new, and Green Sun's Zenith was read as the end of a win of this turn)
-        dry = now.still and left <= 0 and not haste and ln.outcome != "win"
+        # One that plays free artifacts out of the graveyard needs none of that (Underworld Breach and Grinding Station: test_rescue)
+        dry = now.still and left <= 0 and not haste and ln.outcome != "win" and not ln.from_graveyard
         if t < 0:
             t = t if ln.outcome == "win" or out and not dry else 0.0
         elif not dry:

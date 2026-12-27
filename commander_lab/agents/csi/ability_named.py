@@ -43,7 +43,7 @@ def note(ctx: Any, action: dict) -> None:
     if ctx.kind != "priority":
         return
     if str(action.get("choice")).startswith("mana:"):
-        perm = next((p for p in ctx.view.me.battlefield if f"mana:{p.id}" == str(action["choice"])), None)
+        perm = next((p for p in getattr(getattr(ctx.view, "me", None), "battlefield", None) or [] if f"mana:{p.id}" == str(action["choice"])), None)
         ctx.memory.__dict__[MEANT] = (ctx.view.turn, perm.name, str(action.get("text") or "{T}: Add")) if perm is not None else None
         return
     taps = ctx.memory.__dict__.pop(TAPS, None)

@@ -552,7 +552,7 @@ def answer(spec: Any, ctx: Context) -> list:
     if asks and asks[1] != act.name:
         return []                               # another rule's play came before ours: its X is not our play's (Mockingbird for X=0, Worldly Tutor meant)
     got = win_loops.answer(ctx, act, position(ctx))
-    theirs = {str(p.id) for o in ctx.view.opponents for p in o.battlefield}
+    theirs = {str(p.id) for o in getattr(ctx.view, "opponents", None) or [] for p in o.battlefield}
     if got is not None and act.picks and got[1].startswith("find ") and str(got[0].get("choice")) in theirs:
         return []                               # the card we search for lies in our library: a trigger of ours asks about the table (F-385, tr-r24 ia-fresh-11 s1 row 134)
     if got is not None and mem.get("record"):

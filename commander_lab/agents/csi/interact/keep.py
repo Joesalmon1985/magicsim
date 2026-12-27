@@ -611,7 +611,7 @@ class Keeping:
         return gains >= hold if not call else call == "play" and gains >= choice.OUTWEIGHED * hold
 
     @staticmethod
-    def _new_hand_goes(ctx: Any, recs: list[Recommendation], c: dict[str, Any], ours: float, other: float) -> bool:
+    def new_hand_goes(ctx: Any, recs: list[Recommendation], c: dict[str, Any], ours: float, other: float) -> bool:
         """The new hand goes ahead against what it costs us (``other``): by the figures, and where these are near each other by the seat's call, one a turn
         for the card whichever rule asks. What nobody proposes is no way."""
         today = ours >= other
@@ -643,7 +643,7 @@ class Keeping:
         for c in wheels:
             step = any(r.score > 0 and level_of(r) <= 3 for r in recs if str(r.action.get("choice")) == str(choice_key(c)))
             gains = self._gains(ctx, c)
-            if not step and not self._new_hand_goes(ctx, recs, c, gains * posture.f(ctx, "interaction", -1), clock.chance(turns) * buys):
+            if not step and not self.new_hand_goes(ctx, recs, c, gains * posture.f(ctx, "interaction", -1), clock.chance(turns) * buys):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} in our hand buys "
                                     f"{buys:.1f}, the new hand {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
         return out
@@ -699,7 +699,7 @@ class Keeping:
             name = _name(c)
             gain, theirs = self._brought(ctx, name, m)
             total = sum(g for g, _n in theirs)
-            if not self._new_hand_goes(ctx, recs, c, gain, total):
+            if not self.new_hand_goes(ctx, recs, c, gain, total):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits: the new hands bring the opponents {total:.2f} nearer ({max(theirs)[1]} the most) "
                                     f"and us {gain:.2f}", purpose=KEEP, csi_level=4, any_payment=True))
         return out

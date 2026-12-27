@@ -34,11 +34,25 @@ HUSH = "no more spells"
 RETURNS = re.compile(r"return target [^|.]*\bfrom your graveyard to the battlefield")
 ENDS = re.compile(r"at the beginning of the end step, sacrifice \{this\}")
 LESSER = 0.4                     # the share of its best target's worth for which an answer goes at another now
-AT_ONCE = 0.5                    # turns: a win whose pieces a searcher in play brings is one of the next turn below it
+AT_ONCE = 1 / 3                  # turns: a win whose pieces a searcher in play brings is one of the next turn below it: the hand may add what little lacks
 OF_A_TURN = 1.0                  # what it is worth at least that they do not win this turn
 CALMS = "creatures can't attack this turn"
 FROM_HAND = re.compile(r"^(?:[^:]*: )?put (?!a |an |up to |any )[^.]+ from your hand onto the battlefield")
 ENTERS = re.compile(r"when(?:ever)? [^,.]{1,40} enters\b", re.I)
+
+
+def _with_its_land(seat: Any, wins: clock.Clock, catalogue: Any) -> float:
+    """The turns to a win whose pieces a searcher in play brings, where one of them may be a land: it comes untapped, and its mana pays for the next search
+    (Gaea's Cradle in Bloom Tender's place: seven mana do for two searches of five; for two creatures they do not, tests/test_plan_rank.py)."""
+    slots = [s for ln in lines(catalogue) if ln.id == wins.line for s in ln.slots if s.name in wins.missing]
+    more = 0.0
+    for s in slots:
+        for n, c in clock.fillers(catalogue, s, seat.colours):
+            if "Land" in (c.get("types") or ()) and any(p.card.fetch is not None and p.card.fetch.finds(c) for p in seat.pieces):
+                land = clock.Piece("found", n, clock._card(n, catalogue), 0, 0, False, False, False, True)
+                more = max(more, sum(k for k, p in clock.produced(replace(seat, pieces=[*seat.pieces, land]), True) if p is land))
+    m = clock.mana(seat)
+    return (wins.turns + 1.0) * m / (m + more) - 1.0 if more else wins.turns
 
 
 class Moment:
@@ -435,7 +449,7 @@ class Moment:
             wins = clock.read_seat(seat, cat, locked)
             # a searcher in play brings the missing pieces itself on that turn (F-270, tr-r24 ia-fresh-11 Kinnan row 126: Sisay with eight mana, and
             # our set-up went on with Gilded Drake in hand)
-            brought = bool(wins.missing) and wins.turns < AT_ONCE and all(isinstance(m, clock.Fetched) for m in wins.missing)
+            brought = bool(wins.missing) and all(isinstance(m, clock.Fetched) for m in wins.missing) and _with_its_land(seat, wins, cat) < AT_ONCE
             if not brought and (wins.turns >= 0 or wins.missing):
                 continue
             for c, e in shots:

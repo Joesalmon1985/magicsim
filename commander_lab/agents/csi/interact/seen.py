@@ -119,13 +119,13 @@ class Ledger:
             here.add(key)
             c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"]), during=str(getattr(view, "active_player", "")),
                                                     named=tuple(str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict)),
-                                                    sizes={o.name: int(o.library_size or 0) for o in getattr(view, "opponents", None) or []}))
+                                                    sizes={o.name: int(getattr(o, "library_size", None) or 0) for o in getattr(view, "opponents", None) or []}))
             c.answered = bool(answered(i, stack))
         self.stack = frozenset(here)
 
     def _lay(self, view: Any, catalogue: Any) -> None:
         """A search that has left the stack unanswered has put its card on top of a library, where it stays until that library's size changes."""
-        size = {o.name: int(o.library_size or 0) for o in getattr(view, "opponents", None) or []}
+        size = {o.name: int(getattr(o, "library_size", None) or 0) for o in getattr(view, "opponents", None) or []}
         self.laid = {who: n for who, n in self.laid.items() if size.get(who) == n}
         now = {item_key(it, view.turn) for it in view.stack or [] if it.get("name") and not it.get("ability_text")}
         for key in self.stack - now:
