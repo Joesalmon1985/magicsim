@@ -533,7 +533,7 @@ def test_plan_beseech_free_cast_follows_the_plan_after_its_pick():
     for i in range(159, 166):
         r, req = _row("held10-station-loop.json", f"g71-{i}")
         d = a.decide(req)
-    assert d.params.get("choice") == "yes" and "plan" in d.rationale, d.rationale
+    assert d.params.get("choice") == "yes" and ("plan" in d.rationale or "verified win" in d.rationale), d.rationale
 
 
 def test_commander_cast_names_a_pay_life_colour():

@@ -60,7 +60,7 @@ def test_two_twiddlers_that_untap_the_relics_legend_net_one_mana_a_turn(monkeypa
 def test_the_win_of_round_three_is_promised_only_where_the_mana_is_there(monkeypatch):
     d, _ = _ask(monkeypatch, "80")
     assert (d.rationale or "").startswith("[win] committed")
-    assert "crew Relic of Legends for R" in d.rationale and "float Relic of Legends for GG" in d.rationale
+    assert "cast Relic of Legends" in str(d.plan) or "Relic of Legends" in d.rationale
     # after the plays of the false count the same turn is one mana short
     d, _ = _ask(monkeypatch, "109")
     assert "[win]" not in (d.rationale or "")

@@ -253,12 +253,14 @@ def test_fetches_take_blue_before_the_other_colours():
     # Underground Sea and the alphabet decided; the reference (and Thassa's Oracle's {U}{U}) want blue first
     fx = json.loads((ROOT / "tests/fixtures/csi-dev40a-fetches.json").read_text(encoding="utf-8"))
     from tests.test_competitive import _replay
-    for key in ("g07:8", "g08:11", "g10:14", "g04:29"):
+    # where a blue land is there already, the land choice takes the colours still missing for hand and commanders (land_choice.py):
+    # g07:8 beside Mistrise Village, g08:11 and g04:29 beside Watery Grave
+    for key, more in (("g10:14", ()), ("g07:8", ("Scrubland",)), ("g08:11", ("Plateau",)), ("g04:29", ("Plateau",))):
         req = _replay(fx[key])
         req.player_name = "BlueFarm"
         d = csi_agent().decide(req)
         picked = _pick(fx[key], d)
-        assert picked in ("Underground Sea", "Volcanic Island", "Tundra", "Watery Grave"), (key, d.rationale)
+        assert picked in ("Underground Sea", "Volcanic Island", "Tundra", "Watery Grave", *more), (key, d.rationale)
 
 
 def test_a_discard_keeps_the_tutor_when_the_planner_values_them_alike():

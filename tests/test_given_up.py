@@ -62,7 +62,7 @@ def test_what_stands_already_makes_mana_for_the_plan():
 
 def test_hashaton_keeps_the_free_answer_and_the_land_of_more_colours():
     from commander_lab.agents.csi.hashaton_dev import _given
-    ctx = NS(catalogue=CAT, view=NS(me=NS(battlefield=[]), hand=[]))
+    ctx = NS(catalogue=CAT, view=NS(me=NS(battlefield=[], commanders=()), hand=[]))
     first = lambda names, race: min(names, key=lambda n: _given(ctx, n, race))
     # tr-r16 ia-seen-02 row 20, tr-r17 ia-seen-02 row 11; in a race the counterspell is still the first to go
     assert first(["Force of Will", "Orim's Chant", "Swan Song", "Cabal Ritual"], False) == "Orim's Chant"

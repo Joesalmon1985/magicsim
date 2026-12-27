@@ -822,7 +822,7 @@ def _missed(ctx: Any, name: str) -> tuple:
     me = ctx.view.me
     played, held = sum(1 for p in me.battlefield if p.is_land), sum(1 for h in ctx.view.hand if h.is_land)
     scarce = played + held <= 4
-    if "discard" in (ctx.req.message or "").lower() and held:
+    if "discard" in str(getattr(getattr(ctx, "req", None), "message", "") or "").lower() and held:
         held = min(held, sum("Land" in ((ctx.catalogue.get(str(c.get("name"))) or {}).get("types") or []) for c in ctx.choices or []))
         scarce = held <= 1 and played < 4 if any(SKIPS_DRAW.search(str(r)) for p in me.battlefield for r in p.rules or ()) else played + held <= 4
     card = ctx.catalogue.get(name) or {}

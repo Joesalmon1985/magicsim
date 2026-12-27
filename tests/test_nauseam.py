@@ -44,8 +44,13 @@ def test_it_is_cast_in_our_own_turn_for_the_seven_we_keep():
 
 
 def test_the_one_ring_comes_first_when_both_can_be_paid():
-    got, why = _asked("267")
+    def no_rain(row):
+        me(row)["hand"] = [h for h in me(row)["hand"] if h["name"] != "Rain of Filth"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Rain of Filth"]
+    got, why = _asked("267", change=no_rain)
     assert got == "The One Ring", why
+    got, why = _asked("267")                    # with it Ad Nauseam wins this turn two times in three
+    assert got == "Rain of Filth" and "ad_nauseam this turn" in why
 
 
 def test_the_last_mana_for_the_second_spell_may_come_from_casting_the_first():
