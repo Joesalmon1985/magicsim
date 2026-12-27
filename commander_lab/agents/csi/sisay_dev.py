@@ -1461,7 +1461,7 @@ def _land_rec(spec: Any, ctx: Context, b: Board) -> tuple[list[Recommendation], 
         return [], None
     _, c, plan, name = best
     return [spec.rec({"choice": choice_key(c)}, SCORE, f"sisay dev: land drop first: {name} ({plan.summary()})",
-                     csi_level=5)], plan
+                     csi_level=5, land_open=not plan.goal)], plan
 
 
 def _crack_rec(spec: Any, ctx: Context, b: Board, plan: Plan, step: tuple) -> list[Recommendation]:

@@ -44,3 +44,45 @@ def test_a_spirit_guide_that_is_cast_is_no_mana_for_the_loops_next_step():
     def rich(_row, me):
         me["mana_pool"] = {"G": 6}
     assert ask("guide in the dig", rich)[0] == "Elvish Spirit Guide"     # with the mana for both it makes Gaea's Cradle one better
+
+
+def hand(*names, gone=()):
+    """Our hand without ``gone`` and with ``names``, no longer offered either."""
+    def change(row, me):
+        me["hand"] = [c for c in me["hand"] if c["name"] not in gone] + [{"name": n, "id": f"p99{i}"} for i, n in enumerate(names)]
+        if row["legal"].get("choices") and row["decision_type"] == "GAME_SELECT":
+            row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") not in gone]
+    return change
+
+
+# ---- land_choice.py: one choice of the land for every deck (F-111, F-112) -----------------------------------------------------------------
+
+def test_a_search_brings_the_land_that_casts_the_most_of_two_turns():
+    assert ask("tropical for the hand")[0] == "Tropical Island"          # gf-fresh-15 row 14 (Sisay): Plateau, with Deathrite Shaman and Enduring Vitality held
+    assert ask("farm's land")[0] == "Scrubland"                          # gf-seen-04 row 14 (Blue Farm): white for Esper Sentinel, black for Tymna
+    assert ask("earthcraft's basic")[0] == "Tropical Island"             # gf-seen-09 s0 row 8 (RogThras): Forest, with neither half of Earthcraft's pair
+    assert ask("earthcraft's basic", hand("Earthcraft"))[0] == "Forest"  # with it in hand the basic is what it untaps
+
+
+def test_the_land_drop_casts_the_most_of_two_turns():
+    assert ask("vault for the hand")[0] == "Vault of Champions"          # gf-seen-20 row 25 (Hashaton): both colours of Necropotence and Rhystic Study
+    assert ask("arbor for a finale")[0] == "Flooded Strand"              # gf-fresh-08 row 6 (RogThras): Dryad Arbor, with Birds of Paradise in hand
+    assert ask("delta for rogsi")[0] == "Polluted Delta"                 # gf-fresh-03 row 8 (RogSi): Badlands, with Mystic Remora in hand
+    assert ask("delta for rogsi", hand(gone=("Mystic Remora",)))[0] == "Badlands"
+
+
+def test_two_mana_first_where_a_signet_makes_the_colours():
+    assert ask("tomb and signet")[0] == "Ancient Tomb"                   # gf-fresh-22 s2 row 4 (Hashaton): Vault of Champions, and Arcane Signet a turn later
+    assert ask("tomb and signet", hand(gone=("Arcane Signet",)))[0] != "Ancient Tomb"
+
+
+def test_a_land_that_goes_with_the_next_one_is_not_counted_beside_it():
+    assert ask("city of traitors")[0] != "City of Traitors"              # ia-seen-01 row 3 (Blue Farm): nothing to cast with it, three other lands in hand
+
+
+def test_a_fetch_land_waits_for_the_permanent_on_its_way():
+    assert ask("cracked before the mox")[0] == "no"                      # gf-fresh-20 s3 row 10 (Sisay): Bayou came before Chrome Mox had a colour
+
+    def there(row, _me):
+        row["observation"]["stack"] = []
+    assert ask("cracked before the mox", there)[0] == "Windswept Heath"

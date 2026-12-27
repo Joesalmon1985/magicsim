@@ -264,22 +264,6 @@ def develops(ctx: Any, land: str) -> tuple[int, int, str]:
     return (max(found)[0], len(found), max(found)[1]) if found else (0, 0, "")
 
 
-def _casts_now(ctx: Any, name: str, recs: list) -> tuple[dict, str] | None:
-    """The land that goes down in place of ``name`` because it casts something better this turn, and what it casts (F-111, tr-r22 ia-seen-11 s2 row
-    38: Blood Crypt with Steam Vents and Rhystic Study in hand, two other mana in play; ia-seen-10 s3 row 3: Badlands with Watery Grave and Mystic
-    Remora; ia-seen-14 s2 row 21: Underground Sea with two fetch lands and Esper Sentinel)."""
-    rated = {k: max((r.score for r in recs if str(r.action.get("choice")) == k), default=0) for k in (str(choice_key(x)) for x in lands(ctx))}
-    mine, best = develops(ctx, name)[0], None
-    for x in lands(ctx):
-        n = str(x.get("name"))
-        rank, many, what = develops(ctx, n) if n != name and not any(LEAVES.search(r) for r in _rules(ctx, n)) else (0, 0, "")
-        answer = any(ANSWER_LAND.search(r) for r in _rules(ctx, n))
-        if rank > max(mine, 2 if answer else 0):
-            key = (rank, not answer, many, rated[str(choice_key(x))], n)
-            best = max(best or (key, x, what), (key, x, what), key=lambda t: t[0])
-    return best[1:] if best else None
-
-
 # a permanent that keeps opponents from casting in our own turn, or draws from what they cast, does its work from the moment it is there: combat
 # and what it draws come after it (Grand Abolisher; Rhystic Study, for the answers they cast in our combat)
 QUIET = re.compile(r"^(?:during your turn, )?your opponents can't cast spells\b(?!.*this turn)|^whenever an opponent casts\b.*\bdraw", re.I)
@@ -524,6 +508,13 @@ def _shield_open(player: Any, ctx: Any, c: dict, recs: list) -> tuple[dict, str]
     return None
 
 
+def land_is_open(recs: list, c: dict, level: int) -> Any:
+    """The planner that chose this land has no win in sight for it and leaves the choice open (feature ``land_open``): the two turns laid out decide."""
+    key = str(choice_key(c))
+    return next((r.features["land_open"] for r in recs if (r.features or {}).get("land_open") and str(r.action.get("choice")) == key and r.score > 0
+                 and int(r.features.get("csi_level") or 0) == level), "")
+
+
 def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "") -> tuple[list[dict], list[dict], str]:
     """(what waits, what goes first, why): nothing where the action chosen comes at its time. ``held``: the best play of this moment that
     waits until after combat already."""
@@ -543,9 +534,11 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
         drops = lands(ctx)
         if who and len({str(x.get("name")) for x in drops}) > 1 and not any(uses(ctx, str(x.get("name"))) for x in drops):
             return drops, [], f"the land waits for what {who} draws: nothing to cast with it before combat"
-        if level == GENERAL and not player.goldfish and (other := _casts_now(ctx, name, recs)) is not None:
-            return [], [other[0]], f"{other[0].get('name')} casts {other[1]} this turn, {name} nothing as good"
-        if level == GENERAL or _idle(ctx, name):
+        if level == GENERAL or land_is_open(recs, c, level):
+            from . import land_choice
+            best, why = land_choice.drop(player, ctx, name, [str(x.get("name")) for x in drops])
+            return ([], [next(x for x in drops if x.get("name") == best)], why) if best else ([], [], "")
+        if _idle(ctx, name):
             late = [x for x in drops if enters_tapped(ctx, str(x.get("name")))]
             if late and not enters_tapped(ctx, name) and not uses(ctx, name):
                 return [], late[:1], f"{late[0].get('name')} enters tapped: it goes down on the turn that has no use for the mana of {name}"

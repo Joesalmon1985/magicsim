@@ -16,11 +16,12 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import given_up, turn_order
+from . import fetch_colours, given_up, land_choice, turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter, stops_spells
 
 TRIES = 6                       # refusals in one decision
+LAND_FOUND = re.compile(r"^select an? [^.]*\b(?:plains|island|swamp|mountain|forest)\b[^.]*\bcard$", re.I)      # what a fetch land asks
 GENERAL = 6                     # the level of an action that no part gave a purpose
 PROTECTS = 4                    # and of one that neither wins nor stops a loss
 SENT, FAILED, WORN = "csi_sent", "csi_failed_pay", "csi_worn"
@@ -354,6 +355,20 @@ def upkeep_due(ctx: Any, c: dict[str, Any]) -> str:
     return f"{sent[0]} waits: its mana is for the upkeep of {what.name}"
 
 
+def cracked_early(ctx: Any, c: dict[str, Any]) -> str:
+    """A fetch land cracked with nothing to pay, in our own turn, while a permanent of ours is on its way: what that one makes, or takes from our hand, says which
+    land we want (tr-r23 gf-fresh-20 s3 row 10: Bayou was fetched before Chrome Mox had come for {W} or {B}, and Lotho waited a turn)."""
+    from . import resources
+    from .specialist import _ours_item
+    v, name = ctx.view, str(c.get("name"))
+    if not v.my_turn or c.get("action") != "activate" or not v.stack or not resources.FETCH_RE.search(" ".join(_rules(ctx, name)).lower()):
+        return ""
+    coming = [str(it.get("name")) for it in v.stack if _ours_item(ctx, it) and not it.get("ability_text")]
+    kinds = {n: set(((ctx.catalogue.get(n) if ctx.catalogue is not None else None) or {}).get("types") or ()) for n in coming}
+    what = next((n for n, k in kinds.items() if k and not k & {"Instant", "Sorcery"}), "")
+    return f"{name} is cracked once {what} is there" if what else ""
+
+
 def paid_in_vain(ctx: Any, c: dict[str, Any]) -> str:
     """The bridge undid it this turn for want of mana, and there is no more mana than then. The first repeat of a cast with another payment
     is the rollback guard's to allow (specialist.rolled_back_vetoes)."""
@@ -379,10 +394,26 @@ def _note_failure(ctx: Any) -> None:
     mem[FAILED][1].setdefault(sent[0], []).append(sent[1])
 
 
+def _land_found(player: Any, ctx: Any, recs: list[Recommendation], v: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
+    """A search of ours that brings a land: the one the next two turns want, where no part asked for a certain one (land_choice.py)."""
+    c, level = _choice(ctx, v.action), decided_level(v)
+    names = {str(x.get("name") or "") for x in ctx.choices or []}
+    if c is None or not LAND_FOUND.search(ctx.req.message or "") or not fetch_colours.lands_only(ctx, names) or not (left := level >= GENERAL and 'colours' or turn_order.land_is_open(recs, c, level)):
+        return recs, []
+    best, why = land_choice.search(player, ctx, str(c.get("name")), names, colours=left == 'colours')
+    if not best:
+        return recs, []
+    x = next(x for x in ctx.choices if x.get("name") == best)
+    refused = [{"action": str(choice_key(c)), "card": str(c.get("name")), "why": why[:160], "was": str(v.reason)[:120]}]
+    return recs + [player.csi.rec({"choice": choice_key(x)}, 60.0, why, csi_level=min(4, level - 1))], refused
+
+
 # -- the two places the pilot calls ---------------------------------------------------------------------------------------------
 def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str, float], legal: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
     """(the recommendations with a veto for every action refused, the refusals). The arbiter's own pick is asked each time, so nothing but
     the action it would send is read, and it can never be left without an answer: an action refused before ends the search."""
+    if ctx.kind == "target" and recs:
+        return _land_found(player, ctx, recs, arbitrate_levels(recs, weights, legal))
     if ctx.kind != "priority" or not recs:
         return recs, []
     _note_failure(ctx)
@@ -411,7 +442,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = due_next_turn(player, ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
+            why = due_next_turn(player, ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
             why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "") or (before_main(player, ctx, c) if level > PROTECTS else "")
         if not why and level >= turn_order.EXECUTION:

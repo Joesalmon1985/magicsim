@@ -1,0 +1,274 @@
+"""The land of this turn, one question for every deck: which land lets us cast the most of our hand this turn and next.
+
+Two failures came back round after round, each time mended for the case at hand (F-111: a land or a fetch that does not bring the colour our
+hand needs; F-112: lands in the wrong order). Every case of round 23 has the same shape: the land was rated by what it makes in general, its
+colours and its price, and nobody laid the turn out. Here it is laid out. For each land that can go down, or that a search can bring:
+
+* this turn: what is untapped, with this land if it enters untapped;
+* next turn: all that untaps, with this land and the best other land of our hand;
+* what of our hand and the command zone the two turns cast together, a permanent that makes mana at work once it is there.
+
+A cast counts by what it does for us (``worth_of``) and a little less next turn than now. Of lands that cast as much, a search takes the one that
+pays for more of the colours still asked for, and the land drop the one that leaves the most mana for the next turns: a land that enters tapped goes
+down when nothing needs mana. Where nothing is better the land chosen stays: its colours, its price and what a plan wants of it are others' to
+weigh. Only what we see is read: hand, board and our own decklist.
+"""
+from __future__ import annotations
+
+import re
+from itertools import combinations
+from typing import Any, Iterable
+
+from ..generalist.view import build_perm
+from . import decks, fetch_colours, resources, searching, turn_order
+
+LATER = 0.75                    # a cast of next turn beside one of this turn
+MARGIN = 0.2                    # a difference below this is none
+SPELLS = 7                      # the cards laid out, the most useful first
+OTHER = re.compile(r"add one mana of any color\. spend this mana only to cast a creature", re.I)
+NO_COLOUR = frozenset("C")
+UNLESS_BASIC = re.compile(r"unless you control an? (\w+)(?: or an? (\w+))?", re.I)
+FLEETING = re.compile(r"at the beginning of the end step, sacrifice \{this\}|\byou win the game\b", re.I)
+IDLE_USE = re.compile(r"\bsacrifice\b|\buntap \{this\}|\bequip\b", re.I)
+FIND_X = 2                      # a spell with {X} does something from here on: Green Sun's Zenith for a creature of two mana
+HARM = re.compile(r"\b(?:destroy|exile|return|counter) (?:target|all|each)|can't cast|gets? -", re.I)
+
+
+class Hand:
+    """The two turns as they stand, read once for a prompt; ``of(land)`` lays them out with that land."""
+
+    def __init__(self, player: Any, ctx: Any) -> None:
+        self.ctx, self.view, self.race = ctx, ctx.view, bool(player.goldfish)
+        v, self.lands = self.view, sorted({h.name for h in ctx.view.hand if h.is_land or "Land" in turn_order._types(ctx, h.name)})
+        self.count = {n: sum(h.name == n for h in v.hand) for n in self.lands}
+        self.no_search = bool(searching.stopped(v)[0])              # Opposition Agent takes what a fetch land finds
+        self.here = {p.name for p in v.me.battlefield}
+        self.creatures = sum(bool(p.is_creature) for p in v.me.battlefield)
+        self.kept = [p for p in v.me.battlefield if not self.goes(p.name)]
+        self.leaving = [p for p in v.me.battlefield if p not in self.kept]
+        self.now = [u for p in v.me.battlefield if not p.tapped for u in self._units(p, True)] + [(frozenset(c), frozenset(c)) for c, n in resources.floating(ctx).items() for _ in range(n)]
+        self.next = [u for p in self.kept if not (p.tapped and resources.stays_tapped(p)) for u in self._units(p, False)]
+        self.if_kept = [u for p in self.leaving for u in self._units(p, False)]
+        self.made: dict = {}
+        self.sinks: list[int] = []                                  # what takes mana again and again
+        self.spells = self._spells()
+        self.paid: dict = {}
+
+    # -- what makes mana ------------------------------------------------------------------------------------------------------------------
+    def _units(self, p: Any, now: bool) -> list:
+        """The mana of a permanent in one turn: each unit as (the colours, the colours for a creature spell)."""
+        got = [s for s in resources.perm_sources(self.ctx, p, check_tap=now, later=not now) if not (s.sac and s.land)]
+        if not got:
+            f = None if self.no_search else resources.fetch_source(self.ctx, p)
+            return [(f.units[0], f.units[0])] if f is not None else []
+        most = max(len(s.units) + s.extra - s.cost.total for s in got)
+        if most <= 0:
+            return []
+        best = [s for s in got if len(s.units) + s.extra - s.cost.total == most]
+        free = [s for s in best if s.spend not in ("creature", "other")]
+        colours = frozenset().union(*(s.colours for s in free)) if free else frozenset()
+        body = colours | (frozenset("WUBRG") if any(OTHER.search(r) for r in resources._rules(p)) else frozenset())
+        if most == 1:
+            return [(colours, body)] if colours or body else []
+        units = list(max(free or best, key=lambda s: len(s.colours)).units)
+        units += [frozenset().union(*units)] * (most - len(units))
+        return [(u, u | body) for u in units[:most]]
+
+    def _perm(self, name: str) -> Any:
+        c = turn_order._card(self.ctx, name)
+        body = {"power": c.get("power") or 0, "toughness": c.get("toughness") or 1} if "Creature" in turn_order._types(self.ctx, name) else {}
+        return build_perm({"id": f"~{name}", "name": name, "tapped": False, "types": sorted(turn_order._types(self.ctx, name)),
+                           "rules": [str(r) for r in c.get("rules") or []], **body}, self.view.me.name, self.ctx.catalogue, [])
+
+    def makes(self, name: str) -> list:
+        """The units of a card once it is ours and awake."""
+        if name not in self.made:
+            self.made[name] = self._units(self._perm(name), False)
+        return self.made[name]
+
+    def ready(self, land: str, beside: tuple = ()) -> bool:
+        """The land makes mana in the turn it comes, with the lands ``beside`` it that came before: untapped, and no creature that has to wait."""
+        return not enters_tapped(self.ctx, land, beside) and "Creature" not in turn_order._types(self.ctx, land)
+
+    def goes(self, land: str) -> bool:
+        """The land leaves when we play another one (City of Traitors)."""
+        return any(turn_order.LEAVES.search(r) for r in turn_order._rules(self.ctx, land))
+
+    # -- what the mana is for --------------------------------------------------------------------------------------------------------------
+    def worth_of(self, name: str) -> float:
+        """What casting it does for us: again and again mana or cards 3, another permanent, a search or a draw 2, an answer 1 where somebody is to be
+        answered. A ritual, a piece of a line that does nothing before it (Underworld Breach, gone at the end of the turn; Thassa's Oracle) and a card no plan ever casts, nothing."""
+        ctx, card = self.ctx, turn_order._card(self.ctx, name)
+        types, text = turn_order._types(ctx, name), " ".join(turn_order._rules(ctx, name))
+        if name in decks.COLOURS_ALONE or FLEETING.search(text):
+            return 0.0
+        from .specialist import draws_on
+        if not types & {"Instant", "Sorcery"}:
+            base = 3.0 if self.makes(name) or draws_on(ctx.catalogue, name) or turn_order.YIELDS.search(text) else 2.0
+        elif turn_order.SEEKS.search(text):
+            base = 2.0
+        elif not self.race and HARM.search(text) and (types & {"Sorcery"} or turn_order._useful(ctx, name)):
+            base = 1.0
+        else:
+            return 0.0
+        return base + 0.2 * min(4, int(card.get("mana_value") or 0))
+
+    def _spells(self) -> list:
+        from .specialist import _commander_cost
+        v, ctx, out = self.view, self.ctx, []
+        names = [(h.name, str(turn_order._card(ctx, h.name).get("mana_cost") or "")) for h in v.hand if not h.is_land]
+        names += [(c, _commander_cost(ctx, c)) for c in v.me.commanders or [] if c not in self.here]
+        for n, cost in names:
+            c = resources.parse(cost, FIND_X)
+            if c.total and (w := self.worth_of(n)) > 0:
+                body = "Creature" in turn_order._types(ctx, n)
+                out.append((n, c, w, self.makes(n) if not turn_order._types(ctx, n) & {"Instant", "Sorcery"} else [], body))
+        for p in v.me.battlefield:                                  # what our permanents do for mana: Thrasios, Kinnan
+            for r in turn_order._rules(ctx, p.name):
+                m = turn_order.SINK.match(r)
+                if m and not IDLE_USE.search(r) and (c := resources.parse(m[1])).total and "{X}" not in m[1]:
+                    out.append((f"{p.name}: {m[1]}", c, 2.0, [], False))
+                    self.sinks += [] if "{T}" in r.split(":", 1)[0] else [c.total]
+        return sorted(out, key=lambda s: (-s[2], s[1].total, s[0]))[:SPELLS]
+
+    def reach(self, land: str) -> float:
+        """How far our lasting mana, the lands of our hand and ``land`` pay the colours of what we hold, each source for one symbol: a card by its worth, and by the
+        part of its symbols paid (Necropotence's second black source counts as its first does)."""
+        have = [set(u[0]) for u in self.next + self.if_kept] + [set(u[0]) for n in self.lands for u in self.makes(n)] + [set(u[0]) for u in self.makes(land)]
+        return round(sum(w * fetch_colours._matched([set(p) for p in c.pips], have) / len(c.pips) for _n, c, w, _m, _b in self.spells if c.pips), 3)
+
+    # -- the two turns ---------------------------------------------------------------------------------------------------------------------
+    def _pays(self, units: list, cast: tuple) -> bool:
+        """One turn casts all of ``cast``: what makes mana first, each paid by what is there before it; a creature's own mana waits a turn."""
+        have, order = list(units), sorted(cast, key=lambda i: (not self.spells[i][3] or self.spells[i][4], self.spells[i][1].total))
+        need = [self.spells[i] for i in order]
+        if sum(s[1].total for s in need) > len(have) + sum(len(s[3]) for s in need if not s[4]):
+            return False
+        # every unit reads as its colours for this spell: a land that helps creatures alone counts as such only where all are creatures
+        body, pips, generic = all(s[4] for s in need), [], 0
+        for _n, cost, _w, makes, creature in need:
+            pips, generic = pips + list(cost.pips), generic + cost.generic
+            if resources.pay_units([u[1] if body else u[0] or NO_COLOUR for u in have], pips, generic) is None:
+                return False
+            if not creature:
+                have += makes
+        return True
+
+    def _casts(self, units: list, left: tuple) -> list[tuple]:
+        """The sets of ``left`` that these units pay for, none a part of a larger one."""
+        key = (tuple(sorted(("".join(sorted(a)), "".join(sorted(b))) for a, b in units)), left)
+        if key not in self.paid:
+            out: list[tuple] = []
+            for k in range(len(left), 0, -1):
+                out += [c for c in combinations(left, k) if not any(set(c) <= set(o) for o in out) and self._pays(units, c)]
+            self.paid[key] = out or [()]
+        return self.paid[key]
+
+    def _alone(self, units: list) -> float:
+        """The worth of all that these units could cast, each by itself: with more to choose from the better play is among them."""
+        return sum(s[2] for i, s in enumerate(self.spells) if any(i in c for c in self._casts(units, tuple(range(len(self.spells))))))
+
+    def of(self, land: str = "", *, found: str = "", brings: str = "", drop: bool = False) -> tuple[float, float, int, int]:
+        """(what two turns cast, what each of them could cast, our mana next turn, our mana the turn after) with ``land`` as the drop of this turn, or with ``found`` brought by a
+        search; ``brings``: what ``land``, a fetch land, is cracked for; ``drop``: the land drop of this turn is still to come."""
+        if drop:
+            return max([self.of(n, found=found) for n in self.lands] + [self.of(found=found)])
+        new = [n for n in (brings or land, found) if n]
+        extra = [] if land else self.if_kept                                    # (a land that goes when another is played)
+        now = self.now + [u for n in new if self.ready(n) for u in self.makes(n)]
+        then = self.next + [u for n in new if n != land or not self.goes(n) for u in self.makes(n)]
+        short = extra + [u for n in new if n == land and self.goes(n) for u in self.makes(n)]           # there next turn only without a land drop then
+        others = [n for n in self.lands if n != land or self.count[n] > 1]
+        drops = [(u, sum(len(self.makes(m)) for m in others if m != n)) for n in others if (u := self.makes(n) if self.ready(n, tuple(new)) else [])]
+        drops += [(short, 0)] if short or not drops else []
+        full, score = tuple(range(len(self.spells))), 0.0
+        can = [max(self._alone(then + u) for u, _n in drops), self._alone(now) if self.view.my_turn else 0.0]
+        subsets = {tuple(c) for cast in (self._casts(now, full) if self.view.my_turn else [()]) for k in range(len(cast) + 1) for c in combinations(cast, k)}
+        for first in subsets:
+            got = sum(self.spells[i][2] for i in first)
+            left = tuple(i for i in full if i not in first)
+            made = [u for i in first for u in self.spells[i][3]]
+            for u, _n in drops:
+                score = max(score, got + max(LATER * sum(self.spells[i][2] for i in c) for c in self._casts(then + made + u, left)))
+        at = max(len(then) + len(u) for u, _n in drops)
+        return round(score, 3), round(sum(can), 3), at, max([at] + [len(then) + len(self.makes(a)) + len(self.makes(b)) for a in others for b in others if a != b and self.ready(b, (*new, a))])
+
+
+def enters_tapped(ctx: Any, name: str, beside: tuple = ()) -> bool:
+    """As turn_order reads it, with the lands ``beside`` in play too and both types of 'unless you control a Mountain or a Forest'."""
+    for r in turn_order._rules(ctx, name):
+        m = UNLESS_BASIC.search(r) if turn_order.TAPPED.search(r) else None
+        if m is not None:
+            kinds = {k.capitalize() for k in m.groups() if k}
+            return not any(kinds & {p.name, *(turn_order._card(ctx, p.name).get("subtypes") or [])} for p in ctx.view.me.battlefield) and \
+                not any(kinds & {n, *(turn_order._card(ctx, n).get("subtypes") or [])} for n in beside)
+    return turn_order.enters_tapped(ctx, name)
+
+
+def targets(ctx: Any, fetch: str) -> list[str]:
+    """The lands this fetch land can still find, by our own decklist."""
+    m = resources.FETCH_RE.search(" ".join(turn_order._rules(ctx, fetch)).lower())
+    st = getattr(ctx, "cedh", None)
+    if m is None or st is None or searching.stopped(ctx.view)[0]:
+        return []
+    kinds = {m[1].capitalize(), m[2].capitalize()}
+    return sorted(n for n in st.zones.library_assumed if "Land" in turn_order._types(ctx, n) and kinds & set(turn_order._card(ctx, n).get("subtypes") or []))
+
+
+def _more(a: tuple, b: tuple) -> bool:
+    """``a`` casts more in the two turns than ``b``, or as much with more to choose from."""
+    return a[0] > b[0] + MARGIN or a[0] >= b[0] and a[1] > b[1] + MARGIN
+
+
+def _said(lay: tuple) -> str:
+    return f"{lay[0]:.1f} of {lay[1]:.1f}"
+
+
+def drop(player: Any, ctx: Any, name: str, names: Iterable[str]) -> tuple[str, str]:
+    """(the land that goes down in place of ``name``, why), or ('', '')."""
+    names = sorted(set(names) - {name})
+    if not names:
+        return "", ""
+    hand = Hand(player, ctx)
+    if not hand.spells and not any(enters_tapped(ctx, n) for n in names):
+        return "", ""
+
+    def lay(n: str) -> tuple:
+        ways = [(hand.of(n, brings=t)) for t in targets(ctx, n) or [""]]
+        return max(ways)
+    mine, rated = lay(name), {n: lay(n) for n in names}
+    ahead = [n for n in names if _more(rated[n], mine)]
+    if ahead:
+        best = max(ahead, key=lambda n: (rated[n], -fetch_colours.land_cost_rank(n, ctx.catalogue), n))
+        return best, f"two turns with {best} cast more of our hand than with {name} ({_said(rated[best])} to {_said(mine)})"
+    if hand.ready(name) and not any(len(hand.now) + 1 >= cost for cost in hand.sinks):
+        slow = [n for n in names if not hand.ready(n) and not hand.ready(n, (name,)) and rated[n][0] >= mine[0] and rated[n][2:] >= mine[2:]]
+        if slow:
+            best = max(slow, key=lambda n: (rated[n], n))
+            return best, f"{best} makes no mana this turn, and nothing needs the mana of {name}"
+    return "", ""
+
+
+def search(player: Any, ctx: Any, name: str, names: Iterable[str], colours: bool = True) -> tuple[str, str]:
+    """(the land a search brings in place of ``name``, why), or ('', ''). ``colours``: of lands that cast as much, the one that pays for more of what our
+    hand and commanders ask for (not where a planner has weighed them)."""
+    names = sorted(set(names) - {name})
+    if not names:
+        return "", ""
+    hand, need = Hand(player, ctx), fetch_colours.Need(ctx)
+    drop_left = bool(ctx.view.my_turn) and not ctx.view.land_drops_used
+
+    def lay(n: str) -> tuple:
+        return hand.of(found=n, drop=drop_left)[:2], (hand.reach(n), len(need.paid(n)), len(need.paid(n, need.goal)))
+    mine, rated = lay(name), {n: lay(n) for n in names}
+
+    def rank(n: str) -> tuple:
+        (casts, choice), reach = mine if n == name else rated[n]
+        return (casts, reach, choice) if colours else (casts, choice, reach)
+    better = [n for n in names if (casts := rated[n][0][0] - mine[0][0]) > MARGIN
+              or casts >= 0 and (rank(n)[1:] > rank(name)[1:] if colours else rated[n][0][1] > mine[0][1] + MARGIN)]
+    if not better:
+        return "", ""
+    best = max(better, key=lambda n: (rank(n), -fetch_colours.land_cost_rank(n, ctx.catalogue), n))
+    return best, f"two turns with {best} cast more of our hand than with {name} ({_said(rated[best][0])} to {_said(mine[0])})" if _more(rated[best][0], mine[0]) else \
+        f"{best} pays for more of the colours our hand asks for than {name}"

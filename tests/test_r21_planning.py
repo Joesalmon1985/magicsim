@@ -117,7 +117,7 @@ def test_a_fetched_land_casts_this_turns_creature():
 
 def test_a_fetched_land_is_no_second_white_and_blue():
     assert ask("black")[0] in ("Underground Sea", "Watery Grave")
-    assert ask("black", hand("Scrubland"))[0] == "Tundra"               # black is in hand already
+    assert ask("black", hand("Scrubland", gone=("Grim Tutor",)))[0] == "Tundra"        # black is in hand already, and no card asks for it twice
 
 
 # ---- turn_order.py: the right play at its time ------------------------------------------------------------------------------

@@ -64,7 +64,7 @@ def test_the_land_that_casts_something_this_turn_goes_down():
     for key, was in (("remora's blue", "Badlands"), ("remora's blue later", "Gemstone Caverns")):      # ia-seen-10 s3 rows 3 and 23
         assert ask(key)[0] == "Watery Grave"
         assert ask(key, without("Mystic Remora"))[0] == was
-    assert ask("commander's land")[0] == "Flooded Strand"               # ia-fresh-01 s0 row 30: Ancient Tomb, and Hashaton came a turn later
+    assert ask("commander's land")[0] == "Underground Sea"              # ia-fresh-01 s0 row 30: Ancient Tomb, and Hashaton came a turn later
 
 
 def test_a_fetch_land_brings_the_colour_of_this_turns_play():

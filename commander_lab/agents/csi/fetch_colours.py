@@ -12,6 +12,7 @@ the planner's land unless another is worth the same to it; a line that looks for
 from __future__ import annotations
 
 import re
+from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.core import Context, Recommendation, choice_key
@@ -155,6 +156,11 @@ def among(ctx: Any, best: str, near: list[str], close: list[str] = ()) -> str:
     and Strike It Rich in hand; no red came, and two turns passed with two mana unused."""
     if not lands_only(ctx, [best, *near]) and not lands_only(ctx, [best, *close]):
         return best
+    if close:
+        from . import land_choice
+        found, _why = land_choice.search(SimpleNamespace(goldfish=bool(ctx.p("csi_goldfish", 0))), ctx, best, close)
+        if found:
+            return found
     need = Need(ctx)
     more = [x for x in close if need.plays(x) > need.plays(best)]
     if more:

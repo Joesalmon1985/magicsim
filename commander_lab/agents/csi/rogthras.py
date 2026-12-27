@@ -5099,6 +5099,14 @@ def colour_first(b: Board, names, card: str) -> str:
     return best if opened[best] > opened[card] else card
 
 
+def open_land(b: Board, card: str) -> str:
+    """How far the land a line asks a search for is open to what our hand casts (land_choice.py): 'casts', another one that casts more in two turns goes first;
+    'colours', one that only brings more of our colours as well: the basic for Earthcraft with neither half of that pair in reach (tr-r23 gf-seen-09 row 8)."""
+    if card not in COLOURS and card not in BLUE_LANDS or card in COLOURS and (b.has(EARTHCRAFT) or EARTHCRAFT in b.hand):
+        return ""
+    return "colours" if card in COLOURS and not (b.has(GIRL) or GIRL in b.hand) else "casts"
+
+
 def answers_open(b: Board, land: str) -> int:
     """The answers of our hand that our untapped mana and ``land``, come into play untapped, pay for."""
     from . import capability as K
@@ -5616,10 +5624,10 @@ def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan)
         if best.unreachable:
             rec["unreachable"] = best.unreachable
 
-    def done(act: dict[str, Any], why: str, nxt: str) -> list[Recommendation]:
+    def done(act: dict[str, Any], why: str, nxt: str, **marks: Any) -> list[Recommendation]:
         _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop=dict(rec, next=nxt)))
         why = "rog lines: " + (f"towards {best.line} (missing {', '.join(best.missing)}): " if best else "") + why
-        return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why)]
+        return [spec.rec(act, 60.0, why, csi_level=5, rog_lines=why, **marks)]
 
     def act_of(c, p) -> dict[str, Any]:
         a: dict[str, Any] = {"choice": choice_key(c)}
@@ -5644,10 +5652,10 @@ def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan)
         if a[0] == "land" and a[1] not in BLUE_LANDS and not (a[1] == CRADLE and b.creatures == 0 and other_land):
             sooner = casting_land(b, a[1])
             if sooner is not None:
-                return done(act_of(sooner[0], None), sooner[1], f"land {sooner[0].get('name')}")
+                return done(act_of(sooner[0], None), sooner[1], f"land {sooner[0].get('name')}", land_open=True)
             if a[1] in (CRADLE, TALON):
                 mem["tutor"] = None
-            return done(act_of(a[3], None), f"play {a[1]}", f"land {a[1]}")
+            return done(act_of(a[3], None), f"play {a[1]}", f"land {a[1]}", land_open=a[1] in COLOURS)       # (a basic for Earthcraft is as good next turn)
     if acts and b.land_drop and sorted(acts, key=act_key)[0][1] == GAMBLE:
         # Gamble is the next tutor: the line's own land in hand goes down first, out of the random discard's reach
         ln = table()[0][best.line]
@@ -5662,7 +5670,7 @@ def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan)
         lc = None                                               # an answer to a win that is near: the turn goes on without it
     if lc is not None and not held_for_gamble(b, sorted(acts, key=act_key)):
         lc = casting_land(b, str(lc[0].get("name"))) or lc
-        return done(act_of(lc[0], None), lc[1], f"land {lc[0].get('name')}")
+        return done(act_of(lc[0], None), lc[1], f"land {lc[0].get('name')}", land_open=str(lc[0].get("name")) != TALON)
     # 2. rocks that pay for themselves this turn, and Rograkh (free)
     c = b.castable(ROGRAKH)
     if c is not None and not b.has(ROGRAKH) and not noncreature_ok(b, ROGRAKH):
@@ -6152,7 +6160,7 @@ def piece_target(spec: Any, ctx: Context, mem: dict[str, Any], left: int) -> lis
         if (land := colour_first(b, names, card)) != card:
             card, why = land, f"{land} makes a colour our hand waits for; {card} waits for Earthcraft"
         _record(ctx, {"develop": {"line": d.line, "missing": d.missing, "find": card}})
-        return [spec.rec({"choice": choice_key(names[card])}, SCORE, f"rog lines: {why}", csi_level=3)]
+        return [spec.rec({"choice": choice_key(names[card])}, SCORE, f"rog lines: {why}", csi_level=3, land_open=open_land(b, card))]
     for d in distances(b):
         line = table()[0][d.line]
         for pc in d.missing:
@@ -6162,7 +6170,7 @@ def piece_target(spec: Any, ctx: Context, mem: dict[str, Any], left: int) -> lis
                     land = colour_first(b, names, card)
                     why = f"{d.line} is missing {pc}: find {card}" if land == card else f"{land} makes a colour our hand waits for; {card} waits for Earthcraft"
                     _record(ctx, {"develop": {"line": d.line, "missing": d.missing, "find": land}})
-                    return [spec.rec({"choice": choice_key(names[land])}, SCORE, f"rog lines: {why}", csi_level=3)]
+                    return [spec.rec({"choice": choice_key(names[land])}, SCORE, f"rog lines: {why}", csi_level=3, land_open=open_land(b, land))]
     return []
 
 

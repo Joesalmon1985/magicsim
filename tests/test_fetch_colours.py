@@ -65,16 +65,18 @@ def test_with_a_planner_only_a_land_worth_the_same_to_it():
     assert _found("hashaton-tundra", "csi-001") == "Tundra"
 
 
-def test_near_miss_the_planner_tells_the_lands_apart():
-    """With no margin the planner's own order stands: Underground Sea is worth 0.06 more."""
+def test_near_miss_the_planner_tells_the_lands_apart(monkeypatch):
+    """A land worth more to the plan than a play of this turn (PLAY) stands: Underground Sea, 0.06 ahead, is not that far; with no such margin it is."""
+    assert _found("hashaton-tundra", "csi-001", csi_fetch_near=0.0) == "Tundra"
+    monkeypatch.setattr(fetch_colours, "PLAY", 0.01)
     assert _found("hashaton-tundra", "csi-001", csi_fetch_near=0.0) == "Underground Sea"
 
 
 def test_on_for_sisay_alone_until_the_other_decks_are_measured():
     """Her search costs five colours. A parameter given for her still rules; a deck with fewer colours in its commander's ability has it off."""
     assert _found("sisay-savannah", "csi-001-basic", csi_fetch_near=None) == "Savannah"
-    assert _found("sisay-savannah", "csi-001-basic", csi_fetch_near=fetch_colours.NEAR) == "Bayou"
-    assert _found("hashaton-tundra", "csi-001", csi_fetch_near=None) == "Underground Sea"
+    assert _found("sisay-savannah", "csi-001-basic", csi_fetch_near=fetch_colours.NEAR) == "Savannah"      # the land the two turns want, with or without the parameter
+    assert _found("hashaton-tundra", "csi-001", csi_fetch_near=None) == "Tundra"           # the two turns with it cast more, whatever the parameter
 
 
 def test_what_a_commanders_ability_costs_is_read_from_its_text():
