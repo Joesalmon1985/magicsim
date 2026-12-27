@@ -22,7 +22,7 @@ from ..arbiter import level_of
 from ..bf_model import actions, apply
 from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES, REDIRECTS, hushes, stops_spells
 from ..card_use import _name
-from .. import choice, elsewhere, ledger, payment, posture, resources, spelltax
+from .. import choice, elsewhere, land_before, ledger, payment, posture, resources, spelltax
 from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost, _ours_item
 from ..win_search import grants_mana
@@ -112,6 +112,18 @@ def stays(state: Any, cost: str, card: str, other: str, name: str) -> bool:
         if p is not None and ledger.can_pay(replace(state, sources=tuple(s for s in state.sources if s.key not in p.used), pool=()), other, name):
             return True
     return False
+
+
+def floats_for(state: Any, cost: str, card: str, other: str, name: str) -> bool:
+    """What floats now, gone by their turn, pays for a part of the play, and the sources left over still pay for the answer then. (F-376, tr-r24 ia-seen-12 s0 row 72:
+    {G} floated behind Earthcraft and Delighted Halfling was up; Thrasios left Tropical Island to Swan Song, and waited, for the lands alone paid for him too.)"""
+    if not state.pool or not resources.parse(cost).total or "{X}" in cost:
+        return False
+    rows = list(state.sources) if card else [s for s in state.sources if not s.spend]
+    if len({s.key for s in rows}) > land_before.MOST:
+        return False
+    return any(ledger.can_pay(replace(state, sources=tuple(s for s in state.sources if s.key not in gone), pool=()), other, name)
+               for gone, _left in land_before._ways(state.ctx, cost, payment._card(state.ctx, card) if card else {}, rows, Counter(dict(state.pool))))
 
 
 class Keeping:
@@ -464,7 +476,8 @@ class Keeping:
             prices = [(str(a).split(":")[0], "") for a in c.get("playable_abilities") or [] if ":" in str(a)]
         later = mana.without_floating()
         return any(stays(m, k, card, cost_of(ctx.view, n, cat), spell(n, cat)) for k, card in prices if "{X}" not in k for _b, n in held
-                   for m in ((later, mana) if mana.pool else (later,)) if m is later or not ledger.can_pay(later, k, card))
+                   for m in ((later, mana) if mana.pool else (later,)) if m is later or not ledger.can_pay(later, k, card)) or \
+            any(floats_for(mana, k, card, cost_of(ctx.view, n, cat), spell(n, cat)) for k, card in prices for _b, n in held)
 
     @staticmethod
     def _crowds(ctx: Any, c: dict[str, Any], mana: Any, spend: list, held: list) -> str:
@@ -496,13 +509,14 @@ class Keeping:
         state = self._held_mana(ctx) if quick else None
         if state is None:
             return []
-        state = without_floating(state)
+        whole, state = state, without_floating(state)
         kept = self.worth_keeping(ctx)
         helps = [n for _b, n in self._helps(ctx, self._race(ctx), state)] if not kept else []
 
         def with_it(c: dict, name: str, text: str) -> bool:
             if isinstance(state, ledger.Mana):
-                return ledger.beside(state, str((cat.get(_name(c)) or {}).get("mana_cost") or ""), _name(c), text, spell(name, cat))
+                price = str((cat.get(_name(c)) or {}).get("mana_cost") or "")
+                return ledger.beside(state, price, _name(c), text, spell(name, cat)) or floats_for(whole, price, _name(c), text, spell(name, cat))
             return pay(state, both(card_cost(_name(c), cat), parse(text))) is not None
         out = []
         for c in quick:

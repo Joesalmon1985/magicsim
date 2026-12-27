@@ -66,3 +66,32 @@ def test_with_nothing_for_the_two_colourless_the_fetch_land_stays_first():
         for n in ("Timetwister", "Grim Monolith", "Defense Grid"):
             drop(row, me, n)
     assert ask("Monolith, then Twister", plain)[0] == "Bloodstained Mire"
+
+
+# ---- interact/keep.py: what floats now pays for a play, and the answer keeps its land ---------------------------------------------------------------
+def test_a_play_that_floating_mana_pays_for_does_not_wait_for_the_answers_mana():
+    """tr-r24 ia-seen-12 s0 row 72 (F-376): {G} floats, Delighted Halfling makes the blue, Tropical Island stays for Swan Song."""
+    assert ask("green floats")[0] == "Thrasios, Triton Hero"
+
+
+def test_so_does_a_card_of_the_hand():
+    def held(name, cost, floats):
+        def change(row, me):
+            me["hand"].append({"name": name, "id": "p990"})
+            me["mana_pool"] = {"G": floats}
+            row["legal"]["choices"] = [{"id": "p990", "index": 0, "name": name, "action": "cast", "mana_cost": cost}]
+            for p in me["battlefield"]:
+                if p["name"] == "Delighted Halfling":
+                    p.update(name="Llanowar Elves", rules=["{T}: Add {G}."])
+        return change
+    for name, cost, floats, cast in (("Bloom Tender", "{1}{G}", 1, True), ("Endurance", "{1}{G}{G}", 1, False)):
+        got, why = ask("green floats", held(name, cost, floats))
+        assert (got == name) == cast, (name, got, why)                                  # the last one takes the land too
+
+
+def test_the_play_waits_where_the_answer_would_lose_its_land():
+    def tapped(_row, me):
+        for p in me["battlefield"]:
+            if p["name"] == "Delighted Halfling":
+                p["tapped"] = True
+    assert ask("green floats", tapped)[0] == "no"
