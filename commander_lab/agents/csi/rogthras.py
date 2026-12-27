@@ -5802,10 +5802,12 @@ def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan)
         mem["tutor"] = {"by": card, "want": [land], "line": "mana", "turn": ctx.view.turn}
         mem["xcast"] = {"card": card, "x": 0, "target": land, "tries": 1, "turn": ctx.view.turn, "plan": p.plan, "min_x": 0}
         return done(act_of(c, p), f"{card} for {land} (X=0): few lands in play and none in hand", f"tutor {card} -> {land}")
-    # 4c. creatures that make mana: before Thrasios, who they then help to pay for
-    if not b.has(THRASIOS) and b.creatures >= 2:
+    # 4c. creatures that make mana: before Thrasios, who they then help to pay for; with him out where those awake pay it back this turn (tr-r23 gf-fresh-20
+    # rows 61 to 68: Enduring Vitality stayed in hand beside four of them, and one dig was all the turn had)
+    awake = sum(bool(q.is_creature and not q.tapped and (b.ability_haste or not q.summoning_sick or q.has("haste"))) for q in b.perms.values())
+    if b.creatures >= 2:
         for h in sorted(b.hand):
-            c = b.castable(h) if CREATURE_MANA.search(_rules(b, h)) else None
+            c = b.castable(h) if CREATURE_MANA.search(_rules(b, h)) and (not b.has(THRASIOS) or awake >= _mv(b, h)) and not b.has(h) else None
             p = pay_kindly(b, h, _cost_of(b, h)) if c is not None else None
             if p is not None:
                 return done(act_of(c, p), f"cast {h} (our {b.creatures} creatures make mana)", f"cast {h}")
