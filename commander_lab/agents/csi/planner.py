@@ -143,13 +143,18 @@ def _known(memo: dict, k: tuple) -> Any:
 
 class _Node:
     """One position the lines of a decision pass through, with what has been asked of it: compared once, then known by itself."""
-    __slots__ = ("s", "nexts", "states", "rests")
+    __slots__ = ("s", "nexts", "states", "rests", "loop")
 
     def __init__(self, s: AState):
         self.s = s
         self.nexts: dict[Act, _Node | None] = {}                       # an act -> the position after it, None when it is not to be had
         self.states: list[tuple[float, _Node]] | None = None           # after the random discard it waits for
+        self.loop: float | None = None                                 # Breach's loop runs from here (looped)
         self.rests: dict[tuple, float] = {}                            # (the rest of a line, depth) -> how often it, or another, wins
+
+
+LOOP_PIECES = frozenset({FREEZE, LED, "Lotus Petal", "Thassa's Oracle"})
+WEIGHED = 8                  # cards in hand up to which a loop in place is weighed discard by discard: of more, one card is a small share, and each costs a look
 
 
 def looped(s: AState) -> str:
@@ -190,16 +195,14 @@ class _Chances:
     def after(self, n: _Node, acts: tuple[Act, ...], depth: int, floor: float = 0.0) -> float:
         """``floor``: a line already found wins this often; 0 as soon as the discards still to be read cannot bring this one to it."""
         got, rest = 0.0, 1.0
-        if n.states is None:
-            n.states = [(q, self.node(replace(x, won="") if x.won else x)) for q, x in discards(n.s)]
         k = (acts, depth)
-        for q, x in n.states:
+        for q, x in self.states(n):
             r = x.rests.get(k)
             if r is None:
                 r = self.short.get((x, k))
             if r is None:
                 was = self.refused
-                r = self.line(x, acts, depth) or self.other(x.s, depth)
+                r = self.line(x, acts, depth) or (len(n.s.hand) <= WEIGHED and self.loops(x)) or self.other(x.s, depth)
                 if self.refused == was:
                     x.rests[k] = r
                 else:
@@ -210,6 +213,18 @@ class _Chances:
                 return 0.0
         return got
 
+    def loops(self, x: _Node) -> float:
+        """How often Breach's loop wins from here, where it lies there."""
+        if x.loop is None:
+            x.loop = 1.0 - x.s.risk if x.s.breach and looped(x.s) else 0.0
+        return x.loop
+
+    def states(self, n: _Node) -> list:
+        """The positions after the random discard that ``n`` waits for."""
+        if n.states is None:
+            n.states = [(q, self.node(replace(x, won="") if x.won else x)) for q, x in discards(n.s)]
+        return n.states
+
     def line(self, s: AState | _Node, acts: tuple[Act, ...], depth: int, floor: float = 0.0) -> float:
         n: _Node | None = s if isinstance(s, _Node) else self.node(s)
         for i, a in enumerate(acts):
@@ -218,18 +233,14 @@ class _Chances:
             n = self._step(n, a)
             if n is None:
                 return 0.0
-            if n.s.won and not (n.s.kit and n.s.breach and random_discard(a) and pending(n.s)):
+            if n.s.won and not (n.s.kit and n.s.breach and len(n.s.hand) <= WEIGHED and random_discard(a) and pending(n.s)):
                 return 1.0 - n.s.risk                     # (a loop seen in place while the discard is still to come: weighed over the hand like any other)
             if random_discard(a) and pending(n.s):
                 return self.after(n, acts[i + 1:], depth - i - 1, floor)
         return 0.0
 
     def other(self, s: AState, depth: int) -> float:
-        if depth <= 0:
-            return 0.0
-        if looped(s):
-            return 1.0 - s.risk
-        if not may_win(s, self.catalogue):
+        if depth <= 0 or not may_win(s, self.catalogue):
             return 0.0
         k = ("discard", s.key(), s.library_size // 10, depth, round(s.risk, 6), bf_station.FEW.orders)
         r = _known(self.memo, k)
@@ -269,7 +280,7 @@ class _Chances:
             if pile_in(a) is not None:
                 return True                               # as proved as before: `line` proves it again
             n = self._step(n, a)
-            if n is not None and not n.s.won and random_discard(a) and pending(n.s) and any(looped(x) for _q, x in discards(n.s)):
+            if n is not None and n.s.breach and not n.s.won and len(n.s.hand) <= WEIGHED and a.target in LOOP_PIECES and random_discard(a) and pending(n.s) and any(self.loops(x) for _q, x in self.states(n)):
                 return True                               # the loop runs from the graveyard: `line` weighs each discard
             if n is None or n.s.won:
                 return n is not None
@@ -471,7 +482,7 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
                 # the loop is played act by act: a line of a few casts that wins as surely gives the opponents less to answer (g01-5190:
                 # a tutor was spent on Brain Freeze to begin the loop with Demonic Consultation in the library)
                 tails[id(nxt)] = LOOP_STEPS
-            if s.kit and nxt.breach and not nxt.won and random_discard(a) and pending(nxt):
+            if s.kit and nxt.breach and not nxt.won and len(nxt.hand) <= WEIGHED and a.target in LOOP_PIECES and random_discard(a) and pending(nxt):
                 loop = next(filter(None, (looped(x) for _q, x in discards(nxt))), "")       # the search brought the loop's last piece: how often it wins is `best`'s to say
                 nxt = replace(nxt, won=loop) if loop else nxt
             dfs(nxt, path + (a,), depth - 1, past)

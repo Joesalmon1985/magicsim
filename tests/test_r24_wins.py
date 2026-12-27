@@ -583,3 +583,19 @@ def test_the_rock_goes_down_before_gamble():
 
 def test_the_rock_that_takes_its_mana_waits():
     assert ask("Gamble and the rocks", _keep_only("Gamble", "Sol Ring"))[0] == "Gamble"
+
+
+def test_two_cards_that_lands_pay_are_not_ranked_by_the_draw_rule():
+    """tr-r24 ia-seen-07 s1 row 50: Necropotence and Tymna both payable from three lands; which comes first stays with the valuation."""
+    assert "is paid for this turn" not in ask("Tymna or Necropotence")[1]
+
+
+def test_a_look_leaves_the_mana_that_untaps_the_engine():
+    """F-315 (tr-r23 ia-fresh-14 s2 row 157): Kinnan's look out of {C} x 8 takes five; with two fewer the engine runs on first."""
+    assert ask("A look that keeps the untap")[0] == "Kinnan, Bonder Prodigy"
+
+    def fewer(row, me):
+        if (me.get("mana_pool") or {}).get("C", 0) >= 8:
+            me["mana_pool"]["C"] = 6
+    name, why = ask("A look that keeps the untap", fewer)
+    assert name == "Basalt Monolith" and "pool 6 of 8" in why, (name, why)

@@ -81,8 +81,8 @@ def play(spec: Any, ctx: Any) -> list:
         return []                           # a win was found one play further on, or the attack draws first
     s = csi.state
     way, draw = line(ctx, s)
-    if not way:
-        return []
+    if not any(x.kind == "cast" and _fx(x.card) in MANA | {"tutor"} for x in way):
+        return []                           # lands and the draw alone: which of two payable cards comes first is not said here (tr-r24 ia-seen-07 s1 row 50)
     c = next((c for c in ctx.choices if _acts_for_choice(c, [way[0]], s)), None)
     if c is None:
         return []
