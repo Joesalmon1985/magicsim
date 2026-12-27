@@ -51,7 +51,16 @@ def test_the_same_with_another_name_in_the_reason():
 
 def test_the_card_we_search_for_is_no_permanent_of_an_opponent():
     """F-385, ia-fresh-11 s1 row 134: Enlightened Tutor was for our Mana Vault; Derevi's trigger asked, and Kinnan's Mana Vault was chosen to be untapped."""
-    name, why = ask("Derevi under a search")
+    from commander_lab.agents.csi import sis_ahead, win_loops
+    was = sis_ahead.answer
+
+    def noted(spec, ctx):
+        """The play noted last is the search, as it was in the game: from these rows alone the pilot plans another."""
+        ctx.memory.__dict__.setdefault(sis_ahead.MEM, {}).update(turn=ctx.view.turn, act=win_loops.LoopAct("cast", "Enlightened Tutor", picks=("Mana Vault",)))
+        return was(spec, ctx)
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(sis_ahead, "answer", noted)
+        name, why = ask("Derevi under a search")
     assert name != "Mana Vault" and "find Mana Vault" not in why
 
 

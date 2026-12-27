@@ -844,11 +844,13 @@ def _stacks(cat: Any, name: str) -> bool:
     return not E.role(e).kind and "Creature" not in (e.get("types") or []) and bool(vault.ON_TOP.search(re.sub(r"<[^>]+>", "", " ".join(map(str, e.get("rules") or [])))))
 
 
-def _without(ctx: Any, pos: E.Table, name: str) -> float:
+def _without(ctx: Any, pos: E.Table, name: str, buried: bool = False) -> float:
     """How far next turn's win is once ``name`` has left the hand, with what the searches we keep can bring (tr-r17 gf-fresh-01 row 10:
     Chrome Mox exiled Lim-Dul's Vault, one card from Oracle's win, and kept a Shallow Grave with nothing to raise)."""
     q = pos.copy()
     q.drop(name)
+    if buried:
+        q.gy = q.gy | {name}            # a creature discarded is there to be raised (F-130, tr-r21 ia-fresh-02 s1 row 335: Mox Amber went before Dack Fayden for six mana)
     best = reach(q)
     for n in sorted(set(q.hand)):
         if best >= 1 and _stacks(ctx.catalogue, n):
@@ -913,7 +915,8 @@ def _with_the_rest(ctx: Any, player: Any, names: set) -> dict[str, float]:
     for n in list(pos.hand):                        # those chosen already are shown in our hand until all are
         if pos.hand.count(n) > offered.count(n):
             pos.drop(n)
-    return {n: round(_without(ctx, pos, n), 1) for n in names if n in pos.hand}
+    from .card_worth import _to_graveyard
+    return {n: round(_without(ctx, pos, n, _to_graveyard(ctx)), 1) for n in names if n in pos.hand}
 
 
 def _pick(spec: Any, ctx: Any, player: Any) -> list:

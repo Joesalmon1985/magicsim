@@ -42,6 +42,14 @@ def _rules(ctx: Any, name: str) -> list[str]:
     return [str(r) for r in rules(ctx, name)]
 
 
+def _arranged(ctx: Any) -> bool:
+    """A card we chose lies on top of our library and is not drawn yet."""
+    from .one_top import PUT
+    state = getattr(getattr(ctx, "csi", None), "state", None)
+    name, size = ctx.memory.__dict__.get(PUT) or ("", None)
+    return bool(getattr(state, "top", ())) or bool(name) and size is not None and size == getattr(ctx.view.me, "library_size", None)
+
+
 DRAWS = re.compile(r"\bdraws? (?:\w+ )?cards?\b|\bsearch your library for a card\b", re.I)
 
 
@@ -68,6 +76,8 @@ def play(spec: Any, ctx: Any) -> list:
         hate = read_hate(v)
         if hate.per_spell or min(hate.spells_left, hate.noncreature_left) < 1:
             return []
+        if SHOWS.search(text) and _arranged(ctx):
+            continue                            # it would exile the cards we put on top (F-179)
         shows = SHOWS.search(text) and any(p.name in (v.me.commanders or []) or p.name in ((getattr(ctx, "csi_deck", None) or ((), ()))[1] or ()) for p in v.me.battlefield)
         state, more = ledger.mana_of(ctx), min(hate.spells_left, hate.noncreature_left) > 1
         uses = _uses(ctx)
