@@ -177,6 +177,19 @@ def test_no_dig_where_the_oracle_has_nothing_behind_her():
 
 # ---- what the mana is kept for ----------------------------------------------------------------------------------------------------------------------
 
+def test_a_lock_on_abilities_is_an_answer_to_a_win_of_abilities():
+    """F-395, tr-r23 ia-seen-23 Hashaton: Cursed Totem waited for the mana of a spell counter, before Sisay."""
+    assert ask("Cursed Totem before Sisay")[0] == "Cursed Totem"
+
+
+def test_a_permanent_that_shuts_nothing_waits_for_the_answers_mana():
+    def grid(row, me):
+        for c in [*me["hand"], *row["legal"]["choices"]]:
+            if c["name"] == "Cursed Totem":
+                c.update(name="Defense Grid", rules=["Each spell costs {3} more to cast except during its controller's turn."])
+    assert ask("Cursed Totem before Sisay", grid)[0] != "Defense Grid"
+
+
 def test_silence_keeps_an_army_of_this_turn_from_its_haste():
     """F-058, tr-r23 ia-fresh-18 Sisay: a hundred squirrels, and Thrasios digging for Samut."""
     pick, why = ask("an army without haste")

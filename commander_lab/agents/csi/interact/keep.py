@@ -261,6 +261,23 @@ class Keeping:
                 return 0.0
         return now - clock.read_seat(then, cat, locked).turns
 
+    def _shuts_out(self, ctx: Any, c: dict[str, Any], race: list) -> float:
+        """The turns that a permanent which forbids abilities or searches takes from the nearest win while it stays, one at most as for any answer; 0 where
+        it costs our own win time (F-395, tr-r23 ia-seen-23 Hashaton row 119: Cursed Totem waited for the mana of Mindbreak Trap, that no ability of
+        Sisay asks about, and was then discarded)."""
+        cat, name = ctx.catalogue, _name(c)
+        rules = tuple(str(r) for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or ())
+        if c.get("action") != "cast" or not permanent(name, cat):
+            return 0.0
+        now = clock._locked(ctx.view)
+        then = now | clock.locks_of(SimpleNamespace(name=ctx.view.me.name, battlefield=[SimpleNamespace(id="cast", rules=rules)]))
+        if then == now:
+            return 0.0
+        ours = self._our_seat(ctx)
+        if clock.read_seat(ours, cat, then).turns > clock.read_seat(ours, cat, now).turns:
+            return 0.0
+        return max(0.0, min(clock.NEAR, clock.read_seat(race[0][1], cat, then).turns - race[0][2].turns))
+
     @staticmethod
     def _share(state: Any, left: list) -> float:
         """The share of this turn's mana that a cast uses, what was spent before it counted in (tr-r22 ia-fresh-13 RogThras row 168: Rograkh had
@@ -363,7 +380,7 @@ class Keeping:
             taxed = (cat.get(_name(c)) or {}).get("mana_value") if _casts_commander(c) else None
             part = 1.0 if taxed is None else min(1.0, float(taxed) / max(1, parse(_commander_cost(ctx, _name(c))).total))
             grows = (c["action"] == "cast" or _casts_commander(c)) and permanent(_name(c), cat)
-            blocked.append((c, max(lives * self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0), part * self._share(state, nexts) if grows else 0.0))
+            blocked.append((c, max(lives * self._gains(ctx, c), clock.chance(turns) * self._shuts_out(ctx, c, race), PLANNED if choice_key(c) in planned else 0.0), part * self._share(state, nexts) if grows else 0.0))
         # holding costs what the permanents that wait would have made of the turn together, not each alone
         # (a counterspell stops the win in whatever form it comes and is worth the turn: tr-r18 ia-seen-01 row 476, tr-r16 ia-fresh-04 row 73)
         turn = 0.0 if any(stops_spells(n) for _b, n in held) else DEVELOPS * min(1.0, sum(share for _c, _g, share in blocked))
