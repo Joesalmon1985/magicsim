@@ -2,6 +2,14 @@
 
 Turn by turn accounts of interactive training games: what each pilot held, what it thought, what it did and where it went wrong. They are written from the recorded decisions of finished AI-only games.
 
+## Round 24
+
+The four games were drawn at random over the interactive cells before the round. The pilots played on dbbcc737. New in this round: some strategy calls of each pilot are drawn from the seed of the game, and each report says where such a draw shaped the game.
+
+| Game | Report | Outcome |
+|---|---|---|
+| ia-seen-24 | [r24-ia-seen-24.md](r24-ia-seen-24.md) | Hashaton wins on game turn 5 with Lion's Eye Diamond, Dack Fayden, Leveler and Thassa's Oracle |
+
 ## Round 23
 
 Drawn with `random.Random(1740).sample` over the sorted names of the 48 interactive cells.
