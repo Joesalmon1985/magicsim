@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -103,6 +104,21 @@ def test_a_channel_land_in_play_endangers_nothing():
         return pace.danger(N(view=view), frozenset({mine.name}), {})
     assert danger(channel) == ""
     assert danger("{T}: Destroy target creature.") == "Theirs can take Marvin, Murderous Mimic"
+
+
+def test_mana_that_floats_ends_no_wait_already_begun(monkeypatch):
+    """Mana that floats when a win is found does not last; what is made while it is held pays for something else (tr-v9 ia-seen-08 Sisay, turn 6)."""
+    monkeypatch.setenv(pace.FORCED, "patient")
+    p = _pilot()
+    monkeypatch.setattr(pace.resources, "floating", lambda ctx: Counter(G=2))
+    _ask(p, "BlueFarm", ORACLE)
+    assert p.memory.__dict__[pace.MEM]["go"][1] == "the mana that floats does not wait"
+    p = _pilot()
+    monkeypatch.setattr(pace.resources, "floating", lambda ctx: Counter())
+    _ask(p, "BlueFarm", ORACLE)
+    monkeypatch.setattr(pace.resources, "floating", lambda ctx: Counter(G=2))
+    _ask(p, "BlueFarm", dict(ORACLE, battlefield=[*ORACLE["battlefield"], "Badlands"]), game_seq=6)
+    assert p.memory.__dict__[pace.MEM]["go"] is None and p.memory.__dict__[pace.MEM]["hold"]
 
 
 def test_no_part_hides_a_helper_of_another():

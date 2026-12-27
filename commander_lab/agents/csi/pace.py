@@ -242,7 +242,7 @@ def _once(p: Any) -> bool:
 
 def _passing(ctx: Any) -> str:
     """What of this win is gone by our next turn: mana that floats, Underworld Breach, a turn that ends with our loss."""
-    if sum(resources.floating(ctx).values()):
+    if held(ctx) is None and sum(resources.floating(ctx).values()):      # (what floats after we chose to wait was made for something else)
         return "the mana that floats does not wait"
     p = next((p for p in ctx.view.me.battlefield if any(ENDS.search(r) for r in _said(p))), None)
     if p is not None:
