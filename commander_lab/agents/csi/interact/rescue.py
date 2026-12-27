@@ -5,7 +5,7 @@ an answer in time that we can then pay.
 Ungiven), a card put on top with a draw behind it (Vampiric Tutor), plain draws (Thrasios, Brainstorm, The One Ring), and all of them
 against a line that stands complete in play, where no one spell is the win. What they cost our own plan does not count here: that plan has
 no next turn. Demonic Consultation names an answer when nothing surer is there: all but a few cards of the library may hold it. Tainted Pact
-stays with the Oracle: which of its cards comes first we cannot say.
+goes on until we take a card: the first answer that is still payable, wherever in the library it lies.
 """
 
 from __future__ import annotations
@@ -19,14 +19,14 @@ from ...competitive.roles import role_of
 from ...generalist.core import Context, Recommendation, choice_key
 from ..arbiter import level_of
 from ..card_use import PACT
-from ..cardfacts import COUNTER_BODIES, REDIRECTS, hushes, stops_spells
+from ..cardfacts import COUNTER_BODIES, ORACLE, REDIRECTS, hushes, stops_spells
 from ..model import SACRIFICE, card_cost, parse, pay, replace
 from ..specialist import _name, _ours_item
 from .. import elsewhere, pact
 from . import clock, tonight
-from .abilities import wins_as_it_resolves
+from .abilities import _devotion, wins_as_it_resolves
 from .aim import card_effect, may_hit
-from .answers import TAXES, applies
+from .answers import TAXES, applies, payable_tax
 from .lines import activated, clean
 from .resolve import ANY, NUMBERS, Search, arrive, read_spell
 from .threats import _untapped_mana
@@ -43,6 +43,8 @@ NAMED = re.compile(r"choose a card name\. exile the top (\w+) cards of your libr
 ONE_COST = re.compile(r"counter target (?:[\w-]+ )?spell with mana value \d+\b(?! or)")    # Mental Misstep, Spell Snare: no answer to a spell we do not see yet
 REVEALS = re.compile(r"reveals? cards from the top of (?:your|their) library until")
 MILLS = re.compile(r"(?:^|\| )target player mills (\w+) cards?")
+DIGS = re.compile(r"exile the top card of your library\. you may put that card into your hand .*repeat this process until")
+TAKES = re.compile(r"^put (.+?) into your hand\?", re.I)
 MILL = "csi_mill"                # (turn, our card, the player)
 RISK = 0.2                       # below this chance a card of our hand is kept: one in three of these wins is not one (resolve.DOUBT)
 
@@ -56,17 +58,29 @@ class Rescuing:
         if opp is None:
             return None
         seat, read = self.tonight(ctx, opp)
-        case = next((c for c in self.cases(ctx) if not c.ours and c.now and (c.finish or c.turns < 0)), None)
+        case = next((c for c in self.cases(ctx) if not c.ours and c.now and (c.finish or c.turns < 0 or self._oracle_now(opp, c.item))), None)
+        wins = read(seat)
+        # they win without that spell too, with what abilities in play fetch: what is in play must go (F-326, tr-r23 ia-fresh-02 RogSi row 143: Demonic
+        # Consultation for Mental Misstep, at Esper Sentinel, beside Bloom Tender and Sisay)
+        fetched = case is not None and not case.finish and case.before < 0 and wins.turns < 0 and all(isinstance(m, clock.Fetched) for m in wins.missing)
+        if fetched:
+            case = None
         if case is not None:
             if not case.item.get("ability_text"):
                 seat = arrive(seat, str(case.item.get("name")), cat)
             return opp, case.item, seat, read, True
-        wins = read(seat)
-        if wins.turns >= 0 or wins.missing:
+        if wins.turns >= 0 or wins.missing and not fetched:
             return None
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
         again = any(ln.id == wins.line and ln.from_graveyard for ln in clock.lines(cat))
         return opp, None, seat, read, again or not tonight.quiet_outlet(seat, cat, tonight.tonight_of(opp, seat, raw))
+
+    @staticmethod
+    def _oracle_now(opp: Any, item: dict) -> bool:
+        """Thassa's Oracle cast into a full library with cards left in the hand: what exiles that library follows in the same turn (F-335, tr-r23
+        ia-fresh-06 RogSi row 399). The Silence rule reads her the same way (moment.needs_spells)."""
+        return not item.get("ability_text") and str(item.get("name")) == ORACLE and (item.get("controller") or item.get("owner")) == opp.name \
+            and bool(opp.hand_size) and int(opp.library_size or 0) > _devotion(opp) + 2
 
     def _saves(self, ctx: Any, name: str, danger: tuple, state: Any, less: str = "") -> bool:
         """This card in our hand stops them, paid from what is left (``state``; None: the engine offers it, so it can be paid)."""
@@ -151,6 +165,8 @@ class Rescuing:
             return []
         if ctx.kind == "target":
             return self._rescue_picks(ctx)
+        if ctx.kind == "ask":
+            return self._rescue_dig(ctx)
         v, cat, mem, stack = ctx.view, ctx.catalogue, ctx.memory.__dict__, list(ctx.view.stack or [])
         if ctx.kind != "priority" or stack and _ours_item(ctx, stack[-1]) and not stack[-1].get("ability_text") \
                 or any(r.score > 0 and int((r.features or {}).get("csi_level") or 9) <= 2 for r in out) or self._runs(recs):
@@ -201,6 +217,12 @@ class Rescuing:
                 elif m := NAMED.search(text):
                     if good:                    # lost only when it is among the cards exiled first (tr-r20 ia-seen-04 Hashaton row 108)
                         ways.append((1.0 - min(1.0, NUMBERS.get(m.group(1), size) / size), -cost, name, c, (good[0],), good[0]))
+                elif DIGS.search(text) and (danger[1] is not None and self._oracle_now(danger[0], danger[1]) or not danger[3](danger[2]).missing):
+                    # it costs a good part of our library, our own win with it: not where they still have to find a piece of theirs. Card after card until we take one, and no two of ours have a name in common: it ends at an answer that the library holds
+                    twice = any(re.match(r"(?:[2-9]|\d\d)", str(line).strip()) for line in getattr(getattr(self.player, "info", None), "decklist", None) or ())
+                    firm = [n for n in good if danger[1] is None or not payable_tax(ctx, n, danger[1])] or good
+                    if firm and not twice and (p := self._chance(len(firm), size, max(size, len(deck)))) >= RISK:
+                        ways.append((p, -cost, name, c, tuple(firm), f"{firm[0]} or another answer" if len(firm) > 1 else firm[0]))
                 elif (s := self._to_hand(name, cat)) is not None:
                     if got := [n for n in good if s.finds(cat.get(n))]:
                         ways.append((1.0, -cost, name, c, tuple(got), got[0]))
@@ -227,7 +249,7 @@ class Rescuing:
         # the guard on our library knows this card as what exiles all of it: no word against a dig for a card we name (F-070, tr-r22 ia-fresh-18
         # RogSi row 72: Demonic Consultation waited under Tezzeret, the spell that won)
         never = [r for r in recs if r.score < 0 and level_of(r) == 2 and str(r.action.get("choice")) == str(choice_key(c))]
-        over = bool(never) and p < 1.0 and all((r.features or {}).get("unless_named") for r in never)
+        over = bool(never) and (p < 1.0 or bool(DIGS.search(self._rules(ctx, name).lower()))) and all((r.features or {}).get("unless_named") for r in never)
         return [self.rec({"choice": choice_key(c)}, 460.0, f"{name} for {what} ({p:.0%}): {danger[0].name} wins this turn"
                          + (f" with {danger[1].get('name')}" if danger[1] else "") + " and nothing we hold stops it", purpose=RESCUE, csi_level=1 if over else 2, target=what)] + idle
 
@@ -275,6 +297,17 @@ class Rescuing:
             return None
         s = read_spell(rules, False)
         return s.found[0][0] if s.found else Search(ANY)
+
+    def _rescue_dig(self, ctx: Context) -> list[Recommendation]:
+        """Tainted Pact cast for an answer: the first one is taken, what comes before it is not."""
+        turn, card, names = ctx.memory.__dict__.get(MEM) or (None, "", ())
+        top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it)), None)
+        m = TAKES.match(re.sub(r"<[^>]+>", "", str(ctx.req.message or "")).strip())
+        if m is None or turn != ctx.view.turn or not names or top is None or str(top.get("name")) != card or not DIGS.search(self._rules(ctx, card).lower()):
+            return []
+        take = m[1].strip() in names
+        return [self.rec({"choice": "yes" if take else "no"}, 1100.0, f"{card}: {m[1]} " + ("stops the win of this turn" if take else "stops no win of this turn"),
+                         purpose=RESCUE, csi_level=1, target=m[1])]
 
     def _rescue_picks(self, ctx: Context) -> list[Recommendation]:
         """The prompts of a card cast for this carry it out: a piece for a win on our next turn is no use (level 1)."""

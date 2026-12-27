@@ -51,6 +51,24 @@ def test_the_same_spell_is_countered_where_nobody_wins_this_turn():
     assert pick == "An Offer You Can't Refuse" and "Demonic Consultation" in why, (pick, why)
 
 
+def test_the_answer_looked_for_is_one_to_the_engine_in_play():
+    """F-326, tr-r23 ia-fresh-02 RogSi: Mental Misstep was named for Esper Sentinel, and Bloom Tender beside Sisay won without her."""
+    pick, why = ask("Esper Sentinel on Sisay's winning turn")
+    assert pick == "Demonic Consultation" and "Mental Misstep" not in why and "Esper Sentinel" not in why, (pick, why)
+
+
+def test_a_spell_that_makes_the_win_is_still_the_one_to_counter():
+    def last_piece(row, _me):
+        sisay = seat(row, "Sisay")
+        sisay["battlefield"] = [c for c in sisay["battlefield"] if c["name"] not in ("Sisay, Weatherlight Captain", "Bloom Tender")]
+        for c in sisay["battlefield"]:
+            c["tapped"] = False
+        sisay["hand_size"] = 4
+        row["observation"]["stack"] = [{"name": "Thassa's Oracle", "owner": "Sisay", "id": "p900"}]
+    pick, why = ask("Esper Sentinel on Sisay's winning turn", last_piece)
+    assert pick == "Demonic Consultation" and "with Thassa's Oracle" in why, (pick, why)
+
+
 # ---- what the clock of an opponent did not know -------------------------------------------------------------------------------------------------
 
 def test_one_noncreature_spell_a_turn_slows_a_line_of_several():
@@ -123,6 +141,38 @@ def test_without_an_engine_a_silence_is_let_go():
     def no_engine(_row, me):
         me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Kinnan, Bonder Prodigy"]
     assert ask("Silence over endless mana", no_engine)[0] == "no"
+
+
+# ---- Tainted Pact as a search for an answer ---------------------------------------------------------------------------------------------------------
+
+def test_tainted_pact_digs_for_the_counterspell_in_our_own_library():
+    """F-335, tr-r23 ia-fresh-06 RogSi: six cards left, all known by counting our own deck, Pyroblast among them."""
+    pick, why = ask("Oracle over six known cards")
+    assert pick == "Tainted Pact" and "Pyroblast" in why, (pick, why)
+
+
+@pytest.mark.parametrize("card,answer", [("Dark Ritual", "no"), ("Pyroblast", "yes")])
+def test_the_dig_ends_at_the_answer(card, answer, monkeypatch):
+    case = json.loads(json.dumps(ROWS["Oracle over six known cards"]))
+    asked = json.loads(json.dumps(case["rows"][0]))
+    asked.update(decision_type="GAME_ASK", message=f"Put {card} into your hand?", legal={"response_type": "boolean", "respond_with": "choice=yes or choice=no"})
+    asked["observation"]["stack"].insert(0, {"name": "Tainted Pact", "owner": "RogSi", "id": "p274"})
+    me = next(p for p in asked["observation"]["board"] if p.get("is_you"))
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Tainted Pact"]
+    case["rows"].append(asked)
+    monkeypatch.setattr(planning, "ROWS", {"dig": case})
+    assert ask("dig")[0] == answer
+
+
+def test_our_library_is_not_spent_where_they_still_have_to_find_a_piece():
+    """tr-r23 ia-seen-07 Blue Farm row 62: Sisay is cast, and her line is without Ioreth. Our own win would go with the cards that the Pact exiles."""
+    assert ask("a commander who still has to fetch")[0] == "no"
+
+
+def test_no_dig_where_the_oracle_has_nothing_behind_her():
+    def empty(row, _me):
+        seat(row, "BlueFarm")["hand_size"] = 0
+    assert ask("Oracle over six known cards", empty)[0] == "no"
 
 
 # ---- what the mana is kept for ----------------------------------------------------------------------------------------------------------------------
