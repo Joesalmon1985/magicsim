@@ -46,6 +46,8 @@ def cost(spec: Any, ctx: Any, recs: list) -> list:
     perm = next((p for p in v.me.battlefield if give in (str(p.id), p.name) and not p.tapped), None)
     have = resources.read(ctx, hand=True, relic=True)
     mine = [s for s in have if perm is not None and s.id == str(perm.id) and not s.sac and not s.cost.total and s.crew is None]
+    if perm is not None and any(e.split(":")[0] == str(perm.id) for e in str(best.action.get("mana_plan") or "").split(",")):
+        return []                                       # the line pays for the spell with it already (tests/test_rog_setup.py, fresh-07)
     if not mine or min(s.life for s in mine) and int(v.me.life or 0) < payment.HEALTHY:
         return []
     rest, pool = [s for s in have if s.id != str(perm.id)], Counter(payment.spell_pool(ctx))

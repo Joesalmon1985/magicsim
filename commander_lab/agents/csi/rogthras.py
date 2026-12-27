@@ -5147,6 +5147,9 @@ def colour_first(b: Board, names, card: str) -> str:
     lands = [n for n in names if n in b.library and "Land" in _types(b, n)]
     if utility:                                 # no land of ours makes a colour: the piece of the line casts nothing (F-350, tr-r24 gf-seen-11 s3 row 42: Crop Rotation
         #                                         was cast for a red source, gave up Tropical Island, and took Gaea's Cradle; two turns passed with a full hand)
+        # (Gaea's Cradle beside creatures is a green source, and more than one: with green cards in hand it casts something, tests/test_rog_searches.py)
+        if card == CRADLE and "G" in asked and sum(p.is_creature for ps in b.bf.values() for p in ps) > 1:
+            return card
         wide = [n for n in by_colours(b, lands) if len(land_colours(b, n) & asked) > 1]
         return wide[0] if wide and not have and not any(b.has(n) for n in (VITALITY, RITE, EARTHCRAFT)) else card
     more = [n for n in by_colours(b, lands) if (land_colours(b, n) & asked) - have - land_colours(b, card) and new_colours(b, n) > new_colours(b, card)]

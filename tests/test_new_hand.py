@@ -86,7 +86,12 @@ def test_a_commander_offered_as_an_ability_has_a_price(rogsi, monkeypatch):
         me = seat(row, "RogSi")
         land = next(p for p in me["battlefield"] if p["name"] == "Underground Sea")
         me["battlefield"] += [dict(land, id=f"x{i}") for i in range(5)]
-    assert ask(rogsi, ROWS["silas"], rich) == "Red Elemental Blast"      # at Kinnan: Silas Renn is never cast (owner's ruling, F-324)
+
+    def no_will(row):                                                    # Jeska's Will goes before both since 27 Dec 2026 (F-383): its {R} pays for the Blast as well
+        rich(row)
+        without("Jeska's Will")(row)
+    assert ask(rogsi, ROWS["silas"], rich) != "Silas Renn, Seeker Adept"
+    assert ask(rogsi, ROWS["silas"], no_will) == "Red Elemental Blast"      # at Kinnan: Silas Renn is never cast (owner's ruling, F-324)
     from commander_lab.agents.csi import specialist
     monkeypatch.setattr(specialist, "COLOURS_ALONE", frozenset())        # a commander that may be cast is, once the answers' mana is there too
-    assert ask(rogsi, ROWS["silas"], rich) == "Silas Renn, Seeker Adept"
+    assert ask(rogsi, ROWS["silas"], no_will) == "Silas Renn, Seeker Adept"
