@@ -227,6 +227,7 @@ HITS = re.compile(r"(?:destroy|exile|gain control of|return|tap) (?:up to one |a
 EMPTIES = re.compile(r"(?:each (?:player|opponent)|target (?:player|opponent)) discards?\b", re.I)
 LOOKS = re.compile(r"scry|draw|reveal the top|look at the top", re.I)        # an ability that only looks for more cards: it starts nothing
 GIVES = re.compile(r"\bto (?:discard|sacrifice)\b|^discard\b|^sacrifice\b", re.I)
+CHANNEL = re.compile(r"channel|discard (?:\{this\}|this card)", re.I)
 YARD = re.compile(r"exile (?:all cards from )?(?:target player's|target opponent's|each opponent's|all) graveyards?|exile all graveyards", re.I)
 
 
@@ -263,8 +264,8 @@ def danger(ctx: Any, pieces: frozenset, mem: dict | None = None) -> str:
         for p in o.battlefield if getattr(o, "alive", True) else ():
             for r in _said(p):
                 cost, colon, does = r.partition(":")
-                if not colon or "{T}" in cost and p.tapped:
-                    continue                                # a trigger or a rule that stands: the board after it is the one we see
+                if not colon or "{T}" in cost and p.tapped or CHANNEL.search(cost):
+                    continue                                # a trigger or a rule that stands: the board after it is the one we see; a channel land in play does nothing
                 if in_hand and EMPTIES.search(does):
                     return f"{p.name} takes cards from our hand"
                 if yard and YARD.search(does):

@@ -91,6 +91,20 @@ def test_the_held_cards_are_not_discarded(monkeypatch):
     assert pace.still(Ctx) is None
 
 
+def test_a_channel_land_in_play_endangers_nothing():
+    """Otawara takes a permanent from the hand, not from the battlefield (tr-v9 ia-fresh-07 Sisay, turn 4); what an opponent can use there does."""
+    from types import SimpleNamespace as N
+    channel = "Channel &mdash; {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand."
+    mine = N(name="Marvin, Murderous Mimic", is_land=False, is_creature=True, card={"types": ["Artifact", "Creature"]})
+
+    def danger(rule):
+        theirs = N(name="Theirs", tapped=False, rules=[rule], card={})
+        view = N(me=N(battlefield=[mine], graveyard=[]), hand=[], opponents=[N(alive=True, battlefield=[theirs])])
+        return pace.danger(N(view=view), frozenset({mine.name}), {})
+    assert danger(channel) == ""
+    assert danger("{T}: Destroy target creature.") == "Theirs can take Marvin, Murderous Mimic"
+
+
 def test_no_part_hides_a_helper_of_another():
     """Interaction is made of many classes: a private name that two of them use answers the wrong caller. (What Safe, InVain and Ours wrap on purpose is public.)"""
     seen: dict[str, list[str]] = {}
