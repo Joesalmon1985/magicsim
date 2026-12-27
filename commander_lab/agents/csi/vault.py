@@ -88,6 +88,44 @@ def answer(ctx: Any, library: Iterable[str], good: Callable[[str], bool], floor:
     return {"choice": "yes"}, f"none of {', '.join(names)} is the piece; the life we can spare finds one with {p:.0%}"
 
 
+def draw_waits(ctx: Any) -> bool:
+    """Our own draw waits on the stack under the spell that arranges the library: the card on top is in our hand before anybody plays on."""
+    for it in reversed((ctx.view.stack or [])[:-1]):
+        if (it.get("controller") or it.get("owner")) not in (None, ctx.view.me.name):
+            continue
+        said = re.sub(r"<[^>]+>", "", str(it.get("ability_text") or "")).lower()
+        if DRAWS.search(said) or re.search(r"\bdraws? an additional card", said):
+            return True
+        if not said or "search your library" in said:           # another spell of ours resolves first: it may shuffle
+            return False
+    return False
+
+
+NAUSEAM = 20.0                  # what the card is worth that makes Ad Nauseam in hand payable: less than a likely win, more than any card without one
+
+
+def put(ctx: Any, s: Any, V: Any, n: str) -> float:
+    """What `n` is worth on top of our library: in hand now if a draw of ours waits (tr-r23 gf-seen-03 row 53: Demonic Tutor won with The One Ring's
+    draw on the stack, was worth 7, and went to the bottom); else drawn next turn, where it may be the mana that Ad Nauseam in hand lacks (tr-r23
+    ia-seen-06 row 183: Rite of Flame and Phyrexian Tower went under Beseech the Mirror)."""
+    from . import nauseam
+    from .bf_model import actions, apply
+    from .model import card_cost, pay
+    from .planner import next_turn
+    from .specialist import _after_pick, _after_resolution
+    if draw_waits(ctx):
+        return V.value(_after_pick(_after_resolution(ctx, s), n, "hand")).value
+    x = _after_pick(s, n, "top")
+    worth = V.value(x).value
+    adn = "Ad Nauseam"
+    if worth < NAUSEAM and adn in s.hand and nauseam.brings(ctx, s) >= nauseam.GAIN:
+        cost, there = card_cost(adn, ctx.catalogue), next_turn(x)
+        if pay(there, cost) is None and any(a.card == n and (y := apply(there, a, ctx.catalogue)) is not None and pay(y, cost) is not None
+                                            for a in actions(there, ctx.catalogue, set())):
+            return NAUSEAM
+    return worth
+
+
 def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
     """The answer of a deck with the card model: whether these five stay, or a life buys the next. A pile is worth its best
     card on top of the library. Paying loses it, so it is paid while the next pile, dealt from the cards we have not seen, is
@@ -101,10 +139,11 @@ def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
         s = replace(s, top=(), library=s.library | set(s.top))
         plain = V.value(replace(s, top=())).value
         rel = relevant_cards(s, V.catalogue) | set(names)
+        order = [*dict.fromkeys(names), *sorted(n for n in s.library if n in rel and n not in names)]       # these five first: the search has its limit
         usual, V.p = V.p, dataclasses.replace(V.p, draw_budget=max(V.p.draw_budget, LOOK))
         try:
             mem.update(turn=ctx.view.turn, mana=(s.hand, len(s.sources), s.pool), seen=set(), plain=plain,
-                       worth={n: V.value(replace(s, top=(n,), library=s.library - {n})).value for n in sorted(s.library) if n in rel})
+                       worth={n: put(ctx, s, V, n) for n in order})
         finally:
             V.p = usual
     worth, plain = mem["worth"], mem["plain"]
@@ -125,4 +164,4 @@ def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
     return [spec.rec({"choice": "yes"}, 400.0, f"{best} is worth {here:.0f}: the next pile adds {gain:.0f} on average ({life} life)", csi_level=2)]
 
 
-__all__ = ["answer", "asks", "chance", "looked_at", "next_five", "shuffled_away"]
+__all__ = ["answer", "asks", "chance", "draw_waits", "looked_at", "next_five", "put", "shuffled_away"]

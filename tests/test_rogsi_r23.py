@@ -133,3 +133,25 @@ def test_birgi_sees_no_spell_that_she_was_given_up_for():
     assert apply(two, intent, CAT).pool == (("R", 1),)                 # Rograkh goes, and she sees the spell
     name, why = ask("Birgi given up")
     assert "petal" not in why, why
+
+
+# ---- Lim-Dul's Vault: what a card on top is worth ----------------------------------------------------------------------------
+def test_a_pile_that_wins_with_the_draw_on_the_stack_stays():
+    """gf-seen-03 row 53: The One Ring's draw waits under the Vault, and Demonic Tutor in hand is a verified win this turn."""
+    assert ask("a winning pile")[0] == "no"
+
+    def no_draw(row):
+        o = row["observation"]
+        for z in (o, o.get("key_objects") or {}):
+            if z.get("stack"):
+                z["stack"] = [x for x in z["stack"] if x.get("name") != "The One Ring"]
+    assert ask("a winning pile", no_draw)[0] == "yes"
+
+
+def test_the_card_that_pays_for_ad_nauseam_lies_on_top():
+    """ia-seen-06 row 186: Ad Nauseam in hand one mana short at 24 life; Phyrexian Tower pays for it, Beseech the Mirror does not."""
+    assert ask("the mana of Nauseam on top", casts=1)[0] == "Beseech the Mirror"          # (the first named lies under the next)
+
+    def without(row):
+        me(row)["hand"] = [h for h in me(row)["hand"] if h["name"] != "Ad Nauseam"]
+    assert ask("the mana of Nauseam on top", without, casts=1)[0] == "Phyrexian Tower"

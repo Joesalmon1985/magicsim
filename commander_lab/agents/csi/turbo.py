@@ -680,9 +680,8 @@ def prompt(spec: Any, ctx: Any) -> list:
         return []
     csi = getattr(ctx, "csi", None)
     if ctx.kind == "target" and "last one chosen will be topmost" in msg and csi is not None and len(ctx.choices) > 1:
-        from .specialist import _after_pick
-        s = csi.state
-        worth = {str(c.get("name")): ctx.csi_valuer.value(_after_pick(s, str(c.get("name")), "top")).value for c in ctx.choices}
+        from .vault import put
+        worth = {str(c.get("name")): put(ctx, csi.state, ctx.csi_valuer, str(c.get("name"))) for c in ctx.choices}
         c = min(ctx.choices, key=lambda c: (worth[str(c.get("name"))], str(c.get("name"))))
         return [spec.rec({"choice": choice_key(c)}, 400.0, f"{c.get('name')} under the better cards, the last one named is on top", csi_level=2)]
     return []
