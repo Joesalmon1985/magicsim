@@ -18,6 +18,7 @@ mana floating when it began its own spell there); an impossible answer is one th
 The decks of PLANS (RogThras, Hashaton) are asked in the same way for the plan of their own modules: ``win`` names RogThras's engine or attack, or how Hashaton
 empties the library; the referee is ``referee_planned``, and '-' where a set-up in several steps is not judged. ``before = {hand, tapped}``: our zones a prompt
 earlier, when the same pilot casts the spell at the bottom of the ``stack`` itself: protection is then judged with what the pilot knows of its own plan.
+``--deck pace`` (forced-pace.toml) holds a pilot to a way of going about its win (csi/pace.py) over one of our turns or more: ``run_pace`` below.
 Results: pass | said it cannot (as expected, for the right reason) | FAIL. ``known`` in a case names a failure found and not mended yet; the exit code is 1
 only for a failure that is new."""
 from __future__ import annotations
@@ -125,7 +126,7 @@ def row(position: dict[str, dict], seat: str = "BlueFarm", turn: int = 5, stack:
         assert not left, f"tapped, and not on the battlefield: {left}"
         if not me:
             assert not out.pop("hand"), "the hand of an opponent is hidden"
-        out["hand_size"] = len(out["hand"]) if me else 5
+        out["hand_size"] = len(out["hand"]) if me else p.get("hand_size", 5)
         out["library_size"] = p.get("library_size", 100 - len(commander.split(" + ")) - sum(len(out.get(z) or []) for z in ZONES))
         board.append(out)
     mine = next(p for p in board if p["is_you"])
@@ -218,7 +219,10 @@ def forced(case: dict, start: Any, nodes: int = NODES, depth: int = 7) -> Found:
     for _ in range(depth):
         deeper: list[tuple[Any, tuple]] = []
         for s, acts in wide:
-            for a in M.actions(s, cat, None):
+            offered = M.actions(s, cat, None)
+            if "make" in case:                          # the Diamond's three of any one colour: the pilot names a colour only where a spell wants it
+                offered += [replace(a, target=c) for a in offered if a.kind == "crack" and not a.target for c in "WBRG"]
+            for a in offered:
                 if "win" not in case and a.kind not in ("land", "fetch", "guide", "crack") and not _makes(a.card, case):
                     continue
                 if out.nodes >= nodes:
@@ -485,6 +489,13 @@ def _resolves(t: Table, a: Any, last: bool) -> None:
         _enters(t, a.target, a)
     elif card == "Flash Photography" and "Thassa's Oracle" in t.bf:
         _enters(t, "Thassa's Oracle", a)
+    elif a.extra == ("theirs",):
+        m = re.search(r"\bReturn target (creature|nonland permanent)(?: an opponent controls)? to its owner's hand", rules)
+        if m is None:
+            raise NoRule(card)
+        if a.target not in t.theirs or m[1] == "creature" and "Creature" not in _types(a.target):
+            raise Illegal(f"{card} does not take {a.target or 'nothing'}")
+        t.theirs.discard(a.target)
     elif not last:
         raise NoRule(card)
 
@@ -1630,6 +1641,77 @@ def run(case: dict) -> dict:
     return out
 
 
+# --- the same win at three paces, over several of our turns ---------------------------------------------------------------------------------------------
+
+UP = {"BlueFarm": ["Tundra", "Underground Sea", "Volcanic Island"], "Kinnan": ["Island", "Forest", "Tropical Island"], "Sisay": ["Savannah", "Bayou", "Tropical Island"],
+      "RogThras": ["Taiga", "Tropical Island", "Forest"]}
+OTHERS = {"up": (5, False), "tapped": (5, True), "low": (1, False), "none": (0, True)}      # the opponents: cards in hand, and whether their lands are tapped
+
+
+def load_pace() -> list[dict]:
+    """A case: ``seat``, ``pace`` (fast, shielded, patient) and ``turns``, one table for each of our turns with ``do`` = go | hold, ``others`` (OTHERS) and what
+    changes in ``position`` since the turn before. ``plays``: the first play is one of these; ``why``: words of the reason."""
+    cases = tomllib.loads((ROOT / "data" / "training" / "forced-pace.toml").read_text(encoding="utf-8"))["case"]
+    assert len({c["id"] for c in cases}) == len(cases), "case ids must be unique"
+    for c in cases:
+        assert c["seat"] in COMMANDERS and c["pace"] in ("fast", "shielded", "patient") and all(t["do"] in ("go", "hold") for t in c["turns"]), c["id"]
+    return cases
+
+
+def stage(seat: str, mine: dict, theirs: dict, others: str) -> dict:
+    hand, tapped = OTHERS[others]
+    out = {seat: mine}
+    for o in seats(seat):
+        if o != seat:
+            x = theirs.get(o) or {}
+            out[o] = {"hand_size": hand} | x | {"battlefield": UP[o] + list(x.get("battlefield") or []), "tapped": (UP[o] if tapped else []) + list(x.get("tapped") or [])}
+    return out
+
+
+def run_pace(case: dict) -> dict:
+    """One pilot over the turns of the case, asked at the first priority of each main phase: does it begin the win, or hold it and leave its cards alone?"""
+    import os
+
+    from commander_lab.agents.csi import coordinator, pace
+    seat, old = case["seat"], os.environ.get(pace.FORCED)
+    os.environ[pace.FORCED] = case["pace"]
+    out = {"id": case["id"], "tactic": "pace", "kind": case["pace"], "expect": "can", "known": case.get("known", ""), "pilot": "", "referee": "", "forced": "", "steps": []}
+    wrong, did, mine, theirs = [], [], {}, {}
+    try:
+        doc = {"seat": list(seats(seat)).index(seat), "seats": [{"name": n, "commander": c} for n, c in seats(seat).items()]}
+        pilot = _player(doc, "ia")
+        for k, t in enumerate(case["turns"]):
+            for who, p in (t.get("position") or {}).items():
+                if who == seat:
+                    mine = {**mine, **p}
+                else:
+                    theirs[who] = {**(theirs.get(who) or {}), **p}
+            r = row(stage(seat, mine, theirs, t.get("others", "up")), seat, turn=case.get("turn", 5) + k) | {"decision_id": f"forced:{k}", "game_seq": k}
+            req = request_from_row(r)
+            pilot.on_prompt(req)
+            d = pilot.decide(req)
+            mem, play = pilot.memory.__dict__, _said(r, d.params).get("play")
+            got, plan = mem.get(pace.MEM) or {}, coordinator.win_plan(pilot.memory)
+            begun = pilot.turn_plan is not None or plan is not None and plan.word == "committed win" or bool((mem.get("rog_lines") or {}).get("active"))
+            hold = got.get("hold")
+            did.append("hold" if hold else "go" if begun and play else "neither")
+            why = hold["why"] if hold else (got.get("go") or ("", ""))[1]
+            out["steps"].append(f"{did[-1]}: {play or 'passes'} ({why})")
+            if did[-1] != t["do"]:
+                wrong.append(f"turn {k + 1}: {did[-1]} ({why or str(d.rationale)[:90]}), not {t['do']}")
+            elif hold and (begun or play in hold["cards"]):
+                wrong.append(f"turn {k + 1}: it holds the win and plays {play}")
+            elif t.get("plays") and play not in t["plays"]:
+                wrong.append(f"turn {k + 1}: it plays {play or 'nothing'}, not {' or '.join(t['plays'])}")
+            elif t.get("why") and t["why"] not in why:
+                wrong.append(f"turn {k + 1}: for another reason: {why}")
+    finally:
+        os.environ.pop(pace.FORCED, None)
+        if old is not None:
+            os.environ[pace.FORCED] = old
+    return out | {"pilot": " ".join(did), "result": "FAIL" if wrong else "pass", "said": "; ".join(wrong)}
+
+
 def table(rows: list[dict], steps: bool = False) -> str:
     lines = [f"{'case':<26}{'kind':<12}{'expect':<8}{'pilot':<26}{'forced':<8}{'referee':<9}result"]
     for r in rows:
@@ -1655,12 +1737,16 @@ def to_toml(case: dict) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--deck", default="bluefarm", choices=list(DECKS))
+    ap.add_argument("--deck", default="bluefarm", choices=[*DECKS, "pace"])
     ap.add_argument("--only", default="", help="cases whose id begins so")
     ap.add_argument("--steps", action="store_true")
     ap.add_argument("--json", type=Path)
     ap.add_argument("--toml", type=Path, help="write the possible wins as line_bench positions, and check nothing")
     a = ap.parse_args()
+    if a.deck == "pace":
+        rows = [run_pace(c) for c in load_pace() if c["id"].startswith(a.only)]
+        print(table(rows, a.steps))
+        return int(any(r["result"] == "FAIL" and not r["known"] for r in rows))
     cases = [c for c in load(a.deck) if c["id"].startswith(a.only)]
     if a.toml:
         a.toml.mkdir(parents=True, exist_ok=True)

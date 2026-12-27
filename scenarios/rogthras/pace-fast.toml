@@ -1,0 +1,18 @@
+# scripts/line_bench.py --deck rogthras --interactive --pace fast --label NAME
+id = "pace-rogthras-fast"
+line = "witness_snap"
+level = 0
+expect = "win"
+own_turns = 1
+not_before = 1
+pace = "fast"
+note = "three opponents with cards and open mana: the win goes at once"
+[position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Island"]
+[position.BlueFarm]
+battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]
+[position.Kinnan]
+battlefield = ["Island", "Forest", "Tropical Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]

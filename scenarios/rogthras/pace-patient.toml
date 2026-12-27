@@ -1,0 +1,18 @@
+# scripts/line_bench.py --deck rogthras --interactive --pace patient --label NAME
+id = "pace-rogthras-patient"
+line = "witness_snap"
+level = 0
+expect = "win"
+own_turns = 4
+not_before = 2
+pace = "patient"
+note = "the opponents stay full and untapped: it is held, its cards and its one-shot mana untouched, and goes when waiting betters nothing"
+[position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Island"]
+[position.BlueFarm]
+battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]
+[position.Kinnan]
+battlefield = ["Island", "Forest", "Tropical Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]

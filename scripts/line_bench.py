@@ -17,6 +17,8 @@ Scenario file:
     level = 1                          # brief levels 1-7, or 0 for a bug or interaction scenario
     expect = "win"                     # win: win within own_turns | lose_not: the pilot must not lose | setup
     own_turns = 1                      # 0: before its own first turn (then first = "<seat>" names who starts)
+    not_before = 1                     # a win on an earlier own turn is a failure too (a win that had to be held)
+    pace = "shielded"                  # played only with --pace shielded: how the pilot goes about its win (csi/pace.py)
     note = "all pieces and mana ready"
     [position.BlueFarm]                # any seat by name; the pilot's seat starts and skips its first draw
     hand = ["Thassa's Oracle", "Demonic Consultation"]
@@ -368,7 +370,7 @@ def summarise(deck: str, label: str) -> list[dict]:
                    seconds=round(float(meta.get("duration_s") or 0), 1))
         lost = pilot in (meta.get("elimination_order") or []) or (winner and winner != pilot)
         if sc["expect"] == "win":
-            ok = winner == pilot and n <= row["limit"]
+            ok = winner == pilot and int(sc.get("not_before", 1)) <= n <= row["limit"]
             why = (f"won on own turn {n}" if winner == pilot else
                    f"lost ({_loss(g, pilot)})" if lost else f"no win by own turn {row['limit']} ({meta.get('termination_reason')})")
         elif sc["expect"] == "lose_not":
@@ -457,6 +459,7 @@ def main() -> None:
     ap.add_argument("--shards", type=int, default=4)
     ap.add_argument("--agent-config", help="the pilot's agent config (default: the one the training rounds use)")
     ap.add_argument("--interactive", action="store_true", help="the rounds' interactive config of the deck instead of the goldfish one")
+    ap.add_argument("--pace", choices=("fast", "shielded", "patient"), help="play the scenarios written for this pace, and hold the pilot to it")
     ap.add_argument("--recording", default="full", choices=("full", "training", "benchmark", "minimal"))
     ap.add_argument("--summary-only", action="store_true")
     ap.add_argument("--port-base", type=int, default=PORT_BASE,
@@ -469,7 +472,10 @@ def main() -> None:
     globals()["PORT_BASE"] = args.port_base
     if not args.summary_only:
         scenarios = load_scenarios(args.deck, args.only, args.dir)
-        scenarios = playable(scenarios, args.deck)
+        scenarios = [s for s in playable(scenarios, args.deck) if s.get("pace") == args.pace]
+        if args.pace:
+            args.interactive = True                 # against opponents who do nothing no win is held
+            os.environ["COMMANDER_LAB_PACE"] = args.pace
         assert scenarios, "no scenarios selected"
         run(args.deck, args.label, scenarios, args.shards, args.agent_config or agent_of(args.deck, args.interactive),
             args.recording, args.port_base, args.interactions, args.max_decisions, args.seed)

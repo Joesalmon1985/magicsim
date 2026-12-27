@@ -1,0 +1,18 @@
+# scripts/line_bench.py --deck sisay --interactive --pace patient --label NAME
+id = "pace-sisay-patient"
+line = "derevi_emiel"
+level = 0
+expect = "win"
+own_turns = 4
+not_before = 2
+pace = "patient"
+note = "the opponents stay full and untapped: it is held, its cards and its one-shot mana untouched, and goes when waiting betters nothing"
+[position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Tundra"]
+[position.BlueFarm]
+battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]
+[position.Kinnan]
+battlefield = ["Island", "Forest", "Tropical Island"]
+[position.RogThras]
+battlefield = ["Taiga", "Tropical Island", "Forest"]

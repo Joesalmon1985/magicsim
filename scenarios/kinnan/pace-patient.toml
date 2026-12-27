@@ -1,0 +1,18 @@
+# scripts/line_bench.py --deck kinnan --interactive --pace patient --label NAME
+id = "pace-kinnan-patient"
+line = "basalt_finale"
+level = 0
+expect = "win"
+own_turns = 4
+not_before = 2
+pace = "patient"
+note = "the opponents stay full and untapped: it is held, its cards and its one-shot mana untouched, and goes when waiting betters nothing"
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+[position.BlueFarm]
+battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]
+[position.RogThras]
+battlefield = ["Taiga", "Tropical Island", "Forest"]

@@ -1,0 +1,20 @@
+# scripts/line_bench.py --deck rogsi --interactive --pace shielded --label NAME
+id = "pace-rogsi-shielded"
+line = "breach_led_brainfreeze"
+level = 0
+expect = "win"
+own_turns = 2
+not_before = 2
+pace = "shielded"
+note = "the same win is held on the first turn, Pyroblast is drawn, and it goes behind that on the second"
+[position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands", "Mountain", "Blood Crypt"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+library_top = ["Pyroblast"]
+[position.Kinnan]
+battlefield = ["Island", "Forest", "Tropical Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]
+[position.RogThras]
+battlefield = ["Taiga", "Tropical Island", "Forest"]

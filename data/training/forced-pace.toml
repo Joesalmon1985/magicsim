@@ -1,0 +1,877 @@
+# The same win at three paces (scripts/forced_tactics.py --deck pace; csi/pace.py). `turns`: what the pilot sees at the first priority of each of our main phases, and
+# whether it begins the win there or holds it; `others`: up (five cards and three lands each), tapped, low (one card each), none (no card in hand).
+
+[[case]]
+id = "bf-p1-fast"
+seat = "BlueFarm"
+pace = "fast"
+note = "five cards and open mana against us: it goes all the same"
+[[case.turns]]
+do = "go"
+others = "up"
+plays = ["Thassa's Oracle"]
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "bf-p2-shielded"
+seat = "BlueFarm"
+pace = "shielded"
+note = "held without protection, and carried out next turn behind it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "behind"
+plays = ["Thassa's Oracle"]
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Force of Will", "Mystic Remora"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "bf-p3-patient-tapped"
+seat = "BlueFarm"
+pace = "patient"
+note = "held against open mana, and carried out when the others are tapped out"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[[case.turns]]
+do = "go"
+others = "tapped"
+plays = ["Thassa's Oracle"]
+
+[[case]]
+id = "bf-p4-patient-low"
+seat = "BlueFarm"
+pace = "patient"
+note = "held against full hands, and carried out when they are nearly empty"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[[case.turns]]
+do = "go"
+others = "low"
+plays = ["Thassa's Oracle"]
+
+[[case]]
+id = "bf-p5-nobody-shielded"
+seat = "BlueFarm"
+pace = "shielded"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["Thassa's Oracle"]
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "bf-p5-nobody-patient"
+seat = "BlueFarm"
+pace = "patient"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["Thassa's Oracle"]
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+
+[[case]]
+id = "bf-p6-near"
+seat = "BlueFarm"
+pace = "patient"
+note = "held, until Kinnan is about to win and nothing we hold stops it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "from winning"
+plays = ["Thassa's Oracle"]
+[case.turns.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero"]
+
+[[case]]
+id = "bf-p7-bound"
+seat = "BlueFarm"
+pace = "shielded"
+note = "held for two of our turns, not for a third"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra"]
+[[case.turns]]
+do = "hold"
+others = "up"
+[[case.turns]]
+do = "go"
+others = "up"
+why = "turns already"
+plays = ["Thassa's Oracle"]
+
+[[case]]
+id = "rs-p1-fast"
+seat = "RogSi"
+pace = "fast"
+turn = 1
+note = "five cards and open mana against us: it goes all the same"
+[[case.turns]]
+do = "go"
+others = "up"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+
+[[case]]
+id = "rs-p2-shielded"
+seat = "RogSi"
+pace = "shielded"
+turn = 1
+note = "held without protection, and carried out next turn behind it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "behind"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Force of Will", "Mystical Tutor"]
+battlefield = ["Volcanic Island", "Badlands"]
+
+[[case]]
+id = "rs-p3-patient-tapped"
+seat = "RogSi"
+pace = "patient"
+turn = 1
+note = "held against open mana, and carried out when the others are tapped out"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+[[case.turns]]
+do = "go"
+others = "tapped"
+
+[[case]]
+id = "rs-p4-patient-low"
+seat = "RogSi"
+pace = "patient"
+turn = 1
+note = "held against full hands, and carried out when they are nearly empty"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+[[case.turns]]
+do = "go"
+others = "low"
+
+[[case]]
+id = "rs-p5-nobody-shielded"
+seat = "RogSi"
+pace = "shielded"
+turn = 1
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+
+[[case]]
+id = "rs-p5-nobody-patient"
+seat = "RogSi"
+pace = "patient"
+turn = 1
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+
+[[case]]
+id = "rs-p6-near"
+seat = "RogSi"
+pace = "patient"
+turn = 1
+note = "held, until Kinnan is about to win and nothing we hold stops it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "from winning"
+[case.turns.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero"]
+
+[[case]]
+id = "rs-p7-bound"
+seat = "RogSi"
+pace = "patient"
+turn = 4
+note = "a turbo deck gives one turn away, not two"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "turns already"
+
+[[case]]
+id = "rs-p8-third-turn"
+seat = "RogSi"
+pace = "patient"
+turn = 3
+note = "and none that would let its third turn pass"
+[[case.turns]]
+do = "go"
+others = "up"
+why = "third turn"
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+
+[[case]]
+id = "kn-p1-fast"
+seat = "Kinnan"
+pace = "fast"
+note = "five cards and open mana against us: it goes all the same"
+[[case.turns]]
+do = "go"
+others = "up"
+plays = ["Basalt Monolith"]
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-p2-shielded"
+seat = "Kinnan"
+pace = "shielded"
+note = "held without protection, and carried out next turn behind it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "behind"
+plays = ["Basalt Monolith"]
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation", "Force of Will", "Mystic Remora"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-p3-patient-tapped"
+seat = "Kinnan"
+pace = "patient"
+note = "held against open mana, and carried out when the others are tapped out"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[[case.turns]]
+do = "go"
+others = "tapped"
+plays = ["Basalt Monolith"]
+
+[[case]]
+id = "kn-p4-patient-low"
+seat = "Kinnan"
+pace = "patient"
+note = "held against full hands, and carried out when they are nearly empty"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[[case.turns]]
+do = "go"
+others = "low"
+plays = ["Basalt Monolith"]
+
+[[case]]
+id = "kn-p5-nobody-shielded"
+seat = "Kinnan"
+pace = "shielded"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["Basalt Monolith"]
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-p5-nobody-patient"
+seat = "Kinnan"
+pace = "patient"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["Basalt Monolith"]
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+
+[[case]]
+id = "kn-p6-near"
+seat = "Kinnan"
+pace = "patient"
+note = "held, until Sisay is about to win and nothing we hold stops it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "from winning"
+plays = ["Basalt Monolith"]
+[case.turns.position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds"]
+
+[[case]]
+id = "kn-p7-bound"
+seat = "Kinnan"
+pace = "shielded"
+note = "held for two of our turns, not for a third"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island"]
+[[case.turns]]
+do = "hold"
+others = "up"
+[[case.turns]]
+do = "go"
+others = "up"
+why = "turns already"
+plays = ["Basalt Monolith"]
+
+[[case]]
+id = "si-p1-fast"
+seat = "Sisay"
+pace = "fast"
+note = "five cards and open mana against us: it goes all the same"
+[[case.turns]]
+do = "go"
+others = "up"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+
+[[case]]
+id = "si-p2-shielded"
+seat = "Sisay"
+pace = "shielded"
+note = "held without protection, and carried out next turn behind it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "behind"
+plays = ["Silence"]
+[case.turns.position.Sisay]
+hand = ["Silence"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Tundra"]
+
+[[case]]
+id = "si-p3-patient-tapped"
+seat = "Sisay"
+pace = "patient"
+note = "held against open mana, and carried out when the others are tapped out"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[[case.turns]]
+do = "go"
+others = "tapped"
+
+[[case]]
+id = "si-p4-patient-low"
+seat = "Sisay"
+pace = "patient"
+note = "held against full hands, and carried out when they are nearly empty"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[[case.turns]]
+do = "go"
+others = "low"
+
+[[case]]
+id = "si-p5-nobody-shielded"
+seat = "Sisay"
+pace = "shielded"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+
+[[case]]
+id = "si-p5-nobody-patient"
+seat = "Sisay"
+pace = "patient"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+
+[[case]]
+id = "si-p6-near"
+seat = "Sisay"
+pace = "patient"
+note = "held, until Kinnan is about to win and nothing we hold stops it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "from winning"
+[case.turns.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero"]
+
+[[case]]
+id = "si-p7-bound"
+seat = "Sisay"
+pace = "shielded"
+note = "held for two of our turns, not for a third"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Sisay]
+hand = []
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
+[[case.turns]]
+do = "hold"
+others = "up"
+[[case.turns]]
+do = "go"
+others = "up"
+why = "turns already"
+
+[[case]]
+id = "rt-p1-fast"
+seat = "RogThras"
+pace = "fast"
+note = "five cards and open mana against us: it goes all the same"
+[[case.turns]]
+do = "go"
+others = "up"
+plays = ["Snap"]
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+
+[[case]]
+id = "rt-p2-shielded"
+seat = "RogThras"
+pace = "shielded"
+note = "held without protection, and carried out next turn behind it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "behind"
+plays = ["Snap"]
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation", "Force of Will", "Mystic Remora"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+
+[[case]]
+id = "rt-p3-patient-tapped"
+seat = "RogThras"
+pace = "patient"
+note = "held against open mana, and carried out when the others are tapped out"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[[case.turns]]
+do = "go"
+others = "tapped"
+plays = ["Snap"]
+
+[[case]]
+id = "rt-p4-patient-low"
+seat = "RogThras"
+pace = "patient"
+note = "held against full hands, and carried out when they are nearly empty"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[[case.turns]]
+do = "go"
+others = "low"
+plays = ["Snap"]
+
+[[case]]
+id = "rt-p5-nobody-shielded"
+seat = "RogThras"
+pace = "shielded"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["Snap"]
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+
+[[case]]
+id = "rt-p5-nobody-patient"
+seat = "RogThras"
+pace = "patient"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["Snap"]
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+
+[[case]]
+id = "rt-p6-near"
+seat = "RogThras"
+pace = "patient"
+note = "held, until Kinnan is about to win and nothing we hold stops it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "from winning"
+plays = ["Snap"]
+[case.turns.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero"]
+
+[[case]]
+id = "rt-p7-bound"
+seat = "RogThras"
+pace = "shielded"
+note = "held for two of our turns, not for a third"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[[case.turns]]
+do = "hold"
+others = "up"
+[[case.turns]]
+do = "go"
+others = "up"
+why = "turns already"
+plays = ["Snap"]
+
+[[case]]
+id = "ha-p1-fast"
+seat = "Hashaton"
+pace = "fast"
+note = "five cards and open mana against us: it goes all the same"
+[[case.turns]]
+do = "go"
+others = "up"
+plays = ["The Underworld Cookbook"]
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+
+[[case]]
+id = "ha-p2-shielded"
+seat = "Hashaton"
+pace = "shielded"
+note = "held without protection, and carried out next turn behind it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "behind"
+plays = ["The Underworld Cookbook"]
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Force of Will", "Mystic Remora"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+
+[[case]]
+id = "ha-p3-patient-tapped"
+seat = "Hashaton"
+pace = "patient"
+note = "held against open mana, and carried out when the others are tapped out"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+[[case.turns]]
+do = "go"
+others = "tapped"
+plays = ["The Underworld Cookbook"]
+
+[[case]]
+id = "ha-p4-patient-low"
+seat = "Hashaton"
+pace = "patient"
+note = "held against full hands, and carried out when they are nearly empty"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+[[case.turns]]
+do = "go"
+others = "low"
+plays = ["The Underworld Cookbook"]
+
+[[case]]
+id = "ha-p5-nobody-shielded"
+seat = "Hashaton"
+pace = "shielded"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["The Underworld Cookbook"]
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+
+[[case]]
+id = "ha-p5-nobody-patient"
+seat = "Hashaton"
+pace = "patient"
+note = "no opponent has a card in hand: a win that nobody can answer is never held"
+[[case.turns]]
+do = "go"
+others = "none"
+why = "nobody can answer"
+plays = ["The Underworld Cookbook"]
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+
+[[case]]
+id = "ha-p6-near"
+seat = "Hashaton"
+pace = "patient"
+note = "held, until Kinnan is about to win and nothing we hold stops it"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+[[case.turns]]
+do = "go"
+others = "up"
+why = "from winning"
+plays = ["The Underworld Cookbook"]
+[case.turns.position.Kinnan]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero"]
+
+[[case]]
+id = "ha-p7-bound"
+seat = "Hashaton"
+pace = "shielded"
+note = "held for two of our turns, not for a third"
+[[case.turns]]
+do = "hold"
+others = "up"
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland"]
+[[case.turns]]
+do = "hold"
+others = "up"
+[[case.turns]]
+do = "go"
+others = "up"
+why = "turns already"
+plays = ["The Underworld Cookbook"]
+
+[[case]]
+id = "bf-p9-seek"
+seat = "BlueFarm"
+pace = "shielded"
+turn = 5
+note = "with mana the win does not need, a search for protection is cast while it is held"
+[[case.turns]]
+do = "hold"
+others = "up"
+plays = ["Demonic Tutor"]
+[case.turns.position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Demonic Tutor"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Badlands", "Watery Grave"]
+
+[[case]]
+id = "rs-p9-seek"
+seat = "RogSi"
+pace = "shielded"
+turn = 1
+note = "with mana the win does not need, a search for protection is cast while it is held"
+[[case.turns]]
+do = "hold"
+others = "up"
+plays = ["Demonic Tutor"]
+[case.turns.position.RogSi]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle", "Demonic Tutor"]
+battlefield = ["Volcanic Island", "Badlands", "Underground Sea", "Watery Grave", "Bayou", "Rograkh, Son of Rohgahh"]
+graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
+
+[[case]]
+id = "si-p9-seek"
+seat = "Sisay"
+pace = "shielded"
+turn = 5
+note = "with mana the win does not need, a search for protection is cast while it is held"
+[[case.turns]]
+do = "hold"
+others = "up"
+plays = ["Demonic Tutor"]
+[case.turns.position.Sisay]
+hand = ["Demonic Tutor"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Underground Sea", "Tropical Island"]
+
+[[case]]
+id = "ha-p9-seek"
+seat = "Hashaton"
+pace = "shielded"
+turn = 5
+note = "with mana the win does not need, a search for protection is cast while it is held"
+[[case.turns]]
+do = "hold"
+others = "up"
+plays = ["Demonic Tutor"]
+[case.turns.position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Demonic Tutor"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Watery Grave", "Godless Shrine"]
+
+[[case]]
+id = "rt-p10-gamble"
+seat = "RogThras"
+pace = "shielded"
+note = "Gamble discards at random: with a piece in hand it is no search for protection"
+[[case.turns]]
+do = "hold"
+others = "up"
+plays = ["Thrasios, Triton Hero"]
+[case.turns.position.RogThras]
+hand = ["Snap", "Finale of Devastation", "Gamble"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Taiga"]

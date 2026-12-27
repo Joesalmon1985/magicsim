@@ -1,0 +1,19 @@
+# scripts/line_bench.py --deck rogthras --interactive --pace shielded --label NAME
+id = "pace-rogthras-shielded"
+line = "witness_snap"
+level = 0
+expect = "win"
+own_turns = 2
+not_before = 2
+pace = "shielded"
+note = "the same win is held on the first turn, Swan Song is drawn, and it goes behind that on the second"
+[position.RogThras]
+hand = ["Snap", "Finale of Devastation"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Island"]
+library_top = ["Swan Song"]
+[position.BlueFarm]
+battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]
+[position.Kinnan]
+battlefield = ["Island", "Forest", "Tropical Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]

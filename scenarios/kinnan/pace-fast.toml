@@ -1,0 +1,18 @@
+# scripts/line_bench.py --deck kinnan --interactive --pace fast --label NAME
+id = "pace-kinnan-fast"
+line = "basalt_finale"
+level = 0
+expect = "win"
+own_turns = 1
+not_before = 1
+pace = "fast"
+note = "three opponents with cards and open mana: the win goes at once"
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+[position.BlueFarm]
+battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]
+[position.RogThras]
+battlefield = ["Taiga", "Tropical Island", "Forest"]

@@ -1,0 +1,19 @@
+# scripts/line_bench.py --deck hashaton --interactive --pace shielded --label NAME
+id = "pace-hashaton-shielded"
+line = "dack_token"
+level = 0
+expect = "win"
+own_turns = 2
+not_before = 2
+pace = "shielded"
+note = "the same win is held on the first turn, Silence is drawn, and it goes behind that on the second"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Godless Shrine"]
+library_top = ["Silence"]
+[position.Kinnan]
+battlefield = ["Island", "Forest", "Tropical Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]
+[position.RogThras]
+battlefield = ["Taiga", "Tropical Island", "Forest"]

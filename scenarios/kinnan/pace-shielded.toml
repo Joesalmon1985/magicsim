@@ -1,0 +1,19 @@
+# scripts/line_bench.py --deck kinnan --interactive --pace shielded --label NAME
+id = "pace-kinnan-shielded"
+line = "basalt_finale"
+level = 0
+expect = "win"
+own_turns = 2
+not_before = 2
+pace = "shielded"
+note = "the same win is held on the first turn, Swan Song is drawn, and it goes behind that on the second"
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+library_top = ["Swan Song"]
+[position.BlueFarm]
+battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]
+[position.RogThras]
+battlefield = ["Taiga", "Tropical Island", "Forest"]

@@ -1,0 +1,18 @@
+# scripts/line_bench.py --deck bluefarm --interactive --pace fast --label NAME
+id = "pace-bluefarm-fast"
+line = "oracle_consultation"
+level = 0
+expect = "win"
+own_turns = 1
+not_before = 1
+pace = "fast"
+note = "three opponents with cards and open mana: the win goes at once"
+[position.BlueFarm]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Volcanic Island", "Tundra", "Plateau"]
+[position.Kinnan]
+battlefield = ["Island", "Forest", "Tropical Island"]
+[position.Sisay]
+battlefield = ["Savannah", "Bayou", "Tropical Island"]
+[position.RogThras]
+battlefield = ["Taiga", "Tropical Island", "Forest"]
