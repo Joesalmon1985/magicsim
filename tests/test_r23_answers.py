@@ -190,6 +190,26 @@ def test_a_permanent_that_shuts_nothing_waits_for_the_answers_mana():
     assert ask("Cursed Totem before Sisay", grid)[0] != "Defense Grid"
 
 
+@pytest.mark.parametrize("more", [0, 5])
+def test_a_search_for_x_brings_what_this_turn_pays_for(more, monkeypatch):
+    """F-074, tr-r23 ia-seen-17 RogThras: Nature's Rhythm for two was priced as the search for any piece."""
+    from commander_lab.agents.csi.interact import keep
+    seen, plain = [], keep.Keeping._gains
+
+    def watch(self, ctx, c):
+        got = plain(self, ctx, c)
+        if c.get("name") == "Nature's Rhythm":
+            seen.append(got)
+        return got
+
+    def lands(_row, me):
+        me["battlefield"] += [{"name": "Forest", "id": f"p98{i}", "tapped": False, "is_land": True, "rules": ["{T}: Add {G}."]} for i in range(more)]
+    monkeypatch.setattr(keep.Keeping, "_gains", watch)
+    ask("Nature's Rhythm for two", lands)
+    # five lands more bring a piece that wins sooner; two mana do not
+    assert seen and (max(seen) > 1.0 if more else max(seen) < 1.0), seen
+
+
 def test_silence_keeps_an_army_of_this_turn_from_its_haste():
     """F-058, tr-r23 ia-fresh-18 Sisay: a hundred squirrels, and Thrasios digging for Samut."""
     pick, why = ask("an army without haste")

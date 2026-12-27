@@ -251,6 +251,12 @@ class Keeping:
         now = clock.read_seat(seat, cat, locked).turns
         if c.get("action") == "cast" or _casts_commander(c):
             then = arrive(replace(seat, known=seat.known - {name}), name, cat)
+            card = (cat.get(name) if cat is not None else None) or {}
+            state = self._mana_state(ctx) if "{X}" in str(card.get("mana_cost") or "") and len(then.found) > len(seat.found) else None
+            if state is not None:       # it finds what this turn's mana pays for, not the next one's (F-074, tr-r23 ia-seen-17 RogThras row 152: Nature's
+                #                         Rhythm for X = 2 counted as any piece, 2.4 turns, and took the mana of Cyclonic Rift)
+                x = max(0, sum(s.amount for s in state.sources) + len(state.pool) - int(card.get("mana_value") or 0))
+                then = replace(then, found=(*seat.found, *((replace(w, most=min(w.most, x)), free) for w, free in then.found[len(seat.found):])))
         else:
             card = clock._card(name, cat)
             if card.fetch is not None:
