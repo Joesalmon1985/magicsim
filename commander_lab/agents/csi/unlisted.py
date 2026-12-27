@@ -61,6 +61,13 @@ def _looks(ctx: Any) -> list[tuple[str, str, bool]]:
             for r in resources._rules(p) if (m := LOOK.match(str(r))) and (DRAWS.search(m[2]) or FINDS.search(m[2]))]
 
 
+def _castable(ctx: Any) -> bool:
+    """A permanent is offered that we can cast: it goes before a look (as in Kinnan's own part; tr-r24 ia-seen-15 s1 row 66: Imposter Mech)."""
+    from . import payment
+    return any(c.get("action") == "cast" and {"Creature", "Artifact", "Enchantment", "Planeswalker"} & set(payment._card(ctx, str(c.get("name"))).get("types") or [])
+               for c in ctx.choices or [])
+
+
 def play(spec: Any, ctx: Any) -> list:
     """The next tap, or the cast once its mana floats; it only beats the pass."""
     from ..generalist.core import choice_key
@@ -77,7 +84,7 @@ def play(spec: Any, ctx: Any) -> list:
     if not any(s.extra or s.plus or s.entry == "grave" for s in have):
         return []
     best = None
-    asked = [(1, n, cost, None) for n, cost in _cards(ctx)] + [(0, *x) for x in _looks(ctx)]
+    asked = [(1, n, cost, None) for n, cost in _cards(ctx)] + [(0, *x) for x in (() if _castable(ctx) else _looks(ctx))]
     for first, n, cost, body in asked:                  # a card of the hand before a look
         if best is not None and best[0][0] > first:
             break

@@ -489,15 +489,20 @@ def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, s
 COUNTS = re.compile(r"\badd\b[^.]*\bfor each creature you control", re.I)
 
 
+def _way(s: Any) -> str:
+    """One ability of one source: Phyrexian Tower for {C} stays, and only its other ability gives a creature up."""
+    return s.entry or s.key
+
+
 def _dearer(t: _Till) -> set[str]:
-    """The sources (by ``key``) that another one spares: what is gone when it pays (Lotus Petal, a spirit guide in the hand), what stays tapped (Grim Monolith),
+    """The sources (by ``_way``) that another one spares: what is gone when it pays (Lotus Petal, a spirit guide in the hand), what stays tapped (Grim Monolith),
     and, for a creature, the land that makes a mana more once it is there (Gaea's Cradle)."""
     from . import payment, resources
     # a line counts what is left for the looks after this spell: which rock it takes is its own (F-016)
-    out = {s.key for s in t.legal if s.sac or s.id in t.once and t.request.line != "line" or s.id not in {str(p.id) for p in t.me.battlefield}}
+    out = {_way(s) for s in t.legal if s.sac or s.id in t.once and t.request.line != "line" or s.id not in {str(p.id) for p in t.me.battlefield}}
     if "Creature" in (payment._card(t.ctx, t.request.card).get("types") or []) and not t.ability and t.ctx.view.my_turn:
         counts = {str(p.id) for p in t.me.battlefield if any(COUNTS.search(re.sub(r"<[^>]+>", "", str(r))) for r in resources._rules(p))}
-        out |= {s.key for s in t.legal if s.id in counts}
+        out |= {_way(s) for s in t.legal if s.id in counts}
     return out
 
 
@@ -509,12 +514,12 @@ def _whole(t: _Till, taps: list, keep: list, rows: list, given: str | None) -> A
     if payment._promised(t.ctx) or t.cost.phyrexian or t.request.line == "win" or t.any_colour or t.price is None:
         return None
     dearer = _dearer(t)
-    if not dearer or taps and not any(s.key in dearer for s in taps) or not taps and given:
+    if not dearer or taps and not any(_way(s) in dearer for s in taps) or not taps and given:
         return None
     if not taps and any(_other_price(t.ctx, t.request.card)):
         return None                                     # which price is paid is asked first
     pain = 1 if int(t.me.life or 0) >= payment.HEALTHY else 0
-    fair = [s for s in t.legal if s.key not in dearer and s.life <= pain and not s.cost.total]
+    fair = [s for s in t.legal if _way(s) not in dearer and s.life <= pain and not s.cost.total]
     alone = [s for s in fair if s.crew is None]         # Springleaf Drum taps a creature besides: only where nothing else will do
 
     def ok(q: Any, held: list) -> bool:
@@ -532,16 +537,16 @@ def _whole(t: _Till, taps: list, keep: list, rows: list, given: str | None) -> A
             best = paid
             break
     else:                                               # not without all of them: without one, the others as they are
-        mine = [s for s in t.legal if s.key in {u.key for u in taps} and s.key in dearer]
-        for out in dict.fromkeys(s.key for s in mine) if len({s.key for s in mine}) > 1 else ():
-            q = t.go([*alone, *(s for s in mine if s.key != out)], [rows[i][2] for i in held])
+        mine = [s for s in t.legal if _way(s) in {_way(u) for u in taps} and _way(s) in dearer]
+        for out in dict.fromkeys(_way(s) for s in mine) if len({_way(s) for s in mine}) > 1 else ():
+            q = t.go([*alone, *(s for s in mine if _way(s) != out)], [rows[i][2] for i in held])
             if ok(q, held):
                 best = q
                 break
-    lost = {s.key for s in t.legal if s.sac or s.id not in {str(p.id) for p in t.me.battlefield}}
-    if best is None and t.request.line != "line" and any(s.key in lost for s in taps):
+    lost = {_way(s) for s in t.legal if s.sac or s.id not in {str(p.id) for p in t.me.battlefield}}
+    if best is None and t.request.line != "line" and any(_way(s) in lost for s in taps):
         # a rock that stays tapped, wholly spent, before what is gone for good (F-362: Lotus Petal and every coloured land for Kraum beside Mana Vault)
-        q = t.go([s for s in t.legal if s.key not in lost and s.life <= pain and not s.cost.total and s.crew is None], [rows[i][2] for i in held])
+        q = t.go([s for s in t.legal if _way(s) not in lost and s.life <= pain and not s.cost.total and s.crew is None], [rows[i][2] for i in held])
         if ok(q, held) and sum(q.left.values()) <= sum((t.pool - t.used(q)[1]).values()):
             best = q
     if best is None:

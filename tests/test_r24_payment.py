@@ -388,3 +388,13 @@ def test_a_doubled_rock_is_floated_for_with_a_creature_in_hand():
 def test_a_look_is_floated_for_where_other_plays_are_offered():
     """F-325, tr-r23 ia-fresh-01 s2 row 59: Kinnan's look."""
     assert answers("F-325 look r23")[2]["choice"] == "mana:p175"
+
+
+def test_a_permanent_that_can_be_cast_goes_before_a_look():
+    """tr-r24 ia-seen-15 s1 row 66: Imposter Mech is offered, and the seven mana of Kinnan's look stay for later."""
+    assert answers("Mech before look")[-1]["choice"] == "p20"
+
+
+def test_a_land_is_judged_by_the_ability_that_pays():
+    """tr-r24 ia-fresh-20 s0 row 193: Phyrexian Tower makes {C} and stays; only its other ability gives Rograkh up."""
+    assert "p220:1" not in plan(answers("Bowmasters by land")[-1])
