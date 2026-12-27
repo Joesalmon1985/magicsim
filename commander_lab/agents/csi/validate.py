@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import fetch_colours, foresee, given_up, land_choice, turn_order
+from . import fetch_colours, given_up, land_choice, last_look, turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter, stops_spells
 
@@ -212,18 +212,6 @@ def idle_mana(player: Any, ctx: Any, c: dict[str, Any], contributions: list[dict
     if not any(_pays_after(player, ctx, name, u) for u in uses):
         return f"{name}: its mana is for {uses[0]}, which it cannot pay"
     return ""
-
-
-def before_main(player: Any, ctx: Any, c: dict[str, Any]) -> str:
-    """A ritual or a permanent cast in our own upkeep or draw step, for no more than progress: the main phase casts it as well, knows the card drawn and keeps
-    the mana for all of it (F-091, tr-r21 ia-fresh-11 s2 rows 190-191: Dark Ritual and Valley Floodcaller under The One Ring's trigger)."""
-    v, name = ctx.view, str(c.get("name"))
-    if player.goldfish or not v.my_turn or str(v.step or "").upper() not in ("UPKEEP", "DRAW") or not _casts(c):
-        return ""
-    types = set(((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("types") or ())
-    if {"Instant", "Sorcery"} & types and not any(MAKES_MANA.search(r) for r in _rules(ctx, name)):
-        return ""
-    return f"{name} waits for our main phase"
 
 
 def before_our_turn(player: Any, ctx: Any, c: dict[str, Any], level: int = GENERAL) -> str:
@@ -489,14 +477,22 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
             if waits and not any(str(r.action.get("choice")) == "no" for r in recs):
                 recs = recs + [player.csi.rec({"choice": "no"}, 0.1, why, csi_level=GENERAL)]
             continue
+        if (no := last_look.ask(player, ctx, c, decided_level(v), recs)) is not None:       # the plain rules, whoever asked for it (last_look.py)
+            seen.add(str(choice_key(c)))
+            refused.append({"action": str(choice_key(c)), "card": str(c.get("name")), "why": no[0].why[:160], "was": str(v.reason)[:120]})
+            recs = recs + [player.csi.rec({"choice": choice_key(c)}, -150.0, no[0].why, csi_level=no[1], any_payment=True)] + \
+                ([player.csi.rec({"choice": choice_key(no[0].first)}, 60.0, no[0].why, csi_level=min(4, decided_level(v)))] if no[0].first is not None else [])
+            if not any(str(r.action.get("choice")) == "no" for r in recs):
+                recs = recs + [player.csi.rec({"choice": "no"}, 0.1, no[0].why, csi_level=GENERAL)]
+            continue
         if c.get("action") == "land":
             break
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = due_next_turn(player, ctx, c) or loses_the_top(ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions) or foresee.unused(player, ctx, c)
+            why = due_next_turn(player, ctx, c) or loses_the_top(ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
-            why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "") or (before_main(player, ctx, c) if level > PROTECTS else "")
+            why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "")
         elif not why and any((r.features or {}).get("purpose") == FOR_MANA for r in recs if str(r.action.get("choice")) == key) and (why := blank(ctx, c)):
             veto = min(PROTECTS, level)             # it was to pay for an answer (tr-r23 ia-fresh-10 s1 row 56: Mox Diamond without a land)
         if not why and level >= turn_order.EXECUTION:

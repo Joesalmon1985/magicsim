@@ -665,7 +665,9 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
         rated = {k: max((r.score for r in recs if str(r.action.get("choice")) == k), default=0) for k in (str(choice_key(x)) for x in drops)}
         first = max(drops, key=lambda x: rated[str(choice_key(x))])
         if rated[str(choice_key(first))] > 0:
-            return [], [first], f"the land goes down before {name}"
+            from . import land_choice                   # which land is a question of its own (tr-r24 gf-seen-01 s0 row 60: Otawara, with Ancient Tomb in hand)
+            best = land_choice.drop(player, ctx, str(first.get("name")), [str(x.get("name")) for x in drops])[0]
+            return [], [next((x for x in drops if x.get("name") == best), first)], f"the land goes down before {name}"
     return [], [], ""
 
 

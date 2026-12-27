@@ -50,7 +50,7 @@ from .handcost import ours_only
 from .interact import Interaction
 from .strategy import choose as choose_strategy
 from .decks import new_deck_of
-from .turnplan import TurnPlan, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick, uncounterable
+from .turnplan import TurnPlan, answer_stays, committable, land_ahead, library_goes, make_plan, optional_cost, still_wins, next_action, plan_development, prompt_pick, uncounterable
 from .state import build_state, fingerprint
 from .model import HAND_GUIDES, POOL, SACRIFICE, card_cost, card_types, parse, pay, pile_in, petal_loop, resolve_stack
 from . import validate, win_order
@@ -1180,7 +1180,7 @@ class CsiPlayer(CompetitivePlayer):
         if not self.goldfish and committable(csi.state, acts, res.risk, self.catalogue):
             lean = win_order.partner_kept(csi.state, acts, res.risk, self.catalogue)
             lean = win_order.leaner(csi.state, lean, res.risk, self.catalogue)
-            acts = land_ahead(csi.state, lean, res.risk, self.catalogue)
+            acts = answer_stays(csi.state, land_ahead(csi.state, lean, res.risk, self.catalogue), res.risk, self.catalogue)
         plan = make_plan(csi.state, acts, self.catalogue, ctx.view.turn,
                          f"verified win ({res.won})" + (f" {self.win_mode_note}" if self.win_mode_note else ""))
         if plan is None:

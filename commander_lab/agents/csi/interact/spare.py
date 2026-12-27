@@ -21,7 +21,8 @@ from ..arbiter import level_of
 from ..capability import facts
 from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
 from ..given_up import ANSWER, FROM_HAND
-from ..model import card_cost, parse, pay
+from ..decks import COLOURS_ALONE          # Silas Renn beside RogSi is no use for a land (tr-r24 ia-seen-05 s1 row 159)
+from ..model import Src, card_cost, parse, pay
 from ..own_pieces import _already
 from ..pact import payable as debt_paid
 from ..specialist import _commander_cost, _name, _ours_item
@@ -30,7 +31,7 @@ from . import clock
 from .aim import card_effect
 from .answers import price
 from .fetch import WORKS
-from .keep import both, mana_of, with_creatures
+from .keep import DEVELOPS, both, mana_of, permanent, with_creatures
 from .lines import clean
 from .resolve import arrive
 
@@ -299,7 +300,7 @@ class Sparing:
 
     def waiting_land(self, ctx: Context) -> dict[str, str]:
         """The only land in hand is an answer (Boseiju, Otawara): it stays there while an opponent is about to win, it stops that win, what is
-        in play pays for its channel beside any one spell we cast, and no spell of ours needs its mana this turn; a planner's own step goes first (F-080: tr-r16 ia-fresh-03 s1 row
+        in play pays for its channel, and no play that its mana is for this turn is worth more (F-080: tr-r16 ia-fresh-03 s1 row
         74, Boseiju for idle mana with Basalt Monolith in play across the table). With no win near, a land drop missed costs more."""
         cat = ctx.catalogue
         lands = {_name(c) for c in ctx.choices if c.get("action") == "land"}
@@ -308,23 +309,38 @@ class Sparing:
         race, state = self._race(ctx), self.player._plan_state(ctx)
         if not race or race[0][2].turns >= clock.NEAR or state is None:
             return {}
+        lands = {n for n in lands if self._works(ctx, n, race) >= WORKS and self._payable(ctx, state, n)}
         costs = {h.name: card_cost(h.name, cat) for h in ctx.view.hand if "Land" not in (cat.get(h.name) or {}).get("types", ())}
         mana = sum(x.amount for x in state.sources) + len(state.pool) + 1
         costs = {n: k for n, k in costs.items() if "{X}" not in str((cat.get(n) or {}).get("mana_cost") or "") or mana - k.total >= SMALL_X}
-        costs |= {n: parse(_commander_cost(ctx, n)) for n in ctx.view.me.commanders or []}
-        now = {n for n, k in costs.items() if pay(state, k) is not None or self._payable(ctx, state, n)}
-        if costs.keys() - now and any(grants_mana((cat.get(n) or {}).get("rules")) for n in now):
-            more = with_creatures(state, ctx.view.me)                   # Cryptolith Rite
-            now |= {n for n, k in costs.items() if pay(more, k) is not None}
-        if costs.keys() - now:
-            return {}                                    # its mana may cast one of these, now or next turn
-        for n in now:                                    # and what we cast this turn leaves the channel payable
-            if "Instant" in ((cat.get(n) or {}).get("types") or ()) or (left := pay(state, costs[n])) is None:
+        costs |= {n: parse(_commander_cost(ctx, n)) for n in ctx.view.me.commanders or [] if n not in COLOURS_ALONE and all(p.name != n for p in ctx.view.me.battlefield)}
+        out = {}
+        for x in lands:
+            made = makes(x, cat, sum(bool(getattr(o, "alive", True)) for o in ctx.view.opponents) > 1)
+            with_it = replace(state, sources=(*state.sources, Src(x, "".join(sorted(made)).upper(), land=True))) if made else state
+            if not self._land_wanted(ctx, x, state, with_it, costs, clock.chance(race[0][2].turns) * self._works(ctx, x, race)):
+                out[x] = race[0][0].name
+        return out
+
+    def _land_wanted(self, ctx: Context, land: str, state: Any, with_it: Any, costs: dict[str, Any], hold: float) -> bool:
+        """A play that this land pays for this turn, or that leaves its ability unpaid, goes before the answer. Each is weighed as every play that would take an
+        answer's mana (keep.py): by the turns it brings our win nearer or its share of the turn, against what the answer is worth; the seat's call decides
+        where these are near each other (tr-r24 ia-seen-05 s3 row 119: "answer" was drawn, and Otawara went down for the fifth mana of Kraum)."""
+        cat, weighed = ctx.catalogue, []
+        for n, k in costs.items():
+            types = (cat.get(n) or {}).get("types") or ()
+            grants = grants_mana((cat.get(n) or {}).get("rules"))
+            now, then = self._payable(ctx, state, n), self._payable(ctx, with_it, n) or pay(with_it, k) is not None
+            if not then or now and "Instant" in types:
                 continue
-            gives = grants_mana((cat.get(n) or {}).get("rules"))
-            lands = {x for x in lands if pay(state, both(costs[n], mana_of(ctx.view, x, cat))) is not None
-                     or gives and self._payable(ctx, with_creatures(left, ctx.view.me), x)}
-        return {n: race[0][0].name for n in lands if self._works(ctx, n, race) >= WORKS and self._payable(ctx, state, n)}
+            left = pay(state, k)
+            if now and (left is None or pay(state, both(k, mana_of(ctx.view, land, cat))) is not None or grants and self._payable(ctx, with_creatures(left, ctx.view.me), land)):
+                continue                                    # cast without the land, and the ability can still be paid
+            c = next((c for c in ctx.choices if _name(c) == n and c.get("action") != "land"), {"action": "cast", "name": n})
+            turn = sum(s.amount for s in with_it.sources) + len(with_it.pool)
+            weighed.append((c, max(self._gains(ctx, c), DEVELOPS * min(1.0, k.total / max(1, turn)) if permanent(n, cat) else 0.0)))
+        call = self._open_mana(ctx, land, weighed, hold)
+        return any(self._goes_first(call, g, hold) for _c, g in weighed)
 
     def spare_land(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """The land drop: an answer that is also a land waits while another land in the hand taps for the same mana, and that one

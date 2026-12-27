@@ -164,6 +164,30 @@ def land_ahead(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) ->
     return best
 
 
+def answer_stays(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) -> tuple[Act, ...]:
+    """``acts`` with another land of the hand in place of one that answers from there (Otawara, Boseiju), where the win goes through with it and ends with no less
+    mana: the answer covers the win (F-080, tr-r24 ia-fresh-18 s3 row 64: Otawara for the {U} of the Oracle, with Polluted Delta beside it)."""
+    from .turn_order import ANSWER_LAND
+    at = next((k for k, a in enumerate(acts) if a.kind == "land"), None)
+
+    def answers(n: str) -> bool:
+        return any(ANSWER_LAND.search(str(r)) for r in (catalogue.get(n) or {}).get("rules") or ())
+
+    def spare(line: tuple[Act, ...]) -> int:
+        cur = s
+        for a in line:
+            cur = as_searched(cur, a, catalogue)
+        return sum(n for _c, n in cur.pool) + sum(x.amount for x in cur.sources)
+    if at is None or not answers(acts[at].card):
+        return acts
+    before = s
+    for a in acts[:at]:
+        before = as_searched(before, a, catalogue)
+    ways = [line for a in actions(before, catalogue, set()) if a.kind == "land" and not answers(a.card)
+            and committable(s, line := (*acts[:at], a, *acts[at + 1:]), risk, catalogue) and spare(line) >= spare(acts)]
+    return min(ways, key=lambda x: (-spare(x), x[at].card, x[at].target or ""), default=acts)
+
+
 def _to_come(plan: "TurnPlan") -> list[Act]:
     """The steps left as the model plays them: a fetch land's play and crack, a tutor and the Diamond under it, are one act each."""
     out: list[Act] = []

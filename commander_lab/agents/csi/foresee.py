@@ -14,7 +14,9 @@ from typing import Any
 
 from ..generalist.core import choice_key
 
-GHOST = "csi_ghost"
+GHOST = "csi_ghost"             # how many rituals deep the board is that this copy is asked about
+DEEP = 3
+FREE = 3                        # plays that take no mana, passed over in one look
 ADDS = re.compile(r"^add ((?:\{[WUBRGC]\})+)(?:\.|, then add (\{[WUBRGC]\}) for each card named ([^.]+?) in each graveyard)", re.I)
 THRESHOLD = re.compile(r"^threshold\W.*?add ((?:\{[WUBRGC]\})+) instead if seven or more cards are in your graveyard", re.I)
 GIVES_UP = re.compile(r"as an additional cost to cast this spell, sacrifice a creature", re.I)
@@ -91,8 +93,11 @@ def after(ctx: Any, c: dict[str, Any]) -> Any:
                 and not ledger._other_price(ctx, str(x.get("name"))):
             continue
         offers.append({k: v for k, v in x.items() if k != "index"})
+    slow = not ctx.view.my_turn or not ctx.view.is_main_phase or bool(ctx.view.stack)
     for h in me["hand"]:
         card = payment._card(ctx, str(h.get("name")))
+        if slow and "Instant" not in (card.get("types") or []) and not any(re.match(r"flash\b(?!back)", str(r).strip(), re.I) for r in card.get("rules") or []):
+            continue                                # Ragavan is no use for a ritual in an end step
         k = str(h.get("mana_cost") or card.get("mana_cost") or "")
         if str(h.get("id")) not in listed and k and "Land" not in (card.get("types") or []) and pays(str(h.get("name")), k.upper().replace("{X}", "")):
             offers.append({"mana_cost": k, "name": str(h.get("name")), "action": "cast", "id": str(h.get("id"))})
@@ -107,25 +112,54 @@ def ghost(player: Any) -> Any:
     memo = {id(x): x for x in shared if x is not None}
     twin = copy.deepcopy(player, memo)
     twin.points = None
-    twin.memory.__dict__[GHOST] = True
+    twin.memory.__dict__[GHOST] = int(player.memory.__dict__.get(GHOST) or 0) + 1
     return twin
 
 
+def _takes_no_mana(x: dict[str, Any]) -> bool:
+    """An ability that asks for no mana: a fetch land cracked is no use for what floats."""
+    from . import waiting
+    offers = [str(a) for a in x.get("playable_abilities") or ()]
+    return x.get("action") == "activate" and bool(offers) and all(":" in a and not waiting._mana(a.split(":", 1)[0]) for a in offers)
+
+
+def _paid_already(ctx: Any, x: dict[str, Any], passed: list[str]) -> str:
+    """The price of this spell where our mana as it is now, without the ritual, pays for it and for those passed over before it; else ""."""
+    from . import payment, resources
+    from .specialist import _casts_commander, _commander_cost
+    name = str(x.get("name"))
+    if x.get("action") != "cast" and not _casts_commander(x):
+        return ""
+    cost = _commander_cost(ctx, name) if _casts_commander(x) else str(x.get("mana_cost") or payment._card(ctx, name).get("mana_cost") or "")
+    if "{X}" in cost.upper() or not resources.parse(cost).total:
+        return ""
+    return cost if resources.pay("".join([*passed, cost]), payment.legal_sources(ctx, payment._card(ctx, name), resources.read(ctx, hand=True)), payment.spell_pool(ctx)) is not None else ""
+
+
 def unused(player: Any, ctx: Any, c: dict[str, Any]) -> str:
-    """Why the mana of this ritual would find no use: with it floating and what is castable then listed, this same pilot passes. "" where it plays on,
-    or where the board after it cannot be told."""
-    if ctx.memory.__dict__.get(GHOST) or ctx.kind != "priority" or ctx.view.stack:
+    """Why the mana of this ritual would find no use: with it floating and what is castable then listed, this same pilot passes, or does only what takes
+    no mana or what our mana pays for without the ritual.
+    A ritual that follows is asked in the same way (Cabal Ritual, Culling the Weak, and Ad Nauseam refused with {B}{B}{B}{B}{B}{B} floating: tr-r24 ia-fresh-14
+    s1 rows 222 to 233), also with objects on the stack. "" where it plays on, or where the board after it cannot be told."""
+    if ctx.kind != "priority" or int(ctx.memory.__dict__.get(GHOST) or 0) >= DEEP:
         return ""
     req = after(ctx, c)
     if req is None:
         return ""
     from . import work
-    was = dict(work.NOW.__dict__)
+    was, passed = dict(work.NOW.__dict__), []
     try:
-        said = ghost(player).decide(req)
+        for _ in range(FREE):
+            pick = str(ghost(player).decide(req).params.get("choice"))
+            x = next((x for x in req.legal.choices if str(choice_key(x)) == pick), None)
+            if x is None or not (_takes_no_mana(x) or (cost := _paid_already(ctx, x, passed))):
+                break
+            passed += [cost] if not _takes_no_mana(x) else []
+            req = copy.deepcopy(req)
+            req.legal.choices = [dict(y, index=i) for i, y in enumerate(y for y in req.legal.choices if str(choice_key(y)) != pick)]
+            req.seq += 1
     finally:
         work.NOW.__dict__.update(was)
-    pick = str(said.params.get("choice"))
     return "" if pick != "no" else f"{c.get('name')}: with its mana floating nothing is cast"
 
 
