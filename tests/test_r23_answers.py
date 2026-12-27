@@ -1,0 +1,36 @@
+"""Answers of round 23 that were not weighed, aimed at the wrong object or not paid for, asked again as they were recorded; beside each, a near board
+where the old answer stays."""
+import json
+from pathlib import Path
+
+import pytest
+
+from tests import test_r21_planning as planning
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "r23-answers.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def fixed(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    monkeypatch.setattr(planning, "ROWS", ROWS)
+
+
+ask = planning.ask
+
+
+def seat(row, name):
+    return next(p for p in row["observation"]["board"] if p["name"] == name)
+
+
+# ---- a discard of our own choice (F-355, tr-r23 ia-seen-02 RogThras) --------------------------------------------------------------------------
+
+def test_the_last_land_stays_beside_answers_while_we_have_few():
+    pick, why = ask("the last land and three answers")
+    assert pick != "Shifting Woodland" and "missed least by the lines" in why, (pick, why)
+
+
+def test_with_three_lands_in_play_the_land_goes_before_the_answers():
+    def more(_row, me):
+        me["battlefield"] += [dict(name=n, id=f"p99{i}", tapped=False, is_land=True, types=["Land"]) for i, n in enumerate(("Forest", "Island", "Breeding Pool"))]
+    assert ask("the last land and three answers", more)[0] == "Shifting Woodland"

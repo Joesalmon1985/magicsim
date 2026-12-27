@@ -6092,7 +6092,8 @@ def discard_keep(spec: Any, ctx: Context) -> list[Recommendation]:
     if not ctx.p("csi_goldfish", 0) and SPEAKER in str(top.get("ability_text")):
         # Formidable Speaker's own discard with no plan for it (F-274: the plan before it had been another one): in the order of the set-up
         from .rog_setup import given
-        card = given(SimpleNamespace(goldfish=False, card=lambda n: ctx.catalogue.get(n) or {}), [n for n in names if n not in keep] or names, True)
+        card = given(SimpleNamespace(goldfish=False, card=lambda n: ctx.catalogue.get(n) or {}, hand=[h.name for h in ctx.view.hand], bf=ctx.view.me.battlefield),
+                     [n for n in names if n not in keep] or names, True)
         c = next((c for c in ctx.choices if str(c.get("name") or "") == card), None)
         if c is not None:
             return [spec.rec({"choice": choice_key(c)}, 60.0, f"rog lines: {card} is missed least by the lines", csi_level=5)]

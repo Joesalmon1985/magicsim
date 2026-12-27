@@ -611,7 +611,21 @@ def _spared(q: Any, h: str) -> tuple:
     from .goldfish import interaction_cards
     alone = getattr(q, "goldfish", False)
     answers = h in interaction_cards() and (alone or "Land" not in (q.card(h).get("types") or []))      # a land that answers has a rule of its own (F-103)
-    return h in HELP or h in (CLOUD, rog.CHATTERSTORM) or answers and not alone, answers != alone
+    if not alone and h == _last_land(q):
+        return True, True, True
+    return h in HELP or h in (CLOUD, rog.CHATTERSTORM) or answers and not alone, answers != alone, False
+
+
+FEW_LANDS = 3                    # below it in play, the only land of the hand is the next turn's mana
+
+
+def _last_land(q: Any) -> str:
+    """The only land in hand while we control few: no answer in the hand is paid for without it, so it goes last of all
+    (F-355, tr-r23 ia-seen-02 row 41: Shifting Woodland went beside Commandeer and Force of Negation, and no land came for two turns)."""
+    def land(c: Any) -> bool:
+        return "Land" in ((c or {}).get("types") or [])
+    held = [h for h in getattr(q, "hand", ()) if land(q.card(h))]
+    return held[0] if len(held) == 1 and sum(1 for p in getattr(q, "bf", ()) if p.is_land) < FEW_LANDS else ""
 
 
 def given(q: Any, names: Any, searches: bool) -> str:
