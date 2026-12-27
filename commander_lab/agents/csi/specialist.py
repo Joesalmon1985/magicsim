@@ -3415,6 +3415,13 @@ class CsiSpecialist(Specialist):
                     if (c.get("action") == "cast" or _escape(c)) and _name(c) not in line["cards"]:
                         out.append(self.rec({"choice": choice_key(c)}, -150.0, f"protects the line under way: "
                                             f"{_name(c)} is outside it", csi_level=4))
+        played = csi.base if any(r.score > 0 for r in out) else self._without_long_shot(V, csi.state, csi.base, None, True)
+        if played is not csi.base:
+            # the win found is one we refuse, and it hid what the turn does without that card: every play was valued with no next turn and passed over
+            # (tr-r23 ia-fresh-23 s3 rows 26 to 51: Diabolic Intent stayed in hand beside Rain of Filth, with the mana for it and Ad Nauseam)
+            dry = replace(csi.state, hand=tuple(h for h in csi.state.hand if h != RAIN))
+            found = [r for r in self._priority(ctx, replace(csi, state=dry, base=played)) if r.score > 0]
+            out = [r for r in out if r.action.get("choice") not in {x.action.get("choice") for x in found}] + found
         return out
 
     def _free_cast(self, ctx: Context, csi) -> list[Recommendation]:

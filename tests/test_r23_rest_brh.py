@@ -75,3 +75,23 @@ def test_a_draw_engine_is_copied_as_before():
     def study(row, _me):
         swap(seat(row, "RogThras")["battlefield"], "Earthcraft", "Rhystic Study")
     assert ask("Copy Enchantment beside Earthcraft", study)[0] == "Copy Enchantment"
+
+
+# ---- a win we refuse hides nothing ----------------------------------------------------------------------------------------------------------------
+
+def test_a_win_refused_for_its_lands_hides_no_other_play():
+    """tr-r23 ia-fresh-23 RogSi rows 26 to 51: the win through Rain of Filth fails 78% and is refused; Diabolic Intent for Ad Nauseam then stayed in hand."""
+    assert ask("Ritual Intent Nauseam")[0] == "Diabolic Intent"
+
+
+def test_a_sure_win_through_rain_of_filth_is_still_played():
+    def oracle(row, me):
+        for old, new in (("Diabolic Intent", "Demonic Consultation"), ("Daze", "Thassa's Oracle"), ("Dark Ritual", "Misdirection")):
+            swap(me["hand"], old, new)
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] == "Blood Crypt"]
+        me["battlefield"] += [card(n, id=f"p90{i}", tapped=False, is_land=True) for i, n in enumerate(("Volcanic Island", "Steam Vents"))]
+        ids = {h["name"]: h["id"] for h in me["hand"]}
+        row["legal"]["choices"] = [{"name": n, "action": "cast", "id": ids[n], "index": i, "mana_cost": CAT.get(n)["mana_cost"]}
+                                   for i, n in enumerate(("Rain of Filth", "Thassa's Oracle", "Demonic Consultation"))]
+    pick, why = ask("Ritual Intent Nauseam", oracle)
+    assert "win" in why and pick in ("Rain of Filth", "Thassa's Oracle"), (pick, why)
