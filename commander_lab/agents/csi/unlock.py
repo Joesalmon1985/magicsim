@@ -45,6 +45,7 @@ _SAVES = re.compile(r"(?:target [^.]*|creatures you control|permanents you contr
                     r"target [^.]* phases? out", re.I)
 _TRIGGERED = re.compile(r"whenever (?:an opponent|a player) casts? (?:a|an|their|your)[^,]*spell[^,]*,[^.]*counter (?:that spell|it)", re.I)
 _TARGETED = re.compile(r"becomes the target[^.]*counter|\bward\b", re.I)
+_RETURNS = re.compile(r"^return target", re.I | re.M)
 _CLEAN = re.compile(r"<[^>]+>|ICON_\w+")
 _ACTIVATED = re.compile(r"\s*([^:\"]{1,160}): ([^\"]+)")          # cost: effect, whatever the cost is
 
@@ -148,11 +149,22 @@ def ways(hand: Iterable[str], card: Callable[[str], dict], bf: list, opps: Itera
         for n, c, how, cost, words, fits, dies in able:
             if not fits(lock) or stopped(c, how, dies, fits, lock, bf, opps):
                 continue
+            if (words.startswith("return") or how == "cast" and _RETURNS.search(" ".join(str(r) for r in c.get("rules") or ()))) and _again(lock, opps):
+                continue
             text = " ".join(str(r) for r in c.get("rules") or ()) if how == "cast" else ""
             body = _TOKEN.search(text)
             out.append(Way(n, how, cost or str(c.get("mana_cost") or ""), lock, words, dies, bool(_COPIED.search(text)),
                            int(lock.power or 0) if _LIFE.search(text) else 0, (int(body[1]), int(body[2])) if body else ()))
     return sorted(out, key=lambda w: (R.parse(w.cost).total, w.copied, w.how, w.card, w.lock.name, str(w.lock.id)))
+
+
+def _again(lock: Any, opps: Iterable[Any]) -> bool:
+    """Back in its owner's hand, it can be cast again at once: it has flash, and the mana for it is open."""
+    if not re.search(r"\bflash\b", _text(lock), re.I) and not lock.has("flash"):
+        return False
+    owner = next((o for o in opps if any(q is lock for q in o.battlefield)), None)
+    open_ = sum(1 for q in owner.battlefield if not q.tapped and q is not lock and (q.is_land or re.search(r"\{t\}[^:]*: add ", _text(q), re.I))) if owner else 0
+    return open_ >= int((lock.card or {}).get("mana_value") or lock.mana_value or 0)
 
 
 # ---- what stops the answer ---------------------------------------------------------------------------------------------

@@ -19,6 +19,7 @@ from . import enters_exec, one_top, vault
 from . import win_enters as E
 
 FAR = 20.0
+COVER_LIFE = 10                 # no life is paid below it for the card that protects a win (reserve.LIFE_FLOOR)
 DIG = 0.7                       # the least chance at which Tainted Pact looks for the missing card
 ENGINE_LIFE = 15                # below it Necropotence buys too few cards to go first
 SPARE = 7                       # mana beyond the next turn's that a line may ask for and still be a direction
@@ -293,6 +294,10 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             if view.stack or not got or got[0][0] >= FAR + 10 or got[0][0] >= base - 0.4 and not base >= got[0][0] >= FAR:
                 if r.kind == "walker" and len(c.get("playable_abilities") or []) > 1:
                     continue                # its other ability is the shared pilot's
+                if r.kind == "top" and not gold and not view.stack and _last_moment(ctx) and spent and (guard := _cover(ctx, left, name, lib)):
+                    ctx.memory.__dict__["csi_enters_engine"] = (view.turn, name, guard)
+                    out.append(spec.rec(act, 6.0, f"{name} for {guard}: the win is there next turn, and it is paid for beside it", csi_level=4, finds_nothing=True))
+                    continue
                 # on top in our upkeep it is drawn at once: only for a card this turn's mana still casts. Else the end of the turn before our next
                 # brings it as soon, and today's draw and mana stay ours (tests/test_r22_interact.py, Vampiric Tutor for Rhystic Study with three mana)
                 early = r.kind == "top" and view.my_turn and "MAIN" not in str(view.step or "").upper()
@@ -544,6 +549,31 @@ def _cards_instead(ctx: Any, now: E.Table, then: E.Table, name: str, lib: list) 
         return ""
     ways = sorted(((-worth(n), n) for n in lib if worth(n)))
     return next((n for _w, n in ways if _paid(with_card(then, n, name), n)), "")
+
+
+def _cover(ctx: Any, then: E.Table, name: str, lib: list) -> str:
+    """The counterspell a search puts on top at the end of the turn before ours, where next turn's win is complete without the search and pays for
+    the counterspell besides, and no answer in hand is paid for beside it already; '' elsewhere. That turn's mana is lost if it is not spent, and
+    the card drawn protects the win. (Owner's game 142445, Hashaton row 132: Oracle and Consultation in hand with their mana, Vampiric Tutor
+    never cast for "no card it finds brings the win nearer", and one Fierce Guardianship stopped the win.)"""
+    from .cardfacts import COUNTERS
+    if then.life <= COVER_LIFE or not any(o.alive and o.hand_size > 0 for o in ctx.view.opponents) or distance(then) >= 0.5:
+        return ""
+    stops = lambda n: {"any", "noncreature"} & set(COUNTERS.get(n, ()))        # noqa: E731  what answers a win is seldom a creature
+    if any(stops(n) and _beside(then, n) for n in set(then.hand)):
+        return ""
+    cost = lambda n: E._total(E.W.cost_of(then, n))        # noqa: E731
+    return next((n for n in sorted((n for n in lib if stops(n)), key=lambda n: (cost(n), n)) if _beside(with_card(then, n, name), n)), "")
+
+
+def _beside(pos: E.Table, name: str) -> bool:
+    """A certain line of that turn leaves the mana for this card, its own cost paid in full."""
+    s = E.Search(pos, 0)
+    if not s.possible():
+        return False
+    step = E.W.Step("cast", name, cost=E.W.cost_of(pos, name))
+    return any(k.chance >= 1 and all(st.name != name for st in k.steps) and E._fund(pos, (*k.steps, step), set()) is not None
+               for _i, k in zip(range(12), s.ways(250)))
 
 
 def _engine_goes_first(player: Any) -> bool:
@@ -883,8 +913,7 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
     told = ctx.memory.__dict__.get("csi_enters_engine")
     if told and told[0] == ctx.view.turn and isinstance(top, dict) and top.get("name") == told[1] and told[2] in names:
         enters_exec.on_top(player, E.role(ctx.catalogue.get(told[1])), told[2])
-        return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == told[2])}, 1000.0, f"takes {told[2]}: no line is in reach, it draws "
-                         "the cards for one", csi_level=1)]
+        return [spec.rec({"choice": next(choice_key(c) for c in ctx.choices if c.get("name") == told[2])}, 1000.0, f"takes {told[2]}: what {told[1]} was cast for", csi_level=1)]
     got = ranked(pos, names, buried=kind == "bury")
     if "order to put on the bottom" in low:
         return []                           # no line of ours reads the bottom

@@ -315,7 +315,7 @@ tactic = "rt-d-other-outlets"
 kind = "other"
 win = ["witness_snap_cradle"]
 expect = "can"
-known = "Type 1: competitive/plans.py read_zones counts every commander that is not on our battlefield as in the command zone, so the loop's mana is meant for an exiled Thrasios; Wan Shi Tong is not among its outlets"
+known = "Type 1: Wan Shi Tong is not among the outlets of rogthras for a loop's mana, so with Thrasios and Finale exiled the loop has no use; the pilot casts him with the mana at hand"
 note = "Thrasios and Finale exiled, the loop runs: Wan Shi Tong for twice the library draws the deck, with Birds' blue saved beside the land's; then Squirrel Girl and Samut"
 [case.position.RogThras]
 hand = ["Snap", "Wan Shi Tong, Librarian"]

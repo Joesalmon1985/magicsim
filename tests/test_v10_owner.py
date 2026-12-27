@@ -98,3 +98,46 @@ def test_her_size_is_that_of_the_board_she_comes_to():
     kinnan, bloom, samut = piece("Kinnan, Bonder Prodigy"), piece("Bloom Tender"), piece("Samut, Hazoret's Champion")
     assert resolve.size(CAT.get(SISAY), [bloom]) == 2 and resolve.size(CAT.get(SISAY), [kinnan, bloom, samut]) == 5
     assert resolve.size(CAT.get("Kinnan, Bonder Prodigy"), [samut]) == 2
+
+
+# a win that is there next turn, a search and mana that is lost
+
+TUTOR = "Vampiric Tutor"
+
+
+def test_the_idle_tutor_fetches_the_free_answer_that_protects_the_win_of_next_turn():
+    pick, why, _ = ask("idle-tutor")
+    assert pick == TUTOR and PACT in why
+
+
+def hand(change):
+    def apply(_row, board, me):
+        change(board, me)
+    return apply
+
+
+def test_it_fetches_the_missing_piece_where_the_win_is_not_complete():
+    def no_oracle(board, me):
+        board[me]["hand"] = [c for c in board[me]["hand"] if c["name"] != "Thassa's Oracle"]
+        board[me]["hand_size"] = len(board[me]["hand"])
+    pick, why, _ = ask("idle-tutor", hand(no_oracle))
+    assert pick == TUTOR and PACT not in why
+
+
+def test_it_stays_in_hand_where_two_life_are_dear():
+    assert ask("idle-tutor", hand(lambda board, me: board[me].update(life=9)))[0] == "no"
+
+
+def test_it_stays_in_hand_where_nobody_can_answer():
+    def empty(board, me):
+        for name, b in board.items():
+            if name != me:
+                b["hand_size"] = 0
+    assert ask("idle-tutor", hand(empty))[0] == "no"
+
+
+def test_it_stays_in_hand_where_an_answer_is_held_already():
+    def pact(board, me):
+        board[me]["hand"] = board[me]["hand"] + [dict(board[me]["hand"][0], name=PACT, id="held")]
+        board[me]["hand_size"] = len(board[me]["hand"])
+    assert ask("idle-tutor", hand(pact))[0] == "no"

@@ -389,6 +389,8 @@ class CsiPlayer(CompetitivePlayer):
             ctx.cedh = self._cedh_state(view, pool(ctx))  # type: ignore[attr-defined]
             if ctx.cedh is not None:
                 ctx.cedh.zones.library_assumed -= elsewhere.away(ctx)
+                from .win_search import command_zone
+                ctx.cedh.zones.command &= command_zone(ctx, self.commander_names)       # read_zones takes every commander not in play to be there
         except Exception as e:  # noqa: BLE001
             ctx.cedh = None  # type: ignore[attr-defined]
             self.memory.unsupported[f"cedh_state_error:{type(e).__name__}"] += 1
