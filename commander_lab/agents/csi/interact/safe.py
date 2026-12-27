@@ -12,9 +12,11 @@ import re
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from ..arbiter import level_of
 from ..bound import PERMANENT, Aim
 from ..port import win_under_way
 from ..specialist import _name
+from .aim import card_effect
 from .ours import STOPPED
 from .protect import PROTECT
 from .seen import item_key
@@ -48,6 +50,20 @@ class Safe:
             if m and (m[1] == "permanent" or hit.is_creature):
                 out.append(self.rec({"choice": choice_key(c)}, 895.0, f"protect our win: {_name(c)} makes our {hit.name} safe from {it.get('name')}",
                                     purpose=PROTECT, csi_level=2, target=hit.name, aim=Aim((hit.name,), PERMANENT, "interact", (str(hit.id),))))
+        return out
+
+    def kept_for_the_win(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """While our win of this turn runs, removal that only its general value asks for waits: the opponents have no next turn, and it may still have to
+        clear the way (tr-r23 ia-seen-17 Kinnan rows 262 to 265: Pongify at Shang-Chi and Boseiju at Rhystic Study under our own Transmute Artifact)."""
+        if self.player.goldfish or ctx.kind != "priority" or not winning(ctx):
+            return []
+        out = []
+        for c in ctx.choices:
+            channel = c.get("action") != "land" and any("hannel" in str(a) for a in c.get("playable_abilities") or [])     # the land of the turn is played
+            e = card_effect(_name(c), ctx.catalogue, hand=True) if c.get("action") == "cast" or channel else None
+            asks = [r for r in recs if str(r.action.get("choice")) == str(choice_key(c)) and r.score > 0]
+            if e is not None and asks and all(level_of(r) > 5 for r in asks):
+                out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} stays with our win, which is under way", purpose="keep an answer", csi_level=4))
         return out
 
     def protect_win(self, ctx: Context) -> list[Recommendation]:

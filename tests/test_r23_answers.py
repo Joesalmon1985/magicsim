@@ -210,6 +210,11 @@ def test_a_search_for_x_brings_what_this_turn_pays_for(more, monkeypatch):
     assert seen and (max(seen) > 1.0 if more else max(seen) < 1.0), seen
 
 
+def test_removal_is_not_spent_on_the_table_under_our_own_win():
+    """tr-r23 ia-seen-17 Kinnan rows 262 to 265: Pongify at Shang-Chi, "removal", between two steps of the win."""
+    assert ask("removal under our own win")[0] != "Pongify"
+
+
 def test_silence_keeps_an_army_of_this_turn_from_its_haste():
     """F-058, tr-r23 ia-fresh-18 Sisay: a hundred squirrels, and Thrasios digging for Samut."""
     pick, why = ask("an army without haste")
@@ -236,3 +241,23 @@ def test_a_card_that_costs_us_is_declined(change):
             seat(row, "RogSi")["battlefield"].append({"name": "Orcish Bowmasters", "id": "p991", "tapped": False, "rules": [
                 "Flash", "When {this} enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, {this} deals 1 damage to any target."]})
     assert ask("Mystic Remora's card with a full hand", worse)[0] == "no"
+
+
+# ---- a channel beside an open land drop -----------------------------------------------------------------------------------------------------------------
+
+def test_the_land_of_the_turn_is_still_played_under_our_own_win():
+    """"Stays with our win" is said of the channel, not of the card as a land."""
+    def land(row, me):
+        card = {"id": "p28", "name": "Boseiju, Who Endures", "action": "land", "playable_abilities": ["Channel &mdash; {1}{G}, Discard this card:..."]}
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != card["name"]] + [card]
+    from commander_lab.agents.csi.interact import safe
+    said, plain = [], safe.Safe.kept_for_the_win
+
+    def watch(self, ctx, recs):
+        out = plain(self, ctx, recs)
+        said.extend(r.action["choice"] for r in out)
+        return out
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(safe.Safe, "kept_for_the_win", watch)
+        ask("removal under our own win", land)
+    assert said and "p28" not in said, said
