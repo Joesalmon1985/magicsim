@@ -94,6 +94,12 @@ def draw_damage(view: Any) -> int:
     return sum(g.amount for g in gifts(view) if g.what == DAMAGE and g.each)
 
 
+def shoots(view: Any) -> bool:
+    """An opponent's permanent answers each draw of ours with damage to any target: a creature our engine needs is one (Orcish Bowmasters)."""
+    return any(p.name == "Orcish Bowmasters" or any((m := _DRAWS.search(str(r))) and re.search(r"deals? \d+ damage to any target", m[2], re.I) for r in p.rules or [])
+               for o in view.opponents if getattr(o, "alive", True) for p in o.battlefield)
+
+
 def draw_kills(view: Any, draws: int = 1) -> str:
     """'' when ``draws`` more draws leave us alive, else why not."""
     per = draw_damage(view)

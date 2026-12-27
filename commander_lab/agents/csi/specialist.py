@@ -260,6 +260,12 @@ class CsiSpecialist(Specialist):
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
+        if not out and ctx.kind == "choose_choice":
+            from . import colour_pay
+            out = colour_pay.extra_type(self, ctx)
+        if ctx.kind == "target" and not any(r.score > 0 for r in out):
+            from . import creature_price
+            out = out + creature_price.answer(self, ctx)
         if ctx.kind == "priority":
             from . import spend, turn_order, walkers
             out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx, out) + turn_order.over_hand(self, ctx)
@@ -1571,10 +1577,19 @@ class CsiSpecialist(Specialist):
                                                  f"({mem.get('dig_stop') or 'no draw step'})", ctx)
             perm = next((p for p in v.me.battlefield if p.name == rock), None)
             tax = tax_ways.per_draw(ctx.view)
+            from .drawpain import shoots
             # each draw leaves the monolith's untap in the pool when it is tapped (bench k3 kb-l1-thrasios: the first
             # draw spent the 4 the tap made, the monolith stayed tapped and the loop died), and the opposing draw
             # taxes it triggers (c145: {2} per Smothering Tithe), paid from the pool as they resolve
-            if total >= 4 + tax + (untap if perm is not None and perm.tapped else 0):
+            # damage for each draw goes to Kinnan, and his mana ends with him: the mana of many draws is made before the first one (F-166, tr-r23 ia-fresh-04
+            # s3 rows 177 to 198: four mana at a time into Orcish Bowmasters, and the third draw had none)
+            stock = (4 + tax) * min(STOCKED, max(1, len(s.library) - int(mem.get("dig_floor") or 0))) if shoots(ctx.view) else 0
+            if total < 4 + tax:
+                mem["stocked"] = False
+            elif stock and total >= stock:
+                mem["stocked"] = True
+            enough = bool(mem.get("stocked")) if stock else total >= 4 + tax + (untap if perm is not None and perm.tapped else 0)
+            if enough:
                 c = next((c for c in ctx.choices if _name(c) == kn.THRASIOS and c.get("action") == "activate"), None)
                 if c is not None:
                     plan = pool_mana_plan(ctx, "{4}")
@@ -1584,7 +1599,7 @@ class CsiSpecialist(Specialist):
                         aim = "the whole library (the kill is this turn)" if mem.get("dig_floor") == 0 else \
                             f"cards down to {mem.get('dig_floor')} (no kill this turn)"
                         return rec(c, f"Thrasios draw {mem['draws']} for {aim}", plan)
-            goal, why = 4 + tax, "for a Thrasios draw" + (f" and its {tax} opposing tax" if tax else "")
+            goal, why = max(stock, 4 + tax), "for a Thrasios draw" + (f" and its {tax} opposing tax" if tax else "")
         perm = next((p for p in v.me.battlefield if p.name == rock), None)
         c = next((c for c in ctx.choices if _name(c) == rock and c.get("action") == "activate"), None)
         if perm is None or c is None:
@@ -4623,6 +4638,9 @@ def _resolving_source(ctx: Context) -> str | None:
         if it.get("controller") in (None, ctx.view.me.name) or it.get("owner") == ctx.view.me.name:
             return str(it.get("name") or "") or None
     return None
+
+
+STOCKED = 16                    # draws whose mana is made first where each of them is answered with damage
 
 
 SAC_OR_PAY = re.compile(r"^Sacrifice (an? [a-z ]+?) or \{(\d+)\}\?", re.I)

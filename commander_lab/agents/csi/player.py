@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import elsewhere, held_mana, marked, own_draws, pace, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
+from . import colour_pay, elsewhere, held_mana, marked, own_draws, pace, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from . import choice as choices
@@ -367,6 +367,11 @@ class CsiPlayer(CompetitivePlayer):
             return None, ""
         self.m0.stats["loop_waits"] = self.m0.stats.get("loop_waits", 0) + 1
         return recs[0], "loop wait: no strategic planning"
+
+    def _remember(self, ctx: Context, action: dict[str, Any]) -> None:
+        super()._remember(ctx, action)
+        colour_pay.sent(ctx, action)
+        colour_pay.named_type(ctx, action)
 
     def decide(self, req: DecisionRequest) -> Decision:
         t0 = time.perf_counter()

@@ -15,7 +15,9 @@ payable is answered instead, and the payment memory is told which colour was pai
 from __future__ import annotations
 
 import re
-from typing import Any
+from collections import Counter
+from itertools import permutations
+from typing import Any, Iterator
 
 from ..generalist.core import Context, Recommendation, choice_key
 
@@ -120,6 +122,77 @@ def debt_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     if not fits or len(fits) == len(made):
         return []
     return [spec.rec({"choice": choice_key(fits[0])}, 60.0, f"the debt of {m[1]} asks for {''.join(sorted(asked))}", csi_level=3)]
+
+
+SENT, TYPES = "csi_paid_with", {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G", "colorless": "C"}
+
+
+def sent(ctx: Context, action: dict[str, Any]) -> None:
+    """The play that goes out with a payment of ours, kept for the colour prompts that follow it."""
+    if ctx.kind != "priority":
+        return
+    from . import payment, resources, unpayable
+    ctx.memory.__dict__.pop(SENT, None)
+    plan = str(action.get("mana_plan") or "")
+    if not plan or "+" in plan:
+        return
+    ability = payment.activated(ctx, action)
+    name, cost = ("", ability[1]) if ability else payment.spell_sent(ctx, action) or ("", "")
+    named = set(plan.split(","))
+    sources = [s for s in resources.read(ctx, hand=True) if s.entry in named or s.id and s.id in named]
+    if not cost or not any(s.extra for s in sources):
+        return
+    card = ctx.catalogue.get(name) or {}
+    more = 0 if ability else unpayable.tax(ctx, card)
+    ctx.memory.__dict__[SENT] = {"turn": ctx.view.turn, "cost": cost + ("{%d}" % more if more else ""), "sources": sources, "ability": ability is not None, "given": [],
+                                 "words": Counter(resources.WORD_COLOUR[w] for w in plan.split(",") if w in resources.WORD_COLOUR),
+                                 "legendary": "Legendary" in (card.get("supertypes") or [])}
+
+
+def _one_more(sources: list, given: list[str]) -> Iterator[list]:
+    """The sources with the colours named so far laid on those whose tap adds a mana of a type they made (Kinnan), one each."""
+    from dataclasses import replace
+    extra = [i for i, s in enumerate(sources) if s.extra and s.units]
+    for some in permutations(extra, len(given)):
+        if all(c in sources[i].colours or c == "C" for i, c in zip(some, given)):
+            out = list(sources)
+            for i, c in zip(some, given):
+                out[i] = replace(out[i], units=out[i].units + (frozenset(c),), extra=False)
+            yield out
+
+
+def extra_type(spec: Any, ctx: Context) -> list[Recommendation]:
+    """'Pick the type of mana to produce' (Kinnan's mana beside a tap that made two kinds) while we pay with a payment of our own: a type with which
+    that payment cannot cover the cost is not named. The general rule asks what our hand needs, not what is being paid (tr-r23 ia-fresh-19 s2 rows 58
+    to 63: {1}{G}{G} from Simic Signet and Waterlogged Grove, blue named, the cast undone twice and the set-up given up)."""
+    from . import resources
+    m = ctx.memory.__dict__.get(SENT)
+    if m is None or m["turn"] != ctx.view.turn or ctx.kind != "choose_choice" or "type of mana" not in (ctx.req.message or "").lower() or len(m["given"]) >= 4:
+        return []
+    if "{X}" in m["cost"].upper() and m.get("x") is None:
+        return []
+    cost = resources.parse(m["cost"], m.get("x") or 0)
+
+    def pays(col: str) -> bool:
+        return any(resources.pay(cost, some, m["words"], ability=m["ability"], legendary=m["legendary"]) is not None for some in _one_more(m["sources"], [*m["given"], col]))
+    kinds = {str(choice_key(c)): TYPES.get(str(c.get("name") or c.get("description") or "").strip().lower(), "") for c in ctx.choices}
+    good = {k for k, col in kinds.items() if col and pays(col)}
+    if not good or len(good) == len(kinds):
+        return []
+    return [spec.rec({"choice": choice_key(c)}, -60.0, f"colour pay: {kinds[str(choice_key(c))] or 'this type'} beside the taps of the payment leaves "
+                     f"{m['cost']} unpaid", csi_level=2) for c in ctx.choices if str(choice_key(c)) not in good]
+
+
+def named_type(ctx: Context, action: dict[str, Any]) -> None:
+    """What the engine was told on the way: the type of mana, which the next prompt of the same payment counts, and the value of X."""
+    m, asks = ctx.memory.__dict__.get(SENT), (ctx.req.message or "").lower()
+    if m is None:
+        return
+    if ctx.kind == "amount" and "value for {x}" in asks:
+        m["x"] = int(action.get("amount") or 0)
+    elif ctx.kind == "choose_choice" and "type of mana" in asks:
+        c = next((c for c in ctx.choices if str(choice_key(c)) == str(action.get("choice"))), {})
+        m["given"].append(TYPES.get(str(c.get("name") or c.get("description") or "").strip().lower(), "C"))
 
 
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:
