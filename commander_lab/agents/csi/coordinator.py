@@ -574,6 +574,21 @@ def win_behind(pos: Any, name: str) -> Any:
     return None
 
 
+def _channel_stays(player: Any, ctx: Any, r: Any) -> Any:
+    """A set-up whose land drop is a land with an answer in it (Otawara, Boseiju) plays a fetch land of the hand in its place that finds an untapped land of
+    the same colours: the mana is the same, and the answer stays (F-080, tr-r23 ia-seen-09 s0 row 85: Otawara went down beside Flooded Strand)."""
+    from dataclasses import replace
+    from . import fetch_colours, land_choice, turn_order, win_search
+    at = next((i for i, s in enumerate(r.steps) if s.kind == "land"), None)
+    if player.goldfish or at is None or not any(turn_order.ANSWER_LAND.search(x) for x in turn_order._rules(ctx, r.steps[at].name)):
+        return r
+    name, asks = r.steps[at].name, fetch_colours.makes(ctx, r.steps[at].name)
+    for n in sorted({str(c.get("name")) for c in ctx.choices or [] if c.get("action") == "land"} - {name}):
+        if any(asks <= fetch_colours.makes(ctx, t) and not land_choice.enters_tapped(ctx, t) for t in land_choice.targets(ctx, n)):
+            return win_search.Route([*r.steps[:at], replace(r.steps[at], name=n)], r.x, r.why, r.nodes)
+    return r
+
+
 def _slow_land_first(player: Any, ctx: Any, r: Any) -> Any:
     """A set-up that is a land drop and nothing else spends no mana this turn: a land that enters tapped goes down in its place where the next two turns
     cast as much with it (F-112, tr-r23 gf-fresh-11 s1 row 9: Ancient Tomb on the first turn with nothing to cast, Hedge Maze in hand until the fourth)."""
@@ -628,7 +643,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 parts.on(plans.OWNER) and ended_in(ctx.memory, view.turn) is not None       # what is left is planned to the end too
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
         if r is not None:
-            r = _slow_land_first(player, ctx, r)
+            r = _slow_land_first(player, ctx, _channel_stays(player, ctx, r))
             r.rank = plans.SETUP
         return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None
 

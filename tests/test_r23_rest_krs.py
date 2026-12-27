@@ -262,3 +262,17 @@ def test_a_free_card_in_the_hand_is_no_multiplier():
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Kinnan, Bonder Prodigy"]
     pick, why = ask("Kinnan beside Cryptolith Rite", alone)
     assert pick != "Pact of Negation" and "rog lines" in why
+
+
+# ---- answers in the hand -------------------------------------------------------------------------------------------------------------------------
+
+def test_a_set_up_plays_the_fetch_land_and_keeps_the_channel():
+    """F-080, ia-seen-09 Kinnan, row 85: a committed set-up put Otawara down beside Flooded Strand."""
+    assert ask("Otawara or Flooded Strand")[0] == "Flooded Strand"
+
+
+def test_a_fetch_land_that_finds_no_such_colour_leaves_otawara_the_drop():
+    def black(row, me):
+        swap(me["hand"], "Flooded Strand", "Marsh Flats")
+        next(c for c in row["legal"]["choices"] if c["name"] == "Flooded Strand")["name"] = "Marsh Flats"
+    assert ask("Otawara or Flooded Strand", black)[0] == "Otawara, Soaring City"
