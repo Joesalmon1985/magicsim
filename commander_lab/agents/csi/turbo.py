@@ -1092,8 +1092,14 @@ def crack(s: Any, colour: str, cat: Any) -> Any:
 
 def apply(s: Any, a: Any, cat: Any, plain) -> Any | None:
     """The state after `a`: `plain` (model._apply) for what the model knows, then the bodies and Birgi's mana made up."""
-    from .model import HAND_GUIDES, LED, Act, _resolve_cast, _tutor, bargained, beseech_free, can_bargain, card_cost, parse, pay as m_pay, replace, shuffled
+    from .model import CITY, HAND_GUIDES, LED, Act, _resolve_cast, _tutor, bargained, beseech_free, can_bargain, card_cost, parse, pay as m_pay, replace, shuffled
     trail = s.trail + (a.label(),)
+    if a.kind == "land" and s.sorcery and a.card != CITY and (gone := tuple(x for x in s.sources if x.name == CITY)):
+        # its trigger waits on the stack until we have tapped it (`first`): the mana floats for the rest of the phase
+        pool = s.pool_counter()
+        for x in gone:
+            pool[x.colours] += x.amount
+        s = replace(s.with_pool(pool), sources=tuple(x for x in s.sources if x.name != CITY))
     if a.kind == "crack":
         return replace(crack(s, a.target or "U", cat), trail=trail) if LED in s.battlefield else None
     if a.kind == "activate":

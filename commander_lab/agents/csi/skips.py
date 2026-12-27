@@ -106,6 +106,10 @@ def note_prompt(memory: Any, req: Any) -> None:
     o = memory.__dict__.setdefault(MEM, {})
     if act == req.player_name and o.get("last") not in (None, act):
         o["before_us"] = o["last"]
+    if act == req.player_name:
+        o["acted"] = []
+    elif act not in o.setdefault("acted", []):
+        o["acted"].append(act)                  # had or has the turn since ours
     o["last"] = act
 
 

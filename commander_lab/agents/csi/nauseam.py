@@ -47,6 +47,31 @@ def before_us(ctx: Any) -> bool:
     return bool((ctx.memory.__dict__.get(SKIPS) or {}).get("before_us")) and _last_turn_before_ours(ctx.memory, ctx.req)
 
 
+def lost_else(ctx: Any) -> str:
+    """The opponent who by the clock wins with what stands there, on a turn that comes before our next one; "" for none. The life kept for the attacks of
+    that round and the cards that cleanup would take then save nothing (F-039, tr-r23 ia-fresh-17 row 129: Ad Nauseam refused at 28 life in the end step
+    before Sisay's winning turn, "19 damage can come"; ia-fresh-15 row 513: seven times under BBBB, with Kinnan's engine complete)."""
+    spec = ctx.memory.__dict__.get("csi_spec")
+    if ctx.p("csi_goldfish", 0) or spec is None:
+        return ""
+    from .skips import MEM as SKIPS
+    past = set() if ctx.view.my_turn else set((ctx.memory.__dict__.get(SKIPS) or {}).get("acted") or [str(ctx.req.active_player or "")])
+    if "END" not in str(ctx.view.step or "").upper():
+        past.discard(str(ctx.req.active_player or ""))
+    return next((str(c["seat"]) for c in spec.interact.read_clock(ctx) if c["turns"] <= 0 and str(c["seat"]) not in past), "")
+
+
+def _floor(ctx: Any) -> int:
+    """The life the reveals leave: the owner's limit alone where there is no later turn to keep more for."""
+    return int(ctx.p("csi_adn_life_floor", life.NAUSEAM)) if lost_else(ctx) else life.floor(ctx)
+
+
+def brings(ctx: Any, s: Any) -> int:
+    """The cards its reveals bring down to the floor, by the mean mana value of those that can still come."""
+    values = _values(s, ctx.catalogue)
+    return min(max(0, len(values) - _kept_back(s, ctx.catalogue)), int((s.life - _floor(ctx)) / max(0.5, sum(values) / len(values)))) if values else 0
+
+
 def shield_first(ctx: Any, s: Any) -> bool:
     """A permanent that protects us until our next turn (The One Ring) can be cast before it and both can be paid: the life is then
     paid behind it (tr-r17 ia-seen-01 row 267)."""
@@ -73,16 +98,18 @@ def worth(ctx: Any, s: Any) -> str:
     mana value of the cards that can still come: no order of the library is read."""
     ctx.memory.__dict__.pop(MEM, None)
     late = before_us(ctx)
-    ours = ctx.view.my_turn and all(it.get("ability_text") and (it.get("controller") or it.get("owner")) == ctx.view.me.name for it in ctx.view.stack or [])
-    if ctx.p("csi_goldfish", 0) or ctx.view.stack and not ours or not (ctx.view.my_turn or late) or shield_first(ctx, s):
+    # the end of the turn before the one that wins: the mana has no better use, and what it finds is in hand when that player begins
+    last = lost_else(ctx) if ctx.view.my_turn or "END" in str(ctx.view.step or "").upper() else ""
+    ours = not ctx.view.my_turn and bool(last) or ctx.view.my_turn and all(it.get("ability_text") and (it.get("controller") or it.get("owner")) == ctx.view.me.name for it in ctx.view.stack or [])
+    if ctx.p("csi_goldfish", 0) or ctx.view.stack and not ours or not (ctx.view.my_turn or late or last) or shield_first(ctx, s):
         return ""
     values = _values(s, ctx.catalogue)
     if not values:
         return ""
-    floor = life.floor(ctx)
+    floor = _floor(ctx)
     if ctx.view.my_turn and s.life - 1 >= floor and any(c.get("name") == "Necropotence" and c.get("action") == "cast" for c in ctx.choices):
         return ""                                   # one life a card and two mana less: that one first
-    drawn = min(max(0, len(values) - _kept_back(s, ctx.catalogue)), int((s.life - floor) / max(0.5, sum(values) / len(values))))
+    drawn = brings(ctx, s)
     held = max(0, len(s.hand) - 1)
     # before our main phase the land drop, the free mana and the cheap spells leave the hand before cleanup counts it (F-039: Dark Ritual
     # and Ad Nauseam in our upkeep at 38 life, every opponent tapped out, refused: tr-r20 ia-fresh-01 s2 row 88)
@@ -94,11 +121,11 @@ def worth(ctx: Any, s: Any) -> str:
     out = 0
     if getattr(ctx.view, "precombat", False):
         out = int(drawn * sum(n in _free(s, ctx.catalogue) for n in s.library) / len(values)) + (1 if s.land_drop else 0)
-    gain = drawn if late or early else min(KEEP, max(0, held + drawn - out)) - min(KEEP, held) + min(out, drawn)
+    gain = drawn if late or early or last else min(KEEP, max(0, held + drawn - out)) - min(KEEP, held) + min(out, drawn)
     if gain < GAIN:
         return ""
     ctx.memory.__dict__[MEM] = ctx.view.turn
-    return f"about {drawn} cards at {s.life} life with a floor of {floor}, {gain} of them " + ("for our own turn, which is next" if late else "for the turn before us" if early else "kept")
+    return f"about {drawn} cards at {s.life} life with a floor of {floor}, {gain} of them " + (f"before {last} wins" if last else "for our own turn, which is next" if late else "for the turn before us" if early else "kept")
 
 
 def waits(spec: Any, ctx: Any, s: Any) -> list:
@@ -133,8 +160,8 @@ def reveal(spec: Any, ctx: Any, s: Any) -> list:
     won = ctx.csi_valuer.win(s) if ctx.view.my_turn and len(s.hand) >= 2 else None
     if won is not None and won.won and won.won != "ad_nauseam" and won.risk <= 0.05:
         return [spec.rec({"choice": "no"}, 60.0, f"Ad Nauseam: stop, a win is in hand ({won.won}) " + " ; ".join(won.sequence[:4]), csi_level=3)]
-    floor = life.floor(ctx)
-    full = ctx.view.my_turn and len(s.hand) >= KEEP
+    floor = _floor(ctx)
+    full = ctx.view.my_turn and len(s.hand) >= KEEP and not lost_else(ctx)
     least = max(floor, EASY) if full else floor
     # not the average card but the dear ones: at 15 life over a floor of 13 the next card cost three (tr-r17 ia-seen-01 row 395)
     go = bool(values) and s.life > least and sum(v > s.life - least for v in values) / len(values) <= RISK and s.life - max(values) >= 1

@@ -620,6 +620,16 @@ class CsiSpecialist(Specialist):
             return [self.rec({"choice": "no"}, 80.0, "cannot pay {4} for Mana Vault", csi_level=4)]
         after = replace(paid, sources=paid.sources + (vault,),
                         tapped=tuple(x for x in paid.tapped if x.name != "Mana Vault"))
+        adn = card_cost("Ad Nauseam", ctx.catalogue)
+        if "Ad Nauseam" in s.hand and pay(s, adn) is not None and pay(after, adn) is None and nauseam.brings(ctx, s) >= nauseam.GAIN:
+            # F-155, tr-r23 ia-fresh-15 s2 row 499: the black mana went into the untap, and the draw it had paid for stayed in hand in our last turn
+            return [self.rec({"choice": "no"}, 80.0, "leave Mana Vault tapped: this mana casts Ad Nauseam, and what is left would not", csi_level=4)]
+        # the values below ask for the turn after this one: the main phase that comes next has our land drop and the same mana (F-155, tr-r23 gf-fresh-21 s3
+        # row 46: {4} took the {U}{U} of Thassa's Oracle with Tainted Pact in hand)
+        now, then = (V.win(replace(x, sorcery=True, main=True)) if ctx.view.my_turn and not s.pool else None for x in (s, after))
+        p0, p1 = (1.0 - w.risk if w is not None and w.won else 0.0 for w in (now, then))
+        if p0 > p1 + 0.02:
+            return [self.rec({"choice": "no"}, 200.0, f"leave Mana Vault tapped: this mana wins in the main phase ({now.won}, {p0:.0%}; {p1:.0%} after paying)", csi_level=2)]
         v0, v1 = V.value(s).value, V.value(after).value
         if v1 > v0 + self.p("csi_progress_margin", 1.0):
             return [self.rec({"choice": "yes"}, 60.0, f"untap Mana Vault: {v1:.1f} vs {v0:.1f}", csi_level=5)]

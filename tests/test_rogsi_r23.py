@@ -76,3 +76,45 @@ def test_a_search_that_counts_card_types_is_not_escaped_when_its_price_takes_the
     """gf-fresh-08 row 62: three of the five cards beside Demonic Counsel pay for it, the two that stay are no four types."""
     assert ask("Counsel without types")[0] != "Demonic Counsel"
     assert ask("Counsel with types")[0] == "Demonic Counsel"
+
+
+# ---- life and cards kept for a turn that does not come -------------------------------------------------------------------
+def clock(monkeypatch, turns):
+    from commander_lab.agents.csi.interact import Interaction
+    monkeypatch.setattr(Interaction, "read_clock", lambda self, ctx: [{"seat": n, "turns": t, "line": "", "missing": [], "pressure": 0.0, "rank": 0.0, "why": ""}
+                                                                      for n, t in turns.items()])
+
+
+def test_ad_nauseam_goes_before_an_opponent_wins(monkeypatch):
+    """ia-fresh-15 row 513 (our turn, BBBB floating, Kinnan's engine complete) and ia-fresh-17 row 130 (the end step before Sisay's turn)."""
+    assert ask("Nauseam before Kinnan wins")[0] == "Ad Nauseam"
+    assert ask("Nauseam before Sisay wins")[0] == "Ad Nauseam"
+    assert ask("Nauseam too early")[0] != "Ad Nauseam"                 # their main phase: the mana may still be wanted
+    clock(monkeypatch, {"Kinnan": 1.0})
+    assert ask("Nauseam before Kinnan wins")[0] != "Ad Nauseam"        # a turn is left: the life is kept for it
+    clock(monkeypatch, {"Sisay": 1.0})
+    assert ask("Nauseam before Sisay wins")[0] != "Ad Nauseam"
+
+
+def test_a_player_who_had_the_turn_wins_after_our_next_one(monkeypatch):
+    clock(monkeypatch, {"BlueFarm": 0.0})
+    assert ask("Nauseam before Sisay wins")[0] != "Ad Nauseam"         # it is BlueFarm's end step
+
+
+def test_the_mana_of_ad_nauseam_does_not_untap_mana_vault():
+    assert ask("Vault or Nauseam")[0] == "no"
+
+    assert "casts Ad Nauseam" in ask("Vault or Nauseam")[1]
+
+    def low(row):                                                       # it would draw two cards
+        me(row)["life"] = 13
+    assert "casts Ad Nauseam" not in ask("Vault or Nauseam", low)[1]
+
+
+def test_the_mana_of_a_win_does_not_untap_mana_vault():
+    """gf-fresh-21 row 46: Thassa's Oracle and Tainted Pact are payable in the main phase with the land drop, and not after {4}."""
+    assert ask("Vault or the Oracle")[0] == "no"
+
+    def without(row):
+        me(row)["hand"] = [h for h in me(row)["hand"] if h["name"] != "Thassa's Oracle"]
+    assert "main phase" not in ask("Vault or the Oracle", without)[1]
