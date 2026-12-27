@@ -490,7 +490,8 @@ class Sim:
         self.hand = tuple(pos.hand)
         self.command = dict(pos.command)
         self.land_drop = bool(pos.land_drop and pos.main)
-        self.taxes = sum(_mana_of(o) // self.b.tribute for o in opps) if self.b.tribute else 0
+        self.open = [_mana_of(o) for o in opps]                 # what they can still pay with: a tax that enters later is paid too
+        self.taxes = self.taxed()
         self.extra: list = []               # Treasures to come
         self.made = 0
         self.plain = False                  # no more searches that only speed the engine up
@@ -503,6 +504,9 @@ class Sim:
 
     def copy(self) -> "Sim":
         s = Sim.__new__(Sim)
+    def taxed(self) -> int:
+        return sum(n // self.b.tribute for n in self.open) if self.b.tribute else 0
+
         s.__dict__.update(self.__dict__)
         s.items, s.held = [Counter(i) for i in self.items], Counter(self.held)
         s.tapped, s.sick, s.libs = set(self.tapped), set(self.sick), dict(self.libs)
@@ -804,6 +808,8 @@ class Sim:
         if p.tapped:
             self.tapped.add(new)
         if self.b.haste:
+        if self.b.tribute and not was.tribute:
+            self.taxes = self.taxed()
             self.sick = set()
         elif p.is_creature:
             self.sick.add(new)
