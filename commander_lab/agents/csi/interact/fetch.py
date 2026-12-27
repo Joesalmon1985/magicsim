@@ -14,9 +14,9 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from .. import elsewhere, ledger
+from .. import bound, elsewhere, ledger
 from ..arbiter import level_of
-from ..cardfacts import REDIRECTS, can_counter, stops_spells
+from ..cardfacts import ABILITY_COUNTERS, REDIRECTS, can_counter, stops_spells
 from ..model import Src, card_cost, parse, pay
 from ..specialist import _name, _ours_item
 from ..stackread import handled
@@ -89,6 +89,12 @@ class Fetching:
         if not play and stops_spells(name) and name not in REDIRECTS and now.turns >= 0 and any(
                 can_counter(name, m, cat) for m in now.missing if cat.get(m)):
             after = now.turns + COUNTERED
+        if not play and name in ABILITY_COUNTERS and now.turns >= 0 and any(isinstance(m, clock.Fetched) for m in now.missing):
+            # the search that brings the piece is stopped: its mana is gone, and it takes the turn as far as that mana is wanted for the next (F-270,
+            # tr-r23 ia-fresh-13 RogThras row 65: Louisoix's Sacrifice read as no answer to Sisay, and her first search was the last moment)
+            price = min((p.card.fetch.mana for p in seat.pieces if p.card.fetch), default=0)
+            less = clock.read_seat(replace(seat, debt=seat.debt + price), cat, clock._locked(ctx.view))
+            after = max(after, min(less.turns, now.turns + COUNTERED))
         e = self._enters(name, cat) if play else card_effect(name, cat, hand=True)
         if e is not None:
             if any(ln.id == now.line and ln.hand and any(s.fits(p.name, clock._card(p.name, cat)) and may_hit(e, p) for s in ln.slots for p in o.battlefield)
@@ -157,8 +163,20 @@ class Fetching:
 
     def _best(self, ctx: Any, names: set[str], race: list, state: Any, less: str = "") -> tuple[float, str]:
         """(turns bought, card) of the best answer among these."""
-        got = [(self._buys(ctx, n, race), n) for n in sorted(names) if stops_spells(n) or card_effect(n, ctx.catalogue, hand=True) is not None]
+        got = [(self._buys(ctx, n, race), n) for n in sorted(names) if stops_spells(n) or n in ABILITY_COUNTERS or card_effect(n, ctx.catalogue, hand=True) is not None]
         return next(((b, n) for b, n in sorted(got, key=lambda x: (-x[0], bool(TAXES.search(self._rules(ctx, x[1]).lower())), x[1])) if b >= WORKS and self._payable(ctx, state, n, less)), (0.0, ""))
+
+    def _best_lock(self, ctx: Any, names: set[str], race: list, state: Any) -> tuple[float, str]:
+        """(turns bought, card) of the permanent that forbids what the nearest win needs, where this turn still pays for it: the land drop of an upkeep is
+        still to come (F-089, tr-r23 ia-fresh-13 Hashaton row 93: Enlightened Tutor "for a win next turn", Sisay at 0.2, and Cursed Totem in the library)."""
+        if state is None or not ctx.view.my_turn or race[0][2].turns >= clock.NEAR:
+            return 0.0, ""
+        from .spare import makes
+        many = sum(bool(getattr(o, "alive", True)) for o in ctx.view.opponents) > 1
+        lands = [Src(h.name, "".join(sorted(c)).upper(), land=True) for h in ctx.view.hand if (c := makes(h.name, ctx.catalogue, many))] if state.land_drop else []
+        states = [state, *(replace(state, sources=(*state.sources, src)) for src in lands)]
+        got = sorted((-b, n) for n in names if (b := self._shuts_out(ctx, {"action": "cast", "name": n}, race)) >= WORKS)
+        return next(((-b, n) for b, n in got if any(pay(x, card_cost(n, ctx.catalogue)) is not None for x in states)), (0.0, ""))
 
     def _best_in_play(self, ctx: Any, names: set[str], race: list) -> tuple[float, str]:
         got = sorted(((-self._buys(ctx, n, race, True), n) for n in names if self._enters(n, ctx.catalogue) is not None))
@@ -263,7 +281,7 @@ class Fetching:
         who, turns = race[0][0].name, race[0][2].turns
         if ctx.kind == "target":
             names, play = {_name(c) for c in ctx.choices}, bool(top.get("ability_text")) or put
-            buys, name = self._best_in_play(ctx, names, race) if play else self._best(ctx, names, race, state)
+            buys, name = self._best_in_play(ctx, names, race) if play else max(self._best(ctx, names, race, state), self._best_lock(ctx, names, race, state), key=lambda x: x[0])
             loses = self._loses(ctx, tutors[0][1], play=play)
             if told == (ctx.view.turn, str(top.get("name")), name):
                 loses = 0.0                              # it was cast for that
@@ -287,7 +305,8 @@ class Fetching:
             left = pay(state, card_cost(_name(c), cat)) if state is not None else None
             if left is None:
                 continue
-            buys, name = self._best(ctx, {n for n in deck if s.finds(cat.get(n))}, race, left, _name(c))
+            there = {n for n in deck if s.finds(cat.get(n))}
+            buys, name = max(self._best(ctx, there, race, left, _name(c)), self._best_lock(ctx, there, race, left), key=lambda x: x[0])
             loses = 0.0 if str(choice_key(c)) in idle else self._loses(ctx, s, _name(c))
             if loses and race[0][2].turns >= clock.NEAR:
                 continue
@@ -299,4 +318,4 @@ class Fetching:
         if str(choice_key(c)) in idle:
             ctx.memory.__dict__["csi_fetch_for"] = (ctx.view.turn, tutor, name)
         return [self.rec({"choice": choice_key(c)}, 480.0, f"{tutor} for {name}: {who} wins in {turns:.1f} turns, it buys {buys:.1f} and our plan "
-                         f"loses {loses:.1f}", purpose=FETCH, csi_level=2, target=name)]
+                         f"loses {loses:.1f}", purpose=FETCH, csi_level=2, target=name, aim=bound.Aim((name,), bound.CARD, "interact"))]

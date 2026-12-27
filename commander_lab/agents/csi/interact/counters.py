@@ -319,6 +319,10 @@ class Countering:
         seat, read = self.tonight(ctx, opp)
         return read(seat).turns < 0
 
+    def wins_this_turn(self, ctx: Any) -> bool:
+        """``wins_tonight``, or with an opposing spell or ability on the stack that nothing stands against."""
+        return self.wins_tonight(ctx) or any(c.now and c.turns < 0 and not c.ours for c in self.cases(ctx, abilities=True))
+
     def counter_by_clock(self, ctx: Context) -> list[Recommendation]:
         """The cheapest answer that is worth less than what it stops, and a veto on every other. Our last answer is kept for the
         nearest other opponent unless this spell is worth a good part of what they have. A win, or the defence of

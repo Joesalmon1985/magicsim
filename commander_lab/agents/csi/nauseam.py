@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import life
+from . import last_turn, life
 from .bf_dig import LAST
 
 KEEP = 7            # what cleanup leaves of a hand
@@ -48,17 +48,10 @@ def before_us(ctx: Any) -> bool:
 
 
 def lost_else(ctx: Any) -> str:
-    """The opponent who by the clock wins with what stands there, on a turn that comes before our next one; "" for none. The life kept for the attacks of
+    """The opponent who wins before our next turn (last_turn.py); "" for none. The life kept for the attacks of
     that round and the cards that cleanup would take then save nothing (F-039, tr-r23 ia-fresh-17 row 129: Ad Nauseam refused at 28 life in the end step
     before Sisay's winning turn, "19 damage can come"; ia-fresh-15 row 513: seven times under BBBB, with Kinnan's engine complete)."""
-    spec = ctx.memory.__dict__.get("csi_spec")
-    if ctx.p("csi_goldfish", 0) or spec is None:
-        return ""
-    from .skips import MEM as SKIPS
-    past = set() if ctx.view.my_turn else set((ctx.memory.__dict__.get(SKIPS) or {}).get("acted") or [str(ctx.req.active_player or "")])
-    if "END" not in str(ctx.view.step or "").upper():
-        past.discard(str(ctx.req.active_player or ""))
-    return next((str(c["seat"]) for c in spec.interact.read_clock(ctx) if c["turns"] <= 0 and str(c["seat"]) not in past), "")
+    return last_turn.won_by(ctx)
 
 
 def _floor(ctx: Any) -> int:

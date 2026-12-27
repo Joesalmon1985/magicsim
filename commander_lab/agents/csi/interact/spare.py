@@ -67,11 +67,13 @@ _BACK = re.compile(r"put (?:a|two|three|\w+) cards? from your hand on (?:the )?(
 _SHOCK = re.compile(r"as \{this\} enters, you may pay 2 life\. if you don't, it enters tapped\.?")
 
 
-def makes(name: str, cat: Any) -> frozenset[str] | None:
-    """The colours a land in the hand taps for at once; None when it enters tapped, needs a condition or is no plain mana land."""
+def makes(name: str, cat: Any, many: bool = False) -> frozenset[str] | None:
+    """The colours a land in the hand taps for at once; None when it enters tapped, needs a condition or is no plain mana land. ``many``: two or more
+    opponents are left, which is the condition of Sea of Clouds."""
     card = (cat.get(name) if cat is not None else None) or {}
     text = " | ".join(clean(tuple(str(r) for r in card.get("rules") or ())))
     text = _SHOCK.sub("", text)             # a shockland comes untapped for its 2 life
+    text = text.replace("{this} enters tapped unless you have two or more opponents", "") if many else text
     if "Land" not in (card.get("types") or []) or "Creature" in card["types"] or "enters tapped" in text:
         return None
     if any(re.match(r"\{t\}(?:, pay 1 life)?: add one mana of any color(?: in your commander's color identity)?\.?$", r) for r in text.split(" | ")):

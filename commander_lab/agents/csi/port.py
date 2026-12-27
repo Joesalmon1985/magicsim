@@ -177,6 +177,10 @@ class NoInteraction:
         """How many turns each opponent is from winning, the closest first: for the record."""
         return []
 
+    def wins_this_turn(self, ctx: Any) -> bool:
+        """The opponent whose turn runs wins on it with what is in play, the mana that is left and what is on the stack (last_turn.py)."""
+        return False
+
     def nearest_win(self, ctx: Any) -> float:
         """From 0 to 1, how near the closest opposing win is: 1 when it comes on that player's next turn (posture.py)."""
         return 0.0
