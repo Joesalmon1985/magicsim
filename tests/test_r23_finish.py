@@ -33,3 +33,21 @@ def test_no_shared_search_where_each_opponent_wins_with_the_card_first(monkeypat
     assert ask("Symmetry")[0] == "Scheming Symmetry"                    # Sisay is a turn further away than we are
     monkeypatch.setattr(Interaction, "helped", lambda self, ctx, names, cost=0: [(0.0, n) for n in sorted(names)])
     assert ask("Symmetry")[0] != "Scheming Symmetry"
+
+
+# ---- cards discarded one after another (tr-r23 ia-fresh-06, Hashaton) ------------------------------------------------------------------------
+
+def test_the_last_land_stays_where_no_draw_step_brings_another():
+    """Necropotence on the first turn, one land in play, six in hand: five of them are chosen, and still shown in hand."""
+    assert ask("cleanup under Necropotence")[0] == "Gemstone Caverns"   # the land that makes no colour goes first
+    assert ask("sixth card of that cleanup")[0] != "Watery Grave"
+
+
+def test_of_many_lands_one_still_goes():
+    def two(row, me):
+        row["legal"]["choices"].append({**next(c for c in ROWS["cleanup under Necropotence"]["rows"][0]["legal"]["choices"] if c["name"] == "Underground Sea")})
+    assert ask("sixth card of that cleanup", two)[0] in ("Watery Grave", "Underground Sea")
+
+    def four_out(row, me):
+        me["battlefield"] += [{**next(p for p in me["battlefield"] if p["name"] == "Scrubland"), "id": f"land{i}"} for i in range(3)]
+    assert ask("sixth card of that cleanup", four_out)[0] == "Watery Grave"
