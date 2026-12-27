@@ -242,7 +242,7 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
-        from . import exchange, extra_cost, gift, hush_one, idle_land, last_life, offered_pay, refill, treasure_cards
+        from . import exchange, extra_cost, for_us, gift, hush_one, idle_land, last_life, offered_pay, refill, treasure_cards
         out = exchange.prompt(self, ctx) or (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
@@ -256,6 +256,7 @@ class CsiSpecialist(Specialist):
             if parts.on("card_worth"):
                 out = out + card_worth.answer(self, ctx, out)       # where no rule of the deck has chosen
             out = out + top_card.put_back(self, ctx) + gift.answer(self, ctx)          # Wishclaw Talisman's next owner, every deck
+            out = out + for_us.prompt(self, ctx, out)
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first

@@ -34,6 +34,11 @@ def note(memory: Any, req: Any) -> None:
         held["turn"] = -1                        # tutor that is new since the last prompt resolved before the draw, not after it
 
 
+def lies(ctx: Any) -> bool:
+    """The card a search of ours put on top still waits there for our next draw."""
+    return ctx.memory.__dict__.get(MEM, {}).get("turn", -1) != -1
+
+
 PUTS_BACK = re.compile(r"put (?:a|two|three) cards? from your hand on (?:the )?top of your library", re.I)
 
 

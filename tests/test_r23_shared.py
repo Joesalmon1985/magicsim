@@ -252,3 +252,85 @@ def test_a_mox_saves_a_card_from_the_discard():
     def more(_row, me):
         me["hand"] += [card("Force of Will", id=f"p99{i}") for i in range(3)]
     assert ask("Chrome Mox with a land to play", more)[0] == "Chrome Mox"
+
+
+# ---- D: what a play is for reaches the prompts it asks ----------------------------------------------------------------------------------------
+
+def test_a_draw_for_target_players_is_ours_first():
+    """F-001, tr-r23 ia-seen-21 Sisay: Gleaming Splendor "we draw, they draw, we net a Treasure", and two opponents drew."""
+    assert ask("Gleaming Splendor draws")[0] == "Sisay"
+
+
+def test_the_second_draw_goes_where_it_pays_us():
+    def named(row, _me):
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Sisay"]
+    assert ask("Gleaming Splendor draws again", named)[0] == "RogSi"            # whose turn it is: the second card of the turn makes our Treasure
+
+
+def test_a_player_who_is_to_lose_something_is_still_the_greatest_threat():
+    def harm(row, _me):
+        row["observation"]["stack"][-1]["ability_text"] = "Target player discards a card."
+    assert ask("Gleaming Splendor draws", harm)[0] != "Sisay"
+
+
+def test_a_copy_is_of_the_creature_that_does_something():
+    """F-216, tr-r23 ia-fresh-15 Kinnan: Imposter Mech became Rograkh, a 0/1, beside Orcish Bowmasters."""
+    assert ask("Imposter Mech beside Bowmasters")[0] == "Orcish Bowmasters"
+
+
+def test_a_copy_of_any_deck_reads_what_the_creature_does():
+    from commander_lab.agents.csi import for_us
+    ctx = SimpleNamespace(catalogue=CAT, view=SimpleNamespace(me=SimpleNamespace(battlefield=[])))
+    ranked = sorted(("Rograkh, Son of Rohgahh", "Orcish Bowmasters", "Esper Sentinel"), key=lambda n: for_us.use_of(ctx, n))
+    assert ranked[0] == "Rograkh, Son of Rohgahh"
+
+
+def test_a_second_copy_of_what_we_have_adds_nothing():
+    """tr-r23 ia-fresh-12 RogThras row 119: Flesh Duplicate beside our own Enduring Vitality."""
+    from commander_lab.agents.csi import for_us
+    of = lambda *ours: for_us.use_of(SimpleNamespace(catalogue=CAT, view=SimpleNamespace(me=SimpleNamespace(battlefield=[SimpleNamespace(name=n) for n in ours]))), "Enduring Vitality")
+    assert of("Enduring Vitality") < for_us.use_of(SimpleNamespace(catalogue=CAT, view=SimpleNamespace(me=SimpleNamespace(battlefield=[]))), "Rograkh, Son of Rohgahh") < of()
+
+
+def test_an_exile_of_graveyards_is_no_board_wipe():
+    """F-047, tr-r23 ia-fresh-02 RogSi: Mnemonic Betrayal "wipe: theirs 28.8 vs ours 5.7"."""
+    assert ask("Mnemonic Betrayal as a wipe")[0] in (None, "no")
+
+
+def test_a_real_wipe_is_still_one():
+    def deluge(row, me):
+        swap(me["hand"], "Mnemonic Betrayal", "Toxic Deluge")
+        row["legal"]["choices"] = [dict(c, name="Toxic Deluge", mana_cost="{2}{B}") if c.get("name") == "Mnemonic Betrayal" else c for c in row["legal"]["choices"]]
+    assert "wipe Toxic Deluge" in ask("Mnemonic Betrayal as a wipe", deluge)[1]
+
+
+def test_a_second_search_waits_for_the_card_on_top():
+    """F-055, tr-r23 ia-fresh-03 Sisay: Worldly Tutor for Selvala, then Vampiric Tutor shuffled her away at the same end step."""
+    assert ask("Vampiric Tutor above Selvala")[0] in (None, "no")
+
+
+def test_a_search_goes_out_where_nothing_lies_on_top():
+    def drawn(_row, me):
+        me["graveyard"] = [c for c in me["graveyard"] if c["name"] != "Worldly Tutor"]
+    assert ask("Vampiric Tutor above Selvala", drawn)[0] == "Vampiric Tutor"
+
+
+@pytest.mark.parametrize("stack, colour", [([], "1"), ([{"name": "Ad Nauseam", "controller": "RogSi", "owner": "RogSi"}], "2")])
+def test_the_colour_chosen_for_ad_nauseam_ends_with_it(monkeypatch, stack, colour):
+    """F-204, tr-r23 ia-seen-16 RogSi: the loop cracked Lion's Eye Diamond for blue, and 14 times black "for what Ad Nauseam draws" was the answer."""
+    start = planning.CsiPlayer.on_game_start
+
+    def began(self, info):
+        start(self, info)
+        self.memory.__dict__["csi_dig_colour"] = (3, "B")
+    monkeypatch.setattr(planning.CsiPlayer, "on_game_start", began)
+    assert ask("Diamond colour in the loop", lambda row, _me: row["observation"].update(stack=stack))[0] == colour
+
+
+def test_a_fetch_land_is_cracked_once_the_creature_is_there():
+    """tr-r23 ia-fresh-01, RogThras: Misty Rainforest waits for Rograkh to resolve, not for the next turn."""
+    def there(row, me):
+        row["observation"]["stack"] = []
+        me["battlefield"].append(card("Rograkh, Son of Rohgahh", id="p991", tapped=False, power="0", toughness="1"))
+    assert ask("fetch below a creature")[0] in (None, "no")
+    assert ask("fetch below a creature", there)[0] == "Misty Rainforest"

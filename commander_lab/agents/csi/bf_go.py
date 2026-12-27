@@ -33,7 +33,8 @@ def diamond(spec: Any, ctx: Any, csi: Any) -> list:
     the cards it draws. Then the colour the engine asks for."""
     mem = ctx.memory.__dict__
     said = mem.get("csi_dig_colour")
-    if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and said and said[0] == ctx.view.turn:
+    if (ctx.req.message or "").lower().startswith("select a color of mana to add 3") and said and said[0] == ctx.view.turn \
+            and bf_dig.AD_NAUSEAM in _ours(ctx):         # once it has resolved the Diamond is cracked for something else (F-204, tr-r23 ia-seen-16 s0)
         c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == COLOURS[said[1]]), None)
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"Lion's Eye Diamond: {COLOURS[said[1]]} for what Ad Nauseam draws", csi_level=2)] \
             if c is not None else []

@@ -370,6 +370,17 @@ def cracked_early(ctx: Any, c: dict[str, Any]) -> str:
     return f"{name} is cracked once {what} is there" if what else ""
 
 
+def loses_the_top(ctx: Any, c: dict[str, Any]) -> str:
+    """A search shuffles away the card that our last one put on top (F-055, tr-r23 ia-fresh-03 s0 rows 64 to 73: Worldly Tutor for Selvala, then Vampiric Tutor
+    for Ignoble Hierarch at the same end step). It waits for the draw; what a planner or a line of ours asks for has been weighed there."""
+    from . import capability, top_card
+    if c.get("action") != "cast" or not top_card.lies(ctx):
+        return ""
+    name = str(c.get("name"))
+    search = [x for x in capability.facts(name, ctx.catalogue).capabilities if x.kind == "search"]
+    return f"{name} would shuffle away the card on top of our library" if search else ""
+
+
 def paid_in_vain(ctx: Any, c: dict[str, Any]) -> str:
     """The bridge undid it this turn for want of mana, and there is no more mana than then. The first repeat of a cast with another payment
     is the rollback guard's to allow (specialist.rolled_back_vetoes)."""
@@ -426,6 +437,18 @@ def _land_found(player: Any, ctx: Any, recs: list[Recommendation], v: Any) -> tu
 
 
 # -- the two places the pilot calls ---------------------------------------------------------------------------------------------
+GRAVES = re.compile(r"^exile all (?:opponents' )?(?:graveyards|cards from all)", re.I)
+
+
+def _wipes(ctx: Any, recs: list[Recommendation]) -> list[Recommendation]:
+    """Without the board wipe's advice for a card whose "exile all" is of the graveyards: no permanent leaves by it (F-047, tr-r23 ia-fresh-02 s3 row 69:
+    Mnemonic Betrayal, "theirs 28.8 vs ours 5.7"). What else speaks for the card stays."""
+    if not any(r.specialist == "board_wipe" for r in recs):
+        return recs
+    none = {str(choice_key(c)) for c in ctx.choices or [] if any(GRAVES.search(str(r)) for r in _rules(ctx, str(c.get("name"))))}
+    return [r for r in recs if r.specialist != "board_wipe" or str(r.action.get("choice")) not in none]
+
+
 def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str, float], legal: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
     """(the recommendations with a veto for every action refused, the refusals). The arbiter's own pick is asked each time, so nothing but
     the action it would send is read, and it can never be left without an answer: an action refused before ends the search."""
@@ -434,6 +457,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
     if ctx.kind != "priority" or not recs:
         return recs, []
     _note_failure(ctx)
+    recs = _wipes(ctx, recs)
     refused: list[dict[str, str]] = []
     seen: set[str] = set()
     held = search = ""
@@ -462,7 +486,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = due_next_turn(player, ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions) or foresee.unused(player, ctx, c)
+            why = due_next_turn(player, ctx, c) or loses_the_top(ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions) or foresee.unused(player, ctx, c)
         if not why and level >= PROTECTS:
             why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "") or (before_main(player, ctx, c) if level > PROTECTS else "")
         elif not why and any((r.features or {}).get("purpose") == FOR_MANA for r in recs if str(r.action.get("choice")) == key) and (why := blank(ctx, c)):
