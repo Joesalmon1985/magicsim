@@ -99,11 +99,11 @@ def commander_first(pos: Any, route: Any, commanders: Iterable[str], banned: Ite
 def under_the_search(spec: Any, ctx: Any, s: AState) -> list:
     """Lion's Eye Diamond cracked under a search of ours that was chosen with its mana (``csi_pending`` holds the way): a win at odds has no
     committed plan to do it. (F-140, the replay of tr-r22 ia-fresh-11: Tainted Pact resolved with the Diamond whole, and what it was to find
-    could not be paid.)"""
+    could not be paid. In goldfish as well: tr-r24 gf-seen-04 s0 row 44, Ad Nauseam payable with the Diamond's BBB, and Diabolic Intent found another tutor.)"""
     from ..generalist.core import choice_key
     from .model import LED
     stack = list(ctx.view.stack or [])
-    if spec.p("csi_goldfish", 0) or not stack or LED not in s.battlefield or stack[0].get("ability_text") \
+    if not stack or LED not in s.battlefield or stack[0].get("ability_text") \
             or (stack[0].get("controller") or stack[0].get("owner")) not in (None, ctx.view.me.name):
         return []
     turn, find, way = (ctx.memory.__dict__.get("csi_pending", {}).get(str(stack[0].get("name"))) or (None, "", ()))[:3]
@@ -114,6 +114,37 @@ def under_the_search(spec: Any, ctx: Any, s: AState) -> list:
     return [spec.rec({"choice": choice_key(c)}, 340.0, f"{LED} for {way[1]} under {stack[0].get('name')}: it pays for {find}", csi_level=3)]
 
 
+def rocks_before_discard(spec: Any, ctx: Any, s: AState, out: list) -> list:
+    """A rock that pays for itself is cast before a search that discards a card at random, when the search can still be paid for after it: in play it is no longer
+    at stake, and its mana is there for what is found. (tr-r24 ia-seen-14 s0 row 149: Gamble with the one open land, Sol Ring was discarded, and Grim Monolith,
+    Mox Diamond and Wheel of Fortune stayed in hand.) A win already found has its own order (planner._Chances)."""
+    from ..generalist.core import choice_key
+    from .bf_model import apply
+    from .model import pay, random_discard
+    from .turbo import entry
+    if not s.kit or ctx.view.stack or ctx.csi.base.win_now.won:
+        return []
+    asked = {str(r.action.get("choice")) for r in out if r.score > 0 and (r.features or {}).get("csi_level", 9) <= 5}
+    found = next((c for c in ctx.choices if c.get("action") == "cast" and str(choice_key(c)) in asked and random_discard(Act("cast", str(c["name"])))), None)
+    if found is None:
+        return []
+    price, lands = card_cost(str(found["name"]), ctx.catalogue), sum(1 for h in ctx.view.hand if h.is_land)
+    made = sum(x.amount for x in s.sources) + sum(n for _c, n in s.pool)
+    for c in ctx.choices:
+        k = entry(str(c.get("name")))
+        if c.get("action") != "cast" or k is None or k.fx not in ("rock", "mox_diamond", "mox_opal") or k.fx == "mox_diamond" and lands < 1 + bool(s.land_drop):
+            continue
+        for a in actions(s, ctx.catalogue, set()):
+            if a.kind != "cast" or a.card != c["name"]:
+                continue
+            after = apply(s, a, ctx.catalogue)
+            if after is None or sum(x.amount for x in after.sources) + sum(n for _c, n in after.pool) < made or pay(after, price) is None:
+                continue
+            why = f"{a.card} before {found['name']}: it pays for itself, and in play no random discard takes it"
+            return [spec.rec({"choice": choice_key(c)}, 95.0, why, csi_level=3), spec.rec({"choice": choice_key(found)}, -150.0, f"protects the plan: {why}", csi_level=3)]
+    return []
+
+
 FINDS = frozenset({"tutor", "ad_nauseam", "necro", "wheel"})
 DRAWS_ONE = re.compile(r"\bdraw a card\b", re.I)
 
@@ -121,11 +152,11 @@ DRAWS_ONE = re.compile(r"\bdraw a card\b", re.I)
 def rock_for_the_search(spec: Any, ctx: Any, s: AState) -> list:
     """The rock that does not untap is not spent on a spell that only replaces itself while a tutor or a draw engine in hand needs its mana.
     (F-268, tr-r22 ia-seen-14 s1 row 39: Grim Monolith paid {1} of Borne Upon a Wind, two mana ran out, and Diabolic Intent and what it was
-    to find had one land for the turns after.)"""
+    to find had one land for the turns after. Our own mana: in goldfish as well.)"""
     from ..generalist.core import choice_key
     from .model import pay
     from .turbo import KEPT_TAPPED, entry
-    if spec.p("csi_goldfish", 0) or not any(x.name in KEPT_TAPPED for x in s.sources) or ctx.csi.base.win_now.won:
+    if not any(x.name in KEPT_TAPPED for x in s.sources) or ctx.csi.base.win_now.won:
         return []
     without = replace(s, sources=tuple(x for x in s.sources if x.name not in KEPT_TAPPED))
     held = [n for n in s.hand if (k := entry(n)) is not None and k.fx in FINDS and pay(s, card_cost(n, ctx.catalogue)) is not None]

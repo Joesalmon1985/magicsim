@@ -35,10 +35,10 @@ def _rock_in_hand(name: str) -> int:
     if k is None or k.fx not in ("rock", "mox_chrome", "mox_diamond", "mox_opal") or k.params.get("once"):
         return 0
     return int(k.params.get("amount", 1))
-from . import attempt, bf_dig, bf_station, kinnan as kn, life, turbo, work
+from . import attempt, bf_dig, bf_station, kinnan as kn, life, model, turbo, work
 from .model import (NECRO, replace, discards, lasting, pending, random_discard, draws, cast_from_command, parse, any_split, pile_in, pile_splits, _piece_rank, RECLAIM, BREACH, CONSULT, FREEZE, LED, ORACLE, PACT, PARTNERS, STATION, Act, AState, card_cost,
                     card_types, dig_probability, next_turn, pay, relevant_cards, src_colours, tymna_draws, TYMNA)
-from .bf_model import actions, apply, in_reach, may_win
+from .bf_model import actions, apply, in_reach, may_win, mills_out
 
 COMPLETE, ONE_PREP, MULTI_PREP, DRAWS, UNCERTAIN, BLOCKED = (
     "complete", "one_prep", "multi_prep", "draw_dependent", "uncertain", "blocked")
@@ -152,6 +152,14 @@ class _Node:
         self.rests: dict[tuple, float] = {}                            # (the rest of a line, depth) -> how often it, or another, wins
 
 
+def looped(s: AState) -> str:
+    """Underworld Breach lies there, and its loop runs with the pieces where they are: a discard after Breach loses no piece, and before it can take Breach itself
+    (F-149, tr-r24 gf-fresh-02 s2 row 52: Gamble for Brain Freeze with {R}{R}{R}, then Breach, and Breach was discarded)."""
+    if not s.kit or not s.breach or s.won:
+        return ""
+    return model._breach_loop(s).won or ("breach_led_brainfreeze" if mills_out(s) else "")
+
+
 class _Chances:
     """The chance that a line with a random discard in it (Gamble) wins: over the whole hand at that moment, the share of
     discards after which the rest of the line, or else another short one, still does. (tr-trybf-16 fresh-10 row 158:
@@ -183,7 +191,7 @@ class _Chances:
         """``floor``: a line already found wins this often; 0 as soon as the discards still to be read cannot bring this one to it."""
         got, rest = 0.0, 1.0
         if n.states is None:
-            n.states = [(q, self.node(x)) for q, x in discards(n.s)]
+            n.states = [(q, self.node(replace(x, won="") if x.won else x)) for q, x in discards(n.s)]
         k = (acts, depth)
         for q, x in n.states:
             r = x.rests.get(k)
@@ -210,14 +218,18 @@ class _Chances:
             n = self._step(n, a)
             if n is None:
                 return 0.0
-            if n.s.won:
-                return 1.0 - n.s.risk
+            if n.s.won and not (n.s.kit and n.s.breach and random_discard(a) and pending(n.s)):
+                return 1.0 - n.s.risk                     # (a loop seen in place while the discard is still to come: weighed over the hand like any other)
             if random_discard(a) and pending(n.s):
                 return self.after(n, acts[i + 1:], depth - i - 1, floor)
         return 0.0
 
     def other(self, s: AState, depth: int) -> float:
-        if depth <= 0 or not may_win(s, self.catalogue):
+        if depth <= 0:
+            return 0.0
+        if looped(s):
+            return 1.0 - s.risk
+        if not may_win(s, self.catalogue):
             return 0.0
         k = ("discard", s.key(), s.library_size // 10, depth, round(s.risk, 6), bf_station.FEW.orders)
         r = _known(self.memo, k)
@@ -257,6 +269,8 @@ class _Chances:
             if pile_in(a) is not None:
                 return True                               # as proved as before: `line` proves it again
             n = self._step(n, a)
+            if n is not None and not n.s.won and random_discard(a) and pending(n.s) and any(looped(x) for _q, x in discards(n.s)):
+                return True                               # the loop runs from the graveyard: `line` weighs each discard
             if n is None or n.s.won:
                 return n is not None
         return False
@@ -457,6 +471,9 @@ def _search(s: AState, catalogue: Any, p: Params, budget: int, relevant: set[str
                 # the loop is played act by act: a line of a few casts that wins as surely gives the opponents less to answer (g01-5190:
                 # a tutor was spent on Brain Freeze to begin the loop with Demonic Consultation in the library)
                 tails[id(nxt)] = LOOP_STEPS
+            if s.kit and nxt.breach and not nxt.won and random_discard(a) and pending(nxt):
+                loop = next(filter(None, (looped(x) for _q, x in discards(nxt))), "")       # the search brought the loop's last piece: how often it wins is `best`'s to say
+                nxt = replace(nxt, won=loop) if loop else nxt
             dfs(nxt, path + (a,), depth - 1, past)
             tails.pop(id(nxt), None)
             if found and nxt.won in loops and FREEZE not in (a.card, a.target):

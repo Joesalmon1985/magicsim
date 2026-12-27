@@ -422,7 +422,7 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         return {"choice": "no"}, "we know the card: it is played, not looked at", None
     plan = mem.get(C.WIN)
     event = ""
-    if plan is not None and plan.turn != view.turn:
+    if plan is not None and (plan.turn != view.turn or getattr(plan, "whose", None) is not None and plan.whose != view.active_player):
         event = C._end_win(ctx, plan, "the turn ended without the win")
         plan = None
 
@@ -436,7 +436,7 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         if got is not None:
             c, route, cards = got
             if plan is None or cards:
-                plan = mem[C.WIN] = C.WinPlan(view.turn, route)
+                plan = mem[C.WIN] = C.WinPlan(view.turn, route, view.active_player)
                 st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
                 st["committed"] += 1
                 event = f"committed: (discarding {', '.join(cards)} to hand size) " + "; ".join(route.labels()[:14])
@@ -494,7 +494,7 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
             return None, pace.WAITS, None
         if not tax_ways.starts(player, ctx, route, lambda n: ctx.catalogue.get(n) or {}):
             return None, tax_ways.WAITS, None
-        plan = mem[C.WIN] = C.WinPlan(view.turn, route)
+        plan = mem[C.WIN] = C.WinPlan(view.turn, route, view.active_player)
         st = mem.setdefault("csi_win_stats", {"committed": 0, "decisions": 0, "replans": 0, "ended": {}})
         st["committed"] += 1
         event = "committed: " + (f"({route.why}) " if route.why else "") + "; ".join(route.labels()[:14])

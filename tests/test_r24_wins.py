@@ -340,3 +340,246 @@ def test_no_win_returns_an_oracle_that_was_sacrificed():
         assert "Thassa's Oracle" in s.graveyard and s.devotion == 0 and "Thassa's Oracle" not in s.battlefield
     for creatures, acts in ((2, (cull,)), (3, (cull, intent))):
         assert "Thassa's Oracle" in after(creatures, *acts).battlefield
+
+
+# ---- a big draw that only the turn's own mana pays (tr-r24 ia-fresh-03, -04, -16, -23, ia-seen-23; F-035, F-190, F-403) -------------------------
+
+def _without(name):
+    def change(row, me):
+        for zone in ("hand", "battlefield"):
+            me[zone] = [c for c in me[zone] if c["name"] != name]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != name]
+    return change
+
+
+def test_a_ritual_and_necropotence_are_one_play():
+    """F94, F151: the ritual was held for a win without its Oracle, and Necropotence was not payable without the ritual."""
+    for key, ritual in (("Ritual and Necropotence", "Dark Ritual"), ("Cabal Ritual and Necropotence", "Cabal Ritual")):
+        name, why = ask(key)
+        assert name == ritual and "Necropotence is paid for this turn" in why, (key, name, why)
+        assert ask(key, _without("Necropotence"))[0] != ritual
+    assert ask("Ritual and Necropotence", lambda row, me: me.update(life=12))[0] != "Dark Ritual"        # the cards cost life we do not have
+
+
+def test_a_search_paid_by_the_ritual_finds_the_draw():
+    """F78, F119: with Diabolic Intent to hand, with Beseech the Mirror for nothing, the free rock before it."""
+    name, why = ask("Ritual, Intent, Ad Nauseam")
+    assert name == "Dark Ritual" and "Diabolic Intent -> Ad Nauseam ; cast Ad Nauseam" in why
+    name, why = ask("Ritual, Diamond, Beseech")
+    assert name in ("Dark Ritual", "Mox Diamond") and "Beseech the Mirror -> Necropotence [free]" in why
+    assert "is paid for" not in ask("Ritual, Diamond, Beseech", _without("Mox Diamond"))[1]              # three mana and nothing to bargain
+    assert ask("Beseech for Necropotence")[0] == "yes"                                               # the bargain, as the cast was chosen
+
+
+def test_the_mana_of_birgi_counts_for_it():
+    """F92: Strike It Rich and Dark Ritual under Birgi."""
+    from commander_lab.agents.csi import paid_draw
+    seen = []
+    plain = paid_draw.line
+    paid_draw.line = lambda ctx, s: seen.append(plain(ctx, s)) or seen[-1]
+    try:
+        ask("Birgi and Beseech")
+        ask("Birgi and Beseech", _without("Birgi, God of Storytelling"))
+    finally:
+        paid_draw.line = plain
+    assert seen[0][1] and all("Silas" not in a.card for way, _d in seen for a in way) and not seen[-1][1]
+
+
+def test_a_colourless_land_pays_the_search_while_colours_float():
+    from commander_lab.agents.csi.model import AState, Act, Src, apply
+    from tests.test_bf_payoff import CAT
+    def after(land, colours, pool):
+        s = AState(hand=("Demonic Tutor",), graveyard=frozenset(), battlefield=frozenset({land}), sources=(Src(land, colours, 1, land=True),), pool=pool,
+                   library=frozenset({"Ad Nauseam"}), library_size=60)
+        return dict(apply(s, Act("cast", "Demonic Tutor", "Ad Nauseam"), CAT).pool)
+    assert after("Gemstone Caverns", "C", (("B", 3),)) == {"B": 2}
+    assert after("Swamp", "B", (("B", 3),)) == {"B": 1}                 # the land's own colour is worth as much later
+    assert after("Gemstone Caverns", "C", (("B", 3), ("C", 1))) == {"B": 2}
+
+
+# ---- the steps of a line are kept in mind by the prompts between them --------------------------------------------------------------------------
+
+def test_the_commander_goes_where_the_plan_casts_it_from():
+    """F124 (tr-r24 gf-seen-14 s3 row 63): 'the Breach win under way exiles it', and step 11 of 12 was Rograkh from the command zone."""
+    assert ask("Rograkh is cast again")[0] == "yes"
+    import re
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi import specialist, turbo
+    m = re.match(r"Move (.*) to the command zone or leave it in current zone \((\w+)\)()", "Move Rograkh, Son of Rohgahh to the command zone or leave it in current zone (GRAVEYARD)?")
+    view = N(me=N(graveyard=[], battlefield=[], is_you=True), opponents=[], stack=[], hand=[])
+    line, got, old = {"Underworld Breach", "Lion's Eye Diamond"}, [], turbo.guarded
+    turbo.guarded = lambda ctx: ""
+    try:
+        for more in (set(), {"Rograkh, Son of Rohgahh"}, {"Silas Renn, Seeker Adept"}):
+            got.append(specialist.CsiSpecialist._commander_zone(N(rec=lambda act, *a, **k: act["choice"]), N(view=view, csi_reserved=line | more), m))
+    finally:
+        turbo.guarded = old
+    assert got == [["no"], ["yes"], ["no"]]
+
+
+def test_the_diamond_is_cracked_under_the_search_in_goldfish_too():
+    """F83 (tr-r24 gf-seen-04 s0 row 44): the rule returned nothing where no opponent answers, though it speaks of our own mana."""
+    assert ask("The Diamond under Intent")[0] == "Lion's Eye Diamond"
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi import win_order
+    for spell in ("Diabolic Intent", "Demonic Tutor"):
+        for way, want in ((("led", "B"), 1), ((), 0)):
+            ctx = N(view=N(turn=2, stack=[{"name": spell, "owner": "Me"}], me=N(name="Me")), memory=N(csi_pending={spell: (2, "Ad Nauseam", way)}),
+                    choices=[{"name": "Lion's Eye Diamond", "id": "p1", "action": "activate"}])
+            spec = N(p=lambda key, d: 1.0 if key == "csi_goldfish" else d, rec=lambda act, *a, **k: act)
+            assert len(win_order.under_the_search(spec, ctx, N(battlefield={"Lion's Eye Diamond"}))) == want
+
+
+def test_no_upkeep_is_paid_for_draws_that_an_empty_library_cannot_give():
+    """F76 (tr-r24 ia-seen-22 s2 row 104): one card left, and the {1} was half of Thassa's Oracle's {U}{U}."""
+    assert ask("Remora with one card left")[0] == "no"
+    assert ask("Remora with one card left", lambda row, me: me.update(library_size=0))[0] == "no"
+    assert ask("Remora with one card left", lambda row, me: me.update(library_size=30))[0] == "yes"
+
+
+# ---- the land drop of a line that goes on after combat (tr-r24 gf-fresh-11, Sisay) ------------------------------------------------------------
+
+def test_the_land_drop_waits_for_the_land_the_line_plays_after_the_attack():
+    """F38: the win was the attack, two untaps, Demonic Tutor for Gaea's Cradle and the Cradle; Otawara went down before it."""
+    assert ask("The land after the attack")[0] == "no"
+    def other(row, me):
+        for c in me["hand"] + row["legal"]["choices"]:
+            if c["name"] == "Otawara, Soaring City":
+                c["name"] = "Tolaria West"
+    assert ask("The land after the attack", other)[0] == "no"
+    def cradle(row, me):            # the line's own land is in hand: still after the attack, and never another before it
+        me["hand"].append({"name": "Gaea's Cradle", "id": "z1", "types": ["Land"], "rules": ["{T}: Add {G} for each creature you control."]})
+        row["legal"]["choices"].append({"name": "Gaea's Cradle", "id": "z1", "action": "land"})
+    assert ask("The land after the attack", cradle)[0] != "Otawara, Soaring City"
+
+
+def test_without_such_a_line_the_land_goes_down():
+    def no_tutor(row, me):
+        me["hand"] = [c for c in me["hand"] if c["name"] != "Demonic Tutor"]
+        row["step"] = "POSTCOMBAT_MAIN"
+    assert ask("The land after the attack", no_tutor)[0] == "Otawara, Soaring City"
+
+
+# ---- a random discard is weighed on both sides of Underworld Breach --------------------------------------------------------------------------
+
+CAT = planning.CAT
+
+
+def _after_breach(find):
+    """RogSi's position with Breach in play and Gamble in hand: {R} and one blue land, five cards in the graveyard."""
+    from commander_lab.agents.csi import bf_model, model
+    from commander_lab.agents.csi.model import _Same
+    s = model.AState(cards=_Same(CAT), hand=("Gamble", "Thassa's Oracle", "Underground Sea"), library=frozenset({"Brain Freeze", "Lion's Eye Diamond", "Dark Ritual"}), library_size=88, kit="rogsi",
+                     main=True, sorcery=True, land_drop=False, breach=True, battlefield=frozenset({"Underworld Breach"}), pool=(("R", 1),), storm=2, sources=(model.Src("Volcanic Island", "UR", land=True),),
+                     graveyard=frozenset({"Polluted Delta", "Lotus Petal", "Imperial Seal", "Infernal Plunge"}))
+    act = next(a for a in bf_model.actions(s, CAT, {find}) if a.card == "Gamble" and a.target == find)
+    return s, act
+
+
+def test_breach_goes_down_before_the_random_discard():
+    """F149 (tr-r24 gf-fresh-02 s2 row 52): Gamble first loses Breach itself one time in three, Breach first one time in nine."""
+    name, why = ask("Gamble or Breach first")
+    assert name == "Underworld Breach" and "fails 11%" in why, (name, why)
+
+
+def test_the_loop_that_the_search_completes_is_weighed_over_the_whole_hand():
+    from commander_lab.agents.csi import planner
+    s, _act = _after_breach("Brain Freeze")
+    got = planner.search_win(s, CAT, planner.Params())
+    assert got.won and got.risk < 0.12 and got.acts[0].target == "Brain Freeze", (got.won, got.risk, got.sequence)
+
+
+def test_without_breach_in_hand_the_search_is_not_held_back():
+    def none(row, me):
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Underworld Breach"]
+        if row["legal"].get("choices"):
+            row["legal"]["choices"] = [x for x in row["legal"]["choices"] if x.get("name") != "Underworld Breach"]
+    assert ask("Gamble or Breach first", none)[0] != "Underworld Breach"
+
+
+# ---- a set-up under way, and an opponent's trigger on the stack ------------------------------------------------------------------------------
+
+def test_the_set_up_waits_for_their_trigger():
+    """F-371 (tr-r23 gf-fresh-01 s3 row 63): Chord of Calling for one, with the mana of the plan of this turn and the card of the next."""
+    assert ask("Chord under their trigger")[0] == "no"
+
+    def another(row, me):                       # another opponent's spell, and a tutor the plan does not name
+        for it in row["observation"].get("stack") or []:
+            it.update(name="Rhystic Study")
+        for x in (row["legal"].get("choices") or []) + me["hand"]:
+            if row["observation"].get("stack") and x.get("name") == "Chord of Calling":
+                x["name"] = "Eladamri's Call"
+    assert ask("Chord under their trigger", another)[0] == "no"
+
+
+def test_only_an_answer_is_cast_there_and_nothing_waits_without_a_plan():
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi import sis_ahead
+    from commander_lab.agents.csi.win_chain import Move
+    spec = N(rec=lambda act, score, why, **k: act["choice"])
+    line = [Move("cast", "Enduring Vitality")]
+    names = ("Chord of Calling", "Swan Song", "An Offer You Can't Refuse", "Enduring Vitality")
+    for mem, want in (({"turn": 4, "line": line}, ["Chord of Calling", "Enduring Vitality"]), ({"turn": 4, "line": None}, []), ({"turn": 3, "line": line}, [])):
+        ctx = N(view=N(turn=4, is_main_phase=True, stack=[{"name": "Grinding Station", "owner": "BlueFarm"}], me=N(name="Me")), memory=N(sis_ahead=mem),
+                choices=[{"name": n, "id": n, "action": "cast"} for n in names])
+        assert sis_ahead.own_stack(spec, ctx) == want
+
+
+# ---- a search for a search ------------------------------------------------------------------------------------------------------------------
+
+def test_mystical_tutor_finds_any_search_that_brings_breach():
+    """F-345: the win was seen through Beseech the Mirror alone."""
+    def gone(*names):
+        return lambda row, me: me.update(exile=[*(me.get("exile") or []), *({"name": n, "id": f"x{i}"} for i, n in enumerate(names))])
+    assert "Mystical Tutor -> Beseech the Mirror" in ask("Mystical Tutor for a search")[1]
+    assert "Mystical Tutor -> Diabolic Intent" in ask("Mystical Tutor for a search", gone("Beseech the Mirror"))[1]
+    assert "verified win" not in ask("Mystical Tutor for a search", gone("Beseech the Mirror", "Diabolic Intent", "Demonic Counsel", "Underworld Breach"))[1]
+
+
+# ---- a plan is for one player's turn ---------------------------------------------------------------------------------------------------------
+
+def test_a_set_up_ends_with_our_turn():
+    """tr-r24 ia-seen-05 s0 rows 146 and 151: the engine's surplus casts Spellskite in our main phase; the round's number is the same in the next player's turn,
+    and Basalt Monolith was tapped there for a creature that cannot be cast."""
+    name, why = ask("The set-up of our turn")
+    assert name == "no" and "set-up" not in why, (name, why)
+
+
+def test_in_our_own_main_phase_it_goes_on():
+    case = ROWS["The set-up of our turn"] if "ROWS" in globals() else planning.ROWS["The set-up of our turn"]
+    short = {**case, "rows": case["rows"][:3]}
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(planning, "ROWS", {"short": short})
+        name, why = ask("short")
+    assert name == "Basalt Monolith" and "pool 0 of 2" in why, (name, why)
+
+
+def test_a_plan_of_another_players_turn_ends_with_that_turn():
+    from commander_lab.agents.csi.coordinator import WinPlan
+    from commander_lab.agents.csi.win_search import Route, Step
+    route = Route([Step("cast", "Demonic Tutor")])
+    assert WinPlan(3, route, "Sisay").whose == "Sisay" and WinPlan(3, route).whose is None
+
+
+# ---- a rock that pays for itself goes before the random discard ------------------------------------------------------------------------------
+
+def _keep_only(*names):
+    def change(row, me):
+        row["legal"]["choices"] = [x for x in row["legal"]["choices"] if x["name"] in names]
+        me["hand"] = [h for h in me["hand"] if h["name"] in names or h["name"] not in ("Mox Diamond", "Sol Ring", "Underground Sea")]
+    return change
+
+
+def test_the_rock_goes_down_before_gamble():
+    """F49 (tr-r24 ia-seen-14 s0 row 149): one open land, Gamble took it and then Sol Ring from the hand."""
+    assert ask("Gamble and the rocks")[0] == "Mox Diamond"
+
+    def diamond_lies_there(row, me):
+        _keep_only("Gamble", "Sol Ring")(row, me)
+        opal = next(p for p in me["battlefield"] if p["name"] == "Mox Opal")
+        me["battlefield"].append({**opal, "name": "Mox Diamond", "id": "d1", "tapped": False, "rules": ["{T}: Add one mana of any color."]})
+    assert ask("Gamble and the rocks", diamond_lies_there)[0] == "Sol Ring"
+
+
+def test_the_rock_that_takes_its_mana_waits():
+    assert ask("Gamble and the rocks", _keep_only("Gamble", "Sol Ring"))[0] == "Gamble"

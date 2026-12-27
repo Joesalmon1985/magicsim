@@ -253,6 +253,7 @@ def _keep_worth(cols: str) -> float:
     return sum(KEEP_WORTH.get(c, 0.0) for c in cols)
 
 
+FLOAT_ON = "<float on>"      # in a preference: the sources named with it pay a generic cost before coloured mana that floats
 POOL = "<pool>"      # a trace entry paid from mana already floating, not from a source
 
 
@@ -331,7 +332,7 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
         elif not take_from_pool(c or ANY + "C") and not (activate_for(c or "U") and take_from_pool(c or ANY + "C")):
             return None
     for _ in range(cost.generic):
-        if sum(pool.values()) > 0:
+        if sum(pool.values()) > 0 and (FLOAT_ON not in prefer or pool["C"] > 0 or not any(x.name in prefer for x in sources)):
             # a colour that is left: {C} once spent stood first at none, and two of a ritual's three {B} stayed in the pool after
             # paying for Gifts Ungiven (tr-r15 gf-fresh-01 row 33: Starting Town was tapped for them and Breach went uncast)
             c = max((k for k in pool if pool[k] > 0), key=lambda k: (k == "C", pool[k], k == "W"))      # of as many, white: no finish asks for it
@@ -359,8 +360,7 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
         pool[made] += kn.amount(s, src) if s.deck else src.amount
         if trace is not None:
             trace.append((src.name, made))
-        c = max(pool, key=lambda k: pool[k])
-        pool[c] -= 1
+        pool[made] -= 1
     return tuple(sources), tuple(used), life, pool
 
 
@@ -1652,6 +1652,12 @@ def cast_preference(s: AState, a: Act, catalogue: Any) -> frozenset[str]:
     sacrifices an artifact, and Mox Opal below three artifacts makes nothing (tr-r05 g01-5b74 rows 101-109: the
     plan paid Beseech without Opal, bargained Chrome Mox away, and Demonic Consultation's {B} was to come from the
     Opal that had just lost metalcraft)."""
+    if a.target in s.library and s.pool and not any(c == "C" for c, _n in s.pool) and "free" not in a.extra:
+        # a search with coloured mana floating: a land that makes one {C} pays its {1}, and the colours stay for the card found (tr-r24 ia-seen-23 s3
+        # row 48: Dark Ritual, Diabolic Intent and Ad Nauseam with Gemstone Caverns and Mana Vault, one black mana short)
+        plain = frozenset(x.name for x in s.sources if x.amount == 1 and not x.one_shot and src_colours(x, s.opp_colours) == "C")
+        if plain:
+            return plain | {FLOAT_ON}
     if a.card != "Beseech the Mirror" or "free" not in a.extra or "Mox Opal" not in s.battlefield \
             or not any(x.name == "Mox Opal" for x in s.sources):
         return frozenset()

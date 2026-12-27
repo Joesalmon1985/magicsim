@@ -399,8 +399,9 @@ def _refused_here(mem: dict, turn: Any, sig: Any) -> set:
 class WinPlan:
     """The committed win of one turn."""
 
-    def __init__(self, turn: Any, route: Any) -> None:
+    def __init__(self, turn: Any, route: Any, whose: Any = None) -> None:
         self.turn = turn
+        self.whose = whose                      # the player whose turn it is: the engine counts rounds, one number for all four turns
         self.route = route
         self.first = list(route.labels())       # as committed, for the record
         self.act: Any = None                    # the last action issued (win_exec.Act)
@@ -654,7 +655,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     view = ctx.view
     plan: WinPlan | None = mem.get(WIN)
     event = ""
-    if plan is not None and plan.turn != view.turn:
+    if plan is not None and (plan.turn != view.turn or getattr(plan, "whose", None) is not None and plan.whose != view.active_player):
+        # (tr-r24 ia-seen-05 s0 row 151: Basalt Monolith tapped in the next player's turn for a Spellskite that only our own main phase casts)
         event = _end_win(ctx, plan, "the turn ended without the win")
         plan = None
 

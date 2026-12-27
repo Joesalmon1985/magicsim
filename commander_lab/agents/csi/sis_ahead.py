@@ -462,6 +462,10 @@ def _spare(spec: Any, ctx: Context, ch: win_chain.Chain, line: list, why: str) -
         used = any(m.name == name or m.pick == name and m.kind == "cast" for m in line)
         if kind == "cast" and not used and ch.castable(ch.start, name) and "Land" not in ch.fact(name)[2]:
             used = not ch.holds([win_chain.Move("cast", name)] + line)
+        # the turn's land drop as well, where the line plays its own land after the attack (tr-r24 gf-fresh-11 s1 row 58: Otawara went down, and Gaea's Cradle,
+        # which Demonic Tutor was to find, had no drop left)
+        if kind == "land" and not used and any(m.kind == "land" for m in line[:next((i for i, m in enumerate(line) if m.kind == "turn"), None)]):
+            used = not ch.holds([win_chain.Move("land", name)] + line)
         if used:
             out.append(spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: {name} would cost the line ({why})", csi_level=4))
     return out
@@ -775,10 +779,21 @@ def hold_mox(spec: Any, ctx: Context) -> list:
 
 def own_stack(spec: Any, ctx: Context) -> list:
     """Our main phase with only our own spells and abilities on the stack: they resolve first. tr-r11 fresh-02 cast a tutor with
-    the mana Sisay waited for while the fetch land's search was still on the stack; tr-r10b seen-02 activated Sisay there."""
+    the mana Sisay waited for while the fetch land's search was still on the stack; tr-r10b seen-02 activated Sisay there.
+
+    Under an opponent's spell or trigger the line begun this turn waits as well, and only an answer may be cast (F-371, tr-r23 gf-fresh-01 s3 row 63:
+    their Grinding Station's trigger on the stack, and Chord of Calling went for one with the mana of Enduring Vitality; Chord was next turn's play)."""
+    from .goldfish import interaction_cards, shield_cards
     from .specialist import _ours_item
-    if not ctx.view.stack or not ctx.view.is_main_phase or not all(_ours_item(ctx, it) for it in ctx.view.stack):
+    if not ctx.view.stack or not ctx.view.is_main_phase:
         return []
+    if not all(_ours_item(ctx, it) for it in ctx.view.stack):
+        mem = memory(ctx)
+        if mem["turn"] != ctx.view.turn or not mem["line"]:
+            return []
+        free = interaction_cards() | shield_cards()
+        return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: {c.get('name')} waits: the plan of this turn goes on when the stack is empty "
+                         f"({describe(mem['line'])})", csi_level=4) for c in ctx.choices if c.get("action") in ("cast", "activate", "commander") and c.get("name") not in free]
     return [spec.rec({"choice": choice_key(c)}, -100.0, f"sisay dev: {c.get('name')} waits: our own {ctx.view.stack[-1].get('name') or 'ability'} "
                      "resolves first", csi_level=4) for c in ctx.choices if c.get("action") in ("cast", "activate", "commander")]
 

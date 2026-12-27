@@ -1208,6 +1208,10 @@ class CsiPlayer(CompetitivePlayer):
         """The play chosen is the first step of a win that only the look behind it found (the search of the position itself ran out
         first): committed when the whole line, this play first, wins from the present state with the mana that is there."""
         a, res = (getattr(ctx, "csi_found", None) or {}).get(str(action.get("choice")), (None, None))
+        way, draw = (getattr(ctx, "csi_draw_line", None) or {}).get(str(action.get("choice")), ((), ""))
+        if a is None and way and not tax_ways.waits(ctx) and (plan := make_plan(csi.state, way, self.catalogue, ctx.view.turn, f"mana for {draw}", "development")) is not None:
+            self.turn_plan = plan                           # each step is worth its mana only with the ones after it (paid_draw.py)
+            return f"planned {plan.objective}; {self._plan_execute(ctx, 'priority')[1]}"
         if a is None or ctx.view.stack or tax_ways.waits(ctx) or not committable(csi.state, (a, *res.acts), res.risk, self.catalogue):
             return ""
         acts = (a, *res.acts)

@@ -275,6 +275,9 @@ class CsiSpecialist(Specialist):
             out = out + one_top.shuffled_away(self, ctx) + burst.play(self, ctx) + land_search.play(self, ctx) + given_up.before_cleanup(self, ctx, out)
             if (tap := given_source.leaving(self, ctx)) is not None:
                 out = [*out, tap]
+        if ctx.kind == "priority":
+            from . import paid_draw
+            out = out + paid_draw.play(self, ctx)
         if ctx.kind != "priority":
             from . import unlisted
             out = out + unlisted.prompt(self, ctx)
@@ -849,8 +852,9 @@ class CsiSpecialist(Specialist):
                                   r"(next end step|end of turn|beginning of the next)", blob))
         until_leaves = "until {this} leaves the battlefield" in blob or "until this leaves the battlefield" in blob
         bounce = any(h.name in BOUNCE for h in v.hand)
-        if zone == "GRAVEYARD" and turbo.guarded(ctx) != "back" and {BREACH_CARD, LED} <= (getattr(ctx, "csi_reserved", None) or set()) | {p.name for p in v.me.battlefield}:
-            # the win under way escapes with Underworld Breach: the card is fuel there (turbo._breach_near)
+        if zone == "GRAVEYARD" and name not in (getattr(ctx, "csi_reserved", None) or ()) and turbo.guarded(ctx) != "back" and {BREACH_CARD, LED} <= (getattr(ctx, "csi_reserved", None) or set()) | {p.name for p in v.me.battlefield}:
+            # the win under way escapes with Underworld Breach: the card is fuel there (turbo._breach_near), unless one of its steps casts the commander
+            # again (tr-r24 gf-seen-14 s3 row 63: 'commander Rograkh' was step 11 of 12)
             return [self.rec({"choice": "no"}, 200.0, f"leave {name} in the graveyard: the Breach win under way exiles it", csi_level=2)]
         if zone in ("HAND",):
             return [self.rec({"choice": "no"}, 200.0, f"keep {name} in hand: a cast from hand pays no commander tax",
@@ -2359,6 +2363,11 @@ class CsiSpecialist(Specialist):
         if ctx.kind != "ask" or not msg.startswith("pay {") or not any(
                 "cumulative upkeep" in str(it.get("ability_text") or "").lower() for it in ctx.view.stack or []):
             return []
+        if int(ctx.view.me.library_size or 0) <= 1 and any("cumulative upkeep" in str(it.get("ability_text") or "").lower() and re.search(
+                r"\bdraw a card\b", " ".join(map(str, ((ctx.catalogue.get(str(it.get("name"))) if ctx.catalogue else None) or {}).get("rules") or [])), re.I) for it in ctx.view.stack or []):
+            # this turn's draw step takes the last card, and an empty library has none to give (tr-r24 ia-seen-22 s2 row 104: the card left was Thassa's
+            # Oracle, and the {1} was the second blue mana she needed)
+            return [self.rec({"choice": "no"}, 300.0, "the upkeep buys no cards: our library has none left after this turn's draw", csi_level=4)]
         # in goldfish too: {1}{1} for Mystic Remora were the last two mana of a win through Underworld Breach (tr-r24 gf-fresh-04 s3 row 59)
         from . import upkeep_pay
         price = re.match(r"pay ((?:\{\d+\})+)", msg)
@@ -3238,6 +3247,7 @@ class CsiSpecialist(Specialist):
         if self.p("csi_goldfish", 0) and not csi.base.win_now.won and not stack:
             wait = bf_go.after_combat(ctx, scored, base_v + margin)
             if wait:
+                ctx.csi_attack_first = True  # type: ignore[attr-defined]     (paid_draw.py starts nothing before it either)
                 return [self.rec({"choice": choice_key(c)}, -150.0, f"protects the plan: {_name(c)} waits until Tymna has attacked and drawn",
                                  csi_level=4) for c in wait]
         out: list[Recommendation] = []
@@ -3355,6 +3365,7 @@ class CsiSpecialist(Specialist):
         if s.kit:
             out.extend(turbo.mox_waits(self, ctx, s) + turbo.search(self, ctx, s) + turbo.after_combat(self, ctx, s, scored) + win_order.under_the_search(self, ctx, s))
         out.extend(win_order.rock_for_the_search(self, ctx, s))
+        out.extend(win_order.rocks_before_discard(self, ctx, s, out))
         if not base.win_now.won and not own_stack and not any(v - base_v >= margin for v, *_ in scored):
             out.extend(bf_board.tutor_land(self, ctx, s, scored))
         if self.p("csi_goldfish", 0) and not base.win_now.won and base.p_next < 0.6:

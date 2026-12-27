@@ -1280,9 +1280,9 @@ TUTORED = frozenset({"Dark Ritual", "Cabal Ritual", "Culling the Weak", "Jeska's
 
 def relevant(s: Any) -> set[str]:
     """What a tutor may be cast for inside a win this turn. One for instants and sorceries alone reaches Underworld Breach through the sorcery that casts it for nothing:
-    with a cantrip to draw it (tr-r23 ia-fresh-14 s0 rows 112 to 120: Mystical Tutor, Borne Upon a Wind and mana for all of it, and no win seen)."""
+    with a cantrip to draw it (tr-r23 ia-fresh-14 s0 rows 112 to 120: Mystical Tutor, Borne Upon a Wind and mana for all of it, and no win seen). The searches for any card that are sorceries reach it as well, a step longer (F-345)."""
     chain = "Mystical Tutor" in s.hand and any(c in s.hand for c in CANTRIPS)
-    return {c for c in s.library if c in TUTORED or chain and c == _BESEECH}
+    return {c for c in s.library if c in TUTORED or chain and c in (_BESEECH, "Demonic Tutor", "Diabolic Intent")}
 
 
 def widened(p: Any, budget: int | None) -> tuple[Any, int | None]:
