@@ -99,10 +99,35 @@ def split_answer(spec: Any, ctx: Context) -> list[Recommendation]:
     return [spec.rec({"amounts": amounts}, 60.0, f"colour pay: {''.join(lack[:total])} for the cost", csi_level=3)]
 
 
+DEBT = re.compile(r"\bpay ((?:\{[^{}]+\})+)\. if you don't, you lose the game", re.I)
+PLAIN = re.compile(r"^\{t\}: add (?:((?:\{[wubrgc]\})+)|one mana of any color)\.?$", re.I)
+
+
+def debt_answer(spec: Any, ctx: Context) -> list[Recommendation]:
+    """A source tapped for a debt at our upkeep (Pact of Negation's {3}{U}{U}) makes a colour that the debt asks for, where it can: its first listed
+    ability makes one that is good for the generic part alone, and one source more is tapped (F-339, tr-r23 ia-fresh-10 RogThras row 145: Dryad Arbor
+    beside Enduring Vitality made {G}). In interactive games."""
+    top = next(iter(reversed(list(ctx.view.stack or []))), None)
+    m = DEBT.search(str((top or {}).get("ability_text") or ""))
+    me = ctx.view.me.name
+    if spec.p("csi_goldfish", 0) or m is None or (top.get("controller") or top.get("owner")) != me:
+        return []
+    asked = set(re.findall(r"[WUBRG]", m[1].upper()))
+    made = [(c, PLAIN.match(str(c.get("description") or "").strip())) for c in ctx.choices]
+    if not asked or not made or not all(x for _, x in made):
+        return []
+    fits = [c for c, x in made if x[1] is None or asked & set(re.findall(r"[WUBRG]", x[1].upper()))]
+    if not fits or len(fits) == len(made):
+        return []
+    return [spec.rec({"choice": choice_key(fits[0])}, 60.0, f"the debt of {m[1]} asks for {''.join(sorted(asked))}", csi_level=3)]
+
+
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     from ..competitive.combo import PaymentSpecialist, paid, paying
     p = paying(ctx)
     msg = ctx.req.message or ""
+    if ctx.kind == "choose_ability" and (debt := debt_answer(spec, ctx)):
+        return debt
     if p is None or ctx.kind != "choose_ability" or "which mana" not in msg.lower():
         return []
     need = list(p["pips"])

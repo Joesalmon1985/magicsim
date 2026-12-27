@@ -243,6 +243,21 @@ def test_a_card_that_costs_us_is_declined(change):
     assert ask("Mystic Remora's card with a full hand", worse)[0] == "no"
 
 
+# ---- the mana for a debt ------------------------------------------------------------------------------------------------------------------------------
+
+def test_a_source_of_every_colour_makes_the_one_that_the_debt_asks_for():
+    """F-339, tr-r23 ia-fresh-10 RogThras: Dryad Arbor beside Enduring Vitality made {G} for Pact of Negation's {3}{U}{U}."""
+    pick, why = ask("Dryad Arbor for the Pact")
+    assert str(pick) != "0" and "debt" in why, (pick, why)
+
+
+def test_the_plain_colour_is_right_where_the_debt_asks_for_it():
+    def green(row, _me):
+        for it in row["observation"]["stack"]:
+            it["ability_text"] = it["ability_text"].replace("{3}{U}{U}", "{2}{G}{G}")
+    assert str(ask("Dryad Arbor for the Pact", green)[0]) == "0"
+
+
 # ---- a channel beside an open land drop -----------------------------------------------------------------------------------------------------------------
 
 def test_the_land_of_the_turn_is_still_played_under_our_own_win():
