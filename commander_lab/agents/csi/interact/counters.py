@@ -31,6 +31,7 @@ KEEP = "keep an answer"
 WINS_NOW = 1 / 3                 # of an answer's later use when a spell wins this turn unless it is stopped: two of three such did
 COMES = 0.5                      # of `clock.chance`: 23 of 100 clocks below half a turn won on the next turn (1,348 looks, rounds 14 to 17)
 ESCAPE = 3                       # other cards a spell cast from the graveyard under Underworld Breach exiles
+LOST = 0.5                       # of the price of an answer that is free beside our commander, when that commander is what would go
 STEP = 1.0                       # what a spell of ours is worth that carries out a line under way: half a win of this turn, for one not proved
 LIKELY = 0.5                     # our own chance to win on our next turn from which an answer in hand is the guard of it
 FIRM = 0.2                       # the price of a card that makes our spells uncounterable for the turn: it stops nothing of theirs, and mostly draws a card
@@ -133,7 +134,7 @@ class Countering:
                                 own=-1.0 if runs and w.gain < STEP else w.turns))
             elif taken is not None:
                 e = card_effect(name, cat)
-                if e is not None and not e.damage:
+                if e is not None and (not e.damage or 0 < int(taken.toughness or 0) <= e.damage + int(getattr(taken, "damage", 0) or 0)):     # Dismember kills too
                     seat = self._our_seat(ctx)
                     now, then = clock.read_seat(seat, cat, locked), clock.read_seat(clock.without(seat, str(taken.id), e.to), cat, locked)
                     out.append(Case(it, round(now.pressure - then.pressure, 3), f"our {taken.name} goes: from {now.turns:.1f} to {then.turns:.1f} turns", True))
@@ -302,6 +303,14 @@ class Countering:
         return choice.put(ctx, "answer", "spend" if today else "keep", lambda: ways, (at, card, *(w.name for w in ways)),
                           about={"spend": card, "keep": card, "at": str(case.item.get("name"))}) == "spend"
 
+    @staticmethod
+    def _takes_commander(ctx: Any, case: Case) -> bool:
+        """The spell is aimed at the one commander of ours in play: the answer that is free beside it costs its mana from then on, until the
+        commander has been paid for again (F-333, tr-r23 ia-fresh-05 Kinnan rows 33 and 112: Deadly Rollick and Dismember at Kinnan, Fierce
+        Guardianship free, and it was kept for later)."""
+        ours = {str(p.id) for p in ctx.view.me.battlefield if p.is_commander or p.name in (ctx.view.me.commanders or ())}
+        return case.ours and len(ours) == 1 and any(isinstance(t, dict) and str(t.get("id")) in ours for t in case.item.get("targets") or [])
+
     def counter_by_clock(self, ctx: Context) -> list[Recommendation]:
         """The cheapest answer that is worth less than what it stops, and a veto on every other. Our last answer is kept for the
         nearest other opponent unless this spell is worth a good part of what they have. A win, or the defence of
@@ -333,7 +342,8 @@ class Countering:
                 continue
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
                     for i, (c, cn, how) in enumerate(self._options(ctx, case.item, stops)) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
-            opts = [o for o in opts if not self.comes_back(ctx, o[3], case)]
+            opts = [(p * (LOST if how == "commander" and self._takes_commander(ctx, case) else 1.0), i, c, cn, how) for p, i, c, cn, how in opts
+                    if not self.comes_back(ctx, cn, case)]
             for c in offered:
                 if self.takes_from_graveyard(ctx, _name(c)) and (hit := self.grave_answer(ctx, case)):
                     ctx.memory.__dict__["csi_grave_target"] = (ctx.view.turn, hit, case.item.get("controller") or case.item.get("owner"))

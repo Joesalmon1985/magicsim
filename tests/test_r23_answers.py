@@ -60,3 +60,21 @@ def test_the_two_life_are_not_paid_where_no_mana_is_left_for_the_other_half():
         for c in seat(row, "Hashaton")["battlefield"]:
             c["tapped"] = True
     assert ask("Entomb in an upkeep", spent)[0] == "no"
+
+
+# ---- the answer that is free beside our commander -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("case", ["Deadly Rollick at our commander", "Dismember at our commander"])
+def test_the_answer_that_our_commander_pays_for_saves_him(case):
+    """F-333, tr-r23 ia-fresh-05 Kinnan: with him goes what makes Fierce Guardianship free."""
+    pick, why = ask(case)
+    assert pick == "Fierce Guardianship" and "Kinnan" in why, (pick, why)
+
+
+def test_a_creature_that_pays_for_nothing_does_not_take_it():
+    def other(row, me):
+        me["battlefield"].append({"name": "Elvish Mystic", "id": "p990", "tapped": False, "is_creature": True, "power": 1, "toughness": 1, "rules": ["{T}: Add {G}."]})
+        for it in row["observation"]["stack"]:
+            if it["name"] == "Dismember":
+                it["targets"] = [{"name": "Elvish Mystic (1/1) (yours)", "id": "p990"}]
+    assert ask("Dismember at our commander", other)[0] == "no"
