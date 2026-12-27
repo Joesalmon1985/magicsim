@@ -118,3 +118,19 @@ def test_with_a_third_artifact_reshape_goes_at_once():
         me["battlefield"].append(dict(own, id="p901"))
     pick, why = ask("two Treasures and Reshape", third)
     assert pick == "Reshape" and "Basalt Monolith" in why, (pick, why)
+
+
+# ---- a card's worth against the commanders at the table (tr-r23 ia-seen-23, Hashaton) ----------------------------------------------------------
+
+def test_cursed_totem_is_not_discarded_before_commanders_that_live_on_their_abilities():
+    pick, why = ask("Careful Study with Cursed Totem in hand")
+    assert pick == "Mindbreak Trap", (pick, why)
+
+
+def test_where_no_commander_has_such_an_ability_the_totem_goes_first(monkeypatch):
+    rows = json.loads(json.dumps(ROWS["Careful Study with Cursed Totem in hand"]))
+    for o in rows["opponents"]:
+        o["commander"] = "Tymna the Weaver + Kraum, Ludevic's Opus"
+    monkeypatch.setattr(planning, "ROWS", {"others": rows})
+    pick, why = ask("others")
+    assert pick == "Cursed Totem", (pick, why)

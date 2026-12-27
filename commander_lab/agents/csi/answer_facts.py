@@ -101,6 +101,21 @@ def may_hit(e: Effect, p: Any) -> bool:
     return any(t in e.kinds for t in types - {"land"})
 
 
+SHUTS_CREATURES = re.compile(r"activated abilities of creatures(?: your opponents control)? can't be activated")
+
+
+def shuts(name: str, commanders: Iterable[str], catalogue: Any) -> str:
+    """The commander among these whose own activated ability this permanent forbids (Cursed Totem: Sisay, Thrasios, Kinnan; not a triggered one), or
+    ''. An ability that makes mana for a tap counts as well: the text spares none."""
+    from . import modules as M
+
+    def rules(n: str) -> tuple:
+        return tuple(((catalogue.get(n) if catalogue is not None else None) or {}).get("rules") or ())
+    if not any(SHUTS_CREATURES.search(line) for line in clean(rules(name))):
+        return ""
+    return next((c for c in commanders if M.abilities(rules(c))), "")
+
+
 def spare_land(view: Any, name: str) -> bool:
     """A land of ours pays for the answer (Daze returns an Island)."""
     kind = LAND_COST.get(name)

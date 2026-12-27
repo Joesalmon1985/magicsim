@@ -845,11 +845,17 @@ DEAR = 3                        # mana above our lands in play: no turn that is 
 def _discarded(ctx: Any, player: Any) -> Any:
     """``_missed`` for a discard against opponents who play: an answer that our untapped mana casts before our next turn goes after what does
     nothing until then, and a creature far too dear to cast is as good in the graveyard, where next turn's win stays as near (F-130, tr-r21
-    ia-fresh-02 s1 row 335: Chain of Vapor and Silence went with three lands up, and Dack Fayden for six mana stayed)."""
+    ia-fresh-02 s1 row 335: Chain of Vapor and Silence went with three lands up, and Dack Fayden for six mana stayed). A permanent that forbids what an
+    opposing commander lives on, and nothing of ours, is an answer for the whole game (tr-r23 ia-seen-23 row 122: Cursed Totem,
+    before Sisay and Kinnan)."""
+    from .answer_facts import shuts
     from .given_up import ANSWERS, castable_now, role_of
     lands = sum(p.is_land for p in ctx.view.me.battlefield)
     up = any(p.is_land and not p.tapped for p in ctx.view.me.battlefield)
     pos = next_turn(enters_exec.position(player, ctx), drawn=False)
+    theirs = [c for o in getattr(getattr(player, "info", None), "opponents", None) or () for c in str(o.get("commander") or "").split(" + ")]
+    locks = {h.name for h in ctx.view.hand if shuts(h.name, theirs, ctx.catalogue) and not shuts(h.name, player.commander_names or (), ctx.catalogue)
+             and (ctx.catalogue.get(h.name) or {}).get("mana_value", 0) <= lands + 1}
 
     def spare(name: str) -> bool:
         if (ctx.catalogue.get(name) or {}).get("mana_value", 0) < lands + DEAR or player.commander_names and any(p.name in player.commander_names for p in ctx.view.me.battlefield):
@@ -862,7 +868,7 @@ def _discarded(ctx: Any, player: Any) -> Any:
     def key(name: str) -> tuple:
         enters, kind, *rest = _missed(ctx, name)
         live = up and role_of(name, ctx.catalogue).adviser in ANSWERS and castable_now(ctx, name) or player.csi.interact.braces(ctx, name)
-        return enters and not spare(name), kind or live, *rest
+        return enters and not spare(name), kind or live or name in locks, *rest
     return key
 
 
