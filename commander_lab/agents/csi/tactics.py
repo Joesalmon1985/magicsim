@@ -5,7 +5,7 @@ A ``Tactic`` says what it is for, what it needs, does, costs and leaves, and how
 worked out is None, never a guess: nor is a list (mana, uses, keeps), where () says "none" and None "not worked out". ``frontier`` drops a tactic only where another one with the same objective and aim is no worse in anything that both
 know and better in something. Tactics with different objectives are never compared here: that choice is strategy, and belongs to one place (choice.py).
 
-Nothing in play asks this module yet."""
+In play it serves the record alone (plan_point_v2.py)."""
 from __future__ import annotations
 
 from collections import Counter

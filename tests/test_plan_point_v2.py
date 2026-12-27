@@ -206,10 +206,14 @@ def test_the_policy_and_the_probability_of_its_answers(monkeypatch):
     monkeypatch.setenv(choice.VARIABLE, "explore")
     memory = NS()
     for q, names in (("win", ("now", "wait")), ("line", ("stay", "switch", "rush"))):
-        choice.ask(memory, q, names[0], lambda names=names: [choice.Option(n) for n in names], seat=0, turn=4)
-    got = v2.policy_of(memory, 4)
+        choice.put(NS(memory=memory, view=NS(turn=4)), q, names[0], lambda names=names: [choice.Option(n) for n in names], about={names[0]: "Mox Opal", names[1]: "a_line"})
+    got = v2.policy_of(memory, v2.Gate({}))
     assert got["policy"] == "explore" and got["chance"] == pytest.approx(1 / 6, abs=1e-5) and [a["question"] for a in got["answers"]] == ["win", "line"]
-    assert v2.policy_of(memory, 5)["answers"] == []
+    assert all(a["about"] == dict(zip(a["about"], (v2.UNKNOWN, "a_line"))) for a in got["answers"])          # no card the line's state does not show
+    assert v2.policy_of(memory)["answers"] == []
+    choice.put(NS(memory=memory, view=NS(turn=4)), "win", "now", lambda: [])
+    again = v2.policy_of(memory)
+    assert again["chance"] == 1.0 and again["answers"][0]["held"]          # drawn, and counted, before
 
 
 def test_version_1_is_still_read(game):
@@ -293,11 +297,7 @@ def test_an_occasion_is_counted_once_and_the_gap_is_between_the_best_two():
     assert choice_points.gap({"now": .4, "wait": .6}, "chance") == .2 and got["set_up"]["two sound"] == 1 and got["set_up"]["both figures"] == 0
 
 
-def test_nothing_in_play_uses_them_yet():
-    """When they are wired in, this goes: docs/cedh/architecture/TACTICS-AND-STRATEGY.md, "Wiring"."""
-    new = ("plan_point_v2",)            # choice and what a card is for (proposals.kind_of) are asked in play since 27 Dec 2026
-    for p in (ROOT / "commander_lab").rglob("*.py"):
-        if p.stem in (*new, "tactics", "choice", "proposals"):
-            continue
-        text = p.read_text(encoding="utf-8")
-        assert not [n for n in new if f"csi.{n} import" in text or f"from .{n} import" in text or f"import {n}\n" in text], p
+def test_the_pilot_writes_version_2_where_it_writes_planning_points(monkeypatch):
+    from commander_lab.agents.csi.player import CsiPlayer
+    monkeypatch.setattr(plan_point, "wanted", lambda: True)
+    assert isinstance(CsiPlayer().points, v2.PointsV2)

@@ -68,7 +68,7 @@ def attack(ctx: Any, recs: list[Recommendation], weights: dict[str, float], lega
     ids = [str(choice_key(c)) for c in ctx.choices if c.get("choice_type") != "special" and choice_key(c) != "all"] if said == "all" else said.split(",")
     worth = figures(ctx, ids)
     ways = choice.sound("attack", **worth) if worth is not None else []
-    if len(ways) < 2 or choice.put(ctx, "attack", "attack", lambda: ways, about={"home": ",".join(sorted(p.name for p in v.me.creatures if str(p.id) in ids))}) == "attack":
+    if len(ways) < 2 or choice.put(ctx, "attack", "attack", lambda: ways) == "attack":
         return recs
     ctx.memory.attack_plan = {}                                 # nothing of it is declared later
     ctx.memory.attack_turns.discard(v.turn)

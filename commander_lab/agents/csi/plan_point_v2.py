@@ -8,7 +8,7 @@ key of version 1: ``label``, ``inputs`` and ``dumps`` serve both, ``read`` gives
 A card is named only where the line's own state shows it, the engine offers it to us, or our own list has it (``Gate``); any other name becomes "unknown" and is counted. No reason is
 written out, since a reason may name a card that is only suspected: the rule that wrote it stands there instead (proposals.RULES).
 
-Not in play: the player makes ``plan_point.Points``. scripts/choice_points.py uses this on recorded games."""
+The player makes ``PointsV2`` since round 24, where it is told to write planning points at all."""
 from __future__ import annotations
 
 import re
@@ -23,6 +23,7 @@ from .tactics import Tactic, frontier
 SCHEMA = "commander-lab/plan-point/v2"
 ADDED = ("proposals", "turned_down", "frontier", "taken", "choice", "withheld")
 PLAIN = (FACE_DOWN, UNKNOWN, *(f"seat {n}" for n in range(4)))        # and a player, by the offset from our seat
+OWN_WORD = re.compile(r"[a-z0-9_]+")         # a line of ours by the name the pilot gives it, no card
 COLOURS = re.compile(r"[WUBRGC]+")          # the mana a step is told to make
 
 
@@ -140,13 +141,15 @@ def turned_down(w: Weighed, chosen: str, level: int, beaten: Mapping[int, int], 
     return out
 
 
-def policy_of(memory: Any, turn: Any) -> dict[str, Any]:
-    """The policy in force, the questions it answered this turn, and the probability with which it gives these answers together (1 for the baseline)."""
-    answers = [a for key, a in (getattr(memory, "__dict__", {}).get(choice.MEM) or {}).values() if key[0] == turn]
-    p = 1.0
+def policy_of(memory: Any, gate: Gate | None = None) -> dict[str, Any]:
+    """The policy in force, the questions it answered since the last line, and the probability with which it gives the new ones of these together: an answer that
+    is only held was drawn, and counted, before (1 for the baseline). What an option concerns is named as everything else in the line is."""
+    answers, p = choice.since(memory), 1.0
     for a in answers:
-        p *= a.chance
-    return {"policy": choice.policy(), "chance": round(p, 6), "answers": [a.record() for a in answers]}
+        p *= 1.0 if a.get("held") else a["chance"]
+        if "about" in a:
+            a["about"] = {k: n if gate is None or OWN_WORD.fullmatch(n) else gate.name(n) for k, n in a["about"].items()}
+    return {"policy": choice.policy(), "chance": round(p, 6), "answers": answers}
 
 
 def extend(line: dict[str, Any], w: Weighed, chosen: str, level: int, memory: Any, own: Iterable[str] = (), illegal: Iterable[str] = ()) -> dict[str, Any]:
@@ -158,7 +161,7 @@ def extend(line: dict[str, Any], w: Weighed, chosen: str, level: int, memory: An
     records = [gate.tactic(t).record() | ({"option": n} if (n := _option(line, key)) is not None else {}) for t, key in zip(w.tactics, w.keys)]
     return line | {"schema": SCHEMA, "proposals": records, "turned_down": turned_down(w, chosen, level, beaten, illegal),
                    "frontier": [i for i, t in enumerate(w.tactics) if place[t] == i and t in left], "taken": [i for i, k in enumerate(w.keys) if k == chosen],
-                   "choice": policy_of(memory, line["state"].get("turn")), "withheld": gate.withheld}
+                   "choice": policy_of(memory, gate), "withheld": gate.withheld}
 
 
 def _option(line: Mapping[str, Any], key: str | None) -> int | None:

@@ -5,7 +5,7 @@ Nothing is worked out here. A figure is copied from where the pilot left it: the
 two numbers and wrote them down ("worth 0.62 against 0.50"). What is not there is None. The order of a library, a hand of another player and the
 future are in none of the shapes, so they cannot be in a tactic; plan_point_v2.py checks every name again before it is written.
 
-Nothing in play asks this module yet."""
+In play a search asks ``kind_of`` (choice.py, `find` and `build`) and the planning points take the rest (plan_point_v2.py): the record, no answer."""
 from __future__ import annotations
 
 import hashlib

@@ -27,6 +27,7 @@ MEM = "csi_choice"
 OWN = "csi_choice_seed"     # in the seat's memory: `seed_of` the game, given at its start. No pilot reads it but to draw, no record holds it
 SEAT = "csi_choice_seat"    # and its place at the table
 SAID = "csi_choice_said"    # the answers of this decision
+SINCE = "csi_choice_since"  # and those since the last planning point
 LEAST = .05                 # a figure below this is none: such a way is pointless
 OUTWEIGHED = .5             # and one worth less than this part of the other is no second sound way, but the worse one
 LEAST_CHANCE = .25          # owner, 26 Dec 2026: a win attempt below this is no option for the coin, unless waiting does not better it
@@ -55,7 +56,7 @@ class Answer:
     held: bool = False
 
     def record(self) -> dict[str, Any]:
-        return {"question": self.question, "chosen": self.name, "policy": self.policy, "chance": round(self.chance, 4), "offered": list(self.offered)} \
+        return {"question": self.question, "chosen": self.name, "policy": self.policy, "chance": round(self.chance, 6), "offered": list(self.offered)} \
             | ({"held": True} if self.held else {})
 
 
@@ -133,13 +134,22 @@ def put(ctx: Any, question: str, today: str, ways: Callable[[], Sequence[Option]
     held = attributes.held(memory)
     a = ask(memory, question, today, ways, seat=memory.__dict__.get(SEAT, 0), turn=0 if game else ctx.view.turn, matters=matters,
             posture={d: float(getattr(held.posture, d)) for d in DIMENSIONS} if held is not None else None)
-    memory.__dict__.setdefault(SAID, {})[(question, repr(matters))] = a.record() | {"today": today} | ({"about": dict(about)} if about else {})
+    row = a.record() | {"today": today} | ({"about": dict(about)} if about else {})
+    for name in (SAID, SINCE):                      # asked twice in one decision, the drawing stands
+        rows = memory.__dict__.setdefault(name, {})
+        if not row.get("held") or (question, repr(matters)) not in rows:
+            rows[(question, repr(matters))] = row
     return a.name
 
 
 def said(memory: Any) -> list[dict[str, Any]]:
     """The answers given since this was last called, in the order they were first asked."""
     return list((memory.__dict__.pop(SAID, None) or {}).values())
+
+
+def since(memory: Any) -> list[dict[str, Any]]:
+    """The answers given since this was last called: what a planning point is told, also of those that were given at a prompt that is none."""
+    return list((memory.__dict__.pop(SINCE, None) or {}).values())
 
 
 def seed_of(game_seed: object) -> str:

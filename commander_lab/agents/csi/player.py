@@ -37,7 +37,7 @@ from . import bound, intent, parts, plan as plans
 from . import choice as choices
 from .choice import OWN as CHOICE_SEED
 from .arbiter import arbitrate_levels, decided_level
-from . import blocks, calls, copies, plan_point, posture, textswap
+from . import blocks, calls, copies, plan_point, plan_point_v2, posture, textswap
 from .context import StrategicContext, build_context
 from .controller import Controller, add_record
 from .knowledge import knowledge
@@ -127,7 +127,7 @@ class CsiPlayer(CompetitivePlayer):
         self.csi = CsiSpecialist(self._param)
         self.csi.interact = Interaction(self)
         self.posture = posture.Keeper(self)       # how we mean to play: neutral unless weighted or set (posture.py)
-        self.points = plan_point.Points() if plan_point.wanted() else None
+        self.points = plan_point_v2.PointsV2() if plan_point.wanted() else None
         self.specialists = list(self.specialists) + [self.csi]
         from .goldfish import install_goldfish_staple
         install_goldfish_staple(self)             # M3: the goldfish configs' staple specialist (interaction off)
