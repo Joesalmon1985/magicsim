@@ -73,3 +73,15 @@ def test_gamble_on_one_land_takes_a_land():
     def lands(row, me):
         me["battlefield"] += [{**me["battlefield"][0], "id": f"land{i}", "tapped": False} for i in range(3)]
     assert ask("Gamble on one land", lands)[0] == "Thassa's Oracle"
+
+
+# ---- a finisher that has entered already (tr-r23 ia-fresh-05, Blue Farm) ---------------------------------------------------------------------
+
+def test_thassas_oracle_on_the_battlefield_completes_nothing():
+    from commander_lab.agents.csi.model import AState, Src, dig_probability, replace
+    from tests.test_bf_payoff import CAT
+    assert ask("Oracle in play")[0] != "Beseech the Mirror"
+    s = AState(hand=("Demonic Consultation", "Thassa's Oracle"), sources=tuple(Src(f"land{i}", "UB", land=True) for i in range(4)), library=frozenset({"Brain Freeze"}),
+               library_size=60, dug=5)
+    assert dig_probability(s, 0, CAT) == 1.0
+    assert dig_probability(replace(s, hand=s.hand[:1], battlefield=frozenset({"Thassa's Oracle"})), 0, CAT) == 0.0

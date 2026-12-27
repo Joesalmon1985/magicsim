@@ -1411,7 +1411,8 @@ def dig_probability(s: AState, n: int, catalogue: Any, *, mana_now: bool = False
     n = max(0, min(n + s.dug, L))
     if n == 0:
         return 0.0
-    reach = set(s.hand) | s.battlefield
+    # the Oracle has to enter: one that stands on the battlefield already is no piece (tr-r23 ia-fresh-05 s3 row 455: Consultation searched for beside her)
+    reach = set(s.hand) | (s.battlefield - {ORACLE})
 
     srcs = list(s.sources if mana_now else lasting(s))
     mana = sum(x.amount for x in srcs) + (sum(v for _k, v in s.pool) if mana_now else 0)
