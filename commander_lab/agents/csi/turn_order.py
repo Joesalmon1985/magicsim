@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import Any, Iterable, Iterator
 
 from ..generalist.core import choice_key
@@ -508,6 +509,46 @@ def _shield_open(player: Any, ctx: Any, c: dict, recs: list) -> tuple[dict, str]
     return None
 
 
+def land_for_once(ctx: Any, c: dict, recs: list) -> tuple[dict, str] | None:
+    """The land that pays for this cast in place of a source that is gone when it pays (a Treasure, Lotus Petal, a spirit guide in the hand), where none of our
+    others does: the drop is still to be made, so it is made first (F-225, tr-r23 ia-seen-09 s1 row 20: Demonic Tutor with Simian Spirit Guide, and Steam
+    Vents went down after it; gf-seen-11 s1 row 30: a Treasure for Borne Upon a Wind with two fetch lands in hand)."""
+    from . import payment, resources
+    name = str(c.get("name"))
+    drops = [x for x in lands(ctx) if not enters_tapped(ctx, str(x.get("name"))) and not _idle(ctx, str(x.get("name")))]
+    text = " ".join(_rules(ctx, name))
+    if not drops or c.get("action") != "cast" and name not in (ctx.view.me.commanders or []) or HAND_LAND.search(text) or (k := resources.parse(cost := _price(ctx, name))).total == 0 or "{X}" in cost.upper():
+        return None
+    card, pool = _card(ctx, name), payment.spell_pool(ctx, _card(ctx, name))
+
+    def lasting(have: list) -> bool:
+        """Paid with nothing that is gone afterwards."""
+        return resources.pay(k, [s for s in payment.legal_sources(ctx, card, have) if not s.sac and s.name != name], pool) is not None
+
+    def here() -> list:
+        """Our sources; a fetch land counts as the land it finds."""
+        found = [f for p in ctx.view.me.battlefield if p.is_land and not p.tapped and (f := resources.fetch_source(ctx, p)) is not None]
+        return resources.read(ctx) + [replace(f, sac=False) for f in found]
+    if resources.pay(k, [s for s in payment.legal_sources(ctx, card, resources.read(ctx, hand=True)) if s.name != name], pool) is None or lasting(here()):
+        return None
+    rated = {str(choice_key(x)): max((r.score for r in recs if str(r.action.get("choice")) == str(choice_key(x))), default=0) for x in drops}
+    fits = []
+    for x in drops:
+        n = str(x.get("name"))
+        with _played(ctx, n):
+            have = here()
+        if lasting(have) and rated[str(choice_key(x))] >= 0:
+            fits.append(x)
+    from .model import land_cost_rank
+
+    def rank(x: dict) -> tuple:
+        """An answer stays in the hand; then as the planners rate them, then the land that is missed least."""
+        n = str(x.get("name"))
+        return not any(ANSWER_LAND.search(r) for r in _rules(ctx, n)), rated[str(choice_key(x))], -land_cost_rank(n, ctx.catalogue), n
+    best = max(fits, key=rank, default=None)
+    return (best, f"{best.get('name')} goes down before {name}: it pays in place of what is gone when it pays") if best is not None else None
+
+
 def land_is_open(recs: list, c: dict, level: int) -> Any:
     """The planner that chose this land has no win in sight for it and leaves the choice open (feature ``land_open``): the two turns laid out decide."""
     key = str(choice_key(c))
@@ -545,6 +586,8 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
         return [], [], ""
     if not _costs(ctx, c):
         return [], [], ""
+    if (early := land_for_once(ctx, c, recs)) is not None:
+        return [], [early[0]], early[1]
     if (kept := spend.before_the_wheel(ctx, c, recs)) is not None:
         return [], [kept], f"{kept.get('name')} first: {name} takes the hand away"
     liked = {str(r.action.get("choice")) for r in recs if r.score > 0}

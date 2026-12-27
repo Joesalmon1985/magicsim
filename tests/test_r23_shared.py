@@ -128,3 +128,86 @@ def test_without_the_agent_the_loop_is_found():
         bf["battlefield"] = [c for c in bf["battlefield"] if c["name"] != "Opposition Agent"]
     pick, why = ask("Sisay under Opposition Agent", free)
     assert "finds" in why or "committed" in why, (pick, why)
+
+
+# ---- A: a payment that a planner wrote is read against what is to stay payable --------------------------------------------------------------------
+
+def paid(monkeypatch, key, change=None):
+    """(the names of the sources that pay for the play chosen, the request's line, the card chosen)."""
+    from commander_lab.agents.csi import ledger
+    got, plain = [], ledger.pay
+
+    def pay(ctx, request, book=None, given=None):
+        out = plain(ctx, request, book, given)
+        names = {str(p.id): p.name for p in ctx.view.me.battlefield} | {str(h.id): h.name for h in ctx.view.hand}
+        got.append(([names.get(e.partition(":")[0], e) for e in (out.plan or "").split(",") if e], request.line))
+        return out
+    monkeypatch.setattr(ledger, "pay", pay)
+    pick, _why = ask(key, change)
+    return (*got[-1], pick) if got else ([], "", pick)
+
+
+def test_a_line_leaves_an_answer_the_source_whose_colour_nobody_planned(monkeypatch):
+    """F-132, tr-r23 ia-seen-09 Sisay: Tyvar took Bayou and Savannah beside Tundra; Abrupt Decay needs {B}{G}."""
+    taps, line, pick = paid(monkeypatch, "Tyvar before Abrupt Decay")
+    assert (pick, line) == ("Tyvar, Jubilant Brawler", "line") and "Tundra" in taps and "Bayou" not in taps, taps
+
+
+def test_an_answer_that_the_lines_payment_leaves_changes_nothing(monkeypatch):
+    def song(row, me):
+        swap(me["hand"], "Abrupt Decay", "Swan Song")
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") != "Abrupt Decay"]
+    taps, _line, pick = paid(monkeypatch, "Tyvar before Abrupt Decay", song)
+    assert pick == "Tyvar, Jubilant Brawler" and "Tundra" not in taps, taps
+
+
+def test_a_payment_noted_for_progress_is_no_wins_payment(monkeypatch):
+    """F-152, tr-r23 ia-seen-10 Blue Farm: Tymna's payment was called a win's, and what the hand needs was not read. With a rock that untaps it pays."""
+    def ring(_row, me):
+        swap(me["battlefield"], "Mana Vault", "Sol Ring")
+    taps, line, pick = paid(monkeypatch, "Tymna for progress", ring)
+    assert line == "" and "Sol Ring" in taps, (taps, line, pick)
+
+
+def test_mana_vault_is_not_tapped_to_keep_a_card(monkeypatch):
+    """Whether a Vault that stays tapped is worth an open answer is a judgement (Type 2): the payment stands."""
+    assert "Mana Vault" not in paid(monkeypatch, "Tymna for progress")[0]
+
+
+def test_a_win_of_this_turn_keeps_its_own_payment(monkeypatch):
+    from types import SimpleNamespace as N
+    from commander_lab.agents.csi import payment
+    ctx = N(memory=N(csi_payment=((), {"p1": (("Island", "U"),)})), choices=[{"id": "p1", "action": "cast", "name": "Brainstorm", "mana_cost": "{U}"}], catalogue=CAT,
+            p=lambda _k, d=0: d, view=N(turn=3, me=N(battlefield=[], commanders=[]), hand=[]), csi=N(base=N(win_now=N(won="oracle"))))
+    monkeypatch.setattr(payment, "activated", lambda *_a: None)
+    monkeypatch.setattr(payment, "asked_of_mana", lambda _c, cost: cost)
+    assert payment.request(ctx, {"choice": "p1"}).line == "win"
+    ctx.csi.base.win_now.won = None
+    monkeypatch.setattr("commander_lab.agents.csi.ledger.serves", lambda *_a: ())
+    assert payment.request(ctx, {"choice": "p1"}).line == ""
+
+
+def test_the_land_goes_down_before_a_spirit_guide_pays():
+    """F-225, tr-r23 ia-seen-09 RogSi: Demonic Tutor with Simian Spirit Guide, Steam Vents still in hand."""
+    assert ask("Demonic Tutor before the land")[0] == "Steam Vents"
+
+
+def test_a_treasure_waits_for_the_land_as_well():
+    def treasure(_row, me):
+        swap(me["hand"], "Simian Spirit Guide", "Force of Will")
+        me["battlefield"].append(card("Treasure Token", id="p990", tapped=False, types=["Artifact"], rules=["{T}, Sacrifice {this}: Add one mana of any color."]))
+    assert ask("Demonic Tutor before the land", treasure)[0] == "Steam Vents"
+
+
+def test_a_land_that_enters_tapped_pays_for_nothing_now():
+    def slow(row, me):
+        swap(me["hand"], "Steam Vents", "Tolaria West")
+        swap(me["hand"], "Otawara, Soaring City", "Force of Will")
+        row["legal"]["choices"] = [dict(c, name="Tolaria West") if c.get("name") == "Steam Vents" else c for c in row["legal"]["choices"] if "Otawara" not in str(c.get("name"))]
+    assert ask("Demonic Tutor before the land", slow)[0] == "Demonic Tutor"
+
+
+def test_a_spell_that_brings_its_own_mana_is_paid_as_the_looks_were_counted(monkeypatch):
+    """F-016, tr-r23 ia-fresh-20 Kinnan: Clever Impersonator "with its mana the turn has as many looks", and both green lands paid for it."""
+    taps, _line, pick = paid(monkeypatch, "Clever Impersonator before a look")
+    assert pick == "Clever Impersonator" and "Grim Monolith" in taps and not {"Breeding Pool", "Tropical Island"} & set(taps), taps

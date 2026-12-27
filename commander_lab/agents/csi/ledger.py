@@ -406,6 +406,7 @@ def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, s
     if not must and tight and not first:
         return None, rows, (t.kept(rows, {s.id for s in taps}, Counter(colour[e] for e in entries if e in colour)) if given else []), spare
     asks = [s.entry for s in taps if s.prompt]
+    whole = legal
     if r.line:
         legal = [s for s in legal if not s.prompt or s.entry in asks] if given else legal
     # what nothing held first may spend (Shang-Chi's mana) pays first
@@ -413,7 +414,16 @@ def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, s
 
     def pay(keep: list[int]) -> Any:
         if not t.makes or not keep:
-            return t.go(legal, [rows[j][2] for j in keep], useless)
+            p = t.go(legal, [rows[j][2] for j in keep], useless)
+            if p is None and keep and len(legal) < len(whole):
+                # what a line's payment may not tap, for it would ask for a colour nobody planned, still pays what is kept (F-132, tr-r23 ia-seen-09
+                # s3 row 91: Tyvar took Bayou and Savannah beside Tundra, and the Treasure alone was left for Abrupt Decay)
+                ids = list(dict.fromkeys(s.id for s in legal))
+                for out in (*((i,) for i in ids), *combinations(ids, 2)):
+                    q = t.go([s for s in legal if s.id not in out], [], useless)
+                    if q is not None and set(keep) <= set(t.kept(rows, *t.used(q))):
+                        return q
+            return p
         for out in ((), *dict.fromkeys(s.id for s in legal)):       # what is kept may need mana that this payment brings: one source is spared at a time
             p = t.go([s for s in legal if s.id != out], [], useless)
             if p is not None and set(keep) <= set(t.kept(rows, *t.used(p))):

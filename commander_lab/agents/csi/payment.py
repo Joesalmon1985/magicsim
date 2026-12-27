@@ -225,8 +225,10 @@ def request(ctx: Any, action: dict[str, Any]) -> Any:
     mem = ctx.memory.__dict__
     chosen = str(action.get("choice", ""))
     plan = action.get("mana_plan")
-    booked = ((mem.get("csi_payment") or (0, {}))[1] or {}).get(chosen) or plan and plan == mem.get("csi_ordered_plan")
-    line = "win" if booked or not ctx.p("csi_goldfish", 0) and wins_now(ctx) else \
+    booked = ((mem.get("csi_payment") or (0, {}))[1] or {}).get(chosen)
+    # only a win of this turn keeps the payment its search wrote, whatever else is held. The one a planner has noted for its next step (Tymna for
+    # progress) is a payment like any other: what is to stay payable is read against it (F-152, tr-r23 ia-seen-10 s3 row 34)
+    line = "win" if plan and plan == mem.get("csi_ordered_plan") or (booked or not ctx.p("csi_goldfish", 0)) and wins_now(ctx) else \
         "line" if plan or getattr(mem.get("csi_win"), "turn", None) == ctx.view.turn else ""
     act = activated(ctx, action)
     if act is not None:

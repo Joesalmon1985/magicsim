@@ -320,10 +320,13 @@ def _pays_for_itself(ctx: Context) -> dict | None:
         n = _name(c)
         if c.get("action") != "cast" or n not in pos.hand or {"Land", "Instant", "Sorcery"} & set(pos.card(n).get("types") or ["Land"]):
             continue
-        after = max((_looks(q)[0] for _st, q in win_search._permanent(pos, n)), default=0)
+        after, pay = max(((_looks(q)[0], getattr(st, "pay", None)) for st, q in win_search._permanent(pos, n)), key=lambda x: x[0], default=(0, None))
         if after >= now and not win_search._permanent(left, n) and _develops(pos)[0] & {n}:
-            out.append((after, _name(c), c))
-    return max(out, key=lambda x: x[:2])[2] if out else None
+            out.append((after, _name(c), c, pay))
+    best = max(out, key=lambda x: x[:2]) if out else None
+    # the looks were counted with this payment: another one takes both green sources from them (F-016, tr-r23 ia-fresh-20 s2 row 75)
+    _mem(ctx)["looks_pay"] = (ctx.view.turn, best[1], best[3]) if best else None
+    return best[2] if best else None
 
 
 def _dig_payment(ctx: Context) -> Any:
@@ -854,6 +857,8 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 from .win_loops import action
                 _mem(ctx)["float"] = (ctx.view.turn, own.act)
                 return [spec.rec(action(ctx, own.act), STEP, f"kinnan dev: {own.label()} before his own look, which cannot tap him", csi_level=5)]
+        elif p["why"].startswith("with its mana the turn") and (_mem(ctx).get("looks_pay") or (0, ""))[:2] == (ctx.view.turn, _name(c)):
+            pay = _mem(ctx)["looks_pay"][2]
         if pay is not None:
             from .resources import plan_of
             if plan_of(pay):
