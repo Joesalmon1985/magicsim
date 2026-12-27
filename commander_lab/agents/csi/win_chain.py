@@ -22,6 +22,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from itertools import combinations
 from types import SimpleNamespace
 from typing import Any, Iterable
 
@@ -34,6 +35,7 @@ MAX_STATES = 420                # states expanded in our main phase
 MAX_STATES_AWAY = 60            # in another step, where only abilities can be used
 MAX_PROOFS = 14                 # boards with an engine handed to win_loops for the proof
 AHEAD_PROOFS = 40               # the same over several turns: a kill of the last turn is tried on more boards
+RAID_STATES, RAID_PICKS = 250, 6        # the search for a win after this turn's attack (raid); the used sources it chooses its untaps from
 MAX_STEPS = 13
 TURN = 2.0                      # what a turn later weighs against parts still missing (ahead)
 BIT = {"W": 1, "U": 2, "B": 4, "R": 8, "G": 16, "C": 32}
@@ -206,6 +208,8 @@ class Info:
         self.limited = [self.src[t.id] for t in b.limited]
         own = str(b.search[0]) if b.search else ""          # it pays its own search last: the bridge taps the others for it
         self.order = sorted(self.src.values(), key=lambda s: (s.first + (1.5 if s.life else 0) + (0.5 if s.gid == own else 0), s.life, _SIZE[s.units[0]], s.gid))   # life after a creature's tap
+        if getattr(pos, "raid", False):         # what is left over has to cast the untapper: fewer colours first, at the cost of a life
+            self.order.sort(key=lambda s: (s.sac, s.gid == own, _SIZE[_or(s.units)], s.first, s.life, s.gid))
         # of two that make as much, the one of fewer colours pays first: what is left over is worth more
         self.bigs = sorted((s for s in self.order if s.big is not None and not s.units[0] & RES), key=lambda s: (-s.net, _SIZE[_or(s.units)], s.gid))
         self.singles = [s for s in self.order if s.big is None]
@@ -705,12 +709,22 @@ class Chain:
     def hitters(self, st: State) -> list:
         """Our creatures that are sure to deal combat damage to a player this turn: untapped, able to attack, not one of our
         mana creatures, and with a defender who has no untapped creature that could block them."""
+        if getattr(self.pos, "raid", False):
+            return self.struck(st)[1]
+        return self._hitting(st, self.pos.opps)
+
+    def struck(self, st: State) -> tuple[str, list]:
+        """(the opponent most of our creatures connect with, these creatures): a planned attack goes at one of them, best at who has no creature at all."""
+        got = [(len(who), -sum(q.is_creature for q in o.battlefield), o.name, who) for o in self.pos.opps for who in [self._hitting(st, [o])]]
+        return max(got)[2:] if got else ("", [])
+
+    def _hitting(self, st: State, opps: Iterable[Any]) -> list:
         out = []
         for p in st.info.pos.bf:
             i = str(p.id)
             if not p.is_creature or i in st.tapped or i in st.sick or i in st.new or i in st.info.src or int(p.power or 0) < 1 or p.has("defender"):
                 continue
-            for o in self.pos.opps:
+            for o in opps:
                 if o.life > 0 and o.name not in self.pos.shield and not any(
                         q.is_creature and not q.tapped and (not p.has("flying") or q.has("flying") or q.has("reach")) for q in o.battlefield):
                     out.append(i)
@@ -726,6 +740,13 @@ class Chain:
             return []
         n = len(self.hitters(st))
         spent = sorted((s for s in st.info.order if s.gid in st.tapped and not s.sac and not (s.creature and s.gid in st.sick)), key=lambda s: (-s.net, s.gid))
+        if n and getattr(self.pos, "raid", False):      # which colours come back matters as much as how much
+            kinds: dict = {}
+            for s in spent:
+                if not s.grave or st.yard:
+                    kinds.setdefault((s.net, s.units), []).append(s.gid)
+            few = [i for ids in sorted(kinds.values(), key=lambda ids: spent.index(st.info.src[ids[0]])) for i in ids[:n]][:RAID_PICKS]
+            return [Move("attack", "", untap=c) for c in combinations(few, min(n, len(few)))] if few else []
         return [Move("attack", "", untap=tuple(s.gid for s in spent[:n]))] if n and spent else []
 
     def entering(self, st: State, kind: str, n: str, ups: tuple) -> list:
@@ -1161,6 +1182,20 @@ class Chain:
                 heapq.heappush(heap, (self.far(q) + 0.3 * q.steps + TURN * q.turn, pushed, q))
         return best[1] if best is not None else None
 
+    def raids(self) -> bool:
+        """This turn's attack can untap what we have used: the permanent that does it is in play or may be cast, and a creature connects."""
+        ours = [*self.start.hand, *self.start.command]
+        return bool(getattr(self.pos, "precombat", False) and self.start.main and self.hitters(self.start)
+                    and (self.start.info.hits or any(_HIT.search(self.text(n)) for n in ours)))
+
+    def raid(self) -> list | None:
+        """The plays that win after this turn's attack (Derevi, cast before combat, untaps a permanent for each creature that connects: game
+        220026, turn 5), where ``ahead`` found no win this turn; None when there are none. The sources pay so that the most colours are left."""
+        ch = Chain(raiding(self.pos), self.banned)
+        line = ch.ahead(0, RAID_STATES)
+        self.nodes += ch.nodes
+        return line if line is not None and self.holds(line) else None
+
     def holds(self, line: list) -> bool:
         """These plays, over the turns they name, are possible from here and end in a proved kill."""
         k = max((i for i, m in enumerate(line) if m.kind in LATER), default=-1)
@@ -1306,6 +1341,13 @@ class Chain:
             sim.items = [sim.tot]
         sim.record(act, sig)
         return True
+
+
+def raiding(pos: Any) -> Any:
+    """The position for a line that goes through this turn's attack: which source pays is chosen for the colours it leaves (Info)."""
+    q = pos.copy()
+    q.raid = q.precombat = True
+    return q
 
 
 def _hasty(p: Any) -> bool:

@@ -278,7 +278,6 @@ tactic = "kn-m-untaps"
 kind = "other"
 win = ["Finale of Devastation"]
 expect = "can"
-known = "Type 1: with {3} at hand win_search._moves_finite offers the untap of Basalt Monolith and nothing else, so Dramatic Reversal, which does it for two, is not tried; the pilot plays it all the same, for a general reason"
 note = "Basalt Monolith is tapped: Dramatic Reversal for {1}{U} untaps it"
 [case.position.Kinnan]
 hand = ["Finale of Devastation", "Dramatic Reversal"]
@@ -349,7 +348,6 @@ tactic = "kn-m-untaps"
 kind = "other"
 cast = "Hullbreaker Horror"
 expect = "can"
-known = "Type 1: win_search._untaps offers Dramatic Reversal only while a permanent is tapped already; that Sol Ring is tapped for its cost, or first, is not seen, and the pilot passes"
 note = "Dramatic Reversal untaps Sol Ring: six mana, two spent, three back"
 [case.position.Kinnan]
 hand = ["Hullbreaker Horror", "Dramatic Reversal"]

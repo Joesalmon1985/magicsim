@@ -177,15 +177,28 @@ def _search(mem: dict, pos: Any, board: tuple, turns: int) -> list | None:
     """The line of at most ``turns`` turns; the board is kept as ``open`` when the bound, not the end of the search, stopped it."""
     ch = win_chain.Chain(pos, mem["banned"])
     line = ch.ahead(turns, MAX_STATES)
+    raid = ch.raid() if (line is None or turns_of(line)) and ch.raids() else None
+    mem["raid"] = raid is not None              # its payments are this search's own: the plays are written down with them (``_chain``)
+    line = raid or line
     mem["open"] = board if ch.nodes >= MAX_STATES and (line is None or turns_of(line)) else None
     return line
+
+
+def _chain(mem: dict, pos: Any) -> win_chain.Chain:
+    """The chain that plays the line begun: one through this turn's attack pays as the search that found it did."""
+    if not getattr(pos, "precombat", False):
+        mem["raid"] = False
+    ch = win_chain.Chain(win_chain.raiding(pos) if mem.get("raid") else pos, mem["banned"])
+    ch.hope = bool(mem.get("hope"))
+    return ch
 
 
 def plan(ctx: Context, pos: Any, turns: int | None = None) -> tuple[win_chain.Chain, list | None]:
     """The line from here (moves, a ``turn`` between two turns), or None. ``turns``: what sisay_dev's own plan needs."""
     mem, sig = _begin(ctx, pos)
-    ch = win_chain.Chain(pos, mem["banned"])
-    ch.hope = bool(mem.get("hope"))
+    if mem.get("new"):
+        mem["raid"], mem["back"] = False, None
+    ch = _chain(mem, pos)
     line = _follow(mem, ch)
     new, board = mem.pop("new", False), _board(pos)
     if line is not None and not new and turns_of(line) and mem.get("open") not in (None, board):
@@ -204,6 +217,9 @@ def plan(ctx: Context, pos: Any, turns: int | None = None) -> tuple[win_chain.Ch
                 line, ch.hope = lucky, True
             elif line is None:
                 mem["none"] = sig
+    if bool(mem.get("raid")) != getattr(ch.pos, "raid", False):
+        hope, ch = ch.hope, _chain(mem, pos)
+        ch.hope = hope
     if line is not None:
         line = _early_land(ctx, ch, _sooner(ch, _land_first(ch, _commander_first(ch, line))))
     mem["line"], mem["sig"], mem["hope"] = line, sig, ch.hope and line is not None
@@ -494,6 +510,32 @@ def upkeep_pay(spec: Any, ctx: Context) -> list:
     if not any(m.kind in ("cast", "search") for m in line[:end]):
         return []
     return [spec.rec({"choice": "no"}, 460.0, f"sisay dev: the mana is this turn's ({describe(line, pos.shield)})", csi_level=3)]
+
+
+def raid(spec: Any, ctx: Context) -> list:
+    """The attack a line of this turn goes through (win_chain.Chain.raid), as that line has it: who attacks, whom, and what Derevi's triggers
+    untap (``back``). The engine guard kept Sisay home, though nobody can block her there and the turn wins."""
+    mem = ctx.memory.__dict__.get(MEM) or {}
+    line = mem.get("line") or []
+    k = next((i for i, m in enumerate(line) if m.kind == "attack"), None)
+    if ctx.kind != "attackers" or k is None or not mem.get("raid") or mem.get("back") is not None or mem.get("turn") != ctx.view.turn \
+            or ctx.req.legal.response_type == "boolean" or (pos := position(ctx)) is None:
+        return []
+    ch = win_chain.Chain(win_chain.raiding(pos))
+    rest = [win_chain._there(ch, m) for m in line[k:]]
+    whom, who = ch.struck(ch.start)
+    if not who or not set(who) <= {choice_key(c) for c in ctx.choices} or not ch.holds(rest):
+        return []
+    mem["back"] = list(rest[0].untap)
+    ctx.memory.attack_turns.add(ctx.view.turn)
+    ctx.memory.attack_plan = {"turn": ctx.view.turn, "order": who, "declared": [], "defender_by_attacker": dict.fromkeys(who, whom), "primary": whom}
+    return [spec.rec({"attackers": ",".join(who)}, 460.0, f"sisay dev: attack {whom}, each hit untaps a source ({describe(rest, pos.shield)})", csi_level=3)]
+
+
+def back(ctx: Context) -> list:
+    """What the triggers of this turn's planned attack untap."""
+    mem = ctx.memory.__dict__.get(MEM) or {}
+    return (mem.get("back") or []) if mem.get("turn") == ctx.view.turn else []
 
 
 def answer(spec: Any, ctx: Context) -> list:

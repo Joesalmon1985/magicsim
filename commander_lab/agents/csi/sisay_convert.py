@@ -123,6 +123,7 @@ class Model:
     cradle_in_library: bool = False # Gaea's Cradle still in the library (Sisay can find it: legendary, mana value 0)
     creatures: int = 0
     cushion: dict = field(default_factory=dict)     # colour -> mana the pool should hold before the first ping
+    still: bool = False             # an opponent's permanent stops the abilities of creatures (Cursed Totem): Emiel blinks nothing
 
     def __post_init__(self) -> None:
         # M2: Mount Doom is a consumer of the untap_loop contract; its requirement is n pings = the highest life among
@@ -324,6 +325,7 @@ def _repeatable(ctx: Context, p: Any, usable: bool) -> Source | None:
 def read_model(ctx: Context, budget: int) -> Model:
     from ..competitive.combo import HASTE_FOR_ABILITIES, can_tap, opposing_life, pool
     from ..competitive.sisay import sisay_power
+    from .win_search import read_hate
     me = ctx.view.me
     sources: list[Source] = []
     haste = any(q.name in HASTE_FOR_ABILITIES for q in me.battlefield)
@@ -359,7 +361,8 @@ def read_model(ctx: Context, budget: int) -> Model:
               budget=budget, life=int(me.life), doom_pid=str(doom.id) if doom is not None else "",
               cradle_in_library=_in_library(ctx, CRADLE) and mv_of(ctx, CRADLE) < sisay_power(ctx),
               creatures=sum(1 for q in me.battlefield if q.is_creature),
-              floor=int(ctx.p("sisay_convert_life_floor", LIFE_FLOOR)), protected=shield, doom_gone=gone)
+              floor=int(ctx.p("sisay_convert_life_floor", LIFE_FLOOR)), protected=shield, doom_gone=gone,
+              still=read_hate(ctx.view).creatures_off or any(p.name == EMIEL and _restricted(p) for p in me.battlefield))
     if ctx.p("csi_cushion", 1):
         m.cushion = cushion_target(m)
         dead = ctx.memory.__dict__.get("sisay_cushion_dead") or {}
@@ -709,6 +712,8 @@ def _cushion_step(m: Model, st: Sim) -> bool:
 
 
 def simulate(m: Model, max_steps: int = 600) -> Plan:
+    if m.still:
+        return Plan(False, 0, m.need, 0, [], "the abilities of creatures are switched off")
     kill = None
     if m.cushion:
         # the kill's own cost first: the same board without the cushion, so the cushion keeps every interaction the

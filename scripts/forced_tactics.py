@@ -938,6 +938,9 @@ class Steps:
         elif name == "Trophy Mage":
             self.enter(name)
             self.find(pick, "Artifact" in e["types"] and value == 3, True)
+        elif name == "Dramatic Reversal":
+            for b in self.bf.values():
+                b.tapped = b.tapped and "Land" in _types(b.name)
         elif name == "Fabricate":
             self.find(pick, "Artifact" in e["types"], True)
         elif name in ("Demonic Tutor", "Eladamri's Call"):
@@ -1025,6 +1028,13 @@ class Steps:
             self.claim(st.pay, channelled(st.name, legends), st.name)
             t.hand.remove(st.name)
             self.clears(st)
+        elif k == "transmute" and st.name == "Colossal Skyturtle":
+            self.claim(st.pay, "{2}{G}", st.name)
+            if st.name not in t.hand or st.picks[0] not in t.gy:
+                raise Illegal(f"{st.picks[0]} is not in the graveyard, or nothing is there to return it")
+            t.hand.remove(st.name)
+            t.gy.remove(st.picks[0])
+            t.hand.append(st.picks[0])
         elif k == "transmute":
             self.claim(st.pay, "{1}{U}{U}", st.name)
             if st.name not in t.hand or st.name != "Drift of Phantasms":

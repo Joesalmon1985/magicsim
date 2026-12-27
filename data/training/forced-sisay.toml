@@ -229,7 +229,6 @@ tactic = "si-r-doom"
 kind = "other"
 win = ["Mount Doom"]
 expect = "can"
-known = "Type 1: win_loops finds the outlet in play, in hand or by Sisay, not in the graveyard; the pilot channels Colossal Skyturtle for Mount Doom all the same (sisay_dev._recover_doom)"
 note = "Mount Doom lies in the graveyard: Colossal Skyturtle's channel returns it, and the land drop is open"
 [case.position.Sisay]
 battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau"]
@@ -242,7 +241,6 @@ tactic = "si-r-pieces"
 kind = "other"
 win = ["Mount Doom"]
 expect = "can"
-known = "Type 1: no code returns Derevi or Emiel from the graveyard (si-r-pieces is missing in the catalogue); the pilot spends five mana on a search for Gaea's Cradle"
 note = "Derevi lies in the graveyard: Colossal Skyturtle's channel for {2}{G}, then she is cast for {G}{W}{U}; what gives haste is exiled"
 [case.position.Sisay]
 hand = ["Colossal Skyturtle"]
@@ -310,7 +308,6 @@ tactic = "si-f-tutors"
 kind = "other"
 win = ["Mount Doom"]
 expect = "can"
-known = "Type 1: win_loops.Sim.possible gives up where neither hand, board nor Sisay holds an outlet, before the tutor in hand is asked; the pilot casts Demonic Tutor and, asked what for, takes Cryptolith Rite for a Sisay who is in exile"
 note = "Sisay is exiled: Demonic Tutor finds Mount Doom, the land drop is open"
 [case.position.Sisay]
 hand = ["Demonic Tutor"]

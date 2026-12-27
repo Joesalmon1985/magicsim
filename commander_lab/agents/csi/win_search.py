@@ -464,6 +464,14 @@ def _in_command_zone(name: str, board: dict, opponents: Iterable[Any]) -> bool:
     return not any(q.name == name and q.is_commander and not q.is_token for o in opponents for q in o.battlefield)
 
 
+def command_zone(ctx: Any, commanders: Iterable[str]) -> set:
+    """Our commanders that are in the command zone: not in play or in another zone of ours that we see, and not held by an opponent."""
+    v, board = ctx.view, our_board(ctx)
+    gone = {q.name for q in v.me.battlefield} | {h.name for h in v.hand} | {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")} \
+        | {str(c.get("name")) for c in [*v.me.graveyard, *(getattr(v, "my_exile", None) or [])] if isinstance(c, dict)}
+    return {c for c in commanders if c not in gone and _in_command_zone(c, board, v.opponents)}
+
+
 CLONE_COST = 4                  # what a clone costs when we do not know which it was
 
 
@@ -2003,13 +2011,31 @@ def missing_half(pos: Pos) -> set:
 
 
 def _untaps(pos: Pos, name: str) -> list[tuple[Step, Pos]]:
-    """A spell that untaps every nonland permanent of ours, while one is tapped."""
+    """A spell that untaps every nonland permanent of ours, while one is tapped: before, or for the spell's own cost (Kinnan and Sol Ring: three
+    mana for it, two spent, and three more)."""
     out = []
-    if any(p.tapped and not p.is_land for p in pos.bf):
-        for st, q in _cast(pos, name):
+    down = any(p.tapped and not p.is_land for p in pos.bf)
+    land = {str(p.id) for p in pos.bf if p.is_land}
+    rocks = [] if down else sorted({s.key for s in pos.sources() if s.key not in land and s.amount > 1 and not (s.sac or s.cost.total or s.life)})
+    if down or rocks and castable_now(pos, name):
+        ways = _cast(pos, name) if down else [w for r in rocks[:3] for w in _paid_with(pos, name, r)]
+        for st, q in ways:
             q.bf = [p if p.is_land else replace(p, tapped=False) for p in q.bf]
             q.gy, q._src = q.gy | {name}, None
             out.append((st, q))
+    return out
+
+
+def _paid_with(pos: Pos, name: str, rock: str) -> list[tuple[Step, Pos]]:
+    """The spell cast with this source's mana, what is over left floating."""
+    cost = cost_of(pos, name)
+    out = []
+    for p in [p for p in pays(pos, cost, prefer=[rock]) if rock in p.used][:1]:
+        q = pos.copy()
+        q.paid(p)
+        q.drop(name)
+        q.spent(name)
+        out.append((Step("cast", name, cost=cost, pay=p), q))
     return out
 
 
@@ -2048,7 +2074,8 @@ def _counted(pos: Pos) -> set:
 def _moves_finite(pos: Pos) -> list[tuple[Step, Pos]]:
     live = _live(pos)
     if live:
-        return live
+        # a rock that is tapped is untapped for its cost; a spell that untaps everything may do it for less (Dramatic Reversal: {1}{U} for {3})
+        return live + [m for n in sorted(set(pos.hand)) if live[0][0].pay is not None and "untap_all" in roles(pos.card(n)) for m in _untaps(pos, n)]
     out: list[tuple[Step, Pos]] = []
     inplay = {p.name for p in pos.bf}
     held = set(pos.hand) | set(pos.command)
@@ -2435,6 +2462,11 @@ _RETURNS = re.compile(r"when \{this\} enters, (?:you may )?return target card fr
 _FROM_HAND = re.compile(r"((?:\{[^}]+\})+), discard [^:]*: (return target card from your graveyard to your hand)", re.I)
 
 
+def from_hand(card: dict | None) -> re.Match | None:
+    """The ability of a card in hand that returns a card from our graveyard: [1] its cost, [2] its words."""
+    return next((m for r in (card or {}).get("rules") or [] if (m := _FROM_HAND.search(str(r)))), None)
+
+
 def gives_back(card: dict | None) -> str:
     """How a permanent's own trigger gives us back a card we have used: "library" (our whole graveyard: Endurance), "hand" (one card:
     Eternal Witness), "channel" (one card, by an ability of the card in hand: Colossal Skyturtle), or "" for not at all."""
@@ -2497,7 +2529,7 @@ def _again(pos: Pos) -> list[tuple[Step, Pos]]:
             out.append((st, q))
         # an ability of the card in hand (F-205, tr-r21 ia-fresh-03 s3 row 89: Finale of Devastation found Thrasios for X=2, the library was his to
         # draw, and Colossal Skyturtle's channel was never looked at)
-        m = next((m for r in pos.card(n).get("rules") or [] if (m := _FROM_HAND.search(str(r)))), None)
+        m = from_hand(pos.card(n))
         for p in pays(pos, m[1], ability=True, keeps=("", "{G}{G}"))[:2] if m is not None else ():
             q = pos.copy()
             q.paid(p)
@@ -2536,13 +2568,17 @@ def draw_first(pos: Pos) -> tuple[Step, Pos] | None:
 
 def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES,
           note: dict | None = None) -> Route | None:
-    """``_prove``; where that finds nothing, an answer in hand may take away what forbids the win, and it is proved from there (unlock.py)."""
+    """``_prove``; where that finds nothing, an answer in hand may take away what forbids the win (unlock.py), or a card in hand bring the one part
+    a loop lacks (fetched.py), and it is proved from there."""
     got = _prove(pos, hint, banned, max_nodes, note)
     if got is not None or pos.instant or pos.kill or pos.inf:
         return got
-    from . import unlock
+    from . import fetched, unlock
     hint = list(hint)
-    way = unlock.first(pos, lambda q: _prove(q, hint[1:], banned, max_nodes), banned=banned)
+
+    def then(q: Pos) -> Route | None:
+        return _prove(q, hint[1:], banned, max_nodes)
+    way = unlock.first(pos, then, banned=banned) or fetched.first(pos, then, banned)
     return replace(way[1], steps=[*way[0], *way[1].steps], sigs=[]) if way is not None else None
 
 

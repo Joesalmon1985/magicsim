@@ -1386,7 +1386,7 @@ def _derevi_target(spec: Any, ctx: Context) -> list[Recommendation]:
         mem.update(stamp=stamp, used=[])
     offered = {choice_key(c) for c in ctx.choices}
     best = max((p for p in me.battlefield if p.tapped and p.id in offered and p.id not in mem["used"]
-                and makes.get(p.id, 0) > 0), key=lambda p: (makes[p.id], p.name), default=None)
+                and makes.get(p.id, 0) > 0), key=lambda p: (str(p.id) in sis_ahead.back(ctx), makes[p.id], p.name), default=None)
     if best is None:
         return []
     mem["used"].append(best.id)
