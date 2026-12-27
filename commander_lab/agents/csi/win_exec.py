@@ -592,6 +592,19 @@ def float_next(pos: W.Pos, step: W.Step) -> W.Step | None:
     return win_deckout._tap(pos, s, sorted(need & s.colours if need else s.colours)[0])
 
 
+def _named_colour(pos: W.Pos, step: W.Step) -> W.Step | None:
+    """The tap of a source of any colour that pays a part without colour and leaves a coloured mana over for the next steps (Kinnan's extra one):
+    it is floated first, with its colour named. Paying a generic part the engine asks for no colour and takes one of its own (tr-r23
+    gf-fresh-14 s2 row 23: Birds of Paradise for Reshape left {W} where Nature's Rhythm needed {G}, and the proved win was gone)."""
+    if step.pay is None or not (R.parse(step.cost).generic or step.x):
+        return None
+    for s, c in step.pay.taps:              # no colour noted: it pays the generic part
+        over = sorted(x for x, n in step.pay.left.items() if n > 0 and x in s.colours - {"C"})
+        if not c and over and s.prompt and s.extra and not (s.cost.total or s.life or s.sac or s.spend or s.crew is not None):
+            return win_deckout._tap(pos, s, over[0])
+    return None
+
+
 def _own_tap(pos: W.Pos, step: W.Step, live: bool = False) -> W.Step | None:
     """The activated permanent pays for its own ability: the engine takes no mana from it while the ability is being paid
     (tr-r10c seen-01: Kinnan's dig with Enduring Vitality, undone twice), so its mana is floated first. ``live``: an engine pays the generic part."""
@@ -628,6 +641,9 @@ def _finite(ctx: Any, pos: W.Pos, step: W.Step, rest: list) -> tuple[Act | None,
             return Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {step.label()})", tap, spared=_used(step)), ""
     if c is None:
         return None, f"{step.label()}: the engine does not offer it"
+    tap = _named_colour(pos, step) if rest else None
+    if tap is not None:
+        return Act(win_loops.action(ctx, tap.act), f"{tap.label()} (for {step.label()} and what follows)", tap, spared=_used(step)), ""
     text = {"transmute": step.text.lower() or "transmute", "cast": "cast"}.get(step.kind, step.text)
     plan = R.plan_of(step.pay) if step.pay is not None and not _own_mana(pos, step) else None
     action = _send(c, plan)

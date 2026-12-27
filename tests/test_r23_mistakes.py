@@ -104,3 +104,23 @@ def test_a_permanent_in_hand_goes_before_that_look():
         row["legal"]["choices"].append({"name": "Fyndhorn Elves", "id": "p900", "index": 9, "action": "cast", "mana_cost": "{G}"})
     pick, why = ask("a look the engine does not list", cub)
     assert pick == "Fyndhorn Elves", (pick, why)
+
+
+# ---- the colour left over from a payment -------------------------------------------------------------------------------------------------------
+
+def _tapped(name, **pool):
+    def change(row, me):
+        next(c for c in me["battlefield"] if c["name"] == name)["tapped"] = True
+        me["mana_pool"] = pool
+    return change
+
+
+def test_a_source_of_any_colour_that_pays_the_generic_part_is_floated_with_its_colour_named():
+    """The engine asks no colour for a generic part and took {W}; Nature's Rhythm needs the {G} that Kinnan adds."""
+    pick, why = ask("Birds of Paradise pay for Reshape")
+    assert pick == "mana:p25" and "for G" in why, (pick, why)
+
+
+def test_with_that_mana_floating_the_spell_is_cast_and_the_win_goes_on():
+    pick, why = ask("Birds of Paradise pay for Reshape", _tapped("Birds of Paradise", G=2))
+    assert pick == "Reshape" and "[win]" in why and "Nature's Rhythm" in why, (pick, why)
