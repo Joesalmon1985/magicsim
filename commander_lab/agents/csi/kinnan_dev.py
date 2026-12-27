@@ -777,7 +777,9 @@ def _kept_for_the_win(spec: Any, ctx: Context) -> list[Recommendation]:
     _w, _idle, steps, route = setup(_pos(ctx), keep)
     if steps or route is None:
         return []
-    need = {st.name for st in route.steps if st.kind in ("cast", "copy", "transmute", "cycle", "drawx", "finish")}
+    from .card_worth import note_promise
+    need = _needed(route)
+    note_promise(ctx, need)
     out = []
     for c in ctx.choices or []:
         n = _name(c)
@@ -1874,7 +1876,17 @@ def setup_route(pos: Any) -> Any:
     first = next((i for i, st in enumerate(steps) if st.kind in ("dig", "draw")), len(steps))   # after a look, a new comparison
     why = "a set-up: " + ("the next turn wins with the cards known now, " + "; ".join(route.labels()[:5]) if route is not None else
                           "an engine is up" if w >= ENGINE_UP else "an engine nearly up" if w >= ENGINE_NEXT else "more mana and looks")
-    return W.Route(steps[:first + 1], why=why)
+    out = W.Route(steps[:first + 1], why=why)
+    out.then = _needed(route)
+    return out
+
+
+SPENT = ("cast", "copy", "transmute", "cycle", "drawx", "finish")
+
+
+def _needed(route: Any) -> frozenset:
+    """The cards of the hand that this win of the next turn is made of."""
+    return frozenset(st.name for st in route.steps if st.kind in SPENT) if route is not None else frozenset()
 
 
 

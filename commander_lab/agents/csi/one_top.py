@@ -7,6 +7,7 @@ payable with a mana source that is still in the hand.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from . import win_enters as E
@@ -30,6 +31,29 @@ def paid(pos: E.Table, name: str) -> tuple[E.Table, tuple[str, ...]] | None:
     return None
 
 
+PUT = "csi_put_on_top"
+TOP = re.compile(r"search(?:es)? (?:your|their) library for (?:a|an|up to one) [^.]*cards?[^.]*,? (?:and )?(?:then )?shuffles?,? (?:and |then )*puts? (?:that|the|it)[^.]* on top", re.I)
+SEARCHES = re.compile(r"\bsearch(?:es)? (?:your|their) library\b", re.I)
+
+
+def puts(ctx: Any, name: str) -> str | None:
+    """What a search that the card model does not list does with our library, by its text: "top" where the card found lies on it afterwards, "shuffles" for any other
+    (F-055, tr-r24 gf-fresh-08 s3 row 14: Scheming Symmetry put Reanimate there, nobody noted it, and Polluted Delta shuffled it away). None: no search."""
+    text = " | ".join(re.sub(r"<[^>]+>", "", str(r)) for r in ((ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}).get("rules") or ())
+    return "top" if TOP.search(text) else "shuffles" if SEARCHES.search(text) else None
+
+
+def shuffled_away(spec: Any, ctx: Any) -> list:
+    """The general adviser cracks a fetch land to thin the deck, or searches again, with the card we put on top still there: it says so in its own level, so that a
+    plan that needs that mana still has its way. The land can be cracked once the card is drawn."""
+    from ..generalist.core import choice_key
+    name, size = ctx.memory.__dict__.get(PUT) or ("", None)
+    if ctx.kind != "priority" or not name or size is None or size != getattr(ctx.view.me, "library_size", None):
+        return []                               # drawn, or milled
+    return [spec.rec({"choice": choice_key(c)}, -20.0, f"{c.get('name')} would shuffle {name} away from the top of our library", csi_level=6)
+            for c in ctx.choices or [] if c.get("action") in ("activate", "cast") and puts(ctx, str(c.get("name")))]
+
+
 def best(pos: E.Table, worth: Any) -> tuple[float, str, tuple[str, ...]] | None:
     """(how far the win is after it, the search, the sources cast first) of the best search in hand that puts its card on top.
     ``worth(position after it, name)``: that distance."""
@@ -40,4 +64,4 @@ def best(pos: E.Table, worth: Any) -> tuple[float, str, tuple[str, ...]] | None:
     return min(((d, n, first) for d, _, n, first in sorted(out)), key=lambda x: x[0], default=None)
 
 
-__all__ = ["best", "paid"]
+__all__ = ["best", "paid", "puts", "shuffled_away"]

@@ -39,6 +39,7 @@ DROPS = 3                    # land drops looked ahead
 SHORT = 2.0                  # turns for each mana still short then: about one card in two or three is a source
 ESCAPE = 3                   # other graveyard cards an escape under Underworld Breach exiles
 ENTERS = re.compile(r"^when(?:ever)? \{this\} enters", re.I)
+COPIES = re.compile(r"^create a token that's a copy of target ((?:nonland )?\w+)(?: you control)?[.,]", re.I)
 TO_EXILE = re.compile(r"whenever you discard a card, exile that card", re.I)      # Necropotence
 STAYS_TAPPED = re.compile(r"doesn't untap during your untap step", re.I)
 PITCH = re.compile(r"exile (a|two) blue cards? from your hand rather than pay", re.I)
@@ -173,6 +174,9 @@ class Reading:
                     return FAR
             elif n in field and not enters:
                 continue
+            elif n in field and (twin := self._copier(n, hand, used)):
+                used.add(twin)                  # a copy of it enters as well
+                cost += self._cost(twin)
             elif n in command:
                 cost += self._cost(n)
             elif n in hand:
@@ -197,6 +201,16 @@ class Reading:
             return FAR
         t = min(finds, key=lambda t: (parse_cost(self._cost(t)).total, t))
         return 1.0 + self._pay_turn(cost + self._cost(missing[0]), hand, used | {t}, field)
+
+    def _copier(self, name: str, hand: list[str], used: set[str]) -> str | None:
+        """A card of the hand that makes one more of this permanent of ours, whose entering is what wins: Flash Photography beside Thassa's Oracle in play, with
+        Demonic Consultation in hand, is the second win (F-352, tr-r24 ia-seen-03 s2 row 320: discarded as least useful)."""
+        kinds = {"permanent", "nonland permanent", *(str(x).lower() for x in self._card(name).get("types") or ())}
+        for n in hand:
+            m = next((m for r in self._card(n).get("rules") or () if (m := COPIES.search(str(r)))), None)
+            if n != name and n not in used and m and m[1].lower() in kinds:
+                return n
+        return None
 
     def _exile(self) -> set[str]:
         return {str(c.get("name")) for c in getattr(self.ctx.view, "my_exile", None) or () if isinstance(c, dict)}

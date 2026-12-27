@@ -25,7 +25,7 @@ from collections import Counter
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from . import parts, plan as plans
+from . import card_worth, parts, plan as plans
 from .cardfacts import hushes
 
 MEM = "csi_coord"
@@ -679,6 +679,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 parts.on(plans.OWNER) and ended_in(ctx.memory, view.turn) is not None       # what is left is planned to the end too
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
         if r is not None:
+            card_worth.note_promise(ctx, getattr(r, "then", ()))
             r = _slow_land_first(player, ctx, _channel_stays(player, ctx, r))
             r.rank = plans.SETUP
         return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None

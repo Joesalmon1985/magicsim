@@ -129,14 +129,16 @@ def test_the_four_older_decks_are_read_from_their_own_lines():
 
 # ---- the discard to hand size ----------------------------------------------------------------------------------------
 def test_the_cards_kept_together_stay_to_the_last_discard():
-    """tr-r17 ia-fresh-02 seat 1 rows 132 to 139: Gamble, Infernal Plunge and Underworld Breach went although they were three of the seven."""
+    """tr-r17 ia-fresh-02 seat 1 rows 132 to 139: Gamble, Infernal Plunge and Underworld Breach went although they were three of the seven. The win is as sure
+    with Pyroblast in the Guide's place, and an opponent is near (bf_shields.traded)."""
+    seven = SEVEN - {"Simian Spirit Guide"} | {"Pyroblast"}
     row = copy.deepcopy(ROWS["cleanup"])
     a, gone = rogsi_rows.agent(row), []
     while len(row["legal"]["choices"]) > 7:
         pick = rogsi_rows.decide(a, row).params["choice"]
         gone.append(next(c["name"] for c in row["legal"]["choices"] if c["id"] == pick))
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["id"] != pick]
-    assert not SEVEN & set(gone) and {c["name"] for c in row["legal"]["choices"]} == SEVEN
+    assert not seven & set(gone) and {c["name"] for c in row["legal"]["choices"]} == seven
 
 
 def test_more_discards_than_cards_outside_the_seven():
@@ -182,7 +184,8 @@ def test_the_better_of_two_ways_to_choose_the_seven(monkeypatch):
 
 # ---- the race ---------------------------------------------------------------------------------------------------------
 def test_the_race_is_left_as_it_was():
-    """tr-r16 gf-seen-05 seat 2 row 120, the fourth of thirteen discards: the same card as before, and no word of this module."""
-    assert ask(ROWS["race"]) == "Gitaxian Probe"
+    """tr-r16 gf-seen-05 seat 2 row 120, the fourth of thirteen discards: no word of this module. Demonic Counsel goes first: Necropotence exiles the discards, and no four card
+    types will lie in the graveyard (card_worth.dead)."""
+    assert ask(ROWS["race"]) == "Demonic Counsel"
     a = rogsi_rows.agent(ROWS["race"])
     assert a.goldfish and own_pieces.guard(a, None, "target") == []

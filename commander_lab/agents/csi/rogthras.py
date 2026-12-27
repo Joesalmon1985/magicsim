@@ -5136,12 +5136,17 @@ def colour_first(b: Board, names, card: str) -> str:
     """The land a search takes in place of ``card``, the basic that Earthcraft untaps: while Earthcraft itself is still to be found, one that makes
     a colour the hand or a commander asks for and no land of ours has (F-111, tr-r22 ia-seen-02 s3 row 11: Forest beside Boseiju, Who Endures, with
     Rhystic Study and Force of Will in hand; another fetch land or a draw brings the basic in time)."""
-    if not b.interactive or card not in COLOURS or b.has(EARTHCRAFT) or EARTHCRAFT in b.hand:
+    utility = card in (CRADLE, TALON)
+    if not utility and (not b.interactive or card not in COLOURS or b.has(EARTHCRAFT) or EARTHCRAFT in b.hand):
         return card
     asked = set(re.findall(r"\{([WUBRG])\}", " ".join(_cost_of(b, c) for c in (*b.hand, *b.command))))
     have = set().union(set(), *(land_colours(b, n) for n in [p.name for ps in b.bf.values() for p in ps if p.is_land] +
                                 [h for h in b.hand if "Land" in _types(b, h)]))
     lands = [n for n in names if n in b.library and "Land" in _types(b, n)]
+    if utility:                                 # no land of ours makes a colour: the piece of the line casts nothing (F-350, tr-r24 gf-seen-11 s3 row 42: Crop Rotation
+        #                                         was cast for a red source, gave up Tropical Island, and took Gaea's Cradle; two turns passed with a full hand)
+        wide = [n for n in by_colours(b, lands) if len(land_colours(b, n) & asked) > 1]
+        return wide[0] if wide and not have and not any(b.has(n) for n in (VITALITY, RITE, EARTHCRAFT)) else card
     more = [n for n in by_colours(b, lands) if (land_colours(b, n) & asked) - have - land_colours(b, card) and new_colours(b, n) > new_colours(b, card)]
     if more:
         return more[0]
@@ -6225,7 +6230,7 @@ def piece_target(spec: Any, ctx: Context, mem: dict[str, Any], left: int) -> lis
     if pick is not None:
         card, why, d = pick
         if (land := colour_first(b, names, card)) != card:
-            card, why = land, f"{land} makes a colour our hand waits for; {card} waits for Earthcraft"
+            card, why = land, f"{land} makes a colour our hand waits for; {card} waits" + (" for Earthcraft" if card in COLOURS else "")
         _record(ctx, {"develop": {"line": d.line, "missing": d.missing, "find": card}})
         return [spec.rec({"choice": choice_key(names[card])}, SCORE, f"rog lines: {why}", csi_level=3, land_open=open_land(b, card))]
     for d in distances(b):
@@ -6235,7 +6240,7 @@ def piece_target(spec: Any, ctx: Context, mem: dict[str, Any], left: int) -> lis
             for card in by_colours(b, cards) if pc == "blue land" else cards:
                 if card in names and card in b.library:
                     land = colour_first(b, names, card)
-                    why = f"{d.line} is missing {pc}: find {card}" if land == card else f"{land} makes a colour our hand waits for; {card} waits for Earthcraft"
+                    why = f"{d.line} is missing {pc}: find {card}" if land == card else f"{land} makes a colour our hand waits for; {card} waits" + (" for Earthcraft" if card in COLOURS else "")
                     _record(ctx, {"develop": {"line": d.line, "missing": d.missing, "find": land}})
                     return [spec.rec({"choice": choice_key(names[land])}, SCORE, f"rog lines: {why}", csi_level=3, land_open=open_land(b, land))]
     return []

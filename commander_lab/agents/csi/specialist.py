@@ -271,6 +271,8 @@ class CsiSpecialist(Specialist):
             out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx, out) + turn_order.over_hand(self, ctx)
             out = exchange.play(self, ctx, out)     # a stuck hand for new cards, where nothing above plays
             out = out + life_x.play(self, ctx) + unlisted.play(self, ctx) + given_source.cost(self, ctx, out) + given_source.only_gone(self, ctx) + tax_ritual.play(self, ctx)
+            from . import burst, given_up, land_search, one_top
+            out = out + one_top.shuffled_away(self, ctx) + burst.play(self, ctx) + land_search.play(self, ctx) + given_up.before_cleanup(self, ctx, out)
             if (tap := given_source.leaving(self, ctx)) is not None:
                 out = [*out, tap]
         if ctx.kind != "priority":
@@ -3864,6 +3866,12 @@ class CsiSpecialist(Specialist):
             # lands worth the same to the plan: the one that brings a colour we need and do not make (fetch_colours.py)
             as_good = [n for n in ranked if n != best and full[n].p_next >= full[best].p_next - 0.005]
             best = fetch_colours.among(ctx, best, *([n for n in as_good if full[n].value >= full[best].value - m] for m in (near, fetch_colours.PLAY)))
+        if s.table is not None and kind in ("direct", "top", "random") and not full[best].win_now.won and max(v.p_next for v in full.values()) < bf_mana.SOON:
+            from . import land_search
+            mana = land_search.instead({n: _after_pick(s, n, kind) for n in dict.fromkeys([best, *cheap])}, best, ctx.catalogue)
+            if mana is not None:
+                full.setdefault(mana, V.value(_after_pick(s, mana, kind), horizon=True))
+                best, ranked = mana, [mana] + [n for n in ranked if n != mana]
             ranked = [best] + [n for n in ranked if n != best]
         called = self._called_find(ctx, csi, best, ranked, full, kind if k is not None and k.fx == "tutor" else "", source)     # no cards put in an order
         if called != best:
@@ -3895,7 +3903,7 @@ class CsiSpecialist(Specialist):
             else:
                 lvl, score, why = 5, min(90.0, 45.0 + 4.0 * (bv.value - second)), f"best route value {bv.value:.1f}"
             out.append(self.rec({"choice": choice_key(c)}, score, f"{source or 'search'} target {n}: {why}",
-                                csi_level=lvl, csi_value=round(bv.value, 1)))
+                                csi_level=lvl, csi_value=round(bv.value, 1), **({"pays": True} if n == mana and s.table is not None else {})))
             ctx.memory.__dict__["csi_last_pick"] = (prompt, n)
             if kind == "top":
                 ctx.memory.__dict__["csi_top_known"] = {"card": n, "turn": ctx.view.turn, "library": s.library_size}
@@ -4019,16 +4027,27 @@ class CsiSpecialist(Specialist):
         held = ctx.memory.__dict__.get("csi_keep_seven")
         if held is None or held[0] != key:
             idle = interaction_cards() | shield_cards() if race else frozenset()
-            held = (key, keep(ctx.csi_valuer, s, s.hand, 7, idle) if s.table is None else turbo.cleanup(ctx.csi_valuer, s, idle))  # type: ignore[attr-defined]
+        from . import given_up
+            idle |= frozenset(card_worth.dead(planner := card_worth.planner_of(ctx), s.hand))       # what does nothing here is none of the seven, whatever its kind
+            for _ in range(3):
+                held = (key, keep(ctx.csi_valuer, s, s.hand, 7, idle) if s.table is None else turbo.cleanup(ctx.csi_valuer, s, idle))  # type: ignore[attr-defined]
+                lame = set(card_worth.dead(planner, held[1], held=list(held[1]))) - idle        # nor what the other six do not make work (Demonic Counsel's four card types)
+                if not lame:
+                    break
+                idle |= lame
             if not race and winning(ctx.csi_valuer, s, held[1]) < DUG_ENOUGH:      # type: ignore[attr-defined]
                 held = (key, ())                         # no win next turn to keep together: against opponents the general rule chooses
             elif not race:
+            from . import card_worth
                 held = (key, bf_shields.beside(ctx, ctx.csi_valuer, s, held[1]))      # type: ignore[attr-defined]
             ctx.memory.__dict__["csi_keep_seven"] = held
         if not held[1]:
             return []
         if ctx.view.stack:
             return []                                    # an effect's discard, not the one to hand size
+            if held[1] and not self.p("csi_goldfish", 0):
+                stops, near = given_up.until_our_turn(self, ctx, sorted(s.hand))
+                held = (key, bf_shields.traded(ctx, ctx.csi_valuer, s, held[1], stops, near))      # type: ignore[attr-defined]
         out, kept, offered = [], [], [_name(c) for c in ctx.choices]
         for c in ctx.choices:
             n = _name(c)
@@ -4233,23 +4252,17 @@ RICH = 10                       # mana sources in play from which one more rock 
 
 
 def _of_no_use(ctx: Context, s: AState, ev: dict, names: list[str]) -> dict[str, str]:
-    """Cards in hand that do nothing on this board (F-130: tr-r18 ia-seen-01 row 1303, both Forces went and these two stayed): a second
-    copy of a legend we have in play, and a rock beside plenty of mana. A blue one stays while a free counter could need it to exile,
-    a rock while it is half of a win we have not got."""
-    ours, out = {p.name for p in ctx.view.me.battlefield}, {}
-    cat = ctx.catalogue
-    blue = [n for n in s.hand if ("U" in K.facts(n, cat).colours if parts.on("card_facts") else "{U}" in str(((cat.get(n) if cat else None) or {}).get("mana_cost")))]
-    pitches = sum(any(w.fuel == K.Filter(colour="U") for w in K.facts(n, cat).ways) if parts.on("card_facts") else
-                  n in FREE_PROTECTION or n in ("Force of Will", "Force of Negation") for n in s.hand)
-    plenty = len(s.sources) + len(s.tapped) >= RICH
-    for n in names:
-        e = (cat.get(n) if cat else None) or {}
-        if n in ours and "Legendary" in (e.get("supertypes") or []):
-            if n not in blue or not pitches or len(blue) > 2 * pitches:
-                out[n] = "legend"
-        elif plenty and "Artifact" in (e.get("types") or []) and "Creature" not in (e.get("types") or []) and rock_source(n) is not None:
+    """Cards in hand that do nothing on this board (F-130: tr-r18 ia-seen-01 row 1303, both Forces went and these two stayed): what card_worth.dead names, the
+    lands beyond the next drops, and a rock beside plenty of mana, while it is no half of a win we have not got."""
+    from . import card_worth
+    ours, cat, planner = {p.name for p in ctx.view.me.battlefield}, ctx.catalogue, card_worth.planner_of(ctx)
+    out = card_worth.dead(planner, names, held=[_name(c) for c in ctx.choices])
+    out |= {n: "land" for n in card_worth.spare_lands(planner, [_name(c) for c in ctx.choices]) if n in names and not (n in ev and ev[n].victory > 0)}
+    if len(s.sources) + len(s.tapped) >= RICH:
+        for n in names:
+            types = ((cat.get(n) if cat else None) or {}).get("types") or []
             half = s.deck == "kinnan" and n in kn.PIECES or n in ev and ev[n].victory > 0
-            if not half or kn.KINNAN in ours and kn.BASALT in ours:
+            if n not in out and "Artifact" in types and "Creature" not in types and rock_source(n) is not None and (not half or kn.KINNAN in ours and kn.BASALT in ours):
                 out[n] = "rock"
     return out
 

@@ -178,6 +178,25 @@ class Planner:
         return self._pieces
 
 
+ROUND = 1                       # the turns are counted by rounds: our next one is a round later
+PROMISED = "csi_promised"       # (turn, cards): what a set-up of ours announced for the win of our next turn
+
+
+def note_promise(ctx: Any, needed: Any) -> None:
+    """The cards of our hand that the win proved for our next turn is made of (kinnan_dev.setup_route)."""
+    held = {h.name for h in ctx.view.hand}
+    names = frozenset(n for n in needed if n in held)
+    if names:
+        ctx.memory.__dict__[PROMISED] = int(ctx.view.turn or 0), names
+
+
+def promised(ctx: Any) -> frozenset:
+    """Those cards, until that turn is over: whatever is given up, they are pieces of the win (F-103, tr-r24 ia-seen-19 s2 row 87: Tezzeret the Seeker, the first
+    card of the announced win, exiled for Force of Will with Mindbreak Trap beside it)."""
+    turn, names = getattr(getattr(ctx, "memory", None), "__dict__", {}).get(PROMISED) or (-9, frozenset())
+    return names if names and 0 <= int(ctx.view.turn or 0) - turn <= ROUND else frozenset()
+
+
 def planner_of(ctx: Context) -> Planner:
     got = getattr(ctx, "csi_worth_planner", None)
     if got is None:
@@ -202,6 +221,117 @@ def _open(planner: Planner, name: str, way: K.Way) -> bool:
     return any(way.fuel.allows(K.facts(n, cat)) for n in (hand if from_hand else field))
 
 
+# ---- what does nothing ---------------------------------------------------------------------------------------------------------
+
+DROPS = 2                       # the land drops that a hand is for: this turn's cleanup is followed by one a turn
+FROM_GRAVE = re.compile(r"^(?:return|put) target ([\w ,]*?)card(?: with mana value (\d+) or less)? from (your|a) graveyard", re.I)
+NOT_ITS_WORK = re.compile(r"^(?:as an additional cost|flashback|you may cast this|cycling|kicker)", re.I)
+GOES_ITSELF = re.compile(r"\bsacrifice \{this\}", re.I)          # a fetch land, Lotus Petal
+PAYS_LIFE = re.compile(r"you lose life equal to its mana value\. you may repeat this process", re.I)
+NO_DRAW = re.compile(r"\bskip your draw step\b", re.I)
+KINDS = {"creature": "Creature", "artifact": "Artifact", "enchantment": "Enchantment", "land": "Land", "instant": "Instant", "sorcery": "Sorcery", "planeswalker": "Planeswalker"}
+MORE = re.compile(r"\(selected (\d+) of (\d+)", re.I)
+
+
+def _lines(cat: Any, name: str) -> list[str]:
+    return [re.sub(r"<[^>]+>", "", str(r)).strip() for r in ((cat.get(name) if cat is not None else None) or {}).get("rules") or ()]
+
+
+def _graves(ctx: Any) -> tuple[list[str], list[str]]:
+    names = lambda who: [str(c.get("name") if isinstance(c, dict) else c) for c in getattr(who, "graveyard", None) or ()]
+    mine = names(ctx.view.me)
+    return mine, [*mine, *(n for o in ctx.view.opponents or () for n in names(o))]
+
+
+def _leaving(ctx: Any) -> int:
+    """How many cards this prompt still takes."""
+    m = MORE.search(str(ctx.req.message or ""))
+    return int(m[2]) - int(m[1]) if m else 1
+
+
+def _to_graveyard(ctx: Any) -> bool:
+    """What we discard lies in our graveyard afterwards (not under Necropotence)."""
+    from .own_pieces import TO_EXILE
+    return "discard" in str(ctx.req.message or "").lower() and not any(TO_EXILE.search(str(r)) for p in ctx.view.me.battlefield for r in p.rules or (p.card or {}).get("rules") or ())
+
+
+def _no_target(ctx: Any, name: str, held: list[str], gone: int) -> bool:
+    """A spell that only brings back a card of a graveyard where none of its kind lies, nor can come from our hand: played, it goes there itself, or it is one of
+    the other cards that leave now (F-130, tr-r24 ia-fresh-21 s3 row 123: Sevinne's Reclamation kept, Silence discarded)."""
+    cat, f = ctx.catalogue, K.facts(name, ctx.catalogue)
+    if not f.types & {"Instant", "Sorcery"}:
+        return False
+    work = [r for r in _lines(cat, name) if not NOT_ITS_WORK.match(r)]
+    m = FROM_GRAVE.match(work[0]) if work else None
+    if m is None:
+        return False
+    kind, most = m[1].strip().lower(), int(m[2]) if m[2] else None
+    words = [KINDS[w] for w in re.findall(r"\w+", kind) if w in KINDS]
+
+    def fits(n: str) -> bool:
+        x = K.facts(n, cat)
+        return (bool(x.types & set(words)) if words else bool(x.types & set(K.PERMANENTS)) if "permanent" in kind else True) and (most is None or x.mana_value <= most)
+    mine, every = _graves(ctx)
+    if any(fits(n) for n in (mine if m[3].lower() == "your" else every)):
+        return False
+    rest = [n for n in held if n != name and fits(n)]
+    itself = lambda n: "Creature" not in K.facts(n, cat).types and any(GOES_ITSELF.search(r) for r in _lines(cat, n))
+    return not any(itself(n) for n in [*rest, *(p.name for p in ctx.view.me.battlefield if fits(p.name))]) and not (gone > 1 and rest)
+
+
+def _finds_nothing(planner: Planner, name: str, held: list[str], gone: bool) -> bool:
+    """A search that takes any card with four card types in our graveyard, one of a kind our library has not without them, where the types cannot come together:
+    not from the graveyard, from what we play this turn cycle, nor from what is discarded (tr-r24 ia-fresh-01 s0 rows 143 to 150: Demonic Counsel kept under
+    Necropotence, which exiles the discards, and Wishclaw Talisman and Lim-Dul's Vault discarded)."""
+    cat, f = planner.cat, K.facts(name, planner.cat)
+    if not any(c.needs == "delirium" for c in f.can("search")) or any(f.finds(K.facts(n, cat), met=False) for n in planner.library):
+        return False
+    spells = lambda n: K.facts(n, cat).types & {"Instant", "Sorcery"} or any(GOES_ITSELF.search(r) for r in _lines(cat, n))
+    types = {t for n in _graves(planner.ctx)[0] for t in K.facts(n, cat).types}
+    types |= {t for n in [*held, *planner.field] if n != name and (gone or spells(n)) for t in K.facts(n, cat).types}
+    return len(types) < 4
+
+
+def dead(planner: Planner, names: Any, held: list[str] | None = None) -> dict[str, str]:
+    """{card: why it does nothing in the turns that count}, whatever its kind: the one list that every prompt asks which gives a card up (cleanup, a deck's own seven, a
+    discard, an imprint, a cost). Rules of the game and the card's text only. A blue one stays while a free counterspell needs it to exile."""
+    ctx, cat = getattr(planner, "ctx", None), planner.cat
+    if getattr(ctx, "view", None) is None:
+        return {}                               # a planner of cards alone, without a board
+    held = [h.name for h in ctx.view.hand] if held is None else held
+    gone, out = _leaving(ctx) if _to_graveyard(ctx) else 0, {}
+    life = int(getattr(ctx.view.me, "life", None) or 40)
+    for n in set(names):
+        f = K.facts(n, cat)
+        if "Legendary" in f.supertypes and "Land" not in f.types and n in planner.field:
+            out[n] = "legend"
+        elif PAYS_LIFE.search(" ".join(_lines(cat, n))) and life - 1 <= ctx.p("csi_adn_life_min", 3):
+            out[n] = "no life to pay"
+        elif _no_target(ctx, n, held, gone):
+            out[n] = "no target"
+        elif _finds_nothing(planner, n, held, gone > 1):
+            out[n] = "finds nothing"
+    if out and not planner.race:
+        blue = [n for n in held if "U" in K.facts(n, cat).colours]
+        pitches = sum(any(w.fuel == K.Filter(colour="U") for w in K.facts(n, cat).ways) for n in held)
+        if pitches and len(blue) <= 2 * pitches:
+            out = {n: why for n, why in out.items() if n not in blue}
+    return out
+
+
+def spare_lands(planner: Planner, held: list[str]) -> list[str]:
+    """The lands of these cards beyond the next drops, the least useful first: a hand has one drop a turn, so of four lands two (with much mana in play three) only take the place of cards that do
+    something before they come down (F-130, tr-r24 ia-fresh-17 s0 rows 82 to 84: two free counterspells discarded, four lands kept). Mox Diamond takes one more, and
+    where we skip our draw step no other land comes. A land that answers something, or is a piece of a line, is no land to spare."""
+    ctx, cat = planner.ctx, planner.cat
+    from .given_up import DIAMOND
+    lands = [n for n in held if "Land" in K.facts(n, cat).types]
+    drops = (DROPS if planner.mana + 1 < MANA else 1) + (DIAMOND in held) + any(NO_DRAW.search(str(r)) for p in ctx.view.me.battlefield for r in p.rules or (p.card or {}).get("rules") or ())
+    keep = [n for n in lands if n in planner.pieces() or not planner.race and K.facts(n, cat).answers()]
+    free = sorted((n for n in lands if n not in keep), key=lambda n: (len(_made(planner, n) - planner.colours - {"C"}), len(_made(planner, n) - {"C"}), n))
+    return free[:max(0, len(lands) - drops)]
+
+
 DIGS = ("ad_nauseam", "necropotence", "wheel")     # roles whose cards bring the pieces by the handful
 LETTERS = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
 
@@ -222,9 +352,9 @@ def what(planner: Planner, name: str) -> tuple:
     free = bool(open_ways)
     near = f.mana_value <= planner.mana + 2 or free
     stops = not planner.race and bool(f.answers() or f.can("remove", timing="enters") or use in ("protection_spell", "silence"))
-    if "Legendary" in f.supertypes and name in field:
-        kind = NOTHING                              # a second copy of a legend
-    elif name in planner.pieces():
+    if dead(planner, (name,)):
+        return NOTHING, False, near, 0, -f.mana_value, 0
+    if name in planner.pieces() or name in promised(getattr(planner, "ctx", None)):
         kind = PIECE
     elif use in DIGS or name in handplan.REDUCERS and handplan.THRASIOS in field and not set(handplan.REDUCERS) & set(field) \
             or not land and any(f.finds(K.facts(p, cat)) for p in planner.pieces() if p in planner.library):

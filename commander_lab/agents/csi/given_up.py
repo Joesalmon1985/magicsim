@@ -83,6 +83,16 @@ def castable_now(ctx: Context, name: str) -> bool:
     return body is not None and any(p.is_creature and not p.is_token and body in str((p.card or {}).get("mana_cost") or "") for p in ctx.view.me.battlefield)
 
 
+def until_our_turn(spec: Any, ctx: Context, names: list[str]) -> tuple[dict[str, float], float]:
+    """({answer in hand that can be cast before our next turn: how much of that chance it takes away}, the chance that an opponent wins before it). The interaction part
+    prices them (port.reserves: a whole turn for what an answer still does later, and the rest for now)."""
+    near = spec.interact.nearest_win(ctx) / 2.0
+    if near <= 0:
+        return {}, 0.0
+    got = spec.interact.reserves(ctx, names)
+    return {n: min(near, w - 1.0) for n, w in got.items() if w > 1.0 and role_of(n, ctx.catalogue).adviser in ANSWERS}, near
+
+
 def pitched(spec: Any, ctx: Context) -> list[Recommendation]:
     """The card exiled to cast an answer without its mana (Force of Negation): of two answers the one that cannot be cast any more before our
     next turn (tr-r21 ia-fresh-14 s3 row 61: Flare of Denial, free with Thrasios in play, went and Louisoix's Sacrifice stayed, no land up)."""
@@ -182,15 +192,25 @@ def _chosen(spec: Any, ctx: Context, source: str, names: list[str]) -> tuple[str
     out = [p.name for p in ctx.view.me.battlefield if p.name != source or source == CAVERNS]
     left, bare = _gifts(planner, hand, sorted(set(names)), out, source)
     answers = {n for n in left if role_of(n, ctx.catalogue).adviser in ANSWERS}
-    cost = {n: t + (ANSWER if not race and n in answers else 0.0) for n, t in left.items()}
+    # a piece of the win is worth no less than an answer: the plan counts its loss in turns, and a shield's worth is no turn of ours (F-103, tr-r24 ia-seen-05 s3 row
+    # 44: Tainted Pact under Chrome Mox, 2.09 turns against 2.00 without Grand Abolisher, one spell before Intuition for Thassa's Oracle)
+    dear = {n for n in left if n in answers or card_worth.what(planner, n)[0] == card_worth.PIECE}
+    cost = {n: t + (ANSWER if not race and n in dear else 0.0) for n, t in left.items()}
     # A cost that gains nothing is not paid, the card stays (tr-r22 ia-fresh-07 s0 row 30, a land for Mox Diamond). The draws are the same with and without it, so
     # any difference is a game that went quicker; a piece, or a search for one, asks for a clear one.
     gains = lambda x: left[x] < bare - (SAME if card_worth.what(planner, x)[0] >= card_worth.SEARCH else 0.0)
-    near = [n for n in names if cost[n] <= min(cost.values()) + SAME]
+    # what does nothing here goes before all that does something, though the plan, which counts neither life nor targets, would miss it (F-103, tr-r24 ia-fresh-04 s2
+    # row 306: Ranger-Captain of Eos under Chrome Mox, Ad Nauseam kept at 4 life)
+    idle = card_worth.dead(planner, names)
+    near = [n for n in names if n in idle] or [n for n in names if cost[n] <= min(cost.values()) + SAME]
     near = [n for n in near if gains(n)] or near
     n = min(near, key=lambda x: (card_worth.what(planner, x), _alike(planner.plan, x, x in answers, race), cost[x]))
     # beyond seven cards the turn's end takes one anyway (tr-v9 ia-fresh-05 s3 row 685: Chrome Mox got none of 34)
-    pays = gains(n) or source != CAVERNS and len(hand) > 7
+    pays = gains(n) or n in idle or source != CAVERNS and len(hand) > 7
+    if n in idle:
+        why = f"{source}: {n}, which does nothing here ({idle[n]})"
+        mem[ASKED] = key, (n, why, pays)
+        return n, why, pays
     why = f"{source}: {n}, without which the plan is {left[n]:.2f} turns away (the others {min((t for x, t in left.items() if x != n), default=left[n]):.2f} or more" \
           + (")" if source == CAVERNS else f"; {bare:.2f} if nothing is given)")
     mem[ASKED] = key, (n, why, pays)
@@ -217,6 +237,54 @@ def declined(spec: Any, ctx: Context, name: str) -> str:
         return ""
     names = _givable(ctx, name)
     return f"{name}: no card in hand is worth less than its mana, it would make none" if names and not _chosen(spec, ctx, name, names)[2] else ""
+
+
+SEVEN = 7
+TAXED = re.compile(r"whenever (?:an opponent|a player) casts a.*unless that player pays \{1\}", re.I)
+WASTED = re.compile(r"as an additional cost|enters tapped|when \{this\} enters, sacrifice", re.I)
+
+
+def _paid_for(ctx: Context) -> int:
+    """The cards Necropotence brings to our hand at the end of this turn: they lie face down in our exile."""
+    if not any(p.name == "Necropotence" for p in ctx.view.me.battlefield):
+        return 0
+    me = next((q for q in (ctx.req.observation or {}).get("board") or [] if isinstance(q, dict) and q.get("is_you")), {})
+    return sum(1 for x in me.get("exile") or [] if isinstance(x, dict) and (x.get("face_down") or str(x.get("name") or "").lower().startswith("face down")))
+
+
+def before_cleanup(spec: Any, ctx: Context, said: list) -> list[Recommendation]:
+    """The last main phase of our turn with more than seven cards to come: a permanent that this turn's mana casts goes down, for a card would be discarded in its place
+    and the mana is gone. What a line wants of it, it does from play as well (F-352, tr-r24 ia-fresh-23 s3 rows 249 to 251: Lotus Petal "held: needed by
+    oracle_pact", and discarded one step later; ia-fresh-04 s2 row 223: Grinding Station, Lotus Petal and Chrome Mox). Not one whose entering is what wins, nor a card that does nothing
+    here; mana that an answer in hand wants stays."""
+    from . import capability, card_worth, own_pieces
+    v = ctx.view
+    if ctx.kind != "priority" or not v.my_turn or v.stack or str(v.step or "").upper() != "POSTCOMBAT_MAIN":
+        return []
+    from .arbiter import level_of
+    asks = [level_of(r) for r in said if r.score > 0 and str(r.action.get("choice")) != "no"]
+    if min(asks, default=9) <= 4:
+        return []                               # a step of a plan; a general wish for a card may be refused yet, and a free permanent takes nothing from it
+    if len(v.hand) + _paid_for(ctx) <= SEVEN or any(c.get("action") == "land" for c in ctx.choices or []):
+        return []
+    planner, cat = card_worth.planner_of(ctx), ctx.catalogue
+    tax = sum(any(TAXED.search(re.sub(r"<[^>]+>", "", str(r))) for r in p.rules or (p.card or {}).get("rules") or ()) for o in v.opponents for p in o.battlefield)
+    up = sum(1 for p in v.me.battlefield if not p.tapped and capability.facts(p.name, cat).can("mana", zone="battlefield"))
+    waits = bool(spec.interact.keeps(ctx)) if not spec.p("csi_goldfish", 0) else False
+    offered = {}
+    for c in ctx.choices or []:
+        n = str(c.get("name"))
+        f = capability.facts(n, cat)
+        rules = [str(r) for r in (cat.get(n) or {}).get("rules") or ()]
+        if c.get("action") != "cast" or not f.types & set(capability.PERMANENTS) or not any(h.name == n for h in v.hand) or any(WASTED.search(r) for r in rules) \
+                or n in planner.pieces() and any(own_pieces.ENTERS.match(r) for r in rules) or (f.mana_value or tax) and (waits or asks or f.mana_value + tax > up) \
+                or card_worth.dead(planner, (n,)) or declined(spec, ctx, n):
+            continue
+        offered[str(choice_key(c))] = (f.mana_value, "Artifact" not in f.types, n)
+    if not offered:
+        return []
+    k = min(offered, key=offered.get)
+    return [spec.rec({"choice": k}, 20.0, f"{offered[k][2]} is cast rather than discarded: more than {SEVEN} cards at the end of the turn", csi_level=3)]
 
 
 def _asked(spec: Any, ctx: Context) -> list[Recommendation]:

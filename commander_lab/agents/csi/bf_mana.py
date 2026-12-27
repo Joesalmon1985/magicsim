@@ -9,6 +9,7 @@ RogSi holds the fast mana, and what it lacks is cards: Imperial Seal took Thassa
 where Ad Nauseam wins three turns sooner over sixteen draw orders (F-122: tr-r20 ia-seen-01 s3 row 9). The engines are played out with it."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .knowledge import knowledge
@@ -28,6 +29,11 @@ def makes(s: AState, catalogue: Any) -> int:
     return sum(x.amount for x in lasting(s)) + len(s.fetches) + len(lands[:1])
 
 
+def goes(name: str, catalogue: Any) -> bool:
+    """A land that our next land takes from us (City of Traitors)."""
+    return any(re.search(r"when you play another land, sacrifice", str(r), re.I) for r in (catalogue.get(name) or {}).get("rules") or ())
+
+
 def kinds(names: Any, catalogue: Any) -> list[str]:
     """The best of each kind of mana among ``names``: a fetch, a land for most colours, one for two mana, a rock that pays for itself."""
     best: dict[str, tuple] = {}
@@ -36,7 +42,7 @@ def kinds(names: Any, catalogue: Any) -> list[str]:
         src = source_for_permanent(n, None, "", catalogue)
         if "Land" in card_types(n, catalogue):
             kind = "fetch" if k is not None and k.fx == "fetch" else "two" if src is not None and src.amount > 1 else "colours"
-            worth = (len(src.colours) if src is not None else 0, -land_cost_rank(n, catalogue))
+            worth = (len(src.colours) if src is not None else 0, not goes(n, catalogue), -land_cost_rank(n, catalogue))
         elif k is not None and k.fx == "rock" and src is not None and src.amount > 1:
             kind, worth = "rock", (src.amount, 0)
         else:

@@ -10,7 +10,7 @@ from typing import Any
 
 from ..competitive.roles import role_of
 from . import capability as K, parts
-from .bf_keep import _built, _core, _turn, winning
+from .bf_keep import _built, _core, _later, _turn, winning
 from .knowledge import knowledge
 from .model import BREACH, CONSULT, FREEZE, LED, NECRO, ORACLE, PACT, STATION, AState, card_cost, card_types, replace
 
@@ -63,4 +63,45 @@ def beside(ctx: Any, V: Any, s: AState, kept: tuple[str, ...]) -> tuple[str, ...
     return got if winning(V, s, got) >= winning(V, s, kept) - 0.02 else kept
 
 
-__all__ = ["beside", "rank"]
+def traded(ctx: Any, V: Any, s: AState, kept: tuple[str, ...], stops: dict[str, float], near: float) -> tuple[str, ...]:
+    """``kept`` with cards exchanged for answers that can be cast before our next turn. ``near``: the chance that an opponent wins before it; ``stops``: how much
+    of that each answer in hand takes away. The seven that win next turn win nothing where another player is first: a card goes for an answer where the win stays
+    as likely, or where it loses less by its missing than the answer saves (F-130, tr-r24 ia-seen-06 s1 rows 186 to 193: Tataru Taru and Lion's Eye Diamond, of
+    which the win needed neither, kept beside a clock of 0.7 turns, and Pact of Negation discarded). Without a win next turn the least missed goes."""
+    got, held = kept, 0.0
+    for a in sorted((n for n in stops if n not in kept and n in s.hand), key=lambda n: (-stops[n], n))[:MOST]:
+        if len([c for c in got if c in stops]) >= MOST or held >= near:
+            break
+        now = winning(V, s, got)
+        if now <= 0.02 and near < NEAR:
+            break                                   # nothing to win and nobody near: the general worth of the cards stands
+        ways = {}
+        lands = [c for c in got if "Land" in card_types(c, ctx.catalogue)]
+        last = set(lands) if len(lands) == 1 and NECRO in s.battlefield else set()          # no draw brings next turn's land
+        for d in dict.fromkeys(c for c in got if c not in stops and c not in last):
+            q = list(got)
+            q.remove(d)
+            ways[d] = winning(V, s, (*q, a))
+        if not ways:
+            break
+        lost = 1.0 - near + held
+        fine = [d for d, p in ways.items() if p >= now - 0.02 or p * min(1.0, lost + stops[a]) > now * lost + 0.01]
+        if not fine:
+            continue
+        best = max(ways[d] for d in fine)
+
+        def left(d: str) -> float:
+            q = list(got)
+            q.remove(d)
+            return _later(V, s, tuple(q))
+        d = max((d for d in fine if ways[d] >= best - 0.02), key=lambda d: (left(d), d))
+        q = list(got)
+        q.remove(d)
+        got, held = (*q, a), held + stops[a]
+    return got
+
+
+NEAR = 0.25                     # clock.chance of an opponent whose turn comes before ours and who is a turn from its win
+
+
+__all__ = ["beside", "rank", "traded"]

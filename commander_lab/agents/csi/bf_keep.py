@@ -9,6 +9,7 @@ they make, the pieces they hold, and what Necropotence's next cards would win fr
 Only cards we hold are used; no draw is known. The work is counted in nodes."""
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -131,6 +132,18 @@ def _built(V: Any, s: AState) -> AState:
     return s
 
 
+def _use(name: str, cat: Any) -> str:
+    """What a card in hand is for. The model's registry has no entry for some searches: Wishclaw Talisman, and Lim-Dul's Vault, a pile on top of the library
+    (tr-r24 ia-fresh-01 s0 rows 143 to 150: both discarded as worth nothing)."""
+    from . import vault
+    from .turbo import entry
+    fx = _fx(name)
+    if fx in ("", "none"):
+        text = re.sub(r"<[^>]+>", "", " ".join(map(str, (cat.get(name) or {}).get("rules") or [])))
+        fx = "tutor" if getattr(entry(name), "fx", "") == "t_wish" or vault.ON_TOP.search(text) and "Creature" not in card_types(name, cat) else fx
+    return fx
+
+
 def _later(V: Any, s: AState, hand: tuple[str, ...]) -> float:
     """What a hand that does not win next turn is worth to the turn after it: the mana it builds, what Necropotence's next cards
     would win from there, and the pieces, tutors and one-shot mana still held."""
@@ -139,7 +152,7 @@ def _later(V: Any, s: AState, hand: tuple[str, ...]) -> float:
     held = 0.0
     creature = bool(end.creatures) or any("Creature" in card_types(h, V.catalogue) for h in end.hand)
     for h in end.hand:
-        fx = _fx(h)
+        fx = _use(h, V.catalogue)
         if fx == "ritual_culling" and not creature:
             continue
         w = HELD.get("ritual" if fx in RITUALS else fx, 0.0)

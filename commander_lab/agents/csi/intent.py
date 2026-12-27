@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from .cardfacts import comes_back
+from .cardfacts import comes_back, helps_target
 from . import bound
 from .arbiter import decided_level, level_of
 
@@ -198,6 +198,9 @@ def _used_for(player: Any, ctx: Any, i: Intent, recs: Any) -> list[Recommendatio
     theirs = {str(p.id) for o in ctx.view.opponents for p in o.battlefield}
     hits = [c for c in ctx.choices if str(c.get("name")) == i.target and str(choice_key(c)) in theirs]
     ours = {str(choice_key(c)) for c in ctx.choices if str(c.get("name")) == i.target} - {str(choice_key(c)) for c in hits}
+    if hits and helps_target(re.sub(r"<[^>]+>", "", str((_items(ctx) or [{}])[-1].get("ability_text") or "")), str(ctx.req.message or "")):
+        return []                               # what helps its target is for one of ours; the reason named theirs for something else (F-385, tr-r24 ia-seen-07 s3
+        #                                         row 224: "missing Gaea's Cradle", and Formidable Speaker untapped an opponent's instead of our Ancient Tomb)
     if not hits or any(r.score > 0 and level_of(r) <= 2 and STRONGER.search(str(r.reason)) for r in recs):
         return []
     if not i.target_id and any(r.score > 0 and level_of(r) <= WINNING and str(r.action.get("choice")) in ours for r in recs):

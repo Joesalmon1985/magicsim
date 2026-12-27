@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import colour_pay, elsewhere, held_mana, marked, own_draws, pace, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
+from . import colour_pay, elsewhere, held_mana, marked, own_draws, pace, refused as not_taken, one_top, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from . import choice as choices
@@ -275,16 +275,19 @@ class CsiPlayer(CompetitivePlayer):
             return
         src = _resolving_source(ctx)
         k = knowledge(src) if src else None
-        if k is None or k.fx not in ("tutor", "fetch"):
+        kind = k.params.get("kind") if k is not None and k.fx in ("tutor", "fetch") else one_top.puts(ctx, src) if k is None and src else None
+        if kind is None and (k is None or k.fx not in ("tutor", "fetch")):
             return
         chosen = str(action.get("choice", ""))
         name = next((str(c.get("name")) for c in ctx.choices if choice_key(c) == chosen), None)
         if not name:
             return
-        if k.params.get("kind") == "top":
+        if kind == "top":
             self.csi_top = [name]                     # the search shuffled the rest; the target is on top
+            self.memory.__dict__[one_top.PUT] = (name, getattr(ctx.view.me, "library_size", None))
         else:
             self.csi_top = []                         # any other search shuffles the library
+            self.memory.__dict__.pop(one_top.PUT, None)
         self.csi_stats["tutor_targets"].append(f"T{ctx.view.turn} {src}->{name}")
 
     # -- decisions ----------------------------------------------------------------------------------------------
@@ -606,8 +609,7 @@ class CsiPlayer(CompetitivePlayer):
         self.memory.specialist_counts[verdict.lead] += 1
         level = decided_level(verdict)
         self.csi_stats["levels"][str(level)] = self.csi_stats["levels"].get(str(level), 0) + 1
-        if csi is not None:
-            self._note_tutor_pick(ctx, verdict.action)
+        self._note_tutor_pick(ctx, verdict.action)
         if kind == "ask" and (req.message or "").lower().startswith("bargain") and verdict.action.get("choice") == "yes":
             # Beseech the Mirror on the stack now casts its find free (model.resolve_stack; csi-dev40e g34: the
             # bargained Beseech was valued as a tutor to hand, a win next turn, and Intuition in response took the

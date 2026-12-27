@@ -824,7 +824,10 @@ def _missed(ctx: Any, name: str) -> tuple:
     scarce = played + held <= 4
     if "discard" in str(getattr(getattr(ctx, "req", None), "message", "") or "").lower() and held:
         held = min(held, sum("Land" in ((ctx.catalogue.get(str(c.get("name"))) or {}).get("types") or []) for c in ctx.choices or []))
-        scarce = held <= 1 and played < 4 if any(SKIPS_DRAW.search(str(r)) for p in me.battlefield for r in p.rules or ()) else played + held <= 4
+        alone = any(SKIPS_DRAW.search(str(r)) for p in me.battlefield for r in p.rules or ())
+        scarce = held <= 1 and played < 4 if alone else played + held <= 4
+        if alone and scarce and not out[3]:
+            out = (out[0], True, *out[2:])          # the next land drop, which no draw brings, is more than a third search
     card = ctx.catalogue.get(name) or {}
     rules = " ".join(map(str, card.get("rules") or [])).lower()
     engine = "Enchantment" in (card.get("types") or []) and ("draw a card" in rules or "put that card into your hand" in rules)
@@ -897,6 +900,20 @@ def _discarded(ctx: Any, player: Any) -> Any:
     return key
 
 
+def _with_the_rest(ctx: Any, player: Any, names: set) -> dict[str, float]:
+    """{card: how far next turn's win is with what is left of the hand once it is discarded}: the cards of a full hand are discarded one after another, and the kind of
+    a card alone told nothing of the win that seven of them make (F-334, tr-r24 gf-fresh-10 s1 rows 98 to 110: Cabal Ritual went, and next turn's win with it).
+    {} for one card, or while the hand cannot be read."""
+    if len(names) < 2 or not names <= {h.name for h in ctx.view.hand}:
+        return {}
+    pos = next_turn(enters_exec.position(player, ctx), drawn=False)
+    offered = [str(c.get("name")) for c in ctx.choices]
+    for n in list(pos.hand):                        # those chosen already are shown in our hand until all are
+        if pos.hand.count(n) > offered.count(n):
+            pos.drop(n)
+    return {n: round(_without(ctx, pos, n), 1) for n in names if n in pos.hand}
+
+
 def _pick(spec: Any, ctx: Any, player: Any) -> list:
     """The card a search takes: the one that leaves the win nearest."""
     low = (ctx.req.message or "").lower()
@@ -924,7 +941,8 @@ def _pick(spec: Any, ctx: Any, player: Any) -> list:
         return []
     if "discard" in low:
         order = (lambda n: _missed(ctx, n)) if getattr(player, "goldfish", False) or len(names) < 2 else _discarded(ctx, player)
-        c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: order(str(c.get("name"))))
+        near = _with_the_rest(ctx, player, names)
+        c = min((c for c in ctx.choices if c.get("name") in names), key=lambda c: (near.get(str(c.get("name")), 0.0), order(str(c.get("name")))))
         return [spec.rec({"choice": choice_key(c)}, 1000.0, f"discards {c.get('name')}: the win misses it least", csi_level=1)]
     pos = next_turn(enters_exec.position(player, ctx), drawn=False)         # this search shuffles what we had put on top
     if len(names) >= 10 and len(names - pos.lib) <= 3:
