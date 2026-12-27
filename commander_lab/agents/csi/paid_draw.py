@@ -73,6 +73,7 @@ def line(ctx: Any, s: Any) -> tuple[tuple, str]:
 def play(spec: Any, ctx: Any) -> list:
     """The first play of the shortest such line, where the turn has no win."""
     from ..generalist.core import choice_key
+    from . import resources, turn_order
     from .specialist import _acts_for_choice
     v, csi = ctx.view, getattr(ctx, "csi", None)
     if ctx.kind != "priority" or csi is None or csi.state.deck or not (v.my_turn and v.is_main_phase) or v.stack or csi.base.win_now.won and csi.base.win_now.risk < 0.5:
@@ -83,6 +84,9 @@ def play(spec: Any, ctx: Any) -> list:
     way, draw = line(ctx, s)
     if not any(x.kind == "cast" and _fx(x.card) in MANA | {"tutor"} for x in way):
         return []                           # lands and the draw alone: which of two payable cards comes first is not said here (tr-r24 ia-seen-07 s1 row 50)
+    if any(x.kind == "cast" and _fx(x.card) == "tutor" for x in way) and not int(ctx.p("csi_goldfish", 0) or 0) and turn_order.combat_draws(ctx) and not resources.floating(ctx):
+        return []                           # against opponents a search waits for Tymna's cards: after combat the line is paid as well, and the search knows more
+        #                                     (F-099, tests/test_r21_planning.py)
     c = next((c for c in ctx.choices if _acts_for_choice(c, [way[0]], s)), None)
     if c is None:
         return []
