@@ -177,3 +177,28 @@ def test_the_payment_names_the_mana_first_and_then_the_creatures(monkeypatch):
 def test_without_the_bridge_the_old_set_up_stands(monkeypatch):
     params, why = _chord(monkeypatch, bridge=False)
     assert params["choice"] == "p11" and "[set-up]" in why, (params, why)
+
+
+# ---- Blue Farm's Grinding Station loop -------------------------------------------------------------------------------------------------------
+
+def test_a_ready_chrome_mox_is_half_of_the_oracles_blue():
+    """Spider-Woman makes our artifacts enter tapped. Tundra and the Chrome Mox in play are the {U}{U}: Breach wins this turn."""
+    pick, why = ask("Chrome Mox is half of the Oracle's blue")
+    assert pick == "Underworld Breach" and "breach_grinding_station" in why, (pick, why)
+
+
+def test_a_tapped_chrome_mox_is_not():
+    def tapped(row, me):
+        next(c for c in me["battlefield"] if c["name"] == "Chrome Mox")["tapped"] = True
+    _pick, why = ask("Chrome Mox is half of the Oracle's blue", tapped)
+    assert "breach_grinding_station" not in why, why
+
+
+def test_the_mox_gives_its_blue_once_and_before_it_is_sacrificed():
+    from commander_lab.agents.csi import bf_station as B
+    p = B.Pos(30, frozenset({B.ORACLE}), frozenset(), 4, frozenset(), 0, {B.CHROME: True}, u=1, gem=True)
+    assert B.step(p) == ("tap", B.CHROME)
+    q = B._use(p, B.CHROME)
+    assert (q.u, q.gem) == (2, False) and B.step(q) == ("mill", B.CHROME)
+    back = B._enter(B._mill(q, B.CHROME, frozenset(), 3), B.CHROME)
+    assert B._use(back, B.CHROME).u == 2

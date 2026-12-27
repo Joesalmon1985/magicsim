@@ -57,6 +57,7 @@ class Pos:
     others: int = 0                         # further artifacts of ours (Mox Opal's metalcraft)
     stone_blue: bool = True                 # an opponent's land makes blue (Fellwar Stone)
     gone: int = 0                           # cards a dig exiled from the library, on average: which ones is not known
+    gem: bool = False                       # Chrome Mox in play makes blue: once, for it comes back without its imprint
     tax: int = 0                            # an opponent draws unless we pay this for each spell; the fields below count only then
     storm: int = 0                          # spells cast this turn
     tre: int = 0                            # Treasures: artifacts for Mox Opal, cracked for the finish alone
@@ -64,14 +65,14 @@ class Pos:
     def key(self) -> tuple:
         if self.tax:
             return (self.size, self.lib, self.grave, min(self.fuel, 12), self.hand, min(self.spare, 7), tuple(sorted(self.field.items())),
-                    self.up, self.station, min(self.c, 9), min(self.u, 9), self.devotion, self.others, self.stone_blue, self.gone,
+                    self.up, self.station, min(self.c, 9), min(self.u, 9), self.devotion, self.others, self.stone_blue, self.gone, self.gem,
                     self.tax, self.storm, self.tre)
         return (self.size, self.lib, self.grave, min(self.fuel, 12), self.hand, min(self.spare, 7), tuple(sorted(self.field.items())),
-                self.up, self.station, min(self.c, 6), min(self.u, 2), self.devotion, self.others, self.stone_blue, self.gone)
+                self.up, self.station, min(self.c, 6), min(self.u, 2), self.devotion, self.others, self.stone_blue, self.gone, self.gem)
 
     def copy(self) -> "Pos":
         return Pos(self.size, self.lib, self.grave, self.fuel, self.hand, self.spare, dict(self.field), self.up, self.station,
-                   self.c, self.u, self.devotion, self.others, self.stone_blue, self.gone, self.tax, self.storm, self.tre)
+                   self.c, self.u, self.devotion, self.others, self.stone_blue, self.gone, self.gem, self.tax, self.storm, self.tre)
 
 
 def from_state(s: AState, running: bool = False, up: bool = True, tax: int = 0) -> Pos | None:
@@ -89,8 +90,10 @@ def from_state(s: AState, running: bool = False, up: bool = True, tax: int = 0) 
     u = next((n for n in ((6, 5, 4, 3, 2, 1) if tax else (2, 1)) if pay(own, parse("{U}" * n)) is not None), 0)
     c = next((n for n in range(8, 0, -1) if pay(own, parse("{%d}" % n + "{U}" * u)) is not None), 0)
     ready = {x.name for x in s.sources}
-    # where our artifacts enter tapped (Spider-Woman) the free ones still untap Station, and Thassa's Oracle is paid for by our lands
-    if s.slow and (tax or u < 2):
+    gem = CHROME in s.battlefield and any(x.name == CHROME and "U" in x.colours for x in s.sources)
+    # where our artifacts enter tapped (Spider-Woman) the free ones still untap Station, and Thassa's Oracle is paid for by our lands and a
+    # Chrome Mox that is ready (tr-r23 gf-fresh-01 s2 row 80: Tundra and the Mox were the {U}{U}, and the win waited a turn)
+    if s.slow and (tax or u + gem < 2):
         return None
     arts = frozenset(a for a in ARTS if not (s.slow and ARTS[a][0]))
     known = arts | {ORACLE} | ({FREEZE} if tax else set())
@@ -100,7 +103,7 @@ def from_state(s: AState, running: bool = False, up: bool = True, tax: int = 0) 
                station=STATION in s.battlefield, up=up and STATION in s.battlefield,
                field={a: a in CRACK or a in ready for a in arts if a in s.battlefield}, c=c, u=u, devotion=s.devotion,
                others=max(0, s.artifacts - 1 - sum(1 for a in ARTS if a in s.battlefield)),
-               stone_blue="U" in s.opp_colours, gone=s.gone, tax=tax, storm=s.storm if tax else 0,
+               stone_blue="U" in s.opp_colours, gone=s.gone, gem=gem, tax=tax, storm=s.storm if tax else 0,
                tre=sum(1 for x in s.sources if x.name == TREASURE) if tax else 0)
 
 
@@ -110,7 +113,7 @@ def _blue_short(p: Pos) -> bool:
 
 
 def _makes_blue(p: Pos, a: str) -> bool:
-    return a == SIGNET or a == STONE and p.stone_blue or a == OPAL and _metal(p, a)
+    return a == SIGNET or a == STONE and p.stone_blue or a == OPAL and _metal(p, a) or a == CHROME and p.gem
 
 
 def _metal(p: Pos, a: str = "") -> bool:
@@ -226,6 +229,7 @@ def _mill(p: Pos, a: str, milled: frozenset[str] | set[str], n: int) -> Pos:
         del q.field[a]
         q.grave = q.grave | {a}
         q.up = False
+        q.gem = q.gem and a != CHROME
     q.size -= n
     q.lib = q.lib - milled
     q.grave = q.grave | milled
@@ -264,6 +268,7 @@ def _use(p: Pos, a: str) -> Pos:
     q.field[a] = False
     q.c += ARTS[a][1]
     q.u += 1 if _makes_blue(p, a) else 0
+    q.gem = q.gem and a != CHROME
     return q
 
 
@@ -326,8 +331,8 @@ def step(p: Pos) -> Step | None:
 
 
 def _pos(key: tuple) -> Pos:
-    size, lib, grave, fuel, hand, spare, fld, up, station, c, u, dev, others, blue, gone, *taxed = key
-    return Pos(size, lib, grave, fuel, hand, spare, dict(fld), up, station, c, u, dev, others, blue, gone, *taxed)
+    size, lib, grave, fuel, hand, spare, fld, up, station, c, u, dev, others, blue, gone, gem, *taxed = key
+    return Pos(size, lib, grave, fuel, hand, spare, dict(fld), up, station, c, u, dev, others, blue, gone, gem, *taxed)
 
 
 @lru_cache(maxsize=65536)
