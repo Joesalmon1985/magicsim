@@ -3861,17 +3861,17 @@ class CsiSpecialist(Specialist):
             if mana is not None:
                 full.setdefault(mana, V.value(_after_pick(s, mana, kind), horizon=True))
                 best, ranked = mana, [mana] + [n for n in ranked if n != mana]
-        near = self.p("csi_fetch_near", fetch_colours.NEAR)
-        if not full[best].win_now.won and not mana:
-            # lands worth the same to the plan: the one that brings a colour we need and do not make (fetch_colours.py)
-            as_good = [n for n in ranked if n != best and full[n].p_next >= full[best].p_next - 0.005]
-            best = fetch_colours.among(ctx, best, *([n for n in as_good if full[n].value >= full[best].value - m] for m in (near, fetch_colours.PLAY)))
         if s.table is not None and kind in ("direct", "top", "random") and not full[best].win_now.won and max(v.p_next for v in full.values()) < bf_mana.SOON:
             from . import land_search
             mana = land_search.instead({n: _after_pick(s, n, kind) for n in dict.fromkeys([best, *cheap])}, best, ctx.catalogue)
             if mana is not None:
                 full.setdefault(mana, V.value(_after_pick(s, mana, kind), horizon=True))
                 best, ranked = mana, [mana] + [n for n in ranked if n != mana]
+        near = self.p("csi_fetch_near", fetch_colours.NEAR)
+        if not full[best].win_now.won and not mana:
+            # lands worth the same to the plan: the one that brings a colour we need and do not make (fetch_colours.py)
+            as_good = [n for n in ranked if n != best and full[n].p_next >= full[best].p_next - 0.005]
+            best = fetch_colours.among(ctx, best, *([n for n in as_good if full[n].value >= full[best].value - m] for m in (near, fetch_colours.PLAY)))
             ranked = [best] + [n for n in ranked if n != best]
         called = self._called_find(ctx, csi, best, ranked, full, kind if k is not None and k.fx == "tutor" else "", source)     # no cards put in an order
         if called != best:
@@ -4022,12 +4022,13 @@ class CsiSpecialist(Specialist):
         if s.deck or (ctx.view.step or "") != "CLEANUP" or not ctx.view.my_turn or len(s.hand) <= 7:
             return []
         from .bf_keep import keep, winning
+        from . import given_up
         from .goldfish import interaction_cards, shield_cards
         key = (ctx.view.turn, tuple(sorted(s.hand)))
         held = ctx.memory.__dict__.get("csi_keep_seven")
         if held is None or held[0] != key:
+            from . import card_worth
             idle = interaction_cards() | shield_cards() if race else frozenset()
-        from . import given_up
             idle |= frozenset(card_worth.dead(planner := card_worth.planner_of(ctx), s.hand))       # what does nothing here is none of the seven, whatever its kind
             for _ in range(3):
                 held = (key, keep(ctx.csi_valuer, s, s.hand, 7, idle) if s.table is None else turbo.cleanup(ctx.csi_valuer, s, idle))  # type: ignore[attr-defined]
@@ -4038,16 +4039,15 @@ class CsiSpecialist(Specialist):
             if not race and winning(ctx.csi_valuer, s, held[1]) < DUG_ENOUGH:      # type: ignore[attr-defined]
                 held = (key, ())                         # no win next turn to keep together: against opponents the general rule chooses
             elif not race:
-            from . import card_worth
                 held = (key, bf_shields.beside(ctx, ctx.csi_valuer, s, held[1]))      # type: ignore[attr-defined]
+            if held[1] and not self.p("csi_goldfish", 0):
+                stops, near = given_up.until_our_turn(self, ctx, sorted(s.hand))
+                held = (key, bf_shields.traded(ctx, ctx.csi_valuer, s, held[1], stops, near))      # type: ignore[attr-defined]
             ctx.memory.__dict__["csi_keep_seven"] = held
         if not held[1]:
             return []
         if ctx.view.stack:
             return []                                    # an effect's discard, not the one to hand size
-            if held[1] and not self.p("csi_goldfish", 0):
-                stops, near = given_up.until_our_turn(self, ctx, sorted(s.hand))
-                held = (key, bf_shields.traded(ctx, ctx.csi_valuer, s, held[1], stops, near))      # type: ignore[attr-defined]
         out, kept, offered = [], [], [_name(c) for c in ctx.choices]
         for c in ctx.choices:
             n = _name(c)
