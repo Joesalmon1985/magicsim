@@ -171,7 +171,7 @@ def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozens
         if t < 0:
             t = t if ln.outcome == "win" or out else 0.0
         else:
-            q = _line(today, ln, max(1.0, left), catalogue, locked)
+            q = _line(today, ln, max(1.0, left), catalogue, locked, left >= 1)
             late = 0.0 if haste else SICK * any("taps for many" in s.jobs and s.name in miss for s in ln.slots)
             if q is not None and not any(f"{n} fetches " in q[2] for n in short) and q[0] + late - 1.0 < t:
                 t, miss, how = max(-1.0, q[0] + late - 1.0), q[1], q[2] + ", this turn"

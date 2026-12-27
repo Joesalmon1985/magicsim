@@ -322,7 +322,7 @@ def usable(searched: list) -> list:
     return [x for x in searched if not x[0].copy or x[0].copy not in waits] if waits else searched
 
 
-def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[float, tuple[str, ...], str] | None:
+def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any, goes_on: bool = False) -> tuple[float, tuple[str, ...], str] | None:
     """(turns, missing pieces, how) of one line, or None when these colours cannot play it."""
     if ln.only and (seat.deck != ln.deck or seat.life < ln.life or (seat.hand if seat.full is None else seat.full) < ln.hand) or any(s.yard and s.name not in seat.graveyard for s in ln.slots):
         return None
@@ -415,8 +415,9 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
     if unknown and ln.hand and seat.full is not None:
         return None                     # nor is a card they may draw: Swan Song went at a Brainstorm of turn 2 (tr-r20 ia-fresh-02 Blue Farm row 30)
     # who has paid a card to put a piece into the graveyard holds what brings it back more often than any one unknown card says (F-336, tr-r23 ia-fresh-07
-    # Blue Farm row 286: Entomb in its caster's upkeep, Shallow Grave behind it, and Mental Misstep waited)
-    held = ln.only and any(s.name in seat.done and buries((catalogue.get(s.name) if catalogue is not None else None) or {}) for s in ln.slots)
+    # Blue Farm row 286: Entomb in its caster's upkeep, Shallow Grave behind it, and Mental Misstep waited). On the turn
+    # it is cast and with mana left (``goes_on``): without any, three opponents have a turn or more to answer (tr-r17 ia-fresh-01 row 22)
+    held = goes_on and ln.only and any(s.name in seat.done and buries((catalogue.get(s.name) if catalogue is not None else None) or {}) for s in ln.slots)
     if unknown:
         seen = float(seat.hand)
         for d in diggers:
