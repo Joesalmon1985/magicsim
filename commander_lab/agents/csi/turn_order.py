@@ -564,11 +564,15 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
         # (a creature with haste, or one that draws from their spells, is for this combat, but not with the mana a better play waits with: tr-r21 ia-seen-01 s2 row 122, Dark Ritual
         # and Ad Nauseam held for Tymna's cards, and Kraum took every source)
         return [c], [], f"the mana waits for what {who} draws after combat"         # (mana that floats already would be gone by then)
-    rock = _rock_first(ctx, c, liked)
+    # a rock that would pay for it is a spell as well: where one noncreature spell a turn is allowed (Deafening Silence) nothing follows it (tr-r23
+    # ia-fresh-05 s1 row 227: Chrome Mox took Culling the Weak and the turn's one spell for a Grim Monolith that could not be cast)
+    left = getattr(getattr(getattr(ctx, "csi", None), "state", None), "noncreature_left", 99)
+    two = left >= 2 or "Creature" in _types(ctx, name)
+    rock = _rock_first(ctx, c, liked) if two else None
     if rock is not None:
         return [], [rock], f"{rock.get('name')} first: it pays for {name}, which would stay tapped"
     refused = {str(r.action.get("choice")) for r in recs if r.score < 0}
-    rock = _pays_for_both(player, ctx, c, liked - refused)
+    rock = _pays_for_both(player, ctx, c, liked - refused) if two else None
     if rock is not None:
         return [], [rock], f"{rock.get('name')} first: its own mana pays for it, and {name} is cast as well"
     if adds and not player.goldfish and (burst := _spends_a_burst(ctx, name)) and not any(

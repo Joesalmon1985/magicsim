@@ -198,3 +198,13 @@ def test_will_of_the_jeskai_is_not_cast_for_an_empty_graveyard():
     assert refused([{"name": "Wooded Foothills"}]) == ["Will of the Jeskai"]
     assert not refused([{"name": "Wooded Foothills"}, {"name": "Gamble"}])
     assert not refused([{"name": "Wooded Foothills"}], {exchange.MEM: (2, "Will of the Jeskai")})      # its new hand was dealt out and chosen
+
+
+def test_no_rock_goes_first_where_one_spell_a_turn_is_allowed():
+    """ia-fresh-05 row 227: Chrome Mox "pays for Grim Monolith" under Deafening Silence."""
+    assert ask("one spell a turn")[0] == "Grim Monolith"
+
+    def gone(row):
+        for q in row["observation"]["board"]:
+            q["battlefield"] = [p for p in q.get("battlefield") or [] if p["name"] != "Deafening Silence"]
+    assert ask("one spell a turn", gone)[0] == "Chrome Mox"
