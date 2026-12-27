@@ -170,3 +170,75 @@ def test_transmute_finds_what_costs_the_same(cost, finds, other):
     text = "Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, and put it into your hand. Then shuffle.)"
     (w, _free), = ability_found(text, "it", {"it": {"mana_value": cost}})
     assert w.finds(CAT.get(finds)) and not w.finds(CAT.get(other))
+
+
+# ---- what an answer is for --------------------------------------------------------------------------------------------------------------------
+
+def card(name, **more):
+    e = CAT.get(name) or {}
+    return {**{k: e[k] for k in ("types", "subtypes", "supertypes", "rules", "mana_cost", "mana_value", "power", "toughness") if k in e}, "name": name, **more}
+
+
+@pytest.mark.parametrize("key", ["Pact at a Birds", "Force at a Petal"])
+def test_mana_for_a_piece_that_is_still_to_be_cast_is_not_what_the_answer_is_for(key):
+    """F-067, tr-r23 ia-fresh-15 RogSi, and F-065, ia-fresh-16 RogSi: Pact of Negation at Birds of Paradise, Force of Will at Lotus Petal."""
+    assert ask(key)[0] == "no"
+
+
+def test_the_piece_itself_is_answered():
+    def monolith(row, _me):
+        it = row["observation"]["stack"][-1]
+        row["observation"]["stack"][-1] = card("Basalt Monolith", **{k: it[k] for k in ("id", "owner", "controller") if k in it})
+    got, why = ask("Force at a Petal", monolith)
+    assert got == "Force of Will" and "Basalt Monolith" in why, why
+
+
+def test_a_body_that_enters_on_our_turn_does_not_buy_the_turn_of_an_answer_in_their_end_step():
+    """F-001, tr-r23 ia-fresh-07 Sisay: Ertai Resurrected was fetched "for Hashaton, it buys 1.0", and shot Kraum: Hashaton would have been cast again."""
+    got, why = ask("Sisay's search for Ertai")
+    assert "Ertai" not in why, why
+
+
+# ---- who attacks ------------------------------------------------------------------------------------------------------------------------------
+
+def test_attackers_that_a_kill_does_not_need_stay_home():
+    """F-329, tr-r23 ia-fresh-05 Blue Farm: nine creatures at a player of four life, and Sisay hit back for sixteen."""
+    _got, why = ask("nine at a player of four life")
+    assert "at home" in why and "RogSi dies without them" in why, why
+
+
+def test_with_nobody_to_block_everybody_attacks():
+    def harmless(row, _me):
+        for c in seat(row, "Sisay")["battlefield"]:
+            if "power" in c:
+                c["power"] = "0"
+    assert "at home" not in ask("nine at a player of four life", harmless)[1]
+
+
+def test_an_attack_that_kills_nobody_leaves_enough_blockers_to_live():
+    _got, why = ask("nine at Sisay")
+    assert "at home" in why and "can take our 6 life" in why, why
+
+
+def test_with_life_to_spare_the_attack_goes_on():
+    def healthy(_row, me):
+        me["life"] = 40
+    assert "at home" not in ask("nine at Sisay", healthy)[1]
+
+
+def test_spare_attackers_go_where_one_bounce_would_save_a_player():
+    """F-392, tr-r23 ia-seen-05 RogThras: one attacker each at two players, and more than forty at the third."""
+    assert "2 at Hashaton (23), 2 at BlueFarm (32)" in ask("one attacker each")[1]
+
+
+def test_without_spare_attackers_or_room_the_split_stays():
+    from commander_lab.agents.csi import combat
+
+    def body(i, n=5):
+        return SimpleNamespace(id=str(i), power=n, toughness=n, tapped=False, has=lambda k: False)
+    foes = [SimpleNamespace(name=n, life=5, creatures=[]) for n in "AB"]
+    for many, room, want in ((2, 9, 1), (4, 0, 1), (4, 9, 2)):
+        pool = [body(i) for i in range(many)]
+        chosen = {"alloc": {"A": pool[:1], "B": pool[1:2]}, "sweep": "B", "counts": {"A": 1, "B": 1}, "cost": 1}
+        combat._spare(pool, tuple(foes), chosen, room)
+        assert len(chosen["alloc"]["A"]) == want == chosen["counts"]["A"]

@@ -97,7 +97,8 @@ class Fetching:
             after = max(after, min(less.turns, now.turns + COUNTERED))
         e = self._enters(name, cat) if play else card_effect(name, cat, hand=True)
         if e is not None:
-            if any(ln.id == now.line and ln.hand and any(s.fits(p.name, clock._card(p.name, cat)) and may_hit(e, p) for s in ln.slots for p in o.battlefield)
+            # (not what enters on our own turn: F-001, tr-r23 ia-fresh-07 Sisay row 175: Ertai Resurrected was fetched for Hashaton, and Kraum was shot)
+            if not play and any(ln.id == now.line and ln.hand and any(s.fits(p.name, clock._card(p.name, cat)) and may_hit(e, p) for s in ln.slots for p in o.battlefield)
                    for ln in lines(cat)):
                 after = now.turns + 1.0     # used in their end step: a commander is not cast again before the discard to hand size
             after = max([after] + [clock.read_seat(clock.without(seat, str(p.id), e.to), cat, clock._locked(ctx.view)).turns
@@ -173,7 +174,7 @@ class Fetching:
             return 0.0, ""
         from .spare import makes
         many = sum(bool(getattr(o, "alive", True)) for o in ctx.view.opponents) > 1
-        lands = [Src(h.name, "".join(sorted(c)).upper(), land=True) for h in ctx.view.hand if (c := makes(h.name, ctx.catalogue, many))] if state.land_drop else []
+        lands = [Src(h.name, "".join(sorted(c)).upper(), land=True) for h in ctx.view.hand if (c := makes(h.name, ctx.catalogue, many))] if getattr(state, "land_drop", False) else []
         states = [state, *(replace(state, sources=(*state.sources, src)) for src in lands)]
         got = sorted((-b, n) for n in names if (b := self._shuts_out(ctx, {"action": "cast", "name": n}, race)) >= WORKS)
         return next(((-b, n) for b, n in got if any(pay(x, card_cost(n, ctx.catalogue)) is not None for x in states)), (0.0, ""))

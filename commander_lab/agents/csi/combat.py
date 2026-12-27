@@ -215,6 +215,28 @@ def _finish(group: tuple, alloc: dict[str, list]) -> dict[str, Any]:
     return {"group": group, "alloc": alloc, "counts": counts, "sweep": sweep, "cost": individual}
 
 
+def _spare(pool: list, group: tuple, chosen: dict[str, Any], room: int) -> None:
+    """Attackers that no kill needs go where the loss of the biggest one would save the player, as far as ``room`` more declarations allow (F-392, tr-r23
+    ia-seen-05 RogThras row 674: one attacker each at two players and more than forty at the third; one bounce saves a player)."""
+    alloc, sweep = chosen["alloc"], chosen["sweep"]
+
+    def firm(own: list, o: Any) -> bool:
+        return through(sorted(own, key=_dmg, reverse=True)[1:], blockers_of(o)) >= life_to_kill(o)
+    used = {p.id for own in alloc.values() for p in own}
+    left = [p for p in pool if p.id not in used and not p.has("vigilance")]
+    last = next((o for o in group if o.name == sweep), None)
+    while last is not None and left and not firm(alloc[sweep], last):        # the sweep takes what is left over: its own share first
+        alloc[sweep] = [*alloc[sweep], left.pop(0)]
+    for o in sorted((o for o in group if o.name != sweep), key=lambda o: o.life):
+        more: list = []
+        while len(more) < min(room, len(left)) and not firm([*alloc[o.name], *more], o):
+            more.append(left[len(more)])
+        if more and firm([*alloc[o.name], *more], o):
+            alloc[o.name], left, room = [*alloc[o.name], *more], left[len(more):], room - len(more)
+            chosen["counts"][o.name] += len(more)
+            chosen["cost"] += len(more)
+
+
 def plan_split(ctx, budget: int = 40) -> dict[str, Any] | None:
     """{"order": [individually declared attacker ids], "assign": {id: opponent}, "sweep": opponent taking All attack
     or None, "kills": [names], "text": str, "all": bool, "cost": int} or None (fewer than two kills possible)."""
@@ -259,6 +281,8 @@ def plan_split(ctx, budget: int = 40) -> dict[str, Any] | None:
             return None
         note = (f"; budget: {top} kills need {best_all['cost']} individual declarations (csi_split_budget {budget}), "
                 f"so {len(chosen['group'])} kill{'s' if len(chosen['group']) != 1 else ''} with {chosen['cost']}")
+    if not ctx.p("csi_goldfish", 0):                    # nobody there bounces or blocks what the count has not seen
+        _spare(pool, chosen["group"], chosen, budget - chosen["cost"])
     group, alloc, counts, sweep = chosen["group"], chosen["alloc"], chosen["counts"], chosen["sweep"]
     assign: dict[str, str] = {}
     order: list[str] = []

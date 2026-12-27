@@ -52,6 +52,7 @@ from .abilities import Abilities
 from .aim import Aiming
 from .answers import Answers, answer_options, storm_share
 from .brink import Brink
+from .home import Home
 from .counters import Countering
 from .departs import Departing
 from .fetch import Fetching
@@ -81,7 +82,7 @@ from .wards import Warding
 PART = "interact"
 
 
-class Interaction(Standing, Safe, InVain, Ours, Piles, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, Warding, NoInteraction):
+class Interaction(Standing, Safe, InVain, Ours, Piles, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Home, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, Warding, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):

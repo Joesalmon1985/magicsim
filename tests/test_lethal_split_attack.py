@@ -173,7 +173,7 @@ def test_round4_boards_declare_a_handful_of_attackers_not_hundreds(key):
 
 def test_150_tokens_kill_everyone_within_budget():
     """150 one-power hasty tokens against three opponents (10/12/14 life, 1/2/3 untapped creatures): needs
-    11 + 14 + 17 attackers; the largest need goes to one All attack, 25 are declared one by one."""
+    11 + 14 + 17 attackers, and one more each to spare (F-392); the largest need goes to one All attack, 27 are declared one by one."""
     atk = copy.deepcopy(ROWS["ba10-398"])
     me = next(b for b in atk["observation"]["board"] if b.get("is_you"))
     me["battlefield"] = [c for c in me["battlefield"] if c.get("power") is None]
@@ -191,7 +191,7 @@ def test_150_tokens_kill_everyone_within_budget():
                 c["tapped"] = keep <= 0
                 keep -= 1
     by, why, singles, prompts = _declare(_agent(), atk, ROWS["ba10-399"])
-    assert sum(len(v) for v in by.values()) == 150 and singles == 25, (singles, why)
+    assert sum(len(v) for v in by.values()) == 150 and singles == 27, (singles, why)
     assert len(by) == 3 and "kills every living opponent" in why, (by, why)
     got = {k: len(v) for k, v in by.items()}
     assert got[IDS["BlueFarm"]] >= 13 and got[IDS["RogThras"]] >= 11 and got[IDS["Sisay"]] >= 17, got

@@ -326,11 +326,14 @@ def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: Any
     gain = yes.pressure - no.pressure
     c = read(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))
     piece = any(s.name == name for ln in clock.lines(catalogue) if ln.id == yes.line for s in ln.slots)
-    if c.output and not c.jobs and not c.fetch and not c.dig and not piece and not yes.turns < 0 <= no.turns:
+    wins = yes.turns < 0 <= no.turns
+    if c.output and not c.jobs and not c.fetch and not c.dig and not piece and not (wins and all(isinstance(m, clock.Fetched) for m in yes.missing)):
+        # mana towards a piece that is still to be cast: that piece is what the answer is for (F-067, tr-r23 ia-fresh-15 RogSi row 319: Pact of Negation at
+        # Birds of Paradise, Hullbreaker Horror still to find; F-065, ia-fresh-16 RogSi row 66: Force of Will at Lotus Petal, Basalt Monolith to come)
         gain *= clock.JUST_MANA
     # stopping it is worth what it sets them back: more lines at the same distance leave them as near as they were
     back = no.turns - yes.turns
-    if not yes.turns < 0 <= no.turns:
+    if not wins:
         gain *= min(1.0, max(0.0, back) / SET_BACK)
     card = (catalogue.get(name) if catalogue is not None else None) or {}
     if raw is not None and yes.turns < 0 and no.turns < 0 and (fires or turns_hand(name, seat, catalogue)):
