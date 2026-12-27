@@ -318,15 +318,17 @@ class Sparing:
         for x in lands:
             made = makes(x, cat, sum(bool(getattr(o, "alive", True)) for o in ctx.view.opponents) > 1)
             with_it = replace(state, sources=(*state.sources, Src(x, "".join(sorted(made)).upper(), land=True))) if made else state
-            if not self._land_wanted(ctx, x, state, with_it, costs, clock.chance(race[0][2].turns) * self._works(ctx, x, race)):
+            if not self._land_wanted(ctx, x, state, with_it, costs, clock.chance(race[0][2].turns) * self._works(ctx, x, race), race):
                 out[x] = race[0][0].name
         return out
 
-    def _land_wanted(self, ctx: Context, land: str, state: Any, with_it: Any, costs: dict[str, Any], hold: float) -> bool:
+    def _land_wanted(self, ctx: Context, land: str, state: Any, with_it: Any, costs: dict[str, Any], hold: float, race: list) -> bool:
         """A play that this land pays for this turn, or that leaves its ability unpaid, goes before the answer. Each is weighed as every play that would take an
         answer's mana (keep.py): by the turns it brings our win nearer or its share of the turn, against what the answer is worth; the seat's call decides
-        where these are near each other (tr-r24 ia-seen-05 s3 row 119: "answer" was drawn, and Otawara went down for the fifth mana of Kraum)."""
-        cat, weighed = ctx.catalogue, []
+        where these are near each other (tr-r24 ia-seen-05 s3 row 119: "answer" was drawn, and Otawara went down for the fifth mana of Kraum).
+        Where another answer of the hand is still paid for beside the play, only what the land's takes beyond it is lost (tr-r20 ia-fresh-02 Hashaton row 89:
+        Necropotence and the land drop both waited, with Force of Will in hand)."""
+        cat, weighed, beside, odds = ctx.catalogue, [], False, clock.chance(race[0][2].turns)
         for n, k in costs.items():
             types = (cat.get(n) or {}).get("types") or ()
             grants = grants_mana((cat.get(n) or {}).get("rules"))
@@ -338,9 +340,13 @@ class Sparing:
                 continue                                    # cast without the land, and the ability can still be paid
             c = next((c for c in ctx.choices if _name(c) == n and c.get("action") != "land"), {"action": "cast", "name": n})
             turn = sum(s.amount for s in with_it.sources) + len(with_it.pool)
-            weighed.append((c, max(self._gains(ctx, c), DEVELOPS * min(1.0, k.total / max(1, turn)) if permanent(n, cat) else 0.0)))
+            gains = max(self._gains(ctx, c), DEVELOPS * min(1.0, k.total / max(1, turn)) if permanent(n, cat) else 0.0)
+            after = pay(with_it, k)
+            beside = beside or gains > 0 and after is not None and any((w := self._works(ctx, o, race)) >= WORKS and gains >= hold - odds * w and self._payable(ctx, after, o, n)
+                                                       for o in sorted({h.name for h in ctx.view.hand} - {n, land}))
+            weighed.append((c, gains))
         call = self._open_mana(ctx, land, weighed, hold)
-        return any(self._goes_first(call, g, hold) for _c, g in weighed)
+        return any(self._goes_first(call, g, hold) for _c, g in weighed) or beside and call in ("", "play")       # a call to hold the answer stands
 
     def spare_land(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """The land drop: an answer that is also a land waits while another land in the hand taps for the same mana, and that one

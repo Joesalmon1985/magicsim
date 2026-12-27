@@ -68,8 +68,16 @@ class No:
     first: dict[str, Any] | None = None         # the choice that goes in its place
 
 
+MUST_PAY = re.compile(r"\bpay\b[^.]*\. if you don't, you lose the game|\byou lose the game unless you pay\b", re.I)
+
+
 def exempt(p: Play) -> bool:
-    """A step of a proven win of this turn, or the interaction part's answer to an opponent's win (or to what stops ours)."""
+    """A step of a proven win of this turn, the interaction part's answer to an opponent's win (or to what stops ours), or a ritual under a trigger of ours
+    that loses us the game unless we pay (a Pact's debt: tests/test_pact_debt.py)."""
+    from .specialist import _ours_item
+    due = [it for it in p.ctx.view.stack or [] if MUST_PAY.search(str(it.get("ability_text") or "").replace("\u2019", "'")) and _ours_item(p.ctx, it)]
+    if due and p.casts and any(MAKES_MANA.search(r) for r in turn_order._rules(p.ctx, p.name)):
+        return True
     if p.level > EXECUTION:
         return False
     if any((r.features or {}).get("part") == "interact" and level_of(r) <= EXECUTION for r in p.voices()):

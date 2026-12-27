@@ -11,6 +11,7 @@ from commander_lab.agents.csi.arbiter import level_of
 from commander_lab.agents.generalist.core import Recommendation
 from commander_lab.players.base import SeatInfo
 from tests import test_r21_planning as planning
+from tests.test_bf_payoff import CAT
 from tests.test_r23_shared import card, swap
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "r24-last-look.json").read_text(encoding="utf-8"))
@@ -52,12 +53,23 @@ def play(level, part="", won=False, land=False):
     r = Recommendation({"choice": "p1"}, 5.0, "asks for it", "csi", {"csi_level": level, "part": part})
     assert level_of(r) == level
     csi = NS(base=NS(win_now=NS(won="oracle" if won else "")))
-    return last_look.Play(NS(goldfish=False), NS(csi=csi, memory=NS(), view=NS(turn=3)), KEY, level, [r])
+    return last_look.Play(NS(goldfish=False), NS(csi=csi, memory=NS(), view=NS(turn=3, stack=[])), KEY, level, [r])
 
 
 def test_a_proven_win_and_an_answer_go_first():
     assert last_look.exempt(play(2, won=True)) and last_look.exempt(play(3, won=True))
     assert last_look.exempt(play(3, part="interact"))
+
+
+@pytest.mark.parametrize("text, first", [("At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game.", True),
+                                         ("Pay {2}{G}{G}. If you don\u2019t, you lose the game.", True), ("You lose the game unless you pay {5}.", True), ("Whenever you cast a spell, draw a card.", False)])
+def test_a_ritual_for_a_debt_that_loses_the_game_goes_first(text, first):
+    """tests/test_pact_debt.py holds the whole prompt; here the debt is read from the trigger, whatever card made it, and only a ritual is let through."""
+    def of(name):
+        view = NS(turn=3, stack=[{"name": "a card of ours", "ability_text": text, "controller": "me"}], me=NS(name="me"))
+        ctx = NS(csi=NS(base=NS(win_now=None)), memory=NS(), view=view, catalogue=CAT, req=NS(player_name="me"))
+        return last_look.exempt(last_look.Play(NS(goldfish=False), ctx, dict(KEY, name=name), 5, []))
+    assert of("Dark Ritual") == first and not of("Demonic Tutor")
 
 
 def test_a_good_level_alone_proves_nothing():
@@ -280,7 +292,7 @@ def test_the_record_names_what_was_played(key, monkeypatch):
     monkeypatch.setattr(choice, "said", said)
     assert ask(key)[0] == "no"
     drawn = [r for r in seen if r["question"] == "answer"]
-    assert drawn and all(r["chosen"] == "spend" and r["sent"] == "keep" and r["refused"] for r in drawn)
+    assert (drawn or "Pact" in key) and all(r["chosen"] == "spend" and r["sent"] == "keep" and r["refused"] for r in drawn)
 
 
 def test_what_was_played_as_drawn_needs_no_correction():
@@ -371,5 +383,5 @@ def test_a_rule_that_fails_does_not_take_the_others_with_it(monkeypatch):
         raise ValueError
     monkeypatch.setattr(last_look, "ALWAYS", (broken,))
     monkeypatch.setattr(last_look, "RULES", (lambda p: last_look.No("stays"),))
-    ctx = NS(csi=NS(base=None), memory=NS(unsupported=Counter()), view=NS(turn=3))
+    ctx = NS(csi=NS(base=None), memory=NS(unsupported=Counter()), view=NS(turn=3, stack=[]))
     assert last_look.ask(NS(goldfish=False), ctx, KEY, 6, [])[0].why == "stays" and ctx.memory.unsupported["last_look_error:broken:ValueError"] == 1

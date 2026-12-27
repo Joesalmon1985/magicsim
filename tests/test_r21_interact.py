@@ -202,7 +202,7 @@ def test_they_all_attack_when_nobody_is_about_to_win():
 # F-089: a tutor against the nearest win
 
 def test_a_tutor_finds_the_answer_when_our_plan_gains_little():
-    assert ask("intent")[0] == "Fierce Guardianship"
+    assert ask("intent")[0] in ("Fierce Guardianship", "Deadly Rollick")         # both are free beside Rograkh; the second takes Kinnan himself (F-021)
 
 
 def test_it_finds_our_own_card_when_nobody_is_near():
