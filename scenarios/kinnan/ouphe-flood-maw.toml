@@ -1,0 +1,11 @@
+id = "ouphe-flood-maw"
+line = "Finale of Devastation"
+level = 0
+expect = "win"
+own_turns = 1
+note = "as kn-w03 with Into the Flood Maw and a blue land for it: the Ouphe goes back to hand, then the engine runs"
+[position.Kinnan]
+hand = ["Finale of Devastation", "Into the Flood Maw"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Spellskite", "Trophy Mage", "Forest", "Tropical Island", "Island"]
+[position.Sisay]
+battlefield = ["Collector Ouphe"]

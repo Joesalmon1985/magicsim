@@ -1,0 +1,11 @@
+id = "totem-otawara"
+line = "oboro_talon_cradle"
+level = 0
+expect = "win"
+own_turns = 1
+note = "as rt-w09 with Otawara and a blue land: with four legendary creatures {U} returns Cursed Totem, and Oboro starts from Gaea's Cradle"
+[position.RogThras]
+hand = ["Finale of Devastation", "Otawara, Soaring City"]
+battlefield = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Ragavan, Nimble Pilferer", "Marwyn, the Preserver", "Tropical Island"]
+[position.Kinnan]
+battlefield = ["Cursed Totem"]

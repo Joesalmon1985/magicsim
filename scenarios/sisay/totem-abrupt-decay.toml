@@ -1,0 +1,11 @@
+id = "totem-abrupt-decay"
+line = "Mount Doom"
+level = 0
+expect = "win"
+own_turns = 1
+note = "as si-w02 with Abrupt Decay and two lands more: the Totem goes, then the win"
+[position.Sisay]
+hand = ["Abrupt Decay"]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Underground Sea", "Taiga"]
+[position.Kinnan]
+battlefield = ["Cursed Totem"]

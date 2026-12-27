@@ -1,0 +1,11 @@
+id = "silence-boseiju"
+line = "witness_snap_cradle"
+level = 0
+expect = "win"
+own_turns = 1
+note = "as rt-w03 with Boseiju: with two legendary creatures its ability costs {G}, and Deafening Silence goes first"
+[position.RogThras]
+hand = ["Snap", "Finale of Devastation", "Boseiju, Who Endures"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling"]
+[position.Sisay]
+battlefield = ["Deafening Silence"]

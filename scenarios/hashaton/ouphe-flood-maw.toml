@@ -1,0 +1,11 @@
+id = "ouphe-flood-maw"
+line = "dack"
+level = 0
+expect = "win"
+own_turns = 1
+note = "as ha-w04 with Into the Flood Maw and a fourth land: Collector Ouphe goes back for {U}, then the Cookbook"
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Into the Flood Maw"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Watery Grave"]
+[position.Kinnan]
+battlefield = ["Collector Ouphe"]

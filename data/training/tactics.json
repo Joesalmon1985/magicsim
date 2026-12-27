@@ -791,10 +791,10 @@
     "cards": ["Boseiju, Who Endures", "Otawara, Soaring City", "Into the Flood Maw", "Sink into Stupor", "Gilded Drake", "Pongify"],
     "mana": "-",
     "prerequisites": "the lock can be hit, and the mana reaches for the answer and the win",
-    "finds": ["csi/win_search.py:_clear_the_way", "csi/win_search.py:_forbidders", "csi/interact/answers.py:lock_target"],
+    "finds": ["csi/unlock.py:first", "csi/win_search.py:_clear_the_way", "csi/win_search.py:_forbidders", "csi/interact/answers.py:lock_target"],
     "carries_out": ["csi/win_exec.py:next_action", "csi/interact/aim.py:aim"],
-    "tests": ["tests/test_kin_clear_way.py", "tests/test_kin_totem.py"],
-    "scenarios": ["scenarios/kinnan/drake-takes-lavinia.toml"],
+    "tests": ["tests/test_kin_clear_way.py", "tests/test_kin_totem.py", "tests/test_unlock.py"],
+    "scenarios": ["scenarios/kinnan/drake-takes-lavinia.toml", "scenarios/kinnan/ouphe-flood-maw.toml"],
     "coverage": "full"
    },
    {
@@ -1087,12 +1087,12 @@
     "cards": ["Boseiju, Who Endures", "Otawara, Soaring City", "Abrupt Decay", "Cyclonic Rift", "Dismember", "Touch the Spirit Realm"],
     "mana": "-",
     "prerequisites": "the lock can be hit, and the mana reaches for the answer and the win",
-    "finds": ["csi/sis_ahead.py:unlock", "csi/interact/answers.py:lock_target"],
+    "finds": ["csi/unlock.py:first", "csi/sis_ahead.py:unlock", "csi/interact/answers.py:lock_target"],
     "carries_out": ["csi/sis_ahead.py:unlock", "csi/interact/aim.py:aim"],
-    "tests": ["tests/test_sis_round16.py"],
-    "scenarios": ["scenarios/sisay-win/sw09-ouphe-and-studies.toml"],
+    "tests": ["tests/test_sis_round16.py", "tests/test_unlock.py"],
+    "scenarios": ["scenarios/sisay-win/sw09-ouphe-and-studies.toml", "scenarios/sisay/totem-abrupt-decay.toml"],
     "coverage": "partial",
-    "gap": "F-178: a line of creature abilities is planned and paid for under Cursed Totem; the answer is found for a win of this turn alone"
+    "gap": "one lock is removed, not two; the answer is found for a win of this turn alone"
    },
    {
     "id": "si-g-goes-on",
@@ -1388,7 +1388,7 @@
     "tactic": "Cyclonic Rift for {6}{U} clears the blockers before the attack",
     "cards": ["Cyclonic Rift"],
     "mana": "{6}{U}",
-    "finds": ["csi/rogthras.py:UNLOCKERS"],
+    "finds": ["csi/unlock.py:ways"],
     "carries_out": [],
     "tests": [],
     "scenarios": [],
@@ -1444,12 +1444,12 @@
     "cards": ["Boseiju, Who Endures", "Cyclonic Rift", "Otawara, Soaring City", "Gilded Drake", "This Town Ain't Big Enough"],
     "mana": "-",
     "prerequisites": "the lock can be hit, and the mana reaches for the answer and the win",
-    "finds": ["csi/rogthras.py:UNLOCKERS", "csi/interact/answers.py:lock_target"],
+    "finds": ["csi/rog_setup.py:unlock", "csi/unlock.py:ways", "csi/interact/answers.py:lock_target"],
     "carries_out": ["csi/interact/aim.py:aim", "csi/rogthras.py:protect_step"],
-    "tests": ["tests/test_rog_locks.py", "tests/test_locks_price.py"],
-    "scenarios": ["scenarios/regression/rt-boseiju-aim.toml", "scenarios/regression/rt-rift-aim.toml"],
+    "tests": ["tests/test_rog_locks.py", "tests/test_locks_price.py", "tests/test_unlock.py"],
+    "scenarios": ["scenarios/regression/rt-boseiju-aim.toml", "scenarios/regression/rt-rift-aim.toml", "scenarios/rogthras/totem-otawara.toml", "scenarios/rogthras/silence-boseiju.toml"],
     "coverage": "partial",
-    "gap": "F-178: a line of creature abilities is planned under Cursed Totem; only Boseiju and Rift unlock inside the line planner"
+    "gap": "one lock is removed, not two; free costs are not used for the answer"
    },
    {
     "id": "rt-g-goes-on",
@@ -2162,12 +2162,12 @@
     "cards": ["Into the Flood Maw", "Chain of Vapor", "Snapback", "Swords to Plowshares", "Snuff Out", "Otawara, Soaring City"],
     "mana": "-",
     "prerequisites": "the lock can be hit, and the mana reaches for the answer and the win",
-    "finds": ["csi/interact/answers.py:lock_target", "csi/interact/departs.py:opens_us"],
-    "carries_out": ["csi/interact/aim.py:aim"],
-    "tests": ["tests/test_departs.py", "tests/test_locks_price.py"],
-    "scenarios": [],
+    "finds": ["csi/win_enters.py:solve", "csi/unlock.py:first", "csi/interact/answers.py:lock_target", "csi/interact/departs.py:opens_us"],
+    "carries_out": ["csi/enters_exec.py:step", "csi/interact/aim.py:aim"],
+    "tests": ["tests/test_departs.py", "tests/test_locks_price.py", "tests/test_unlock.py"],
+    "scenarios": ["scenarios/hashaton/ouphe-flood-maw.toml"],
     "coverage": "partial",
-    "gap": "win_enters closes a step under a lock and does not look for the card that lifts it. With Collector Ouphe over the Diamond the interactive pilot does cast Chain of Vapor at it, for a general reason: no plan holds the win and the answer together"
+    "gap": "one lock is removed, not two; free costs and the gift of Into the Flood Maw are not used for the answer"
    },
    {
     "id": "ha-g-goes-on",
