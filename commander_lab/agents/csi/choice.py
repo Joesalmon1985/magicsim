@@ -8,7 +8,8 @@ Three policies, one a run (``COMMANDER_LAB_CHOICE``):
              the same position gives the same answer, so nothing is rolled again
   posture    the option the attributes lean to (posture.py; later a network); level, and at a neutral posture, the baseline
 
-An answer is held until the position it was given in changes in what the caller says matters. Nothing in play asks this module yet."""
+An answer is held until the position it was given in changes in what the caller says matters. A rule in play asks through ``put``, with the sound ways
+from ``sound`` where both have a figure in one unit; every answer that was drawn stands in the record of its decision (``said``)."""
 from __future__ import annotations
 
 import hashlib
@@ -17,12 +18,17 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import posture as attributes
 from .posture import DIMENSIONS
 
 VARIABLE, SEED = "COMMANDER_LAB_CHOICE", "COMMANDER_LAB_CHOICE_SEED"
 POLICIES = ("baseline", "explore", "posture")
 MEM = "csi_choice"
 OWN = "csi_choice_seed"     # in the seat's memory: `seed_of` the game, given at its start. No pilot reads it but to draw, no record holds it
+SEAT = "csi_choice_seat"    # and its place at the table
+SAID = "csi_choice_said"    # the answers of this decision
+LEAST = .05                 # a figure below this is none: such a way is pointless
+OUTWEIGHED = .5             # and one worth less than this part of the other is no second sound way, but the worse one
 LEAST_CHANCE = .25          # owner, 26 Dec 2026: a win attempt below this is no option for the coin, unless waiting does not better it
 QUESTIONS = {               # STRATEGIC-RULES.md; taxes are outside exploration by the owner's word
     "pace": ("fast", "shielded", "patient"),       # drawn once a game: how this seat goes about its win, so that its single calls agree
@@ -51,6 +57,11 @@ class Answer:
     def record(self) -> dict[str, Any]:
         return {"question": self.question, "chosen": self.name, "policy": self.policy, "chance": round(self.chance, 4), "offered": list(self.offered)} \
             | ({"held": True} if self.held else {})
+
+
+LEANS: dict[str, dict[str, dict[str, float]]] = {      # attribute -> how far the option goes its way (STRATEGIC-RULES.md, part 4)
+    "answer": {"spend": {"expenditure": 1, "disruption": 1}, "keep": {"expenditure": -1, "disruption": -1}},
+    "line": {"stay": {"commitment": 1}, "switch": {"commitment": -1}}}
 
 
 def policy() -> str:
@@ -91,6 +102,37 @@ def ask(memory: Any, question: str, today: str, options: Callable[[], Sequence[O
         a = Answer(question, _leaning(found, names, today, posture or {}), how, 1.0, names)
     held[question] = (key, a)
     return a
+
+
+def options(question: str, *names: str) -> list[Option]:
+    return [Option(n, LEANS.get(question, {}).get(n, {})) for n in names]
+
+
+def sound(question: str, **worth: float) -> list[Option]:
+    """The ways that are sound by their figures, all in one unit and more being better: what brings less than LEAST is pointless, and what is worth less than
+    half of the best is outweighed. A coin between a figure and its tenfold would be a mistake, not a choice."""
+    best = max(worth.values())
+    return options(question, *(n for n, w in worth.items() if w >= LEAST and w >= OUTWEIGHED * best))
+
+
+def put(ctx: Any, question: str, today: str, ways: Callable[[], Sequence[Option]], matters: object = (), *, game: bool = False,
+        about: Mapping[str, str] | None = None) -> str:
+    """What a rule in play asks: the name of the answer. ``today`` at once under baseline, and nothing is worked out or written. ``game``: one answer for the
+    whole game. ``matters`` should hold the names of the sound ways where these can change within a turn, or an answer is held that is none any more.
+    ``about``: option -> the card, line or player it concerns, all of them seen by this seat; for the record of the decision and the coverage report."""
+    if policy() == "baseline":
+        return today
+    memory = ctx.memory
+    held = attributes.held(memory)
+    a = ask(memory, question, today, ways, seat=memory.__dict__.get(SEAT, 0), turn=0 if game else ctx.view.turn, matters=matters,
+            posture={d: float(getattr(held.posture, d)) for d in DIMENSIONS} if held is not None else None)
+    memory.__dict__.setdefault(SAID, {})[(question, repr(matters))] = a.record() | {"today": today} | ({"about": dict(about)} if about else {})
+    return a.name
+
+
+def said(memory: Any) -> list[dict[str, Any]]:
+    """The answers given since this was last called, in the order they were first asked."""
+    return list((memory.__dict__.pop(SAID, None) or {}).values())
 
 
 def seed_of(game_seed: object) -> str:

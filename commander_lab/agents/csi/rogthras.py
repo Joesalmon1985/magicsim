@@ -40,7 +40,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
-from . import capability as K, parts
+from . import capability as K, choice, parts
 from .cardfacts import PROTECT_SPELLS, stops_spells
 from .searching import stopped
 
@@ -5395,6 +5395,54 @@ def target_line(b: Board, prev: str = "") -> Distance | None:
     return pick
 
 
+def _held_line(b: Board, mem: dict[str, Any], best: Distance | None) -> Distance | None:
+    """The line this seat has called for the turn, while it can still be had and no other is assembled this turn; else ``best``."""
+    call = mem.get("line_call")
+    if call is None or best is None or best.line == call["line"] or best.this_turn or call["turn"] != mem.get("line_turn"):
+        return best
+    d = next((d for d in distances(b) if d.line == call["line"] and (d.missing or d.deficit) and not d.impossible), None)
+    if d is not None:
+        d.why = f"called: {d.line} (estimate {d.eta}; nearest by the rule {best.line} {best.eta})"
+    return d or best
+
+
+def called_line(ctx: Any, b: Board, mem: dict[str, Any], best: Distance | None) -> Distance | None:
+    """``best`` is the rule's (target_line). Where the line under way and another are both sound, the seat's strategy says which (choice.py), once a turn, and
+    the answer for two lines stands until a piece of either has come or gone. Sound: estimated less than SWITCH_MARGIN behind the other; a line that is
+    farther and waits on more draws is beaten, and one that the switch betters in nothing is no reason to switch."""
+    prev = mem.get("target")
+    if choice.policy() == "baseline" or best is None or not prev or not ctx.view.my_turn:
+        return best
+    mem["line_turn"] = ctx.view.turn
+    ds = [d for d in distances(b) if (d.missing or d.deficit) and not d.impossible]
+    old = next((d for d in ds if d.line == prev), None)
+    if old is None or any(d.this_turn for d in ds):
+        return best
+    if (mem.get("line_call") or {}).get("turn") == ctx.view.turn:
+        return _held_line(b, mem, best)
+    waits = len(old.unreachable)
+    rivals = [d for d in ds if d is not old and d.eta < old.eta + SWITCH_MARGIN and (d.eta < old.eta or len(d.unreachable) < waits)]
+    if best.line != prev:
+        rivals = [d for d in rivals if d.line == best.line]
+    if not rivals:
+        return best
+    new = min(rivals, key=lambda d: (d.eta, len(d.unreachable), d.score[1], d.line))
+    stays = old.eta < new.eta + SWITCH_MARGIN and (old.eta < new.eta or waits <= len(new.unreachable))
+    if not stays:
+        return best
+    pair, pieces = "|".join(sorted((old.line, new.line))), sorted((d.line, *d.missing) for d in (old, new))
+    known = mem.setdefault("line_pairs", {}).get(pair)
+    if known is not None and known[1] == pieces:
+        line = known[0]
+    else:
+        said = choice.put(ctx, "line", "stay" if best.line == prev else "switch", lambda: choice.options("line", "stay", "switch"), (pair, pieces),
+                          about={"stay": old.line, "switch": new.line})
+        line = new.line if said == "switch" else old.line
+        mem["line_pairs"][pair] = (line, pieces)
+    mem["line_call"] = {"turn": ctx.view.turn, "line": line}
+    return _held_line(b, mem, best)
+
+
 def side_cub(b: Board, target: str) -> bool:
     """A Green Sun's Zenith that serves no line of this turn takes Badgermole Cub, not a piece of the same cost whose line still waits
     for others: from now on each creature that taps for mana makes one more, and its land does at once."""
@@ -5514,7 +5562,7 @@ def _develop(spec: Any, ctx: Context, mem: dict[str, Any], b: Board, plan: Plan)
     if _answers_held(ctx):
         _record(ctx, dict(ctx.memory.__dict__.get("rog_record") or {}, develop="interaction castable: left to the reference"))
         return []
-    best = target_line(b, mem.get("target", ""))
+    best = called_line(ctx, b, mem, target_line(b, mem.get("target", "")))
     rec: dict[str, Any] = {}
     if best is not None:
         if mem.get("target") != best.line:
@@ -5869,7 +5917,7 @@ def search_pick(b: Board, names: dict[str, Any], mem: dict[str, Any]):
         return lands
     lines, tutors = table()
     prev = mem.get("target", "")
-    now = target_line(b, prev)              # the line the planner develops on this board (its tie rules applied)
+    now = _held_line(b, mem, target_line(b, prev))              # the line the planner develops on this board (its tie rules applied)
     prev = now.line if now is not None else prev
     useful = {c for ln in lines.values() if ln.kind == "engine" and ln.steps for pc in ln.pieces
               for c in ln.slot_cards(pc)} | set(tutors)

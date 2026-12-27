@@ -34,6 +34,7 @@ from ..generalist.view import build_view
 from . import elsewhere, held_mana, marked, own_draws, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
+from . import choice as choices
 from .choice import OWN as CHOICE_SEED
 from .arbiter import arbitrate_levels, decided_level
 from . import blocks, copies, plan_point, posture, textswap
@@ -154,6 +155,7 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_valuing = ""                     # the posture its values rest on (posture.valuing)
         self.posture.start()
         self.memory.__dict__[CHOICE_SEED] = info.choice_seed
+        self.memory.__dict__[choices.SEAT] = info.seat
         self.csi_snapshots: set[str] = set()
         self.csi_stats: dict[str, Any] = {"full": 0, "incremental": 0, "cached": 0, "full_ms": 0.0,
                                           "incremental_ms": 0.0, "errors": 0, "levels": {}, "tutor_targets": [],
@@ -650,6 +652,8 @@ class CsiPlayer(CompetitivePlayer):
             details["posture"] = self.posture.now.record()
         if (taxes := tax_ways.record(ctx)) is not None:
             details["taxes"] = taxes
+        if asked := choices.said(self.memory):
+            details["choices"] = asked                          # the strategy calls of this decision (choice.py); none under baseline
         if point and self.points is not None:
             self._intent(self.points.take, self, ctx, recs, weights, verdict, plan_rec is not None)
         source = "fallback" if verdict.fallback else SOURCE
@@ -901,6 +905,8 @@ class CsiPlayer(CompetitivePlayer):
         details = {"kind": kind, "lead": "csi", "level": 1, "committed_win": record}
         if held := self._intent(plans.note, self):
             details["plan_record"] = held
+        if asked := choices.said(self.memory):
+            details["choices"] = asked
         if m0 is not None:
             rec = m0.end(mem=self.memory.__dict__, unsupported=self.memory.unsupported,
                          turn_plans=self.csi_stats["turn_plans"], turn=ctx.view.turn, my_turn=ctx.view.my_turn, kind=kind,

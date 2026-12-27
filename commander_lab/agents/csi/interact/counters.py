@@ -16,7 +16,7 @@ from ..cardfacts import ABILITY_COUNTERS, COPIES, COUNTER_BODIES, REDIRECTS, can
 from ..card_use import PACT
 from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
-from .. import pact, posture
+from .. import choice, pact, posture
 from . import clock, tonight
 from .aim import card_effect
 from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, free_beside, price, stand_in, still_to_come, storm_share, tax_share
@@ -285,6 +285,18 @@ class Countering:
             mem["csi_steps"] = (ctx.view.turn, set())
         mem["csi_steps"][1].add(_name(ch))
 
+    def _answer_call(self, ctx: Any, case: Case, card: str, cost: float) -> bool:
+        """Whether the answer goes at a spell that wins nothing this turn: where what it stops and what the card is worth later stand near each other, both are
+        sound, and the seat's strategy says (choice.py). A step of a win of ours is guarded whatever it says; and a card that stops nothing of what its
+        caster still needs, on the last turn before the win, has no later to be kept for."""
+        today = case.gain >= cost
+        if choice.policy() == "baseline" or case.ours and case.own < 0 or self.later(ctx, card, case) < 1.0:
+            return today
+        ways = choice.sound("answer", spend=case.gain, keep=cost)
+        at = str(case.item.get("id") or case.item.get("name"))
+        return choice.put(ctx, "answer", "spend" if today else "keep", lambda: ways, (at, card, *(w.name for w in ways)),
+                          about={"spend": card, "keep": card, "at": str(case.item.get("name"))}) == "spend"
+
     def counter_by_clock(self, ctx: Context) -> list[Recommendation]:
         """The cheapest answer that is worth less than what it stops, and a veto on every other. Our last answer is kept for the
         nearest other opponent unless this spell is worth a good part of what they have. A win, or the defence of
@@ -304,6 +316,7 @@ class Countering:
             top = cases[0]
             best = f"the most on the stack is {top.item.get('name')} ({top.gain:.2f}: {top.why})"
         turn_of = next((c.turns for o, _s, c in self._race(ctx) if o.name == ctx.view.active_player), 9.0) if cases else 9.0
+        let_go = False                                          # a call of the seat let a spell go that was worth more than the answer: none goes at a smaller one
         for case in cases:
             # a piece of our own win is given up only for a spell whose loss takes this turn's win away: RogThras read as near without Kinnan, and Thassa's
             # Oracle went for him (tr-r21 ia-seen-16 BlueFarm, played on: branch-v13-ia-oracle row 202)
@@ -355,7 +368,12 @@ class Countering:
                            * (1.0 - COMES * (1.0 - self.later(ctx, cn, case))))
             if not case.finish and not case.last and not (case.now and case.turns < 0):       # (what stops a win of this turn is no matter of taste)
                 cost *= posture.f(ctx, "expenditure", -1) * posture.f(ctx, "disruption", 1 if case.ours else -1)
-            if case.gain < cost:
+                if let_go:
+                    continue
+                if not self._answer_call(ctx, case, cn, cost):
+                    let_go = case.gain >= cost
+                    continue
+            elif case.gain < cost:
                 continue
             name = str(case.item.get("name"))
             # an answer reserved for our own line stays so only while that line wins no later than theirs
