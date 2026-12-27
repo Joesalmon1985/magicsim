@@ -295,9 +295,9 @@ def test_an_occasion_is_counted_once_and_the_gap_is_between_the_best_two():
 
 def test_nothing_in_play_uses_them_yet():
     """When they are wired in, this goes: docs/cedh/architecture/TACTICS-AND-STRATEGY.md, "Wiring"."""
-    new = ("proposals", "plan_point_v2")            # choice: the seat holds the seed of its draws since 27 Dec 2026
+    new = ("plan_point_v2",)            # choice and what a card is for (proposals.kind_of) are asked in play since 27 Dec 2026
     for p in (ROOT / "commander_lab").rglob("*.py"):
-        if p.stem in (*new, "tactics", "choice"):
+        if p.stem in (*new, "tactics", "choice", "proposals"):
             continue
         text = p.read_text(encoding="utf-8")
         assert not [n for n in new if f"csi.{n} import" in text or f"from .{n} import" in text or f"import {n}\n" in text], p

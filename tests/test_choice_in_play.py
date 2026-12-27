@@ -150,3 +150,76 @@ def test_a_line_that_is_beaten_is_no_way(monkeypatch, explore, ways, today):
         ctx.memory.__dict__[choice.OWN] = str(n)
         assert ask() == today
     assert choice.said(ctx.memory) == []
+
+
+# ---- the other questions with two figures ----------------------------------------------------------------------------------------
+def test_whom_our_answers_are_for_is_one_call_for_the_game(monkeypatch, explore):
+    ctx, ask = answers(monkeypatch, .6, .5)
+    ctx.csi = NS(base=NS(p_next=.4))
+    assert drawn(ctx, "own_win", "reserve")(ask) == []
+    for ctx.view.turn in range(5, 12):
+        assert ask() == []
+    assert drawn(ctx, "anybody", "reserve")(ask) == ["Demonic Tutor"]
+    ctx.csi = NS(base=NS(p_next=.1))                           # no win of ours to guard: the question is the spell alone
+    choice.said(ctx.memory)
+    ask()
+    assert {a["question"] for a in choice.said(ctx.memory)} == {"answer"}
+
+
+def interact():
+    return position({"Kinnan": LANDS}, kind="priority", hand=[("Rhystic Study", "cast"), ("Sol Ring", "cast")])
+
+
+def test_the_mana_of_an_answer_or_our_own_play(monkeypatch, explore):
+    part, ctx = interact()
+    study, ring = ctx.choices
+
+    def goes(gains, hold):
+        call = part._open_mana(ctx, "Swan Song", list(zip((study, ring), gains)), hold)
+        return [part._goes_first(call, g, hold) for g in gains]
+    assert drawn(ctx, "play", "open_mana")(lambda: goes((.4, .1), .5)) == [True, False]          # the ring is worth far less than the answer
+    assert drawn(ctx, "answer", "open_mana")(lambda: goes((.6, .1), .5)) == [False, False]
+    choice.said(ctx.memory)
+    assert goes((2.0, .1), .5) == [True, False] and goes((.1, .0), .5) == [False, False] and choice.said(ctx.memory) == []
+    monkeypatch.setenv(choice.VARIABLE, "baseline")
+    assert goes((.6, .4), .5) == [True, False]
+
+
+def test_a_new_hand_is_one_call_whichever_rule_asks(explore):
+    part, ctx = interact()
+    study = ctx.choices[0]
+
+    def goes(ours, other):
+        return part._new_hand_goes(ctx, [], study, ours, other)
+    assert drawn(ctx, "keep", "new_hand")(lambda: goes(.6, .5)) is False and goes(.5, .4) is False
+    assert drawn(ctx, "wheel", "new_hand")(lambda: goes(.4, .5)) is True and goes(.5, .6) is True and goes(.1, .5) is False
+    choice.said(ctx.memory)
+    assert part._new_hand_goes(ctx, [NS(score=-1.0, action={"choice": "x"})], study, .6, .5) and choice.said(ctx.memory) == []    # nobody wants it
+
+
+def specialist(**params):
+    from commander_lab.agents.csi.specialist import CsiSpecialist
+    return CsiSpecialist(lambda k, d: params.get(k, d))
+
+
+def test_life_for_cards_waits_only_where_the_next_turn_is_as_near_without_it(explore):
+    spec, ctx, s = specialist(), NS(memory=NS(), view=NS(turn=6)), NS(kit=False)
+    assert drawn(ctx, "later", "life")(lambda: spec._life_later(ctx, s, .4, .3)) is True
+    assert drawn(ctx, "now", "life")(lambda: spec._life_later(ctx, s, .4, .3)) is False
+    choice.said(ctx.memory)
+    assert not any(spec._life_later(ctx, NS(kit=kit), now, later) for kit, now, later in ((True, .4, .3), (False, .4, .1), (False, .4, 0.0)))
+    assert not specialist(csi_goldfish=1)._life_later(ctx, s, .4, .3) and choice.said(ctx.memory) == []
+
+
+def test_a_search_takes_the_best_card_of_the_class_that_is_called(explore):
+    spec, ctx = specialist(), NS(memory=NS(), view=NS(turn=6, stack=[]), catalogue=CAT)
+    csi = NS(base=NS(value=40.0))
+
+    def find(values, win=False, sure=0.0):
+        full = {n: NS(value=v, p_next=sure, win_now=NS(won=win)) for n, v in values.items()}
+        ranked = sorted(full, key=lambda n: -full[n].value)
+        return spec._called_find(ctx, csi, ranked[0], ranked, full, "direct", "Demonic Tutor")
+    near = {"Rhystic Study": 50.0, "Mana Vault": 48.0, "Sol Ring": 47.0, "Swan Song": 41.0}
+    assert drawn(ctx, "mana", "find")(lambda: find(near)) == "Mana Vault" and drawn(ctx, "engine", "find")(lambda: find(near)) == "Rhystic Study"
+    choice.said(ctx.memory)
+    assert find(near, win=True) == find(near, sure=.7) == find(near | {"Mana Vault": 42.0, "Sol Ring": 41.0}) == "Rhystic Study" and choice.said(ctx.memory) == []

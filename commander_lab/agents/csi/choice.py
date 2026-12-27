@@ -61,6 +61,10 @@ class Answer:
 
 LEANS: dict[str, dict[str, dict[str, float]]] = {      # attribute -> how far the option goes its way (STRATEGIC-RULES.md, part 4)
     "answer": {"spend": {"expenditure": 1, "disruption": 1}, "keep": {"expenditure": -1, "disruption": -1}},
+    "reserve": {"own_win": {"disruption": -1}, "anybody": {"disruption": 1}},
+    "open_mana": {"play": {"interaction": -1}, "answer": {"interaction": 1}}, "new_hand": {"wheel": {"interaction": -1}, "keep": {"interaction": 1}},
+    "life": {"now": {"life": 1, "immediacy": 1}, "later": {"life": -1, "immediacy": -1}},
+    "find": {"piece": {"immediacy": 1}, "engine": {"acceleration": -1}, "mana": {"acceleration": 1}, "answer": {"interaction": 1}},
     "line": {"stay": {"commitment": 1}, "switch": {"commitment": -1}}}
 
 

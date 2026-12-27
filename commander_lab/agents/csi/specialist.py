@@ -25,7 +25,7 @@ from .cardfacts import LIBRARY_EXILERS
 from .stackread import still_comes
 from .port import NOBODY
 from .knowledge import knowledge
-from . import ability_named, modes, turbo, turbo_far, win_order
+from . import ability_named, choice, modes, turbo, turbo_far, win_order
 from . import kinnan as kn
 from . import borrowed_dig, bound, coordinator, fetch_colours, tax_ways
 from .decks import COLOURS_ALONE, new_deck_of
@@ -221,6 +221,18 @@ def pool_mana_plan_safe(ctx, generic: int):
         return None
     from ..competitive.combo import pool_mana_plan
     return pool_mana_plan(ctx, "{%d}" % generic)
+
+
+def _find_class(name: str, catalogue: Any) -> str:
+    """What a searched card is for: "piece" of a win of ours, "engine" (cards), "mana", "answer"; "" for any other."""
+    from .goldfish import interaction_cards
+    from .planner import ROUTES
+    from .proposals import kind_of
+    if name in interaction_cards():
+        return "answer"
+    if any(name in r.pieces for r in ROUTES):
+        return "piece"
+    return {"cards": "engine", "mana": "mana"}.get(kind_of(catalogue.get(name) if catalogue is not None else None), "")
 
 
 class CsiSpecialist(Specialist):
@@ -3241,10 +3253,13 @@ class CsiSpecialist(Specialist):
                 out.append(self.rec(key, -150.0, f"protects the plan: {a.label()} waits for the permanent that protects us until our next turn; both can be paid",
                                     csi_level=4, csi_value=round(v, 1)))
             elif _speculative_nauseam(a) and (s.kit or V.nauseam_floor is not None and max(base.p_next, val.p_next, *(x[3].p_next for x in scored)) < DUG_ENOUGH) \
-                    and (why := nauseam.worth(ctx, s)):
+                    and (why := nauseam.worth(ctx, s)) and not self._life_later(ctx, s, val.p_next, base.p_next):
                 # for its cards; Blue Farm's only while neither they nor any other play wins often enough by our next turn
                 out.append(self.rec(key, 60.0, f"{a.label()} for its cards: {why} (next-turn win p={val.p_next:.2f} vs {base.p_next:.2f})",
                                     csi_level=3, csi_value=round(v, 1)))
+            elif _speculative_nauseam(a) and ctx.__dict__.get("csi_life_later"):
+                out.append(self.rec(key, -150.0, f"Ad Nauseam waits: a win next turn is as near without it (p={base.p_next:.2f} vs {val.p_next:.2f}), and this seat keeps its life",
+                                    csi_level=4, csi_value=round(v, 1)))
             elif _speculative_nauseam(a) and not skip and val.p_next < min(self.p("csi_adn_dig_p", 0.6), 1.0 if V.nauseam_floor is None else DUG_ENOUGH):
                 # Ad Nauseam with no win this turn reveals to the life floor, taps out, and cleanup bins all but
                 # seven of what it drew: against live opponents only for a likely next-turn win (tr-r05 g03-116d
@@ -3791,6 +3806,9 @@ class CsiSpecialist(Specialist):
             as_good = [n for n in ranked if n != best and full[n].p_next >= full[best].p_next - 0.005]
             best = fetch_colours.among(ctx, best, *([n for n in as_good if full[n].value >= full[best].value - m] for m in (near, fetch_colours.PLAY)))
             ranked = [best] + [n for n in ranked if n != best]
+        called = self._called_find(ctx, csi, best, ranked, full, kind, source)
+        if called != best:
+            best, ranked = called, [called] + [n for n in ranked if n != called]
         bv = full[best]
         second = full[ranked[1]].value if len(ranked) > 1 else 0.0
         for c in ctx.choices:
@@ -3824,6 +3842,37 @@ class CsiSpecialist(Specialist):
                 ctx.memory.__dict__["csi_top_known"] = {"card": n, "turn": ctx.view.turn, "library": s.library_size}
             break
         return out
+
+    def _life_later(self, ctx: Context, s: AState, now: float, later: float) -> bool:
+        """Ad Nauseam for its cards, where our next turn wins about as often without it: whether the life is paid now is a call of the seat (choice.py). How much
+        life it may cost is the owner's rule, and a deck that has to win in its first turns (the kit) does not wait."""
+        if choice.policy() == "baseline" or s.kit or self.p("csi_goldfish", 0):
+            return False
+        ways = choice.sound("life", now=now, later=later)
+        if len(ways) < 2 or choice.put(ctx, "life", "now", lambda: ways, ("Ad Nauseam",), about={"now": "Ad Nauseam", "later": "Ad Nauseam"}) == "now":
+            return False
+        ctx.memory.__dict__.pop(nauseam.MEM, None)
+        ctx.__dict__["csi_life_later"] = True
+        return True
+
+    def _called_find(self, ctx: Context, csi, best: str, ranked: list[str], full: dict[str, Any], kind: str, source: str | None) -> str:
+        """What a search takes: the best card of each class (a piece of a win, an engine, mana, an answer), and where two classes bring the plan nearly as
+        much the seat's strategy says which (choice.py). Not where a win of this turn is found, or one as good as certain next turn."""
+        if choice.policy() == "baseline" or kind not in ("direct", "top") or full[best].win_now.won or full[best].p_next >= self.p("csi_next_turn_execution", 0.6):
+            return best
+        now, of = csi.base.value, {}
+        for n in [best, *ranked]:
+            what = _find_class(n, ctx.catalogue)
+            if what and (what != "answer" or not self.p("csi_goldfish", 0)):
+                of.setdefault(what, n)
+        today = _find_class(best, ctx.catalogue)
+        if today not in of or len(of) < 2:
+            return best
+        ways = choice.sound("find", **{what: full[n].value - now for what, n in of.items()})
+        if len(ways) < 2 or today not in {w.name for w in ways}:
+            return best
+        said = choice.put(ctx, "find", today, lambda: ways, (source, len(ctx.view.stack or []), *(w.name for w in ways)), about={w.name: of[w.name] for w in ways})
+        return of[said]
 
     def _pile(self, ctx: Context, csi, k, names: list[str]) -> list[Recommendation]:
         """Intuition / Gifts Ungiven: choose the pile whose worst opponent choice is best for us; the pile CSI's

@@ -293,6 +293,11 @@ class Countering:
         if choice.policy() == "baseline" or case.ours and case.own < 0 or self.later(ctx, card, case) < 1.0:
             return today
         ways = choice.sound("answer", spend=case.gain, keep=cost)
+        base = getattr(getattr(ctx, "csi", None), "base", None)
+        if len(ways) == 2 and not case.ours and base is not None and base.p_next >= choice.LEAST_CHANCE:
+            # a win of our own is likely enough for the card to stand behind it: whom our answers are for is one call for the whole game
+            return choice.put(ctx, "reserve", "anybody" if today else "own_win", lambda: choice.options("reserve", "own_win", "anybody"), game=True,
+                              about={"own_win": card, "anybody": card, "at": str(case.item.get("name"))}) == "anybody"
         at = str(case.item.get("id") or case.item.get("name"))
         return choice.put(ctx, "answer", "spend" if today else "keep", lambda: ways, (at, card, *(w.name for w in ways)),
                           about={"spend": card, "keep": card, "at": str(case.item.get("name"))}) == "spend"

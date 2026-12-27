@@ -20,7 +20,7 @@ from ..arbiter import level_of
 from ..bf_model import actions, apply
 from ..cardfacts import COUNTER_BODIES, REDIRECTS, stops_spells
 from ..card_use import _name
-from .. import elsewhere, ledger, posture, spelltax
+from .. import choice, elsewhere, ledger, posture, spelltax
 from ..model import Cost, Src, card_cost, parse, pay
 from ..specialist import _acts_for_choice, _casts_commander, _commander_cost, _ours_item
 from ..win_search import grants_mana
@@ -367,10 +367,10 @@ class Keeping:
         # holding costs what the permanents that wait would have made of the turn together, not each alone
         # (a counterspell stops the win in whatever form it comes and is worth the turn: tr-r18 ia-seen-01 row 476, tr-r16 ia-fresh-04 row 73)
         turn = 0.0 if any(stops_spells(n) for _b, n in held) else DEVELOPS * min(1.0, sum(share for _c, _g, share in blocked))
-        for c, gains, share in blocked:
-            if share:
-                gains = max(gains, turn)
-            if gains * posture.f(ctx, "interaction", -1) >= clock.chance(turns) * buys:
+        weighed, hold = [(c, max(gains, turn) if share else gains) for c, gains, share in blocked], clock.chance(turns) * buys
+        call = self._open_mana(ctx, name, weighed, hold)
+        for c, gains in weighed:
+            if self._goes_first(call, gains * posture.f(ctx, "interaction", -1), hold):
                 continue
             out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and needs "
                                 f"this mana, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
@@ -495,14 +495,39 @@ class Keeping:
             return []
         out, (buys, name) = [], max(free, key=lambda x: (x[0], x[1]))
         who, turns = race[0][0].name, race[0][2].turns
-        for c in spend:
-            if c["action"] != "cast" or any(self._payable(ctx, None, n, _name(c)) for _b, n in free):
-                continue
-            gains = max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0)
-            if gains * posture.f(ctx, "interaction", -1) < clock.chance(turns) * buys:
+        weighed, hold = [(c, max(self._gains(ctx, c), PLANNED if choice_key(c) in planned else 0.0)) for c in spend
+                         if c["action"] == "cast" and not any(self._payable(ctx, None, n, _name(c)) for _b, n in free)], clock.chance(turns) * buys
+        call = self._open_mana(ctx, name, weighed, hold)
+        for c, gains in weighed:
+            if not self._goes_first(call, gains * posture.f(ctx, "interaction", -1), hold):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} buys {buys:.1f} and "
                                     f"exiles this card, the play {gains:.1f}", purpose=KEEP, csi_level=4 if first else 3, any_payment=True))
         return out
+
+    @staticmethod
+    def _open_mana(ctx: Any, answer: str, weighed: list[tuple[dict, float]], hold: float) -> str:
+        """Our own play or the answer that it would cost us: where the best play and the answer are worth nearly the same, the seat's strategy says
+        (choice.py), once for all the plays of the turn. "": no call, each play stands by its own figure."""
+        if not weighed or choice.policy() == "baseline":
+            return ""
+        gains, best = max((g * posture.f(ctx, "interaction", -1), _name(c)) for c, g in weighed)
+        ways = choice.sound("open_mana", play=gains, answer=hold)
+        return choice.put(ctx, "open_mana", "play" if gains >= hold else "answer", lambda: ways, (answer,), about={"play": best, "answer": answer}) if len(ways) == 2 else ""
+
+    @staticmethod
+    def _goes_first(call: str, gains: float, hold: float) -> bool:
+        return gains >= hold if not call else call == "play" and gains >= choice.OUTWEIGHED * hold
+
+    @staticmethod
+    def _new_hand_goes(ctx: Any, recs: list[Recommendation], c: dict[str, Any], ours: float, other: float) -> bool:
+        """The new hand goes ahead against what it costs us (``other``): by the figures, and where these are near each other by the seat's call, one a turn
+        for the card whichever rule asks. What nobody proposes is no way."""
+        today = ours >= other
+        if choice.policy() == "baseline" or recs and not any(r.score > 0 and str(r.action.get("choice")) == str(choice_key(c)) for r in recs):
+            return today
+        ways = choice.sound("new_hand", wheel=ours, keep=other)
+        return choice.put(ctx, "new_hand", "wheel" if today else "keep", lambda: ways, (_name(c),), about={"wheel": _name(c), "keep": _name(c)}) == "wheel" \
+            if len(ways) == 2 else today
 
     def keep_hand(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """A spell that gives us a new hand throws the answer away: it waits, unless it brings our win nearer by more than the answer buys."""
@@ -526,7 +551,7 @@ class Keeping:
         for c in wheels:
             step = any(r.score > 0 and level_of(r) <= 3 for r in recs if str(r.action.get("choice")) == str(choice_key(c)))
             gains = self._gains(ctx, c)
-            if not step and gains * posture.f(ctx, "interaction", -1) < clock.chance(turns) * buys:
+            if not step and not self._new_hand_goes(ctx, recs, c, gains * posture.f(ctx, "interaction", -1), clock.chance(turns) * buys):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: {who} wins in {turns:.1f} turns, {name} in our hand buys "
                                     f"{buys:.1f}, the new hand {gains:.1f}", purpose=KEEP, csi_level=4, any_payment=True))
         return out
@@ -582,7 +607,7 @@ class Keeping:
             name = _name(c)
             gain, theirs = self._brought(ctx, name, m)
             total = sum(g for g, _n in theirs)
-            if total > gain:
+            if not self._new_hand_goes(ctx, recs, c, gain, total):
                 out.append(self.rec({"choice": choice_key(c)}, -150.0, f"{name} waits: the new hands bring the opponents {total:.2f} nearer ({max(theirs)[1]} the most) "
                                     f"and us {gain:.2f}", purpose=KEEP, csi_level=4, any_payment=True))
         return out
