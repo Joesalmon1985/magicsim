@@ -15,7 +15,7 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ...staple.combos import COMBOS
-from .. import bound, posture
+from .. import bound, choice, posture
 from ..answer_facts import GONE, HAND, TAKEN, Effect, card_effect, clean, effect_of, may_hit
 from ..cardfacts import comes_back, helps_target, is_blue, stops_spells
 from ..model import card_cost, pay
@@ -355,7 +355,7 @@ class Aiming:
         if self.player.goldfish or kind != "priority":
             return []
         from ..arbiter import level_of
-        out, cache = [], {}
+        out, cache, late = [], {}, None
         for c in ctx.choices:
             name = _name(c)
             if c.get("action") not in ("cast", "activate") or not name:
@@ -387,6 +387,14 @@ class Aiming:
             less = posture.f(ctx, "disruption", -1)
             race = self._race(ctx, stack=True) if best[0] >= WORTH * less else []
             soon = self.only_stop(ctx, name, race) if race and race[0][0].name != best[2] else 0.0
+            if not soon and choice.policy() != "baseline" and str(key) not in (late := self._too_early(ctx, recs) if late is None else late):
+                call = self.removal_call(ctx, name, "land" if c["action"] != "cast" else "", best[1], best[2], best[0])
+                if call:
+                    out.append(self.rec({"choice": key}, 10.0, f"{name} goes to {best[1]} (danger {best[0]:.2f}): this seat answers it now", purpose=AIM, csi_level=6,
+                                        target=best[1]) if call == "now" else
+                               self.rec({"choice": key}, -1000.0, f"{name} waits: the most it can hit is {best[1]} (danger {best[0]:.2f}), and this seat keeps the card",
+                                        purpose="keep an answer", csi_level=4))
+                    continue
             # (more than the card: 0.50 for Grand Abolisher alone took the free Deadly Rollick meant for Kraum, F-001, tr-r21 ia-fresh-11 RogSi row 144)
             if best[0] * (1.0 - soon) < (WORTH * less if best[1] in (said or best) and not soon else ELSEWHERE * less + 0.001) + self._exiles(ctx, name):
                 why = f"the most it can hit is {best[1]} (danger {best[0]:.2f})" + (
@@ -396,6 +404,32 @@ class Aiming:
                 out.append(self.rec({"choice": key}, 0.01, f"{name} goes to {best[1]} (danger {best[0]:.2f}): its loss slows a win the most",
                                     purpose=AIM, csi_level=6, target=best[1]))
         return out
+
+    def _too_early(self, ctx: Any, recs: list[Recommendation]) -> set[str]:
+        """The choices that wait for a better moment whatever they are worth (moment.py): when that is, is no matter of strategy."""
+        kept = ctx.memory.__dict__.get("csi_moment")
+        out = {str(r.action.get("choice")) for r in (*self.not_yet(ctx, recs), *self.no_slower(ctx, recs)) if r.score < 0}
+        ctx.memory.__dict__["csi_moment"] = kept
+        return out
+
+    def kept_worth(self, ctx: Any, name: str, how: str, owner: str) -> float:
+        """What a removal is worth in our hand, in the unit of what it takes from an opponent (turns): the price of the card as for every answer, or its part
+        in what the nearest other opponent has, as counters.py keeps a counterspell for that one."""
+        from .answers import price
+        from .counters import LATER
+        others = max((r["pressure"] for r in self.read_clock(ctx) if r["seat"] != owner), default=0.0)
+        return max(price(name, how, self._rules(ctx, name)) + self._exiles(ctx, name), LATER * others)
+
+    def removal_call(self, ctx: Any, name: str, how: str, at: str, owner: str, gain: float) -> str:
+        """"now" or "keep" where the removal is worth about as much at ``at`` as in our hand, by the seat's strategy (choice.py): one answer a turn for
+        that permanent, whichever rule and whichever of our cards asks; "" where there is no call: the figures lie apart, or the policy is the baseline."""
+        if choice.policy() == "baseline":
+            return ""
+        keep = self.kept_worth(ctx, name, how, owner)
+        ways = choice.sound("removal", now=gain, keep=keep)
+        if len(ways) < 2 or (race := self._race(ctx, stack=True)) and race[0][0].name != owner and self.only_stop(ctx, name, race):
+            return ""                               # all we hold against the win that comes next is no matter of strategy
+        return choice.put(ctx, "removal", "now" if gain >= keep else "keep", lambda: ways, (at, owner), about={"now": name, "keep": name, "at": at})
 
     def _exiles(self, ctx: Any, name: str) -> float:
         """What the removal costs besides itself: with no mana for it a blue card is exiled, and where every other one is an answer too, that is

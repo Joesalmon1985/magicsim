@@ -5,7 +5,9 @@ from types import SimpleNamespace as NS
 import pytest
 
 from commander_lab.agents.csi import choice, rogthras as rog
+from commander_lab.agents.csi.interact import Interaction
 from commander_lab.agents.csi.interact.counters import Case
+from commander_lab.agents.generalist.core import Recommendation
 from tests.test_aim import CAT, LANDS, position
 from tests.test_one_answer import item
 
@@ -223,3 +225,87 @@ def test_a_search_takes_the_best_card_of_the_class_that_is_called(explore):
     assert drawn(ctx, "mana", "find")(lambda: find(near)) == "Mana Vault" and drawn(ctx, "engine", "find")(lambda: find(near)) == "Rhystic Study"
     choice.said(ctx.memory)
     assert find(near, win=True) == find(near, sure=.7) == find(near | {"Mana Vault": 42.0, "Sol Ring": 41.0}) == "Rhystic Study" and choice.said(ctx.memory) == []
+
+
+# ---- a removal, and an attack ----------------------------------------------------------------------------------------------------
+def removal(monkeypatch, gain, keep, spell="Pongify"):
+    from commander_lab.agents.csi.interact import aim
+    part, ctx = position({"Kinnan": ["Birds of Paradise", *LANDS]}, kind="priority", hand=[(spell, "cast")])
+    bird = str(ctx.view.opponents[0].battlefield[0].id)
+    monkeypatch.setattr(aim.Aiming, "_values", lambda self, ctx, to: {bird: gain})
+    monkeypatch.setattr(aim.Aiming, "_worth_for", lambda self, ctx, e: {bird: gain})
+    monkeypatch.setattr(aim.Aiming, "kept_worth", lambda self, *a: keep)
+    monkeypatch.setattr(aim.Aiming, "_too_early", lambda self, *a: set())
+    monkeypatch.setattr(Interaction, "_race", lambda self, ctx, stack=False: [])
+    asks = [Recommendation({"choice": "p90"}, 9.0, "removal", "removal")]
+    return part, ctx, lambda: [r.score for r in part.small_target_vetoes(ctx, asks, "priority")]
+
+
+def test_a_removal_goes_or_is_kept_where_the_figures_are_near(monkeypatch, explore):
+    part, ctx, ask = removal(monkeypatch, .5, .5)
+    assert drawn(ctx, "keep", "removal")(ask) == [-1000.0]
+    ctx.view.step, ctx.view.active_player, part.ledger.after["Kinnan"] = "END_TURN", "Kinnan", "Us"
+    assert part.last_call(ctx) == []                                                  # the other rule for the same reason keeps it too
+    ctx.view.step, ctx.view.active_player = "", "Us"
+    assert drawn(ctx, "now", "removal")(ask) == [10.0]
+    ctx.view.step, ctx.view.active_player = "END_TURN", "Kinnan"
+    assert [r.features["target"] for r in part.last_call(ctx)] == ["Birds of Paradise"]
+
+
+@pytest.mark.parametrize("gain, keep", [(.1, .5), (1.5, .5)])
+def test_a_removal_far_from_its_price_is_no_question(monkeypatch, explore, gain, keep):
+    _part, ctx, ask = removal(monkeypatch, gain, keep)
+    ask()
+    assert choice.said(ctx.memory) == []
+
+
+def test_all_we_hold_against_the_next_win_is_no_question(monkeypatch, explore):
+    part, ctx, _ask = removal(monkeypatch, .5, .5)
+    monkeypatch.setattr(Interaction, "_race", lambda self, ctx, stack=False: [(NS(name="Sisay"), None, None)])
+    monkeypatch.setattr(Interaction, "only_stop", lambda self, *a: .8)
+    assert part.removal_call(ctx, "Pongify", "", "Birds of Paradise", "Kinnan", .5) == "" and choice.said(ctx.memory) == []
+
+
+def attack(theirs, mine=(("Llanowar Elves", 3, 3),), life=40, their_life=40):
+    from commander_lab.agents.csi import calls
+    _part, ctx = position({"Kinnan": theirs}, kind="priority", mine=mine)
+    ctx.view.me.life, ctx.view.opponents[0].life = life, their_life
+    ids = [str(p.id) for p in ctx.view.me.battlefield]
+    ctx.choices, ctx.kind = [{"id": i} for i in ids], "attackers"
+    ctx.valuer, ctx.p = NS(permanent=lambda p, v: 1.0), lambda k, d: d
+    ctx.config, ctx.profile = NS(params={}), NS(params={}, combat={})
+    ctx.memory.__dict__.update(attack_plan={"turn": 4, "order": ids, "declared": [], "primary": "Kinnan", "defender_by_attacker": {}}, attack_turns={4},
+                               turns_without_attack=lambda: 0)
+    return calls, ctx, ids
+
+
+def test_an_attack_is_a_call_only_between_near_figures(monkeypatch):
+    calls, ctx, ids = attack([("Birds of Paradise", 0, 1)])
+    w = calls.figures(ctx, ids)
+    assert w["attack"] > 1 and w["home"] == 0                       # nobody hits back: staying home saves nothing, and is not offered
+    calls, ctx, ids = attack([("Sisay, Weatherlight Captain", 4, 4)], mine=[("Llanowar Elves", 3, 3)])
+    assert calls.figures(ctx, ids)["home"] > 0                      # its toughness is not there to block with
+    for kw in (dict(life=2), dict(their_life=3, theirs=[])):         # we would be dead, or they are
+        kw = {"theirs": [("Sisay, Weatherlight Captain", 6, 6)]} | kw
+        calls, ctx, ids = attack(**kw)
+        assert calls.figures(ctx, ids) is None
+
+
+def test_staying_home_takes_the_attack_away(monkeypatch, explore):
+    calls, ctx, ids = attack([("Birds of Paradise", 0, 1)])
+    monkeypatch.setattr(calls, "figures", lambda *a: {"attack": 3.0, "home": 2.5})
+    recs, legal = [Recommendation({"attackers": ",".join(ids)}, 30.0, "attack", "attack")], NS(can_pass=True)
+    monkeypatch.setattr(calls, "arbitrate_levels", lambda recs, w, legal: NS(action=recs[0].action, fallback=False))
+    monkeypatch.setattr(calls, "decided_level", lambda v: 6)
+    plan = dict(ctx.memory.attack_plan)
+    assert drawn(ctx, "attack", "attack")(lambda: calls.attack(ctx, recs, {}, legal)) is recs and ctx.memory.attack_plan == plan
+
+    def home():
+        ctx.memory.attack_plan = dict(plan)
+        return calls.attack(ctx, recs, {}, legal)
+    left = drawn(ctx, "home", "attack")(home)
+    assert not any(r.action.get("attackers") for r in left) and ctx.memory.attack_plan == {} and ctx.memory.attack_turns == set()
+    monkeypatch.setattr(calls, "decided_level", lambda v: 3)          # a line of ours or the defence decided
+    choice.said(ctx.memory)
+    ctx.memory.attack_plan = plan
+    assert calls.attack(ctx, recs, {}, legal) is recs and choice.said(ctx.memory) == []

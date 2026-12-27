@@ -8,7 +8,7 @@ from dataclasses import replace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
-from .. import parts
+from .. import choice, parts
 from ..arbiter import level_of
 from ..cardfacts import LIBRARY_EXILERS, ORACLE, hushes, stops_spells
 from ..model import card_cost, parse, pay
@@ -232,7 +232,7 @@ class Moment:
         """An opposing permanent that draws cards on every player's turn (Consecrated Sphinx) goes on ours, where its loss is worth more than the answer:
         each turn that we wait brings its cards. One that is only returned must be dear enough to cost its owner a turn (F-131, tr-r18
         ia-fresh-02 RogThras row 45: Snap stayed in the hand and a clone was cast)."""
-        v, best = ctx.view, None
+        v, best, calls = ctx.view, None, choice.policy() != "baseline"
         if self.player.goldfish or ctx.kind != "priority" or not v.my_turn or v.stack or not v.is_main_phase:
             return []
         csi = getattr(ctx, "csi", None)
@@ -249,14 +249,19 @@ class Moment:
                     dear = int((p.card or {}).get("mana_value") or 0) >= DEAR
                     if clock._card(p.name, ctx.catalogue).draws and may_hit(e, p) and (e.to != clock.HAND or dear):
                         gain = self._values(ctx, e.to).get(str(p.id), 0.0)
-                        if gain >= cost and (best is None or gain - cost > best[0]):
+                        if (gain >= cost or calls) and (best is None or gain - cost > best[0]):
                             best = (gain - cost, c, p, o, gain, cost)
-        if best is None:
+        if best is None or calls and not self._goes_now(ctx, best[1], best[2], best[3], best[4], best[0] >= 0):
             return []
         _net, c, p, o, gain, cost = best
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
         return [self.rec({"choice": choice_key(c)}, 62.0, f"{_name(c)} at {p.name} ({o.name}): it draws on every turn, worth {gain:.2f} against {cost:.2f}",
                          purpose=STOP, csi_level=5, target=p.name)]
+
+    def _goes_now(self, ctx: Any, c: dict[str, Any], p: Any, o: Any, gain: float, today: bool) -> bool:
+        """The best shot of the prompt, asked once: by the seat's call where there is one, by its figures otherwise."""
+        call = self.removal_call(ctx, _name(c), "land" if c.get("action") != "cast" else "", p.name, o.name, gain)
+        return call == "now" if call else today
 
     def not_yet(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
         """On our own turn nobody else can win: an instant that returns an opponent's permanent to a hand does more on its owner's turn, against the
@@ -354,7 +359,7 @@ class Moment:
         if self.player.goldfish or ctx.kind != "priority" or v.my_turn or v.stack or v.step != "END_TURN" \
                 or self.ledger.after.get(v.active_player, v.me.name) != v.me.name:
             return []
-        best = None
+        best, calls = None, choice.policy() != "baseline"
         for c in ctx.choices:
             e = card_effect(_name(c), ctx.catalogue, hand=True) if c.get("action") == "cast" or any(
                 "hannel" in str(a) for a in c.get("playable_abilities") or []) else None
@@ -365,9 +370,9 @@ class Moment:
             for o in v.opponents:
                 for p in o.battlefield:
                     gain = worth.get(str(p.id), 0.0) - cost
-                    if gain > 0 and may_hit(e, p) and (best is None or (gain, p.name) > (best[0], best[2].name)):
+                    if (gain > 0 or calls) and may_hit(e, p) and (best is None or (gain, p.name) > (best[0], best[2].name)):
                         best = (gain, c, p, o, cost)
-        if best is None:
+        if best is None or calls and not self._goes_now(ctx, best[1], best[2], best[3], best[0] + best[4], best[0] > 0):
             return []
         gain, c, p, o, cost = best
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
