@@ -574,6 +574,18 @@ def win_behind(pos: Any, name: str) -> Any:
     return None
 
 
+def _slow_land_first(player: Any, ctx: Any, r: Any) -> Any:
+    """A set-up that is a land drop and nothing else spends no mana this turn: a land that enters tapped goes down in its place where the next two turns
+    cast as much with it (F-112, tr-r23 gf-fresh-11 s1 row 9: Ancient Tomb on the first turn with nothing to cast, Hedge Maze in hand until the fourth)."""
+    from dataclasses import replace
+    from . import land_choice, win_search
+    if len(r.steps) != 1 or r.steps[0].kind != "land":
+        return r
+    name, slow = r.steps[0].name, [n for c in ctx.choices or [] if c.get("action") == "land" and land_choice.enters_tapped(ctx, n := str(c.get("name")))]
+    best = land_choice.drop(player, ctx, name, slow)[0] if slow and not land_choice.enters_tapped(ctx, name) else ""
+    return win_search.Route([replace(r.steps[0], name=best)], r.x, r.why, r.nodes) if best else r
+
+
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
@@ -616,6 +628,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 parts.on(plans.OWNER) and ended_in(ctx.memory, view.turn) is not None       # what is left is planned to the end too
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
         if r is not None:
+            r = _slow_land_first(player, ctx, r)
             r.rank = plans.SETUP
         return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None
 

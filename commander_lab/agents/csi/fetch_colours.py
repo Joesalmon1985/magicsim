@@ -103,6 +103,16 @@ class Need:
                      {"Sorcery", "Instant"} & set(_card(ctx, n).get("types") or []) and int(_card(ctx, n).get("mana_value") or 0) <= 1]
         self.on_board = [n for n in spells if n not in self.makers and not {"Sorcery", "Instant"} & set(_card(ctx, n).get("types") or [])]
         self.mana = view.available_mana() + 1
+        self.imprints: dict[str, set] = {}
+        for it in view.stack or []:                 # a rock of ours on its way pays this turn as well: Chrome Mox with a card of the hand under it
+            card = _card(ctx, str(it.get("name")))
+            if it.get("ability_text") or it.get("owner") != view.me.name or it.get("controller") not in (None, view.me.name) or "Artifact" not in (card.get("types") or []):
+                continue
+            if any("exiled card's colo" in str(r).lower() for r in card.get("rules") or []):
+                self.mana += 1
+                self.imprints = {n: set().union(*pips(ctx, n)) for n in spells if pips(ctx, n) and "Artifact" not in (_card(ctx, n).get("types") or [])}
+            elif got := makes(ctx, str(it.get("name"))):
+                self.mana, self.have, self.now = self.mana + 1, self.have | got, self.now | got
 
     def paid(self, land: str, of: set | None = None) -> set:
         """The symbols that can be paid once ``land`` is in play, of those to be cast or of ``of``."""
@@ -136,7 +146,8 @@ class Need:
         if not self.ctx.view.my_turn or land_cost_rank(land, self.ctx.catalogue) > 1:
             return 0
         have = self.now | makes(self.ctx, land)
-        return sum(int(_card(self.ctx, n).get("mana_value") or 0) <= self.mana and all(p & have for p in pips(self.ctx, n)) for n in names)
+        return sum(int(_card(self.ctx, n).get("mana_value") or 0) <= self.mana and
+                   any(all(p & (have | more) for p in pips(self.ctx, n)) for more in [set(), *(c for k, c in self.imprints.items() if k != n)]) for n in names)
 
 
 def switch(spec: Any, ctx: Any) -> float:
