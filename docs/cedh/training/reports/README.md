@@ -9,6 +9,7 @@ The four games were drawn at random over the interactive cells before the round.
 | Game | Report | Outcome |
 |---|---|---|
 | ia-seen-24 | [r24-ia-seen-24.md](r24-ia-seen-24.md) | Hashaton wins on game turn 5 with Lion's Eye Diamond, Dack Fayden, Leveler and Thassa's Oracle |
+| ia-fresh-12 | [r24-ia-fresh-12.md](r24-ia-fresh-12.md) | RogSi wins on game turn 14 with Thassa's Oracle and Demonic Consultation, past a Force of Negation that RogThras can no longer pay for |
 
 ## Round 23
 
