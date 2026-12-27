@@ -151,6 +151,10 @@ def test_graveyards_are_not_borrowed_without_the_mana_for_what_they_hold(key):
     assert ask(key)[0] not in ("Mnemonic Betrayal", "no")   # ia-fresh-16 s0 rows 247 and 257
 
 
+def test_a_card_on_top_of_our_library_holds_back_no_permanent_that_searches_later():
+    assert ask("no board wipe late")[0] == "Wishclaw Talisman"
+
+
 def test_a_ritual_pays_for_two_spells_or_is_kept():
     assert ask("ritual well spent")[0] == "Hexing Squelcher"            # ia-seen-13 s1 rows 162-166: with Silas Renn, five mana of four sources
     pick, _why = ask("ritual for a free spell")                         # tr-r16 ia-seen-04 s0 row 153: Mindbreak Trap was to be paid

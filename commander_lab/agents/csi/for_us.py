@@ -64,8 +64,11 @@ def use_of(ctx: Any, name: str) -> tuple:
     e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
     lines = [x.strip() for r in e.get("rules") or [] for x in re.split(r"<br>|\n", str(r))]
     arrives = any(ARRIVES.search(x) for x in lines)
-    double = any(p.name == name for p in ctx.view.me.battlefield) and ("Legendary" in (e.get("supertypes") or []) or not arrives)       # a second Enduring Vitality adds nothing
-    num = lambda k: int(e[k]) if str(e.get(k)).isdigit() else 0
+    double = any(p.name == name for p in ctx.view.me.battlefield) and (
+        "Legendary" in (e.get("supertypes") or []) or not arrives and not any(x.upper().startswith("{T}") for x in lines))
+    # a second Enduring Vitality adds nothing, a second Noble Hierarch her mana
+    there = next((p for o in ctx.view.opponents for p in o.battlefield if p.name == name), None) if not e else None      # a token has no card: its size on the table
+    num = lambda k: int(e[k]) if str(e.get(k)).isdigit() else int(getattr(there, k, 0) or 0)
     return (not double, arrives + any(WORKS.search(x) for x in lines), float(e.get("mana_value") or 0), num("power") + num("toughness"))
 
 

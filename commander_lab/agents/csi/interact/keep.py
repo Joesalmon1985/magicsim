@@ -355,6 +355,8 @@ class Keeping:
         if c.get("action") not in ("cast", "activate") or stops_spells(_name(c)) or _name(c) in ABILITY_COUNTERS:
             return False
         card = ctx.catalogue.get(_name(c)) or {}
+        if "Instant" in (card.get("types") or []) and hushes(card.get("rules") or ()):      # Silence does not wait for itself (F-184: a wheel was to take it)
+            return False
         return card_effect(_name(c), ctx.catalogue, hand=True) is None or c["action"] == "cast" and "Instant" not in (card.get("types") or [])
 
     def keep_mana(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
@@ -695,12 +697,16 @@ class Keeping:
             return []
         state = self._held_mana(ctx)
         held, race = self._held(ctx, state)
-        mine, idle = {str(p.id): p for p in ctx.view.me.battlefield}, set()
-        if not held:
-            idle = {i for i, p in mine.items() if not int(p.power or 0) and not ATTACKS.search(" | ".join(clean(tuple(p.rules or ()))))}
-            held = self._helps(ctx, race, state) if idle else []
-            if not held:
-                return []
+        out = self._home_for(ctx, recs, state, held, race, set()) if held else []
+        if out:
+            return out
+        idle = {str(p.id) for p in ctx.view.me.battlefield if not int(p.power or 0) and not ATTACKS.search(" | ".join(clean(tuple(p.rules or ()))))}
+        helps = self._helps(ctx, race, state) if idle else []
+        return self._home_for(ctx, recs, state, helps, race, idle) if helps else []
+
+    def _home_for(self, ctx: Context, recs: list[Recommendation], state: Any, held: list, race: list, idle: set[str]) -> list[Recommendation]:
+        """``keep_home`` for these answers. An ``idle`` creature costs the attack nothing: it stays for each of them, not only for the best."""
+        mine, enough = {str(p.id): p for p in ctx.view.me.battlefield}, all if idle else any
         costs = [mana_of(ctx.view, n, ctx.catalogue) for _b, n in held]
         can = [i for c in ctx.choices for i in [str(choice_key(c))] if i in mine]
 
@@ -708,7 +714,7 @@ class Keeping:
             if isinstance(state, ledger.Mana):
                 gone = {i for i in ids if (p := mine.get(i)) is not None and not any("vigilance" in str(r).lower() for r in p.rules or ())}
                 left = replace(state, sources=tuple(s for s in state.sources if s.key.removeprefix("relic:") not in gone))
-                return any(ledger.can_pay(left, cost_of(ctx.view, n, ctx.catalogue), spell(n, ctx.catalogue)) for _b, n in held)
+                return enough(ledger.can_pay(left, cost_of(ctx.view, n, ctx.catalogue), spell(n, ctx.catalogue)) for _b, n in held)
             left = list(state.sources)
             for i in ids:
                 p = mine.get(i)
@@ -716,7 +722,7 @@ class Keeping:
                     k = next((k for k, x in enumerate(left) if x.name == p.name), None)
                     if k is not None:
                         left.pop(k)
-            return any(pay(replace(state, sources=tuple(left)), c) is not None for c in costs)
+            return enough(pay(replace(state, sources=tuple(left)), c) is not None for c in costs)
 
         out, why = [], f"{race[0][0].name} wins in {race[0][2].turns:.1f} turns, {held[0][1]} buys {held[0][0]:.1f} and needs their mana"
         for r in recs:

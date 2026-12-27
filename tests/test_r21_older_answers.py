@@ -64,6 +64,7 @@ def test_a_token_with_a_size_of_its_own_may_be_copied():
         for c in [c for b in board for c in b["battlefield"]]:
             if c["name"] == "Orc Army Token":
                 c.pop("counters", None)
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Noble Hierarch"]      # her mana is worth more to us than a big body
     assert ask("army", plain)[0] == "Orc Army Token"
 
 

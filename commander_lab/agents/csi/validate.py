@@ -382,6 +382,9 @@ def loses_the_top(ctx: Any, c: dict[str, Any]) -> str:
     if c.get("action") != "cast" or not top_card.lies(ctx):
         return ""
     name = str(c.get("name"))
+    if not {"Instant", "Sorcery"} & set((ctx.catalogue.get(name) or {}).get("types") or ()) and not any(
+            re.match(r"when[^,]* enters\b.*\bsearch your library", str(r), re.I) for r in _rules(ctx, name)):
+        return ""                       # Wishclaw Talisman searches when it is used, not when it is cast (tr-r23 ia-fresh-16 RogSi row 257)
     search = [x for x in capability.facts(name, ctx.catalogue).capabilities if x.kind == "search"]
     return f"{name} would shuffle away the card on top of our library" if search else ""
 
