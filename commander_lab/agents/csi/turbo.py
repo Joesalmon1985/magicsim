@@ -668,6 +668,9 @@ def prompt(spec: Any, ctx: Any) -> list:
         return []
     if ctx.kind == "choose_ability" and "choose mode" in msg:
         want = next((m for n, m in MODES.items() if n in msg), ())
+        if want and want[0] == "graveyard" and spec.p("csi_goldfish", 0) and _none_back(ctx):
+            # the new hand, and then the other mode as well: it resolves second, and what was discarded can be cast from there (F-382, tr-r23 gf-fresh-14 s3 rows 37, 38)
+            want = ("discard their hand", *want)
         if want:
             text = [(str(c.get("description") or "").lower(), c) for c in ctx.choices]
             c = next((c for w in (*want, "done") for d, c in text if w in d), None)
@@ -833,15 +836,19 @@ def no_find(spec: Any, ctx: Any) -> list:
 _ALL_BACK = re.compile(r"\beach instant and sorcery card in your graveyard gains flashback\b", re.I)
 
 
+def _none_back(ctx: Any) -> bool:
+    """No instant or sorcery lies in our graveyard."""
+    from .model import card_types
+    return not any({"Instant", "Sorcery"} & set(card_types(str(x.get("name") if isinstance(x, dict) else x), ctx.catalogue)) for x in ctx.view.me.graveyard or [])
+
+
 def nothing_back(spec: Any, ctx: Any) -> list:
     """Not cast for its cards by the general rule: a spell that lets us cast the instants and sorceries of our graveyard again while there is none,
     unless the new hand of its other mode was dealt out and chosen (exchange.py). (tr-r23 gf-fresh-14 s3 rows 36 to 38: Will of the Jeskai as "card
     advantage" on turn 2, its new hand judged no better, and the flashback of an empty graveyard was all it did.)"""
     from ..generalist.core import choice_key
     from .exchange import MEM as NEW_HAND
-    from .model import card_types
-    if (ctx.memory.__dict__.get(NEW_HAND) or (None,))[0] == ctx.view.turn or any(
-            {"Instant", "Sorcery"} & set(card_types(str(x.get("name") if isinstance(x, dict) else x), ctx.catalogue)) for x in ctx.view.me.graveyard or []):
+    if (ctx.memory.__dict__.get(NEW_HAND) or (None,))[0] == ctx.view.turn or not _none_back(ctx):
         return []
     text = lambda n: " ".join(re.sub(r"<[^>]+>", "", str(r)) for r in (ctx.catalogue.get(n) or {}).get("rules") or [])
     return [spec.rec({"choice": choice_key(c)}, -300.0, f"{c.get('name')}: no instant or sorcery lies in our graveyard", csi_level=2)

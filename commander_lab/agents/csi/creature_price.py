@@ -23,6 +23,21 @@ def price(ctx: Any, p: Any) -> int:
     return mv if getattr(p, "is_token", False) else mv + CARD
 
 
+GIVEN = "csi_price_paid"        # {spell: (turn, id)}: the permanent whose loss was weighed when the spell was chosen
+
+
+def note(ctx: Any, spell: str, p: Any) -> None:
+    ctx.memory.__dict__.setdefault(GIVEN, {})[spell] = (ctx.view.turn, str(p.id))
+
+
+def noted(ctx: Any) -> str:
+    """The id of the permanent that the spell which asks was decided for, this turn, or ''."""
+    from .specialist import _ours_item
+    top = next((it for it in reversed(ctx.view.stack or []) if _ours_item(ctx, it) and not it.get("ability_text")), None)
+    turn, i = (ctx.memory.__dict__.get(GIVEN) or {}).get(str((top or {}).get("name")), (None, ""))
+    return i if turn == ctx.view.turn else ""
+
+
 def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     if ctx.kind != "target" or not ASKS.match(ctx.req.message or ""):
         return []
@@ -30,8 +45,11 @@ def answer(spec: Any, ctx: Context) -> list[Recommendation]:
     asks = [(c, mine.get(str(choice_key(c)))) for c in ctx.choices or []]
     if len(asks) < 2 or any(p is None for _c, p in asks):
         return []
+    for c, p in asks:
+        if str(p.id) == noted(ctx):
+            return [spec.rec({"choice": choice_key(c)}, 60.0, f"sacrifice {p.name}: the spell was cast for the loss of this one", csi_level=4)]
     c, p = min(asks, key=lambda x: (price(ctx, x[1]), str(x[1].name), str(x[1].id)))
     return [spec.rec({"choice": choice_key(c)}, 60.0, f"sacrifice {p.name}: {price(ctx, p)} mana has it back, no other creature costs less", csi_level=4)]
 
 
-__all__ = ["answer", "price"]
+__all__ = ["answer", "note", "noted", "price"]

@@ -334,13 +334,14 @@ def sacrifice_artifact(s, keep: tuple[str, ...] = (BASALT, GRIM)):
     if not cands:
         return None, None
     tapped = {x.name for x in s.tapped}
-    cands.sort(key=lambda n: (n not in tapped, SACRIFICEABLE.index(n)))
+    cands.sort(key=lambda n: (n not in tapped, n not in tapped or n not in STAYS_TAPPED, SACRIFICEABLE.index(n)))      # a rock that has made its mana for good, then one that untaps
     victim = cands[0]
     return victim, replace(s, battlefield=s.battlefield - {victim}, graveyard=s.graveyard | {victim},
                            sources=tuple(x for x in s.sources if x.name != victim),
                            tapped=tuple(x for x in s.tapped if x.name != victim), artifacts=max(0, s.artifacts - 1))
 
 
+STAYS_TAPPED = ("Mana Vault",)
 # artifacts Reshape and Transmute Artifact may sacrifice, least useful first (mana value in brackets for Transmute)
 SACRIFICEABLE = ("Lotus Petal", "Mox Amber", "Mox Opal", "Chrome Mox", "Mox Diamond", "Springleaf Drum",
                  "Moonsilver Key", "Fellwar Stone", "Arcane Signet", "Simic Signet", "Talisman of Curiosity",

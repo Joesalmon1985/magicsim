@@ -104,6 +104,45 @@ def draw_waits(ctx: Any) -> bool:
 NAUSEAM = 20.0                  # what the card is worth that makes Ad Nauseam in hand payable: less than a likely win, more than any card without one
 
 
+REFILL = 8.0                    # what new cards are worth to a hand that holds none: more than the odd piece or search of a slow turn, less than Ad Nauseam payable
+
+
+def bare(s: Any, catalogue: Any) -> bool:
+    """Our hand holds no card but lands."""
+    from .model import card_types
+    return all("Land" in card_types(h, catalogue) for h in s.hand)
+
+
+def refills(s: Any, there: Any, n: str, catalogue: Any) -> bool:
+    """`n`, the one card of next turn's hand, brings a handful that turn or stays and draws, with the mana there is; or it searches for a card that does."""
+    from .model import card_cost, knowledge, pay
+
+    def brings(x: str) -> bool:
+        k = knowledge(x)
+        return k is not None and (k.fx in ("wheel", "necro") or k.params.get("function") == "draw_engine")
+    k, left = knowledge(n), pay(there, card_cost(n, catalogue))
+    if left is None:
+        return False
+    if k is not None and k.fx == "tutor" and k.params.get("kind") == "direct" and not k.params.get("sacrifice"):
+        return any(x != n and brings(x) and pay(left, card_cost(x, catalogue)) is not None for x in s.library)
+    return brings(n)
+
+
+def alone(ctx: Any, s: Any, V: Any, n: str, worth: float) -> float:
+    """The worth of a card that will be our whole hand: a search with a random discard after it loses what it finds, so it is worth no card at all, and
+    one that brings new cards is worth them (F-118, tr-r24 ia-fresh-07 s3 row 224: Gamble kept on top of the library for an empty hand, two turns
+    without a play with nine mana; The One Ring, Timetwister and Demonic Tutor were still to come)."""
+    from .model import knowledge, replace
+    from .planner import next_turn
+    from .specialist import _after_pick
+    if not bare(s, ctx.catalogue):
+        return worth
+    k = knowledge(n)
+    if not s.hand and k is not None and k.fx == "tutor" and k.params.get("kind") == "random":
+        return min(worth, V.value(replace(s, top=())).value)
+    return worth + REFILL if worth < NAUSEAM and refills(s, next_turn(_after_pick(s, n, "top")), n, ctx.catalogue) else worth
+
+
 def put(ctx: Any, s: Any, V: Any, n: str) -> float:
     """What `n` is worth on top of our library: in hand now if a draw of ours waits (tr-r23 gf-seen-03 row 53: Demonic Tutor won with The One Ring's
     draw on the stack, was worth 7, and went to the bottom); else drawn next turn, where it may be the mana that Ad Nauseam in hand lacks (tr-r23
@@ -123,14 +162,40 @@ def put(ctx: Any, s: Any, V: Any, n: str) -> float:
         if pay(there, cost) is None and any(a.card == n and (y := apply(there, a, ctx.catalogue)) is not None and pay(y, cost) is not None
                                             for a in actions(there, ctx.catalogue, set())):
             return NAUSEAM
-    return worth
+    return alone(ctx, s, V, n, worth)
+
+
+SURE, WINS = 0.8, 0.5            # a pile search that finds the card this often, for a next turn that wins at least this often
+
+
+def wins_with(ctx: Any, name: str) -> list[str]:
+    """The cards that `name`, a spell that leaves the pile of our choice on top of the library, finds for a win next turn: none when the life we can spare
+    does not find one, when its cost is not there, or when the hand is as near without it."""
+    from .model import card_cost, pay, relevant_cards, replace
+    from .specialist import _after_pick
+    from .upkeep_tutor import LEAVES_TOP
+    csi, V = getattr(ctx, "csi", None), getattr(ctx, "csi_valuer", None)
+    if csi is None or V is None or csi.state.deck or csi.state.no_search or not LEAVES_TOP.search(re.sub(r"<[^>]+>", "", " ".join(str(r) for r in (ctx.catalogue.get(name) or {}).get("rules") or []))):
+        return []
+    s = csi.state
+    key = (ctx.view.turn, s.hand, len(s.sources), s.pool, name)
+    mem = ctx.memory.__dict__.setdefault("csi_vault_wins", {})
+    if mem.get("key") != key:
+        paid = pay(replace(s, hand=tuple(h for h in s.hand if h != name)), card_cost(name, ctx.catalogue))
+        good: list[str] = []
+        if paid is not None and V.value(s).p_next < WINS:
+            good = [n for n in sorted(relevant_cards(paid, V.catalogue)) if n in paid.library and V.value(_after_pick(paid, n, "top")).p_next >= WINS]
+        if good and chance(s.library | set(s.top), (), good.__contains__, max(0, int(ctx.view.me.life) - FLOOR)) < SURE:
+            good = []
+        mem.update(key=key, good=good)
+    return mem["good"]
 
 
 def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
     """The answer of a deck with the card model: whether these five stay, or a life buys the next. A pile is worth its best
     card on top of the library. Paying loses it, so it is paid while the next pile, dealt from the cards we have not seen, is
     better by more than the life; a life is worth more the fewer are left, and so a lesser pile stays as they go."""
-    from .model import relevant_cards, replace
+    from .model import knowledge, relevant_cards, replace
     names, life = looked_at(ctx), int(ctx.view.me.life)
     if not names:
         return [spec.rec({"choice": "no"}, 400.0, "these cards stay: the question does not show them", csi_level=2)]
@@ -138,7 +203,7 @@ def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
     if mem.get("turn") != ctx.view.turn or mem.get("mana") != (s.hand, len(s.sources), s.pool):
         s = replace(s, top=(), library=s.library | set(s.top))
         plain = V.value(replace(s, top=())).value
-        rel = relevant_cards(s, V.catalogue) | set(names)
+        rel = relevant_cards(s, V.catalogue) | set(names) | {n for n in s.library if bare(s, V.catalogue) and (k := knowledge(n)) is not None and k.params.get("function") == "draw_engine"}
         order = [*dict.fromkeys(names), *sorted(n for n in s.library if n in rel and n not in names)]       # these five first: the search has its limit
         usual, V.p = V.p, dataclasses.replace(V.p, draw_budget=max(V.p.draw_budget, LOOK))
         try:
@@ -164,4 +229,4 @@ def next_five(spec: Any, ctx: Any, s: Any, V: Any) -> list:
     return [spec.rec({"choice": "yes"}, 400.0, f"{best} is worth {here:.0f}: the next pile adds {gain:.0f} on average ({life} life)", csi_level=2)]
 
 
-__all__ = ["answer", "asks", "chance", "draw_waits", "looked_at", "next_five", "put", "shuffled_away"]
+__all__ = ["answer", "asks", "chance", "draw_waits", "looked_at", "next_five", "put", "shuffled_away", "wins_with"]

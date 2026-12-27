@@ -19,7 +19,7 @@ from ...generalist.core import Context, Recommendation, choice_key
 from ...generalist.specialists import pending_source, target_intent
 from ..arbiter import level_of
 from ..capability import facts
-from ..cardfacts import REDIRECTS, can_counter, combo_lines, stops_spells
+from ..cardfacts import REDIRECTS, can_counter, combo_lines, hushes, stops_spells
 from ..given_up import ANSWER, FROM_HAND
 from ..decks import COLOURS_ALONE          # Silas Renn beside RogSi is no use for a land (tr-r24 ia-seen-05 s1 row 159)
 from ..model import Src, card_cost, parse, pay
@@ -48,8 +48,14 @@ AGAIN = 0.5                      # a second answer to the same win is worth half
 _LATE = re.compile(r"if an opponent cast (?:two|three|four) or more spells this turn, you may pay \{0\}", re.I)
 
 
+def silences(name: str, cat: Any) -> bool:
+    """An instant after which they, or the one it names, cast nothing more this turn."""
+    card = (cat.get(name) if cat is not None else None) or {}
+    return "Instant" in (card.get("types") or ()) and hushes(clean(tuple(str(r) for r in card.get("rules") or ())))
+
+
 def is_answer(name: str, cat: Any) -> bool:
-    return stops_spells(name) or card_effect(name, cat, hand=True) is not None
+    return stops_spells(name) or card_effect(name, cat, hand=True) is not None or silences(name, cat)
 
 
 def _pays(ctx: Any) -> bool:
@@ -96,14 +102,15 @@ class Sparing:
 
     def _answer_worth(self, ctx: Any, names: list[str], race: list, taken: tuple = ()) -> dict[str, float]:
         """The turns each answer in the hand takes from the nearest win, by its chance: the best in full, the next for half, and one whose debt
-        loses us the game (Pact of Negation) for the turns to come alone. ``taken``: the cards that leave the hand with this one."""
+        loses us the game (Pact of Negation) for the turns to come alone. ``taken``: the cards that leave the hand with this one. A Silence stops some win as a
+        counterspell does (F-130, tr-r24 ia-fresh-21 s3 row 123: the one card of eight without a worth, it was discarded)."""
         if not race:
             return {}
         state, odds = self._untapped(ctx), clock.chance(race[0][2].turns)
         got = sorted(((self._works(ctx, n, race) * (1.0 if debt_paid(ctx, n) else IDLE), n) for n in names
                       if is_answer(n, ctx.catalogue) and (self._payable(ctx, state, n, taken) or free_late(n, ctx.catalogue))),
                      key=lambda x: (-x[0], x[1]))
-        return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) else 0.0)) > 0}
+        return {n: w for i, (b, n) in enumerate(got) if (w := odds * b * AGAIN ** i + (ANY * price(n, "") if stops_spells(n) or silences(n, ctx.catalogue) else 0.0)) > 0}
 
     def _feeds(self, ctx: Any, name: str, worth: dict[str, float], taken: tuple = ()) -> float:
         """What the answers lose that nothing pays for any more without this card: the last blue one beside Force of Negation. Our sources
@@ -285,7 +292,7 @@ class Sparing:
         state, odds, taken = replace(state, pool=()) if state is not None else None, clock.chance(race[0][2].turns), _already(ctx)
 
         def stays(n: str) -> float:
-            got = odds * self._works(ctx, n, race) + ANY * (price(n, "") if stops_spells(n) else 0.0)
+            got = odds * self._works(ctx, n, race) + ANY * (price(n, "") if stops_spells(n) or silences(n, cat) else 0.0)
             return got if self._payable(ctx, state, n, taken) and debt_paid(ctx, n) or free_late(n, cat) else IDLE * got
         alone = {hand[k]: stays(hand[k]) for k in answers}
         worth = {k: alone[hand[k]] + self._feeds(ctx, hand[k], alone, taken) for k in answers}

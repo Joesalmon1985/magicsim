@@ -1828,6 +1828,7 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
             return False
         return (_enter_land(q, target) if "Land" in types else _entered(q, target)) is not None
 
+    floated: set = set()
     for n in sorted(set(pos.hand)):
         for t in M.tutors(pos.card(n)):
             if t.mode in ("ability", "loyalty"):
@@ -1850,6 +1851,9 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                     # and what makes its mana by being sacrificed is one of the two, mana or cost (tr-r23 ia-seen-24 s1 rows 64 to 68: two
                     # Treasures were the mana of Reshape and its artifact, and it was announced and undone twice)
                     once = given is not None and any(s.sac and s.key == g for s in pos.sources())
+                    if more and g not in floated:
+                        floated.add(g)
+                        out += _mana_first(pos, g)
                     ways = [(p, need, ()) for p in pays(pos, base, x=x, exclude=[g] if once else ()) + (pays(pos, base, x=x, prefer=[g]) if more and not once else [])]
                     for p, need, crew in ways or (_with_creatures(pos, n, x) if t.mode != "transmute" and not (g or more) else []):
                         q = pos.copy()
@@ -1905,6 +1909,18 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                     if found(q, t, aim):
                         out.append((Step("loyalty", p.name, pid=str(p.id), x=x, picks=aim, text="Search your library"), q))
     return out
+
+
+def _mana_first(pos: Pos, g: str) -> list[tuple[Step, Pos]]:
+    """The mana of an artifact that a search gives up, floated before the search is cast: it pays the difference, which the spell's own colours cannot take
+    from it (F-103, tr-r24 gf-seen-06 s2 row 24: Mana Vault untapped beside Kinnan, and Transmute Artifact took Mox Amber, the next turn's two green)."""
+    s = next((s for s in pos.sources() if s.key == g and free_tap(s) and s.colours == {"C"}), None)
+    if s is None:
+        return []
+    q = pos.copy()
+    q.tap(g)
+    q.pool = q.pool + Counter({"C": s.amount})
+    return [(win_deckout._tap(pos, s, "C"), q)]
 
 
 def _with_creatures(pos: Pos, name: str, x: int) -> list[tuple[Any, str, tuple]]:

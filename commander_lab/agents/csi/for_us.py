@@ -59,6 +59,18 @@ def wants_basics(ctx: Any, p: Any) -> bool:
     return not any("Basic" in (((ctx.catalogue.get(n) if ctx.catalogue is not None else None) or {}).get("supertypes") or ()) for n in ours)
 
 
+def no_copy(ctx: Any, p: Any, text: str) -> str:
+    """Why a copy of this permanent would do nothing for us, or '': it works on basic lands alone, or it is a legend we have, of which one would go to the
+    graveyard, with nothing that happens as it arrives (F-393). ``text``: the card that copies, which may take the legend's name away."""
+    if wants_basics(ctx, p):
+        return "it asks for basic lands, of which we play none"
+    kinds = (p.card or {}).get("supertypes") or ((ctx.catalogue.get(p.name) if ctx.catalogue is not None else None) or {}).get("supertypes") or ()
+    if "Legendary" in kinds and any(x.name == p.name for x in ctx.view.me.battlefield) and not re.search(r"(?:isn't|not) legendary", text, re.I) \
+            and not any(ARRIVES.search(str(r)) or re.search(r"\b(?:dies|leaves the battlefield)\b", str(r), re.I) for r in p.rules or ()):
+        return "we have this legend already, one of the two would go"
+    return ""
+
+
 def use_of(ctx: Any, name: str) -> tuple:
     """How much a copy of this creature does for us, by its text: something as it arrives, something while it stays, then its size."""
     e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
@@ -96,4 +108,4 @@ def prompt(spec: Any, ctx: Any, out: list) -> list:
     return [spec.rec({"choice": choice_key(got[0])}, 60.0, f"{top.get('name')}: {got[0].get('name')}, {got[1]}", csi_level=5)] if got else []
 
 
-__all__ = ["copied", "drawer", "prompt", "use_of"]
+__all__ = ["copied", "drawer", "no_copy", "prompt", "use_of"]

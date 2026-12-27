@@ -86,7 +86,10 @@ class Countering:
             return 0.0
         seat, locked = self._our_seat(ctx), clock._locked(ctx.view)
         now = clock.read_seat(seat, ctx.catalogue, locked).pressure
-        return round(min(max(0.0, now - clock.read_seat(clock.without(seat, str(p.id)), ctx.catalogue, locked).pressure) for p in ours), 3)
+        from ..creature_price import note, price
+        lost, _p, _i, gone = min((round(max(0.0, now - clock.read_seat(clock.without(seat, str(p.id)), ctx.catalogue, locked).pressure), 3), price(ctx, p), str(p.id), p) for p in ours)
+        note(ctx, name, gone)           # the prompt after the cast takes this one (F-348)
+        return lost
 
     def cases(self, ctx: Any, abilities: bool = False) -> list[Case]:
         """Every opposing spell on the stack that no answer stands against, the one most worth stopping first. ``abilities``: those too, whether

@@ -303,8 +303,8 @@ def blank(ctx: Any, c: dict[str, Any]) -> str:
         if not fit:
             return f"{name}: nothing in play for it to copy"
         from . import for_us
-        if all(for_us.wants_basics(ctx, p) for p in fit):
-            return f"{name}: {fit[0].name} is all there is to copy, and it asks for basic lands, of which we play none"
+        if all(whys := [for_us.no_copy(ctx, p, text) for p in fit]):
+            return f"{name}: {fit[0].name} is all there is to copy, and {whys[0]}"
     return ""
 
 

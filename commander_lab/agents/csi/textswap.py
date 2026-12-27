@@ -21,6 +21,7 @@ from ..generalist.core import Context, Recommendation, choice_key
 _ASK = re.compile(r"exchange .*text box", re.I)
 _COSTS = re.compile(r"you lose|sacrifice (it|\{this\})\b|at the beginning of your upkeep|can't|doesn't untap|cumulative|echo|each opponent|to you\b", re.I)
 _LOSS = re.compile(r"at the beginning of your upkeep, you lose \d+ life", re.I)
+_MARKUP = re.compile(r"<[^>]+>")
 MEM = "csi_textswap"
 
 
@@ -103,10 +104,15 @@ def as_read(view: Any, catalogue: Any) -> Any:
     """Our permanents under the names of the cards whose text they have now. After Deadpool, Trading Card took Kinnan's text box, "Kinnan,
     Bonder Prodigy" makes no mana and loses us 3 life: every plan knows a card by its name, so the view gives it Deadpool's
     (tr-r20 ia-seen-02 Kinnan rows 173 to 189: Mana Vault and Basalt Monolith were played for an engine that was not there)."""
+    def plain(rules: Any) -> frozenset[str]:
+        """Without markup: the catalogue writes an ability word in italics, the board does not, and the Unbeatable Squirrel Girl beside Enduring Vitality was
+        read as a Squirrel token, so that two searches went for her (F-075, tr-r24 ia-fresh-02 s0 rows 570, 590)."""
+        return frozenset(_MARKUP.sub("", str(r)) for r in rules or ())
+
     def text(n: str) -> frozenset[str]:
-        return frozenset(str(r) for r in ((catalogue.get(n) if catalogue is not None else None) or {}).get("rules") or ())
+        return plain(((catalogue.get(n) if catalogue is not None else None) or {}).get("rules"))
     for p in view.me.battlefield:
-        now, printed = {str(r) for r in p.rules or ()}, text(p.name)
+        now, printed = plain(p.rules), text(p.name)
         if not now or not printed or printed & now:
             continue
         name = next((q.name for o in (view.me, *view.opponents) for q in o.battlefield if q is not p and (t := text(q.name)) and t <= now), None)

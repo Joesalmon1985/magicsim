@@ -1513,8 +1513,9 @@ def colours_of(b: Board, card: str) -> set[str]:
 
 
 def colour_card(b: Board, need: str) -> str:
-    """A card in hand that makes the colours ``need`` this turn, the cheapest."""
-    got = [h for h in b.hand if need and set(need) <= colours_of(b, h) and not noncreature_ok(b, h)]
+    """A card in hand that makes the colours ``need`` this turn, the cheapest. A Mox Diamond without a land in hand goes to the graveyard."""
+    land = any("Land" in _types(b, h) for h in b.hand)
+    got = [h for h in b.hand if need and set(need) <= colours_of(b, h) and not noncreature_ok(b, h) and (land or LAND_FOR_IT not in _rules(b, h))]
     return min(got, key=lambda h: (_mv(b, h), h), default="")
 
 

@@ -126,7 +126,8 @@ def test_the_ritual_goes_before_the_new_hand_that_throws_it_away():
 
     def dear(row, me):
         """A creature worth more than the mana it would make."""
-        me["battlefield"] = [{**p, "name": "Birgi, God of Storytelling"} if p["name"] == "Rograkh, Son of Rohgahh" else p for p in me["battlefield"]]
+        me["battlefield"] = [{**p, "name": "Birgi, God of Storytelling", "rules": ["Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana as steps and phases end."]}
+                             if p["name"] == "Rograkh, Son of Rohgahh" else p for p in me["battlefield"]]
     assert ask("Windfall with a ritual", dear)[0] != "Culling the Weak"
 
 

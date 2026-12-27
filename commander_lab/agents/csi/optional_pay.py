@@ -25,6 +25,7 @@ from collections import Counter
 from itertools import combinations
 from typing import Any
 
+from ..generalist.core import choice_key
 from . import sisay_dev as sd
 
 VAULT_ASK = "pay {4} to untap mana vault"
@@ -286,6 +287,7 @@ def vault_answer(spec: Any, ctx: Any) -> list:
 TRANSMUTE = "Transmute Artifact"
 TRANSMUTE_ASK = "do you want to pay {x} to put it onto the battlefield"
 PICK_MEM = "csi_transmute_pick"
+GIVEN_MEM = "csi_transmute_given"
 
 
 def _transmute_on_stack(ctx: Any) -> bool:
@@ -295,17 +297,44 @@ def _transmute_on_stack(ctx: Any) -> bool:
 
 
 def note_pick(ctx: Any, action: dict) -> None:
-    """Remember the artifact card picked while our Transmute Artifact resolves (its {X} is the mana value difference)."""
+    """Remember the artifacts picked while our Transmute Artifact resolves: the one given up, and the card found (its {X} is the mana value difference)."""
     if not _transmute_on_stack(ctx):
         return
+    where = GIVEN_MEM if "to sacrifice" in (ctx.req.message or "").lower() else PICK_MEM
     ch = next((c for c in ctx.choices if str(c.get("id", c.get("index"))) == str(action.get("choice"))), None)
     if ch is not None and ch.get("name"):
-        ctx.memory.__dict__[PICK_MEM] = {"turn": ctx.view.turn, "name": str(ch.get("name"))}
+        ctx.memory.__dict__[where] = {"turn": ctx.view.turn, "name": str(ch.get("name"))}
 
 
 def _mv(ctx: Any, name: str) -> int | None:
     e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
     return int(e["mana_value"]) if "mana_value" in e else None
+
+
+def _given(ctx: Any) -> int:
+    """The mana value of what our search gave up: as noted at its prompt, else the last artifact listed in our graveyard (the engine lists it by name, not by age)."""
+    was = ctx.memory.__dict__.get(GIVEN_MEM) or {}
+    if was.get("turn") == ctx.view.turn:
+        return _mv(ctx, was["name"]) or 0
+    for g in reversed([g for g in getattr(ctx.view.me, "graveyard", []) or []]):
+        name = getattr(g, "name", None) or (g.get("name") if isinstance(g, dict) else str(g))
+        e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
+        if "Artifact" in (e.get("types") or []) and name != TRANSMUTE:
+            return _mv(ctx, name) or 0
+    return 0
+
+
+def unpaid_finds(spec: Any, ctx: Any) -> list:
+    """A card whose difference we cannot pay goes to the graveyard as it is found, so the search does not take it, whoever names it: the nearest
+    missing piece, a plan of an earlier decision, a general adviser (tr-r24 ia-fresh-03 s1 row 102: Basalt Monolith with every source tapped)."""
+    if ctx.kind != "target" or not ctx.choices or not _transmute_on_stack(ctx) or not (ctx.req.message or "").lower().startswith("select an artifact card"):
+        return []
+    most = _given(ctx) + untapped_total(ctx)
+    short = [c for c in ctx.choices if (_mv(ctx, str(c.get("name"))) or 0) > most]
+    if len(short) == len(ctx.choices):
+        return []                               # nothing can stay: which one goes to the graveyard is another question
+    return [spec.rec({"choice": choice_key(c)}, -1000.0, f"{c.get('name')} would go to the graveyard: its difference is more than the "
+                     f"{most} we can pay for", csi_level=2) for c in short]
 
 
 def transmute_answer(spec: Any, ctx: Any) -> list:
@@ -322,17 +351,9 @@ def transmute_answer(spec: Any, ctx: Any) -> list:
     if pick.get("turn") != ctx.view.turn:
         return []
     got = _mv(ctx, pick.get("name", ""))
-    gy = [g for g in getattr(ctx.view.me, "graveyard", []) or []]
-    sac = None
-    for g in reversed(gy):
-        name = getattr(g, "name", None) or (g.get("name") if isinstance(g, dict) else str(g))
-        e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}
-        if "Artifact" in (e.get("types") or []) and name != TRANSMUTE:
-            sac = _mv(ctx, name)
-            break
     if got is None:
         return []
-    x = max(0, got - (sac or 0))
+    x = max(0, got - _given(ctx))
     avail = untapped_total(ctx)
     if avail >= x:
         return [spec.rec({"choice": "yes"}, 300.0, f"Transmute Artifact: pay X={x} for {pick['name']} ({avail} "

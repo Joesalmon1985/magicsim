@@ -256,7 +256,8 @@ class CsiSpecialist(Specialist):
             if parts.on("card_worth"):
                 out = out + card_worth.answer(self, ctx, out)       # where no rule of the deck has chosen
             out = out + top_card.put_back(self, ctx) + gift.answer(self, ctx)          # Wishclaw Talisman's next owner, every deck
-            out = out + for_us.prompt(self, ctx, out)
+            from . import optional_pay
+            out = out + for_us.prompt(self, ctx, out) + optional_pay.unpaid_finds(self, ctx)
         if not out and ctx.kind == "multi_amount":
             from . import colour_pay
             out = colour_pay.split_answer(self, ctx)     # no plan of ours splits it: the cost's colours first
@@ -713,7 +714,10 @@ class CsiSpecialist(Specialist):
         untapped = sum(1 for p in bf if not p.tapped and any("add {" in str(r).lower() or "add one mana" in str(r).lower()
                                                              for r in ((cat.get(p.name) or {}).get("rules") or [])))
         if fodder and untapped < n:
-            return [self.rec({"choice": "yes"}, 500.0, f"sacrifice {what} ({fodder[0].name}): only {untapped} untapped "
+            from . import creature_price
+            gone = min(fodder, key=lambda p: (str(p.id) != creature_price.noted(ctx), creature_price.price(ctx, p), p.name))
+            creature_price.note(ctx, _resolving_source(ctx) or "", gone)
+            return [self.rec({"choice": "yes"}, 500.0, f"sacrifice {what} ({gone.name}): only {untapped} untapped "
                              f"mana source(s) for {{{n}}}", csi_level=2)]
         return []
 

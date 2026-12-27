@@ -211,8 +211,24 @@ def makes_a_trap_free(p: Play) -> No | None:
     return No(f"{found[0]} before {p.name}: as the third spell it would make their Mindbreak Trap free", first)
 
 
+def the_search_for_the_win(p: Play) -> No | None:
+    """A play that takes the mana of a search which finds next turn's win with near certainty waits for it (F-150, tr-r24 gf-seen-10 s2 row 30: Hexing
+    Squelcher took the last black source of Lim-Dul's Vault, with Tainted Pact in hand, 38 life and Thassa's Oracle in the library)."""
+    from . import vault
+    v = p.ctx.view
+    if p.level < PROGRESS or p.land or not v.my_turn or not v.is_main_phase or v.stack or not turn_order._costs(p.ctx, p.c):
+        return None
+    for c in p.ctx.choices or []:
+        name = str(c.get("name"))
+        if c.get("action") != "cast" or name == p.name or p.refused(name) or not (turn_order.takes_held(p.ctx, p.name, name) and not turn_order.pays_back(p.ctx, p.name, name)):
+            continue
+        if found := vault.wins_with(p.ctx, name):
+            return No(f"{name} finds {found[0]}, a win next turn: {p.name} would take its mana", c)
+    return None
+
+
 ALWAYS: tuple[Callable[[Play], No | None], ...] = (nowhere_else, triggered_already)
-RULES: tuple[Callable[[Play], No | None], ...] = (before_the_main_phase, promised, the_one_spell, makes_a_trap_free, answer_as_a_land, unused_mana, land_before.rule)
+RULES: tuple[Callable[[Play], No | None], ...] = (before_the_main_phase, promised, the_one_spell, makes_a_trap_free, answer_as_a_land, unused_mana, land_before.rule, the_search_for_the_win)
 AGAINST_OPPONENTS = frozenset({answer_as_a_land, nowhere_else, triggered_already, makes_a_trap_free})
 
 
