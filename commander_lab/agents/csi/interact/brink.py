@@ -185,6 +185,24 @@ class Brink:
         _attack, free, paid = self.braced(ctx)
         return () if free else tuple(n for n, _k in paid)
 
+    def no_more_turn(self, ctx: Any) -> str:
+        """Why the game ends for us before our next turn as things stand: an attack that takes our life, or a win that stands complete, and nothing we
+        hold stops it. "" where we may see another turn: an attack may go elsewhere, so it does not count while a player is one draw from a win of the
+        next turn, which new cards for everybody would bring (tr-r22, test_no_wheel_for_the_player_who_wins_next)."""
+        attack, free, paid = self.braced(ctx)
+        draws = any(0 <= c.turns < 1 and c.missing for _o, _s, c in self._race(ctx))
+        if attack is not None and not free and not paid and not draws:
+            return f"{attack[0].name}'s creatures deal {attack[3]} against {ctx.view.me.life} life before our next turn"
+        race = self._race(ctx)
+        if race and race[0][2].turns < 0 and not race[0][2].missing and not self._best(ctx, {h.name for h in ctx.view.hand}, race, self._mana_state(ctx))[1]:
+            return f"{race[0][0].name} has a win complete in play"
+        return ""
+
+    def _new_hand_goes(self, ctx: Any, recs: list[Recommendation], c: dict[str, Any], ours: float, other: float) -> bool:
+        """A new hand waits for a better moment only where there is another turn of ours (F-207, tr-r24 ia-seen-09 RogSi row 275: Timetwister waited at
+        5 life under 8 damage, for what it would give the opponents)."""
+        return bool(ctx.view.my_turn and self.no_more_turn(ctx)) or super()._new_hand_goes(ctx, recs, c, ours, other)
+
     def brace_discard(self, ctx: Context) -> list[Recommendation]:
         """The discard to hand size leaves that card: their turn is next."""
         if self.player.goldfish or ctx.kind != "target" or ctx.view.step != "CLEANUP" or "discard" not in str(getattr(ctx.req, "message", "") or "").lower():

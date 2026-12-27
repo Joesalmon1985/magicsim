@@ -16,7 +16,7 @@ from .. import elsewhere
 from ..cardfacts import ABILITY_COUNTERS, COUNTER_BODIES, REDIRECTS, stops_spells
 from ..model import card_cost, parse, pay
 from ..specialist import _name, _ours_item
-from .answers import answer_options, applies, free_now
+from .answers import answer_options, applies, free_now, simply_paid
 from .lines import activated, clean
 from .protect import our_win_under_counter
 from .resolve import Search
@@ -53,8 +53,9 @@ class Replying:
         if play:
             return min((n for n in names if n in COUNTER_BODIES and applies(ctx, n, item)), default="")
         got = []
+        who = next((o for o in v.opponents if o.name == (item.get("controller") or item.get("owner"))), None)
         for n in names:
-            if not (stops_spells(n) or n in ABILITY_COUNTERS) or n in REDIRECTS or n in COUNTER_BODIES or not applies(ctx, n, item) or n == "Pact of Negation" and not ours:
+            if simply_paid(ctx, n, who) or not (stops_spells(n) or n in ABILITY_COUNTERS) or n in REDIRECTS or n in COUNTER_BODIES or not applies(ctx, n, item) or n == "Pact of Negation" and not ours:
                 continue
             free = free_now(SimpleNamespace(view=v, catalogue=cat), n)
             if free or state is not None and pay(state, card_cost(n, cat)) is not None:

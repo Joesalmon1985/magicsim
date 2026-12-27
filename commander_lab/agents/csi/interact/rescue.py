@@ -26,7 +26,7 @@ from .. import elsewhere, pact
 from . import clock, tonight
 from .abilities import _devotion, wins_as_it_resolves
 from .aim import card_effect, may_hit
-from .answers import TAXES, applies, payable_tax
+from .answers import TAXES, applies, payable_tax, simply_paid
 from .lines import activated, clean
 from .resolve import ANY, NUMBERS, Search, arrive, read_spell
 from .threats import _untapped_mana
@@ -92,7 +92,7 @@ class Rescuing:
         if "Instant" not in (card.get("types") or []) and not re.search(r"(?:^|\| )(?:flash\b|channel\b)", text) \
                 or not (state is None or self._sprung(ctx, name) or self._payable(ctx, state, name, less)):
             return False
-        if stops_spells(name) and name not in REDIRECTS and name not in COUNTER_BODIES and (name != PACT or self._debt(ctx, state)) \
+        if stops_spells(name) and name not in REDIRECTS and name not in COUNTER_BODIES and (name != PACT or self._debt(ctx, state)) and not simply_paid(ctx, name, opp) \
                 and (applies(ctx, name, item) if item is not None else casts and not ONE_COST.search(text)):
             return True
         if item is None and casts and hushes(card.get("rules")):
@@ -166,7 +166,7 @@ class Rescuing:
         if self.player.goldfish or ctx.view.my_turn:
             return []
         if ctx.kind == "target":
-            return self._rescue_picks(ctx)
+            return self.together_target(ctx) or self._rescue_picks(ctx)
         if ctx.kind == "ask":
             return self._rescue_dig(ctx) or self._full_hand(ctx)
         v, cat, mem, stack = ctx.view, ctx.catalogue, ctx.memory.__dict__, list(ctx.view.stack or [])
@@ -183,7 +183,11 @@ class Rescuing:
         # removal that does not stop them is not spent on somebody else while they win
         idle = [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} does not stop {danger[0].name}, who wins this turn", purpose=RESCUE, csi_level=4,
                          any_payment=True) for c in removal if not self._saves(ctx, _name(c), danger, None)]
-        if not offered or any(self._saves(ctx, h.name, danger, None if h.name in now else state) for h in v.hand):
+        if any(self._saves(ctx, h.name, danger, None if h.name in now else state) for h in v.hand):
+            return idle
+        if both := self.together(ctx, danger, state) if removal else []:
+            return both + [r for r in idle if r.action != both[0].action]
+        if not offered:
             return idle
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("is_you")), {})
         deck = set(self.player.deck_cards) - {str(g.get("name") if isinstance(g, dict) else g) for g in raw.get("exile") or []} - {h.name for h in v.hand} \

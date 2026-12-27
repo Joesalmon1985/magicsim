@@ -17,6 +17,7 @@ from ..cardfacts import REDIRECTS
 from ..specialist import _name, _ours_item
 from . import clock
 from .clock import ONE_A_TURN
+from .keep import NEW_HAND
 from .lines import clean
 from .resolve import worth
 from .threats import stack_threats
@@ -78,6 +79,17 @@ class Locks:
                     for c in casts if Recommendation({"choice": choice_key(c)}, 0.0, "", "").key not in steps]
         if len({_name(c) for c in casts}) < 2:
             return []
+        # one that another rule holds back does not take the place (F-207, tr-r24 ia-seen-09 RogSi row 275: Imperial Seal, whose card Necropotence would
+        # have left on the library, kept Timetwister in the hand)
+        held = {str(r.action.get("choice")) for r in recs if r.score <= -100 and level_of(r) <= 4}
+        casts = [c for c in casts if str(choice_key(c)) not in held]
+        if len({_name(c) for c in casts}) < 2:
+            return []
+        # with no turn of ours to come, what may still change the game this turn is a new hand, and nothing that pays later takes its place (F-207)
+        new = [_name(c) for c in casts if NEW_HAND.search(self._rules(ctx, _name(c)))]
+        if new and (end := self.no_more_turn(ctx)):
+            why = f"one noncreature spell this turn, and no other turn of ours comes ({end}): {new[0]} may still find something"
+            return [self.rec({"choice": choice_key(c)}, 30.0 if _name(c) == new[0] else -1000.0, why, purpose="one spell a turn", csi_level=4) for c in casts]
         hand, locked = frozenset(h.name for h in ctx.view.hand), clock._locked(ctx.view)
         gain = {n: worth(me, n, cat, self.our_commanders(ctx), hand - {n}, locked).gain for n in sorted({_name(c) for c in casts})}
         best = max(gain, key=lambda n: (gain[n], n))

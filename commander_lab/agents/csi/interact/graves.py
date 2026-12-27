@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
+from ..arbiter import level_of
 from ..cardfacts import LIBRARY_EXILERS, ORACLE
 from ..specialist import _name, _ours_item
 from ..stackread import handled
@@ -18,6 +19,7 @@ from . import clock
 from .lines import clean, lines
 
 AIM = "aim an answer"
+SOON = 2.0                       # turns: a win from a graveyard for which the creature that takes that graveyard is kept
 PRICE = 0.3                      # it hits few things, and those late
 REFILLS = re.compile(r"target player (?:puts all the cards from|shuffles) their graveyard (?:on the bottom of|into) their library")
 
@@ -90,6 +92,23 @@ class Graves:
         if best is None:
             return []
         return [self.rec({"choice": choice_key(best[3])}, 60.0, f"{item.get('name')} at {best[2]}: {', '.join(best[4]) or 'what it casts again'} in that graveyard", purpose=AIM, csi_level=5)]
+
+    def yard_waits(self, ctx: Context, recs: list[Recommendation]) -> list[Recommendation]:
+        """A creature with flash that puts a graveyard back as it enters is an answer in hand to an opponent whose deck wins out of its graveyard: with that
+        win near and nothing there to take yet it is a body and no more, and comes at the end step before our turn with the same mana (F-258, tr-r24
+        ia-fresh-08 Kinnan row 75: Endurance in our main phase of turn 2, RogSi 1.2 turns from a win, and Underworld Breach on that turn). Not
+        what a plan or another rule asks for."""
+        v, cat = ctx.view, ctx.catalogue
+        csi = getattr(ctx, "csi", None)
+        if self.player.goldfish or ctx.kind != "priority" or csi is not None and csi.base.win_now.won or \
+                v.step == "END_TURN" and not v.my_turn and self.ledger.after.get(v.active_player, v.me.name) == v.me.name:
+            return []
+        asked = {str(r.action.get("choice")) for r in recs if r.score > 0 and level_of(r) <= 5}
+        bodies = [c for c in ctx.choices if c.get("action") == "cast" and str(choice_key(c)) not in asked and self.refills(ctx, _name(c))
+                  and "Creature" in ((cat.get(_name(c)) or {}).get("types") or ()) and any(str(r).strip().lower() == "flash" for r in (cat.get(_name(c)) or {}).get("rules") or ())]
+        near = next((o.name for o, seat, c in self._race(ctx) if c.turns < SOON and any(ln.from_graveyard and ln.of(seat.deck) for ln in lines(cat))), "") if bodies else ""
+        return [self.rec({"choice": choice_key(c)}, -150.0, f"{_name(c)} waits: it takes the graveyard that {near} may win from, and comes at the end step before our turn",
+                         purpose="keep an answer", csi_level=4, any_payment=True) for c in bodies] if near else []
 
     def takes_from_graveyard(self, ctx: Any, name: str) -> bool:
         text = self._rules(ctx, name).lower()

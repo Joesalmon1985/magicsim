@@ -396,7 +396,10 @@ class Aiming:
                                         purpose="keep an answer", csi_level=4))
                     continue
             # (more than the card: 0.50 for Grand Abolisher alone took the free Deadly Rollick meant for Kraum, F-001, tr-r21 ia-fresh-11 RogSi row 144)
-            if best[0] * (1.0 - soon) < (WORTH * less if best[1] in (said or best) and not soon else ELSEWHERE * less + 0.001) + self._exiles(ctx, name):
+            need = (WORTH * less if best[1] in (said or best) and not soon else ELSEWHERE * less + 0.001) + self._exiles(ctx, name)
+            if soon:                                # the price that a counterspell asks there too (F-072, tr-r24 ia-seen-21 RogSi row 148: Red Elemental Blast at
+                need = max(need, self.kept_worth(ctx, name, "", best[2]))       # Rhystic Study, Sisay to fetch Derevi on her next turn)
+            if best[0] * (1.0 - soon) < need:
                 why = f"the most it can hit is {best[1]} (danger {best[0]:.2f})" + (
                     f", and it is all we hold against {race[0][0].name}, who wins next ({race[0][2].turns:.1f} turns)" if soon else "")
                 out.append(self.rec({"choice": key}, -1000.0, f"{name} waits: {why}", purpose="keep an answer", csi_level=4))

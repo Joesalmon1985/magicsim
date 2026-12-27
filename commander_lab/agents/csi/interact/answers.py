@@ -154,16 +154,6 @@ def runs_already(view: Any, who: str, spell: str) -> bool:
         and not any(out == "win" and spell in pieces and set(pieces) <= have | {spell} for _lid, pieces, out in combo_lines())
 
 
-IF_HELD = re.compile(r"if you control an? (\w+), you may (cast this spell without paying its mana cost|pay \d+ life rather than pay this spell's mana cost)")
-
-
-def free_beside(ctx: Any, name: str) -> bool:
-    """Free by its own words while we control something: Deadly Rollick beside our commander; Snuff Out beside a Swamp, for life."""
-    m, me = IF_HELD.search(_text(getattr(ctx, "catalogue", None), {"name": name})), ctx.view.me
-    return m is not None and me.life > (10 if m.group(2).startswith("pay") else 0) and any(
-        p.is_commander if m.group(1) == "commander" else m.group(1).title() in ((p.card or {}).get("subtypes") or ()) for p in me.battlefield)
-
-
 GROUP = re.compile(r"^tap (two|three|four|five|six) (?:other )?untapped (\w+?)s? you control: add (?:one mana of any (color)|((?:\{[wubrgc]\})+))\.?$")
 COUNT = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 
@@ -329,29 +319,44 @@ VAIN = 0.01                      # the share of a tax that its payer hardly feel
 
 
 def open_mana(ctx: Any, p: Any) -> int:
-    """What their untapped sources give: a land counts for all it makes (Gaea's Cradle), an artifact for nothing while a lock stops its
+    """What their untapped sources give, and what floats: a land counts for all it makes (Gaea's Cradle), an artifact for nothing while a lock stops its
     abilities (Collector Ouphe)."""
     shut = "artifact" in clock._locked(ctx.view)
     here = {str(x.id) for x in p.battlefield if not x.tapped and (x.is_land or not (shut and "Artifact" in ((x.card or {}).get("types") or ())))}
     makes = {q.id: n for n, q in clock.produced(clock.seat_of(p, ctx.catalogue)) if q.land}
-    return sum(max(int(makes.get(str(x.id), 0)), _untapped_mana(SimpleNamespace(battlefield=[x]))) for x in p.battlefield if str(x.id) in here)
+    raw = next((b for b in (getattr(getattr(ctx, "req", None), "observation", None) or {}).get("board") or [] if b.get("name") == getattr(p, "name", None)), {})
+    return sum(int(n or 0) for n in (raw.get("mana_pool") or {}).values()) + sum(max(int(makes.get(str(x.id), 0)), _untapped_mana(SimpleNamespace(battlefield=[x]))) for x in p.battlefield if str(x.id) in here)
+
+
+def taxed(ctx: Any, name: str, opp: Any) -> tuple[int, int] | None:
+    """(the tax an answer asks of this opponent, a storm's copies counted, the mana they have open for it), or None: it asks for none."""
+    text = _text(ctx.catalogue, {"name": name})
+    m = re.search(r"unless its controller pays \{(\d+)\}", text)
+    if m is None or opp is None:
+        return None
+    turn, active, cast = ctx.memory.__dict__.get("csi_storm") or (None, "", 0)
+    copies = 1 + (max(cast if (turn, active) == (ctx.view.turn, ctx.view.active_player) else 0,
+                      sum(1 for it in ctx.view.stack or [] if not it.get("ability_text"))) if "storm" in text.lower() else 0)
+    return int(m.group(1)) * copies, open_mana(ctx, opp)
+
+
+def simply_paid(ctx: Any, name: str, opp: Any) -> bool:
+    """The answer only taxes, and this opponent pays it and goes on with the turn as if nothing had been asked. Such a card stops no win: it is not
+    searched for, and holding it is no reason not to search (F-068, tr-r24 ia-seen-02 RogSi row 219: Demonic Consultation for Daze at nine mana)."""
+    t = taxed(ctx, name, opp)
+    return t is not None and t[1] - t[0] >= EASY
 
 
 def tax_share(ctx: Any, name: str, item: dict) -> float:
     """How much of stopping the spell this answer does: all of it, or the part of its caster's open mana that a tax takes (Flusterstorm:
     once more for every spell before it). A tax that is paid leaves less for the turn, and for the next player's answer."""
-    m = re.search(r"unless its controller pays \{(\d+)\}", _text(ctx.catalogue, {"name": name}))
     who = item.get("controller") or item.get("owner")
-    opp = next((o for o in ctx.view.opponents if o.name == who), None)
-    if m is None or opp is None:
+    t = taxed(ctx, name, next((o for o in ctx.view.opponents if o.name == who), None))
+    if t is None:
         return 1.0
-    storm = "storm" in _text(ctx.catalogue, {"name": name}).lower()
-    turn, active, cast = ctx.memory.__dict__.get("csi_storm") or (None, "", 0)
-    copies = 1 + (max(cast if (turn, active) == (ctx.view.turn, ctx.view.active_player) else 0,
-                      sum(1 for it in ctx.view.stack or [] if not it.get("ability_text"))) if storm else 0)
-    tax, mana = int(m.group(1)) * copies, open_mana(ctx, opp)
+    tax, mana = t
     # with as much left as it takes it is simply paid (F-078, tr-r22 ia-seen-04 RogSi row 240: Flusterstorm for two at Gamble, nine sources open)
-    return VAIN if storm and mana >= 2 * tax and mana - tax >= EASY else min(1.0, tax / (mana + 1))
+    return VAIN if "storm" in _text(ctx.catalogue, {"name": name}).lower() and mana >= 2 * tax and mana - tax >= EASY else min(1.0, tax / (mana + 1))
 
 
 def storm_share(ctx: Any, item: dict) -> float:

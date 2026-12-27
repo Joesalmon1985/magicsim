@@ -12,11 +12,12 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any
 
-from .clock import Clock, Seat, _line, mana, produced, read_seat, stilled, uses_again
+from .clock import Clock, Fetched, Piece, Seat, _card, _line, mana, produced, read_seat, stilled, uses_again
 from .lines import lines
 from ..resources import _produced
 
 PIP = re.compile(r"\{[WUBRG][^}]*\}")
+LENT = "lent"                   # a card whose abilities a creature that is there gets as this resolves (resolve.lends)
 SICK = 1.0                      # a creature that arrives now taps on the next turn
 
 
@@ -27,6 +28,7 @@ class Tonight:
     pool: int = 0
     coloured: int = 0               # of that pool
     tints: frozenset[str] = frozenset()      # its colours
+    still: bool = False             # no ability of the seat waits on the stack: nothing untaps, and no mana comes but from what is up
 
 
 def tonight_of(opp: Any, seat: Seat, raw: dict[str, Any] | None = None) -> Tonight:
@@ -34,7 +36,13 @@ def tonight_of(opp: Any, seat: Seat, raw: dict[str, Any] | None = None) -> Tonig
     haste = _haste(seat)
     up = frozenset(str(p.id) for p in opp.battlefield if not p.tapped and (haste or not (p.is_creature and p.summoning_sick)))
     pool = {k: int(n or 0) for k, n in ((raw or {}).get("mana_pool") or {}).items()}
-    return Tonight(up, sum(pool.values()), sum(n for k, n in pool.items() if k in "WUBRG"), frozenset(k for k, n in pool.items() if n and k in "WUBRG"))
+    return Tonight(up, sum(pool.values()), sum(n for k, n in pool.items() if k in "WUBRG"), frozenset(k for k, n in pool.items() if n and k in "WUBRG"),
+                   bool((raw or {}).get("still")))
+
+
+def still(raw: dict[str, Any], view: Any) -> dict[str, Any]:
+    """The player's row on the board, with whether an ability of theirs waits on the stack."""
+    return {**raw, "still": not any(it.get("ability_text") and (it.get("controller") or it.get("owner")) == raw.get("name") for it in view.stack or [])}
 
 
 def _haste(seat: Seat) -> bool:
@@ -42,7 +50,7 @@ def _haste(seat: Seat) -> bool:
 
 
 def _ready(p: Any, seat: Seat, now: Tonight) -> bool:
-    return p.id in now.up or p.id.startswith("stack:") and (not p.creature or _haste(seat))
+    return p.id in now.up or p.id == LENT or p.id.startswith("stack:") and (not p.creature or _haste(seat))
 
 
 def mana_left(seat: Seat, now: Tonight) -> float:
@@ -152,6 +160,20 @@ def endless(seat: Seat, catalogue: Any, locked: Any = frozenset()) -> bool:
                for ln in lines(catalogue))
 
 
+def feeds(seat: Seat, miss: tuple[str, ...], left: float, catalogue: Any) -> float:
+    """The mana that a piece brings which a search in play finds first, where abilities can be used at once: it untaps the sources for the next search
+    (Ioreth of the Healing House beside Shang-Chi: tr-r24 ia-fresh-22 BlueFarm row 138)."""
+    price = min((p.card.fetch.mana for p in seat.pieces if p.card.fetch is not None and not p.card.fetch.once_a_turn), default=None)
+    if price is None or left < price:
+        return 0.0
+    each, more = produced(seat, True), 0.0
+    for name in miss:
+        c = _card(name, catalogue)
+        if isinstance(name, Fetched) and c.again is not None:
+            more = max(more, uses_again(Piece("found", str(name), c, 0, 0, False, False, False, False), each))
+    return more
+
+
 def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozenset(), out: bool = True, slow: int = 0) -> Clock:
     """The seat's clock while its own turn runs. ``out``: an endless engine has its outlet. ``slow``: the cards of the hand that
     come after this turn."""
@@ -168,10 +190,15 @@ def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozens
         if r is None:
             continue
         t, miss, how = r
+        # an engine whose pieces are tapped, with no mana left to untap one, does not start this turn, nor with a creature that has just come (F-068, tr-r24
+        # ia-seen-09 BlueFarm row 237: Derevi and Emiel tapped, Selvala new, and Green Sun's Zenith was read as the end of a win of this turn)
+        dry = now.still and left <= 0 and not haste and ln.outcome != "win"
         if t < 0:
-            t = t if ln.outcome == "win" or out else 0.0
-        else:
+            t = t if ln.outcome == "win" or out and not dry else 0.0
+        elif not dry:
             q = _line(today, ln, max(1.0, left), catalogue, locked, left >= 1)
+            if haste and q is not None and q[1] and (more := feeds(seat, q[1], left, catalogue)) > 0:
+                q = _line(today, ln, left + more, catalogue, locked, True)
             late = 0.0 if haste else SICK * any("taps for many" in s.jobs and s.name in miss for s in ln.slots)
             if q is not None and not any(f"{n} fetches " in q[2] for n in short) and q[0] + late - 1.0 < t:
                 t, miss, how = max(-1.0, q[0] + late - 1.0), q[1], q[2] + ", this turn"

@@ -23,6 +23,7 @@ MORE_MANA = re.compile(r"\btap(?:ped)?\b[^.|]*\bfor mana, (?:add|its controller 
 MANY = 9                         # a source of an unknown amount
 PILE_FRESH = 3                   # rounds for the card of a pile, which was chosen to fit what lies in the graveyard
 EACH = "each of them searches their library for a card"      # Scheming Symmetry: whoever it names draws that card on their next turn
+ON_TOP = re.compile(r"search(?:es)? (?:your|their) library for .*puts? (?:it|that card) on top")
 FRESH = 1                        # rounds: later on the card is taken for one that did not fit
 
 
@@ -85,6 +86,7 @@ class Cast:
     answered: bool = False
     during: str = ""             # whose turn it was: the engine's number is the same for all four players' turns
     named: tuple[str, ...] = ()  # the players it names
+    sizes: dict[str, int] = field(default_factory=dict)      # the cards in each opponent's library as it was cast
 
 
 class Ledger:
@@ -96,6 +98,7 @@ class Ledger:
         self.board: dict[str, tuple[str, bool]] = {}         # every opposing permanent at the last look: whose, and whether tapped
         self.firm: set[str] = set()                          # spells no counter stops, for the mana that paid for them
         self.active = ""
+        self.laid: dict[str, int] = {}                       # whose library has a card on top that a search put there, and how many cards it had then
         self.open = OpenHand()                               # the cards that went to a hand in the open
         self.after: dict[str, str] = {}                      # whose turn came after whose, as the game has gone so far
         self.tally: tuple[tuple[int, str], int, Counter] = ((0, ""), 0, Counter())       # (turn, whose turn), opposing casts on it, the stack at the last prompt
@@ -103,6 +106,7 @@ class Ledger:
     def note(self, view: Any, answered: Any, catalogue: Any = None) -> None:
         """``answered(i, stack)``: whether an answer stands against the spell."""
         stack, here = list(view.stack or []), set()
+        self._lay(view, catalogue)
         now = str(getattr(view, "active_player", "") or "")
         if now and now != self.active:
             self.after[self.active], self.active = now, now
@@ -114,9 +118,24 @@ class Ledger:
             key = item_key(it, view.turn)
             here.add(key)
             c = self.casts.setdefault(key, Cast(int(view.turn or 0), str(who), str(it["name"]), during=str(getattr(view, "active_player", "")),
-                                                    named=tuple(str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict))))
+                                                    named=tuple(str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict)),
+                                                    sizes={o.name: int(o.library_size or 0) for o in getattr(view, "opponents", None) or []}))
             c.answered = bool(answered(i, stack))
         self.stack = frozenset(here)
+
+    def _lay(self, view: Any, catalogue: Any) -> None:
+        """A search that has left the stack unanswered has put its card on top of a library, where it stays until that library's size changes."""
+        size = {o.name: int(o.library_size or 0) for o in getattr(view, "opponents", None) or []}
+        self.laid = {who: n for who, n in self.laid.items() if size.get(who) == n}
+        now = {item_key(it, view.turn) for it in view.stack or [] if it.get("name") and not it.get("ability_text")}
+        for key in self.stack - now:
+            c = self.casts.get(key)
+            text = " ".join(clean(tuple(str(r) for r in ((catalogue.get(c.name) if catalogue is not None else None) or {}).get("rules") or ()))) if c is not None else ""
+            if c is None or c.answered or not ON_TOP.search(text):
+                continue
+            for who in ([n for n in c.named if not n.endswith(" (you)")] if EACH in text else [c.owner]):
+                if who in size and size[who] == c.sizes.get(who, size[who]):
+                    self.laid[who] = size[who]
 
     def count(self, turn: Any, active: Any, stack: list[dict[str, Any]], me: str) -> None:
         """Every prompt, those the pilot is not asked at included: what has come onto the stack since the last one was cast."""

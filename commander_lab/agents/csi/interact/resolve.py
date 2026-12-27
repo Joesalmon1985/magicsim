@@ -202,6 +202,39 @@ def size(card: dict[str, Any], pieces: list[Any]) -> int:
     return power + more * len(frozenset().union(*(p.colours for p in pieces if p.legend and p.name != card.get("name")))) if more else power
 
 
+LENDS = re.compile(r"creatures you control[^|]*have all activated abilities of all creature cards exiled with \{this\}.*\{t\}: exile target card from a graveyard")
+
+
+def lends(seat: clock.Seat, catalogue: Any) -> list[clock.Piece]:
+    """What a permanent that gives our creatures the abilities of a creature card from a graveyard (Agatha's Soul Cauldron) adds to the lines: the card in its
+    owner's graveyard that brings the seat nearest to a win, with its activated abilities alone, on a creature that is there to tap for them. It read as
+    nothing before it was used, and Pact of Negation passed it (F-071, tr-r24 ia-fresh-22 BlueFarm row 138: Bloom Tender in the graveyard, Sisay in play, and she
+    won on that turn)."""
+    if not any(p.creature for p in seat.pieces):
+        return []
+    best: tuple[float, float, str, clock.Piece] | None = None
+    for name in sorted(seat.graveyard):
+        card = (catalogue.get(name) if catalogue is not None else None) or {}
+        uses = tuple(r for r in (str(x) for x in card.get("rules") or ()) if activated(clean((r,)))) if "Creature" in (card.get("types") or ()) else ()
+        if not uses:
+            continue
+        p = clock.Piece(tonight.LENT, name, read(uses), 0, int(card.get("mana_value") or 0), False, False, True, False)
+        c = clock.read_seat(replace(seat, pieces=[*seat.pieces, p]), catalogue)
+        if best is None or (c.turns, -c.pressure, name) < best[:3]:
+            best = (c.turns, -c.pressure, name, p)
+    return [best[3]] if best is not None else []
+
+
+FOR_LIFE = re.compile(r"pay (\d+) life: exile the top card|(you may repeat this process any number of times)")
+
+
+def for_life(name: str, cards: int, life: int, catalogue: Any) -> int:
+    """So many of the cards that this one brings as its owner's life pays for: at 4 life Necropotence brings three (tr-r24 ia-fresh-04 RogSi row 221:
+    Otawara, the only answer, went at it with another player one card from a win)."""
+    m = FOR_LIFE.search(" | ".join(clean(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ())))) if cards and life > 0 else None
+    return min(cards, (life - 1) // int(m.group(1) or 1)) if m else cards
+
+
 def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
     """The seat with the spell resolved."""
     card = (catalogue.get(name) if catalogue is not None else None) or {}
@@ -224,7 +257,9 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
         zone = [p for p in zone if p is not mine]
         found += from_board(pieces[-1:], catalogue)
         found += loyal(card)
-    return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found,
+        if LENDS.search(" | ".join(clean(rules))):
+            pieces += lends(replace(seat, pieces=pieces, command=zone), catalogue)
+    return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + for_life(name, s.cards, seat.life, catalogue), found=seat.found + found,
                    done=seat.done if permanent else seat.done | {name}, cast=seat.cast + ("Creature" not in types))
 
 
@@ -321,7 +356,8 @@ def _worth(seat: clock.Seat, player: Any, name: str, catalogue: Any, locked: Any
     no = read_as(without, not ran or tonight.outlet(without, catalogue, now, locked))
     yes = read_as(there, not ran or fires or tonight.outlet(there, catalogue, now, locked))
     if any(w.brings_mana() for w, _free in there.found[len(seat.found):]):         # a mana source instead of a piece, when that is nearer
-        source = clock.Piece("stack:source", "a mana source", Card(frozenset(), output=str(SOURCE)), 0, 1, False, False, False, False)
+        bodies = all("creature" in w.what and not re.search(r"artifact|permanent", w.what) for w, _free in there.found[len(seat.found):] if w.brings_mana())      # it taps on the next turn
+        source = clock.Piece("stack:source", "a mana source", Card(frozenset(), output=str(SOURCE)), 0, 1, False, False, bodies, False)
         yes = min(yes, read_as(replace(there, found=seat.found, pieces=there.pieces + [source]), True), key=lambda c: (c.turns, -c.pressure))
     gain = yes.pressure - no.pressure
     c = read(tuple(str(r) for r in ((catalogue.get(name) if catalogue is not None else None) or {}).get("rules") or ()))

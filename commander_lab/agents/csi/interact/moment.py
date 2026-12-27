@@ -24,7 +24,7 @@ from .counters import WINS_NOW
 from .fetch import WORKS
 from .keep import P_GAIN, both
 from .lines import clean, lines
-from .resolve import ability_found, arrive, read_spell
+from .resolve import ability_found, arrive, read_spell, turns_hand
 from .threats import combat_threats
 
 
@@ -34,8 +34,10 @@ HUSH = "no more spells"
 RETURNS = re.compile(r"return target [^|.]*\bfrom your graveyard to the battlefield")
 ENDS = re.compile(r"at the beginning of the end step, sacrifice \{this\}")
 LESSER = 0.4                     # the share of its best target's worth for which an answer goes at another now
+AT_ONCE = 0.5                    # turns: a win whose pieces a searcher in play brings is one of the next turn below it
 OF_A_TURN = 1.0                  # what it is worth at least that they do not win this turn
 CALMS = "creatures can't attack this turn"
+FROM_HAND = re.compile(r"^(?:[^:]*: )?put (?!a |an |up to |any )[^.]+ from your hand onto the battlefield")
 ENTERS = re.compile(r"when(?:ever)? [^,.]{1,40} enters\b", re.I)
 
 
@@ -94,7 +96,9 @@ class Moment:
         for i, it in enumerate(stack):
             if (it.get("controller") or it.get("owner")) != opp.name or handled(i, stack):
                 continue
-            if it.get("ability_text"):                      # a search in play (Wishclaw Talisman) brings its card like a tutor's
+            if FROM_HAND.search(str(it.get("ability_text") or "").lower()):      # the card is not cast: it comes whatever a Silence says (F-342, tr-r24
+                seat = arrive(replace(seat, hand=max(0, seat.hand - 1)), str(it.get("source_card") or it.get("name")), cat)      # ia-seen-14 BlueFarm row 174: Talon Gates of Madara)
+            elif it.get("ability_text"):                    # a search in play (Wishclaw Talisman) brings its card like a tutor's
                 seat = replace(seat, found=seat.found + ability_found(str(it["ability_text"]), str(it.get("source_card") or it.get("name")), cat))
             else:
                 seat = arrive(seat, str(it.get("name")), cat)
@@ -131,6 +135,9 @@ class Moment:
         still = read(replace(seat, hand=0, command=[], pieces=[p for p in seat.pieces if "escape" not in p.card.jobs],
                              found=tuple(f for f in seat.found[len(casts):] if f[1])))
         if not digs and still.turns < 0 and not (still.missing and "to find" in still.why):
+            return None
+        # a land is played, not cast, unless a search is to bring it (F-342)
+        if wins.missing and not digs and all("Land" in ((cat.get(m) or {}).get("types") or ()) and not isinstance(m, clock.Fetched) for m in wins.missing):
             return None
         return f"{opp.name} wins this turn with {', '.join(wins.missing) or ('its graveyard' if again else 'what it draws')} still to be cast ({wins.line}; {wins.why})", \
             max(OF_A_TURN, round(wins.pressure - still.pressure, 3))
@@ -186,7 +193,7 @@ class Moment:
         locked = clock._locked(v)
         raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("name") == opp.name), {})
         seat = clock.seat_of(opp, cat, self.commanders().get(opp.name, ()), self.shown(ctx).get(opp.name), clock.away(v, opp))
-        now = tonight.tonight_of(opp, seat, raw)
+        now = tonight.tonight_of(opp, seat, tonight.still(raw, v))
 
         graves = [ln for ln in clock.lines(cat) if ln.from_graveyard]
 
@@ -426,7 +433,10 @@ class Moment:
                 continue
             seat = clock.seat_of(o, cat, self.commanders().get(o.name, ()), self.shown(ctx).get(o.name), clock.away(v, o))
             wins = clock.read_seat(seat, cat, locked)
-            if wins.turns >= 0 or wins.missing:
+            # a searcher in play brings the missing pieces itself on that turn (F-270, tr-r24 ia-fresh-11 Kinnan row 126: Sisay with eight mana, and
+            # our set-up went on with Gilded Drake in hand)
+            brought = bool(wins.missing) and wins.turns < AT_ONCE and all(isinstance(m, clock.Fetched) for m in wins.missing)
+            if not brought and (wins.turns >= 0 or wins.missing):
                 continue
             for c, e in shots:
                 for p in o.battlefield:
@@ -434,7 +444,7 @@ class Moment:
                         continue
                     then = clock.read_seat(clock.without(seat, str(p.id), e.to), cat, locked)
                     gain = wins.pressure - then.pressure
-                    if then.turns >= 0 and gain >= PRICE * WINS_NOW and (best is None or gain > best[0]):
+                    if then.turns >= (wins.turns + WORKS if brought else 0) and gain >= PRICE * WINS_NOW and (best is None or gain > best[0]):
                         best = (gain, c, p, o, wins, then)
         if best is None:
             return []
@@ -444,7 +454,9 @@ class Moment:
                          f"without it that line is broken; only our main phase can cast it", purpose=STOP, csi_level=2, target=p.name)]
 
     def strike(self, ctx: Context) -> list[Recommendation]:
-        """Our removal at the piece without which the active opponent does not win this turn."""
+        """Our removal at the piece without which the active opponent does not win this turn. The last card of a line that
+        gives up its caster's hand for mana (Lion's Eye Diamond beside Hashaton, or Hashaton beside it) is met while it is on the stack: once it is in
+        play nobody gets to act before the hand is gone (F-232, tr-r24 ia-seen-10 BlueFarm row 101: Chain of Vapor and Into the Flood Maw held)."""
         v, cat = ctx.view, ctx.catalogue
         if self.player.goldfish or ctx.kind != "priority":
             return []
@@ -455,6 +467,14 @@ class Moment:
         if not shots or stack and (_ours_item(ctx, stack[-1]) or handled(len(stack) - 1, stack)):
             return []
         seat, read = self.tonight(ctx, opp)
+        top = stack[-1] if stack and not stack[-1].get("ability_text") and (stack[-1].get("controller") or stack[-1].get("owner")) == opp.name else None
+        if top is not None and turns_hand(str(top.get("name")), seat, cat):
+            for c, e in shots:
+                p = next((p for p in opp.battlefield if may_hit(e, p) and not turns_hand(str(top.get("name")), clock.without(seat, str(p.id), e.to), cat)), None)
+                if p is not None:
+                    ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
+                    return [self.rec(used_from_hand(c), 45.0, f"{_name(c)} at {p.name}: {opp.name} gives up the hand for the win as {top.get('name')} resolves, and "
+                                     f"not without {p.name}", purpose=STOP, csi_level=2, target=p.name)]
         wins = read(seat)
         # not this turn, or a piece is still to come: its spell or its first use is a later moment. But where what is in play searches for each of them
         # and one search is on the stack, the next one's mana is what they win with: an untapped source of much of it goes now, or taps for it
@@ -463,10 +483,12 @@ class Moment:
         if wins.turns >= 0 or wins.missing and not dry:
             return []
         gives = {str(q.id) for n, q in clock.produced(seat) if n > 1} if dry else set()
+        # what entered with an ability that is on the stack has done its part: the ability resolves without it (tr-r24 ia-seen-10 BlueFarm row 103)
+        done = {str(it.get("source_card") or it.get("name")) for it in stack if re.match(r"when(?:ever)? .{1,60}? enters\b", str(it.get("ability_text") or "").lower())}
         best = None
         for c, e in shots:
             for p in opp.battlefield:
-                if not may_hit(e, p) or dry and (p.tapped or str(p.id) not in gives):
+                if not may_hit(e, p) or p.name in done or dry and (p.tapped or str(p.id) not in gives):
                     continue
                 then = read(clock.without(seat, str(p.id), e.to))
                 gain = wins.pressure - then.pressure

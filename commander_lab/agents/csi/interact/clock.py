@@ -346,6 +346,9 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any, goes_on: 
     if all(s.yard for s in left):                       # (those lie where they have to: the spell has resolved)
         return (LOCKED - 1.0 if stopped else -1.0), (), "in play"
     fetchers = [p for p in seat.pieces + seat.command if p.card.fetch]
+    if len(fetchers) > 1 and len(left) > 1:             # one of them searches for all of it: the one that finds the most of what is missing (Sisay, not Magda who finds
+        #                                                 one of the two: tr-r24 ia-fresh-22 BlueFarm row 138)
+        fetchers.sort(key=lambda f: -sum(any(f.card.fetch.finds(c) for _n, c in fillers(catalogue, s, seat.colours)) for s in left if not s.yard))
     diggers = [p for p in seat.pieces + seat.command if p.card.dig]
     less = sum(p.card.cheaper for p in seat.pieces)
     cost, wait, how, unknown, fetched, uncast = 0.0, 0.0, [], 0, [], set()
@@ -510,6 +513,7 @@ def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tup
             shown: dict[str, Any] | None = None) -> dict[str, float]:
     """Permanent id -> the pressure that goes from its controller's lines when it leaves. ``to``: where it goes. A commander held by another
     player goes back to its owner, whose lines come nearer by it (F-219, tr-r21 ia-seen-05 Hashaton row 108: Sisay, taken with Gilded Drake)."""
+    from .resolve import for_life
     locked = _locked(view)
     out: dict[str, float] = {}
 
@@ -528,7 +532,7 @@ def dangers(view: Any, catalogue: Any, to: str = GONE, commanders: dict[str, tup
         for p in seat.pieces:
             loss = base - read_seat(without(seat, p.id, to), catalogue, locked).pressure
             if p.card.draws:                            # the cards it still brings; not in ``turns``: there they made the warnings worse
-                loss += read_seat(replace(seat, hand=seat.hand + DRAWN * p.card.draws), catalogue, locked).pressure - base
+                loss += read_seat(replace(seat, hand=seat.hand + DRAWN * for_life(p.name, p.card.draws, seat.life, catalogue)), catalogue, locked).pressure - base
             # mana it makes with another creature's ability is not what it is there for (F-265, tr-r22 ia-seen-10 RogThras row 63: Marvin beside
             # Avacyn's Pilgrim, and Gilded Drake took the Pilgrim)
             piece = p.commander or p.card.jobs or p.card.fetch or p.card.dig or not p.card.output or not _card(p.name, catalogue).output

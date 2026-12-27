@@ -18,9 +18,9 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target
 from .. import choice, pact, posture
 from . import clock, onslaught, tonight
-from ..answer_facts import enters_and_takes, may_hit
+from ..answer_facts import free_beside, enters_and_takes, may_hit
 from .aim import card_effect
-from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, free_beside, price, stand_in, still_to_come, storm_share, tax_share
+from .answers import DISRUPT, PRICE, STOP, answer_options, fodder, price, stand_in, still_to_come, storm_share, tax_share
 from .fetch import WORKS
 from .graves import PRICE as GRAVE
 from .lines import read
@@ -177,7 +177,7 @@ class Countering:
         if opp is None:
             return None
         board = (getattr(ctx.req, "observation", None) or {}).get("board") or []
-        raw = next((b for b in board if b.get("name") == opp.name), {}) if v.active_player == opp.name else None
+        raw = tonight.still(next((b for b in board if b.get("name") == opp.name), {}), v) if v.active_player == opp.name else None
         w = worth(seen or opp, str(it.get("name")), ctx.catalogue, self.commanders().get(opp.name, ()), locked=locked, shown=self.shown(ctx).get(opp.name), raw=raw, taken=clock.away(v, opp),
                   back=next((str(t.get("name")) for t in it.get("targets") or [] if isinstance(t, dict)), ""))
         if raw is not None and w.gain < FINISH:
@@ -277,6 +277,13 @@ class Countering:
         if case.ours or case.now and case.before < 0 or case.turns > clock.NEAR or any(can_counter(name, m, ctx.catalogue) for m in case.missing if not isinstance(m, clock.Fetched)):
             return 1.0
         return WINS_NOW if case.now and case.turns < 0 else 1.0 - clock.chance(case.turns)
+
+    @staticmethod
+    def wins_anyway(case: Case) -> bool:
+        """Its caster stands before a win with the spell and without it, and does not finish with it: countering it changes nothing that counts, and the
+        answer is wanted for what they win with (F-068, tr-r24 ia-seen-09 BlueFarm row 237: Pact of Negation at Green Sun's Zenith, "Sisay from -1.0 to
+        -1.0 turns"; the upkeep took the turn, and Silence stayed in the hand)."""
+        return not case.ours and not case.finish and not case.last and not case.frees and not case.item.get("ability_text") and case.now and case.before < 0 and case.turns < 0
 
     def past_countering(self, ctx: Any, name: str) -> set[str]:
         """The opponents whose engine is in play with an ability that wins with its mana: a counterspell stops nothing there and is not kept for
@@ -383,6 +390,8 @@ class Countering:
                 # tr-r21 ia-seen-08 Kinnan row 110: Mental Misstep at Hashaton's Brainstorm, with Sisay's win under way). A win on the turn under way
                 # comes before any on its caster's next, however near that one reads (F-327, tr-r23 ia-fresh-02 Hashaton row 126: An Offer You Can't Refuse
                 # took RogSi's Demonic Consultation, cast against Sisay's win)
+                continue
+            if self.wins_anyway(case):
                 continue
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
                     for i, (c, cn, how) in enumerate(self._options(ctx, case.item, stops)) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
