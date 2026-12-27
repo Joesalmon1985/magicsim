@@ -113,6 +113,18 @@ def test_silence_waits_while_the_monolith_cannot_be_untapped():
     assert ask("Nyxbloom beside a tapped Monolith", spent)[0] != "Silence"
 
 
+def test_our_own_endless_mana_is_kept_from_a_silence():
+    """F-328, tr-r23 ia-fresh-04 Kinnan: Swan Song was held for the very engine that Silence left with nothing to pay for."""
+    pick, why = ask("Silence over endless mana")
+    assert pick == "Swan Song" and "endless mana" in why, (pick, why)
+
+
+def test_without_an_engine_a_silence_is_let_go():
+    def no_engine(_row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Kinnan, Bonder Prodigy"]
+    assert ask("Silence over endless mana", no_engine)[0] == "no"
+
+
 # ---- what the mana is kept for ----------------------------------------------------------------------------------------------------------------------
 
 def test_silence_keeps_an_army_of_this_turn_from_its_haste():

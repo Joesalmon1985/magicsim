@@ -16,6 +16,7 @@ from ..cardfacts import COUNTER_BODIES, REDIRECTS, stops_spells
 from ..port import win_under_way
 from ..specialist import _ours_item
 from ..stackread import handled, names_target
+from . import clock, tonight
 from .answers import answer_options, applies
 from .protect import PROTECT
 from .seen import item_key
@@ -58,7 +59,7 @@ class Ours:
         said = ctx.memory.__dict__.get(STOPPED)
         if out or self.player.goldfish or ctx.kind != "priority":
             return out
-        out = self.protect_line(ctx)
+        out = self.protect_line(ctx) or self.protect_engine(ctx)
         if out or not said or said[0] != ctx.view.turn:
             return out
         it = self.aimed_at_us(ctx)
@@ -67,6 +68,27 @@ class Ours:
         name = str(it.get("name"))
         return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our win: {cn} ({how}) at {name}, which ends it", purpose=PROTECT, csi_level=2, target=name, at=self.place(ctx, it))
                 for i, (c, cn, how) in enumerate(answer_options(ctx, it, True))]
+
+    def protect_engine(self, ctx: Context) -> list[Recommendation]:
+        """Endless mana of ours runs, and what it wins with is still looked for: an object that ends our casting this turn ends that search too, and no
+        later turn is worth more to the answer (F-328, tr-r23 ia-fresh-04 Kinnan row 162: Swan Song stayed "held to protect kinnan_basalt" under
+        Silence, with that engine running)."""
+        from ..coordinator import win_plan
+        plan, v = win_plan(ctx.memory), ctx.view
+        it = self.aimed_at_us(ctx) if v.my_turn and v.is_main_phase else None
+        if it is None or not silenced.reaches(it, v.me.name, ctx.catalogue):
+            return []
+        committed = plan is not None and plan.turn == v.turn and plan.word == "committed set-up"
+        if not committed and not any(_ours_item(ctx, x) and x.get("ability_text") for x in v.stack):
+            return []                       # an engine that nobody has begun to use
+        seat = self._our_seat(ctx)
+        raw = next((b for b in (getattr(ctx.req, "observation", None) or {}).get("board") or [] if b.get("is_you")), {})
+        steps = frozenset(str(x.get("name")) for x in v.stack if _ours_item(ctx, x) and x.get("ability_text"))
+        if not tonight.endless(seat, ctx.catalogue, clock._locked(v)) or not tonight.turning(seat, ctx.catalogue, tonight.tonight_of(v.me, seat, raw), steps):
+            return []
+        name = str(it.get("name"))
+        return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our endless mana: {cn} ({how}) at {name}, after which it pays for no spell", purpose=PROTECT,
+                         csi_level=2, target=name, at=self.place(ctx, it)) for i, (c, cn, how) in enumerate(answer_options(ctx, it, False))]
 
     def protect_line(self, ctx: Context) -> list[Recommendation]:
         """The same for a win that a deck's own search has under way this turn (port.win_under_way): what is aimed at a card it still uses, or
