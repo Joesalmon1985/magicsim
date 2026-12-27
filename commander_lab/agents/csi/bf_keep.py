@@ -15,7 +15,7 @@ from typing import Any
 from . import parts
 from .bf_model import actions, apply
 from .knowledge import knowledge
-from .model import BREACH, HAND_GUIDES, NECRO, AState, card_types, next_turn, src_colours
+from .model import BREACH, HAND_GUIDES, NECRO, AState, card_types, land_source, next_turn, src_colours
 from .planner import colour_fit, search_win
 
 AGAIN = frozenset({BREACH, "Flashback", "Will of the Jeskai"})      # they cast what lies in our graveyard
@@ -36,9 +36,10 @@ def _fx(name: str) -> str:
 
 
 def _turn(s: AState, hand: tuple[str, ...]) -> AState:
-    """Our next turn with these cards; what we draw is unknown (under Necropotence nothing). Against opponents who play the cards that
-    go lie in the graveyard then, for Underworld Breach and Flashback (Necropotence exiles them)."""
-    if s.kit and s.table is not None and NECRO not in s.battlefield and AGAIN & (s.battlefield | set(hand)):
+    """Our next turn with these cards; what we draw is unknown (under Necropotence nothing). For the turbo deck the cards that
+    go lie in the graveyard then, for Underworld Breach and Flashback (Necropotence exiles them), in a race as well (F-105, tr-r23 gf-fresh-22
+    rows 52 to 74: 23 cards discarded beside Breach, and next turn was read with three to escape by)."""
+    if s.kit and NECRO not in s.battlefield and AGAIN & (s.battlefield | set(hand)):
         s = replace(s, graveyard=s.graveyard | (set(s.hand) - set(hand)))
     # a Guide makes mana from the hand only: discarded, it paid for a win none of the seven had (tr-r19 ia-seen-08 rows 123-130: Underground
     # Sea, the fourth land for Thassa's Oracle and Tainted Pact, was discarded)
@@ -63,12 +64,34 @@ def winning(V: Any, s: AState, hand: tuple[str, ...], budget: int = SEARCH) -> f
     return 1.0 - r.risk if r.won and r.risk <= LONG else 0.0
 
 
+def _finishes(V: Any, s: AState, hand: tuple[str, ...], n: int) -> tuple[str, ...]:
+    """A win next turn that a hand of twenty or thirty cards hides from its own search: each finish we hold by itself, with one land, the
+    cheapest mana beside it, and Underworld Breach to cast again what goes."""
+    from .model import CONSULT, ORACLE, PACT, card_cost
+    from .turbo import entry
+    cat = V.catalogue
+    mana = [h for h in dict.fromkeys(hand) if (k := entry(h)) is not None and (k.fx in RITUALS - {"ritual_culling"} or k.fx in ("petal", "led", "t_treasure"))]
+    mana.sort(key=lambda h: (card_cost(h, cat).total, h))
+    lands = [h for h in dict.fromkeys(hand) if (x := land_source(h)) is not None and x.colours]
+    lands.sort(key=lambda h: (-len(land_source(h).colours), -land_source(h).amount, h))
+    for partner in (CONSULT, PACT):
+        for again in ((BREACH,), ()):
+            base = (ORACLE, partner, *again)
+            if not set(base) <= set(hand):
+                continue
+            for land in (*lands[:2], None):
+                got = (*base, *((land,) if land else ()), *mana)[:n]
+                if winning(V, s, got, SHORT) >= 1.0 - LONG:
+                    return got
+    return ()
+
+
 def _core(V: Any, s: AState, hand: tuple[str, ...], n: int, idle: frozenset[str]) -> tuple[str, ...]:
     """At most `n` cards that win next turn; empty when there are none. As surely as the whole hand when that can be: Gamble's
     discard falls on the line more often from seven cards than from twenty, and the line is still the best we have."""
     r = _search(V, s, hand, SEARCH)
     if not r.won or r.risk > LONG:
-        return ()
+        return _finishes(V, s, hand, n) if s.kit else ()
     named = {x for a in r.acts for x in (a.card, a.target, *a.extra)}
     used = tuple(h for h in hand if h in named)
     for p in dict.fromkeys((1.0 - r.risk - 0.02, 1.0 - LONG)):
@@ -134,8 +157,11 @@ def keep(V: Any, s: AState, hand: tuple[str, ...], n: int = 7, idle: frozenset[s
     plain = _kept(V, replace(s, hand=()), hand, n, idle)
     if len(hand) <= n or _turn(s, hand[:1] + tuple(AGAIN & set(hand))).graveyard == s.graveyard:
         return plain
+    sure = winning(V, s, plain)
+    if sure >= 0.98:
+        return plain
     other = _kept(V, s, hand, n, idle)
-    return other if set(other) != set(plain) and winning(V, s, other) > winning(V, s, plain) + 0.02 else plain
+    return other if set(other) != set(plain) and winning(V, s, other) > sure + 0.02 else plain
 
 
 def _kept(V: Any, s: AState, hand: tuple[str, ...], n: int, idle: frozenset[str]) -> tuple[str, ...]:

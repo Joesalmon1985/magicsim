@@ -7,7 +7,7 @@ import pytest
 from commander_lab.agents.csi import turbo
 from commander_lab.agents.csi.model import AState, Src, _Same, replace
 from tests.rogsi_rows import agent, decide
-from tests.test_turbo import CAT, ROG
+from tests.test_turbo import CAT, ROG, st
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "rogsi-r23.json").read_text(encoding="utf-8"))
 
@@ -155,3 +155,20 @@ def test_the_card_that_pays_for_ad_nauseam_lies_on_top():
     def without(row):
         me(row)["hand"] = [h for h in me(row)["hand"] if h["name"] != "Ad Nauseam"]
     assert ask("the mana of Nauseam on top", without, casts=1)[0] == "Phyrexian Tower"
+
+
+# ---- the seven that stay at cleanup ------------------------------------------------------------------------------------------
+def test_what_cleanup_discards_feeds_breach_in_a_race_too():
+    """gf-fresh-22 rows 52 to 74 (a goldfish race), with 21 of the thirty cards."""
+    from commander_lab.agents.csi import bf_keep
+    from commander_lab.agents.csi.planner import Params, Valuer
+    hand = ("Underworld Breach", "Rite of Flame", "Strike It Rich", "Cabal Ritual", "Mana Confluence", "Tainted Pact", "Thassa's Oracle",
+            "Timetwister", "Dramatic Reversal", "Flusterstorm", "Daze", "Marsh Flats", "Chain of Vapor", "Command Tower", "Fierce Guardianship",
+            "Final Fortune", "Mnemonic Betrayal", "Steam Vents", "Wooded Foothills", "Orcish Bowmasters", "Starting Town")
+    s = st(hand=list(hand), sources=[Src("Badlands", "BR", land=True)], play=["Badlands"], gy=["Ad Nauseam", "Arid Mesa", "Culling the Weak"], life=5)
+    kept = hand[:7]
+    assert set(hand[7:]) <= bf_keep._turn(s, kept).graveyard
+    assert not set(hand[7:]) & bf_keep._turn(replace(s, battlefield=s.battlefield | {"Necropotence"}), kept).graveyard
+    V = Valuer(CAT, Params(goldfish=True))
+    got = bf_keep.keep(V, s, hand, 7)
+    assert "Underworld Breach" in got and bf_keep.winning(V, s, got) > 0.9, got
