@@ -53,7 +53,7 @@ def test_another_answer_and_another_deck():
     got = kept(ask("seven before their win", lambda r, me: become(r, me, "Pact of Negation", "Fierce Guardianship"))[1])
     assert "Fierce Guardianship" in got
     got = kept(ask("five free answers")[1])
-    assert len(got & {"Daze", "Commandeer", "Deflecting Swat", "Misdirection", "Fierce Guardianship"}) == 3 and "Demonic Consultation" in got
+    assert len(got & {"Daze", "Commandeer", "Deflecting Swat", "Misdirection", "Fierce Guardianship"}) == 3 and "Demonic Consultation" in got and "Daze" not in got     # no Island to return
     assert got & {"Gemstone Caverns", "Watery Grave"}        # Necropotence: no draw brings the land of next turn
 
 

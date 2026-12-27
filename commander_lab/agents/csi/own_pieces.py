@@ -160,7 +160,7 @@ class Reading:
         return DROPS + SHORT * max(1, need.total - best - len(fast))
 
     # -- lines -------------------------------------------------------------------------------------------------------
-    def _line(self, ln: Line, hand: list[str], field: tuple[str, ...], yard: set[str], command: set[str]) -> float:
+    def _line(self, ln: Line, hand: list[str], field: tuple[str, ...], yard: set[str], command: set[str], copies: bool = True) -> float:
         if self.life < ln.life:
             return FAR
         cost, used, missing, escapes = ln.mana, set(), [], 0
@@ -174,7 +174,7 @@ class Reading:
                     return FAR
             elif n in field and not enters:
                 continue
-            elif n in field and (twin := self._copier(n, hand, used)):
+            elif copies and n in field and (twin := self._copier(n, hand, used)):
                 used.add(twin)                  # a copy of it enters as well
                 cost += self._cost(twin)
             elif n in command:
@@ -216,7 +216,8 @@ class Reading:
         return {str(c.get("name")) for c in getattr(self.ctx.view, "my_exile", None) or () if isinstance(c, dict)}
 
     def _turns(self, hand: list[str], field: tuple[str, ...], yard: set[str], command: set[str]) -> float:
-        return min((self._line(ln, hand, field, yard, command) for ln in self.lines), default=FAR)
+        # a card that copies the piece is one way among others: the search that finds what is missing may be there first (tr-r22 ia-seen-16 BlueFarm row 259)
+        return min((self._line(ln, hand, field, yard, command, copies) for ln in self.lines for copies in (True, False)), default=FAR)
 
     @property
     def turns(self) -> float:

@@ -125,8 +125,14 @@ def test_free_mana_goes_down_for_the_answer_it_pays():
 
 
 def test_free_mana_stays_in_hand_without_an_answer_to_pay():
+    gone = ["An Offer You Can't Refuse", "Redirect Lightning"]
+
     def drop(_row, me, _all):
-        me["hand"] = [h for h in me["hand"] if h["name"] not in ("An Offer You Can't Refuse", "Redirect Lightning")]
+        me["hand"] = [h for h in me["hand"] if h["name"] not in gone]
+    # nine cards in the last main phase: held, two cards are discarded; cast, one, and the Petal makes its mana next turn as well (F-352, tr-r24 ia-fresh-23 s3
+    # rows 249 to 251). Until 27 Dec this test asked for the pass here, which was the mistake
+    assert ask("petal", drop)[0] == "Lotus Petal"
+    gone += ["Brain Freeze", "Mnemonic Betrayal"]               # seven: nothing is discarded, the Petal is kept
     assert ask("petal", drop)[0] == "pass"
 
 

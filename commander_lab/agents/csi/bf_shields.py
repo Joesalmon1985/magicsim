@@ -78,14 +78,15 @@ def traded(ctx: Any, V: Any, s: AState, kept: tuple[str, ...], stops: dict[str, 
         ways = {}
         lands = [c for c in got if "Land" in card_types(c, ctx.catalogue)]
         last = set(lands) if len(lands) == 1 and NECRO in s.battlefield else set()          # no draw brings next turn's land
-        for d in dict.fromkeys(c for c in got if c not in stops and c not in last):
+        # a weaker answer goes for a stronger one as well: Grim Monolith went for Daze, and Flusterstorm stayed with every land tapped (tr-r21, F-130)
+        for d in dict.fromkeys(c for c in got if stops.get(c, 0.0) < stops[a] and c not in last):
             q = list(got)
             q.remove(d)
             ways[d] = winning(V, s, (*q, a))
         if not ways:
             break
         lost = 1.0 - near + held
-        fine = [d for d, p in ways.items() if p >= now - 0.02 or p * min(1.0, lost + stops[a]) > now * lost + 0.01]
+        fine = [d for d, p in ways.items() if p >= now - 0.02 or p * min(1.0, lost + stops[a] - stops.get(d, 0.0)) > now * lost + 0.01]
         if not fine:
             continue
         best = max(ways[d] for d in fine)
@@ -94,10 +95,10 @@ def traded(ctx: Any, V: Any, s: AState, kept: tuple[str, ...], stops: dict[str, 
             q = list(got)
             q.remove(d)
             return _later(V, s, tuple(q))
-        d = max((d for d in fine if ways[d] >= best - 0.02), key=lambda d: (left(d), d))
+        d = max((d for d in fine if ways[d] >= best - 0.02), key=lambda d: (left(d), rank(ctx, d, False) > 0, d))       # of two the hand misses as little, the answer
         q = list(got)
         q.remove(d)
-        got, held = (*q, a), held + stops[a]
+        got, held = (*q, a), held + stops[a] - stops.get(d, 0.0)
     return got
 
 

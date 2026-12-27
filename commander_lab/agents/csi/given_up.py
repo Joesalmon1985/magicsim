@@ -90,7 +90,11 @@ def until_our_turn(spec: Any, ctx: Context, names: list[str]) -> tuple[dict[str,
     if near <= 0:
         return {}, 0.0
     got = spec.interact.reserves(ctx, names)
-    return {n: min(near, w - 1.0) for n, w in got.items() if w > 1.0 and role_of(n, ctx.catalogue).adviser in ANSWERS}, near
+    # its price there counts our untapped lands too; before our next turn only what is up now, or a free way, casts it (tr-r21, F-130: Flusterstorm with every land tapped)
+    from . import capability, card_worth
+    planner = card_worth.planner_of(ctx)
+    late = lambda n: castable_now(ctx, n) or any(card_worth._open(planner, n, w) for w in capability.facts(n, ctx.catalogue).ways)
+    return {n: min(near, w - 1.0) for n, w in got.items() if w > 1.0 and role_of(n, ctx.catalogue).adviser in ANSWERS | {"redirect"} and late(n)}, near
 
 
 def pitched(spec: Any, ctx: Context) -> list[Recommendation]:
