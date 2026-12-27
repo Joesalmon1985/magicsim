@@ -48,6 +48,17 @@ def drawer(ctx: Any, rules: list[str]) -> tuple[dict, str] | None:
     return by[o.name], "a card does least for this opponent"
 
 
+def wants_basics(ctx: Any, p: Any) -> bool:
+    """Everything this permanent does is done to a basic land, and our deck, all zones of it that we know, has none (Earthcraft)."""
+    from .refill import unseen
+    lines = [str(r) for r in p.rules or () if str(r).strip()]
+    if not lines or not all(re.search(r"\btarget basic land\b", r, re.I) for r in lines):
+        return False
+    me = ctx.view.me
+    ours = [*unseen(ctx), *(x.name for x in me.battlefield), *(h.name for h in ctx.view.hand), *(str(g.get("name")) for g in me.graveyard or () if isinstance(g, dict))]
+    return not any("Basic" in (((ctx.catalogue.get(n) if ctx.catalogue is not None else None) or {}).get("supertypes") or ()) for n in ours)
+
+
 def use_of(ctx: Any, name: str) -> tuple:
     """How much a copy of this creature does for us, by its text: something as it arrives, something while it stays, then its size."""
     e = (ctx.catalogue.get(name) if ctx.catalogue is not None else None) or {}

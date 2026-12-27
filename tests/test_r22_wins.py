@@ -28,14 +28,18 @@ def test_no_life_is_paid_for_a_land_that_pays_for_nothing():
 
 
 def test_a_treasure_nothing_needs_becomes_a_card():
-    assert "Face-Breaker" in ask("spare treasures")[0]                             # r21 ia-fresh-10 row 422: five Treasures, nothing to cast
+    def drawn(row, me):
+        me["graveyard"] = [g for g in me["graveyard"] if g["name"] != "Imperial Seal"]      # one row alone takes its card for one still on top
+    assert "Face-Breaker" in ask("spare treasures", drawn)[0]                      # r21 ia-fresh-10 row 422: five Treasures, nothing to cast
 
     def poor(row, me):
+        drawn(row, me)
         for p in me["battlefield"]:
             p["tapped"] = p["name"] != "Treasure Token"
     assert "Face-Breaker" not in ask("spare treasures", poor)[0]                   # the card could not be paid: it would be lost
 
     def dear(row, me):
+        drawn(row, me)
         # two lands and the Treasures: a card for five in hand waits for three of the five Treasures
         lands = [p for p in me["battlefield"] if p["name"] in ("Scrubland", "Tundra")]
         me["battlefield"] = lands + [p for p in me["battlefield"] if p["name"] in ("Treasure Token", "Professional Face-Breaker")]

@@ -77,6 +77,7 @@ def play(spec: Any, ctx: Any) -> list:
     v = ctx.view
     if ctx.kind != "priority" or not (v.my_turn and v.is_main_phase) or v.stack or getattr(ctx, "csi_reserved", None):
         return []
+    from . import top_card
     from ..generalist.core import choice_key
     ways = [c for c in ctx.choices if c.get("action") == "activate" and
             any(SPENDS.search(str(r)) for p in v.me.battlefield if p.id == str(c.get("id")) for r in p.rules or [])]
@@ -84,7 +85,7 @@ def play(spec: Any, ctx: Any) -> list:
         return []
     for c, name, why in turned(ctx):
         return [spec.rec({"choice": choice_key(c)}, PLAY, f"{name}, turned over with a Treasure, is played before it is lost: {why}", csi_level=5)]
-    if not ways:
+    if not ways or top_card.lies(ctx):         # what a tutor put there is for our draw, and would be exiled (F-055, tr-r23 ia-fresh-05 s3 row 549)
         return []
     n = spare(ctx, bool(spec.p("csi_goldfish", 0)))
     V, s = getattr(ctx, "csi_valuer", None), getattr(getattr(ctx, "csi", None), "state", None)

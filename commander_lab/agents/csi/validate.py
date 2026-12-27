@@ -283,7 +283,8 @@ def takes_the_search(ctx: Any, c: dict[str, Any], level: int, search: str) -> st
 
 def blank(ctx: Any, c: dict[str, Any]) -> str:
     """A rock that makes no mana: Chrome Mox with no card to imprint (F-094: tr-r17 ia-fresh-06 seat 0 row 138), Mox Diamond without a land.
-    A copy with nothing in play to be a copy of (F-192: Copy Enchantment, tr-r20 ia-fresh-08 seat 1 row 60)."""
+    A copy with nothing in play to be a copy of (F-192: Copy Enchantment, tr-r20 ia-fresh-08 seat 1 row 60), or with nothing that does
+    anything for our deck (tr-r23 ia-seen-13 s3 row 67: Copy Enchantment became Earthcraft in a deck without a basic land)."""
     name = str(c.get("name"))
     if not _casts(c):
         return ""
@@ -308,8 +309,12 @@ def blank(ctx: Any, c: dict[str, Any]) -> str:
 
         def of(p: Any) -> set[str]:
             return set((p.card or {}).get("types") or ()) | ({"Creature"} if p.is_creature else set())
-        if not any(of(p) & kinds if kinds else not p.is_land or "nonland" not in m[1].lower() for p in there):
+        fit = [p for p in there if (of(p) & kinds if kinds else not p.is_land or "nonland" not in m[1].lower())]
+        if not fit:
             return f"{name}: nothing in play for it to copy"
+        from . import for_us
+        if all(for_us.wants_basics(ctx, p) for p in fit):
+            return f"{name}: {fit[0].name} is all there is to copy, and it asks for basic lands, of which we play none"
     return ""
 
 

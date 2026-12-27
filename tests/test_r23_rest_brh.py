@@ -1,0 +1,77 @@
+"""What was left of round 23 for Blue Farm, RogSi and Hashaton (runs/handover-20261226/UNCHANGED-R23.md, BRH): the recorded row, and a near board where the
+old answer stays right."""
+import json
+from pathlib import Path
+
+import pytest
+
+from commander_lab.agents.staple.categories.common import TOP_TUTORS
+from tests import test_r21_planning as planning
+from tests.test_bf_payoff import CAT
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "r23-rest-brh.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def fixed(monkeypatch):
+    monkeypatch.setenv("COMMANDER_LAB_DETERMINISTIC", "1")
+    monkeypatch.setattr(planning, "ROWS", ROWS)
+
+
+ask = planning.ask
+
+
+def card(name, **more):
+    e = CAT.get(name) or {}
+    return {**{k: e[k] for k in ("types", "subtypes", "supertypes", "rules", "mana_cost", "mana_value") if k in e}, "name": name, **more}
+
+
+def swap(cards, old, new):
+    """One card of a list for another, with its id."""
+    i = next(i for i, c in enumerate(cards) if c["name"] == old)
+    cards[i] = card(new, **{k: cards[i][k] for k in ("id", "tapped", "is_land", "playable") if k in cards[i]})
+
+
+def seat(row, name):
+    return next(p for p in row["observation"]["board"] if p["name"] == name)
+
+
+def drawn(_row, me):
+    """The card that a search put on top is in hand by now (one row alone takes a tutor in the graveyard for a new one)."""
+    me["graveyard"] = [g for g in me["graveyard"] if g["name"] not in TOP_TUTORS]
+
+
+# ---- a search held back, a search undone ----------------------------------------------------------------------------------------------------------
+
+def test_a_card_that_says_nothing_of_searching_holds_back_no_search():
+    """tr-r23 ia-fresh-19 Hashaton rows 160 and 207: "Faerie Mastermind: they control the search", and four mana idle for three turns."""
+    assert ask("Wishclaw under Faerie Mastermind", drawn)[0] == "Wishclaw Talisman"
+
+
+def test_under_opposition_agent_the_search_waits():
+    def agent(row, me):
+        drawn(row, me)
+        swap(seat(row, "BlueFarm")["battlefield"], "Faerie Mastermind", "Opposition Agent")
+    assert ask("Wishclaw under Faerie Mastermind", agent)[0] != "Wishclaw Talisman"
+
+
+def test_the_card_a_tutor_put_on_top_is_not_turned_over():
+    """F-055, tr-r23 ia-fresh-05 Blue Farm rows 548 and 549: Enlightened Tutor on top, then exiled by Professional Face-Breaker's ability."""
+    assert ask("Face-Breaker over a card put on top")[0] != "Professional Face-Breaker"
+
+
+def test_a_card_nobody_put_there_is_turned_over():
+    assert ask("Face-Breaker over a card put on top", drawn)[0] == "Professional Face-Breaker"
+
+
+# ---- a copy of nothing for us ---------------------------------------------------------------------------------------------------------------------
+
+def test_a_copy_of_what_does_nothing_for_our_deck_is_not_cast():
+    """tr-r23 ia-seen-13 Hashaton row 67: Copy Enchantment on Earthcraft without a basic land, over Lim-Dul's Vault."""
+    assert ask("Copy Enchantment beside Earthcraft")[0] == "Lim-Dul's Vault"
+
+
+def test_a_draw_engine_is_copied_as_before():
+    def study(row, _me):
+        swap(seat(row, "RogThras")["battlefield"], "Earthcraft", "Rhystic Study")
+    assert ask("Copy Enchantment beside Earthcraft", study)[0] == "Copy Enchantment"

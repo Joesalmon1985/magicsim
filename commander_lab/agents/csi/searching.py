@@ -55,10 +55,19 @@ def later_only(name: str, catalogue: Any) -> bool:
 
 def misread(ctx: Any, recs: list) -> list:
     """The advice that keeps such a card in hand because an opponent takes what we search for (tr-v9 ia-seen-15 s0 rows 135 to 228:
-    Magda, Brazen Outlaw, whose five Treasures search, stayed in hand under Opposition Agent for three turns, the mana unused)."""
+    Magda, Brazen Outlaw, whose five Treasures search, stayed in hand under Opposition Agent for three turns, the mana unused); and all of it where
+    the card it names says nothing about searching (tr-r23 ia-fresh-19 s0 rows 160 and 207: Wishclaw Talisman held for three turns, as Faerie
+    Mastermind "controls the search")."""
     kept = [r for r in recs if r.score < 0 and ((r.features or {}).get("state") or {}).get("restriction") == "search"]
+    silent = [r for r in kept if _no_word(str(r.features["state"].get("restricted_by") or ""), ctx.catalogue)]
     cast = {str(choice_key(c)) for c in ctx.choices or [] if c.get("action") == "cast" and later_only(str(c.get("name")), ctx.catalogue)} if kept else set()
-    return [r for r in kept if str(r.action.get("choice")) in cast]
+    return [r for r in kept if str(r.action.get("choice")) in cast or r in silent]
+
+
+def _no_word(name: str, catalogue: Any) -> bool:
+    """We know this card's text, and it has no word about searching a library."""
+    rules = ((catalogue.get(name) if name and catalogue is not None else None) or {}).get("rules")
+    return bool(rules) and not re.search(r"\bsearch", " ".join(str(r) for r in rules), re.I)
 
 
 def without(acts: list, catalogue: Any) -> list:
