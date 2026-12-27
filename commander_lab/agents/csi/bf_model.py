@@ -155,8 +155,9 @@ def _under_the_diamond(s: AState, acts: list[Act], catalogue: Any) -> list[Act]:
 
 
 def _dug_from_the_graveyard(s: AState, catalogue: Any) -> list[Act]:
-    """Ad Nauseam or Necropotence cast again under Underworld Breach, and Lion's Eye Diamond cracked for its black (forced case bf-m15)."""
-    digs = [Act("escape", n) for n in (NAUSEAM, NECRO) if n in s.graveyard and model._timing_ok(s, n, catalogue)] if s.breach and len(s.graveyard) >= 4 else []
+    """Ad Nauseam or Necropotence cast again under Underworld Breach, and Lion's Eye Diamond cracked for its black (forced case bf-m15); never into an empty
+    library (tr-v9 ia-seen-11 row 406: Oracle wins there without it)."""
+    digs = [Act("escape", n) for n in (NAUSEAM, NECRO) if n in s.graveyard and model._timing_ok(s, n, catalogue)] if s.breach and s.library_size and len(s.graveyard) >= 4 else []
     return digs + [Act("crack", LED, "B")] if digs and LED in s.battlefield and not s.artifact_lock else digs
 
 

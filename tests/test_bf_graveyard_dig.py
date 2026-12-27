@@ -53,6 +53,7 @@ def test_the_dig_is_offered_only_where_it_can_be_cast_again():
     assert digs(model.replace(state, breach=False)) == []
     assert digs(model.replace(state, graveyard=frozenset(sorted(state.graveyard - {DIG})[:2]) | {DIG})) == []     # three other cards go with it
     assert digs(model.replace(state, artifact_lock=True)) == [f"escape {DIG}"]
+    assert digs(model.replace(state, library_size=0)) == []                      # nothing is left to draw
 
 
 def test_the_city_floats_its_mana_when_a_land_sends_it_away():
