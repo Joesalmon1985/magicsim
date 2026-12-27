@@ -3,7 +3,7 @@
 96 games, 24 each of goldfish and interactive on seen and fresh deals, played on 26 and 27 Dec 2026: 59 on dd413ee7 and 37 on 5a64a1e8 (the same pilots with one crash repaired).
 All 96 finished; one game that the crash had ended was played again. Strategy still followed the fixed rules, so the round is the measure "before" for round 24, where near calls are
 drawn from the game's seed. Every game is reviewed. Tactical mistakes (Type 1) are in `FAILURES.md`; matters of judgement (Type 2) are listed below and are not repaired.
-Sources: `runs/tr-r23/` (not in the repository). Reports of four interactive games, drawn before the start: `reports/r23-ia-{seen-23,fresh-16,seen-17,seen-22}.md`.
+Sources: `runs/tr-r23/` (not in the repository). Reports of four interactive games, drawn with the seed of the round: `reports/r23-ia-{seen-23,fresh-16,seen-17,seen-22}.md`.
 
 ## Figures
 
