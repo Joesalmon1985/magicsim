@@ -802,7 +802,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
             return None, event, None
         if not tax_ways.starts(player, ctx, route, pos.card):
             return None, tax_ways.WAITS, None
-        plan = WinPlan(view.turn, route)
+        plan = WinPlan(view.turn, route, view.active_player)
         plan.banned |= gone
         plan.base = len(view.stack or []) if away or above else 0
         plan.hushed = pos.hate.hushed
