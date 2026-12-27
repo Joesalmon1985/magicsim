@@ -2718,6 +2718,22 @@ def _spare_cards(q: Pos) -> Step | None:
         t = _drawer(q, p.card)
         if t is not None and not p.tapped and not q.off(p) and not (p.is_creature and p.summoning_sick):
             return Step("draw", p.name, pid=str(p.id), text=t.effect)
+    now = _drawing_cast(q)
+    if now is not None:
+        return now
+    # a coloured source first, when it casts one of them (tr-r23 ia-seen-11 s1 row 96: Mirage Mirror as an opponent's Arcane Signet makes {U}{U} with
+    # Kinnan, and Consecrated Sphinx lay in hand)
+    ways = _copies(q, set(), colours=True)
+    for n in sorted(set(q.hand)):
+        if "mana" in roles(q.card(n)) and castable_now(q, n):
+            ways += _permanent(q, n)[:1]
+    ways = [(st, x) for st, x in ways if coloured(x) > coloured(q) and _drawing_cast(x) is not None]
+    return min(ways, key=lambda w: (-coloured(w[1]), w[0].name, w[0].picks))[0] if ways else None
+
+
+def _drawing_cast(q: Pos) -> Step | None:
+    """The permanent in hand that draws cards and is castable now; one that needs only our mana first."""
+    from .kinnan_dev import _drawer
     here, found = {p.name for p in q.bf}, []
     for n in sorted(set(q.hand) - here):
         c = q.card(n)
@@ -2764,6 +2780,29 @@ def _drawer_first(q: Pos, fin: str, dig: Any, order: tuple) -> Step | None:
     return min(ways, key=lambda st: order.index(st.picks[0]) if st.picks[0] in order else len(order), default=None)
 
 
+def _winning_draws(pos: Pos, first: Step, q: Pos) -> Route | None:
+    """No look is payable and what each draw costs us forbids drawing the library, but the engine pays for single draws: one is made while a
+    card that wins from here comes, on average, well before our life runs short (tr-r23 ia-fresh-15 s1 row 685: endless mana, Prophet of
+    Distortion, 32 life under Orcish Bowmasters; each of 14 cards among 51 won, and the turn was passed)."""
+    if first.kind != "engine" or q.hate.no_draw or can_draw_out(q) or q.lib_size <= REACH_LIBRARY:
+        return None
+    out = next(((p, d) for _k, p, d in outlets(q) if not d.everyone), None)
+    most = (q.life - REACH_LIFE) // max(1, q.hate.draw_pain)
+    if out is None or most < 1:
+        return None
+
+    def wins(n: str) -> bool:
+        z = pos.copy()
+        z.hand, z.lib, z.lib_size, z.life = z.hand + (n,), z.lib - {n}, z.lib_size - 1, z.life - z.hate.draw_pain
+        return prove(z) is not None
+    found = tuple(n for n in sorted(q.lib) if wins(n))
+    if not found or (q.lib_size + 1) // (len(found) + 1) + 1 > most:
+        return None
+    p, d = out
+    return Route([first, Step("draw", p.name, pid=str(p.id), cost=d.cost, text=d.text, picks=found)],
+                 why=f"a look, not a win (each of {len(found)} cards in {q.lib_size} wins)")
+
+
 def _engine_look(pos: Pos) -> Route | None:
     if pos.hate.cage or not pos.lib:
         return None
@@ -2796,7 +2835,9 @@ def _engine_look(pos: Pos) -> Route | None:
             if best is None or n > best[0]:
                 best = n, Route([*steps, Step("dig", p.name, pid=str(p.id), cost=d.cost, picks=dig_picks(q, d), pay=got[0], text=d.text)], why="a look, not a win")
             break
-    return best[1] if best is not None else None
+    if best is not None or not runs:
+        return best[1] if best is not None else None
+    return _winning_draws(pos, runs[0][0][0], runs[0][1])
 
 
 # ---- above an opposing object -----------------------------------------------------------------------------------------
