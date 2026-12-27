@@ -319,5 +319,6 @@ def test_the_win_is_asked_again_when_the_stack_is_empty(monkeypatch):
     row = ROWS["Silence before the win is answered"]["rows"][2]
     after = json.loads(json.dumps(row))
     after["observation"]["stack"] = []
+    after["message"] = "Play spells and abilities"
     _got, why, _said = under_a_plan(monkeypatch, [row, after])
     assert "plan step" not in why and "the rest of the win stays" not in why, why
