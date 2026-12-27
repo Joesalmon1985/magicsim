@@ -10,6 +10,7 @@ The four games were drawn at random over the interactive cells before the round.
 |---|---|---|
 | ia-seen-24 | [r24-ia-seen-24.md](r24-ia-seen-24.md) | Hashaton wins on game turn 5 with Lion's Eye Diamond, Dack Fayden, Leveler and Thassa's Oracle |
 | ia-fresh-12 | [r24-ia-fresh-12.md](r24-ia-fresh-12.md) | RogSi wins on game turn 14 with Thassa's Oracle and Demonic Consultation, past a Force of Negation that RogThras can no longer pay for |
+| ia-seen-13 | [r24-ia-seen-13.md](r24-ia-seen-13.md) | RogThras wins on game turn 20 with The Unbeatable Squirrel Girl, Enduring Vitality and both Samuts, after refusing the same line on turn 16 |
 
 ## Round 23
 
