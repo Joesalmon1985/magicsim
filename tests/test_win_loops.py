@@ -62,10 +62,13 @@ def test_the_win_is_found_and_deals_enough(path):
     pos = position(path)
     route = W.prove(pos)
     assert route is not None and route.x >= max(o.life for o in pos.opps if o.name not in pos.shield)
-    assert len(route.sigs) == len(route.steps) and route.steps[-1].act.kind == "outlet"
+    # a plan that first takes a lock away carries no such lines: the seat proves the win again when the lock has gone
+    unlocks = route.steps[0].act is None
+    assert (not route.sigs if unlocks else len(route.sigs) == len(route.steps)) and route.steps[-1].act.kind == "outlet"
+    assert unlocks == (path.stem == "totem-abrupt-decay")
     # a pool is never spent below nothing, and every activation of the damage outlet is one the plan counted
     assert all(n > 0 for pool, _ in route.sigs for _, n in pool)
-    assert sum(s.act.kind == "outlet" for s in route.steps) >= route.x
+    assert sum(s.act is not None and s.act.kind == "outlet" for s in route.steps) >= route.x
 
 
 @pytest.mark.parametrize("path", NOT, ids=lambda p: p.stem)
