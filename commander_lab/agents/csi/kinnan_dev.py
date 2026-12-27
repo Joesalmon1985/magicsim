@@ -1851,7 +1851,7 @@ def _copied_for(pos: Any) -> Any:
     became a Fellwar Stone, and Consecrated Sphinx stayed in hand with Mana Vault in play)."""
     from . import modules as M
     from . import win_search as W
-    bursts = {p.name for side in [pos.bf, *(o.battlefield for o in pos.opps)] for p in side if stays(p.rules or (p.card or {}).get("rules"))}
+    bursts = {p.name for side in [pos.bf, *(o.battlefield for o in pos.opps)] for p in side if stays(p.rules or (p.card or {}).get("rules") or ())}
     big = [m for m in sorted(set(pos.hand)) if {"Creature", "Artifact", "Enchantment"} & set(pos.card(m).get("types") or []) and float(pos.card(m).get("mana_value") or 0) >= 5]
     if not bursts or not big or not any(M.clone(pos.card(n).get("rules")) for n in set(pos.hand)):
         return None
