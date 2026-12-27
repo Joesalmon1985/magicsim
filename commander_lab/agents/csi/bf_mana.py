@@ -64,7 +64,13 @@ def sooner(V: Any, after: dict[str, AState], ranked: list[str]) -> str | None:
     # a first look at all of them, then the best of each side over more draws
     first = {n: turn(n, LOOK) for n in ranked[:PIECES] + mana}
     piece, best = (min(names, key=lambda n: (first[n], n)) for names in (ranked[:PIECES], mana))
-    return best if first[best] < first[piece] and turn(best, DEALS) + SOONER <= turn(piece, DEALS) else None
+    if first[best] < first[piece] and turn(best, DEALS) + SOONER <= turn(piece, DEALS):
+        return best
+    # one mana a turn and no land in hand: neither side wins within the turns played out in most of the draws, so the margin says nothing. Then the land goes
+    # unless the piece wins sooner: it casts what we hold already, the piece is cast by nothing (tr-r23 ia-fresh-09 s2 row 29, Gamble for Thassa's Oracle)
+    lands = [n for n in mana if "Land" in card_types(n, cat)] if makes(after[ranked[0]], cat) < SHORT else []
+    land = min(lands, key=lambda n: (first[n], n), default=None)
+    return land if land is not None and turn(land, DEALS) <= turn(piece, DEALS) else None
 
 
 BURST = 160                     # draw orders for two rocks, and the turns by which the one that untaps must win earlier on average

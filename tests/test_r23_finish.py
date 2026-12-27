@@ -61,3 +61,15 @@ def test_a_borrowed_search_for_x_or_less_waits_where_our_mana_reaches_no_card():
     def richer(row, me):
         me["mana_pool"] = {"C": 4}
     assert ask("borrowed Finale", richer)[0] == "Finale of Devastation"         # X=2
+
+
+# ---- a tutor with one land in play and none in hand (tr-r23 ia-fresh-09, Blue Farm) ----------------------------------------------------------
+
+def test_gamble_on_one_land_takes_a_land():
+    from commander_lab.agents.csi.capability import facts
+    from tests.test_bf_payoff import CAT
+    assert "Land" in facts(ask("Gamble on one land")[0], CAT).types
+
+    def lands(row, me):
+        me["battlefield"] += [{**me["battlefield"][0], "id": f"land{i}", "tapped": False} for i in range(3)]
+    assert ask("Gamble on one land", lands)[0] == "Thassa's Oracle"

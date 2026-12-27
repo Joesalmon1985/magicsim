@@ -3804,7 +3804,7 @@ class CsiSpecialist(Specialist):
             best = next((n for n in plain if not _is_tutor(n)), plain[0] if plain else best)
             ranked = [best] + [n for n in ranked if n != best]
         mana = None
-        if not s.deck and kind in ("direct", "top") and not full[best].win_now.won and max(v.p_next for v in full.values()) < bf_mana.SOON:
+        if not s.deck and kind in ("direct", "top", "random") and not full[best].win_now.won and max(v.p_next for v in full.values()) < bf_mana.SOON:
             put = {n: _after_pick(s, n, kind) for n in cheap}
             mana = bf_mana.sooner(V, put, ranked) or bf_mana.steadier(V, put, ranked)
             if mana is not None:
