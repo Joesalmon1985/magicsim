@@ -19,7 +19,7 @@ from dataclasses import replace
 from typing import Any
 
 from ..generalist.core import Context, choice_key
-from . import port, win_chain, win_loops, work
+from . import pace, port, win_chain, win_loops, work
 from .goldfish import PLAN_STEP
 
 MEM = "sis_ahead"
@@ -250,7 +250,7 @@ def recommend(spec: Any, ctx: Context, turns: int | None) -> tuple[list, bool]:
     (None: it has none)."""
     from .sisay_dev import SISAY
     pos = position(ctx)
-    if pos is None or not pos.main or pos.hate.unknown:
+    if pos is None or not pos.main or pos.hate.unknown or pace.held(ctx) is not None:       # (a win is held: nothing begins it here)
         return [], False
     if pos.shield:
         got = win_loops.solve(pos, _begin(ctx, pos)[0]["banned"])     # its prompts are this turn's to answer (tr-r10c seen-05)

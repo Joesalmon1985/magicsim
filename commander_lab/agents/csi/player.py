@@ -31,7 +31,7 @@ from ..competitive.specialists import CedhState
 from ..generalist.core import AgentConfig, Context, Recommendation, choice_key, classify_request
 from ..generalist.player import _pattern
 from ..generalist.view import build_view
-from . import elsewhere, held_mana, marked, own_draws, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
+from . import elsewhere, held_mana, marked, own_draws, pace, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from . import choice as choices
@@ -44,7 +44,7 @@ from .knowledge import knowledge
 from .planner import Params, Valuer
 from .resources import own_haste, token_cards
 from .payment import same_payment
-from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _resolving_source, payment_prompt, note_cast_try
+from .specialist import CsiSpecialist, _acts_for_choice, _note_payment, _ours_item, _resolving_source, payment_prompt, note_cast_try
 from .handcost import ours_only
 from .interact import Interaction
 from .strategy import choose as choose_strategy
@@ -389,6 +389,7 @@ class CsiPlayer(CompetitivePlayer):
         ctx = Context(req=req, view=view, kind=kind, catalogue=self.catalogue, valuer=self.valuer,
                       profile=posture.profile(self.memory, self.profile, self.config), config=self.config, memory=self.memory, seat_name=req.player_name)
         ctx.csi_deck = (self.deck_cards, self.commander_names)  # type: ignore[attr-defined]
+        ctx.csi_interact = self.csi.interact  # type: ignore[attr-defined]
         try:
             ctx.cedh = self._cedh_state(view, pool(ctx))  # type: ignore[attr-defined]
             if ctx.cedh is not None:
@@ -411,6 +412,7 @@ class CsiPlayer(CompetitivePlayer):
         self._count_commanders(ctx)                   # before a committed win or set-up answers and nothing else is asked
         self._intent(intent.sweep, ctx)
         meant = self._intent(intent.recall, ctx)      # what the object that asks was cast for
+        pace.note(ctx)
         early = kind == "priority" and self._intent(self.posture.before_a_win, ctx)
         won = self._committed_win(ctx, kind, m0, t0)
         if won is not None:
@@ -427,6 +429,8 @@ class CsiPlayer(CompetitivePlayer):
             self.csi.interact.loop_defence(ctx)
         if self.csi_valuer is not None:
             self.csi_valuer.start_decision()
+            if self.csi_valuer.holding:
+                self.csi_valuer.holding, self.csi_last = False, None
         point = plan_rec is None and (self._intent(self.posture.look, ctx, self.points is not None) or early)
         free_cast = kind == "ask" and ("without paying" in (req.message or "") or
                                        (req.message or "").lower().startswith(("bargain", "discard land", "reveal the top card", "put ",
@@ -440,6 +444,7 @@ class CsiPlayer(CompetitivePlayer):
             except Exception as e:  # noqa: BLE001 - the reference layer still plays if CSI breaks
                 self.csi_stats["errors"] += 1
                 self.memory.unsupported[f"csi_error:{type(e).__name__}:{str(e)[:60]}"] += 1
+        csi = (csi and self._intent(self._paced, ctx, csi)) or csi
         ctx.csi = csi  # type: ignore[attr-defined]
         strategy = None
         if kind == "priority" and plan_rec is None:
@@ -515,6 +520,9 @@ class CsiPlayer(CompetitivePlayer):
             recs = recs + empty_library(self.csi, ctx)          # no deck draws itself out (combat.py)
             recs = recs + own_pieces.guard(self, ctx, kind)     # no card of a win of ours that is near pays for something smaller
             recs = recs + tax_ways.held_back(self, ctx)
+            if pace.still(ctx) is not None:                      # a win waits for its shield, or for the others to be low
+                kept = self._intent(pace.guard, self, ctx) or []
+                recs = pace.silent(recs, kept) + kept
             recs = recs + waiting.guard(self, ctx, kind)        # mana waits for the card our own draw or search on the stack brings
             recs = recs + self.csi.interact.hold_back(ctx, recs, kind) + own_draws.before_draw(self, ctx, csi) + self.csi.interact.shield_found(ctx, csi, recs)
         recs = not_taken.left_out(ctx, recs)
@@ -650,6 +658,8 @@ class CsiPlayer(CompetitivePlayer):
             details["csi"] = rec
         if not self.posture.now.neutral:
             details["posture"] = self.posture.now.record()
+        if (paced := self._intent(pace.record, ctx)) is not None:
+            details["pace"] = paced
         if (taxes := tax_ways.record(ctx)) is not None:
             details["taxes"] = taxes
         if asked := choices.said(self.memory):
@@ -1095,6 +1105,46 @@ class CsiPlayer(CompetitivePlayer):
         self.turn_plan = None
         return f"abandoned: {reason}"
 
+    def _paced(self, ctx: Context, csi: StrategicContext) -> StrategicContext:
+        """The seat's pace over the win the card model found this turn (pace.py): the same context where it goes, and where it is held one
+        that plans as if there were none this turn, so that what it needs next turn is worth keeping."""
+        how = pace.of(ctx)
+        if not how:
+            return csi
+        V = self.csi_valuer
+        least = choices.LEAST_CHANCE if how == "fast" else None
+        if V.least != least:
+            V.least = least
+            csi = self._read_again(ctx)
+        w, s = csi.base.win_now, csi.state
+        if not w.won:
+            return csi
+        if ctx.kind == "priority" and not pace.waits(ctx):
+            lead = self.memory.__dict__.get("csi_loop_lead")
+            if lead and lead[0] == ctx.view.turn or self.turn_plan is not None or any(_ours_item(ctx, it) for it in ctx.view.stack or []):
+                return csi                              # under way
+            shield = None
+            if how != "fast":
+                V.start_decision(whole=False)
+                shield = self.csi.interact.shield_first(ctx, csi, tuple(w.acts))
+            first = shield[0][0].card if shield is not None and not str(shield[1].won).startswith("protection first") else ""
+
+            def beside(cost: str) -> bool:
+                left = pay(s, parse(cost))
+                r = V.win(left) if left is not None else None
+                return r is not None and bool(r.won) and r.risk <= w.risk + .05
+            cards = {x for a in w.acts for x in (a.card, str(a.target or ""), *map(str, a.extra or ())) if x} | (pace.BREACH if "breach" in str(w.won) else frozenset())
+            if not pace.holds(ctx, cards, chance=1.0 - w.risk, beside=beside, covered=first):
+                return csi
+        elif not pace.waits(ctx) and (ctx.kind == "priority" or pace.held(ctx) is None):
+            return csi
+        V.holding = True                                # until the next decision, which reads the position afresh (decide)
+        return self._read_again(ctx)
+
+    def _read_again(self, ctx: Context) -> StrategicContext:
+        self.csi_last = None
+        return self._csi_context(ctx)
+
     def _plan_start(self, ctx: Context, csi: StrategicContext) -> tuple[Recommendation | None, str]:
         res = csi.base.win_now
         lead = self.memory.__dict__.get("csi_loop_lead")
@@ -1110,6 +1160,8 @@ class CsiPlayer(CompetitivePlayer):
         if not self.goldfish:       # the search that found the win may have spent it all: what goes before the win is searched for afresh (F-049)
             self.csi_valuer.start_decision(whole=False)
         shielded = self.csi.interact.shield_first(ctx, csi, acts)
+        if shielded is not None and pace.of(ctx) == "fast" and str(shielded[1].won).startswith("protection first"):
+            shielded = None             # a shield now and the win next turn is a win that waits
         if shielded is not None:
             acts, res = shielded
         elif (guard := self.csi.interact.guard_commander(ctx, csi, acts)) is not None:

@@ -563,7 +563,7 @@ def win_behind(pos: Any, name: str) -> Any:
 def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | None]:
     """(the committed win's action for this decision or None, the reason or event, its record). None leaves the decision
     to the ordinary path: no win is committed, an opponent's spell or ability must be weighed, or the prompt is not ours."""
-    from . import enters_exec, tax_ways, trigger_order, win_exec, win_loops, win_search
+    from . import enters_exec, pace, tax_ways, trigger_order, win_exec, win_loops, win_search
     from .specialist import _commander_cost, _ours_item
     from .stackread import aimed_elsewhere
     if kind != "priority":
@@ -690,16 +690,20 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     if away:
         sig += (view.step, len(view.stack or []), tuple(o.library_size for o in view.opponents))
     if plan is None:
-        if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig) or tax_ways.waits(ctx):
+        if mem.get("csi_win_off") == view.turn or mem.get("csi_win_no") == (view.turn, sig) or tax_ways.waits(ctx) or pace.waits(ctx):
             return None, event, None
         pos = position()
         gone = _refused_here(mem, view.turn, sig)
         route = win_search.way_first(pos, win_search.prove(pos, banned=gone) if gone else win_search.prove(pos), win_search.prove)
+        behind = None
         if route is not None and view.my_turn and view.is_main_phase and not player.goldfish:
-            route = player.csi.interact.shield_win(ctx, lambda name: win_behind(pos, name)) or route
+            behind = player.csi.interact.shield_win(ctx, lambda name: win_behind(pos, name))
+            route = behind or route
         route = route or look(pos)
         if route is not None and any(s.key in gone for s in route.steps):
             route = None
+        if route is not None and pace.of(ctx) and _held(ctx, pos, route, behind, gone):
+            return None, pace.WAITS, None
         if route is None:
             if loops and view.my_turn and view.step in ("UPKEEP", "DRAW"):
                 # a win that needs our main phase is already on the board: nothing is cast before it (I-049, the draw step's
@@ -786,6 +790,16 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         mem["csi_shared_draws"] = (view.turn, (sd[1] if sd[0] == view.turn else 0) + 1)
     plan.live = plan.route if act.step is None else None
     return act.action, (f"{event}; " if event else "") + f"{plan.word}: {act.why}", record()
+
+
+def _held(ctx: Any, pos: Any, route: Any, behind: Any, gone: Any) -> bool:
+    """The pace of this seat (pace.py) holds the win just proved, or the set-up just found."""
+    from . import pace, plan as plans, win_search
+    cards = pace.names_of(route) | {p.name for p in ctx.view.me.battlefield if p.is_commander or p.name in ((getattr(ctx, "csi_deck", None) or ((), ()))[1] or ())}
+    if route.rank == plans.SETUP:
+        return pace.holds_setup(ctx, cards, pace.beside_route(ctx, pos, win_search.look))
+    return pace.holds(ctx, cards, covered=behind.steps[0].name if behind is not None else "",
+                      beside=pace.beside_route(ctx, pos, lambda p: win_search.prove(p, banned=gone) if gone else win_search.prove(p)))
 
 
 def _for_the_taxes(player: Any, ctx: Any, plan: WinPlan, position: Any) -> tuple[dict, str] | None:

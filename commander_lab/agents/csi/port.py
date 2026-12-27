@@ -123,6 +123,26 @@ class NoInteraction:
         """Of ``against``, all that stands against our win, this answer takes one, and other answers of ours take the rest (pact.never_due)."""
         return False
 
+    def against_win(self, ctx: Any) -> dict | None:
+        """Who could answer our win now and on our next turn, {"risk", "later", "open", "cards", "who"}; None where nobody plays against us."""
+        return None
+
+    def covered_by(self, ctx: Any, pieces: Any, beside: Any) -> str:
+        """The card we hold that protects a win of these pieces now, free or paid beside it; "" for none."""
+        return ""
+
+    def cover_ahead(self, ctx: Any, pieces: Any) -> tuple[int, int, bool]:
+        """(protection held and not payable now, how much our library holds, whether a search we can cast brings one)."""
+        return 0, 0, False
+
+    def seek_cover(self, ctx: Any, pieces: Any, spare: Any) -> list:
+        """While a win is held for protection: the shield put down, or the search that brings one."""
+        return []
+
+    def beaten(self, ctx: Any, pieces: Any = ()) -> str:
+        """Why a win that waits may never come: a win or an attack of an opponent that nothing we hold stops; "" for neither."""
+        return ""
+
     def loop_defence(self, ctx: Any) -> None:
         """Notes an opposing spell aimed at a win step cast outside a turn plan."""
 

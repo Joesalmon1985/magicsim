@@ -101,7 +101,7 @@ def holds(ctx: Any, request: Request | None = None) -> tuple[Hold, ...]:
     book = ctx.__dict__.setdefault("csi_holds", {}) if hasattr(ctx, "__dict__") else {}
     if request in book:
         return book[request]
-    from . import attack_set, pact, payment
+    from . import attack_set, pace, pact, payment
     card, line = (request.card, request.line) if request else ("", "")
     out: list[Hold] = []
     if (debt := pact.hold(ctx)) is not None:
@@ -110,6 +110,8 @@ def holds(ctx: Any, request: Request | None = None) -> tuple[Hold, ...]:
             out.append(Hold("pact", "it pays the debt of our next upkeep", "source", sources=tuple(sorted(debt.out)), rank=DEBT, until="next_upkeep"))
     if line != "win" and (attack := attack_set.needed(ctx)):
         out.append(Hold("attack", "the attack that wins this turn", "source", sources=tuple(sorted(attack)), rank=WIN))
+    if line != "win" and (once := pace.kept(ctx)):
+        out.append(Hold("pace", "the win we hold", "source", sources=once, rank=WIN, until="next_upkeep"))
     if getattr(ctx.view.me, "life", None) is not None:
         out.append(Hold("life", "our last life", "life", amount=1, rank=LAST_LIFE))
     named = [(n, w) for n, w in answers(ctx) if n != card] if line != "win" else []

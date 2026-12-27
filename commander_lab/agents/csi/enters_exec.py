@@ -14,7 +14,7 @@ from typing import Any
 
 from ..generalist.core import choice_key
 from . import resources as R
-from . import tax_ways, trigger_order
+from . import pace, tax_ways, trigger_order
 from . import win_deckout
 from . import win_enters as E
 from . import win_exec as X
@@ -209,10 +209,15 @@ def _named_card(ctx: Any, top: dict) -> str:
     return str((ctx.memory.__dict__.get("csi_enters_pick") or {}).get(str(top.get("source_card") or top.get("name") or ""), ""))
 
 
+def _shield_of(ctx: Any, route: W.Route) -> str:
+    """The spell of this route that keeps opponents from answering it."""
+    return next((s.name for s in route.steps if s.kind == "cast" and E.role(ctx.catalogue.get(s.name)).shield), "")
+
+
 def _waits(player: Any, ctx: Any, pos: E.Table, route: W.Route) -> bool:
     """A line whose first search may end us (a card named for Demonic Consultation) is held for the next turn where that is worth more."""
     from . import hashaton_dev, turbo
-    if getattr(route, "named", 1.0) >= 1 or pos.stack:
+    if getattr(route, "named", 1.0) >= 1 or pos.stack or pace.daring(ctx, route.chance):
         return False
     later = max((getattr(r, "chance", 1.0) for r in [E.solve(hashaton_dev.next_turn(pos))] if r is not None), default=0.0)
     end, _power, answers = (0.0, 0.0, 1.0) if player.goldfish else turbo.Table(ctx).read()
@@ -446,7 +451,7 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
                 C._bump(mem.setdefault("csi_win_prompts", {}), f"{kind}: {C._reason(ctx.req.message)[:80]}")
             return None, event, None
         return got[0], f"{'committed win' if plan is not None else 'triggers'}: {got[1]}", record() if plan is not None else None
-    if mem.get("csi_win_off") == view.turn or plan is None and tax_ways.waits(ctx):
+    if mem.get("csi_win_off") == view.turn or plan is None and (tax_ways.waits(ctx) or pace.waits(ctx)):
         return None, event, None
     pool = C._floating(ctx)
     sig = C._position_key(view, pool) + (view.step, tuple((str(i.get("id")), str(i.get("name")), str(i.get("ability_text"))[:40]) for i in view.stack or []),
@@ -481,6 +486,9 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         else:
             route = E.shielded(pos, route, banned) or win_order.commander_first(pos, route, player.commander_names, banned)
     if plan is None:
+        if pace.of(ctx) and pace.holds(ctx, pace.names_of(route), chance=getattr(route, "chance", 1.0), covered=_shield_of(ctx, route),
+                                       beside=pace.beside_route(ctx, pos, lambda p: E.solve(p, banned))):
+            return None, pace.WAITS, None
         if not tax_ways.starts(player, ctx, route, lambda n: ctx.catalogue.get(n) or {}):
             return None, tax_ways.WAITS, None
         plan = mem[C.WIN] = C.WinPlan(view.turn, route)

@@ -29,6 +29,7 @@ opponents' boards and life. Deterministic; no hindsight rules.
 
 from __future__ import annotations
 
+import copy
 import math
 import re
 import tomllib
@@ -40,7 +41,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
-from . import capability as K, choice, parts
+from . import capability as K, choice, pace, parts
 from .cardfacts import PROTECT_SPELLS, stops_spells
 from .searching import stopped
 
@@ -3511,6 +3512,10 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                               f"({last} -> {power})")
             _record(ctx, {"plan": plan.summary(), "abandoned": "an activation did not raise the hasty power"})
             return with_finale_veto(spec, ctx, b, [])
+    if pace.of(ctx) and not b.away and _held(ctx, b, plan, step, left):
+        mem["latch"], b.locks["kept"] = None, ()
+        _record(ctx, {"plan": plan.summary(), "line": plan.line or None, "kind": "held"})
+        return with_finale_veto(spec, ctx, b, [])
     mem["active"] = True
     if step.payment is not None and step.payment.stuck:
         mem["stuck_new"] = (sum(step.payment.stuck.values()), Counter(step.payment.pool))
@@ -3571,6 +3576,33 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     if (plan.kind == "win" or plan.sure) and not b.away:
         port.win_line(ctx, step.action().get("choice"), {n for n in (card, FINALE if "finale" in plan.finisher else "") if n})
     return [spec.rec(step.action(), SCORE, reason, combo_intent=_intent(mem, card, step.ability), **feats)]
+
+
+def _held(ctx: Context, b: Board, plan: Plan, step: Any, left: int) -> bool:
+    """The pace of this seat (pace.py) holds the win that would begin here: an engine that runs this turn, or a kill. What only develops goes on."""
+    runs = plan.kind == "win" or plan.then or plan.line and plan.kind == "dig" or plan.kind == "setup" and plan.reason in (PAYABLE, HASTE)
+    if not runs or plan.finisher == "attack":
+        return False
+    ln = table()[0].get(plan.line)
+    said = f"{step.text} {plan.summary()}"
+    ours = set(b.hand) | set(b.bf)
+    cards = {n for pc in (ln.pieces if ln is not None else ()) for n in ln.slot_cards(pc)} | {n for n in ours if n in said} | {str(n) for n in step.names} \
+        | {n for n in b.hand if n == FINALE or n in FINISHER_SPELLS}
+    basics = {n for n in ours if any(p.is_land and "Basic" in ((p.card or {}).get("supertypes") or ()) for p in b.bf.get(n, []))}
+
+    def beside(cost: str) -> bool:
+        from . import resources
+        got = resources.pay(cost, resources.read(ctx), resources.floating(ctx))
+        if got is None:
+            return False
+        ids = {str(s.id).partition(":")[0] for s, _colour in got.taps}
+        less = copy.copy(ctx)
+        less.view = copy.copy(ctx.view)
+        less.view.me = copy.copy(ctx.view.me)
+        less.view.me.battlefield = [replace(p, tapped=True) if str(p.id) in ids else p for p in ctx.view.me.battlefield]
+        after = simulate(read_board(less, left))
+        return after.kind == "win" or bool(after.then) or bool(after.line) and after.kind == "dig"
+    return pace.holds(ctx, cards - basics, beside=beside, covered=str((step.choice or {}).get("name") or "") if step.kind == "protect" else "")
 
 
 ORDER = "rog_order"

@@ -569,6 +569,8 @@ class Valuer:
     def __init__(self, catalogue: Any, p: Params):
         self.catalogue = catalogue
         self.p = p
+        self.holding = False           # a win of this turn is held for later (pace.py): nothing is planned as if it began
+        self.least: float | None = None          # the chance from which a win that may fail is tried without a look at the next turn (pace.py, ``fast``)
         self.led = False               # the Station loop runs under a tax: its executor, not a committed plan, takes each step
         self.cache: dict = {}
         self.next_cache: dict = {}
@@ -940,12 +942,14 @@ class Valuer:
 
     def value(self, s: AState, *, horizon: bool = True, sure: bool = False) -> Valuation:
         w = self.win(s, sure=sure)
+        if self.holding and w.won:              # the win waits (pace.py): this turn is worth what it leaves of it for the next one
+            w = SearchResult(nodes=w.nodes)
         if self.led and w.won == "breach_grinding_station":
             w = replace(w, acts=())
         if not w.won and s.library_size == 0 and not s.top:
             # the library is gone and no win this turn: we lose at our next draw
             return Valuation(-self.p.win_now / 2, w, 0.0, 0.0, {"loses": "draw from an empty library"})
-        if w.won and w.risk > RISKY and horizon and not s.deck and self._better_later(s, w):
+        if w.won and w.risk > (RISKY if self.least is None else 1.0 - self.least) and horizon and not s.deck and self._better_later(s, w):
             if _rain(w):                    # a line we do not take now is not one to prepare for next turn either
                 s = replace(s, hand=tuple(h for h in s.hand if (k := knowledge(h)) is None or k.fx != "rain_of_filth"))
             w = SearchResult(nodes=w.nodes)

@@ -33,6 +33,7 @@
   shut.py      an opponent's tax on the stack, after which our answers cannot be paid for on its turn: the last moment for them
   brink.py     the attack we would not live through: mana kept for what stops it, and the card after which we cannot lose
   spare.py     an answer discarded, exiled for a free spell or played as a land
+  stand.py     who could answer a win of ours now or next turn, what covers it, and the search for protection
 
 The winning and developing modules never import this package (tests/test_interact_separate.py). They see ``port.NoInteraction``,
 whose every answer is "nothing", until the pilot (player.py) puts ``Interaction`` in its place; csi/strategy.py weighs what it
@@ -71,6 +72,7 @@ from .safe import Safe
 from .seen import Ledger, Shown, item_key
 from .shut import Shutting
 from .spare import Sparing
+from .stand import Standing
 from .table import Table
 from .threats import answer_risk
 from .vain import InVain
@@ -79,7 +81,7 @@ from .wards import Warding
 PART = "interact"
 
 
-class Interaction(Safe, InVain, Ours, Piles, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, Warding, NoInteraction):
+class Interaction(Standing, Safe, InVain, Ours, Piles, Answers, Aiming, Countering, Abilities, Graves, Protection, Holding, Locks, Fetching, Replying, Rescuing, Overloading, Priming, Brink, Keeping, Sparing, Table, Shutting, Moment, Departing, Redirecting, Warding, NoInteraction):
     """One seat's interaction part. Every recommendation is tagged with its part and what it is for."""
 
     def __init__(self, player: Any):
