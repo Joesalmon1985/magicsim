@@ -3977,17 +3977,23 @@ def _aim(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommendation] |
     if aimed is not None:
         return aimed
     if name in COPIERS and "creature" in msg:
+        from .win_search import grants_mana
         cat = ctx.catalogue or {}
         held = {p.name for p in mine.values() if "Legendary" in ((cat.get(p.name) or {}).get("supertypes") or [])}
         lines, tutors = table()
         pieces = {c for ln in lines.values() if ln.kind == "engine" for pc in ln.pieces for c in ln.slot_cards(pc)} - \
             {p.name for p in mine.values()}
 
+        # every creature of ours taps for mana already: a copy's own mana, and a second Enduring Vitality, add nothing (tr-r23 ia-fresh-10 s1 row 112)
+        every = any(grants_mana((cat.get(p.name) or {}).get("rules")) for p in mine.values())
+        from .specialist import draws_on
+        from .turn_order import YIELDS
+
         def worth(c):
             n = str(c.get("name") or "")
             text = " ".join(str(r) for r in (cat.get(n) or {}).get("rules") or []).lower()
             return (n in pieces, n in ("Badgermole Cub", "Kinnan, Bonder Prodigy"), n in tutors and "enters" in text,
-                    "add " in text)
+                    "add " in text and not every, bool(draws_on(cat, n) or any(YIELDS.search(str(r)) for r in (cat.get(n) or {}).get("rules") or [])))
         ok = [c for c in ctx.choices if str(c.get("name") or "") not in held]
         best = max(ok, key=lambda c: (worth(c), str(c.get("name"))), default=None)
         if best is not None and any(worth(best)):

@@ -19,13 +19,6 @@ def fixed(monkeypatch):
 ask = planning.ask
 
 
-def without(*names):
-    """These cards are not among the choices any more."""
-    def change(row, me):
-        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("name") not in names]
-    return change
-
-
 # ---- a card for an opponent as well (tr-r23 ia-seen-11, Hashaton) ---------------------------------------------------------------------------
 
 def test_no_shared_search_where_each_opponent_wins_with_the_card_first(monkeypatch):
@@ -220,3 +213,16 @@ def test_a_dual_comes_before_the_basic_where_the_hand_asks_for_its_other_colour(
 def test_a_ritual_in_hand_asks_for_its_colour():
     assert ask("A land for Dark Ritual")[0] == "Scrubland"
     assert ask("A land for Dark Ritual", swap(Dark="Force of Will"))[0] == "Plateau"
+
+
+# ---- what a clone copies (tr-r23 ia-fresh-10, RogThras) --------------------------------------------------------------------------------------
+
+def test_a_clone_is_no_second_enduring_vitality():
+    assert ask("Phantasmal Image beside Enduring Vitality")[0] == "Lotho, Corrupt Shirriff"
+
+    def another(row, me):
+        """Without it a creature that taps for mana is worth its copy."""
+        me["battlefield"] = [{**p, "name": "Elvish Mystic"} if p["name"] == "Enduring Vitality" else p for p in me["battlefield"]]
+        for c in row["legal"]["choices"]:
+            c["name"] = "Elvish Mystic" if c["name"] == "Enduring Vitality" else c["name"]
+    assert ask("Phantasmal Image beside Enduring Vitality", another)[0] in ("Elvish Mystic", "Dryad Arbor")
