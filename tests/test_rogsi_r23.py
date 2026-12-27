@@ -182,3 +182,19 @@ def test_spirit_guide_does_not_pay_for_an_equip():
     def untap(row):
         next(p for p in me(row)["battlefield"] if p["name"] == "Badlands")["tapped"] = False
     assert ask("Guide for equip", untap)[0] == "Paradise Mantle"
+
+
+def test_will_of_the_jeskai_is_not_cast_for_an_empty_graveyard():
+    """gf-fresh-14 rows 36 to 38: the general rule cast it as card advantage, and of its modes only the flashback was played."""
+    from types import SimpleNamespace as NS
+
+    from commander_lab.agents.csi import exchange
+    spec = NS(rec=lambda action, score, why, csi_level: (action["choice"], score))
+
+    def refused(graveyard, memory=None):
+        ctx = NS(catalogue=CAT, memory=NS(**(memory or {})), view=NS(turn=2, me=NS(graveyard=graveyard)),
+                 choices=[{"name": n, "id": n, "action": "cast"} for n in ("Dark Ritual", "Jeska's Will", "Will of the Jeskai")])
+        return [c for c, score in turbo.nothing_back(spec, ctx) if score < 0]
+    assert refused([{"name": "Wooded Foothills"}]) == ["Will of the Jeskai"]
+    assert not refused([{"name": "Wooded Foothills"}, {"name": "Gamble"}])
+    assert not refused([{"name": "Wooded Foothills"}], {exchange.MEM: (2, "Will of the Jeskai")})      # its new hand was dealt out and chosen

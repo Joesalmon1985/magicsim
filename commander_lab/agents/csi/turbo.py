@@ -830,6 +830,24 @@ def no_find(spec: Any, ctx: Any) -> list:
     return out
 
 
+_ALL_BACK = re.compile(r"\beach instant and sorcery card in your graveyard gains flashback\b", re.I)
+
+
+def nothing_back(spec: Any, ctx: Any) -> list:
+    """Not cast for its cards by the general rule: a spell that lets us cast the instants and sorceries of our graveyard again while there is none,
+    unless the new hand of its other mode was dealt out and chosen (exchange.py). (tr-r23 gf-fresh-14 s3 rows 36 to 38: Will of the Jeskai as "card
+    advantage" on turn 2, its new hand judged no better, and the flashback of an empty graveyard was all it did.)"""
+    from ..generalist.core import choice_key
+    from .exchange import MEM as NEW_HAND
+    from .model import card_types
+    if (ctx.memory.__dict__.get(NEW_HAND) or (None,))[0] == ctx.view.turn or any(
+            {"Instant", "Sorcery"} & set(card_types(str(x.get("name") if isinstance(x, dict) else x), ctx.catalogue)) for x in ctx.view.me.graveyard or []):
+        return []
+    text = lambda n: " ".join(re.sub(r"<[^>]+>", "", str(r)) for r in (ctx.catalogue.get(n) or {}).get("rules") or [])
+    return [spec.rec({"choice": choice_key(c)}, -300.0, f"{c.get('name')}: no instant or sorcery lies in our graveyard", csi_level=2)
+            for c in ctx.choices or [] if c.get("action") == "cast" and _ALL_BACK.search(text(str(c.get("name"))))]
+
+
 _EQUIP = re.compile(r"^equip (\{\d+\})$", re.I)
 
 

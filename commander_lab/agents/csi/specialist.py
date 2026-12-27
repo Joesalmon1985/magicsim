@@ -389,7 +389,7 @@ class CsiSpecialist(Specialist):
             stop = self.interact.protect_win(ctx) or self.interact.stop_win(ctx)
             if stop:
                 return self._cast_guards(ctx) + stop
-            guard = self._cast_guards(ctx) + turbo.no_find(self, ctx) + turbo.guide_for_equip(self, ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
+            guard = self._cast_guards(ctx) + turbo.no_find(self, ctx) + turbo.guide_for_equip(self, ctx) + turbo.nothing_back(self, ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx)
         if ctx.kind in ("target", "choose_choice") and ctx.choices:
             aim = self.interact.answer_target(ctx) or self.interact.opp_choice(ctx) or self.interact.stop_target(ctx) or self.interact.lock_target(ctx) or self.interact.aim(ctx)
             if aim:
