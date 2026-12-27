@@ -16,11 +16,13 @@ weigh. Only what we see is read: hand, board and our own decklist.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from itertools import combinations
+from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.view import build_perm
-from . import decks, fetch_colours, resources, searching, turn_order
+from . import decks, fetch_colours, resources, searching, spend, turn_order
 
 LATER = 0.75                    # a cast of next turn beside one of this turn
 MARGIN = 0.2                    # a difference below this is none
@@ -31,6 +33,7 @@ UNLESS_BASIC = re.compile(r"unless you control an? (\w+)(?: or an? (\w+))?", re.
 FLEETING = re.compile(r"at the beginning of the end step, sacrifice \{this\}|\byou win the game\b", re.I)
 IDLE_USE = re.compile(r"\bsacrifice\b|\buntap \{this\}|\bequip\b", re.I)
 RITUAL_WORTH = 2.0              # a ritual's colour beside those of the cards it helps to cast (``reach``)
+NEW_HAND = re.compile(r"\bdraws? (?:\w+ )?cards\b", re.I)
 FIND_X = 2                      # a spell with {X} does something from here on: Green Sun's Zenith for a creature of two mana
 DIGS = re.compile(r"\bdraws? (?:two|three|four|five|six|seven|x|that many) cards|reveal the top card of your library and put that card into your hand", re.I)
 HARM = re.compile(r"\b(?:destroy|exile|return|counter) (?:target|all|each)|can't cast|gets? -", re.I)
@@ -53,9 +56,30 @@ class Hand:
         self.if_kept = [u for p in self.leaving for u in self._units(p, False)]
         self.made: dict = {}
         self.sinks: list[int] = []                                  # what takes mana again and again
+        self._limits()
         self.spells = self._spells()
         self.rituals = [resources.parse(str(turn_order._card(ctx, n).get("mana_cost") or "")) for n in sorted({h.name for h in v.hand}) if any(turn_order.RITUAL.match(r) for r in turn_order._rules(ctx, n))]
         self.paid: dict = {}
+
+    # -- what the table forbids -------------------------------------------------------------------------------------------------------------
+    def _limits(self) -> None:
+        """What permanents in play say of our spells (win_search.read_hate): a mana value bound to our lands or fixed, and so many spells a turn. (tr-r24 ia-fresh-01 s1
+        row 8: under Lavinia, City of Traitors went down for an Arcane Signet that one land does not allow; nothing was cast and the City was lost.)"""
+        from .win_search import read_hate
+        v, mem = self.view, self.ctx.memory.__dict__
+        cast = {k: n for k in ("csi_noncreature", "csi_casts") for t, n in [mem.get(k) or (None, 0)] if t == v.turn}
+        hate = read_hate(v, cast.get("csi_noncreature", 0), cast.get("csi_casts", 0))
+        land = SimpleNamespace(is_land=True, rules=(), card=None, name="", id="")
+        more = read_hate(SimpleNamespace(me=SimpleNamespace(name=v.me.name, battlefield=[*v.me.battlefield, land]), opponents=v.opponents))
+        self.cap, self.by_lands = hate.mv_cap, more.mv_cap > hate.mv_cap
+        self.left = {False: (hate.noncreature_left, hate.spells_left), True: tuple(99 if n > 90 else 1 for n in (more.noncreature_left, more.spells_left))}
+
+    def _allowed(self, cast: tuple, lands: int, later: bool) -> bool:
+        """These spells may be cast in one turn with ``lands`` more in play than now."""
+        noncreature = [i for i in cast if not self.spells[i][4] and ": " not in self.spells[i][0]]
+        cap, (few, spells) = self.cap + lands * self.by_lands, self.left[later]
+        return len(noncreature) <= few and sum(": " not in self.spells[i][0] for i in cast) <= spells and (cap > 90 or all(
+            int(turn_order._card(self.ctx, self.spells[i][0]).get("mana_value") or 0) <= cap for i in noncreature))
 
     # -- what makes mana ------------------------------------------------------------------------------------------------------------------
     def _units(self, p: Any, now: bool) -> list:
@@ -99,7 +123,7 @@ class Hand:
 
     # -- what the mana is for --------------------------------------------------------------------------------------------------------------
     def worth_of(self, name: str) -> float:
-        """What casting it does for us: again and again mana or cards 3, another permanent, a search or a draw 2, an answer 1 where somebody is to be
+        """What casting it does for us: again and again mana or cards, or a new hand, 3, another permanent, a search or a draw 2, an answer 1 where somebody is to be
         answered. A ritual, a piece of a line that does nothing before it (Underworld Breach, gone at the end of the turn; Thassa's Oracle) and a card no plan ever casts, nothing."""
         ctx, card = self.ctx, turn_order._card(self.ctx, name)
         types, text = turn_order._types(ctx, name), " ".join(turn_order._rules(ctx, name))
@@ -108,6 +132,8 @@ class Hand:
         from .specialist import draws_on
         if not types & {"Instant", "Sorcery"}:
             base = 3.0 if self.makes(name) or draws_on(ctx.catalogue, name) or turn_order.YIELDS.search(text) else 2.0
+        elif spend.LOSES_HAND.search(text) and NEW_HAND.search(text):
+            base = 3.0
         elif turn_order.SEEKS.search(text):
             base = 2.0
         elif not self.race and HARM.search(text) and (types & {"Sorcery"} or turn_order._useful(ctx, name)):
@@ -117,6 +143,7 @@ class Hand:
         return base + 0.2 * min(4, int(card.get("mana_value") or 0))
 
     def _spells(self) -> list:
+        from . import unpayable
         from .specialist import _commander_cost
         v, ctx, out = self.view, self.ctx, []
         names = [(h.name, str(turn_order._card(ctx, h.name).get("mana_cost") or "")) for h in v.hand if not h.is_land]
@@ -125,6 +152,7 @@ class Hand:
             c = resources.parse(cost, FIND_X)
             if c.total and (w := self.worth_of(n)) > 0:
                 body = "Creature" in turn_order._types(ctx, n)
+                c = replace(c, generic=c.generic + unpayable.tax(ctx, turn_order._card(ctx, n)))
                 out.append((n, c, w, self.makes(n) if not turn_order._types(ctx, n) & {"Instant", "Sorcery"} else [], body))
         for p in v.me.battlefield:                                  # what our permanents do for mana: Thrasios, Kinnan
             for r in turn_order._rules(ctx, p.name):
@@ -154,35 +182,40 @@ class Hand:
         return max(more, key=lambda n: (len((colours(n) - mine) & asked), n), default="")
 
     # -- the two turns ---------------------------------------------------------------------------------------------------------------------
-    def _pays(self, units: list, cast: tuple) -> bool:
-        """One turn casts all of ``cast``: what makes mana first, each paid by what is there before it; a creature's own mana waits a turn."""
+    def _pays(self, units: list, cast: tuple, unused: int = -1) -> bool:
+        """One turn casts all of ``cast``: what makes mana first, each paid by what is there before it; a creature's own mana waits a turn. ``unused``: one whose own mana is not touched."""
         have, order = list(units), sorted(cast, key=lambda i: (not self.spells[i][3] or self.spells[i][4], self.spells[i][1].total))
         need = [self.spells[i] for i in order]
-        if sum(s[1].total for s in need) > len(have) + sum(len(s[3]) for s in need if not s[4]):
+        if sum(s[1].total for s in need) > len(have) + sum(len(self.spells[i][3]) for i in order if not self.spells[i][4] and i != unused):
             return False
         # every unit reads as its colours for this spell: a land that helps creatures alone counts as such only where all are creatures
         body, pips, generic = all(s[4] for s in need), [], 0
-        for _n, cost, _w, makes, creature in need:
+        for i, (_n, cost, _w, makes, creature) in zip(order, need):
             pips, generic = pips + list(cost.pips), generic + cost.generic
             if resources.pay_units([u[1] if body else u[0] or NO_COLOUR for u in have], pips, generic) is None:
                 return False
-            if not creature:
+            if not creature and i != unused:
                 have += makes
         return True
 
-    def _casts(self, units: list, left: tuple) -> list[tuple]:
-        """The sets of ``left`` that these units pay for, none a part of a larger one."""
-        key = (tuple(sorted(("".join(sorted(a)), "".join(sorted(b))) for a, b in units)), left)
+    def _later(self, units: list, first: tuple) -> list:
+        """What the permanents cast this turn make next turn: a rock that does not untap (Grim Monolith) only where this turn's casts do without its mana. It was counted in
+        both turns, and a land that paid for nothing but the rock looked better than the one that pays for the rock and, through it, for Timetwister (tr-r24 gf-seen-01 s0 row 38)."""
+        return [u for i in first if self.spells[i][3] and (not resources.stays_tapped(self._perm(self.spells[i][0])) or self._pays(units, first, i)) for u in self.spells[i][3]]
+
+    def _casts(self, units: list, left: tuple, lands: int = 0, later: bool = False) -> list[tuple]:
+        """The sets of ``left`` that these units pay for and the table allows, none a part of a larger one; ``lands``: how many more than now are in play then."""
+        key = (tuple(sorted(("".join(sorted(a)), "".join(sorted(b))) for a, b in units)), left, lands * self.by_lands, later)
         if key not in self.paid:
             out: list[tuple] = []
             for k in range(len(left), 0, -1):
-                out += [c for c in combinations(left, k) if not any(set(c) <= set(o) for o in out) and self._pays(units, c)]
+                out += [c for c in combinations(left, k) if not any(set(c) <= set(o) for o in out) and self._allowed(c, lands, later) and self._pays(units, c)]
             self.paid[key] = out or [()]
         return self.paid[key]
 
-    def _alone(self, units: list) -> float:
+    def _alone(self, units: list, lands: int = 0, later: bool = False) -> float:
         """The worth of all that these units could cast, each by itself: with more to choose from the better play is among them."""
-        return sum(s[2] for i, s in enumerate(self.spells) if any(i in c for c in self._casts(units, tuple(range(len(self.spells))))))
+        return sum(s[2] for i, s in enumerate(self.spells) if any(i in c for c in self._casts(units, tuple(range(len(self.spells))), lands, later)))
 
     def of(self, land: str = "", *, found: str = "", brings: str = "", drop: bool = False) -> tuple[float, float, int, int]:
         """(what two turns cast, what each of them could cast, our mana next turn, our mana the turn after) with ``land`` as the drop of this turn, or with ``found`` brought by a
@@ -195,17 +228,20 @@ class Hand:
         then = self.next + [u for n in new if n != land or not self.goes(n) for u in self.makes(n)]
         short = extra + [u for n in new if n == land and self.goes(n) for u in self.makes(n)]           # there next turn only without a land drop then
         others = [n for n in self.lands if n != land or self.count[n] > 1]
-        drops = [(u, sum(len(self.makes(m)) for m in others if m != n)) for n in others if (u := self.makes(n) if self.ready(n, tuple(new)) else [])]
-        drops += [(short, 0)] if short or not drops else []
+        here = len(new)                                                         # lands more than now, this turn; the next one, one more where one is played
+        after = here - sum(self.goes(n) for n in new if n == land) - (0 if land else len(self.leaving))
+        drops = [(u, after + 1) for n in others if (u := self.makes(n) if self.ready(n, tuple(new)) else [])]
+        drops += [(short, here)] if short or not drops else []
         full, score = tuple(range(len(self.spells))), 0.0
-        can = [max(self._alone(then + u) for u, _n in drops), self._alone(now) if self.view.my_turn else 0.0]
-        subsets = {tuple(c) for cast in (self._casts(now, full) if self.view.my_turn else [()]) for k in range(len(cast) + 1) for c in combinations(cast, k)}
+        can = [max(self._alone(then + u, k, True) for u, k in drops), self._alone(now, here) if self.view.my_turn else 0.0]
+        subsets = {tuple(c) for cast in (self._casts(now, full, here) if self.view.my_turn else [()]) for k in range(len(cast) + 1) for c in combinations(cast, k)
+                   if k == len(cast) or not any(self.spells[i][3] for i in cast) or self._pays(now, c)}      # (without the rock that pays for it the rest is not cast)
         for first in subsets:
             got = sum(self.spells[i][2] for i in first)
             left = tuple(i for i in full if i not in first)
-            made = [u for i in first for u in self.spells[i][3]]
-            for u, _n in drops:
-                score = max(score, got + max(LATER * sum(self.spells[i][2] for i in c) for c in self._casts(then + made + u, left)))
+            made = self._later(now, first)
+            for u, k in drops:
+                score = max(score, got + max(LATER * sum(self.spells[i][2] for i in c) for c in self._casts(then + made + u, left, k, True)))
         at = max(len(then) + len(u) for u, _n in drops)
         return round(score, 3), round(sum(can), 3), at, max([at] + [len(then) + len(self.makes(a)) + len(self.makes(b)) for a in others for b in others if a != b and self.ready(b, (*new, a))])
 
