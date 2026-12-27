@@ -332,9 +332,11 @@ def _pays_for_itself(ctx: Context, far: bool = False) -> dict | None:
             continue
         # what a look finds is a creature, and this one is in the hand: over this turn and the next it brings more than the looks it costs (F-292, tr-r23
         # ia-fresh-03 s3 row 117: eight mana, one look paid for, and Nyxbloom Ancient waited for what that look might find). ``far``: the engine itself is
-        # missing; where only its outlet is, a look may win this turn
+        # missing; where only its outlet is, a look may win this turn. Where the next turn pays two looks without the card, mana is not what we lack (tr-v9
+        # ia-fresh-06 s2 row 161)
         there = max((q for _st, q in win_search._permanent(pos, n)), key=lambda q: (_looks(q)[0], _looks_next(q)))
-        if after >= now or far and "Creature" in pos.card(n).get("types", ()) and after + _looks_next(there) + 1 > now + _looks_next(left):
+        later = _looks_next(left)
+        if after >= now or far and later < 2 and "Creature" in pos.card(n).get("types", ()) and after + _looks_next(there) + 1 > now + later:
             out.append((after, _name(c), c, pay))
     best = max(out, key=lambda x: x[:2]) if out else None
     # the looks were counted with this payment: another one takes both green sources from them (F-016, tr-r23 ia-fresh-20 s2 row 75)
