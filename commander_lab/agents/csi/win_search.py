@@ -242,6 +242,7 @@ class Pos:
         self.graves: tuple = ()         # the cards in every graveyard
         self.loops = False              # the deck holds a blink engine (win_loops)
         self.shield: tuple = ()         # opponents our damage cannot reach this turn
+        self.nearest: tuple = ()        # the opponents by how near they are to winning, where a draw for two players may empty their libraries
         self.kill = False               # our untapped attackers kill every opponent now: combat, and nothing before it
         self.own: frozenset | None = None       # our commanders by name (None: not known, every commander in play is taken for ours)
         self.again = False              # a used finisher is back (_again): what is in the library is drawn once more
@@ -536,6 +537,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
         from .sisay_convert import protected_opponents
         p.shield = tuple(sorted(protected_opponents(ctx)))
         p.used = walkers_used(ctx, p)
+        p.nearest = nearest(ctx, p)
     elif used := walkers_used(ctx, p):          # else a win by its second activation is planned and refused (tr-r18 gf-fresh-06 row 58)
         p.bf = [replace(x, keywords=set(x.keywords) | {"used loyalty"}) if str(x.id) in used else x for x in p.bf]
     sd = mem.get("csi_shared_draws") or (None, 0)
@@ -550,6 +552,18 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
         from .kinnan_dev import kill_on_the_board
         p.kill = kill_on_the_board(ctx) is not None
     return p
+
+
+def nearest(ctx: Any, p: Any) -> tuple:
+    """The opponents, the one nearest to winning first (Pos.nearest), read once a round: the cards that our draws give them change the reading, and
+    another order each time would draw all of them evenly."""
+    if p.goldfish or not any((d := M.outlet(p.rules(x))) and d.draws for x in p.bf):
+        return ()
+    mem = ctx.memory.__dict__
+    if (mem.get("csi_nearest") or (None,))[0] != ctx.view.turn:
+        from . import port
+        mem["csi_nearest"] = ctx.view.turn, tuple(str(c["seat"]) for c in port.part(ctx).read_clock(ctx))
+    return mem["csi_nearest"][1]
 
 
 def walkers_used(ctx: Any, p: Any) -> frozenset:

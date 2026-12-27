@@ -485,6 +485,8 @@ class Sim:
         opps = [o for o in pos.opps if getattr(o, "alive", True) and o.life > 0 and o.name not in pos.shield]
         self.lives = max((int(o.life) for o in opps), default=0)
         self.libs = {o.name: int(o.library_size) + 1 for o in opps}
+        self.order = () if damage else tuple(n for n in pos.nearest if n in self.libs)     # whom two draws at a time finish first, the most dangerous first
+        self.course = EVENLY                # and how strictly that order is kept (``drawn_out``)
         self.lib_size = pos.lib_size
         self.lib = frozenset(pos.lib)
         self.hand = tuple(pos.hand)
@@ -502,11 +504,11 @@ class Sim:
         self.acts: list = []
         self.sigs: list = []
 
-    def copy(self) -> "Sim":
-        s = Sim.__new__(Sim)
     def taxed(self) -> int:
         return sum(n // self.b.tribute for n in self.open) if self.b.tribute else 0
 
+    def copy(self) -> "Sim":
+        s = Sim.__new__(Sim)
         s.__dict__.update(self.__dict__)
         s.items, s.held = [Counter(i) for i in self.items], Counter(self.held)
         s.tapped, s.sick, s.libs = set(self.tapped), set(self.sick), dict(self.libs)
@@ -745,9 +747,12 @@ class Sim:
     def use(self, i: str, o: M.Outlet, res: Counter) -> bool:
         who: list = []
         if not o.damage:
-            who = sorted((n for n in self.libs if self.libs[n] > 0), key=lambda n: (-self.libs[n], n))[:2]
+            who = _drawing(self.libs, self.order, self.course)
             if len(who) == 1:
                 if self.lib_size < 1:
+                    return False
+                self.life -= self.b.pos.hate.draw_pain
+                if self.life <= LIFE_FLOOR:
                     return False
                 who.append(self.b.pos.name)
         got = self.cover(_cost(o.cost), i in self.b.creatures, res, avoid=i)
@@ -803,13 +808,13 @@ class Sim:
     def entered(self, q: Any, act: LoopAct, sig: tuple) -> None:
         """The board with one more permanent of ours (the last of ``q.bf``)."""
         self.b, was = Board(q), self.b
+        if self.b.tribute and not was.tribute:
+            self.taxes = self.taxed()
         p = q.bf[-1]
         new = str(p.id)
         if p.tapped:
             self.tapped.add(new)
         if self.b.haste:
-        if self.b.tribute and not was.tribute:
-            self.taxes = self.taxed()
             self.sick = set()
         elif p.is_creature:
             self.sick.add(new)
@@ -950,6 +955,8 @@ class Sim:
     def uses(self, o: M.Outlet) -> int:
         if o.damage:
             return max(0, -(-self.lives // o.damage))
+        if self.course != EVENLY:
+            return drawn_out(tuple(self.libs.items()), self.order, self.course)[0]
         left = [n for n in self.libs.values() if n > 0]
         return max(max(left), -(-sum(left) // 2)) if left else 0
 
@@ -1312,6 +1319,31 @@ def _mana_of(o: Any) -> int:
     return n
 
 
+IN_ORDER, FIRST_ONE, EVENLY = "in order", "the first one", "evenly"     # who draws: the first two of the order; its first and the fullest library; the two fullest
+OWN_LIBRARY = 10                # cards our library keeps when an order asks us to draw beside the last opponent
+
+
+def _drawing(libs: dict, order: tuple, course: str) -> list:
+    """The two opponents who draw next, or the last one."""
+    full = sorted((n for n in libs if libs[n] > 0), key=lambda n: (-libs[n], n))
+    if course == EVENLY:
+        return full[:2]
+    first = [n for n in order if libs[n] > 0]
+    return first[:2] if course == IN_ORDER else first[:1] + [n for n in full if n != first[0]][:1]
+
+
+@lru_cache(maxsize=8192)
+def drawn_out(libs: tuple, order: tuple, course: str) -> tuple[int, int]:
+    """(uses of a draw for two players until every opponent has drawn from an empty library, the cards we draw beside the last of them)."""
+    left, uses, own = dict(libs), 0, 0
+    while who := _drawing(left, order, course):
+        uses += 1
+        own += len(who) == 1
+        for n in who:
+            left[n] -= 1
+    return uses, own
+
+
 # ---- the search ---------------------------------------------------------------------------------------
 
 @dataclass
@@ -1378,7 +1410,16 @@ def _solve(pos: Any, banned: set, max_nodes: int) -> LoopPlan | None:
 
 
 def _run(s: Sim) -> LoopPlan | None:
-    """Grow, then kill, from this state on; without the searches that only speed the engine up when those spoil it."""
+    """Grow, then kill, from this state on; without the searches that only speed the engine up when those spoil it. A draw for two players at
+    a time finishes one opponent after the other where the mana and our own library allow it: drawn evenly, all of them hold their whole
+    decks and none is out (tr-r23 ia-fresh-23 rows 434 to 1245)."""
+    for course in (IN_ORDER, FIRST_ONE) if s.order and s.course == EVENLY else ():
+        if s.lib_size - drawn_out(tuple(s.libs.items()), s.order, course)[1] >= OWN_LIBRARY:
+            q = s.copy()
+            q.course = course
+            got = _run(q)
+            if got is not None:
+                return got
     got = _play(s.copy())
     if got is None and s.b.engines and not s.plain and s.b.boost(s.lib)[1]:
         s = s.copy()
@@ -1400,8 +1441,8 @@ def _play(s: Sim) -> LoopPlan | None:
     tried = -1.0
     for _ in range(MAX_STEPS):
         h = have()
-        if h > 3 * s.price() + 80:
-            return None                             # mana is not what is lacking
+        if tried >= 0 and h > 3 * s.price() + 80:
+            return None                             # mana is not what is lacking (asked once, however much there is: 44 Treasures, tr-r23 ia-fresh-23 row 1219)
         if h >= s.price() and h >= tried:
             k = s.kill()
             if k is not None:
