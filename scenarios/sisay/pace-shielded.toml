@@ -6,11 +6,11 @@ expect = "win"
 own_turns = 2
 not_before = 2
 pace = "shielded"
-note = "the same win is held on the first turn, Silence is drawn, and it goes behind that on the second"
+note = "the same win is held on the first turn, Silence is drawn on the second, and it goes behind that on the second"
 [position.Sisay]
 hand = []
 battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Emiel the Blessed", "Selvala, Heart of the Wilds", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Bayou", "Savannah", "Plateau", "Tundra"]
-library_top = ["Silence"]
+library_top = ["Taiga", "Silence"]
 [position.BlueFarm]
 hand = ["Ancient Tomb", "Badlands", "City of Brass", "City of Traitors", "Command Tower"]
 battlefield = ["Tundra", "Underground Sea", "Volcanic Island"]

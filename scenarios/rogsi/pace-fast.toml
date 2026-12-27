@@ -9,7 +9,7 @@ pace = "fast"
 note = "three opponents with cards and open mana: the win goes at once"
 [position.RogSi]
 hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
-battlefield = ["Volcanic Island", "Badlands", "Mountain", "Blood Crypt"]
+battlefield = ["Volcanic Island", "Badlands", "Steam Vents", "Blood Crypt"]
 graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
 [position.Kinnan]
 hand = ["Ancient Tomb", "Breeding Pool", "City of Brass", "Command Tower", "Emergence Zone"]

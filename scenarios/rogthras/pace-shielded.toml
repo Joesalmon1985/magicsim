@@ -4,9 +4,9 @@ line = "witness_snap"
 level = 0
 expect = "win"
 own_turns = 2
-not_before = 2
+not_before = 1
 pace = "shielded"
-note = "the same win is held on the first turn, Swan Song is drawn, and it goes behind that on the second"
+note = "the win is held until Thrasios has drawn Swan Song, the same turn or the next, and goes behind it"
 [position.RogThras]
 hand = ["Snap", "Finale of Devastation"]
 battlefield = ["Eternal Witness", "Gaea's Cradle", "Tropical Island", "Thrasios, Triton Hero", "Rograkh, Son of Rohgahh", "Birds of Paradise", "Delighted Halfling", "Island"]

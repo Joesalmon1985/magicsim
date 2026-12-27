@@ -9,7 +9,7 @@ pace = "shielded"
 note = "the same win is held on the first turn, Pyroblast is drawn, and it goes behind that on the second"
 [position.RogSi]
 hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze", "Thassa's Oracle"]
-battlefield = ["Volcanic Island", "Badlands", "Mountain", "Blood Crypt"]
+battlefield = ["Volcanic Island", "Badlands", "Steam Vents", "Blood Crypt"]
 graveyard = ["Rhystic Study", "Mystic Remora", "Orcish Bowmasters", "Birgi, God of Storytelling", "Hexing Squelcher", "Defense Grid"]
 library_top = ["Pyroblast"]
 [position.Kinnan]
