@@ -27,3 +27,15 @@ def test_every_statement_can_be_reached(folder):
 
 def test_a_function_pasted_into_another_is_seen():
     assert unreachable("def a():\n    'power'\ndef b():\n    return None\n    return 3\n") == [5]
+
+
+def test_no_file_gives_one_name_to_two_functions():
+    """The later one takes the place of the first without a word: Hashaton's search rule called ``_brings`` and got another function of that name, which
+    ended the whole rule with an error in play (27 Dec 2026)."""
+    twice = []
+    for path in sorted((Path(__file__).parents[1] / "commander_lab").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for scope in [tree, *(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef))]:
+            plain = [n.name for n in scope.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and not n.decorator_list]
+            twice += [f"{path.name}: {n}" for n in sorted(set(plain)) if plain.count(n) > 1]
+    assert not twice, twice

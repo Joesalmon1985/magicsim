@@ -804,7 +804,7 @@ def _modes(spec: Any, ctx: Any) -> list:
 SKIPS_DRAW = re.compile(r"\bskip your draw step\b", re.I)
 
 
-def _brings(ctx: Any, name: str) -> tuple[int, int]:
+def _colours_of_land(ctx: Any, name: str) -> tuple[int, int]:
     """(the colours of our deck that this land adds to those our lands in play make, all it makes of them); a fetch land finds any of them."""
     from .capability import facts
     ours = {c for n in getattr(ctx, "csi_deck", ((), ()))[1] or ctx.view.me.commanders or () for c in (ctx.catalogue.get(n) or {}).get("color_identity") or ()} or set("WUB")
@@ -829,7 +829,7 @@ def _missed(ctx: Any, name: str) -> tuple:
     rules = " ".join(map(str, card.get("rules") or [])).lower()
     engine = "Enchantment" in (card.get("types") or []) and ("draw a card" in rules or "put that card into your hand" in rules)
     if not out[3]:
-        out = (*out[:4], _brings(ctx, name), out[5])
+        out = (*out[:4], _colours_of_land(ctx, name), out[5])
     return (*out[:2], True, *out[3:]) if not out[3] and scarce or engine else out
 
 

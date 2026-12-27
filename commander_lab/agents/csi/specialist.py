@@ -188,11 +188,6 @@ def colours_alone(ctx: Context, rec: Any) -> list[Recommendation]:
             for c in ctx.choices or [] if _name(c) in COLOURS_ALONE and (c.get("action") == "cast" or _casts_commander(c))] if ctx.kind == "priority" else []
 
 
-def _casts_commander(c: dict) -> bool:
-    return c.get("action") in ("activate", "commander") and any(
-        str(t).lower().startswith("cast ") for t in c.get("playable_abilities") or [])
-
-
 _DESTROYS_COLOUR = re.compile(r"destroy target (white|blue|black|red|green) permanent", re.I)
 
 

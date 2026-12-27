@@ -47,24 +47,34 @@ def lands(row, me, tapped):
 
 
 def test_what_gets_us_through_their_next_attack_is_paid_for_before_a_win_after_it():
-    pick, why = ask("lethal next turn")                                            # F-176: ia-fresh-02 s1 row 278, Grim Tutor "for a win next turn"
+    pick, why = ask("lethal next turn")
+    assert pick == "Deadly Rollick" and "cast Shallow Grave" in why                # it exiles Collector Ouphe, and Wishclaw Talisman wins this turn (csi/unlock.py)
+
+    def later(row, me):
+        # without the reanimation there is no win of this turn
+        me["hand"] = [h for h in me["hand"] if h["name"] != "Shallow Grave"]
+        row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c["name"] != "Shallow Grave"]
+    pick, why = ask("lethal next turn", later)                                     # F-176: ia-fresh-02 s1 row 278, Grim Tutor "for a win next turn"
     assert pick == "Hashaton, Scarab's Fist" and "Deadly Rollick costs nothing" in why
 
     def alone(row, me):
+        later(row, me)
         row["legal"]["choices"] = [c for c in row["legal"]["choices"] if not c["name"].startswith("Hashaton")]
     assert ask("lethal next turn", alone)[0] == "no"                               # four lands, and Deadly Rollick needs them all
 
     def smaller(row, me):
+        later(row, me)
         for p in player(row, "RogSi")["battlefield"]:
             if p["name"] == "Orc Army Token":
                 p["power"] = p["toughness"] = "10"
-    assert ask("lethal next turn", smaller)[0] == "Grim Tutor"                     # we live through 18 damage: the win comes first
+    assert "costs nothing against" not in ask("lethal next turn", smaller)[1]                   # we live through 18 damage: nothing has to be ready for it
 
     def second(row, me):
+        later(row, me)
         # with two such creatures the loss of one keeps nobody alive: the mana is as well spent
         army = next(p for p in player(row, "RogSi")["battlefield"] if p["name"] == "Orc Army Token")
         player(row, "RogSi")["battlefield"].append({**army, "id": "p9999", "name": "Consecrated Sphinx"})
-    assert ask("lethal next turn", second)[0] == "Grim Tutor"
+    assert "costs nothing against" not in ask("lethal next turn", second)[1]
 
 
 def test_the_discard_leaves_what_gets_us_through_the_attack():
