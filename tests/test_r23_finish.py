@@ -51,3 +51,13 @@ def test_of_many_lands_one_still_goes():
     def four_out(row, me):
         me["battlefield"] += [{**next(p for p in me["battlefield"] if p["name"] == "Scrubland"), "id": f"land{i}"} for i in range(3)]
     assert ask("sixth card of that cleanup", four_out)[0] == "Watery Grave"
+
+
+# ---- a search that can find nothing (tr-r23 ia-fresh-02, RogSi with Mnemonic Betrayal) -------------------------------------------------------
+
+def test_a_borrowed_search_for_x_or_less_waits_where_our_mana_reaches_no_card():
+    assert ask("borrowed Finale")[0] != "Finale of Devastation"         # X=0
+
+    def richer(row, me):
+        me["mana_pool"] = {"C": 4}
+    assert ask("borrowed Finale", richer)[0] == "Finale of Devastation"         # X=2
