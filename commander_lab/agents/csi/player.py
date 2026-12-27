@@ -35,6 +35,7 @@ from . import colour_pay, elsewhere, held_mana, marked, own_draws, pace, refused
 from . import coordinator
 from . import bound, intent, parts, plan as plans
 from . import choice as choices
+from .cardfacts import hushes
 from .choice import OWN as CHOICE_SEED
 from .arbiter import arbitrate_levels, decided_level
 from . import blocks, calls, copies, plan_point, plan_point_v2, posture, textswap
@@ -1285,6 +1286,12 @@ class CsiPlayer(CompetitivePlayer):
             # 'Pay {2} Gifts Ungiven' with white and black floating was answered with the plan's 'waiting' pass)
             return None, ""
         if kind == "priority":
+            if plan.bare:
+                why = f"{plan.bare} was answered"
+                if not ctx.view.stack:
+                    plan.log.append(why)
+                    return None, self._plan_abandon(f"{why}: the win is asked again without it")
+                return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: {why}, the mana for the rest of the win stays", csi_level=1), why
             s = self._plan_state(ctx)
             opp_perms = frozenset(p.name for o in ctx.view.opponents for p in o.battlefield)
             mv = next_action(plan, s, ctx.choices, list(ctx.view.stack or []), ctx.view.me.name, self.catalogue,
@@ -1296,6 +1303,13 @@ class CsiPlayer(CompetitivePlayer):
                 # plan resumes when our spell resolves. Goldfish mode never defends (its opponents cast nothing:
                 # the plan is abandoned as before, and the goldfish veto on counters is untouched)
                 names = self.csi.interact.castable_answers(ctx, mv.threat or {}, plan.kind == "victory")
+                if not names and plan.kind == "victory" and plan.idx < len(plan.steps) and hushes((self.catalogue.get(mv.guarded) or {}).get("rules") or ()):
+                    # only the shield is lost, nothing the win is made of: what a flash creature would take now pays for it when the stack is empty
+                    # (F-003, tr-r23 ia-seen-16 Blue Farm row 107: Fierce Guardianship at Silence, and Orcish Bowmasters took the win's lands)
+                    plan.bare = mv.guarded
+                    plan.log.append(f"{mv.reason}: the win waits")
+                    return self.csi.rec({"choice": "no"}, 1000.0, f"{plan.objective}: {mv.guarded} is answered, the mana for the rest of the win stays",
+                                        csi_level=1), plan.bare
                 if not names:
                     plan.log.append(mv.fallback)
                     return None, self._plan_abandon(mv.fallback)

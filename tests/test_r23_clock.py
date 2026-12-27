@@ -283,3 +283,41 @@ def test_another_creature_is_hit_when_that_one_attacks_us():
             elif g["attackers"][0]["name"] == "Cloud of Faeries":
                 g["defending"] = "Hashaton"
     assert ask("Into the Flood Maw at their attack", other)[0] == "Cloud of Faeries"
+
+
+# ---- a win whose shield is answered ----------------------------------------------------------------------------------------------------------------
+
+def under_a_plan(monkeypatch, rows):
+    """The pilot at the last of these prompts, one step into a win whose first step was Silence; (what it does, why, why the plan was given up)."""
+    from commander_lab.agents.csi.model import Act, AState
+    from commander_lab.agents.csi.player import CsiPlayer
+    from commander_lab.agents.csi.turnplan import Step, TurnPlan
+    said, dropped = [], CsiPlayer._plan_abandon
+    monkeypatch.setattr(CsiPlayer, "_plan_abandon", lambda self, why: (said.append(why), dropped(self, why))[1])
+    decide = CsiPlayer.decide
+
+    def planned(self, req):
+        if getattr(self, "turn_plan", None) is None and not self.__dict__.get("planned_once"):
+            state = AState(hand=("Thassa's Oracle",), sources=(), library_size=80)
+            self.turn_plan = TurnPlan(req.turn, "victory: oracle_consultation", "victory",
+                                      [Step(Act("cast", "Silence"), state, state), Step(Act("cast", "Thassa's Oracle"), state, state)], idx=1)
+            self.__dict__["planned_once"] = True
+        return decide(self, req)
+    monkeypatch.setattr(CsiPlayer, "decide", planned)
+    monkeypatch.setitem(ROWS, "under a plan", {**ROWS["Silence before the win is answered"], "rows": rows})
+    return (*ask("under a plan"), said)
+
+
+def test_the_mana_of_a_win_stays_when_only_its_shield_is_answered(monkeypatch):
+    """F-003, tr-r23 ia-seen-16 Blue Farm: Silence met Fierce Guardianship, and Orcish Bowmasters took the lands of the win in hand."""
+    got, why, said = under_a_plan(monkeypatch, ROWS["Silence before the win is answered"]["rows"][2:])
+    assert got == "no" and "the rest of the win stays" in why and not said, (why, said)
+
+
+def test_the_win_is_asked_again_when_the_stack_is_empty(monkeypatch):
+    """The plan does not go on by itself without its shield."""
+    row = ROWS["Silence before the win is answered"]["rows"][2]
+    after = json.loads(json.dumps(row))
+    after["observation"]["stack"] = []
+    _got, why, _said = under_a_plan(monkeypatch, [row, after])
+    assert "plan step" not in why and "the rest of the win stays" not in why, why

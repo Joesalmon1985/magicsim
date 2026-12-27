@@ -67,6 +67,7 @@ class TurnPlan:
     picking: Act | None = None          # the last step with a target or pile: its prompts follow the plan
     under_pick: Act | None = None       # the search still on the stack when an `under` step was taken: its pick comes after
     early: bool = False                 # the library went in reply to a Silence, before the Oracle's trigger: nothing is left but to pass
+    bare: str = ""                      # our Silence that an opponent answered: the rest of the win waits for an empty stack and is asked again
     log: list[str] = field(default_factory=list)
 
     def labels(self) -> list[str]:
