@@ -59,6 +59,7 @@ class Request:
     line: str = ""              # "" | "line": a plan of ours made this payment | "win": it is a win's own, nothing is held against it
     serves: tuple = ()          # (card, cost) of what only this ritual's mana casts
     undone: tuple = ()          # payments the engine has undone this turn
+    tax: int = 0                # the part of ``cost`` that permanents in play add
 
 
 @dataclass(frozen=True)
@@ -268,7 +269,7 @@ class _Till:
         for h in self.book:
             if h.kind != "mana" or h.rank == DEBT:
                 continue
-            have = [s for s in self.have if s.crew is None] + ([] if self.ritual and h.until == "their_turn" else self.makes)
+            have = self.have + ([] if self.ritual and h.until == "their_turn" else self.makes)
             if h.who == "board":
                 body = next((p for p in self.me.battlefield if str(p.id) == h.sources[0]), None)
                 srcs = [s for s in have if not s.spend or s.spend == "creature_ability" and getattr(body, "is_creature", False)]
@@ -326,6 +327,9 @@ class _Till:
         from . import resources
         if self.request.undone and self.refused(given):
             return "the engine has undone that payment"
+        if self.request.tax and given and self.given_units is not None and not any(s.cost.total or s.crew is not None for s in self.taps) and \
+                len(self.given_units) + (0 if any(e.isupper() for e in self.entries) else sum(self.pool.values())) < self.price.total:
+            return "it leaves out what the table adds to the cost"
         if self.request.mode == "kicked" and (self.given_units is None or resources.pay_units(self.given_units, self.price.pips, self.price.generic) is None):
             return "the kicker its reason needs is paid too"
         ids = {e.partition(":")[0] for e in self.entries}
@@ -382,7 +386,8 @@ def serves(ctx: Any, name: str) -> tuple:
 def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, set]:
     """(another payment or None, the holds as rows, those kept by it, the ids and words it uses). ``must``: the given one cannot stand."""
     from . import payment, resources
-    r, soft, spare = t.request, True, []
+    from .goldfish import interaction_cards
+    r, soft, spare, answer = t.request, True, [], interaction_cards()
     act = t.ability
     if r.line == "win" or t.cost.phyrexian or t.any_colour or act and (
             any("less to activate" in x and "this ability costs" not in x for p in t.me.battlefield for x in (str(y).lower() for y in p.rules or []))
@@ -455,9 +460,13 @@ def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, s
         p = pay([*held, i])
         if p is None or not p.explicit or t.refused(t.written(p)):
             continue
-        more = [a > b for a, b in zip(t.dear([s for s, _c in p.taps]), t.dear(taps))]
-        if any(more[1:]) or more[0] and not t.spent and not (i < first and i not in named):         # a life for our commander a turn sooner, or for what the ritual casts
-            continue
+        life, gone, stays = (a > b for a, b in zip(t.dear([s for s, _c in p.taps]), t.dear(taps)))
+        held_answer = i in named or bool(rows[i][0].cards) and rows[i][0].cards[0] in answer
+        if gone or stays and not (held_answer and sum(p.left.values()) <= sum((t.pool - t.used(p)[1]).values())):
+            continue                                    # a Mana Vault, wholly spent, for an answer that stays open: its burst is what it is for (F-362)
+        if life and not t.spent and not (i < first and i not in named) and not (
+                i in named and int(t.me.life or 0) - sum(s.life for s, _c in p.taps) + sum(s.life for s in taps) >= payment.HEALTHY):
+            continue                                    # a life for our commander a turn sooner, for what the ritual casts, or for the answer to a win
         now = t.used(p)
         got = t.kept(rows, *now)
         if not set(got) >= {*held, i}:
@@ -477,31 +486,71 @@ def _search(t: _Till, given: str | None, must: bool) -> tuple[Any, list, list, s
     return best, rows, held, spare
 
 
+COUNTS = re.compile(r"\badd\b[^.]*\bfor each creature you control", re.I)
+
+
+def _dearer(t: _Till) -> set[str]:
+    """The sources (by ``key``) that another one spares: what is gone when it pays (Lotus Petal, a spirit guide in the hand), what stays tapped (Grim Monolith),
+    and, for a creature, the land that makes a mana more once it is there (Gaea's Cradle)."""
+    from . import payment, resources
+    # a line counts what is left for the looks after this spell: which rock it takes is its own (F-016)
+    out = {s.key for s in t.legal if s.sac or s.id in t.once and t.request.line != "line" or s.id not in {str(p.id) for p in t.me.battlefield}}
+    if "Creature" in (payment._card(t.ctx, t.request.card).get("types") or []) and not t.ability and t.ctx.view.my_turn:
+        counts = {str(p.id) for p in t.me.battlefield if any(COUNTS.search(re.sub(r"<[^>]+>", "", str(r))) for r in resources._rules(p))}
+        out |= {s.key for s in t.legal if s.id in counts}
+    return out
+
+
 def _whole(t: _Till, taps: list, keep: list, rows: list, given: str | None) -> Any:
-    """The payment without a sacrifice where one exists that keeps the same (a rock, or a land for one life at most), or None. Not in a goldfish game,
-    at low life, or in a committed line."""
-    from . import payment
-    if _gold(t.ctx) or int(t.me.life or 0) < payment.HEALTHY or payment._promised(t.ctx) or t.ability or t.cost.x or t.cost.phyrexian or t.request.line == "win":
+    """The payment with a lasting source (a rock, or a land for one life at most) in place of each dearer one, where it keeps the same; None where there is
+    none. For a spell and an ability, in goldfish too (F-225: Lotus Petal for Kinnan's look beside Treasure Vault, tr-r24 ia-seen-01 s2 row 63; for Esper
+    Sentinel beside City of Brass, gf-fresh-18 s1 row 6; Grim Monolith for Sol Ring beside three lands and a Drum, ia-seen-02 s3 row 63). Not in a win."""
+    from . import payment, resources
+    if payment._promised(t.ctx) or t.cost.phyrexian or t.request.line == "win" or t.any_colour or t.price is None:
         return None
-    if taps and not any(s.sac for s in taps) or not taps and (given or not any(s.sac and s.id in {str(p.id) for p in t.me.battlefield} for s in t.legal)):
+    dearer = _dearer(t)
+    if not dearer or taps and not any(s.key in dearer for s in taps) or not taps and given:
         return None
     if not taps and any(_other_price(t.ctx, t.request.card)):
         return None                                     # which price is paid is asked first
-    fair = [s for s in t.legal if not s.sac and s.life <= 1 and s.crew is None and not s.cost.total]
+    pain = 1 if int(t.me.life or 0) >= payment.HEALTHY else 0
+    fair = [s for s in t.legal if s.key not in dearer and s.life <= pain and not s.cost.total]
+    alone = [s for s in fair if s.crew is None]         # Springleaf Drum taps a creature besides: only where nothing else will do
 
     def ok(q: Any, held: list) -> bool:
-        """Named in full, no mana left over, not undone before, and these are kept."""
-        return q is not None and q.explicit and sum(q.left.values()) <= sum((t.pool - t.used(q)[1]).values()) and not t.refused(t.written(q)) \
-            and set(held) <= set(t.kept(rows, *t.used(q)))
-    held = list(keep)
-    p = t.go(fair, [rows[i][2] for i in held])
-    if not ok(p, held):
+        """Named in full, not undone before, and as many are kept, those before the others that come first."""
+        if q is None or not q.explicit or t.refused(t.written(q)):
+            return False
+        got = t.kept(rows, *t.used(q))
+        return len(got) >= len(held) and [i in got for i in range(len(rows))] >= [i in held for i in range(len(rows))]
+    held, best = list(keep), None
+    if not held and taps:
+        held = t.kept(rows, {s.id for s in taps}, Counter(resources.WORD_COLOUR[e] for e in t.entries if e in resources.WORD_COLOUR))
+    for fair in (alone, fair) if len(alone) < len(fair) else (alone,):
+        paid = t.go(fair, [rows[i][2] for i in held]) or t.go(fair, [])
+        if ok(paid, held):
+            best = paid
+            break
+    else:                                               # not without all of them: without one, the others as they are
+        mine = [s for s in t.legal if s.key in {u.key for u in taps} and s.key in dearer]
+        for out in dict.fromkeys(s.key for s in mine) if len({s.key for s in mine}) > 1 else ():
+            q = t.go([*alone, *(s for s in mine if s.key != out)], [rows[i][2] for i in held])
+            if ok(q, held):
+                best = q
+                break
+    lost = {s.key for s in t.legal if s.sac or s.id not in {str(p.id) for p in t.me.battlefield}}
+    if best is None and t.request.line != "line" and any(s.key in lost for s in taps):
+        # a rock that stays tapped, wholly spent, before what is gone for good (F-362: Lotus Petal and every coloured land for Kraum beside Mana Vault)
+        q = t.go([s for s in t.legal if s.key not in lost and s.life <= pain and not s.cost.total and s.crew is None], [rows[i][2] for i in held])
+        if ok(q, held) and sum(q.left.values()) <= sum((t.pool - t.used(q)[1]).values()):
+            best = q
+    if best is None:
         return None
-    for i in range(len(rows)) if not taps else ():      # nothing was named: what the hand needs is kept as far as it goes
-        q = t.go(fair, [rows[j][2] for j in [*held, i]]) if i not in held else None
-        if ok(q, [*held, i]):
-            p, held = q, [*held, i]
-    return p
+    for i in range(len(rows)):                          # what else the hand needs is kept as far as it goes
+        if i not in held and best is paid and ok(q := t.go(fair, [rows[j][2] for j in [*held, i]]), [*held, i]):
+            best = paid = q
+            held.append(i)
+    return best
 
 
 OTHER_TAP = re.compile(r"\{T\}[^:]*:(?!\s*add\b)", re.I)
@@ -606,7 +655,7 @@ def pay(ctx: Any, request: Request, book: tuple | None = None, given: str | None
     if (p := _back(t, held, rows)) is not None:
         new, why = p, "what it untaps pays for it"
     elif (p := _whole(t, taps, held, rows, given)) is not None:
-        new, why = p, "nothing is sacrificed for it"
+        new, why = p, "what lasts pays for it"
     if why != "what it untaps pays for it" and (p := _narrow(t, new, held, rows, given)) is not None:
         new, why = p, "what makes more colours stays untapped"
     plan = t.written(new) if new is not None else given

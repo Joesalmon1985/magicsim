@@ -71,8 +71,8 @@ def tax(ctx: Any, card: dict) -> int:
     """What the permanents in play add to the cost of a spell of ours now: Damping Sphere, Defense Grid and the like (spelltax.py)."""
     from . import spelltax
     v, casts = ctx.view, casts_now(ctx)
-    table = [v.me, *(o for o in v.opponents if getattr(o, "alive", True))]
-    return spelltax.read((_rules(p), pl is v.me) for pl in table for p in pl.battlefield).on(casts, "Creature" in (card.get("types") or []), v.my_turn)
+    table = [v.me, *(o for o in getattr(v, "opponents", None) or [] if getattr(o, "alive", True))]
+    return spelltax.read((_rules(p), pl is v.me) for pl in table for p in pl.battlefield).on(casts, "Creature" in (card.get("types") or []), getattr(v, "my_turn", True))
 
 
 def _sources(ctx: Any, name: str, card: dict, price: str, but: str = "") -> tuple[list, bool] | None:

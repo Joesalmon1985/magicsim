@@ -267,10 +267,15 @@ class CsiSpecialist(Specialist):
             from . import creature_price
             out = out + creature_price.answer(self, ctx)
         if ctx.kind == "priority":
-            from . import life_x, spend, turn_order, walkers
+            from . import given_source, life_x, spend, tax_ritual, turn_order, unlisted, walkers
             out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx, out) + turn_order.over_hand(self, ctx)
             out = exchange.play(self, ctx, out)     # a stuck hand for new cards, where nothing above plays
-            out = out + life_x.play(self, ctx)
+            out = out + life_x.play(self, ctx) + unlisted.play(self, ctx) + given_source.cost(self, ctx, out) + given_source.only_gone(self, ctx) + tax_ritual.play(self, ctx)
+            if (tap := given_source.leaving(self, ctx)) is not None:
+                out = [*out, tap]
+        if ctx.kind != "priority":
+            from . import unlisted
+            out = out + unlisted.prompt(self, ctx)
         if ctx.kind == "amount":
             from . import life_x, payment
             out = out + payment.clone_answer(self, ctx) + life_x.answer(self, ctx)
@@ -613,6 +618,7 @@ class CsiSpecialist(Specialist):
         one mana less this turn. Taken only when the model values it higher (bench b1 adn-l1: the staple paid with
         four lands at upkeep and Demonic Consultation, the verified win's last step, had no mana)."""
         s: AState = csi.state
+        from . import upkeep_pay
         V = ctx.csi_valuer  # type: ignore[attr-defined]
         if csi.base.win_now.won:
             return [self.rec({"choice": "no"}, 200.0, f"keep the lands for the verified win ({csi.base.win_now.won})",
@@ -629,10 +635,10 @@ class CsiSpecialist(Specialist):
             return [self.rec({"choice": "no"}, 80.0, "leave Mana Vault tapped: this mana casts Ad Nauseam, and what is left would not", csi_level=4)]
         # the values below ask for the turn after this one: the main phase that comes next has our land drop and the same mana (F-155, tr-r23 gf-fresh-21 s3
         # row 46: {4} took the {U}{U} of Thassa's Oracle with Tainted Pact in hand)
-        now, then = (V.win(replace(x, sorcery=True, main=True)) if ctx.view.my_turn and not s.pool else None for x in (s, after))
-        p0, p1 = (1.0 - w.risk if w is not None and w.won else 0.0 for w in (now, then))
-        if p0 > p1 + 0.02:
-            return [self.rec({"choice": "no"}, 200.0, f"leave Mana Vault tapped: this mana wins in the main phase ({now.won}, {p0:.0%}; {p1:.0%} after paying)", csi_level=2)]
+        if lost := upkeep_pay.loses_win(ctx, s, after):
+            return [self.rec({"choice": "no"}, 200.0, f"leave Mana Vault tapped: {lost}", csi_level=2)]
+        if (draw := upkeep_pay.takes_draw(ctx, "{4}", 3)) and (draw != "Ad Nauseam" or nauseam.brings(ctx, s) >= nauseam.GAIN):
+            return [self.rec({"choice": "no"}, 80.0, f"leave Mana Vault tapped: this mana casts {draw}, and what is left would not", csi_level=4)]
         v0, v1 = V.value(s).value, V.value(after).value
         if v1 > v0 + self.p("csi_progress_margin", 1.0):
             return [self.rec({"choice": "yes"}, 60.0, f"untap Mana Vault: {v1:.1f} vs {v0:.1f}", csi_level=5)]
@@ -2347,10 +2353,22 @@ class CsiSpecialist(Specialist):
         """A cumulative upkeep is not paid with the mana of a better card engine (F-218, tr-r21 ia-seen-02 s0 rows 64, 99, 144: {2}, {3} and {4}
         for Mystic Remora from the lands that cast Necropotence, which stayed in hand)."""
         msg = (ctx.req.message or "").strip().lower()
-        if ctx.kind != "ask" or self.p("csi_goldfish", 0) or not msg.startswith("pay {") or not any(
+        if ctx.kind != "ask" or not msg.startswith("pay {") or not any(
                 "cumulative upkeep" in str(it.get("ability_text") or "").lower() for it in ctx.view.stack or []):
             return []
         if better := self._upkeep_takes_engine(ctx, msg):
+        # in goldfish too: {1}{1} for Mystic Remora were the last two mana of a win through Underworld Breach (tr-r24 gf-fresh-04 s3 row 59)
+        from . import upkeep_pay
+        price = re.match(r"pay ((?:\{\d+\})+)", msg)
+        csi = getattr(ctx, "csi", None)
+        if price is not None and csi is not None and getattr(ctx, "csi_valuer", None) is not None:
+            after = pay(csi.state, parse(price.group(1)))
+            if after is not None and (lost := upkeep_pay.loses_win(ctx, csi.state, after)):
+                return [self.rec({"choice": "no"}, 300.0, f"the upkeep is not paid: {lost}", csi_level=2)]
+        if price is not None and (draw := upkeep_pay.takes_draw(ctx, price.group(1))):
+            return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {draw}", csi_level=4)]
+        if self.p("csi_goldfish", 0):
+            return []
             return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {better}, which draws more", csi_level=4)]
         lost, full = self._upkeep_takes_plays(ctx, msg)
         return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {', '.join(lost[:3])}" + (", and the hand is full already" if full else ""), csi_level=4)] if lost else []

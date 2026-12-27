@@ -247,7 +247,8 @@ def request(ctx: Any, action: dict[str, Any]) -> Any:
     undone = (mem.get("csi_rolled_back") or {}).get(name) or {}
     tries = tuple(b for t in undone["at"].values() for b in t) if undone.get("turn") == ctx.view.turn and "{X}" not in cost.upper() else ()
     kicker, cost = extra_cost.needed(ctx, name, cost), asked_of_mana(ctx, cost)
-    return ledger.Request(name, cost + kicker, "kicked" if kicker else "cast" if c.get("action") == "cast" else "commander", line=line,
+    tax = unpayable.tax(ctx, _card(ctx, name)) if parse_cost(cost).total and "{X}" not in cost.upper() else 0       # Damping Sphere's {1} (F-011, tr-r24 ia-seen-15 s3 row 268)
+    return ledger.Request(name, cost + kicker + "{%d}" % tax * bool(tax), tax=tax, mode="kicked" if kicker else "cast" if c.get("action") == "cast" else "commander", line=line,
                           serves=() if line else ledger.serves(ctx, name), undone=tries)
 
 
@@ -481,6 +482,26 @@ def asks_last(ctx: Any, plan: str) -> str:
     return ",".join([e for e, a in zip(entries, asks) if not a] + [e for e, a in zip(entries, asks) if a])
 
 
+GIVES_UP = re.compile(r"\bsacrifice an? (?:other |untapped )?creature\b", re.I)
+
+
+def own_mana_first(ctx: Any, plan: str) -> str:
+    """``plan`` with the ability that gives up a creature behind the creatures that pay themselves: what is given up has made its mana by then (tr-r24
+    ia-fresh-19 s3 row 113: Phyrexian Tower took Rograkh, whose Paradise Mantle was the fifth mana of Ad Nauseam). A filter keeps its place."""
+    perms = {str(p.id): p for p in ctx.view.me.battlefield}
+    entries = plan.split(",")
+
+    def gives_up(e: str) -> bool:
+        sid, _, idx = e.partition(":")
+        lines = _mana_lines(list(perms[sid].rules or [])) if sid in perms else []
+        i = int(idx) if idx.isdigit() else 0
+        return i < len(lines) and GIVES_UP.search(lines[i].split(":", 1)[0]) is not None
+    last = [e for e in entries if gives_up(e)]
+    if not last or not any((p := perms.get(e.partition(":")[0])) is not None and p.is_creature for e in entries):
+        return plan
+    return ",".join([*(e for e in entries if e not in last), *last])
+
+
 def copies_by_mana(ctx: Any, name: str) -> bool:
     """Sisay's clone that copies what the mana spent on it reaches: its X, its payment and its copy are one choice. (RogThras's
     pilot makes that choice itself: rogthras.guard_x_spell.)"""
@@ -549,13 +570,15 @@ HAND_WANTS = 6          # cards asked for, the first of ``wanted``
 def wanted(ctx: Any, name: str, by_mana: Any = ()) -> list[tuple[dict, str]]:
     """(card, mana cost) of the spells our mana may still be needed for, ``name`` being cast now: the instants held first, the
     answers before the others, then in our main phase what else could be cast, the cheapest first. A goldfish game casts no
-    answers. A spell with a free way to be cast needs nothing, but for those of ``by_mana``: their other price cannot be paid."""
+    answers. A spell with a free way to be cast needs nothing, but for those of ``by_mana``: their other price cannot be paid. A commander that is there
+    for its colours alone is never cast, and nothing is kept for it."""
+    from .decks import COLOURS_ALONE
     from .goldfish import forbidden_choice, interaction_cards
     from .specialist import _commander_cost
     v = ctx.view
     gold, main = bool(ctx.p("csi_goldfish", 0)), v.my_turn and v.is_main_phase
     out, once = [], [name]
-    for n, zone in [(h.name, "") for h in v.hand] + [(n, "command") for n in v.me.commanders or []]:
+    for n, zone in [(h.name, "") for h in v.hand] + [(n, "command") for n in v.me.commanders or [] if n not in COLOURS_ALONE]:
         if n in once and (zone or n in once[1:]):
             continue
         if n == name and not zone:
@@ -579,7 +602,7 @@ def wanted(ctx: Any, name: str, by_mana: Any = ()) -> list[tuple[dict, str]]:
 
 def symbols(text: str) -> str:
     """The mana symbols of an ability's cost, {X} and hybrid ones too (cost_of_text leaves those out)."""
-    return "".join(x for x in re.findall(r"\{[^{}]+\}", text.split(":", 1)[0]) if x.upper() not in ("{T}", "{Q}", "{E}"))
+    return "".join(x for x in re.findall(r"\{[^{}]+\}", text.split(":", 1)[0]) if x.upper() not in ("{T}", "{Q}", "{E}", "{THIS}"))
 
 
 def answer_cost(ctx: Any, name: str) -> str:
@@ -934,7 +957,7 @@ def repair(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str |
     plan = pact.spare(ctx, action, another_way(ctx, action, spare_life(ctx, action, untapped_after(ctx, action, keep_hand(
         ctx, action, spare_once(ctx, action, _repair(ctx, st, action, plan)))))))
     plan = extra_cost.plan(ctx, action, plan)
-    return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
+    return own_index(ctx, action, own_mana_first(ctx, asks_last(ctx, plan))) if plan else plan
 
 
 def _asked(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str | None:
@@ -945,7 +968,7 @@ def _asked(ctx: Any, st: Any, action: dict[str, Any], plan: str | None) -> str |
     if ask is not None:
         ctx.csi_paid = paid = ledger.pay(ctx, ask, given=plan)
         plan = paid.plan
-    return own_index(ctx, action, asks_last(ctx, plan)) if plan else plan
+    return own_index(ctx, action, own_mana_first(ctx, asks_last(ctx, plan))) if plan else plan
 
 
 CAST_CHOICE = re.compile(r"\bwhenever you cast\b.*\bchoose\b", re.I | re.S)

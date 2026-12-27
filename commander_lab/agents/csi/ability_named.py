@@ -37,8 +37,14 @@ def for_mana(ctx: Any, choice: dict) -> None:
 
 
 def note(ctx: Any, action: dict) -> None:
-    """The priority decision's ability, by its text, where its choice has just one that is not for mana; or its own mana (``for_mana``)."""
+    """The priority decision's ability, by its text, where its choice has just one that is not for mana; or its own mana (``for_mana``, or a tap for mana
+    that names the permanent: Thrasios under Cryptolith Rite was tapped "for his own mana first", and the prompt was answered with his {4} draw, which one mana
+    does not pay, tr-r24 gf-fresh-17 s1 row 37)."""
     if ctx.kind != "priority":
+        return
+    if str(action.get("choice")).startswith("mana:"):
+        perm = next((p for p in ctx.view.me.battlefield if f"mana:{p.id}" == str(action["choice"])), None)
+        ctx.memory.__dict__[MEANT] = (ctx.view.turn, perm.name, str(action.get("text") or "{T}: Add")) if perm is not None else None
         return
     taps = ctx.memory.__dict__.pop(TAPS, None)
     c = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)

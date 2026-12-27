@@ -234,6 +234,34 @@ def cast_plan(ctx: Any, action: dict[str, Any], counted: bool = False) -> tuple[
     return None
 
 
+def fed(ctx: Any, plan: str) -> str:
+    """``plan`` with the floating mana that a filter in it takes named behind the filter: with a creature as the next entry the bridge meets the filter's own cost
+    with "tap a creature", which pays nothing there, and takes the whole cast back (tr-r24 ia-seen-22 s3 rows 63 and 73: Simic Signet's {1} for Chord of
+    Calling, five colourless floating). Without that mana the plan stays as it is."""
+    entries = [e for e in plan.split(",") if e]
+    if not named(plan):
+        return plan
+    pool = resources.floating(ctx)
+    for e in entries:
+        if e in resources.WORD_COLOUR:
+            pool[resources.WORD_COLOUR[e]] -= 1
+    word = {c: w for w, c in resources.WORD_COLOUR.items()}
+    by = {s.entry: s for s in resources.read(ctx)}
+    out: list[str] = []
+    for i, e in enumerate(entries):
+        out.append(e)
+        s = by.get(e)
+        if s is None or not s.cost.total or i + 1 >= len(entries) or not entries[i + 1].startswith(ENTRY):
+            continue
+        paid = resources.pay(s.cost, [], +pool)
+        if paid is None:
+            return plan
+        used = +pool - paid.left
+        out += [word[c] for c in used.elements()]
+        pool -= used
+    return ",".join(out)
+
+
 def announced(ctx: Any, card: str) -> tuple[int, str] | None:
     """(X, for what) of the payment ``cast_plan`` made for this spell this turn."""
     turn, name, x, what = getattr(ctx.memory, "__dict__", {}).get("csi_convoke_x") or (None, "", 0, "")
