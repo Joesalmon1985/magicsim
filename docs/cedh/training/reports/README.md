@@ -2,6 +2,17 @@
 
 Turn by turn accounts of interactive training games: what each pilot held, what it thought, what it did and where it went wrong. They are written from the recorded decisions of finished AI-only games.
 
+## Round 23
+
+Drawn with `random.Random(1740).sample` over the sorted names of the 48 interactive cells.
+
+| Game | Report | Outcome |
+|---|---|---|
+| ia-seen-23 | [r23-ia-seen-23.md](r23-ia-seen-23.md) | Sisay wins on game turn 23 |
+| ia-fresh-16 | [r23-ia-fresh-16.md](r23-ia-fresh-16.md) | Hashaton wins on game turn 17 |
+| ia-seen-17 | [r23-ia-seen-17.md](r23-ia-seen-17.md) | Kinnan wins on game turn 19 |
+| ia-seen-22 | [r23-ia-seen-22.md](r23-ia-seen-22.md) | RogSi wins on game turn 9 |
+
 ## Round 20
 
 Drawn before the start with `random.Random(1737).sample` over the eighteen interactive cells. The pilots played on 75e7a77.
