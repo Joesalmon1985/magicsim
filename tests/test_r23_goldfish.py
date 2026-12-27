@@ -91,3 +91,11 @@ def test_a_fetch_land_waits_for_the_permanent_on_its_way():
 def test_remoras_upkeep_is_paid_with_mana_that_casts_nothing():
     assert ask("remora's upkeep")[0] == "yes"                            # gf-fresh-06 row 42 (Sisay): kept for Force of Will, and one land's {C} was left over
     assert ask("remora's upkeep", hand("Sol Ring"))[0] == "no"
+
+
+def test_mana_that_floats_at_the_end_untaps_the_rock_that_does_not_untap_by_itself():
+    assert ask("basalt and three floating")[0] == "Basalt Monolith"      # gf-fresh-05 s1 row 82, gf-fresh-06 row 75, gf-fresh-14 row 32 (Kinnan)
+
+    def two(_row, me):
+        me["mana_pool"] = {"C": 2}
+    assert ask("basalt and three floating", two)[0] == "no"

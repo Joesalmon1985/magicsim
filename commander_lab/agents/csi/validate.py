@@ -394,6 +394,22 @@ def _note_failure(ctx: Any) -> None:
     mem[FAILED][1].setdefault(sent[0], []).append(sent[1])
 
 
+def last_mana(ctx: Any) -> dict[str, Any]:
+    """Our main phase ends with mana floating that pays all of "{3}: Untap {this}" of a tapped rock: the step, or {} (tr-r23 gf-fresh-05 s1 row 82: Basalt Monolith,
+    which no untap step untaps, stayed tapped with {C}{C}{C} floating)."""
+    from . import modules, resources
+    from .specialist import pool_mana_plan_safe
+    v = ctx.view
+    if not v.my_turn or not v.is_main_phase or v.stack or not (have := sum(resources.floating(ctx).values())):
+        return {}
+    for c in ctx.choices or []:
+        p = v.perms_by_id.get(str(choice_key(c))) if c.get("action") == "activate" else None
+        rock = modules.untap_rock(_rules(ctx, p.name)) if p is not None and p.tapped and p in v.me.battlefield else None
+        if rock is not None and 0 < rock.untap <= have and (plan := pool_mana_plan_safe(ctx, rock.untap)):
+            return {"choice": choice_key(c), "mana_plan": plan, "name": p.name}
+    return {}
+
+
 def _land_found(player: Any, ctx: Any, recs: list[Recommendation], v: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
     """A search of ours that brings a land: the one the next two turns want, where no part asked for a certain one (land_choice.py)."""
     c, level = _choice(ctx, v.action), decided_level(v)
@@ -423,6 +439,9 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
     for _ in range(TRIES):
         v = arbitrate_levels(recs, weights, legal)
         c = _choice(ctx, v.action)
+        if c is None and decided_level(v) >= GENERAL and (act := last_mana(ctx)):
+            why = f"the floating mana untaps {act.pop('name')}: it is gone otherwise"
+            return recs + [player.csi.rec(act, 60.0, why, csi_level=4)], refused + [{"action": str(act["choice"]), "card": "", "why": why, "was": str(v.reason)[:120]}]
         if c is None or str(choice_key(c)) in seen:
             break
         waits, first, why = turn_order.better(player, ctx, c, decided_level(v), recs, held)
