@@ -617,12 +617,38 @@ MODES = {"jeska's will": ("add {r}", "exile the top"), "will of the jeskai": ("g
 NAMES = {"U": "blue", "B": "black", "R": "red", "W": "white", "G": "green"}
 
 
+_PER_CARD = re.compile(r"\badd \{r\} for each card in target opponent's hand", re.I)
+_GIVES_BACK = re.compile(r"\btarget instant or sorcery card in your graveyard gains flashback\b", re.I)
+
+
+def aim(spec: Any, ctx: Any) -> list:
+    """What a spell of ours on the stack is aimed at, where its text or the play it was cast for says it and no harm is meant: the fullest hand for the mana it counts
+    (tr-r23 ia-fresh-14 row 205: Jeska's Will of a verified win at the greatest threat, whose hand was empty), and the card that flashback was wanted for."""
+    from ..generalist.core import choice_key
+    top = ctx.view.stack[-1] if ctx.view.stack else None
+    if top is None or (top.get("controller") or top.get("owner")) not in (None, ctx.view.me.name) or not ctx.choices:
+        return []
+    name = str(top.get("name") or "")
+    text = " ".join(str(r) for r in (ctx.catalogue.get(name) or {}).get("rules") or ()) if ctx.catalogue is not None else ""
+    if _PER_CARD.search(text):
+        hands = {str(o.name): int(o.hand_size or 0) for o in ctx.view.opponents if getattr(o, "alive", True)}
+        c = max((c for c in ctx.choices if str(c.get("name")) in hands), key=lambda c: hands[str(c["name"])], default=None)
+        return [spec.rec({"choice": choice_key(c)}, 450.0, f"{name}: {c['name']} has the most cards in hand ({hands[str(c['name'])]})", csi_level=2)] if c is not None else []
+    if _GIVES_BACK.search(text):
+        turn, want = (ctx.memory.__dict__.get("csi_pending", {}).get(name) or (None, ""))[:2]
+        c = next((c for c in ctx.choices if str(c.get("name")) == want), None)
+        return [spec.rec({"choice": choice_key(c)}, 450.0, f"{name} was cast for {want}", csi_level=2)] if c is not None and turn == ctx.view.turn else []
+    return []
+
+
 def prompt(spec: Any, ctx: Any) -> list:
     """A shockland comes untapped while the life allows it, one fetched for this turn at 3 life too; the modes of the Wills (with a commander in play
     both: the mana first); the order of cards put on top."""
     from ..generalist.core import choice_key
     from .coordinator import MEM
     msg = (ctx.req.message or "").lower()
+    if ctx.kind == "target" and (aimed := aim(spec, ctx)):
+        return aimed
     if not kit_of((getattr(ctx, "csi_deck", None) or ((), ()))[1]):
         return []
     if ctx.kind == "ask":
@@ -1009,6 +1035,16 @@ def _wants(card: str, cat: Any) -> str:
     return max(sorted(set(pips)), key=pips.count) if pips else "B"
 
 
+def _again(s: Any, n: str, g: str, cat: Any) -> bool:
+    """Whether `g` can be cast this turn once `n` has given it flashback, which is over at the end of it: its type now, and its cost from what `n` leaves. Mana
+    still to be made is made first, but for Lion's Eye Diamond's, which takes a hand not yet cast (tr-r23 ia-fresh-16 row 91: a sorcery in an opponent's turn)."""
+    from .model import LED, _timing_ok, card_cost, pay as m_pay
+    if not _timing_ok(s, g, cat):
+        return False
+    costs = card_cost(n, cat), card_cost(g, cat)
+    return LED in s.battlefield or LED in s.hand or any((left := m_pay(s, x)) is not None and m_pay(left, y) is not None for x, y in (costs, costs[::-1]))
+
+
 def _options(s: Any, n: str, cat: Any) -> list:
     from .model import Act
     fx = CARDS[n].fx
@@ -1019,7 +1055,7 @@ def _options(s: Any, n: str, cat: Any) -> list:
     if fx == "t_snap":
         return [Act("cast", n, b) for b in sorted(set(s.bodies))] if any(x.land for x in s.tapped) else []
     if fx == "t_regrow":
-        return [Act("cast", n, g) for g in _spells(s, cat) if (k := entry(g)) is not None and k.fx != "none" and g not in s.regrown]
+        return [Act("cast", n, g) for g in _spells(s, cat) if (k := entry(g)) is not None and k.fx != "none" and g not in s.regrown and _again(s, n, g, cat)]
     if fx == "t_reversal" and not (s.spent or any(not x.land for x in s.tapped)):
         return []
     return [Act("cast", n)]

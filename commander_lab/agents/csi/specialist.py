@@ -3152,6 +3152,8 @@ class CsiSpecialist(Specialist):
                 pile = pile_in(a)
                 if pile is not None:                # and the pile it casts for nothing (_pile)
                     pending[pile.card] = (ctx.view.turn, "pile", tuple(pile.extra))
+            elif a.target and s.kit and k is None and getattr(turbo.CARDS.get(a.card), "fx", "") == "t_regrow":      # the card it gives flashback (turbo.aim)
+                pending[a.card] = (ctx.view.turn, a.target, tuple(a.extra))
             elif a.card in ("Demonic Consultation", "Tainted Pact"):
                 pending.pop(a.card, None)
                 if a.target:                        # cast to find a card (bf_model._named): the name prompt reads it
