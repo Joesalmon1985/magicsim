@@ -436,7 +436,8 @@ class Countering:
                            * (1.0 - COMES * (1.0 - self.later(ctx, cn, case))))
             if not case.finish and not case.last and not (case.now and case.turns < 0):       # (what stops a win of this turn is no matter of taste)
                 cost *= posture.f(ctx, "expenditure", -1) * posture.f(ctx, "disruption", 1 if case.ours else -1)
-                if let_go:
+                # a card that its own rules refuse here is no way to draw: the record named a "spend" that was not played (tr-r24 ia-fresh-23 RogSi row 214)
+                if let_go or any(r.action.get("choice") == choice_key(c) for r in self.pact_guard(ctx)):
                     continue
                 if not self._answer_call(ctx, case, cn, cost):
                     let_go = case.gain >= cost

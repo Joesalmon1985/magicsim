@@ -198,7 +198,8 @@ class Protection:
         return None
 
     def shield_found(self, ctx: Context, csi: Any, recs: list) -> list:
-        """The same for a certain win that no plan holds, each step planned afresh (its pile is split by an opponent): the shield goes
+        """The same for a win that no plan holds, each step planned afresh (its pile is split by an opponent), where the shield adds nothing to its risk (F-049,
+        tr-r24 ia-fresh-18 RogThras row 134: a pile win of risk 0.05 was not asked, and a free Mindbreak Trap met it before Voice of Victory). The shield goes
         before the step recommended when every step still goes after it. (F-264, tr-r22 ia-seen-10 row 139: Culling the Weak, Rain of Filth
         and Demonic Tutor before Gifts Ungiven, Silence in hand with its mana to spare; two free Mindbreak Traps met the third spell.)"""
         view, found = ctx.view, getattr(ctx, "csi_found", None)
@@ -220,7 +221,7 @@ class Protection:
                [(None, name, land) for name in sorted({h.name for h in view.hand} & (SHIELDS | PROTECT_SPELLS) - set(offered)) for land in lands]
         for step in steps[:WAYS] if ways else ():
             first, res = found[str(step.action["choice"])]
-            if not res.won or res.risk > 0 or any(a.card in SHIELDS | PROTECT_SPELLS for a in (first, *res.acts)):
+            if not res.won or any(a.card in SHIELDS | PROTECT_SPELLS for a in (first, *res.acts)):
                 if step is lead:
                     return []
                 continue
@@ -235,7 +236,7 @@ class Protection:
                     continue
                 won.start_decision(whole=False)              # the look that found the win may have spent it all
                 got = won.win(after)
-                if got.won and got.risk <= 0:
+                if got.won and got.risk <= res.risk:
                     pick = c if land is None else drops[land.card]
                     return [self.rec({"choice": choice_key(pick)}, lead.score + 25.0, f"verified win ({res.won}) behind {name}: its mana is "
                                      "to spare, and nothing answers the steps after it", purpose=PROTECT, csi_level=3)]

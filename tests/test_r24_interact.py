@@ -435,3 +435,49 @@ def test_nor_when_nothing_asked_for_the_search():
 
 def test_without_the_agent_it_searches():
     assert ask(AGENT, lambda row, me: gone(seat(row, "BlueFarm"), "Opposition Agent"))[0] == "1"
+
+
+# ---- 136: a shield before a win that is not quite certain -------------------------------------------------------------------------------------------------
+
+SHIELD = "a pile win of a small risk"
+
+
+def test_the_shield_goes_before_a_pile_win_with_a_small_risk():
+    """F-049, tr-r24 ia-fresh-18 seat 3 row 134: Underworld Breach went first, with the mana for Voice of Victory to spare, and a free Mindbreak Trap met the Diamond."""
+    name, why = ask(SHIELD)
+    assert name == "Voice of Victory" and "behind Voice of Victory" in why
+
+
+@pytest.mark.parametrize("shield", ["Silence", "Orim's Chant"])
+def test_another_shield_does_it_too(shield):
+    name, why = ask(SHIELD, lambda row, me: ours(row, me, "Voice of Victory", shield))
+    assert name == shield and f"behind {shield}" in why
+
+
+def test_no_shield_where_nobody_can_answer():
+    def change(row, me):
+        for p in row["observation"]["board"]:
+            if p is not me:
+                p["hand_size"] = 0
+    assert "behind Voice of Victory" not in ask(SHIELD, change)[1]
+
+
+# ---- 155: what is drawn is what may be played ------------------------------------------------------------------------------------------------------------
+
+REFUSED = "a drawn answer that is refused"
+
+
+def test_no_call_is_drawn_for_a_card_that_is_refused(monkeypatch):
+    """tr-r24 ia-fresh-23 RogSi row 214: "spend" was drawn for Pact of Negation at Gamble, and its own guard refused it."""
+    from commander_lab.agents.csi import choice
+    monkeypatch.setenv("COMMANDER_LAB_CHOICE", "explore")
+    asked, real = [], choice.put
+
+    def put(ctx, kind, *a, **k):
+        asked.append((kind, (k.get("about") or {}).get("spend")))
+        return real(ctx, kind, *a, **k)
+    monkeypatch.setattr(choice, "put", put)
+    assert ask(REFUSED)[0] == "no" and ("answer", "Pact of Negation") not in asked
+    asked.clear()
+    ask(REFUSED, lambda row, me: ours(row, me, "Pact of Negation", "Force of Will"))
+    assert ("answer", "Force of Will") in asked
