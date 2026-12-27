@@ -760,6 +760,14 @@ def green_total(b: Board) -> int:
                              for opts in b.taps.values())
 
 
+MOST_TOKENS = 500           # the engine makes a player no token beyond this many (TokenImpl.MAX_TOKENS_PER_GAME)
+
+
+def tokens_full(b: Board) -> bool:
+    """No further token comes, whatever makes it."""
+    return sum(p.is_token or p.name.endswith(" Token") for p in b.perms.values()) >= MOST_TOKENS
+
+
 def _squirrels_run(b: Board, m: int, s: int, spent: int = 0) -> tuple[bool, str]:
     """``m``: the mana for it, ``spent`` green of ours already used. Each activation needs three green, and Sol Ring pays one
     generic of it (bench r11rog rs06: ten mana, four of it colourless, stopped at the third activation)."""
@@ -865,16 +873,21 @@ def _tap_in(b: Board, sid: str, p: "Payment") -> Any:
     return next((t for t in b.taps.get(sid) or [] if f"{t.source_id}:{t.index}" == entry or ":" not in entry), None)
 
 
-def unseen_float(b: Board, name: str, cost: str) -> "Step | None":
+def unseen_float(b: Board, name: str, cost: str, ability: bool = True) -> "Step | None":
     """The engine offers an ability only when it counts the mana for it, one for each tap: what Kinnan adds is not in that count. A creature
     of the payment that makes more is floated first, and the ability is offered (tr-r21 ia-seen-16 row 157: two fresh Squirrels made
-    four mana, Squirrel Girl was not listed, and a won turn went into a Mockingbird). None where the payment has no such source: the
+    four mana, Squirrel Girl was not listed, and a won turn went into a Mockingbird), and so is a land that makes one mana for each of something
+    (tr-r24 ia-seen-15 row 380: Gaea's Cradle untapped for 13, Talon Gates' {4} from the hand not listed, and the running loop was left). What a basic
+    under Earthcraft is short of comes one {G} at a time (row 429: Talon Gates' {C}, the Forest and Oboro's {2}). None where the payment has no such source: the
     ability is missing for another reason then."""
-    p = pay(b, cost, creature_ability=True, by=name)
+    p = pay(b, cost, creature_ability=ability, by=name)
     for sid in sorted(p.used) if p is not None else ():
         q, t = b.perms.get(sid), _tap_in(b, sid, p)
-        if q is not None and not q.is_land and t is not None and len(t.units) > 1:
+        if q is not None and t is not None and len(t.units) > 1 and (q.is_creature or not q.is_land or any("for each" in str(r) for r in q.rules or [])):
             return _floated(b, q, p, f"float {q.name}'s mana: {name}'s ability is not offered yet")
+    n = earth_mana(b) if p is None else 0
+    if n and pay(replace(b, pool=b.pool + Counter({"G": n})), cost, creature_ability=ability, by=name) is not None:
+        return earth_step(b)
     return None
 
 
@@ -899,6 +912,15 @@ def earth_step(b: Board, colour: str = "") -> "Step | None":
     return Step("earth", c, None, f"Earthcraft: tap {crew[0].name}, untap {f.name}", targets=[str(f.id), str(crew[0].id)])
 
 
+def lands_dimmed(b: Board) -> str:
+    """Why no loop lives on one land's many mana: something in play lets a land that would make two or more make one {C} (Damping Sphere,
+    whoever controls it). "" where nothing does."""
+    from . import resources
+    from types import SimpleNamespace
+    view = SimpleNamespace(me=SimpleNamespace(battlefield=list(b.perms.values())), opponents=b.opps)
+    return "a land tapped for two or more mana makes one {C}" if resources.lands_colourless(view) else ""
+
+
 def engines(b: Board) -> list[Engine]:
     out = []
     n = b.creatures
@@ -916,6 +938,8 @@ def engines(b: Board) -> list[Engine]:
         lock = "one spell a turn: Snap and Eternal Witness are two"
     elif lk.get("lavinia") is not None and lk["lavinia"] < 2:
         lock = f"Lavinia: Snap's mana value 2 above our {lk['lavinia']} lands"
+    dim = lands_dimmed(b)           # tr-r24 ia-seen-15 s0 row 376: a win by 47 passes was announced, Gaea's Cradle made one {C}, and the first was the last
+    lock = lock or dim
     if b.has(CRADLE) and (w_bf or w_hand) and snap_ok and blue is not None:
         nn = n + (0 if w_bf else 1)
         net = nn - 4 if witness_off_cradle(b, blue) else nn - 5
@@ -940,8 +964,8 @@ def engines(b: Board) -> list[Engine]:
     if b.has(OBORO) and talon and b.has(CRADLE):
         k = 4 if any(b.has(r) for r in REDUCERS) else 5
         grows = b.has(NANTUKO)                  # landfall makes an Insect whether or not it is attached
-        out.append(Engine("oboro_talon_cradle", n - k >= 1 or (grows and n - k >= 0), n - k, grows,
-                          why="" if n - k >= 1 else f"{n} creatures: an iteration nets {n - k}"))
+        out.append(Engine("oboro_talon_cradle", not dim and (n - k >= 1 or (grows and n - k >= 0)), n - k, grows,
+                          why=dim or ("" if n - k >= 1 else f"{n} creatures: an iteration nets {n - k}")))
     else:
         miss = [x for x, ok in ((OBORO, b.has(OBORO)), (TALON, talon), (CRADLE, b.has(CRADLE))) if not ok]
         out.append(Engine("oboro_talon_cradle", False, 0, why="missing " + ", ".join(miss)))
@@ -990,7 +1014,7 @@ def copies(b: Board, pool: Counter | None = None, used: Any = frozenset()) -> li
     than the pass before. ``pool`` and ``used``: what a payment leaves (``loop_survives``)."""
     host, talon = b.perms.get(b.host), b.perm(TALON)
     if host is None or not _is_cub(host) or not b.has(OBORO) or (talon is None and TALON not in b.hand) or \
-            (b.locks or {}).get("enter_tapped"):
+            (b.locks or {}).get("enter_tapped") or lands_dimmed(b):
         return []
     land = copy_land(b)
     if land is None:
@@ -1136,7 +1160,7 @@ def untappers(b: Board) -> list:
 
 def untap_bonus(b: Board) -> int:
     """Mana the untappers add this turn: Gaea's Cradle's N again for X = 1 each, N - 1 net."""
-    return len(untappers(b)) * max(0, b.creatures - 1)
+    return 0 if lands_dimmed(b) else len(untappers(b)) * max(0, b.creatures - 1)
 
 
 def untap_step(b: Board, line: str = "") -> Step | None:
@@ -1756,7 +1780,7 @@ LANDFALL_BODY = re.compile(r"whenever a land you control enters.*create an? (\d+
 def pass_body(b: Board, line: str) -> int:
     """The power of the creature one pass of the engine leaves behind (0: none). Both Oboro loops play a land each pass, so any
     landfall that makes a creature counts; the copies' loop makes a Badgermole Cub."""
-    if tokens_enter_tapped(b) or line not in ("oboro_talon_cradle", COPIES):
+    if tokens_enter_tapped(b) or tokens_full(b) or line not in ("oboro_talon_cradle", COPIES):
         return 0
     if line == COPIES:
         host = b.perms.get(b.host)
@@ -1799,7 +1823,7 @@ def haste_way(b: Board, line: str) -> Way | None:
     """The way to haste for all our creatures that can be paid now, or that the running engine will pay."""
     all_ = [w for n in haste_cards(b) for w in ways(b, n)]
     for w in all_:
-        if way_choice(b, w) is not None and pay_any(b, line, w.cost, x=w.x) is not None:
+        if way_choice(b, w) is not None and pay_any(b, line, w.cost, x=w.x) is not None or way_crew(b, line, w):
             return w
     return next((w for w in all_ if not colours_missing(b, line, w.cost)), None) if line else None
 
@@ -1813,11 +1837,27 @@ def way_choice(b: Board, w: Way) -> dict[str, Any] | None:
         str(a).lower().startswith(w.ability) for a in c.get("playable_abilities") or [])), None)
 
 
+def way_crew(b: Board, line: str, w: Way) -> list:
+    """The creatures Earthcraft taps, one {G} each, until ``w`` is paid, where that leaves an army that kills: a spell the engine does not
+    offer until its mana is there (tr-r24 gf-fresh-11 s3 row 197: 108 idle Squirrels, four mana at most in the pool, six needed; each four went
+    into the next activation, and a won turn ran until the server fell). Empty: payable already, or not in this way."""
+    f = earth_basic(b)
+    if f is None or not (b.pool["G"] or b.choice(EARTHCRAFT, "activate") is not None or not f.tapped):
+        return []
+    crew = [p for p in earth_crew(b) if str(p.id) not in b.taps]
+    kw = {"x": w.x, "avoid": x_suspects(b) if w.x else set()}
+    if pay_any(b, line, w.cost, **kw) is not None and way_choice(b, w) is not None:
+        return []
+    n = next((n for n in range(1, min(len(crew), _cost_mv(w.cost.replace("{X}", "")) + w.x) + 1)
+              if pay_any(replace(b, pool=b.pool + Counter({"G": n})), line, w.cost, **kw) is not None), 0)
+    return crew[:n] if n and bodies_short(b, 0, frozenset(str(p.id) for p in crew[:n])) == 0 else []
+
+
 def way_step(b: Board, line: str, w: Way, why: str) -> Step | None:
     c = way_choice(b, w)
     p = pay_any(b, line, w.cost, x=w.x, avoid=x_suspects(b) if w.x else set()) if c is not None else None
     if p is None:
-        return None
+        return earth_step(b) if way_crew(b, line, w) else None
     if w.name == w.want:
         return Step("cast", c, p, f"cast {w.name} ({why})")
     if w.zone == "copy":
@@ -1835,15 +1875,16 @@ def haste_attack(b: Board, eng: Engine | None, line: str, per_iter: int, reasons
     if not b.haste_all and way is None:
         return None
     paid = pay_any(b, line, way.cost, x=way.x) if way is not None else None
-    if way is not None and eng is None and (paid is None or way_choice(b, way) is None):
+    crew = way_crew(b, line, way) if way is not None else []
+    if way is not None and eng is None and not crew and (paid is None or way_choice(b, way) is None):
         return None
     body = pass_body(b, line) if eng is not None else 0
-    k = bodies_short(b, body, paid.used if paid is not None and eng is None else frozenset())
+    k = 0 if crew else bodies_short(b, body, paid.used if paid is not None and eng is None else frozenset())
     if k is None:
         if eng is None or b.creatures > 12:
             reasons.append("haste is in reach, the attackers are not lethal")
         return None
-    iters = max(k, 0 if way is None or paid is not None else 1 + (_cost_mv(way.cost.replace("{X}", "")) + way.x) // max(1, eng.net))
+    iters = max(k, 0 if way is None or paid is not None or crew else 1 + (_cost_mv(way.cost.replace("{X}", "")) + way.x) // max(1, eng.net))
     need = iters * (per_iter + (2 if body else 0)) + COST["attack"] + (COST["finale"] if way is not None else 0)
     if need > _kill_budget(b):
         reasons.append(f"attack with haste: about {need} interactions, {_kill_budget(b)} left")
@@ -2305,8 +2346,8 @@ def engine_step(b: Board, line: str) -> Step | str:
         if t is not None and o is not None:
             c = b.choice(OBORO, "activate")
             if c is None:
-                return "Oboro's ability is not offered"
-            cost = "{1}" if any(b.has(r) for r in REDUCERS) else "{2}"
+                return unseen_float(b, OBORO, "{1}" if reduced(b) else "{2}") or "Oboro's ability is not offered"
+            cost = "{1}" if reduced(b) else "{2}"
             if cid and cid in b.taps and str(t.id) in b.taps and (cost == "{1}" or sum(b.pool.values())):
                 # Talon's {C} and the pool pay it all: Gaea's Cradle is tapped first, or its untap makes nothing (bench rp08;
                 # tr-r11d fresh-09: every sixth iteration lost Cradle's six mana, and the dig never paid a draw)
@@ -2321,7 +2362,7 @@ def engine_step(b: Board, line: str) -> Step | str:
         if TALON in b.hand and o is not None:
             c = b.choice(TALON, "land") or b.choice(TALON, "activate")      # its {4} alone once the land drop is used
             if c is None:
-                return "Talon Gates is not offered from the hand"
+                return unseen_float(b, TALON, "{4}", ability=False) or "Talon Gates is not offered from the hand"
             if b.land_drop:
                 return Step("talon", c, None, "play Talon Gates as the land drop")
             forced = [cid] if cid and cid in b.taps else []
@@ -2415,6 +2456,8 @@ def squirrel_step(b: Board, line: str = "", protect: bool = False) -> Step | Non
             return False
         return tokens_enter_tapped(b) or (b.squirrels <= tapped_power(b, pay_)
                                           and b.squirrels * token_yield(b) <= (3 if reduced(b) else 4))
+    if tokens_full(b):
+        return None
     c = b.choice(GIRL, "activate")
     if c is None:
         # the engine offers the ability only once its mana is there, and it does not count what Earthcraft would make
@@ -2448,6 +2491,8 @@ def squirrels_first(b: Board) -> bool:
     """The Squirrel engine's mana is its Squirrels: they are doubled until they pay for a dig, and again before a draw would
     leave too little for the next doubling (bench rp13, rp15: 28 Squirrels were all tapped for draws and the turn ended)."""
     cost = 3 if reduced(b) else 4
+    if tokens_full(b):
+        return False
     if tokens_enter_tapped(b) or token_yield(b) * max(1, b.squirrels) <= cost:
         return b.squirrels < 32
     m = b.mana_total(creature_ability=True) + earth_mana(b)
