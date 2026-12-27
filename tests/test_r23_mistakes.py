@@ -82,3 +82,25 @@ def test_with_one_creature_that_land_is_not_asked_for():
         me["battlefield"] = [c for c in me["battlefield"] if c["name"] not in ("Badgermole Cub", "Enduring Vitality", "Spellskite", "Ancient Tomb")]
     _pick, why = ask("five creatures and Crop Rotation", alone)
     assert "Gaea's Cradle" not in why, why
+
+
+# ---- Kinnan's look that the engine does not list --------------------------------------------------------------------------------------------
+
+def test_the_mana_is_floated_for_a_look_the_engine_does_not_list():
+    pick, why = ask("a look the engine does not list")
+    assert pick.startswith("mana:") and "Kinnan's look" in why, (pick, why)
+
+
+def test_nothing_is_floated_when_the_look_is_not_paid():
+    def poorer(row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] not in ("Lotus Petal", "Treasure Vault")]
+    pick, why = ask("a look the engine does not list", poorer)
+    assert not pick.startswith("mana:"), (pick, why)
+
+
+def test_a_permanent_in_hand_goes_before_that_look():
+    def cub(row, me):
+        me["hand"].append({"name": "Fyndhorn Elves", "id": "p900", "mana_cost": "{G}", "power": "1", "toughness": "1", "rules": ["{T}: Add {G}."]})
+        row["legal"]["choices"].append({"name": "Fyndhorn Elves", "id": "p900", "index": 9, "action": "cast", "mana_cost": "{G}"})
+    pick, why = ask("a look the engine does not list", cub)
+    assert pick == "Fyndhorn Elves", (pick, why)

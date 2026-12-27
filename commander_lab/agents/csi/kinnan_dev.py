@@ -810,8 +810,13 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     p = plan(ctx, s)
     c = p.get("_choice")
     if c is None:
-        _record(ctx, p)
-        return []
+        tap = _unlisted_look(ctx, p)
+        _record(ctx, p, acted=tap.label() if tap is not None else "")
+        if tap is None:
+            return []
+        from .win_loops import action
+        _mem(ctx)["float"] = (v.turn, tap.act)
+        return [spec.rec(action(ctx, tap.act), STEP, f"kinnan dev: {tap.label()} for Kinnan's look, which our mana pays and the engine does not list", csi_level=5)]
     lands = [x for x in ctx.choices or [] if x.get("action") == "land"]
     if lands and not p["next"].startswith(f"activate {TEZZERET}"):
         # the land drop first, then the step: the land's mana may pay it (tr-r05 scan, ab59 r92 dug before Tropical
@@ -865,6 +870,23 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
                 out.append(spec.rec({"choice": choice_key(d)}, -100.0, f"kinnan dev: no speculative dig ({n}) while "
                                     f"{p['next']} is available", csi_level=4))
     return out
+
+
+def _unlisted_look(ctx: Context, p: dict[str, Any]) -> Any:
+    """The next tap for Kinnan's look when nothing better is offered, our mana pays for it and the engine does not list it: the engine's count
+    leaves out what Kinnan adds to some taps, and finds it once the mana floats (tr-r23 ia-fresh-01 s2 rows 59 to 66: Mox Diamond, Lotus Petal
+    and Fellwar Stone made six of the seven, and the turn ended with all of them unused). A permanent offered from our hand goes before it."""
+    from . import win_exec
+    from .win_search import Step
+    if not p["missing"] or kn.KINNAN not in _bf(ctx) or kinnan_dig_choice(ctx) is not None or \
+            any(c.get("action") == "land" or c.get("action") == "cast" and not {"Instant", "Sorcery"} & set((ctx.catalogue.get(_name(c)) or {}).get("types") or [])
+                for c in ctx.choices or []) or _pos(ctx) is None:
+        return None
+    pos = _pos(ctx)
+    pay = _dig_payment(ctx) if pos.main and not pos.inf else None
+    if pay is None:
+        return None
+    return _own_mana_first(pos, pay) or win_exec.float_next(pos, Step("activate", kn.KINNAN, pid=_digger(pos), cost=DIG_COST, pay=pay))
 
 
 def vault_paid(pos: Any, cost: int = 4) -> Any:
