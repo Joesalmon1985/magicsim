@@ -2734,7 +2734,13 @@ def digs_paid(q: Pos, d: M.Digger, most: int = 5) -> int:
 
 
 def more_digs(q: Pos, d: M.Digger) -> Step | None:
-    """The coloured source from hand (a rock, a copy of a mana creature, what lets our creatures tap for mana) that leaves mana for more digs than there are without."""
+    """The step ``digs_with`` finds."""
+    return digs_with(q, d)[1]
+
+
+def digs_with(q: Pos, d: M.Digger) -> tuple[int, Step | None]:
+    """The coloured source from hand (a rock, a copy of a mana creature, what lets our creatures tap for mana) that leaves mana for more digs than there are without,
+    and how many it pays for then."""
     ways = colour_copies(q)
     for n in sorted(set(q.hand)):
         if not castable_now(q, n):
@@ -2745,11 +2751,9 @@ def more_digs(q: Pos, d: M.Digger) -> Step | None:
             ways += _permanent(q, n)[:1]
     ways += [(st, granted(x)) for st, x in _copies(q, set(), grants=True)]
     ways = [(st, x) for st, x in ways if coloured(x) > coloured(q)]
-    if not ways:
-        return None
     now = digs_paid(q, d)
-    k, _i, st = max((digs_paid(x, d), -i, st) for i, (st, x) in enumerate(ways))
-    return st if k > now else None
+    k, _i, st = max(((digs_paid(x, d), -i, st) for i, (st, x) in enumerate(ways)), default=(now, 0, None))
+    return (k, st) if k > now else (now, None)
 
 
 def grants_mana(rules: Any) -> bool:

@@ -146,3 +146,23 @@ def test_mystical_tutor_reaches_underworld_breach_this_turn():
     def no_cantrip(row, me):
         me["hand"] = [{**h, "name": "Commandeer"} if h["name"] == "Borne Upon a Wind" else h for h in me["hand"]]
     assert "verified win" not in ask("Mystical Tutor, a cantrip and the mana", no_cantrip)[1]
+
+
+# ---- Kinnan's set-ups (tr-r23 gf-fresh-05, ia-seen-18) ---------------------------------------------------------------------------------------
+
+def test_a_talisman_waits_for_the_engine_that_pays_for_it():
+    pick, why = ask("Basalt Monolith and a Talisman")
+    assert pick == "Emergence Zone" and "cast Basalt Monolith" in why and "Talisman" not in why, (pick, why)     # then two digs are in reach
+
+    def no_opal(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Mox Opal"]
+    assert ask("Basalt Monolith and a Talisman", no_opal)[0] == "Talisman of Curiosity"        # alone it pays for no dig: it adds to the next turn
+
+
+def test_the_tutor_for_the_win_is_cast_with_the_mana_of_this_turn():
+    way = "cast Trophy Mage -> Basalt Monolith; committed"
+    assert way in ask("Trophy Mage with mana this turn")[1]
+
+    def tomb_tapped(row, me):
+        me["battlefield"] = [{**p, "tapped": p.get("tapped") or p["name"] == "Ancient Tomb"} for p in me["battlefield"]]
+    assert way not in ask("Trophy Mage with mana this turn", tomb_tapped)[1]

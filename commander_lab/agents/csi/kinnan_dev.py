@@ -1252,7 +1252,9 @@ def _engine_looks(pos: Any) -> int:
     if d is None or q.hate.cage:
         return 0
     n = W.digs_paid(q, d, 3)
-    return min(3, n + (n < 3 and W.more_digs(q, d) is not None))
+    # a rock still in hand that the engine pays for counts with all it adds: Talisman of Curiosity went down before Basalt Monolith, which then
+    # took every coloured source, where two digs could follow (tr-r23 gf-fresh-05 s1 row 63)
+    return min(3, W.digs_with(q, d)[0]) if n < 3 else n
 
 
 def _worth(pos: Any, nxt: Any) -> float:
@@ -1558,6 +1560,8 @@ def _setup(pos: Any, keep: tuple = ()) -> tuple[float, float, list, Any]:
             best = (w, base, steps, route)
         if route is not None:
             break
+    if best[3] is not None and best[2] and not pos.goldfish:
+        best = _less_to_stop(best, order[:SETUP_PROOFS], proved)
     if best[3] is not None and kept and not any(b[1] is best[2] for b in kept.values()) and (best[2] or kept.get(idle[1].key(), (0, 0))[1] != []):
         left[0] = max(left[0], SETUP_PROOF_NODES // 2)
         for w, steps, nxt, _e in sorted(kept.values(), key=lambda b: (not b[1], -b[0] - b[3], len(b[1])))[:SETUP_PROOFS]:
@@ -1592,6 +1596,27 @@ def _land_before(pos: Any, best: tuple, ramp: set[str], find: set[str]) -> tuple
         else:
             if _still_casts(q) and (w := _worth(q, next_turn(q)) + 0.5) > best[0]:
                 best = (w, best[1], steps, None)
+    return best
+
+
+NEAR_WORTH = 2.0                    # what a set-up may give up in mana of the next turn for a win with fewer spells before the engine
+
+
+def _less_to_stop(best: tuple, order: list, proved: Any) -> tuple:
+    """Of the set-ups that win next turn, one that leaves fewer spells to cast before the engine runs, for hardly less mana: what this turn's mana finds needs
+    no search on the turn of the win. Trophy Mage waited beside a land drop and four mana, and met two answers a turn later (tr-r23 ia-seen-18 s0 row 29)."""
+    def before(route: Any) -> int:
+        end = next((i for i, st in enumerate(route.steps) if st.kind == "engine"), None)
+        return sum(st.kind in ("cast", "copy", "transmute", "activate") for st in route.steps[:end])
+    n = before(best[3])
+    for w, steps, nxt, _e in order:
+        if n < 2:
+            break
+        if not steps or steps is best[2] or w < best[0] - WIN_NEXT - NEAR_WORTH:
+            continue
+        v, route = proved(w, nxt)
+        if route is not None and before(route) < n:
+            best, n = (v, best[1], steps, route), before(route)
     return best
 
 
