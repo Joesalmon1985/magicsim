@@ -31,6 +31,7 @@ from .cardfacts import is_blue
 
 DUE = re.compile(r"at the beginning of your next upkeep, pay ((?:\{[^{}]+\})+)\. if you don't, you lose the game", re.I)
 MEM = "csi_debts"               # ((turn, whose turn), [prices]) of the debt spells of ours seen on the stack
+SEEN = "csi_debt_spells"        # the debt spells of ours on the stack at the last look
 TAP_CHOICES = 3000
 
 
@@ -61,6 +62,15 @@ def note(ctx: Any) -> list[str]:
     if owed and when != now and v.my_turn and str(v.step or "").upper() not in ("UNTAP", "UPKEEP"):
         owed = []
     here = [p for it in v.stack or [] if _ours_item(ctx, it) and not it.get("ability_text") and (p := _card_price(ctx, str(it.get("name"))))]
+    # one that was on the stack at the last look and is in our hand now never resolved: it was returned, and owes nothing (F-071, tr-r24 ia-fresh-23 RogSi row 663:
+    # Hullbreaker Horror gave Pact of Negation back, and the debt it did not make kept it from the same Basalt Monolith). From the graveyard it would have
+    # been seen there first
+    there = {str(it.get("name")) for it in v.stack or [] if _ours_item(ctx, it) and not it.get("ability_text")}
+    for name in sorted((mem.get(SEEN) or frozenset()) & {h.name for h in v.hand} - there):
+        if (p := _card_price(ctx, name)) in owed:
+            owed = [*owed]
+            owed.remove(p)
+    mem[SEEN] = frozenset(n for n in there if _card_price(ctx, n))
     if len(here) > (len(owed) if when == now else 0):
         when, owed = now, [*(owed if when != now else []), *here]
     if owed:

@@ -232,6 +232,21 @@ def search_vetoes(player, ctx) -> list[Recommendation]:
     return out
 
 
+def ability_vetoes(player, ctx) -> list[Recommendation]:
+    """A permanent with other abilities is used for one of those, not for the search that an opponent's Opposition Agent takes: the veto on the activation
+    speaks only where every ability searches (F-159, tr-r24 ia-fresh-23 Hashaton row 133: Tezzeret, Cruel Captain found Lion's Eye Diamond for Blue Farm)."""
+    if not str(ctx.req.message or "").lower().startswith("choose spell or ability to play") or not (lock := search_taken(ctx.view)):
+        return []
+    finds = [c for c in ctx.choices if SEARCH.search(str(c.get("description") or c.get("name") or "").lower())]
+    other = next((c for c in ctx.choices if c not in finds), None)
+    if not finds or other is None:
+        return []
+    out = [player.csi.rec({"choice": choice_key(c)}, -2000.0, f"under {lock} this search does not find us its card", csi_level=1, purpose="cannot do anything") for c in finds]
+    if len(ctx.choices) == len(finds) + 1:              # whoever asked for the search named it as a rule of the game: the other ability in its place
+        out.append(player.csi.rec({"choice": choice_key(other)}, 1100.0, f"not the search: under {lock} it does not find us its card", csi_level=1))
+    return out
+
+
 def declined(player, ctx) -> list[Recommendation]:
     """The search we may do without is declined while an opponent takes what it finds."""
     lock = search_taken(ctx.view) if "search your library" in str(ctx.req.message or "").lower() else ""
@@ -279,6 +294,7 @@ def copy_vetoes(player, ctx) -> list[Recommendation]:
 def card_use_vetoes(player, ctx, recs: list[Recommendation], kind: str) -> list[Recommendation]:
     """Rain of Filth, the channel lands and a tutor to the top in our upkeep. Pact of Negation and evoke are the interaction part's (interact/hold.py), asked right after."""
     out: list[Recommendation] = []
+    out += ability_vetoes(player, ctx)
     if kind == "ask":
         out += pays_mana(player, ctx) + declined(player, ctx)
     if kind == "target":
