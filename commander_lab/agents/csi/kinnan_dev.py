@@ -1285,6 +1285,7 @@ NEXT_BOARDS, NEXT_NODES = 6, 30    # boards compared by the turn after the next 
 OUTS = 120.0                    # what the share of winning draws is worth: every card of the library, over a tapped-out engine
 WIN_NEXT, ENGINE_UP, ENGINE_NEXT = 1000.0, 100.0, 60.0
 DIG, DRAW = 3.0, 1.2            # a look at the library this turn, in mana of the next one
+OUTLET_IDLE = 2.0               # an outlet in play that next turn's mana does not use; in hand it counts 1.5
 MAKER = 4.0                     # Kinnan in play, over what it already adds: rule 1
 BIG_GAIN = 3                    # mana a creature must add for a tutor to be spent on it
 STAYS = "doesn't untap during your untap step"
@@ -1364,7 +1365,10 @@ def _worth(pos: Any, nxt: Any) -> float:
     if not any("maker" in r for r in roles) and any("maker" in W.roles(pos.card(n)) for n in pos.command) and _commander_next(nxt):
         out += MAKER / 2
     out += MAKER * any("maker" in r for r in roles) + any("converter" in r for r in roles)
-    out += max((2.5 + 0.5 * any("scry" in str(r).lower() for r in pos.rules(p)) for p in pos.bf if "outlet" in W.roles(p.card)), default=0)
+    # an outlet that next turn's mana cannot use yet is hardly more than the same card in hand: a creature that makes mana comes before it (F-292, tr-r24 ia-fresh-10
+    # s0 rows 4 to 8: Prophet of Distortion for the one green of turn 1, and Llanowar Elves a turn late)
+    out += max((2.5 + 0.5 * any("scry" in str(r).lower() for r in pos.rules(p)) if _use(p.card) <= m or W.engines(nxt) else OUTLET_IDLE
+                for p in pos.bf if "outlet" in W.roles(p.card)), default=0)
     out += 2.5 * any(_drawer(pos, p.card) is not None for p in pos.bf)
     if W.engines(nxt):
         out += ENGINE_UP + DIG * _engine_looks(pos)
@@ -1374,6 +1378,14 @@ def _worth(pos: Any, nxt: Any) -> float:
         r = W.roles(pos.card(n))
         out += 1.5 if r & {"tutor", "finisher", "rock", "outlet"} else 0.8 if r else 0.4
     return out
+
+
+def _use(card: dict | None) -> int:
+    """The mana that an outlet asks for one card."""
+    from . import modules as M
+    from . import resources as R
+    d = M.draw_outlet((card or {}).get("rules") or [])
+    return R.parse(d.cost).total if d is not None else 0
 
 
 def _next_land(pos: Any, nxt: Any) -> float:
@@ -1833,6 +1845,29 @@ def _untapped_for(pos: Any) -> Any:
     return None
 
 
+def _copied_for(pos: Any) -> Any:
+    """The copy of a rock that stays tapped after its burst, whoever controls it: the copy comes untapped, and its mana casts a big permanent we hold this turn, with the
+    land drop first where it takes one. The set-up compares the mana of the next turn, where such a copy counts half (F-361's kin, tr-r24 gf-seen-09 s2 row 40: Mirrormade
+    became a Fellwar Stone, and Consecrated Sphinx stayed in hand with Mana Vault in play)."""
+    from . import modules as M
+    from . import win_search as W
+    bursts = {p.name for side in [pos.bf, *(o.battlefield for o in pos.opps)] for p in side if stays(p.rules or (p.card or {}).get("rules"))}
+    big = [m for m in sorted(set(pos.hand)) if {"Creature", "Artifact", "Enchantment"} & set(pos.card(m).get("types") or []) and float(pos.card(m).get("mana_value") or 0) >= 5]
+    if not bursts or not big or not any(M.clone(pos.card(n).get("rules")) for n in set(pos.hand)):
+        return None
+    starts: list = [([], pos)]
+    for st, q in W._land_moves(pos):
+        starts += [([st], q)] + [([st, s2], q2) for s2, q2 in (W._land_moves(q) if st.kind == "land" else ()) if s2.kind == "crack" and s2.name == st.name]
+    for steps, p in sorted(starts, key=lambda x: len(x[0])):
+        wants = [m for m in big if not W.pays(p, W.cost_of(p, m))]
+        for st, q in W._copies(p, {"mana", "rock"}) if wants and len(wants) == len(big) else ():
+            for m in wants if st.picks and st.picks[0] in bursts else ():
+                for last, end in W._cast(q, m):
+                    if not pos.answer or W.still_pays(end, *pos.answer):
+                        return W.Route([*steps, st, last], why=f"a set-up: {st.name} as {st.picks[0]} pays for {m}")
+    return None
+
+
 def _to_the_end(pos: Any) -> bool:
     """A set-up that has begun is played to its end while no answer in hand asks for the mana: what it counted on after Kinnan is paid with
     the mana he adds, the engine offers no such spell, and nobody else casts it. Mirrormade as a second Arcane Signet, a Talisman (tr-r22
@@ -1863,6 +1898,7 @@ def _engine_now(pos: Any) -> list:
 def setup_route(pos: Any) -> Any:
     """The set-up worth a committed plan (win_search.Route), or None: a win of the next turn proved, an engine closer, or, where
     no mana is held for answers, a better use of what would stay idle once the mana maker is out."""
+    from . import modules as M
     from . import win_search as W
     if W.outlets(pos) and any(st.kind == "engine" for st, _q in W._live(pos)):
         return None                             # an engine and its outlet run now: the loop's executor plays on
@@ -1870,9 +1906,11 @@ def setup_route(pos: Any) -> Any:
     if route is None and not pos.goldfish and not pos.answer and ENGINE_NEXT <= w < ENGINE_UP and (now := _engine_now(pos)):
         return W.Route(now, why="a set-up: the engine our hand would bring next turn, this turn")
     if not steps:
-        return _untapped_for(pos)
+        return _untapped_for(pos) or _copied_for(pos)
     if w < ENGINE_NEXT and not ((pos.goldfish or _before_kinnan(pos) or _to_the_end(pos)) and w > idle + 0.3) or w <= idle + 0.05:
-        return _untapped_for(pos)
+        return _untapped_for(pos) or _copied_for(pos)
+    if route is None and w < ENGINE_NEXT and any(M.clone(pos.card(st.name).get("rules")) for st in steps if st.kind in ("cast", "copy")) and (burst := _copied_for(pos)) is not None:
+        return burst                            # the same card for the same mana, and a better thing to be a copy of
     first = next((i for i, st in enumerate(steps) if st.kind in ("dig", "draw")), len(steps))   # after a look, a new comparison
     why = "a set-up: " + ("the next turn wins with the cards known now, " + "; ".join(route.labels()[:5]) if route is not None else
                           "an engine is up" if w >= ENGINE_UP else "an engine nearly up" if w >= ENGINE_NEXT else "more mana and looks")

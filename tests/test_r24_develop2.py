@@ -138,3 +138,68 @@ def test_a_blank_mox_that_opens_nothing_stays_in_hand():
             if p["name"] == "Underground Sea":
                 p["tapped"] = True
     assert ask(MOX, spent)[0] != "Chrome Mox"
+
+
+# ---- kinnan_dev.py: the set-up search -----------------------------------------------------------------------------------------------------------------
+@pytest.fixture
+def routes(monkeypatch):
+    """The set-ups the search takes, as (kind, card, what it becomes or finds)."""
+    from commander_lab.agents.csi import kinnan_dev
+    got, plain = [], kinnan_dev.setup_route
+
+    def watch(pos):
+        out = plain(pos)
+        got.append([(st.kind, st.name, (st.picks or ("",))[0]) for st in out.steps] if out is not None else [])
+        return out
+    monkeypatch.setattr(kinnan_dev, "setup_route", watch)
+    return got
+
+
+def casts(route):
+    return [n for k, n, _p in route if k == "cast"]
+
+
+def test_the_creature_that_makes_mana_comes_before_an_outlet_nothing_pays_for(routes):
+    """tr-r24 ia-fresh-10 s0 rows 4 to 8 (F-292): one green on turn 1, Llanowar Elves and Prophet of Distortion, whose ability asks four."""
+    ask("Elves or Prophet")
+    assert casts(routes[-1]) == ["Llanowar Elves"]
+    ask("Elves or Prophet", lambda row, me: turn_into(row, me, "Llanowar Elves", "Birds of Paradise"))
+    assert casts(routes[-1]) == ["Birds of Paradise"]
+
+
+def test_alone_the_outlet_goes_down(routes):
+    ask("Elves or Prophet", lambda row, me: drop(row, me, "Llanowar Elves"))
+    assert casts(routes[-1]) == ["Prophet of Distortion"]
+
+
+BIG = ("cast", "Consecrated Sphinx", "")
+
+
+def test_a_copy_of_a_burst_rock_pays_for_the_big_card(routes):
+    """tr-r24 gf-seen-09 s2 rows 40, 44 (F-361): Mirrormade as Mana Vault, tapped as it is, makes four beside Kinnan."""
+    for key in ("Mirrormade", "Mirrormade, land down"):
+        ask(key)
+        assert routes[-1][-2:] == [("cast", "Mirrormade", "Mana Vault"), BIG]
+
+
+def test_also_of_an_opponents_rock(routes):
+    def theirs(row, me):
+        rock = next(p for p in me["battlefield"] if p["name"] == "Mana Vault")
+        me["battlefield"].remove(rock)
+        next(q for q in row["observation"]["board"] if not q.get("is_you"))["battlefield"].append(dict(rock, name="Grim Monolith", id="p995", rules=[
+            "{this} doesn't untap during your untap step.", "{T}: Add {C}{C}{C}.", "{4}: Untap {this}."]))
+    ask("Mirrormade, land down", theirs)
+    assert routes[-1] == [("cast", "Mirrormade", "Grim Monolith"), BIG]
+
+
+def test_a_big_card_our_mana_casts_already_needs_no_copy(routes):
+    ask("Mirrormade, land down", lambda row, me: turn_into(row, me, "Consecrated Sphinx", "Seedborn Muse"))
+    assert ("cast", "Mirrormade", "Mana Vault") not in routes[-1]
+
+
+def test_without_a_big_card_the_copy_is_a_rock_that_untaps(routes):
+    def small(row, me):
+        for n in ("Consecrated Sphinx", "Hullbreaker Horror"):
+            drop(row, me, n)
+    ask("Mirrormade, land down", small)
+    assert ("cast", "Mirrormade", "Mana Vault") not in routes[-1]
