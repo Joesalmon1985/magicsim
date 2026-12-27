@@ -198,6 +198,26 @@ def spell_sent(ctx: Any, action: dict[str, Any]) -> tuple[str, str] | None:
 BACK = re.compile(r"(flashback|escape)\b\W*?(?:&mdash;)?\W*?((?:\{[^{}]+\})+)", re.I)       # "Flashback {2}{R}", as the engine names the ability
 
 
+FOR_LIFE = re.compile(r"\{([WUBRG])/P\}", re.I)
+
+
+def asked_of_mana(ctx: Any, cost: str) -> str:
+    """``cost`` as our mana is asked for it. The engine puts "Pay 2 life instead of {B}?" for each Phyrexian symbol before any source is tapped, so what
+    those answers leave is a cost like any other: the {1} of Dismember took Starting Town, any colour, beside Boseiju, and Swan Song was not castable any
+    more (F-074, the owner's game 142445, Sisay row 96). The answers are those of generalist._ask, card_use.pays_mana and intent._symbol; another
+    answer than this one leaves a plan too short or too long, and the bridge pays or drops the rest."""
+    if not FOR_LIFE.search(cost):
+        return cost
+    from . import card_use, resources
+    from .win_search import read_hate
+    mana, life = FOR_LIFE.sub(r"{\1}", cost), int(ctx.view.me.life or 0)
+    if card_use.coloured(cost) and read_hate(ctx.view).free_off:
+        return mana
+    if life - 2 < ctx.p("life_payment_floor", 10) and (life <= 2 or resources.pay(mana, resources.read(ctx, hand=True), resources.floating(ctx)) is not None):
+        return mana
+    return FOR_LIFE.sub("", cost)
+
+
 def request(ctx: Any, action: dict[str, Any]) -> Any:
     """What ``action`` asks our mana for (ledger.Request): a spell, our commander, a card from the graveyard, an ability; None where it asks for none."""
     from . import extra_cost, ledger, unpayable
@@ -224,7 +244,7 @@ def request(ctx: Any, action: dict[str, Any]) -> Any:
     name, cost = sent
     undone = (mem.get("csi_rolled_back") or {}).get(name) or {}
     tries = tuple(b for t in undone["at"].values() for b in t) if undone.get("turn") == ctx.view.turn and "{X}" not in cost.upper() else ()
-    kicker = extra_cost.needed(ctx, name, cost)
+    kicker, cost = extra_cost.needed(ctx, name, cost), asked_of_mana(ctx, cost)
     return ledger.Request(name, cost + kicker, "kicked" if kicker else "cast" if c.get("action") == "cast" else "commander", line=line,
                           serves=() if line else ledger.serves(ctx, name), undone=tries)
 

@@ -489,6 +489,53 @@ def _whole(t: _Till, taps: list, keep: list, rows: list, given: str | None) -> A
     return p
 
 
+OTHER_TAP = re.compile(r"\{T\}[^:]*:(?!\s*add\b)", re.I)
+
+
+def _narrow(t: _Till, new: Any, keep: list, rows: list, given: str | None) -> Any:
+    """The same payment with a land or a rock for one that makes all its colours and more, where an answer we hold has no source of its colour to spare
+    besides creatures, which die (F-074, the owner's game 142445, Sisay row 96: Starting Town's {C} for a generic mana beside Boseiju; then Birds of
+    Paradise died, and Eladamri's Call took the last blue source from Swan Song). Only what makes one mana, costs nothing besides and has no other use
+    for its tap; not in a goldfish game or a payment of a line."""
+    from . import payment, resources
+    if _gold(t.ctx) or t.request.line or t.cost.x or t.cost.phyrexian or t.ritual or t.makes or t.any_colour:
+        return None
+    if new is None and (not given or len(t.taps) != len(t.entries) or resources.plan_pays(given, t.legal, t.price) is not True):
+        return None                                     # what the engine takes is not known, or mana floats
+    taps = [s for s, _c in new.taps] if new is not None else t.taps
+    if not taps or new is not None and (new.words or not new.explicit):
+        return None
+    colours: dict[str, set] = {}
+    for s in t.have:
+        colours.setdefault(s.id, set()).update(c for u in s.units for c in u if c != "C")
+    plain = {str(p.id) for p in t.me.battlefield if not p.is_creature and not any(OTHER_TAP.search(re.sub(r"<[^>]+>", "", str(r))) for r in resources._rules(p))}
+    pain = 1 if int(t.me.life or 0) >= payment.HEALTHY else 0          # a colour that costs a life is one to keep while we have life enough
+    rest = {i for i in plain - t.banned - t.gone if (own := [s for s in t.legal if s.id == i])
+            and all(s.amount == 1 and s.life <= pain and not s.sac and not s.cost.total and s.crew is None and not s.spend for s in own)}
+    from .goldfish import interaction_cards
+    ids, best, answer = [s.id for s in taps], None, interaction_cards()
+
+    def scarce(i: str) -> set[str]:
+        """The colours of ``i`` that an answer of ours needs and this payment leaves on no more lasting sources than it needs."""
+        up = [colours[x] for x in plain & set(colours) if x not in ids]
+        need = [Counter(next(iter(c)) for c in k.pips if len(c) == 1) for h, _s, k, _f in rows if h.who == "interact" or h.cards and h.cards[0] in answer]
+        return {c for n in need for c in n if c in colours[i] and sum(c in u for u in up) <= n[c]}
+    for i in list(ids):
+        if i not in rest or not (short := scarce(i)):
+            continue
+        for q in sorted(rest - set(ids), key=lambda q: (len(colours[q]), q)):
+            if not colours[q] < colours[i] or short <= colours[q]:
+                continue
+            some = [*(x for x in ids if x != i), q]
+            p = t.go([s for s in t.legal if s.id in some], [])
+            if p is None or not p.explicit or {s.id for s, _c in p.taps} != set(some) or t.refused(t.written(p)) or any(p.left.values()) \
+                    or any(a > b for a, b in zip(t.dear([s for s, _c in p.taps]), t.dear(taps))) or not set(keep) <= set(t.kept(rows, *t.used(p))):
+                continue
+            ids, best = some, p
+            break
+    return best
+
+
 def _other_price(ctx: Any, name: str) -> list[str]:
     from . import payment, unpayable
     rules = [unpayable.TAGS.sub("", str(r)).strip() for r in payment._card(ctx, name).get("rules") or []]
@@ -545,6 +592,8 @@ def pay(ctx: Any, request: Request, book: tuple | None = None, given: str | None
         new, why = p, "what it untaps pays for it"
     elif (p := _whole(t, taps, held, rows, given)) is not None:
         new, why = p, "nothing is sacrificed for it"
+    if why != "what it untaps pays for it" and (p := _narrow(t, new, held, rows, given)) is not None:
+        new, why = p, "what makes more colours stays untapped"
     plan = t.written(new) if new is not None else given
     if new is not None and plan is None:
         new, plan, why = None, given, "as given"
