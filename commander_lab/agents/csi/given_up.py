@@ -236,11 +236,11 @@ def declined(spec: Any, ctx: Context, name: str) -> str:
     """The rock would ask for a card, and the answer will be no: it is not cast for nothing (F-094, tr-v9 ia-fresh-05 s3 rows 644, 685: Chrome Mox "with
     Cloud of Faeries", its imprint declined with a full hand). Where more than seven cards are left at the turn's end it saves one from the discard;
     the land still to be played is not one of them (tr-r23 gf-fresh-19 s1 rows 43, 46: eight with the Mox and Ancient Tomb, cast for Smothering Tithe, no imprint)."""
-    from . import card_worth
+    from . import between, card_worth
     if name not in (CHROME, DIAMOND) or not parts.on("card_worth") or _over(ctx) or card_worth.planner_of(ctx).plan is None:
         return ""
     names = _givable(ctx, name)
-    return f"{name}: no card in hand is worth less than its mana, it would make none" if names and not _chosen(spec, ctx, name, names)[2] else ""
+    return f"{name}: no card in hand is worth less than its mana, it would make none" if names and not _chosen(spec, ctx, name, names)[2] and not between.helps(ctx, name) else ""
 
 
 SEVEN = 7

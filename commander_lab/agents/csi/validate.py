@@ -280,12 +280,14 @@ def blank(ctx: Any, c: dict[str, Any]) -> str:
 
     def types(h: Any) -> set[str]:
         return set((ctx.catalogue.get(h.name) or {}).get("types") or ())
-    from . import resources
+    from . import between, resources
     kind = set((ctx.catalogue.get(name) or {}).get("types") or ())
     if "Artifact" in kind and not kind & {"Creature", "Land"} and resources.ouphe_out(ctx.view) and len(ctx.view.hand) <= 7 and \
             (lines := _rules(ctx, name)) and all(r in resources.mana_lines(lines) or re.search(r"\benters tapped|doesn't untap|deals \d+ damage to you", r) for r in lines):
         return f"{name} makes no mana while the abilities of artifacts cannot be activated"        # F-242, tr-v9 ia-seen-18 s3 row 411
     if IMPRINTS.search(text) and not any(types(h) and not types(h) & {"Artifact", "Land"} for h in hand):
+        if between.helps(ctx, name):
+            return ""                           # as an artifact among three it lets Mox Opal pay (tr-r24 gf-fresh-06 s3 row 16)
         return f"{name}: no card in hand to imprint, it would make no mana"
     if WANTS_LAND.search(text) and not any("Land" in types(h) for h in hand):
         return f"{name}: no land in hand to discard, it would go to the graveyard"

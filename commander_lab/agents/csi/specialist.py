@@ -271,8 +271,8 @@ class CsiSpecialist(Specialist):
             out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx, out) + turn_order.over_hand(self, ctx)
             out = exchange.play(self, ctx, out)     # a stuck hand for new cards, where nothing above plays
             out = out + life_x.play(self, ctx) + unlisted.play(self, ctx) + given_source.cost(self, ctx, out) + given_source.only_gone(self, ctx) + tax_ritual.play(self, ctx)
-            from . import burst, given_up, land_search, one_top
-            out = out + one_top.shuffled_away(self, ctx) + burst.play(self, ctx) + land_search.play(self, ctx) + given_up.before_cleanup(self, ctx, out)
+            from . import between, burst, given_up, land_search, one_top
+            out = out + one_top.shuffled_away(self, ctx) + burst.play(self, ctx) + between.play(self, ctx) + land_search.play(self, ctx) + given_up.before_cleanup(self, ctx, out)
             if (tap := given_source.leaving(self, ctx)) is not None:
                 out = [*out, tap]
         if ctx.kind == "priority":

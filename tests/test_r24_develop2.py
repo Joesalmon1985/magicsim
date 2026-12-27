@@ -95,3 +95,46 @@ def test_the_play_waits_where_the_answer_would_lose_its_land():
             if p["name"] == "Delighted Halfling":
                 p["tapped"] = True
     assert ask("green floats", tapped)[0] == "no"
+
+
+# ---- between.py: a free artifact in between ---------------------------------------------------------------------------------------------------------
+MOX = "Chrome Mox, no imprint"
+
+
+def test_a_free_artifact_goes_down_where_it_makes_mox_opal_pay():
+    """tr-r24 gf-fresh-06 s3 row 16 (F-222): the third artifact, a Chrome Mox with nothing to imprint, and Tymna is cast on turn 1."""
+    name, why = ask(MOX)
+    assert name == "Chrome Mox" and "Tymna" in why
+
+
+def test_so_does_another_free_artifact_and_for_a_card_of_the_hand():
+    assert ask(MOX, lambda row, me: turn_into(row, me, "Chrome Mox", "Paradise Mantle"))[0] == "Paradise Mantle"
+
+    def study(_row, me):
+        me["commanders"] = []
+        me["hand"].append({"name": "Rhystic Study", "id": "p991"})
+    name, why = ask(MOX, study)
+    assert name == "Chrome Mox" and "Rhystic Study" in why
+
+
+def test_two_free_artifacts_together():
+    def opal_in_hand(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Mox Opal"]
+        me["hand"].append({"name": "Mox Opal", "id": "p992"})
+        row["legal"]["choices"].append({"id": "p992", "index": 9, "name": "Mox Opal", "action": "cast"})
+    name, why = ask(MOX, opal_in_hand)
+    assert name in ("Chrome Mox", "Mox Opal") and "Tymna" in why
+
+
+def test_a_blank_mox_that_opens_nothing_stays_in_hand():
+    def other(_row, me):
+        for p in me["battlefield"]:
+            if p["name"] == "Mox Opal":
+                p.update(name="Tormod's Crypt", rules=["{T}, Sacrifice {this}: Exile target player's graveyard."])
+    assert ask(MOX, other)[0] != "Chrome Mox"
+
+    def spent(_row, me):
+        for p in me["battlefield"]:
+            if p["name"] == "Underground Sea":
+                p["tapped"] = True
+    assert ask(MOX, spent)[0] != "Chrome Mox"
