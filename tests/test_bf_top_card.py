@@ -25,6 +25,8 @@ def played():
 @pytest.fixture
 def after(played):
     s = played[2].csi_last.state
+    if not s.pool:                                                 # the ritual and Necropotence are one plan now: the state it was made in is the one before the ritual
+        s = apply(s, Act("cast", "Dark Ritual"), CAT)
     assert s.top == (BREACH,) and s.pool == (("B", 3),)
     return Valuer(CAT, Params())._end_of_turn(apply(s, Act("cast", NECRO), CAT))
 
