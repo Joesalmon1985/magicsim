@@ -47,3 +47,16 @@ def test_without_the_lock_the_search_for_ad_nauseam_is_countered():
     def free(_row, me):
         me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Deafening Silence"]
     assert ask("Intent under Deafening Silence", free)[0] == "Force of Will"
+
+
+def test_a_creature_put_into_the_graveyard_is_the_first_half_of_the_win():
+    """F-336, tr-r23 ia-fresh-07 Blue Farm: Entomb in Hashaton's upkeep, and Mental Misstep stayed for the sake of two life."""
+    pick, why = ask("Entomb in an upkeep")
+    assert pick == "Mental Misstep" and "Entomb" in why, (pick, why)
+
+
+def test_the_two_life_are_not_paid_where_no_mana_is_left_for_the_other_half():
+    def spent(row, _me):
+        for c in seat(row, "Hashaton")["battlefield"]:
+            c["tapped"] = True
+    assert ask("Entomb in an upkeep", spent)[0] == "no"

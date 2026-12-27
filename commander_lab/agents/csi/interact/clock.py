@@ -414,6 +414,9 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
             cost += fetcher.mana_value
     if unknown and ln.hand and seat.full is not None:
         return None                     # nor is a card they may draw: Swan Song went at a Brainstorm of turn 2 (tr-r20 ia-fresh-02 Blue Farm row 30)
+    # who has paid a card to put a piece into the graveyard holds what brings it back more often than any one unknown card says (F-336, tr-r23 ia-fresh-07
+    # Blue Farm row 286: Entomb in its caster's upkeep, Shallow Grave behind it, and Mental Misstep waited)
+    held = ln.only and any(s.name in seat.done and buries((catalogue.get(s.name) if catalogue is not None else None) or {}) for s in ln.slots)
     if unknown:
         seen = float(seat.hand)
         for d in diggers:
@@ -421,7 +424,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
             n = max(1, n - less) if d.creature else n
             spare = m - (d.mana_value if d in seat.command else 0)
             seen += k * int(max(0.0, spare) // n) * 0.5
-        w = WAIT * HAND_MISS ** seen
+        w = WAIT * HAND_MISS ** seen * (HELD if held else 1.0)
         wait += w + (unknown - 1) * (w + 0.5)
         if seat.deck and not ln.of(seat.deck):
             wait += OTHER_DECK

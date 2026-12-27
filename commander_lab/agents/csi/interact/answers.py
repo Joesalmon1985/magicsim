@@ -265,6 +265,8 @@ def answer_options(ctx: Any, item: dict, win_this_turn: bool, pieces: bool = Fal
             ok, how = True, "free"          # offered without the mana for it: its own condition holds (the caster's third spell)
         if not ok and "evoke" in _text(cat, {"name": cn}) and any(h.name != cn and is_blue(h.card) and not h.is_land for h in ctx.view.hand):
             ok, how = True, "evoke"
+        if not ok and pieces and role.get("free") == "phyrexian" and int(ctx.view.me.life or 0) > 2:
+            ok, how = True, "life"          # what we save by keeping two life is nothing beside a game that ends now
         if not ok and pieces and _pitches_a_piece(ctx, cn, str(role.get("free"))):
             ok, how = True, "piece"
         if not ok:
