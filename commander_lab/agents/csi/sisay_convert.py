@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
-from . import coordinator
+from . import coordinator, searching
 
 DEREVI, EMIEL, DOOM, SISAY = ("Derevi, Empyrial Tactician", "Emiel the Blessed", "Mount Doom",
                               "Sisay, Weatherlight Captain")
@@ -408,7 +408,10 @@ def doom_zone(ctx: Context) -> str:
         return ""
     if not st:
         return ""
-    return "" if DOOM in st.zones.library_assumed else "not in the library"
+    if DOOM not in st.zones.library_assumed:
+        return "not in the library"
+    by, _who = searching.stopped(ctx.view)
+    return f"library, and {by} keeps our searches from it" if by else ""
 
 
 def protected_opponents(ctx: Context) -> dict[str, str]:
@@ -450,13 +453,13 @@ def mv_of(ctx: Context, name: str) -> int:
 
 
 def _in_library(ctx: Context, name: str) -> bool:
-    """``name`` is in our library as far as we can tell (deck cards seen in no other zone)."""
+    """``name`` is in our library as far as we can tell (deck cards seen in no other zone), and a search of ours finds it."""
     try:
         from ..competitive.specialists import cedh
         st = cedh(ctx)
     except Exception:  # noqa: BLE001 - no deck state (replays without a decklist): assume not
         return False
-    return bool(st) and name in st.zones.library_assumed
+    return bool(st) and name in st.zones.library_assumed and not searching.stopped(ctx.view)[0]
 
 
 # ---- the simulation -------------------------------------------------------------------------------------------------

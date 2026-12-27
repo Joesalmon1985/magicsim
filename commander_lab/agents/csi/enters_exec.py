@@ -481,10 +481,10 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         return None, (C._end_win(ctx, plan, f"no line is left after {plan.act.why if plan.act else 'the start'}") if plan is not None else event), None
     if not player.goldfish:
         shield = pos.stack and pos.stack[-1][0] == "other" and E.role(ctx.catalogue.get(pos.stack[-1][-1])).shield
-        if shield == "quiet":                   # it resolves before the win starts
+        if shield in ("quiet", "one"):                   # it resolves before the win starts
             route = W.Route([W.Step("resolve", pos.stack[-1][-1], text="other")] + [s for s in route.steps if s.text != "other"], why=route.why)
         else:
-            route = E.shielded(pos, route, banned) or win_order.commander_first(pos, route, player.commander_names, banned)
+            route = E.shielded(pos, route, banned, mem.get("csi_win_shield") == view.turn) or win_order.commander_first(pos, route, player.commander_names, banned)
     if plan is None:
         if pace.of(ctx) and pace.holds(ctx, pace.names_of(route), chance=getattr(route, "chance", 1.0), covered=_shield_of(ctx, route),
                                        beside=pace.beside_route(ctx, pos, lambda p: E.solve(p, banned))):
@@ -519,6 +519,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
     if got is None or got.action is None:
         return None, C._end_win(ctx, plan, why or "no line is left"), None
     plan.act, plan.act_sig = got, sig
+    if got.step is not None and got.step.kind == "cast" and E.role(ctx.catalogue.get(got.step.name)).shield in ("quiet", "one"):
+        mem["csi_win_shield"] = view.turn       # one is enough
     if got.step is not None and got.step.kind in ("cast", "activate", "transmute") and got.step.picks:
         mem.setdefault("csi_enters_pick", {})[got.step.name] = got.step.picks[0]
         if len(got.step.picks) == 3:

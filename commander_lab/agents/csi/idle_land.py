@@ -33,16 +33,47 @@ def _asked(rule: str) -> int:
     return sum(int(p) if p.isdigit() else 1 for p in parts if p not in ("T", "Q") and "P" not in p)
 
 
-def useless(ctx: Any, land: str = "") -> bool:
-    """No card of ours costs as little as all the mana there would be, and no ability asks for mana."""
-    v, cat = ctx.view, ctx.catalogue
+BASIC = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
+
+
+def _makes(name: str, cat: Any) -> Any:
+    """What one tap of a land card makes, as one source, a colour of our choice among its own; None where that is more than one mana or cannot be read."""
     from . import resources
-    if any(str(it.get("owner") or v.me.name) != v.me.name for it in v.stack or []) or (v.my_turn and v.land_drops_used == 0 and any(h.is_land and h.name != land for h in v.hand)):
+    e = (cat.get(name) if cat is not None else None) or {}
+    lines, colours = [str(r) for r in resources.mana_lines(e.get("rules") or ())], {BASIC[t] for t in e.get("subtypes") or () if t in BASIC}
+    for r in lines:
+        out = r.split(":", 1)[1].split(".")[0]
+        got = re.findall(r"\{([WUBRGC])\}", out)
+        if "any color" in out.lower() and "add one mana" in out.lower():
+            got = list("WUBRG")
+        elif not got or len(got) > 1 and " or " not in out.lower() or not r.split(":", 1)[0].strip().upper().startswith("{T}"):
+            return None
+        colours |= set(got)
+    return resources.Source(id="~" + name, name=name, entry="~" + name, units=(frozenset(colours),), group="~" + name) if colours else None
+
+
+def useless(ctx: Any, land: str = "") -> bool:
+    """Nothing of ours is cast with all the mana there would be, in amount and in colour, a land still to play counted, and no ability asks for mana."""
+    v, cat = ctx.view, ctx.catalogue
+    from . import payment, resources
+    if any(str(it.get("owner") or v.me.name) != v.me.name for it in v.stack or []):
+        return False
+    # the land being played is not counted as played yet, so one more may be read here than there is
+    others = [h for h in v.hand if h.is_land and h.name != land] if v.my_turn and v.land_drops_used == 0 else []
+    more = [_makes(h.name, cat) for h in others]
+    if None in more:
         return False
     made: dict = {}
     for x in resources.read(ctx, hand=True):
         made[x.group or x.id or x.name] = max(made.get(x.group or x.id or x.name, 0), len(x.units))
-    have = 1 + sum(resources.floating(ctx).values()) + sum(made.values())
+    have = 1 + bool(more) + sum(resources.floating(ctx).values()) + sum(made.values())
+    mine = [*resources.read(ctx, hand=True), _makes(land, cat) or resources.Source(id="~", name=land, entry="~", units=(resources.ANY | {"C"},), group="~")]
+
+    def paid(name: str, cost: str) -> bool:
+        """Its colours are there too (F-275, tr-r23 ia-seen-09 RogSi row 26: Dark Ritual beside Steam Vents and no black mana)."""
+        cost = re.sub(r"\{[^{}]*/P\}", "", cost)
+        legal = payment.legal_sources(ctx, payment._card(ctx, name), [s for s in mine if s.name != name])
+        return any(resources.pay(cost, [*legal, *(x for x in (s,) if x is not None)], resources.floating(ctx), legendary=True) is not None for s in more or [None])
     ours = [str(r) for p in v.me.battlefield for r in p.rules or []]
     if any(LESS.search(r) for r in ours):
         return False
@@ -52,18 +83,20 @@ def useless(ctx: Any, land: str = "") -> bool:
         if MORE.search(r) and (rocks or not MORE_NONLAND.search(r)) or ABILITY.search(r) and "add {" not in r.lower() and _asked(r) <= have:
             return False
     commanders = [n for n in v.me.commanders or [] if all(p.name != n for p in v.me.battlefield)]
-    if any(int(((cat.get(n) if cat is not None else None) or {}).get("mana_value") or 0) <= have for n in commanders):
+    if any(int(((cat.get(n) if cat is not None else None) or {}).get("mana_value") or 0) <= have and paid(n, str((cat.get(n) or {}).get("mana_cost") or "") if cat is not None else "") for n in commanders):
         return False
     if any(GRAVE.search(" ".join(map(str, g.get("rules") or []))) for g in v.me.graveyard if isinstance(g, dict)):
         return False
     for h in (h for h in v.hand if h.name != land):
         if h.is_land:
-            if any(ABILITY.search(str(r)) or OTHER_PRICE.search(str(r)) for r in h.rules or []):
+            channel = [str(r) for r in h.rules or [] if re.search(r"\bchannel\b", str(r), re.I)]
+            if any(ABILITY.search(str(r)) or OTHER_PRICE.search(str(r)) for r in h.rules or [] if str(r) not in channel) or \
+                    channel and resources.parse(payment.answer_cost(ctx, h.name)).total <= have:
                 return False
             continue
         text = " ".join(map(str, h.rules or []))
         cost = _price(h, cat)
-        if OTHER_PRICE.search(text) or 0 < cost <= have or cost == 0 and re.search(r"\badd\b", text, re.I):
+        if OTHER_PRICE.search(text) or 0 < cost <= have and paid(h.name, str(((cat.get(h.name) if cat is not None else None) or h.card or {}).get("mana_cost") or "")) or cost == 0 and re.search(r"\badd\b", text, re.I):
             return False
     return True
 

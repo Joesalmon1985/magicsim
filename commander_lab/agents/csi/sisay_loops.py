@@ -55,6 +55,7 @@ from typing import Any
 
 from ..generalist.core import Context, Recommendation, choice_key
 from . import coordinator
+from . import searching
 from . import sisay_convert as sc
 
 MEM = "sisay_loops"
@@ -198,7 +199,8 @@ def read_board(ctx: Context, budget: int) -> Board | None:
     from ..competitive.specialists import cedh
     try:
         st = cedh(ctx)
-        lib = set(st.zones.library_assumed) if st else set()
+        # nothing is found where an opponent takes or forbids our searches (F-295, tr-r23 ia-fresh-05 rows 318 and 320: Opposition Agent)
+        lib = set(st.zones.library_assumed) if st and not searching.stopped(ctx.view)[0] else set()
     except Exception:  # noqa: BLE001 - no deck state: no fetches planned
         lib = set()
     cols = _sisay_colours(ctx, sisay) if sisay is not None else set()

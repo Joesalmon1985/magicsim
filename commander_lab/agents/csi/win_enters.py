@@ -72,7 +72,8 @@ def role(card: dict | None) -> SimpleNamespace:
     # a shield keeps opponents from answering; what one of them must be aimed at: a card in a graveyard, an ability on the stack
     o.aim = "grave" if "target card in a graveyard" in low else "ability" if "target activated or triggered ability" in low else ""
     o.shield = ("split" if o.split and (o.aim or "target" not in low) else
-                "quiet" if "opponents can't cast spells this turn" in low and "target" not in low else "") if o.instant else ""
+                "quiet" if "opponents can't cast spells this turn" in low and "target" not in low else
+                "one" if "target player can't cast spells this turn" in low else "") if o.instant else ""         # one player's: hush_one.py
     life = re.search(r"you lose (\d+) life", low)
     o.life = int(life[1]) if life else 0
     spell = bool({"Instant", "Sorcery"} & types)
@@ -1035,10 +1036,12 @@ def better_now(chance: float, later: float, end: float = 0.0, answers: float = 1
     return chance >= T.ROUND * (1.0 - end) * answers * (later + (1.0 - later) * T.SHARE) + T.SURER
 
 
-def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = ()) -> W.Route | None:
+def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = (), one: bool = False) -> W.Route | None:
     """The same win behind a spell of ours that keeps opponents from answering it, when the mana reaches for both: a split second
     spell held on the stack while a mana ability is the outlet (nothing but mana abilities can be played above it), or one that
-    stops their spells, resolved first."""
+    stops their spells, resolved first (every opponent's before one player's), above an ability that waits on the stack too: the win of an
+    upkeep over Mana Vault's own trigger met answers with Silence in hand (F-264, tr-r23 ia-fresh-07 Hashaton rows 258 to 265). ``one``: such a spell has been
+    cast this turn already, or an ability made for a split second spell waits; no second one."""
     waits = bool(pos.stack) and all(s == ("other", "") for s in pos.stack)          # an ability on its way: something to aim at
     if pos.stack and not waits:
         return None
@@ -1052,22 +1055,22 @@ def shielded(pos: Table, route: W.Route, banned: Iterable[tuple] = ()) -> W.Rout
                 q.leave(str(p.id))
                 q.life -= 1
                 q.stack = (("other", ""),)
-                got = shielded(q, route, banned)
+                got = shielded(q, route, banned, one=True)
                 land = next((n for n in sorted(pos.lib) if "Land" in (pos.card(n).get("types") or [])
                              and any(k in " ".join(map(str, pos.rules(p))) for k in pos.card(n).get("subtypes") or [])), "")
                 if got is not None and land:
                     return W.Route([W.Step("crack", p.name, pid=str(p.id), picks=(land,), text="Search your library")] + got.steps, why=got.why)
-    for n in sorted(set(pos.hand), key=lambda n: (role(pos.card(n)).shield != "split", n)):
+    for n in sorted(set(pos.hand), key=lambda n: (("split", "quiet", "one", "").index(role(pos.card(n)).shield), n)):
         kind, aim = role(pos.card(n)).shield, role(pos.card(n)).aim
         grave = sorted((c for c in pos.graves if "Basic" not in (pos.card(c).get("supertypes") or [])), key=lambda c: (c in pos.gy, bool(role(pos.card(c)).enters), c))
-        if aim == "grave" and not grave or aim == "ability" and not waits or kind == "quiet" and waits:
+        if aim == "grave" and not grave or aim == "ability" and not waits or kind in ("quiet", "one") and one:
             continue
         if not kind or not W.castable_now(pos, n) or kind == "split" and route.steps[0].kind != "diamond":
             continue
         for st, q in _cast(pos, n, _later(tuple(route.steps)))[:3]:
             if st.key in banned:
                 continue
-            q.stack = pos.stack + (("other", n),) if kind == "split" else ()
+            q.stack = pos.stack + (("other", n),) if kind == "split" else pos.stack
             st.picks = (grave[0],) if aim == "grave" else ()
             got = solve(q, banned)
             if got is not None and (kind != "split" or got.steps[0].kind == "diamond"):

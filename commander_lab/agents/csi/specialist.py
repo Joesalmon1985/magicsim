@@ -242,7 +242,7 @@ class CsiSpecialist(Specialist):
 
     # ------------------------------------------------------------------------------------------------------
     def evaluate(self, ctx: Context) -> list[Recommendation]:
-        from . import exchange, extra_cost, gift, idle_land, last_life, offered_pay, refill, treasure_cards
+        from . import exchange, extra_cost, gift, hush_one, idle_land, last_life, offered_pay, refill, treasure_cards
         out = exchange.prompt(self, ctx) or (extra_cost.kicker(self, ctx) if ctx.kind == "ask" else []) or self._evaluate(ctx)
         if not out and ctx.kind == "ask":
             out = offered_pay.answer(self, ctx) or refill.answer(self, ctx)     # what no line of ours decides: from the mana we really have; the hand for new cards
@@ -266,7 +266,7 @@ class CsiSpecialist(Specialist):
         if ctx.kind == "amount":
             from . import payment
             out = out + payment.clone_answer(self, ctx)
-        return out + last_life.prompt(self, ctx) + idle_land.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx) + own_draws.blind_search(self, ctx) \
+        return out + last_life.prompt(self, ctx) + idle_land.prompt(self, ctx) + hush_one.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx) + own_draws.blind_search(self, ctx) \
             + treasure_cards.play(self, ctx)
 
     def _evaluate(self, ctx: Context) -> list[Recommendation]:
@@ -1266,9 +1266,15 @@ class CsiSpecialist(Specialist):
         h = read_hate(v)
         if h.spell_tax or h.noncreature_tax and "Creature" not in ((cat.get(_name(c)) or {}).get("types") or []):
             return False
-        texts = [r for p in v.me.battlefield for r in p.rules or []] + [r for x in v.hand for r in (cat.get(x.name) or {}).get("rules") or []
-                                                                      if str(r).lower().startswith("storm")]
-        return not any(re.search(r"whenever you cast|^storm", str(r).lower()) for r in texts)
+        # a storm card counts it where it is cast for its own sake this turn: Flusterstorm waits for a spell of theirs (F-093, tr-r23 gf-seen-24 row 32:
+        # Lotus Petal went into our own Vexing Bauble)
+        from .goldfish import interaction_cards
+        s = s or getattr(getattr(ctx, "csi", None), "state", None)
+        storm = [x.name for x in v.hand if x.name != _name(c) and x.name not in interaction_cards() and any(str(r).lower().startswith("storm") for r in (cat.get(x.name) or {}).get("rules") or [])]
+        if any(s is None or pay(s, parse(str((cat.get(n) or {}).get("mana_cost") or ""))) is not None for n in storm):
+            return False
+        texts = [r for p in v.me.battlefield for r in p.rules or []]
+        return not any("whenever you cast" in str(r).lower() for r in texts)
 
     DRAW_ACTIVATORS = frozenset({"Thrasios, Triton Hero"})
     LIBRARY_FLOOR = 8                     # cards left after every queued draw resolves

@@ -56,7 +56,8 @@ COMBAT_ANSWERS = ("Chain of Vapor", "Snapback", "Otawara, Soaring City", "Cyclon
 # so no response comes (bf9e BlueFarm2 T6, 19 Dec: Underworld Breach cast with Silence in hand, Pact of Negation on it).
 # Silence: opponents can't cast spells this turn. Veil of Summer: our spells can't be countered by blue or black
 # spells (the colours of every free counter in the pod lists). Deafening Silence only limits spells: not a shield
-PROTECT_SPELLS = frozenset({"Silence", "Veil of Summer"})
+# Orim's Chant stops the one player it names (hush_one.py says whom): less than Silence, more than nothing (F-264)
+PROTECT_SPELLS = frozenset({"Silence", "Orim's Chant", "Veil of Summer"})
 ALL_IN_LINES = ("oracle", "consultation", "pact", "tainted")      # a failed attempt exiles the library: no retry
 # What stops a spell on the stack: the one table for our answers and for what an opponent answers us with
 # (tests/test_counter_table.py reads every card's own words against it). Which spells it can target, by card type; "any" = every
