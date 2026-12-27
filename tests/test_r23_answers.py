@@ -34,3 +34,16 @@ def test_with_three_lands_in_play_the_land_goes_before_the_answers():
     def more(_row, me):
         me["battlefield"] += [dict(name=n, id=f"p99{i}", tapped=False, is_land=True, types=["Land"]) for i, n in enumerate(("Forest", "Island", "Breeding Pool"))]
     assert ask("the last land and three answers", more)[0] == "Shifting Woodland"
+
+
+# ---- what the clock of an opponent did not know -------------------------------------------------------------------------------------------------
+
+def test_one_noncreature_spell_a_turn_slows_a_line_of_several():
+    """F-337, tr-r23 ia-fresh-09 Sisay: the one spell RogSi may cast is Diabolic Intent, and Ad Nauseam's own win needs a turn more."""
+    assert ask("Intent under Deafening Silence")[0] == "no"
+
+
+def test_without_the_lock_the_search_for_ad_nauseam_is_countered():
+    def free(_row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Deafening Silence"]
+    assert ask("Intent under Deafening Silence", free)[0] == "Force of Will"

@@ -214,7 +214,7 @@ def arrive(seat: clock.Seat, name: str, catalogue: Any) -> clock.Seat:
         found += from_board(pieces[-1:], catalogue)
         found += loyal(card)
     return replace(seat, pieces=pieces, command=zone, hand=max(seat.hand, 7) if s.refill else seat.hand + s.cards, found=seat.found + found,
-                   done=seat.done if permanent else seat.done | {name})
+                   done=seat.done if permanent else seat.done | {name}, cast=seat.cast + ("Creature" not in types))
 
 
 FINISH = 2.0                     # the pressure of a win on the turn under way

@@ -154,12 +154,13 @@ def read_tonight(seat: Seat, catalogue: Any, now: Tonight, locked: Any = frozens
     """The seat's clock while its own turn runs. ``out``: an endless engine has its outlet. ``slow``: the cards of the hand that
     come after this turn."""
     seat = stilled(seat, locked)
-    m, left, haste = mana(seat), mana_left(seat, now), _haste(seat)
+    m, left, haste, cast = mana(seat), mana_left(seat, now), _haste(seat), seat.cast
+    seat = replace(seat, cast=0)                            # what is cast tonight counts tonight
     tints = colours_left(seat, catalogue, now)
     # a search whose cost asks for a colour that nothing left makes does not start this turn: Bloom Tender made four, Sisay asks for five, and Force of
     # Will took Thassa's Oracle to stop a win that was not there (tr-r21 ia-seen-16 BlueFarm, played on: branch-v13-f147b row 192)
     short = [p.name for p in seat.pieces if p.card.fetch is not None and not p.card.fetch.colours <= tints]
-    today, best, total = replace(seat, hand=seat.hand - slow, found=tuple(f for f in seat.found if not f[0].by or f[0].by in now.up or f[0].by.startswith("stack:"))), None, 0.0
+    today, best, total = replace(seat, hand=seat.hand - slow, cast=cast, found=tuple(f for f in seat.found if not f[0].by or f[0].by in now.up or f[0].by.startswith("stack:"))), None, 0.0
     for ln in lines(catalogue):
         r = _line(seat, ln, m, catalogue, locked)
         if r is None:

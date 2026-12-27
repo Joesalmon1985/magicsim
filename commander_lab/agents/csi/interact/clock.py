@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from ...competitive.plans import deck_of
@@ -98,6 +99,7 @@ class Seat:
     life: int = 40
     done: frozenset[str] = frozenset()       # a spell of theirs that has just resolved and is no permanent
     full: int | None = None          # the hand a line at the discard to hand size counts, where a spell on the stack is weighed: a draw is no step of it
+    cast: int = 0                    # noncreature spells cast on the turn under way, as far as the reader says so
     found: tuple[tuple[Any, bool], ...] = ()      # cards of their choice a search brings: (which, whether straight into play)
 
 
@@ -209,6 +211,9 @@ def without(seat: Seat, pid: str, to: str = GONE) -> Seat:
 
 
 SEARCH = "search: "
+ONE = "one spell: "              # with the name of the player it does not hold, if any
+ONE_A_TURN = re.compile(r"(?:each player|players|your opponents) can't cast more than one noncreature spell each turn")
+TAKES_BACK = re.compile(r"return target (?:instant or sorcery card from your graveyard|card from your graveyard|spell you don't control) to|whenever you cast a spell[^|]*return")
 STATIC = frozenset({"multiplies mana", "triples mana", "creatures make mana", "abilities at once", "escape", "untaps on entering"})
 
 
@@ -223,7 +228,7 @@ def stilled(seat: Seat, locks: Any) -> Seat:
     if any(str(k).startswith(SEARCH) and k != f"{SEARCH}{seat.name}" for k in locks or ()):
         seat = replace(seat, pieces=[replace(p, card=replace(p.card, fetch=None)) for p in seat.pieces], found=tuple(f for f in seat.found if not f[0].by),
                        command=[replace(p, card=replace(p.card, fetch=None)) for p in seat.command])
-    locks = frozenset(k for k in locks or () if not str(k).startswith(SEARCH))
+    locks = frozenset(k for k in locks or () if not str(k).startswith((SEARCH, ONE)))
     if not locks:
         return seat
     ways = {p.id for p in seat.pieces if still(p) is not p}
@@ -237,6 +242,36 @@ def _stops(locks: Any, s: Any, name: str, catalogue: Any) -> bool:
     types = c.get("types") or []
     return "artifact" in locks and "Artifact" in types or "creature" in locks and "Creature" in types and not s.jobs & STATIC \
         and bool(activated(clean(tuple(str(r) for r in c.get("rules") or ()))))
+
+
+def one_spell(locks: Any, who: str) -> bool:
+    """A permanent in play allows this player one noncreature spell a turn."""
+    return any(str(k).startswith(ONE) and k != f"{ONE}{who}" for k in locks or ())
+
+
+def _creature_or_land(name: str, catalogue: Any) -> bool:
+    return bool({"Creature", "Land"} & set(((catalogue.get(name) if catalogue is not None else None) or {}).get("types") or ()))
+
+
+BURIES = re.compile(r"search your library for an? (?:[\w-]+ )*card,? (?:and )?put (?:it|that card) into your graveyard")
+
+
+def buries(card: dict[str, Any]) -> bool:
+    """The spell only puts a card of its caster's choice into the graveyard: it does nothing without the card that takes it from there."""
+    return any(BURIES.search(r) for r in clean(tuple(str(r) for r in card.get("rules") or ())))
+
+
+def casts_again(ln: Line, catalogue: Any) -> bool:
+    """The line casts its noncreature pieces over and over in one turn: from the graveyard, or because a creature takes them back."""
+    return ln.from_graveyard or ln.outcome != "win" and any("Creature" in (c.get("types") or ()) and TAKES_BACK.search(" ".join(clean(tuple(str(r) for r in c.get("rules") or ()))))
+                                                             for s in ln.slots for c in [(catalogue.get(s.name) if catalogue is not None else None) or {}])
+
+
+@lru_cache(maxsize=None)
+def _one_a_turn(rules: tuple[str, ...]) -> str:
+    """Whom a permanent with these rules holds to one noncreature spell a turn: "all", "opponents" or ""."""
+    m = ONE_A_TURN.search(" | ".join(clean(rules)))
+    return "" if m is None else "opponents" if m.group(0).startswith("your") else "all"
 
 
 def mana(seat: Seat) -> float:
@@ -306,13 +341,15 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
             left.append(s)
     if not ln.colours <= seat.colours and any(not fillers(catalogue, s, seat.colours) for s in left):
         return None
-    stopped = bool(locked) and any(_stops(locked, s, s.name, catalogue) for s in ln.slots)
+    one = bool(locked) and one_spell(locked, seat.name)
+    stopped = bool(locked) and any(_stops(locked, s, s.name, catalogue) for s in ln.slots) or one and casts_again(ln, catalogue)
     if all(s.yard for s in left):                       # (those lie where they have to: the spell has resolved)
         return (LOCKED - 1.0 if stopped else -1.0), (), "in play"
     fetchers = [p for p in seat.pieces + seat.command if p.card.fetch]
     diggers = [p for p in seat.pieces + seat.command if p.card.dig]
     less = sum(p.card.cheaper for p in seat.pieces)
     cost, wait, how, unknown, fetched, uncast = 0.0, 0.0, [], 0, [], set()
+    put = set()                                         # the pieces that are not cast: a search puts them into play
     fetcher = None
     searched = list(seat.found)
     cost += ln.mana
@@ -333,6 +370,7 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
             (s.name, catalogue.get(s.name) if catalogue is not None else None), *fillers(catalogue, s, seat.colours)])), None)
         if now is not None:                             # it comes into play as this resolves: no use of the fetcher
             searched.remove(now)
+            put.add(s.name)
             how.append(f"{s.name} searched for")
             continue
         best = None
@@ -351,6 +389,8 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
                                                                       *fillers(catalogue, s, seat.colours)] if w.finds(c)), None)
         if hit is not None:
             searched.remove(hit[:2])
+            if hit[1]:
+                put.add(s.name)
             if seat.deck and not ln.of(seat.deck):
                 wait += OTHER_DECK
             cost += hit[0].cost + (0 if hit[1] or s.free else _mv(hit[2]))
@@ -390,6 +430,9 @@ def _line(seat: Seat, ln: Line, m: float, catalogue: Any, locked: Any) -> tuple[
         wait += OUTLET
     if stopped:
         wait += LOCKED
+    elif one:                       # (F-337, tr-r23 ia-fresh-09 Sisay row 45: Force of Will under our own Deafening Silence, at the turn's one spell of RogSi)
+        spells = [s for s in left if not s.free and not s.yard and s.name not in uncast | put and not _creature_or_land(s.name, catalogue)]
+        wait += max(0, len(spells) + bool(ln.life) + seat.cast - 1)
     return wait + max(0.0, cost / max(1.0, m) - 1.0), tuple(Fetched(s.name) if s.name in uncast else s.name for s in left if not s.free and not s.yard), ", ".join(how)
 
 
@@ -416,7 +459,7 @@ def _army(seat: Seat, m: float, catalogue: Any) -> tuple[float, str] | None:
 
 def read_seat(seat: Seat, catalogue: Any, locked: Any = NONE) -> Clock:
     """The seat's clock: its closest line and the pressure of them all. ``locked``: the locks in play (``_locked``)."""
-    seat = stilled(seat, locked)
+    seat = stilled(replace(seat, cast=0) if seat.cast else seat, locked)
     m = mana(seat)
     best, total, rank = None, 0.0, 0.0
     for ln in lines(catalogue):
@@ -441,7 +484,9 @@ def locks_of(player: Any, but: str = "") -> frozenset[str]:
     Agent). ``but``: without this permanent."""
     held = [read(tuple(str(r) for r in p.rules or ())).jobs for p in player.battlefield if str(p.id) != but]
     return frozenset(k for jobs in held for k in ("artifact", "creature") if f"{k} lock" in jobs) \
-        | frozenset(f"{SEARCH}{player.name}" for jobs in held if "search lock" in jobs)
+        | frozenset(f"{SEARCH}{player.name}" for jobs in held if "search lock" in jobs) \
+        | frozenset(f"{ONE}{player.name if whom == 'opponents' else ''}" for p in player.battlefield if str(p.id) != but
+                    and (whom := _one_a_turn(tuple(str(r) for r in p.rules or ()))))
 
 
 def _locked(view: Any, but: str = "", leaves: str = "") -> frozenset[str]:

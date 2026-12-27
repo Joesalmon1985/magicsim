@@ -16,11 +16,11 @@ from ..coordinator import live_step
 from ..cardfacts import REDIRECTS
 from ..specialist import _name, _ours_item
 from . import clock
+from .clock import ONE_A_TURN
 from .lines import clean
 from .resolve import worth
 from .threats import stack_threats
 
-ONE_A_TURN = re.compile(r"(?:each player|players|your opponents) can't cast more than one noncreature spell each turn")
 THEIR_TOKEN = re.compile(r"(?:its controller|that player|they|target opponent) creates? (?:a|two)\b[^.]*\btokens?\b")
 MARGIN = 0.1                     # the pressure by which another spell must be better
 
