@@ -129,6 +129,18 @@ def test_a_piece_of_the_win_we_announced_is_not_exiled():
     assert ask("announced win")[0] == "Mindbreak Trap"
 
 
+def test_a_win_that_lost_what_it_stands_on_promises_nothing():
+    """F-103, ia-fresh-11 s0 row 98: the set-up's Tezzeret was countered and Grim Monolith never came; Dramatic Reversal goes, Gilded Drake stops Sisay later."""
+    assert ask("a promise broken")[0] == "Dramatic Reversal"
+
+
+def test_while_it_stands_its_card_stays():
+    def there(row, me):
+        if "blue card" in str(row.get("message")):
+            me["battlefield"] += [card("Tezzeret the Seeker", id="t9", tapped=False), card("Grim Monolith", id="g9", tapped=False)]
+    assert ask("a promise broken", there)[0] == "Gilded Drake"
+
+
 # ---- before the cleanup -------------------------------------------------------------------------------------------------------------------------
 def test_a_free_permanent_is_cast_rather_than_discarded():
     """F-352, ia-fresh-23 s3 row 249 and, with Necropotence's cards to come, ia-fresh-04 s2 row 225."""

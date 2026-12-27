@@ -277,6 +277,8 @@ def _priority(spec: Any, ctx: Any, player: Any) -> list:
             if pos is None:
                 pos = _now(player, ctx)
                 base = reach(pos)
+            if dead(pos, name):
+                continue                    # Opposition Agent takes what a search finds (tr-r24 ia-fresh-23 s0 row 132: Tezzeret's three loyalty for it)
             lib = [n for n in pos.lib if (not r.types or set(r.types) & set((cat.get(n) or {}).get("types") or []))
                    and (r.mv is None or int((cat.get(n) or {}).get("mana_value") or 0) == r.mv or r.kind == "walker" and int((cat.get(n) or {}).get("mana_value") or 0) <= r.mv)]
             if r.kind == "bury":

@@ -12,6 +12,7 @@ from dataclasses import replace
 from typing import Any
 
 SHOWS = re.compile(r"\bexile the top (?:two|three|four|five) cards of your library\. you may play them this turn", re.I)
+BACK = re.compile(r"^flashback ((?:\{[^}]+\})+)", re.I)
 FOR_CARDS = 4                   # red mana with which one or two of three unknown cards are cast
 LEVEL = 5
 
@@ -52,12 +53,16 @@ def play(spec: Any, ctx: Any) -> list:
     v = ctx.view
     if ctx.kind != "priority" or not v.my_turn or not v.is_main_phase or v.stack or getattr(ctx, "catalogue", None) is None:
         return []
-    offers = {str(c.get("name")): c for c in ctx.choices or [] if c.get("action") == "cast"}
+    offers = {}
+    for c in ctx.choices or []:                 # from the hand, or from the graveyard at the price it is offered for (tr-r24 gf-fresh-03 s3 row 80: six red floating)
+        again = next((m[1] for t in c.get("playable_abilities") or () if (m := BACK.match(str(t)))), "")
+        if c.get("action") == "cast" or again:
+            offers[str(c.get("name"))] = c, again
     n = max((int(o.hand_size or 0) for o in v.opponents if getattr(o, "alive", True)), default=0)
-    for name, c in offers.items():
+    for name, (c, again) in offers.items():
         text = " | ".join(_rules(ctx, name))
         m = PER_HAND.search(text)
-        cost = _price(ctx, name)
+        cost = again or _price(ctx, name)
         if m is None or not cost or n < resources.parse(cost).total or name in card_worth.promised(ctx):
             continue
         hate = read_hate(v)

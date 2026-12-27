@@ -779,7 +779,7 @@ def _kept_for_the_win(spec: Any, ctx: Context) -> list[Recommendation]:
         return []
     from .card_worth import note_promise
     need = _needed(route)
-    note_promise(ctx, need)
+    note_promise(ctx, need, _stands_on(route))
     out = []
     for c in ctx.choices or []:
         n = _name(c)
@@ -1877,7 +1877,7 @@ def setup_route(pos: Any) -> Any:
     why = "a set-up: " + ("the next turn wins with the cards known now, " + "; ".join(route.labels()[:5]) if route is not None else
                           "an engine is up" if w >= ENGINE_UP else "an engine nearly up" if w >= ENGINE_NEXT else "more mana and looks")
     out = W.Route(steps[:first + 1], why=why)
-    out.then = _needed(route)
+    out.then, out.stands = _needed(route), _stands_on(route)
     return out
 
 
@@ -1888,6 +1888,16 @@ def _needed(route: Any) -> frozenset:
     """The cards of the hand that this win of the next turn is made of."""
     return frozenset(st.name for st in route.steps if st.kind in SPENT) if route is not None else frozenset()
 
+
+USED = ("engine", "loyalty")
+
+
+def _stands_on(route: Any) -> frozenset:
+    """The permanents that win uses and neither casts nor finds on its way: they have to be there when the turn comes."""
+    if route is None:
+        return frozenset()
+    brought = {st.name for st in route.steps if st.kind in SPENT} | {str(n) for st in route.steps for n in getattr(st, "picks", None) or ()}
+    return frozenset(st.name for st in route.steps if st.kind in USED) - brought
 
 
 def best_creature(pos: Any, names: list[str]) -> str | None:

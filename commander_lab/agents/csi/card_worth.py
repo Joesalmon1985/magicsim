@@ -182,19 +182,24 @@ ROUND = 1                       # the turns are counted by rounds: our next one 
 PROMISED = "csi_promised"       # (turn, cards): what a set-up of ours announced for the win of our next turn
 
 
-def note_promise(ctx: Any, needed: Any) -> None:
-    """The cards of our hand that the win proved for our next turn is made of (kinnan_dev.setup_route)."""
+def note_promise(ctx: Any, needed: Any, stands: Any = ()) -> None:
+    """The cards of our hand that the win proved for our next turn is made of (kinnan_dev.setup_route); ``stands``: the permanents it uses and does not cast itself."""
     held = {h.name for h in ctx.view.hand}
     names = frozenset(n for n in needed if n in held)
     if names:
-        ctx.memory.__dict__[PROMISED] = int(ctx.view.turn or 0), names
+        ctx.memory.__dict__[PROMISED] = int(ctx.view.turn or 0), names, frozenset(stands)
 
 
 def promised(ctx: Any) -> frozenset:
     """Those cards, until that turn is over: whatever is given up, they are pieces of the win (F-103, tr-r24 ia-seen-19 s2 row 87: Tezzeret the Seeker, the first
     card of the announced win, exiled for Force of Will with Mindbreak Trap beside it)."""
-    turn, names = getattr(getattr(ctx, "memory", None), "__dict__", {}).get(PROMISED) or (-9, frozenset())
-    return names if names and 0 <= int(ctx.view.turn or 0) - turn <= ROUND else frozenset()
+    turn, names, stands = getattr(getattr(ctx, "memory", None), "__dict__", {}).get(PROMISED) or (-9, frozenset(), frozenset())
+    if not names or not 0 <= int(ctx.view.turn or 0) - turn <= ROUND:
+        return frozenset()
+    # the win is off once a card of it has left the hand for anywhere but the table, or what it stands on is not there: the set-up's Tezzeret was countered, Grim Monolith
+    # never came, and Dramatic Reversal was still kept before Gilded Drake (tr-r24 ia-fresh-11 s0 row 98)
+    field = {p.name for p in ctx.view.me.battlefield}
+    return names if names <= {h.name for h in ctx.view.hand} | field and stands <= field else frozenset()
 
 
 def planner_of(ctx: Context) -> Planner:

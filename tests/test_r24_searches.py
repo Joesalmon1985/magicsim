@@ -125,6 +125,25 @@ def test_with_small_hands_opposite_it_stays():
     assert ask("Will beside Birgi", small)[0] != "Jeska's Will"
 
 
+def test_jeskas_will_is_cast_from_the_graveyard_as_well():
+    """F-383, gf-fresh-03 s3 row 80: given flashback, it is offered as an ability at {2}{R}; six red floated and were lost."""
+    assert ask("Will with flashback")[0] == "Jeska's Will"
+
+    def poor(row, me):
+        me["mana_pool"] = {}
+    assert ask("Will with flashback", poor)[0] != "Jeska's Will"
+
+
+def test_no_search_for_an_opponent_who_takes_the_card():
+    """ia-fresh-23 s0 row 132: Tezzeret's search under Opposition Agent."""
+    assert "for Lion's Eye Diamond" not in ask("Tezzeret under Opposition Agent")[1]
+
+    def gone(row, me):
+        for p in others(row):
+            p["battlefield"] = [c for c in p["battlefield"] if c["name"] != "Opposition Agent"]
+    assert "Tezzeret, Cruel Captain for " in ask("Tezzeret under Opposition Agent", gone)[1]
+
+
 # ---- the card on top -----------------------------------------------------------------------------------------------------------------------------
 def test_the_card_put_on_top_is_not_shuffled_away():
     """F-055, gf-fresh-08 s3 row 14: Scheming Symmetry put Reanimate on top, and Polluted Delta, cracked to thin the deck, shuffled it away."""
