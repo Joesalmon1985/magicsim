@@ -200,10 +200,6 @@ class AState:
         """A state never changes: a copied pilot (foresee.ghost) shares it. Copied field by field, a memory that leads back to it asked for its hash too early."""
         return self
 
-    def __deepcopy__(self, memo):
-        """A state never changes: a copied pilot (foresee.ghost) shares it. Copied field by field, a memory that leads back to it asked for its hash too early."""
-        return self
-
     # read only in a kit state (turbo.py); every other state leaves them as they are
     kit: str = ""                     # turbo mana and a commander's body are modelled ("" for the other decks)
     bodies: tuple[str, ...] = ()      # our creatures in play by name
