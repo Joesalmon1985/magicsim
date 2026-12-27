@@ -105,6 +105,7 @@ def test_a_card_with_a_use_from_the_hand_stays_allowed(name):
     e = ctx.catalogue.get(name)
     c = {"id": "p980", "name": name, "action": "cast", "mana_cost": e["mana_cost"], "index": 0}
     ctx.view.hand[0].name = name
+    ctx.view.hand[1].name = "Brainstorm"            # a blue card for Subtlety's evoke: without one it is no way to pay (tr-r23 ia-seen-16 s3 row 136)
     ctx.req.legal.choices.append(c)
     assert not unpayable.reason(ctx, next(x for x in ctx.choices if x.get("name") == name))
 

@@ -34,7 +34,7 @@ SPEND_AS = re.compile(r"spend mana as though it were mana of any", re.I)
 PITCH = re.compile(r"(?P<when>if it's not your turn, )?you may (?:pay \d+ life and )?exile (?P<n>an?|two) (?P<colour>white|blue|black|red|green) cards? "
                    r"from your hand rather than pay this spell's mana cost\.?$", re.I)
 # and evoke with a card for its price (Endurance, Subtlety)
-EVOKED = re.compile(r"evoke(?:&mdash;|\u2014|-| )*exile an? (?:white|blue|black|red|green) card from your hand\b", re.I)
+EVOKED = re.compile(r"evoke(?:&mdash;|\u2014|-| )*exile an? (?P<colour>white|blue|black|red|green) card from your hand\b", re.I)
 COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 LESS = re.compile(r"abilit(?:y|ies)[^.]*\bless to activate|costs? [^.]*less to activate", re.I)
 MORE_MANA = re.compile(r"\badditional\b|three times|twice that", re.I)
@@ -184,9 +184,19 @@ def reason(ctx: Any, c: dict) -> str:
     rules = [TAGS.sub("", str(r)).strip() for r in card.get("rules") or []]
     if card and (why := _pitch_tax(ctx, name, cost, card, rules)):
         return why
+    if card and "*" not in cost and "//" not in name and _way_shut(ctx, name, rules):
+        return _no_mana(ctx, name, cost, card)
     if not card or "*" in cost or "//" in name or any(OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r) for r in rules):
         return ""
     return _no_mana(ctx, name, cost, card)
+
+
+def _way_shut(ctx: Any, name: str, rules: list[str]) -> bool:
+    """The only other way to pay for this spell exiles cards of a colour from our hand, and they are not there: a pitch or an evoke is then no way
+    to pay (F-011, tr-r23 ia-seen-16 s3 row 136: Endurance with every land tapped and no other green card in the hand)."""
+    other = [r for r in rules if OTHERWISE.search(r) or KEYWORD.match(r) or FROM_HAND.search(r)]
+    way = (PITCH.match(other[0]) or EVOKED.match(other[0])) if len(other) == 1 else None
+    return way is not None and not _pitch_there(ctx, way, name)
 
 
 def _pitch_tax(ctx: Any, name: str, cost: str, card: dict, rules: list[str]) -> str:
@@ -214,14 +224,15 @@ def lacks_pitch(ctx: Any, name: str, gone: str = "") -> bool:
 
 def _pitch_there(ctx: Any, way: re.Match, *gone: str) -> bool:
     from . import payment
-    if way["when"] and ctx.view.my_turn:
+    ways = way.groupdict()
+    if ways.get("when") and ctx.view.my_turn:
         return False
     hand = [h.name for h in ctx.view.hand]
     for n in gone:
         if n in hand:
             hand.remove(n)
     colour = COLOURS[way["colour"].lower()]
-    return sum(bool(re.search(r"\{[^}]*" + colour, str(payment._card(ctx, n).get("mana_cost") or ""))) for n in hand) >= (2 if way["n"].lower() == "two" else 1)
+    return sum(bool(re.search(r"\{[^}]*" + colour, str(payment._card(ctx, n).get("mana_cost") or ""))) for n in hand) >= (2 if str(ways.get("n")).lower() == "two" else 1)
 
 
 def costs_a_card(ctx: Any, c: dict) -> str:
