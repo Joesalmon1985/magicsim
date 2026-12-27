@@ -105,7 +105,10 @@ def test_the_turn_goes_on_after_the_split(played):
     s = S._replace(played["split"][2].csi_last.state, pool=(("B", 1),), sources=(TOWN,))
     r = search_win(s, CAT, Params())
     assert r.won and r.risk == 0 and r.acts[0].card == "Underworld Breach"
-    assert not search_win(played["split"][2].csi_last.state, CAT, Params()).won          # with {B}{B} alone, as it was played
+    s = played["split"][2].csi_last.state                                               # with {B}{B} alone, as it was played:
+    back = "Sevinne's Reclamation"                                                      # the Diamond pays its flashback, which returns Breach and the Diamond
+    assert any("flashback" in x for x in search_win(s, CAT, Params()).sequence)
+    assert not search_win(S._replace(s, hand=tuple(h for h in s.hand if h != back), graveyard=s.graveyard - {back}), CAT, Params()).won
 
 
 def test_the_pilot_casts_breach_with_what_the_right_payment_left(monkeypatch):

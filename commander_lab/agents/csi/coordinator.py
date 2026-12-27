@@ -166,6 +166,19 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
                             csi_level=1), f"beseech {ans}"
     # the step the question belongs to: asked as the spell resolves, after we waited for it at priority, `issued` is cleared already
     taken = plan.issued or (plan.steps[plan.idx - 1].act if plan.idx else None)
+    if taken is not None and taken.card == "Sevinne's Reclamation" and taken.kind == "flashback" and taken.extra:
+        # the plan counts the copy's card too: copied, a new target for the copy, and that card (tr-r23 gf-fresh-17 s1 rows 86 to 97)
+        second = taken.extra[0]
+        if kind == "ask" and msg.startswith(("copy this spell", "change this 1 of 1 target")):
+            ctx.memory.__dict__["csi_copy"] = (ctx.view.turn, second)
+            tp["prompts"] += 1
+            return player.csi.rec({"choice": "yes"}, 1000.0, f"{plan.objective}: the copy of Sevinne's Reclamation returns {second}", csi_level=1), "copy"
+        if kind in ("target", "choose_choice") and ctx.memory.__dict__.get("csi_copy") == (ctx.view.turn, second):
+            c = next((c for c in ctx.choices or [] if str(c.get("name")) == second), None)
+            if c is not None:
+                ctx.memory.__dict__.pop("csi_copy")
+                tp["prompts"] += 1
+                return player.csi.rec({"choice": choice_key(c)}, 1000.0, f"{plan.objective}: the copy of Sevinne's Reclamation returns {second}", csi_level=1), "copy's card"
     if kind == "ask" and msg.startswith("copy this spell") and taken is not None and taken.card == "Sevinne's Reclamation":
         # the plan did not count the copy: a second target returned now (Thassa's Oracle, whose trigger then
         # resolves alone) can break the line (held-out 41421 g82: the copy returned the Oracle before the
@@ -191,7 +204,7 @@ def plan_prompt(player: Any, ctx: Any, kind: str, plan: Any, tp: dict[str, Any])
         # the plan's own Lion's Eye Diamond: the colour its remaining steps can be paid with (held-out 41421
         # g10: the Wheel loop's red was taken for 'crack LED, escape Diabolic Intent -> Oracle, Oracle,
         # escape Consultation' and the Consultation could not be paid with the trigger on the stack)
-        col = {"U": "blue", "B": "black", "R": "red"}.get(plan.issued.target) or player._led_colour(ctx, plan)
+        col = {"U": "blue", "B": "black", "R": "red", "W": "white"}.get(plan.issued.target) or player._led_colour(ctx, plan)
         c = next((c for c in ctx.choices if str(c.get("description") or c.get("name") or "").lower() == col), None)
         if c is not None:
             tp["prompts"] += 1

@@ -38,6 +38,7 @@ BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
 RECLAIM = "Sevinne's Reclamation"      # {2}{W} sorcery, flashback {4}{W}: target permanent card of MV <= 3 back
 RECLAIM_FLASHBACK = "{4}{W}"
 RECLAIM_TARGETS = ("Thassa's Oracle", "Underworld Breach", "Lion's Eye Diamond", "Lotus Petal")
+COPY_BRINGS = {"Underworld Breach": ("Lion's Eye Diamond", "Lotus Petal"), "Thassa's Oracle": ("Underworld Breach",)}      # by its copy, for each target
 NECRO = "Necropotence"                # in play, every card we discard is exiled from the graveyard
 PARTNERS = (CONSULT, PACT)
 
@@ -327,7 +328,7 @@ def _pay_plan(s: AState, cost: Cost, life_ok: bool, trace: list | None,
         if sum(pool.values()) > 0:
             # a colour that is left: {C} once spent stood first at none, and two of a ritual's three {B} stayed in the pool after
             # paying for Gifts Ungiven (tr-r15 gf-fresh-01 row 33: Starting Town was tapped for them and Breach went uncast)
-            c = max((k for k in pool if pool[k] > 0), key=lambda k: (k == "C", pool[k]))
+            c = max((k for k in pool if pool[k] > 0), key=lambda k: (k == "C", pool[k], k == "W"))      # of as many, white: no finish asks for it
             pool[c] -= 1
             if trace is not None and floating[c] > 0 and pool[c] < floating[c]:
                 floating[c] -= 1
@@ -696,9 +697,14 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
                     out.append(Act("escape", name))
     if RECLAIM in s.graveyard and s.sorcery:
         # flashback {4}{W}: the Gifts package's branch where the opponent hands us LED and bins Reclamation
-        out.extend(Act("flashback", RECLAIM, t) for t in RECLAIM_TARGETS if t in s.graveyard)
+        # cast from the graveyard it may be copied, and the copy returns another card first: Underworld Breach with Lion's Eye Diamond, or Breach
+        # under the Oracle's trigger (tr-r23 gf-fresh-17 s1 rows 86 to 97: the win was there for either, and no second card was counted)
+        out.extend(Act("flashback", RECLAIM, t, tuple(x for x in COPY_BRINGS.get(t, ()) if x in s.graveyard)[:1]) for t in RECLAIM_TARGETS if t in s.graveyard)
     if LED in s.battlefield:
         out.append(Act("crack", LED))
+        if s.sorcery and RECLAIM in s.graveyard | set(s.hand):        # its white pays the flashback of what it discards
+            if (s.graveyard | set(s.hand)) & {BREACH, ORACLE}:
+                out.append(Act("crack", LED, "W"))
     if s.sorcery:
         out.extend(Act("commander", n) for n, _c in s.command)
     for f in sorted(set(s.fetches)):
@@ -1097,6 +1103,11 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         if s2 is None:
             return None
         s2 = replace(s2, graveyard=s2.graveyard - {a.card}, hand=s2.hand + (a.card,), trail=trail)
+        for x in a.extra:                   # the copy resolves first
+            if x not in s2.graveyard:
+                return None
+            s2 = replace(s2, graveyard=s2.graveyard - {x}, battlefield=s2.battlefield | {x}, breach=s2.breach or x == BREACH, artifacts=s2.artifacts + (x != BREACH),
+                         sources=s2.sources + ((Src(x, ANY, one_shot=True),) if x == "Lotus Petal" else ()))
         s3 = _resolve_cast(s2, Act("cast", a.card, a.target), catalogue, trail)
         if s3 is None:
             return None

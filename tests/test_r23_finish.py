@@ -166,3 +166,36 @@ def test_the_tutor_for_the_win_is_cast_with_the_mana_of_this_turn():
     def tomb_tapped(row, me):
         me["battlefield"] = [{**p, "tapped": p.get("tapped") or p["name"] == "Ancient Tomb"} for p in me["battlefield"]]
     assert way not in ask("Trophy Mage with mana this turn", tomb_tapped)[1]
+
+
+# ---- Sevinne's Reclamation cast from the graveyard is copied (tr-r23 gf-fresh-17, Blue Farm) -------------------------------------------------
+
+def test_the_diamond_discards_reclamation_and_its_flashback_returns_two_cards():
+    pick, why = ask("Sevinne's Reclamation from the graveyard")
+    assert pick == "Dark Ritual" and "verified win" in why, (pick, why)
+
+    def stone_tapped(row, me):
+        """Nothing pays for the Ritual, and three white mana alone do not pay {4}{W}."""
+        me["battlefield"] = [{**p, "tapped": p.get("tapped") or p["name"] == "Fellwar Stone"} for p in me["battlefield"]]
+    assert "verified win" not in ask("Sevinne's Reclamation from the graveyard", stone_tapped)[1]
+
+
+def test_the_copy_is_answered_as_the_plan_counted_it():
+    from types import SimpleNamespace as NS
+
+    from commander_lab.agents.csi.coordinator import plan_prompt
+    from commander_lab.agents.csi.model import Act
+
+    def answer(kind, message, extra, names=()):
+        act = Act("flashback", "Sevinne's Reclamation", "Thassa's Oracle", extra)
+        plan = NS(picking=None, issued=act, steps=[], idx=0, objective="win", under_pick=None)
+        choices = [{"id": n, "name": n} for n in names]
+        ctx = NS(req=NS(message=message, legal=NS(min=0)), memory=memory, view=NS(turn=4), choices=choices)
+        rec, _ = plan_prompt(NS(csi=NS(rec=lambda action, *a, **k: action), catalogue=None), ctx, kind, plan, {"prompts": 0})
+        return rec and rec["choice"]
+    memory = NS()
+    two = ("Underworld Breach",)
+    assert answer("ask", "Copy this spell?", two) == "yes"
+    assert answer("ask", "Change this 1 of 1 target: Thassa's Oracle?", two) == "yes"
+    assert answer("target", "Select a permanent card with mana value 3 or less from your graveyard", two, ("Badlands", "Underworld Breach")) == "Underworld Breach"
+    assert answer("ask", "Copy this spell?", ()) == "no"                # a line that counted one card is not disturbed by a second (F-212)
