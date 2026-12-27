@@ -99,9 +99,25 @@ def test_fetch_land_is_cracked_when_the_plans_cast_needs_it():
 
 # ---- S3: Sisay does not attack into blockers that kill her --------------------------------------------------------
 
+def _guarded(row, who):
+    """The row with ``who``'s creatures at every opponent: since round 24 a piece that must not go at one player goes at an open one."""
+    seats = row["observation"]["board"]
+    theirs = [p for s in seats if s["name"] == who for p in s["battlefield"] if p.get("power") is not None]
+    for s in seats:
+        if not s.get("is_you") and s["name"] != who:
+            s["battlefield"] += [dict(copy.deepcopy(p), id=f"{p['id']}-{s['name']}") for p in theirs]
+    return row
+
+
+def test_sisay_attacks_a_player_who_cannot_kill_her():
+    """The same row: RogThras's blockers kill her, Kinnan's do not."""
+    d, _ = _decide(_row("cad7-131"))
+    assert "engine guard: attack Kinnan" in d.rationale, d.rationale
+
+
 def test_sisay_stays_home_when_a_blocker_kills_her():
     """gf g05-cad7 row 131: Sisay attacked alone into RogThras's untapped blockers and died (rows 136-137)."""
-    row = _row("cad7-131")
+    row = _guarded(_row("cad7-131"), "RogThras")
     assert row["decision"] == {"attackers": "p10"}
     d, _ = _decide(row)
     assert d.params.get("attackers") in (None, "") and d.params.get("choice") == "no", d.params
@@ -111,7 +127,7 @@ def test_sisay_stays_home_when_a_blocker_kills_her():
 def test_the_rest_attack_without_sisay():
     """gf g01-b074 Sisay2 row 149: 'All attack' (Sisay and Derevi); Sisay was blocked and died (rows 154-155). Now
     Derevi attacks alone."""
-    row = _row("b074-149")
+    row = _guarded(_row("b074-149"), "RogThras2")
     assert row["decision"] == {"attackers": "all"}
     d, _ = _decide(row)
     sid = next(p["id"] for s in row["observation"]["board"] if s.get("is_you") for p in s["battlefield"]
@@ -122,9 +138,11 @@ def test_the_rest_attack_without_sisay():
 def test_no_guard_when_no_blocker_can_kill_her():
     """gf g01-d714 Sisay2 row 110 (reviewer: 'Sisay died'): the blockers took Selvala (row 115) and Sisay is still on
     the battlefield at row 116. No defending creature can kill her, so she still attacks. Selvala (a line piece,
-    2/3, with Subtlety 3/3 untapped: the very blocker that took her) now stays home (engine_guard, F-087)."""
-    row = _row("d714-110x")
-    d, _ = _decide(row)
+    2/3, with Subtlety 3/3 untapped: the very blocker that took her) stays home (engine_guard, F-087) where every player has
+    such a blocker; as the row stands both go at Kinnan2, who has none."""
+    d, _ = _decide(_row("d714-110x"))
+    assert "engine guard: attack Kinnan2 with 2" in d.rationale, (d.params, d.rationale)
+    d, _ = _decide(_guarded(_row("d714-110x"), "Sisay1"))
     assert d.params == {"attackers": "p8"}, (d.params, d.rationale)
 
 

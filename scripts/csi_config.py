@@ -129,9 +129,7 @@ def main() -> None:
     # specialists play their lines and CSI adds only the shared strategy experts (stop a win, conserve)
     write(BASIC, {}, {"csi_model": 0}, name="csi-001-basic")
     # goldfish mode (brief addendum 1, 17 Dec 22:50): the same pilots, multiplayer executioners off
-    # Kinnan without the engine attack guard in goldfish: gate tr-r07g-b9rc1 vs -noguard, 6 wins without, 4 with
-    write(GOLD, dict(CSI_OVERRIDES, **GOLDFISH_OVERRIDES), dict(GOLDFISH_PARAMS, csi_engine_attack_guard_kinnan=0),
-          name="csi-001-goldfish")
+    write(GOLD, dict(CSI_OVERRIDES, **GOLDFISH_OVERRIDES), dict(GOLDFISH_PARAMS), name="csi-001-goldfish")
     write(BASIC_GOLD, GOLDFISH_OVERRIDES, dict(GOLDFISH_PARAMS, csi_model=0), name="csi-001-basic-goldfish")
 
 

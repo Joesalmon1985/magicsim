@@ -35,14 +35,29 @@ def test_recorded_attack_is_the_defect():
     assert ROW["decision"] == {"attackers": "p7"}
 
 
-def test_kinnan_stays_home_against_a_killing_blocker():
+def _nobody_open():
+    """The recorded row with Sisay's two creatures at every opponent: since round 24 she attacks a player whose creatures cannot kill her."""
+    row = copy.deepcopy(ROW)
+    theirs = [p for p in _seat(row, "Sisay")["battlefield"] if p.get("power") is not None]
+    for s in row["observation"]["board"]:
+        if not s.get("is_you") and s["name"] != "Sisay":
+            s["battlefield"] += [dict(copy.deepcopy(p), id=f"{p['id']}-{s['name']}") for p in theirs]
+    return row
+
+
+def test_kinnan_is_not_sent_at_the_player_who_kills_her():
     d = _decide(copy.deepcopy(ROW))
+    assert "engine guard: attack BlueFarm" in d.rationale, d.rationale
+
+
+def test_kinnan_stays_home_against_a_killing_blocker():
+    d = _decide(_nobody_open())
     assert d.params.get("attackers") in (None, "") and d.params.get("choice") == "no", d.params
     assert "stays home" in d.rationale
 
 
 def test_kinnan_stays_home_in_the_interactive_pilot_too():
-    d = _decide(copy.deepcopy(ROW), "csi-001-basic.toml")
+    d = _decide(_nobody_open(), "csi-001-basic.toml")
     assert d.params.get("attackers") in (None, ""), d.params
 
 

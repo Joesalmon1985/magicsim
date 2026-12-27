@@ -7,16 +7,15 @@ prevent it. How much we attack otherwise is the attack adviser's.
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ..arbiter import level_of
 from ..combat import _dmg, blockers_of, life_to_kill, through
+from ..engine_guard import GAINS
 from .brink import deadly
 from .lines import clean
 
-GAINS = re.compile(r"\bwhenever (?:\{this\}|equipped creature|enchanted creature|(?:a|one or more) creatures? you control)[^|,]*(?:attacks?|deals? combat damage)")
 PURPOSE = "blockers at home"
 
 

@@ -112,7 +112,7 @@ sw_bluefarm_develop_cards = 0.4        # bluefarm: development otherwise (the va
 sw_bluefarm_speed = 1.0        # bluefarm: win mode: go for the verified win now, unprotected (strategy.win_mode)
 sw_bluefarm_protected = 1.0        # bluefarm: win mode: cast Voice of Victory / Grand Abolisher first when the win still verifies after it
 sw_bluefarm_wait = 1.0        # bluefarm: win mode: cast the shield now and win next turn under it
-csi_engine_attack_guard_kinnan = 0          # kinnan: engine and win-line pieces do not attack into blockers that kill them (engine_guard.py)
+csi_engine_attack_guard_kinnan = 1.0        # kinnan: engine and win-line pieces do not attack into blockers that kill them (engine_guard.py)
 sw_kinnan_protect = 3.0        # kinnan: win protection: counter their counter over our win
 sw_kinnan_disrupt = 2.0        # kinnan: win disruption: an opposing win on the stack (signal = threat), or lethal combat (x 0.7)
 sw_kinnan_win = 1.5        # kinnan: the win executioner: a verified win this turn (turn plan and win search)

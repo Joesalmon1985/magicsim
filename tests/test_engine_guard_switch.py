@@ -1,4 +1,4 @@
-"""Per-deck switch for the engine attack guard (goldfish gate tr-r07: off for Kinnan in goldfish only)."""
+"""Per-deck switch for the engine attack guard (on for every deck since tr-r24 gf-fresh-07 row 34)."""
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,6 +34,6 @@ def test_global_switch_still_applies_without_a_deck_key():
 def test_generated_configs():
     gold = tomllib.load(open(ROOT / "configs/agents/csi-001-goldfish.toml", "rb"))["params"]
     inter = tomllib.load(open(ROOT / "configs/agents/csi-001.toml", "rb"))["params"]
-    assert gold["csi_engine_attack_guard_kinnan"] == 0
+    assert gold["csi_engine_attack_guard_kinnan"] == 1.0
     assert gold["csi_engine_attack_guard_bluefarm"] == 1.0
     assert inter["csi_engine_attack_guard_kinnan"] == 1.0
