@@ -165,7 +165,7 @@ def test_a_second_copy_goes():
 def test_the_discards_lie_in_the_graveyard_for_breach(necro):
     s = AState(hand=("Dark Ritual", "Underworld Breach"), sources=(), kit="rogsi", table=object(), battlefield=frozenset({NECRO} if necro else ()))
     assert ("Dark Ritual" in bf_keep._turn(s, ("Underworld Breach",)).graveyard) is not necro
-    assert "Dark Ritual" not in bf_keep._turn(replace(s, table=None), ("Underworld Breach",)).graveyard
+    assert ("Dark Ritual" in bf_keep._turn(replace(s, table=None), ("Underworld Breach",)).graveyard) is not necro      # in a race as well (tr-r23 gf-fresh-22)
 
 
 def test_the_better_of_two_ways_to_choose_the_seven(monkeypatch):
@@ -176,7 +176,7 @@ def test_the_better_of_two_ways_to_choose_the_seven(monkeypatch):
     for yard, plain, want in ((0.8, 0.6, held[:2]), (0.6, 0.6, held[1:]), (0.5, 0.6, held[1:])):
         monkeypatch.setattr(bf_keep, "winning", lambda V, s, hand, y=yard, p=plain: y if hand == held[:2] else p)
         assert bf_keep.keep(None, s, held, 2) == want
-        assert bf_keep.keep(None, replace(s, table=None), held, 2) == held[1:]          # a race
+        assert bf_keep.keep(None, replace(s, table=None), held, 2) == want              # a race: Breach casts from there all the same
     assert bf_keep.keep(None, replace(s, hand=held[1:] + ("Snap",)), held[1:] + ("Snap",), 2) == (ORACLE, "Snap")       # nothing casts from there
 
 

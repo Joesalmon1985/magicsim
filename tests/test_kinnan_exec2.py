@@ -137,7 +137,14 @@ def test_k1_abandoned_loop_stops_making_mana():
             p["tapped"] = True
     d, agent = _decide(row)
     assert "attackers" in " ".join(agent.memory.__dict__["csi_kinnan"].get("log", []))
-    assert _name_of(row, d) != "Basalt Monolith", d.rationale
+    # tapped, with mana floating that is gone otherwise: one untap leaves it ready for the next turn, and makes no mana (tr-r23 gf-fresh-05 row 82)
+    assert _name_of(row, d) != "Basalt Monolith" or "the floating mana untaps" in d.rationale, d.rationale
+    for p in _me(row)["battlefield"]:
+        if p["name"] == "Basalt Monolith":
+            p["tapped"] = False
+    d, agent = _decide(row)
+    assert "attackers" in " ".join(agent.memory.__dict__["csi_kinnan"].get("log", []))
+    assert _name_of(row, d) != "Basalt Monolith", d.rationale          # and it is not tapped again
 
 
 def test_k2_tapped_basalt_untap_is_paid_with_the_signet_filter():

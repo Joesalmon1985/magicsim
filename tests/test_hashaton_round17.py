@@ -226,6 +226,7 @@ def test_the_order_of_set_up_plays_can_be_switched():
     p, row = _pilot("Hashaton"), _row("commander")
     p.config.params["csi_setup_first"] = 0
     assert _name(row, p.decide(_request(row))) == "Hashaton, Scarab's Fist"
-    for key, without, name in (("stone", ("Arid Mesa",), "Fellwar Stone"), ("fetch", (), "Tundra")):
+    # Godless Shrine is the third black for Necropotence this turn, beside Chrome Mox and Fellwar Stone; Tundra left it a turn (land_choice.py)
+    for key, without, name in (("stone", ("Arid Mesa",), "Fellwar Stone"), ("fetch", (), "Godless Shrine")):
         row = _row(key, *without)
         assert _name(row, _pilot("Hashaton").decide(_request(row))) == name

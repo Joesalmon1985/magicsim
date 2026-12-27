@@ -159,7 +159,14 @@ def test_r7_ragavan_is_hard_cast_not_dashed():
 
 def test_r8_an_untapped_land_over_a_tapped_one_when_a_spell_wants_the_mana():
     """06ff RogThras1 row 3 (T1): Shifting Woodland (enters tapped without a Forest) with Deserted Temple and Sol
-    Ring in hand. Now Deserted Temple."""
+    Ring in hand. Woodland first casts Sol Ring and Birds of Paradise on turn 2; Temple first casts Sol Ring now, has no
+    green on turn 2 and Birds on turn 3 (land_choice.py). Without a green one-drop it is Deserted Temple."""
     row, d = _decide("06ff-3")
     assert row["decision"]["choice"] == _legal(row, "Shifting Woodland")
+    assert d.params["choice"] == _legal(row, "Shifting Woodland"), d.rationale
+    row = copy.deepcopy(ROWS["06ff-3"])
+    for q in row["observation"]["board"]:
+        if q.get("is_you"):
+            q["hand"] = [h for h in q["hand"] if h["name"] != "Birds of Paradise"]
+    d = _agent(row).decide(_req(row))
     assert d.params["choice"] == _legal(row, "Deserted Temple"), d.rationale
