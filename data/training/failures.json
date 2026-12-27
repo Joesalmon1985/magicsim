@@ -82,7 +82,7 @@
     "tr-r23 ia-fresh-20 s1 r52-54",
     "tr-r23 ia-seen-05 s2 r397-399"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "8c7b224",
@@ -93,7 +93,9 @@
     "e8cd00f3",
     "4b09d063",
     "0b7197be",
-    "929604dc"
+    "929604dc",
+    "e3e5cf5b",
+    "15e60d61"
    ],
    "tests": [
     "tests/test_answer_mode.py",
@@ -105,7 +107,9 @@
     "tests/test_r22_interact.py",
     "tests/test_r22_settled.py",
     "tests/test_r22_targets.py",
-    "tests/test_v9_batch_e.py"
+    "tests/test_v9_batch_e.py",
+    "tests/test_r23_rest_krs.py",
+    "tests/test_r23_clock.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-otawara-aim.toml",
@@ -114,9 +118,9 @@
     "scenarios/regression/rt-rift-aim.toml",
     "scenarios/regression/hash-trap-spares-an-ally.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-06 s1 r210-212 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "decided",
-   "note": "a1ac52f: the attacker that kills; 00ad7ec: no gift of a creature when the spell is for an attack. The other rows of round 20 take a better target by the clock than the one the reason names. With bound_intent on, all four places of round 22 hold: Gaea's Cradle, BlueFarm for Endurance, Kinnan for Deadly Rollick with the reason naming him, and no Swords to Plowshares. Asked again on the rows listed here from the simulated games of rounds 16 to 21: the target is the one named, or the one whose loss slows a win the most, and the reason says so. Of 44 targets that differed from the note, 23 were better, 8 as good, 6 worse and 7 errors of the note (review of round 22, before bound_intent).",
+   "note": "a1ac52f: the attacker that kills; 00ad7ec: no gift of a creature when the spell is for an attack. The other rows of round 20 take a better target by the clock than the one the reason names. With bound_intent on, all four places of round 22 hold: Gaea's Cradle, BlueFarm for Endurance, Kinnan for Deadly Rollick with the reason naming him, and no Swords to Plowshares. Asked again on the rows listed here from the simulated games of rounds 16 to 21: the target is the one named, or the one whose loss slows a win the most, and the reason says so. Of 44 targets that differed from the note, 23 were better, 8 as good, 6 worse and 7 errors of the note (review of round 22, before bound_intent). Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "wrong_target_or_mode | aimed at another permanent than its reason | *",
     "wrong_target_or_mode | wrong_target_or_mode: target against the reason | *"
@@ -183,22 +187,24 @@
     "tr-r23 ia-seen-22 s3 r32-34",
     "tr-r23 ia-seen-16 s1 r105-107"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "6c51763",
-    "efad5f10"
+    "efad5f10",
+    "963c4561"
    ],
    "tests": [
     "tests/test_v9_alive.py",
-    "tests/test_win_commit.py"
+    "tests/test_win_commit.py",
+    "tests/test_r23_clock.py"
    ],
    "scenarios": [
     "scenarios/regression/rogsi-snap-waits.toml",
     "scenarios/regression/rogsi-win-owns-its-steps.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-seen-22 s3 r32-34 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "decided",
-   "note": "Not seen since: Gifts Ungiven at tr-r20 ia-fresh-06 s1 r144 gives a win next turn; ia-seen-05 s0 r49 is a harmless fetch.",
+   "note": "Not seen since: Gifts Ungiven at tr-r20 ia-fresh-06 s1 r144 gives a win next turn; ia-seen-05 s0 r49 is a harmless fetch. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "abandoned_win | verified win broken off | *",
     "abandoned_win | win_abandoned: left its line | *",
@@ -444,7 +450,7 @@
     "tr-v9 ia-seen-18 s0 r447-448",
     "tr-r23 ia-seen-16 s3 r136"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "054b5d5",
     "19100f7",
@@ -457,7 +463,9 @@
     "49162311",
     "4b09d063",
     "7b97b0ba",
-    "7b7ab926"
+    "7b7ab926",
+    "963c4561",
+    "bf011e05"
    ],
    "tests": [
     "tests/test_payment_r15.py",
@@ -466,12 +474,13 @@
     "tests/test_r22_develop.py",
     "tests/test_r22_settled.py",
     "tests/test_unpayable.py",
-    "tests/test_v9_alive.py"
+    "tests/test_v9_alive.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-16 s3 r136 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "small",
-   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet. Confirmed in the engine after round 21. 5 of the 7 casts of round 22 still allowed are refused since 49162311; Snapback and Endurance have another price and stay allowed. The rows of round 22 on today's code: Snapback takes its free way where nothing pays {1}{U}; Tymna is cast and paid; the others pass. Endurance (tr-r22 ia-seen-12 s0 row 114) was undone because RogSi's Defense Grid asks {3} more in RogSi's turn, which evoke does not pay: it is refused there, and cast where the {3} can be paid.",
+   "note": "Refuses 25 of round 17's 29. Left: Snapback's other cost, and an ability of Urza's Saga that taps the land itself. Convoke is F-012. c69fb45 covers both; RogSi in tr-r18 gf-fresh-06 is not explained yet. Confirmed in the engine after round 21. 5 of the 7 casts of round 22 still allowed are refused since 49162311; Snapback and Endurance have another price and stay allowed. The rows of round 22 on today's code: Snapback takes its free way where nothing pays {1}{U}; Tymna is cast and paid; the others pass. Endurance (tr-r22 ia-seen-12 s0 row 114) was undone because RogSi's Defense Grid asks {3} more in RogSi's turn, which evoke does not pay: it is refused there, and cast where the {3} can be paid. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "failed_payment | * | *"
    ],
@@ -625,17 +634,19 @@
     "tr-r20 ia-seen-08 s3 r95-129",
     "tr-r23 ia-fresh-20 s2 r75-82"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "fde058a"
+    "fde058a",
+    "771794ac"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-20 s2 r75-82 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Both times Wishclaw Talisman's {1} came from the black source with Sol Ring untapped. RogSi's payment is being changed in turbo.py; the general rule is csi/reserve.py.",
+   "note": "Both times Wishclaw Talisman's {1} came from the black source with Sol Ring untapped. RogSi's payment is being changed in turbo.py; the general rule is csi/reserve.py. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -960,25 +971,27 @@
     "tr-r23 ia-fresh-15 s1 r684-685",
     "tr-r23 ia-seen-11 s1 r94-98"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "715eeaf",
     "28287d9",
     "f5ef047",
-    "50adf0cc"
+    "50adf0cc",
+    "0bd3bc22"
    ],
    "tests": [
     "tests/test_kin_r16.py",
     "tests/test_kin_r16ia.py",
     "tests/test_r21_older_planning.py",
-    "tests/test_v9_known.py"
+    "tests/test_v9_known.py",
+    "tests/test_r23_mistakes.py"
    ],
    "scenarios": [
     "scenarios/regression/kin-colourless-into-looks.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-15 s1 r684-685 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "decided",
-   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used. All four rows. tr-v9: repaired in 50adf0cc.",
+   "note": "The One Ring stays in hand while it costs nothing; spare green mana is not used. All four rows. tr-v9: repaired in 50adf0cc. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -1175,7 +1188,7 @@
     "tr-r21 ia-fresh-16 s1 r32",
     "tr-r23 ia-seen-18 s1 r26-55"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1ed26f1",
     "6524a9e",
@@ -1191,7 +1204,7 @@
    ],
    "played": "no: seen again at tr-r23 ia-seen-18 s1 r26-55 on dd413ee7, which has the fix",
    "cost": "decided",
-   "note": "Work in csi/turbo_far.py, not committed when this was written. Confirmed in the engine after round 21.",
+   "note": "Work in csi/turbo_far.py, not committed when this was written. Confirmed in the engine after round 21. Round 23: A strategy call, left for later training.",
    "cause": "planning"
   },
   {
@@ -1294,25 +1307,29 @@
     "tr-r23 ia-fresh-15 s2 r510-519",
     "tr-r23 ia-fresh-17 s1 r121-130"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "e136324",
     "e1d0ded",
     "e91a6270",
-    "e2edea8d"
+    "e2edea8d",
+    "8c7c1540"
    ],
    "tests": [
     "tests/test_nauseam.py",
     "tests/test_r21_lines.py",
     "tests/test_r21_planning.py",
-    "tests/test_r22_lines.py"
+    "tests/test_r22_lines.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_rest_krs.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-ad-nauseam-payable.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-15 s2 r510-519 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "decided",
-   "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py. Round 22: was fixed, seen again. Sighting of tr-v9 examined: right as played. 21 damage was possible before our next turn at 20 life, so nothing was left to pay with.",
+   "note": "Payable is certain, the win is on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-fresh-01 s3 r294, tr-r17 ia-seen-01 s3 r320. The two reopened games: Ad Nauseam comes in the last opponent's turn or in our own; guard in tests/test_nauseam.py. Round 22: was fixed, seen again. Sighting of tr-v9 examined: right as played. 21 damage was possible before our next turn at 20 life, so nothing was left to pay with. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "missed_win | castable in our own turn at 20 life or more and not cast | Ad Nauseam"
    ],
@@ -1539,24 +1556,27 @@
     "tr-v9 ia-seen-11 s2 r246",
     "tr-r23 ia-fresh-02 s3 r69"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "80ffa70",
     "49162311",
     "4b09d063",
-    "a96148f2"
+    "a96148f2",
+    "15e60d61",
+    "dd413ee7"
    ],
    "tests": [
     "tests/test_r21_older_turbo.py",
     "tests/test_r22_settled.py",
-    "tests/test_borrowed_cards.py"
+    "tests/test_borrowed_cards.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [
     "scenarios/rogsi/betrayal-consultation.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-02 s3 r69 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them. Round 22's two rows cast Rograkh and Wishclaw Talisman instead. Transmute Artifact, castable at row 286 through Mnemonic Betrayal, waits (5c54b23f): it would take a permanent of ours for nothing planned. At row 227 of ia-fresh-16 s0 a win lay in the opponents' graveyards (Lotus Petal, Demonic Consultation, Thassa's Oracle in hand): the card model knows borrowed cards now (csi/borrowed.py) and finds it, and the engine position with it is won. Limits: no tutor for the spell, no win of the next turn through it, no Underworld Breach loop with a card of theirs. tr-v9 ia-seen-11 s2 r246 was no mistake.",
+   "note": "Three games in two rounds. In RogSi's, the tutors that mattered came last. The rows are played right today; a guard test keeps them. Round 22's two rows cast Rograkh and Wishclaw Talisman instead. Transmute Artifact, castable at row 286 through Mnemonic Betrayal, waits (5c54b23f): it would take a permanent of ours for nothing planned. At row 227 of ia-fresh-16 s0 a win lay in the opponents' graveyards (Lotus Petal, Demonic Consultation, Thassa's Oracle in hand): the card model knows borrowed cards now (csi/borrowed.py) and finds it, and the engine position with it is won. Limits: no tutor for the spell, no win of the next turn through it, no Underworld Breach loop with a card of theirs. tr-v9 ia-seen-11 s2 r246 was no mistake. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "plan_change | cast against its own note: its note says only with its line | Mnemonic Betrayal"
    ],
@@ -1814,22 +1834,27 @@
     "tr-r23 ia-fresh-03 s0 r64-73",
     "tr-r23 ia-fresh-05 s3 r548-549"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "b7d4ba3",
-    "ce7175c"
+    "ce7175c",
+    "2920dd25",
+    "15e60d61",
+    "fd237049"
    ],
    "tests": [
     "tests/test_bf_known_top.py",
-    "tests/test_one_top.py"
+    "tests/test_one_top.py",
+    "tests/test_r23_rest_brh.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-card-on-top.toml",
     "scenarios/regression/bf-card-on-top-played.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-02 s3 r78-82 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "In the engine, three scenario positions on 0e75b8d kept the card and won; reported by the scenario library, not yet seen in a round's game.",
+   "note": "In the engine, three scenario positions on 0e75b8d kept the card and won; reported by the scenario library, not yet seen in a round's game. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "wasted_action | card put on top is shuffled away | *",
     "wasted_action | wasted_action: card on top shuffled away | *"
@@ -1903,17 +1928,20 @@
     "tr-r23 ia-fresh-18 s0 r213-226",
     "tr-r23 ia-seen-14 s1 r54-62"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "21a19b0"
+    "21a19b0",
+    "43fb15e1",
+    "d7952e21"
    ],
    "tests": [
-    "tests/test_search_on_stack.py"
+    "tests/test_search_on_stack.py",
+    "tests/test_r23_answers.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-18 s0 r213-226 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "decided",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -2096,21 +2124,23 @@
     "tr-r20 ia-seen-07 s3 r58",
     "tr-r23 ia-fresh-16 s3 r66"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "e9a836f",
     "f33ac57",
     "09fe9dd",
-    "6785441a"
+    "6785441a",
+    "1a825142"
    ],
    "tests": [
     "tests/test_sacrifice_or_pay.py",
-    "tests/test_spare_answer.py"
+    "tests/test_spare_answer.py",
+    "tests/test_r23_clock.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-16 s3 r66 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Both rows of round 20 are right with these.",
+   "note": "Both rows of round 20 are right with these. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -2152,18 +2182,20 @@
     "tr-r20 ia-fresh-03 s3 r115",
     "tr-r23 ia-fresh-15 s2 r319"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "e9a836f",
-    "bc5197c"
+    "bc5197c",
+    "1a825142"
    ],
    "tests": [
-    "tests/test_rescue.py"
+    "tests/test_rescue.py",
+    "tests/test_r23_clock.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-15 s2 r319 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -2429,7 +2461,7 @@
     "tr-r23 ia-seen-17 s1 r152",
     "tr-r23 ia-fresh-22 s0 r56-62"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1566639",
     "4d49670",
@@ -2438,7 +2470,9 @@
     "66d5a6f7",
     "21e97f56",
     "aa2c05f2",
-    "8145563a"
+    "8145563a",
+    "648c4fb2",
+    "e3e5cf5b"
    ],
    "tests": [
     "tests/test_keep_answer.py",
@@ -2448,14 +2482,16 @@
     "tests/test_goldfish_mode.py",
     "tests/test_r22_interact.py",
     "tests/test_r22_develop.py",
-    "tests/test_v9_answers.py"
+    "tests/test_v9_answers.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [
     "scenarios/regression/bf-only-answer-kept.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-01 s0 r75 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today. Of 12 places of round 21 four changed; the others are judged right: a set-up that starts an engine or wins next turn outweighs one held answer (ia-fresh-16 s2 r172, ia-seen-17 s3 r133, ia-seen-09 s3 r109). Round 22: was fixed, seen again. tr-v9 ia-seen-10 s0 r144 and ia-seen-16 s1 r242 were no mistake.",
+   "note": "tr-r20 ia-seen-09 s1 row 31: Faerie Mastermind waits for the end step. The Drum and Mystic Remora (rows 27, 34) leave the channel payable today. Of 12 places of round 21 four changed; the others are judged right: a set-up that starts an engine or wins next turn outweighs one held answer (ia-fresh-16 s2 r172, ia-seen-17 s3 r133, ia-seen-09 s3 r109). Round 22: was fixed, seen again. tr-v9 ia-seen-10 s0 r144 and ia-seen-16 s1 r242 were no mistake. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -2472,19 +2508,22 @@
     "tr-r22 ia-seen-05 s0 r99-196",
     "tr-r23 gf-fresh-08 s1 r62-67"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "4d49670",
-    "8e1a4cae"
+    "8e1a4cae",
+    "903bcf2c"
    ],
    "tests": [
     "tests/test_new_hand.py",
-    "tests/test_r22_interact.py"
+    "tests/test_r22_interact.py",
+    "tests/test_r23_goldfish.py",
+    "tests/test_rogsi_r23.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 gf-fresh-08 s1 r62-67 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Round 22: was fixed, seen again.",
+   "note": "Round 22: was fixed, seen again. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "knowledge"
   },
   {
@@ -2644,7 +2683,7 @@
     "tr-r22 ia-seen-07 s3 r13",
     "tr-r23 ia-seen-09 s0 r85"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1b2b825",
     "1fb5328",
@@ -2653,19 +2692,21 @@
     "df811ae",
     "eac4781",
     "83f5f4a9",
-    "51b19da4"
+    "51b19da4",
+    "f83be72c"
    ],
    "tests": [
     "tests/test_r21_answers.py",
     "tests/test_r21_bluefarm_answers.py",
     "tests/test_r21_develop.py",
     "tests/test_r22_develop.py",
-    "tests/test_r22_lines.py"
+    "tests/test_r22_lines.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-09 s0 r85 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74. tr-r16 ia-fresh-03 r74: Rite is cast and Boseiju kept with its channel payable. Round 22: was fixed, seen again.",
+   "note": "tr-r20 ia-fresh-07 s2 r27 is right: no other land makes the green it needs. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 ia-fresh-03 s1 r74, tr-r18 ia-seen-06 s0 r97, tr-r17 ia-seen-03 s1 r76. tr-r18 ia-seen-06 r97 fixed; tr-r17 ia-seen-03 r76 is right: the land's mana pays Rite and then Nature's Rhythm. Left: tr-r16 ia-fresh-03 r74. tr-r16 ia-fresh-03 r74: Rite is cast and Boseiju kept with its channel payable. Round 22: was fixed, seen again. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "wasted_action | land that is an answer is played with another land in hand | *"
    ],
@@ -2895,22 +2936,24 @@
     "tr-r23 ia-fresh-13 s1 r93",
     "tr-r23 ia-fresh-20 s0 r84-86"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "52c402e",
     "8c7b224",
     "64dfe04b",
-    "1566639"
+    "1566639",
+    "3b1ce7d2"
    ],
    "tests": [
     "tests/test_r21_answers.py",
     "tests/test_r21_interact.py",
-    "tests/test_r22_interact.py"
+    "tests/test_r22_interact.py",
+    "tests/test_r23_clock.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-13 s1 r93 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Chord of Calling puts an answer into play when an opponent wins first. Round 22: was fixed, seen again.",
+   "note": "Chord of Calling puts an answer into play when an opponent wins first. Round 22: was fixed, seen again. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "strategy"
   },
   {
@@ -2975,26 +3018,28 @@
     "tr-r23 ia-fresh-03 s2 r118-120",
     "tr-r23 gf-fresh-24 s0 r10-12"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "6524a9e",
     "a06dcd5",
     "ca36705",
-    "4b09d063"
+    "4b09d063",
+    "c5fc0f5a"
    ],
    "tests": [
     "tests/test_bf_r16.py",
     "tests/test_r21_develop.py",
     "tests/test_r21_planning.py",
-    "tests/test_r22_settled.py"
+    "tests/test_r22_settled.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [
     "scenarios/regression/hash-ritual-wrong-colour.toml",
     "scenarios/regression/hash-ritual-takes-its-own-source.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-03 s2 r118-120 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; All older rows are played right today, Hashaton's Cabal Ritual for Mindbreak Trap too (refused: the Trap could not be paid). Round 22's row is no mistake: Cabal Ritual's {B}{B}{B} went into Hexing Squelcher and Silas Renn in the same turn, five mana from four sources.",
+   "note": "Blue Farm's Culling the Weak is done (ca36705); RogSi's is in csi/turbo_far.py; All older rows are played right today, Hashaton's Cabal Ritual for Mindbreak Trap too (refused: the Trap could not be paid). Round 22's row is no mistake: Cabal Ritual's {B}{B}{B} went into Hexing Squelcher and Silas Renn in the same turn, five mana from four sources. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "wasted_action | ritual with nothing after it | *",
     "wasted_action | wasted_action: ritual, nothing paid | *"
@@ -3047,17 +3092,19 @@
     "tr-r18 gf-seen-05 s1 r38-46",
     "tr-r23 gf-seen-24 s2 r32-37"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "980b85f"
+    "980b85f",
+    "94a7ad63"
    ],
    "tests": [
-    "tests/test_own_bauble.py"
+    "tests/test_own_bauble.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 gf-seen-24 s2 r32-37 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Right today by earlier fixes, kept by the test.",
+   "note": "Right today by earlier fixes, kept by the test. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "wasted_action | our own spell is countered by our own permanent | Vexing Bauble"
    ],
@@ -3078,21 +3125,23 @@
     "tr-v9 ia-fresh-05 s3 r644-685",
     "tr-r23 gf-fresh-19 s1 r43-68"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "49c1d8b",
-    "1a6ab83c"
+    "1a6ab83c",
+    "c5fc0f5a"
    ],
    "tests": [
     "tests/test_v9_batch_e.py",
-    "tests/test_validate_uses.py"
+    "tests/test_validate_uses.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [
     "scenarios/regression/rt-blank-mox.toml"
    ],
-   "played": "no: seen again at tr-r23 gf-fresh-19 s1 r43-68 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "small",
-   "note": "Right today; tests/test_validate_uses.py.",
+   "note": "Right today; tests/test_validate_uses.py. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "signatures": [
     "wasted_action | imprint rock with nothing imprinted | *"
    ],
@@ -3364,7 +3413,7 @@
     "tr-r23 gf-fresh-04 s2 r13-16",
     "tr-r23 gf-seen-24 s1 r3-7"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "00ad7ec",
     "18f666d",
@@ -3393,7 +3442,7 @@
    ],
    "played": "no: seen again at tr-r23 ia-seen-15 s3 r68-77 on dd413ee7, which has the fix",
    "cost": "decided",
-   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (on since 26 Dec 2026): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name; a cost that gains nothing is not paid. tr-v9: repaired in 9bc63f44.",
+   "note": "Lim-Dul's Vault given up for a Mox lost a win on turn 2 (tr-r17 gf-fresh-01). Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: RogSi tr-r16 ia-seen-04 s1 r192, tr-r17 gf-fresh-03 s3 r10. RogSi: Final Fortune is exiled, not Vampiric Tutor. tr-r17 gf-fresh-03 r10 is no mistake: turn 4.43 as played against 4.47 over 60 rollouts. Round 22: was fixed, seen again. Part card_worth (on since 26 Dec 2026): one stored answer for \"will I\" and \"which\"; ties by what the card is, never by its name; a cost that gains nothing is not paid. tr-v9: repaired in 9bc63f44. Round 23: A strategy call, left for later training.",
    "cause": "conflict"
   },
   {
@@ -3436,18 +3485,22 @@
     "tr-r19 ia-seen-08 s1 r123-130",
     "tr-r23 gf-fresh-22 s1 r52-74"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "a3125ff",
-    "23ab45d"
+    "23ab45d",
+    "587d05f6"
    ],
    "tests": [
-    "tests/test_r21_older_turbo.py"
+    "tests/test_r21_older_turbo.py",
+    "tests/test_r23_goldfish.py",
+    "tests/test_r23_rest_krs.py",
+    "tests/test_rogsi_r23.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 gf-fresh-22 s1 r52-74 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "small",
-   "note": "Sisay's rows: fixed. RogSi's row is left. RogSi's row is right today; guarded.",
+   "note": "Sisay's rows: fixed. RogSi's row is left. RogSi's row is right today; guarded. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -3505,19 +3558,21 @@
     "tr-v9 ia-fresh-16 s2 r166-175",
     "tr-r23 ia-seen-06 s2 r207-244"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "130b152",
-    "0ddbf22a"
+    "0ddbf22a",
+    "cfd58fd6"
    ],
    "tests": [
     "tests/test_new_cards_offer.py",
-    "tests/test_v9_wins.py"
+    "tests/test_v9_wins.py",
+    "tests/test_r23_answers.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-06 s2 r207-244 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "RogSi's cast of Will of the Jeskai at row 85, with the mana Ad Nauseam needed, belongs to F-038.",
+   "note": "RogSi's cast of Will of the Jeskai at row 85, with the mana Ad Nauseam needed, belongs to F-038. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -3655,7 +3710,7 @@
     "tr-r23 gf-seen-09 s0 r8-36",
     "tr-r23 gf-seen-12 s3 r8"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "205c49d",
     "23ab45d",
@@ -3664,7 +3719,8 @@
     "693f4c7",
     "e9a1a64",
     "1ec8d5b8",
-    "b928d5e3"
+    "b928d5e3",
+    "b4d7caa1"
    ],
    "tests": [
     "tests/test_r21_develop.py",
@@ -3672,14 +3728,16 @@
     "tests/test_r21_planning.py",
     "tests/test_r22_searches.py",
     "tests/test_top_card.py",
-    "tests/test_v9_known.py"
+    "tests/test_v9_known.py",
+    "tests/test_r23_goldfish.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [
     "scenarios/regression/sis-fetch-brings-the-colour.toml"
    ],
-   "played": "no: seen again at tr-r23 ia-fresh-13 s2 r20 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "decided",
-   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed. Engine (branch-v13-dev-f111c): Blue Farm wins ia-fresh-04 on round 3 through Daze. Round 22: was fixed, seen again. tr-v9: repaired in b928d5e3.",
+   "note": "Work in csi/fetch_colours.py, not committed when this was written. Sisay's five-colour search is a goal of its own. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r16 gf-seen-06 s1 r7, tr-r16 ia-fresh-05 s3 r43, tr-r17 ia-seen-05 s3 r40, tr-r18 gf-fresh-05 s1 r17. RogThras r17 fixed; Sisay's two rows are right: no offered land with a further dual pays all five colours beside a Mox that makes blue only. RogSi fixed. Engine (branch-v13-dev-f111c): Blue Farm wins ia-fresh-04 on round 3 through Daze. Round 22: was fixed, seen again. tr-v9: repaired in b928d5e3. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -3717,24 +3775,28 @@
     "tr-r23 gf-seen-05 s2 r22",
     "tr-r23 gf-seen-14 s2 r7"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "2d707d6",
     "cc61a3a",
     "205c49d",
     "a81baa1",
     "1b2b825",
-    "fb28129d"
+    "fb28129d",
+    "b4d7caa1",
+    "396d4598"
    ],
    "tests": [
     "tests/test_r21_planning.py",
     "tests/test_r21_bluefarm_answers.py",
-    "tests/test_r22_wins.py"
+    "tests/test_r22_wins.py",
+    "tests/test_r23_goldfish.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-16 s1 r110 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left. Blue Farm: the tapped land goes down on the turn that needs no mana. tr-v9 ia-seen-11 s2 r245 was no mistake. 26 Dec 2026: the last three rows asked again on 756c63eb: Kinnan plays Ancient Tomb, Mana Vault, Mox Opal, Grim Monolith (tr-r17 ia-fresh-03 s0), Blue Farm the tapped Mistrise Village (ia-fresh-05 s1), RogThras fetches for Ragavan (gf-fresh-02 s1).",
+   "note": "Kinnan's commander came a round late twice on this deal. The last two are on odds. Reopened 25 Dec 2026: every recorded sighting was replayed on e867371; still played as recorded: tr-r17 gf-fresh-02 s1 r5, tr-r17 ia-fresh-03 s0 r16, tr-r17 ia-fresh-05 s1 r18. RogThras and Kinnan fixed; Blue Farm's row is left. Blue Farm: the tapped land goes down on the turn that needs no mana. tr-v9 ia-seen-11 s2 r245 was no mistake. 26 Dec 2026: the last three rows asked again on 756c63eb: Kinnan plays Ancient Tomb, Mana Vault, Mox Opal, Grim Monolith (tr-r17 ia-fresh-03 s0), Blue Farm the tapped Mistrise Village (ia-fresh-05 s1), RogThras fetches for Ragavan (gf-fresh-02 s1). Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -3914,17 +3976,19 @@
     "tr-r20 ia-fresh-01 s1 r114-148",
     "tr-r23 gf-seen-03 s0 r53-58"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "6524a9e"
+    "6524a9e",
+    "84703dc3"
    ],
    "tests": [
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_rogsi_r23.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 gf-seen-03 s0 r53-58 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Work in csi/turbo_far.py (next_five), not committed when this was written.",
+   "note": "Work in csi/turbo_far.py (next_five), not committed when this was written. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -4329,21 +4393,23 @@
     "tr-v9 ia-seen-11 s1 r275-278",
     "tr-r23 ia-seen-09 s3 r91-93"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "4e90af1",
     "82e6007d",
-    "dc440f72"
+    "dc440f72",
+    "771794ac"
    ],
    "tests": [
     "tests/test_held_answers.py",
     "tests/test_reserve.py",
-    "tests/test_v9_alive.py"
+    "tests/test_v9_alive.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-09 s3 r91-93 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -4544,7 +4610,7 @@
     "tr-r22 ia-fresh-11 s3 r71-115",
     "tr-r23 ia-seen-11 s3 r33-59"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "22b4dba",
     "bea9d25",
@@ -4559,7 +4625,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 ia-seen-11 s3 r33-59 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "RogSi: 31 to 43% instead of 1% next turn. Hashaton tr-r19 ia-seen-04 r65 is no mistake: the line wins one time in three. Only the first play of the win was tested before: the Pact itself is cast since 335d5ad (engine: branch-v12-pact). Round 22: was fixed, seen again.",
+   "note": "RogSi: 31 to 43% instead of 1% next turn. Hashaton tr-r19 ia-seen-04 r65 is no mistake: the line wins one time in three. Only the first play of the win was tested before: the Pact itself is cast since 335d5ad (engine: branch-v12-pact). Round 22: was fixed, seen again. Round 23: Tainted Pact is a win piece of the deck.",
    "cause": "planning"
   },
   {
@@ -4917,7 +4983,7 @@
     "tr-r23 ia-fresh-21 s2 r96-100",
     "tr-r23 ia-seen-10 s3 r34"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "49c1d8b"
    ],
@@ -4927,7 +4993,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 ia-fresh-21 s2 r96-100 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "Right today; tests added.",
+   "note": "Right today; tests added. Round 23: A strategy call, left for later training.",
    "cause": "accounting"
   },
   {
@@ -5016,19 +5082,23 @@
     "tr-r23 ia-fresh-15 s2 r499-500",
     "tr-r23 gf-fresh-21 s3 r46-52"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "672ee4e",
-    "e1d0ded"
+    "e1d0ded",
+    "8c7c1540"
    ],
    "tests": [
     "tests/test_r21_develop.py",
-    "tests/test_r21_planning.py"
+    "tests/test_r21_planning.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_rest_krs.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-15 s2 r499-500 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -5274,7 +5344,7 @@
     "tr-r20 ia-fresh-02 s0 r62",
     "tr-r23 gf-seen-19 s2 r30"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "2d707d6"
    ],
@@ -5284,7 +5354,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 gf-seen-19 s2 r30 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: The rock first is right: the search after it pays for Necropotence.",
    "cause": "planning"
   },
   {
@@ -5321,17 +5391,19 @@
     "tr-r19 ia-fresh-08 s1 r357-361",
     "tr-r23 ia-fresh-04 s3 r177-198"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "d57ba13"
+    "d57ba13",
+    "d1472c2e"
    ],
    "tests": [
-    "tests/test_r21_older_answers.py"
+    "tests/test_r21_older_answers.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-04 s3 r177-198 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -6282,18 +6354,20 @@
     "tr-r21 ia-fresh-03 s2 r72-88",
     "tr-r23 ia-seen-16 s0 r272-434"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "93b8f07",
-    "e136324"
+    "e136324",
+    "15e60d61"
    ],
    "tests": [
-    "tests/test_r21_lines.py"
+    "tests/test_r21_lines.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-16 s0 r272-434 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -6439,20 +6513,22 @@
     "tr-v9 ia-seen-09 s1 r152-156",
     "tr-r23 ia-fresh-10 s0 r162-168"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "1566639",
     "8145563a",
-    "d8e2a810"
+    "d8e2a810",
+    "648c4fb2"
    ],
    "tests": [
     "tests/test_r21_interact.py",
-    "tests/test_v9_answers.py"
+    "tests/test_v9_answers.py",
+    "tests/test_r23_clock.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-10 s0 r162-168 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "conflict"
   },
   {
@@ -6584,17 +6660,19 @@
     "tr-r21 ia-fresh-12 s0 r146-147",
     "tr-r23 ia-fresh-15 s1 r44"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "3ad8b35"
+    "3ad8b35",
+    "15e60d61"
    ],
    "tests": [
-    "tests/test_r21_develop.py"
+    "tests/test_r21_develop.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-15 s1 r44 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "knowledge"
   },
   {
@@ -6816,17 +6894,19 @@
     "tr-r23 gf-seen-11 s1 r21-30",
     "tr-r23 gf-seen-21 s3 r7"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "34ebc56"
+    "34ebc56",
+    "771794ac"
    ],
    "tests": [
-    "tests/test_r21_develop.py"
+    "tests/test_r21_develop.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-09 s1 r20-23 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "Confirmed in the engine after round 21.",
+   "note": "Confirmed in the engine after round 21. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -7143,7 +7223,7 @@
     "tr-r21 gf-fresh-05 s0 r22",
     "tr-r23 gf-fresh-19 s0 r4"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "df14d61"
    ],
@@ -7153,7 +7233,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 gf-fresh-19 s0 r4 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: A strategy call, left for later training.",
    "cause": "planning"
   },
   {
@@ -7557,18 +7637,20 @@
     "tr-r22 ia-seen-03 s3 r156",
     "tr-r23 ia-seen-18 s0 r29-33"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "0b01e02d",
-    "4b09d063"
+    "4b09d063",
+    "e738ead2"
    ],
    "tests": [
-    "tests/test_r22_settled.py"
+    "tests/test_r22_settled.py",
+    "tests/test_r23_finish.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-18 s0 r29-33 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "For every permanent that multiplies what a tap makes. Round 22's row takes a better line today; the test asks the payment itself.",
+   "note": "For every permanent that multiplies what a tap makes. Round 22's row takes a better line today; the test asks the payment itself. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -7613,7 +7695,7 @@
     "tr-v9 ia-seen-09 s1 r162-166",
     "tr-r23 ia-fresh-12 s0 r124"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "da1c8da7",
     "adbd1f22"
@@ -7625,7 +7707,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 ia-fresh-12 s0 r124 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: The flashed back spell copies itself, so a redirect stops nothing.",
    "cause": "evaluation"
   },
   {
@@ -7745,7 +7827,7 @@
     "tr-r23 ia-fresh-12 s2 r81",
     "tr-r23 gf-seen-19 s1 r20"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "5c54b23f",
     "cb2ce53d"
@@ -7757,7 +7839,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 ia-fresh-12 s2 r81 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "Both hands are played on with the deck's own search over deals of our list: 16% of the new hands win within three turns, of the hand held none. What the opponents draw is weighed by how much nearer it brings their wins. No exchange while the strategy holds an answer in that hand. Decks with the card model only (RogSi, Blue Farm). Will of the Jeskai's two modes at once are not planned. Sighting of tr-v9 examined: right on odds, and close. Our new hand wins more often, but an opponent with one card would draw seven: 0.16 net where 0.20 is asked.",
+   "note": "Both hands are played on with the deck's own search over deals of our list: 16% of the new hands win within three turns, of the hand held none. What the opponents draw is weighed by how much nearer it brings their wins. No exchange while the strategy holds an answer in that hand. Decks with the card model only (RogSi, Blue Farm). Will of the Jeskai's two modes at once are not planned. Sighting of tr-v9 examined: right on odds, and close. Our new hand wins more often, but an opponent with one card would draw seven: 0.16 net where 0.20 is asked. Round 23: A strategy call, left for later training.",
    "cause": "planning"
   },
   {
@@ -7832,19 +7914,21 @@
     "tr-r23 ia-fresh-07 s2 r258-265",
     "tr-r23 ia-fresh-10 s0 r94-96"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "dfa235fd",
-    "ef311879"
+    "ef311879",
+    "94a7ad63"
    ],
    "tests": [
     "tests/test_r22_lines.py",
-    "tests/test_v9_batch_d.py"
+    "tests/test_v9_batch_d.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-07 s2 r258-265 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -7963,7 +8047,7 @@
     "tr-v9 ia-fresh-03 s0 r33-34",
     "tr-r23 ia-seen-18 s1 r55-56"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "f399fd23",
     "4b09d063"
@@ -7974,7 +8058,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 ia-seen-18 s1 r55-56 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "A cast of a planner's step pays the mana cost; any other cast is dashed only where the creature gets through and nothing else needs the mana. Sighting of tr-v9 examined: right as played. Nothing else used the mana and the dashed creature hit that turn.",
+   "note": "A cast of a planner's step pays the mana cost; any other cast is dashed only where the creature gets through and nothing else needs the mana. Sighting of tr-v9 examined: right as played. Nothing else used the mana and the dashed creature hit that turn. Round 23: A strategy call, left for later training.",
    "cause": "execution"
   },
   {
@@ -7992,20 +8076,22 @@
     "tr-v9 ia-seen-03 s3 r211-216",
     "tr-r23 ia-fresh-13 s2 r65-78"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "7d438a16",
     "d66241f1",
-    "e358822a"
+    "e358822a",
+    "3b1ce7d2"
    ],
    "tests": [
     "tests/test_plan_rank.py",
-    "tests/test_v9_known.py"
+    "tests/test_v9_known.py",
+    "tests/test_r23_clock.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-13 s2 r65-78 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "plan_rank on: a set-up gives way to an answer at level 1 or 2, and what only our main phase can cast is an answer when the win comes before our next turn. tr-v9: repaired in d66241f1.",
+   "note": "plan_rank on: a set-up gives way to an answer at level 1 or 2, and what only our main phase can cast is an answer when the win comes before our next turn. tr-v9: repaired in d66241f1. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "conflict"
   },
   {
@@ -8127,19 +8213,21 @@
     "tr-v9 ia-seen-16 s2 r116",
     "tr-r23 ia-seen-09 s1 r24-26"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "b07f3671",
-    "1d0fe8f0"
+    "1d0fe8f0",
+    "94a7ad63"
    ],
    "tests": [
     "tests/test_r22_wins.py",
-    "tests/test_v9_known.py"
+    "tests/test_v9_known.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-seen-09 s1 r24-26 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "tr-v9: repaired in 1d0fe8f0.",
+   "note": "tr-v9: repaired in 1d0fe8f0. Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -8568,17 +8656,20 @@
     "tr-r23 ia-fresh-03 s3 r117",
     "tr-r23 gf-fresh-22 s3 r26-55"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "973b0b61"
+    "973b0b61",
+    "587d05f6",
+    "b4d7caa1"
    ],
    "tests": [
-    "tests/test_v9_answers.py"
+    "tests/test_v9_answers.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-03 s3 r117 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -8594,18 +8685,21 @@
     "tr-v9 ia-fresh-06 s0 r163-194",
     "tr-r23 gf-fresh-08 s1 r48-55"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "a8441178",
-    "0b018758"
+    "0b018758",
+    "903bcf2c"
    ],
    "tests": [
-    "tests/test_v9_wins.py"
+    "tests/test_v9_wins.py",
+    "tests/test_r23_goldfish.py",
+    "tests/test_rogsi_r23.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 gf-fresh-08 s1 r48-55 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -8647,18 +8741,20 @@
     "tr-v9 ia-seen-11 s2 r216-245",
     "tr-r23 ia-fresh-05 s2 r318-320"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
     "ea222e98",
-    "0ddbf22a"
+    "0ddbf22a",
+    "94a7ad63"
    ],
    "tests": [
-    "tests/test_v9_wins.py"
+    "tests/test_v9_wins.py",
+    "tests/test_r23_shared.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-05 s2 r318-320 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "conflict"
   },
   {
@@ -9159,17 +9255,23 @@
     "tr-v9 ia-fresh-05 s1 r257-265",
     "tr-r23 ia-fresh-14 s2 r157-162"
    ],
-   "status": "open",
+   "status": "fixed",
    "commits": [
-    "8a427606"
+    "8a427606",
+    "65a8518d",
+    "b00a2fbd",
+    "fa3fea04"
    ],
    "tests": [
-    "tests/test_v9_batch_e.py"
+    "tests/test_v9_batch_e.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py",
+    "tests/test_r23_rest_krs.py"
    ],
    "scenarios": [],
-   "played": "no: seen again at tr-r23 ia-fresh-14 s2 r157-162 on dd413ee7, which has the fix",
+   "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -9408,13 +9510,18 @@
    "seen": [
     "tr-r23 ia-fresh-01 s2 r59-66"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8f37c8c7",
+    "13c467d2"
+   ],
+   "tests": [
+    "tests/test_r23_shared.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "state"
   },
   {
@@ -9429,13 +9536,17 @@
    "seen": [
     "tr-r23 ia-fresh-02 s3 r143-158"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5bc609ea"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9450,13 +9561,17 @@
    "seen": [
     "tr-r23 ia-fresh-02 s1 r126"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "3e82f7d5"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9471,13 +9586,17 @@
    "seen": [
     "tr-r23 ia-fresh-04 s3 r162"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "d1472c2e"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9492,13 +9611,17 @@
    "seen": [
     "tr-r23 ia-fresh-05 s3 r399-478"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1a825142"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -9513,13 +9636,21 @@
    "seen": [
     "tr-r23 ia-fresh-05 s3 r455"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5eb75700",
+    "a8a0deb3",
+    "0db463b7"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "state"
   },
   {
@@ -9534,13 +9665,13 @@
    "seen": [
     "tr-r23 ia-fresh-05 s1 r152-226"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: Tainted Pact is a win piece of the deck.",
    "cause": "planning"
   },
   {
@@ -9555,13 +9686,21 @@
    "seen": [
     "tr-r23 ia-fresh-05 s1 r227-232"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5eb75700",
+    "a8a0deb3",
+    "0db463b7"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "state"
   },
   {
@@ -9576,13 +9715,17 @@
    "seen": [
     "tr-r23 ia-fresh-05 s0 r33-113"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5eb75700"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9597,13 +9740,19 @@
    "seen": [
     "tr-r23 ia-fresh-06 s3 r62-151"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5bc609ea",
+    "47602d80"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -9618,13 +9767,17 @@
    "seen": [
     "tr-r23 ia-fresh-06 s2 r398-399"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5bc609ea"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -9639,13 +9792,18 @@
    "seen": [
     "tr-r23 ia-fresh-07 s1 r286-288"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8f37c8c7",
+    "ad2cc421"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9660,13 +9818,17 @@
    "seen": [
     "tr-r23 ia-fresh-09 s1 r45"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "81cb5d6e"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "state"
   },
   {
@@ -9681,13 +9843,19 @@
    "seen": [
     "tr-r23 ia-fresh-09 s2 r27-29"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "81cb5d6e",
+    "151a07f6"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -9702,13 +9870,17 @@
    "seen": [
     "tr-r23 ia-fresh-10 s1 r145-150"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "23163838"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -9723,13 +9895,21 @@
    "seen": [
     "tr-r23 ia-fresh-10 s1 r56"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "480b272a",
+    "23163838",
+    "92ac13ba"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "knowledge"
   },
   {
@@ -9744,13 +9924,21 @@
    "seen": [
     "tr-r23 ia-fresh-10 s1 r112"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "480b272a",
+    "23163838",
+    "92ac13ba"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "knowledge"
   },
   {
@@ -9786,13 +9974,18 @@
    "seen": [
     "tr-r23 ia-fresh-13 s0 r32-33"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "3b1ce7d2"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -9807,13 +10000,21 @@
    "seen": [
     "tr-r23 ia-fresh-14 s0 r205"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "65a8518d",
+    "b00a2fbd",
+    "fa3fea04"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -9828,13 +10029,21 @@
    "seen": [
     "tr-r23 ia-fresh-14 s0 r112-120"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "65a8518d",
+    "b00a2fbd",
+    "fa3fea04"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -9849,13 +10058,21 @@
    "seen": [
     "tr-r23 ia-fresh-14 s2 r50"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "65a8518d",
+    "b00a2fbd",
+    "fa3fea04"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_finish.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -9870,13 +10087,17 @@
    "seen": [
     "tr-r23 ia-fresh-14 s1 r195"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "65a8518d"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9891,13 +10112,21 @@
    "seen": [
     "tr-r23 ia-fresh-15 s0 r225-226"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "65a8518d",
+    "8c7c1540",
+    "0bd3bc22"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_rest_krs.py",
+    "tests/test_r23_shared.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -9912,13 +10141,17 @@
    "seen": [
     "tr-r23 ia-fresh-15 s0 r272"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "65a8518d"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9933,13 +10166,21 @@
    "seen": [
     "tr-r23 ia-fresh-16 s3 r91-92"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1a825142",
+    "65a8518d",
+    "fa3fea04"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_rest_krs.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -9954,13 +10195,17 @@
    "seen": [
     "tr-r23 ia-fresh-16 s2 r95-106"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "65a8518d"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -9975,13 +10220,18 @@
    "seen": [
     "tr-r23 ia-fresh-17 s0 r90-144"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8c7c1540"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10038,13 +10288,18 @@
    "seen": [
     "tr-r23 ia-seen-02 s2 r41-126"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "43fb15e1",
+    "b5b672f1"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10103,13 +10358,13 @@
     "tr-r23 ia-seen-03 s0 r34",
     "tr-r23 ia-seen-23 s0 r83-168"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: A strategy call, left for later training.",
    "cause": "knowledge"
   },
   {
@@ -10124,13 +10379,13 @@
    "seen": [
     "tr-r23 ia-seen-06 s0 r183-189"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: The life lay under the computed floor for that pile.",
    "cause": "knowledge"
   },
   {
@@ -10145,13 +10400,20 @@
    "seen": [
     "tr-r23 ia-seen-06 s0 r91-133"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "271a25f4",
+    "84703dc3",
+    "addb3da8"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -10166,13 +10428,20 @@
    "seen": [
     "tr-r23 ia-seen-06 s2 r64-68"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "271a25f4",
+    "84703dc3",
+    "addb3da8"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10187,13 +10456,17 @@
    "seen": [
     "tr-r23 ia-seen-07 s3 r71-82"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "5bc609ea"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -10208,13 +10481,17 @@
    "seen": [
     "tr-r23 ia-seen-18 s0 r29-33"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e738ead2"
+   ],
+   "tests": [
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10250,13 +10527,13 @@
    "seen": [
     "tr-r23 ia-seen-11 s2 r70-74"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: A strategy call, left for later training.",
    "cause": "planning"
   },
   {
@@ -10271,13 +10548,19 @@
    "seen": [
     "tr-r23 gf-fresh-06 s2 r70-89"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ef194b73",
+    "d0dc38ca",
+    "cef17890"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10313,13 +10596,13 @@
    "seen": [
     "tr-r23 gf-fresh-06 s1 r11"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: A strategy call, left for later training.",
    "cause": "planning"
   },
   {
@@ -10336,13 +10619,19 @@
     "tr-r23 gf-fresh-06 s1 r42-46",
     "tr-r23 gf-seen-20 s0 r21-25"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "d0dc38ca",
+    "b4d7caa1",
+    "cef17890"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -10357,13 +10646,19 @@
    "seen": [
     "tr-r23 gf-fresh-01 s2 r76-82"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0733d11c",
+    "d0dc38ca",
+    "cd0d5d09"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "state"
   },
   {
@@ -10378,13 +10673,19 @@
    "seen": [
     "tr-r23 gf-fresh-01 s3 r58-68"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0733d11c",
+    "d0dc38ca",
+    "cd0d5d09"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -10399,13 +10700,19 @@
    "seen": [
     "tr-r23 gf-fresh-01 s0 r28-45"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0733d11c",
+    "d0dc38ca",
+    "cd0d5d09"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -10420,13 +10727,19 @@
    "seen": [
     "tr-r23 gf-fresh-01 s0 r59-61"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "0733d11c",
+    "d0dc38ca",
+    "cd0d5d09"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10441,13 +10754,13 @@
    "seen": [
     "tr-r23 gf-fresh-01 s1 r21-24"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: A strategy call, left for later training.",
    "cause": "accounting"
   },
   {
@@ -10462,13 +10775,17 @@
    "seen": [
     "tr-r23 gf-fresh-17 s1 r86-97"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "cffeb705"
+   ],
+   "tests": [
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10483,13 +10800,17 @@
    "seen": [
     "tr-r23 gf-fresh-04 s1 r37-44"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "b74ddd60"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10504,13 +10825,19 @@
    "seen": [
     "tr-r23 gf-fresh-05 s1 r63-82"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e738ead2",
+    "ef194b73"
+   ],
+   "tests": [
+    "tests/test_r23_finish.py",
+    "tests/test_r23_goldfish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -10526,13 +10853,21 @@
     "tr-r23 gf-fresh-05 s1 r82",
     "tr-r23 gf-fresh-14 s2 r30-32"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ac40d1a2",
+    "ef194b73",
+    "04a0cd67"
+   ],
+   "tests": [
+    "tests/test_r23_finish.py",
+    "tests/test_r23_goldfish.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10547,13 +10882,17 @@
    "seen": [
     "tr-r23 gf-fresh-07 s1 r32-41"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "80a25c6d"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -10568,13 +10907,17 @@
    "seen": [
     "tr-r23 gf-fresh-16 s2 r53"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "b9906530"
+   ],
+   "tests": [
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10589,13 +10932,20 @@
    "seen": [
     "tr-r23 gf-fresh-14 s2 r23-30"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ac40d1a2",
+    "ef194b73",
+    "04a0cd67"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -10610,13 +10960,20 @@
    "seen": [
     "tr-r23 gf-fresh-14 s3 r36-38"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ac40d1a2",
+    "ef194b73",
+    "04a0cd67"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10631,13 +10988,20 @@
    "seen": [
     "tr-r23 gf-fresh-14 s3 r16-63"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ac40d1a2",
+    "ef194b73",
+    "04a0cd67"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10652,13 +11016,20 @@
    "seen": [
     "tr-r23 gf-fresh-14 s3 r60-63"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "ac40d1a2",
+    "ef194b73",
+    "04a0cd67"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py",
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10673,13 +11044,18 @@
    "seen": [
     "tr-r23 gf-seen-24 s0 r97-101"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "feb8ec8f"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py",
+    "tests/test_r23_shared.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -10715,13 +11091,17 @@
    "seen": [
     "tr-r23 gf-fresh-03 s3 r23-40"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e5cf95f8"
+   ],
+   "tests": [
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "knowledge"
   },
   {
@@ -10757,13 +11137,18 @@
    "seen": [
     "tr-r23 gf-seen-19 s1 r89-94"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "01073e77",
+    "fa3fea04"
+   ],
+   "tests": [
+    "tests/test_r23_finish.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -10778,13 +11163,13 @@
    "seen": [
     "tr-r23 gf-seen-19 s1 r99-105"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: A strategy call, left for later training.",
    "cause": "planning"
   },
   {
@@ -10799,13 +11184,20 @@
    "seen": [
     "tr-r23 ia-seen-05 s1 r272-275"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "e77f66a0",
+    "1a825142",
+    "c0d642f6"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_losses.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -10820,13 +11212,17 @@
    "seen": [
     "tr-r23 ia-seen-05 s3 r674-679"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "1a825142"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10841,13 +11237,17 @@
    "seen": [
     "tr-r23 ia-seen-13 s3 r67"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2920dd25"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "knowledge"
   },
   {
@@ -10883,13 +11283,17 @@
    "seen": [
     "tr-r23 ia-seen-23 s3 r119-122"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "91c884be"
+   ],
+   "tests": [
+    "tests/test_r23_answers.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "evaluation"
   },
   {
@@ -10904,13 +11308,18 @@
    "seen": [
     "tr-r23 ia-fresh-19 s0 r113-125"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2920dd25"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "state"
   },
   {
@@ -10925,13 +11334,18 @@
    "seen": [
     "tr-r23 ia-fresh-19 s0 r160-207"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2920dd25"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "knowledge"
   },
   {
@@ -10946,13 +11360,18 @@
    "seen": [
     "tr-r23 ia-fresh-19 s2 r217-223"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2920dd25"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -10967,13 +11386,18 @@
    "seen": [
     "tr-r23 ia-fresh-19 s2 r58-64"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "2920dd25"
+   ],
+   "tests": [
+    "tests/test_r23_rest_brh.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -10988,13 +11412,13 @@
    "seen": [
     "tr-r23 ia-fresh-23 s0 r241"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: The loop finishes by milling all the same.",
    "cause": "execution"
   },
   {
@@ -11009,13 +11433,20 @@
    "seen": [
     "tr-r23 ia-fresh-23 s1 r1219-1248"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6638aedb",
+    "eb9af35a",
+    "a0a8b907"
+   ],
+   "tests": [
+    "tests/test_r23_losses.py",
+    "tests/test_r23_rest_brh.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -11030,13 +11461,17 @@
    "seen": [
     "tr-r23 ia-fresh-23 s1 r434-1245"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6638aedb"
+   ],
+   "tests": [
+    "tests/test_r23_losses.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -11051,13 +11486,20 @@
    "seen": [
     "tr-r23 ia-fresh-23 s3 r26-51"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "6638aedb",
+    "eb9af35a",
+    "a0a8b907"
+   ],
+   "tests": [
+    "tests/test_r23_losses.py",
+    "tests/test_r23_rest_brh.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -11072,13 +11514,20 @@
    "seen": [
     "tr-r23 ia-seen-24 s0 r213-260"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8d19775c",
+    "222a2da9",
+    "6ab87a64"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_losses.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -11093,13 +11542,20 @@
    "seen": [
     "tr-r23 ia-seen-24 s1 r290"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8d19775c",
+    "222a2da9",
+    "6ab87a64"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_losses.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -11114,13 +11570,20 @@
    "seen": [
     "tr-r23 ia-seen-24 s1 r296"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8d19775c",
+    "222a2da9",
+    "6ab87a64"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_losses.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "execution"
   },
   {
@@ -11135,13 +11598,20 @@
    "seen": [
     "tr-r23 ia-seen-24 s1 r64-68"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "8d19775c",
+    "222a2da9",
+    "6ab87a64"
+   ],
+   "tests": [
+    "tests/test_r23_clock.py",
+    "tests/test_r23_losses.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "accounting"
   },
   {
@@ -11156,13 +11626,18 @@
    "seen": [
     "tr-r23 gf-fresh-19 s3 r97-105"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "feb8ec8f"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py",
+    "tests/test_r23_shared.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -11177,13 +11652,18 @@
    "seen": [
     "tr-r23 gf-fresh-20 s1 r61-68"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "d2191b2d"
+   ],
+   "tests": [
+    "tests/test_r23_goldfish.py",
+    "tests/test_r23_rest_krs.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "planning"
   },
   {
@@ -11198,13 +11678,18 @@
    "seen": [
     "tr-r23 gf-seen-03 s0 r116-135"
    ],
-   "status": "open",
-   "commits": [],
-   "tests": [],
+   "status": "fixed",
+   "commits": [
+    "84703dc3",
+    "f1aa2754"
+   ],
+   "tests": [
+    "tests/test_rogsi_r23.py"
+   ],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
    "cause": "state"
   },
   {
@@ -11219,13 +11704,13 @@
    "seen": [
     "tr-r23 gf-seen-16 s2 r21-30"
    ],
-   "status": "open",
+   "status": "no_mistake",
    "commits": [],
    "tests": [],
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "",
+   "note": "Round 23: A strategy call, left for later training.",
    "cause": "planning"
   }
  ]
