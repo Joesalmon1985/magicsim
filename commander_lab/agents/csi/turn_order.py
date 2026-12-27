@@ -598,15 +598,15 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     return [], [], ""
 
 
-def _finds_some(spec: Any, ctx: Any, name: str) -> bool:
+def _finds_some(spec: Any, ctx: Any, name: str, types: bool = True) -> bool:
     """Not where it looks for one kind of creature that our deck does not hold (Demonic Counsel for a Demon), unless four card types in our
-    graveyard let it take any card (F-075, tr-r22 ia-seen-05 RogSi row 99: ninety prompts, nothing found)."""
+    graveyard let it take any card (F-075, tr-r22 ia-seen-05 RogSi row 99: ninety prompts, nothing found); without ``types`` those are not asked."""
     text = " ".join(_rules(ctx, name))
     m = re.search(r"[Ss]earch your library for an? ([A-Z][a-z]+) card\b", text)
     if m is None:
         return True
     yard = {t for g in ctx.view.me.graveyard or [] if isinstance(g, dict) for t in _types(ctx, str(g.get("name")))}
-    if re.search(r"delirium", text, re.I) and len(yard) >= 4:
+    if types and re.search(r"delirium", text, re.I) and len(yard) >= 4:
         return True
     gone = {h.name for h in ctx.view.hand} | {p.name for p in ctx.view.me.battlefield} | {str(g.get("name")) for g in ctx.view.me.graveyard or [] if isinstance(g, dict)}
     return any(m.group(1) in [*(_card(ctx, n).get("subtypes") or []), *_types(ctx, n)] for n in set(spec.deck_cards)

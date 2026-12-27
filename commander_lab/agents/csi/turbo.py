@@ -796,22 +796,39 @@ def four_types(names: Any, cat: Any) -> bool:
     return len({t for g in names for t in card_types(g, cat)}) >= 4
 
 
-def exile_beside(names: Any, n: int, cat: Any) -> tuple[str, ...] | None:
-    """``n`` of these graveyard cards whose exile leaves four card types, the first in the order given; None when none does."""
+def exile_beside(names: Any, n: int, cat: Any, stay: tuple[str, ...] = ()) -> tuple[str, ...] | None:
+    """``n`` of these graveyard cards whose exile leaves four card types, ``stay`` among what is left, the first in the order given; None when none does."""
     names = list(names)
-    if not four_types(names, cat):
+    if not four_types([*names, *stay], cat):
         return None
-    return next((e for e in combinations(names, n) if four_types([g for g in names if g not in e], cat)), None)
+    return next((e for e in combinations(names, n) if four_types([*stay, *(g for g in names if g not in e)], cat)), None)
 
 
-def escape_beside(ctx: Any, names: list[str]) -> tuple[str, ...]:
+def escape_beside(ctx: Any, names: list[str], stay: tuple[str, ...] = ()) -> tuple[str, ...]:
     """The graveyard cards an escape should still exile, of ``names`` on offer, when the spell counts four card types as it resolves; () where
-    that asks nothing of the choice."""
+    that asks nothing of the choice. ``stay``: what is on offer as well and kept."""
     ours = [str(i.get("name")) for i in ctx.view.stack or [] if not i.get("ability_text") and (i.get("controller") or i.get("owner")) in (None, ctx.view.me.name)]
     m = re.search(r"selected (\d+) of (\d+)", str(ctx.req.message or ""))
     if m is None or not any(asks_types(n, ctx.catalogue) for n in ours):
         return ()
-    return exile_beside(names, int(m[2]) - int(m[1]), ctx.catalogue) or ()
+    return exile_beside(names, int(m[2]) - int(m[1]), ctx.catalogue, stay) or ()
+
+
+def no_find(spec: Any, ctx: Any) -> list:
+    """Not cast: a search that takes any card with four card types in the graveyard, and will count fewer once its escape has exiled its price, or as they
+    lie, with nothing in our library that it takes without them (F-075, tr-r23 gf-fresh-08 s1 row 62: Demonic Counsel, two cards left beside it)."""
+    from ..generalist.core import choice_key
+    from .specialist import _escape
+    from .turn_order import _finds_some
+    out = []
+    for c in ctx.choices or []:
+        n = str(c.get("name"))
+        if c.get("action") not in ("cast", "activate", "escape") or not asks_types(n, ctx.catalogue):
+            continue
+        beside = [g for x in ctx.view.me.graveyard or [] if (g := str(x.get("name") if isinstance(x, dict) else x)) != n]
+        if exile_beside(beside, 3 if _escape(c) else 0, ctx.catalogue) is None and not _finds_some(spec, ctx, n, types=False):
+            out.append(spec.rec({"choice": choice_key(c)}, -300.0, f"{n} finds nothing: fewer than four card types are left in the graveyard as it resolves", csi_level=2))
+    return out
 
 
 def _resolves(s: Any, a: Any, nxt: Any, cat: Any) -> Any | None:

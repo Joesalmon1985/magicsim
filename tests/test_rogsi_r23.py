@@ -65,3 +65,14 @@ def test_flashback_needs_the_cost_of_its_card_too():
     assert to(replace(s, sources=s.sources + (Src("Sol Ring", "C", 2), Src("Lotus Petal", "WUBRG", one_shot=True)))) == {"Dark Ritual", "Windfall"}
     assert to(replace(s, battlefield=frozenset({"Lion's Eye Diamond"}))) == {"Dark Ritual", "Windfall"}      # its mana comes once the hand is cast
     assert to(replace(s, sorcery=False)) == {"Dark Ritual"}
+
+
+def test_an_escape_leaves_four_types_counting_cards_without_an_entry():
+    """gf-fresh-08 row 53: two lands are exiled; beside Lim-Dul's Vault, which the planner does not know, Dark Ritual can go and The One Ring cannot."""
+    assert ask("exile for Demonic Counsel")[0] in ("Dark Ritual", "Lim-Dul's Vault")
+
+
+def test_a_search_that_counts_card_types_is_not_escaped_when_its_price_takes_them():
+    """gf-fresh-08 row 62: three of the five cards beside Demonic Counsel pay for it, the two that stay are no four types."""
+    assert ask("Counsel without types")[0] != "Demonic Counsel"
+    assert ask("Counsel with types")[0] == "Demonic Counsel"
