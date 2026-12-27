@@ -185,6 +185,9 @@ def _pair_tick(ctx: Any, pos: W.Pos, colour: str) -> Act | None:
     loop = W.colour_pair(pos)
     if loop is None:
         return None
+    if pos.rock and pos.rock != "bounce":   # one of the two is endless alone (Basalt Monolith with Kinnan) and no source then: in this loop it is one
+        pos = pos.copy()
+        pos.rock, pos._src = "bounce", None
     a, b = loop[:2] if loop[0] in pos.hand else (loop[1], loop[0])
     up = next((p for p in pos.bf if p.name == b), None)
     k = R.parse(W.cost_of(pos, a))

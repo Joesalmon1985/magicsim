@@ -99,3 +99,47 @@ def test_snap_and_eternal_witness_are_no_loop_there_either(monkeypatch):
             foe.setdefault("battlefield", []).append({"name": "Damping Sphere", "id": "s1", "types": ["Artifact"], "rules": [
                 "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount."]})
         assert ("rog lines: Snap" in lines._agent(row).decide(lines._req(row)).rationale) is not sphere
+
+
+# ---- a rock of the loop that is endless by itself (tr-r24 gf-fresh-21, Kinnan) ----------------------------------------------------------------
+
+def _now(change):
+    """``change`` where Basalt Monolith has come back, not in the rows before."""
+    def f(row, me):
+        if any(p["name"] == "Basalt Monolith" for p in me["battlefield"]):
+            change(row, me)
+    return f
+
+
+def _other_rock(name):
+    """Arcane Signet is another rock, in hand and on the battlefield."""
+    def f(row, me):
+        for c in me["hand"] + me["battlefield"] + row["legal"]["choices"]:
+            if c["name"] == "Arcane Signet":
+                c.update(name=name)
+                if "rules" in c:
+                    c["rules"] = ["{T}: Add one mana of any color that a land an opponent controls could produce."] if name == "Fellwar Stone" else c["rules"]
+    return f
+
+
+def test_the_rock_loop_runs_on_when_one_rock_is_endless_alone():
+    """Basalt Monolith untapped, Kinnan in play, Arcane Signet in hand: the pair's own tick saw no source in the Monolith."""
+    name, why = ask("Basalt back beside Hullbreaker Horror")
+    assert name == "mana:p180" and "committed win" in why
+
+    def tapped(row, me):
+        next(p for p in me["battlefield"] if p["name"] == "Basalt Monolith")["tapped"] = True
+        me["mana_pool"] = {"C": 4}
+    name, why = ask("Basalt back beside Hullbreaker Horror", _now(tapped))
+    assert name == "Arcane Signet" and "return Basalt Monolith" in why
+
+
+def test_with_another_rock_as_well():
+    assert ask("Basalt back beside Hullbreaker Horror", _other_rock("Fellwar Stone"))[0] == "mana:p180"
+
+
+def test_no_loop_without_kinnan():
+    def none(row, me):
+        me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Kinnan, Bonder Prodigy"]
+        me["mana_pool"] = {}
+    assert "committed win" not in ask("Basalt back beside Hullbreaker Horror", none)[1]
