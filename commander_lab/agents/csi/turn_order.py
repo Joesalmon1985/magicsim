@@ -369,6 +369,40 @@ def _rock_first(ctx: Any, c: dict, liked: set[str]) -> dict | None:
     return None
 
 
+def _pays_for_both(player: Any, ctx: Any, c: dict, liked: set[str]) -> dict | None:
+    """The rock offered beside ``c`` whose own mana makes up for its price: with it down first both are cast this turn, after ``c`` it is not (F-074, the owner's
+    game 222001, Kinnan row 62: Thrasios from three mana, one of them wasted, with Talisman of Curiosity in hand, which gives back its two beside
+    Kinnan). Not where a second spell is forbidden or costs more, nor where ``c`` alone leaves an answer of our hand payable and the two together do not."""
+    from . import ledger, payment, unpayable
+    from .goldfish import interaction_cards
+    from .win_search import read_hate
+    name, hate = str(c.get("name")), read_hate(ctx.view)
+    price = _price(ctx, name)
+    if ctx.catalogue is None or not price or "{X}" in price.upper() or makes(ctx, name) or min(hate.spells_left, hate.noncreature_left) < 2 or hate.per_spell:
+        return None
+
+    def cost(n: str) -> str:
+        more = unpayable.tax(ctx, _card(ctx, n))
+        return _price(ctx, n) + f"{{{more}}}" * bool(more)
+    state = ledger.mana_of(ctx)
+    alone = state.after(cost(name), name)
+    if alone is None or any(re.search(r"artifacts\b[^.]*\byour opponents control enter tapped", str(r), re.I) for o in ctx.view.opponents for p in o.battlefield for r in p.rules or []):
+        return None
+    answers = [] if player.goldfish else [(n, k) for n in sorted({h.name for h in ctx.view.hand} & interaction_cards()) if n != name
+                                          and "Instant" in _types(ctx, n) and (k := payment.answer_cost(ctx, n)) and "{X}" not in k.upper()]
+    kept = [(n, k) for n, k in answers if ledger.can_pay(alone.without_floating(), k, n)]
+    for x in ctx.choices or []:
+        n = str(x.get("name"))
+        if x is c or x.get("action") != "cast" or str(choice_key(x)) not in liked or not payment.its_own_mana(ctx, n) or not _untaps(ctx, n) \
+                or "{X}" in _price(ctx, n).upper() or "sacrifice" in " ".join(_rules(ctx, n)).lower() or ledger.can_pay(alone, cost(n), n):
+            continue
+        for m in ledger.brought(state, cost(n), n):
+            both = m.after(cost(name), name)
+            if both is not None and (not kept or any(ledger.can_pay(both, k, a) for a, k in kept)):
+                return x
+    return None
+
+
 CREW = re.compile(r"\{T\}, tap an untapped creature you control: add", re.I)
 
 
@@ -540,6 +574,10 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     rock = _rock_first(ctx, c, liked)
     if rock is not None:
         return [], [rock], f"{rock.get('name')} first: it pays for {name}, which would stay tapped"
+    refused = {str(r.action.get("choice")) for r in recs if r.score < 0}
+    rock = _pays_for_both(player, ctx, c, liked - refused)
+    if rock is not None:
+        return [], [rock], f"{rock.get('name')} first: its own mana pays for it, and {name} is cast as well"
     if adds and not player.goldfish and (burst := _spends_a_burst(ctx, name)) and not any(
             x is not c and x.get("action") in ("cast", "commander") and str(choice_key(x)) in liked for x in ctx.choices or []):
         return [c], [], f"{burst} would pay for {name} alone and stay tapped: next turn it pays for more"

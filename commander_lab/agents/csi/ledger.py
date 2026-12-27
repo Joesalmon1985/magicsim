@@ -27,7 +27,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, replace
 from itertools import combinations
-from typing import Any
+from typing import Any, Iterator
 
 DEBT, LAST_LIFE, WIN, ANSWER, CARD = 0, 0, 1, 2, 3
 
@@ -172,20 +172,23 @@ def exact(player: Any) -> bool:
 
 def beside(state: Mana, cost: str, card: str, other: str, name: str) -> bool:
     """A play for ``cost`` (the card ``card``, "" for an ability) leaves ``other`` payable for ``name``, with the mana the play brings itself."""
-    from . import payment, resources
+    from . import resources
     paid = state.after(cost, card) if resources.parse(cost).total else state
     if paid is None:
         return False
-    if can_pay(paid, other, name):
-        return True
+    return can_pay(paid, other, name) or any(can_pay(m, other, name) for m in brought(state, cost, card))
+
+
+def brought(state: Mana, cost: str, card: str) -> Iterator[Mana]:
+    """Our mana once the artifact ``card`` is paid for and makes its own, for each source that its payment may spare."""
+    from . import payment, resources
     ctx, rows = state.ctx, state.sources
     brings = payment.its_own_mana(ctx, card) if card and ctx.catalogue is not None else []
     legal = payment.legal_sources(ctx, payment._card(ctx, card), [s for s in rows if s.name != card]) if brings else []
     for out in ("", *dict.fromkeys(s.key for s in legal)) if brings else ():
         p = resources.pay(cost, [s for s in legal if s.key != out], Counter(dict(state.pool)))
-        if p is not None and can_pay(replace(state, sources=(*(s for s in rows if s.key not in p.used), *brings), pool=()), other, name):
-            return True
-    return False
+        if p is not None:
+            yield replace(state, sources=(*(s for s in rows if s.key not in p.used), *brings), pool=())
 
 
 def _by_life(cost: str, life: int) -> list[str]:
@@ -604,4 +607,4 @@ def pay(ctx: Any, request: Request, book: tuple | None = None, given: str | None
                 why if new is not None else "as given" if given else "the engine pays", given)
 
 
-__all__ = ["Hold", "Mana", "Paid", "Request", "beside", "can_pay", "exact", "holds", "mana_of", "pay", "serves"]
+__all__ = ["Hold", "Mana", "Paid", "Request", "beside", "brought", "can_pay", "exact", "holds", "mana_of", "pay", "serves"]

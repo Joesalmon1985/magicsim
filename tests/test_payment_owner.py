@@ -122,3 +122,24 @@ def test_a_card_that_this_turn_can_cast_is_searched_for_at_once():
         for i in range(3):
             land(board[me], f"x{i}")
     assert ask("call-for-later", change)[0] == CALL
+
+
+# a rock that gives back its price goes before what its mana helps to cast
+
+def test_the_talisman_goes_before_thrasios_and_pays_for_both():
+    pick, why, _params = ask("talisman-first")
+    assert pick == TALISMAN and THRASIOS in why
+
+
+def test_where_the_mana_is_enough_for_both_the_order_stays():
+    def change(_row, board, me):
+        land(board[me], "x1")
+        land(board[me], "x2", "Island", "U")
+    assert ask("talisman-first", change)[0] != TALISMAN
+
+
+def test_not_where_one_spell_a_turn_is_all_we_may_cast():
+    def change(_row, board, _me):
+        board["Hashaton"]["battlefield"].append({"id": "x1", "name": "Rule of Law", "types": ["Enchantment"], "tapped": False,
+                                                 "rules": ["Each player can't cast more than one spell each turn."]})
+    assert ask("talisman-first", change)[0] == THRASIOS
