@@ -9,21 +9,19 @@ from __future__ import annotations
 import copy
 import math
 import re
-from dataclasses import dataclass, replace
-from functools import lru_cache
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from ...staple.combos import COMBOS
 from .. import bound, posture
+from ..answer_facts import GONE, HAND, TAKEN, Effect, card_effect, clean, effect_of, may_hit
 from ..cardfacts import comes_back, helps_target, is_blue, stops_spells
 from ..model import card_cost, pay
 from ..specialist import _name, _ours_item
 from ..stackread import handled
 from . import clock
-from .clock import GONE, HAND, TAKEN
-from .lines import clean
 from .wards import unpaid_ward
 
 AIM = "aim an answer"
@@ -37,11 +35,6 @@ PING_MORE = 0.5             # the chance a repeated trigger comes once more this
 PING_RUN = 0.8
 PING_OURS = 0.2             # the same on our own turn, where they seldom draw, against a creature that dies now
 
-KINDS = r"nonland permanents?|permanents?|artifacts?|creatures?|nonblack creatures?|enchantments?|planeswalkers?|lands?|nonbasic lands?|blue permanents?"
-TARGET = re.compile(r"\b(destroy|exile|return|gain control of|exchange control of [^.]*? and) (?:up to (?:one|two) )?(?:another )?target (?:spell or )?"
-                    rf"((?:{KINDS}|,|\bor\b|\s)+)")
-DAMAGE = re.compile(r"deals (\d+) damage to (?:any target|up to one target creature|target creature)")
-SHRINK = re.compile(r"target creature gets -\d+/-(\d+)")
 STOPS = re.compile(r"\b(?:your opponents|opponents|each player|players) (?:can't|can cast)|can't cast (?:spells|more than one)|"
                    r"activated abilities of (?:artifacts|creatures|\w+) can't be activated")
 
@@ -49,80 +42,7 @@ STOPS = re.compile(r"\b(?:your opponents|opponents|each player|players) (?:can't
 RETURNS = "csi_returns"     # (turn, card, permanent): what the mode of a free return was chosen for (answers.cast_trigger)
 
 HELPS = re.compile(r"target (?:creature|permanent)[^|]*\bgains? [^|.]*\b(?:hexproof|indestructible|shroud|protection from)")
-ONLY_IF = re.compile(r"if it's (white|blue|black|red|green)\b")              # Pyroblast may be aimed at anything
 GIFTED = re.compile(r"([^.|]*)\. if the gift was promised, instead ([^|]*)")          # what the spell does, and what it does with the gift
-
-
-@dataclass(frozen=True)
-class Effect:
-    to: str                          # where the target goes (clock.without)
-    kinds: str = ""                  # the words that say what it may be aimed at
-    damage: int = 0
-    again: bool = False              # a trigger that comes back
-    max_mv: int | None = None
-    only: str = ""                   # the colour without which nothing happens to it
-    dies: bool = False               # it goes to the graveyard: destroyed or dealt damage, not exiled
-
-
-@lru_cache(maxsize=1024)
-def effect_of(text: str) -> Effect | None:
-    """What a rules line does to an opposing permanent, or None."""
-    t = clean((text,))[0]
-    again = t.startswith("whenever") or " and whenever " in t
-    m = DAMAGE.search(t)
-    if m:
-        return Effect(GONE, "creature", int(m.group(1)), again, dies=True)
-    m = SHRINK.search(t)
-    if m:
-        return Effect(GONE, "creature", int(m.group(1)), dies=True)
-    m = TARGET.search(t)
-    if m is None:
-        return None
-    verb, kinds, rest = m.group(1), m.group(2).strip(), t[m.end():]
-    if "you control" in rest[:14] or verb == "return" and not re.search(r"to (?:its|their) owner'?s'? hands?", rest) \
-            or "until end of turn" in rest[:22] or "return it to the battlefield" in rest or "from " in rest[:6] or "card" in rest[:6]:
-        return None
-    mv = re.search(r"mana value (\d+) or less", rest[:40])
-    kinds = " or ".join([kinds, *(x.group(2).strip() for x in TARGET.finditer(t, m.end()))])      # another mode or cost of the same card
-    to = {"destroy": GONE, "exile": GONE, "return": HAND}.get(verb, TAKEN)
-    only = ONLY_IF.search(rest[:60])
-    return Effect(to, kinds, 0, again, int(mv.group(1)) if mv else None, {"blue": "U"}.get(only.group(1), only.group(1)[0].upper()) if only else "", verb == "destroy")
-
-
-def card_effect(name: str, catalogue: Any, hand: bool = False) -> Effect | None:
-    """The first line of the card that hits a permanent. ``hand``: as an instant answer from the hand (an instant or a channel)."""
-    c = (catalogue.get(name) if catalogue is not None else None) or {}
-    instant = "Instant" in (c.get("types") or [])
-    for r in c.get("rules") or []:
-        if hand and not instant and "Discard this card" not in str(r):
-            continue
-        e = effect_of(str(r))
-        if e is not None:
-            return e
-    return None
-
-
-def may_hit(e: Effect, p: Any) -> bool:
-    """Whether the words allow this permanent (the engine's own list decides at the target prompt; this is for the cast)."""
-    card = p.card or {}
-    types = {t.lower() for t in card.get("types") or []} | ({"creature"} if p.is_creature else set())
-    if e.max_mv is not None and int(card.get("mana_value") or 0) > e.max_mv:
-        return False
-    if e.damage:
-        return p.is_creature and int(p.toughness or 0) <= e.damage
-    if e.only and bound.on() and e.only not in str(card.get("mana_cost") or ""):
-        return False
-    if "blue" in e.kinds and "U" not in str(card.get("mana_cost") or ""):
-        return False
-    if "nonblack" in e.kinds and "B" in str(card.get("mana_cost") or ""):
-        return False
-    if "nonland" in e.kinds:
-        return not p.is_land
-    if "permanent" in e.kinds:
-        return True
-    if "land" in e.kinds and p.is_land:
-        return "nonbasic" not in e.kinds or "Basic" not in (card.get("supertypes") or [])
-    return any(t in e.kinds for t in types - {"land"})
 
 
 def killers(ctx: Any) -> dict[str, float]:

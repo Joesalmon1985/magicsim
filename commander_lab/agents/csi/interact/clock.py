@@ -18,12 +18,13 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...competitive.plans import deck_of
+from ..answer_facts import GONE, HAND, TAKEN
 from ..cardfacts import identity
 from ..decks import new_deck_of
 from .lines import Card, Line, activated, clean, fillers, hand_mana, lines, read
 
 NONE: frozenset[str] = frozenset()
-GONE, HAND, TAKEN = "gone", "hand", "taken"      # where a permanent goes; taken: we have it
+
 HAND_MISS = 0.85            # the chance one unknown card neither is a given piece nor finds it
 WAIT = 3.0                  # turns to find a piece with an empty hand
 FIND_COST = 2               # mana of the tutor or the draw that finds a piece in the hand

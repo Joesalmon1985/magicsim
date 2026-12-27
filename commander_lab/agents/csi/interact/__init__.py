@@ -49,7 +49,7 @@ from ..stackread import handled
 from . import clock
 from .abilities import Abilities
 from .aim import Aiming
-from .answers import Answers, answer_options
+from .answers import Answers, answer_options, storm_share
 from .brink import Brink
 from .counters import Countering
 from .departs import Departing
@@ -158,3 +158,8 @@ class Interaction(Safe, InVain, Ours, Piles, Answers, Aiming, Countering, Abilit
     def castable_answers(self, ctx: Any, item: dict, win_this_turn: bool) -> list[str]:
         """The answers to an opposing stack item we can cast now, best first (never in goldfish mode)."""
         return [] if self.player.goldfish else [cn for _c, cn, _how in answer_options(ctx, item, win_this_turn)]
+
+    def others_answered(self, ctx: Any, name: str, against: list) -> bool:
+        if any(storm_share(ctx, it) < 1.0 for it in against):
+            return False
+        return len(against) < 2 or len({cn for it in against for _c, cn, _how in answer_options(ctx, it, True) if cn != name}) >= len(against) - 1

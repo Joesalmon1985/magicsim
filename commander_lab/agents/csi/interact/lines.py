@@ -15,20 +15,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
+from ..answer_facts import clean
 from ..cardfacts import identity
 
 DATA = Path(__file__).resolve().parents[4] / "data"
 SYMBOL = re.compile(r"\{([^}]+)\}")
 WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
-TAGS = re.compile(r"<[^>]+>|&bull;?")
-
-
-def clean(rules: Iterable[str]) -> tuple[str, ...]:
-    """Rules lines in lower case without markup or reminder text."""
-    return tuple(re.sub(r"\s+", " ", TAGS.sub(" ", re.sub(r"<i>\s*\(.*?\)\s*</i>", " ", str(r).replace("&mdash;", " — ")))).strip().lower()
-                 for r in rules or ())
-
-
 def mana_cost(cost: str) -> tuple[int, frozenset[str]]:
     """(total mana, colours) of a cost's symbols; {T} is not mana."""
     n, col = 0, set()

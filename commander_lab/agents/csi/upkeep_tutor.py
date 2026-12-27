@@ -156,7 +156,7 @@ def _free(ctx: Any, name: str) -> bool:
     """It is cast on their turn without its mana (a commander of ours is there, a blue card for it)."""
     from types import SimpleNamespace
 
-    from .interact.answers import free_now
+    from .answer_facts import free_now
     v = ctx.view
     return bool(free_now(SimpleNamespace(view=SimpleNamespace(hand=v.hand, me=v.me, my_turn=False), catalogue=ctx.catalogue), name))
 

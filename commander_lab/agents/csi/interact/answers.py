@@ -9,8 +9,9 @@ from typing import Any
 
 from ...generalist.core import Context, Recommendation, choice_key
 from .. import modes, own_pieces, parts
+from ..answer_facts import clean, free_now, spare_land
 from ..attack_set import WIDER
-from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, LAND_COST, is_blue,
+from ..cardfacts import (ABILITY_COUNTERS, COMBAT_ANSWERS, COMMANDER_FREE, COUNTER_BODIES, COPIES, COUNTERS, ENGINE_ANSWERS, FREE_ANSWERS, is_blue,
                          LIBRARY_EXILERS, ORACLE, SHIELDS, can_counter, combo_lines, stops_spells)
 from ..model import card_types
 from ..port import win_played
@@ -18,7 +19,6 @@ from ..specialist import _name, _ours_item
 from ..stackread import handled, names_target, open_threats, place_of, spell_ids
 from . import clock
 from .aim import RETURNS, WORTH, card_effect, effect_of, may_hit
-from .lines import clean
 from .redirects import turns_abilities
 from .seen import item_key
 from .threats import _power, _untapped_mana, opposing_combo_on_stack, responders
@@ -81,12 +81,6 @@ def applies(ctx: Any, name: str, item: dict) -> bool:
     if name in COUNTERS or name in COUNTER_BODIES:
         return can_counter(name, str(item.get("name")), getattr(ctx, "catalogue", None))
     return name not in ABILITY_COUNTERS and counter_applies(ctx, name, item)
-
-
-def spare_land(view: Any, name: str) -> bool:
-    """A land of ours pays for the answer (Daze returns an Island)."""
-    kind = LAND_COST.get(name)
-    return kind is not None and any(kind in ((p.card or {}).get("subtypes") or []) for p in view.me.battlefield)
 
 
 CHANNEL = re.compile(r"\bchannel \u2014 ((?:\{[^}]+\})+), discard this card")
@@ -161,21 +155,6 @@ def free_beside(ctx: Any, name: str) -> bool:
     m, me = IF_HELD.search(_text(getattr(ctx, "catalogue", None), {"name": name})), ctx.view.me
     return m is not None and me.life > (10 if m.group(2).startswith("pay") else 0) and any(
         p.is_commander if m.group(1) == "commander" else m.group(1).title() in ((p.card or {}).get("subtypes") or ()) for p in me.battlefield)
-
-
-def free_now(ctx: Any, name: str) -> bool:
-    """The answer can be cast without the mana a line of ours still needs, whether or not that mana is there."""
-    from ...competitive.roles import role_of
-    how = role_of(name, getattr(ctx, "catalogue", None)).get("free", "none")
-    if how == "commander":
-        return any(p.is_commander for p in ctx.view.me.battlefield)
-    if how == "phyrexian":
-        return ctx.view.me.life > 10
-    if spare_land(ctx.view, name):
-        return True
-    blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and is_blue(h.card))
-    return how == "pact" or how == "pitch" and blue >= 1 or how == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn \
-        or how == "pitch2" and blue >= 2
 
 
 GROUP = re.compile(r"^tap (two|three|four|five|six) (?:other )?untapped (\w+?)s? you control: add (?:one mana of any (color)|((?:\{[wubrgc]\})+))\.?$")

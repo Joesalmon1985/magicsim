@@ -76,6 +76,16 @@ def test_what_protects_the_lock_is_read_from_the_cards():
     assert reached(beside=shield("{T}: Counter target spell.", tapped=True)) == ["Into the Flood Maw"]
 
 
+def test_a_lock_with_flash_that_is_only_bounced_comes_back_while_its_owner_has_the_mana():
+    """Into the Flood Maw at a Collector Ouphe that could be cast again at once: the lines behind it are no proved win."""
+    land = lambda tapped: lambda p: replace(p, id="land", name="Forest", card=None, keywords=[], rules=["{T}: Add {G}."], is_creature=False, is_land=True, tapped=tapped)     # noqa: E731
+    flash = lambda price: lambda p: replace(p, rules=["Flash", *p.rules], card={**(p.card or {}), "mana_value": price})     # noqa: E731
+    assert reached(flash(1), land(False)) == []
+    assert reached(flash(1), land(True)) == ["Into the Flood Maw"]              # nothing pays for it
+    assert reached(flash(2), land(False)) == ["Into the Flood Maw"]
+    assert reached(None, land(False)) == ["Into the Flood Maw"]                 # without flash it waits for its owner's turn
+
+
 def test_a_channel_is_no_spell_and_makes_the_finisher_castable(monkeypatch):
     """Deafening Silence's one spell is spent: Boseiju takes it away, and Finale is cast in the same turn (round 13, ia-fresh-01)."""
     case = copy.deepcopy(CASES["rt-w18"])

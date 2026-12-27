@@ -19,6 +19,7 @@ from ..generalist.view import build_perm
 from . import resources as R
 from . import win_loops
 from . import win_search as W
+from .answer_facts import TAKEN, Effect, effect_of, may_hit
 
 TRIES = 6                       # boards one answer away that are searched, the cheapest answer first
 PAYMENTS = 3                    # ways to pay one answer that are looked at
@@ -105,7 +106,6 @@ def unmarked(bf: Iterable[Any], opps: Iterable[Any], lock: Any) -> list:
 
 
 def _hits(kinds: str, rest: str, p: Any, destroys: bool) -> bool:
-    from .interact.aim import Effect, may_hit
     if destroys and (p.indestructible_now or "indestructible" in p.keywords):
         return False
     mv = re.search(r"mana value (\d+) or less", rest)
@@ -114,7 +114,6 @@ def _hits(kinds: str, rest: str, p: Any, destroys: bool) -> bool:
 
 def _reach(card: dict, legends: int) -> list[tuple[str, str, str, Any, bool]]:
     """(how, cost, words, does it reach this permanent, does it destroy) for what the card does from hand at our main phase."""
-    from .interact.aim import TAKEN, effect_of, may_hit
     out = []
     lines = [_CLEAN.sub(" ", str(r)).strip() for r in card.get("rules") or ()]
     if {"Instant", "Sorcery"} & set(card.get("types") or ()) and "{X}" not in str(card.get("mana_cost")) and not _MORE.search(" ".join(lines)):
@@ -149,7 +148,7 @@ def ways(hand: Iterable[str], card: Callable[[str], dict], bf: list, opps: Itera
         for n, c, how, cost, words, fits, dies in able:
             if not fits(lock) or stopped(c, how, dies, fits, lock, bf, opps):
                 continue
-            if (words.startswith("return") or how == "cast" and _RETURNS.search(" ".join(str(r) for r in c.get("rules") or ()))) and _again(lock, opps):
+            if (words.startswith("return") or how == "cast" and _RETURNS.search("\n".join(map(str, c.get("rules") or ())))) and _again(lock, opps):
                 continue
             text = " ".join(str(r) for r in c.get("rules") or ()) if how == "cast" else ""
             body = _TOKEN.search(text)

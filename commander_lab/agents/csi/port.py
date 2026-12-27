@@ -119,6 +119,10 @@ class NoInteraction:
         """The answers to an opposing stack item we can cast now, best first."""
         return []
 
+    def others_answered(self, ctx: Any, name: str, against: list) -> bool:
+        """Of ``against``, all that stands against our win, this answer takes one, and other answers of ours take the rest (pact.never_due)."""
+        return False
+
     def loop_defence(self, ctx: Any) -> None:
         """Notes an opposing spell aimed at a win step cast outside a turn plan."""
 

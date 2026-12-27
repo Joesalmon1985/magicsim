@@ -214,6 +214,8 @@ Not resource modules, but the same idea for opponents' cards and our answers (`c
   `coordinator.begin` puts `unseen_item()` on `ctx.view.stack` for it, a trigger of nobody that no part answers.
 * **`tonight.read_tonight(seat, catalogue, now)`**: a seat's clock while its own turn runs, from the mana it has left
   (`tonight_of`, `mana_left`); `endless` and `outlet` say whether endless mana is there and whether anything uses it.
+* **`answer_facts`** (`Effect`, `effect_of`, `card_effect`, `may_hit`, `free_now`, `clean`): what a removal text does to a permanent, what it may be aimed at and
+  whether an answer costs no mana. Neutral, so that `unlock` and `upkeep_tutor` read it without the interaction part.
 * **`cardfacts`** (`COUNTERS`, `COUNTER_BODIES`, `REDIRECTS`, `ABILITY_COUNTERS`, `LAND_COST`, `COMBAT_ANSWERS`): what each answer can hit and what
   it costs besides mana, one table for the six decks, held against the rules texts by `tests/test_counter_table.py`.
 * **`cardfacts.helps_target(text, asked)`**: whether what a text does to its target is good for that permanent's controller; `asked` is the

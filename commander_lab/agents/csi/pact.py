@@ -202,14 +202,12 @@ def never_due(ctx: Any, name: str) -> bool:
     """The debt this answer makes is never asked for: we win this turn once it has done its work. It undoes one spell aimed at ours; every other
     that stands against us needs another answer of ours, and a storm's copies are others too. (The owner's game 222001, Hashaton row 127:
     Pact of Negation at the winning Dack, and our own stayed in hand for an upkeep that would not have come.)"""
-    from .interact.answers import answer_options, storm_share
+    from .port import part
     from .stackread import open_threats
     if not wins_this_turn(ctx):
         return False
     against = open_threats(list(ctx.view.stack or []), ctx.view.me.name)
-    if any(storm_share(ctx, it) < 1.0 for it in against):
-        return False
-    return len(against) < 2 or len({cn for it in against for _c, cn, _how in answer_options(ctx, it, True) if cn != name}) >= len(against) - 1
+    return not against or part(ctx).others_answered(ctx, name, against)
 
 
 class Hold:

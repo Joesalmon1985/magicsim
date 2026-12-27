@@ -43,6 +43,7 @@ def _ctx(p, row):
     req = _request(row)
     view = build_view(req, p.catalogue)
     view.stack = list(reversed(view.stack or []))
+    p.memory.__dict__["csi_spec"] = p.csi              # as every decision does (specialist.py): the interaction part is asked through the port
     return Context(req=req, view=view, kind=classify_request(req), catalogue=p.catalogue, valuer=p.valuer, profile=p.profile, config=p.config,
                    memory=p.memory, seat_name=req.player_name)
 
