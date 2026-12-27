@@ -189,6 +189,7 @@ class AState:
     # the opponents' cards a spell of ours lets us cast this turn (borrowed.py)
     graves: frozenset = frozenset()   # what it would lend, while we have it
     lent: frozenset = frozenset()     # what we may cast from exile now
+    ours: frozenset = frozenset()     # those of them that are our own cards, turned up from our library
     theirs: frozenset = frozenset()   # what we have cast of it: it never comes to our graveyard
     any_mana: bool = False            # the spell being cast is theirs: mana of any type pays for it
 
@@ -220,7 +221,7 @@ class AState:
                 self.oracle_trigger, self.library_gone, self.top, self.storm > 0, self.fetches) + ((True,) if self.teferi else ()) + (("later",) if self.later else ()) + ((self.maybe,) if self.gone else ()) \
             + ((self.noncreature_left,) if self.noncreature_left < 40 else ()) + (turbo.key(self) if self.kit else ()) + ((draws(self),) if NECRO in self.battlefield else ()) \
             + ((self.dearer, self.storm) if self.dearer else ()) + ((self.cavern,) if self.cavern else ()) \
-            + (("no search",) if self.no_search else ()) + (("locked", len(self.locks)) if self.locks else ()) + (("lent", self.lent, self.theirs) if self.lent or self.theirs else ())
+            + (("no search",) if self.no_search else ()) + (("locked", len(self.locks)) if self.locks else ()) + (("lent", self.lent, self.theirs, self.ours) if self.lent or self.theirs else ())
 
 
 def can_make(src: Src, colour: str, opp: str) -> bool:
@@ -978,7 +979,7 @@ def apply(s: AState, a: Act, catalogue: Any) -> AState | None:
     """The state after `a`, or None when the model cannot pay for it."""
     if s.asleep and (a.kind in ("crack", "activate") and a.card in s.asleep):
         return None
-    if a.kind == "cast" and a.card in s.lent and a.card not in s.hand:
+    if (a.kind == "cast" and a.card in s.lent or a.kind == "land" and a.card in s.ours) and a.card not in s.hand:
         return borrowed.cast(s, a, lambda x, b: apply(x, b, catalogue))
     if s.theirs and borrowed.opens_loop(s, a):
         return None
@@ -2038,7 +2039,7 @@ def next_turn(s: AState, draw: str | None = None, *, extra_turn: bool = False) -
         hand.append(draw)
         lib.discard(draw)
     vault = "Mana Vault" in s.battlefield and all(x.name != "Mana Vault" for x in s.sources)      # tapped: 1 damage at our draw step
-    nxt = replace(s, asleep=frozenset(), graves=frozenset(), lent=frozenset(), hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
+    nxt = replace(s, asleep=frozenset(), graves=frozenset(), lent=frozenset(), ours=frozenset(), hand=tuple(hand), sources=sources, tapped=(), pool=(), land_drop=True, sorcery=True, life=s.life - (vault and s.life > 0),
                    sacrificed=frozenset(), battlefield=s.battlefield - s.sacrificed,
                    my_turn=True, own_turn=s.own_turn + 1 if s.own_turn else 0, main=True, closing=False, storm=0, breach=False, flash=0, oracle_trigger=False, top=tuple(top),
                    library=frozenset(lib), library_size=max(0, s.library_size - (step or len(top) < len(s.top))), trail=(), later=True,

@@ -386,7 +386,7 @@ def _discarded(nxt: AState, a: Act) -> AState:
 def apply(s: AState, a: Act, catalogue: Any, loop: bool = True) -> AState | None:
     """The model's state after `a`; a Breach that starts the loop with the Oracle still in the library has won. Without
     ``loop`` a loop already in place is not taken as the end: the state as it is, to search on for a shorter win."""
-    if a.kind == "cast" and a.card in s.lent and a.card not in s.hand:
+    if (a.kind == "cast" and a.card in s.lent or a.kind == "land" and a.card in s.ours) and a.card not in s.hand:
         return borrowed.cast(s, a, lambda x, b: apply(x, b, catalogue, loop))
     dig = (a.kind == "cast" or s.kit and a.kind == "escape" and a.card == PACT) and a.target and (a.card == CONSULT or a.card == PACT and a.target != ORACLE)
     nxt = _consulted(s, a, catalogue) if dig else model.apply(s, a, catalogue)

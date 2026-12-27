@@ -96,3 +96,31 @@ def test_mox_diamond_without_a_land_pays_for_no_answer():
         me["hand"].append({"id": "land", "name": "Island", "types": ["Land"], "mana_cost": ""})
         me["hand_size"] += 1
     assert ask("Diamond without a land", land)[0] == "Mox Diamond"
+
+
+# ---- cards of ours that a spell turns up for this turn (tr-r23 gf-seen-19, RogSi) ------------------------------------------------------------
+
+def test_the_cards_jeskas_will_exiles_are_played_this_turn():
+    """Arcane Signet, Infernal Plunge and Pyroblast lie in exile, Rograkh is in play and five red mana floats: the ritual, not the new hand first."""
+    assert ask("Jeska's three cards")[0] == "Infernal Plunge"
+
+    def elsewhere_before(row, me):
+        """The same cards, exiled before the spell was cast: nothing lets us play them."""
+        me["exile"] = [*me["exile"], *({"id": f"old{i}", "name": n} for i, n in enumerate(("Arcane Signet", "Infernal Plunge", "Pyroblast"))
+                                      if n not in {c["name"] for c in me["exile"]})]
+        row["legal"]["choices"] = [c for c in row["legal"].get("choices") or [] if c.get("name") not in ("Arcane Signet", "Infernal Plunge", "Pyroblast")]
+    assert ask("Jeska's three cards", elsewhere_before)[0] == "Will of the Jeskai"
+
+
+def test_a_card_turned_up_is_ours_and_not_in_our_hand():
+    from commander_lab.agents.csi import bf_model
+    from commander_lab.agents.csi.model import Act, Src, next_turn, replace
+    from tests.test_bf_payoff import CAT
+    from tests.test_bluefarm_boards import state
+    up = frozenset({"Dark Ritual", "Scrubland"})
+    s = replace(state((), hand=("Chrome Mox",)), lent=up, ours=up, land_drop=True, sources=(Src("Badlands", "BR", land=True),))
+    x = bf_model.apply(s, Act("cast", "Dark Ritual"), CAT)
+    assert "Dark Ritual" in x.graveyard and x.lent == x.ours == {"Scrubland"}
+    assert bf_model.apply(replace(s, sources=(Src("Tundra", "WU", land=True),)), Act("cast", "Dark Ritual"), CAT) is None       # its own colour
+    assert Act("land", "Scrubland") in bf_model.actions(s, CAT) and "Scrubland" in bf_model.apply(s, Act("land", "Scrubland"), CAT).battlefield
+    assert not next_turn(s).lent and not next_turn(s).ours

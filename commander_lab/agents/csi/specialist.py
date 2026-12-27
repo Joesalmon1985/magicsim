@@ -4472,6 +4472,8 @@ def _acts_for_choice(c: dict[str, Any], opts: list[Act], s: AState) -> list[Act]
             return [a for a in opts if a.kind == "escape" and a.card == name]
         if name in s.lent and f"cast {name.lower()}" in texts:
             return [a for a in opts if a.kind == "cast" and a.card == name]      # an opponent's card that we may cast this turn (borrowed.py)
+        if name in s.ours and f"play {name.lower()}" in texts:
+            return [a for a in opts if a.kind == "land" and a.card == name]
         if name == LED:
             return [a for a in opts if a.kind == "crack"]
         if any(a.kind == "activate" and a.card == name for a in opts):       # (turbo.py: Wishclaw Talisman)
@@ -4648,7 +4650,7 @@ def _note_payment(ctx: Context, choice: str, s: AState, a: Act) -> None:
         # kb-l1-no-outlet: Nature's Rhythm's plan paid only {G}{G}, X=2 was left and the engine dropped the cast)
         cost = replace(cost, generic=cost.generic + card_cost(a.target, ctx.catalogue).total)
     from .model import cast_preference, taxed
-    if a.kind == "cast" and a.card in s.lent and a.card not in s.hand:
+    if a.kind == "cast" and a.card in s.lent - s.ours and a.card not in s.hand:
         s = replace(s, any_mana=True)
     cost = taxed(s, cost, "Creature" in card_types(a.card, ctx.catalogue))
     if pay(s, cost, trace=trace, prefer=cast_preference(s, a, ctx.catalogue)) is None or not trace:
