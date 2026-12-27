@@ -46,6 +46,7 @@ from __future__ import annotations
 import json
 import re
 from functools import lru_cache
+from types import SimpleNamespace
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
@@ -194,7 +195,7 @@ def make_staple_goldfish():
     ``scs_remora_goldfish = 1``: Mystic Remora's cumulative upkeep is paid only from mana the hand cannot use this
     turn (round 9: three decks paid it every turn with development uncast in hand, F-090).
     Necropotence's life floor is CSI's."""
-    from ..staple.categories.cards import _braces, _spare_mana_use, _total
+    from ..staple.categories.cards import _braces, _total
     from ..staple.specialist import StapleCardSpecialist
 
     class GoldfishStaple(StapleCardSpecialist):
@@ -219,10 +220,10 @@ def make_staple_goldfish():
             if s.p("scs_remora_goldfish", 0) and name == "Mystic Remora" and hook == "ask" and res \
                     and (res[0].features or {}).get("upkeep") and res[0].action.get("choice") == "yes":
                 n = max(1, _total(_braces(args[0])))
-                lost = _spare_mana_use(s, n)
-                if lost > 0:
+                from .land_choice import spares
+                if lost := spares(SimpleNamespace(goldfish=True), s.ctx, n):
                     return [self.registry.get(name).advise(
-                        {"choice": "no"}, 8.5, f"goldfish: let Remora go, the {lost} mana develops the board",
+                        {"choice": "no"}, 8.5, f"goldfish: let Remora go, its {n} mana casts {lost}",
                         features={"upkeep": n, "lost_spending": lost}, avoid=["cumulative upkeep"])]
             return res
 

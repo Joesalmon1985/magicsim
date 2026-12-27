@@ -31,6 +31,7 @@ UNLESS_BASIC = re.compile(r"unless you control an? (\w+)(?: or an? (\w+))?", re.
 FLEETING = re.compile(r"at the beginning of the end step, sacrifice \{this\}|\byou win the game\b", re.I)
 IDLE_USE = re.compile(r"\bsacrifice\b|\buntap \{this\}|\bequip\b", re.I)
 FIND_X = 2                      # a spell with {X} does something from here on: Green Sun's Zenith for a creature of two mana
+DIGS = re.compile(r"\bdraws? (?:two|three|four|five|six|seven|x|that many) cards|reveal the top card of your library and put that card into your hand", re.I)
 HARM = re.compile(r"\b(?:destroy|exile|return|counter) (?:target|all|each)|can't cast|gets? -", re.I)
 
 
@@ -272,3 +273,31 @@ def search(player: Any, ctx: Any, name: str, names: Iterable[str], colours: bool
     best = max(better, key=lambda n: (rank(n), -fetch_colours.land_cost_rank(n, ctx.catalogue), n))
     return best, f"two turns with {best} cast more of our hand than with {name} ({_said(rated[best][0])} to {_said(mine[0])})" if _more(rated[best][0], mine[0]) else \
         f"{best} pays for more of the colours our hand asks for than {name}"
+
+
+def spares(player: Any, ctx: Any, n: int) -> str:
+    """What {n} paid now, whichever sources pay it, takes from the casts of this turn, its land drop and its rituals counted; '' for nothing. (tr-r23 gf-fresh-06
+    row 42 (Sisay): Mystic Remora went for {1} that "develops the board", with Force of Will and Derevi in hand and one land that makes {C}.)"""
+    hand = Hand(player, ctx)
+    known = {s[0] for s in hand.spells}
+    for h in ctx.view.hand:
+        text, cost = " ".join(turn_order._rules(ctx, h.name)), resources.parse(str(turn_order._card(ctx, h.name).get("mana_cost") or ""), FIND_X)
+        if h.is_land or h.name in known or not cost.total:
+            continue
+        known.add(h.name)
+        ritual = next((m[1] for r in turn_order._rules(ctx, h.name) if (m := turn_order.RITUAL.match(r))), "")
+        if ritual:
+            hand.spells.append((h.name, cost, -1.0, [(frozenset(k), frozenset(k)) for k in re.findall(r"\w", ritual)], False))
+        elif DIGS.search(text):
+            hand.spells.append((h.name, cost, 2.0, [], False))
+    everything = tuple(range(len(hand.spells)))
+
+    def best(units: list) -> tuple[float, tuple]:
+        ways = [w for c in hand._casts(units, everything) for w in {c, tuple(i for i in c if hand.spells[i][2] > 0)}]        # a ritual is spent for what needs it
+        return max((round(sum(hand.spells[i][2] for i in w), 2), w) for w in ways if hand._pays(units, w))
+    drops = [[]] if ctx.view.land_drops_used else [hand.makes(x) for x in hand.lands if hand.ready(x)] or [[]]
+    whole, cast = max(best(hand.now + u) for u in drops)
+    if len(hand.now) < n:
+        return "all we have"
+    left = min(max(best([u for i, u in enumerate(hand.now) if i not in gone] + d)[0] for d in drops) for gone in combinations(range(len(hand.now)), n))
+    return " and ".join(hand.spells[i][0] for i in cast) if whole > left else ""

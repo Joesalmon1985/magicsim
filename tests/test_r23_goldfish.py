@@ -86,3 +86,8 @@ def test_a_fetch_land_waits_for_the_permanent_on_its_way():
     def there(row, _me):
         row["observation"]["stack"] = []
     assert ask("cracked before the mox", there)[0] == "Windswept Heath"
+
+
+def test_remoras_upkeep_is_paid_with_mana_that_casts_nothing():
+    assert ask("remora's upkeep")[0] == "yes"                            # gf-fresh-06 row 42 (Sisay): kept for Force of Will, and one land's {C} was left over
+    assert ask("remora's upkeep", hand("Sol Ring"))[0] == "no"
