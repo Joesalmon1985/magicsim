@@ -135,3 +135,14 @@ def test_the_ritual_goes_before_the_new_hand_that_throws_it_away():
         """A creature worth more than the mana it would make."""
         me["battlefield"] = [{**p, "name": "Birgi, God of Storytelling"} if p["name"] == "Rograkh, Son of Rohgahh" else p for p in me["battlefield"]]
     assert ask("Windfall with a ritual", dear)[0] != "Culling the Weak"
+
+
+# ---- a tutor for the sorcery that brings the enchantment (tr-r23 ia-fresh-14, RogSi) ---------------------------------------------------------
+
+def test_mystical_tutor_reaches_underworld_breach_this_turn():
+    pick, why = ask("Mystical Tutor, a cantrip and the mana")
+    assert pick == "Mox Diamond" and "verified win" in why, (pick, why)
+
+    def no_cantrip(row, me):
+        me["hand"] = [{**h, "name": "Commandeer"} if h["name"] == "Borne Upon a Wind" else h for h in me["hand"]]
+    assert "verified win" not in ask("Mystical Tutor, a cantrip and the mana", no_cantrip)[1]
