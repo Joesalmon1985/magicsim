@@ -34,6 +34,7 @@ from ..generalist.view import build_view
 from . import elsewhere, held_mana, marked, own_draws, refused as not_taken, silenced, tax_ways, top_card, turbo, vault
 from . import coordinator
 from . import bound, intent, parts, plan as plans
+from .choice import OWN as CHOICE_SEED
 from .arbiter import arbitrate_levels, decided_level
 from . import blocks, copies, plan_point, posture, textswap
 from .context import StrategicContext, build_context
@@ -152,6 +153,7 @@ class CsiPlayer(CompetitivePlayer):
         self.csi_valuer_turn = -1
         self.csi_valuing = ""                     # the posture its values rest on (posture.valuing)
         self.posture.start()
+        self.memory.__dict__[CHOICE_SEED] = info.choice_seed
         self.csi_snapshots: set[str] = set()
         self.csi_stats: dict[str, Any] = {"full": 0, "incremental": 0, "cached": 0, "full_ms": 0.0,
                                           "incremental_ms": 0.0, "errors": 0, "levels": {}, "tutor_targets": [],

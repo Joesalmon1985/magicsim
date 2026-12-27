@@ -85,7 +85,7 @@ def own_turn(game_dir: Path, winner: str, winner_seat: int | None) -> tuple[int 
 
 def find_game_dir(run_dir: Path, game_index: int) -> Path | None:
     best = None
-    for d in sorted(run_dir.glob(f"2026*-g{game_index + 1:02d}-*")):
+    for d in sorted(run_dir.glob(f"20[0-9][0-9]*-g{game_index + 1:02d}-*")):
         if (d / "game.json").exists():
             best = d                                           # a replayed game: the latest record wins
     return best

@@ -4,7 +4,8 @@ STRATEGIC-RULES.md). A caller asks a question by name, with the options that are
 Three policies, one a run (``COMMANDER_LAB_CHOICE``):
   baseline   the rule of today, which the caller names. Answered before any other option is worked out: a second search would spend the budgets
              and caches of the first, and change rows that have nothing to do with the question
-  explore    every option as likely as the others, from a seed of its own; the same question in the same position gives the same answer, so nothing is rolled again
+  explore    every option as likely as the others, drawn from the seed of the game (owner, 27 Dec 2026: the same deal, the same calls); the same question in
+             the same position gives the same answer, so nothing is rolled again
   posture    the option the attributes lean to (posture.py; later a network); level, and at a neutral posture, the baseline
 
 An answer is held until the position it was given in changes in what the caller says matters. Nothing in play asks this module yet."""
@@ -21,8 +22,10 @@ from .posture import DIMENSIONS
 VARIABLE, SEED = "COMMANDER_LAB_CHOICE", "COMMANDER_LAB_CHOICE_SEED"
 POLICIES = ("baseline", "explore", "posture")
 MEM = "csi_choice"
+OWN = "csi_choice_seed"     # in the seat's memory: `seed_of` the game, given at its start. No pilot reads it but to draw, no record holds it
 LEAST_CHANCE = .25          # owner, 26 Dec 2026: a win attempt below this is no option for the coin, unless waiting does not better it
 QUESTIONS = {               # STRATEGIC-RULES.md; taxes are outside exploration by the owner's word
+    "pace": ("fast", "shielded", "patient"),       # drawn once a game: how this seat goes about its win, so that its single calls agree
     "win": ("now", "shield", "wait"), "set_up": ("now", "hold", "develop"), "open_mana": ("play", "answer"), "answer": ("spend", "keep"),
     "removal": ("now", "their_turn", "keep"), "reserve": ("own_win", "anybody"), "build": ("mana", "cards", "commander", "body"),
     "find": ("piece", "engine", "mana", "answer"), "line": ("stay", "switch", "rush"), "life": ("now", "later"),
@@ -83,11 +86,16 @@ def ask(memory: Any, question: str, today: str, options: Callable[[], Sequence[O
     if len(names) < 2:
         a = Answer(question, names[0] if names else today, how, 1.0, names)
     elif how == "explore":
-        a = Answer(question, names[_draw(len(names), seat, question, key)], how, 1 / len(names), names)
+        a = Answer(question, names[_draw(len(names), memory.__dict__.get(OWN, ""), seat, question, key)], how, 1 / len(names), names)
     else:
         a = Answer(question, _leaning(found, names, today, posture or {}), how, 1.0, names)
     held[question] = (key, a)
     return a
+
+
+def seed_of(game_seed: object) -> str:
+    """A game's own seed for draws. A digest, so that nothing of the deal can be read from it."""
+    return hashlib.sha256(f"choice|{game_seed}".encode()).hexdigest()[:16]
 
 
 def _draw(n: int, *what: object) -> int:

@@ -1032,7 +1032,7 @@ def stamp(msg: str) -> None:
 
 def finished_games(run_dir: Path) -> list[dict]:
     out = []
-    for d in sorted(run_dir.glob("2026*")):
+    for d in sorted(run_dir.glob("20[0-9][0-9]*-g*")):
         try:
             g = json.loads((d / "game.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):

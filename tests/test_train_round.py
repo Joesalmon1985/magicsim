@@ -101,7 +101,7 @@ def test_game_seeds_follow_sim_derivation():
 def test_gf_seen_single_matches_pod_r4():
     run = ROOT / "runs" / "pod-r4"
     found = {}
-    for d in sorted(run.glob("2026*")) if run.exists() else []:
+    for d in sorted(run.glob("20[0-9][0-9]*-g*")) if run.exists() else []:
         try:
             gj = json.loads((d / "game.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):

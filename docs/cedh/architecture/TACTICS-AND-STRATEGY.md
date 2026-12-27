@@ -119,5 +119,7 @@ First `answer` and `line`, one commit each, with `pilot_replay.py` at 0 changed 
 | the owner's limits (Necropotence and Ad Nauseam life and cards, draw first, optional taxes) | stay as they are, outside exploration. Silas Renn is deck knowledge and stays banned |
 | when a win attempt is viable enough for the coin | estimated chance of at least one in four, or no better chance expected later |
 | who explores | all four seats |
+| 27 Dec 2026: strategy calls | drawn from the seed of the game, so a pilot plays a deal the same way every time; later an evolutionary training with a network makes them |
+| 27 Dec 2026: every way of a plan | each pilot must be able to carry out both ends: hold a win until it is protected or the others have fewer cards, and win as fast as it can |
 | mulligans | not part of it (paused by the owner) |
 | rules already built that are Type 2 | kept as the `baseline` policy, not deleted |

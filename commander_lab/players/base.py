@@ -29,6 +29,7 @@ class SeatInfo:
     decklist: list[str]
     opponents: list[dict[str, Any]] = field(default_factory=list)  # [{name, commander}] - public
     deck_name: str = ""
+    choice_seed: str = ""      # what draws between sound options rest on (csi/choice.py); says nothing about the deal
 
 
 class Player(ABC):

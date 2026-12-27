@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 def replay(job: tuple[str, int, int]) -> dict:
     from agent_replay import request_from_row
 
+    from commander_lab.agents.csi.choice import seed_of
     from commander_lab.deterministic import try_resolve
     from commander_lab.players.base import SeatInfo
     from commander_lab.pool import fresh_process_state
@@ -45,7 +46,8 @@ def replay(job: tuple[str, int, int]) -> dict:
     player.on_game_start(SeatInfo(game_id=game["game_id"], seat=i, name=s["name"], commander=s.get("commander") or "unknown",
                                   decklist=s.get("decklist") or [], deck_name=s.get("deck_name") or "",
                                   opponents=[{"name": o["name"], "commander": o.get("commander")}
-                                             for j, o in enumerate(game["seats"]) if j != i]))
+                                             for j, o in enumerate(game["seats"]) if j != i],
+                                  choice_seed=seed_of(game.get("game_seed"))))
     n = same = 0
     first, slow, t0, answers = "", 0.0, time.perf_counter(), {}
     with open(gdir / "decisions" / f"seat{i}.jsonl", encoding="utf-8") as f:

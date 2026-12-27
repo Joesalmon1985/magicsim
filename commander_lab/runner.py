@@ -23,8 +23,9 @@ from .bridge import BridgeClient
 from .config import BRIDGE_TYPES, LabConfig, PerfConfig, SeatConfig
 from .decks import Deck, parse_decklist
 from .engine import (PORT_TRIES, REPO_ROOT, Engine, EngineError, PortError, PortWatch, ProcessGroup, bridge_port_base, free_port,
-                     release_client_dirs, release_server_dir, start_bridge, start_server, start_spectator)
+                     release_client_dirs, release_ports, release_server_dir, start_bridge, start_server, start_spectator)
 from .engine import players_config, wait_for
+from .agents.csi.choice import seed_of
 from .players.base import Player, SeatInfo
 from .recorder import GameRecorder, read_jsonl
 from .replay_mode import deterministic
@@ -106,6 +107,8 @@ class Server:
         if getattr(self, "dir", None) is not None:
             time.sleep(1.0)  # let Windows release the file handles of the killed JVM
             release_server_dir(self.engine, self.dir)
+        if self.port:
+            release_ports(self.port, 9)
 
 
 def perf_jvm_flags(perf: PerfConfig) -> list[str]:
@@ -355,7 +358,7 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
                 client.wait_ready(240)
             info = SeatInfo(game_id=game_id, seat=i, name=seat.name, commander=metas[i]["commander"] or "unknown",
                             decklist=metas[i]["decklist"], deck_name=decks[i].name,
-                            opponents=[{"name": m["name"], "commander": m["commander"]} for j, m in enumerate(metas) if j != i])
+                            opponents=[{"name": m["name"], "commander": m["commander"]} for j, m in enumerate(metas) if j != i], choice_seed=seed_of(game_seed))
             limits = SeatLimits(max_decisions=cfg.game.max_decisions_per_seat,
                                 loop_guard_repeats=cfg.game.loop_guard_repeats,
                                 llm_budget_requests=cfg.llm.max_requests_per_seat,

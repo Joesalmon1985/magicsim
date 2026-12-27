@@ -343,6 +343,14 @@ def free_port(start: int, span: int = 1) -> int:
     raise EngineError(f"no free port from {start}")
 
 
+def release_ports(start: int, span: int = 1) -> None:
+    """Give claimed ports back once their server has stopped (tr-r23: a round's workers ran out of ports after some 55 servers)."""
+    with _PORT_LOCK:
+        for q in range(start, start + span):
+            if (claim := _CLAIMED_PORTS.pop(q, None)) is not None:
+                claim.close()
+
+
 def wait_for(predicate, timeout: float, what: str, proc: subprocess.Popen | None = None, log: Path | None = None,
              interval: float = 0.5) -> None:
     end = time.monotonic() + timeout

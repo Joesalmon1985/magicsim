@@ -131,7 +131,7 @@ def summarise(scs: list[dict], label: str) -> list[dict]:
     res = []
     for sc in scs:
         run_dir = ROOT / "runs" / f"skipbench-{label}-{sc['id']}"
-        games = sorted(run_dir.glob("2026*"))
+        games = sorted(run_dir.glob("20[0-9][0-9]*-g*"))
         if not games or not (games[-1] / "game.json").exists():
             res.append({"id": sc["id"], "result": "ERROR no game record"})
             continue

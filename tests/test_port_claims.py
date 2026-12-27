@@ -2,7 +2,7 @@
 import subprocess
 import sys
 
-from commander_lab.engine import REPO_ROOT, free_port
+from commander_lab.engine import REPO_ROOT, free_port, release_ports
 
 ASK = "import sys; from commander_lab.engine import free_port; print(free_port(int(sys.argv[1]), span=int(sys.argv[2])))"
 
@@ -28,3 +28,11 @@ def test_a_claimed_port_inside_a_block_moves_the_block_and_leaves_no_claims_behi
 def test_claims_end_with_their_process():
     port = _other_process(28800, 1)
     assert free_port(port) == port
+
+
+def test_a_stopped_server_gives_its_ports_back():
+    first = free_port(28900, span=9)
+    assert free_port(28900, span=9) >= first + 9
+    release_ports(first, 9)
+    assert free_port(28900, span=9) == first
+    release_ports(29500)                    # never claimed: nothing to do

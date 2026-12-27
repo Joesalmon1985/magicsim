@@ -77,3 +77,21 @@ def test_what_nobody_defined_is_refused(run):
         ask(run("dice"), "win", "now", never, seat=0, turn=1)
     with pytest.raises(ValueError):
         ask(run("posture"), "win", "now", lambda: [Option("now", {"charm": 1}), Option("wait")], seat=0, turn=1)
+
+
+def test_the_same_deal_gives_the_same_calls_and_another_deal_others(run):
+    def calls(game_seed):
+        m = run("explore")
+        m.__dict__[choice.OWN] = choice.seed_of(game_seed)
+        return [ask(m, "win", "now", lambda: WIN, seat=0, turn=t).name for t in range(40)]
+    assert calls(1740) == calls(1740) != calls(1741)
+    assert "1740" not in choice.seed_of(1740)
+
+
+def test_a_pilot_is_given_the_seed_of_its_game():
+    from commander_lab.players.base import SeatInfo
+    from tests.test_win_commit import ROWS
+    from tests.rogsi_rows import agent
+    a = agent(next(iter(ROWS.values())))
+    a.on_game_start(SeatInfo(game_id="g", seat=0, name="RogSi", commander=a.info.commander, decklist=a.info.decklist, choice_seed="abc"))
+    assert a.memory.__dict__[choice.OWN] == "abc"
