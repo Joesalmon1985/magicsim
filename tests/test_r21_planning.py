@@ -373,7 +373,8 @@ def test_dramatic_reversal_pays_for_the_big_permanent_we_hold():
     """Two lands for Dramatic Reversal, then Mox Opal and Grim Monolith under Kinnan make Consecrated Sphinx's six."""
     pick, why = ask("reversal")
     assert pick == "Dramatic Reversal" and "Consecrated Sphinx" in why
-    assert ask("reversal", hand(gone=("Consecrated Sphinx",)))[0] == "no"
+    pick, why = ask("reversal", hand(gone=("Consecrated Sphinx",)))         # without her the same mana is a look (tr-r23 ia-fresh-14 s2 row 50)
+    assert pick == "Dramatic Reversal" and "the turn has a look" in why
 
 
 def test_the_first_land_counts_what_the_second_makes():

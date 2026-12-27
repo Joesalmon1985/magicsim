@@ -262,11 +262,13 @@ def plan(ctx: Context, s) -> dict[str, Any]:
         held = _held_engine(ctx)
         if held is not None:
             nxt = (f"cast {_name(held)}", held, "it draws from now on, and a look at five cards may find nothing")
-        elif dig is not None and (more := _pays_for_itself(ctx)) is not None:
+        elif dig is not None and (more := _pays_for_itself(ctx, rock in missing)) is not None:
             nxt = (f"cast {_name(more)}", more, "with its mana the turn has as many looks as without it")
         elif dig is not None and dig_affordable(ctx, s):
             nxt = ("activate Kinnan's dig", dig, "nothing better: Kinnan's dig for a non-Human creature (Thrasios, "
                    "Nyxbloom Ancient)")
+        elif (more := _untapped_look(ctx)) is not None:
+            nxt = (f"cast {_name(more)}", more, "with its mana the turn has a look, and none without it")
     unreachable = [m for m in missing if m not in reach]
     turns = 0 if not missing else (0 if not unreachable else 1 + max(0, len(unreachable) - 1))
     return {"line": line, "missing": missing, "next": nxt[0], "why": nxt[2], "turns_to_engine": turns,
@@ -305,7 +307,12 @@ def _looks(pos: Any) -> tuple[int, Any]:
     return n, q
 
 
-def _pays_for_itself(ctx: Context) -> dict | None:
+def _looks_next(pos: Any) -> int:
+    """How many looks the mana of our next turn pays from the board this turn leaves."""
+    return _looks(next_turn(pos))[0]
+
+
+def _pays_for_itself(ctx: Context, far: bool = False) -> dict | None:
     """A permanent offered from our hand after which this turn pays as many of Kinnan's looks as before it, and which those looks would leave unpaid
     (tr-v9 ia-fresh-06 s2 rows 155 to 161: two looks for a creature, and Nyxbloom Ancient, which triples the mana, stayed in the hand)."""
     from . import win_search
@@ -321,12 +328,62 @@ def _pays_for_itself(ctx: Context) -> dict | None:
         if c.get("action") != "cast" or n not in pos.hand or {"Land", "Instant", "Sorcery"} & set(pos.card(n).get("types") or ["Land"]):
             continue
         after, pay = max(((_looks(q)[0], getattr(st, "pay", None)) for st, q in win_search._permanent(pos, n)), key=lambda x: x[0], default=(0, None))
-        if after >= now and not win_search._permanent(left, n) and _develops(pos)[0] & {n}:
+        if win_search._permanent(left, n) or not _develops(pos)[0] & {n}:
+            continue
+        # what a look finds is a creature, and this one is in the hand: over this turn and the next it brings more than the looks it costs (F-292, tr-r23
+        # ia-fresh-03 s3 row 117: eight mana, one look paid for, and Nyxbloom Ancient waited for what that look might find). ``far``: the engine itself is
+        # missing; where only its outlet is, a look may win this turn
+        there = max((q for _st, q in win_search._permanent(pos, n)), key=lambda q: (_looks(q)[0], _looks_next(q)))
+        if after >= now or far and "Creature" in pos.card(n).get("types", ()) and after + _looks_next(there) + 1 > now + _looks_next(left):
             out.append((after, _name(c), c, pay))
     best = max(out, key=lambda x: x[:2]) if out else None
     # the looks were counted with this payment: another one takes both green sources from them (F-016, tr-r23 ia-fresh-20 s2 row 75)
     _mem(ctx)["looks_pay"] = (ctx.view.turn, best[1], best[3]) if best else None
     return best[2] if best else None
+
+
+def _untapped_look(ctx: Context) -> dict | None:
+    """An untap spell offered from our hand after which this turn pays a look that it does not pay before (tr-r23 ia-fresh-14 s2 row 50: Dramatic Reversal
+    beside Birds of Paradise, Chrome Mox and Kinnan, six mana before it and eight after, and the turn was passed)."""
+    from . import modules, win_search
+    pos = _pos(ctx)
+    if pos is None or not ctx.view.my_turn or _looks(pos)[0]:
+        return None
+    for c in ctx.choices or []:
+        n = _name(c)
+        if c.get("action") != "cast" or n not in pos.hand or not modules.untap_all(pos.card(n)):
+            continue
+        ways = [st for st, q in win_search._untaps(pos, n) if _looks(q)[0]]
+        if ways:
+            _mem(ctx)["looks_pay"] = (ctx.view.turn, n, ways[0].pay)
+            return c
+    return None
+
+
+def _float_for_untap(ctx: Context) -> tuple[Any, str]:
+    """(the next tap, for which untap spell) when the look is only paid with the mana that several nonland sources make before the spell untaps them."""
+    from . import modules, win_deckout, win_search
+    pos = _pos(ctx)
+    spells = [_name(c) for c in ctx.choices or [] if c.get("action") == "cast" and modules.untap_all((ctx.catalogue.get(_name(c)) or {}))]
+    if pos is None or not spells or pos.inf or kn.KINNAN not in _bf(ctx) or _looks(pos)[0]:
+        return None, ""
+    land = {str(p.id) for p in pos.bf if p.is_land}
+    best: dict[str, Any] = {}
+    for s in pos.sources():
+        if s.key not in land and s.entry and s.colours and not (s.sac or s.cost.total or s.life or s.spend or s.crew) and s.amount > 1 and \
+                s.amount > getattr(best.get(s.key), "amount", 0):
+            best[s.key] = s
+    first, q = None, pos.copy()
+    for s in sorted(best.values(), key=lambda s: (-s.amount, s.key)):
+        colour = "U" if "U" in s.colours else sorted(s.colours)[0]
+        first = first or win_deckout._tap(pos, s, colour)
+        q.tap(s.key)
+        q.pool[colour] += s.amount
+        q._src = None
+        n = next((n for n in spells if n in q.hand and any(_looks(after)[0] for _st, after in win_search._untaps(q, n))), None)
+        if n is not None:
+            return first, f"{n} and a look"
+    return None, ""
 
 
 def _dig_payment(ctx: Context) -> Any:
@@ -813,13 +870,15 @@ def evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
     p = plan(ctx, s)
     c = p.get("_choice")
     if c is None:
-        tap = _unlisted_look(ctx, p)
+        tap, what = _unlisted_look(ctx, p), "Kinnan's look"
+        if tap is None:
+            tap, what = _unlisted_permanent(ctx) if not ctx.choices else _float_for_untap(ctx)
         _record(ctx, p, acted=tap.label() if tap is not None else "")
         if tap is None:
             return []
         from .win_loops import action
         _mem(ctx)["float"] = (v.turn, tap.act)
-        return [spec.rec(action(ctx, tap.act), STEP, f"kinnan dev: {tap.label()} for Kinnan's look, which our mana pays and the engine does not list", csi_level=5)]
+        return [spec.rec(action(ctx, tap.act), STEP, f"kinnan dev: {tap.label()} for {what}, which our mana pays and the engine does not list", csi_level=5)]
     lands = [x for x in ctx.choices or [] if x.get("action") == "land"]
     if lands and not p["next"].startswith(f"activate {TEZZERET}"):
         # the land drop first, then the step: the land's mana may pay it (tr-r05 scan, ab59 r92 dug before Tropical
@@ -894,6 +953,35 @@ def _unlisted_look(ctx: Context, p: dict[str, Any]) -> Any:
     return _own_mana_first(pos, pay) or win_exec.float_next(pos, Step("activate", kn.KINNAN, pid=_digger(pos), cost=DIG_COST, pay=pay))
 
 
+def _unlisted_permanent(ctx: Context) -> tuple[Any, str]:
+    """(the next tap, for which card) when the engine lists nothing, yet our mana with what Kinnan adds casts a card of our hand that makes mana (tr-r23
+    ia-fresh-13 s0 row 32: Springleaf Drum and Kinnan make two, Fellwar Stone and Talisman of Curiosity stayed in the hand). An answer that the same
+    mana would pay for keeps it."""
+    from . import win_exec, win_search
+    pos = _pos(ctx)
+    if ctx.choices or pos is None or kn.KINNAN not in _bf(ctx) or not pos.main or pos.inf:
+        return None, ""
+    hand = [n for n in sorted(set(pos.hand)) if "Land" not in (pos.card(n).get("types") or ["Land"])]
+    if not pos.goldfish and any("Instant" in pos.card(n)["types"] and win_search.castable_now(pos, n) for n in hand):
+        return None, ""
+    best = None
+    for n in hand:
+        if {"Instant", "Sorcery"} & set(pos.card(n)["types"]) or n not in _develops(pos)[0]:
+            continue
+        for st, q in win_search._permanent(pos, n)[:1]:
+            tap = win_exec.float_next(pos, st) if st.pay is not None else None
+            if tap is not None and (best is None or _output(next_turn(q)) > best[0]):
+                best = (_output(next_turn(q)), tap, n)
+    return best[1:] if best else (None, "")
+
+
+def _one_vault(pos: Any, q: Any) -> list:
+    """The board with the Vault untapped that was tapped before the price was paid: a second one that paid for it stays tapped (tr-r23 gf-fresh-03 s3 rows
+    23 to 40: "2 more mana this turn", and it was one less, with the only green land gone)."""
+    back = next((str(p.id) for p in pos.bf if p.name == "Mana Vault" and p.tapped), "")
+    return [replace(p, tapped=False) if str(p.id) == back else p for p in q.bf]
+
+
 def vault_paid(pos: Any, cost: int = 4) -> Any:
     """Our upkeep's board after the engine paid ``cost`` its own way (sources in battlefield order) and untapped Mana Vault, or
     None when the mana is short. What a tap makes over the cost is gone before the main phase."""
@@ -909,7 +997,7 @@ def vault_paid(pos: Any, cost: int = 4) -> Any:
     if left > 0:
         return None
     q.pool = type(q.pool)()
-    q.bf = [replace(p, tapped=False) if p.name == "Mana Vault" else p for p in q.bf]
+    q.bf = _one_vault(pos, q)
     q._src = None
     return q
 
@@ -940,7 +1028,7 @@ def _vault_taps(pos: Any, cost: int = 4) -> Iterator[Any]:
         for s in some:
             q.tap(s.key)
         q.pool = type(q.pool)()
-        q.bf = [replace(p, tapped=False) if p.name == "Mana Vault" else p for p in q.bf]
+        q.bf = _one_vault(pos, q)
         q._src = None
         yield q
 
