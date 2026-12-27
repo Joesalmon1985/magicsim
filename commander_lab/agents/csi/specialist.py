@@ -267,12 +267,13 @@ class CsiSpecialist(Specialist):
             from . import creature_price
             out = out + creature_price.answer(self, ctx)
         if ctx.kind == "priority":
-            from . import spend, turn_order, walkers
+            from . import life_x, spend, turn_order, walkers
             out = out + spend.borrowed(self, ctx, out) + walkers.spare_loyalty(self, ctx) + turn_order.end_step_draw(self, ctx, out) + turn_order.over_hand(self, ctx)
             out = exchange.play(self, ctx, out)     # a stuck hand for new cards, where nothing above plays
+            out = out + life_x.play(self, ctx)
         if ctx.kind == "amount":
-            from . import payment
-            out = out + payment.clone_answer(self, ctx)
+            from . import life_x, payment
+            out = out + payment.clone_answer(self, ctx) + life_x.answer(self, ctx)
         return out + last_life.prompt(self, ctx) + idle_land.prompt(self, ctx) + hush_one.prompt(self, ctx) + own_draws.last_cards(self, ctx) + own_draws.won_already(self, ctx) + own_draws.blind_search(self, ctx) \
             + treasure_cards.play(self, ctx)
 
