@@ -30,6 +30,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 
+CONVOKE_SINCE = "2026-12-25"      # the engine taps creatures for convoke since patch 0023
+
 def replay(job: tuple[str, int, int]) -> dict:
     from agent_replay import request_from_row
 
@@ -43,6 +45,8 @@ def replay(job: tuple[str, int, int]) -> dict:
     game = json.loads((gdir / "game.json").read_text(encoding="utf-8"))
     s = game["seats"][i]
     player = build_player(game, s)
+    if str(game.get("started_at", "")) >= CONVOKE_SINCE and hasattr(player, "on_engine"):
+        player.on_engine(convoke=True)              # as seat.py tells it in a live game; without it Chord of Calling is not payable here
     player.on_game_start(SeatInfo(game_id=game["game_id"], seat=i, name=s["name"], commander=s.get("commander") or "unknown",
                                   decklist=s.get("decklist") or [], deck_name=s.get("deck_name") or "",
                                   opponents=[{"name": o["name"], "commander": o.get("commander")}

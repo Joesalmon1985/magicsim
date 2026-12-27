@@ -7223,7 +7223,7 @@
     "tr-r21 gf-fresh-05 s0 r22",
     "tr-r23 gf-fresh-19 s0 r4"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "df14d61"
    ],
@@ -7233,7 +7233,7 @@
    "scenarios": [],
    "played": "no: seen again at tr-r23 gf-fresh-19 s0 r4 on dd413ee7, which has the fix",
    "cost": "tempo",
-   "note": "Round 23: A strategy call, left for later training.",
+   "note": "Round 23: A strategy call, left for later training. Opened again 27 Dec 2026 (narrow): hashaton_dev._commander_after_land holds back only an outlet whose mana clashes with the commander once the land of the same turn is down. The round 23 row gf-fresh-19 r4 is answered as recorded.",
    "cause": "planning"
   },
   {
@@ -9255,7 +9255,7 @@
     "tr-v9 ia-fresh-05 s1 r257-265",
     "tr-r23 ia-fresh-14 s2 r157-162"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "8a427606",
     "65a8518d",
@@ -9271,7 +9271,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): 8a427606 covers the finisher only and was already in the round 23 build. The look at row 157 is still paid from a pool of exactly its cost plus 3 and the engine stays tapped; ef194b73 now untaps it at the pass (row 162)",
    "cause": "planning"
   },
   {
@@ -9510,7 +9510,7 @@
    "seen": [
     "tr-r23 ia-fresh-01 s2 r59-66"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "8f37c8c7",
     "13c467d2"
@@ -9521,7 +9521,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): A workaround: Kinnan's mana is floated so that the engine then lists the look. Why the engine leaves it out of the list was not found or changed.",
    "cause": "state"
   },
   {
@@ -9638,9 +9638,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "5eb75700",
-    "a8a0deb3",
-    "0db463b7"
+    "a8a0deb3"
    ],
    "tests": [
     "tests/test_r23_answers.py",
@@ -9688,8 +9686,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "5eb75700",
-    "a8a0deb3",
     "0db463b7"
    ],
    "tests": [
@@ -9742,7 +9738,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "5bc609ea",
     "47602d80"
    ],
    "tests": [
@@ -9845,7 +9840,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "81cb5d6e",
     "151a07f6"
    ],
    "tests": [
@@ -9897,8 +9891,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "480b272a",
-    "23163838",
     "92ac13ba"
    ],
    "tests": [
@@ -9927,8 +9919,7 @@
    "status": "fixed",
    "commits": [
     "480b272a",
-    "23163838",
-    "92ac13ba"
+    "15e60d61"
    ],
    "tests": [
     "tests/test_r23_answers.py",
@@ -9974,7 +9965,7 @@
    "seen": [
     "tr-r23 ia-fresh-13 s0 r32-33"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "3b1ce7d2"
    ],
@@ -9985,7 +9976,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): Floats the mana for an unlisted rock, only when the engine lists nothing at all, only for mana-making permanents, only for Kinnan.",
    "cause": "accounting"
   },
   {
@@ -10002,8 +9993,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "65a8518d",
-    "b00a2fbd",
     "fa3fea04"
    ],
    "tests": [
@@ -10029,7 +10018,7 @@
    "seen": [
     "tr-r23 ia-fresh-14 s0 r112-120"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "65a8518d",
     "b00a2fbd",
@@ -10043,7 +10032,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): The search now knows Mystical Tutor + cantrip for Beseech the Mirror; it names that one target.",
    "cause": "planning"
   },
   {
@@ -10060,9 +10049,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "65a8518d",
-    "b00a2fbd",
-    "fa3fea04"
+    "e5cf95f8"
    ],
    "tests": [
     "tests/test_r23_clock.py",
@@ -10112,7 +10099,7 @@
    "seen": [
     "tr-r23 ia-fresh-15 s0 r225-226"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "65a8518d",
     "8c7c1540",
@@ -10126,7 +10113,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): The prompt now picks the cheapest creature by a general price, all decks. The creature the cost was decided for is still not handed to the prompt; here both happen to be the same.",
    "cause": "execution"
   },
   {
@@ -10166,7 +10153,7 @@
    "seen": [
     "tr-r23 ia-fresh-16 s3 r91-92"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "1a825142",
     "65a8518d",
@@ -10180,7 +10167,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): The target is remembered for Flashback from RogSi's planner only.",
    "cause": "execution"
   },
   {
@@ -10220,7 +10207,7 @@
    "seen": [
     "tr-r23 ia-fresh-17 s0 r90-144"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "8c7c1540"
    ],
@@ -10231,7 +10218,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (not repaired): No commit names a second line's missing piece; 8c7c1540 is about Ad Nauseam's timing. Rows 90, 97 and 139 now cast Grinding Station, but only through the general adviser's 'develop' at level 6 (4.2 against 1.0). The plan",
    "cause": "planning"
   },
   {
@@ -10400,7 +10387,7 @@
    "seen": [
     "tr-r23 ia-seen-06 s0 r91-133"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "271a25f4",
     "84703dc3",
@@ -10413,7 +10400,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): guide_for_equip refuses a Spirit Guide for \"Equip {N}\" only (771794ac separately puts the land before the Guide for spells).",
    "cause": "accounting"
   },
   {
@@ -10430,8 +10417,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "271a25f4",
-    "84703dc3",
     "addb3da8"
    ],
    "tests": [
@@ -10456,7 +10441,7 @@
    "seen": [
     "tr-r23 ia-seen-07 s3 r71-82"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "5bc609ea"
    ],
@@ -10466,7 +10451,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (not repaired): 5bc609ea does not touch payment. Row 71 is answered exactly as recorded, contrary to the register's note: Kraum is still paid with p14,p156,p13,p12,p144 and not with the rock. No test.",
    "cause": "accounting"
   },
   {
@@ -10550,9 +10535,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "ef194b73",
-    "d0dc38ca",
-    "cef17890"
+    "ef194b73"
    ],
    "tests": [
     "tests/test_r23_goldfish.py"
@@ -10621,9 +10604,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "d0dc38ca",
-    "b4d7caa1",
-    "cef17890"
+    "d0dc38ca"
    ],
    "tests": [
     "tests/test_r23_goldfish.py"
@@ -10648,8 +10629,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "0733d11c",
-    "d0dc38ca",
     "cd0d5d09"
    ],
    "tests": [
@@ -10673,7 +10652,7 @@
    "seen": [
     "tr-r23 gf-fresh-01 s3 r58-68"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "0733d11c",
     "d0dc38ca",
@@ -10685,7 +10664,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (not repaired): Nothing addresses it. The row changed only because the replay never calls player.on_engine(convoke=True), which the live game does. With that flag set, today's pilot answers row 63 as recorded: Chord of Calling, X=1, wit",
    "cause": "execution"
   },
   {
@@ -10700,7 +10679,7 @@
    "seen": [
     "tr-r23 gf-fresh-01 s0 r28-45"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "0733d11c",
     "d0dc38ca",
@@ -10712,7 +10691,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): The land still to be played is counted, and row 28 now declines the upkeep for Timetwister. The commit's test uses Sisay's row with Sol Ring and would pass without the land-drop half, so no test holds this repair (read f",
    "cause": "accounting"
   },
   {
@@ -10727,7 +10706,7 @@
    "seen": [
     "tr-r23 gf-fresh-01 s0 r59-61"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "0733d11c",
     "d0dc38ca",
@@ -10739,7 +10718,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): turn_order._burst_first reads only \"add {R} for each card in target opponent's hand\", in goldfish.",
    "cause": "planning"
   },
   {
@@ -10827,8 +10806,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "e738ead2",
-    "ef194b73"
+    "e738ead2"
    ],
    "tests": [
     "tests/test_r23_finish.py",
@@ -10855,9 +10833,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "ac40d1a2",
-    "ef194b73",
-    "04a0cd67"
+    "ef194b73"
    ],
    "tests": [
     "tests/test_r23_finish.py",
@@ -10934,8 +10910,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "ac40d1a2",
-    "ef194b73",
     "04a0cd67"
    ],
    "tests": [
@@ -10960,7 +10934,7 @@
    "seen": [
     "tr-r23 gf-fresh-14 s3 r36-38"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "ac40d1a2",
     "ef194b73",
@@ -10973,7 +10947,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): Refuses the flashback text with an empty graveyard, so row 36 passes. At rows 37 and 38 the mode prompts still take the flashback mode and stop there. The test asks the veto function, not the recorded row.",
    "cause": "planning"
   },
   {
@@ -10988,7 +10962,7 @@
    "seen": [
     "tr-r23 gf-fresh-14 s3 r16-63"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "ac40d1a2",
     "ef194b73",
@@ -11001,7 +10975,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (not repaired): No listed commit touches it. Today at row 16 the staple adviser scores Jeska's Will -6 ('the red mana would empty and nothing can be played from the exiled cards') and nothing proposes it, so the pilot passes there as re",
    "cause": "planning"
   },
   {
@@ -11018,9 +10992,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "ac40d1a2",
-    "ef194b73",
-    "04a0cd67"
+    "fa3fea04"
    ],
    "tests": [
     "tests/test_r23_goldfish.py",
@@ -11044,7 +11016,7 @@
    "seen": [
     "tr-r23 gf-seen-24 s0 r97-101"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "feb8ec8f"
    ],
@@ -11055,7 +11027,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): The name match yields only where a recommendation of level 3 or better points at our own permanent; the memory itself still holds a name and no id.",
    "cause": "execution"
   },
   {
@@ -11139,8 +11111,8 @@
    ],
    "status": "fixed",
    "commits": [
-    "01073e77",
-    "fa3fea04"
+    "fa3fea04",
+    "01073e77"
    ],
    "tests": [
     "tests/test_r23_finish.py"
@@ -11186,8 +11158,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "e77f66a0",
-    "1a825142",
     "c0d642f6"
    ],
    "tests": [
@@ -11237,7 +11207,7 @@
    "seen": [
     "tr-r23 ia-seen-13 s3 r67"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "2920dd25"
    ],
@@ -11247,7 +11217,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): Only permanents whose every line speaks of basic lands (Earthcraft) are read as useless to us.",
    "cause": "knowledge"
   },
   {
@@ -11308,7 +11278,7 @@
    "seen": [
     "tr-r23 ia-fresh-19 s0 r113-125"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "2920dd25"
    ],
@@ -11319,7 +11289,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (not repaired): 2920dd25 does not touch the count. Rows 118 and 125 changed through F-397's repair (Wishclaw Talisman is now cast as general development). Row 117 still reads '3 mana short', and it reads the same with Rhystic Study take",
    "cause": "state"
   },
   {
@@ -11362,7 +11332,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "2920dd25"
+    "13c467d2"
    ],
    "tests": [
     "tests/test_r23_rest_brh.py",
@@ -11388,7 +11358,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "2920dd25"
+    "d966cdf7"
    ],
    "tests": [
     "tests/test_r23_rest_brh.py",
@@ -11486,7 +11456,7 @@
    "seen": [
     "tr-r23 ia-fresh-23 s3 r26-51"
    ],
-   "status": "fixed",
+   "status": "open",
    "commits": [
     "6638aedb",
     "eb9af35a",
@@ -11499,7 +11469,7 @@
    "scenarios": [],
    "played": "",
    "cost": "tempo",
-   "note": "Repaired 27 Dec 2026; the round 23 rows are answered otherwise in a replay.",
+   "note": "Opened again 27 Dec 2026 (narrow): The search was hidden behind a win refused for Rain of Filth; that one card is now left out of the comparison (_without_long_shot). The commit is not among those listed.",
    "cause": "planning"
   },
   {
@@ -11517,8 +11487,7 @@
    "status": "fixed",
    "commits": [
     "8d19775c",
-    "222a2da9",
-    "6ab87a64"
+    "55a00df7"
    ],
    "tests": [
     "tests/test_r23_clock.py",
@@ -11544,9 +11513,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "8d19775c",
-    "222a2da9",
-    "6ab87a64"
+    "9e85ce2c"
    ],
    "tests": [
     "tests/test_r23_clock.py",
@@ -11572,8 +11539,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "8d19775c",
-    "222a2da9",
     "6ab87a64"
    ],
    "tests": [
@@ -11600,9 +11565,7 @@
    ],
    "status": "fixed",
    "commits": [
-    "8d19775c",
-    "222a2da9",
-    "6ab87a64"
+    "222a2da9"
    ],
    "tests": [
     "tests/test_r23_clock.py",
@@ -11680,7 +11643,6 @@
    ],
    "status": "fixed",
    "commits": [
-    "84703dc3",
     "f1aa2754"
    ],
    "tests": [
