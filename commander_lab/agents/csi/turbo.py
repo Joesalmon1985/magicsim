@@ -1161,9 +1161,9 @@ def apply(s: Any, a: Any, cat: Any, plain) -> Any | None:
             if LED not in out.battlefield or _sacrifices(a.card) and not out.bodies:
                 return None
             out = crack(out, a.extra[1], cat)
-        nxt = _resolve_cast(replace(out, hand=out.hand + (a.card,)), Act("cast", a.card, a.target), cat, trail)
+        nxt = _resolve_cast(replace(out, hand=out.hand + (a.card,)), Act("cast", a.card, a.target), cat, trail, to="exile")
         if nxt is not None:
-            nxt = replace(nxt, graveyard=nxt.graveyard - {a.card}, exile=nxt.exile | {a.card}, regrown=nxt.regrown - {a.card})
+            nxt = replace(nxt, regrown=nxt.regrown - {a.card})
     elif "led" in a.extra:
         if LED not in s.battlefield or a.card not in s.hand:
             return None

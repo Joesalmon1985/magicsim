@@ -33,7 +33,7 @@ from .bf_model import apply as as_searched
 from .model import CAVERN, CONSULT, LED, ORACLE, Act, AState, actions, apply, card_cost, kinds_of, pay, pay_typed, pile_in, random_discard, taxed
 from .cardfacts import LIBRARY_EXILERS
 from .tax_ways import cost_asked
-from .stackread import defence_of, harmless_trigger as _harmless_trigger, win_spell_defence
+from .stackread import defence_of, harmless_trigger as _harmless_trigger, past_its_trigger, win_spell_defence
 
 # the kinds of step the executor maps onto XMage's offered choices (specialist._acts_for_choice)
 SCRIPTABLE = ("land", "cast", "crack", "escape", "fetch", "flashback")
@@ -345,7 +345,7 @@ def next_action(plan: TurnPlan, s: AState, choices: list[dict], stack: list[dict
     or ability, not a spell: the observation does not mark abilities)."""
     ours = [it for it in stack if (it.get("controller") or it.get("owner")) in (None, me)]
     theirs = [it for it in stack if it not in ours]
-    harmless = [it for it in theirs if _harmless_trigger(it, opp_permanents, players) or _counters_nothing(plan, it, ours, catalogue)]
+    harmless = [it for it in theirs if _harmless_trigger(it, opp_permanents, players) or past_its_trigger(it, stack, me) or _counters_nothing(plan, it, ours, catalogue)]
 
     on_stack = {str(it.get("name")) for it in ours}
     a = plan.issued

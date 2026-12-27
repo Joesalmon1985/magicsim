@@ -1947,13 +1947,19 @@ def tutor_ways(pos: Pos, name: str, target: str = "") -> list[Step]:
 def _sacrifices(pos: Pos, what: str) -> list[str]:
     """What a tutor's cost may take: nothing with a part in the win, tapped first; an artifact by mana value (Transmute
     Artifact pays the difference). Treasure Vault only makes colours, which other sources may make: it goes when nothing else can
-    (tr-r15 ia-fresh-03: the Vault was the one artifact, and Reshape for Basalt Monolith stayed in hand)."""
+    (tr-r15 ia-fresh-03: the Vault was the one artifact, and Reshape for Basalt Monolith stayed in hand). So does a rock whose tap pays no more than its
+    untap with the mana maker we have (tr-r24 gf-fresh-20 s3 row 59: Grim Monolith beside Kinnan, and Transmute Artifact stayed in hand)."""
     out, last = [], []
+    bonus = pos.bonus or int(any("maker" in roles(pos.card(n)) for n in set(pos.hand) | set(pos.command)))
+
+    def endless(p: Perm) -> bool:
+        k = M.untap_rock(pos.rules(p))
+        return k is None or M.engine_net(k, bonus, pos.multiplier) > 0
     for p in pos.bf:
         if what.capitalize() not in pos.types(p) and not (what == "land" and p.is_land):
             continue
         part = roles(p.card) & {"rock", "converter", "outlet", "maker", "treasures", "bounce"}
-        if str(p.id) == pos.rock or part - {"treasures"}:
+        if str(p.id) == pos.rock or part - ({"treasures"} if "rock" not in part or endless(p) else {"treasures", "rock"}):
             continue
         (last if part else out).append((not p.tapped, -p.mana_value, p.name, str(p.id)))
     # a tapped second copy of a rock that stays tapped goes before all else: it gives nothing, and Simic Signet made our only colours
@@ -2771,6 +2777,20 @@ def granted(q: Pos) -> Pos:
     return q
 
 
+def _free_body(q: Pos) -> Step | None:
+    """A creature or a mana rock in hand that asks for no colour: an engine that runs pays all of it, and gives up nothing (tr-r24 ia-seen-05 s0 row 146:
+    Basalt Monolith with Kinnan, Spellskite in hand, and the turn was passed). The dearest first."""
+    here, found = {p.name for p in q.bf}, []
+    for n in sorted(set(q.hand)):
+        c, cost = q.card(n), R.parse(cost_of(q, n))
+        if "Legendary" in (c.get("supertypes") or []) and n in here or not ("Creature" in (c.get("types") or []) or roles(c) & {"mana", "rock"}):
+            continue
+        if not cost.total or any(p != R.COLOURLESS for p in cost.pips) or "{X}" in cost_of(q, n) or not castable_now(q, n):
+            continue
+        found += [(-cost.total, n, st) for st, _x in _permanent(q, n)[:1]]
+    return min(found, key=lambda f: f[:2])[2] if found else None
+
+
 def _spare_cards(q: Pos) -> Step | None:
     """With an engine running and no look payable any more: what draws for its mana. A permanent in play that draws for a tap, one in hand
     that needs no colour (The One Ring, F-028: tr-r17 gf-seen-01 rows 98-134, it stayed in hand), then what the colours left cast
@@ -2891,9 +2911,9 @@ def _engine_look(pos: Pos) -> Route | None:
             if more is not None:
                 return Route([*steps, more], why="a look, not a win (its colours first)")
             if not got:
-                last = _spare_cards(q) if steps[-1].kind == "engine" and not fin else None
+                last = (_spare_cards(q) or _free_body(q)) if steps[-1].kind == "engine" and not fin else None
                 if last is not None:
-                    return Route([*steps, last], why="a look, not a win (the engine's mana casts what draws)")
+                    return Route([*steps, last], why="a look, not a win (the engine's mana casts what is in hand)")
                 continue
             n = digs_paid(q, d)
             if best is None or n > best[0]:

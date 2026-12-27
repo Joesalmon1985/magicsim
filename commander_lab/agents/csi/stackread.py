@@ -122,6 +122,15 @@ def harmless_trigger(it: dict, opp_permanents: frozenset[str], players: frozense
     return True
 
 
+def past_its_trigger(it: dict, stack: list[dict], me: str) -> bool:
+    """An opponent's ability aimed at a permanent of ours whose own trigger waits on the stack and at nothing else: what becomes of the
+    permanent does not stop the trigger (tr-r24 ia-seen-03 s2 row 234: Selvala's trigger named Thassa's Oracle, the plan was given up, and
+    the Oracle resolved with Demonic Consultation in hand)."""
+    names = [str(t.get("name") or "") for t in it.get("targets") or [] if isinstance(t, dict)]
+    waiting = [str(o.get("name")) for o in stack if o.get("ability_text") and (o.get("controller") or o.get("owner")) in (None, me)]
+    return it.get("ability_text") is not None and bool(names) and all(any(n.startswith(w + " (") for w in waiting) for n in names)
+
+
 def win_spell_defence(stack: list[dict], me: str, issued: set[str], opp_permanents: frozenset[str] = frozenset(),
                       players: frozenset[str] = frozenset()):
     """turnplan._defence for a win step cast outside a turn plan (the Kinnan loop executor's Finale of Devastation, tr-r01

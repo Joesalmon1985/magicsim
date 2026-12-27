@@ -38,7 +38,9 @@ BREACH, LED, FREEZE = "Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"
 RECLAIM = "Sevinne's Reclamation"      # {2}{W} sorcery, flashback {4}{W}: target permanent card of MV <= 3 back
 RECLAIM_FLASHBACK = "{4}{W}"
 RECLAIM_TARGETS = ("Thassa's Oracle", "Underworld Breach", "Lion's Eye Diamond", "Lotus Petal")
-COPY_BRINGS = {"Underworld Breach": ("Lion's Eye Diamond", "Lotus Petal"), "Thassa's Oracle": ("Underworld Breach",)}      # by its copy, for each target
+# By its copy, for each target of a spell cast from the graveyard. The engine lets the original resolve first, asks then, and puts the copy on the stack below what
+# the original's card triggered: the Oracle comes by the copy, with Breach there for her trigger, never the other way round (tr-r24 gf-seen-17 s1 rows 106 to 110)
+COPY_BRINGS = {"Underworld Breach": ("Lion's Eye Diamond", "Lotus Petal", "Thassa's Oracle")}
 NECRO = "Necropotence"                # in play, every card we discard is exiled from the graveyard
 PARTNERS = (CONSULT, PACT)
 
@@ -193,6 +195,10 @@ class AState:
     ours: frozenset = frozenset()     # those of them that are our own cards, turned up from our library
     theirs: frozenset = frozenset()   # what we have cast of it: it never comes to our graveyard
     any_mana: bool = False            # the spell being cast is theirs: mana of any type pays for it
+
+    def __deepcopy__(self, memo):
+        """A state never changes: a copied pilot (foresee.ghost) shares it. Copied field by field, a memory that leads back to it asked for its hash too early."""
+        return self
 
     # read only in a kit state (turbo.py); every other state leaves them as they are
     kit: str = ""                     # turbo mana and a commander's body are modelled ("" for the other decks)
@@ -697,9 +703,14 @@ def actions(s: AState, catalogue: Any, relevant: set[str] | None = None) -> list
                     out.append(Act("escape", name))
     if RECLAIM in s.graveyard and s.sorcery:
         # flashback {4}{W}: the Gifts package's branch where the opponent hands us LED and bins Reclamation
-        # cast from the graveyard it may be copied, and the copy returns another card first: Underworld Breach with Lion's Eye Diamond, or Breach
-        # under the Oracle's trigger (tr-r23 gf-fresh-17 s1 rows 86 to 97: the win was there for either, and no second card was counted)
-        out.extend(Act("flashback", RECLAIM, t, tuple(x for x in COPY_BRINGS.get(t, ()) if x in s.graveyard)[:1]) for t in RECLAIM_TARGETS if t in s.graveyard)
+        # cast from the graveyard it may be copied, and the copy returns another card: Underworld Breach with Lion's Eye Diamond, or Breach before
+        # the Oracle's trigger (tr-r23 gf-fresh-17 s1 rows 86 to 97: the win was there for either, and no second card was counted). A Petal that pays
+        # for the flashback lies there by then (tr-r24 ia-fresh-14 s2 row 119: the copy was declined, one mana short of the loop)
+        petal = {"Lotus Petal"} if any(x.name == "Lotus Petal" for x in s.sources) and "Lotus Petal" in s.battlefield else set()
+        for t in RECLAIM_TARGETS:
+            if t in s.graveyard:
+                more = [(x,) for x in COPY_BRINGS.get(t, ()) if x in s.graveyard | petal]
+                out.extend(Act("flashback", RECLAIM, t, x) for x in more or [()])
     if LED in s.battlefield:
         out.append(Act("crack", LED))
         if s.sorcery and RECLAIM in s.graveyard | set(s.hand):        # its white pays the flashback of what it discards
@@ -912,6 +923,22 @@ def pile_splits(s: AState, a: Act, nxt: AState) -> list[AState]:
     return out
 
 
+def gave_body(s: AState) -> AState:
+    """A creature of ours is sacrificed for a cost: any other before Thassa's Oracle, and she is gone when no other was left (tr-r24 ia-fresh-18 s3
+    row 188: a "verified win" gave Tymna to Culling the Weak, a second body to Diabolic Intent, and returned the Oracle to hand after that)."""
+    s = replace(s, creatures=s.creatures - 1)
+    if s.creatures > 0 or ORACLE not in s.battlefield:
+        return s
+    return replace(s, battlefield=s.battlefield - {ORACLE}, graveyard=s.graveyard | {ORACLE}, devotion=max(0, s.devotion - 2))
+
+
+def spent_petal(before: AState, paid: AState) -> AState:
+    """``paid``, with the Lotus Petal that paid in the graveyard: asked where what comes next counts the graveyard (Underworld Breach's loop)."""
+    if "Lotus Petal" not in paid.battlefield or not any(x.name == "Lotus Petal" for x in before.sources) or any(x.name == "Lotus Petal" for x in paid.sources):
+        return paid
+    return replace(paid, battlefield=paid.battlefield - {"Lotus Petal"}, graveyard=paid.graveyard | {"Lotus Petal"})
+
+
 def _move(s: AState, name: str, to: str) -> AState:
     hand = list(s.hand)
     hand.remove(name)
@@ -1102,17 +1129,13 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         s2 = pay(s, taxed(s, parse(RECLAIM_FLASHBACK)))
         if s2 is None:
             return None
+        s2 = spent_petal(s, s2)
         s2 = replace(s2, graveyard=s2.graveyard - {a.card}, hand=s2.hand + (a.card,), trail=trail)
-        for x in a.extra:                   # the copy resolves first
-            if x not in s2.graveyard:
-                return None
-            s2 = replace(s2, graveyard=s2.graveyard - {x}, battlefield=s2.battlefield | {x}, breach=s2.breach or x == BREACH, artifacts=s2.artifacts + (x != BREACH),
-                         sources=s2.sources + ((Src(x, ANY, one_shot=True),) if x == "Lotus Petal" else ()))
-        s3 = _resolve_cast(s2, Act("cast", a.card, a.target), catalogue, trail)
-        if s3 is None:
-            return None
-        # a flashed-back spell is exiled, not put in the graveyard
-        return replace(s3, graveyard=s3.graveyard - {a.card}, exile=s3.exile | {a.card})
+        out = _resolve_cast(s2, Act("cast", a.card, a.target), catalogue, trail, to="exile")
+        for x in a.extra:
+            if out is not None and not out.won:             # won with the original alone: the copy may bring its card all the same
+                out = brought_back(out, x) if x in out.graveyard else None
+        return out
     if a.kind == "escape":
         cost = card_cost(a.card, catalogue)
         if k is not None and (k.fx == "ritual_culling" or k.params.get("sacrifice") == "creature") and s.creatures < 1:
@@ -1123,7 +1146,7 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
         if s2 is None:
             return None
         if k is not None and k.params.get("sacrifice") == "creature":
-            s2 = replace(s2, creatures=s2.creatures - 1)
+            s2 = gave_body(s2)
         fuel = sorted(n for n in s2.graveyard if n != a.card and n not in (ORACLE, CONSULT, PACT, LED, FREEZE))[:3]
         if len(fuel) < 3:
             # short of other cards, the pieces no longer needed are fuel too: with the library gone a partner does
@@ -1151,8 +1174,10 @@ def _apply(s: AState, a: Act, catalogue: Any) -> AState | None:
                    legend=is_legend(a.card, catalogue), prefer=cast_preference(s, a, catalogue))
     if s2 is None:
         return None
+    if a.card in (BREACH, RECLAIM):
+        s2 = spent_petal(s, s2)
     if k is not None and k.params.get("sacrifice") == "creature":
-        s2 = replace(s2, creatures=s2.creatures - 1)      # Diabolic Intent's sacrifice: one body fewer
+        s2 = gave_body(s2)      # Diabolic Intent's sacrifice: one body fewer
     if a.extra[:1] == ("led",):
         # a tutor to hand with Lion's Eye Diamond cracked while it is on the stack (bf_model._under_the_diamond): the rest of the hand is
         # gone before the card found comes to it, and the Diamond's mana waits for that card
@@ -1205,7 +1230,28 @@ def pay_typed(s: AState, cost: Cost, kinds: Any, *, legend: bool = False, **how:
         tapped=tuple(_dc_replace(x, colours="C") if x.name == CAVERN else x for x in paid.tapped))
 
 
-def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> AState | None:
+def brought_back(s: AState, card: str) -> AState:
+    """``card`` from our graveyard onto the battlefield (Sevinne's Reclamation, its copy)."""
+    s = replace(s, graveyard=s.graveyard - {card}, battlefield=s.battlefield | {card})
+    if card == ORACLE:
+        # Thassa's Oracle enters: its trigger (devotion counts the Oracle itself), answered by Consultation or
+        # Tainted Pact (catalogue D5, research note 3)
+        s = replace(s, creatures=s.creatures + 1, devotion=s.devotion + 2)
+        if s.library_gone or s.library_size <= s.devotion:
+            return replace(s, won="oracle (library exiled)" if s.library_gone else "oracle (devotion)")
+        return replace(s, oracle_trigger=True, sorcery=False)
+    if card != BREACH:
+        s = replace(s, artifacts=s.artifacts + 1)
+    if card == "Lotus Petal":
+        s = replace(s, sources=s.sources + (Src(card, ANY, one_shot=True),))
+    # the Gifts / Intuition package's branch where Breach was binned (research note 1), and what its loop runs on
+    s = replace(s, breach=s.breach or card == BREACH)
+    return _station_loop(_breach_loop(s)) if s.breach else s
+
+
+def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...], to: str = "graveyard") -> AState | None:
+    """``to``: where a spell that is no permanent goes. One cast by flashback is exiled, and is no fuel for Underworld Breach (tr-r24 ia-fresh-14 s2 row
+    119: a "verified win" counted six cards, five lay there)."""
     k = knowledge(a.card)
     fx = k.fx if k else "none"
     t = card_types(a.card, catalogue)
@@ -1220,7 +1266,7 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         s = replace(s, noncreature_left=s.noncreature_left - 1)
     storm = s.storm + 1
     perm = bool(t & {"Artifact", "Creature", "Enchantment", "Planeswalker"})
-    s = _move(s, a.card, "battlefield" if perm else "graveyard")
+    s = _move(s, a.card, "battlefield" if perm else to)
     s = replace(s, storm=storm, trail=trail,
                 creatures=s.creatures + (1 if "Creature" in t else 0),
                 artifacts=s.artifacts + (1 if "Artifact" in t else 0),
@@ -1270,7 +1316,7 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         for ch in gives:
             c[ch] += 1
         if fx == "ritual_culling":
-            s = replace(s, creatures=s.creatures - 1)
+            s = gave_body(s)
         return s.with_pool(c)
     if fx == "ritual_cabal":
         # threshold is checked as it resolves, still on the stack: it does not count itself (held-out 41421 g74: six
@@ -1320,20 +1366,7 @@ def _resolve_cast(s: AState, a: Act, catalogue: Any, trail: tuple[str, ...]) -> 
         tgt = a.target
         if tgt not in s.graveyard:
             return None
-        s = replace(s, graveyard=s.graveyard - {tgt}, battlefield=s.battlefield | {tgt})
-        if tgt == ORACLE:
-            # Thassa's Oracle enters: its trigger (devotion counts the Oracle itself), answered by Consultation or
-            # Tainted Pact (catalogue D5, research note 3)
-            s = replace(s, creatures=s.creatures + 1, devotion=s.devotion + 2)
-            if s.library_gone or s.library_size <= s.devotion:
-                return replace(s, won="oracle (library exiled)" if s.library_gone else "oracle (devotion)")
-            return replace(s, oracle_trigger=True, sorcery=False)
-        if tgt == "Lotus Petal":
-            return replace(s, sources=s.sources + (Src(tgt, ANY, one_shot=True),))
-        if tgt == BREACH:
-            # the Gifts / Intuition package's branch where Breach was binned (research note 1)
-            return _station_loop(_breach_loop(replace(s, breach=True)))
-        return s
+        return brought_back(s, tgt)
     if fx == "photo":
         if ORACLE in s.battlefield and (s.library_gone or s.library_size <= s.devotion + 2):
             return replace(s, won="flash_photography_oracle")
@@ -1666,7 +1699,7 @@ def beseech_free(s: AState, card: str, catalogue: Any, target: str | None = None
         return None                   # its mana cost is free, its creature is not (F-244, tr-r22 ia-fresh-03: Culling the Weak on an empty board)
     out = _resolve_cast(replace(s, sorcery=False), Act("cast", card, target, extra), catalogue, s.trail)
     if gives_up and out is not None:
-        out = turbo.sacrificed(out, catalogue) if s.kit else replace(out, creatures=s.creatures - 1)
+        out = turbo.sacrificed(out, catalogue) if s.kit else gave_body(replace(out, creatures=s.creatures))
     return replace(out, sorcery=s.sorcery) if out is not None and not out.oracle_trigger else out
 
 

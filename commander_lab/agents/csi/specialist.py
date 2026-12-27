@@ -2451,6 +2451,8 @@ class CsiSpecialist(Specialist):
         running = mem.get("turn") == ctx.view.turn and s.breach
         if not running and bf_model.station_ready(s) is None:
             return []
+        if s.oracle_trigger and s.library_size > s.devotion and not s.library_gone:
+            return []               # she does not win by herself: what exiles the library goes in response (tr-r24 ia-seen-03 s2 row 235), as in _mill_step
         if ctx.view.stack:
             # our loop step resolves first; nothing else is cast meanwhile (bench st2: with Station's ability on the
             # stack the general adviser escaped a milled Brain Freeze, its copies milled the rest and spent the {U}{U}
@@ -2771,9 +2773,11 @@ class CsiSpecialist(Specialist):
             worth = mem.get("worth") or {}
 
             def keep(n):
+                if n in reserved:           # the turn's plan names it, whatever the loop would still want (tr-r24 ia-fresh-03 s0 rows 461, 462)
+                    return 100 + worth.get(n, 0)
                 if n in worth or n in bf_station.ARTS:      # what the loop still wants back, worth least first
                     return 10 + worth.get(n, 0)
-                return 3 if n in reserved else 1 if n in STATION_KEEP else 0
+                return 1 if n in STATION_KEEP else 0
             ok = sorted((c for c in ctx.choices if _name(c) != ORACLE),
                         key=lambda c: (keep(_name(c)), role_worth(_name(c), cat), _name(c)))
             if ok:
@@ -3271,7 +3275,7 @@ class CsiSpecialist(Specialist):
                 first = win_first is not None and win_first.card == a.card and win_first.kind == a.kind
                 score = 300.0 + (20.0 if first else 0.0) - 0.5 * len(val.win_now.acts) - 50 * val.win_now.risk
                 out.append(self.rec(key, score, f"verified win ({val.win_now.won}): {a.label()} then " +
-                                    " ; ".join(val.win_now.sequence[:5]), csi_level=3, csi_value=round(v, 1),
+                                    " ; ".join([*(nxt_of[i].trail[len(s.trail) + 1:] if i in nxt_of else ()), *val.win_now.sequence][:6]), csi_level=3, csi_value=round(v, 1),
                                     sequence=list(val.win_now.sequence[:6])))
                 line = ctx.memory.__dict__.setdefault("csi_line", {})
                 if line.get("turn") != ctx.view.turn:
