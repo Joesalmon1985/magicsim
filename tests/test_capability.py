@@ -206,7 +206,7 @@ def test_is_a_tutor(reader):
 
 # name -> who is right. "alone": only the older reader takes it for an answer; else only the facts do
 SPARE = {"Go for the Throat": "facts: a nonartifact creature is a target too", "Orcish Bowmasters": "facts: flash, and its damage kills",
-         "Orim's Chant": "facts: it stops the rest of a turn", "Silence": "facts: the same", "Trickbind": "facts: it stops an ability",
+         "Trickbind": "facts: it stops an ability",
          "Touch the Spirit Realm": "facts: its channel exiles at any time, until the end of the turn"}
 LOCKS = {"Collector Ouphe", "Deafening Silence", "Frontline Medic", "Grand Abolisher", "Lavinia, Azorius Renegade", "Opposition Agent", "Voice of Victory",
          "Samut, Tyrant of Naktamun", "Spider-Woman, Stunning Savior"}         # permanents: "stax" and shields, a kind the facts do not read yet

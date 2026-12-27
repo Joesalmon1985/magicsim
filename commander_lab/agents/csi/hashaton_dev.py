@@ -849,7 +849,7 @@ def _without(ctx: Any, pos: E.Table, name: str, buried: bool = False) -> float:
     Chrome Mox exiled Lim-Dul's Vault, one card from Oracle's win, and kept a Shallow Grave with nothing to raise)."""
     q = pos.copy()
     q.drop(name)
-    if buried:
+    if buried and name != "Thassa's Oracle":          # the win card stays in hand: in the graveyard it hangs on the one spell that raises it (F-051)
         q.gy = q.gy | {name}            # a creature discarded is there to be raised (F-130, tr-r21 ia-fresh-02 s1 row 335: Mox Amber went before Dack Fayden for six mana)
     best = reach(q)
     for n in sorted(set(q.hand)):

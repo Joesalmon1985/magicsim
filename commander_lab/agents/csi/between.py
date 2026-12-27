@@ -64,7 +64,7 @@ def opens(ctx: Any) -> tuple[str, tuple, dict] | None:
 
 def helps(ctx: Any, name: str) -> bool:
     """This card is one of them: it is not cast for nothing, though it makes no mana itself."""
-    found = opens(ctx) if ctx.kind == "priority" else None
+    found = opens(ctx) if getattr(ctx, "kind", "") == "priority" else None
     return found is not None and name in found[1]
 
 
