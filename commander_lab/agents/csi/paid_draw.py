@@ -42,7 +42,7 @@ def _done(before: Any, a: Any, after: Any, cat: Any) -> str:
 
 def line(ctx: Any, s: Any) -> tuple[tuple, str]:
     """(the plays, the draw) of the shortest line there is; ((), "") for none."""
-    from .model import NECRO, Act, actions, apply
+    from .model import NECRO, Act, actions, apply, random_discard
     cat = ctx.catalogue
     goals = {n for n in (NECRO, AD_NAUSEAM) if (n in s.hand or n in s.library) and _worth(ctx, s, n)}
     if not goals or NECRO in s.battlefield:
@@ -53,7 +53,8 @@ def line(ctx: Any, s: Any) -> tuple[tuple, str]:
         x, way = todo.popleft()
         steps = [Act("cast", n) for n in sorted(goals) if n in x.hand]
         steps += [a for a in actions(x, cat, goals) if a.card not in goals and len(way) + 1 < STEPS and (
-            a.target in goals and _fx(a.card) == "tutor" or a.kind == "land" or a.kind == "cast" and _fx(a.card) in MANA or a.kind == "commander" and dict(x.command).get(a.card) == "{0}")]
+            a.target in goals and _fx(a.card) == "tutor" or a.kind == "land" or a.kind == "cast" and _fx(a.card) in MANA or a.kind == "commander" and dict(x.command).get(a.card) == "{0}")
+                  and not random_discard(a)]          # the discard may take the draw itself, or a piece of the win
         for a in steps:
             looked += 1
             y = apply(x, a, cat)
@@ -87,6 +88,8 @@ def play(spec: Any, ctx: Any) -> list:
     if any(x.kind == "cast" and _fx(x.card) == "tutor" for x in way) and not int(ctx.p("csi_goldfish", 0) or 0) and turn_order.combat_draws(ctx) and not resources.floating(ctx):
         return []                           # against opponents a search waits for Tymna's cards: after combat the line is paid as well, and the search knows more
         #                                     (F-099, tests/test_r21_planning.py)
+    if not any(_fx(x.card) in MANA for x in way if x.kind == "cast") and not resources.floating(ctx):
+        return []                           # nothing here lasts only the turn: what the search takes is judged against every other card
     c = next((c for c in ctx.choices if _acts_for_choice(c, [way[0]], s)), None)
     if c is None:
         return []

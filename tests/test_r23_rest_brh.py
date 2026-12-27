@@ -81,7 +81,9 @@ def test_a_draw_engine_is_copied_as_before():
 
 def test_a_win_refused_for_its_lands_hides_no_other_play():
     """tr-r23 ia-fresh-23 RogSi rows 26 to 51: the win through Rain of Filth fails 78% and is refused; Diabolic Intent for Ad Nauseam then stayed in hand."""
-    assert ask("Ritual Intent Nauseam")[0] == "Diabolic Intent"
+    # Blood Crypt is the only black source: Intent first takes the mana of Dark Ritual, and Ad Nauseam is not castable this turn. Ritual, Intent, Ad Nauseam is payable.
+    name, why = ask("Ritual Intent Nauseam")
+    assert name == "Dark Ritual" and "Diabolic Intent -> Ad Nauseam ; cast Ad Nauseam" in why, (name, why)
 
 
 def test_a_sure_win_through_rain_of_filth_is_still_played():
