@@ -123,6 +123,14 @@ def _takes_no_mana(x: dict[str, Any]) -> bool:
     return x.get("action") == "activate" and bool(offers) and all(":" in a and not waiting._mana(a.split(":", 1)[0]) for a in offers)
 
 
+def _new_hand(ctx: Any, x: dict[str, Any]) -> bool:
+    """A card that changes our hand for new cards: what floats pays for those, and the ritual would go with the old hand (Culling the Weak before Windfall,
+    tr-r23), though our mana pays for the card without it."""
+    from . import payment
+    from .exchange import WHEEL
+    return x.get("action") == "cast" and any(WHEEL.search(str(r)) for r in payment._card(ctx, str(x.get("name"))).get("rules") or [])
+
+
 def _paid_already(ctx: Any, x: dict[str, Any], passed: list[str]) -> str:
     """The price of this spell where our mana as it is now, without the ritual, pays for it and for those passed over before it; else ""."""
     from . import payment, resources
@@ -152,7 +160,7 @@ def unused(player: Any, ctx: Any, c: dict[str, Any]) -> str:
         for _ in range(FREE):
             pick = str(ghost(player).decide(req).params.get("choice"))
             x = next((x for x in req.legal.choices if str(choice_key(x)) == pick), None)
-            if x is None or not (_takes_no_mana(x) or (cost := _paid_already(ctx, x, passed))):
+            if x is None or _new_hand(ctx, x) or not (_takes_no_mana(x) or (cost := _paid_already(ctx, x, passed))):
                 break
             passed += [cost] if not _takes_no_mana(x) else []
             req = copy.deepcopy(req)
@@ -163,4 +171,32 @@ def unused(player: Any, ctx: Any, c: dict[str, Any]) -> str:
     return "" if pick != "no" else f"{c.get('name')}: with its mana floating nothing is cast"
 
 
-__all__ = ["after", "ghost", "unused"]
+def wanted(player: Any, ctx: Any, name: str, land: str = "") -> bool:
+    """This same pilot casts ``name`` of its hand now, with the land drop ``land`` made first (a fetch land is cracked: the caller knows that the
+    price can be paid, and it floats here), where nothing else is on offer. That mana pays for a card says
+    nothing of whether we want it (tr-r24 ia-seen-05 s1 row 4: Gamble on turn 1, which that pilot kept)."""
+    if ctx.kind != "priority" or int(ctx.memory.__dict__.get(GHOST) or 0) >= DEEP:
+        return False
+    req = copy.deepcopy(ctx.req)
+    me = next((q for q in (req.observation or {}).get("board") or [] if q.get("is_you")), None)
+    card = next((h for h in (me or {}).get("hand") or [] if h.get("name") == name), None)
+    down = next((h for h in (me or {}).get("hand") or [] if h.get("name") == land), None) if land else None
+    if card is None or land and down is None:
+        return False
+    if down is not None:
+        me["hand"] = [h for h in me["hand"] if h is not down]
+        me["hand_size"] = len(me["hand"])
+        me["battlefield"] = [*(me.get("battlefield") or []), dict(down, tapped=True)]
+    from . import payment, work
+    cost = str(card.get("mana_cost") or payment._card(ctx, name).get("mana_cost") or "")
+    me["mana_pool"] = dict(Counter(re.findall(r"[WUBRGC]", cost.upper())) + Counter({"C": sum(int(n) for n in re.findall(r"\{(\d+)\}", cost))}))
+    req.legal.choices = [{"mana_cost": cost, "name": name, "action": "cast", "id": str(card.get("id")), "index": 0}]
+    req.seq += 1
+    was = dict(work.NOW.__dict__)
+    try:
+        return str(ghost(player).decide(req).params.get("choice")) == str(card.get("id"))
+    finally:
+        work.NOW.__dict__.update(was)
+
+
+__all__ = ["after", "ghost", "unused", "wanted"]

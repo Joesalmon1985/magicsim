@@ -242,7 +242,7 @@ def weighed(key, change=None):
         ask(key, change)
     finally:
         turbo.mox_waits = plain
-    return seen[-1]
+    return [a for a in seen if not a[1].memory.__dict__.get("csi_ghost")][-1]          # not what a copy of the pilot weighs after a ritual (foresee.py)
 
 
 # ---- the loop's last piece -----------------------------------------------------------------------------------------------------

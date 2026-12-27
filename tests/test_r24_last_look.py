@@ -259,6 +259,11 @@ def test_free_plays_do_not_make_the_search_our_third_spell():
     assert ask("free plays first", lambda row, me: drop(row, me, "Mox Opal"))[0] == "Rograkh, Son of Rohgahh"                                      # the second spell
 
 
+def test_nothing_waits_for_a_search_that_is_not_cast_now():
+    """tr-r24 ia-seen-05 RogSi row 4: mana pays for Gamble on turn 1, but that pilot keeps it; Rograkh and Lotus Petal do not wait for it."""
+    assert ask("a search we keep")[0] == "Rograkh, Son of Rohgahh"
+
+
 def test_no_land_goes_for_a_copy_because_a_plan_names_the_land():
     """F-109, tr-r24 ia-fresh-18 Sisay row 183: the plan's step "untap Bayou" answered Chain of Vapor's offer."""
     assert ask("land for a copy")[0] == "no"
@@ -283,3 +288,88 @@ def test_what_was_played_as_drawn_needs_no_correction():
     ctx = NS(kind="priority", choices=[{"id": "p1", "name": "Dispel"}], memory=NS(csi_choice_said={"x": row}))
     choice.not_played(ctx, [Recommendation({"choice": "p1"}, -5.0, "no", "csi")], "p1")
     assert "sent" not in row
+
+
+@pytest.mark.parametrize("key", ["held for Necropotence", "held for Necropotence, later"])
+def test_mana_is_not_held_for_a_card_that_is_not_played(key):
+    """tr-r24 ia-seen-15 Hashaton rows 263, 307: the commander waited for Necropotence, which was refused for our life, and the turn was passed."""
+    assert ask(key)[0] == "Hashaton, Scarab's Fist"
+
+
+def test_where_the_card_is_played_the_commander_still_waits():
+    def well(row, me):
+        me["life"] = 40
+        for q in row["observation"]["board"]:
+            if q is not me:
+                q["battlefield"] = [p for p in q.get("battlefield") or [] if "Creature" not in (p.get("types") or []) and not p.get("power")]
+    assert ask("held for Necropotence", well)[0] == "Necropotence"
+
+
+def test_a_burst_does_not_pay_for_itself():
+    """F-373, tr-r24 gf-fresh-03 row 71: Jeska's Will first, "and Rhystic Study is cast as well", but its own price took the one blue source."""
+    assert "is cast as well" not in ask("Will or Study", policy="baseline")[1]
+
+
+# ---- siblings and near cases of the rules above --------------------------------------------------------------------------------------------------
+def test_other_removal_is_as_late():
+    """F-068: the same trigger on the stack, with another free removal spell in hand."""
+    assert ask("Rollick at a token", lambda row, me: turn_into(row, me, "Deadly Rollick", "Snuff Out"))[0] != "Snuff Out"
+
+
+@pytest.mark.parametrize("text, late", [("When Thassa's Oracle enters, look at the top X cards of your library", True),
+                                        ("Whenever Thassa's Oracle attacks, draw a card", False), ("", False)])
+def test_only_an_ability_of_its_entering_makes_removal_late(text, late):
+    """F-068: another creature and another spell; the rule is asked itself. What it does later in the game is still stopped."""
+    r = Recommendation({"choice": "p1"}, 5.0, "it wins this turn", "csi", {"csi_level": 2, "target": "Thassa's Oracle"})
+    stack = [{"name": "Thassa's Oracle", "ability_text": text}]
+    p = last_look.Play(NS(goldfish=False), NS(csi=None, memory=NS(), view=NS(turn=3, stack=stack)), {"name": "Chain of Vapor", "action": "cast", "id": "p1"}, 2, [r])
+    assert (last_look.triggered_already(p) is not None) == late
+
+
+def test_while_the_trigger_is_not_on_the_stack_the_removal_is_judged_as_before():
+    def none(row, _me):
+        row["observation"]["stack"] = []
+    assert "is on the stack already" not in ask("Rollick at a token", none)[1]
+
+
+@pytest.mark.parametrize("card_", ["Brazen Borrower", "Snapcaster Mage"])
+def test_other_flash_creatures_wait_for_the_flashback_too(card_):
+    """F-384: whichever creature has flash, the mana is for the card that gains flashback."""
+    assert ask("over our Flashback", lambda row, me: turn_into(row, me, "Valley Floodcaller", card_))[0] == "no"
+
+
+def test_without_the_flashback_under_way_nothing_waits_for_it():
+    def none(row, _me):
+        row["observation"]["stack"] = [x for x in row["observation"]["stack"] if x["name"] != "Flashback"]
+    assert "Flashback" not in ask("over our Flashback", none)[1]
+
+
+@pytest.mark.parametrize("land", ["Savannah", "Tropical Island"])
+def test_whichever_land_the_plan_names_it_stays(land):
+    """F-109: the plan's land under another name."""
+    def other(row, me):
+        for p in [*me["battlefield"], *(row["legal"].get("choices") or [])]:
+            if p.get("name") == "Bayou":
+                p["name"] = land
+    assert ask("land for a copy", other)[0] == "no"
+
+
+def test_a_pilot_that_remembers_states_can_be_copied():
+    """The copy asked for a state's hash before its fields were there (RogSi "gamble-late"): every check of the chosen play was lost with it."""
+    import copy
+
+    from commander_lab.agents.csi.model import AState
+    s = AState(hand=("Gamble",), sources=())
+    s.__dict__["trail"] = ({s: 1},)
+    assert copy.deepcopy({"seen": s})["seen"] is s
+
+
+def test_a_rule_that_fails_does_not_take_the_others_with_it(monkeypatch):
+    from collections import Counter
+
+    def broken(p):
+        raise ValueError
+    monkeypatch.setattr(last_look, "ALWAYS", (broken,))
+    monkeypatch.setattr(last_look, "RULES", (lambda p: last_look.No("stays"),))
+    ctx = NS(csi=NS(base=None), memory=NS(unsupported=Counter()), view=NS(turn=3))
+    assert last_look.ask(NS(goldfish=False), ctx, KEY, 6, [])[0].why == "stays" and ctx.memory.unsupported["last_look_error:broken:ValueError"] == 1

@@ -471,6 +471,16 @@ def again(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str, 
     return recs, refused
 
 
+HELD_FOR = re.compile(r"waits: its mana is for (.+)$")
+
+
+def _held_for_nothing(ctx: Any, recs: list[Recommendation]) -> list[Recommendation]:
+    """The refusals of plays whose mana was held for a card that is on offer and is not played either: with a pass as the answer nothing takes that mana (tr-r24
+    ia-seen-15 s3 rows 263, 307: the commander waited for Necropotence, which another part refused for our life, and six mana stayed unused)."""
+    offered = {str(c.get("name")) for c in ctx.choices or [] if c.get("action") == "cast"}
+    return [r for r in recs if r.score < 0 and (m := HELD_FOR.search(str(r.reason))) and m[1] in offered]
+
+
 def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str, float], legal: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
     """(the recommendations with a veto for every action refused, the refusals). The arbiter's own pick is asked each time, so nothing but
     the action it would send is read, and it can never be left without an answer: an action refused before ends the search."""
@@ -489,6 +499,9 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         if c is None and decided_level(v) >= GENERAL and (act := last_mana(ctx)):
             why = f"the floating mana untaps {act.pop('name')}: it is gone otherwise"
             return recs + [player.csi.rec(act, 60.0, why, csi_level=4)], refused + [{"action": str(act["choice"]), "card": "", "why": why, "was": str(v.reason)[:120]}]
+        if c is None and decided_level(v) >= GENERAL and ctx.view.my_turn and (void := _held_for_nothing(ctx, recs)):
+            recs = [r for r in recs if r not in void]
+            continue
         if c is None or str(choice_key(c)) in seen:
             break
         waits, first, why = turn_order.better(player, ctx, c, decided_level(v), recs, held)

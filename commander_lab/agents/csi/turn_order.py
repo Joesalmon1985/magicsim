@@ -419,7 +419,7 @@ def _burst_first(player: Any, ctx: Any, c: dict, liked: set[str]) -> dict | None
     """The spell offered beside ``c`` that makes more mana than it costs, by the cards in an opponent's hand, and pays for ``c`` as well; after ``c`` our mana no
     longer casts it (tr-r23 gf-fresh-01 s0 row 59: The One Ring took Ancient Tomb and City of Traitors, and Jeska's Will for seven stayed in hand). Only
     where nobody answers: countered, it would take ``c`` with it, and which of the two to risk first is a judgement."""
-    from . import ledger, resources
+    from . import land_before, ledger, resources
     from .win_search import read_hate
     name, hate = str(c.get("name")), read_hate(ctx.view)
     price = _price(ctx, name)
@@ -433,9 +433,12 @@ def _burst_first(player: Any, ctx: Any, c: dict, liked: set[str]) -> dict | None
         cost = _price(ctx, own)
         if x is c or x.get("action") != "cast" or str(choice_key(x)) not in liked or m is None or n <= resources.parse(cost).total or ledger.can_pay(alone, cost, own):
             continue
-        left = state.after(cost, own)
-        if left is not None and ledger.can_pay(replace(left, pool=tuple(sorted((Counter(dict(left.pool)) + Counter({m[1].upper(): n})).items()))), price, name):
-            return x
+        # what it brings does not pay for itself: its own price comes from what is there now (F-373, tr-r24 gf-fresh-03 s3 row 71: seven red "paid" Jeska's
+        # Will, and City of Brass, our one blue source, looked free for Rhystic Study)
+        for gone, floats in land_before._ways(ctx, cost, _card(ctx, own), list(state.sources), Counter(dict(state.pool))):
+            left = replace(state, sources=tuple(s for s in state.sources if s.key not in gone), pool=tuple(sorted((+floats + Counter({m[1].upper(): n})).items())))
+            if ledger.can_pay(left, price, name):
+                return x
     return None
 
 

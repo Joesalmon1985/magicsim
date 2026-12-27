@@ -193,7 +193,9 @@ def makes_a_trap_free(p: Play) -> No | None:
         return None
     found = turn_order.search_paid(p.ctx)
     first = next((c for c in p.ctx.choices or [] if c.get("name") == (found[1] or found[0])), None) if found else None
-    return No(f"{found[0]} before {p.name}: as the third spell it would make their Mindbreak Trap free", first) if first is not None else None
+    if first is None or p.refused(found[0]) or not foresee.wanted(p.player, p.ctx, *found):
+        return None                             # nothing waits for a search that we would not cast now
+    return No(f"{found[0]} before {p.name}: as the third spell it would make their Mindbreak Trap free", first)
 
 
 ALWAYS: tuple[Callable[[Play], No | None], ...] = (nowhere_else, triggered_already)
@@ -208,7 +210,12 @@ def ask(player: Any, ctx: Any, c: dict[str, Any], level: int, recs: list) -> tup
     for rule in (*ALWAYS, *(() if free else RULES)):
         if player.goldfish and rule in AGAINST_OPPONENTS:
             continue
-        if (no := rule(p)) is not None:
+        try:
+            no = rule(p)
+        except Exception as e:  # noqa: BLE001 - one rule that fails does not take the others, nor the checks of validate.settle, with it
+            ctx.memory.unsupported[f"last_look_error:{rule.__name__}:{type(e).__name__}"] += 1
+            continue
+        if no is not None:
             return no, max(2, min(4, level))
     return None
 
