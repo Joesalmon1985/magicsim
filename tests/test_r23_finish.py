@@ -85,3 +85,14 @@ def test_thassas_oracle_on_the_battlefield_completes_nothing():
                library_size=60, dug=5)
     assert dig_probability(s, 0, CAT) == 1.0
     assert dig_probability(replace(s, hand=s.hand[:1], battlefield=frozenset({"Thassa's Oracle"})), 0, CAT) == 0.0
+
+
+# ---- a rock that makes no mana (tr-r23 ia-fresh-10, RogThras) --------------------------------------------------------------------------------
+
+def test_mox_diamond_without_a_land_pays_for_no_answer():
+    assert ask("Diamond without a land")[0] == "no"
+
+    def land(row, me):
+        me["hand"].append({"id": "land", "name": "Island", "types": ["Land"], "mana_cost": ""})
+        me["hand_size"] += 1
+    assert ask("Diamond without a land", land)[0] == "Mox Diamond"

@@ -23,6 +23,7 @@ from .cardfacts import COUNTERS, can_counter, stops_spells
 TRIES = 6                       # refusals in one decision
 LAND_FOUND = re.compile(r"^select an? [^.]*\b(?:plains|island|swamp|mountain|forest)\b[^.]*\bcard$", re.I)      # what a fetch land asks
 GENERAL = 6                     # the level of an action that no part gave a purpose
+FOR_MANA = "mana for an answer"  # the purpose of a source that goes into play to pay for a counterspell (interact/table.py)
 PROTECTS = 4                    # and of one that neither wins nor stops a loss
 SENT, FAILED, WORN = "csi_sent", "csi_failed_pay", "csi_worn"
 AT_THE_STACK = re.compile(r"counter target|change the target of target|new targets for target|gain control of target [\w ]*spell|exile any number of target spells", re.I)
@@ -464,6 +465,8 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
             why = due_next_turn(player, ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
         if not why and level >= PROTECTS:
             why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "") or (before_main(player, ctx, c) if level > PROTECTS else "")
+        elif not why and any((r.features or {}).get("purpose") == FOR_MANA for r in recs if str(r.action.get("choice")) == key) and (why := blank(ctx, c)):
+            veto = min(PROTECTS, level)             # it was to pay for an answer (tr-r23 ia-fresh-10 s1 row 56: Mox Diamond without a land)
         if not why and level >= turn_order.EXECUTION:
             veto = min(PROTECTS, level)
             why = before_our_turn(player, ctx, c, level) or search_waits(ctx, v, c, level)
