@@ -147,8 +147,14 @@ def test_an_answer_that_saves_the_win_is_still_cast_and_aimed():
 
 
 def test_a_win_found_behind_a_play_is_committed_with_that_play():
+    # the land goes first since City of Traitors' mana floats under its own trigger: the same win, a step shorter
+    agent, row = _agent_at("wishclaw")
+    assert _named("wishclaw", _decide(agent, _no_freeze(row)).params) == "Otawara, Soaring City"
+    assert agent.turn_plan is not None and agent.turn_plan.steps[0].act.kind == "land"
+    # with the land not offered at this prompt, the win is found behind the Wishclaw
     agent, row = _agent_at("wishclaw")
     _no_freeze(row)
+    row["legal"]["choices"] = [c for c in row["legal"]["choices"] if c.get("action") != "land"]
     assert _named("wishclaw", _decide(agent, row).params) == "Wishclaw Talisman"
     assert agent.turn_plan is not None and [x.act.card for x in agent.turn_plan.steps][:1] == ["Wishclaw Talisman"]
     snap = [x.act for x in agent.turn_plan.steps if x.act.card == "Snap"]
