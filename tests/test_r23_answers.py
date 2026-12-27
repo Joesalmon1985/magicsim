@@ -36,6 +36,21 @@ def test_with_three_lands_in_play_the_land_goes_before_the_answers():
     assert ask("the last land and three answers", more)[0] == "Shifting Woodland"
 
 
+# ---- whose spell is answered ------------------------------------------------------------------------------------------------------------------
+
+def test_a_spell_that_looks_for_an_answer_to_the_win_under_way_is_let_be():
+    """F-327, tr-r23 ia-fresh-02 Hashaton: Sisay wins this turn, and RogSi's Demonic Consultation looks for what stops her."""
+    assert ask("a dig for an answer to Sisay")[0] == "no"
+
+
+def test_the_same_spell_is_countered_where_nobody_wins_this_turn():
+    def still(row, _me):
+        sisay = seat(row, "Sisay")
+        sisay["battlefield"] = [c for c in sisay["battlefield"] if c["name"] not in ("Sisay, Weatherlight Captain", "Bloom Tender", "Gaea's Cradle")]
+    pick, why = ask("a dig for an answer to Sisay", still)
+    assert pick == "An Offer You Can't Refuse" and "Demonic Consultation" in why, (pick, why)
+
+
 # ---- what the clock of an opponent did not know -------------------------------------------------------------------------------------------------
 
 def test_one_noncreature_spell_a_turn_slows_a_line_of_several():

@@ -311,6 +311,14 @@ class Countering:
         ours = {str(p.id) for p in ctx.view.me.battlefield if p.is_commander or p.name in (ctx.view.me.commanders or ())}
         return case.ours and len(ours) == 1 and any(isinstance(t, dict) and str(t.get("id")) in ours for t in case.item.get("targets") or [])
 
+    def wins_tonight(self, ctx: Any) -> bool:
+        """The opponent whose turn runs wins on it with what is in play and the mana that is left."""
+        opp = next((o for o in ctx.view.opponents if o.name == ctx.view.active_player), None)
+        if opp is None or str(ctx.view.step) in ("END_TURN", "CLEANUP"):
+            return False
+        seat, read = self.tonight(ctx, opp)
+        return read(seat).turns < 0
+
     def counter_by_clock(self, ctx: Context) -> list[Recommendation]:
         """The cheapest answer that is worth less than what it stops, and a veto on every other. Our last answer is kept for the
         nearest other opponent unless this spell is worth a good part of what they have. A win, or the defence of
@@ -330,15 +338,18 @@ class Countering:
             top = cases[0]
             best = f"the most on the stack is {top.item.get('name')} ({top.gain:.2f}: {top.why})"
         turn_of = next((c.turns for o, _s, c in self._race(ctx) if o.name == ctx.view.active_player), 9.0) if cases else 9.0
+        wins_now = bool(cases) and self.wins_tonight(ctx)
         let_go = False                                          # a call of the seat let a spell go that was worth more than the answer: none goes at a smaller one
         for case in cases:
             # a piece of our own win is given up only for a spell whose loss takes this turn's win away: RogThras read as near without Kinnan, and Thassa's
             # Oracle went for him (tr-r21 ia-seen-16 BlueFarm, played on: branch-v13-ia-oracle row 202)
             stops = not case.ours and (case.finish or case.now and case.turns < 0 <= case.before)
-            if not case.ours and not case.finish and turn_of < min(clock.NEAR, case.turns) and ctx.view.active_player != (
+            if not case.ours and not case.finish and (turn_of < min(clock.NEAR, case.turns) or wins_now and case.turns >= 0) and ctx.view.active_player != (
                     case.item.get("controller") or case.item.get("owner")):
                 # another player's spell on the turn of the one who may win on it: it digs for an answer, and what we hold is for that turn (F-069,
-                # tr-r21 ia-seen-08 Kinnan row 110: Mental Misstep at Hashaton's Brainstorm, with Sisay's win under way)
+                # tr-r21 ia-seen-08 Kinnan row 110: Mental Misstep at Hashaton's Brainstorm, with Sisay's win under way). A win on the turn under way
+                # comes before any on its caster's next, however near that one reads (F-327, tr-r23 ia-fresh-02 Hashaton row 126: An Offer You Can't Refuse
+                # took RogSi's Demonic Consultation, cast against Sisay's win)
                 continue
             opts = [(price(cn, how, self._rules(ctx, cn)) / tax_share(ctx, cn, case.item), i, c, cn, how)
                     for i, (c, cn, how) in enumerate(self._options(ctx, case.item, stops)) if case.ours or cn not in REDIRECTS or self._turns_on(ctx, cn, case)]
