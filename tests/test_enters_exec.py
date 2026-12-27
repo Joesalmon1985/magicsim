@@ -328,7 +328,7 @@ def test_the_walkers_search_is_the_ability_that_was_wanted():
 
 def test_a_draw_engine_is_missed_more_than_a_counterspell():
     p = pilot()
-    ctx = SimpleNamespace(catalogue=p.catalogue, view=SimpleNamespace(me=SimpleNamespace(battlefield=()), hand=()))
+    ctx = SimpleNamespace(catalogue=p.catalogue, req=SimpleNamespace(message=""), view=SimpleNamespace(me=SimpleNamespace(battlefield=()), hand=()))
     assert min(["Rhystic Study", "Swan Song", "Necropotence"], key=lambda n: hashaton_dev._missed(ctx, n)) == "Swan Song"
 
 

@@ -37,11 +37,14 @@ def kept(p):
 def no_horror(row):
     for q in row["observation"]["board"]:
         q["battlefield"] = [c for c in q["battlefield"] if c["name"] != "Hullbreaker Horror"]
+        if q.get("is_you"):
+            q["hand"] = [c for c in q["hand"] if c["name"] != "Nyxbloom Ancient"]
 
 
 def pilot():
     """Kinnan with Basalt Monolith cast as the step of a set-up: what Misdirection protects. (Without Hullbreaker Horror on that one row: with it
-    the search now finds a win that casts something else first.)"""
+    the search now finds a win that casts something else first, and with Nyxbloom Ancient in hand its
+    colours float before the Monolith is cast.)"""
     p = mode.pilot("kinnan")
     assert ask(p, "set_up", no_horror)[0] == "Basalt Monolith"
     return p
