@@ -110,6 +110,13 @@ def stand_in(view: Any, name: str, cat: Any) -> list[Any]:
     return [p for p in view.me.battlefield if p.is_creature and not (m.group(1) and p.is_token) and colour in str((p.card or cat.get(p.name) or {}).get("mana_cost") or "")]
 
 
+def used_from_hand(c: dict[str, Any]) -> dict[str, Any]:
+    """The action for a card that answers from the hand. While our land drop is open a land with a channel is offered as a land, and the bridge plays it
+    unless the ability is named."""
+    channel = c.get("action") == "land" and any("hannel" in str(a) for a in c.get("playable_abilities") or [])
+    return {"choice": choice_key(c), **({"text": "channel"} if channel else {})}
+
+
 def channel_cost(name: str, cat: Any) -> str:
     """The mana for the channel with which this card answers from the hand (Otawara; of Colossal Skyturtle's two the one that returns a
     creature), or ''."""

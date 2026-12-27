@@ -260,6 +260,15 @@ def test_the_plain_colour_is_right_where_the_debt_asks_for_it():
 
 # ---- a channel beside an open land drop -----------------------------------------------------------------------------------------------------------------
 
+def test_an_answer_by_channel_names_the_ability_while_the_land_drop_is_open():
+    """The engine offers the card as a land then, and the bridge plays it unless it is told "channel"."""
+    from commander_lab.agents.csi.interact.answers import used_from_hand
+    card = {"id": "p28", "name": "Otawara, Soaring City", "action": "land", "playable_abilities": ["Channel &mdash; {3}{U}, Discard this card:..."]}
+    assert used_from_hand(card) == {"choice": "p28", "text": "channel"}
+    assert used_from_hand({**card, "action": "activate"}) == {"choice": "p28"}
+    assert used_from_hand({"id": "p1", "name": "Snap", "action": "cast"}) == {"choice": "p1"}
+
+
 def test_the_land_of_the_turn_is_still_played_under_our_own_win():
     """"Stays with our win" is said of the channel, not of the card as a land."""
     def land(row, me):

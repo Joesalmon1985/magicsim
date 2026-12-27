@@ -19,7 +19,7 @@ from ..stackread import handled
 from . import clock, tonight
 from .abilities import _devotion
 from .aim import STOPS, WORTH, Effect, card_effect, effect_of, killers, may_hit
-from .answers import HASTENS, PRICE, STILL, STOP, price
+from .answers import HASTENS, PRICE, STILL, STOP, price, used_from_hand
 from .counters import WINS_NOW
 from .fetch import WORKS
 from .keep import P_GAIN, both
@@ -230,7 +230,7 @@ class Moment:
             return []
         gain, c, p, then = best
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
-        return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: it finds {opp.name}'s last piece as its turn begins "
+        return [self.rec(used_from_hand(c), 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: it finds {opp.name}'s last piece as its turn begins "
                          f"({wins.line}: {wins.turns:.1f} turns, {then.turns:.1f} without it)", purpose=STOP, csi_level=2, target=p.name)]
 
     def comes_again(self, ctx: Any, name: str, who: str) -> bool:
@@ -364,7 +364,7 @@ class Moment:
             return []
         c, p = min(shots, key=lambda x: (price(_name(x[0]), "land" if x[0].get("action") != "cast" else "", self._rules(ctx, _name(x[0]))), _name(x[0])))
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
-        return [self.rec({"choice": choice_key(c)}, 30.0, f"{_name(c)} at {p.name}: {opp.name} discards to hand size with the mana for its ability up",
+        return [self.rec(used_from_hand(c), 30.0, f"{_name(c)} at {p.name}: {opp.name} discards to hand size with the mana for its ability up",
                          purpose=STOP, csi_level=2, target=p.name)]
 
     def last_call(self, ctx: Context) -> list[Recommendation]:
@@ -391,7 +391,7 @@ class Moment:
             return []
         gain, c, p, o, cost = best
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
-        return [self.rec({"choice": choice_key(c)}, 20.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name} ({o.name}) before our turn begins: worth "
+        return [self.rec(used_from_hand(c), 20.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name} ({o.name}) before our turn begins: worth "
                          f"{gain + cost:.2f} against {cost:.2f}, and the mana comes back", purpose=STOP, csi_level=5, target=p.name)]
 
     @staticmethod
@@ -473,5 +473,5 @@ class Moment:
             return []
         gain, c, p, then = best
         ctx.memory.__dict__["csi_moment"] = (v.turn, _name(c), str(p.id))
-        return [self.rec({"choice": choice_key(c)}, 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: {opp.name} wins this turn ({wins.line}) "
+        return [self.rec(used_from_hand(c), 30.0 + 5.0 * min(gain, 3.0), f"{_name(c)} at {p.name}: {opp.name} wins this turn ({wins.line}) "
                          + (f"and without it has not the mana for {' and '.join(wins.missing)}" if dry else f"and without it in {then.turns:.1f} turns"), purpose=STOP, csi_level=2, target=p.name)]
