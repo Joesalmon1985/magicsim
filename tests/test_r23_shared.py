@@ -211,3 +211,44 @@ def test_a_spell_that_brings_its_own_mana_is_paid_as_the_looks_were_counted(monk
     """F-016, tr-r23 ia-fresh-20 Kinnan: Clever Impersonator "with its mana the turn has as many looks", and both green lands paid for it."""
     taps, _line, pick = paid(monkeypatch, "Clever Impersonator before a look")
     assert pick == "Clever Impersonator" and "Grim Monolith" in taps and not {"Breeding Pool", "Tropical Island"} & set(taps), taps
+
+
+# ---- E: mana is made for what will be cast, not for what could be paid ------------------------------------------------------------------------
+
+def test_a_ritual_waits_for_a_wheel_that_would_be_refused():
+    """F-091, tr-r23 ia-fresh-03 Blue Farm: Dark Ritual "enables Wheel of Fortune", and the Wheel was refused at the next prompt."""
+    assert ask("Dark Ritual for a Wheel")[0] in (None, "no")
+
+
+def test_a_ritual_waits_for_a_card_that_its_deck_refuses():
+    """The same at another deck's table: tr-r23 gf-fresh-24 Hashaton, Cursed Totem."""
+    assert ask("Dark Ritual for Cursed Totem")[0] in (None, "no")
+
+
+def test_a_ritual_goes_out_for_a_card_that_is_then_cast():
+    assert ask("Dark Ritual for Wishclaw Talisman")[0] == "Dark Ritual"
+
+
+def test_a_ritual_goes_out_where_the_refused_card_is_another_one():
+    def talisman(_row, me):
+        swap(me["hand"], "Cursed Totem", "Wishclaw Talisman")
+    assert ask("Dark Ritual for Cursed Totem", talisman)[0] == "Dark Ritual"
+
+
+@pytest.mark.parametrize("name, grave, made", [("Dark Ritual", 0, "BBB"), ("Cabal Ritual", 6, "BBB"), ("Cabal Ritual", 7, "BBBBB"), ("Rite of Flame", 0, "RR"),
+                                               ("Culling the Weak", 0, "BBBB"), ("Demonic Tutor", 0, ""), ("Lotus Petal", 0, "")])
+def test_what_a_ritual_adds_is_read_from_its_text(name, grave, made):
+    from commander_lab.agents.csi import foresee
+    ctx = SimpleNamespace(catalogue=CAT, view=SimpleNamespace(me=SimpleNamespace(graveyard=[{"name": "Swamp"}] * grave), opponents=[]))
+    assert "".join(foresee.brings(ctx, name)[0]) == made
+
+
+def test_a_mox_is_not_cast_where_its_imprint_would_be_declined():
+    """F-094, tr-r23 gf-fresh-19 Blue Farm: eight cards with Chrome Mox and a land still to be played, and the imprint was declined."""
+    assert ask("Chrome Mox with a land to play")[0] == "Ancient Tomb"
+
+
+def test_a_mox_saves_a_card_from_the_discard():
+    def more(_row, me):
+        me["hand"] += [card("Force of Will", id=f"p99{i}") for i in range(3)]
+    assert ask("Chrome Mox with a land to play", more)[0] == "Chrome Mox"

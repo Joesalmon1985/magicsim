@@ -203,11 +203,17 @@ def _givable(ctx: Context, source: str) -> list[str]:
     return [h.name for h in ctx.view.hand if ("Land" in kind(h.name).types if source == DIAMOND else not kind(h.name).types & {"Land", "Artifact"} and kind(h.name).colours)]
 
 
+def _over(ctx: Context) -> bool:
+    drop = ctx.view.my_turn and not ctx.view.land_drops_used and any(h.is_land for h in ctx.view.hand)
+    return len(ctx.view.hand) - bool(drop) > 7
+
+
 def declined(spec: Any, ctx: Context, name: str) -> str:
     """The rock would ask for a card, and the answer will be no: it is not cast for nothing (F-094, tr-v9 ia-fresh-05 s3 rows 644, 685: Chrome Mox "with
-    Cloud of Faeries", its imprint declined with a full hand). With more than seven cards in hand it saves one from the discard."""
+    Cloud of Faeries", its imprint declined with a full hand). Where more than seven cards are left at the turn's end it saves one from the discard;
+    the land still to be played is not one of them (tr-r23 gf-fresh-19 s1 rows 43, 46: eight with the Mox and Ancient Tomb, cast for Smothering Tithe, no imprint)."""
     from . import card_worth
-    if name not in (CHROME, DIAMOND) or not parts.on("card_worth") or len(ctx.view.hand) > 7 or card_worth.planner_of(ctx).plan is None:
+    if name not in (CHROME, DIAMOND) or not parts.on("card_worth") or _over(ctx) or card_worth.planner_of(ctx).plan is None:
         return ""
     names = _givable(ctx, name)
     return f"{name}: no card in hand is worth less than its mana, it would make none" if names and not _chosen(spec, ctx, name, names)[2] else ""

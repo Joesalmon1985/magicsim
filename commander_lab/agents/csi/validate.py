@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from ..generalist.core import Recommendation, choice_key
-from . import fetch_colours, given_up, land_choice, turn_order
+from . import fetch_colours, foresee, given_up, land_choice, turn_order
 from .arbiter import arbitrate_levels, decided_level
 from .cardfacts import COUNTERS, can_counter, stops_spells
 
@@ -462,7 +462,7 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
         key, why, level = str(choice_key(c)), paid_in_vain(ctx, c), decided_level(v)
         veto = 2 if why else 4
         if not why and level >= GENERAL:
-            why = due_next_turn(player, ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions)
+            why = due_next_turn(player, ctx, c) or cracked_early(ctx, c) or arranged(ctx, c) or upkeep_due(ctx, c) or our_own_spell(ctx, c) or worn_already(ctx, c) or no_job(ctx, c, v.contributions) or idle_mana(player, ctx, c, v.contributions) or foresee.unused(player, ctx, c)
         if not why and level >= PROTECTS:
             why = blank(ctx, c) or answer_given(player, ctx, c) or (given_up.declined(player.csi, ctx, str(c.get("name"))) if _casts(c) else "") or (before_main(player, ctx, c) if level > PROTECTS else "")
         elif not why and any((r.features or {}).get("purpose") == FOR_MANA for r in recs if str(r.action.get("choice")) == key) and (why := blank(ctx, c)):
