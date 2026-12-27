@@ -12,7 +12,7 @@ import pytest
 from commander_lab.agents.csi.bf_model import apply as as_searched
 from commander_lab.agents.csi.model import Act, AState, Src, apply
 from commander_lab.agents.csi.planner import Params, Valuer
-from commander_lab.agents.csi.turnplan import committable, library_goes, make_plan, next_action, optional_cost, still_wins
+from commander_lab.agents.csi.turnplan import committable, land_ahead, library_goes, make_plan, next_action, optional_cost, still_wins
 from tests.rogsi_rows import agent as _agent, decide as _decide, me as _me
 from tests.test_turbo import CAT, ISLE, SWAMP, st
 
@@ -54,6 +54,19 @@ def test_a_random_discard_is_not():
     after = apply(s, acts[0], CAT)
     assert after is not None and after.risk > 0
     assert not committable(s, acts, 0.03, CAT) and not committable(s, acts, 1.0, CAT)
+
+
+def test_a_land_that_the_diamond_has_discarded_is_not_played_after_it():
+    """tr-r23 ia-seen-16 s0, RogSi's third turn: Lion's Eye Diamond discards the hand under Demonic Tutor. The land drop was tried behind it and the model raised."""
+    lands = [Src(x, c, land=True) for x, c in (("Badlands", "BR"), ("Volcanic Island", "UR"))]
+    s = replace(st(hand=["Ad Nauseam", "Command Tower", "Demonic Tutor", "Phyrexian Tower"], sources=[*lands, Src("Sol Ring", "C", amount=2)], life=33), land_drop=True)
+    s = replace(s, battlefield=s.battlefield | {"Lion's Eye Diamond"}, library=s.library | {"Ad Nauseam", ORACLE})
+    tutor, land = Act("cast", "Demonic Tutor", ORACLE, ("led", "U")), Act("land", "Command Tower")
+    after = as_searched(s, tutor, CAT)
+    assert after is not None and "Command Tower" not in after.hand
+    assert not committable(s, (tutor, land), 1.0, CAT)
+    assert as_searched(s, land, CAT) is not None
+    assert land_ahead(s, (tutor,), 1.0, CAT) == (tutor,)
 
 
 def test_with_breach_in_play_the_turn_is_the_loops():

@@ -131,8 +131,8 @@ def committable(s: AState, acts: tuple[Act, ...], risk: float, catalogue: Any) -
         return False
     cur = s
     for a in acts:
-        if pile_in(a) is not None or a.kind == "cast" and a.card not in cur.hand and a.card not in cur.lent:
-            return False                    # an opponent splits the pile: what comes after it is not there yet
+        if pile_in(a) is not None or a.kind == "cast" and a.card not in cur.hand and a.card not in cur.lent or a.kind == "land" and a.card not in cur.hand:
+            return False                    # an opponent splits the pile: what comes after it is not there yet; or an earlier step has discarded the land
         nxt = as_searched(cur, a, catalogue)
         if nxt is None:
             return False
