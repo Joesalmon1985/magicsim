@@ -143,3 +143,37 @@ def test_from_the_command_zone_he_is_still_cast():
             me["commanders"] = ["Kinnan, Bonder Prodigy"]
     _pick, why = ask("Kinnan with another card's text", away)
     assert "cast Kinnan" in why, why
+
+
+# ---- convoke ---------------------------------------------------------------------------------------------------------------------------------
+
+def _chord(monkeypatch, change=None, bridge=True):
+    """(the answer's parameters, why) with creatures that may be tapped for a convoke spell."""
+    from commander_lab.agents.csi import convoke
+    from commander_lab.agents.csi.player import CsiPlayer
+    got, decide = [], CsiPlayer.decide
+    monkeypatch.setattr(convoke, "on", lambda ctx: bridge)
+    monkeypatch.setattr(CsiPlayer, "decide", lambda self, req: got.append(decide(self, req)) or got[-1])
+    _pick, why = ask("creatures pay for Chord of Calling", change)
+    return got[-1].params, why
+
+
+def test_creatures_pay_the_colours_of_a_tutor_while_the_engine_runs(monkeypatch):
+    """Kinnan and Elvish Spirit Guide are two green for Chord of Calling: the win is there this turn, not the next."""
+    params, why = _chord(monkeypatch)
+    assert "[win] committed" in why and "Chord of Calling" in why, (params, why)
+
+
+def test_the_payment_names_the_mana_first_and_then_the_creatures(monkeypatch):
+    def running(row, me):
+        for c in me["battlefield"]:
+            c["tapped"] = c["name"] not in ("Kinnan, Bonder Prodigy", "Elvish Spirit Guide")
+        me["mana_pool"] = {"C": 9, "G": 1}
+    params, why = _chord(monkeypatch, running)
+    plan = str(params.get("mana_plan")).split(",")
+    assert params["choice"] == "p11" and plan[-2:] == ["convoke:p176:G", "convoke:p5:G"] and "GREEN" in plan[:-2], (params, why)
+
+
+def test_without_the_bridge_the_old_set_up_stands(monkeypatch):
+    params, why = _chord(monkeypatch, bridge=False)
+    assert params["choice"] == "p11" and "[set-up]" in why, (params, why)

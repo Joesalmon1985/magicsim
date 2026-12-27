@@ -500,7 +500,7 @@ def _live_step(ctx: Any, q: W.Pos, step: W.Step, first: W.Step | None = None) ->
         a = win_loops.action(ctx, tap.act) if tap is not None else None
         return (Act(a, f"{tap.label()} (for {step.label()})", tap, spared=_used(step)), "") if a is not None else (
             None, f"{step.label()}: the engine does not offer it")
-    action = _send(c, None if _own_mana(q, step) else pay.plan or None)
+    action = _send(c, None if _own_mana(q, step) else ",".join(filter(None, [pay.plan, *step.crew])) or None)       # mana first, then the creatures (convoke.py)
     if kind == "transmute":
         action["text"] = text
     if step.clear == NOTHING:

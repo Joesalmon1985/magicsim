@@ -29,13 +29,14 @@ import heapq
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
+from itertools import combinations
 from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..generalist.view import Perm, _keywords, build_perm
 from . import modules as M
 from . import resources as R
-from . import drawpain, elsewhere, searching, silenced, spelltax, unpayable, win_deckout, win_loops, work
+from . import convoke, drawpain, elsewhere, searching, silenced, spelltax, unpayable, win_deckout, win_loops, work
 from .stackread import names_target
 
 MAX_NODES = 900                 # positions expanded a proof (a count, so replays repeat exactly)
@@ -178,6 +179,7 @@ class Step:
     pay: Any = None                     # the payment the search found (resources.Payment)
     text: str = ""                      # the ability's text, for the ability prompt
     clear: str = ""                     # the permanent a spell-bounce creature returns to hand when this is cast
+    crew: tuple = ()                    # creatures tapped for a convoke spell, as the bridge names them; ``cost`` is then what mana pays
     act: Any = None                     # kind 'loop': one action of a blink engine's plan (win_loops.LoopAct)
 
     @property
@@ -246,6 +248,7 @@ class Pos:
         self.draws_first = False        # against opponents: a certain win waits until the deck is drawn (draw_first)
         self.shields: tuple = ()        # the costs of the counterspells we hold that need mana (interactive games)
         self.fresh: frozenset = frozenset()     # ours by id, in play since this turn: an artifact that becomes a creature cannot tap yet
+        self.convoke = False            # the bridge can tap creatures for a convoke spell
         self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
@@ -523,6 +526,7 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     seen = set(p.hand) | out | p.gy | exile | commanders | stack | elsewhere.away(ctx)
     p.lib = frozenset(n for n in deck if n not in seen) if p.lib_size else frozenset()
     p.pool = R.floating(ctx)
+    p.convoke = convoke.on(ctx)
     p.land_drop = v.land_drops_used == 0 and v.my_turn
     p.opps = tuple(v.opponents)
     p.graves = tuple(str(c.get("name")) for pl in [v.me] + list(v.opponents) for c in pl.graveyard if isinstance(c, dict))
@@ -1829,9 +1833,12 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                     # the difference is paid after the sacrifice, so what is given up makes its mana for the spell first
                     # or not at all (tr-r10: an untapped Arcane Signet and Lotus Petal were sacrificed, and Basalt
                     # Monolith went to the graveyard with nothing left for X)
-                    for p in pays(pos, base, x=x) + (pays(pos, base, x=x, prefer=[g]) if more else []):
+                    ways = [(p, need, ()) for p in pays(pos, base, x=x) + (pays(pos, base, x=x, prefer=[g]) if more else [])]
+                    for p, need, crew in ways or (_with_creatures(pos, n, x) if t.mode != "transmute" and not (g or more) else []):
                         q = pos.copy()
                         q.paid(p)
+                        for e in crew:
+                            q.tap(e.split(":")[1])
                         if more:
                             q.leave(g)
                             rest = pays(q, "{%d}" % more, keeps=("", "{G}", "{U}"))
@@ -1849,7 +1856,7 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                             q.gy = q.gy | {n}
                         if found(q, t, aim):
                             out.append((Step("transmute" if t.mode == "transmute" else "cast", n, cost=need, x=x,
-                                             picks=aim, give=given.name if given else "", pay=p,
+                                             picks=aim, give=given.name if given else "", pay=p, crew=crew,
                                              text="Transmute" if t.mode == "transmute" else ""), q))
     for p in pos.bf:
         for t in M.tutors(p.card):
@@ -1881,6 +1888,34 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                     if found(q, t, aim):
                         out.append((Step("loyalty", p.name, pid=str(p.id), x=x, picks=aim, text="Search your library"), q))
     return out
+
+
+def _with_creatures(pos: Pos, name: str, x: int) -> list[tuple[Any, str, tuple]]:
+    """A convoke spell whose colours our mana lacks while an engine pays the rest: (the payment, the cost that mana pays, the creatures tapped),
+    with the fewest creatures (tr-r23 gf-fresh-06 s2 row 109: Kinnan and Elvish Spirit Guide are two green for Chord of Calling, and Prophet of
+    Distortion draws the library in the turn Basalt Monolith starts)."""
+    if not pos.inf or not pos.convoke or not convoke.has(pos.card(name)):
+        return []
+    cost, ctx = R.parse(cost_of(pos, name)), SimpleNamespace(catalogue=pos.cat)
+    makes = {s.key for s in pos.sources()}
+    crew = sorted(((p, convoke.colours(ctx, p)) for p in pos.bf if p.is_creature and not p.tapped and not {str(p.id)} & makes
+                   and not str(p.id).startswith("~")), key=lambda c: convoke._worth(c[0]))
+    pips = [p for p in cost.pips if p != R.COLOURLESS]
+    if "/P}" in cost_of(pos, name) or len(pips) < len(cost.pips):
+        return []
+    for m in range(1, len(pips) + 1):
+        for some in dict.fromkeys(tuple(sorted(c, key=sorted)) for c in combinations(pips, m)):
+            pairs = convoke._match(some, crew)
+            if pairs is None:
+                continue
+            left = list(pips)
+            for pip in some:
+                left.remove(pip)
+            rest = "{X}" * ("{X}" in cost_of(pos, name)) + ("{%d}" % cost.generic if cost.generic else "") + "".join("{" + "/".join(sorted(p)) + "}" for p in left)
+            got = pays(pos, rest, x=x)
+            if got:
+                return [(got[0], rest, tuple(f"{convoke.ENTRY}{p.id}:{c}" for p, c in pairs))]
+    return []
 
 
 def tutor_ways(pos: Pos, name: str, target: str = "") -> list[Step]:
