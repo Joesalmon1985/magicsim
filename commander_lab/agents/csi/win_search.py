@@ -468,7 +468,7 @@ def _in_command_zone(name: str, board: dict, opponents: Iterable[Any]) -> bool:
 def command_zone(ctx: Any, commanders: Iterable[str]) -> set:
     """Our commanders that are in the command zone: not in play or in another zone of ours that we see, and not held by an opponent."""
     v, board = ctx.view, our_board(ctx)
-    gone = {q.name for q in v.me.battlefield} | {h.name for h in v.hand} | {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")} \
+    gone = {n for q in v.me.battlefield for n in (q.name, getattr(q, "body", ""))} | {h.name for h in v.hand} | {str(i.get("name")) for i in v.stack or [] if not i.get("ability_text")} \
         | {str(c.get("name")) for c in [*v.me.graveyard, *(getattr(v, "my_exile", None) or [])] if isinstance(c, dict)}
     return {c for c in commanders if c not in gone and _in_command_zone(c, board, v.opponents)}
 
@@ -507,6 +507,9 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     p.gy = frozenset(str(c.get("name")) for c in v.me.graveyard if isinstance(c, dict))
     exile = {str(c.get("name")) for c in (getattr(v, "my_exile", None) or []) if isinstance(c, dict)}
     out = {q.name for q in v.me.battlefield}
+    # and by its own name while it has another card's text (textswap.as_read): Kinnan in play with Deadpool's text was taken for waiting in the command
+    # zone, and "cast" sacrificed him (tr-r23 ia-seen-24 s1 row 296)
+    out |= {q.body for q in v.me.battlefield if getattr(q, "body", "")}
     # a clone is known by the name it copies: its own card is not in the library either
     board = our_board(ctx)
     p.copies = copies_of(board)

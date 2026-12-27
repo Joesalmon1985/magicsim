@@ -124,3 +124,22 @@ def test_a_source_of_any_colour_that_pays_the_generic_part_is_floated_with_its_c
 def test_with_that_mana_floating_the_spell_is_cast_and_the_win_goes_on():
     pick, why = ask("Birds of Paradise pay for Reshape", _tapped("Birds of Paradise", G=2))
     assert pick == "Reshape" and "[win]" in why and "Nature's Rhythm" in why, (pick, why)
+
+
+# ---- a commander with another card's text ------------------------------------------------------------------------------------------------------
+
+def test_a_commander_in_play_under_another_text_is_not_cast():
+    """Deadpool has Kinnan's text box. "Cast Kinnan" was sent to the permanent, whose ability is '{3}, Sacrifice this creature'."""
+    pick, why = ask("Kinnan with another card's text")
+    assert pick != "Kinnan, Bonder Prodigy" and "cast Kinnan" not in why, (pick, why)
+
+
+def test_from_the_command_zone_he_is_still_cast():
+    def away(row, me):
+        me["battlefield"] = [c for c in me["battlefield"] if c["name"] != "Kinnan, Bonder Prodigy"]
+        k = next(c for c in row["legal"]["choices"] if c["name"] == "Kinnan, Bonder Prodigy")
+        k["playable_abilities"] = ["Cast Kinnan, Bonder Prodigy"]
+        if "commanders" in me:
+            me["commanders"] = ["Kinnan, Bonder Prodigy"]
+    _pick, why = ask("Kinnan with another card's text", away)
+    assert "cast Kinnan" in why, why
