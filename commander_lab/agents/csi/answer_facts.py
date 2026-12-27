@@ -136,15 +136,27 @@ def spare_land(view: Any, name: str) -> bool:
     return kind is not None and any(kind in ((p.card or {}).get("subtypes") or []) for p in view.me.battlefield)
 
 
+IF_HELD = re.compile(r"if you control an? (\w+), you may (cast this spell without paying its mana cost|pay \d+ life rather than pay this spell's mana cost)")
+
+
+def free_beside(ctx: Any, name: str) -> bool:
+    """Free by its own words while we control something: Deadly Rollick beside our commander; Snuff Out beside a Swamp, for life."""
+    rules = ((ctx.catalogue.get(name) if getattr(ctx, "catalogue", None) is not None else None) or {}).get("rules")
+    m, me = IF_HELD.search(" | ".join(clean(rules))), ctx.view.me
+    return m is not None and me.life > (10 if m.group(2).startswith("pay") else 0) and any(
+        p.is_commander if m.group(1) == "commander" else m.group(1).title() in ((p.card or {}).get("subtypes") or ()) for p in me.battlefield)
+
+
 def free_now(ctx: Any, name: str) -> bool:
-    """The answer can be cast without the mana a line of ours still needs, whether or not that mana is there."""
+    """The answer can be cast without the mana a line of ours still needs, whether or not that mana is there; also one that no list of ours knows (F-021,
+    tr-r24 ia-fresh-03 s2 row 89: mana was held for Deadly Rollick with Rograkh in play)."""
     from ..competitive.roles import role_of
     how = role_of(name, getattr(ctx, "catalogue", None)).get("free", "none")
     if how == "commander":
         return any(p.is_commander for p in ctx.view.me.battlefield)
     if how == "phyrexian":
         return ctx.view.me.life > 10
-    if spare_land(ctx.view, name):
+    if spare_land(ctx.view, name) or free_beside(ctx, name):
         return True
     blue = sum(1 for h in ctx.view.hand if h.name != name and not h.is_land and is_blue(h.card))
     return how == "pact" or how == "pitch" and blue >= 1 or how == "pitch_off_turn" and blue >= 1 and not ctx.view.my_turn \

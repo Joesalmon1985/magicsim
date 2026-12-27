@@ -549,8 +549,12 @@ class CsiPlayer(CompetitivePlayer):
         if kind == "priority" and plan_rec is None and parts.on(plans.OWNER):
             recs = self._intent(self._turn_owner, ctx, recs, weights) or recs
         if plan_rec is None:
-            recs = self._intent(calls.settle, self, ctx, recs, weights, req.legal) or recs      # the seat's strategy, where a policy asks for it
+            called = self._intent(calls.settle, self, ctx, recs, weights, req.legal) or recs      # the seat's strategy, where a policy asks for it
+            if called is not recs:
+                recs, more = self._intent(validate.again, self, ctx, called, weights, req.legal) or (called, [])
+                refused = refused + more
         verdict, choice = self.controller.choose(ctx, recs, weights, req.legal, held=plan_rec is not None)
+        choices.not_played(ctx, recs, str(verdict.action.get("choice")))        # the record names what was played
         if kind == "priority" and csi is not None and plan_rec is None and self.turn_plan is None and self.turn_plans_enabled:
             plan_event = "; ".join(x for x in (plan_event, self._plan_found(ctx, csi, verdict.action)) if x)
         if choice is not None:

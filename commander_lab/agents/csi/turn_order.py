@@ -190,21 +190,44 @@ def _makes_mana(ctx: Any, name: str) -> bool:
 
 def engine_kept(ctx: Any, name: str) -> str:
     """The permanent in hand that draws cards, paid for this turn with the land in hand, that casting ``name`` first leaves unpaid, or ''."""
+    return engine_waits(ctx, name)[0]
+
+
+def engine_waits(ctx: Any, name: str, one: bool = False) -> tuple[str, str]:
+    """(the engine of ``engine_kept``, the land that must go down for it or ''). ``one``: ``name`` takes the only spell this turn allows, whatever is paid."""
     from . import payment, resources
     hand = [h.name for h in getattr(ctx.view, "hand", None) or []]
     if not hand:
-        return ""
-    ways = [resources.read(ctx, hand=True, relic=True)] + [with_land(ctx, n) for n in sorted({h.name for h in ctx.view.hand if h.is_land}) if not enters_tapped(ctx, n)]
+        return "", ""
+    drops = [n for n in sorted({h.name for h in ctx.view.hand if h.is_land}) if not enters_tapped(ctx, n)] if not one or lands(ctx) else []
+    ways = [resources.read(ctx, hand=True, relic=True)] + [with_land(ctx, n) for n in drops]
     pool = payment.spell_pool(ctx)
     price = str(_card(ctx, name).get("mana_cost") or "")
     for n in sorted(set(hand) - {name}):
         cost = str(_card(ctx, n).get("mana_cost") or "")
-        if not cost or {"Instant", "Sorcery", "Land"} & _types(ctx, n) or not any(DRAWS.search(r) and re.match(r"at the beginning|[^:]*pay \d+ life[^:]*:", r, re.I) for r in _rules(ctx, n)):
+        if not cost or {"Instant", "Sorcery", "Land"} & _types(ctx, n) or not any(DRAWS.search(r) and re.match(r"at the beginning|[^:]*pay \d+ life[^:]*:", r, re.I)
+                                                                                              or one and ENGINE.match(r) and re.match(r"[^:]*pay \d+ life", r, re.I) for r in _rules(ctx, n)):
             continue
         ways_n = [payment.legal_sources(ctx, _card(ctx, n), w) for w in ways]
-        if any(resources.pay(cost, w, pool) is not None for w in ways_n) and not any(resources.pay(cost + price, w, pool) is not None for w in ways_n):
-            return n
-    return ""
+        paid = next((land for land, w in zip(["", *drops], ways_n) if resources.pay(cost, w, pool) is not None), None)
+        if paid is not None and (one or not any(resources.pay(cost + price, w, pool) is not None for w in ways_n)):
+            return n, paid
+    return "", ""
+
+
+def search_paid(ctx: Any) -> tuple[str, str] | None:
+    """(a sorcery or instant of our hand that searches the library, the land that must go down for it or '') that this turn's mana casts now, or None."""
+    from . import payment, resources
+    drops = [n for n in sorted({str(x.get("name")) for x in lands(ctx)}) if not enters_tapped(ctx, n)]
+    ways = [resources.read(ctx)] + [with_land(ctx, n) for n in drops]
+    for h in sorted(ctx.view.hand, key=lambda h: h.name):
+        cost = str(_card(ctx, h.name).get("mana_cost") or "")
+        if not {"Instant", "Sorcery"} & _types(ctx, h.name) or not resources.parse(cost).total or "{X}" in cost or not any(re.search(r"search your library for", r, re.I) for r in _rules(ctx, h.name)):
+            continue
+        paid = next((n for n, w in zip(["", *drops], ways) if resources.pay(cost, payment.legal_sources(ctx, _card(ctx, h.name), w), payment.spell_pool(ctx)) is not None), None)
+        if paid is not None:
+            return h.name, paid
+    return None
 
 
 def uses(ctx: Any, land: str) -> list[str]:

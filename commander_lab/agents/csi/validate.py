@@ -445,6 +445,32 @@ def _wipes(ctx: Any, recs: list[Recommendation]) -> list[Recommendation]:
     return [r for r in recs if r.specialist != "board_wipe" or str(r.action.get("choice")) not in none]
 
 
+def _plain_rules(player: Any, ctx: Any, c: dict[str, Any], v: Any, recs: list[Recommendation]) -> tuple[list[Recommendation], dict[str, str]] | None:
+    """(the recommendations with the refusal of the play that would be sent, its record) where a plain rule speaks against it (last_look.py)."""
+    if (no := last_look.ask(player, ctx, c, decided_level(v), recs)) is None:
+        return None
+    why, first = no[0].why, no[0].first
+    out = recs + [player.csi.rec({"choice": choice_key(c)}, -150.0, why, csi_level=no[1], any_payment=True)]
+    if first is not None:
+        out.append(player.csi.rec({"choice": choice_key(first)}, 60.0, why, csi_level=min(4, decided_level(v))))
+    if not any(str(r.action.get("choice")) == "no" for r in out):
+        out.append(player.csi.rec({"choice": "no"}, 0.1, why, csi_level=GENERAL))
+    return out, {"action": str(choice_key(c)), "card": str(c.get("name")), "why": why[:160], "was": str(v.reason)[:120]}
+
+
+def again(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str, float], legal: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
+    """The plain rules once more, where the seat's strategy has put another play in the place of the one that was asked about."""
+    refused: list[dict[str, str]] = []
+    for _ in range(3):
+        v = arbitrate_levels(recs, weights, legal)
+        c = _choice(ctx, v.action)
+        if ctx.kind != "priority" or c is None or any(x["action"] == str(choice_key(c)) for x in refused) or (no := _plain_rules(player, ctx, c, v, recs)) is None:
+            break
+        recs = no[0]
+        refused.append(no[1])
+    return recs, refused
+
+
 def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str, float], legal: Any) -> tuple[list[Recommendation], list[dict[str, str]]]:
     """(the recommendations with a veto for every action refused, the refusals). The arbiter's own pick is asked each time, so nothing but
     the action it would send is read, and it can never be left without an answer: an action refused before ends the search."""
@@ -477,13 +503,10 @@ def settle(player: Any, ctx: Any, recs: list[Recommendation], weights: dict[str,
             if waits and not any(str(r.action.get("choice")) == "no" for r in recs):
                 recs = recs + [player.csi.rec({"choice": "no"}, 0.1, why, csi_level=GENERAL)]
             continue
-        if (no := last_look.ask(player, ctx, c, decided_level(v), recs)) is not None:       # the plain rules, whoever asked for it (last_look.py)
+        if (no := _plain_rules(player, ctx, c, v, recs)) is not None:       # whoever asked for it (last_look.py)
             seen.add(str(choice_key(c)))
-            refused.append({"action": str(choice_key(c)), "card": str(c.get("name")), "why": no[0].why[:160], "was": str(v.reason)[:120]})
-            recs = recs + [player.csi.rec({"choice": choice_key(c)}, -150.0, no[0].why, csi_level=no[1], any_payment=True)] + \
-                ([player.csi.rec({"choice": choice_key(no[0].first)}, 60.0, no[0].why, csi_level=min(4, decided_level(v)))] if no[0].first is not None else [])
-            if not any(str(r.action.get("choice")) == "no" for r in recs):
-                recs = recs + [player.csi.rec({"choice": "no"}, 0.1, no[0].why, csi_level=GENERAL)]
+            recs = no[0]
+            refused.append(no[1])
             continue
         if c.get("action") == "land":
             break

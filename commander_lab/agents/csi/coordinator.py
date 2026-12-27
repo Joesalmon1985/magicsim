@@ -22,9 +22,11 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from types import SimpleNamespace
 from typing import Any, Callable
 
-from . import parts, plan as plans
+from . import card_worth, parts, plan as plans
+from .cardfacts import hushes
 
 MEM = "csi_coord"
 PROMPT_KINDS = ("ask", "target", "choose_choice", "amount", "multi_amount", "choose_ability", "pile", "unknown")
@@ -574,6 +576,40 @@ def win_behind(pos: Any, name: str) -> Any:
     return None
 
 
+def silence_first(player: Any, ctx: Any) -> bool:
+    """Our own Silence waits on the stack with nothing above it but what is ours or passive: nothing of the win goes on top, for under it nobody answers (F-264,
+    tr-r24 ia-seen-07 s2 rows 206, 209: a trigger of theirs lay above it, Dark Ritual and Entomb went on top, and Force of Will met Entomb)."""
+    from .specialist import _ours_item
+    stack = list(ctx.view.stack or [])
+    at = next((i for i, it in enumerate(stack) if _ours_item(ctx, it) and not it.get("ability_text")
+               and hushes((player.catalogue.get(str(it.get("name"))) or {}).get("rules"))), None)
+    return at is not None and not player.goldfish and all(_ours_item(ctx, it) or _passive(it) for it in stack[at:])
+
+
+def shield_paid(player: Any, ctx: Any, pos: Any, route: Any, moves: Callable, prove: Callable) -> Any:
+    """The win behind the land drop, where it plays no land, the drop then pays for a counterspell of ours beside the first spell, and the win is still certain with
+    it (F-144, tr-r24 ia-seen-11 s2 row 60: Grim Tutor for the winning card from the last {U} source, Underground Sea and Flusterstorm in hand)."""
+    from ..generalist.core import Recommendation, choice_key
+    from . import turn_order
+    first = route.steps[0]
+    c = next((c for c in ctx.choices or [] if c.get("name") == first.name and c.get("action") == "cast"), None)
+    if first.kind != "cast" or c is None or any(s.kind == "land" for s in route.steps) or not pos.land_drop:
+        return route
+    drops = [x for x in turn_order.lands(ctx) if not any(turn_order.ANSWER_LAND.search(r) for r in turn_order._rules(ctx, x.get("name")))]
+    brings = tuple(n for n in (getattr(first, "target", ""), *(first.picks or ())) if n)
+    aim = {"aim": SimpleNamespace(names=brings)} if brings else {}
+    found = turn_order._shield_open(player, ctx, c, [Recommendation({"choice": choice_key(c)}, 1.0, "the win", "csi", aim)] +
+                                    [Recommendation({"choice": choice_key(x)}, 1.0, "the land of the turn", "csi") for x in drops])
+    if found is None:
+        return route
+    for step, after in moves(pos):
+        got = prove(after) if step.kind == "land" and step.name == found[0].get("name") else None
+        if got is not None and getattr(got, "chance", 1.0) >= getattr(route, "chance", 1.0):
+            got.steps = [step, *got.steps]
+            return got
+    return route
+
+
 def _channel_stays(player: Any, ctx: Any, r: Any) -> Any:
     """A set-up whose land drop is a land with an answer in it (Otawara, Boseiju) plays a fetch land of the hand in its place that finds an untapped land of
     the same colours: the mana is the same, and the answer stays (F-080, tr-r23 ia-seen-09 s0 row 85: Otawara went down beside Flooded Strand)."""
@@ -643,6 +679,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
                 parts.on(plans.OWNER) and ended_in(ctx.memory, view.turn) is not None       # what is left is planned to the end too
         r = win_search.look(p) if ctx.p("csi_engine_looks", 1) else None
         if r is not None:
+            card_worth.note_promise(ctx, getattr(r, "then", ()))
             r = _slow_land_first(player, ctx, _channel_stays(player, ctx, r))
             r.rank = plans.SETUP
         return r if r is not None and (plan is None or not any(s.key in plan.banned for s in r.steps)) else None
@@ -688,6 +725,8 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
     # abilities win above what waits on another player's turn as well: the engine asks us in an upkeep or a draw step only while something is on
     # the stack (tr-r23 ia-fresh-23 rows 1246 to 1248: the win was in play and Mana Vault's triggers were passed)
     above = loops and not away and not view.my_turn and bool(view.stack) and all(o or _passive(it) for o, it in zip(ours, view.stack))
+    if away and silence_first(player, ctx):
+        return {"choice": "no"}, "our Silence resolves first", None
     if (away or above) and view.stack:
         depth = len(view.stack)
         if plan is not None and depth > plan.base:
@@ -743,7 +782,7 @@ def win_step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict |
         behind = None
         if route is not None and view.my_turn and view.is_main_phase and not player.goldfish:
             behind = player.csi.interact.shield_win(ctx, lambda name: win_behind(pos, name))
-            route = behind or route
+            route = behind or shield_paid(player, ctx, pos, route, win_search._land_moves, win_search.prove)
         route = route or (look(pos) if not above else None)
         if route is not None and any(s.key in gone for s in route.steps):
             route = None

@@ -461,6 +461,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
     top_theirs = bool(view.stack) and not _ours(ctx, view.stack[-1]) and not C._passive(view.stack[-1])
     if top_theirs and not player.goldfish:
         return None, event, None                # an opponent acts: answers are weighed as ever, and the line is planned again after
+    if C.silence_first(player, ctx):
+        return {"choice": "no"}, "our Silence resolves first", record() if plan is not None else None
     sent = plan.act.step if plan is not None and plan.act is not None else None
     if sent is not None and sent.clear and view.stack and str(view.stack[-1].get("source_card") or view.stack[-1].get("name")) == sent.name:
         return {"choice": "no"}, f"committed win: {sent.name} takes {sent.picks[0]} away first", record()      # the line stands on the board after it
@@ -484,7 +486,8 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
         if shield in ("quiet", "one"):                   # it resolves before the win starts
             route = W.Route([W.Step("resolve", pos.stack[-1][-1], text="other")] + [s for s in route.steps if s.text != "other"], why=route.why)
         else:
-            route = E.shielded(pos, route, banned, mem.get("csi_win_shield") == view.turn) or win_order.commander_first(pos, route, player.commander_names, banned)
+            route = E.shielded(pos, route, banned, mem.get("csi_win_shield") == view.turn) or C.shield_paid(
+                player, ctx, pos, win_order.commander_first(pos, route, player.commander_names, banned), lambda q: E._mana_moves(q, set(), q.main, set("WUBRG")), lambda q: E.solve(q, banned))
     if plan is None:
         if pace.of(ctx) and pace.holds(ctx, pace.names_of(route), chance=getattr(route, "chance", 1.0), covered=_shield_of(ctx, route),
                                        beside=pace.beside_route(ctx, pos, lambda p: E.solve(p, banned))):

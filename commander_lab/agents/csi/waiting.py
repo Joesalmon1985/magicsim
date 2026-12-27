@@ -72,6 +72,17 @@ def _met(ctx: Context, item: dict[str, Any], sentence: str) -> bool:
     return any(i in mine and i in powers and all(powers[i] > v for j, v in powers.items() if j != i) for i in came)
 
 
+GRANTS = re.compile(r"\b(?:gains?|has|have) flashback\b|\byou may (?:cast|play) (?:it|that card|them|those cards)\b", re.I)
+
+
+def grants(ctx: Context, item: dict[str, Any]) -> bool:
+    """A spell or ability on the stack that lets us cast another card once it resolves, for that card's mana: Flashback for Cabal Ritual (F-384, tr-r24
+    gf-seen-16 s2 row 73: Valley Floodcaller, cast by flash above it, took the {1}{B})."""
+    text = str(item.get("ability_text") or "")
+    types = ((ctx.catalogue.get(str(item.get("name") or "")) if ctx.catalogue is not None else None) or {}).get("types") or ()
+    return bool(GRANTS.search(text or (_text(ctx, item) if {"Instant", "Sorcery"} & set(types) else "")))
+
+
 def comes(ctx: Context, item: dict[str, Any]) -> bool:
     """A spell on the stack that will be a permanent."""
     types = ((ctx.catalogue.get(str(item.get("name") or "")) if ctx.catalogue is not None else None) or {}).get("types") or ()
@@ -94,7 +105,7 @@ def guard(player: Any, ctx: Context, kind: str) -> list[Recommendation]:
         return []
     stack, me = [e for e in view.stack or [] if isinstance(e, dict)], str(view.me.name)
     ours = [e for e in stack if str(e.get("owner") or "") == me]
-    own = next((e for e in ours if finds(ctx, e)), None) or next((e for e in ours if comes(ctx, e)), None)
+    own = next((e for e in ours if finds(ctx, e)), None) or next((e for e in ours if grants(ctx, e) or comes(ctx, e)), None)
     if own is None:
         return []
     from .cardfacts import PROTECT_SPELLS

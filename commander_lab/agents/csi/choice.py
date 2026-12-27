@@ -143,6 +143,23 @@ def put(ctx: Any, question: str, today: str, ways: Callable[[], Sequence[Option]
     return a.name
 
 
+PLAYS = {"answer": "spend", "removal": "now"}      # question -> the way that is a play of the card it names
+
+
+def not_played(ctx: Any, recs: Sequence[Any], sent: str) -> None:
+    """A card was drawn to be played, and a rule that holds in this position refused it: the record says so ("sent", "refused"), or the training would learn from a
+    way that nobody took (tr-r24 ia-fresh-17 s0 row 36: "answer: spend" with Force of Negation reserved; ia-fresh-23 s1 row 214: Pact of Negation)."""
+    offered = {str(c.get("id")): str(c.get("name")) for c in ctx.choices or []} if ctx.kind == "priority" else {}
+    for row in (ctx.memory.__dict__.get(SAID) or {}).values() if offered else ():
+        way = PLAYS.get(row["question"])
+        card = (row.get("about") or {}).get(way)
+        if way is None or row["chosen"] != way or offered.get(sent) == card:
+            continue
+        no = next((r for r in recs if r.score < 0 and offered.get(str(r.action.get("choice"))) == card), None)
+        if no is not None:
+            row["sent"], row["refused"] = "keep", str(no.reason)[:120]
+
+
 def said(memory: Any) -> list[dict[str, Any]]:
     """The answers given since this was last called, in the order they were first asked."""
     return list((memory.__dict__.pop(SAID, None) or {}).values())

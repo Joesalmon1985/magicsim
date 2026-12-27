@@ -228,10 +228,9 @@ def idle(ctx: Any, n: int) -> tuple[bool, str]:
     soon = ()
     if v.my_turn and not v.land_drops_used and any("Land" in (payment._card(ctx, h.name).get("types") or []) for h in v.hand):
         soon = (frozenset("WUBRG"),)
+    if found := _card_comes(ctx):       # on their turn too: our search for an answer needs what pays for it (F-022, tr-r24 ia-seen-05 s1 row 107)
+        return False, f"the card {found} brings may need it"
     if v.my_turn:
-        found = _card_comes(ctx)
-        if found:
-            return False, f"the card {found} brings may need it"
         soon += _spell_brings(ctx)
     ok, why = check(ctx, n, soon=soon)
     if not ok:

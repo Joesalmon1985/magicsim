@@ -146,9 +146,10 @@ def test_a_channel_costs_less_for_each_legendary_creature():
     assert seen == ["{3}{U}", "{2}{U}", "{U}"]
 
 
-def test_the_land_is_played_when_the_commander_and_the_channel_need_the_same_mana():
-    # one source fewer: Rite and the channel cannot both be paid, and the land's mana has a use
-    assert ask("rite", tapped("Chrome Mox", "Otawara, Soaring City", "Thrasios, Triton Hero"))[0] == "Boseiju, Who Endures"
+def test_the_land_stays_when_what_needs_its_mana_is_worth_less_than_the_answer():
+    # one source fewer: Rite and the channel cannot both be paid. Until round 24 that let the land go down for any use of its mana; since F-080 of tr-r24
+    # (ia-seen-05 s3 row 119) the two are weighed, and a part of a turn's development is worth less than the answer to a win of the next turn
+    assert ask("rite", tapped("Chrome Mox", "Otawara, Soaring City", "Thrasios, Triton Hero"))[0] != "Boseiju, Who Endures"
 
 
 def tapped(*names):

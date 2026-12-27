@@ -381,7 +381,8 @@ class CsiSpecialist(Specialist):
                 return self._cast_guards(ctx) + self.interact.protect_win(ctx) + self.interact.stop_win(ctx) + self._exile_guard(ctx) + self._deck_guard(ctx) + self.interact.pact_guard(ctx) + self._lethal_hold(ctx) + self._engine_recast(ctx) + self._sisay_convert(ctx) + self._sisay_dev(ctx) + self._rog_lines(ctx) + self._enters_dev(ctx)
             # M4: the prompts go to the stack coordinator's handlers for the live objective (coordinator._chain), then to the
             # rules every deck shares: a bounced commander stays in hand, a loop is no draw, our lands are not given away
-            return coordinator.prompt(self, ctx) or (self._rules_prompt(ctx) if ctx.kind == "ask" else
+            # (a land for a copy first: a step of Sisay's plan takes every prompt that lists its land, F-109, tr-r24 ia-fresh-18 s2 row 183)
+            return self._land_for_copy(ctx) or coordinator.prompt(self, ctx) or (self._rules_prompt(ctx) if ctx.kind == "ask" else
                                                      self._land_for_copy(ctx) or fetch_colours.pick(self, ctx))
         hit = coordinator.prompt(self, ctx)     # M4: Remora, the cavern's colour; off priority: Kinnan's prompts, the
         if hit:                                 # stations, the freeze and mill prompts (coordinator._chain, same order)
@@ -1221,7 +1222,7 @@ class CsiSpecialist(Specialist):
         out: list[Recommendation] = self._rollback_guard(ctx) + hand_ability_vetoes(ctx, self.rec) + ability_named.vetoes(ctx, self.rec) + colours_alone(ctx, self.rec) + self._cavern_guard(ctx) + self._barred_guard(ctx) + self._last_life_guard(ctx) + self._loop_reserve(ctx) + pact.vetoes(self, ctx) + \
             attack_set.hold(self, ctx)
         v = ctx.view
-        casts = [c for c in ctx.choices if c.get("action") == "cast"]
+        casts = [c for c in ctx.choices if c.get("action") == "cast" or _casts_commander(c)]       # Rograkh for {0} under Vexing Bauble (F-092, tr-r24 gf-fresh-10 s2 row 17)
         if not casts:
             return out
         out += self._pitch_guard(ctx, casts)
@@ -2369,6 +2370,7 @@ class CsiSpecialist(Specialist):
         if self.p("csi_goldfish", 0):
             return []
         if better := self._upkeep_takes_engine(ctx, msg):
+            ctx.memory.__dict__["csi_mana_for"] = (ctx.view.turn, better)       # and the main phase keeps to it (last_look.promised)
             return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {better}, which draws more", csi_level=4)]
         lost, full = self._upkeep_takes_plays(ctx, msg)
         return [self.rec({"choice": "no"}, 300.0, f"the upkeep takes the mana of {', '.join(lost[:3])}" + (", and the hand is full already" if full else ""), csi_level=4)] if lost else []
