@@ -118,3 +118,18 @@ def test_the_mana_of_a_win_does_not_untap_mana_vault():
     def without(row):
         me(row)["hand"] = [h for h in me(row)["hand"] if h["name"] != "Thassa's Oracle"]
     assert "main phase" not in ask("Vault or the Oracle", without)[1]
+
+
+# ---- what a permanent gives only while it is there -------------------------------------------------------------------------
+def test_birgi_sees_no_spell_that_she_was_given_up_for():
+    """gf-seen-03 rows 116 to 135: Diabolic Intent sacrificed her, and the 'verified win' ended one {R} short of Brain Freeze."""
+    from commander_lab.agents.csi.bf_model import apply
+    from commander_lab.agents.csi.model import Act
+    birgi, intent = turbo.BIRGI, Act("cast", "Diabolic Intent", "Brain Freeze")
+    s = AState(sources=(), kit="rogsi", hand=("Diabolic Intent",), library=frozenset({"Brain Freeze", "Island"}), library_size=2, sorcery=True, main=True, my_turn=True,
+               pool=(("B", 1), ("R", 1)), bodies=(birgi,), creatures=1, battlefield=frozenset({birgi}), cards=_Same(CAT))
+    assert not apply(s, intent, CAT).pool
+    two = replace(s, bodies=(birgi, ROG), creatures=2, battlefield=s.battlefield | {ROG})
+    assert apply(two, intent, CAT).pool == (("R", 1),)                 # Rograkh goes, and she sees the spell
+    name, why = ask("Birgi given up")
+    assert "petal" not in why, why

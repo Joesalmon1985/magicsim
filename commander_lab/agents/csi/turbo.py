@@ -1189,7 +1189,8 @@ def _settle(s: Any, a: Any, nxt: Any, cat: Any) -> Any | None:
             return None
     elif nxt.creatures != len(nxt.bodies):
         nxt = replace(nxt, creatures=len(nxt.bodies))
-    if BIRGI in s.bodies and nxt.storm > s.storm:
+    if BIRGI in s.bodies and BIRGI in nxt.bodies and nxt.storm > s.storm:
+        # given up as the spell's cost she is gone when it is cast, and sees nothing (tr-r23 gf-seen-03 row 119: a sure win one {R} short)
         c = nxt.pool_counter()
         c["R"] += nxt.storm - s.storm
         nxt = nxt.with_pool(c)
