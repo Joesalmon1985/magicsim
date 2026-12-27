@@ -30,6 +30,7 @@ NO_COLOUR = frozenset("C")
 UNLESS_BASIC = re.compile(r"unless you control an? (\w+)(?: or an? (\w+))?", re.I)
 FLEETING = re.compile(r"at the beginning of the end step, sacrifice \{this\}|\byou win the game\b", re.I)
 IDLE_USE = re.compile(r"\bsacrifice\b|\buntap \{this\}|\bequip\b", re.I)
+RITUAL_WORTH = 2.0              # a ritual's colour beside those of the cards it helps to cast (``reach``)
 FIND_X = 2                      # a spell with {X} does something from here on: Green Sun's Zenith for a creature of two mana
 DIGS = re.compile(r"\bdraws? (?:two|three|four|five|six|seven|x|that many) cards|reveal the top card of your library and put that card into your hand", re.I)
 HARM = re.compile(r"\b(?:destroy|exile|return|counter) (?:target|all|each)|can't cast|gets? -", re.I)
@@ -53,6 +54,7 @@ class Hand:
         self.made: dict = {}
         self.sinks: list[int] = []                                  # what takes mana again and again
         self.spells = self._spells()
+        self.rituals = [resources.parse(str(turn_order._card(ctx, n).get("mana_cost") or "")) for n in sorted({h.name for h in v.hand}) if any(turn_order.RITUAL.match(r) for r in turn_order._rules(ctx, n))]
         self.paid: dict = {}
 
     # -- what makes mana ------------------------------------------------------------------------------------------------------------------
@@ -134,9 +136,22 @@ class Hand:
 
     def reach(self, land: str) -> float:
         """How far our lasting mana, the lands of our hand and ``land`` pay the colours of what we hold, each source for one symbol: a card by its worth, and by the
-        part of its symbols paid (Necropotence's second black source counts as its first does)."""
+        part of its symbols paid (Necropotence's second black source counts as its first does). A ritual casts nothing by itself, and its colour is asked for all the same:
+        Plateau left Dark Ritual without black (tr-r23 gf-fresh-09 s3 row 19)."""
         have = [set(u[0]) for u in self.next + self.if_kept] + [set(u[0]) for n in self.lands for u in self.makes(n)] + [set(u[0]) for u in self.makes(land)]
-        return round(sum(w * fetch_colours._matched([set(p) for p in c.pips], have) / len(c.pips) for _n, c, w, _m, _b in self.spells if c.pips), 3)
+        asks = [(c, w) for _n, c, w, _m, _b in self.spells] + [(c, RITUAL_WORTH) for c in self.rituals]
+        return round(sum(w * fetch_colours._matched([set(p) for p in c.pips], have) / len(c.pips) for c, w in asks if c.pips), 3)
+
+    def wider(self, name: str, names: list[str]) -> str:
+        """Of ``names`` one that does all ``name`` does at no higher price and makes a colour more that a card of our hand asks for, or ''. (tr-r23 gf-seen-05 s2 row 8,
+        gf-seen-07 s1 row 35: Forest for an Earthcraft that was nowhere near, beside Force of Negation, Flusterstorm and Gilded Drake with one blue source.)"""
+        def colours(n: str) -> frozenset:
+            return frozenset().union(*(u[0] for u in self.makes(n))) - NO_COLOUR
+        asked = {c for h in self.view.hand if not h.is_land for p in resources.parse(str(turn_order._card(self.ctx, h.name).get("mana_cost") or ""), FIND_X).pips for c in p}
+        mine, price = colours(name), fetch_colours.land_cost_rank(name, self.ctx.catalogue)
+        more = [n for n in names if colours(n) > mine and (colours(n) - mine) & asked and len(self.makes(n)) >= len(self.makes(name)) and self.ready(n) >= self.ready(name)
+                and fetch_colours.land_cost_rank(n, self.ctx.catalogue) <= price]
+        return max(more, key=lambda n: (len((colours(n) - mine) & asked), n), default="")
 
     # -- the two turns ---------------------------------------------------------------------------------------------------------------------
     def _pays(self, units: list, cast: tuple) -> bool:
@@ -269,7 +284,8 @@ def search(player: Any, ctx: Any, name: str, names: Iterable[str], colours: bool
     better = [n for n in names if (casts := rated[n][0][0] - mine[0][0]) > MARGIN
               or casts >= 0 and (rank(n)[1:] > rank(name)[1:] if colours else rated[n][0][1] > mine[0][1] + MARGIN)]
     if not better:
-        return "", ""
+        wider = hand.wider(name, names) if colours else ""
+        return (wider, f"{wider} makes all that {name} makes, and a colour more that our hand asks for") if wider else ("", "")
     best = max(better, key=lambda n: (rank(n), -fetch_colours.land_cost_rank(n, ctx.catalogue), n))
     return best, f"two turns with {best} cast more of our hand than with {name} ({_said(rated[best][0])} to {_said(mine[0])})" if _more(rated[best][0], mine[0]) else \
         f"{best} pays for more of the colours our hand asks for than {name}"

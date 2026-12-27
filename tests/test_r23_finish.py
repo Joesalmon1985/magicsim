@@ -199,3 +199,24 @@ def test_the_copy_is_answered_as_the_plan_counted_it():
     assert answer("ask", "Change this 1 of 1 target: Thassa's Oracle?", two) == "yes"
     assert answer("target", "Select a permanent card with mana value 3 or less from your graveyard", two, ("Badlands", "Underworld Breach")) == "Underworld Breach"
     assert answer("ask", "Copy this spell?", ()) == "no"                # a line that counted one card is not disturbed by a second (F-212)
+
+
+# ---- the land a search brings (tr-r23 gf-seen-05, gf-seen-07, gf-fresh-09) -------------------------------------------------------------------
+
+def swap(**names):
+    """Cards of our hand under another name."""
+    def edit(row, me):
+        me["hand"] = [{**h, "name": names[h["name"].split()[0]]} if h["name"].split()[0] in names else h for h in me["hand"]]
+    return edit
+
+
+def test_a_dual_comes_before_the_basic_where_the_hand_asks_for_its_other_colour():
+    assert ask("Forest beside blue cards")[0] == "Tropical Island"
+    assert ask("Forest beside Flusterstorm")[0] == "Tropical Island"
+    # nothing blue in hand: the basic, which Earthcraft untaps, costs nothing
+    assert ask("Forest beside Flusterstorm", swap(Flusterstorm="Mox Amber", Gilded="Mox Amber"))[0] == "Forest"
+
+
+def test_a_ritual_in_hand_asks_for_its_colour():
+    assert ask("A land for Dark Ritual")[0] == "Scrubland"
+    assert ask("A land for Dark Ritual", swap(Dark="Force of Will"))[0] == "Plateau"
