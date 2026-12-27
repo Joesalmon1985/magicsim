@@ -124,3 +124,14 @@ def test_a_card_turned_up_is_ours_and_not_in_our_hand():
     assert bf_model.apply(replace(s, sources=(Src("Tundra", "WU", land=True),)), Act("cast", "Dark Ritual"), CAT) is None       # its own colour
     assert Act("land", "Scrubland") in bf_model.actions(s, CAT) and "Scrubland" in bf_model.apply(s, Act("land", "Scrubland"), CAT).battlefield
     assert not next_turn(s).lent and not next_turn(s).ours
+
+
+# ---- what the hand loses goes first (tr-r23 gf-fresh-16, RogSi) ------------------------------------------------------------------------------
+
+def test_the_ritual_goes_before_the_new_hand_that_throws_it_away():
+    assert ask("Windfall with a ritual")[0] == "Culling the Weak"       # Rograkh for four black: five mana are left for the new cards, not two
+
+    def dear(row, me):
+        """A creature worth more than the mana it would make."""
+        me["battlefield"] = [{**p, "name": "Birgi, God of Storytelling"} if p["name"] == "Rograkh, Son of Rohgahh" else p for p in me["battlefield"]]
+    assert ask("Windfall with a ritual", dear)[0] != "Culling the Weak"

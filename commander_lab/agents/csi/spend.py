@@ -1,6 +1,6 @@
 """A turn's mana spent well: rules round 22's games asked for, each called from the page whose decision it is.
 
-* what the hand would lose is played first: a land before the wheel that discards it (``before_the_wheel``, turn_order.better);
+* what the hand would lose is played first: a land or a ritual before the wheel that discards it (``before_the_wheel``, turn_order.better);
 * a creature is cast for its mana cost, not for its dearer Dash, unless its haste brings something now (``dearer_way``, payment.alternative_cost);
 * a card that is not ours takes a permanent of ours only for a plan of ours, and one that searches for a card of mana value X or less waits
   while the mana reaches no such card (``borrowed``, specialist.evaluate).
@@ -41,9 +41,38 @@ def before_the_wheel(ctx: Any, c: dict, recs: list) -> dict | None:
     lands = [x for x in ctx.choices or [] if x.get("action") == "land" and str(choice_key(x)) in held and rated(x) >= 0]
     free = [x for x in ctx.choices or [] if x.get("action") == "cast" and x is not c and str(choice_key(x)) in held and rated(x) > 0
             and str(_card(ctx, str(x.get("name"))).get("mana_cost") or "") in ("", "{0}") and PERMANENTS & _types(ctx, str(x.get("name")))]
-    return max(lands or free, key=rated, default=None)
+    return max(lands or free, key=rated, default=None) or _ritual_first(ctx, c, [
+        x for x in ctx.choices or [] if str(choice_key(x)) in held and not any(r.score <= VETO for r in recs if str(r.action.get("choice")) == str(choice_key(x)))])
 
 
+def _ritual_first(ctx: Any, wheel: dict, held: list) -> dict | None:
+    """The ritual that would be thrown away with the hand: cast before it, where the new hand is still paid and more mana is left for its cards than without the
+    ritual. A creature it takes must be worth less than that (tr-r23 gf-fresh-16 s2 row 53: Culling the Weak with Rograkh in play went to the graveyard
+    under Windfall). For the decks of the card model that know their creatures (turbo.py)."""
+    from .knowledge import knowledge
+    from .model import Act, apply, card_cost, pay
+    from .turbo import entry
+    s, cat = getattr(getattr(ctx, "csi", None), "state", None), ctx.catalogue
+    if s is None or not s.kit or not ctx.view.my_turn or ctx.view.stack:
+        return None
+
+    def left(x: Any) -> int:
+        paid = pay(x, card_cost(str(wheel.get("name")), cat)) if x is not None else None
+        return -1 if paid is None else sum(y.amount for y in paid.sources) + sum(n for _k, n in paid.pool)
+    now, best = left(s), None
+    for x in held:
+        name = str(x.get("name"))
+        k = entry(name) or knowledge(name)
+        if x.get("action") != "cast" or k is None or not k.fx.startswith("ritual") or (t := apply(s, Act("cast", name), cat)) is None or t.won:
+            continue
+        gone = max((int(_card(ctx, b).get("mana_value") or 0) for b in set(s.bodies) - set(t.bodies)), default=0)
+        more = left(t) - now - gone
+        if left(t) >= 0 and now >= 0 and more > 0 and (best is None or more > best[0]):
+            best = (more, x)
+    return best[1] if best else None
+
+
+VETO = -100.0                               # a card adviser's "no follow-up this turn" is less: the new hand is the follow-up
 DASH = re.compile(r"^\W*(?:cast with )?dash\b", re.I)
 OWN_RULE = "Thrasios, Triton Hero"          # RogThras counts its creatures and asks its lines (rogthras.budget_prompt)
 HIT = re.compile(r"\bdeals combat damage to a player\b[^.]*\bcreate a Treasure\b", re.I)
