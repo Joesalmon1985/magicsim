@@ -198,6 +198,8 @@ class Info:
             self.src[g] = seen[k]
         for t in b.tappers:
             u = tuple(_mask(x) for x in t.src.units)
+            if t.ways:                          # not {G}{G} alone (tr-r23 gf-fresh-04 row 44: Kinnan "would cost the line" that needs {W}{U}{B}{R}{G})
+                u = (_or(BIT[c] for c, _line in t.ways),)
             if t.src.extra:
                 u += (_echo(u),)
             self.src[t.id] = Src(t.id, u, tuple(_mask(p) for p in t.src.cost.pips), t.src.cost.generic, t.src.life, t.src.sac,
@@ -1393,6 +1395,9 @@ def _tap(L: Any, sim: Any, t: Tap) -> bool:
         sim.one(one, c)
         return True
     made = Counter(u.made[0] for u in t.units)
+    line = dict(s.big.ways).get(next(iter(made), ""), "") if s.big.ways else s.big.line
+    if not line or s.big.ways and len(made) > 1:
+        return False
     if s.big.src.prompt and len(made) > 1 or s.big.free and s.big.src.extra and len(made) >= len(t.units):
         return False                            # one colour for all of it; Kinnan's mana is of a type the tap made
     words = _spend(sim, [u.made[0] for u in t.paid], s.creature)
@@ -1404,7 +1409,7 @@ def _tap(L: Any, sim: Any, t: Tap) -> bool:
     held = Counter(u.made[0] for u in t.units if u & RES)
     sim.held = sim.held + held
     sim.add(made - held)
-    sim.record(L.LoopAct("tap", s.big.id, s.big.name, words=words, text=L._wanted(s.big.line), split=dict(made),
+    sim.record(L.LoopAct("tap", s.big.id, s.big.name, words=words, text=L._wanted(line), split=dict(made),
                          colour=max(sorted(made), key=lambda c: made[c]) if made else ""), sig)
     return True
 

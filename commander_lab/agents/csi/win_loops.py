@@ -113,6 +113,7 @@ class Tapper:
     creature: bool
     legend: bool
     line: str
+    ways: tuple = ()                # (colour, ability) where it makes as much of one colour or another: Noble Hierarch beside Kinnan
 
     @property
     def net(self) -> int:
@@ -291,7 +292,9 @@ class Board:
         several = []
         if big is not None and big.amount - big.cost.total >= 2:
             free = len(big.units) > 1 and all(u == R.ANY for u in big.units) and not big.prompt
-            several.append(Tapper(i, p.name, big, free, p.is_creature, legend, lines[big.index]))
+            other = [s for s in got if s.amount == big.amount and not s.sac and not s.cost.total] if big.extra and len(big.units) == 1 and not big.cost.total else []
+            several.append(Tapper(i, p.name, big, free, p.is_creature, legend, lines[big.index],
+                                  tuple((c, lines[s.index]) for s in other for c in sorted(s.units[0])) if len({s.units for s in other}) > 1 else ()))
         else:
             big = None
         late = (5,) if d.outlet is not None and d.outlet.tap else (3,) if big is not None else ()

@@ -99,3 +99,22 @@ def test_mana_that_floats_at_the_end_untaps_the_rock_that_does_not_untap_by_itse
     def two(_row, me):
         me["mana_pool"] = {"C": 2}
     assert ask("basalt and three floating", two)[0] == "no"
+
+
+def test_kinnan_doubles_a_colour_we_choose():
+    assert ask("kinnan beside a hierarch")[0] == "Kinnan, Bonder Prodigy"      # gf-fresh-04 row 44 (Sisay): he "cost the line", as Noble Hierarch then made {G}{G} alone
+
+
+def test_no_tutor_in_the_upkeep_for_the_mana_the_commander_needs_with_the_land_drop():
+    assert ask("tutor in the upkeep")[0] == "no"                         # gf-fresh-07 row 32 (Sisay): two of three mana were left, and stayed unused
+    assert ask("tutor in the upkeep", hand(gone=("Tarnished Citadel", "Windswept Heath")))[0] == "Enlightened Tutor"
+
+
+def test_creatures_that_make_mana_come_first_where_they_pay_it_back():
+    assert ask("vitality and four creatures")[0] == "Enduring Vitality"  # gf-fresh-20 row 62 (RogThras): Biomancer's Familiar and one dig, with five more mana to be had
+
+    def asleep(_row, me):
+        for p in me["battlefield"]:
+            if "Creature" in (p.get("types") or []) or p.get("power") is not None:
+                p["tapped"] = True
+    assert ask("vitality and four creatures", asleep)[0] != "Enduring Vitality"

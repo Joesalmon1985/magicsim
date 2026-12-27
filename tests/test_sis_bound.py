@@ -42,7 +42,7 @@ def test_the_win_a_turn_sooner_is_found_after_the_next_play(looks):
     _got, agent = _turn("4", "5")
     assert A.turns_of(_line(agent)) == 3
     got, agent = _turn("4", "5", "7")
-    assert A.turns_of(_line(agent)) == 2 and "Selvala, Heart of the Wilds" in got.rationale
+    assert A.turns_of(_line(agent)) == 2 and "wins in 2 turn(s)" in got.rationale      # by Selvala or by Bloom Tender: as many turns
 
 
 def test_the_second_hierarch_is_not_kept_for_later():
