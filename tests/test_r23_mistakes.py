@@ -42,3 +42,28 @@ def test_the_mirror_needs_a_card_that_draws():
         me["hand"] = [c for c in me["hand"] if c["name"] != "Consecrated Sphinx"]
     pick, why = ask("endless mana and a Sphinx", other)
     assert pick == "Mirage Mirror" and "set-up" not in why, (pick, why)
+
+
+def _mirror_in_play(row, me):
+    text = "{2}: {this} becomes a copy of target artifact, creature, enchantment, or land until end of turn."
+    me["hand"] = [c for c in me["hand"] if c["name"] != "Mirage Mirror"]
+    me["battlefield"].append({"name": "Mirage Mirror", "id": "p47", "tapped": False, "rules": [text]})
+    me["mana_pool"] = {"C": 9}
+    row["legal"]["choices"] = [{"name": "Mirage Mirror", "id": "p47", "index": 0, "action": "activate", "playable_abilities": [text]}]
+
+
+def test_a_mirror_cast_this_turn_becomes_no_creature_that_has_to_tap(monkeypatch):
+    """Bloom Tender's {G}{U} would pay a look; an artifact that came this turn and becomes a creature cannot tap (the view marks only creatures)."""
+    rows = json.loads(json.dumps(ROWS["endless mana and a Sphinx"]))
+    rows["rows"] = rows["rows"] * 2
+    monkeypatch.setattr(planning, "ROWS", {"now": rows, "before": ROWS["endless mana and a Sphinx"]})
+    asked = []
+
+    def second(row, me):
+        asked.append(1)
+        if len(asked) == 2:
+            _mirror_in_play(row, me)
+    pick, why = ask("now", second)
+    assert pick == "Mirage Mirror" and "Bloom Tender" not in why and "Arcane Signet" in why, (pick, why)
+    pick, why = ask("before", _mirror_in_play)
+    assert pick == "Mirage Mirror" and "Bloom Tender" in why, (pick, why)

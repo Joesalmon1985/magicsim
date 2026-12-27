@@ -245,6 +245,7 @@ class Pos:
         self.again = False              # a used finisher is back (_again): what is in the library is drawn once more
         self.draws_first = False        # against opponents: a certain win waits until the deck is drawn (draw_first)
         self.shields: tuple = ()        # the costs of the counterspells we hold that need mana (interactive games)
+        self.fresh: frozenset = frozenset()     # ours by id, in play since this turn: an artifact that becomes a creature cannot tap yet
         self.shared_draws = 0           # turns of an 'each player draws' ability of ours this turn
         self._src: list | None = None
         self._loop: tuple | None = None         # rock_loop's answer for this hand and board
@@ -495,6 +496,10 @@ def position(ctx: Any, deck: Iterable[str], commanders: Iterable[str], *, comman
     p = Pos()
     p.cat, p.name, p.goldfish = ctx.catalogue, v.me.name, goldfish
     p.bf = list(v.me.battlefield)
+    now, ids = (v.turn, v.active_player), frozenset(str(x.id) for x in p.bf)
+    if (mem.get("csi_turn_began") or (None,))[0] != now:
+        mem["csi_turn_began"] = (now, ids)
+    p.fresh = ids - mem["csi_turn_began"][1]
     p.hand = tuple(h.name for h in v.hand)
     p.ids = {h.name: str(h.id) for h in v.hand if h.id}
     p.life = int(v.me.life)
@@ -1943,7 +1948,7 @@ def _copies(pos: Pos, wanted: set, colours: bool = False, grants: bool = False) 
                 q.paid(pay)
                 q.leave(str(p.id))
                 new = add_copy(q, pos.rules(p), t)
-                if not p.summoning_sick:                # it was here all along
+                if not p.summoning_sick and str(p.id) not in pos.fresh:         # it was here all along (the view marks only creatures)
                     q.bf = [replace(b, summoning_sick=False) if b is new else b for b in q.bf]
                     q._src = None
                 out.append((Step("activate", p.name, pid=str(p.id), cost=cl.cost, picks=(t.name,), pay=pay,
