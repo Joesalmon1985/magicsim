@@ -18,6 +18,7 @@ A step of a win, of a line or of the interaction part (levels 1 to 4 of arbiter.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any, Iterable, Iterator
@@ -388,6 +389,33 @@ def _pays_for_both(player: Any, ctx: Any, c: dict, liked: set[str]) -> dict | No
     return None
 
 
+PER_HAND = re.compile(r"\badd \{([WUBRG])\} for each card in target opponent's hand", re.I)
+
+
+def _burst_first(player: Any, ctx: Any, c: dict, liked: set[str]) -> dict | None:
+    """The spell offered beside ``c`` that makes more mana than it costs, by the cards in an opponent's hand, and pays for ``c`` as well; after ``c`` our mana no
+    longer casts it (tr-r23 gf-fresh-01 s0 row 59: The One Ring took Ancient Tomb and City of Traitors, and Jeska's Will for seven stayed in hand). Only
+    where nobody answers: countered, it would take ``c`` with it, and which of the two to risk first is a judgement."""
+    from . import ledger, resources
+    from .win_search import read_hate
+    name, hate = str(c.get("name")), read_hate(ctx.view)
+    price = _price(ctx, name)
+    if not player.goldfish or ctx.catalogue is None or not price or "{X}" in price.upper() or min(hate.spells_left, hate.noncreature_left) < 2 or hate.per_spell:
+        return None
+    state = ledger.mana_of(ctx)
+    alone = state.after(price, name)
+    n = max((int(o.hand_size or 0) for o in ctx.view.opponents if getattr(o, "alive", True)), default=0)
+    for x in ctx.choices or [] if alone is not None else ():
+        own, m = str(x.get("name")), PER_HAND.search(" ".join(_rules(ctx, str(x.get("name")))))
+        cost = _price(ctx, own)
+        if x is c or x.get("action") != "cast" or str(choice_key(x)) not in liked or m is None or n <= resources.parse(cost).total or ledger.can_pay(alone, cost, own):
+            continue
+        left = state.after(cost, own)
+        if left is not None and ledger.can_pay(replace(left, pool=tuple(sorted((Counter(dict(left.pool)) + Counter({m[1].upper(): n})).items()))), price, name):
+            return x
+    return None
+
+
 CREW = re.compile(r"\{T\}, tap an untapped creature you control: add", re.I)
 
 
@@ -618,6 +646,9 @@ def better(player: Any, ctx: Any, c: dict, level: int, recs: list, held: str = "
     rock = _pays_for_both(player, ctx, c, liked - refused) if two else None
     if rock is not None:
         return [], [rock], f"{rock.get('name')} first: its own mana pays for it, and {name} is cast as well"
+    burst = _burst_first(player, ctx, c, liked - refused) if two else None
+    if burst is not None:
+        return [], [burst], f"{burst.get('name')} first: it makes more than it costs, and {name} is cast as well"
     if adds and not player.goldfish and (burst := _spends_a_burst(ctx, name)) and not any(
             x is not c and x.get("action") in ("cast", "commander") and str(choice_key(x)) in liked for x in ctx.choices or []):
         return [c], [], f"{burst} would pay for {name} alone and stay tapped: next turn it pays for more"

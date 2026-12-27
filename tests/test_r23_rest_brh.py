@@ -95,3 +95,19 @@ def test_a_sure_win_through_rain_of_filth_is_still_played():
                                    for i, n in enumerate(("Rain of Filth", "Thassa's Oracle", "Demonic Consultation"))]
     pick, why = ask("Ritual Intent Nauseam", oracle)
     assert "win" in why and pick in ("Rain of Filth", "Thassa's Oracle"), (pick, why)
+
+
+# ---- the order of mana ----------------------------------------------------------------------------------------------------------------------------
+
+def test_the_spell_that_makes_mana_goes_before_what_takes_its_price():
+    """tr-r23 gf-fresh-01 RogSi row 59: The One Ring first, and Jeska's Will for seven red stayed in hand."""
+    pick, why = ask("Jeska's Will beside The One Ring")
+    assert pick == "Jeska's Will" and "as well" in why, (pick, why)
+
+
+def test_with_small_hands_opposite_it_makes_too_little():
+    def empty(row, me):
+        for p in row["observation"]["board"]:
+            if p["name"] != me["name"]:
+                p["hand_size"] = 2
+    assert ask("Jeska's Will beside The One Ring", empty)[0] == "The One Ring"
