@@ -102,3 +102,19 @@ def test_with_the_finisher_resolved_the_attack_comes():
                     c["power"] = str(int(c["power"]) + 46)
     pick, why = ask("a Trap took the Finale", resolved)
     assert pick == "no" and "to the attack" in why, (pick, why)
+
+
+# ---- a Treasure is mana or an artifact to sacrifice (tr-r23 ia-seen-24, Kinnan) ---------------------------------------------------------------
+
+def test_a_treasure_that_pays_for_reshape_is_not_its_artifact_too():
+    """Command Tower and two Treasures are the five mana of X=3; the artifact is a third one, and Talisman of Curiosity is that and mana as well."""
+    pick, why = ask("two Treasures and Reshape")
+    assert pick == "Talisman of Curiosity" and "committed" in why, (pick, why)
+
+
+def test_with_a_third_artifact_reshape_goes_at_once():
+    def third(row, me):
+        own = next(c for c in me["battlefield"] if c["name"] == "Treasure Token")
+        me["battlefield"].append(dict(own, id="p901"))
+    pick, why = ask("two Treasures and Reshape", third)
+    assert pick == "Reshape" and "Basalt Monolith" in why, (pick, why)

@@ -1847,7 +1847,10 @@ def _tutor_moves(pos: Pos, wanted: set) -> list[tuple[Step, Pos]]:
                     # the difference is paid after the sacrifice, so what is given up makes its mana for the spell first
                     # or not at all (tr-r10: an untapped Arcane Signet and Lotus Petal were sacrificed, and Basalt
                     # Monolith went to the graveyard with nothing left for X)
-                    ways = [(p, need, ()) for p in pays(pos, base, x=x) + (pays(pos, base, x=x, prefer=[g]) if more else [])]
+                    # and what makes its mana by being sacrificed is one of the two, mana or cost (tr-r23 ia-seen-24 s1 rows 64 to 68: two
+                    # Treasures were the mana of Reshape and its artifact, and it was announced and undone twice)
+                    once = given is not None and any(s.sac and s.key == g for s in pos.sources())
+                    ways = [(p, need, ()) for p in pays(pos, base, x=x, exclude=[g] if once else ()) + (pays(pos, base, x=x, prefer=[g]) if more and not once else [])]
                     for p, need, crew in ways or (_with_creatures(pos, n, x) if t.mode != "transmute" and not (g or more) else []):
                         q = pos.copy()
                         q.paid(p)
