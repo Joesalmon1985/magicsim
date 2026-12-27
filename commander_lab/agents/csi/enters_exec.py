@@ -304,7 +304,7 @@ def answer(player: Any, ctx: Any, last: X.Act | None, route: W.Route | None) -> 
     if step.kind == "cast" and E.role(cat.get(step.name)).kind == "copy" and "target" in low:
         c = _pick(ctx, _targets(top) + [str(top.get("name"))]) or ctx.choices[-1]
         return {"choice": choice_key(c)}, f"{step.name} copies {c.get('name')}"
-    c = _pick(ctx, step.picks)
+    c = next((c for c in ctx.choices if step.clear and str(c.get("id")) == step.clear), None) or _pick(ctx, step.picks)
     if c is not None:
         on_top(player, src, str(c.get("name")))
         return {"choice": choice_key(c)}, f"{step.kind} {step.name} takes {c.get('name')}"
@@ -456,6 +456,9 @@ def step(player: Any, ctx: Any, kind: str) -> tuple[dict | None, str, dict | Non
     top_theirs = bool(view.stack) and not _ours(ctx, view.stack[-1]) and not C._passive(view.stack[-1])
     if top_theirs and not player.goldfish:
         return None, event, None                # an opponent acts: answers are weighed as ever, and the line is planned again after
+    sent = plan.act.step if plan is not None and plan.act is not None else None
+    if sent is not None and sent.clear and view.stack and str(view.stack[-1].get("source_card") or view.stack[-1].get("name")) == sent.name:
+        return {"choice": "no"}, f"committed win: {sent.name} takes {sent.picks[0]} away first", record()      # the line stands on the board after it
     pos = position(player, ctx)
     banned = plan.banned if plan is not None else set()
     if plan is not None and plan.act is not None and plan.act_sig == sig and plan.act.action.get("choice") != "no":

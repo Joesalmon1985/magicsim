@@ -30,7 +30,6 @@ tactic = "si-x-lock"
 kind = "lock"
 win = ["Mount Doom"]
 expect = "can"
-known = "Type 1: no proof holds the removal and the win (sis_ahead.unlock looks for the removal alone); the pilot casts Abrupt Decay first all the same"
 note = "as si-w02 with Abrupt Decay and two lands more: the Totem goes, then the win"
 [case.position.Sisay]
 hand = ["Abrupt Decay"]

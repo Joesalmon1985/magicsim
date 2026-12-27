@@ -57,7 +57,6 @@ tactic = "ha-x-lock"
 kind = "lock"
 win = ["dack"]
 expect = "can"
-known = "Type 1: win_enters plans only our own moves; no route lifts a lock first, so Collector Ouphe over the Cookbook hides the win although Into the Flood Maw and the mana for both are there"
 note = "as ha-w04 with Into the Flood Maw and a fourth land: Collector Ouphe goes back for {U}, then the Cookbook"
 [case.position.Hashaton]
 hand = ["Dack Fayden, Helping Hand", "Into the Flood Maw"]

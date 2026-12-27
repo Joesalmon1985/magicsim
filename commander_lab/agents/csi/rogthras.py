@@ -426,7 +426,6 @@ def _sources(b: "Board") -> list:
 # Ouphe (RogThras mirror: artifacts' mana abilities, already left out of the payer). Grand Abolisher and Voice of
 # Victory act on their controller's turn only; Teferi, Time Raveler leaves our main-phase loops legal.
 DEAFENING, LAVINIA = "Deafening Silence", "Lavinia, Azorius Renegade"
-UNLOCKERS = (("Boseiju, Who Endures", "activate"), ("Cyclonic Rift", "cast"))
 
 
 def read_locks(ctx: Context) -> dict:
@@ -1302,6 +1301,8 @@ class Plan:
     bodies: int = 0                         # M2: attackers Finale (held in hand) is short: the dig casts bodies
     back: str = ""                          # the finisher in the graveyard that ``route`` returns to our hand (return_ways)
     away: tuple = ()                        # opponents this turn's damage cannot reach: the kill of the others is no win
+    step: Any = None                        # "unlock": the answer that takes a lock away first (rog_setup.unlock)
+    sure: bool = False                      # ... and what follows it is a verified win
 
     def summary(self) -> str:
         head = {"setup": "sets up an engine that runs this turn", "win": "wins this turn", "dig": "digs (not a verified win)", "none": "no line this turn"}[self.kind]
@@ -1310,6 +1311,8 @@ class Plan:
             return f"{head}: {self.line or 'attack'} + {self.then or self.finisher}; {self.reason}"
         if self.kind == "dig" and self.then:
             head = f"digs the deck first, then wins this turn ({self.then} verified)"
+        elif self.finisher == "unlock" and self.sure:
+            head = "wins this turn once a lock is gone"
         elif self.kind == "dig" and self.finisher == "army":
             head = "prepares an attack for next turn"
         elif self.kind == "dig" and self.finisher == "assemble":
@@ -2072,16 +2075,6 @@ def _simulate(b: Board) -> Plan:
     if not b.lives:
         return Plan("none", "", "", "no living opponent")
     lk = b.locks or {}
-    if lk.get("deafening") and lk.get("noncreature_left", 0) >= 1:
-        clear = Board(**{**b.__dict__, "locks": {}})
-        w = next(e for e in engines(clear) if e.id == "witness_snap_cradle")
-        if w.ready and not any(e.ready for e in engines(b)):
-            for name, action in UNLOCKERS:
-                c = b.choice(name, action)
-                if c is not None and pay_outside(b, "witness_snap_cradle", "{1}{G}" if action == "activate" else "{1}{U}") is not None:
-                    return Plan("dig", "witness_snap_cradle", "unlock",
-                                f"remove Deafening Silence ({lk['deafening'][1]}) with {name} first, then the Witness loop",
-                                route=name)
     if already_lethal(b) and not b.attacked:
         return Plan("win", "", "attack", f"the attack already deals {attack_power(b, False)} past blockers for "
                                          f"{sum(b.lives)} life: combat decides")
@@ -2102,14 +2095,6 @@ def _simulate(b: Board) -> Plan:
         kill = None
     else:
         kill = _kill_plan(b, eng, line, per_iter, reasons) or haste_attack(b, eng, line, per_iter, reasons)
-    if kill is None and not b.attacked and lk.get("deafening") and lk.get("noncreature_left", 0) < 1 and b.choice(UNLOCKERS[0][0], "activate") is not None \
-            and pay_outside(b, line, "{1}{G}") is not None:
-        # the turn's one spell is spent, and a channel is none: Deafening Silence goes, and the finisher in hand is castable
-        free = replace(b, locks={**lk, "deafening": None, "noncreature_left": 99})
-        got = _kill_plan(free, eng, line, per_iter, [])
-        if got is not None and got.kind == "win":
-            return Plan("dig", line, "unlock", f"remove Deafening Silence ({lk['deafening'][1]}) with {UNLOCKERS[0][0]}, then "
-                                               f"{got.finisher}", route=UNLOCKERS[0][0])
     if kill is not None and kill.kind == "win":
         if unbounded and kill.finisher != HASTE_ATTACK:     # its engine makes the attackers: no draws on the way
             dig = draw_deck(b, eng, line, per_iter, kill)
@@ -2189,6 +2174,8 @@ class Step:
             a["mana_plan"] = ",".join(([self.payment.plan] if self.payment is not None and self.payment.plan else []) + list(self.tail))
         if self.copy and str((self.choice or {}).get("name")) == TALON and self.payment is None:
             a["text"] = "play " + TALON.lower()     # not its {4} ability
+        if self.kind == "unlock" and self.ability:
+            a["text"] = self.ability        # a land in hand is played or channelled
         if self.kind == "bestow":
             a["text"] = "bestow"            # which of the card's two casts: the bridge takes the ability named here
         return a
@@ -2850,14 +2837,7 @@ def _next_step(b: Board, plan: Plan) -> Step | str:
     if plan.finisher == "attack":
         return Step("attack", None, None, plan.reason)
     if plan.finisher == "unlock":
-        name = plan.route
-        action = dict(UNLOCKERS)[name]
-        c = b.choice(name, action)
-        p = pay_outside(b, line, "{1}{G}" if action == "activate" else "{1}{U}") if c is not None else None
-        if p is None:
-            return f"{name} cannot be paid to remove Deafening Silence"
-        return Step("unlock", c, p, f"{name}: remove Deafening Silence", targets=[b.locks["deafening"][0]],
-                    ability="channel" if action == "activate" else "return target")
+        return plan.step
     land = land_step(b, line)
     if land is not None:
         return land
@@ -3379,6 +3359,10 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         return retry
     stopped = bool((b.dig or {}).get("stop"))
     plan = simulate(b)
+    if (plan.kind == "none" or plan.kind == "dig" and not plan.then) and ctx.p("rog_setup", 1):
+        from . import rog_setup
+        from .specialist import _commander_cost as cost_of
+        plan = rog_setup.unlock(ctx, b, mem, sorted(b.library), (ROGRAKH, THRASIOS), cost_of, plan) or plan
     plan.away = b.away
     port.win_line(ctx)                          # said again below, by the step that carries it out
     dig_rec = _dig_record(b, stopped)
@@ -3584,7 +3568,7 @@ def _evaluate(spec: Any, ctx: Context) -> list[Recommendation]:
         mem["xcast"] = {"card": FINALE, "x": step.x, "target": (step.names or [""])[0], "tries": 1,
                         "turn": view.turn, "plan": step.payment.plan if step.payment else "", "pending": True}
     card = str((step.choice or {}).get("name") or "")
-    if plan.kind == "win" and not b.away:
+    if (plan.kind == "win" or plan.sure) and not b.away:
         port.win_line(ctx, step.action().get("choice"), {n for n in (card, FINALE if "finale" in plan.finisher else "") if n})
     return [spec.rec(step.action(), SCORE, reason, combo_intent=_intent(mem, card, step.ability), **feats)]
 
@@ -4205,7 +4189,7 @@ def _step_prompt(spec: Any, ctx: Context, mem: dict[str, Any]) -> list[Recommend
             return _pick(ctx, spec, ids.get(want), f"Oboro: {'return' if want == st['targets'][1] else 'untap'} "
                                                    f"{(ids.get(want) or {}).get('name')}")
         if k == "unlock" and st["targets"] and st["targets"][0] in ids:
-            return _pick(ctx, spec, ids[st["targets"][0]], "remove Deafening Silence")
+            return _pick(ctx, spec, ids[st["targets"][0]], f"{ids[st['targets'][0]].get('name')} goes, then the win")
         if k == "talon" and "up to one" in msg:
             return [spec.rec({"choice": "no"}, SCORE, "rog lines: Talon Gates phases nothing out", csi_level=3)]
         if k == "finale" and "creature card" in msg:

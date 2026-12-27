@@ -1249,6 +1249,59 @@ def _cradle_left(q: Any) -> int:
     return sum(p.is_creature for p in q.bf) if rog.CRADLE in n and n & ({rog.OBORO} | set(UNTAPS)) else 0
 
 
+# ---- a lock goes first ----------------------------------------------------------------------------------------------------
+
+def freed_board(ctx: Any, q: Any, b: Any) -> Any:
+    """``board_of`` where an opponent's permanent has left as well: the locks, blockers and gifts are read from what is there."""
+    from .combat import blockers_of
+    view = copy.copy(ctx.view)
+    view.opponents, view.me = list(q.opps), replace(ctx.view.me, battlefield=list(q.bf))
+    there = {o.name: o for o in q.opps}
+    opps = [there[o.name] for o in b.opps]
+    found = tuple(rog.gifts(view))
+    b = replace(b, opps=opps, blockers=[len(blockers_of(o)) for o in opps], locks=rog.read_locks(SimpleNamespace(view=view, memory=ctx.memory)),
+                gifts=found, tithes=sum(1 for g in found if g.tax), draw_pain=rog.draw_damage(view))
+    return board_of(q, b)
+
+
+def unlock(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any, plan: Any) -> Any:
+    """An answer in hand takes away the permanent that forbids our line, and the pilot's own plan then wins (or, where nothing else runs, digs for
+    the win) with the mana that is left: the answer as this turn's plan (csi/unlock.py), or None. ``plan``: what there is without it."""
+    from . import unlock as lock
+    if b.attacked or not any(o.battlefield for o in b.opps):
+        return None
+    pos = SetupPos.of(W.position(ctx, deck, commanders, commander_cost=cost_of, goldfish=bool(ctx.p("csi_goldfish", 0))),
+                      pool=b.pool, apool=mem.get("stuck"))
+    pos.storm, pos.host = b.storm, b.host
+    _grant(pos)
+
+    def prove(q: Any) -> Any:
+        z = replace(freed_board(ctx, q, b), dig=None)
+        got = rog.simulate(z)
+        if got.kind == "win" or plan.kind == "none" and got.kind == "dig" and got.line and got.finisher != "army":
+            return got if rog.loop_survives(z, got.line, rog.Payment([], [], Counter(z.pool), set())) else None
+        return None
+
+    def cast(q: Any, name: str) -> list:
+        return [(W.Step("cast", name, cost=W.cost_of(q, name), pay=p), z) for p in _payments(q, W.cost_of(q, name)) for z in [_after(q, p)] for _ in [z.drop(name), z.spent(name)]]
+
+    got = lock.first(pos, prove, cast, pays=_payments)
+    if got is None:
+        return None
+    (first, *more), then = got
+    m = Move("land", first.name) if first.kind == "land" else Move("crack", first.name, pid=first.pid, picks=first.picks) if first.kind == "crack" else \
+        Move("channel" if first.kind == "transmute" else "cast", first.name, cost=first.cost, targets=(first.clear,), give=first.text, pay=first.pay)
+    s = _as_step(b, m, pos)
+    if s is None:
+        return None
+    answer = (more or [first])[0]
+    if s.kind == "setup":
+        s.kind = "unlock"
+    s.text = f"{answer.name}: {answer.picks[0]} goes" + (f" (after {m.name})" if more else "")
+    return rog.Plan("dig", then.line, "unlock", f"{answer.name} takes {answer.picks[0]} away first, then {then.finisher}: {then.reason}", route=answer.name, step=s,
+                    sure=then.kind == "win")
+
+
 # ---- the step the seat plays --------------------------------------------------------------------------------------------
 
 def step(ctx: Any, b: Any, mem: dict, deck: Any, commanders: Any, cost_of: Any, digs: bool = False) -> Any:
@@ -1795,6 +1848,9 @@ def _as_step(b: Any, m: Move, pos: Any) -> Any:
         c, ability = b.choice(m.name, "activate"), "create x"
     elif m.kind == "oboro":
         c, ability = b.choice(m.name, "activate"), "untap target land"
+    elif m.kind == "channel":
+        c = next((c for c in b.choices if str(c.get("name")) == m.name and any("channel" in str(a).lower() for a in c.get("playable_abilities") or [])), None)
+        ability = m.give
     elif m.kind == "untap":
         c, ability = next((c for c in b.choices if str(c.get("id")) == m.pid and c.get("action") == "activate"), None), "untap"
     elif m.kind == "harmonize":

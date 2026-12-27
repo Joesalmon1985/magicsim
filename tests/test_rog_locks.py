@@ -93,14 +93,6 @@ def test_the_tutors_that_find_haste_obey_the_locks(drawn):
     assert rog.finisher_in_library(b) and not rog.finisher_in_library(replace(b, locks=SILENCE, perms={}))
 
 
-def test_boseiju_makes_the_finisher_castable(drawn):
-    b = replace(drawn, locks=dict(SILENCE), hand={k: v for k, v in drawn.hand.items() if k != rog.SAMUT}, library=set(), gy=set())
-    assert rog.simulate(b).finisher != "unlock"
-    c = {"id": "bos", "name": "Boseiju, Who Endures", "action": "activate", "playable_abilities": ["Channel - {1}{G}, Discard this card"]}
-    p = rog.simulate(replace(b, choices=b.choices + [c]))
-    assert (p.finisher, p.route) == ("unlock", c["name"])
-
-
 @pytest.mark.parametrize("card", ["Teferi, Time Raveler", "Grand Abolisher", "Voice of Victory"])
 def test_what_acts_on_other_turns_or_the_stack_stops_nothing(card, drawn):
     opp = PlayerView(name="Sisay", life=40, is_you=False, is_active=False, hand_size=7, library_size=90, commanders=[],

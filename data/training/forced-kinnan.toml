@@ -44,7 +44,6 @@ tactic = "kn-x-lock"
 kind = "lock"
 win = ["Finale of Devastation"]
 expect = "can"
-known = "Type 1: the proof takes a lock away only once an engine runs (win_search._clear_the_way is a move of the live phase alone), and this lock stops the engine; the pilot plays Into the Flood Maw first all the same, for a general reason"
 note = "as kn-w03 with Into the Flood Maw and a blue land for it: the Ouphe goes back to hand, then the engine runs"
 [case.position.Kinnan]
 hand = ["Finale of Devastation", "Into the Flood Maw"]

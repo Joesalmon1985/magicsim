@@ -1018,6 +1018,13 @@ class Steps:
                 self.clears(st)
             else:
                 self.resolves(st.name, st.x, st.picks[0] if st.picks else "")
+        elif k == "transmute" and st.clear:
+            legends = sum(self.creature(b) and "Legendary" in (_catalogue().get(b.name).get("supertypes") or []) for b in self.bf.values())
+            if st.name not in CHANNELS or st.name not in t.hand:
+                raise Illegal(f"{st.name} is not channelled")
+            self.claim(st.pay, channelled(st.name, legends), st.name)
+            t.hand.remove(st.name)
+            self.clears(st)
         elif k == "transmute":
             self.claim(st.pay, "{1}{U}{U}", st.name)
             if st.name not in t.hand or st.name != "Drift of Phantasms":
@@ -1056,10 +1063,7 @@ class Steps:
     def clears(self, st: Any) -> None:
         """An opposing permanent goes away: the locks are read anew."""
         what = st.picks[0] if st.picks else ""
-        if st.name not in ("Gilded Drake", "Into the Flood Maw", "Sink into Stupor", "Cyclonic Rift", "Pongify") or what not in self.t.theirs:
-            raise NoRule(st.label())
-        if st.name in ("Gilded Drake", "Pongify", "Into the Flood Maw") and "Creature" not in _types(what):
-            raise Illegal(f"{st.name} does not hit {what}")
+        reaches(st.name, what, self.t)
         self.t.theirs.discard(what)
         for p in self.foes:
             gone = next((c for c in p["battlefield"] if c["name"] == what), None)
@@ -1162,6 +1166,34 @@ class Steps:
         if b.name != "Derevi, Empyrial Tactician" and not (b.name == "Loki's Scepter" and self.creature(self.bf[self.at(what)])):
             raise Illegal(f"{b.name} untaps nothing as it enters")
         self.bf[self.at(what)].tapped = False
+
+
+HITS = {"Gilded Drake": {"Creature"}, "Pongify": {"Creature"}, "Into the Flood Maw": {"Creature"}, "Snap": {"Creature"}, "Snapback": {"Creature"}, "Swords to Plowshares": {"Creature"},
+        "Colossal Skyturtle": {"Creature"}, "Boseiju, Who Endures": {"Artifact", "Enchantment"}, "Otawara, Soaring City": {"Artifact", "Creature", "Enchantment", "Planeswalker"},
+        "Abrupt Decay": set(), "Sink into Stupor": set(), "Cyclonic Rift": set()}            # what an answer reaches; none named: every nonland permanent
+CHANNELS = {"Otawara, Soaring City": "{3}{U}", "Boseiju, Who Endures": "{1}{G}", "Colossal Skyturtle": "{1}{U}"}
+
+
+def reaches(name: str, what: str, t: Table) -> None:
+    """The answer may be aimed at that opposing permanent, and nothing opposite moves the aim."""
+    if name not in HITS or what not in t.theirs:
+        raise NoRule(f"{name} at {what}")
+
+    def fits(card: str) -> bool:
+        return bool(not HITS[name] or HITS[name] & set(_types(card))) and "Land" not in _types(card) and (name != "Abrupt Decay" or int(_catalogue().get(card)["mana_value"]) <= 3)
+    if not fits(what):
+        raise Illegal(f"{name} does not hit {what}")
+    if "Spellskite" in t.theirs and fits("Spellskite") and not {"Collector Ouphe", "Cursed Totem"} & t.theirs:
+        raise Illegal("Spellskite takes the answer on itself")
+
+
+def channelled(name: str, legends: int) -> str:
+    """What the ability of the card in hand costs: {1} less for each legendary creature with the two lands."""
+    cost = CHANNELS[name]
+    if name == "Colossal Skyturtle":
+        return cost
+    left = int(cost[1]) - legends
+    return (f"{{{left}}}" if left > 0 else "") + cost[3:]
 
 
 def referee_route(case: dict, found: Found) -> str:
@@ -1424,6 +1456,9 @@ def _entering(case: dict, t: Table, found: Found) -> None:
                 t.won = t.won or t.library <= sum((_catalogue().get(c).get("mana_cost") or "").count("{U}") for c in t.bf if "Land" not in _types(c))
             elif name in ("Demonic Consultation", "Tainted Pact") and not aim:
                 t.library, t.lib_cards = 0, set()
+            elif name in HITS and aim in t.theirs:
+                reaches(name, aim, t)
+                t.theirs.discard(aim)
             elif name == "Entomb":
                 finds(aim)
                 t.gy.append(aim)

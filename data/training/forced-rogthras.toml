@@ -118,7 +118,6 @@ tactic = "rt-x-lock"
 kind = "lock"
 win = ["oboro_talon_cradle"]
 expect = "can"
-known = "Type 1: rogthras lifts a lock only with Boseiju or Cyclonic Rift; Otawara's channel over Cursed Totem is not among its moves"
 note = "as rt-w09 with Otawara and a blue land: with four legendary creatures {U} returns Cursed Totem, and Oboro starts from Gaea's Cradle"
 [case.position.RogThras]
 hand = ["Finale of Devastation", "Otawara, Soaring City"]

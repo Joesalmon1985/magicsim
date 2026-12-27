@@ -873,7 +873,29 @@ def _fund(pos: Table, steps: tuple, banned: set) -> list[W.Step] | None:
 
 # ---- the answer ----------------------------------------------------------------------------------------------------
 
+KEEPS = ("", "{2}{U}", "{U}{U}", "{U}", "{B}")          # what the payment of an answer tries to leave: the token's cost, Thassa's Oracle's
+
+
 def solve(pos: Table, banned: Iterable[tuple] = (), note: dict | None = None) -> W.Route | None:
+    """``_lines``; where there is none, an answer in hand may take away what forbids the win, and the line is paid from what is left (unlock.py)."""
+    got = _lines(pos, banned, note)
+    if got is not None or pos.stack:
+        return got
+    from . import unlock
+
+    def after(q: Table) -> W.Route | None:
+        q.sphere = q.per_spell = q.no_graves = q.no_enter = q.no_discards = False
+        return _lines(from_pos(q), banned)
+    way = unlock.first(pos, after, lambda q, n: _cast(q, n, KEEPS), banned,
+                       lambda q: [m for m in _mana_moves(q, set(), pos.main, set("WUBRG")) if m[0].kind in ("land", "crack")])
+    if way is None:
+        return None
+    steps, got = way
+    got.steps = [*steps, *([W.Step("resolve", steps[-1].name, text="other")] if steps[-1].kind == "cast" else []), *got.steps]
+    return got
+
+
+def _lines(pos: Table, banned: Iterable[tuple] = (), note: dict | None = None) -> W.Route | None:
     """The cheapest line that wins from here, paid to the last mana, or None."""
     if not Search(pos).possible():
         return None

@@ -2536,6 +2536,18 @@ def draw_first(pos: Pos) -> tuple[Step, Pos] | None:
 
 def prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES,
           note: dict | None = None) -> Route | None:
+    """``_prove``; where that finds nothing, an answer in hand may take away what forbids the win, and it is proved from there (unlock.py)."""
+    got = _prove(pos, hint, banned, max_nodes, note)
+    if got is not None or pos.instant or pos.kill or pos.inf:
+        return got
+    from . import unlock
+    hint = list(hint)
+    way = unlock.first(pos, lambda q: _prove(q, hint[1:], banned, max_nodes), banned=banned)
+    return replace(way[1], steps=[*way[0], *way[1].steps], sigs=[]) if way is not None else None
+
+
+def _prove(pos: Pos, hint: Iterable[tuple] = (), banned: Iterable[tuple] = (), max_nodes: int = MAX_NODES,
+           note: dict | None = None) -> Route | None:
     """A win this turn from ``pos``, or None. ``hint``: the keys of the steps a committed plan still holds, followed
     first so a plan is not exchanged for another of the same worth. ``banned``: steps the engine refused. ``note``: takes
     the number of positions expanded (``nodes``) and the first ones with an engine running (``engine``), win or not."""
