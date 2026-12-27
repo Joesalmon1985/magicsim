@@ -616,7 +616,7 @@ def _spared(q: Any, h: str) -> tuple:
     return h in HELP or h in (CLOUD, rog.CHATTERSTORM) or answers and not alone, answers != alone, False
 
 
-FEW_LANDS = 3                    # below it in play, the only land of the hand is the next turn's mana
+FEW_LANDS = 3                    # below it in play, moxen and rocks that stay counted too, the only land of the hand is the next turn's mana
 
 
 def _last_land(q: Any) -> str:
@@ -624,8 +624,11 @@ def _last_land(q: Any) -> str:
     (F-355, tr-r23 ia-seen-02 row 41: Shifting Woodland went beside Commandeer and Force of Negation, and no land came for two turns)."""
     def land(c: Any) -> bool:
         return "Land" in ((c or {}).get("types") or [])
+
+    def stays(p: Any) -> bool:
+        return not p.is_creature and any(str(r).startswith("{T}: Add") for r in p.rules or (q.card(p.name) or {}).get("rules") or ())
     held = [h for h in getattr(q, "hand", ()) if land(q.card(h))]
-    return held[0] if len(held) == 1 and sum(1 for p in getattr(q, "bf", ()) if p.is_land) < FEW_LANDS else ""
+    return held[0] if len(held) == 1 and sum(1 for p in getattr(q, "bf", ()) if p.is_land or stays(p)) < FEW_LANDS else ""
 
 
 def given(q: Any, names: Any, searches: bool) -> str:

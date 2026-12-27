@@ -108,7 +108,8 @@ class Moment:
         wins = read(seat)
         steps = frozenset(str(it.get("name")) for i, it in enumerate(stack) if it.get("ability_text") and (it.get("controller") or it.get("owner")) == opp.name and not handled(i, stack))
         if wins.turns >= 0:
-            if not wins.missing and opp.hand_size and tonight.endless(seat, cat, locked) and tonight.turning(seat, cat, now, steps) and not tonight.quiet_outlet(seat, cat, now):
+            if not wins.missing and opp.hand_size and tonight.endless(seat, cat, locked) and tonight.turning(seat, cat, now, steps) and not tonight.quiet_outlet(seat, cat, now) \
+                    and tonight.colours_left(seat, cat, now):              # colourless mana alone casts next to nothing
                 return f"{opp.name} makes mana without end this turn, and what it pays for is still to be cast ({wins.line})", OF_A_TURN
             card = self._for_this_turn(ctx, opp, stack)
             return (f"{card} stays for this turn alone, and {opp.name} casts from the graveyard with it", OF_A_TURN) if card else None

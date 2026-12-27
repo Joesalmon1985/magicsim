@@ -35,7 +35,7 @@ def test_silence_while_the_last_piece_is_still_to_come():
 
 @pytest.mark.parametrize("more", [
     dict(step="UPKEEP"), dict(active="Kinnan"), dict(active="Us"), dict(goldfish=True),
-    dict(board=LANDS), dict(board=[*TABLE, "The Unbeatable Squirrel Girl"]),        # far from a win; every piece in play: no spell is needed
+    dict(board=LANDS), dict(board=[*TABLE, "The Unbeatable Squirrel Girl", "Samut, Hazoret's Champion"]),        # far from a win; every piece in play, and haste
     dict(tapped=(*LANDS, SHANG, VITALITY)),                                         # no mana for it this turn
     dict(stack=(item("RogThras", "The Unbeatable Squirrel Girl"),)),                # too late: that spell stays
     dict(stack=(item("Us", "Silence"), TOWN)),                                      # one is enough
@@ -54,6 +54,11 @@ def test_orims_chant_names_the_player_whose_turn_it_is():
     assert part.hush_target(ctx) == []
 
 
+def test_silence_while_the_army_has_no_haste():
+    """tr-r23 ia-fresh-18 Sisay 213 to 223: Shang-Chi's word is for abilities, no squirrel attacks on the turn it is made; Thrasios dug for Samut."""
+    assert said(board=[*TABLE, "The Unbeatable Squirrel Girl"])[0] == [("Silence", 2)]
+
+
 DIGS = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Thrasios, Triton Hero", "Command Tower", "Island", "Forest"]
 UNTAP = item("RogThras", "Basalt Monolith", ability=True)
 
@@ -64,11 +69,16 @@ def test_silence_while_endless_mana_only_draws():
     assert said(board=[n for n in DIGS if "Thrasios" not in n], stack=(UNTAP,))[0] == [("Silence", 2)]     # the commander is still to be cast
 
 
+def test_silence_while_the_untap_of_a_tapped_monolith_is_on_the_stack():
+    """tr-r23 ia-seen-14 Sisay 57: it resolves, and the engine goes on."""
+    assert said(board=DIGS, stack=(UNTAP,), tapped=("Basalt Monolith",))[0] == [("Silence", 2)]
+
+
 @pytest.mark.parametrize("more", [
     dict(board=[n for n in DIGS if "Thrasios" not in n], tapped=DIGS[3:]),          # nothing to spend it on, and no colours for the commander
     dict(board=[n for n in DIGS if "Basalt" not in n]),
     dict(stack=(item("RogThras", "Finale of Devastation"),)),                       # too late: that is the card it wins with
-    dict(tapped=("Basalt Monolith",)),                                              # it cannot take its next step
-    dict(board=[*DIGS, "Hullbreaker Horror", "Mana Vault"], tapped=("Basalt Monolith", "Mana Vault"))])
+    dict(tapped=("Basalt Monolith", *DIGS[3:]), stack=(TOWN,)),                     # it cannot take its next step
+    dict(board=[*DIGS, "Hullbreaker Horror", "Mana Vault"], tapped=("Basalt Monolith", "Mana Vault", *DIGS[3:]), stack=(TOWN,))])
 def test_near_misses_of_the_endless_mana(more):
     assert said(**{"board": DIGS, "stack": (UNTAP,), **more})[0] == []
