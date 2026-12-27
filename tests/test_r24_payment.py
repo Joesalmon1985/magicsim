@@ -151,9 +151,33 @@ def test_at_low_life_the_tomb_does_not_pay_for_it():
 # ---- what the table adds to a cost -----------------------------------------------------------------------------------------------------------
 
 def test_damping_spheres_tax_is_in_the_payment():
-    """tr-r24 ia-seen-15 s3 row 268: Necropotence was cast with three mana for {B}{B}{B}{2}, and taken back; the Swords before it too."""
+    """tr-r24 ia-seen-15 s3 row 268: Necropotence was cast with three mana for {B}{B}{B}{1}, and taken back. The Swords before it was the turn's
+    first spell, and the engine took one mana for it (row 264)."""
     got = answers("52 Necropotence taxed")
-    assert len(plan(got[0])) == 2 and {"p137", "p138:1", "p150:1", "p155:1"} == set(plan(got[-1]))
+    assert plan(got[0]) == ["p133:1"] and {"p137", "p138:1", "p150:1", "p155:1"} == set(plan(got[-1]))
+
+
+def _poorer(row, me):
+    for c in me["battlefield"]:
+        if c["name"] == "Sol Ring":
+            c["rules"] = ["{T}: Add {C}."]
+
+
+def test_a_spell_does_not_pay_the_tax_for_itself():
+    """The same row with a Sol Ring that makes one mana: four are all we have and all that is asked. Counted before it was paid, the spell seemed to cost
+    five, nothing paid that, and it went out with three."""
+    assert {"p137", "p138", "p150", "p155"} == {e.partition(":")[0] for e in plan(answers("52 Necropotence taxed", _poorer)[-1])}
+
+
+def test_nor_does_the_commander():
+    """The other path: Hashaton, {W}{B} and the {1} for the Swords, from three sources and not four."""
+    def lesser(row, me):
+        _poorer(row, me)
+        for c in [*me.get("hand", []), *row["legal"].get("choices", [])]:
+            if c.get("name") == "Necropotence":
+                c.update(name="Phyrexian Arena", mana_cost="{1}{B}{B}")
+    last = answers("52 Necropotence taxed", lesser)[-1]
+    assert last["choice"] == "p5" and len(plan(last)) == 3 and "p137" in plan(last)
 
 
 def test_without_the_sphere_three_mana_are_enough():

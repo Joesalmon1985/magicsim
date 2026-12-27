@@ -603,6 +603,7 @@ class CsiPlayer(CompetitivePlayer):
             if ch is not None and _casts(ch):
                 # every spell of ours cast this turn: a floor for storm (rogthras.py: Chatterstorm's copies)
                 self._count_cast(ctx, str(ch.get("name")))
+                ctx.csi_cast_counted = 1  # type: ignore[attr-defined]   (it is not yet cast where it is paid: unpayable.casts_now)
         elif kind == "ask" and verdict.action.get("choice") == "yes" and (free := FREE_CAST.match(ctx.req.message or "")):
             self.memory.__dict__["csi_free_cast"] = (view.turn, view.active_player, free[1])
         self._record(ctx, verdict)
@@ -916,6 +917,7 @@ class CsiPlayer(CompetitivePlayer):
             ch = next((c for c in ctx.choices if choice_key(c) == str(action.get("choice"))), None)
             if ch is not None and _casts(ch):
                 self._count_cast(ctx, str(ch.get("name")))
+                ctx.csi_cast_counted = 1  # type: ignore[attr-defined]   (it is not yet cast where it is paid: unpayable.casts_now)
             if ch is not None and ch.get("action") == "cast":
                 wc = self.memory.__dict__.get("csi_win_casts")
                 if not wc or wc[0] != ctx.view.turn:

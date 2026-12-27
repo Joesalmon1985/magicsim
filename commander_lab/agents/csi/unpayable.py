@@ -59,11 +59,13 @@ def note_undone(mem: dict, req: Any) -> None:
 
 
 def casts_now(ctx: Any) -> int:
-    """Our spells cast this turn; one the engine undid is none."""
+    """Our spells cast this turn; one the engine undid is none, nor is the one this decision has just chosen (player.py counts it before it is
+    paid: Necropotence paid Damping Sphere's {1} for itself, more than we had, and went out without any, tr-r24 ia-seen-15 s3 row 268)."""
     v, mem = ctx.view, ctx.memory.__dict__
     turn, casts = mem.get("csi_casts") or (None, 0)
     where, told, _ = mem.get("csi_undone") or (None, 0, None)
     seen = sum(f["n"] for f in (mem.get("csi_rolled_back") or {}).values() if f["turn"] == v.turn)
+    casts -= getattr(ctx, "csi_cast_counted", 0)
     return max(0, casts - max(seen, told if where == mem.get("csi_casts_in") else 0)) if turn == v.turn else 0
 
 
