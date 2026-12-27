@@ -87,7 +87,7 @@ class Ours:
         if not tonight.endless(seat, ctx.catalogue, clock._locked(v)) or not tonight.turning(seat, ctx.catalogue, tonight.tonight_of(v.me, seat, raw), steps):
             return []
         name = str(it.get("name"))
-        return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our endless mana: {cn} ({how}) at {name}, after which it pays for no spell", purpose=PROTECT,
+        return [self.rec({"choice": choice_key(c)}, 890.0 - i, f"protect our win: {cn} ({how}) at {name}, after which our endless mana pays for no spell", purpose=PROTECT,
                          csi_level=2, target=name, at=self.place(ctx, it)) for i, (c, cn, how) in enumerate(answer_options(ctx, it, False))]
 
     def protect_line(self, ctx: Context) -> list[Recommendation]:
