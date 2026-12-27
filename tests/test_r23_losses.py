@@ -153,3 +153,11 @@ def test_with_a_draw_step_to_come_the_seven_are_the_same_as_before():
         me["battlefield"] = [p for p in me["battlefield"] if p["name"] != "Necropotence"]
     kept = _why_kept(no_necro)
     assert "Watery Grave" not in kept and "Starting Town" not in kept and "Tainted Pact" in kept, kept
+
+
+# ---- a question that no look asks (tr-v9 gf-seen-04, Kinnan) ---------------------------------------------------------------------------------
+
+def test_which_nyxbloom_ancient_counts_first_is_not_declined():
+    """The committed look answered "no" to the order of two replacement effects, which the engine asks while its mana is made."""
+    pick, why = ask("two Nyxbloom Ancients pay for a look")
+    assert pick == "0", (pick, why)

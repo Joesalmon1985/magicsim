@@ -859,7 +859,7 @@ def answer(ctx: Any, act: Act | None, pos: W.Pos, colours: list) -> tuple[dict, 
         land = W.earthbent(pos)
         c = next((c for c in ctx.choices if land is not None and str(c.get("id")) == str(land.id)), None)
         return ({"choice": choice_key(c)}, f"{land.name} becomes a creature") if c is not None else None
-    if step.kind == "dig":
+    if step.kind == "dig" and (not ctx.choices or any(c.get("name") for c in ctx.choices)):        # which of two effects counts first names no card, and has no "no"
         c = _best_find(ctx, pos) or _by_name(ctx, step.picks)
         if c is not None:
             return {"choice": choice_key(c)}, f"dig takes {c.get('name')}"
