@@ -2660,7 +2660,8 @@ def body_step(b: Board, line: str, keep, why: str, helpers: bool = False) -> Ste
             continue
         c = b.castable(h)
         p = pay_outside(b, line, cost, avoid=avoid) if c is not None else None
-        if p is None or not keep(p):
+        # a spirit guide that is cast is no mana of our hand any more (tr-r23 gf-fresh-19 row 103: it paid Oboro's {1} in the count, and the loop ended)
+        if p is None or not keep(replace(p, used=set(p.used) | ({b.hand[h]} if h in HAND_GUIDES else set()))):
             continue
         tried.append(h)
         return Step("body", c, p, f"cast {h} " + ("during the dig: abilities cost less" if h in less else why))

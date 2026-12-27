@@ -197,8 +197,11 @@ def _used_for(player: Any, ctx: Any, i: Intent, recs: Any) -> list[Recommendatio
         return []
     theirs = {str(p.id) for o in ctx.view.opponents for p in o.battlefield}
     hits = [c for c in ctx.choices if str(c.get("name")) == i.target and str(choice_key(c)) in theirs]
+    ours = {str(choice_key(c)) for c in ctx.choices if str(c.get("name")) == i.target} - {str(choice_key(c)) for c in hits}
     if not hits or any(r.score > 0 and level_of(r) <= 2 and STRONGER.search(str(r.reason)) for r in recs):
         return []
+    if not i.target_id and any(r.score > 0 and level_of(r) <= WINNING and str(r.action.get("choice")) in ours for r in recs):
+        return []                               # ours of the same name, by the line itself (tr-r23 gf-seen-24 row 98: Oboro untapped Kinnan's Gaea's Cradle)
     c = next((c for c in hits if str(choice_key(c)) == i.target_id), hits[0])
     if "destroy target" in str((_items(ctx) or [{}])[-1].get("ability_text")).lower() and comes_back(ctx.view.perms_by_id.get(str(choice_key(c)))):
         return []                               # nothing is gained by it (tr-v9 ia-seen-05 s3 row 119): our aim chooses again
