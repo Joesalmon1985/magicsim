@@ -28,7 +28,7 @@ def listed() -> dict[str, dict[str, Any]]:
 
 def _ask(job: tuple[str, list[str]]) -> dict[str, str]:
     file, ids = job
-    return {c.id: scan.reply_to(c).win or "" for c in records.cases(file) if c.id in ids}
+    return {c.id: scan.reply_to(c).win or "" for c in scan.cases(file) if c.id in ids}
 
 
 def ask(version: str, ids: set[str], processes: int = 3) -> dict[str, str]:

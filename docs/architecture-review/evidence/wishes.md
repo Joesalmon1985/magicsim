@@ -284,3 +284,11 @@ Still answered without a plan: which opponent gets the cards Dack gives away, th
 - One spelling of a card: closed in `cards/generic.py` for every name. A law holds the table against all names the engine has sent for the six lists.
 - Still open: `Dig` (look at N cards) and `ExileTopToPlay` count expected cards and stop there; the library left after a dig of unknown depth is a range, not an exact count.
 - `r24:gf-fresh-08:1:62` (Breach, Station, Diamond): found on 4226b68f, not on 6a1d1638. The limit of plays tried is the likely cause, not proved.
+
+**From the keeper of the laws: the gate asks with the memory of the game** (28 December, 22:15; saved on wip/v11-laws, to be taken in after the last landing of the evening). The proof agent was right: the
+two Sisay wins r24 ia-fresh-14:3:285 and :286 were lost only in the gate. Every recorded decision is now asked with what its seat had been shown before.
+
+- In rounds 23 and 24, 73 of 79,912 answers of 6101239e change, seven more certain wins, none fewer. Mostly it is the commander's tax, and our Wishclaw Talisman under an opponent.
+- Still a debt: r24 gf-fresh-08:1:62 and :64, lost since 4226b68f.
+- Not remembered: permissions given by a resolved spell, and abilities already used this turn. The recorded answers are another pilot's.
+- The kept answers have other names, so the first run after this asks both versions afresh.

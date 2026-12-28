@@ -11,16 +11,19 @@ import argparse
 import importlib
 import importlib.util
 import json
+import re
 import sys
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from tests.laws import records, scan  # noqa: E402
 from tests.laws.adapter import Reply  # noqa: E402
 from tests.laws.judge import judge  # noqa: E402
 from tests.laws.laws import broken  # noqa: E402
@@ -60,9 +63,27 @@ def cases(held: bool, vary: bool) -> list[Witness]:
     return out
 
 
+def with_past(w: Witness) -> None:
+    """A case that is a recorded decision is asked with what that seat had seen in its game. Made ones, and all others, have no past."""
+    at = re.fullmatch(r"tr-r(\d+) (\S+) seat (\d) row (\d+)", w.source)
+    if w.change or not at or not scan.REMEMBERS or not hasattr(_adapter, "follow"):
+        return
+    file = _files().get(f"r{at[1]}:{at[2]}:{at[3]}")
+    for case in records.cases(file) if file else ():                 # without the records it is asked as it stands
+        if int(case.id.rsplit(":", 1)[1]) >= int(at[4]) - len(w.case.before):
+            return
+        w.case.memory = _adapter.follow(case, w.case.memory)
+
+
+@lru_cache(maxsize=1)
+def _files() -> dict[str, str]:
+    return {records.place(f): f for f in records.files()}
+
+
 def ask(w: Witness) -> dict[str, Any]:
     t = time.perf_counter()
     try:
+        with_past(w)
         a = _adapter.ask(w.case)
     except Exception as e:                                           # a pilot that fails on a prompt has not answered it
         a = Reply({}, fault=f"{type(e).__name__}: {e}"[:200])
