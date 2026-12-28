@@ -55,6 +55,7 @@ def test_names_and_order_of_things_change_nothing(name: str, seed: int) -> None:
     a, b = best(state, commanders), best(renamed(state, Random(seed)), commanders)
     assert a.aim is b.aim and a.name == b.name and a.after.won == b.after.won
     assert a.features.gain == pytest.approx(b.features.gain, abs=0.01) and a.features.wins == b.features.wins
+    assert shape(a) == shape(b)                                       # play for play: no tie is decided by a number
 
 
 @pytest.mark.parametrize("name", WITNESSES)

@@ -93,6 +93,7 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
 
 
 MAYBE_DRAWN = "whether it is among the cards just drawn"
+HOW_MANY = "how many cards are left in the library"
 
 
 def _search(state: State, e: v.Search, scene: Scene) -> State:
@@ -149,6 +150,8 @@ def _draw(state: State, e: v.Draw, scene: Scene) -> State:
     n = number(state, e.n, scene)
     if e.who == v.EACH:
         state = _others_draw(state, e, n, scene)
+    if n and state.unsure:
+        return stop(state, HOW_MANY)
     for _ in range(n):
         if state.me.library_size == 0:
             return state if safe(state) else replace(state, lost=True)
@@ -204,13 +207,19 @@ def _exile_until_named(state: State, e: v.ExileUntilNamed, scene: Scene) -> Stat
 
 def _exile_until_repeat(state: State, e: v.ExileUntilRepeat, scene: Scene) -> State:
     """Our decks hold each card once but for basic lands: the whole library can go, or a card we want be taken on the way."""
-    if scene.pick("search"):
-        return stop(state, "how deep the wanted card lies")
-    return _no_library(state)
+    pick = scene.pick("search")
+    if pick is None:
+        return _no_library(state)
+    if state.drawn:
+        return stop(state, MAYBE_DRAWN)
+    if pick.refs[0].name not in state.unseen or state.me.library_size != len(state.unseen):      # or two basic lands may end it before
+        return stop(state, "whether we come to the wanted card")
+    state, thing = from_library(state, pick.refs[0].name)
+    return replace(put(state, (thing,), "hand"), unseen=frozenset(), top=(), unsure=True)        # how many went with it nobody knows
 
 
 def _no_library(state: State) -> State:
-    return replace(state, me=replace(state.me, library_size=0), unseen=frozenset(), top=())
+    return replace(state, me=replace(state.me, library_size=0), unseen=frozenset(), top=(), unsure=False)
 
 
 def _dig(state: State, e: v.Dig, scene: Scene) -> State:
@@ -303,6 +312,8 @@ def _mill(state: State, e: v.Mill, scene: Scene) -> State:
     n = amount(state, e.n, x=scene.x)
     whom = scene.item.targets[0] if scene.item.targets else None
     if whom is None or whom.name == state.me.name:
+        if state.unsure:
+            return stop(state, HOW_MANY)
         n = min(n, state.me.library_size)
         for name in state.top[:n]:
             state, thing = from_library(state, name)

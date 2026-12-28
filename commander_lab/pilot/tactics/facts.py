@@ -64,6 +64,11 @@ def finds(card: Card, name: str) -> bool:
     return any(matches(s.what, find(name), x=99, asker=card) for s in searches(card))
 
 
+def digs(card: Card) -> bool:
+    """Finds any card, for all that lies above it."""
+    return any(isinstance(e, v.ExileUntilRepeat) for e in spell_words(card))
+
+
 @lru_cache(maxsize=None)
 def answers(card: Card) -> tuple[v.Counter | v.ExileObject | v.NewTargets, ...]:
     """The ways it stops a spell. New targets for itself or its own copies stop nothing."""

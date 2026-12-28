@@ -35,6 +35,7 @@ class Wishes:
     keep: frozenset[str] = frozenset()                # names not to be given up if anything else can be
     reserve: tuple[Cost, ...] = ()                    # costs that should stay payable
     payments: int = 3                                 # different payments tried for one play
+    dig: frozenset[str] = frozenset()                 # names worth all of the library above them: what a win still lacks
     only: frozenset[str] | None = None                # look at these cards only
     avoid: Refused = frozenset()
 
@@ -98,7 +99,7 @@ def _joint(*parts: list[tuple[Pick, ...]]) -> list[tuple[Pick, ...]]:
 
 def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: frozenset[str] = frozenset()) -> Asker:
     gone = frozenset(r.id for r in (*given.discarded, *given.exiled, *given.sacrificed, *given.returned))
-    return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep)
+    return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep, dig=w.dig)
 
 
 def _by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
@@ -262,14 +263,14 @@ def _chosen(state: State, asker: Thing, c: v.CostPart, w: Wishes, when: str = ""
     """Which cards to give up: the least worth first, a few alternatives, and what sets something off (``when``)."""
     n = c.count if isinstance(c.count, int) else 1                                                 # type: ignore[union-attr]
     fit = sorted(given_from(state, asker, c),
-                 key=lambda t: (t.card.name in w.keep, worth(state, t), t.id))
+                 key=lambda t: (t.card.name in w.keep, worth(state, t), t.card.name, t.id))
     return [tuple(t.ref for t in group) for group in given_up(state, fit, n, when)] if len(fit) >= n else []
 
 
 def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payment]:
     """Escape: lands first, then cards we have not seen (when it is time we shall choose among them), then the least worth."""
     n = c.count if isinstance(c.count, int) else 1
-    known = sorted(given_from(state, t, c), key=lambda g: (g.card.name in w.keep, worth_in_grave(g.card), g.id))
+    known = sorted(given_from(state, t, c), key=lambda g: (g.card.name in w.keep, worth_in_grave(g.card), g.card.name, g.id))
     refs = (tuple(g.ref for g in known if worth_in_grave(g.card) == 0.0) + (UNKNOWN,) * state.milled
             + tuple(g.ref for g in known if worth_in_grave(g.card) > 0.0))
     return [Payment(exiled=refs[:n])] if len(refs) >= n else []

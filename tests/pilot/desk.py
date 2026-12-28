@@ -18,7 +18,7 @@ from commander_lab.pilot.cards import vocabulary as v
 from commander_lab.pilot.model import apply
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.read import Knowledge, bind_commanders, read
-from commander_lab.pilot.model.rules import ability_cost, matches, spell_cost, ways
+from commander_lab.pilot.model.rules import ability_cost, holds, matches, spell_cost, ways
 from commander_lab.pilot.model.state import Action, Kind, PASS, Payment, Pick, Ref, Side, State, Thing, added, replace
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -182,7 +182,7 @@ class Desk:
             self.state = replace(self.state, stack=self.state.stack[1:], me=me)
             return
         picks: tuple[Pick, ...] = ()
-        for e in item.card.cast if item.is_spell else ():
+        for e in self._words(item.card.cast) if item.is_spell else ():
             if isinstance(e, v.Search):
                 x = item.action.x if item.action else 0
                 fit = [n for n in sorted(self.library) if matches(e.what, find(n), x=x)]
@@ -195,6 +195,10 @@ class Desk:
                 picks = (Pick("name", word=said["text"]),)
         self.state = replace(self.state, stack=(replace(item, action=replace(item.action, picks=picks)), *self.state.stack[1:])) if picks else self.state
         self.state = self._real(apply(self.state, PASS))
+
+    def _words(self, effects: tuple) -> list:
+        """What the card does now: of each "if" the half that holds."""
+        return [e for x in effects for e in (self._words(x.then if holds(self.state, x.condition) else x.otherwise) if isinstance(x, v.If) else (x,))]
 
     def _real(self, state: State) -> State:
         """Found cards get ids of their own, milled cards their names."""

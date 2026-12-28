@@ -17,9 +17,12 @@ from commander_lab.pilot.decks import bluefarm, rogthras
 from commander_lab.pilot.decks.recipe import Deck
 from commander_lab.pilot.execute.pilot import Pilot
 from commander_lab.pilot.model import apply
+from commander_lab.pilot.model.actions import Wishes, actions
+from commander_lab.pilot.model.apply import settle
 from commander_lab.pilot.model.rules import matches
-from commander_lab.pilot.model.state import Action, Kind, Payment, Ref, Side, State, Thing, replace
+from commander_lab.pilot.model.state import Action, Kind, PASS, Payment, Ref, Side, State, Thing, replace
 from commander_lab.pilot.tactics import Plan, plans
+from commander_lab.pilot.tactics.proof import prove
 
 LISTS = Path(__file__).parents[2] / "decks" / "benchmark" / "cedh-pod-v1"
 DECKS = {"bluefarm": bluefarm.DECK, "rogthras": rogthras.DECK}
@@ -137,8 +140,11 @@ LINES = {
     "Breach found by a tutor": (("Demonic Tutor|Lion's Eye Diamond|Brain Freeze", "Underground Sea|Volcanic Island|Badlands|Scrubland", FUEL), {}),
     "Breach, Station, Petal": (("Underworld Breach|Grinding Station|Lotus Petal", SIX, "Arid Mesa|Marsh Flats"), {}),
     "Breach, Station, Diamond": (("Underworld Breach|Grinding Station|Lion's Eye Diamond", "Volcanic Island|Badlands|Scrubland|Tundra", FUEL), {}),
+    "Pact takes the Oracle": (("Demonic Consultation|Tainted Pact", SIX), {}),
+    "a tutor for the top and a draw": (("Vampiric Tutor|Borne Upon a Wind|Demonic Consultation", f"{SIX}|Sol Ring"), {}),
+    "a tutor out of the graveyard": (("Thassa's Oracle", f"Underworld Breach|{SIX}", f"Demonic Tutor|{FUEL}|Silence|Swan Song"), {}),
 }
-DESK_CANNOT = {"a second Oracle"}                                 # no recorded prompt shows how the engine asks what is copied
+DESK_CANNOT = {"a second Oracle", "Pact takes the Oracle"}        # no recorded prompt shows what is copied; the desk's Pact takes nothing
 
 
 @pytest.mark.parametrize("line", LINES)
@@ -171,6 +177,8 @@ SHORT = {                                                                       
     "Consultation out of the graveyard": ("Scrubland",), "both out of the graveyard": ("Scrubland",), "a small library": ("Tundra",),
     "Breach, Diamond, Freeze": ("Badlands",), "Breach found by a tutor": ("Scrubland",),
     "Breach, Station, Petal": ("Command Tower",), "Breach, Station, Diamond": ("Tundra",),
+    "Pact takes the Oracle": ("Command Tower", "Scrubland"), "a tutor for the top and a draw": ("Sol Ring", "Command Tower"),
+    "a tutor out of the graveyard": ("Command Tower", "Scrubland"),
 }
 MISSING = {
     "Oracle and Consultation": "Demonic Consultation", "Oracle and Pact": "Tainted Pact", "a ritual pays for it": "Tainted Pact",
@@ -178,6 +186,7 @@ MISSING = {
     "Consultation out of the graveyard": "Gamble", "both out of the graveyard": "Underworld Breach", "a small library": "Rhystic Study",
     "Breach, Diamond, Freeze": "Brain Freeze", "Breach found by a tutor": "Lion's Eye Diamond",
     "Breach, Station, Petal": "Lotus Petal", "Breach, Station, Diamond": "Grinding Station",
+    "Pact takes the Oracle": "Tainted Pact", "a tutor for the top and a draw": "Vampiric Tutor", "a tutor out of the graveyard": "Demonic Tutor",
 }
 LOCK = {line: "Collector Ouphe" if "Station" in line or "Diamond" in line or "Breach found" in line else "Rule of Law" for line in LINES}
 
@@ -205,9 +214,6 @@ WAITING = {
     "the Station with a Mox": (("Underworld Breach|Grinding Station|Mox Opal", SIX, "Arid Mesa|Marsh Flats|Gamble"), "one of several cards in a play"),
     "Breach, Petal, Freeze": (("Underworld Breach|Lotus Petal|Brain Freeze", f"{SIX}|Polluted Delta", f"{FUEL}|Silence|Swan Song|Ponder|Brainstorm|Mental Misstep"),
                               "one of several cards in a play"),
-    "Pact takes the Oracle": (("Demonic Consultation|Tainted Pact", SIX), "a depth not known"),
-    "a tutor for the top and a draw": (("Vampiric Tutor|Borne Upon a Wind|Demonic Consultation", f"{SIX}|Sol Ring"), "a draw of a known card helps"),
-    "a tutor out of the graveyard": (("Thassa's Oracle", f"Underworld Breach|{SIX}", f"Demonic Tutor|{FUEL}|Silence|Swan Song"), "zones by the position"),
 }
 
 
@@ -228,6 +234,8 @@ RECORDED = {
     "Breach, Diamond, Freeze, ia-seen-12": (("", "Lion's Eye Diamond|Scrubland*|Sol Ring*|Tundra*|Underworld Breach|Voice of Victory~",
                                              "Bloodstained Mire|Brain Freeze|Deflecting Swat|Esper Sentinel|Gifts Ungiven|Mental Misstep|Misty Rainforest|Necropotence|Snapback"),
                                             {"life": 35, "library": 82, "casts": 3, "table_casts": 3}),
+    "Beseech for Breach, gf-fresh-08": (("Beseech the Mirror|Culling the Weak|Lion's Eye Diamond|Otawara, Soaring City", "Badlands|Delney, Streetwise Lookout"
+                                         "|Grinding Station|Mana Vault*|Plateau", "City of Traitors|Flooded Strand|Polluted Delta"), {"life": 36, "library": 86, "lands_played": 1}),
 }
 LOST = {                                                                       # won by the old pilot, not proved by this one
     "Pact with lands given up, gf-seen-15": (("Borne Upon a Wind|Demonic Tutor|Lotus Petal|Rain of Filth|Tainted Pact|Thassa's Oracle",
@@ -237,9 +245,7 @@ LOST = {                                                                       #
                                                 "|Rain of Filth|Thassa's Oracle|Underworld Breach|Verdant Catacombs|Volcanic Island|Windswept Heath",
                                                 "Rhystic Study|Tundra*|Underground Sea", "City of Traitors|Demonic Consultation|Enlightened Tutor|Final Fortune"
                                                 "|Force of Negation|Gifts Ungiven|Mindbreak Trap|Misty Rainforest|Opposition Agent|Snapback|Tainted Pact"
-                                                "|Valley Floodcaller|Wheel of Fortune"), {"life": 37, "library": 69}, "what is used up already pays first"),
-    "Beseech for Breach, gf-fresh-08": (("Beseech the Mirror|Culling the Weak|Lion's Eye Diamond|Otawara, Soaring City", "Badlands|Delney, Streetwise Lookout"
-                                         "|Grinding Station|Mana Vault*|Plateau", "City of Traitors|Flooded Strand|Polluted Delta"), {"life": 36, "library": 86, "lands_played": 1}, "a search that ends too early"),
+                                                "|Valley Floodcaller|Wheel of Fortune"), {"life": 37, "library": 69}, "a long search"),
     "the Station with Chrome Mox, gf-seen-01": (("An Offer You Can't Refuse|Deflecting Swat|Fellwar Stone|Force of Negation|Redirect Lightning|Verdant Catacombs",
                                                  "Ancient Tomb*|Arcane Signet*|Badlands*|Chrome Mox|Exotic Orchard|Grinding Station|Tymna the Weaver|Underworld Breach",
                                                  "Vampiric Tutor"), {"life": 31, "library": 83, "pool": "C", "lands_played": 1}, "one of several cards in a play"),
@@ -250,6 +256,30 @@ LOST = {                                                                       #
 def test_a_game_that_was_won_is_won_from_here(game: str) -> None:
     where, more = RECORDED[game]
     assert win(seat("bluefarm", *where, **more), bluefarm.DECK) is not None
+
+
+@pytest.mark.parametrize("names", [("a", "b", "c"), ("z", "y", "x"), ("n", "b", "z")])
+@pytest.mark.parametrize("game", ["Beseech for Breach, gf-fresh-08", "Pact with a ritual, gf-fresh-12"])
+def test_the_names_of_the_others_change_nothing(game: str, names: tuple[str, ...]) -> None:
+    where, more = RECORDED[game]
+    state = seat("bluefarm", *where, **more)
+    renamed = replace(state, others=tuple(replace(o, name=n, id=n) for o, n in zip(state.others, names)))
+    assert played(win(renamed, bluefarm.DECK)) == played(win(state, bluefarm.DECK))                         # type: ignore[arg-type]
+
+
+def test_after_digging_for_a_card_nobody_counts_the_library() -> None:
+    """Pact takes a card; how many went with it is unknown. Emptying the library is sure, milling it and drawing from it are not."""
+    state = seat("bluefarm", "Tainted Pact|Brain Freeze|Borne Upon a Wind", SIX)
+    take = next(a for a in actions(state, Wishes(dig=frozenset({"Thassa's Oracle"}), only=frozenset({"Tainted Pact"}))) if a.pick("search"))
+    dug = apply(apply(state, take), PASS)
+    assert "Thassa's Oracle" in {t.card.name for t in dug.hand} and not dug.stopped and not dug.unseen
+    for name in ("Brain Freeze", "Borne Upon a Wind"):
+        a = next(a for a in actions(dug, Wishes(only=frozenset({name}))) if not a.targets or a.targets[0].name == "me")
+        after = settle(apply(dug, a))
+        assert after.stopped and not prove(state, (take, PASS, a, PASS, PASS)).certain
+    hidden = replace(state, me=replace(state.me, library_size=state.me.library_size - 1))           # one of ours lies face down somewhere
+    assert apply(apply(hidden, take), PASS).stopped
+    assert apply(apply(replace(state, drawn=1), take), PASS).stopped
 
 
 @pytest.mark.parametrize("game", [pytest.param(n, marks=pytest.mark.xfail(strict=False, reason=f"wish: {w}")) for n, (_, _, w) in LOST.items()])

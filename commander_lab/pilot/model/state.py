@@ -218,6 +218,7 @@ class State:
     used: tuple[str, ...] = ()                        # permanents whose ability "once each turn" was used
     milled: int = 0                                   # cards in our graveyard whose names we cannot know yet
     drawn: int = 0                                    # cards in our hand whose names we cannot know yet
+    unsure: bool = False                              # the library holds library_size cards at most: we dug in it for one of them
     guessed: bool = False                             # which cards lie in our graveyard is known but for a few of little worth
     grants: tuple[Grant, ...] = ()                    # given until end of turn
     colours: str = ""                                 # of our commanders
@@ -272,7 +273,7 @@ class State:
         return (tuple(sorted(t.id for t in self.hand)),
                 tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given)) for t in me.battlefield)), self.used,
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
-                me.life, me.library_size, self.top, self.milled, self.drawn, self.pool, self.lands_played, self.casts, self.grants,
+                me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.lands_played, self.casts, self.grants,
                 tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped,
                 tuple((o.life, o.lost, o.library_size, len(o.battlefield)) for o in self.others))
 

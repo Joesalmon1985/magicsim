@@ -39,6 +39,7 @@ class Asker:
     gone: frozenset[str] = frozenset()                # ids given up for the play
     wants: frozenset[str] = frozenset()
     keep: frozenset[str] = frozenset()
+    dig: frozenset[str] = frozenset()
     depth: int = 0                                    # triggers within triggers
 
     def x_of(self, t: Thing) -> int:
@@ -135,7 +136,7 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
     if isinstance(e, v.Grant) and e.what == "target" and isinstance(e.gives, v.CastFromGraveyard):
         return _single(g.ref for g in state.me.graveyard if g.id != a.thing.id and _fits(state, e.gives.what, g.card, a, g))
     if isinstance(e, v.Mill) and e.who == "target":
-        return _single([Ref(state.me.id, state.me.name), *(Ref(o.id, o.name) for o in state.others)])
+        return _single([Ref(state.me.id, state.me.name), *_players(state)])
     if isinstance(e, v.Damage) and e.to == "any target":
         n = e.n if isinstance(e.n, int) else 0
         dying = [b.ref for o in state.others for b in o.battlefield if b.card.is_creature
@@ -186,9 +187,15 @@ def _telling(state: State, fit: list[Ref]) -> list[Ref]:
             kept.append(r)
     if len(kept) <= 2 * TWOS:
         return kept
-    theirs = sorted((r for r in kept if not there.get(r.id, (None, False))[1]), key=lambda r: -find(r.name).value)
-    ours_ = sorted((r for r in kept if there.get(r.id, (None, False))[1]), key=lambda r: (not there[r.id][0].tapped, -find(r.name).value))
+    theirs = sorted((r for r in kept if not there.get(r.id, (None, False))[1]), key=lambda r: (-find(r.name).value, r.name))
+    ours_ = sorted((r for r in kept if there.get(r.id, (None, False))[1]), key=lambda r: (not there[r.id][0].tapped, -find(r.name).value, r.name))
     return theirs[:TWOS] + ours_[:TWOS]
+
+
+def _players(state: State) -> list[Ref]:
+    """One of several opponents who differ in nothing but their names."""
+    return list({(o.life, o.hand_size, o.library_size, o.lost, tuple(sorted(t.card.name for t in o.battlefield)), len(o.graveyard)): Ref(o.id, o.name)
+                 for o in reversed(state.others)}.values())[::-1]
 
 
 def _single(refs: Iterable[Ref]) -> list[tuple[Ref, ...]]:
@@ -269,7 +276,7 @@ def _set_off_by(state: State, lost: Iterable[Thing], a: Asker) -> list[tuple[Pic
 
 
 def _least(things: list[Thing], a: Asker) -> list[Thing]:
-    return sorted(things, key=lambda t: (t.card.name in a.keep, t.card.name in a.wants, t.card.value, t.id))
+    return sorted(things, key=lambda t: (t.card.name in a.keep, t.card.name in a.wants, t.card.value, t.card.name, t.id))
 
 
 def _choose(state: State, e: v.Choose, a: Asker) -> list[Chosen]:
@@ -307,7 +314,7 @@ def _give_up(state: State, e: v.MakeSacrifice, a: Asker) -> list[Chosen] | None:
     if e.who != YOU or e.what.name == SELF:
         return None
     fit = [t for t in state.me.battlefield if t.id not in a.gone and matches(e.what, t.card, thing=t)]
-    return [((), (Pick("sacrifice", (t.ref,), of=a.of),)) for t in sorted(fit, key=lambda t: (t.card.name in a.keep, t.card.value, t.id))] or None
+    return [((), (Pick("sacrifice", (t.ref,), of=a.of),)) for t in sorted(fit, key=lambda t: (t.card.name in a.keep, t.card.value, t.card.name, t.id))] or None
 
 
 def _copy_token(state: State, e: v.MakeToken, a: Asker) -> list[Chosen] | None:
@@ -327,6 +334,11 @@ def _reveal_until(state: State, e: v.RevealUntil, a: Asker) -> list[Chosen] | No
 
 def _name(state: State, e: v.ExileUntilNamed, a: Asker) -> list[Chosen]:
     return [((), (Pick("name", word=NO_CARD),))]
+
+
+def _on_the_way(state: State, e: v.ExileUntilRepeat, a: Asker) -> list[Chosen]:
+    """All of the library, or a card worth all that lies above it."""
+    return [NOTHING, *(((), (Pick("search", (Ref(LIB + n, n),), of=a.of),)) for n in sorted(a.dig & state.unseen))]
 
 
 def _wanted(state: State, e: v.DigForLife, a: Asker) -> list[Chosen] | None:
@@ -374,7 +386,7 @@ def _imprint(state: State, e: v.Imprint, a: Asker) -> list[Chosen]:
 
 _ASK: dict[type, Callable[..., list[Chosen] | None]] = {
     v.If: _if, v.May: _may, v.Choose: _choose, v.Search: _search, v.MakeSacrifice: _give_up, v.MakeToken: _copy_token,
-    v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.NewTargets: _again, v.PutFromHand: _put,
+    v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.ExileUntilRepeat: _on_the_way, v.NewTargets: _again, v.PutFromHand: _put,
     v.Return: _returns, v.Discard: _discards, v.Imprint: _imprint}
 
 
@@ -412,12 +424,12 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
 def asked_by(state: State, trig: v.Trigger, source: Thing, it: Thing | None, a: Asker) -> list[tuple[Pick, ...]]:
     """The picks for one trigger. "none": it finds no target, and so never comes on the stack."""
     name = source.card.name
-    found = choices(state, trig.effects, Asker(source, a.x_of(source), a.was, name, it, a.gone, a.wants, a.keep, a.depth + 1))
+    found = choices(state, trig.effects, Asker(source, a.x_of(source), a.was, name, it, a.gone, a.wants, a.keep, a.dig, a.depth + 1))
     return [(*((Pick("target", t, of=name),) if t else ()), *p) for t, p in found] or [(Pick("none", of=name),)]
 
 
 def _deeper(a: Asker) -> Asker:
-    return Asker(a.thing, a.x, a.was, a.of, a.it, a.gone, a.wants, a.keep, a.depth + 1)
+    return Asker(a.thing, a.x, a.was, a.of, a.it, a.gone, a.wants, a.keep, a.dig, a.depth + 1)
 
 
 def replace_card(t: Thing, card: Card) -> Thing:

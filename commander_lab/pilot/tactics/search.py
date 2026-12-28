@@ -60,7 +60,7 @@ def _sparing(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...]) -> It
     return out
 
 
-def search(start: State, goal: Goal, *, nodes: int = 200, lines: int = 6) -> list[Line]:
+def search(start: State, goal: Goal, *, nodes: int = 400, lines: int = 6) -> list[Line]:
     """Ways to reach the goal, the first found first."""
     n = count()
     todo: list[tuple[float, int, State, tuple[Action, ...]]] = [(0.0, next(n), start, ())]

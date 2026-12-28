@@ -6,8 +6,8 @@ from collections.abc import Callable, Iterable, Iterator
 from itertools import islice
 
 from ..cards import find
+from ..cards import vocabulary as v
 from ..cards.card import Card
-from ..cards.vocabulary import CastFromGraveyard
 from ..decks.recipe import DRAW, Deck, ENGINE, Recipe, WIN
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
@@ -72,7 +72,7 @@ def in_order(state: State) -> State:
         return tuple(sorted(things, key=lambda t: (t.card.value, t.card.name, t.tapped, t.sick, t.counters, t.id)))
     me = state.me
     return replace(state, hand=zone(state.hand), me=replace(me, battlefield=zone(me.battlefield), graveyard=zone(me.graveyard), command=zone(me.command)),
-                   others=tuple(sorted(state.others, key=lambda o: o.name)))
+                   others=tuple(sorted(state.others, key=lambda o: (o.life, o.hand_size, o.library_size, sorted(t.card.name for t in o.battlefield), o.name))))
 
 
 # ---- recipes -----------------------------------------------------------------------------------------------------
@@ -81,10 +81,11 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset())
         return None
     pieces = frozenset(n for group in r.pieces for n in group)
     missing = frozenset(n for group in r.pieces if not _held(state, r, group) for n in group)
+    top = bool(missing) and (any(s.to == v.TOP and s.who == v.YOU for t in _zones(state, r) for s in facts.searches(t.card)) or bool(set(state.top)))
     useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command)
-                       if _helps(t.card, missing)}
+                       if _helps(t.card, missing, top, r)}
     goal = Goal(done=lambda s: _done(s, r, state.fresh), left=lambda s: _left(s, r),
-                wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), keep=pieces | set(r.also), only=useful, avoid=avoid),
+                wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), dig=missing if r.aim == WIN else frozenset(), keep=pieces | set(r.also), only=useful, avoid=avoid),
                 pieces=r.pieces)
     if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state), avoid)) is not None:
         found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal)]
@@ -114,7 +115,7 @@ def _loop_wins(state: State, r: Recipe, goal: Goal) -> list[Line]:
 def _mana_for(r: Recipe, state: State) -> Callable[[State], bool]:
     """Enough for the dearest way to what is missing: the piece itself, or any search for it with X as its value."""
     missing = [n for group in r.pieces if not _in_play(state, group) for n in group]
-    costs = [find(n).value for n in missing] + [t.card.value + find(n).value for t in state.hand for n in missing if facts.finds(t.card, n)]
+    costs = [find(n).value for n in missing] + [t.card.value + find(n).value for t in state.hand for n in missing if _finds(t.card, n, r)]
     need = max(costs, default=0)
     return lambda s: len(s.pool) >= need
 
@@ -128,9 +129,12 @@ def _held(state: State, r: Recipe, group: tuple[str, ...]) -> bool:
 
 
 def _zones(state: State, r: Recipe) -> tuple[Thing, ...]:
-    """Where a piece can be played from: the graveyard too, once a piece of the recipe allows it."""
+    """Where a piece can be played from: the graveyard too, if something in play allows it or a piece of the recipe will."""
     ours = (*state.hand, *state.me.battlefield, *state.me.command)
-    opens = any(isinstance(s, CastFromGraveyard) for t in ours if any(t.card.name in g for g in r.pieces) for s in t.card.static)
+    here = {t.id for t in state.me.battlefield}
+    coming = (i.card for i in state.stack if i.mine and i.is_spell)
+    cards = (*coming, *(t.card for t in ours if t.id in here or any(t.card.name in g for g in r.pieces)))
+    opens = any(isinstance(s, v.CastFromGraveyard) for c in cards for s in c.static)
     return (*ours, *state.me.graveyard) if opens else ours
 
 
@@ -140,15 +144,21 @@ def _in_play(state: State, group: tuple[str, ...]) -> bool:
 
 def _reachable(state: State, r: Recipe) -> bool:
     """Each piece is held, or something we hold can find one. Cheap, so that most recipes cost nothing."""
-    zones = (*state.hand, *state.me.battlefield, *state.me.command)
+    zones = _zones(state, r)
     for group in r.pieces:
-        if not _held(state, r, group) and not any(n in state.unseen and facts.finds(t.card, n) for n in group for t in zones):
+        if not _held(state, r, group) and not any(n in state.unseen and _finds(t.card, n, r) for n in group for t in zones):
             return False
     return not all(_in_play(state, group) for group in r.pieces) or r.aim == WIN
 
 
-def _helps(card: Card, missing: frozenset[str]) -> bool:
-    return bool(card.is_land or facts.makes(card) or facts.fodder(card) or any(facts.finds(card, n) for n in missing))
+def _helps(card: Card, missing: frozenset[str], top: bool, r: Recipe) -> bool:
+    """``top``: what we look for may lie on top of the library, so that a card drawn is that one."""
+    return bool(top and facts.draws(card) or card.is_land or facts.makes(card) or facts.fodder(card) or any(_finds(card, n, r) for n in missing))
+
+
+def _finds(card: Card, name: str, r: Recipe) -> bool:
+    """The library is given up for a win only."""
+    return facts.finds(card, name) or r.aim == WIN and facts.digs(card)
 
 
 def _done(state: State, r: Recipe, before: float = 0.0) -> bool:
@@ -168,6 +178,7 @@ def _left(state: State, r: Recipe) -> float:
     on_stack = {i.card.name for i in state.stack if i.mine}
     sought = {ref.name for i in state.stack if i.action for p in i.action.picks if p.what == "search" for ref in p.refs}
     in_hand = {t.card.name for t in _zones(state, r)}
+    there = state.unseen | {t.card.name for t in state.me.graveyard}            # what lies elsewhere does not come back
     for group in r.pieces:
         names = set(group)
         if names & on_stack:
@@ -175,7 +186,7 @@ def _left(state: State, r: Recipe) -> float:
         elif _in_play(state, group) or state.me.library_size == 0 and names & {t.card.name for t in state.me.graveyard}:
             continue
         else:
-            far += 1.0 if names & in_hand else 1.5 if names & sought else 3.0
+            far += 1.0 if names & in_hand else 1.5 if names & sought else 2.0 if names & set(state.top) else 3.0 if names & there else 9.0
             mana += min(find(n).value for n in group)
     here = mana_at_hand(state)                                      # floating or untapped alike: nothing is tapped before it is needed
     return far + 0.35 * max(0, mana - here) - 0.02 * here
