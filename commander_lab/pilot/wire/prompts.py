@@ -70,10 +70,13 @@ class Option:
     is_player: bool = False
     abilities: tuple[str, ...] = ()            # at priority: the rules text of each that can be used, of a card in hand too
 
-    def ability(self, cost: str) -> str:
-        """The words that tell the ability with this cost ("{3}", "+1") from the others, as the engine prints them."""
+    def ability(self, cost: str, said: str = "") -> str:
+        """The words that tell the ability with this cost ("{3}", "+1") from the others, as the engine prints them. ``said``: all its
+        words, for two abilities with one cost; the engine cuts those it lists short."""
         found = [a for a in self.abilities if _symbols(re.split(r":|\(", a)[0]) == _symbols(cost)]      # "Transmute {1}{U}{U} ({1}{U}{U}, ..."
-        return _HOLE.split((found or [""])[0])[0]
+        alike = [a for a in found if said and said.split(":")[-1].strip().startswith(a.split(":")[-1].strip().removesuffix("..."))]
+        pieces = _HOLE.split((alike or found or [""])[0])                          # its own name stands in the words, and the engine may write it another way
+        return next((x for x in pieces if x.strip() and sum(x in a for a in self.abilities) == 1), pieces[0])
 
 
 @dataclass(frozen=True)
@@ -186,6 +189,7 @@ def _option(c: dict) -> Option:
     key = c.get("id") if c.get("id") is not None else c.get("index")
     text = str(c.get("description") or c.get("ability_text") or " | ".join(c.get("playable_abilities") or ()))
     action = "cast" if text.startswith(("Cast ", "Flashback ")) else str(c.get("action") or "")      # a commander, an escape: listed as "activate"
-    return Option(str(key), str(c.get("name") or c.get("description") or ""), _TAGS.sub("", text), action,
+    named = c.get("source_card") if c.get("name") == "Ability" else None                # a trigger to be ordered: whose it is
+    return Option(str(key), str(named or c.get("name") or c.get("description") or ""), _TAGS.sub("", text), action,
                   str(c.get("controller") or ""), bool(c.get("is_you")), c.get("target_type") == "player",
                   tuple(map(str, c.get("playable_abilities") or ())))
