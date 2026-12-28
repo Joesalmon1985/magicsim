@@ -22,3 +22,27 @@
 - `memory._resolved` stores a `Grant` as printed. One with `what="target"` must name the card: `CastFromGraveyard(Filter(name=target))`, else every card in the graveyard could be cast.
 - `State.used` holds the permanents whose once-a-turn ability was used (loyalty). Nobody remembers it between prompts yet.
 - `reply._colour`: a source with `split` mana makes different colours: `Tap.makes` holds them all, one for each question.
+
+Done in 4a0f5907: the first four points above, and several colours of one source. Open: `State.used`.
+
+## For `model/` and `cards/`, from games in XMage and the model check (28 December, 12:30)
+
+Counts are from 64 seats of round 24 for each deck, or from our own goldfish games where said.
+
+1. **X of another card** (`effects.Scene.x`). A trigger of a card that a spell put onto the battlefield reads that spell's X: Chord of
+   Calling X=14 for Wan Shi Tong, Librarian draws 7 cards in the model, 0 in the game. X should be 0 where `Scene.asks` is not "".
+   Law: what a card fetched by an X spell does on entering does not hang on that X. *Blocks a repair of the payer:* the false draw
+   wins against the right plan in `test_chord_names_what_pays_the_signet`.
+2. **A dig onto the battlefield is worth nothing** (`effects._dig`). `gained` is 0 for `to=BATTLEFIELD`, so Kinnan's own ability is never
+   used, with 14 mana open in our games. Expected: `take` times the chance that at least one of `look` cards of `unseen` fits.
+3. **Necropotence** (215 resolutions left out). Two delayed or own triggers:
+   - "At the beginning of your next end step, put that face down card into your hand": one card we cannot name (hand +1, exile -1).
+   - "Whenever you discard a card, exile that card from your graveyard": now `Unsaid`; it is `ExileObject` of IT from the graveyard. Read
+     from the prompt, the card is the item's only target.
+4. **Orcish Bowmasters** (47): both triggers stop at "where the damage goes" though the prompt shows the target (`Item.targets`).
+5. **Chrome Mox** (22, and a difference in each of our games with it): in the engine imprint is a trigger on the stack ("Imprint -- When
+   Chrome Mox enters, you may exile ..."), in the model it happens on entering.
+6. **An unknown card drawn** (`_draw`, 171): the model stops before it takes the card from the library. If it drew a card without a name
+   and went on, all else after the draw could be compared, and the rest of the effect would be carried out.
+7. Lands and creatures whose entering trigger is not read: Hedge Maze (surveil), Badgermole Cub (earthbend), Endurance.
+8. Mystic Remora's "Cumulative upkeep {1}" (15): pay or sacrifice, one counter more.
