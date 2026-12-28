@@ -258,9 +258,10 @@ def _side(side: Side, s: State, me: bool) -> dict:
 
 
 # ---- the bridge's way with a mana plan ---------------------------------------------------------------------------
-def carry_out(state: State, cost, plan: str, spell) -> State:
+def carry_out(state: State, cost, plan: str, spell, distribute=None) -> State:
     """Pool words spend mana that floated before; a source's own cost is paid by the entries behind it; convoke comes last and
-    ends the use of mana sources. What the sources made is spent by itself. Undone if the cost is not met in the end."""
+    ends the use of mana sources. What the sources made is spent by itself. Undone if the cost is not met in the end.
+    ``distribute`` asks for the colours of a source that makes any combination."""
     entries = [e for e in plan.split(",") if e]
     floating, usable, tapped = Bag(state.pool), Bag(), set()
     helped: list[str] = []
@@ -288,7 +289,10 @@ def carry_out(state: State, cost, plan: str, spell) -> State:
             k, fed = take(k)
             if len(fed) > 1:
                 usable.update(fed[1:])
-        return k, found[0].makes
+        makes = found[0].makes
+        if distribute and len(makes) > 1 and len(set(map(len, makes))) == 1 and len(makes[0]) > 1:
+            return k, distribute(found[0])
+        return k, makes
 
     k, choices = 0, [""]
     while k < len(entries):

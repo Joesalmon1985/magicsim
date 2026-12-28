@@ -34,6 +34,8 @@ class Memory:
     sent: Action | None = None                        # the last action given to the engine and not yet seen to happen
     flying: tuple[Flying, ...] = field(default=())    # the top first
     came: tuple[Thing, ...] = ()                      # entered or were discarded since the stack was last empty: what triggers speak of
+    foreseen: tuple[Item, ...] = ()                   # the stack our last step was to lead to
+    voices: dict[str, Action] = field(default_factory=dict)       # of a trigger of ours on the stack: the play that decided for it
     said: tuple[Action, ...] = ()                     # sent since the stack was last empty: they hold the answers for what they set off
 
     @classmethod
@@ -99,30 +101,34 @@ class Memory:
         action = self.sent
         if priority:                                                              # until then it may still be asking for its costs
             self.sent = None
-        names = Bag((i.card.name, i.is_spell) for i in now.stack if i.mine)
+        there = [i for i in reversed(now.stack) if i.mine]                         # what flies already is taken out, the oldest first
+
+        def taken(f: Flying) -> bool:
+            i = next((i for i in there if _same(f, i)), None)
+            if i is not None:
+                there.remove(i)
+            return i is not None
+        still = [(f, taken(f)) for f in reversed(self.flying)]
         if action is not None and action.source is not None and action.kind in (Kind.CAST, Kind.ACTIVATE) and last is not None:
             thing = last.thing(action.source.id)
             spell = action.kind is Kind.CAST
-            if thing is not None and names[(thing.card.name, spell)] > sum(
-                    f.name == thing.card.name and f.is_spell == spell for f in self.flying):
-                ability = None if spell else next((a for a in all_abilities(last, thing) if a.key == action.ability), None)
-                self.flying = (Flying(thing.card.name, spell, Item(
+            ability = None if spell or thing is None else next((a for a in all_abilities(last, thing) if a.key == action.ability), None)
+            if thing is not None and taken(new := Flying(thing.card.name, spell, Item(
                     action.source.id, thing.card, True, self.me, ability.effects if ability else (), spell, action,
-                    action.targets, thing=thing, zone=last.zone_of(action.source.id))), *self.flying)
+                    action.targets, thing=thing, zone=last.zone_of(action.source.id)))):
+                still.append((new, True))
                 self.sent = None
                 if spell and last.zone_of(action.source.id) == "command":
                     self._commander_cast(thing.card.name)
-        still: list[Flying] = []
-        for f in reversed(self.flying):
-            if names[(f.name, f.is_spell)] > 0:
-                names[(f.name, f.is_spell)] -= 1
-                still.insert(0, f)
-            elif f.is_spell and f.item.id not in failed and now.zone_of(f.item.id) in ("graveyard", "battlefield", "exile"):
+        for f, flies in still:
+            if flies:
+                continue
+            if f.is_spell and f.item.id not in failed and now.zone_of(f.item.id) in ("graveyard", "battlefield", "exile"):
                 self._resolved(f.item)
             elif not f.is_spell and last is not None and now.step != "CLEANUP":
                 aside = sum(e.n for e in f.item.effects if isinstance(e, v.ExileThenHand) and isinstance(e.n, int))
                 self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)))
-        self.flying = tuple(still)
+        self.flying = tuple(f for f, flies in reversed(still) if flies)
 
     def _commander_cast(self, name: str) -> None:
         casts = dict(self.known.commander_casts)
@@ -150,8 +156,10 @@ class Memory:
         """Our objects on the stack with the Actions that made them; what storm made lies above the spell it copies."""
         left = list(reversed(self.flying))
         out: list[Item] = []
+        voices, self.voices = self.voices, {}
+        expected = [e for e in reversed(self.foreseen) if e.mine and not e.is_spell]
         for i in reversed(state.stack):
-            f = next((f for f in left if i.mine and f.name == i.card.name and f.is_spell == i.is_spell), None)
+            f = next((f for f in left if i.mine and _same(f, i)), None)
             if f is not None:
                 left.remove(f)
                 gone = f.is_spell and state.zone_of(f.item.id) in ("graveyard", "exile", "battlefield")          # the card is there: a copy is left
@@ -163,11 +171,27 @@ class Memory:
             elif i.mine and out and out[0].is_spell and out[0].card is i.card and "storm" in i.card.keywords:
                 i = replace(i, effects=(MakeCopies(out[0], self.known.table_casts - 1),))        # type: ignore[arg-type]
             elif i.mine and not i.is_spell:
-                i = replace(i, action=next((a for a in self.said if any(p.of == i.card.name for p in a.picks)), None)
-                            or next((a for a in self.said if a.kind is Kind.CAST and a.source and a.source.name == i.card.name), None) or _told(i, state),
-                            cause=i.cause or self._cause(i.card))
+                by = voices.get(i.id) or next((a for a in self.said if any(p.of == i.card.name for p in a.picks)), None) or next(
+                    (a for a in self.said if a.kind is Kind.CAST and a.source and a.source.name == i.card.name), None) or next(iter(self.said), None)
+                if by is not None:                                                  # it stays the voice of the play that set it off, whatever is played above it
+                    self.voices[i.id] = by
+                e = next((e for e in expected if e.card is i.card and e.effects == i.effects), None)
+                if e is not None:
+                    expected.remove(e)
+                i = replace(i, trigger=True, action=by or _told(i, state), cause=i.cause or self._cause(i.card) or e and e.cause and _here(e.cause, state))
             out.insert(0, i)
         return tuple(out)
+
+
+def _here(t: Thing, state: State) -> Thing:
+    """As it is now; a card that had no id yet when it was foreseen, by its name. What came back at once has the id it had: it is not new."""
+    return state.thing(t.id) or next((b for b in state.me.battlefield if b.card is t.card), t)
+
+
+def _same(f: Flying, i: Item) -> bool:
+    """One object: the card and, of an ability, what it does; a trigger of the same card is another. Unread words tell nothing."""
+    unread = not i.effects or not f.item.effects or any(isinstance(e, v.Unsaid) and not e.trifle for e in i.effects)
+    return f.name == i.card.name and f.is_spell == i.is_spell and (i.is_spell or unread or i.effects == f.item.effects)
 
 
 def _new(last: State | None, now: State) -> tuple[Thing, ...]:

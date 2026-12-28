@@ -3,23 +3,27 @@ card. And a play that did something else than foreseen is not made again the sam
 
 import re
 from dataclasses import fields, replace
+from itertools import permutations
 from pathlib import Path
 
 import pytest
 from desk import fixture
 
+from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import TABLE
 from commander_lab.pilot.cards.generic import catalogue
-from commander_lab.pilot.cards.vocabulary import HAND
+from commander_lab.pilot.cards.text import effects_said
+from commander_lab.pilot.cards.vocabulary import HAND, SELF, Ability, HasAbility
 from commander_lab.pilot.execute.bind import bind
 from commander_lab.pilot.execute.memory import Flying, Memory, _new
 from commander_lab.pilot.execute.pilot import Pilot, Sent
-from commander_lab.pilot.execute.reply import ASKED_AS
-from commander_lab.pilot.execute.send import is_offered, start
+from commander_lab.pilot.execute.reply import ASKED_AS, asked_by, reply
+from commander_lab.pilot.execute.send import is_offered, mana_words, start
 from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.rules import all_abilities
 from commander_lab.pilot.model.state import PASS, Action, Convoke, Item, Kind, Payment, Pick, Ref, Side, Spend, State, Tap, Thing
-from commander_lab.pilot.wire.prompts import _option
+from commander_lab.pilot.wire.prompts import Prompt, _option, parse
 
 MODEL = Path(__file__).parents[2] / "commander_lab" / "pilot"
 HERE, FOUND = Ref("p1", "Sol Ring"), Ref("lib:Mana Vault", "Mana Vault")                       # one by its id, one by its name only
@@ -86,6 +90,85 @@ def test_an_ability_sent_is_the_ability_meant(name: str, key: str) -> None:
     said = str((start(a, True, listed) or {}).get("text", "")).lower()
     fits = [t for t in texts if said and said in t.lower()]
     assert len(fits) == 1 or len(texts) == 1 and not said, (said, texts)
+
+
+LENT = [(name, key) for name, key in CASES if find(name).is_creature and find(name).ability(key).zone == "battlefield"]      # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("name, key", LENT)
+def test_a_borrowed_ability_is_named_among_those_of_its_lenders(name: str, key: str) -> None:
+    """Marvin has the abilities of all our creatures: each is told from all the others that stand in the list with it, two of one cost too."""
+    texts = [t for other in dict.fromkeys(n for n, _ in LENT) for t in uses(other)]
+    listed = _option({"id": "p1", "name": "Marvin, Murderous Mimic", "action": "activate", "playable_abilities": texts})
+    said = str((start(Action(Kind.ACTIVATE, Ref("p1", "Marvin, Murderous Mimic"), f"{key} of {name}"), True, listed) or {}).get("text", "")).lower()
+    fits = {t for t in texts if said and said in t.lower()}
+    ability = find(name).ability(key)
+    assert fits and all(effects_said(find(n), t) == ability.effects for n, _ in LENT for t in uses(n) if t in fits), (said, fits)      # type: ignore[union-attr]
+
+
+LENDERS = [(c.name, s.ability) for c in TABLE.values() for s in c.static if isinstance(s, HasAbility) and s.what != SELF and s.ability.is_mana]
+MAKERS = [c.name for c in TABLE.values() if c.is_creature and any(a.is_mana and a.zone == "battlefield" for a in c.abilities)]
+
+
+@pytest.mark.parametrize("lender, lent", LENDERS)
+@pytest.mark.parametrize("name", MAKERS)
+def test_a_key_means_one_ability_and_its_words_too(name: str, lender: str, lent: Ability) -> None:
+    """A creature that makes mana is given a second way to do so: each has its own key, and what is sent fits its words alone."""
+    if name == lender:
+        return
+    maker, giver = Thing("p1", find(name)), Thing("p2", find(lender), attached="p1")
+    state = State(Side("me", 40, 1, 60, (maker, giver)), (), (Side("o"),), active="me")
+    abilities = all_abilities(state, maker)
+    keys = [a.key for a in abilities]
+    assert len(set(keys)) == len(keys) and any(a.effects == lent.effects for a in abilities)
+    texts = [re.sub(r"<[^>]+>", "", r) for r in catalogue().get(name, {}).get("rules") or () if "Add " in r and re.match(r"[^\"]*:", r)]
+    given = next(t for r in catalogue()[lender]["rules"] for t in re.findall(r'"([^"]*)"', r) if "Add " in t)
+    a = next(a for a in reversed(abilities) if (a.cost, a.extra, a.effects) == (lent.cost, lent.extra, lent.effects))
+    said = mana_words(Action(Kind.MANA, maker.ref, a.key))
+    if " of " in a.key and not any(given.lower() in t.lower() for t in texts):         # the bridge looks for a part: one text inside another cannot be told
+        assert said in given.lower() and not any(said in t.lower() for t in texts), (said, texts)
+
+
+# ---- the object that asks --------------------------------------------------------------------------------------------
+OTHERS = tuple(Thing(f"q{k}", find(n)) for k, n in enumerate(("Island", "Swamp", "Forest")))
+ASKS = {"target": "Select a permanent", "sacrifice": "Select a creature (to sacrifice)", "discard": "Select a card to discard", "put": "Select a permanent",
+        "search": "Select a card", "untap": "Select a permanent", "copy": "Select a permanent"}
+
+
+def asks(kind: str, things: tuple[Thing, ...]) -> Prompt:
+    choices = [{"name": t.card.name, "id": t.id, "index": k, "target_type": "card" if kind in ("search", "discard") else "permanent"} for k, t in enumerate(things)]
+    return parse(DecisionRequest("t", 0, "me", 1, "GAME_TARGET", ASKS[kind], "", 1, "PRECOMBAT_MAIN", "me", {}, LegalSpec("index", choices)))
+
+
+@pytest.mark.parametrize("kind", ASKS)
+def test_each_object_that_waits_gets_its_own_answer(kind: str) -> None:
+    """The play and two triggers it set off ask the same kind of question, and an older play lies below: none hears the word of another."""
+    play = Action(Kind.ACTIVATE, Ref("p1", "Emiel the Blessed"), "blink", targets=(Ref("p9", "Mountain"),), picks=(
+        Pick(kind, (OTHERS[0].ref,)), Pick(kind, (OTHERS[1].ref,), of="Derevi, Empyrial Tactician"), Pick(kind, (OTHERS[2].ref,), of="Emiel the Blessed")))
+    old = Action(Kind.CAST, Ref("p8", "Mental Note"), picks=(Pick(kind, (OTHERS[1].ref,)),))
+    emiel, derevi = find("Emiel the Blessed"), find("Derevi, Empyrial Tactician")
+    objects = {OTHERS[0].id: Item("p1", emiel, True, "me", is_spell=False, action=play),
+               OTHERS[1].id: Item("stack:1", derevi, True, "me", is_spell=False, action=play, trigger=True),
+               OTHERS[2].id: Item("stack:2", emiel, True, "me", is_spell=False, action=play, trigger=True)}
+    for order in permutations(objects):
+        for current in (play, old, None):
+            state = State(me=Side("me", battlefield=OTHERS), stack=(*(objects[k] for k in order), Item("p8", find("Mental Note"), True, "me", action=old)))
+            a = asked_by(state, current, True)
+            assert a is not None and reply(asks(kind, OTHERS), a, state, 0) == {"choice": order[0]}
+    theirs = Item("stack:3", find("Mystic Remora"), False, "you", is_spell=False)
+    assert asked_by(State(me=Side("me"), stack=(theirs, *objects.values())), play, True) is None                    # an opponent's question is nobody's of ours
+
+
+def test_a_trigger_keeps_its_play_when_another_is_made_above_it() -> None:
+    derevi = find("Derevi, Empyrial Tactician")
+    first, second = (Action(Kind.ACTIVATE, Ref("p1", "Emiel the Blessed"), "blink", picks=(Pick("target", (t.ref,), of=derevi.name),)) for t in OTHERS[:2])
+    memory = Memory.new("me", [derevi.name, "Emiel the Blessed"], ())
+    low, high = (Item(f"stack:{k}:{derevi.name}", derevi, True, "me", derevi.triggers[0].effects, False) for k in (0, 1))
+    memory.said = (first,)
+    assert memory._linked(State(me=Side("me"), stack=(low,)))[0].action == first
+    memory.said = (second, first)
+    assert [i.action for i in memory._linked(State(me=Side("me"), stack=(high, low)))] == [second, first]
+    assert memory._linked(State(me=Side("me"), stack=(low,)))[0].action == first
 
 
 # ---- a play that did something else ----------------------------------------------------------------------------------

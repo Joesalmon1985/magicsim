@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 
 from ..cards import find
-from ..cards.vocabulary import Untap
-from ..model.state import Action, Kind, Pick, Ref, State, Tap
+from ..cards.vocabulary import Choose, Tap as TapIt, Untap
+from ..model.state import Action, Item, Kind, Pick, Ref, State, Tap, replace
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
 from .send import mana_words
@@ -14,8 +14,41 @@ from .send import mana_words
 COLOURS = "WUBRG"                                       # the order in which the engine asks for them
 
 
+ENTERING = ("imprint", "enter paying")                 # said for the play, asked by a trigger of the card that enters
+
+
+def asked_by(state: State, current: Action | None, announced: bool) -> Action | None:
+    """What was decided for the object that asks, and nothing else. The engine shows it on top of the stack, from the moment it is
+    announced; only a mana ability, a land and a play that is not there yet ask from outside. ``announced``: it has been seen there.
+    None: nobody decided anything for it."""
+    top = state.stack[0] if state.stack else None
+    if top is None or current is not None and (current.kind is Kind.MANA or not announced and current.kind is not Kind.LAND and not _shown(current, top)):
+        return current and _own(current)
+    if not top.mine:
+        return None
+    if top.trigger:
+        return _of_trigger(top.action, top.card.name) if top.action is not None else None
+    a = top.action or (current if current is not None and _shown(current, top) else None)
+    return a and _own(a)
+
+
+def _shown(a: Action, top: Item) -> bool:
+    return top.mine and a.source is not None and a.source.name == top.card.name and (a.kind is Kind.CAST) == top.is_spell
+
+
+def _own(a: Action) -> Action:
+    return replace(a, picks=tuple(k for k in a.picks if not k.of))
+
+
+def _of_trigger(a: Action, name: str) -> Action:
+    """A trigger has no targets and no payment of its own but what stands in its picks."""
+    entering = a.kind in (Kind.CAST, Kind.LAND) and a.source is not None and a.source.name == name
+    picks = (*(k for k in a.picks if k.of == name), *(k for k in a.picks if entering and not k.of and k.what in ENTERING))
+    return Action(Kind.ANSWER, Ref("", name), picks=picks)
+
+
 def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
-    """``asked``: how many prompts of this topic the Action has had already."""
+    """``a``: from ``asked_by``. ``asked``: how many prompts of this topic the Action has had already."""
     if p.topic is Topic.HAND_LIMIT:
         return None
     if p.topic is Topic.X:
@@ -25,7 +58,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     if p.topic is Topic.MAY and (said := _may(p, a, state)) is not None:
         return said
     if p.ask is Ask.AMOUNTS:
-        return _split(p, a)
+        return _split(p, a, asked)
     if p.topic is Topic.ABILITY and a.kind is Kind.MANA:
         words = mana_words(a)
         o = next((o for o in p.options if words in re.sub(r"<[^>]+>", "", o.name).lower()), None)
@@ -43,7 +76,8 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
         pick = a.pick("enter paying")
         return _yes_no(pick.word == "yes") if pick else None
     if p.topic is Topic.ENTER_CHOICE and p.ask is Ask.YES_NO:
-        return _yes_no(a.pick("imprint") is not None or a.pick("enter paying") is not None)
+        said = a.pick("imprint") is not None or a.pick("enter paying") is not None
+        return w.YES if said else None if a.kind is Kind.ANSWER else w.NO                # a trigger with nothing said: see what the model did with it
     if p.topic is Topic.TAKE_IT:
         return _yes_no(any(r.name in p.names for r in _picked(a, "search")))
     if p.topic is Topic.CAST_IT:
@@ -66,10 +100,9 @@ ASKED_AS: dict[str, frozenset[Topic]] = {
     "sacrifice": frozenset({Topic.SACRIFICE, Topic.TARGET}), "target": frozenset({Topic.TARGET, Topic.FIND}), "untap": frozenset({Topic.TARGET})}
 
 
-def meant_for(k: Pick, p: Prompt, state: State) -> bool:
+def meant_for(k: Pick, p: Prompt) -> bool:
     """An answer the plan holds for this very question. If the question is nevertheless put as one nobody planned, the answer was lost."""
-    asker = state.stack[0].card.name if state.stack else ""
-    return p.topic in ASKED_AS[k.what] and k.of in ("", asker) and not (k.refs and p.options and k.what not in ("mode", "may") and _first(p, k.refs) is None)
+    return p.topic in ASKED_AS[k.what] and not (k.refs and p.options and k.what not in ("mode", "may") and _first(p, k.refs) is None)
 
 
 def _yes_no(yes: bool) -> w.Answer:
@@ -84,15 +117,16 @@ def _may(p: Prompt, a: Action, state: State) -> w.Answer | None:
         return _yes_no(bool(a.payment.tapped))
     if p.text.startswith("Use effect of ") and (a.pick("copy") or a.source and a.source.name in p.text):
         return _yes_no(a.pick("copy") is not None)
-    top = state.stack[0].card.name if state.stack else ""
-    said = next((k for of in dict.fromkeys((top, "")) for k in a.picks if k.what == "may" and k.of == of), None)
+    if (way := re.match(r"(Tap|Untap) that permanent\?", p.text)) and (mode := a.pick("mode")) and state.stack:
+        meant = [e for c in state.stack[0].effects if isinstance(c, Choose) for e in c.modes[int(mode.word or 0)]]
+        return _yes_no(any(isinstance(e, Untap if way[1] == "Untap" else TapIt) for e in meant))
+    said = a.pick("may")
     return _yes_no(said.word == "yes") if said else None
 
 
 def _mode(p: Prompt, a: Action) -> w.Answer | None:
     """Modes are numbered in the text from 1, as printed; the list may leave out those chosen or not possible."""
-    asker = p.text.rpartition(": ")[2].strip()                              # "Choose mode (...): Hullbreaker Horror"
-    pick = a.pick("mode", asker) or (a.pick("mode", "") if a.source and asker == a.source.name else None)
+    pick = a.pick("mode")
     mode = tuple(int(k) for k in pick.word.split(",") if k) if pick else a.mode
     if not mode and pick is None:
         return None
@@ -130,13 +164,14 @@ def _colour(p: Prompt, a: Action, asked: int) -> w.Answer | None:
     return next((w.choose(by_name[n].key) for c in wanted if (n := w.COLOUR_NAMES[c]) in by_name), None)
 
 
-def _split(p: Prompt, a: Action) -> w.Answer | None:
+def _split(p: Prompt, a: Action, asked: int) -> w.Answer | None:
     """"Distribute mana among colors": how much of each, in the order of the colours. What another permanent adds to it stands last in
     the word, and is asked for afterwards."""
     pick = a.pick("colour")
-    if pick is None or p.items != len(COLOURS) or len(pick.word) < p.total_low:
+    words = [pick.word] if pick else [s.makes for s in _taps(a) if len(s.makes) > 1][asked:]          # while a play is paid: each source in turn
+    if not words or p.items != len(COLOURS) or len(words[0]) < p.total_low:
         return None
-    return w.amounts([pick.word[:p.total_low].count(c) for c in COLOURS])
+    return w.amounts([words[0][:p.total_low].count(c) for c in COLOURS])
 
 
 def _taps(a: Action) -> list[Tap]:
@@ -151,7 +186,8 @@ def _one_of(p: Prompt, a: Action, state: State) -> w.Answer | None:
     pay = a.payment
     refs = {Topic.SACRIFICE: pay.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: pay.tapped,
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
-    for group in (refs, a.targets, _picked(a, "search"), _picked(a, "imprint"), _picked(a, "enter paying"), pay.exiled, pay.discarded,
+    fit = [k.refs for k in a.picks if p.topic in ASKED_AS[k.what]]
+    for group in (refs, a.targets, *fit, pay.exiled, pay.discarded,
                   pay.returned, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks)):
         if (o := _first(p, group)) is not None:
             return w.choose(o.key)
@@ -182,4 +218,4 @@ def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:
     return w.choose(o.key) if o else w.NO
 
 
-__all__ = ["ASKED_AS", "meant_for", "reply"]
+__all__ = ["ASKED_AS", "asked_by", "meant_for", "reply"]

@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from collections import Counter as Bag
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from enum import Enum
 from random import Random
 from typing import Any
 
+from ..cards.text import effects_said
 from ..decks import deck_of
 from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused
@@ -29,7 +30,7 @@ from ..wire.prompts import Ask, Option, Prompt, Topic, parse
 from .bind import bind
 from .cause import cause_of
 from .memory import Memory
-from .reply import meant_for, reply
+from .reply import asked_by, meant_for, reply
 from .send import is_offered, start
 from .unplanned import EXPECTED, REPEATED, unplanned, weighed
 
@@ -144,17 +145,21 @@ class Pilot:
         return tuple(Offer(p.aim.value, p.name, tuple(map(str, p.steps)), p.certain, round(worth(p, self.weights), 3), p.features.vector()) for p in offered)
 
     def _question(self, p: Prompt, state: State) -> w.Answer:
-        for a in self._asking(state):
-            n = self.asked[p.topic]
-            said = reply(p, a, state, n)
-            if said is not None:
-                self.asked[p.topic] += 1
-                self.record = Record(kind="answer", action=str(a), topic=p.topic.value)
-                return said
+        if p.topic is Topic.TRIGGER_ORDER and (o := self._lowest(p, state)) is not None:
+            self.record = Record(kind="answer", action=f"{o.name} first", topic=p.topic.value)
+            return w.choose(o.key)
+        a = asked_by(state, self.current, self.memory.sent is None)
+        if a is not None and (said := reply(p, a, state, self.asked[p.topic])) is not None:
+            self.asked[p.topic] += 1
+            self.record = Record(kind="answer", action=str(a), topic=p.topic.value)
+            return said
+        if (done := self._foreseen_done(p, state)) is not None:
+            self.record = Record(kind="answer", action="as foreseen", topic=p.topic.value)
+            return w.YES if done else w.NO
         if p.topic is Topic.TARGET and self.attacked and (o := p.named(self.attacked)):
             return w.choose(o.key)
         counted = p.topic not in EXPECTED | REPEATED
-        lost = next((str(k) for a in self._asking(state) for k in a.picks if meant_for(k, p, state)), "")
+        lost = next((str(k) for k in (a.picks if a is not None else ()) if meant_for(k, p)), "")
         self.counts.lost += bool(lost)
         if counted and (said := weighed(p, state, self.deck, self.asked[p.topic])) is not None:
             self.asked[p.topic] += 1
@@ -165,10 +170,23 @@ class Pilot:
         self.record = Record(kind="unplanned", topic=p.topic.value, counted=counted, lost=lost)
         return unplanned(p, state, self.deck)
 
-    def _asking(self, state: State) -> list[Action]:
-        """Whose question it may be: the action just sent, then what of ours resolves."""
-        found = [self.current] if self.current is not None else []
-        return found + [i.action for i in state.stack if i.action is not None and i.action != self.current]
+    def _foreseen_done(self, p: Prompt, state: State) -> bool | None:
+        """"You may", asked by a trigger of ours in the middle of a plan: whether the position the plan goes on from has it done."""
+        s = self.sent
+        if p.ask is not Ask.YES_NO or self.progress.phase is not Phase.ACTIVE or s is None or s.action is not PASS or s.foreseen.stopped:
+            return None
+        if not state.stack or not state.stack[0].trigger or not s.before.stack or s.before.stack[0].id != state.stack[0].id:
+            return None
+        return any(getattr(s.foreseen, f.name) != getattr(s.before, f.name) for f in fields(State) if f.name != "stack")
+
+    def _lowest(self, p: Prompt, state: State) -> Option | None:
+        """Of triggers that come at once: the one that lies lowest in the position foreseen, of those not on the stack yet."""
+        left = [i for i in reversed(self.sent.foreseen.stack) if i.mine] if self.sent is not None else []
+        for i in state.stack:
+            if i.mine and (same := next((j for j in left if j.card is i.card and (j.is_spell or j.effects == i.effects)), None)):
+                left.remove(same)
+        fit = [o for i in left[:1] for o in p.options if o.name == i.card.name]
+        return next((o for o in fit if effects_said(left[0].card, o.text) == left[0].effects), fit[0] if fit else None)
 
     # ---- priority ------------------------------------------------------------------------------------------------
     def _priority(self, state: State) -> w.Answer:
@@ -213,7 +231,8 @@ class Pilot:
         if go.at >= len(go.plan.steps):
             self.progress = Progress(Phase.DONE)
             return self._think(state)
-        step = bind(go.plan.steps[go.at], state, go.plan.keep)
+        step = go.plan.steps[go.at]
+        step = PASS if step.kind is Kind.PASS else bind(step, state, go.plan.keep)        # what is asked while it resolves looks for this very PASS
         if not self._offers(step):
             self._break((f"not offered: {step}",))
             return self._think(state)
@@ -253,6 +272,7 @@ class Pilot:
     def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
         if a.source is not None or state.stack and state.stack[0].mine:
             self.sent = Sent(a, state, apply(state, a))
+            self.memory.foreseen = self.sent.foreseen.stack
             if follow:
                 self.progress.foreseen = self.sent.foreseen
         if a.kind is not Kind.PASS:

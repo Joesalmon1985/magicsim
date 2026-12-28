@@ -7,7 +7,7 @@ from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.vocabulary import CREATURE, OPPONENT, Destroy, Draw, EntersAsCopy, LoseLife, Untap, of
 from commander_lab.pilot.decks import deck_of
 from commander_lab.pilot.execute.unplanned import unplanned, weighed
-from commander_lab.pilot.model.state import Item, State, replace
+from commander_lab.pilot.model.state import Action, Item, Kind, Pick, Ref, State, replace
 from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic
 
 DECK = deck_of(("Kinnan, Bonder Prodigy",))
@@ -64,3 +64,13 @@ def test_which_player_hangs_on_what_it_does(effect, whom: str, order: int) -> No
     p = Prompt(Ask.ONE_OF, Topic.TARGET, seats[::order], may_decline=True)
     said = weighed(p, s, DECK, 0) or unplanned(p, s, DECK)
     assert said == {"choice": {"me": "p1", "you": "p2"}[whom]}
+
+
+def test_what_lies_below_does_not_speak_for_what_asks(monkeypatch) -> None:
+    """Two triggers wait, neither is planned. The one that asks has no answer to choose from; the "no" of the other is none to its question."""
+    top, low = Item("t2", find("Sol Ring"), True, "me", (Draw(1),), False), Item("t1", find("Emiel the Blessed"), True, "me", (), False)
+    no = Action(Kind.ANSWER, Ref("t1", low.card.name), picks=(Pick("may", (), "no"),))
+    monkeypatch.setattr("commander_lab.pilot.execute.unplanned.decide", lambda state, item, deck, fits: no if item is low and fits(no) else None)
+    s = at("", "Island")
+    assert weighed(MAY, replace(s, stack=(low, top)), DECK, 0) == {"choice": "no"}
+    assert weighed(MAY, replace(s, stack=(top, low)), DECK, 0) == {"choice": "yes"}

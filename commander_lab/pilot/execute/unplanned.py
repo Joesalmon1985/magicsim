@@ -33,7 +33,7 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
         return w.spell_out(named)                                                        # as the model does when it enters
     if p.topic is Topic.ENTER_CHOICE and (said := _welcomed(p, state, deck)) is not None:
         return said
-    for item in state.stack:
+    for item in state.stack[:1]:                                                           # who asks lies on top; no other speaks for it
         if item.mine and (a := decide(state, item, deck, lambda a: says(a) is not None)) is not None:
             return says(a)
     if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
