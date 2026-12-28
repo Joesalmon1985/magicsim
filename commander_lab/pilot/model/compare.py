@@ -21,8 +21,14 @@ def differences(foreseen: State, real: State) -> tuple[str, ...]:
 
     number("pool", foreseen.pool, real.pool)
     number("life", foreseen.me.life, real.me.life)
-    cards("hand", _names(foreseen.hand), _names(real.hand))
-    cards("battlefield", _board(foreseen.me.battlefield), _board(real.me.battlefield))
+    hand, board = _names(foreseen.hand), _board(foreseen.me.battlefield)
+    if foreseen.drawn:                                                         # so many cards came that we could not name: to hand, or a land put down
+        came = _names(real.hand) - hand
+        down = _board(tuple(t for t in real.me.battlefield if t.card.is_land)) - board
+        number("cards drawn", foreseen.drawn, came.total() + down.total())
+        hand, board = hand + came, board + down
+    cards("hand", hand, _names(real.hand))
+    cards("battlefield", board, _board(real.me.battlefield))
     if foreseen.milled == 0 and not foreseen.guessed:
         cards("graveyard", _names(foreseen.me.graveyard), _names(real.me.graveyard))
     else:

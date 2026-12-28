@@ -20,7 +20,7 @@ from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused
 from ..model.apply import apply
 from ..model.compare import differences
-from ..model.state import Action, Kind, PASS, State, replace
+from ..model.state import Action, Kind, PASS, State, UNNAMED, replace
 from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
 from ..tactics.defence import attacks, blocks
@@ -195,7 +195,8 @@ class Pilot:
             if made is not None and any(d.split(":")[0] in OUTCOME for d in differ):       # it did something else: not the same again this turn
                 self._refuse(made)
         if go.phase is Phase.ACTIVE and go.foreseen is not None:
-            if go.foreseen.stopped:
+            on = go.foreseen.stopped is UNNAMED and go.plan is not None and go.at < len(go.plan.steps)        # it goes on without knowing them
+            if go.foreseen.stopped and not on:
                 self.progress = Progress(Phase.DONE)
             elif differ := self._differs(go.foreseen, state):
                 self._break(differ)
