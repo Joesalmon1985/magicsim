@@ -19,6 +19,7 @@ from .value import mana_next_turn, value
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
 WIDTH, DEPTH = 5, 6                                   # of the search for a good turn
+WORK = 500                                            # plays tried in it at most; what a full hand leaves out comes after the next replan
 BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
 
 
@@ -161,10 +162,14 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
     wishes = Wishes(wants=wants, keep=_needed(deck), payments=1, avoid=avoid)
     start = value(state, deck)
     beam, best, best_value, seen = [Line((), state)], None, start + 0.05, {state.key}
+    tried = 0
     for _ in range(DEPTH):
         layer: list[tuple[float, int, Line]] = []
         for line in beam:
+            if tried > WORK:
+                break
             for a in actions(line.after, wishes):
+                tried += 1
                 if a.kind is Kind.PASS or a.kind is Kind.MANA:
                     continue
                 now = loops.settled(apply(line.after, a), (*line.steps, a))
