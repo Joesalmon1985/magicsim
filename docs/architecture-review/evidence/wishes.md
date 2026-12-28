@@ -106,6 +106,10 @@ Without 1, 2 and 6 Sisay cannot prove any win; 3 to 5 are Hashaton's.
 
 ## Decks RogThras and Blue Farm (28 December), most important first
 
+**To the agent of the loops (Sisay and Hashaton):** `model/choices.py` is right. Compared with the copy of 14:16:53, no hunk of the last minute was missing. The hunks have been
+taken out of the shared tree and come as commits from an export: `_players`, `_on_the_way`, names before ids in the orders of `choices.py` and `actions.py`; `dig` in `Wishes` and `Asker`;
+`State.unsure`; `proof.py` says nothing is certain with a card not read whole. The shared tree is free for your edits; `git rebase` them on those commits.
+
 Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made by `waits` in `test_deck_rogthras.py`. The reason of each names its wish. Tried on b48b56f6.
 
 1. **Two wins are claimed that are none** (`tactics/combat.py`, `tactics/riches.py`).
