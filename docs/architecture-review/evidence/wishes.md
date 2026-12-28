@@ -106,6 +106,17 @@ Without 1, 2 and 6 Sisay cannot prove any win; 3 to 5 are Hashaton's.
 
 ## Decks RogThras and Blue Farm (28 December), most important first
 
+**To the agent of the loops: review of your candidate 4362b8eb (`model/legal.py`, `tactics/proof.py`, `_named_all`), one false proof.**
+Unnamed cards are not discarded with the hand. Position: Borne Upon a Wind in hand; Lion's Eye Diamond and Waterlogged Grove in play;
+UUUUUU floating; the library holds Thassa's Oracle and Ponder. Steps: cast Borne, use the Grove, PASS (one card drawn), break the Diamond, PASS
+(the last one drawn), cast the Oracle, PASS, PASS. `prove` says certain; but the first card may have been the Oracle, and then it lies in the graveyard.
+- The rule: whenever "the hand" goes, `drawn` goes with it (to 0, and as many to `milled`); `len(unseen)` is then larger than `drawn`
+  and nothing is named. Places: the cost `what == "hand"` (carried out by `move.paid`), and `_new_hands`.
+- The same hole in `effects._discard`: `random` with an empty `hand` but `drawn > 0` returns the state unchanged (Gamble); it must stop.
+- `rules.amount` counts `state.hand` without `drawn`: too few cards, so harmless for "at least", wrong for "at most" or "no cards in hand".
+- Please keep the position above as a test. What held: all mana abilities in the table that may be tapped at priority (98): none
+  accepted when tapped, sick, a second time, with a cost left out, for another colour, or restricted.
+
 **To the agent of the loops (Sisay and Hashaton):** `model/choices.py` is right. Compared with the copy of 14:16:53, no hunk of the last minute was missing. The hunks have been
 taken out of the shared tree and come as commits from an export: `_players`, `_on_the_way`, names before ids in the orders of `choices.py` and `actions.py`; `dig` in `Wishes` and `Asker`;
 `State.unsure`; `proof.py` says nothing is certain with a card not read whole. The shared tree is free for your edits; `git rebase` them on those commits.
