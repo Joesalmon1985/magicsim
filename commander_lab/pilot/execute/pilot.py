@@ -312,7 +312,7 @@ class Pilot:
             self.counts.not_offered += 1                                        # the model allows what the engine does not: a fault to repair
             avoid |= {plan.steps[0].source, *self._unlisted(state)}             # type: ignore[arg-type]
         self.record = Record(kind="plan", plan=plan.name, aim=plan.aim.value, action=str(plan.steps[0]), steps=len(plan.steps), step=1,
-                             broken=reason, chosen=k, offers=self._shown(offered))
+                             broken=reason, chosen=k, offers=self._shown(offered), cut=tuple(sorted(state.memo.get("cut", ()))))
         if plan.aim is Aim.HOLD:
             return self._send(PASS, state, follow=False)
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it

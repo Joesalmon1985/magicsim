@@ -17,7 +17,7 @@ from ..model.legal import refused
 from ..model.pay import all_payable
 from ..model.state import Action, Kind, PASS, State, Thing, replace
 from ..weights import WEIGHTS
-from . import ahead, combat, facts, loops, riches
+from . import ahead, bound, combat, facts, loops, riches
 from .defence import answers, survivals
 from .numbers import BIG_DRAW, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
@@ -35,13 +35,15 @@ SETUPS = 60                                           # positions looked at for 
 LOOK = 60                                             # and of that turn itself, if we hold all pieces; else a third
 GLANCE = 90                                           # and plays tried in it: under a Breach one position has very many
 FINAL = 3                                             # good turns of which we ask what they leave for the next
+SHORT = 300                                           # plays tried for a big draw: a longer look brought nothing more
 STARTS = 60                                           # of a loop that are tried to the end
 SECOND = 200                                          # plays tried for another way to win once one is certain
 
 
 def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan, ...]:
     """At our priority. Always holds at least HOLD. ``avoid``: what the engine has refused."""
-    state = in_order(state)
+    asked, state = state, in_order(state)
+    state.memo["cut"] = asked.memo["cut"] = set()
     hold = plan_of(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
     assert hold is not None                                          # waiting is always allowed
     if state.stack and not state.stack[0].mine:
@@ -156,6 +158,10 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
     top = bool(missing) and (any(s.to == v.TOP and s.who == v.YOU for t in _zones(state, r) for s in facts.searches(t.card)) or bool(set(state.top)))
     useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command)
                        if _helps(t.card, missing, top, r)}
+    if not bound.enough(state, r.pieces, useful):
+        return None
+    if r.aim == DRAW:
+        tries = min(tries, SHORT)                                    # what is found at all is found by then
     goal = Goal(done=lambda s: _done(s, r, state.fresh), left=lambda s: _left(s, r),
                 wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), dig=missing if r.aim == WIN else frozenset(), keep=pieces | set(r.also), only=useful, avoid=avoid),
                 pieces=r.pieces)
@@ -171,6 +177,8 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
             fewer = replace(goal, in_turn=True, wishes=replace(goal.wishes, only=near))
             found += _loop_wins(state, r, fewer, nodes, tries) if r.loop else search(state, fewer, tries=tries)
     if not found:
+        if nodes == NODES and any(goal.cut):
+            state.memo.setdefault("cut", set()).add(r.name)
         return None
     best = max(found, key=lambda line: (hoped(line.after, state, deck, value(state, deck)), -len(line.steps)))
     best = _before_luck(state, best, goal.wishes, goal.done)
