@@ -1,18 +1,14 @@
-# Architecture review: where it stands (27 December 2026, 23:47)
+# New pilot: where it stands (28 December 2026, 12:00)
 
-Brief: `docs/briefs/architecture-review-v11.md`. Branch `arch-review`, folder `CommanderAILab-v11`. Rounds and single repairs are paused; round 25 was not played.
-
-Reference: tag `v11-reference` (main, dbbcc737, every check passed). Tag `v11-round24-stop` (ff190aee) and `wip/arch-mig` (9b725e7b): round 24's repairs. Suite there: 7617 passed, 1 failed, its test setup mended since; speed, goldfish and forced tactics not checked, so not in main. Left over: `docs/cedh/training/round-24/UNFINISHED.md`.
+Owner's decision, 28 December: finish the review, then build new pilots for the six decks beside the old ones and compare them in rounds. First aim: **a repaired error must not return** (DESIGN 9a, binding). Branch `arch-review`, folder `CommanderAILab-v11`. The old pilots stay: tag `v11-reference` (main, dbbcc737); round 24's repairs on `wip/arch-mig` are not in main.
 
 | Step | State |
 |---|---|
-| Failures in three types | done: `evidence/1-failures.md`, `failure-types.jsonl` |
-| Decision flow, state machines, simplification | `evidence/2-decision-map.md`; its own text says what is not done |
-| Interface to XMage | done: `evidence/3-interface.md`; its tests are designed, not built |
-| Instructions, tests, properties | done: `evidence/4-instructions-and-tests.md`, `check_properties.py`; documentation experiment designed, not run |
-| Profiling | begun and stopped without a result: `python docs/architecture-review/tools/profile_pilots.py <checkout> <runs> <out> 5` on a quiet machine, COMMANDER_LAB_CHOICE=explore, PYTHONHASHSEED=0, COMMANDER_LAB_DETERMINISTIC=1. Shares of agent and engine time: field `perf.seats.*` of each game.json |
-| Greenfield design, three approaches | not begun |
-| Prototype (first choice R24-078 tactical, R24-077 interface) | not begun |
-| Review with recommendation | not begun; nothing is replaced without the owner's approval |
+| Evidence 1 to 5, DESIGN, comparison of approaches (recommendation C) | done |
+| Link to XMage | done: patches 0026 to 0031, 28 of 28 scripted tests (`evidence/7`). Classes: `CommanderAILab-engine-classes/eng26` beside this folder |
+| Cards | 304 of 304 described; missing words in `evidence/words-a.md`, `words-b.md` |
+| Core and prototype | built (`evidence/6`): both slices at the desk; model agreement RogSi 97.7% (gate 99%), Kinnan 99.6%; not yet played in XMage |
+| In work | (1) the pilot in real XMage, triggers, goldfish RogSi and Kinnan; (2) missing words and model rules; (3) `tests/laws`: families, laws, witnesses, pairs, variations, held-back quarter, score of the old pilot |
 
-First views to test, not findings: one owner for each decision; plans carry their targets as data; each action gets a receipt from the engine; short plans checked after each step rather than long exact ones; the bridge improves whichever approach is chosen.
+Then: fit `weights.toml` to all pairs together; recipes of Sisay, RogThras, Blue Farm, Hashaton (decks/ is data, about 25 lines each); answers, blocking, use of endless mana; a tool that asks all recorded decisions again and lists every changed one; REVIEW.md with the recommendation in one page; goldfish until each deck is as fast as the old pilot; rounds of 96 games: equal goldfish deals for both, then two new against two old with seats exchanged. Seeds 1761 to 1764 stay held out.
+Known to be unproven: speed gain (the new pilot does less yet), every weight (guesses), effects of cards outside the records.
