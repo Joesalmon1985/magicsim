@@ -41,6 +41,7 @@ class Asker:
     keep: frozenset[str] = frozenset()
     dig: frozenset[str] = frozenset()
     depth: int = 0                                    # triggers within triggers
+    victims: int = VICTIMS                            # cards looked at for one that is given up
 
     def x_of(self, t: Thing) -> int:
         """X belongs to the card that is played, not to one that comes along with it."""
@@ -240,16 +241,16 @@ def _may(state: State, e: v.May, a: Asker) -> list[Chosen]:
         if not isinstance(c, v.DiscardCost) or not isinstance(c.what, v.Filter):
             return [no]
         hand = [h for h in state.hand if h.id != a.thing.id and h.id not in a.gone and matches(c.what, h.card)]
-        given = [(*g, Pick("discard", (h.ref,), of=a.of), *p) for g in given for (h,) in given_up(state, _least(hand, a), 1, v.DISCARDED)
+        given = [(*g, Pick("discard", (h.ref,), of=a.of), *p) for g in given for (h,) in given_up(state, _least(hand, a), 1, v.DISCARDED, a.victims)
                  for p in _set_off_by(state, (h,), a)]
     declined = [(t, (*no[1], *p)) for t, p in choices(state, e.otherwise, a)]
     return [(t, (Pick("may", about, "yes", a.of), *g, *p)) for g in given for t, p in choices(state, e.effects, a)] + declined
 
 
-def given_up(state: State, fit: list[Thing], n: int, when: str = "") -> list[tuple[Thing, ...]]:
+def given_up(state: State, fit: list[Thing], n: int, when: str = "", most: int = VICTIMS) -> list[tuple[Thing, ...]]:
     """Which of these to give up, the least worth first in ``fit``: a few sets, and one for each card whose loss sets something of
     ours off. So cheap cards beside it never hide it. What is set off by any card at all speaks for none."""
-    sets = list(combinations(fit[:n + VICTIMS - 1], n))[:VICTIMS]
+    sets = list(combinations(fit[:n + most - 1], n))[:most]
     if when and n:
         ours = [(trig, t.card) for t in state.me.battlefield for trig in t.card.triggers if trig.when == when and trig.what != v.ANY
                 and trig.who in (YOU, v.EACH) and not isinstance(trig.what, str)]
@@ -377,7 +378,7 @@ def _imprints(hand: Iterable[Thing], e: v.Imprint, t: Thing, a: Asker) -> list[t
     """A card of our hand to exile for its colours, or none."""
     fit = sorted((h for h in hand if matches(e.what, h.card) and h.card.colours),
                  key=lambda h: (h.card.name in a.wants | a.keep, -len(h.card.colours), h.card.value))
-    return [*((Pick("imprint", (h.ref,), "yes", t.card.name),) for h in fit[:VICTIMS]), ()]
+    return [*((Pick("imprint", (h.ref,), "yes", t.card.name),) for h in fit[:a.victims]), ()]
 
 
 def _imprint(state: State, e: v.Imprint, a: Asker) -> list[Chosen]:
