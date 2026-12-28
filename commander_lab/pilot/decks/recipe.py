@@ -9,24 +9,32 @@ WIN, DRAW, ENGINE = "win", "draw", "engine"
 
 @dataclass(frozen=True)
 class Do:
-    """One turn of a loop, in words of the model: cast a card (from wherever it may be cast), or use its mana ability."""
+    """One play of a loop or a finish, in words of the model. Colours, targets and what a trigger is aimed at are found by what the
+    play leaves; name them only where that says too little."""
     how: str                                          # "cast", "tap" (float its mana), "use" (the ability ``key``)
-    card: str
+    card: str | tuple[str, ...] = ()                  # one name, or any of these; empty, to tap: whatever makes mana
     colour: str = ""                                  # the mana it should make
     key: str = ""
-    at: str = ""                                      # "me": aim it at ourselves
+    at: str = ""                                      # the name of what it is aimed at; "me": ourselves
     itself: bool = False                              # paid with its own mana, as long as it is untapped
+    wakes: str = ""                                   # this one stands untapped afterwards
+    finds: tuple[str, ...] = ()                       # it searches for one of these
+
+    @property
+    def cards(self) -> tuple[str, ...]:
+        return (self.card,) if isinstance(self.card, str) else self.card
 
 
 @dataclass(frozen=True)
 class Recipe:
-    """``pieces``: one of each group must resolve, in this order. ``loop`` is repeated until ``finish`` can be done."""
+    """``pieces``: one of each group must resolve, in this order. ``loop`` is repeated until ``finish`` can be done; the finish of an
+    engine is repeated in its turn until the game is won, with the mana of the loop."""
     name: str
     aim: str
     pieces: tuple[tuple[str, ...], ...]
     loop: tuple[Do, ...] = ()
     finish: tuple[Do, ...] = ()
-    loop_needs: tuple[str, ...] = ()                  # on the battlefield before the loop can start; empty: the first piece
+    loop_needs: tuple[str | tuple[str, ...], ...] = ()          # each, or one of each group, in play before the loop starts; empty: the first piece
     until: str = ""                                   # "empty library", or "mana": as much as the rest of the recipe may cost
     also: tuple[str, ...] = ()                        # cards it uses that may lie in any zone, the library included
     weight: float = 1.0                               # how good it is among recipes of the same aim

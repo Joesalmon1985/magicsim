@@ -98,6 +98,11 @@ LINES = {
     "Wishclaw Talisman for the outlet": (DISCARDED, dict(hand=(DACK, "Wishclaw Talisman"), field=(HASHATON, *LANDS[:3]))),
     "Tolaria West for the Diamond": (DISCARDED, dict(hand=(DACK, "Tolaria West"), field=(HASHATON, *LANDS))),
     "Tezzeret for the outlet": (DISCARDED, dict(hand=(DACK, "Tezzeret, Cruel Captain"), field=(HASHATON, *LANDS))),
+    "Entomb, Shallow Grave": (BURIED, dict(hand=("Entomb", "Shallow Grave"), field=LANDS[:3])),
+    "Tainted Pact, Oracle: the lands are kept for her": (EMPTIED, dict(hand=(ORACLE, "Tainted Pact"), field=(*LANDS[:3], "Sol Ring"))),
+    "Leveler cast, then Oracle": (EMPTIED, dict(hand=(LEVELER, ORACLE), field=(*LANDS, "Sol Ring", "Ancient Tomb"))),
+    "Cookbook, Dack among other cards": (DISCARDED, dict(hand=(DACK, "Dispel", "Swan Song", "Mental Misstep"), field=(HASHATON, COOKBOOK, *LANDS[:3]))),
+    "Demonic Tutor for Consultation: the blue is kept": (EMPTIED, dict(hand=(ORACLE, "Demonic Tutor"), field=("Ancient Tomb", *LANDS))),
 }
 
 
@@ -109,13 +114,8 @@ def test_line_is_proved(line: str) -> None:
 
 # Found by nobody yet; the needs stand in docs/architecture-review/evidence/wishes.md. A line that passes moves to LINES.
 WAITING = {
-    "Entomb, Shallow Grave": dict(hand=("Entomb", "Shallow Grave"), field=LANDS[:3]),
-    "Tainted Pact, Oracle: the lands are kept for her": dict(hand=(ORACLE, "Tainted Pact"), field=(*LANDS[:3], "Sol Ring")),
-    "Leveler cast, then Oracle": dict(hand=(LEVELER, ORACLE), field=(*LANDS, "Sol Ring", "Ancient Tomb")),
-    "Cookbook, Dack among other cards": dict(hand=(DACK, "Dispel", "Swan Song", "Mental Misstep"), field=(HASHATON, COOKBOOK, *LANDS[:3])),
     "Twincast over a tutor": dict(hand=("Demonic Tutor", "Twincast"), field=(HASHATON, *LANDS)),
     "Intuition for any one of three": dict(hand=(DACK, "Intuition"), field=(HASHATON, *LANDS)),
-    "Demonic Tutor for Consultation: the blue is kept": dict(hand=(ORACLE, "Demonic Tutor"), field=("Ancient Tomb", *LANDS)),
 }
 
 
@@ -178,7 +178,6 @@ def test_recorded_win_is_found(name: str) -> None:
     assert RECORDED[name] in wins(state, DECK)
 
 
-@pytest.mark.xfail(reason="a need of wishes.md: the card on top of the graveyard is known, so are the choices of its entering")
 def test_recorded_shallow_grave() -> None:
     assert wins(fixture("hashaton_shallow_grave")[0], DECK)
 

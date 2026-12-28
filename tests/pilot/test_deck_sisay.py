@@ -10,6 +10,7 @@ from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.rules import power
 from commander_lab.pilot.model.state import Action, Kind, PASS, State, replace
 from commander_lab.pilot.tactics.planner import in_order, of_recipe
+from commander_lab.pilot.tactics import Aim, plans
 
 SISAY, EMIEL, DEREVI, DOOM = "Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Mount Doom"
 IORETH, MARVIN, SELVALA = "Ioreth of the Healing House", "Marvin, Murderous Mimic", "Selvala, Heart of the Wilds"
@@ -144,18 +145,32 @@ def test_recorded_engine_is_put_together(name: str) -> None:
     assert built(state, RECORDED[name])
 
 
-# ---- wins: wait for the needs in docs/architecture-review/evidence/wishes.md -------------------------------------------
-WAITING = {
+# ---- wins ------------------------------------------------------------------------------------------------------------
+LINES = {
     "Derevi, Bloom Tender, Doom in play": dict(field=(SISAY, EMIEL, DEREVI, TENDER, DOOM, LOTHO, MAGDA)),
     "Derevi, Bloom Tender, Doom in the library": dict(field=(SISAY, EMIEL, DEREVI, TENDER, LOTHO, MAGDA)),
     "Derevi, Cradle, Selvala in the library": dict(field=(SISAY, EMIEL, DEREVI, CRADLE, LOTHO, MAGDA, *LANDS)),
     "haste, Selvala": dict(field=(SISAY, EMIEL, SELVALA, SAMUT, LOTHO, *LANDS)),
     "Ioreth, Marvin, the Relic": dict(field=(SISAY, IORETH, MARVIN, RELIC, LOTHO, *LANDS)),
     "Ioreth, Marvin, Selvala": dict(field=(SISAY, IORETH, MARVIN, SELVALA, LOTHO, SAMUT, *LANDS)),
+    "Derevi, the Vault, Kinnan": dict(field=(SISAY, EMIEL, DEREVI, "Kinnan, Bonder Prodigy", "Mana Vault", LOTHO, *LANDS), tapped=LANDS),
 }
 
 
-@pytest.mark.parametrize("line", WAITING)
-@pytest.mark.xfail(reason="a need of wishes.md: loops with an aim, mana of its own accord, a table without life has lost")
-def test_win_waits(line: str) -> None:
-    assert wins(made(CARDS, **WAITING[line]), DECK)
+@pytest.mark.parametrize("line", LINES)
+def test_the_loop_wins(line: str) -> None:
+    assert [p for p in plans(made(CARDS, **LINES[line]), DECK) if p.aim is Aim.WIN and p.certain]
+
+
+@pytest.mark.parametrize("line", LINES)
+def test_a_win_begun_is_still_a_win(line: str) -> None:
+    """Whatever ends a plan on its way, the rest is found again: a loop is taken up in the middle of a turn, a land that burned is woken."""
+    state = made(CARDS, **LINES[line])
+    steps = next(p for p in plans(state, DECK) if p.certain and p.after.won).steps
+    clear = []
+    for k, a in enumerate(steps):
+        state = apply(state, a)
+        if not state.stack and not state.won:
+            clear.append((k, state))
+    for k, there in (*clear[:4], *clear[4:-1:max(1, len(clear) // 3)]):
+        assert any(p.certain and p.after.won for p in plans(there, DECK)), f"after step {k}: {steps[k]}"
