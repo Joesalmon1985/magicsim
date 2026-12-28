@@ -90,8 +90,10 @@ class Pilot:
         if prompt.ask is Ask.ATTACKERS:
             who, self.attacked = attackers(state)
             able = [i for i in who if prompt.option(i)]
+            self.record = Record(kind="attack", action=f"attack {self.attacked} with {len(able)}" if able else "no attack")
             return {"attackers": ",".join(able)} if able else w.NO
         if prompt.ask is Ask.BLOCKERS:
+            self.record = Record(kind="block", action="no block")
             return w.NO
         return self._question(prompt, state)
 
