@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, product
 
-from ..cards import NO_CARD, find
+from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.card import Card, Cost
-from ..cards.vocabulary import SELF, YOU
+from ..cards.card import Cost, cost_of
+from ..cards.vocabulary import SELF
+from .choices import Asker, asked_by, choices, entering, set_off
 from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
-from .rules import ability_cost, castable, holds, matches, spell_cost, usable, ways
+from .rules import ability_cost, all_abilities, castable, holds, matches, rested, spell_cost, usable, ways
 from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
 VICTIMS = 2                                           # different cards tried for one cost
@@ -61,21 +62,52 @@ def _all(state: State, w: Wishes) -> Iterator[Action]:
     if state.main_phase and not state.stack and state.lands_played < 1 + sum(
             s.n for s, who in state.statics if isinstance(s, v.MoreLandDrops) and who == state.me.name):
         for t in state.hand:
-            if t.card.is_land and (w.only is None or t.card.name in w.only):
-                yield from (Action(Kind.LAND, t.ref, picks=p) for p in entering(state, t, w))
+            if (t.card.is_land or t.card.back) and (w.only is None or t.card.name in w.only):
+                yield from lands(state, t, w)
     for t in (*state.hand, *state.me.command, *state.me.graveyard):
         if w.only is None or t.card.name in w.only:
             for way in ways(state, t):
                 yield from casts(state, t, way, w)
-    for t in (*state.me.battlefield, *state.hand):
+    for t in (*state.me.battlefield, *state.hand, *state.me.command):
         if w.only is None or t.card.name in w.only:
-            for a in t.card.abilities:
+            for a in all_abilities(state, t):
                 if not a.is_mana and usable(state, t, a):
                     yield from _activations(state, t, a, w)
     for t, a, s in outside(state):
         for given in _given(state, t, a.extra, w):
-            for made in dict.fromkeys(m[0] for m in s.makes):
-                yield Action(Kind.MANA, t.ref, a.key, payment=given, picks=(Pick("colour", word=made),))
+            for more in _by_costs(state, t, given, w):
+                for made in dict.fromkeys(m[0] for m in s.makes):
+                    yield Action(Kind.MANA, t.ref, a.key, payment=given, picks=(Pick("colour", word=made), *more))
+
+
+def lands(state: State, t: Thing, w: Wishes) -> Iterator[Action]:
+    """A land, or the land side of a card."""
+    if t.card.is_land:
+        yield from (Action(Kind.LAND, t.ref, picks=p) for p in _enters(state, t, w))
+    elif t.card.back and find(t.card.back).is_land:
+        other = replace(t, card=find(t.card.back))
+        yield from (Action(Kind.LAND, t.ref, "back", picks=p) for p in _enters(state, other, w))
+
+
+def _enters(state: State, t: Thing, w: Wishes) -> Iterator[tuple[Pick, ...]]:
+    a = _asker(t, w)
+    others = _joint(set_off(state, v.ENTERS, [t], a), set_off(state, v.LAND_PLAYED, [t], a) if t.card.is_land else [()])
+    return ((*p, *q) for p in entering(state, t, a) for q in others)
+
+
+def _joint(*parts: list[tuple[Pick, ...]]) -> list[tuple[Pick, ...]]:
+    return [tuple(p for ps in one for p in ps) for one in product(*parts)]
+
+
+def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: frozenset[str] = frozenset()) -> Asker:
+    gone = frozenset(r.id for r in (*given.discarded, *given.exiled, *given.sacrificed, *given.returned))
+    return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep)
+
+
+def _by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
+    """What is asked because of what we give up for the play."""
+    lost = [h for r in given.discarded if (h := state.thing(r.id)) is not None]
+    return set_off(state, v.DISCARDED, lost, _asker(t, w, given)) if lost else [()]
 
 
 def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x: int | None = None) -> Iterator[Action]:
@@ -85,23 +117,70 @@ def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x
         cost = spell_cost(state, t, way, n)
         if cost is None:
             continue
-        extra = (*t.card.extra, *(way.extra if way else ()))
+        extra = way.extra if way is not None and way.instead else (*t.card.extra, *(way.extra if way else ()))
         for given in _given(state, t, extra, w):
+            asked = None
+            if any(isinstance(c, v.PayLife) and c.n == "X" for c in extra):
+                n = given.life
             for p in payments(state, cost, spell=t.card, exclude=_ids(given), reserve=w.reserve, limit=w.payments):
                 action = Action(Kind.CAST, t.ref, way.key if way else "", x=n, payment=_joined(p, given))
-                for mode, targets in _aims(state, t):
-                    for picks in _picks(state, t, action, w):
-                        yield replace(action, mode=mode, targets=targets, picks=picks)
+                asked = _asked(state, t, way, given, n, w) if asked is None else asked
+                for mode, targets, picks in asked:
+                    yield replace(action, mode=mode, targets=targets, picks=picks)
+
+
+def _asked(state: State, t: Thing, way: v.Way | None, given: Payment, x: int, w: Wishes) -> list[tuple]:
+    """Mode, targets and picks of a cast, and of what it sets off."""
+    was = frozenset({way.key}) if way else frozenset()
+    if state.zone_of(t.id) == "graveyard":
+        was |= {"cast from a graveyard"}
+    a = _asker(t, w, given, x, was)
+    then = way.then if way else ()
+    card = t.card
+    if card.is_permanent:
+        found = [((), (), (*p, *q)) for p in entering(state, t, a) for q in set_off(state, v.ENTERS, [t], a)]
+    elif card.modes:
+        every = card.choose_all_if is not None and holds(state, card.choose_all_if, me=t)     # type: ignore[arg-type]
+        chosen = [tuple(range(len(card.modes)))] if every else [(k,) for k in range(len(card.modes))]
+        found = [(m, *c) for m in chosen for c in choices(state, tuple(e for k in m for e in card.modes[k]), a)]
+    else:
+        found = [((), *c) for c in choices(state, (*then, *card.cast), a)]
+    if way is not None and isinstance(way.condition, v.Was):
+        ours = {b.id for b in state.me.battlefield}
+        found = [f for f in found if way.condition.word == "a target is ours" and any(r.id in ours for r in f[1])]
+    others = _joint(set_off(state, v.SPELL_CAST, [t], a), _by_costs(state, t, given, w), _own_casts(state, t, a))
+    return [(m, targets, (*picks, *more)) for m, targets, picks in found for more in others]
+
+
+def _own_casts(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
+    """"When you cast this spell": what the card itself asks then."""
+    parts = [asked_by(state, trig, t, t, a) for trig in t.card.triggers
+             if trig.when == v.SPELL_CAST and trig.what == SELF and holds(state, trig.condition, me=t, was=a.was)]
+    return _joint(*parts) if parts else [()]
 
 
 def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Action]:
     own = frozenset({t.id}) if any(isinstance(c, v.TapSelf) for c in a.extra) else frozenset()
-    for given in _given(state, t, a.extra, w):
-        for p in payments(state, ability_cost(state, t, a), ability_of=t.card, exclude=_ids(given) | own, reserve=w.reserve,
-                          limit=w.payments):
-            for targets in _targets(state, t, a.effects):
-                for picks in _searches(state, t, a.effects, 0, w, frozenset()):
-                    yield Action(Kind.ACTIVATE, t.ref, a.key, targets=targets, payment=_joined(p, given), picks=picks)
+    for x in _ability_xs(state, t, a, own):
+        for given in _given(state, t, a.extra, w, x):
+            asked = None
+            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=_ids(given) | own, reserve=w.reserve,
+                              limit=w.payments):
+                if asked is None:
+                    more = _by_costs(state, t, given, w)
+                    asked = [(targets, (*picks, *q)) for targets, picks in choices(state, a.effects, _asker(t, w, given, x)) for q in more]
+                for targets, picks in asked:
+                    yield Action(Kind.ACTIVATE, t.ref, a.key, x=x, targets=targets, payment=_joined(p, given), picks=picks)
+
+
+def _ability_xs(state: State, t: Thing, a: v.Ability, own: frozenset[str]) -> list[int]:
+    """X of an ability, from its mana or from the counters it takes; the most first."""
+    counted = next((c for c in a.extra if isinstance(c, v.RemoveCounters) and c.count == "X"), None)
+    if counted is not None:
+        return list(range(t.counter(counted.kind), -1, -1))
+    if not cost_of(a.cost).xs:
+        return [0]
+    return _most(lambda n: bool(payments(state, ability_cost(state, t, a, n), ability_of=t.card, exclude=own, limit=1)))
 
 
 def _xs(state: State, t: Thing) -> list[int]:
@@ -109,6 +188,10 @@ def _xs(state: State, t: Thing) -> list[int]:
     def payable(n: int) -> bool:
         cost = spell_cost(state, t, None, n)
         return cost is not None and bool(payments(state, cost, spell=t.card, limit=1))
+    return _most(payable)
+
+
+def _most(payable: Callable[[int], bool]) -> list[int]:
     if not payable(0):
         return []
     least, most = 0, MOST_X
@@ -128,11 +211,11 @@ def _joined(p: Payment, given: Payment) -> Payment:
 
 
 # ---- what is given up --------------------------------------------------------------------------------------------
-def _given(state: State, t: Thing, extra: tuple[v.CostPart, ...], w: Wishes) -> list[Payment]:
+def _given(state: State, t: Thing, extra: tuple[v.CostPart, ...], w: Wishes, x: int = 0) -> list[Payment]:
     """The ways to pay costs that are not mana. An empty list: they cannot be paid."""
     found = [Payment()]
     for c in extra:
-        found = [_plus(p, more) for p in found for more in _part(state, t, c, p, w)]
+        found = [_plus(p, more) for p in found for more in _part(state, t, c, p, w, x)]
     return found
 
 
@@ -141,13 +224,17 @@ def _plus(a: Payment, b: Payment) -> Payment:
                    a.returned + b.returned, a.tapped + b.tapped)
 
 
-def _part(state: State, t: Thing, c: v.CostPart, so_far: Payment, w: Wishes) -> list[Payment]:
+def _part(state: State, t: Thing, c: v.CostPart, so_far: Payment, w: Wishes, x: int = 0) -> list[Payment]:
     if isinstance(c, v.TapSelf):
-        return [] if t.tapped or t.sick and t.card.is_creature else [Payment()]
+        return [] if t.tapped or not rested(state, t) else [Payment()]
+    if isinstance(c, v.AddCounters):
+        return [Payment()]
+    if isinstance(c, v.PayLife) and c.n == "X":
+        return [Payment(life=n) for n in _life_worth(state) if state.me.life > n + so_far.life]
     if isinstance(c, v.PayLife) and isinstance(c.n, int):
         return [Payment(life=c.n)] if state.me.life > c.n + so_far.life else []
-    if isinstance(c, v.RemoveCounters) and isinstance(c.count, int):
-        return [Payment()] if t.counter(c.kind) >= c.count else []
+    if isinstance(c, v.RemoveCounters):
+        return [Payment()] if t.counter(c.kind) >= (x if c.count == "X" else c.count) else []     # type: ignore[operator]
     if isinstance(c, v.Sacrifice):
         if c.what == SELF:
             return [Payment(sacrificed=(t.ref,))]
@@ -172,6 +259,12 @@ def _part(state: State, t: Thing, c: v.CostPart, so_far: Payment, w: Wishes) -> 
     return []
 
 
+def _life_worth(state: State) -> list[int]:
+    """X life for -X/-X: only where it kills one more creature."""
+    return sorted({n for s in state.others for b in s.battlefield if b.card.is_creature
+                   if (n := b.toughness if b.toughness is not None else b.card.toughness or 0) > 0})
+
+
 def _chosen(state: State, asker: Thing, what: object, zone: tuple[Thing, ...], count: object,
             w: Wishes) -> list[tuple[Ref, ...]]:
     """Which cards to give up: the least worth first, a few alternatives."""
@@ -190,92 +283,4 @@ def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payme
     return [Payment(exiled=refs[:n])] if len(refs) >= n else []
 
 
-# ---- modes, targets and later prompts ----------------------------------------------------------------------------
-def _aims(state: State, t: Thing) -> Iterator[tuple[tuple[int, ...], tuple[Ref, ...]]]:
-    if not t.card.modes:
-        yield from (((), targets) for targets in _targets(state, t, t.card.cast))
-        return
-    if t.card.choose_all_if is not None and holds(state, t.card.choose_all_if, me=t):     # type: ignore[arg-type]
-        every = tuple(range(len(t.card.modes)))
-        yield from ((every, targets) for targets in _targets(state, t, tuple(e for m in t.card.modes for e in m)))
-        return
-    for k, effects in enumerate(t.card.modes):
-        yield from (((k,), targets) for targets in _targets(state, t, effects))
-
-
-def _targets(state: State, t: Thing, effects: tuple[v.Effect, ...]) -> list[tuple[Ref, ...]]:
-    """One target for each effect that needs one. An empty list: no legal target, so no play."""
-    found: list[tuple[Ref, ...]] = [()]
-    for e in effects:
-        options = _options(state, t, e)
-        if options is not None:
-            found = [(*f, o) for f in found for o in options]
-    return found
-
-
-def _options(state: State, t: Thing, e: v.Effect) -> list[Ref] | None:
-    """None: the effect has no target."""
-    if isinstance(e, (v.Counter, v.NewTargets)) or isinstance(e, v.ExileObject) and e.zone == v.STACK:
-        return [Ref(i.id, i.card.name) for i in state.stack if not i.mine and i.is_spell and matches(e.what, i.card)]
-    if isinstance(e, (v.Bounce, v.Destroy, v.ExileObject)) and not e.each:
-        sides = [(s, v.OPPONENT) for s in state.others] + [(state.me, YOU)]
-        return [b.ref for s, whose in sides for b in s.battlefield if matches(e.what, b.card, thing=b, whose=whose, asker=t.card)]
-    if isinstance(e, v.Return) and e.zone == v.GRAVEYARD and e.count == 1:
-        return [g.ref for g in state.me.graveyard if g.id != t.id and matches(e.what, g.card, thing=g, asker=t.card)]
-    if isinstance(e, v.Untap) and not e.each and e.what.name != SELF:
-        return None                                                      # up to so many: chosen by the plan, not required
-    if isinstance(e, v.Mill) and e.who == "target":
-        return [Ref(state.me.id, state.me.name), *(Ref(o.id, o.name) for o in state.others)]
-    if isinstance(e, v.Damage) and e.to == "any target":
-        return [Ref(o.id, o.name) for o in state.others]
-    if isinstance(e, v.AddMana) and isinstance(e.times, v.Count) and e.times.whose == "target":
-        return [Ref(o.id, o.name) for o in sorted(state.others, key=lambda o: -o.hand_size)[:1]]
-    return None
-
-
-def _picks(state: State, t: Thing, action: Action, w: Wishes) -> list[tuple[Pick, ...]]:
-    if t.card.is_permanent:
-        return entering(state, t, w, given=action.payment)
-    was = frozenset({action.ability})
-    effects = tuple(x for e in t.card.cast for x in (
-        (e.then if holds(state, e.condition, me=t, was=was) else e.otherwise) if isinstance(e, v.If) else (e,)))
-    if any(isinstance(e, v.ExileUntilNamed) for e in effects):
-        return [(Pick("name", word=NO_CARD),)]
-    return _searches(state, t, effects, action.x, w, was)
-
-
-def _searches(state: State, t: Thing, effects: tuple[v.Effect, ...], x: int, w: Wishes, was: frozenset[str]) -> list[tuple[Pick, ...]]:
-    for e in effects:
-        if isinstance(e, v.Search):
-            fit = [n for n in sorted(w.wants & state.unseen) if matches(e.what, find(n), x=x, asker=t.card)]
-            out = []
-            for n in fit:
-                pick = Pick("search", (Ref("lib:" + n, n),))
-                free = e.cast_free is not None and (e.cast_if is None or holds(state, e.cast_if, was=was)) and matches(e.cast_free, find(n))
-                enters = entering(state, Thing("lib:" + n, find(n)), w) if e.to == v.BATTLEFIELD else [()]
-                out += [(pick, *(() if not free or find(n).is_land else (Pick("cast it", word="yes"),)), *more) for more in enters]
-            return out
-    return [()]
-
-
-def entering(state: State, t: Thing, w: Wishes, given: Payment = Payment()) -> list[tuple[Pick, ...]]:
-    """The choices a permanent asks for when it enters."""
-    out: list[tuple[Pick, ...]] = [()]
-    gone = {r.id for r in (*given.discarded, *given.exiled)}
-    hand = tuple(h for h in state.hand if h.id != t.id and h.id not in gone)
-    for e in t.card.enters:
-        if isinstance(e, v.EntersTapped) and isinstance(e.unless, v.PayLife):
-            out = [(*p, Pick("enter paying", word=w)) for w in ("yes", "no") for p in out]
-        elif isinstance(e, v.EntersOnlyIf) and isinstance(e.cost, v.DiscardCost):
-            fit = [h for h in hand if matches(e.cost.what, h.card)]                          # type: ignore[arg-type]
-            if not fit:
-                return []
-            out = [(*p, Pick("enter paying", (h.ref,), "yes")) for h in fit[:VICTIMS] for p in out]
-        elif isinstance(e, v.Imprint):
-            fit = sorted((h for h in hand if matches(e.what, h.card) and h.card.colours),
-                         key=lambda h: (h.card.name in w.wants | w.keep, -len(h.card.colours), h.card.value))
-            out = [(*p, Pick("imprint", (h.ref,), "yes")) for h in fit[:VICTIMS] for p in out]
-    return out
-
-
-__all__ = ["NO_WISHES", "Refused", "Wishes", "actions", "casts", "entering", "worth"]
+__all__ = ["NO_WISHES", "Refused", "Wishes", "actions", "casts", "worth"]

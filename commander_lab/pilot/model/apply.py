@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.vocabulary import YOU
-from .effects import Scene, cast_happens, enter, resolve, stop, trigger
-from .mana import abilities_of
-from .move import changed, leave, paid, put, steps_of
-from .rules import countered_if_free
-from .state import Action, Item, Kind, State, Tap, Thing, replace
+from .effects import Scene, resolve
+from .enter import cast_happens, enter, happened, stop, tapped, was_of
+from .move import changed, leave, move, paid, put, steps_of
+from .rules import all_abilities, countered_if_free
+from .state import Action, Item, Kind, Spend, State, Thing, replace
 
 
 def apply(state: State, action: Action) -> State:
@@ -27,18 +27,14 @@ def apply(state: State, action: Action) -> State:
 
 
 def _land(state: State, thing: Thing, action: Action) -> State:
-    before = state.me.battlefield
     state, things = leave(state, {thing.id})
-    state = enter(replace(state, lands_played=state.lands_played + 1), things[0], action)
-    for t in before:
-        for trig in t.card.triggers:
-            if trig.when == v.LAND_PLAYED and trig.who == YOU:
-                state = trigger(state, t, trig)
-    return state
+    land = replace(things[0], card=find(thing.card.back)) if action.ability == "back" else things[0]
+    state = enter(replace(state, lands_played=state.lands_played + 1), land, action)
+    return happened(state, v.LAND_PLAYED, (land,), action)
 
 
 def _cast(state: State, thing: Thing, action: Action) -> State:
-    zone = state.zone_of(thing.id)
+    zone, before = state.zone_of(thing.id), state
     state, _ = leave(state, {thing.id})                                    # on the stack before costs are paid
     state = paid(state, action.payment)
     if zone == "command":
@@ -47,32 +43,42 @@ def _cast(state: State, thing: Thing, action: Action) -> State:
         state = replace(state, commander_casts=tuple(sorted(casts.items())))
     state = cast_happens(state, Item(thing.id, thing.card, True, state.me.name, action=action, targets=action.targets,
                                      thing=thing, free=not steps_of(action.payment), zone=zone))
-    return _tapped(state, action)
+    return _by_costs(state, action, before)
 
 
-def _tapped(state: State, action: Action) -> State:
-    """What triggers on tapping goes on the stack once the play is paid."""
-    for s in steps_of(action.payment):
-        if isinstance(s, Tap) and (t := state.thing(s.source.id)) is not None:
-            for trig in t.card.triggers:
-                if trig.when == v.TAPPED:
-                    state = trigger(state, t, trig)
+def _by_costs(state: State, action: Action, before: State) -> State:
+    """What was tapped or given up to pay sets off triggers, once the play is paid."""
+    p = action.payment
+    state = tapped(state, [t for s in steps_of(p) if not isinstance(s, Spend) and (t := state.thing(s.source.id)) is not None], action)
+    if p.discarded:
+        state = happened(state, v.DISCARDED, [t for r in p.discarded if (t := before.thing(r.id)) is not None], action)
+    if p.sacrificed:
+        state = happened(state, v.SACRIFICED, [t for r in p.sacrificed if (t := before.thing(r.id)) is not None], action)
     return state
 
 
 def _activate(state: State, thing: Thing, action: Action) -> State:
-    ability = next(a for a in (*thing.card.abilities, *abilities_of(state, thing)) if a.key == action.ability)
+    before = state
+    ability = next((a for a in all_abilities(state, thing) if a.key == action.ability), None)
+    if ability is None:
+        return stop(state, f"{thing.card.name} has no such ability")
     state = paid(state, action.payment)
-    if any(isinstance(c, v.TapSelf) for c in ability.extra):
-        state = changed(state, thing.id, tapped=True)
+    if any(isinstance(c, v.TapSelf) for c in ability.extra) and state.thing(thing.id) is not None:
+        state = tapped(changed(state, thing.id, tapped=True), (thing,), action)
+    if ability.per_turn:
+        state = replace(state, used=(*state.used, thing.id))
     for c in ability.extra:
-        if isinstance(c, v.RemoveCounters) and isinstance(c.count, int):
-            state = changed(state, thing.id, counters=tuple((k, n - c.count * (k == c.kind)) for k, n in thing.counters))
+        if isinstance(c, (v.RemoveCounters, v.AddCounters)):
+            n = (action.x if c.count == "X" else c.count) * (-1 if isinstance(c, v.RemoveCounters) else 1)      # type: ignore[operator]
+            left = dict(thing.counters).get(c.kind, 0) + n
+            state = changed(state, thing.id, counters=tuple(sorted({**dict(thing.counters), c.kind: left}.items())))
+            if v.PLANESWALKER in thing.card.types and left <= 0:
+                state = move(state, (thing.ref,), "graveyard")
     item = Item(f"ability:{thing.id}:{len(state.stack)}", thing.card, True, state.me.name, ability.effects, False, action,
                 action.targets, source=thing.id, thing=thing)
     if ability.is_mana:
-        return resolve(state, ability.effects, Scene(item))
-    return _tapped(replace(state, stack=(item, *state.stack)), action)
+        return _by_costs(resolve(state, ability.effects, Scene(item)), action, before)
+    return _by_costs(replace(state, stack=(item, *state.stack)), action, before)
 
 
 def resolve_top(state: State) -> State:
@@ -85,16 +91,17 @@ def resolve_top(state: State) -> State:
     if not item.is_spell:
         if item.action is None and any(isinstance(e, v.Unsaid) for e in item.effects):
             return stop(state, f"an ability of {item.card.name} we cannot read")
-        return resolve(state, item.effects, Scene(item, _was(item)))
+        return resolve(state, _named(state, item), Scene(item, was_of(state, item), _aim(state, item)))
     if item.card.is_permanent:
-        return enter(state, item.thing or Thing(item.id, item.card), item.action)
+        return enter(state, item.thing or Thing(item.id, item.card), item.action, was=was_of(state, item))
     effects = item.card.cast
     if item.card.modes:
         chosen = item.action.mode if item.action else ()
         if not chosen:
             return stop(state, "no mode chosen")
         effects = tuple(e for k in chosen for e in item.card.modes[k])
-    state = resolve(state, effects, Scene(item, _was(item), _aim(state, item)))
+    way = item.card.way(item.action.ability) if item.action and not item.is_copy else None
+    state = resolve(state, (*way.then, *effects) if way else effects, Scene(item, was_of(state, item), _aim(state, item)))
     return state if item.is_copy else _to_grave(state, item)
 
 
@@ -103,14 +110,17 @@ def _aim(state: State, item: Item) -> Thing | None:
     return next((t for s in (state.me, *state.others) for t in (*s.battlefield, *s.graveyard) if t.id in ids), None)
 
 
-def _was(item: Item) -> frozenset[str]:
-    return frozenset({"cast", item.action.ability} if item.action and item.action.ability else {"cast"})
+def _named(state: State, item: Item) -> tuple[v.Effect, ...]:
+    """The effects of an ability; of one that is not the card's own, only the action says which it is."""
+    if item.effects or item.action is None or item.thing is None or item.action.kind is not Kind.ACTIVATE:
+        return item.effects
+    return next((a.effects for a in all_abilities(state, item.thing) if a.key == item.action.ability), ())
 
 
 def _to_grave(state: State, item: Item) -> State:
     if item.thing is None:                                                 # read from the prompt: only its name is known
         item = replace(item, thing=Thing(item.id, item.card))
-    flashed = item.action is not None and item.action.ability == "flashback"
+    flashed = item.action is not None and item.action.ability in ("flashback", "harmonize")
     return put(state, (item.thing,), "exile" if flashed else "graveyard")       # type: ignore[arg-type]
 
 
