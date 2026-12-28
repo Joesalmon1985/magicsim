@@ -1,0 +1,16 @@
+title = "An answer to an old prompt: refused by its number"
+[position.SeatA]
+hand = ["Night's Whisper"]
+battlefield = ["Swamp", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no", prompt = "previous" }
+reply = { error_code = "stale_prompt", same_prompt = true }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Night's Whisper}" }
+[[check]]
+at = 2
+tapped = []
+[[check]]
+stack = ["Night's Whisper"]

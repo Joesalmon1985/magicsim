@@ -1,0 +1,11 @@
+title = "A cast paid with exactly the sources named"
+[position.SeatA]
+hand = ["Night's Whisper"]
+battlefield = ["Swamp", "Island", "Mountain"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Night's Whisper}", mana_plan = "{Swamp},{Island}" }
+[[check]]
+tapped = ["Swamp", "Island"]
+stack = ["Night's Whisper"]
+pool = {}

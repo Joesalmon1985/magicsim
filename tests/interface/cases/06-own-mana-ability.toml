@@ -1,0 +1,10 @@
+title = "Fault B: a creature's own mana ability pays for its other ability"
+[position.SeatA]
+battlefield = ["Sisay, Weatherlight Captain", "Cryptolith Rite", "Plains", "Island", "Swamp", "Mountain"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Sisay, Weatherlight Captain}", text = "Search your library", mana_plan = "{Plains},{Island},{Swamp},{Mountain},{Sisay, Weatherlight Captain}" }
+[[check]]
+tapped = ["Sisay, Weatherlight Captain", "Plains", "Island", "Swamp", "Mountain"]
+stack = ["Sisay, Weatherlight Captain"]
+pool = {}

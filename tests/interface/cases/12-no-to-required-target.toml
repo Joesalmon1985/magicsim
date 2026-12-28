@@ -1,0 +1,28 @@
+title = "\"No\" to a target that must be chosen, strict: refused, not the first target"
+[position.SeatA]
+hand = ["Flametongue Kavu"]
+battlefield = ["Mountain", "Mountain", "Mountain", "Mountain", "Memnite"]
+[position.SeatB]
+battlefield = ["Ornithopter"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Flametongue Kavu}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_TARGET"
+answer = { choice = "no", strict = true }
+reply = { error_code = "required_target", same_prompt = true }
+[[step]]
+expect = "GAME_TARGET"
+answer = { choice = "7", strict = true }
+reply = { error_code = "index_out_of_range", same_prompt = true }
+[[step]]
+expect = "GAME_TARGET"
+answer = { choice = "{Ornithopter}", strict = true }
+[[check]]
+stack = ["Flametongue Kavu"]
+[[check]]
+zone = "battlefield"
+has = ["Memnite", "Flametongue Kavu"]

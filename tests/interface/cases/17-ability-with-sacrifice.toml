@@ -1,0 +1,18 @@
+title = "An ability that costs mana, a tap and a sacrifice: each paid once"
+[position.SeatA]
+battlefield = ["Mind Stone", "Island", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Mind Stone}", text = "Draw a card" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[check]]
+at = 2
+tapped = ["Island"]
+zone = "graveyard"
+count = 1
+has = ["Mind Stone"]
+[[check]]
+zone = "hand"
+count = 1

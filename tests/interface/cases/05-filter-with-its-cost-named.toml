@@ -1,0 +1,11 @@
+title = "A Signet whose own {1} is named in the plan"
+[position.SeatA]
+hand = ["Baleful Strix"]
+battlefield = ["Dimir Signet", "Forest", "Mountain"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Baleful Strix}", mana_plan = "{Dimir Signet},{Forest}" }
+[[check]]
+tapped = ["Dimir Signet", "Forest"]
+stack = ["Baleful Strix"]
+pool = {}

@@ -1,0 +1,20 @@
+title = "A modal spell with its second mode"
+[position.SeatA]
+hand = ["Abrade"]
+battlefield = ["Mountain", "Mountain", "Memnite"]
+[position.SeatB]
+battlefield = ["Sol Ring", "Ornithopter"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Abrade}" }
+[[step]]
+expect = "GAME_CHOOSE_ABILITY"
+message = "mode"
+answer = { choice = "1" }
+[[step]]
+expect = "GAME_TARGET"
+message = "artifact"
+answer = { choice = "{Sol Ring}" }
+[[check]]
+stack = ["Abrade"]
+tapped = ["Mountain", "Mountain"]

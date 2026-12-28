@@ -1,0 +1,21 @@
+title = "X = 2 paid from floating mana and lands"
+[position.SeatA]
+hand = ["Finale of Devastation"]
+battlefield = ["Forest", "Forest", "Forest", "Forest", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "mana:{Forest}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Finale of Devastation}", mana_plan = "GREEN,{Forest#2},{Forest#3},{Forest#4}" }
+[[step]]
+expect = "GAME_GET_AMOUNT"
+answer = { amount = 2 }
+[[check]]
+at = 2
+pool = { G = 1 }
+[[check]]
+stack = ["Finale of Devastation"]
+tapped = ["Forest", "Forest", "Forest", "Forest"]
+pool = {}
+log = "announces a value of 2 for .X. .source: Finale of Devastation"

@@ -1,0 +1,27 @@
+title = "A spell an opponent counters is told apart from an undone one"
+[position.SeatA]
+hand = ["Night's Whisper"]
+battlefield = ["Swamp", "Island"]
+[position.SeatB]
+hand = ["Counterspell"]
+battlefield = ["Island", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Night's Whisper}" }
+[[step]]
+seat = "SeatB"
+when = { stack = "Night's Whisper" }
+expect = "GAME_SELECT"
+answer = { choice = "{Counterspell}" }
+[[step]]
+when = { stack_empty = true }
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[check]]
+log = "Night's Whisper.* is countered by"
+[[check]]
+at = 3
+zone = "graveyard"
+has = ["Night's Whisper"]
+[[check]]
+receipts = [{ state = "accepted", name = "Night's Whisper" }, { state = "on_stack", name = "Night's Whisper" }, { state = "countered", name = "Night's Whisper", by = "Counterspell" }]

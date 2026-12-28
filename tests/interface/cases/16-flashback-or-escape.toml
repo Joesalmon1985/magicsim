@@ -1,0 +1,13 @@
+title = "Flashback and escape both offered: the one named is used"
+[position.SeatA]
+battlefield = ["Underworld Breach", "Mountain", "Mountain", "Mountain"]
+graveyard = ["Faithless Looting", "Opt", "Brainstorm", "Sol Ring"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Faithless Looting}", text = "Flashback" }
+[[check]]
+stack = ["Faithless Looting"]
+tapped = ["Mountain", "Mountain", "Mountain"]
+[[check]]
+zone = "graveyard"
+has = ["Opt", "Brainstorm", "Sol Ring"]

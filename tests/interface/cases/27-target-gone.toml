@@ -1,0 +1,28 @@
+title = "The only target has gone: the spell does nothing, and that is told"
+[position.SeatA]
+hand = ["Swords to Plowshares"]
+battlefield = ["Plains"]
+[position.SeatB]
+hand = ["Unsummon"]
+battlefield = ["Ornithopter", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Swords to Plowshares}" }
+[[step]]
+seat = "SeatB"
+when = { stack = "Swords to Plowshares" }
+expect = "GAME_SELECT"
+answer = { choice = "{Unsummon}" }
+[[step]]
+when = { stack_empty = true }
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[check]]
+log = "Swords to Plowshares.*fizzled"
+[[check]]
+at = 3
+seat = "SeatB"
+zone = "exile"
+count = 0
+[[check]]
+receipts = [{ state = "on_stack", name = "Swords to Plowshares" }, { state = "fizzled", name = "Swords to Plowshares" }]

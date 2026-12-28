@@ -1,0 +1,20 @@
+title = "The mode is asked although a mana plan is held"
+[position.SeatA]
+hand = ["Abrade"]
+battlefield = ["Mountain", "Island", "Swamp", "Memnite"]
+[position.SeatB]
+battlefield = ["Sol Ring", "Ornithopter"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Abrade}", mana_plan = "{Mountain},{Island}" }
+[[step]]
+expect = "GAME_CHOOSE_ABILITY"
+message = "mode"
+answer = { choice = "1" }
+[[step]]
+expect = "GAME_TARGET"
+message = "artifact"
+answer = { choice = "{Sol Ring}" }
+[[check]]
+stack = ["Abrade"]
+tapped = ["Mountain", "Island"]

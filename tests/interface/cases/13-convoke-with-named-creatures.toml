@@ -1,0 +1,14 @@
+title = "Convoke with exactly the creatures named"
+[position.SeatA]
+hand = ["Chord of Calling"]
+battlefield = ["Elvish Mystic", "Llanowar Elves", "Fyndhorn Elves", "Memnite", "Forest"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Chord of Calling}", mana_plan = "convoke:{Elvish Mystic}:G,convoke:{Llanowar Elves}:G,convoke:{Fyndhorn Elves}:G" }
+[[step]]
+expect = "GAME_GET_AMOUNT"
+answer = { amount = 0 }
+[[check]]
+tapped = ["Elvish Mystic", "Llanowar Elves", "Fyndhorn Elves"]
+stack = ["Chord of Calling"]
+pool = {}

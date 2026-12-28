@@ -1,0 +1,18 @@
+title = "An id that does not exist: an error, the same prompt still waits, nothing passed"
+[position.SeatA]
+hand = ["Night's Whisper"]
+battlefield = ["Swamp", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "p9999" }
+reply = { error_code = "invalid_choice", same_prompt = true }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Night's Whisper}" }
+[[check]]
+at = 2
+tapped = []
+stack = []
+[[check]]
+stack = ["Night's Whisper"]
+tapped = ["Swamp", "Island"]

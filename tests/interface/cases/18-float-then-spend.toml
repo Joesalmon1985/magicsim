@@ -1,0 +1,18 @@
+title = "A land tapped at priority, then a spell from the pool"
+[position.SeatA]
+hand = ["Brainstorm"]
+battlefield = ["Island", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "mana:{Island}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Brainstorm}", mana_plan = "BLUE" }
+[[check]]
+at = 2
+pool = { U = 1 }
+tapped = ["Island"]
+[[check]]
+pool = {}
+tapped = ["Island"]
+stack = ["Brainstorm"]

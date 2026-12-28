@@ -1,0 +1,31 @@
+title = "Up to three targets: two, then no more"
+[position.SeatA]
+hand = ["Rapid Decay"]
+battlefield = ["Swamp", "Island"]
+[position.SeatB]
+graveyard = ["Brainstorm", "Opt", "Sol Ring"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Rapid Decay}", text = "Exile up to three" }
+[[step]]
+expect = "GAME_TARGET"
+answer = { choice = "{Brainstorm}" }
+[[step]]
+expect = "GAME_TARGET"
+answer = { choice = "{Sol Ring}" }
+[[step]]
+expect = "GAME_TARGET"
+answer = { choice = "no" }
+repeat = 2
+note = "the engine asks a second time"
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[check]]
+at = 5
+stack = ["Rapid Decay"]
+[[check]]
+seat = "SeatB"
+zone = "exile"
+has = ["Brainstorm", "Sol Ring"]
+lacks = ["Opt"]

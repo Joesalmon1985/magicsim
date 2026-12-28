@@ -1,0 +1,34 @@
+title = "A trigger with \"may\": yes, then no"
+[position.SeatA]
+hand = ["Elvish Mystic", "Llanowar Elves"]
+battlefield = ["Soul's Attendant", "Forest", "Forest"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Elvish Mystic}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_ASK"
+answer = { choice = "yes" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Llanowar Elves}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_ASK"
+answer = { choice = "no" }
+[[check]]
+at = 5
+life = 41
+[[check]]
+life = 41
+stack = []

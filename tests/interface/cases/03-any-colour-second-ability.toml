@@ -1,0 +1,12 @@
+title = "Fault A: a land whose second ability makes any colour, for {1}{R}"
+[position.SeatA]
+hand = ["Young Pyromancer"]
+battlefield = ["Chromatic Lantern", "Island", "Swamp"]
+tapped = ["Chromatic Lantern"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Young Pyromancer}", mana_plan = "{Island}:1,{Swamp}:0" }
+[[check]]
+tapped = ["Chromatic Lantern", "Island", "Swamp"]
+stack = ["Young Pyromancer"]
+pool = {}

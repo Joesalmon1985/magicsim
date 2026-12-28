@@ -1,0 +1,15 @@
+title = "Fault A: Starting Town's second ability for {B} with a tax of {1}"
+[position.SeatA]
+hand = ["Vampiric Tutor"]
+battlefield = ["Starting Town", "Island"]
+life = 40
+[position.SeatB]
+battlefield = ["Thorn of Amethyst"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Vampiric Tutor}", mana_plan = "{Starting Town}:1,{Island}" }
+[[check]]
+tapped = ["Starting Town", "Island"]
+stack = ["Vampiric Tutor"]
+life = 39
+pool = {}

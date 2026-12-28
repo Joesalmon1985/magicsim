@@ -1,0 +1,11 @@
+title = "A dual land for its second colour, {1}{B}"
+[position.SeatA]
+hand = ["Night's Whisper"]
+battlefield = ["Underground Sea", "Island", "Mountain"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Night's Whisper}", mana_plan = "{Underground Sea}:1,{Island}" }
+[[check]]
+tapped = ["Underground Sea", "Island"]
+stack = ["Night's Whisper"]
+pool = {}

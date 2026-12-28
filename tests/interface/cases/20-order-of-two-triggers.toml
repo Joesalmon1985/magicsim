@@ -1,0 +1,17 @@
+title = "Two triggers: the one picked first goes to the stack first"
+[position.SeatA]
+hand = ["Elvish Mystic"]
+battlefield = ["Impact Tremors", "Soul Warden", "Forest"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Elvish Mystic}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_TARGET"
+message = "Pick triggered ability"
+offers = ["Impact Tremors", "Soul Warden"]
+answer = { choice = "0" }
+[[check]]
+stack = ["Soul Warden", "Impact Tremors"]

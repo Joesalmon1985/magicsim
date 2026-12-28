@@ -1,0 +1,25 @@
+title = "An alternative cost: a blue card exiled, no mana used"
+[position.SeatA]
+hand = ["Night's Whisper", "Force of Will", "Brainstorm"]
+battlefield = ["Swamp", "Mountain", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Night's Whisper}", mana_plan = "{Swamp},{Mountain}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Force of Will}" }
+[[step]]
+expect = "GAME_CHOOSE_CHOICE"
+offers = ["Exile a blue card"]
+answer = { choice = "0" }
+[[step]]
+expect = "GAME_TARGET"
+message = "spell"
+answer = { choice = "{Night's Whisper}" }
+[[check]]
+stack = ["Force of Will", "Night's Whisper"]
+tapped = ["Swamp", "Mountain"]
+life = 39
+[[check]]
+zone = "exile"
+has = ["Brainstorm"]

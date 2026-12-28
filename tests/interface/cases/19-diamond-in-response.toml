@@ -1,0 +1,21 @@
+title = "Lion's Eye Diamond with our own spell on the stack"
+[position.SeatA]
+hand = ["Brainstorm", "Opt", "Sol Ring"]
+battlefield = ["Lion's Eye Diamond", "Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Brainstorm}" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Lion's Eye Diamond}" }
+[[step]]
+expect = "GAME_CHOOSE_CHOICE"
+answer = { text = "Red" }
+[[check]]
+stack = ["Brainstorm"]
+pool = { R = 3 }
+zone = "hand"
+count = 0
+[[check]]
+zone = "graveyard"
+has = ["Lion's Eye Diamond", "Opt", "Sol Ring"]

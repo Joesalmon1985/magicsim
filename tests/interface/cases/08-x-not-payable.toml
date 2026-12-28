@@ -1,0 +1,18 @@
+title = "X larger than can be paid: undone, told, nothing changed"
+[position.SeatA]
+hand = ["Finale of Devastation"]
+battlefield = ["Forest", "Forest", "Forest"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Finale of Devastation}" }
+[[step]]
+expect = "GAME_GET_AMOUNT"
+answer = { amount = 5 }
+reply = { cancelled = true }
+[[check]]
+tapped = []
+stack = []
+pool = {}
+[[check]]
+zone = "hand"
+has = ["Finale of Devastation"]

@@ -1,0 +1,30 @@
+title = "Fault C: \"Pay {2}?\" straight after a payment by convoke"
+[position.SeatA]
+hand = ["Chord of Calling"]
+battlefield = ["Elvish Mystic", "Llanowar Elves", "Fyndhorn Elves", "Swamp", "Mountain"]
+[position.SeatB]
+hand = ["Spell Pierce"]
+battlefield = ["Island"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Chord of Calling}", mana_plan = "convoke:{Elvish Mystic}:G,convoke:{Llanowar Elves}:G,convoke:{Fyndhorn Elves}:G" }
+[[step]]
+expect = "GAME_GET_AMOUNT"
+answer = { amount = 0 }
+[[step]]
+seat = "SeatB"
+when = { stack = "Chord of Calling" }
+expect = "GAME_SELECT"
+answer = { choice = "{Spell Pierce}" }
+[[step]]
+when = { stack = "Spell Pierce" }
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_ASK"
+message = "Pay"
+answer = { choice = "yes" }
+[[check]]
+tapped = ["Elvish Mystic", "Llanowar Elves", "Fyndhorn Elves", "Swamp", "Mountain"]
+stack = ["Chord of Calling"]
+not_log = "Chord of Calling.* is countered"
