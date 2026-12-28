@@ -102,6 +102,24 @@ Every prompt during an Action is answered from its fields. A prompt it does not 
 
 Used by both pilots, so it is improved without changing what the old one sees unless switched on: an answer carries the number of its prompt; a play gets a receipt from the server's own events; a plan of payment is carried out exactly or refused with a reason; no silent replacement; the engine reports the real cost. The faults A, B and C of `evidence/3-interface.md` are repaired there and held by scripted tests with no pilot in them.
 
+## 9a. A repaired error stays repaired (binding; the owner's first aim, 28 December 2026)
+
+In the old pilot an error came back for two reasons: the repair held only for the case that showed it, or a later repair undid it. Each has its own remedy.
+
+**A repair may be made in five places only:** a card's description, a rule of the model, the search, the features or weights of the value function, the link. Never as a condition for a card, deck, turn, mode or board in the decision path. If an error fits none of the five, the design is wrong: stop and change the design, do not add an exception.
+
+**An error is recorded as a law, not as a position.** A law says what must hold ("a payment leaves the later steps payable", "a search takes a card that can be used in time"). The position that showed it is one witness.
+
+**A law is tested on variations made by a machine.** From each witness: rename and reorder objects, another seat, goldfish or full table, permute colours, add things that do not matter (the answer must not change), take away or add things that do (the answer must change as the law says). A quarter of the variations are held back: whoever repairs does not see them, and they decide whether the repair is general.
+
+**Judgement is fitted, never adjusted by hand.** Whether a position is better than another cannot be a law. Such an error is recorded as a pair: this plan is better than that one, here. The weights are fitted to all pairs together, so a new lesson cannot silently overrule an old one. If no weights satisfy a pair with the others, a feature is missing: that is the finding. Pairs on which sound players differ are strategy and stay out.
+
+**Every change is measured against everything.** With decisions of about 10 ms all 129,000 recorded decisions of a round can be asked again in minutes. A change is accepted only with all laws and pairs green, and with a list of every decision it altered. An altered decision outside the purpose of the change must be explained.
+
+**Returning errors are counted by family,** by reviewers who know the list of families. One return of a repaired family is a fault of the design or of the law and is treated before any new error. Gate: after two rounds no family returns twice; the old pilots stood at 45 of 156 findings.
+
+What this cannot promise: new kinds of error will appear, the held-back variations are of our own making, and laws bind only what they say. It makes a return visible at once, and rare.
+
 ## 10. Three approaches compared
 
 Judgements are marked J; the rest rests on the evidence files.
@@ -132,6 +150,7 @@ Judgements are marked J; the rest rests on the evidence files.
 | Goldfish | mean winning turn not later than the old pilot's on the same deals, per deck, within noise |
 | Against the old | mixed tables, same deals and seats exchanged: not worse overall in 192 games, then better |
 | Size | under 15,000 lines without cards and tests; boundaries test green |
+| Returning errors | no repaired family returns twice; the first return stops other repairs (section 9a) |
 | Interface | the scripted tests pass on every build of the bridge |
 
 If the prototype fails its gate, or after two full rounds the new pilots are clearly worse with no falling list of faults, C is stopped and B is taken from what was learned.
