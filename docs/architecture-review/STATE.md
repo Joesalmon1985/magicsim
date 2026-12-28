@@ -13,6 +13,10 @@ First aim of the owner: **a repaired error must not return** (DESIGN 9a, binding
 
 In work: Vault, acting on our own stack, life as a fact, creatures that search on entering (then RogSi's twelve deals again); threats by known combinations and the Rograkh case; chance in the model (Gamble, Consultation); a proven win first, engines in `ahead` (must stay cheap), RogThras over the bridge.
 
+**Wins found stay found:** `tests/laws/wins.jsonl` (only grows); the gate fails on a lost certain win. Four debts since 6a1d1638 (r24:gf-fresh-08:1:62, :64; r24:ia-fresh-14:3:285, :286); no round starts while a debt is open.
+
+**Landing order (one at a time, suite and gate on the merged tree):** proven win first and RogThras's engines; card names; link faults of Hashaton, Blue Farm, RogThras; the search.
+
 **Round A starts when** these have landed with a clean combined gate, RogSi and Kinnan have played their twelve deals on one commit, every deck has won a whole game over the bridge, and no question can be answered into our own death.
 
 The gate guards known errors, not strength: strength is measured by the same goldfish deals on two versions, with the standard error.
