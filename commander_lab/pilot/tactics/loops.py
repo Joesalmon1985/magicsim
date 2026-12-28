@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 
 from ..decks.recipe import Do, Recipe
-from ..model.actions import Wishes, actions
+from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.state import Action, Kind, PASS, State
 from .search import Line
@@ -20,7 +20,7 @@ def can_start(state: State, recipe: Recipe) -> bool:
     return bool(recipe.loop) and set(needs) <= {t.card.name for t in state.me.battlefield}
 
 
-def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: frozenset[Action] = frozenset()) -> Line | None:
+def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Refused = frozenset()) -> Line | None:
     """The loop until there is enough. None: it does not run, or it does not get there."""
     steps: tuple[Action, ...] = ()
     seen: list[State] = []
@@ -47,7 +47,7 @@ def gains(first: State, second: State) -> bool:
     return board[0] == board[1] and more[0] >= 0 and any(n > 0 for n in more)
 
 
-def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: frozenset[Action] = frozenset()) -> Line | None:
+def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = frozenset()) -> Line | None:
     """These plays one after the other, each resolved before the next."""
     keep = frozenset({d.card for d in (*recipe.loop, *recipe.finish)} | {n for group in recipe.pieces for n in group} | set(recipe.also))
     steps: tuple[Action, ...] = ()

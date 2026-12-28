@@ -197,6 +197,7 @@ class State:
     unseen: frozenset[str] = frozenset()              # our cards that are in the library, or face down somewhere
     top: tuple[str, ...] = ()                         # known cards on top of the library
     milled: int = 0                                   # cards in our graveyard whose names we cannot know yet
+    guessed: bool = False                             # which cards lie in our graveyard is known but for a few of little worth
     grants: tuple[Grant, ...] = ()                    # given until end of turn
     colours: str = ""                                 # of our commanders
     convokes: bool = True                             # the engine can be told which creatures to tap

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from ..cards import find
 from ..cards.vocabulary import Untap
-from ..model.move import worth_in_grave
-from ..model.state import Action, Ref, State, Tap, UNKNOWN
+from ..model.state import Action, Ref, State, Tap
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
 
@@ -88,8 +87,6 @@ def _taps(a: Action) -> list[Tap]:
 
 def _one_of(p: Prompt, a: Action, state: State) -> w.Answer | None:
     pay = a.payment
-    if p.topic is Topic.EXILE_COST and pay.exiled:
-        return _exiled(p, pay.exiled)
     refs = {Topic.SACRIFICE: pay.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: pay.tapped,
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     for group in (refs, a.targets, _picked(a, "search"), _picked(a, "imprint"), _picked(a, "enter paying"), pay.exiled, pay.discarded,
@@ -105,22 +102,12 @@ def _picked(a: Action, what: str) -> tuple[Ref, ...]:
 
 
 def _first(p: Prompt, refs: tuple[Ref, ...]) -> Option | None:
-    """By id; a card that was in the library when we decided is known by its name only."""
-    left = refs[p.chosen:] or refs if len(refs) > 1 else refs
-    for r in left:
+    """By id; a card that was in the library when we decided is known by its name only. What is chosen already is no longer listed."""
+    for r in refs:
         for o in p.options:
             if o.key == r.id or r.id.startswith("lib:") and o.name == r.name or o.is_player and o.name == r.name:
                 return o
     return None
-
-
-def _exiled(p: Prompt, refs: tuple[Ref, ...]) -> w.Answer | None:
-    named = {r.id for r in refs if r != UNKNOWN}
-    ours = [o for r in refs for o in p.options if o.key == r.id]
-    if p.chosen < len(ours) or not any(r == UNKNOWN for r in refs):
-        return w.choose(ours[min(p.chosen, len(ours) - 1)].key) if ours else None
-    free = sorted((o for o in p.options if o.key not in named), key=lambda o: (worth_in_grave(find(o.name)), o.key))
-    return w.choose(free[0].key) if free else None
 
 
 def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:

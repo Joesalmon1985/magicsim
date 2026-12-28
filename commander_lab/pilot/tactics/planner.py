@@ -7,7 +7,7 @@ from ..cards import find
 from ..cards.card import Card
 from ..cards.vocabulary import CastFromGraveyard
 from ..decks.recipe import DRAW, Deck, ENGINE, Recipe, WIN
-from ..model.actions import Wishes, actions
+from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.rules import spell_cost
 from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
@@ -22,8 +22,8 @@ BIG_DRAW = 4.0                                        # cards that count as a dr
 CHANCE_PER_CARD = 0.035                               # of a win this turn, for each fresh card with mana left; from no data yet
 
 
-def plans(state: State, deck: Deck, avoid: frozenset[Action] = frozenset()) -> tuple[Plan, ...]:
-    """At our priority. Always holds at least HOLD. ``avoid``: actions the engine has refused."""
+def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan, ...]:
+    """At our priority. Always holds at least HOLD. ``avoid``: what the engine has refused."""
     hold = _plan(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
     if state.stack and not state.stack[0].mine:
         return (*_answers(state, deck, avoid), hold)
@@ -40,7 +40,7 @@ def plans(state: State, deck: Deck, avoid: frozenset[Action] = frozenset()) -> t
 
 
 # ---- recipes -----------------------------------------------------------------------------------------------------
-def of_recipe(state: State, deck: Deck, r: Recipe, avoid: frozenset[Action] = frozenset()) -> Plan | None:
+def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset()) -> Plan | None:
     if not _reachable(state, r):
         return None
     pieces = frozenset(n for group in r.pieces for n in group)
@@ -80,6 +80,10 @@ def _mana_for(r: Recipe, state: State) -> Callable[[State], bool]:
     costs = [find(n).value for n in missing] + [t.card.value + find(n).value for t in state.hand for n in missing if facts.finds(t.card, n)]
     need = max(costs, default=0)
     return lambda s: len(s.pool) >= need
+
+
+def _needed(deck: Deck) -> frozenset[str]:
+    return frozenset(n for r in deck.recipes for g in (*r.pieces, r.also) for n in g)
 
 
 def _held(state: State, r: Recipe, group: tuple[str, ...]) -> bool:
@@ -141,11 +145,10 @@ def _left(state: State, r: Recipe) -> float:
 
 # ---- a good turn -------------------------------------------------------------------------------------------------
 def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
-            avoid: frozenset[Action] = frozenset()) -> Plan | None:
+            avoid: Refused = frozenset()) -> Plan | None:
     """Plays that leave us better off, found step by step with a narrow beam."""
     wants = frozenset(sorted((n for n in deck.worth if n in state.unseen and n not in planned), key=lambda n: (-deck.worth[n], n))[:2])
-    pieces = frozenset(n for r in deck.recipes for g in r.pieces for n in g)
-    wishes = Wishes(wants=wants, keep=pieces, payments=1, avoid=avoid)
+    wishes = Wishes(wants=wants, keep=_needed(deck), payments=1, avoid=avoid)
     start = value(state, deck)
     beam, best, best_value, seen = [Line((), state)], None, start + 0.05, {state.key}
     for _ in range(DEPTH):
@@ -169,7 +172,7 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
 
 
 # ---- answers -----------------------------------------------------------------------------------------------------
-def _answers(state: State, deck: Deck, avoid: frozenset[Action]) -> Iterable[Plan]:
+def _answers(state: State, deck: Deck, avoid: Refused) -> Iterable[Plan]:
     """Each way to stop the opponent's object on top of the stack."""
     top = state.stack[0]
     if not top.is_spell:
@@ -213,7 +216,7 @@ def _plan(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: floa
                                                                          for a in line.steps)),
         danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round))
     certain = not after.stopped
-    return Plan(aim, name, line.steps, after, certain, chance, kinds, frozenset(n for r in deck.recipes for g in r.pieces for n in g), f)
+    return Plan(aim, name, line.steps, after, certain, chance, kinds, _needed(deck), f)
 
 
 def _answers_ready(state: State) -> int:

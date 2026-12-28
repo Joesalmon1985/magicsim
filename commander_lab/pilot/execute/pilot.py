@@ -17,6 +17,7 @@ from typing import Any
 
 from ..decks import deck_of
 from ..learn.record import Offer, Record
+from ..model.actions import Refused
 from ..model.apply import apply
 from ..model.compare import differences
 from ..model.state import Action, Kind, PASS, State
@@ -73,7 +74,7 @@ class Pilot:
         self.current: Action | None = None                         # whose prompts we answer
         self.asked: Bag = Bag()
         self.attacked = ""
-        self._refused: tuple[tuple[int, str], frozenset[Action]] = ((0, ""), frozenset())
+        self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
 
     # ---- every prompt --------------------------------------------------------------------------------------------
     def answer(self, req: Any) -> w.Answer:
@@ -146,7 +147,7 @@ class Pilot:
         if go.at >= len(go.plan.steps):
             self.progress = Progress(Phase.DONE)
             return self._think(state)
-        step = bind(go.plan.steps[go.at], state)
+        step = bind(go.plan.steps[go.at], state, go.plan.keep)
         go.at += 1
         self.counts.kept += 1
         self.record = Record(kind="step", plan=go.plan.name, action=str(step), step=go.at, steps=len(go.plan.steps))
@@ -186,14 +187,16 @@ class Pilot:
 
     # ---- what went wrong -----------------------------------------------------------------------------------------
     def _undone(self, sent: Action) -> None:
-        """The engine took a play back. It is not sent again this turn: the same payment would fail the same way."""
+        """The engine took a play back. It is not sent again this turn: the same payment would fail the same way.
+        After two different payments the card is left alone until the next turn."""
         self.memory.undo(sent)
         self.current = None
         self.counts.undone += 1
         last = self.memory.last
         now = (last.round, last.active) if last is not None else (0, "")
         old = self._refused[1] if self._refused[0] == now else frozenset()
-        self._refused = now, old | {sent}
+        again = sent.source is not None and any(isinstance(a, Action) and a.source == sent.source for a in old)
+        self._refused = now, old | {sent.source if again else sent}                 # type: ignore[arg-type]
         self._break((f"undone: {sent}",))
 
     def _break(self, why: tuple[str, ...]) -> None:

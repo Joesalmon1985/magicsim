@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..cards import vocabulary as v
+from ..model.effects import MakeCopies
 from ..model.read import Knowledge, bind_commanders, read
 from ..model.state import Action, Item, Kind, State, replace
 
@@ -59,11 +60,12 @@ class Memory:
         state = bind_commanders(read(req, self.known), req.legal.choices)
         last = self.last if self.last is not None and (self.last.round, self.last.active) == (state.round, state.active) else None
         self._count_casts(last, state)
-        self._own_objects(last, state)
+        self._own_objects(last, state, req.action_type == "GAME_SELECT")
+        self.known = replace(self.known, commander_casts=_most(state.commander_casts, self.known.commander_casts))
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top)
         state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts,
-                        commander_casts=_most(state.commander_casts, self.known.commander_casts), grants=self.known.grants,
+                        commander_casts=self.known.commander_casts, grants=self.known.grants,
                         top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         self.last = state
         return state
@@ -71,18 +73,21 @@ class Memory:
     # ---- counting ------------------------------------------------------------------------------------------------
     def _count_casts(self, last: State | None, now: State) -> None:
         before = Bag((i.card.name, i.mine) for i in (last.stack if last else ()) if i.is_spell)
-        new = Bag((i.card.name, i.mine) for i in now.stack if i.is_spell) - before
+        here = Bag((i.card.name, i.mine) for i in now.stack if i.is_spell)
         cards = {i.card.name: i.card for i in now.stack}
         k = self.known
-        for (name, mine), n in new.items():
-            n = 1 if "storm" in cards[name].keywords else n                       # its copies are not cast
+        for (name, mine), n in (here - before).items():
+            if "storm" in cards[name].keywords:                                   # its copies are not cast
+                n = int(before[(name, mine)] == 0)
             k = replace(k, table_casts=k.table_casts + n, casts=k.casts + n * mine,
                         creature_casts=k.creature_casts + n * (mine and cards[name].is_creature))
         self.known = k
 
-    def _own_objects(self, last: State | None, now: State) -> None:
+    def _own_objects(self, last: State | None, now: State, priority: bool) -> None:
         """Our sent action is on the stack now, or has happened already; objects that left the stack have resolved."""
-        action, self.sent = self.sent, None
+        action = self.sent
+        if priority:                                                              # until then it may still be asking for its costs
+            self.sent = None
         names = Bag((i.card.name, i.is_spell) for i in now.stack if i.mine)
         if action is not None and action.source is not None and action.kind in (Kind.CAST, Kind.ACTIVATE) and last is not None:
             thing = last.thing(action.source.id)
@@ -93,6 +98,7 @@ class Memory:
                 self.flying = (Flying(thing.card.name, spell, Item(
                     action.source.id, thing.card, True, self.me, ability.effects if ability else (), spell, action,
                     action.targets, thing=thing, zone=last.zone_of(action.source.id))), *self.flying)
+                self.sent = None
                 if spell and last.zone_of(action.source.id) == "command":
                     self._commander_cast(thing.card.name)
         still: list[Flying] = []
@@ -127,6 +133,8 @@ class Memory:
                 i = replace(i, id=f.item.id, action=f.item.action, thing=i.thing or f.item.thing, zone=f.item.zone, targets=i.targets or f.item.targets)
             elif i.mine and i.is_spell and "storm" in i.card.keywords:
                 i = replace(i, is_copy=True)
+            elif i.mine and out and out[0].is_spell and out[0].card is i.card and "storm" in i.card.keywords:
+                i = replace(i, effects=(MakeCopies(out[0], self.known.table_casts - 1),))        # type: ignore[arg-type]
             out.insert(0, i)
         return tuple(out)
 

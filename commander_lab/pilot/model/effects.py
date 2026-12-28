@@ -173,8 +173,9 @@ def _mill(state: State, e: v.Mill, scene: Scene) -> State:
 def all_milled(state: State) -> State:
     """With no library left every card we have not seen lies in the graveyard, but for those exiled meanwhile: we give up
     the least worth first."""
+    sure = len(state.unseen) <= state.milled
     names = sorted(state.unseen, key=lambda n: (-worth_in_grave(find(n)), n))[:state.milled]
-    state = replace(state, milled=state.milled - len(names), unseen=frozenset())
+    state = replace(state, milled=state.milled - len(names), unseen=frozenset(), guessed=state.guessed or not sure)
     return put(state, tuple(Thing(LIB + n, find(n)) for n in names), "graveyard")
 
 

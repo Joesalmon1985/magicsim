@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from ..model.move import worth_in_grave
 from ..model.state import Action, Convoke, Payment, Pick, Ref, State, Tap, UNKNOWN, replace
 
 FORESEEN = ("lib:", "token:")
 
 
-def bind(a: Action, state: State) -> Action:
-    used: set[str] = set()
+def bind(a: Action, state: State, keep: frozenset[str] = frozenset()) -> Action:
+    """``keep``: names the plan still needs, not to be exiled where it left open which cards go."""
+    used: set[str] = {r.id for r in (*a.payment.exiled, *((a.source,) if a.source else ()))}
+    free = sorted((t for t in state.me.graveyard), key=lambda t: (t.card.name in keep, worth_in_grave(t.card), t.id))
 
     def real(r: Ref) -> Ref:
-        if r == UNKNOWN or not r.id.startswith(FORESEEN):
+        if not r.id.startswith(FORESEEN):
             return r
         for zone in (state.hand, state.me.battlefield, state.me.graveyard, state.me.command, state.me.exile):
             for t in zone:
@@ -22,6 +25,17 @@ def bind(a: Action, state: State) -> Action:
 
     def refs(rs: tuple[Ref, ...]) -> tuple[Ref, ...]:
         return tuple(map(real, rs))
+
+    def exiled(r: Ref) -> Ref:
+        """A card the plan could not name, or one that was given up earlier: the least worth of what lies there."""
+        r = real(r)
+        if state.zone_of(r.id) in ("graveyard", "hand"):
+            return r
+        t = next((t for t in free if t.id not in used), None)
+        if t is None:
+            return r
+        used.add(t.id)
+        return t.ref
 
     def step(s: object) -> object:
         if isinstance(s, Tap):
@@ -38,7 +52,7 @@ def bind(a: Action, state: State) -> Action:
 
     p = a.payment
     steps = tuple(map(step, p.steps))
-    payment = Payment(steps, p.life, tuple(map(_same, p.sacrificed)), refs(p.discarded), refs(p.exiled), refs(p.returned),           # type: ignore[arg-type]
+    payment = Payment(steps, p.life, tuple(map(_same, p.sacrificed)), refs(p.discarded), tuple(map(exiled, p.exiled)), refs(p.returned),           # type: ignore[arg-type]
                       tuple(map(_same, p.tapped)), p.phyrexian)
     return replace(a, source=_same(a.source) if a.source else None, targets=refs(a.targets), payment=payment,
                    picks=tuple(Pick(k.what, k.refs if k.what == "search" else refs(k.refs), k.word) for k in a.picks))

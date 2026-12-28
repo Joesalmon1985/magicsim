@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..cards import find
+from ..cards import vocabulary as v
 from ..cards.card import Card
 from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, UNKNOWN, added, spent, replace
 
@@ -68,6 +69,9 @@ def steps_of(payment: Payment) -> tuple[Tap | Spend | Convoke, ...]:
 
 def worth_in_grave(card: Card) -> float:
     """Permanents that stay are dead there; cheap spells are what an escape wants."""
+    if any(isinstance(e, v.WinGame) for e in (*card.cast, *(e for t in card.triggers for x in t.effects
+                                                            for e in ((*x.then, *x.otherwise) if isinstance(x, v.If) else (x,))))):
+        return 5.0
     return 0.0 if card.is_land else max(0.1, 1.0 + bool(card.mana_abilities) + 1.0 * (not card.is_permanent) - 0.2 * card.value)
 
 

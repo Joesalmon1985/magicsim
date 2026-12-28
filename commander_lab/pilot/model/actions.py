@@ -20,6 +20,9 @@ VICTIMS = 2                                           # different cards tried fo
 NO_CARD = "Shapeshifter"                              # a name no card has: the consultation then takes the whole library
 
 
+Refused = frozenset[Action | Ref]                     # by the engine: an action as it was sent, or all plays of a card
+
+
 @dataclass(frozen=True)
 class Wishes:
     """What the asker is after. It never makes an action legal or illegal; it names which of very many are listed."""
@@ -28,7 +31,7 @@ class Wishes:
     reserve: tuple[Cost, ...] = ()                    # costs that should stay payable
     payments: int = 3                                 # different payments tried for one play
     only: frozenset[str] | None = None                # look at these cards only
-    avoid: frozenset[Action] = frozenset()            # what the engine has refused: another payment may do
+    avoid: Refused = frozenset()
 
 
 NO_WISHES = Wishes()
@@ -46,7 +49,7 @@ def worth(state: State, t: Thing) -> float:
 
 def actions(state: State, w: Wishes = NO_WISHES) -> Iterator[Action]:
     """All legal actions worth telling apart."""
-    return (a for a in _all(state, w) if a not in w.avoid) if w.avoid else _all(state, w)
+    return (a for a in _all(state, w) if a not in w.avoid and a.source not in w.avoid) if w.avoid else _all(state, w)
 
 
 def _all(state: State, w: Wishes) -> Iterator[Action]:
@@ -269,4 +272,4 @@ def entering(state: State, t: Thing, w: Wishes, given: Payment = Payment()) -> l
     return out
 
 
-__all__ = ["NO_WISHES", "Wishes", "actions", "casts", "entering", "worth"]
+__all__ = ["NO_WISHES", "Refused", "Wishes", "actions", "casts", "entering", "worth"]
