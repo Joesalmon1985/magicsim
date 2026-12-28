@@ -6,9 +6,9 @@ from ..cards import find
 from ..cards import vocabulary as v
 from .effects import Scene, resolve
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
-from .move import changed, hand_gone, leave, move, paid, put, steps_of
+from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps
 from .rules import all_abilities, countered_if_free
-from .state import Action, Item, Kind, LIB, Spend, State, Thing, UNNAMED, replace
+from .state import Action, Item, Kind, LIB, State, Thing, UNNAMED, replace
 
 
 def apply(state: State, action: Action) -> State:
@@ -88,7 +88,7 @@ def _by_costs(state: State, action: Action, before: State, extra: tuple[v.CostPa
     p = action.payment
     if before.drawn and any(isinstance(c, v.DiscardCost) and c.what == "hand" for c in extra):
         state = hand_gone(state)
-    state = tapped(state, [t for s in steps_of(p) if not isinstance(s, Spend) and (t := state.thing(s.source.id)) is not None], action)
+    state = tapped(state, [t for s in steps_of(p) if taps(before, s) and (t := state.thing(s.source.id)) is not None], action)
     if p.discarded:
         state = happened(state, v.DISCARDED, [t for r in p.discarded if (t := before.thing(r.id)) is not None], action)
     if p.sacrificed:

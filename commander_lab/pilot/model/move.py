@@ -7,6 +7,7 @@ from functools import lru_cache
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
+from .rules import all_abilities
 from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, UNKNOWN, added, spent, replace
 
 
@@ -85,13 +86,23 @@ def worth_in_grave(card: Card) -> float:
     return 0.0 if card.is_land else max(0.1, 1.0 + bool(card.mana_abilities) + 1.0 * (not card.is_permanent) - 0.2 * card.value)
 
 
+def taps(state: State, s: Spend | Tap | Convoke) -> bool:
+    """Whether this part of a payment taps its source. A filter paid with mana may have no {T} among its costs: it stays as it is."""
+    if isinstance(s, Spend):
+        return False
+    if isinstance(s, Convoke) or not s.feeds or (thing := state.thing(s.source.id)) is None:
+        return True
+    made = [a for a in all_abilities(state, thing) if a.is_mana]
+    return s.ability >= len(made) or any(isinstance(c, v.TapSelf) for c in made[s.ability].extra)
+
+
 def paid(state: State, p: Payment) -> State:
     """The position after a payment: mana spent, sources tapped or gone, life lost, cards given up."""
     pool, tapped, flat = state.pool, {r.id for r in p.tapped}, steps_of(p)
     for s in flat:
         if isinstance(s, Tap):
             pool = added(pool, s.makes)
-        if not isinstance(s, Spend):
+        if taps(state, s):
             tapped.add(s.source.id)
     for s in flat:
         if isinstance(s, Spend):
@@ -109,4 +120,4 @@ def hand_gone(state: State) -> State:
     return replace(state, drawn=0, milled=state.milled + state.drawn * (not exiled_instead(state))) if state.drawn else state
 
 
-__all__ = ["changed", "exiled_instead", "hand_gone", "from_library", "leave", "move", "paid", "put", "steps_of", "worth_in_grave"]
+__all__ = ["changed", "exiled_instead", "hand_gone", "from_library", "leave", "move", "paid", "put", "steps_of", "taps", "worth_in_grave"]

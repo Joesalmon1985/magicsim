@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from collections import Counter as Bag
 from dataclasses import dataclass, field
+from dataclasses import replace as fresh_copy          # a Card keeps what it worked out once: that must not be handed on
+from functools import lru_cache
 from typing import Any
 
 from ..cards import find
@@ -108,6 +110,8 @@ def _side(p: dict, commanders: tuple[str, ...]) -> Side:
 def _thing(c: dict, commanders: tuple[str, ...]) -> Thing:
     rules = tuple(str(r) for r in c.get("rules") or ())
     card = _card(c, rules)
+    if card.is_land and not card.is_creature and _int(c.get("power")) is not None:
+        card = _alive(card)
     imprint = next((m.group(1) for r in rules for m in [_IMPRINT.search(r)] if m), "")
     named = next((r.removeprefix(_TYPE) for r in rules if r.startswith(_TYPE)), "")
     return Thing(str(c.get("id")), card, of_type=named, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
@@ -119,6 +123,12 @@ def _thing(c: dict, commanders: tuple[str, ...]) -> Thing:
 def _card(c: dict, rules: tuple[str, ...]) -> Card:
     plain = tuple(r for r in rules if not r.startswith(("Commander ", "[", _TYPE)))
     return find(str(c["name"]), plain, str(c.get("mana_cost") or ""), c.get("power"), c.get("toughness"), land=bool(c.get("is_land")))
+
+
+@lru_cache(maxsize=None)
+def _alive(card: Card) -> Card:
+    """A land that is a creature too."""
+    return fresh_copy(card, types=card.types | {"Creature"})
 
 
 def _int(v: Any) -> int | None:

@@ -1,10 +1,15 @@
 """Any source may be tapped for its mana at priority. What it costs, and what it may not do, holds there as in a payment."""
 
+import pytest
 from test_riches import position
 
+from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards.card import TABLE, cost_of
+from commander_lab.pilot.cards.vocabulary import TapSelf
 from commander_lab.pilot.model.legal import refused
 from commander_lab.pilot.model.mana import abilities_of, sources
-from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Ref, Spend, State, replace
+from commander_lab.pilot.model.move import paid
+from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Ref, Spend, State, Tap, replace
 
 
 def tap(state: State, name: str, word: str, pay: str = "", partner: str = "", index: int = 0) -> Action:
@@ -51,3 +56,18 @@ def test_mana_for_one_use_does_not_float() -> None:
 def test_nothing_is_tapped_that_is_not_there() -> None:
     state, _ = position((), ("Forest",))
     assert refused(state, replace(tap(state, "Forest", "G"), source=Ref("nowhere", "Forest")))
+
+
+FILTERS = [(c.name, k) for c in TABLE.values() for k, a in enumerate(a for a in c.abilities if a.is_mana) if a.cost and a.zone == "battlefield"]
+
+
+@pytest.mark.parametrize("name, index", FILTERS)
+def test_a_filter_is_tapped_only_if_its_cost_says_so(name: str, index: int) -> None:
+    """Paying with it for something else: what has no {T} among its costs stands afterwards as before, and may be used again."""
+    ability = [a for a in find(name).abilities if a.is_mana][index]
+    state, _ = position((), (name,))
+    here = next(t for t in state.me.battlefield if t.card.name == name)
+    n = cost_of(ability.cost).value
+    state = replace(state, pool="C" * n)
+    after = paid(state, Payment(steps=(Tap(here.ref, index, "U", True, (Spend("C"),) * n),)))
+    assert after.thing(here.id).tapped == any(isinstance(c, TapSelf) for c in ability.extra)                # type: ignore[union-attr]

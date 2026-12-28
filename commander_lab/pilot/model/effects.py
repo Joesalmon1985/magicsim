@@ -12,10 +12,10 @@ from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
 from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, imprinted, safe, stop, tapped, with_counters
 from .mana import _more, outputs
-from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, worth_in_grave
+from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave
 from .pay import pay
 from .rules import PLUS, Unreadable, all_abilities, amount, exact, holds, matches
-from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Tap, Thing, UNKNOWN, added, replace
+from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, replace
 
 
 @dataclass(frozen=True)
@@ -624,7 +624,7 @@ def _may(state: State, e: v.May, scene: Scene) -> State:
 
 
 def _tapped_by(state: State, steps: tuple) -> tuple[Thing, ...]:
-    return tuple(t for s in steps if isinstance(s, Tap) and (t := state.thing(s.source.id)) is not None)
+    return tuple(t for s in steps if taps(state, s) and (t := state.thing(s.source.id)) is not None)
 
 
 def _choose(state: State, e: v.Choose, scene: Scene) -> State:
