@@ -142,6 +142,21 @@ def test_enchanted_and_equipped() -> None:
     assert not makes(at("", "Paradise Mantle|Leveler"), "Leveler")
 
 
+def test_a_mox_enters_without_a_card_to_imprint() -> None:
+    assert not makes(do(at("Chrome Mox"), "Chrome Mox"), "Chrome Mox")
+    s = at("Chrome Mox|Brainstorm")
+    assert [picked(a, "imprint") for a in plays(s, "Chrome Mox")] == [("Brainstorm",), ()]
+    assert makes(do(s, "Chrome Mox"), "Chrome Mox") == ("U",)
+    assert all(not picked(a, "imprint") for a in plays(at("Chrome Mox|Sol Ring|Island"), "Chrome Mox"))
+
+
+def test_a_saga_enters_with_its_first_chapter() -> None:
+    s = apply(at("Urza's Saga"), plays(at("Urza's Saga"), "Urza's Saga")[0])
+    assert s.thing("Urza's Saga").counter("lore") == 1 and len(s.stack) == 1
+    assert makes(settle(s), "Urza's Saga") == ("C",)
+    assert not apply(at("Talon Gates of Madara"), plays(at("Talon Gates of Madara"), "Talon Gates of Madara")[0]).me.battlefield[0].counters
+
+
 def test_mana_of_a_saga_from_its_first_chapter() -> None:
     assert makes(with_counter(at("", "Urza's Saga"), "Urza's Saga", "lore", 1), "Urza's Saga") == ("C",)
     assert not makes(at("", "Urza's Saga"), "Urza's Saga")

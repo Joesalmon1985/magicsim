@@ -34,6 +34,7 @@ from commander_lab.pilot.model.compare import differences  # noqa: E402
 from commander_lab.pilot.wire.answers import COLOUR_NAMES, POOL  # noqa: E402
 from commander_lab.pilot.wire.prompts import Ask, Topic, parse  # noqa: E402
 
+NODES = sys.modules["commander_lab.pilot.model.pay"].NODES
 KINDS = {"cast": Kind.CAST, "land": Kind.LAND, "activate": Kind.ACTIVATE}
 
 
@@ -71,6 +72,9 @@ def check(job: tuple[str, int]) -> dict:
             continue
         end = next((k for k in priority if k > here and chosen.name not in str(rows[k]["observation"].get("stack"))), there)
         action = _same(state, chosen, row, rows[here + 1:end], asks[here + 1:end])     # what it looks for is asked as it resolves
+        if action is None:                                                             # is it the play, or the search for a payment?
+            action = _same(state, chosen, row, rows[here + 1:end], asks[here + 1:end], nodes=10 * NODES)
+            tally["play found only with a longer search for its payment"] += action is not None
         if action is None and (floated := _floated(state, chosen, row)) is not None:
             foreseen = ("mana", f"{where}: {chosen.name} for mana", floated)
             continue
@@ -109,21 +113,38 @@ def _floated(state: State, chosen, row: dict) -> State | None:
     return None
 
 
-def _same(state: State, chosen, row: dict, after: list[dict], asks: list) -> Action | None:
+def _same(state: State, chosen, row: dict, after: list[dict], asks: list, nodes: int = NODES) -> Action | None:
     """Our action that is the recorded one, by its payment and by the answers that followed."""
+    sys.modules["commander_lab.pilot.model.pay"].NODES = nodes
+    state = replace(state)                                                                  # nothing worked out before
+    try:
+        return _best(state, chosen, row, after, asks)
+    finally:
+        sys.modules["commander_lab.pilot.model.pay"].NODES = NODES
+
+
+def _best(state: State, chosen, row: dict, after: list[dict], asks: list) -> Action | None:
     plan = Counter(str(row["decision"].get("mana_plan") or "").split(",")) - Counter([""])
     said = Counter()
     for r, a in zip(after, asks):
         o = a.option(str(r["decision"].get("choice")))
         if o is not None:
             said[o.name] += 1
+    now = [(a, r) for r, a in zip(after, asks[:next((k for k, a in enumerate(asks) if a.ask is Ask.PRIORITY), len(asks))])]    # while it is played
+    first = next((str(r["decision"].get("choice")) for a, r in now if a.topic is Topic.TARGET), "")
+    x = next((r["decision"]["amount"] for a, r in now if a.ask is Ask.AMOUNT and r["decision"].get("amount") is not None), None)
+    ours_now = {t.card.name for z in (state.hand, state.me.battlefield, state.me.graveyard) for t in z}
     best, best_score = None, float("-inf")
-    for a in actions(state, Wishes(frozenset(said) & state.unseen, payments=12)):
+    # "keep" what was not named: then what was given up in the record is among the few alternatives the model lists
+    for a in actions(state, Wishes(frozenset(said) & state.unseen, keep=frozenset(ours_now - set(said)), payments=12)):
+        if x is not None and a.x != x:
+            continue
         if a.source is None or a.source.id != chosen.key or a.kind is not KINDS[chosen.action] and a.kind is not Kind.MANA:
             continue
         ours = Counter(entries(a.payment))
-        if plan and ours != plan:
-            continue
+        same = not plan or ours == plan
+        if not same and Counter(e.split(":")[0] for e in ours.elements()) != Counter(e.split(":")[0] for e in plan.elements()):
+            continue                                                 # the same sources for another symbol each will do
         p = a.payment
         names = Counter(x.name for x in (*a.targets, *p.discarded, *p.exiled, *p.returned, *p.tapped, *(r for k in a.picks for r in k.refs)))
         names += Counter(COLOUR_NAMES[k.word] for k in a.picks if k.what == "colour")
@@ -131,6 +152,7 @@ def _same(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
         yes = Counter(r["decision"].get("choice") for r in after)["yes"]
         score = 5.0 * any(n.lower().startswith(f"cast with {a.ability} ") for n in said if a.ability) + sum((names & said).values()) - 0.5 * sum((names - said).values()) + 0.1 * (
             sum(k.word == "yes" and not k.refs for k in a.picks) if yes else sum(k.word == "no" for k in a.picks))
+        score += 0.5 * same + 0.3 * bool(a.targets and a.targets[0].id == first)
         if score > best_score:
             best, best_score = a, score
     if best is not None and best.payment.sacrificed and (victims := [
@@ -150,6 +172,10 @@ def _judge(kind: str, where: str, foreseen: State, real: State, tally: Counter, 
         tally[f"{kind}: the model stops ({foreseen.stopped})"] += 1
         return
     found = differences(foreseen, real)
+    if len(found) == 1 and found[0].startswith("battlefield") and Counter(t.card.name for t in foreseen.me.battlefield) == Counter(
+            t.card.name for t in real.me.battlefield) and sum(t.tapped for t in foreseen.me.battlefield) == sum(t.tapped for t in real.me.battlefield):
+        tally[f"{kind}: as foreseen, but the record untaps another permanent than the model would"] += 1
+        return
     tally[f"{kind} foreseen" if not found else f"{kind} differs"] += 1
     if found:
         lines.append(f"{where}: {'; '.join(found)}")

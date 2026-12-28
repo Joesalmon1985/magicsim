@@ -89,7 +89,7 @@ def resolve_top(state: State) -> State:
     if countered_if_free(state, item):
         return _to_grave(state, item)
     if not item.is_spell:
-        if item.action is None and any(isinstance(e, v.Unsaid) for e in item.effects):
+        if item.action is None and any(isinstance(e, v.Unsaid) and not e.trifle for e in item.effects):
             return stop(state, f"an ability of {item.card.name} we cannot read")
         return resolve(state, _named(state, item), Scene(item, was_of(state, item), _aim(state, item)))
     if item.card.is_permanent:

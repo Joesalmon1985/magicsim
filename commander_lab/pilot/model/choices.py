@@ -258,7 +258,7 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
         elif isinstance(e, v.Imprint):
             fit = sorted((h for h in hand if matches(e.what, h.card) and h.card.colours),
                          key=lambda h: (h.card.name in a.wants | a.keep, -len(h.card.colours), h.card.value))
-            out = [(*p, Pick("imprint", (h.ref,), "yes")) for h in fit[:VICTIMS] for p in out]
+            out = [(*p, Pick("imprint", (h.ref,), "yes", t.card.name)) for h in fit[:VICTIMS] for p in out] + out       # or none
         elif isinstance(e, v.EntersAsCopy) and a.depth < 2:
             what = exact(state, e.what, me=t, x=a.x)
             once = {b.card.name: b for s, whose in _sides(state) for b in s.battlefield

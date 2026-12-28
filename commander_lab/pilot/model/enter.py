@@ -178,7 +178,7 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     if then:
         state = trigger(state, new, v.Trigger(v.ENTERS, then), None, new)
     for trig in thing.card.triggers:
-        if trig.when == v.ENTERS and trig.what == SELF and holds(state, trig.condition, me=new, was=was):
+        if (trig.when == v.ENTERS or trig.when == "chapter 1") and trig.what == SELF and holds(state, trig.condition, me=new, was=was):
             state = trigger(state, new, trig, action)
     return state
 
