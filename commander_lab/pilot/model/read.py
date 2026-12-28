@@ -9,18 +9,12 @@ from typing import Any
 
 from ..cards import find
 from ..cards.card import Card
-from ..cards import vocabulary as v
+from ..cards.text import effects_said
 from ..cards.vocabulary import Effect, Grant, Unsaid
 from .state import Item, Ref, Side, State, Thing, replace
 
 _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
 _PLAYED = re.compile(r"Commander (\d+) times? played")
-_ACTIVATED = re.compile(r"^(\{|[+-]?[0-9X]*:|Sacrifice|Discard|Pay|Exile|Remove)")
-
-_WHEN = {v.SPELL_CAST: ("casts a", "cast a"), v.CARD_DRAWN: ("draws a card", "draw a card"), v.TAPPED: ("becomes tapped",),
-         v.LAND_PLAYED: ("play another land",), v.UPKEEP: ("beginning of your upkeep",), v.HITS_PLAYER: ("combat damage to a player",),
-         v.DISCARDED: ("discard a card", "discards a card"), v.SEARCHED: ("searches their library",),
-         v.END_STEP: ("end step",), v.DRAW_STEP: ("beginning of your draw step",)}
 
 
 @dataclass(frozen=True)
@@ -72,7 +66,7 @@ def read(req: Any, known: Knowledge) -> State:
                  active=req.active_player or "", step=req.step or "", lands_played=int(obs.get("land_drops_used") or 0),
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
-                 grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).colours for n in known.commanders)),
+                 grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
                  convokes=known.convokes, lost=me.life <= 0)
 
 
@@ -117,14 +111,9 @@ def _item(s: dict, height: int, me: str) -> Item:
 
 
 def _effects_of(card: Card, text: str) -> tuple[Effect, ...]:
-    """Which ability of the card this is: known if the card has one that uses the stack, else said to be unread."""
-    if _ACTIVATED.match(text):
-        found = [a.effects for a in card.abilities if not a.is_mana]
-    else:
-        found = [t.effects for t in card.triggers]
-        if len(found) > 1:
-            found = [t.effects for t in card.triggers if any(w in text.lower() for w in _WHEN.get(t.when, (t.when,)))]
-    return found[0] if found and all(f == found[0] for f in found) else (Unsaid(text[:120]),)
+    """Which ability this is, by the engine's words for it; else it is said to be unread."""
+    said = effects_said(card, text)
+    return said if said is not None else (Unsaid(text[:120]),)
 
 
 def bind_commanders(state: State, choices: list[dict]) -> State:
