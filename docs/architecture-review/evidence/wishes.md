@@ -218,3 +218,4 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
 - **Features or plans that are missing**, by pairs that no weights satisfy: a land counts for what it could make, not for what it makes here (Gaea's Cradle without a creature, planning-json-cradle, not even
   alone); seven new cards for an opponent cost us nothing, so Silence in answer to their Timetwister is worth nothing (answers-json-wheel); the land that is also an answer, kept (gf-seen-01:0:60). Not weighed at all because the model has no such play:
   r24 gf-seen-04:0:44, ia-fresh-09:1:106, ia-seen-19:1:176, gf-seen-11:0:103.
+- HEAD 65d5260a: tests/pilot green on a clean export; no decision changed, so no gate.
