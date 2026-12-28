@@ -1,0 +1,6 @@
+# The pilot built anew (commander_lab/pilot, docs/architecture-review/DESIGN.md). It sits in a game beside the old ones:
+# a seat of type "competitive" with this agent. Its knowledge of cards and decks is in the package, not here.
+name = "pilot-v11"
+
+[params]
+pilot_v11 = 1.0

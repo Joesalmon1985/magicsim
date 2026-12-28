@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from collections import Counter as Bag
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..cards import vocabulary as v
 from ..model.read import Knowledge, bind_commanders, read
-from ..model.state import Action, Item, Kind, State
+from ..model.state import Action, Item, Kind, State, replace
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,21 @@ class Memory:
 
     def send(self, action: Action) -> None:
         self.sent = action
+
+    def undo(self, action: Action) -> None:
+        """The engine took this play back: it was no cast, and it is not on the stack."""
+        self.sent = None
+        f = next((f for f in self.flying if f.item.action == action), None)
+        if f is None:
+            return
+        self.flying = tuple(g for g in self.flying if g is not f)
+        if not f.is_spell:
+            return
+        k, casts = self.known, dict(self.known.commander_casts)
+        if f.item.zone == "command":
+            casts[f.name] = max(0, casts.get(f.name, 0) - 1)
+        self.known = replace(k, casts=k.casts - 1, table_casts=k.table_casts - 1, creature_casts=k.creature_casts - f.item.card.is_creature,
+                             commander_casts=tuple(sorted(casts.items())))
 
     def see(self, req: Any) -> State:
         """Read a prompt and bring the turn facts up to date."""

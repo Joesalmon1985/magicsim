@@ -20,14 +20,14 @@ def can_start(state: State, recipe: Recipe) -> bool:
     return bool(recipe.loop) and set(needs) <= {t.card.name for t in state.me.battlefield}
 
 
-def run(state: State, recipe: Recipe, enough: Callable[[State], bool]) -> Line | None:
+def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: frozenset[Action] = frozenset()) -> Line | None:
     """The loop until there is enough. None: it does not run, or it does not get there."""
     steps: tuple[Action, ...] = ()
     seen: list[State] = []
     for _ in range(MOST):
         if enough(state):
             return Line(steps, state)
-        turn = once(state, recipe.loop, recipe)
+        turn = once(state, recipe.loop, recipe, avoid)
         if turn is None or turn.after.lost:
             return None
         steps, state = steps + turn.steps, turn.after
@@ -47,7 +47,7 @@ def gains(first: State, second: State) -> bool:
     return board[0] == board[1] and more[0] >= 0 and any(n > 0 for n in more)
 
 
-def once(state: State, doings: tuple[Do, ...], recipe: Recipe) -> Line | None:
+def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: frozenset[Action] = frozenset()) -> Line | None:
     """These plays one after the other, each resolved before the next."""
     keep = frozenset({d.card for d in (*recipe.loop, *recipe.finish)} | {n for group in recipe.pieces for n in group} | set(recipe.also))
     steps: tuple[Action, ...] = ()
@@ -55,7 +55,7 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe) -> Line | None:
         if d.how == "cast" and any(t.card.name == d.card and not t.tapped for t in state.me.battlefield):
             continue                                                # there already, before the first turn of the loop
         best: Line | None = None
-        for a in fitting(state, d, keep):
+        for a in fitting(state, d, Wishes(keep=keep, only=frozenset({d.card}), avoid=avoid)):
             line = settled(apply(state, a), (a,))
             if not line.after.stopped and (best is None or _order(line.after) > _order(best.after)):
                 best = line
@@ -69,8 +69,8 @@ def _order(state: State) -> tuple[bool, int, int]:
     return state.won, len(state.pool), len(state.me.graveyard) + state.milled
 
 
-def fitting(state: State, d: Do, keep: frozenset[str]) -> Iterator[Action]:
-    for a in actions(state, Wishes(keep=keep, only=frozenset({d.card}))):
+def fitting(state: State, d: Do, w: Wishes) -> Iterator[Action]:
+    for a in actions(state, w):
         if a.source is None or a.source.name != d.card or a.kind is not KINDS[d.how] or d.key and a.ability != d.key:
             continue
         if d.colour and not any(p.what == "colour" and p.word == d.colour for p in a.picks):

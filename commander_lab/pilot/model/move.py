@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from ..cards import find
 from ..cards.card import Card
-from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, UNKNOWN, added, spent
+from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, UNKNOWN, added, spent, replace
 
 
 def leave(state: State, ids: set[str]) -> tuple[State, tuple[Thing, ...]]:

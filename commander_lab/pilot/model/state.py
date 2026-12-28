@@ -2,12 +2,29 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import Enum
 from functools import cached_property
+from typing import Any, TypeVar
 
 from ..cards.card import Card
 from ..cards.vocabulary import Effect, Grant, Static
+
+T = TypeVar("T")
+
+DERIVED = ("statics", "key", "memo")                 # what a State works out once and must not hand on to its successor
+
+
+def replace(old: T, **changes: Any) -> T:
+    """``dataclasses.replace`` for our plain frozen types, several times faster: the search makes thousands of positions."""
+    new = object.__new__(type(old))
+    fields = new.__dict__
+    fields.update(old.__dict__)
+    for name in DERIVED:
+        fields.pop(name, None)
+    fields.update(changes)
+    return new
+
 
 LIB = "lib:"                                          # id of a card we have not seen yet: "lib:" and its name
 
@@ -206,6 +223,11 @@ class State:
         found = [(s, side.name) for side in (self.me, *self.others) for t in side.battlefield for s in t.card.static]
         return tuple(found) + tuple((g.gives, self.me.name) for g in self.grants)
 
+    @cached_property
+    def memo(self) -> dict[str, Any]:
+        """Answers to pure questions about this position, kept by those who ask them often."""
+        return {}
+
     def thing(self, id: str) -> Thing | None:
         return next((t for zone in (self.hand, self.me.battlefield, self.me.graveyard, self.me.command, self.me.exile)
                      for t in zone if t.id == id), None)
@@ -242,4 +264,4 @@ def added(pool: str, mana: str) -> str:
 
 
 __all__ = ["Action", "Convoke", "Item", "Kind", "LIB", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
-           "Spend", "State", "Tap", "Thing", "UNKNOWN", "added", "spent"]
+           "Spend", "State", "Tap", "Thing", "UNKNOWN", "added", "replace", "spent"]

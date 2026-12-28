@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from ..cards import vocabulary as v
 from ..cards.vocabulary import YOU
 from .effects import Scene, cast_happens, enter, resolve, stop, trigger
 from .mana import abilities_of
 from .move import changed, leave, paid, put, steps_of
 from .rules import countered_if_free
-from .state import Action, Item, Kind, State, Tap, Thing
+from .state import Action, Item, Kind, State, Tap, Thing, replace
 
 
 def apply(state: State, action: Action) -> State:

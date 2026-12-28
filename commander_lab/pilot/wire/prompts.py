@@ -75,6 +75,7 @@ class Prompt:
     items: int = 0
     total_low: int = 0
     names: frozenset[str] = frozenset()        # card names the question mentions
+    cost: str = ""                             # "{3}{U}{U}": what a tax or upkeep asks for
     chosen: int = 0                            # of a repeated choice, how many are made already
     text: str = ""                             # for people
 
@@ -130,9 +131,10 @@ def parse(req: Any) -> Prompt:
             topic = Topic.MAY
     names = frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
     chosen = re.search(r"selected (\d+)", text)
+    cost = re.search(r"^Pay ((?:\{[^}]+\})+)", text)
     return Prompt(ask, topic, options, may_decline=legal.can_pass, low=int(legal.min or 0), high=int(legal.max or 0),
                   items=len(legal.items), total_low=int(legal.total_min or 0), names=names,
-                  chosen=int(chosen.group(1)) if chosen else 0, text=text)
+                  cost=cost.group(1) if cost else "", chosen=int(chosen.group(1)) if chosen else 0, text=text)
 
 
 def _all_cards(choices: list[dict]) -> bool:

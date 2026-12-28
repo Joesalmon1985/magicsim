@@ -51,6 +51,10 @@ def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Pat
         from .agents.generalist.core import AgentConfig
 
         cfg = AgentConfig.load(seat.agent_config) if seat.agent_config else None
+        if cfg is not None and cfg.params.get("pilot_v11"):
+            from .pilot.player import PilotPlayer   # the pilot built anew (docs/architecture-review/DESIGN.md)
+
+            return PilotPlayer(name=cfg.name)
         if cfg is not None and cfg.params.get("csi_enabled"):
             from .agents.csi import CsiPlayer   # CSI-001 card-centric pilot (configs/agents/csi-001.toml)
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from ..cards import find
 from ..cards import vocabulary as v
@@ -11,7 +11,7 @@ from ..cards.vocabulary import SELF, YOU
 from .mana import outputs
 from .move import changed, from_library, move, put, worth_in_grave
 from .rules import amount, holds, matches
-from .state import Action, Item, LIB, Pick, Ref, Side, State, Thing, added
+from .state import Action, Item, LIB, Pick, Ref, Side, State, Thing, added, replace
 
 
 @dataclass(frozen=True)

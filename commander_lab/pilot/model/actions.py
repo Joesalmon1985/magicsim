@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import combinations
 
 from ..cards import find
@@ -14,7 +14,7 @@ from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
 from .rules import ability_cost, castable, holds, matches, spell_cost, usable, ways
-from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN
+from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
 VICTIMS = 2                                           # different cards tried for one cost
 NO_CARD = "Shapeshifter"                              # a name no card has: the consultation then takes the whole library
@@ -28,6 +28,7 @@ class Wishes:
     reserve: tuple[Cost, ...] = ()                    # costs that should stay payable
     payments: int = 3                                 # different payments tried for one play
     only: frozenset[str] | None = None                # look at these cards only
+    avoid: frozenset[Action] = frozenset()            # what the engine has refused: another payment may do
 
 
 NO_WISHES = Wishes()
@@ -45,6 +46,10 @@ def worth(state: State, t: Thing) -> float:
 
 def actions(state: State, w: Wishes = NO_WISHES) -> Iterator[Action]:
     """All legal actions worth telling apart."""
+    return (a for a in _all(state, w) if a not in w.avoid) if w.avoid else _all(state, w)
+
+
+def _all(state: State, w: Wishes) -> Iterator[Action]:
     if state.over:
         return
     if state.stack:

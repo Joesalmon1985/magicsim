@@ -5,12 +5,10 @@ Simple on purpose. Later it may be learned; nothing else in tactics may hold wei
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from ..cards import vocabulary as v
 from ..decks.recipe import Deck, ENGINE
 from ..model.mana import sources
-from ..model.state import State, Thing
+from ..model.state import State, Thing, replace
 from . import facts
 
 WON = 1000.0

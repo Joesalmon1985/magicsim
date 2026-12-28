@@ -53,7 +53,9 @@ def abilities_of(state: State, thing: Thing) -> tuple[Ability, ...]:
 def sources(state: State, exclude: frozenset[str] = frozenset()) -> tuple[Source, ...]:
     """All that can be used inside a payment. What spends another resource (our hand, a creature, a card) is a decision of
     its own: ``outside`` lists it."""
-    return tuple(s for t in state.me.battlefield if t.id not in exclude for s in _of(state, t) if s is not None)
+    if "sources" not in state.memo:
+        state.memo["sources"] = tuple(s for t in state.me.battlefield for s in _of(state, t))
+    return tuple(s for s in state.memo["sources"] if s.ref.id not in exclude) if exclude else state.memo["sources"]
 
 
 def _of(state: State, thing: Thing) -> list[Source]:

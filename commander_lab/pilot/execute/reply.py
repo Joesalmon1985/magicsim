@@ -1,0 +1,136 @@
+"""A prompt that belongs to an Action, answered from the Action's own fields. None: the Action says nothing about it."""
+
+from __future__ import annotations
+
+from ..cards import find
+from ..cards.vocabulary import Untap
+from ..model.move import worth_in_grave
+from ..model.state import Action, Ref, State, Tap, UNKNOWN
+from ..wire import answers as w
+from ..wire.prompts import Ask, Option, Prompt, Topic
+
+
+def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
+    """``asked``: how many prompts of this topic the Action has had already."""
+    if p.topic is Topic.X:
+        return w.amount(max(p.low, min(a.x, p.high)))
+    if p.topic is Topic.MODE:
+        return _mode(p, a)
+    if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
+        return _way(p, a)
+    if p.topic in (Topic.COLOUR, Topic.MANA_TYPE):
+        return _colour(p, a, asked)
+    if p.topic is Topic.CARD_NAME:
+        pick = a.pick("name")
+        return w.spell_out(pick.word) if pick else None
+    if p.topic is Topic.PHYREXIAN:
+        return w.YES if asked < a.payment.phyrexian else w.NO
+    if p.topic is Topic.PAY_TO_ENTER:
+        pick = a.pick("enter paying")
+        return _yes_no(pick.word == "yes") if pick else None
+    if p.topic is Topic.ENTER_CHOICE and p.ask is Ask.YES_NO:
+        return _yes_no(a.pick("imprint") is not None or a.pick("enter paying") is not None)
+    if p.topic is Topic.CAST_IT:
+        return _yes_no(a.pick("cast it") is not None) if a.pick("search") else None
+    if p.topic is Topic.BARGAIN:
+        return _yes_no(bool(a.payment.sacrificed) and a.ability == "bargain")
+    if p.topic is Topic.CONFIRM_TARGET:
+        return w.YES
+    if p.ask is Ask.ONE_OF:
+        return _one_of(p, a, state)
+    return None
+
+
+def _yes_no(yes: bool) -> w.Answer:
+    return w.YES if yes else w.NO
+
+
+def _mode(p: Prompt, a: Action) -> w.Answer | None:
+    """Modes are numbered in the text from 1, as printed; the list may leave out those chosen or not possible."""
+    if not a.mode:
+        return None
+    if p.chosen < len(a.mode):
+        wanted = a.mode[p.chosen]
+        numbered = next((o for o in p.options if o.name.startswith(f"{wanted + 1}.")), None)
+        return w.choose((numbered or p.options[min(wanted, len(p.options) - 1)]).key)
+    done = next((o for o in p.options if o.name in ("Done", "None")), None)
+    return w.choose(done.key) if done else w.NO
+
+
+def _way(p: Prompt, a: Action) -> w.Answer | None:
+    """The option that names our way of casting; without one the plain cast, which comes last among alternatives."""
+    words = [o.name.lower() for o in p.options]
+    if a.ability:
+        for o, text in zip(p.options, words):
+            if a.ability.lower() in text:
+                return w.choose(o.key)
+    plain = next((o for o, text in zip(p.options, words) if text.startswith(("play ", "cast "))
+                  and " alternative" not in text and " with " not in text), None)
+    return w.choose((plain or p.options[-1 if p.topic is Topic.OTHER_COST else 0]).key) if p.options else None
+
+
+def _colour(p: Prompt, a: Action, asked: int) -> w.Answer | None:
+    by_name = {o.name: o for o in p.options}
+    pick = a.pick("colour")
+    taps = [s for s in _taps(a) if p.topic is Topic.COLOUR or len(s.makes) > 1]
+    wanted = [pick.word] if pick else []
+    wanted += [s.makes[-1 if p.topic is Topic.MANA_TYPE else 0] for s in taps[asked:] + taps[:asked]]
+    return next((w.choose(by_name[n].key) for c in wanted if (n := w.COLOUR_NAMES[c]) in by_name), None)
+
+
+def _taps(a: Action) -> list[Tap]:
+    out: list[Tap] = []
+    for s in a.payment.steps:
+        if isinstance(s, Tap):
+            out += [f for f in s.feeds if isinstance(f, Tap)] + [s]
+    return out
+
+
+def _one_of(p: Prompt, a: Action, state: State) -> w.Answer | None:
+    pay = a.payment
+    if p.topic is Topic.EXILE_COST and pay.exiled:
+        return _exiled(p, pay.exiled)
+    refs = {Topic.SACRIFICE: pay.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: pay.tapped,
+            Topic.FIND: _picked(a, "search")}.get(p.topic, ())
+    for group in (refs, a.targets, _picked(a, "search"), _picked(a, "imprint"), _picked(a, "enter paying"), pay.exiled, pay.discarded,
+                  pay.returned, pay.sacrificed, pay.tapped):
+        if (o := _first(p, group)) is not None:
+            return w.choose(o.key)
+    return _untapped(p, a, state)
+
+
+def _picked(a: Action, what: str) -> tuple[Ref, ...]:
+    pick = a.pick(what)
+    return pick.refs if pick else ()
+
+
+def _first(p: Prompt, refs: tuple[Ref, ...]) -> Option | None:
+    """By id; a card that was in the library when we decided is known by its name only."""
+    left = refs[p.chosen:] or refs if len(refs) > 1 else refs
+    for r in left:
+        for o in p.options:
+            if o.key == r.id or r.id.startswith("lib:") and o.name == r.name or o.is_player and o.name == r.name:
+                return o
+    return None
+
+
+def _exiled(p: Prompt, refs: tuple[Ref, ...]) -> w.Answer | None:
+    named = {r.id for r in refs if r != UNKNOWN}
+    ours = [o for r in refs for o in p.options if o.key == r.id]
+    if p.chosen < len(ours) or not any(r == UNKNOWN for r in refs):
+        return w.choose(ours[min(p.chosen, len(ours) - 1)].key) if ours else None
+    free = sorted((o for o in p.options if o.key not in named), key=lambda o: (worth_in_grave(find(o.name)), o.key))
+    return w.choose(free[0].key) if free else None
+
+
+def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:
+    """"Untap up to two lands": the model takes those that make most; here those that are tapped, in the same order."""
+    card = find(a.source.name) if a.source else None
+    if card is None or not any(isinstance(e, Untap) for e in card.cast):
+        return None
+    tapped = [t.id for t in state.me.battlefield if t.tapped]
+    o = next((o for o in p.options if o.key in tapped), None)
+    return w.choose(o.key) if o else w.NO
+
+
+__all__ = ["reply"]

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import re
 from collections import Counter as Bag
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..cards import find
 from ..cards.card import Card
 from ..cards import vocabulary as v
 from ..cards.vocabulary import Effect, Grant, Unsaid
-from .state import Item, Ref, Side, State, Thing
+from .state import Item, Ref, Side, State, Thing, replace
 
 _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
 _PLAYED = re.compile(r"Commander (\d+) times? played")

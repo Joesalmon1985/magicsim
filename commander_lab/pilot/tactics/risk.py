@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from functools import lru_cache
 
 from ..cards import find
 from ..cards.card import Card
 from ..model.rules import matches, spell_cost
-from ..model.state import Action, Kind, Side, State, Thing
+from ..model.state import Action, Kind, Side, State, Thing, replace
 from . import facts
 
 FREE, OPEN = 0.05, 0.10                               # chance that one unknown card is a free answer, or one that costs mana

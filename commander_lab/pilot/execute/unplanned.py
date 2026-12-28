@@ -1,0 +1,81 @@
+"""Prompts no Action covers: put to the pure functions of tactics. Every use is counted; the fewer, the better."""
+
+from __future__ import annotations
+
+from ..cards import find
+from ..cards.card import cost_of
+from ..cards.vocabulary import LoseGame, NextUpkeep
+from ..decks.recipe import Deck
+from ..model.state import State, Thing
+from ..tactics import small
+from ..wire import answers as w
+from ..wire.prompts import Ask, Option, Prompt, Topic
+
+# asked by the rules of the game rather than by one of our plays: no plan can foresee them, so they are not counted
+EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.PAY_TAX, Topic.PAY_UPKEEP,
+                      Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER})
+
+
+def unplanned(p: Prompt, state: State, deck: Deck) -> w.Answer:
+    """Always an answer the engine accepts."""
+    if p.ask is Ask.AMOUNT:
+        return w.amount(p.low)
+    if p.ask is Ask.AMOUNTS:
+        return w.amounts([p.total_low if i == 0 else 0 for i in range(p.items)])
+    if p.ask is Ask.PILE:
+        return {"pile": 1}
+    if p.ask is Ask.YES_NO:
+        return w.YES if _agrees(p, state, deck) else w.NO
+    if p.topic is Topic.CARD_NAME:
+        return w.spell_out(p.options[0].name if p.options else "Island")
+    if not p.options:
+        return w.NO
+    return _pick(p, state, deck)
+
+
+def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
+    if p.topic is Topic.MULLIGAN:
+        return not small.keep_hand(state, deck)
+    if p.topic is Topic.PAY_UPKEEP:
+        return False
+    if p.topic is Topic.PAY_TAX:
+        return small.pays(cost_of(p.cost).value, state, _at_stake(p, state))
+    if p.topic is Topic.PHYREXIAN:
+        return state.me.life > 6
+    if p.topic is Topic.PAY_TO_ENTER:
+        return state.me.life > 4
+    return True
+
+
+def _at_stake(p: Prompt, state: State) -> float:
+    """The game, for a pact; otherwise a card."""
+    cards = [find(n) for n in p.names] + [i.card for i in state.stack[:1]]
+    pact = any(isinstance(e, LoseGame) for c in cards for x in c.cast if isinstance(x, NextUpkeep) for e in x.effects)
+    return 100.0 if pact else 2.0
+
+
+def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
+    if p.topic is Topic.STARTING_PLAYER:
+        return w.choose(next((o for o in p.options if o.you), p.options[0]).key)
+    if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD):
+        return _of(p, small.least(_things(p, state), deck, state))
+    if p.topic is Topic.SACRIFICE:
+        return _of(p, small.to_lose(_things(p, state)))
+    if p.topic is Topic.FIND:
+        return _of(p, small.dearest(_things(p, state), deck))
+    if p.topic is Topic.TARGET:
+        others = [o for o in p.options if o.whose or o.is_player and not o.you]
+        return w.choose((others or list(p.options))[0].key)
+    return w.choose(p.options[0].key)
+
+
+def _things(p: Prompt, state: State) -> list[Thing]:
+    return [state.thing(o.key) or Thing(o.key, find(o.name)) for o in p.options]
+
+
+def _of(p: Prompt, best: list[Thing]) -> w.Answer:
+    keys: dict[str, Option] = {o.key: o for o in p.options}
+    return w.choose(next((keys[t.id] for t in best if t.id in keys), p.options[0]).key)
+
+
+__all__ = ["EXPECTED", "unplanned"]

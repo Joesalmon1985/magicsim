@@ -1,0 +1,65 @@
+"""The new pilot as a player of the lab."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ..decisions import Decision, DecisionRequest, validate
+from ..players.base import Player, SeatInfo
+from .execute.pilot import Pilot
+from .wire.answers import NO
+
+
+_LINE = re.compile(r"^\d+ | \(commander\)$")
+
+
+class PilotPlayer(Player):
+    kind = "competitive"
+
+    def __init__(self, name: str = "pilot-v11") -> None:
+        self.name = name
+        self.pilot: Pilot | None = None
+
+    def on_game_start(self, info: SeatInfo) -> None:
+        super().on_game_start(info)
+        names = [_LINE.sub("", line) for line in info.decklist]                    # "1 Sol Ring", "1 Sisay (commander)"
+        commanders = [c.strip() for c in info.commander.split(" + ")] if info.commander else []
+        self.pilot = Pilot(info.name, names, commanders, info.choice_seed)
+
+    def wants_empty(self, req: DecisionRequest) -> bool:
+        """Every prompt comes to the pilot, also one with a single answer: it follows the game by them."""
+        return True
+
+    def decide(self, req: DecisionRequest) -> Decision:
+        assert self.pilot is not None
+        params = self.pilot.answer(req)
+        why = self.pilot.record.sentence()
+        fault = validate(params, req.legal)
+        if fault is not None:
+            params, why = _legal(req), f"{why}. Not sent: {fault}"
+            self.pilot.counts.unplanned["refused before sending"] += 1
+        return Decision(params=params, source=f"agent:{self.name}", rationale=why)
+
+    def on_rejected(self, req: DecisionRequest, decision: Decision, reason: str) -> None:
+        if self.pilot is not None:
+            self.pilot.rejected()
+
+    def describe(self) -> dict[str, Any]:
+        return {"kind": self.kind, "agent": self.name}
+
+
+def _legal(req: DecisionRequest) -> dict[str, Any]:
+    """Some answer the engine takes."""
+    legal = req.legal
+    if validate(NO, legal) is None:
+        return dict(NO)
+    for c in legal.choices:
+        answer = {"choice": str(c["id"] if c.get("id") is not None else c.get("index"))}
+        if validate(answer, legal) is None:
+            return answer
+    if legal.response_type == "amount":
+        return {"amount": int(legal.min or 0)}
+    if legal.response_type == "multi_amount":
+        return {"amounts": [int(legal.total_min or 0)] + [0] * (len(legal.items) - 1)}
+    return {"pile": 1} if legal.response_type == "pile" else {"choice": "yes"}

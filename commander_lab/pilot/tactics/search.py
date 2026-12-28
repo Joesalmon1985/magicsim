@@ -39,7 +39,7 @@ def successors(state: State, w: Wishes) -> Iterable[Action]:
     return out
 
 
-def search(start: State, goal: Goal, *, nodes: int = 300, lines: int = 6) -> list[Line]:
+def search(start: State, goal: Goal, *, nodes: int = 200, lines: int = 3) -> list[Line]:
     """Ways to reach the goal, the first found first."""
     n = count()
     todo: list[tuple[float, int, State, tuple[Action, ...]]] = [(0.0, next(n), start, ())]

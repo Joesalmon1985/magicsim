@@ -1,0 +1,211 @@
+"""The plan in progress and the action in progress. Between them they answer every prompt.
+
+    plan:    NONE -> ACTIVE -> DONE | BROKEN(reason) -> NONE
+    action:  SENT -> asked* -> on the stack -> resolved | UNDONE
+
+At each priority the position is compared with the one foreseen. While they agree nothing is thought over again.
+"""
+
+from __future__ import annotations
+
+from collections import Counter as Bag
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from enum import Enum
+from random import Random
+from typing import Any
+
+from ..decks import deck_of
+from ..learn.record import Offer, Record
+from ..model.apply import apply
+from ..model.compare import differences
+from ..model.state import Action, Kind, PASS, State
+from ..strategy import Attributes, ENGINE, TURBO, choose, worth
+from ..tactics import Aim, Plan, plans
+from ..tactics.small import attackers
+from ..wire import answers as w
+from ..wire.prompts import Ask, Prompt, Topic, parse
+from .bind import bind
+from .memory import Memory
+from .reply import reply
+from .send import start
+from .unplanned import EXPECTED, unplanned
+
+
+class Phase(Enum):
+    NONE = "none"
+    ACTIVE = "active"
+    DONE = "done"
+    BROKEN = "broken"
+
+
+@dataclass
+class Progress:
+    """The plan we follow. ``at``: the step to come. ``before`` and ``foreseen``: around the step sent last."""
+    phase: Phase = Phase.NONE
+    plan: Plan | None = None
+    at: int = 0
+    before: State | None = None
+    foreseen: State | None = None
+
+
+@dataclass
+class Counts:
+    prompts: int = 0
+    unplanned: Bag = field(default_factory=Bag)                    # by topic
+    broken: Bag = field(default_factory=Bag)                       # by what differed
+    plans: int = 0
+    undone: int = 0
+    kept: int = 0                                                  # steps played without thinking again
+
+
+class Pilot:
+    def __init__(self, me: str, deck: Iterable[str], commanders: Iterable[str], seed: str = "", attributes: Attributes | None = None,
+                 aim: Aim | None = None) -> None:
+        self.memory = Memory.new(me, deck, commanders)
+        self.deck = deck_of(self.memory.known.commanders)
+        self.attributes = attributes or (TURBO if any(r.aim == "draw" for r in self.deck.recipes) else ENGINE)
+        self.aim = aim
+        self.random = Random(f"{seed}:{me}")
+        self.progress = Progress()
+        self.counts = Counts()
+        self.record: Record = Record()
+        self.current: Action | None = None                         # whose prompts we answer
+        self.asked: Bag = Bag()
+        self.attacked = ""
+        self._refused: tuple[tuple[int, str], frozenset[Action]] = ((0, ""), frozenset())
+
+    # ---- every prompt --------------------------------------------------------------------------------------------
+    def answer(self, req: Any) -> w.Answer:
+        self.counts.prompts += 1
+        self.record = Record()
+        prompt = parse(req)
+        gone = w.undone(req)
+        if gone and self.current is not None and self.current.source is not None and self.current.source.id == gone:
+            self._undone(self.current)
+        state = self.memory.see(req)
+        if prompt.ask is Ask.PRIORITY:
+            return self._priority(state)
+        if prompt.ask is Ask.ATTACKERS:
+            who, self.attacked = attackers(state)
+            able = [i for i in who if prompt.option(i)]
+            return {"attackers": ",".join(able)} if able else w.NO
+        if prompt.ask is Ask.BLOCKERS:
+            return w.NO
+        return self._question(prompt, state)
+
+    def _question(self, p: Prompt, state: State) -> w.Answer:
+        for a in self._asking(state):
+            n = self.asked[p.topic]
+            said = reply(p, a, state, n)
+            if said is not None:
+                self.asked[p.topic] += 1
+                self.record = Record(kind="answer", action=str(a), topic=p.topic.value)
+                return said
+        if p.topic is Topic.TARGET and self.attacked and (o := p.named(self.attacked)):
+            return w.choose(o.key)
+        if p.topic not in EXPECTED:
+            self.counts.unplanned[p.topic.value] += 1
+        self.record = Record(kind="unplanned", topic=p.topic.value)
+        return unplanned(p, state, self.deck)
+
+    def _asking(self, state: State) -> list[Action]:
+        """Whose question it may be: the action just sent, then what of ours resolves."""
+        found = [self.current] if self.current is not None else []
+        return found + [i.action for i in state.stack if i.action is not None and i.action != self.current]
+
+    # ---- priority ------------------------------------------------------------------------------------------------
+    def _priority(self, state: State) -> w.Answer:
+        go = self.progress
+        if state.stack and not state.stack[0].mine:                             # an opponent acts: our plan waits
+            return self._think(state)
+        if go.phase is Phase.ACTIVE and go.foreseen is not None:
+            if not (differ := self._differs(go.foreseen, state)):
+                return self._next(state)
+            if go.at and go.plan is not None and go.plan.steps[go.at - 1] is PASS and go.before is not None \
+                    and not self._differs(go.before, state):
+                return self._send(PASS, state)                                  # something of theirs resolved: ours still waits
+            if go.foreseen.stopped:
+                self.progress = Progress(Phase.DONE)
+            else:
+                self._break(differ)
+        elif go.phase is Phase.ACTIVE:                                          # what came of it was not foreseeable
+            self.progress = Progress(Phase.DONE)
+        return self._think(state)
+
+    @staticmethod
+    def _differs(foreseen: State, state: State) -> tuple[str, ...]:
+        if foreseen.stopped:
+            return ("beyond the model: " + foreseen.stopped,)
+        locks = {(s, who) for s, who in state.statics if who != state.me.name} - set(foreseen.statics)
+        return (*differences(foreseen, state), *(("the table: a new lock",) if locks else ()))
+
+    def _next(self, state: State) -> w.Answer:
+        go = self.progress
+        assert go.plan is not None
+        if go.at >= len(go.plan.steps):
+            self.progress = Progress(Phase.DONE)
+            return self._think(state)
+        step = bind(go.plan.steps[go.at], state)
+        go.at += 1
+        self.counts.kept += 1
+        self.record = Record(kind="step", plan=go.plan.name, action=str(step), step=go.at, steps=len(go.plan.steps))
+        return self._send(step, state)
+
+    def _think(self, state: State) -> w.Answer:
+        now = (state.round, state.active)
+        if self._refused[0] != now:
+            self._refused = now, frozenset()
+        reason = self.record.broken
+        offered = plans(state, self.deck, self._refused[1])
+        k = choose(offered, self.attributes, self.random.random() if len(offered) > 1 else 0.0, self.aim)
+        plan = offered[k]
+        self.record = Record(kind="plan", plan=plan.name, aim=plan.aim.value, action=str(plan.steps[0]), steps=len(plan.steps), step=1,
+                             broken=reason, chosen=k, offers=tuple(Offer(p.aim.value, p.name, tuple(map(str, p.steps)), p.certain,
+                                                                         round(worth(p, self.attributes), 3), p.features.vector()) for p in offered))
+        if plan.aim is Aim.HOLD:
+            return self._send(PASS, state, follow=False)
+        if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it
+            return self._send(plan.steps[0], state, follow=False)
+        self.counts.plans += 1
+        self.progress = Progress(Phase.ACTIVE, plan, at=1)
+        return self._send(plan.steps[0], state)
+
+    def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
+        if follow:
+            self.progress.before, self.progress.foreseen = state, apply(state, a)
+        if a.kind is not Kind.PASS:
+            self.memory.send(a)
+            self.current, self.asked, self.attacked = a, Bag(), ""
+        elif state.stack:
+            self.current = state.stack[0].action
+            self.asked = Bag()
+        else:
+            self.current = None
+        return start(a)
+
+    # ---- what went wrong -----------------------------------------------------------------------------------------
+    def _undone(self, sent: Action) -> None:
+        """The engine took a play back. It is not sent again this turn: the same payment would fail the same way."""
+        self.memory.undo(sent)
+        self.current = None
+        self.counts.undone += 1
+        last = self.memory.last
+        now = (last.round, last.active) if last is not None else (0, "")
+        old = self._refused[1] if self._refused[0] == now else frozenset()
+        self._refused = now, old | {sent}
+        self._break((f"undone: {sent}",))
+
+    def _break(self, why: tuple[str, ...]) -> None:
+        if self.progress.phase is Phase.ACTIVE:
+            self.counts.broken[why[0].split(":")[0]] += 1
+            self.record = Record(kind="broken", broken=why)
+        self.progress = Progress(Phase.BROKEN)
+
+    def rejected(self) -> None:
+        """The engine did not take the answer: whatever we sent did not happen."""
+        if self.memory.sent is not None:
+            self._undone(self.memory.sent)
+
+
+__all__ = ["Counts", "Phase", "Pilot", "Progress"]
