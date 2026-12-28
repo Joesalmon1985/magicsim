@@ -119,6 +119,12 @@ class GameRecorder:
             "restricted": dec.restricted,
             "next_observation": _next_obs(engine_result),
         }
+        if req.prompt is not None:
+            rec["prompt"] = req.prompt
+        if req.receipts:
+            rec["receipts"] = req.receipts
+        if req.link:
+            rec["link"] = req.link
         if self.mode == "training":
             # next_observation repeats the next row's observation; rationale and plan are diagnostics
             for k in ("next_observation", "rationale", "plan"):
@@ -162,7 +168,7 @@ def _next_obs(result: dict[str, Any] | None) -> dict[str, Any] | None:
     if not result:
         return None
     keep = ("action_pending", "action_type", "context", "game_seq", "message", "game_over", "player_dead",
-            "board", "board_unchanged", "stack", "error")
+            "board", "board_unchanged", "stack", "error", "error_code", "warning", "prompt")
     return {k: result[k] for k in keep if k in result}
 
 

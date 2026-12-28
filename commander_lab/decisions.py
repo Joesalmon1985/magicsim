@@ -86,6 +86,9 @@ class DecisionRequest:
     observation: dict[str, Any]
     legal: LegalSpec
     game_seq: int | None = None
+    prompt: int | None = None                                   # the bridge's number of this prompt (patch 0029)
+    receipts: list[dict[str, Any]] = field(default_factory=list)  # what became of this seat's own plays since the last prompt (0030)
+    link: dict[str, Any] = field(default_factory=dict)          # what the bridge did or said with our last answer (LINK_KEYS)
 
     @property
     def is_mulligan(self) -> bool:
@@ -152,6 +155,9 @@ _OBS_KEYS = (
     "looked_at",        # patch 0022: the cards we are looking at while a yes/no question about them waits; absent otherwise
 )
 
+
+# How our last answer was taken: kept beside the observation, which the older pilots read and the recordings compare.
+LINK_KEYS = ("action_taken", "warning", "error_code", "cancelled")
 
 _MAIN_STEPS = {"PRECOMBAT_MAIN", "POSTCOMBAT_MAIN"}
 _HAND_ABILITY_RE = re.compile(r"^\s*(channel|cycling|[a-z ]*landcycling)\b", re.I)
@@ -247,6 +253,8 @@ def build_request(
         observation=obs,
         legal=legal,
         game_seq=raw.get("game_seq"),
+        prompt=raw.get("prompt"),
+        link={k: raw[k] for k in LINK_KEYS if raw.get(k) is not None},
     )
 
 

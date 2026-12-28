@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .bridge import BridgeClient, BridgeError
-from .decisions import Decision, DecisionRequest, build_request, fallback_decision, validate
+from .decisions import _OBS_KEYS, Decision, DecisionRequest, build_request, fallback_decision, validate
 from .deterministic import try_resolve
 from .public_log import ShownHands
 from .llm.base import InferencePaused
@@ -117,6 +117,8 @@ class SeatController(threading.Thread):
         self.finished_reason: str | None = None
         self.error: str | None = None
         self.paused = False
+        self._receipts: list[dict[str, Any]] = []     # told by the bridge, not yet given to the player (patch 0030)
+        self.strict_link = False                      # answers carry their prompt's number and are never bent (patch 0029)
         self._lost_since: float | None = None
         self._repeat_turn: Any = None
         self._repeats: dict[tuple, tuple[int, int]] = {}
@@ -166,9 +168,12 @@ class SeatController(threading.Thread):
             raise
 
     def _tell_abilities(self) -> None:
-        """What this engine build can do beyond the common ground, for a pilot that asks: creatures tapped for convoke (patch 0023);
+        """Whether answers can be sent strictly, for a pilot with ``strict_link`` (patch 0029), and
+        what this engine build can do beyond the common ground, for a pilot that asks: creatures tapped for convoke (patch 0023);
         and whether it hands out the public game messages (patch 0024)."""
         told, names = getattr(self.player, "on_engine", None), getattr(self.bridge, "names", None)
+        if getattr(self.player, "strict_link", False) and names is not None:
+            self.strict_link = names("choose_action", "strict")
         if told is None or names is None:
             return
         try:
@@ -194,7 +199,10 @@ class SeatController(threading.Thread):
         """A blocking bridge call: time spent here is engine time plus waiting for other seats."""
         t0 = time.perf_counter()
         try:
-            return self.bridge.call(tool, args, timeout=timeout)
+            result = self.bridge.call(tool, args, timeout=timeout)
+            if isinstance(result, dict) and result.get("receipts"):
+                self._receipts.extend(result["receipts"])
+            return result
         finally:
             now = time.perf_counter()
             self.timing["wait_engine_s"] += now - t0
@@ -209,6 +217,7 @@ class SeatController(threading.Thread):
             self.last_board = raw["board"]
         req = build_request(raw, game_id=self.rec.game_id, seat=self.info.seat, player_name=self.info.name,
                             seq=self.stats.decisions + 1, last_board=self.last_board)
+        req.receipts, self._receipts = self._receipts, []
         note = getattr(self.player, "on_prompt", None)
         if note is not None:
             note(req)
@@ -393,13 +402,18 @@ class SeatController(threading.Thread):
         result: dict[str, Any] = {}
         error: str | None = None
         for _attempt in range(self.limits.max_engine_rejections + 1):
-            result = self._engine("choose_action", dec.params)
+            params = dec.params
+            if self.strict_link and req.prompt is not None:
+                params = {**params, "prompt": req.prompt, "strict": dec.source != "fallback"}   # the last resort is taken as before
+            result = self._engine("choose_action", params)
             error = result.get("error") if isinstance(result, dict) else None
             if not error:
                 break
             self.stats.engine_rejections += 1
             self.rec.event("invalid_attempt", seat=self.info.seat, reason=f"engine: {str(error)[:300]}", source=dec.source)
             self.player.on_rejected(req, dec, str(error))
+            if result.get("error_code") == "stale_prompt":
+                break                                 # another prompt is pending: no answer to this one can be right
             dec.invalid_attempts.append({"params": dec.params, "reason": f"engine: {str(error)[:300]}"})
             revised = None
             revise = getattr(self.player, "revise", None)
@@ -436,9 +450,17 @@ class SeatController(threading.Thread):
             except BridgeError:
                 pass
         if error:
+            if self.strict_link:
+                return self._pending(req)
             # Still stuck: hand back to the loop with a fresh read of the pending state.
             return self._engine("pass_priority", {})
         return result
+
+    def _pending(self, req: DecisionRequest) -> dict[str, Any]:
+        """The prompt that waits, asked without answering it (a bare pass_priority would pass it). That reply has no board,
+        hand or stack of its own, so what the refused prompt showed stands in for what is missing."""
+        now = self._engine("get_action_choices", {})
+        return {**{k: v for k, v in req.observation.items() if k in _OBS_KEYS and k != "cancelled"}, **now} if now.get("action_pending") else now
 
     def perf_summary(self) -> dict[str, Any]:
         out = {k: round(v, 3) for k, v in self.timing.items()}
