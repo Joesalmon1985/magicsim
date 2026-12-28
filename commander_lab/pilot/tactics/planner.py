@@ -219,7 +219,12 @@ def _done(state: State, r: Recipe, before: float = 0.0) -> bool:
     last = r.pieces[-1]
     if r.aim == DRAW and state.stopped:
         return state.fresh - before >= BIG_DRAW
-    return not state.stopped and not state.stack and _in_play(state, last)
+    return not state.stopped and not state.stack and (all(_ready(state, g) for g in r.pieces) if r.aim == ENGINE else _in_play(state, last))
+
+
+def _ready(state: State, group: tuple[str, ...]) -> bool:
+    """An engine turns only with all of it: in play, or in hand if it is a spell to be cast each turn."""
+    return _in_play(state, group) or any(t.card.name in group and not t.card.is_permanent for t in state.hand)
 
 
 def _left(state: State, r: Recipe) -> float:
