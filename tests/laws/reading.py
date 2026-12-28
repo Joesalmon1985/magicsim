@@ -56,7 +56,39 @@ def payment(p: Position, a: Reply) -> tuple[str, list[Source], Counter] | None:
     used, floats = p.paid(plan)
     if any(s is None for s, _, _ in used):
         return None
-    return cost, [s for s, _, _ in used if s], floats
+    use = [s for s, _, _ in used if s]
+    for price in prices_on_resolution(p, a.choice):
+        for _ in range(20 if price == "{X}" else 1):                 # X: as much as the payment has to spare
+            ways = [price] if "/" not in price else [f"{{{x}}}" for x in price.strip("{}").split("/")]
+            more = next((cost + w for w in ways if covers(p, cost + w.replace("{X}", "{1}"), use, floats)), None)
+            if more is None:
+                break
+            cost = more.replace("{X}", "{1}")
+    return cost, use, floats
+
+
+def prices_on_resolution(p: Position, choice: str) -> list[str]:
+    """Mana that may be asked for after the card in hand is cast, and for which its payment may leave mana floating: by the card
+    itself as it resolves or enters, by a trigger of ours that it sets off, by what opponents take from who casts."""
+    card = next((c for c in p.hand if c["id"] == choice), None)
+    if card is None:
+        return []
+    own = [str(t) for t in card.get("rules") or []]
+    asked = r"(?i)\byou may pay ((?:\{[^}]+\})+)"
+    out = [m[1] for t in own if not re.match(r"(?i)([^.]*&mdash; )?(whenever|at the beginning|kicker)|[^.]*\}[^.]*:", t) for m in re.finditer(asked, t)]
+    kinds = types(card["name"])
+    for t in (t for c in p.field for t in c.get("rules") or []):
+        event = re.match(r"(?i)(?:[^.]*&mdash; )?whenever ([^,]*), " + asked[4:], t)
+        if event and ("creature you control enters" in event[1] and "C" in kinds or "you discard" in event[1] and any(re.search(r"(?i)\bdiscard", x) for x in own)
+                      or re.match(r"you cast a spell", event[1])):
+            out.append(event[2])
+    for q in p.others:
+        for c in q.get("battlefield") or []:
+            for t in c.get("rules") or []:
+                m = re.match(r"(?i)whenever an opponent casts ([^,]*),.*unless that player pays (\{\w+\})", t)
+                if m and not ("noncreature" in m[1] and "C" in kinds):
+                    out.append(f"{{{c.get('power', 1)}}}" if m[2] == "{X}" else m[2])
+    return out
 
 
 def covers(p: Position, cost: str, use: list[Source], floats: Counter, unsure: bool = False) -> bool:

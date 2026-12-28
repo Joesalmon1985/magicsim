@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .adapter import Case, Reply
-from .reading import PASS
+from .reading import PASS, payment
 from .position import Position, is_creature
 
 FORMS = {"accept", "forbid", "better", "worse", "if", "pay_not", "pay_with", "leave", "never_pay", "amount", "attack_not", "not_again"}
@@ -46,6 +46,8 @@ def judge(expect: dict[str, Any], case: Case, a: Reply) -> str:
     if "better" in expect:
         return "fail" if said & set(expect["worse"]) else "pass" if said & set(expect["better"]) else "moot"
     if choice != expect["if"] or not plan:
+        return "moot"
+    if (known := payment(p, a)) and known[0] != p.cost(choice):      # it also pays what is asked on resolution, a tax or the card's own price: no waste, and a choice
         return "moot"
     if "pay_not" in expect:
         return "fail" if paid & set(expect["pay_not"]) else "pass"

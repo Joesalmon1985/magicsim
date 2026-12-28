@@ -46,6 +46,9 @@ kept in the temp folder, so the next run asks only the other one. Two copies of 
 
 **A case that judged wrongly** gets the field `withdrawn` with the reason: it stays in the file and is not asked. Only its keeper does this.
 
+**Mana asked for on resolution** (the card's own price, a trigger of ours, an opponent's tax) belongs to the cost as far as the
+payment covers it: `reading.prices_on_resolution`, read from the rules text.
+
 **A new law** goes into `LAWS` of its family. Run the scan, read ten places it reports, and sharpen it until nine of ten are real.
 
 **Not testable offline:** `engine-tells-all` (tested in tests/interface); `model-of-a-step` needs the position after the step

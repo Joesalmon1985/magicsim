@@ -28,10 +28,10 @@ Payments and plays into a punishing permanent returned; what one guard can forbi
 | Family | Old: applies | broken | rate | New: applies | broken | rate |
 |---|---|---|---|---|---|---|
 | payment-possible | 22,779 | 0 | 0 | 3,391 | 0 | 0 |
-| payment-without-waste | 2,485 | 26 | 105 | 625 | 0 | 0 |
-| lasting-before-one-shot | 2,485 | 16 | 64 | 1,442 | 0 | 0 |
-| payment-leaves-later-steps | 1,353 | 14 | 103 | 172 | 0 | 0 |
-| payment-leaves-the-answer | 553 | 5 | 90 | 304 | 1 | 33 |
+| payment-without-waste | 2,482 | 24 | 97 | 620 | 0 | 0 |
+| lasting-before-one-shot | 2,482 | 16 | 64 | 1,436 | 0 | 0 |
+| payment-leaves-later-steps | 1,351 | 12 | 89 | 172 | 0 | 0 |
+| payment-leaves-the-answer | 551 | 5 | 91 | 302 | 1 | 33 |
 | life-and-library-are-counted | 1,206 | 0 | 0 | 815 | 2 | 25 |
 | board-as-it-is | 4,200 | 0 | 0 | 2,800 | 0 | 0 |
 | a-play-does-something | 989 | 0 | 0 | 289 | 2 | 69 |
