@@ -20,12 +20,13 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     """``ends``: as at the end of the turn, when all but seven cards of the hand are given up. False while we still draw."""
     me = state.me
     out: Bag = Bag(life=min(me.life, 40), life_short_of_9=max(0, 9 - me.life), fresh_cards=state.fresh,
-                   mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh), graveyard=min(len(me.graveyard) + state.milled, 10))
+                   mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh))
     here = {t.card.name for t in me.battlefield}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
     held = [in_hand(t, deck) for t in state.hand]
     if ends and len(held) > HAND_LIMIT:
         held = sorted(held, key=lambda f: -total(f, WEIGHTS.position))[:HAND_LIMIT]
+    out["graveyard"] = min(len(me.graveyard) + state.milled + len(state.hand) - len(held), 10)       # what is given up lies there too
     for f in held:
         out.update(f)
     for t in me.battlefield:

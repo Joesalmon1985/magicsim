@@ -1,0 +1,57 @@
+"""What our searches look for, and what the hand limit is worth: laws, each with near counter-examples."""
+
+from desk import fixture
+
+from commander_lab.pilot.cards import find
+from commander_lab.pilot.decks import deck_of
+from commander_lab.pilot.model.state import State, Thing, replace
+from commander_lab.pilot.tactics.planner import develop
+from commander_lab.pilot.tactics.value import value
+from commander_lab.pilot.tactics.wanted import wanted
+
+
+def position(hand: tuple[str, ...], board: tuple[str, ...], **more) -> tuple[State, object]:
+    """Main phase, nothing on the stack, all other cards of the deck unseen."""
+    state, deck, commanders = fixture("rogsi_turn3")
+    def things(names: tuple[str, ...], where: str) -> tuple[Thing, ...]:
+        return tuple(Thing(f"{where}{k}", find(n)) for k, n in enumerate(names))
+    me = replace(state.me, battlefield=things(board, "b"), graveyard=(), hand_size=len(hand))
+    here = {*hand, *board, *commanders}
+    return replace(state, me=me, hand=things(hand, "h"), stack=(), pool="", unseen=frozenset(deck) - here, **more), deck_of(tuple(commanders))
+
+
+def steps(state: State, deck: object) -> list[str]:
+    plan = develop(state, deck)                                                                      # type: ignore[arg-type]
+    return [str(s) for s in plan.steps] if plan else []
+
+
+def test_a_fetch_land_is_used() -> None:
+    state, deck = position(("Misdirection",), ("Polluted Delta",), lands_played=1)
+    assert any("Polluted Delta" in s and "search" in s for s in steps(state, deck))
+
+
+def test_without_a_land_to_find_it_stays() -> None:
+    state, deck = position(("Misdirection",), ("Polluted Delta",), lands_played=1)
+    state = replace(state, unseen=frozenset(n for n in state.unseen if not find(n).is_land))
+    assert not any("Polluted Delta" in s for s in steps(state, deck))
+
+
+def test_two_searches_for_lands_can_bring_different_colours() -> None:
+    state, deck = position(("Demonic Tutor", "Gamble", "Mystical Tutor"), ("Polluted Delta", "Scalding Tarn"), lands_played=1)
+    colours = {c for n in wanted(state, deck, lands_only=True) for a in find(n).abilities for e in a.effects for c in getattr(e, "mana", "")}
+    assert {"U", "B", "R"} <= colours
+
+
+def test_a_tutor_has_something_to_find_besides_lands() -> None:
+    state, deck = position(("Demonic Tutor",), ("Underground Sea",))
+    assert any(not find(n).is_land for n in wanted(state, deck))
+    assert not wanted(state, deck, lands_only=True)
+
+
+def test_an_eighth_card_is_worth_no_less_kept_than_thrown_away() -> None:
+    """A ritual for nothing is no way to save it from the discard at the end of the turn."""
+    hand = ("Misdirection", "Fierce Guardianship", "Force of Will", "Thassa's Oracle", "Tainted Pact", "Snap", "Daze", "Rite of Flame")
+    state, deck = position(hand, ("Badlands",), lands_played=1)
+    thrown = replace(state, hand=state.hand[:-1], me=replace(state.me, graveyard=(state.hand[-1],)))
+    assert value(state, deck) >= value(thrown, deck)
+    assert not any("Rite of Flame" in s for s in steps(state, deck))

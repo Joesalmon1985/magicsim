@@ -16,6 +16,7 @@ from . import facts, loops, risk
 from .plan import Aim, Features, Plan
 from .search import Goal, Line, mana_at_hand, search
 from .value import mana_next_turn, value
+from .wanted import wanted
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
 WIDTH, DEPTH = 5, 6                                   # of the search for a good turn
@@ -59,7 +60,7 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset())
     useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command)
                        if _helps(t.card, missing)}
     goal = Goal(done=lambda s: _done(s, r), left=lambda s: _left(s, r),
-                wishes=Wishes(wants=missing, keep=pieces | set(r.also), only=useful, avoid=avoid))
+                wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), keep=pieces | set(r.also), only=useful, avoid=avoid))
     if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state), avoid)) is not None:
         found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal)]
     elif r.aim == WIN and r.loop:
@@ -159,7 +160,7 @@ def _left(state: State, r: Recipe) -> float:
 def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
             avoid: Refused = frozenset()) -> Plan | None:
     """Plays that leave us better off, found step by step with a narrow beam."""
-    wants = frozenset(sorted((_needed(deck) & state.unseen) - planned, key=lambda n: (-deck.weight_of(n), -facts.draws(find(n)), n))[:2])
+    wants = wanted(state, deck, without=planned)
     wishes = Wishes(wants=wants, keep=_needed(deck), payments=1, avoid=avoid)
     start = value(state, deck)
     beam, best, best_value, seen = [Line((), state)], None, start + 0.05, {state.key}
