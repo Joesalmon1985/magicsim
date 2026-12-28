@@ -20,7 +20,7 @@ from ..decks import deck_of
 from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused
 from ..model.apply import apply
-from ..model.compare import differences
+from ..model.compare import differences, draw_step
 from ..model.state import Action, Kind, PASS, State, UNNAMED, replace
 from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
@@ -33,7 +33,7 @@ from .cause import cause_of
 from .memory import Memory
 from .reply import asked_by, meant_for, reply
 from .send import floated_first, is_offered, start
-from .unplanned import EXPECTED, REPEATED, unplanned, weighed
+from .unplanned import EXPECTED, REPEATED, decided, unplanned, weighed
 
 
 # where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
@@ -95,6 +95,7 @@ class Pilot:
         self.attacked = ""                                         # whom the attacker just named attacks
         self.attacks: tuple[tuple[str, str], ...] | None = None    # attackers still to be named, and whom each attacks
         self.offered: dict[str, Option] = {}                       # what the engine lets us play at this prompt
+        self.decided: tuple[str, Action] | None = None              # for our trigger that resolves next: its id, and what we shall say
         self.exact = False                                         # this bridge carries out a payment to the letter
         self.blocked = ""                                          # what is not tried again this turn, found at this prompt
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
@@ -118,6 +119,8 @@ class Pilot:
         state = self.memory.see(req, frozenset(o.id for o in told if o.failed))
         if prompt.ask is not Ask.ATTACKERS and prompt.topic is not Topic.TARGET:
             self.attacks = None
+        if prompt.ask is not Ask.PRIORITY:
+            state = self._with_decided(state)
         if prompt.ask is Ask.PRIORITY:
             self.offered = {o.key: o for o in prompt.options}
             return self._priority(state)
@@ -208,10 +211,13 @@ class Pilot:
             if s.action is PASS and not self._differs(s.before, state):
                 return True
             self.sent = None
-            differ = () if s.foreseen.stopped else self._differs(s.foreseen, state)
-            word = "beyond" if s.foreseen.stopped else "differs" if differ else "as foreseen"
+            expected = draw_step(s.foreseen, s.before, state)
+            if expected.stopped is UNNAMED:                                     # all but the names of the cards drawn is foreseen, and compared
+                expected = replace(expected, stopped="")
+            differ = () if expected.stopped else self._differs(expected, state)
+            word = "beyond" if expected.stopped else "differs" if differ else "as foreseen"
             self.seen = Seen(word, str(s.action) + (f" {s.before.stack[0].card.name}" if s.action is PASS else ""),
-                             cause_of(s.before, s.foreseen, state, differ), differ)
+                             cause_of(s.before, expected, state, differ), differ)
             self.counts.seen[word] += 1
             made = s.action if s.action is not PASS else s.before.stack[0].action if s.before.stack else None
             if made is not None and any(d.split(":")[0] in OUTCOME for d in differ):       # it did something else: not the same again this turn
@@ -281,7 +287,10 @@ class Pilot:
 
     def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
         if a.source is not None or state.stack and state.stack[0].mine:
-            self.sent = Sent(a, state, apply(state, a))
+            after = apply(state, a)
+            if a is PASS and after.stopped and (said := self._made_up(state)) is not None:
+                state, after = said, apply(said, a)
+            self.sent = Sent(a, state, after)
             self.memory.foreseen = self.sent.foreseen.stack
             if follow:
                 self.progress.foreseen = self.sent.foreseen
@@ -294,6 +303,20 @@ class Pilot:
         else:
             self.current = None
         return start(a, self.exact, self.offered.get(a.source.id) if a.source else None, state)
+
+    def _made_up(self, state: State) -> State | None:
+        """What our trigger on top will ask is decided now, by the same value as when it asks: then we know what comes of it."""
+        top = state.stack[0]
+        if not top.trigger or top.action is not None or (said := decided(state, top, self.deck)) is None:
+            return None
+        self.decided = top.id, said
+        return self._with_decided(state)
+
+    def _with_decided(self, state: State) -> State:
+        """The position with that decision beside the object it is for, as long as it lies on top."""
+        if self.decided is None or not state.stack or state.stack[0].id != self.decided[0] or state.stack[0].action is not None:
+            return state
+        return replace(state, stack=(replace(state.stack[0], action=self.decided[1]), *state.stack[1:]))
 
     # ---- what went wrong -----------------------------------------------------------------------------------------
     def _undone(self, sent: Action, why: str = "") -> None:

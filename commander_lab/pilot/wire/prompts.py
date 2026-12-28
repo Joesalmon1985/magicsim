@@ -140,7 +140,7 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"to exile", Topic.EXILE_COST),
     (r"triggered ability \(goes to the stack", Topic.TRIGGER_ORDER),
     (r"replacement effect", Topic.EFFECT_ORDER),
-    (r"1 of 1 target|this \d+ of \d+ target", Topic.CONFIRM_TARGET),
+    (r"1 of 1 target|this \d+ of \d+ target|^This target was already selected", Topic.CONFIRM_TARGET),
     (r"^Pay \d+ life instead of ", Topic.PHYREXIAN),
     (r"enters, you may|onto the battlefield with a luck counter", Topic.ENTER_CHOICE),
     (r"^Pay (\{[^}]+\})+ to untap|to untap ", Topic.PAY_UPKEEP),

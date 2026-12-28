@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections import Counter as Bag
 
-from .state import State, Thing
+from ..cards.vocabulary import DRAW_STEP, SkipDraw
+from .move import from_library, put
+from .rules import holds
+from .state import Item, State, Thing, replace
 
 
 def differences(foreseen: State, real: State) -> tuple[str, ...]:
@@ -37,6 +40,23 @@ def differences(foreseen: State, real: State) -> tuple[str, ...]:
     number("library", foreseen.me.library_size, real.me.library_size)
     cards("stack", Bag(i.card.name for i in foreseen.stack if i.mine), Bag(i.card.name for i in real.stack if i.mine))
     return tuple(out)
+
+
+def draw_step(foreseen: State, before: State, real: State) -> State:
+    """The last trigger of our upkeep resolved and we are asked again only after the card of the turn: that card, and what our permanents
+    do in the draw step, belong to what we foresaw."""
+    moved = before.step == "UPKEEP" and real.step in ("DRAW", "PRECOMBAT_MAIN") and before.mine and before.round == real.round and not foreseen.stack
+    if not moved or foreseen.me.library_size == 0 or any(isinstance(s, SkipDraw) for t in foreseen.me.battlefield for s in t.card.static):
+        return foreseen
+    if foreseen.top:
+        state, card = from_library(foreseen, foreseen.top[0])
+        state = put(state, (card,), "hand")
+    else:
+        state = replace(foreseen.with_me(library_size=foreseen.me.library_size - 1), drawn=foreseen.drawn + 1)
+    if real.step != "DRAW":
+        return state
+    return replace(state, stack=tuple(Item(f"draw step:{t.id}", t.card, True, state.me.name, x.effects, False, thing=t) for t in state.me.battlefield
+                                      for x in t.card.triggers if x.when == DRAW_STEP and holds(state, x.condition, me=t, was=frozenset({"tapped"} if t.tapped else ()))))
 
 
 def _names(zone: tuple[Thing, ...]) -> Bag:
