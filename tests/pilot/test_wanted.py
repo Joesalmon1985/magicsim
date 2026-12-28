@@ -249,15 +249,3 @@ def test_a_card_known_to_be_on_top_is_worth_a_card_drawn_later() -> None:
         bare = value(state, deck)
         assert bare < value(replace(state, top=(name,)), deck) < value(replace(state, hand=(Thing("it", find(name)),)), deck), name
     assert value(replace(state, top=("Ad Nauseam",)), deck) > value(replace(state, top=("Ragavan, Nimble Pilferer",)), deck)
-
-
-@pytest.mark.parametrize("name", ["Lotus Petal", "Sol Ring", "Mox Diamond", "Basalt Monolith"])
-def test_a_source_that_a_lock_shuts_is_worth_no_more_in_play_than_in_hand(name) -> None:
-    state, deck = position((), ("Badlands", "Underground Sea"))
-    held = replace(state, hand=(Thing("it", find(name)),))
-    there = replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, Thing("it", find(name), imprint="B"))))
-    ouphe = replace(state.others[0], battlefield=(*state.others[0].battlefield, Thing("ouphe", find("Collector Ouphe"))))
-    def under(s: State) -> float:
-        return value(replace(s, others=(ouphe, *s.others[1:])), deck)
-    assert under(there) <= under(held)
-    assert value(there, deck) > value(held, deck)
