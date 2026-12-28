@@ -18,9 +18,11 @@ def value(state: State, deck: Deck, *, ends: bool = True) -> float:
         return -2 * WON                                                                             # worse than what loses with the next draw
     if state.me.library_size <= 0 and not _wins_empty(state):
         return -WON
-    if ends and features.life_to_come(state) <= 0:                                                  # our own permanents kill us first
-        return -WON
-    return total(features.measure(state, deck, ends=ends), WEIGHTS.position)
+    worth = total(features.measure(state, deck, ends=ends), WEIGHTS.position)
+    if not ends or not features.doomed(state):
+        return worth
+    # our own permanents kill us, next turn or the turn after: a loss. Of two such positions the better one still counts, or we would wait for it.
+    return worth - (1.5 if features.life_to_come(state) <= 0 else 1.0) * WON
 
 
 def _wins_empty(state: State) -> bool:

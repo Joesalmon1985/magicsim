@@ -20,6 +20,7 @@ LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
 
 HAND_LIMIT = 7
+MANA = ("board_land_mana", "board_land_mana_to_come", "board_mana", "board_mana_to_come")
 MOST_MANA = 5                                         # of one source: more is seldom all spent
 
 
@@ -27,21 +28,26 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     """``ends``: as at the end of the turn, when all but seven cards of the hand are given up. False while we still draw."""
     me = state.me
     life = life_to_come(state)
-    out: Bag = Bag(life=min(life, 40), life_short_of_9=max(0, 9 - life),
+    lasts = life_that_lasts(state)
+    out: Bag = Bag(life=min(lasts, 40), life_short_of_9=max(0, 9 - lasts),
                    mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh))
     here = {t.card.name for t in me.battlefield}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
     coming = made | {c for t in state.hand if t.card.is_land for c in facts.colours(t.card)}
-    held = [in_hand(t, deck, made, coming) for t in state.hand]
+    held = [in_hand(t, deck, made, coming) if _toll(t.card) < life else {"hand_card": 1} for t in state.hand]
     if ends and len(held) > HAND_LIMIT:
         held = sorted(held, key=lambda f: -total(f, WEIGHTS.position))[:HAND_LIMIT]
     out["fresh_cards"] = _kept(len(held), state.fresh) if ends else state.fresh
     out["graveyard"] = min(len(me.graveyard) + state.milled + len(state.hand) - len(held), 10)       # what is given up lies there too
     for f in held:
         out.update(f)
+    pain = facts.AGAIN * sum(_sting(t.card) for t in me.battlefield)
+    share = max(0.0, min(1.0, (lasts - 1) / pain)) if pain else 1.0              # of the mana that hurts, as much as our life can pay for
     for t in me.battlefield:
-        out.update(on_board(t, deck, life, state))
+        f = on_board(t, deck, life, state)
+        part = (0.0 if _toll(t.card) >= life else 1.0) if _fetches(t.card) else share if _sting(t.card) else 1.0
+        out.update({k: n * part if k in MANA else n for k, n in f.items()} if part < 1.0 else f)
     if any(isinstance(s, v.TakesSearches) and who != me.name for s, who in state.statics):
         out["board_finds"] = 0                                                                       # what it looks for now would be theirs; a card in hand can wait
     # the next land we play brings its mana as it brings its colours: which of two comes first is told by what we can do before that
@@ -68,6 +74,36 @@ def _theirs(o: Side) -> float:
 def life_to_come(state: State) -> int:
     """What is left in our next main phase if nobody else does anything."""
     return state.me.life - sum(map(facts.hurts, state.me.battlefield))
+
+
+def life_that_lasts(state: State) -> int:
+    """What we can still spend: life now, less what our own permanents take while it matters. The turn that kills us is not reached
+    here (``life_to_come``), so one point stays as long as we live."""
+    first = life_to_come(state)
+    return max(min(first, 1), first - (facts.AGAIN - 1) * (state.me.life - first))
+
+
+def doomed(state: State) -> bool:
+    """Our own permanents kill us the turn after next, and nothing we have can stop them: what lies tapped can still be untapped."""
+    return life_to_come(state) <= sum(facts.hurts(t) for t in state.me.battlefield if not stays_tapped(t))
+
+
+@lru_cache(maxsize=None)
+def _sting(card: Card) -> int:
+    """Life that one use of it for mana costs, the cheapest way."""
+    later = sum(e.n for t in card.triggers if t.when == v.TAPPED and t.what == v.SELF for e in t.effects if isinstance(e, v.Damage) and isinstance(e.n, int))
+    return min((sum(c.n for c in a.extra if isinstance(c, v.PayLife) and isinstance(c.n, int)) + _taken(a.effects) + later for a in card.mana_abilities), default=0)
+
+
+@lru_cache(maxsize=None)
+def _toll(card: Card) -> int:
+    """Life that is gone once it is played for what it is there for."""
+    given_up = [a for a in card.abilities if not a.is_mana] if _fetches(card) else ()
+    return _taken(card.cast) + min((sum(c.n for c in a.extra if isinstance(c, v.PayLife) and isinstance(c.n, int)) for a in given_up), default=0)
+
+
+def _taken(effects: tuple) -> int:
+    return sum(e.n for e in effects if isinstance(e, (v.Damage, v.LoseLife)) and isinstance(e.n, int) and getattr(e, "to", getattr(e, "who", "")) == v.YOU)
 
 
 def _kept(held: int, fresh: float) -> float:
@@ -165,4 +201,4 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     return out
 
 
-__all__ = ["in_hand", "life_to_come", "makes_here", "measure", "on_board", "stays_tapped", "used_by_playing"]
+__all__ = ["doomed", "in_hand", "life_to_come", "makes_here", "measure", "on_board", "stays_tapped", "used_by_playing"]

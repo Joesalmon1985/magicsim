@@ -129,7 +129,7 @@ def test_what_our_own_permanents_take_for_certain(life: int, tapped: bool, lost:
     """A tapped Mana Vault deals 1 damage in our draw step: at 1 life the turn must not end so."""
     deck = deck_of(("Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept"))
     state = State(me=Side("me", life=life, library_size=40, battlefield=(Thing("v", find("Mana Vault"), tapped=tapped),)))
-    assert (value(state, deck) == -WON) is lost
+    assert (value(state, deck) <= -WON) is lost
     assert value(state, deck, ends=False) > -WON                                             # while the turn goes on it is only a threat
 
 
