@@ -4,8 +4,9 @@
 
 OLD and NEW are commits or "work" (the files as they are now); by default HEAD and work. It says
   (a) which cases (witnesses, pairs, their variations) and which laws, on recorded decisions, are broken by NEW and not by OLD,
-  (b) which recorded decisions are answered otherwise, by family and aim.
-Exit code 0: nothing newly broken; 1: something is; 2: NEW fails on a prompt on which OLD does not.
+  (b) which recorded decisions are answered otherwise, by family and aim,
+  (c) wins lost: a decision on which OLD, or any version before it (wins.jsonl), held a certain win of this turn and NEW holds none.
+Exit code 0: nothing newly broken and no win lost; 1: something is; 2: NEW fails on a prompt on which OLD does not.
 Answers of a commit are kept, so OLD is asked only once. Held-back cases are neither asked nor counted here."""
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from tests.laws import records, run, scan  # noqa: E402
+from tests.laws import records, run, scan, wins  # noqa: E402
 
 
 def _start(folder: str) -> None:
@@ -80,6 +81,13 @@ def main() -> int:
                 changed[f, f"{old[3] or 'pass'} -> {new[3] or 'pass'}"].append((i, new[1], old[2], new[2]))
     faults += [(r["id"], r["fault"]) for i, r in judged[1].items() if r["fault"] and not judged[0][i]["fault"]]
 
+    listed = wins.listed()
+    aimed = {i for told_ in told for i, r in told_.items() if r[3] == "win" or r[7]}
+    held = [wins.known(str(f), rows, aimed | listed.keys(), a.processes) for f, rows in zip(folders, told)]
+    right = {i for i in held[0].keys() | listed.keys() if not listed.get(i, {}).get("false")}
+    gone = {i: held[0].get(i) or listed[i]["steps"] for i in sorted(right) if not held[1].get(i) and (held[0].get(i) or i in listed and not listed[i].get("missing"))}
+    debts = [i for i in sorted(right & listed.keys()) if not held[1].get(i) and i not in gone]
+
     print(f"{a.old} -> {a.new}: {len(judged[1])} cases, {len(told[1])} recorded decisions, {time.perf_counter() - began:.0f} s")
     print(f"\n(a) cases: {len(lost)} newly wrong, {len(won)} newly right")
     for f, n in Counter(r["family"] for r in lost).most_common():
@@ -95,12 +103,19 @@ def main() -> int:
     print(f"\n(b) {len(different)} recorded decisions answered otherwise (family, aim before -> after)")
     for (f, aim), x in sorted(changed.items(), key=lambda t: -len(t[1])):
         print(f"  {len(x):5} {f:32} {aim:32} e.g. {', '.join(i for i, *_ in x[:min(2, a.show)])}")
+    print(f"\n(c) wins lost: {len(gone)}")
+    for i, steps in gone.items():
+        print(f"    {i} {'' if held[0].get(i) else '(on the list; OLD had none either) '}{steps[:300]}")
+    if debts:
+        print(f"    lost before and still missing, no failure of NEW: {', '.join(debts)}")
+    if fresh := [i for i in sorted(aimed) if held[1].get(i) and i not in listed]:
+        print(f"    not on the list yet (python tests/laws/wins.py {a.new}): {', '.join(fresh)}")
     for i, why in faults[:a.show]:
         print(f"FAULT {i}: {why}")
     if a.out:
-        Path(a.out).write_text(json.dumps({"cases newly wrong": lost, "cases newly right": [r["id"] for r in won], "laws newly broken": laws, "faults": faults,
+        Path(a.out).write_text(json.dumps({"cases newly wrong": lost, "cases newly right": [r["id"] for r in won], "laws newly broken": laws, "faults": faults, "wins lost": gone, "wins still missing": debts,
                                            "changed": {" | ".join(k): v for k, v in changed.items()}}, ensure_ascii=False, indent=1), encoding="utf-8")
-    return 2 if faults else 1 if lost or laws else 0
+    return 2 if faults else 1 if lost or laws or gone else 0
 
 
 if __name__ == "__main__":

@@ -110,8 +110,8 @@ def asked(case: Case) -> bool:
     return bool(case.row["legal"].get("choices")) or not Position(case.row).priority
 
 
-def read(file: str, saved: str = "", most: int = 0) -> list[tuple[str, str, dict[str, Any], str, list[tuple[str, str]], str, list[str]]]:
-    """(id, deck, answer, aim, verdicts, fault, broken laws) for each decision. ``saved``: a folder of answers, read if there, else written.
+def read(file: str, saved: str = "", most: int = 0) -> list[tuple[str, str, dict[str, Any], str, list[tuple[str, str]], str, list[str], str | None]]:
+    """(id, deck, answer, aim, verdicts, fault, broken laws, certain win) for each decision. ``saved``: a folder of answers, read if there, else written.
     ``most``: of each turn only so many; a turn that repeats a loop has thousands."""
     out, turns = [], Counter()                                       # type: ignore[var-annotated]
     kept = Path(saved) / f"{records.place(file).replace(':', '_')}-{most}.pickle" if saved else None
@@ -124,7 +124,7 @@ def read(file: str, saved: str = "", most: int = 0) -> list[tuple[str, str, dict
         a = told[case.id] = told[case.id] if case.id in told else reply_to(case)
         found = [] if a.fault else verdicts(Position(case.row, case.seat), a, case)
         names = culprits(Position(case.row, case.seat), a, case) if any(w for _, w in found) else []
-        out.append((case.id, case.seat["name"], a.params, a.aim, found, a.fault, names))
+        out.append((case.id, case.seat["name"], a.params, a.aim, found, a.fault, names, a.win))
     if kept and len(told) > known:
         kept.write_bytes(pickle.dumps(told))
     return out

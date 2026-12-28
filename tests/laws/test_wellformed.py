@@ -60,3 +60,10 @@ def test_an_expected_answer_breaks_no_law_and_a_variation_keeps_its_own_order():
                 wrong.append((v.id, "not offered"))
     assert not wrong
     assert len(NEUTRAL) == 2
+
+
+def test_the_list_of_wins_is_in_order():
+    from tests.laws.wins import listed, LIST
+    lines = LIST.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == len(listed())
+    assert all(w["steps"] and w["by"] and len(w.get("false", "a reason in words")) > 15 for w in listed().values())

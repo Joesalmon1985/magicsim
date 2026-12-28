@@ -35,7 +35,8 @@ class PilotAdapter:
             player.decide(request(row))
         params = dict(player.decide(request(case.row)).params)
         said = player.pilot.record
-        return Reply(params, self._plan(player.pilot), said.aim or said.kind)
+        sure = [" > ".join(o.steps) for o in said.offers if o.certain and o.aim == "win"]
+        return Reply(params, self._plan(player.pilot), said.aim or said.kind, win=(sure or [""])[0])
 
     @staticmethod
     def _plan(pilot: Any) -> tuple[Step, ...]:

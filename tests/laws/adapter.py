@@ -34,6 +34,7 @@ class Reply:
     plan: tuple[Step, ...] = ()                  # the steps from here on, the chosen one first; empty if the pilot has none
     aim: str = ""                                # what the chosen plan is for, in the pilot's own word
     fault: str = ""                              # the pilot failed on the prompt
+    win: str | None = None                       # the steps of a win of this turn that the pilot holds for certain; "": it has none; None: not known
 
     @property
     def choice(self) -> str:
