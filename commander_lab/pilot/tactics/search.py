@@ -121,7 +121,7 @@ def mana_at_hand(state: State) -> int:
     if "at hand" not in state.memo:
         best: dict[str, int] = {}
         for s in sources(state):
-            best[s.ref.id] = max(best.get(s.ref.id, 0), max(map(len, s.makes)) - s.cost.value)
+            best[s.ref.id] = max(best.get(s.ref.id, 0), s.most)
         state.memo["at hand"] = len(state.pool) + sum(best.values())
     return state.memo["at hand"]
 

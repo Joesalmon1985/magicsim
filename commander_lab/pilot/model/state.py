@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from functools import cached_property
 from typing import Any, TypeVar
@@ -254,6 +254,7 @@ class State:
     chance: float = 1.0                               # that all went as we want it where chance decided: model/chance.py
     luck: tuple[str, ...] = ()                        # what it decided; with any of it nothing is certain
     lots: tuple[Lot, ...] = ()                        # cards given up at random: the hand still shows them all
+    prices: tuple[Payment, ...] = field(default=(), compare=False)       # what we paid while something resolved, on the way here
 
     @property
     def mine(self) -> bool:
@@ -293,6 +294,14 @@ class State:
     def shared(self) -> dict[Any, Any]:
         """What holds for this position and all that come from it (``replace`` hands it on): answers whose key says all they depend on."""
         return {}
+
+    def like(self, t: Thing) -> Thing:
+        """This token without its id: one object for all that are equal, so that hundreds of them can be told apart by it at no cost."""
+        known = self.shared.setdefault("like", {})
+        if (kept := known.get(id(t))) is None:
+            bare = replace(t, id="")
+            kept = known[id(t)] = t, known.setdefault(bare, bare)
+        return kept[1]
 
     def thing(self, id: str) -> Thing | None:
         return self.places.get(id, ("", None))[1]

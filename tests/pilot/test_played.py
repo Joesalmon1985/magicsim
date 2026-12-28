@@ -21,8 +21,10 @@ from commander_lab.pilot.execute.unplanned import unplanned
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.legal import refused
+from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.rules import matches, still_in
-from commander_lab.pilot.model.state import PASS, Action, Item, Kind, Pick, Ref, Side, State, Thing, replace
+from commander_lab.pilot.model.state import PASS, Action, Item, Kind, Payment, Pick, Ref, Side, Spend, State, Thing, replace
+from commander_lab.pilot.model.state import Tap as TapMana
 from commander_lab.pilot.tactics import facts
 from commander_lab.pilot.wire.prompts import Prompt
 
@@ -139,6 +141,21 @@ def test_a_commander_listed_only_later_is_found_by_its_plan() -> None:
     assert bind(Action(Kind.CAST, Ref("command:Kinnan, Bonder Prodigy", "Kinnan, Bonder Prodigy")), state).source.id == "p8"
 
 
+@pytest.mark.parametrize("spare", [(), ("Sol Ring",), ("Sol Ring", "Ancient Tomb"), ("Island", "Swamp"), ("Mox Diamond", "Sol Ring", "Mana Vault")])
+@pytest.mark.parametrize("card", ["Leveler", "Dack Fayden, Helping Hand"])
+def test_a_price_a_trigger_asks_goes_with_the_play_that_set_it_off(card: str, spare: tuple[str, ...]) -> None:
+    """Asked "pay {2}{U}?" the engine taps what comes first. Told before, it taps what the model says, and the rest stays for the plan."""
+    state, _ = position((card,), ("Hashaton, Scarab's Fist", "The Underworld Cookbook", "Tundra", "Scrubland", "Underground Sea", "Watery Grave", *spare))
+    play = next(a for a in actions(state, Wishes()) if a.source and a.source.name == "The Underworld Cookbook" and (k := a.pick("may", "Hashaton, Scarab's Fist"))
+                and k.word == "yes")
+    now = apply(state, play)
+    after = apply(now, PASS)
+    tapped = {t.id for t in after.me.battlefield if t.tapped} - {t.id for t in now.me.battlefield if t.tapped}
+    sent = start(play, True, None, state)
+    assert tapped and {e.split(":")[0] for e in sent["mana_plan"].split(",")} == tapped & {t.id for t in state.me.battlefield}
+    assert sent["auto_tap"] is False
+
+
 PRICES = {"cost", "pay_above"}                          # the fields that say what we pay while something resolves
 
 
@@ -147,9 +164,9 @@ def priced(effects: tuple) -> set[str]:
             if f.name in PRICES and getattr(e, f.name)}
 
 
-def test_every_price_paid_while_something_resolves_is_sent_or_asked_apart() -> None:
-    """The bridge asks a trigger's price as a payment of its own. For what we play itself it pays only what was sent with it: a new
-    card with such a price must be sent too, or this fails."""
+def test_every_price_paid_while_something_resolves_is_known() -> None:
+    """For what we play itself the bridge pays only what was sent with it: a new card with such a price must be sent too, or this fails.
+    A trigger's price is a payment of its own; it is sent with the play that set it off, if one did."""
     sent, unsent, apart = set(), set(), set()
     for card in TABLE.values():
         sent |= {(card.name, k) for k in priced(card.cast) if k == "Search.pay_above"}
@@ -198,3 +215,51 @@ def test_who_cannot_lose_is_still_there() -> None:
     assert [o.name for o in still_in(held)] == ["b"]
     angel = Thing("x", fresh_copy(find("Sol Ring"), static=(CannotLose(),)))
     assert [o.name for o in still_in(replace(held, others=(Side("a", life=0, battlefield=(angel,)), Side("b", life=5))))] == ["a", "b"]
+
+
+FETCHED = Ref("lib:Leveler", "Leveler")
+
+
+@pytest.mark.parametrize("payment", [{"discarded": (FETCHED,)}, {"sacrificed": (FETCHED,)}, {"exiled": (FETCHED,)}, {"returned": (FETCHED,)}, {"tapped": (FETCHED,)}, {}])
+def test_one_thing_that_was_foreseen_is_one_thing_when_it_is_there(payment: dict) -> None:
+    """Fetched by an earlier step, given up now, and what our trigger asks about: the same card each time, or the answer is lost."""
+    state, _ = position(("Leveler", "Dispel"), ("Hashaton, Scarab's Fist", "Lion's Eye Diamond"))
+    id = next(t.id for t in state.hand if t.card.name == "Leveler")
+    a = Action(Kind.MANA, state.me.battlefield[1].ref, "any", targets=(FETCHED,), payment=Payment(**payment), picks=(Pick("may", (FETCHED,), "yes", of="Hashaton, Scarab's Fist"),))
+    bound = bind(a, state)
+    named = [r for f in fields(bound.payment) if isinstance(rs := getattr(bound.payment, f.name), tuple) for r in rs if isinstance(r, Ref)]
+    assert {r.id for r in (*named, *bound.targets, *bound.picks[0].refs)} == {id}
+
+
+def test_what_a_card_makes_in_hand_it_does_not_make_in_play() -> None:
+    """An Elvish Spirit Guide among creatures that tap for mana has one mana ability there, and the bridge counts it as the first."""
+    state, _ = position((), ("Elvish Spirit Guide", "Enduring Vitality"))
+    of_it = [s for s in sources(state) if s.ref.name == "Elvish Spirit Guide"]
+    assert len(of_it) == 1 and not of_it[0].gone
+    s = of_it[0]
+    paid = Payment((TapMana(s.ref, s.index, "U", many=True),))
+    assert entries(paid, state) == (f"{s.ref.id}:0",)
+
+
+@pytest.mark.parametrize("x, found", [(3, True), (2, False)])
+def test_x_is_known_of_a_card_that_has_a_new_id_in_play(x: int, found: bool) -> None:
+    """A card with two sides comes from the hand under one id and lies on the battlefield under another."""
+    name, seeks = "Invasion of Ikoria", "Formidable Speaker"
+    text = "When Invasion of Ikoria enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle."
+    m = Memory.new("me", [name, seeks, "Forest"], [])
+    m.see(request("GAME_SELECT", hand=[{"id": "p98", "name": name}]))
+    m.send(Action(Kind.CAST, Ref("p98", name), x=x, picks=(Pick("search", (Ref(f"lib:{seeks}", seeks),), of=name),)))
+    spell = request("GAME_SELECT")
+    spell.observation["stack"] = [{"owner": "me", "name": name}]
+    m.see(spell)
+    there = request("GAME_SELECT", battlefield=[{"id": "p201", "name": name}])
+    there.observation["stack"] = [{"owner": "me", "name": name, "source_card": name, "ability_text": text}]
+    after = apply(m.see(there), PASS)
+    assert (seeks in [t.card.name for t in after.me.battlefield], bool(after.stopped)) == (found, not found)
+
+
+@pytest.mark.parametrize("pool, spent, said", [("CWWW", "WC", ["COLORLESS", "WHITE"]), ("CW", "WC", ["WHITE", "COLORLESS"]), ("BBWW", "BWW", ["WHITE", "WHITE", "BLACK"])])
+def test_what_is_to_be_used_up_is_named_before_what_is_to_be_left(pool: str, spent: str, said: list[str]) -> None:
+    """The engine pays all it can with a colour that is named: white first, and it took two of it for {2} and left the colourless."""
+    state, _ = position((), (), pool=pool)
+    assert list(entries(Payment(tuple(Spend(c) for c in spent)), state)) == said

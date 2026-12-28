@@ -23,12 +23,25 @@ def bind(a: Action, state: State, keep: frozenset[str] = frozenset()) -> Action:
                     return t.ref
         return r                                                    # still in the library: it will be looked for by name
 
+    seen: dict[Ref, Ref] = {}
+
+    def _same(r: Ref) -> Ref:
+        """One thing may be named twice in a play: tapped and sacrificed, or discarded and what the trigger speaks of."""
+        if r not in seen:
+            seen[r] = real(r)
+        return seen[r]
+
     def refs(rs: tuple[Ref, ...]) -> tuple[Ref, ...]:
-        return tuple(map(real, rs))
+        """Named twice in one list it is two of a name."""
+        out: list[Ref] = []
+        for r in rs:
+            out.append(real(r) if _same(r) in out else _same(r))
+        return tuple(out)
 
     def exiled(r: Ref) -> Ref:
         """A card the plan could not name, or one that was given up earlier: the least worth of what lies there."""
-        r = real(r)
+        r = real(r) if _same(r) in gone else _same(r)
+        gone.add(r)
         if state.zone_of(r.id) in ("graveyard", "hand"):
             return r
         t = next((t for t in free if t.id not in used), None)
@@ -37,18 +50,12 @@ def bind(a: Action, state: State, keep: frozenset[str] = frozenset()) -> Action:
         used.add(t.id)
         return t.ref
 
+    gone: set[Ref] = set()
+
     def step(s: object) -> object:
         if isinstance(s, Tap):
             return replace(s, source=_same(s.source), feeds=tuple(map(step, s.feeds)))
         return replace(s, source=_same(s.source)) if isinstance(s, Convoke) else s
-
-    seen: dict[Ref, Ref] = {}
-
-    def _same(r: Ref) -> Ref:
-        """One token may be named twice in a payment: as tapped and as sacrificed."""
-        if r not in seen:
-            seen[r] = real(r)
-        return seen[r]
 
     p = a.payment
     steps = tuple(map(step, p.steps))

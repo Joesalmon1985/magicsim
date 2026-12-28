@@ -22,7 +22,8 @@ def entries(payment: Payment, state: State | None = None) -> tuple[str, ...]:
     """The payment as the bridge carries it out, one entry for each time it is asked.
 
     Mana made while paying is spent by the engine itself, so only mana that floated before is named, and it goes first. A
-    filter is followed by what pays for it. Creatures for convoke come last.
+    filter is followed by what pays for it. Creatures for convoke come last. A colour that is named pays all it can: first go those of
+    which nothing is to be left.
     """
     made: Bag = Bag()
     floating, taps, convoked = [], [], []
@@ -31,13 +32,15 @@ def entries(payment: Payment, state: State | None = None) -> tuple[str, ...]:
             if made[s.colour]:
                 made[s.colour] -= 1
             else:
-                floating.append(w.POOL[s.colour])
+                floating.append(s.colour)
         elif isinstance(s, Tap):
             taps += _tap(s, state)
             made.update(fresh(s))
         else:
             convoked.append(w.convoke(s.source.id, s.pays) if s.pays != "1" else f"convoke:{s.source.id}")
-    return (*sorted(floating, key=lambda c: c == "COLORLESS"), *taps, *convoked)
+    pool = state.pool if state is not None else ""
+    floating = sorted(floating, key=lambda c: (floating.count(c) < pool.count(c), c == "C"))
+    return (*(w.POOL[c] for c in floating), *taps, *convoked)
 
 
 def _number(s: Tap, state: State | None) -> int:
@@ -137,12 +140,11 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
     the repairs drops a later "pay {1}?" while a used-up exact plan is held, so there it may fill in."""
     if action.kind is Kind.PASS or action.source is None:
         return w.NO
+    later = tuple(e for then, p in paid_later(state, action) for e in entries(p, then)) if state is not None else ()
     if action.kind is Kind.MANA:
-        said, plan = mana_words(action), ",".join(entries(action.payment, state))
+        said, plan = mana_words(action), ",".join((*entries(action.payment, state), *later))
         return {**w.float_mana(action.source.id), **({"text": said} if said else {}), **({"mana_plan": plan} if plan else {})}
-    later = paid_later(state, action) if state is not None else None
-    after = entries(later, apply(state, action)) if later is not None and state is not None else ()        # the bridge keeps what the first payment leaves
-    return w.play(action.source.id, (*entries(action.payment, state), *after), exact=exact, ability=words_of(action, offered))
+    return w.play(action.source.id, (*entries(action.payment, state), *later), exact=exact, ability=words_of(action, offered))
 
 
 __all__ = ["entries", "floated_first", "is_offered", "start"]

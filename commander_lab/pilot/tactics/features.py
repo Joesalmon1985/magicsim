@@ -48,8 +48,10 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
         out.update(f)
     pain = facts.AGAIN * sum(_sting(t.card) for t in me.battlefield)
     share = max(0.0, min(1.0, (lasts - 1) / pain)) if pain else 1.0              # of the mana that hurts, as much as our life can pay for
-    for t in me.battlefield:
+    for t, n_of in _alike(me.battlefield):
         f = on_board(t, deck, life, state)
+        if n_of > 1:
+            f = {k: n * n_of for k, n in f.items()}
         part = (0.0 if _toll(t.card) >= life else 1.0) if _fetches(t.card) else share if _sting(t.card) else 1.0
         out.update({k: n * part if k in MANA else n for k, n in f.items()} if part < 1.0 else f)
     if any(isinstance(s, v.TakesSearches) and who != me.name for s, who in state.statics):
@@ -68,6 +70,20 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     return dict(out)
 
 
+def _alike(things: tuple[Thing, ...]) -> list[tuple[Thing, int]]:
+    """Tokens that differ in nothing but their id are looked at once, with their number."""
+    kinds: dict[object, int] = {}
+    out: list[tuple[Thing, int]] = []
+    for t in things:
+        kind = (t.card.name, t.tapped, t.sick, t.counters, t.power, t.toughness, t.attached, t.given, t.holds, t.of_type, t.imprint) if t.token else t.id
+        if kind in kinds and out[kinds[kind]][0].card is t.card:
+            out[kinds[kind]] = (t, out[kinds[kind]][1] + 1)
+        else:
+            kinds[kind] = len(out)
+            out.append((t, 1))
+    return out
+
+
 def _for_fresh(state: State) -> float:
     """Mana for cards we cannot name yet: in our main phase floating and untapped alike, or tapping for nothing would look like a gain."""
     if not state.fresh:
@@ -84,7 +100,9 @@ def _theirs(o: Side) -> float:
 
 def life_to_come(state: State) -> int:
     """What is left in our next main phase if nobody else does anything."""
-    return state.me.life - sum(map(facts.hurts, state.me.battlefield))
+    if "to come" not in state.memo:
+        state.memo["to come"] = state.me.life - sum(map(facts.hurts, state.me.battlefield))
+    return state.memo["to come"]
 
 
 def life_that_lasts(state: State) -> int:

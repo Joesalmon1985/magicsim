@@ -193,6 +193,8 @@ class Memory:
                 e = next((e for e in expected if e.card is i.card and e.effects == i.effects), None)
                 if e is not None:
                     expected.remove(e)
+                if by is not None and by.kind is Kind.CAST and by.source and by.source.name == i.card.name and i.thing and not state.zone_of(by.source.id):
+                    by = replace(by, source=i.thing.ref)                            # a card with two sides has a new id once it is there: X is still its own
                 i = replace(i, trigger=True, action=by or _told(i, state), cause=i.cause or self._cause(i.card) or e and e.cause and _here(e.cause, state))
             out.insert(0, i)
         return tuple(out)

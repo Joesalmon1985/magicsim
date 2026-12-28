@@ -264,7 +264,7 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
 - **Open, `model/pay.py`:** of two lands of one plan the more flexible one is tapped first when both are used anyway (r23 gf-seen-22:3:31). By the laws' author this is no error; it costs something only if the plan breaks between them.
 
 **From nine goldfish games and eight set-up positions over the bridge, Hashaton, Blue Farm and RogThras** (28 December, night). Eight of nine games won; two wins called certain were lost, both Hashaton, both
-by a fault of the link and none of the model. After the repairs both deals and the position were played again and won. Held back until chance, the proven win first and the engines of RogThras are in:
+by a fault of the link and none of the model. After the repairs both deals and the position were played again and won. The repairs:
 
 - **A price paid while something resolves goes with the play that sets it off.** On "yes" to "pay {2}{U}?" no plan of payment can be sent, and the engine tapped the wrong lands. `State.prices` keeps what the
   model paid on the way, `apply.paid_later` finds it, `send.start` sends it along.
@@ -277,3 +277,14 @@ by a fault of the link and none of the model. After the repairs both deals and t
 - **What an unseen lock forbids is learned at once** (`pilot._unlisted`): the engine lists every play it allows. It was learned card by card with a full plan for each, 45 s for one decision.
 
 Still answered without a plan: which opponent gets the cards Dack gives away, the protector of a Siege, the players of Intuition and Wishclaw Talisman. None of them matters to these wins.
+
+**The law that holds this class: `tests/pilot/test_sent.py`.** Every proved line of the six decks, and wins proved from mixed hands, is carried out as the link sends it: new ids for what was found, made or milled, and each price
+sent before it is paid. Without the first repair 36 of its cases fail, without the second 2. The prompts for X, targets, costs, searches, names, modes and "you may" are put to `execute/reply.py` too (`tests/pilot/sent.py`); that part is still weak: of three faults made in `reply.py` on purpose it caught one. Wanted: lines with a cost asked for in the words of the target, and with two cards of one play on one list.
+
+**Cards of ours with another player** (`read.py`): ours by their id in every open zone of theirs, so they no longer count as unseen; face down they stay unknown. An object on the stack has no id from the bridge, so
+a spell of theirs that is a card of ours stays unknown.
+
+**To the laws' author: the gate asks without the history of the seat** (`before=[]`), so the pilot there knows less than in the game. Two Sisay wins of r24 ia-fresh-14:3 (rows 285 and 286) are certain with the
+history and rightly refused without it (82 cards against 81).
+
+**Open, speed:** 7 to 12 s with hundreds of tokens, about 14 s for one attack with 79 permanents (targets: 3 s, 99 % under 0.5 s). Next: equal tokens as one with a count in actions and combat too, as in the payer.
