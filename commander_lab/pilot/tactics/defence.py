@@ -37,6 +37,7 @@ def answers(state: State, deck: Deck, avoid: Refused = frozenset()) -> Iterable[
     top = state.stack[0]
     names = frozenset(t.card.name for t in (*state.hand, *state.me.battlefield) if reaches_stack(t.card))
     stake = at_stake(state, top, deck) if names else 0.0
+    yield from _silences(state, deck, avoid)
     if stake <= 0:
         return
     aim = Aim.PROTECT if any(ref.id == i.id for ref in top.targets for i in state.stack if i.mine) else Aim.ANSWER
@@ -49,6 +50,26 @@ def answers(state: State, deck: Deck, avoid: Refused = frozenset()) -> Iterable[
             continue
         after = _answered(state, a, top)
         plan = plan_of(state, deck, aim, f"stop {top.card.name}", Line((a,), after), stake * sure, sure * ends_game(top))
+        old = best.get(a.source.name)
+        if plan is not None and (old is None or plan.features.gain > old.features.gain):
+            best[a.source.name] = plan
+    yield from best.values()
+
+
+def _silences(state: State, deck: Deck, avoid: Refused) -> Iterable[Plan]:
+    """What brings an opponent new cards in their own turn may resolve, if nothing can be cast with them before the turn is over."""
+    names = frozenset(t.card.name for t in state.hand if facts.ends_casting(t.card))
+    theirs = [i for i in state.stack if not i.mine and i.owner == state.active] if names else []
+    cards = sum(facts.brings_now(facts.spell_words(i.card) if i.is_spell else i.effects) for i in theirs)
+    if cards <= 0:
+        return
+    saved = total({"turn_of_new_cards": cards}, WEIGHTS.stake)
+    best: dict[str, Plan] = {}
+    for a in actions(state, Wishes(only=names, payments=1, avoid=avoid)):
+        if a.kind is not Kind.CAST or a.source is None or a.targets and a.targets[0].name != state.active:
+            continue
+        after = resolve_top(apply(state, a))
+        plan = plan_of(state, deck, Aim.ANSWER, "no more spells this turn", Line((a,), after), saved)
         old = best.get(a.source.name)
         if plan is not None and (old is None or plan.features.gain > old.features.gain):
             best[a.source.name] = plan

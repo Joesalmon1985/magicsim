@@ -6,6 +6,8 @@ from collections import Counter as Bag
 
 from ..cards import vocabulary as v
 from ..decks.recipe import Deck, ENGINE
+from ..model.mana import outputs
+from ..model.rules import holds
 from ..model.state import Side, State, Thing
 from ..weights import WEIGHTS, total
 from . import facts
@@ -14,6 +16,7 @@ LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
 
 HAND_LIMIT = 7
+MOST_MANA = 5                                         # of one source: more is seldom all spent
 
 
 def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
@@ -33,7 +36,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     for f in held:
         out.update(f)
     for t in me.battlefield:
-        out.update(on_board(t, deck, life))
+        out.update(on_board(t, deck, life, state))
     out["theirs"] = sum(map(_theirs, state.others))
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
@@ -67,7 +70,8 @@ def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None) -> dict[st
         return {"hand_card": 1}
     piece = {"hand_piece": deck.weight_of(c.name)}
     if c.is_land:
-        return {"hand_land": 1, "hand_land_use": any(a.zone == v.HAND for a in c.abilities), **piece}
+        return {"hand_land": 1, "hand_land_use": any(a.zone == v.HAND for a in c.abilities) and not facts.answers_from_hand(c),
+                "hand_land_answers": facts.answers_from_hand(c), **piece}
     return {"hand_card": 1, "hand_searches": bool(facts.searches(c)), "hand_answers": bool(facts.answers(c)),
             "hand_draws": min(facts.draws(c), 5), **piece}
 
@@ -76,15 +80,24 @@ def stays_tapped(t: Thing) -> bool:
     return any(isinstance(s, v.StaysTapped) for s in t.card.static)
 
 
-def on_board(t: Thing, deck: Deck, life: int = 40) -> dict[str, float]:
-    return {} if t.card.name in deck.not_wanted else _board(t, life)
+def makes_here(state: State, t: Thing) -> int:
+    """The mana one use of it makes with what is there now, tapped or not: a land that counts creatures makes none without them."""
+    made = (len(m) for a in t.card.mana_abilities if holds(state, a.condition, me=t) for e in a.effects if isinstance(e, v.AddMana) for m in outputs(state, t, e))
+    return min(max(made, default=0), MOST_MANA)
 
 
-def _board(t: Thing, life: int = 40) -> dict[str, float]:
+def on_board(t: Thing, deck: Deck, life: int = 40, state: State | None = None) -> dict[str, float]:
+    """``state``: the position it stands in, to count what it makes there and not what its text allows at most."""
+    return {} if t.card.name in deck.not_wanted else _board(t, life, state)
+
+
+def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, float]:
     c = t.card
     mana = facts.makes(c) if c.mana_abilities and (t.imprint or not facts.needs_imprint(c)) else 0
+    here = makes_here(state, t) if state is not None and mana and facts.varies(c) else mana
+    to_come = max(0, mana - here)
     if c.is_land:
-        return {"board_land": 1, "board_land_mana": mana}
+        return {"board_land": 1, "board_land_mana": here, "board_land_mana_to_come": to_come}
     if t.token and mana:
         return {"board_token_mana": 1}
     out: dict[str, float] = {"board_draws": min(facts.draws_while_here(c, life), 10), "board_static": any(isinstance(s, LOCKS) for s in c.static)}
@@ -93,8 +106,9 @@ def _board(t: Thing, life: int = 40) -> dict[str, float]:
     if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):
         out["board_one_use_mana"] = 1
     else:
-        out["board_mana_spent" if t.tapped and stays_tapped(t) else "board_mana"] = mana
+        out["board_mana_spent" if t.tapped and stays_tapped(t) else "board_mana"] = here
+        out["board_mana_to_come"] = to_come
     return out
 
 
-__all__ = ["in_hand", "life_to_come", "measure", "on_board", "stays_tapped"]
+__all__ = ["in_hand", "life_to_come", "makes_here", "measure", "on_board", "stays_tapped"]

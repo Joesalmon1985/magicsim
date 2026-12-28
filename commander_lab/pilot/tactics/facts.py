@@ -13,6 +13,7 @@ from ..model.rules import matches
 from ..weights import WEIGHTS, total
 
 
+OF_OTHERS = ("legends", "own permanents", "opponents' lands")           # AddMana.among: whose colours it takes
 AGAIN = 4                                             # times something that happens again and again happens while it matters
 
 
@@ -55,6 +56,13 @@ def needs_imprint(card: Card) -> bool:
 
 
 @lru_cache(maxsize=None)
+def varies(card: Card) -> bool:
+    """What its mana abilities make hangs on what else is there: a count, a condition, colours of others."""
+    return any(a.condition is not None or isinstance(e, v.AddMana) and not (isinstance(e.any, int) and isinstance(e.times, int) and e.among not in OF_OTHERS)
+               for a in card.mana_abilities for e in words(a.effects))
+
+
+@lru_cache(maxsize=None)
 def searches(card: Card) -> tuple[v.Search, ...]:
     """What it can look for: when cast, or by an ability."""
     return tuple(e for e in (*spell_words(card), *(e for a in card.abilities for e in words(a.effects))) if isinstance(e, v.Search))
@@ -74,6 +82,30 @@ def answers(card: Card) -> tuple[v.Counter | v.ExileObject | v.NewTargets, ...]:
     """The ways it stops a spell. New targets for itself or its own copies stop nothing."""
     return tuple(e for e in spell_words(card) if isinstance(e, v.Counter) or isinstance(e, v.NewTargets) and isinstance(e.what, v.Filter)
                  or isinstance(e, v.ExileObject) and e.zone == v.STACK)
+
+
+@lru_cache(maxsize=None)
+def answers_from_hand(card: Card) -> bool:
+    """Besides what it is, it can be given up from the hand to take something away: a land that is an answer too."""
+    return any(isinstance(e, (v.Counter, v.Destroy, v.Bounce, v.ExileObject)) for a in card.abilities if a.zone == v.HAND for e in words(a.effects))
+
+
+@lru_cache(maxsize=None)
+def ends_casting(card: Card) -> bool:
+    """While the turn lasts it lets opponents cast nothing more, whatever they hold."""
+    return card.instant_speed and any(isinstance(e, v.Grant) and isinstance(e.gives, v.Forbid) and e.gives.action == v.CAST and e.gives.per_turn is None
+                                      and e.gives.what == v.ANY and e.gives.who in (v.OPPONENTS, "target") for e in spell_words(card))
+
+
+def brings_now(effects: tuple[v.Effect, ...]) -> float:
+    """Cards the owner of these effects has in hand once they have resolved, to cast this very turn."""
+    said, n = tuple(words(effects)), 0.0
+    for e in said:
+        if isinstance(e, v.Draw) and e.who in (v.YOU, v.EACH) or isinstance(e, v.NewHands):
+            n += e.n if isinstance(e.n, int) else 7 if isinstance(e, v.NewHands) else 2
+        elif isinstance(e, v.DrawForLife):
+            n += 10
+    return n
 
 
 @lru_cache(maxsize=None)

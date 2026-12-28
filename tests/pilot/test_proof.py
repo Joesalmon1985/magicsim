@@ -130,8 +130,9 @@ def test_a_plan_that_was_tampered_with_is_refused(deck: Deck) -> None:
     seen = 0
     for seed in range(SEEDS):
         state = position(deck, seed)
+        here = {t.id for t in state.me.battlefield}                   # a land the plan itself fetches cannot be tapped beforehand
         for p in offers(deck, seed):
-            paid = [k for k, a in enumerate(p.steps) if any(isinstance(s, Tap) for s in a.payment.steps)]
+            paid = [k for k, a in enumerate(p.steps) if any(isinstance(s, Tap) and s.source.id in here for s in a.payment.steps)]
             if not p.certain or not paid:
                 continue
             k, seen = paid[0], seen + 1

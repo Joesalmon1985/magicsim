@@ -8,10 +8,11 @@ from itertools import islice
 
 from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.card import Card
+from ..cards.card import Card, Cost
 from ..decks.recipe import DRAW, Deck, ENGINE, Recipe, WIN
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
+from ..model.pay import all_payable
 from ..model.state import Action, Kind, PASS, State, Thing, replace
 from ..weights import WEIGHTS
 from . import ahead, combat, facts, loops, riches
@@ -274,12 +275,35 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
     if not good:
         return None
     best = max(nlargest(FINAL, good, key=lambda e: e[:2]), key=lambda e: (e[0] + _next(e[2].after, deck), e[1]))[2]
-    return plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn", best)
+    return plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn", best if rich else _answer_left(state, best, deck, wishes))
 
 
 def _next(after: State, deck: Deck) -> float:
     """What a chance to win next turn is worth, in the measure of ``value``."""
     return 0.0 if after.won or after.stopped else WEIGHTS.plan["wins_next"] * ahead.chance(after, deck, _there)
+
+
+def _answer_left(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
+    """The same turn with its last payment made otherwise, if that leaves the cheapest answer in hand payable and costs nothing."""
+    costs = [c for t in line.after.hand if facts.answers(t.card) and (c := t.card.cost) is not None and c.value and not c.xs]
+    last = max((k for k, a in enumerate(line.steps) if a.payment.steps), default=None)
+    if not costs or last is None or line.after.over:
+        return line
+    keep = (min(costs, key=lambda c: (c.value, str(c))),)
+    if all_payable(line.after, keep):
+        return line
+    before = state
+    for a in line.steps[:last]:
+        before = apply(before, a)
+    was = line.steps[last]
+    for b in actions(before, replace(w, only=frozenset({was.source.name}) if was.source else None, reserve=keep, payments=2)):
+        if b != was and replace(b, payment=was.payment) == was:
+            after = apply(before, b)
+            for a in line.steps[last + 1:]:
+                after = apply(after, a)
+            if len(after.pool) <= len(line.after.pool) and all_payable(after, keep) and value(after, deck) > value(line.after, deck) - 0.01:
+                return Line((*line.steps[:last], b, *line.steps[last + 1:]), after)
+    return line
 
 
 def _some_of_each(state: State, w: Wishes) -> Iterator[Action]:

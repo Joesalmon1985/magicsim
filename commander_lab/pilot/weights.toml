@@ -11,14 +11,17 @@ engine_stands = 12.0             # a recipe for endless mana is complete
 graveyard = 0.15                 # each card, up to 10
 hand_land = 0.7
 hand_land_use = 0.3              # a land that does something from the hand too
+hand_land_answers = 0.5          # the same, and what it does takes something of theirs away
 hand_card = 1.0
 hand_searches = 0.8
 hand_answers = 0.5
 hand_draws = 0.1                 # each card it would draw, up to 5
 hand_piece = 1.5                 # times the weight of its recipe
 board_land = 1.0
-board_land_mana = 0.4            # each mana
+board_land_mana = 0.4            # each mana it makes with what is there now
+board_land_mana_to_come = 0.05   # each mana it may make besides, once more is there
 board_mana = 1.5                 # each mana of a permanent that stays and untaps
+board_mana_to_come = 1.1         # each mana it may make once its condition is met
 board_mana_spent = 1.05          # the same, tapped, and it does not untap by itself
 board_one_use_mana = 0.8         # a permanent used up for its mana
 board_token_mana = 0.8
@@ -59,6 +62,7 @@ most = 8.0                       # what does not win by itself counts no more th
 spell = 1.0
 mana_value = 0.7
 draws = 1.0
+turn_of_new_cards = 0.4          # each new card an opponent cannot cast in the turn it came
 ends_game = 14.0                 # it wins: the same as a win among plans
 
 [rates]                          # estimates of facts, to be measured on records rather than fitted
