@@ -31,6 +31,21 @@ def request(kind: str, message: str = "", **me: object) -> SimpleNamespace:
                            action_type=kind, legal=SimpleNamespace(choices=[]))
 
 
+def test_a_card_that_came_as_a_copy_unseen_is_the_one_that_was_asked() -> None:
+    m = Memory.new("me", ["Clever Impersonator", "Mana Vault", "Forest"], [])
+    m.see(request("GAME_ASK", "Use effect of Clever Impersonator?"))
+    left = m.see(request("GAME_SELECT", battlefield=[{"id": "p5", "name": "Mana Vault", "copy": True}])).unseen
+    assert "Clever Impersonator" not in left and "Mana Vault" in left
+    assert "Clever Impersonator" not in m.see(request("GAME_SELECT", graveyard=[{"id": "p5", "name": "Clever Impersonator"}])).unseen
+
+
+def test_who_was_asked_is_forgotten_when_the_play_is_over() -> None:
+    m = Memory.new("me", ["Clever Impersonator", "Mana Vault", "Forest"], [])
+    m.see(request("GAME_ASK", "Use effect of Clever Impersonator?"))
+    m.see(request("GAME_SELECT"))
+    assert "Clever Impersonator" in m.see(request("GAME_SELECT", battlefield=[{"id": "p5", "name": "Mana Vault", "copy": True}])).unseen
+
+
 def test_a_land_that_is_a_creature_is_both() -> None:
     m = Memory.new("me", ["Mana Confluence", "Forest"], [])
     state = m.see(request("GAME_SELECT", battlefield=[{"id": "p1", "name": "Mana Confluence", "power": "1", "toughness": "1", "counters": {"+1/+1": 1}},
@@ -45,6 +60,19 @@ def test_a_spell_that_shuffles_itself_in_can_be_found_again() -> None:
     play = next(a for a in actions(state, Wishes(wants=frozenset({"Birds of Paradise"}))) if a.source and a.source.name == "Green Sun's Zenith" and a.x == 1)
     after = apply(apply(state, play), PASS)
     assert "Green Sun's Zenith" in after.unseen and not after.me.graveyard and after.me.library_size == state.me.library_size
+
+
+def test_a_search_nobody_planned_takes_only_what_it_may() -> None:
+    state, _ = position((), ("Forest",))
+    spell = Item("p90", find("Nature's Rhythm"), True, "me", find("Nature's Rhythm").cast, True, Action(Kind.CAST, Ref("p90", "Nature's Rhythm"), x=1))
+    state = replace(state, stack=(spell,))
+    ask = "Select up to one a creature card with mana value X or less"
+
+    def listed(*names: str) -> Prompt:
+        return prompt("GAME_TARGET", ask, LegalSpec("index", [{"index": n, "id": f"p{n}", "name": c, "target_type": "card"} for n, c in enumerate(names)], required=False, can_cancel=True))
+    assert unplanned(listed("Mirrormade", "Seedborn Muse", "Birds of Paradise"), state, kinnan.DECK) == {"choice": "p2"}
+    p = listed("Mirrormade", "Seedborn Muse")
+    assert unplanned(p, state, kinnan.DECK) == {"choice": "no"}
 
 
 @pytest.mark.parametrize("given, found, more", [("Sol Ring", "Basalt Monolith", 2), ("Mana Vault", "Grim Monolith", 1), ("Sol Ring", "Mana Vault", 0)])

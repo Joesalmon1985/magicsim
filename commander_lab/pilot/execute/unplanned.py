@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from ..cards import find
 from ..cards.card import cost_of
-from ..cards.vocabulary import Draw, LoseGame, NextUpkeep, YOU
+from ..cards.vocabulary import Dig, Draw, LoseGame, NextUpkeep, Search, YOU
 from ..decks.recipe import Deck
-from ..model.rules import best_type
+from ..model.rules import best_type, matches
 from ..model.state import Action, Kind, State, Thing
 from ..tactics import facts, small
 from ..tactics.asked import decide, played, welcome
@@ -114,7 +114,8 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
     if p.topic is Topic.SACRIFICE:
         return _of(p, small.to_lose(_things(p, state), deck))
     if p.topic is Topic.FIND:
-        return _of(p, small.dearest(_things(p, state), deck))
+        fit = _sought(p, state)
+        return _of(p, small.dearest(fit, deck)) if fit or not p.may_decline else w.NO
     if p.topic is Topic.TARGET:
         return w.choose(min(p.options, key=lambda o: _aim(o, state, deck)).key)
     return _of(p, small.dearest(_things(p, state), deck))
@@ -133,6 +134,16 @@ def _aim(o: Option, state: State, deck: Deck) -> tuple[bool, float, str]:
             if t.id == o.key:
                 return False, -on_board(t, deck), o.key
     return not o.whose or o.you, 0.0, o.key
+
+
+def _sought(p: Prompt, state: State) -> list[Thing]:
+    """What the search that asks may take: the engine may list the rest of the library beside it, and refuses it in silence."""
+    top, things = state.stack[0] if state.stack else None, _things(p, state)
+    if top is None or not top.mine:
+        return things
+    x = top.action.x if top.action is not None else 0
+    asks = [e for e in facts.words(top.card.cast if top.is_spell else top.effects) if isinstance(e, (Search, Dig))]
+    return things if not asks else [t for t in things if any(matches(e.what, t.card, thing=t, x=x, asker=top.card) for e in asks)]
 
 
 def _things(p: Prompt, state: State) -> list[Thing]:
