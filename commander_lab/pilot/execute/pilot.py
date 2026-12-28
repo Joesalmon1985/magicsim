@@ -57,6 +57,7 @@ class Counts:
     broken: Bag = field(default_factory=Bag)                       # by what differed
     plans: int = 0
     undone: int = 0
+    not_offered: int = 0                                           # plays the model allowed and the engine did not
     kept: int = 0                                                  # steps played without thinking again
 
 
@@ -74,6 +75,7 @@ class Pilot:
         self.current: Action | None = None                         # whose prompts we answer
         self.asked: Bag = Bag()
         self.attacked = ""
+        self.offered: frozenset[str] = frozenset()                 # what the engine lets us play at this prompt
         self.exact = False                                         # this bridge carries out a payment to the letter
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
 
@@ -90,6 +92,7 @@ class Pilot:
                 self._undone(self.current, back.why)
         state = self.memory.see(req, frozenset(o.id for o in told if o.failed))
         if prompt.ask is Ask.PRIORITY:
+            self.offered = frozenset(o.key for o in prompt.options)
             return self._priority(state)
         if prompt.ask is Ask.ATTACKERS:
             who, self.attacked = attackers(state)
@@ -154,6 +157,9 @@ class Pilot:
             self.progress = Progress(Phase.DONE)
             return self._think(state)
         step = bind(go.plan.steps[go.at], state, go.plan.keep)
+        if not self._offers(step):
+            self._break((f"not offered: {step}",))
+            return self._think(state)
         go.at += 1
         self.counts.kept += 1
         self.record = Record(kind="step", plan=go.plan.name, action=str(step), step=go.at, steps=len(go.plan.steps))
@@ -164,9 +170,15 @@ class Pilot:
         if self._refused[0] != now:
             self._refused = now, frozenset()
         reason = self.record.broken
-        offered = plans(state, self.deck, self._refused[1])
-        k = choose(offered, self.weights, self.random.random() if len(offered) > 1 else 0.0, self.aim)
-        plan = offered[k]
+        draw, avoid = self.random.random(), self._refused[1]
+        while True:
+            offered = plans(state, self.deck, avoid)
+            k = choose(offered, self.weights, draw, self.aim)
+            plan = offered[k]
+            if self._offers(plan.steps[0]):
+                break
+            self.counts.not_offered += 1                                        # the model allows what the engine does not: a fault to repair
+            avoid |= {plan.steps[0].source}                                     # type: ignore[arg-type]
         self.record = Record(kind="plan", plan=plan.name, aim=plan.aim.value, action=str(plan.steps[0]), steps=len(plan.steps), step=1,
                              broken=reason, chosen=k, offers=tuple(Offer(p.aim.value, p.name, tuple(map(str, p.steps)), p.certain,
                                                                          round(worth(p, self.weights), 3), p.features.vector()) for p in offered))
@@ -177,6 +189,10 @@ class Pilot:
         self.counts.plans += 1
         self.progress = Progress(Phase.ACTIVE, plan, at=1)
         return self._send(plan.steps[0], state)
+
+    def _offers(self, a: Action) -> bool:
+        """The engine lists every play it allows, only mana abilities it does not."""
+        return a.source is None or a.kind is Kind.MANA or a.source.id in self.offered
 
     def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
         if follow:

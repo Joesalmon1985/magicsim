@@ -167,3 +167,11 @@ def test_a_countered_spell_leaves_no_effect_behind() -> None:
         desk._resolve(pilot)
         pilot.answer(desk_request(desk))
         assert bool(pilot.memory.known.grants) is not countered
+
+
+def test_a_play_the_engine_does_not_offer_is_not_sent() -> None:
+    """Another play is thought of instead; it is not taken for a wish to pass."""
+    state, deck, commanders = fixture("rogsi_turn3")
+    desk, pilot = sit(state, deck, commanders, hide={"Dark Ritual"})
+    desk.play(pilot)
+    assert "Dark Ritual" not in names(desk) and pilot.counts.not_offered and pilot.counts.undone == 0

@@ -47,6 +47,7 @@ class Desk:
     log: list[dict] = field(default_factory=list)       # each priority answer
     plays: list[str] = field(default_factory=list)
     refuse: set[str] = field(default_factory=set)       # cards whose payment the engine will not carry out
+    hide: set[str] = field(default_factory=set)         # cards the engine does not offer, whatever the model thinks
     cancelled: dict | None = None
     numbered: bool = False                              # the repaired bridge: prompt numbers and receipts
     receipts: list[dict] = field(default_factory=list)
@@ -218,7 +219,7 @@ class Desk:
     # ---- what the seat sees --------------------------------------------------------------------------------------
     def _playable(self) -> list[dict]:
         s = self.state
-        return [{"id": t.id, "name": t.card.name, "action": "cast"} for z in (s.hand, s.me.command, s.me.graveyard, s.me.battlefield) for t in z]
+        return [{"id": t.id, "name": t.card.name, "action": "cast"} for z in (s.hand, s.me.command, s.me.graveyard, s.me.battlefield) for t in z if t.card.name not in self.hide]
 
     def _observe(self) -> dict:
         s = self.state
