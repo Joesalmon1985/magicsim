@@ -1,0 +1,88 @@
+"""Cards going from one zone to another. Every zone change of ours is made here."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from ..cards import find
+from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, added, spent
+
+
+def leave(state: State, ids: set[str]) -> tuple[State, tuple[Thing, ...]]:
+    """Take these cards out of wherever they are; they are returned in the order of the zones."""
+    out: list[Thing] = []
+
+    def keep(zone: tuple[Thing, ...]) -> tuple[Thing, ...]:
+        out.extend(t for t in zone if t.id in ids)
+        return tuple(t for t in zone if t.id not in ids) if out else zone
+    hand = keep(state.hand)
+    me = replace(state.me, battlefield=keep(state.me.battlefield), graveyard=keep(state.me.graveyard),
+                 command=keep(state.me.command), exile=keep(state.me.exile), hand_size=len(hand))
+    return replace(state, hand=hand, me=me), tuple(out)
+
+
+def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
+    """Into a zone, as new objects: untapped, without counters. A commander goes to the command zone instead of grave or exile."""
+    for t in things:
+        if t.token and zone != "battlefield":
+            continue
+        to = "command" if t.commander and zone in ("graveyard", "exile") else zone
+        clean = Thing(t.id, t.card, commander=t.commander, token=t.token, imprint=t.imprint if to == "battlefield" else "",
+                      sick=to == "battlefield" and "haste" not in t.card.keywords, tapped=t.tapped and to == "battlefield",
+                      counters=t.counters if to == "battlefield" else ())
+        if to == "hand":
+            state = replace(state, hand=(*state.hand, clean), me=replace(state.me, hand_size=len(state.hand) + 1))
+        else:
+            state = state.with_me(**{to: (*getattr(state.me, to), clean)})
+    return state
+
+
+def move(state: State, refs: tuple[Ref, ...], zone: str) -> State:
+    if not refs:
+        return state
+    state, things = leave(state, {r.id for r in refs})
+    return put(state, things, zone)
+
+
+def from_library(state: State, name: str) -> tuple[State, Thing]:
+    """A card of ours out of the library, by name: its id is not known before the engine shows it."""
+    thing = Thing(LIB + name, find(name))
+    top = tuple(n for n in state.top if n != name)
+    return replace(state, unseen=state.unseen - {name}, top=top,
+                   me=replace(state.me, library_size=max(0, state.me.library_size - 1))), thing
+
+
+def changed(state: State, id: str, **how: object) -> State:
+    """One permanent of ours, altered."""
+    return state.with_me(battlefield=tuple(replace(t, **how) if t.id == id else t for t in state.me.battlefield))   # type: ignore[arg-type]
+
+
+def steps_of(payment: Payment) -> tuple[Tap | Spend | Convoke, ...]:
+    """Every step flat, in the order the engine asks: a filter, then what feeds it."""
+    out: list[Tap | Spend | Convoke] = []
+    for s in payment.steps:
+        out.append(s)
+        if isinstance(s, Tap):
+            out += steps_of(Payment(s.feeds))
+    return tuple(out)
+
+
+def paid(state: State, p: Payment) -> State:
+    """The position after a payment: mana spent, sources tapped or gone, life lost, cards given up."""
+    pool, tapped, flat = state.pool, {r.id for r in p.tapped}, steps_of(p)
+    for s in flat:
+        if isinstance(s, Tap):
+            pool = added(pool, s.makes)
+        if not isinstance(s, Spend):
+            tapped.add(s.source.id)
+    for s in flat:
+        if isinstance(s, Spend):
+            pool = spent(pool, s.colour)
+    me = state.me
+    field = tuple(replace(t, tapped=True) if t.id in tapped else t for t in me.battlefield) if tapped else me.battlefield
+    state = replace(state, pool=pool, me=replace(me, battlefield=field, life=me.life - p.life))
+    state = move(state, (*p.sacrificed, *p.discarded), "graveyard")
+    return move(move(state, p.exiled, "exile"), p.returned, "hand")
+
+
+__all__ = ["changed", "from_library", "leave", "move", "paid", "put", "steps_of"]

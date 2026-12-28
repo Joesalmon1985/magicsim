@@ -1,0 +1,153 @@
+"""What our permanents can make now: every mana ability as concrete outputs, with what it costs."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..cards.card import Card, Cost, FREE, cost_of
+from ..cards.vocabulary import (Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, HasAbility, If, LoseLife, MoreMana, PayLessMana, PayLife,
+                                SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
+from .rules import amount, forbidden, holds, matches, usable
+from .state import Ref, State, Thing
+
+ANY_COLOUR = "WUBRG"
+
+
+@dataclass(frozen=True)
+class Source:
+    """One mana ability of one permanent, or a card in hand that makes mana."""
+    ref: Ref
+    index: int                         # its place among the permanent's mana abilities
+    makes: tuple[str, ...]             # each entry one possible output: ("B",), ("CCC",), ("W", "U", "B", "R", "G")
+    many: bool = False                 # the permanent has several mana abilities
+    cost: Cost = FREE
+    life: int = 0
+    gone: bool = False                 # it is sacrificed or exiled by it
+    lasting: bool = True               # it untaps next turn
+    partner: Ref | None = None         # a creature tapped with it
+    only: Filter | None = None         # what its mana may be spent on
+    only_spells: bool = False
+    only_abilities: bool = False
+    later: int = 0                     # life lost by a trigger that waits on the stack
+
+    def allows(self, spell: Card | None, ability_of: Card | None = None) -> bool:
+        """May its mana pay for this spell, or for an ability of this card?"""
+        if self.only_spells and spell is None or self.only_abilities and spell is not None:
+            return False
+        if self.only is None:
+            return True
+        paid_for = ability_of if self.only_abilities else spell
+        return paid_for is not None and matches(self.only, paid_for)
+
+
+def abilities_of(state: State, thing: Thing) -> tuple[Ability, ...]:
+    """Printed mana abilities, then those another permanent or a spell gives it."""
+    given = [s.ability for s, controller in state.statics
+             if isinstance(s, HasAbility) and controller == state.me.name and not isinstance(s.what, str)
+             and matches(s.what, thing.card, thing=thing) and s.ability.is_mana]
+    given += [g.gives for g in state.grants if isinstance(g.gives, Ability) and not isinstance(g.what, str)
+              and matches(g.what, thing.card, thing=thing) and g.gives.is_mana]
+    return (*thing.card.mana_abilities, *given)
+
+
+def sources(state: State, exclude: frozenset[str] = frozenset()) -> tuple[Source, ...]:
+    """All that can be used inside a payment. What spends another resource (our hand, a creature, a card) is a decision of
+    its own: ``outside`` lists it."""
+    return tuple(s for t in state.me.battlefield if t.id not in exclude for s in _of(state, t) if s is not None)
+
+
+def _of(state: State, thing: Thing) -> list[Source]:
+    out = []
+    abilities = abilities_of(state, thing)
+    for k, a in enumerate(abilities):
+        if any(isinstance(c, (DiscardCost, ExileCost)) or isinstance(c, Sacrifice) and c.what != SELF for c in a.extra):
+            continue
+        if (s := source(state, thing, a, k, len(abilities) > 1)) is not None:
+            out.append(s)
+    return out
+
+
+def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> Source | None:
+    """This ability as a source, or None if it cannot be used now."""
+    taps = any(isinstance(c, TapSelf) for c in a.extra)
+    if taps and (thing.tapped or thing.sick and thing.card.is_creature) or forbidden(state, "activate", thing.card, mana_ability=True):
+        return None
+    if thing.id not in {t.id for t in state.me.battlefield} and a.zone == "battlefield" or not holds(state, a.condition, me=thing):
+        return None
+    life = sum(c.n for c in a.extra if isinstance(c, PayLife) and isinstance(c.n, int))
+    makes: tuple[str, ...] = ()
+    limit: AddMana | None = None
+    for e in a.effects:
+        if isinstance(e, If):
+            e = (e.then if holds(state, e.condition, me=thing) else e.otherwise)[0]
+        if isinstance(e, AddMana):
+            makes, limit = outputs(state, thing, e), e
+        elif isinstance(e, (Damage, LoseLife)):
+            life += amount(state, e.n)
+    later = 0
+    if taps:
+        later = sum(amount(state, e.n) for t in thing.card.triggers if t.when == TAPPED and t.what == SELF
+                    for e in t.effects if isinstance(e, Damage))
+        makes = tuple(dict.fromkeys(m for made in makes for m in _more(state, thing, made)))
+    partner = None
+    for c in a.extra:
+        if isinstance(c, TapOther):
+            partner = next((t.ref for t in sorted(state.me.battlefield, key=lambda t: t.card.value)
+                            if not t.tapped and t.id != thing.id and matches(c.what, t.card, thing=t)), None)
+            if partner is None:
+                return None
+    if not makes or life + later >= state.me.life:
+        return None
+    return Source(thing.ref, index, makes, many, cost_of(a.cost), life, any(isinstance(c, (Sacrifice, ExileCost)) for c in a.extra),
+                  not any(isinstance(s, StaysTapped) for s in thing.card.static), partner,
+                  *((limit.only, limit.only_spells, limit.only_abilities) if limit else (None, False, False)), later)
+
+
+def outputs(state: State, thing: Thing, e: AddMana) -> tuple[str, ...]:
+    """The different results of "add mana": as text, sorted by colour."""
+    times = amount(state, e.times, me=thing)
+    if e.mana:
+        return (e.mana * times,) if times else ()
+    n = amount(state, e.any, me=thing) * times
+    return tuple(c * n for c in _among(state, thing, e.among)) if n else ()
+
+
+def _among(state: State, thing: Thing, among: str) -> str:
+    if among == "identity":
+        return state.colours or ANY_COLOUR
+    if among == "imprint":
+        return thing.imprint
+    if among == "legends":
+        found = {c for t in state.me.battlefield if "Legendary" in t.card.supers and t.card.types & {"Creature", "Planeswalker"}
+                 for c in t.card.colours}
+        return "".join(c for c in ANY_COLOUR if c in found)
+    if among == "own permanents":
+        return "".join(c for c in ANY_COLOUR if any(c in t.card.colours for t in state.me.battlefield))
+    if among == "opponents' lands":
+        found = {c for o in state.others for t in o.battlefield if t.card.is_land for a in t.card.mana_abilities
+                 for e in a.effects if isinstance(e, AddMana) for c in (e.mana or (ANY_COLOUR if e.any else ""))}
+        return "".join(c for c in ANY_COLOUR if c in found)
+    return among
+
+
+def _more(state: State, thing: Thing, made: str) -> list[str]:
+    """After effects that change what tapping this permanent makes."""
+    out = [made]
+    for s, controller in state.statics:
+        if isinstance(s, PayLessMana) and matches(s.what, thing.card, thing=thing) and len(made) > s.only_if_more_than:
+            out = [s.mana]
+    for s, controller in state.statics:
+        if isinstance(s, MoreMana) and controller == state.me.name and matches(s.what, thing.card, thing=thing):
+            out = [m * s.times if s.times > 1 else m + extra for m in out for extra in (s.mana or "".join(dict.fromkeys(m)))]
+    return out
+
+
+def outside(state: State) -> tuple[tuple[Thing, Ability, Source], ...]:
+    """Mana abilities that cost a creature, a card or our hand: used by an Action of their own."""
+    out = []
+    for t in (*state.me.battlefield, *state.hand):
+        for k, a in enumerate(abilities_of(state, t)):
+            special = any(isinstance(c, (DiscardCost, ExileCost)) or isinstance(c, Sacrifice) and c.what != SELF for c in a.extra)
+            if special and usable(state, t, a) and (s := source(state, t, a, k, len(t.card.abilities) > 1)) is not None:
+                out.append((t, a, s))
+    return tuple(out)

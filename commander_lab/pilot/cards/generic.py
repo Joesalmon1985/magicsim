@@ -35,7 +35,7 @@ def catalogue() -> dict[str, dict]:
 def find(name: str, rules: tuple[str, ...] = (), cost: str = "", power: str | None = None, toughness: str | None = None,
          *, land: bool = False) -> Card:
     """The card of this name: from the table, else read from its text (what the prompt shows, else the catalogue)."""
-    return TABLE.get(name) or _read(name, tuple(rules), cost or "", power, toughness, land)
+    return TABLE.get(name) or TABLE.get(name.removesuffix(" Token")) or _read(name, tuple(rules), cost or "", power, toughness, land)
 
 
 @lru_cache(maxsize=4096)

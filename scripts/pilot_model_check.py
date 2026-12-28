@@ -1,0 +1,172 @@
+"""Does the new pilot's model foresee what the engine did? Offline, over recorded games.
+
+For each play a seat made of a card in the table: the same play is looked for among the model's actions (same source,
+payment and choices), applied, and compared with the next recorded position; then the resolution likewise. This tool may
+read later rows; the pilot never does.
+
+Usage: python scripts/pilot_model_check.py tr-r24 --runs ../CommanderAILab-perfbase/runs --seat RogSi [--only ia-seen-23] [--games 10] [--list 40]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+
+from agent_replay import request_from_row  # noqa: E402
+
+from commander_lab.pilot.cards import TABLE  # noqa: E402
+from commander_lab.pilot.execute.memory import Memory  # noqa: E402
+from commander_lab.pilot.execute.send import entries  # noqa: E402
+from commander_lab.pilot.model import Action, Kind, Ref, State, actions, apply, resolve_top  # noqa: E402
+from commander_lab.pilot.model.state import Tap  # noqa: E402
+from commander_lab.pilot.model.compare import differences  # noqa: E402
+from commander_lab.pilot.wire.answers import COLOUR_NAMES  # noqa: E402
+from commander_lab.pilot.wire.prompts import Ask, Topic, parse  # noqa: E402
+
+KINDS = {"cast": Kind.CAST, "land": Kind.LAND, "activate": Kind.ACTIVATE}
+
+
+def seat_memory(game: dict, i: int) -> Memory:
+    s = game["seats"][i]
+    names = [re.sub(r" \(commander\)$", "", line.split(" ", 1)[1]) for line in s["decklist"]]
+    return Memory.new(s["name"], names, [n.strip() for n in s["commander"].split(" + ")])
+
+
+def check(job: tuple[str, int]) -> dict:
+    gdir, i = Path(job[0]), job[1]
+    game = json.loads((gdir / "game.json").read_text(encoding="utf-8"))
+    rows = [json.loads(line) for line in open(gdir / "decisions" / f"seat{i}.jsonl", encoding="utf-8")]
+    memory, tally, lines = seat_memory(game, i), Counter(), []
+    asks = [parse(request_from_row(r)) for r in rows]
+    priority = [k for k, a in enumerate(asks) if a.ask is Ask.PRIORITY]
+    foreseen: tuple[str, str, State] | None = None
+    for here, there in zip(priority, [*priority[1:], None]):
+        row, state = rows[here], memory.see(request_from_row(rows[here]))
+        if foreseen is not None and row["observation"].get("cancelled"):
+            tally["taken back by the bridge"] += 1
+        elif foreseen is not None:
+            _judge(*foreseen, state, tally, lines)
+        foreseen = None
+        if there is None:
+            break
+        chosen = asks[here].option(str(row["decision"].get("choice")))
+        where = f"{gdir.parent.name} row {here + 1}"
+        if chosen is None:
+            if state.stack and _resolves(state, rows[there], there - here, tally):
+                foreseen = ("resolution", f"{where}: {state.stack[0].card.name} resolves", resolve_top(state))
+            continue
+        if chosen.name not in TABLE or chosen.action not in KINDS:
+            tally["card not in the table"] += 1
+            continue
+        end = next((k for k in priority if k > here and chosen.name not in str(rows[k]["observation"].get("stack"))), there)
+        action = _same(state, chosen, row, rows[here + 1:end], asks[here + 1:end])     # what it looks for is asked as it resolves
+        if action is None:
+            tally["play not found"] += 1
+            lines.append(f"{where}: not found: {chosen.action} {chosen.name} {row['decision'].get('mana_plan', '')}")
+            action = Action(KINDS[chosen.action], Ref(chosen.key, chosen.name))
+        else:
+            foreseen = ("play", f"{where}: {action}", apply(state, action))
+        memory.send(action)
+    return {"tally": tally, "lines": lines}
+
+
+def _resolves(state: State, after: dict, between: int, tally: Counter) -> bool:
+    """We passed with our own object on top: it resolved if the next position has one less and it is still our turn or theirs as before."""
+    top = state.stack[0]
+    if not top.mine or top.card.name not in TABLE or after.get("active_player") != state.active:
+        return False
+    if len(after["observation"].get("stack") or []) != len(state.stack) - 1:
+        return False
+    if top.action is None and top.is_spell:
+        tally["resolution of a play not found"] += 1
+        return False
+    return True
+
+
+def _same(state: State, chosen, row: dict, after: list[dict], asks: list) -> Action | None:
+    """Our action that is the recorded one, by its payment and by the answers that followed."""
+    plan = Counter(str(row["decision"].get("mana_plan") or "").split(",")) - Counter([""])
+    said = Counter()
+    for r, a in zip(after, asks):
+        o = a.option(str(r["decision"].get("choice")))
+        if o is not None:
+            said[o.name] += 1
+    best, best_score = None, -1.0
+    for a in actions(state, frozenset(said) & state.unseen, choices=12):
+        if a.source is None or a.source.id != chosen.key or a.kind is not KINDS[chosen.action] and a.kind is not Kind.MANA:
+            continue
+        ours = Counter(entries(a.payment))
+        if plan and ours != plan:
+            continue
+        p = a.payment
+        names = Counter(x.name for x in (*a.targets, *p.discarded, *p.exiled, *p.returned, *p.tapped, *(r for k in a.picks for r in k.refs)))
+        names += Counter(COLOUR_NAMES[k.word] for k in a.picks if k.what == "colour")
+        names += Counter(x.name for x in p.sacrificed if x.id != a.source.id and str(x.id) not in "".join(ours))
+        yes = Counter(r["decision"].get("choice") for r in after)["yes"]
+        score = 5.0 * any(n.lower().startswith(f"cast with {a.ability} ") for n in said if a.ability) + sum((names & said).values()) - 0.5 * sum((names - said).values()) + 0.1 * (
+            sum(k.word == "yes" and not k.refs for k in a.picks) if yes else sum(k.word == "no" for k in a.picks))
+        if score > best_score:
+            best, best_score = a, score
+    if best is not None and best.payment.sacrificed and (victims := [
+            t.ref for r, a in zip(after, asks) if a.topic is Topic.SACRIFICE for t in state.me.battlefield if t.id == r["decision"].get("choice")]):
+        kept = tuple(x for x in best.payment.sacrificed if any(isinstance(s, Tap) and s.source == x for s in best.payment.steps))
+        best = replace(best, payment=replace(best.payment, sacrificed=(*kept, *victims)))
+    if best is not None and best.ability == "escape":                   # which cards were exiled: as recorded
+        grave = {t.id: t.ref for t in state.me.graveyard}
+        out = [grave[str(r["decision"].get("choice"))] for r, a in zip(after, asks) if a.topic is Topic.EXILE_COST
+               and str(r["decision"].get("choice")) in grave][:len(best.payment.exiled)]
+        best = replace(best, payment=replace(best.payment, exiled=tuple(out)))
+    return best
+
+
+def _judge(kind: str, where: str, foreseen: State, real: State, tally: Counter, lines: list) -> None:
+    if foreseen.stopped:
+        tally[f"{kind}: the model stops ({foreseen.stopped})"] += 1
+        return
+    found = differences(foreseen, real)
+    tally[f"{kind} foreseen" if not found else f"{kind} differs"] += 1
+    if found:
+        lines.append(f"{where}: {'; '.join(found)}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("round")
+    ap.add_argument("--runs", type=Path, default=ROOT / "runs")
+    ap.add_argument("--seat", default="RogSi")
+    ap.add_argument("--only", default="")
+    ap.add_argument("--games", type=int, default=0)
+    ap.add_argument("--list", type=int, default=25)
+    a = ap.parse_args()
+    jobs = []
+    for g in sorted(a.runs.glob(f"{a.round}-*/20*/game.json")):
+        if a.only and not any(x in g.parent.parent.name for x in a.only.split(",")):
+            continue
+        jobs += [(str(g.parent), s["seat"]) for s in json.loads(g.read_text(encoding="utf-8"))["seats"] if s["name"] == a.seat]
+    jobs = jobs[:a.games] if a.games else jobs
+    tally: Counter = Counter()
+    lines: list[str] = []
+    with ProcessPoolExecutor(4) as ex:
+        for r in ex.map(check, jobs):
+            tally += r["tally"]
+            lines += r["lines"]
+    print("\n".join(lines[:a.list]))
+    for k, n in tally.most_common():
+        print(f"{n:6} {k}")
+    good = tally["play foreseen"] + tally["resolution foreseen"]
+    bad = tally["play differs"] + tally["resolution differs"]
+    print(f"{len(jobs)} seats; {good} of {good + bad} positions foreseen exactly ({100 * good / max(1, good + bad):.1f}%)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

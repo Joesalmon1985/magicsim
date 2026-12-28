@@ -1,0 +1,159 @@
+"""The engine's questions as types. This is the only code that reads engine text; everybody else asks ``Topic``."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any
+
+
+class Ask(Enum):
+    """The form of the answer."""
+    PRIORITY = "priority"
+    ATTACKERS = "attackers"
+    BLOCKERS = "blockers"
+    ONE_OF = "one of"                          # pick an option by id or index
+    YES_NO = "yes or no"
+    AMOUNT = "amount"
+    AMOUNTS = "amounts"
+    PILE = "pile"
+
+
+class Topic(Enum):
+    """What the question is about, as far as its text tells."""
+    MULLIGAN = "mulligan"
+    STARTING_PLAYER = "starting player"
+    X = "x"
+    MODE = "mode"
+    ABILITY = "ability"
+    OTHER_COST = "other cost"
+    COLOUR = "colour"
+    MANA_TYPE = "mana type"
+    CARD_NAME = "card name"
+    SACRIFICE = "sacrifice"
+    DISCARD = "discard"
+    EXILE_COST = "exile cost"
+    TAP_COST = "tap cost"
+    TARGET = "target"
+    FIND = "find"                              # a card from the library
+    TO_BOTTOM = "to bottom"
+    COMMAND_ZONE = "command zone"
+    PAY_TO_ENTER = "pay to enter"
+    ENTER_CHOICE = "enter choice"              # imprint, discard a land
+    PHYREXIAN = "phyrexian"
+    PAY_TAX = "pay tax"
+    PAY_UPKEEP = "pay upkeep"
+    TRIGGER_ORDER = "trigger order"
+    EFFECT_ORDER = "effect order"
+    CONFIRM_TARGET = "confirm target"
+    CAST_IT = "cast it"
+    BARGAIN = "bargain"
+    MAY = "may"
+    OTHER = "other"
+
+
+@dataclass(frozen=True)
+class Option:
+    key: str                                   # what is sent to choose it
+    name: str
+    text: str = ""
+    action: str = ""                           # at priority: cast, activate, land
+    whose: str = ""                            # the controller shown for permanents ("" ours)
+    you: bool = False
+    is_player: bool = False
+
+
+@dataclass(frozen=True)
+class Prompt:
+    ask: Ask
+    topic: Topic
+    options: tuple[Option, ...] = ()
+    may_decline: bool = False
+    low: int = 0
+    high: int = 0
+    items: int = 0
+    total_low: int = 0
+    names: frozenset[str] = frozenset()        # card names the question mentions
+    chosen: int = 0                            # of a repeated choice, how many are made already
+    text: str = ""                             # for people
+
+    def option(self, *keys: str) -> Option | None:
+        return next((o for o in self.options if o.key in keys), None)
+
+    def named(self, name: str) -> Option | None:
+        return next((o for o in self.options if o.name == name), None)
+
+
+_TAGS = re.compile(r"<[^>]+>|\s*\[[0-9a-f]{3}\]")
+# the first pattern that matches gives the topic; the order matters where one text holds two
+_TOPICS: tuple[tuple[str, Topic], ...] = (
+    (r"mulligan", Topic.MULLIGAN),
+    (r"starting player", Topic.STARTING_PLAYER),
+    (r"value for \{?X", Topic.X),
+    (r"^Choose mode", Topic.MODE),
+    (r"spell or ability to play|^Choose ability", Topic.ABILITY),
+    (r"alternative cost", Topic.OTHER_COST),
+    (r"color of mana|mana color|^Select a color|^Choose a color", Topic.COLOUR),
+    (r"type of mana", Topic.MANA_TYPE),
+    (r"^Choose a card name", Topic.CARD_NAME),
+    (r"bargain", Topic.BARGAIN),
+    (r"command zone", Topic.COMMAND_ZONE),
+    (r"on the bottom of your library", Topic.TO_BOTTOM),
+    (r"\(to sacrifice\)|to sacrifice", Topic.SACRIFICE),
+    (r"to discard|^Discard ", Topic.DISCARD),
+    (r"to exile", Topic.EXILE_COST),
+    (r"triggered ability \(goes to the stack", Topic.TRIGGER_ORDER),
+    (r"replacement effect", Topic.EFFECT_ORDER),
+    (r"1 of 1 target|this \d+ of \d+ target", Topic.CONFIRM_TARGET),
+    (r"phyrexian", Topic.PHYREXIAN),
+    (r"pay \d+ life\? \(otherwise|goes to graveyard\)", Topic.PAY_TO_ENTER),
+    (r"enters, you may|onto the battlefield with a luck counter", Topic.ENTER_CHOICE),
+    (r"^Pay (\{[^}]+\})+ to untap|to untap ", Topic.PAY_UPKEEP),
+    (r"^Pay (\{[^}]+\})+", Topic.PAY_TAX),
+    (r"without paying its mana cost|^Cast ", Topic.CAST_IT),
+    (r"untapped creature", Topic.TAP_COST),
+)
+
+
+def parse(req: Any) -> Prompt:
+    """A DecisionRequest as a Prompt."""
+    legal, text = req.legal, _TAGS.sub("", req.message or "").strip()
+    ask = _ask(req)
+    options = tuple(_option(c) for c in legal.choices)
+    topic = Topic.OTHER
+    if ask not in (Ask.PRIORITY, Ask.ATTACKERS, Ask.BLOCKERS):
+        topic = next((t for pattern, t in _TOPICS if re.search(pattern, text, re.I)), Topic.OTHER)
+        if topic is Topic.OTHER and ask is Ask.ONE_OF and legal.choices:
+            topic = Topic.FIND if _all_cards(legal.choices) and re.search(r"\bcard\b", text) else Topic.TARGET
+        elif topic is Topic.OTHER and ask is Ask.YES_NO:
+            topic = Topic.MAY
+    names = frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
+    chosen = re.search(r"selected (\d+)", text)
+    return Prompt(ask, topic, options, may_decline=legal.can_pass, low=int(legal.min or 0), high=int(legal.max or 0),
+                  items=len(legal.items), total_low=int(legal.total_min or 0), names=names,
+                  chosen=int(chosen.group(1)) if chosen else 0, text=text)
+
+
+def _all_cards(choices: list[dict]) -> bool:
+    return all(c.get("target_type") == "card" for c in choices)
+
+
+def _ask(req: Any) -> Ask:
+    legal = req.legal
+    if legal.combat_phase == "declare_attackers" or "Select attackers" in req.message:
+        return Ask.ATTACKERS
+    if legal.combat_phase == "declare_blockers" or "Select blockers" in req.message:
+        return Ask.BLOCKERS
+    if req.action_type == "GAME_SELECT":
+        return Ask.PRIORITY
+    return {"boolean": Ask.YES_NO, "amount": Ask.AMOUNT, "multi_amount": Ask.AMOUNTS, "pile": Ask.PILE}.get(
+        legal.response_type, Ask.ONE_OF)
+
+
+def _option(c: dict) -> Option:
+    key = c.get("id") if c.get("id") is not None else c.get("index")
+    text = str(c.get("description") or c.get("ability_text") or " | ".join(c.get("playable_abilities") or ()))
+    action = "cast" if text.startswith(("Cast ", "Flashback ")) else str(c.get("action") or "")      # a commander, an escape: listed as "activate"
+    return Option(str(key), str(c.get("name") or c.get("description") or ""), _TAGS.sub("", text), action,
+                  str(c.get("controller") or ""), bool(c.get("is_you")), c.get("target_type") == "player")

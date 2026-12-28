@@ -80,6 +80,8 @@ class Card:
 
     @cached_property
     def colours(self) -> frozenset[str]:
+        if "devoid" in self.keywords:
+            return frozenset()
         pips = {c for p in (self.cost.pips if self.cost else ()) for c in p if c in COLOURS}
         return frozenset(pips | set(self.extra_colours))
 

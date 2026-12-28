@@ -1,0 +1,242 @@
+"""The position, and what we may decide in it. Frozen; every change makes a new State."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from enum import Enum
+from functools import cached_property
+
+from ..cards.card import Card
+from ..cards.vocabulary import Effect, Grant, Static
+
+LIB = "lib:"                                          # id of a card we have not seen yet: "lib:" and its name
+
+
+@dataclass(frozen=True, order=True)
+class Ref:
+    """An object, always by its id; the name is for people. ``lib:Name``: a card still in the library."""
+    id: str
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class Thing:
+    """A card or permanent in some zone."""
+    id: str
+    card: Card
+    tapped: bool = False
+    sick: bool = False                                # came this turn, without haste
+    counters: tuple[tuple[str, int], ...] = ()
+    imprint: str = ""                                 # colours of the imprinted card
+    token: bool = False
+    commander: bool = False
+    power: int | None = None                          # as the prompt shows it, else the card's
+    toughness: int | None = None
+
+    @property
+    def ref(self) -> Ref:
+        return Ref(self.id, self.card.name)
+
+    def counter(self, kind: str) -> int:
+        return dict(self.counters).get(kind, 0)
+
+
+@dataclass(frozen=True)
+class Side:
+    """What is public about one player, us included; our hand is ``State.hand``."""
+    name: str
+    life: int = 40
+    hand_size: int = 0
+    library_size: int = 0
+    battlefield: tuple[Thing, ...] = ()
+    graveyard: tuple[Thing, ...] = ()
+    exile: tuple[Thing, ...] = ()
+    command: tuple[Thing, ...] = ()
+    known_hand: tuple[Card, ...] = ()                 # cards everybody saw go to the hand
+    id: str = ""
+
+
+@dataclass(frozen=True)
+class Item:
+    """A spell or ability on the stack."""
+    id: str
+    card: Card
+    mine: bool
+    owner: str = ""
+    effects: tuple[Effect, ...] = ()                  # an ability's; a spell's come from its card
+    is_spell: bool = True
+    action: "Action | None" = None                    # ours: holds X, targets and picks
+    targets: tuple[Ref, ...] = ()
+    is_copy: bool = False                             # made by storm: it goes nowhere when it has resolved
+    source: str = ""                                  # an ability's permanent
+    zone: str = ""                                    # where a spell was cast from
+    thing: Thing | None = None
+    free: bool = False                                # no mana was spent
+
+
+class Kind(Enum):
+    LAND = "land"
+    CAST = "cast"
+    ACTIVATE = "activate"
+    MANA = "mana"                                     # float mana outside a payment
+    PASS = "pass"                                     # let the top of the stack resolve; with an empty stack, go on
+    ATTACK = "attack"
+    BLOCK = "block"
+    KEEP = "keep"
+    ANSWER = "answer"
+
+
+@dataclass(frozen=True)
+class Spend:
+    """Floating mana used."""
+    colour: str
+
+
+@dataclass(frozen=True)
+class Tap:
+    """A mana ability used while paying. ``feeds`` pays its own mana cost."""
+    source: Ref
+    ability: int                                      # its place among the permanent's mana abilities
+    makes: str
+    many: bool = False                                # the permanent has several: the place must be named
+    feeds: tuple["Spend | Tap", ...] = ()
+
+
+@dataclass(frozen=True)
+class Convoke:
+    source: Ref
+    pays: str                                         # a colour, or "1"
+
+
+@dataclass(frozen=True)
+class Payment:
+    """Exactly how a cost is paid. ``steps`` in the order they are carried out."""
+    steps: tuple["Spend | Tap | Convoke", ...] = ()
+    life: int = 0
+    sacrificed: tuple[Ref, ...] = ()
+    discarded: tuple[Ref, ...] = ()
+    exiled: tuple[Ref, ...] = ()
+    returned: tuple[Ref, ...] = ()
+    tapped: tuple[Ref, ...] = ()                      # creatures tapped as a cost
+    phyrexian: int = 0                                # symbols paid with life
+
+
+NOTHING = Payment()
+
+
+@dataclass(frozen=True)
+class Pick:
+    """The answer to a prompt that follows an action. ``what``: "search", "imprint", "enter paying", "name", "colour" ..."""
+    what: str
+    refs: tuple[Ref, ...] = ()
+    word: str = ""
+
+
+@dataclass(frozen=True)
+class Action:
+    """One thing we do, with everything it needs from the start."""
+    kind: Kind
+    source: Ref | None = None
+    ability: str = ""                                 # key in the card's description: "", "pitch", "fetch", "escape"
+    mode: tuple[int, ...] = ()
+    x: int = 0
+    targets: tuple[Ref, ...] = ()
+    payment: Payment = NOTHING
+    picks: tuple[Pick, ...] = ()
+
+    def pick(self, what: str) -> Pick | None:
+        return next((p for p in self.picks if p.what == what), None)
+
+    def __str__(self) -> str:
+        words = [self.kind.value, self.source.name if self.source else "", self.ability]
+        if self.x:
+            words.append(f"X={self.x}")
+        words += ["->"] + [t.name for t in self.targets] if self.targets else []
+        words += [f"({p.what}: {', '.join(r.name for r in p.refs) or p.word})" for p in self.picks]
+        return " ".join(w for w in words if w)
+
+
+PASS = Action(Kind.PASS)
+
+
+@dataclass(frozen=True)
+class State:
+    me: Side
+    hand: tuple[Thing, ...] = ()
+    others: tuple[Side, ...] = ()
+    stack: tuple[Item, ...] = ()                      # the top first
+    pool: str = ""                                    # floating mana, one letter each, sorted
+    round: int = 1
+    active: str = ""                                  # whose turn
+    step: str = "PRECOMBAT_MAIN"
+    lands_played: int = 0
+    casts: int = 0                                    # our spells this turn
+    creature_casts: int = 0
+    table_casts: int = 0                              # everybody's spells this turn: storm
+    commander_casts: tuple[tuple[str, int], ...] = ()
+    unseen: frozenset[str] = frozenset()              # our cards that are in the library, or face down somewhere
+    top: tuple[str, ...] = ()                         # known cards on top of the library
+    milled: int = 0                                   # cards in our graveyard whose names we cannot know yet
+    grants: tuple[Grant, ...] = ()                    # given until end of turn
+    colours: str = ""                                 # of our commanders
+    convokes: bool = True                             # the engine can be told which creatures to tap
+    won: bool = False
+    lost: bool = False
+    stopped: str = ""                                 # why the model cannot see further: a draw, an unknown effect
+    fresh: float = 0.0                                # cards we expect to have drawn at that point
+
+    @property
+    def mine(self) -> bool:
+        return self.active == self.me.name
+
+    @property
+    def main_phase(self) -> bool:
+        return self.mine and self.step in ("PRECOMBAT_MAIN", "POSTCOMBAT_MAIN")
+
+    @property
+    def over(self) -> bool:
+        return self.won or self.lost or bool(self.stopped)
+
+    @cached_property
+    def statics(self) -> tuple[tuple[Static, str], ...]:
+        """Every static in force with its controller's name, collected once."""
+        found = [(s, side.name) for side in (self.me, *self.others) for t in side.battlefield for s in t.card.static]
+        return tuple(found) + tuple((g.gives, self.me.name) for g in self.grants)
+
+    def thing(self, id: str) -> Thing | None:
+        return next((t for zone in (self.hand, self.me.battlefield, self.me.graveyard, self.me.command, self.me.exile)
+                     for t in zone if t.id == id), None)
+
+    def zone_of(self, id: str) -> str:
+        for zone, things in (("hand", self.hand), ("battlefield", self.me.battlefield), ("graveyard", self.me.graveyard),
+                             ("command", self.me.command), ("exile", self.me.exile)):
+            if any(t.id == id for t in things):
+                return zone
+        return ""
+
+    def with_me(self, **changes: object) -> "State":
+        return replace(self, me=replace(self.me, **changes))
+
+    @cached_property
+    def key(self) -> tuple:
+        """Equal for positions that play alike: the order of equal plays does not matter."""
+        me = self.me
+        return (tuple(sorted(t.id for t in self.hand)),
+                tuple(sorted((t.id, t.tapped, t.counters, t.imprint) for t in me.battlefield)),
+                tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
+                me.life, me.library_size, self.top, self.milled, self.pool, self.lands_played, self.casts, self.grants,
+                tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped,
+                tuple((o.life, o.library_size, len(o.battlefield)) for o in self.others))
+
+
+def spent(pool: str, colour: str) -> str:
+    """The pool without one mana of this colour."""
+    return pool.replace(colour, "", 1)
+
+
+def added(pool: str, mana: str) -> str:
+    return "".join(sorted(pool + mana))
+
+
+__all__ = ["Action", "Convoke", "Item", "Kind", "LIB", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
+           "Spend", "State", "Tap", "Thing", "added", "spent"]

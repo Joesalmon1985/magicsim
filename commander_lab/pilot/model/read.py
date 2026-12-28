@@ -1,0 +1,130 @@
+"""``read(request) -> State``. Every fact about the game enters the pilot here, from what the seat may see."""
+
+from __future__ import annotations
+
+import re
+from collections import Counter as Bag
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from ..cards import find
+from ..cards.card import Card
+from ..cards import vocabulary as v
+from ..cards.vocabulary import Effect, Grant, Unsaid
+from .state import Item, Ref, Side, State, Thing
+
+_IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
+_PLAYED = re.compile(r"Commander (\d+) times? played")
+_ACTIVATED = re.compile(r"^(\{|[+-]?[0-9X]*:|Sacrifice|Discard|Pay|Exile|Remove)")
+
+_WHEN = {v.SPELL_CAST: ("casts a", "cast a"), v.CARD_DRAWN: ("draws a card", "draw a card"), v.TAPPED: ("becomes tapped",),
+         v.LAND_PLAYED: ("play another land",), v.UPKEEP: ("beginning of your upkeep",), v.HITS_PLAYER: ("combat damage to a player",)}
+
+
+@dataclass(frozen=True)
+class Knowledge:
+    """What must be remembered between prompts. Turn facts end when the turn does; the deck and casts last the game."""
+    deck: Bag = field(default_factory=Bag)
+    commanders: tuple[str, ...] = ()
+    turn: tuple[int, str] = (0, "")                    # round and player: the end of the four facts below
+    casts: int = 0
+    creature_casts: int = 0
+    table_casts: int = 0
+    grants: tuple[Grant, ...] = ()
+    commander_casts: tuple[tuple[str, int], ...] = ()
+    top: tuple[str, ...] = ()                          # we put these on top; ends with the next shuffle or draw
+    convokes: bool = True
+
+    def at(self, round: int, active: str) -> "Knowledge":
+        if self.turn == (round, active):
+            return self
+        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, grants=())
+
+
+def read(req: Any, known: Knowledge) -> State:
+    """The position a DecisionRequest shows."""
+    obs = req.observation
+    known = known.at(req.turn or 0, req.active_player or "")
+    board = [p for p in obs.get("board") or [] if isinstance(p, dict)]
+    mine = next((p for p in board if p.get("is_you")), {"name": req.player_name, "life": 40})
+    me = _side(mine, known.commanders)
+    hand = tuple(_thing(c, known.commanders) for c in mine.get("hand") or obs.get("your_hand") or [])
+    below = list(obs.get("stack") or [])
+    stack = tuple(_item(s, len(below) - k, me.name) for k, s in enumerate(below))
+    seen = Bag(t.card.name for zone in (hand, me.battlefield, me.graveyard, me.command, me.exile) for t in zone if not t.token)
+    seen.update(i.card.name for i in stack if i.mine and i.is_spell)
+    unseen = frozenset((known.deck - seen).keys())
+    pool = "".join(c * int(n) for c, n in (mine.get("mana_pool") or {}).items() if c in "WUBRGC")
+    shown = obs.get("shown_hands") or {}
+    others = tuple(replace(s, known_hand=tuple(find(str(n)) for n in shown.get(s.name, ())))
+                   for s in (_side(p, ()) for p in board if not p.get("is_you")))
+    casts = dict(known.commander_casts)
+    for p in mine.get("battlefield") or []:                                  # the engine counts for us while it is in play
+        for m in (_PLAYED.search(str(r)) for r in p.get("rules") or []):
+            if m:
+                casts[p["name"]] = max(casts.get(p["name"], 0), int(m.group(1)))
+    return State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), round=req.turn or 0,
+                 active=req.active_player or "", step=req.step or "", lands_played=int(obs.get("land_drops_used") or 0),
+                 casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts,
+                 commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
+                 grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).colours for n in known.commanders)),
+                 convokes=known.convokes, lost=me.life <= 0)
+
+
+def _side(p: dict, commanders: tuple[str, ...]) -> Side:
+    def zone(name: str) -> tuple[Thing, ...]:
+        return tuple(_thing(c, commanders) for c in p.get(name) or [] if isinstance(c, dict) and c.get("name"))
+    command = tuple(Thing(f"command:{n}", find(n), commander=True) for n in p.get("commanders") or [])
+    return Side(name=str(p.get("name")), life=int(p.get("life") or 0), hand_size=int(p.get("hand_size") or 0),
+                library_size=int(p.get("library_size") or 0), battlefield=zone("battlefield"), graveyard=zone("graveyard"),
+                exile=zone("exile"), command=command, id=str(p.get("id") or ""))
+
+
+def _thing(c: dict, commanders: tuple[str, ...]) -> Thing:
+    rules = tuple(str(r) for r in c.get("rules") or ())
+    card = _card(c, rules)
+    imprint = next((m.group(1) for r in rules for m in [_IMPRINT.search(r)] if m), "")
+    return Thing(str(c.get("id")), card, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
+                 counters=tuple(sorted((str(k), int(n)) for k, n in (c.get("counters") or {}).items())),
+                 imprint="".join(sorted(find(imprint).colours)) if imprint else "", token=bool(c.get("token")),
+                 commander=card.name in commanders and not c.get("copy"), power=_int(c.get("power")), toughness=_int(c.get("toughness")))
+
+
+def _card(c: dict, rules: tuple[str, ...]) -> Card:
+    plain = tuple(r for r in rules if not r.startswith(("Commander ", "[")))
+    return find(str(c["name"]), plain, str(c.get("mana_cost") or ""), c.get("power"), c.get("toughness"), land=bool(c.get("is_land")))
+
+
+def _int(v: Any) -> int | None:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _item(s: dict, height: int, me: str) -> Item:
+    """The engine gives no id for a stack object: its height from the bottom and its name serve."""
+    text = str(s.get("ability_text") or "")
+    card = find(str(s.get("source_card") or s.get("name")))
+    targets = tuple(Ref(str(t.get("id")), str(t.get("name")).removesuffix(" (you)")) for t in s.get("targets") or [] if isinstance(t, dict))
+    return Item(id=f"stack:{height}:{s.get('name')}", card=card, mine=s.get("owner") == me, owner=str(s.get("owner")),
+                effects=_effects_of(card, text) if text else (), is_spell=not text, targets=targets)
+
+
+def _effects_of(card: Card, text: str) -> tuple[Effect, ...]:
+    """Which ability of the card this is: known if the card has one that uses the stack, else said to be unread."""
+    if _ACTIVATED.match(text):
+        found = [a.effects for a in card.abilities if not a.is_mana]
+    else:
+        found = [t.effects for t in card.triggers]
+        if len(found) > 1:
+            found = [t.effects for t in card.triggers if any(w in text.lower() for w in _WHEN.get(t.when, (t.when,)))]
+    return found[0] if len(found) == 1 else (Unsaid(text[:120]),)
+
+
+def bind_commanders(state: State, choices: list[dict]) -> State:
+    """Commanders in the command zone have no id on the board; the list of plays shows it."""
+    ids = {str(c.get("name")): str(c.get("id")) for c in choices if c.get("id")}
+    held = {t.id for z in (state.hand, state.me.battlefield, state.me.graveyard) for t in z}
+    return state.with_me(command=tuple(replace(t, id=ids[t.card.name]) if t.card.name in ids and ids[t.card.name] not in held else t
+                                       for t in state.me.command))

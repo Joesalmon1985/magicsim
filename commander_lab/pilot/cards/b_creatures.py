@@ -20,9 +20,8 @@ card("Selvala, Heart of the Wilds", "{1}{G}{G}", "Legendary Creature - Elf Scout
                        what=of(CREATURE, other=True), who=EACH)],
      abilities=[_tap(any=Value("power"), split=True, cost="{G}")])
 card("Shang-Chi, Master of Kung Fu", "{1}{G}", "Legendary Creature - Human Warrior Hero", pt="2/2",
-     static=[Unsaid("we may activate abilities of our creatures as though they had haste"),
-             Unsaid("the mana pays only for abilities of creatures, never for a spell")],
-     abilities=[_tap(any=2, only=of(CREATURE))])
+     static=[Unsaid("we may activate abilities of our creatures as though they had haste")],
+     abilities=[_tap(any=2, only=of(CREATURE), only_abilities=True)])
 card("The Cabbage Merchant", "{2}{G}", "Legendary Creature - Human Citizen", pt="2/2",
      triggers=[Trigger(SPELL_CAST, (MakeToken("Food"),), what=NONCREATURE, who=OPPONENT),
                Trigger("hits us", (MakeSacrifice(Filter(subtypes=("Food",), token=True), who=YOU),), what=of(CREATURE), who=EACH)],

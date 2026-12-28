@@ -1,0 +1,176 @@
+"""The one payer. A payment is a list of exact steps, and different payments are different positions afterwards.
+
+``payments`` returns the payments that lead to different positions, best first: those that leave the ``reserve`` payable,
+then the one that uses up least. The planner tries more than the first when a later step needs another colour.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from heapq import heappop, heappush
+from itertools import count
+
+from ..cards.card import Card, Cost
+from .mana import Source, sources
+from .move import paid
+from .state import Convoke, Payment, Ref, Spend, State, Tap, added, spent
+
+NODES = 1500                                          # payments tried for one cost
+PHYREXIAN_LIFE = 2
+
+
+@dataclass(frozen=True)
+class _At:
+    """A payment on its way."""
+    pool: str
+    used: frozenset[str]                              # permanents tapped or gone
+    life: int = 0
+    phyrexian: int = 0
+    loss: float = 0.0
+    steps: tuple[Spend | Tap | Convoke, ...] = ()
+    partners: tuple[Ref, ...] = ()
+    gone: tuple[Ref, ...] = ()
+
+
+def _need(pips: tuple[frozenset[str], ...]) -> list[frozenset[str]]:
+    return sorted(pips, key=lambda p: (len(p), sorted(p)))
+
+
+def _loss(s: Source, made: str) -> float:
+    """What using this source takes from us: a petal for good, a dual land its choice, a monolith the turns to come."""
+    return (len(made) * (0.6 if s.lasting else 0.9) + 0.15 * (len(s.makes) - 1) + 0.12 * s.many + 0.25 * (s.life + s.later) + 4.0 * s.gone
+            + 0.8 * (s.partner is not None) + 0.1 * (made.strip("C") != ""))
+
+
+def _spend(at: _At, colour: str) -> _At:
+    return _At(spent(at.pool, colour), at.used, at.life, at.phyrexian, at.loss + (0.3 if colour == "C" else 0.4),
+               (*at.steps, Spend(colour)), at.partners, at.gone)
+
+
+def _tap(at: _At, s: Source, made: str, state: State) -> Iterator[_At]:
+    """Use a source; its own mana cost is paid first, from the pool or by simple sources."""
+    if s.ref.id in at.used or s.partner is not None and s.partner.id in at.used or at.life + s.life >= state.me.life:
+        return
+    base = _At(at.pool, at.used | {s.ref.id} | ({s.partner.id} if s.partner else set()), at.life + s.life, at.phyrexian,
+               at.loss + _loss(s, made), at.steps, (*at.partners, s.partner) if s.partner else at.partners,
+               (*at.gone, s.ref) if s.gone else at.gone)
+    if s.cost.value == 0:
+        yield _add(base, Tap(s.ref, s.index, made, s.many), made)
+        return
+    for fed in _feed(base, s.cost, state):
+        feeds = fed.steps[len(base.steps):]
+        back = _At(fed.pool, fed.used, fed.life, fed.phyrexian, fed.loss, base.steps, fed.partners, fed.gone)
+        yield _add(back, Tap(s.ref, s.index, made, s.many, feeds), made)     # type: ignore[arg-type]
+
+
+def _add(at: _At, step: Tap, made: str) -> _At:
+    return _At(added(at.pool, made), at.used, at.life, at.phyrexian, at.loss, (*at.steps, step), at.partners, at.gone)
+
+
+def _feed(at: _At, cost: Cost, state: State) -> Iterator[_At]:
+    """Pay a source's own cost: no filters inside filters."""
+    plain = tuple(s for s in sources(state, at.used) if s.cost.value == 0)
+    yield from _walk(at, _need(cost.pips), cost.generic, plain, (), state)
+
+
+def _walk(at: _At, pips: list[frozenset[str]], generic: int, have: tuple[Source, ...], helpers: tuple[tuple[Ref, frozenset[str]], ...],
+          state: State) -> Iterator[_At]:
+    """The cheapest unfinished payment is taken further first, so complete ones come out in the order of their loss."""
+    seen: set[tuple] = set()
+    n = count()
+    todo = [(0.0, next(n), at, tuple(pips), generic)]
+    while todo and next(n) < NODES:
+        _, _, now, owed, rest = heappop(todo)
+        key = (now.pool, now.used, owed, rest, now.phyrexian)
+        if key in seen:
+            continue
+        seen.add(key)
+        if not owed and not rest:
+            yield now
+            continue
+        for t, pips_left, left in _next(now, owed, rest, have, helpers, state):
+            due = len(pips_left) + left
+            guess = 0.3 * due + 0.2 * max(0, due - len(t.pool))          # never more than what the rest will cost
+            heappush(todo, (t.loss + guess, next(n), t, pips_left, left))
+
+
+def _next(now: _At, owed: tuple[frozenset[str], ...], rest: int, have: tuple[Source, ...],
+          helpers: tuple[tuple[Ref, frozenset[str]], ...], state: State) -> Iterator[tuple[_At, tuple[frozenset[str], ...], int]]:
+    if owed:
+        pip, later = owed[0], owed[1:]
+        floating = pip & set(now.pool)
+        for c in sorted(floating):
+            yield _spend(now, c), later, rest
+        if not floating:
+            for s in have:
+                for made in s.makes:
+                    if pip & set(made):
+                        for t in _tap(now, s, made, state):
+                            yield t, owed, rest
+        if "P" in pip and now.life + PHYREXIAN_LIFE < state.me.life:
+            yield (_At(now.pool, now.used, now.life + PHYREXIAN_LIFE, now.phyrexian + 1, now.loss + 0.7, now.steps, now.partners,
+                       now.gone), later, rest)
+        for ref, colours in helpers:
+            if ref.id not in now.used:
+                for c in sorted(pip & colours)[:1]:
+                    yield _convoke(now, ref, c), later, rest
+        return
+    for c in sorted(set(now.pool), key="WUBRGC".index):
+        yield _spend(now, c), owed, rest - 1
+    if "C" not in now.pool or len(now.pool) < rest:              # colourless mana has no better use than a generic cost
+        for s in have:
+            for made in _cheap(s):
+                for t in _tap(now, s, made, state):
+                    yield t, owed, rest
+    for ref, _ in helpers:
+        if ref.id not in now.used:
+            yield _convoke(now, ref, "1"), owed, rest - 1
+
+
+def _cheap(s: Source) -> tuple[str, ...]:
+    """For a generic cost the colour only matters if some stays: a single mana is all spent."""
+    return s.makes[:1] if len(s.makes[0]) == 1 else s.makes
+
+
+def _convoke(at: _At, ref: Ref, pays: str) -> _At:
+    return _At(at.pool, at.used | {ref.id}, at.life, at.phyrexian, at.loss + 0.5, (*at.steps, Convoke(ref, pays)), at.partners, at.gone)
+
+
+def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of: Card | None = None,
+             exclude: frozenset[str] = frozenset(), reserve: tuple[Cost, ...] = (), limit: int = 4) -> list[Payment]:
+    """The different ways to pay, best first, at most ``limit``. ``spell`` or ``ability_of``: what is paid for.
+    ``exclude``: permanents given up for the same play. With a ``reserve`` the payments that keep it payable come first."""
+    if cost.value == 0:
+        return [Payment()]
+    have = tuple(s for s in sources(state, exclude) if s.allows(spell, ability_of))
+    helpers = tuple((t.ref, frozenset(t.card.colours)) for t in state.me.battlefield
+                    if t.card.is_creature and not t.tapped and t.id not in exclude) \
+        if spell is not None and "convoke" in spell.keywords and state.convokes else ()
+    good: list[Payment] = []
+    other: list[Payment] = []
+    for at in _walk(_At(state.pool, frozenset()), _need(cost.pips), cost.generic, have, helpers, state):
+        p = _done(at)
+        (good if not reserve or all_payable(paid(state, p), reserve) else other).append(p)
+        if len(good) >= limit or len(other) >= 12:
+            break
+    return (good + other)[:limit]
+
+
+def _done(at: _At) -> Payment:
+    """Convoke comes last: after it the engine takes no more mana abilities for the spell."""
+    steps = tuple(s for s in at.steps if not isinstance(s, Convoke)) + tuple(s for s in at.steps if isinstance(s, Convoke))
+    return Payment(steps, life=at.life, sacrificed=at.gone, tapped=at.partners, phyrexian=at.phyrexian)
+
+
+def pay(state: State, cost: Cost, reserve: tuple[Cost, ...] = (), *, spell: Card | None = None,
+        exclude: frozenset[str] = frozenset()) -> Payment | None:
+    """The best payment, or None."""
+    return next(iter(payments(state, cost, spell=spell, exclude=exclude, reserve=reserve, limit=1)), None)
+
+
+def all_payable(state: State, costs: tuple[Cost, ...]) -> bool:
+    """All these costs, one after the other, from what there is now."""
+    if not costs:
+        return True
+    return any(all_payable(paid(state, p), costs[1:]) for p in payments(state, costs[0], limit=3))

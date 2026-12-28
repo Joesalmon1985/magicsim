@@ -211,6 +211,7 @@ class AddMana:
     times: Amount = 1
     only: Filter | None = None             # what this mana may be spent on
     only_spells: bool = False              # not on abilities
+    only_abilities: bool = False           # not on spells; ``only`` is then about the permanent whose ability it is
 
 
 @dataclass(frozen=True)

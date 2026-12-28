@@ -1,0 +1,121 @@
+"""What is kept between prompts: facts of the turn, and our own objects on the stack with the Actions behind them.
+
+The prompt names no X, choice or purpose for a stack object; an Action we sent does. Everything else is read afresh.
+"""
+
+from __future__ import annotations
+
+from collections import Counter as Bag
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from ..cards import vocabulary as v
+from ..model.read import Knowledge, bind_commanders, read
+from ..model.state import Action, Item, Kind, State
+
+
+@dataclass(frozen=True)
+class Flying:
+    """An object of ours on the stack, as sent."""
+    name: str
+    is_spell: bool
+    item: Item
+
+
+@dataclass
+class Memory:
+    me: str
+    known: Knowledge
+    last: State | None = None
+    sent: Action | None = None                        # the last action given to the engine and not yet seen to happen
+    flying: tuple[Flying, ...] = field(default=())    # the top first
+
+    @classmethod
+    def new(cls, me: str, deck: Iterable[str], commanders: Iterable[str]) -> "Memory":
+        return cls(me, Knowledge(deck=Bag(deck), commanders=tuple(commanders)))
+
+    def send(self, action: Action) -> None:
+        self.sent = action
+
+    def see(self, req: Any) -> State:
+        """Read a prompt and bring the turn facts up to date."""
+        self.known = self.known.at(req.turn or 0, req.active_player or "")
+        state = bind_commanders(read(req, self.known), req.legal.choices)
+        last = self.last if self.last is not None and (self.last.round, self.last.active) == (state.round, state.active) else None
+        self._count_casts(last, state)
+        self._own_objects(last, state)
+        top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
+        self.known = replace(self.known, top=top)
+        state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts,
+                        commander_casts=_most(state.commander_casts, self.known.commander_casts), grants=self.known.grants,
+                        top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
+        self.last = state
+        return state
+
+    # ---- counting ------------------------------------------------------------------------------------------------
+    def _count_casts(self, last: State | None, now: State) -> None:
+        before = Bag((i.card.name, i.mine) for i in (last.stack if last else ()) if i.is_spell)
+        new = Bag((i.card.name, i.mine) for i in now.stack if i.is_spell) - before
+        cards = {i.card.name: i.card for i in now.stack}
+        k = self.known
+        for (name, mine), n in new.items():
+            n = 1 if "storm" in cards[name].keywords else n                       # its copies are not cast
+            k = replace(k, table_casts=k.table_casts + n, casts=k.casts + n * mine,
+                        creature_casts=k.creature_casts + n * (mine and cards[name].is_creature))
+        self.known = k
+
+    def _own_objects(self, last: State | None, now: State) -> None:
+        """Our sent action is on the stack now, or has happened already; objects that left the stack have resolved."""
+        action, self.sent = self.sent, None
+        names = Bag((i.card.name, i.is_spell) for i in now.stack if i.mine)
+        if action is not None and action.source is not None and action.kind in (Kind.CAST, Kind.ACTIVATE) and last is not None:
+            thing = last.thing(action.source.id)
+            spell = action.kind is Kind.CAST
+            if thing is not None and names[(thing.card.name, spell)] > sum(
+                    f.name == thing.card.name and f.is_spell == spell for f in self.flying):
+                ability = None if spell else thing.card.ability(action.ability)
+                self.flying = (Flying(thing.card.name, spell, Item(
+                    action.source.id, thing.card, True, self.me, ability.effects if ability else (), spell, action,
+                    action.targets, thing=thing, zone=last.zone_of(action.source.id))), *self.flying)
+                if spell and last.zone_of(action.source.id) == "command":
+                    self._commander_cast(thing.card.name)
+        still: list[Flying] = []
+        for f in reversed(self.flying):
+            if names[(f.name, f.is_spell)] > 0:
+                names[(f.name, f.is_spell)] -= 1
+                still.insert(0, f)
+            elif f.is_spell and now.zone_of(f.item.id) in ("graveyard", "battlefield", "exile"):
+                self._resolved(f.item)
+        self.flying = tuple(still)
+
+    def _commander_cast(self, name: str) -> None:
+        casts = dict(self.known.commander_casts)
+        casts[name] = casts.get(name, 0) + 1
+        self.known = replace(self.known, commander_casts=tuple(sorted(casts.items())))
+
+    def _resolved(self, item: Item) -> None:
+        for e in item.card.cast:
+            if isinstance(e, v.Grant):
+                self.known = replace(self.known, grants=(*self.known.grants, e))
+            elif isinstance(e, v.Search) and e.to == v.TOP and item.action and (p := item.action.pick("search")):
+                self.known = replace(self.known, top=tuple(r.name for r in p.refs))
+
+    def _linked(self, state: State) -> tuple[Item, ...]:
+        """Our objects on the stack with the Actions that made them; what storm made lies above the spell it copies."""
+        left = list(reversed(self.flying))
+        out: list[Item] = []
+        for i in reversed(state.stack):
+            f = next((f for f in left if i.mine and f.name == i.card.name and f.is_spell == i.is_spell), None)
+            if f is not None:
+                left.remove(f)
+                i = replace(i, id=f.item.id, action=f.item.action, thing=f.item.thing, zone=f.item.zone, targets=i.targets or f.item.targets)
+            elif i.mine and i.is_spell and "storm" in i.card.keywords:
+                i = replace(i, is_copy=True)
+            out.insert(0, i)
+        return tuple(out)
+
+
+def _most(a: tuple[tuple[str, int], ...], b: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
+    names = {n for n, _ in (*a, *b)}
+    return tuple(sorted((n, max(dict(a).get(n, 0), dict(b).get(n, 0))) for n in names))
