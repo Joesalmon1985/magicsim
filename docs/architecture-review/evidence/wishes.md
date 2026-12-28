@@ -118,7 +118,7 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
    Oboro). Wanted: nothing the loop needs is gone, and mana in the pool with what untapped sources can make, or things on the board, or cards seen, has grown. Law: one more untapped land, or
    one more creature, never turns a loop into none. *This one need holds back all four engines of RogThras.* The floating of any source at priority (Hashaton and Sisay, 2) belongs to it.
 3. **Endless mana and a draw that can be repeated is the whole library** (Thrasios). The plan now stops at "what the top cards are". When the engine stands, each unseen card
-   comes to hand in the end, so a finish among `unseen` is certain (cards drawn that end the game on an empty library kept in mind). Seven of the ten RogThras games were won so.
+   comes to hand in the end, so a finish among `unseen` is certain (cards drawn that end the game on an empty library kept in mind). In six of the ten RogThras games Thrasios dug four times or more in the last turn.
 4. **An engine that makes attackers.** Endless or only many tokens, and haste for them: the loop runs until `combat.strike` is true (`riches.finish` knows only spells that grow with X).
    In `ia-seen-18` 19 mana, Samut and three activations did it. Tokens of a storm spell the same way.
 5. **An engine that does not run bars nothing** (`riches.finish`). `endless` takes the first engine whose permanents are in play; if its loop does not turn (Witness and Cradle there, Snap not), the

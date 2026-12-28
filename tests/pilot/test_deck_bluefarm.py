@@ -233,10 +233,11 @@ LOST = {                                                                       #
     "Pact with lands given up, gf-seen-15": (("Borne Upon a Wind|Demonic Tutor|Lotus Petal|Rain of Filth|Tainted Pact|Thassa's Oracle",
                                               "Mana Confluence|Mox Diamond*|Necropotence|Underground Sea", "Enlightened Tutor|Flooded Strand|Otawara, Soaring City"),
                                              {"life": 15, "library": 72}, "the exiler in answer to the Oracle"),
-    "Consultation under Breach, ia-fresh-17": (("Deflecting Swat|Lotus Petal|Otawara, Soaring City|Thassa's Oracle|Underworld Breach|Volcanic Island",
-                                                "Rhystic Study|Tundra*|Underground Sea*|Chrome Mox", "Rain of Filth|Demonic Consultation|Enlightened Tutor|Final Fortune"
-                                                "|Force of Negation|Gifts Ungiven|Mindbreak Trap|Misty Rainforest|Opposition Agent|Snapback|Tainted Pact"),
-                                               {"life": 37, "library": 69}, "what is used up already pays first"),
+    "Consultation under Breach, ia-fresh-17": (("Chrome Mox|Deflecting Swat|Force of Will|Gemstone Caverns|Lotus Petal|Otawara, Soaring City|Polluted Delta"
+                                                "|Rain of Filth|Thassa's Oracle|Underworld Breach|Verdant Catacombs|Volcanic Island|Windswept Heath",
+                                                "Rhystic Study|Tundra*|Underground Sea", "City of Traitors|Demonic Consultation|Enlightened Tutor|Final Fortune"
+                                                "|Force of Negation|Gifts Ungiven|Mindbreak Trap|Misty Rainforest|Opposition Agent|Snapback|Tainted Pact"
+                                                "|Valley Floodcaller|Wheel of Fortune"), {"life": 37, "library": 69}, "what is used up already pays first"),
     "Beseech for Breach, gf-fresh-08": (("Beseech the Mirror|Culling the Weak|Lion's Eye Diamond|Otawara, Soaring City", "Badlands|Delney, Streetwise Lookout"
                                          "|Grinding Station|Mana Vault*|Plateau", "City of Traitors|Flooded Strand|Polluted Delta"), {"life": 36, "library": 86, "lands_played": 1}, "a search that ends too early"),
     "the Station with Chrome Mox, gf-seen-01": (("An Offer You Can't Refuse|Deflecting Swat|Fellwar Stone|Force of Negation|Redirect Lightning|Verdant Catacombs",
