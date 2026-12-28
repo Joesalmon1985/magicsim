@@ -61,24 +61,30 @@ def _tap(s: Tap, state: State | None) -> list[str]:
 
 def words_of(action: Action, offered: Option | None) -> str:
     """The engine's words for the ability we mean."""
-    ability = find(action.source.name).ability(action.ability) if action.source and action.kind is Kind.ACTIVATE else None
-    if ability is None or offered is None:
+    if action.source is None or action.kind is not Kind.ACTIVATE or offered is None:
+        return ""
+    key, _, lender = action.ability.partition(" of ")                         # an ability it has of another permanent stands in that one's words
+    card = find(lender or action.source.name)
+    ability = card.ability(key)
+    if ability is None:
         return ""
     if ability.zone == HAND:                                                 # its words may stand in tags; unnamed, the bridge takes the cast
         return ability.cost
     loyalty = next((f"{sign}{c.count}" if c.count else "0" for c in ability.extra for kind, sign in ((AddCounters, "+"), (RemoveCounters, "-"))
                     if isinstance(c, kind) and c.kind == "loyalty"), "")
-    return offered.ability(loyalty or ability.cost)
+    said = [t for r in catalogue().get(card.name, {}).get("rules") or () if effects_said(card, t := re.sub(r"<[^>]+>", "", r)) == ability.effects]
+    return offered.ability(loyalty or ability.cost, said[0] if said else "")
 
 
 def mana_words(action: Action) -> str:
     """The engine's words for a mana ability, up to the first name in them. Several of one permanent differ in nothing else."""
     assert action.source is not None
     key, _, lender = action.ability.partition(" of ")
-    card = find(lender or action.source.name)
-    ability = card.ability(key)
+    card = find(lender if lender in catalogue() else action.source.name)
+    ability = card.ability(key) if card.name == lender or not lender else None
     if ability is None:                                                       # given by another permanent, whose words stand around it
-        return "{t}: add "
+        lent = [t for r in catalogue().get(lender, {}).get("rules") or () for t in re.findall(r'"([^"]*)"', re.sub(r"<[^>]+>", "", r)) if "Add " in t]
+        return lent[0].strip().lower() if lent else "{t}: add "
     said = [t for r in catalogue().get(card.name, {}).get("rules") or () if effects_said(card, t := re.sub(r"<[^>]+>", "", r)) == ability.effects]
     tapped = [t for t in said if ("{T}" in t.partition(":")[0]) == any(isinstance(c, TapSelf) for c in ability.extra)]
     return (tapped or said or [""])[0].partition("{this}")[0].strip().lower()
