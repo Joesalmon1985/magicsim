@@ -12,7 +12,7 @@ from ..cards.vocabulary import Ability, Effect, Grant, Static
 
 T = TypeVar("T")
 
-DERIVED = ("statics", "key", "memo")                 # what a State works out once and must not hand on to its successor
+DERIVED = ("statics", "key", "memo", "places")                 # what a State works out once and must not hand on to its successor
 
 
 def replace(old: T, **changes: Any) -> T:
@@ -264,16 +264,23 @@ class State:
         """Answers to pure questions about this position, kept by those who ask them often."""
         return {}
 
+    @cached_property
+    def shared(self) -> dict[Any, Any]:
+        """What holds for this position and all that come from it (``replace`` hands it on): answers whose key says all they depend on."""
+        return {}
+
     def thing(self, id: str) -> Thing | None:
-        return next((t for zone in (self.hand, self.me.battlefield, self.me.graveyard, self.me.command, self.me.exile)
-                     for t in zone if t.id == id), None)
+        return self.places.get(id, ("", None))[1]
 
     def zone_of(self, id: str) -> str:
-        for zone, things in (("hand", self.hand), ("battlefield", self.me.battlefield), ("graveyard", self.me.graveyard),
-                             ("command", self.me.command), ("exile", self.me.exile)):
-            if any(t.id == id for t in things):
-                return zone
-        return ""
+        return self.places.get(id, ("", None))[0]
+
+    @cached_property
+    def places(self) -> dict[str, tuple[str, Thing]]:
+        """Where each of our cards is; one id is never in two places."""
+        me = self.me
+        return {t.id: (zone, t) for zone, things in (("exile", me.exile), ("command", me.command), ("graveyard", me.graveyard),
+                                                     ("battlefield", me.battlefield), ("hand", self.hand)) for t in things}
 
     def with_me(self, **changes: object) -> "State":
         return replace(self, me=replace(self.me, **changes))

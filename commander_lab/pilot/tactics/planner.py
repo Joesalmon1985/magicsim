@@ -72,6 +72,12 @@ def _ahead(plan: Plan, deck: Deck) -> Plan:
 
 def _there(state: State, deck: Deck, r: Recipe) -> Plan | None:
     """A quick look whether this is there next turn. Not worth one if all our mana does not pay for the pieces."""
+    if ("there", r) not in state.memo:
+        state.memo["there", r] = _looked(state, deck, r)
+    return state.memo["there", r]
+
+
+def _looked(state: State, deck: Deck, r: Recipe) -> Plan | None:
     due = sum(min(find(n).value for n in g) for g in r.pieces if not _in_play(state, g))
     if due > mana_at_hand(state) + sum(facts.makes(t.card) for t in state.hand):
         return None
@@ -235,15 +241,17 @@ def _left(state: State, r: Recipe) -> float:
     on_stack = {i.card.name for i in state.stack if i.mine}
     sought = {ref.name for i in state.stack if i.action for p in i.action.picks if p.what == "search" for ref in p.refs}
     in_hand = {t.card.name for t in _zones(state, r)}
-    there = state.unseen | {t.card.name for t in state.me.graveyard}            # what lies elsewhere does not come back
+    grave = {t.card.name for t in state.me.graveyard}
+    in_play = {t.card.name for t in state.me.battlefield}
     for group in r.pieces:
         names = set(group)
         if names & on_stack:
             far += 0.5
-        elif _in_play(state, group) or state.me.library_size == 0 and names & {t.card.name for t in state.me.graveyard}:
+        elif names & in_play or state.me.library_size == 0 and names & grave:
             continue
         else:
-            far += 1.0 if names & in_hand else 1.5 if names & sought else 2.0 if names & set(state.top) else 3.0 if names & there else 9.0
+            there = names & state.unseen or names & grave                   # what lies elsewhere does not come back
+            far += 1.0 if names & in_hand else 1.5 if names & sought else 2.0 if names & set(state.top) else 3.0 if there else 9.0
             mana += min(find(n).value for n in group)
     here = mana_at_hand(state)                                      # floating or untapped alike: nothing is tapped before it is needed
     return far + 0.35 * max(0, mana - here) - 0.02 * here

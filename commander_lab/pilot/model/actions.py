@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from itertools import product
+from itertools import islice, product
 from typing import Any
 
 from ..cards import find
@@ -120,7 +120,7 @@ def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x
             asked = None
             if any(isinstance(c, v.PayLife) and c.n == "X" for c in extra):
                 n = given.life
-            for p in payments(state, cost, spell=t.card, exclude=busy(state, given), reserve=w.reserve, limit=w.payments):
+            for p in _payments(state, cost, spell=t.card, exclude=busy(state, given), reserve=w.reserve, limit=w.payments):
                 action = Action(Kind.CAST, t.ref, way.key if way else "", x=n, payment=_joined(p, given))
                 asked = _asked(state, t, way, given, n, w) if asked is None else asked
                 for mode, targets, picks in asked:
@@ -164,7 +164,7 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
     for x in _ability_xs(state, t, a, own):
         for given in _given(state, t, a.extra, w, x):
             asked = None
-            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own, reserve=w.reserve,
+            for p in _payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own, reserve=w.reserve,
                               limit=w.payments):
                 if asked is None:
                     more = _by_costs(state, t, given, w)
@@ -182,14 +182,14 @@ def _ability_xs(state: State, t: Thing, a: v.Ability, own: frozenset[str]) -> li
         return list(range(t.counter(counted.kind), -1, -1))
     if not cost_of(a.cost).xs:
         return [0]
-    return _most(lambda n: bool(payments(state, ability_cost(state, t, a, n), ability_of=t.card, exclude=own, limit=1)))
+    return _most(lambda n: bool(_payments(state, ability_cost(state, t, a, n), ability_of=t.card, exclude=own, limit=1)))
 
 
 def _xs(state: State, t: Thing) -> list[int]:
     """X up to what the mana allows. What pays for more pays for less, so the most is found by halving."""
     def payable(n: int) -> bool:
         cost = spell_cost(state, t, None, n)
-        return cost is not None and bool(payments(state, cost, spell=t.card, limit=1))
+        return cost is not None and bool(_payments(state, cost, spell=t.card, limit=1))
     return _most(payable)
 
 
@@ -209,6 +209,14 @@ def _joined(p: Payment, given: Payment) -> Payment:
 
 
 # ---- what is given up --------------------------------------------------------------------------------------------
+def _payments(state: State, cost: Cost, *, exclude: frozenset[str] = frozenset(), reserve: tuple[Cost, ...] = (), limit: int = 4, **what: Card) -> list[Payment]:
+    """``payments``, kept with the position: several searches come through the same one and ask the same."""
+    known, asked = state.memo.setdefault("payments", {}), (cost, exclude, reserve, limit, *what.items())
+    if asked not in known:
+        known[asked] = payments(state, cost, exclude=exclude, reserve=reserve, limit=limit, **what)
+    return known[asked]
+
+
 def _given(state: State, t: Thing, extra: tuple[v.CostPart, ...], w: Wishes, x: int = 0) -> list[Payment]:
     """The ways to pay costs that are not mana. An empty list: they cannot be paid."""
     found = [Payment()]
@@ -270,10 +278,13 @@ def _chosen(state: State, asker: Thing, c: v.CostPart, w: Wishes, when: str = ""
 def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payment]:
     """Escape: lands first, then cards we have not seen (when it is time we shall choose among them), then the least worth."""
     n = c.count if isinstance(c.count, int) else 1
-    known = sorted(given_from(state, t, c), key=lambda g: (g.card.name in w.keep, worth_in_grave(g.card), g.card.name, g.id))
-    refs = (tuple(g.ref for g in known if worth_in_grave(g.card) == 0.0) + (UNKNOWN,) * state.milled
-            + tuple(g.ref for g in known if worth_in_grave(g.card) > 0.0))
-    return [Payment(exiled=refs[:n])] if len(refs) >= n else []
+    orders = state.memo.setdefault("grave", {})                                 # the same for whichever card escapes, but for itself
+    if w.keep not in orders:
+        known = sorted(state.me.graveyard, key=lambda g: (g.card.name in w.keep, worth_in_grave(g.card), g.card.name, g.id))
+        orders[w.keep] = (*(g.ref for g in known if worth_in_grave(g.card) == 0.0), *(UNKNOWN,) * state.milled,
+                          *(g.ref for g in known if worth_in_grave(g.card) > 0.0))
+    refs = tuple(islice((r for r in orders[w.keep] if r.id != t.id), n))
+    return [Payment(exiled=refs)] if len(refs) >= n else []
 
 
 __all__ = ["NO_WISHES", "Refused", "Wishes", "actions", "casts", "worth"]

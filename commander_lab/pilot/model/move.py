@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
@@ -74,6 +76,7 @@ def steps_of(payment: Payment) -> tuple[Tap | Spend | Convoke, ...]:
     return tuple(out)
 
 
+@lru_cache(maxsize=None)
 def worth_in_grave(card: Card) -> float:
     """Permanents that stay are dead there; cheap spells are what an escape wants."""
     if any(isinstance(e, v.WinGame) for e in (*card.cast, *(e for t in card.triggers for x in t.effects

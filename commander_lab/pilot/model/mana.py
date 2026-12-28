@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import combinations_with_replacement
 
 from ..cards.card import Card, Cost, FREE, cost_of
 from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
-from .rules import all_abilities, amount, forbidden, holds, matches, rested, usable
+from .rules import all_abilities, amount, borrows, forbidden, holds, matches, rested, surroundings, usable
 from .state import Ref, State, Thing, replace
 
 ANY_COLOUR = "WUBRG"
+COUNTED = ("legends", "own permanents", "opponents' lands")       # AddMana.among: whose colours it takes
 
 
 @dataclass(frozen=True)
@@ -66,8 +68,10 @@ def _of_each(state: State) -> Iterator[Source]:
     known: dict[Thing, list[Source]] = {}
     under = {t.attached for t in state.me.battlefield}                     # an aura on it tells it from its like
     for t in state.me.battlefield:
-        like = replace(t, id="") if t.token and t.id not in under else t
-        if like in known:
+        like = replace(t, id="") if t.token and t.id not in under else None
+        if like is None:
+            yield from _of(state, t)
+        elif like in known:
             yield from (replace(s, ref=t.ref) for s in known[like])
         else:
             yield from (own := _of(state, t))
@@ -76,6 +80,29 @@ def _of_each(state: State) -> Iterator[Source]:
 
 
 def _of(state: State, thing: Thing) -> list[Source]:
+    """Kept as long as its surroundings are the same, unless what it makes counts something."""
+    around = surroundings(state)
+    if around is None:
+        return _worked_out(state, thing)
+    known = state.shared.setdefault("sources", {})
+    if (kept := known.get((id(thing), around))) is not None:
+        return kept[1]
+    out = _worked_out(state, thing)
+    if not borrows(state, thing) and all(map(_fixed, abilities_of(state, thing))) \
+            and all(isinstance(e.n, int) for t in thing.card.triggers for e in t.effects if isinstance(e, Damage)):
+        known[id(thing), around] = (thing, out)
+    return out
+
+
+@lru_cache(maxsize=None)
+def _fixed(a: Ability) -> bool:
+    """What it makes hangs on nothing but the permanent and its surroundings."""
+    return a.condition is None and not any(isinstance(c, TapOther) for c in a.extra) and all(
+        isinstance(e.times, int) and isinstance(e.any, int) and e.among not in COUNTED if isinstance(e, AddMana) else
+        isinstance(e, (Damage, LoseLife)) and isinstance(e.n, int) for e in a.effects)
+
+
+def _worked_out(state: State, thing: Thing) -> list[Source]:
     out = []
     abilities = abilities_of(state, thing)
     for k, a in enumerate(abilities):
@@ -183,11 +210,20 @@ def _more(state: State, thing: Thing, made: str) -> list[str]:
     return out
 
 
+def _special(state: State, thing: Thing) -> list[tuple[int, Ability]]:
+    """Those of its mana abilities, by their place, that are decisions of their own."""
+    abilities = all_abilities(state, thing)
+    known = state.shared.setdefault("special", {})
+    if (kept := known.get(id(abilities))) is None:
+        kept = known[id(abilities)] = abilities, [(k, a) for k, a in enumerate(a for a in abilities if a.is_mana) if special(a)]
+    return kept[1]
+
+
 def outside(state: State) -> tuple[tuple[Thing, Ability, Source], ...]:
     """Mana abilities that cost a creature, a card or our hand: used by an Action of their own."""
     out = []
     for t in (*state.me.battlefield, *state.hand):
-        for k, a in enumerate(abilities_of(state, t)):
-            if special(a) and usable(state, t, a) and (s := source(state, t, a, k, len(t.card.abilities) > 1)) is not None:
+        for k, a in _special(state, t):
+            if usable(state, t, a) and (s := source(state, t, a, k, len(t.card.abilities) > 1)) is not None:
                 out.append((t, a, s))
     return tuple(out)

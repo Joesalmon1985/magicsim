@@ -24,6 +24,7 @@ class Unreadable(ValueError):
 
 # ---- filters and amounts -----------------------------------------------------------------------------------------
 PLUS = "+1/+1"
+LIFE_TO_SPARE = 20                                    # above it no mana ability is too dear
 
 
 def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0, whose: str = YOU, asker: Card | None = None) -> bool:
@@ -263,12 +264,51 @@ def ability_cost(state: State, thing: Thing, ability: Ability, x: int = 0) -> Co
     return cost
 
 
+def surroundings(state: State) -> int | None:
+    """One number for everything around a permanent that decides which mana abilities it has and what they make, as long as nothing is
+    counted: statics, grants, what is attached to what, whose turn, our life when it is short. None: a lock counts something."""
+    if "surroundings" not in state.memo:
+        statics, me = state.statics, state.me
+        if any(isinstance(s, Forbid) and s.mana_abilities_too and (s.per_turn is not None or exact(state, s.what) is not s.what) for s, _ in statics):
+            number = None
+        else:
+            key = (tuple([id(s) for s, _ in statics]), tuple([who for _, who in statics]), tuple([id(g) for g in state.grants]),
+                   tuple([(t.attached, t.card.name) for t in me.battlefield if t.attached]), state.active, state.main_phase and not state.stack,
+                   min(me.life, LIFE_TO_SPARE), state.colours)
+            known = state.shared.setdefault("surroundings", {})
+            number = known.setdefault(key, (len(known), statics, state.grants))[0]             # kept with it, so that no id is used again
+        state.memo["surroundings"] = number
+    return state.memo["surroundings"]
+
+
 def all_abilities(state: State, thing: Thing) -> tuple[Ability, ...]:
     """The activated abilities of a permanent of ours: printed, read from the board, and given by statics and grants."""
-    given = list(thing.given)
+    around = surroundings(state)
+    if around is None:
+        return _all_abilities(state, thing)
+    known = state.shared.setdefault("abilities", {})
+    if (kept := known.get((id(thing), around))) is not None:
+        return kept[1]
+    out = _all_abilities(state, thing)
+    if not borrows(state, thing):
+        known[id(thing), around] = (thing, out)
+    return out
+
+
+def _lending(state: State) -> tuple[HasAbility | AbilitiesOf, ...]:
     if "lending" not in state.memo:
         state.memo["lending"] = tuple(s for s, who in state.statics if who == state.me.name and isinstance(s, (HasAbility, AbilitiesOf)))
-    for s in state.memo["lending"]:
+    return state.memo["lending"]
+
+
+def borrows(state: State, thing: Thing) -> bool:
+    """Its abilities may be those of other cards: they hang on what else is there."""
+    return any(isinstance(s, AbilitiesOf) for s in (*thing.card.static, *_lending(state)))
+
+
+def _all_abilities(state: State, thing: Thing) -> tuple[Ability, ...]:
+    given = list(thing.given)
+    for s in _lending(state):
         if isinstance(s, HasAbility) and not isinstance(s.what, str) and matches(s.what, thing.card, thing=thing):
             given.append(s.ability)
         elif isinstance(s, AbilitiesOf) and not isinstance(s.given_to, str) and matches(s.given_to, thing.card, thing=thing):
@@ -353,5 +393,5 @@ def countered_if_free(state: State, item: Item) -> bool:
         isinstance(s, CountersFree) and _concerns(state, s.who, "", controller) for s, controller in state.statics)
 
 
-__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "castable", "countered_if_free", "escape", "exact", "forbidden", "hasty", "holds",
-           "matches", "power", "rested", "spell_cost", "usable", "ways"]
+__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "exact", "forbidden", "hasty", "holds",
+           "matches", "power", "rested", "spell_cost", "surroundings", "usable", "ways"]

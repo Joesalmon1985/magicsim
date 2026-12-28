@@ -68,6 +68,8 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, lines: int = 6) -> l
     n = count()
     todo: list[tuple[float, int, State, tuple[Action, ...]]] = [(0.0, next(n), start, ())]
     seen: set[tuple] = set()
+    far: dict[tuple, float] = {}                                  # how far each position is, measured once
+    soonest: dict[tuple, int] = {}                                # in how many plays it waits already: a longer way there is never looked at
     found: list[Line] = []
     while todo and nodes > 0 and len(found) < lines:
         _, _, state, steps = heappop(todo)
@@ -80,17 +82,24 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, lines: int = 6) -> l
             if goal.done(after):
                 found.append(Line((*steps, a), after))
             elif not after.over and after.key not in seen:
-                played = len(steps) + 1
-                heappush(todo, (goal.left(after) + 0.15 * played, next(n), after, (*steps, a)))
+                played, key = len(steps) + 1, after.key
+                if soonest.get(key, played + 1) <= played:
+                    continue
+                soonest[key] = played
+                if key not in far:
+                    far[key] = goal.left(after)
+                heappush(todo, (far[key] + 0.15 * played, next(n), after, (*steps, a)))
     return found
 
 
 def mana_at_hand(state: State) -> int:
     """Floating and untapped mana, each permanent once: never too little."""
-    best: dict[str, int] = {}
-    for s in sources(state):
-        best[s.ref.id] = max(best.get(s.ref.id, 0), max(map(len, s.makes)) - s.cost.value)
-    return len(state.pool) + sum(best.values())
+    if "at hand" not in state.memo:
+        best: dict[str, int] = {}
+        for s in sources(state):
+            best[s.ref.id] = max(best.get(s.ref.id, 0), max(map(len, s.makes)) - s.cost.value)
+        state.memo["at hand"] = len(state.pool) + sum(best.values())
+    return state.memo["at hand"]
 
 
 __all__ = ["NODES", "Goal", "Line", "mana_at_hand", "search", "successors"]

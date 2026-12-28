@@ -12,8 +12,11 @@ from .state import Action, Item, Kind, LIB, Spend, State, Thing, UNNAMED, replac
 
 
 def apply(state: State, action: Action) -> State:
-    """The position after it, with whoever has lost by then out of the game."""
-    return _judged(_applied(state, action))
+    """The position after it, with whoever has lost by then out of the game. Kept with the position: several searches start from the same one."""
+    known = state.memo.setdefault("after", {})
+    if action not in known:
+        known[action] = _judged(_applied(state, action))
+    return known[action]
 
 
 def _one_of_each(state: State) -> State:

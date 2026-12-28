@@ -21,6 +21,12 @@ Finds = Callable[[State, Deck, Recipe], Plan | None]
 
 def next_turn(state: State, deck: Deck) -> State | None:
     """Our next main phase. None if we do not see that far: something is on the stack, or the game is over by then."""
+    if "next turn" not in state.memo:
+        state.memo["next turn"] = _next_turn(state, deck)
+    return state.memo["next turn"]
+
+
+def _next_turn(state: State, deck: Deck) -> State | None:
     me = state.me
     life = features.life_to_come(state)
     draws = not any(isinstance(s, v.SkipDraw) for t in me.battlefield for s in t.card.static)
