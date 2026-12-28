@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from collections import Counter as Bag
+from functools import lru_cache
 
+from ..cards import find
 from ..cards import vocabulary as v
+from ..cards.card import Card
 from ..decks.recipe import Deck, ENGINE
 from ..model.mana import outputs
 from ..model.rules import holds
@@ -41,9 +44,11 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     if any(isinstance(s, v.TakesSearches) and who != me.name for s, who in state.statics):
         out["board_finds"] = 0                                                                       # what it looks for now would be theirs; a card in hand can wait
     # the next land we play brings its mana as it brings its colours: which of two comes first is told by what we can do before that
-    here, most = max(((_makes(state, t), facts.makes(t.card)) for t in state.hand if t.card.is_land), default=(0, 0))
+    here, most = max(((_makes(state, t), _most(t)) for t in state.hand if t.card.is_land), default=(0, 0))
     out["board_land_mana"] += WEIGHTS.rates["land_in_hand"] * here
     out["board_land_mana_to_come"] += WEIGHTS.rates["land_in_hand"] * max(0, most - here)
+    if state.top:                                                     # the card we draw next, whatever brought it there
+        out["top_card"] = total(in_hand(Thing("top", find(state.top[0])), deck, made, coming), WEIGHTS.position)
     out["theirs"] = sum(map(_theirs, state.others))
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
@@ -97,19 +102,38 @@ def makes_here(state: State, t: Thing) -> int:
     return min(max(made, default=0), MOST_MANA)
 
 
+@lru_cache(maxsize=None)
+def _fetches(card: Card) -> bool:
+    """A land that is given up for a land."""
+    return card.is_land and bool(facts.searches(card)) and not facts.finds_while_here(card)
+
+
 def _makes(state: State, t: Thing) -> int:
-    return makes_here(state, t) if facts.varies(t.card) else facts.makes(t.card)
+    """A land that is given up for another will make at least one."""
+    return makes_here(state, t) if facts.varies(t.card) else _most(t)
+
+
+def _most(t: Thing) -> int:
+    return facts.makes(t.card) or int(_fetches(t.card))
 
 
 def on_board(t: Thing, deck: Deck, life: int = 40, state: State | None = None) -> dict[str, float]:
     """``state``: the position it stands in, to count what it makes there and not what its text allows at most."""
     if t.card.name in deck.not_wanted:
         return {}
-    return {**_board(t, life, state), "board_piece": deck.weight_of(t.card.name)} if t.card.is_land else _board(t, life, state)
+    return {**_board(t, life, state), "board_piece": 0 if t.token or t.commander or not t.card.is_land and used_by_playing(t.card) else deck.weight_of(t.card.name)}
+
+
+@lru_cache(maxsize=None)
+def used_by_playing(card: Card) -> bool:
+    """What it is there for happens as it is cast or enters, or it is gone before our next turn: it keeps that worth in hand only."""
+    return bool(card.cast) or any(t.when == v.ENTERS and t.what == v.SELF for t in card.triggers) or facts.leaves_by_itself(card)
 
 
 def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, float]:
     c = t.card
+    if c.is_land and _fetches(c):
+        return {"board_land": 1, "board_land_mana": WEIGHTS.rates["land_in_hand"]}
     mana = facts.makes(c) if c.mana_abilities and (t.imprint or not facts.needs_imprint(c)) else 0
     here = _makes(state, t) if state is not None and mana else mana
     to_come = max(0, mana - here)
@@ -117,7 +141,8 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
         return {"board_land": 1, "board_land_mana": here, "board_land_mana_to_come": to_come}
     if t.token and mana:
         return {"board_token_mana": 1}
-    out: dict[str, float] = {"board_card": not (t.token or t.commander or facts.leaves_by_itself(c)), "board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
+    out: dict[str, float] = {"board_card": not (t.token or t.commander or facts.leaves_by_itself(c)),
+                             "board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
                              "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
@@ -129,4 +154,4 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     return out
 
 
-__all__ = ["in_hand", "life_to_come", "makes_here", "measure", "on_board", "stays_tapped"]
+__all__ = ["in_hand", "life_to_come", "makes_here", "measure", "on_board", "stays_tapped", "used_by_playing"]

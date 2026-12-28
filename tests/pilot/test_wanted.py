@@ -11,6 +11,7 @@ from commander_lab.pilot.model.pay import payments
 from commander_lab.pilot.model.rules import matches
 from commander_lab.pilot.model.state import Side, State, Thing, replace
 from commander_lab.pilot.tactics import facts
+from commander_lab.pilot.tactics.features import used_by_playing
 from commander_lab.pilot.tactics.planner import develop
 from commander_lab.pilot.tactics.risk import _stops
 from commander_lab.pilot.tactics.value import WON, value
@@ -212,19 +213,39 @@ def test_what_searches_is_worth_nothing_more_while_an_opponent_takes_what_it_fin
     assert more(state.others) > more((agent, *state.others[1:])) + 0.8
 
 
-def test_a_card_does_not_lose_its_worth_by_being_played() -> None:
-    """Every permanent that has no use of its own from the hand (an answer, a search, a piece, a draw as it enters) is worth as much in play."""
-    state, deck = position((), ("Badlands", "Underground Sea"))
+WHY_IN_HAND = {                                       # what a permanent may be worth more for as long as it is held
+    "an answer kept ready": lambda c, deck: facts.answers(c),
+    "its use is over once it is played": lambda c, deck: used_by_playing(c),
+    "there for its colours or its place in a graveyard": lambda c, deck: c.name in deck.not_wanted,
+    "it can be given up from the hand for something": lambda c, deck: any(a.zone == "hand" for a in c.abilities),
+    "it takes our life": lambda c, deck: facts.hurts(Thing("it", c)),
+}
+
+
+@pytest.mark.parametrize("deck", DECKS, ids=lambda d: d.name)
+def test_a_card_does_not_lose_its_worth_by_being_played(deck) -> None:
+    """Every permanent that stays is worth as much in play as in hand, in each of the six decks, or there is a named reason."""
+    state, _ = position((), ("Badlands", "Underground Sea", "Tropical Island", "Savannah"))
     n = 0
+    less = []
     for name in TABLE:
         c = find(name)
-        if c.cost is None or c.is_land or not c.known or c.types & {"Instant", "Sorcery"} or facts.answers(c) or facts.searches(c) or deck.weight_of(name) \
-                or facts.draws(c) or facts.leaves_by_itself(c) or facts.hurts(Thing("it", c)) or name in deck.not_wanted:
+        if c.cost is None or c.is_land or not c.known or c.types & {"Instant", "Sorcery"} or any(why(c, deck) for why in WHY_IN_HAND.values()):
             continue
         n += 1
         held = replace(state, hand=(Thing("it", c),))
         there = replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, Thing("it", c))))
-        assert value(there, deck) >= value(held, deck), name
-    assert n > 40
+        if value(there, deck) < value(held, deck):
+            less.append((name, round(value(there, deck) - value(held, deck), 2)))
+    assert not less and n > 60, (n, less)
     breach = Thing("it", find("Underworld Breach"))
     assert value(replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, breach))), deck) < value(replace(state, hand=(breach,)), deck)
+
+
+def test_a_card_known_to_be_on_top_is_worth_a_card_drawn_later() -> None:
+    """Whatever brought it there: less than in hand, more than nothing, and the better card more."""
+    state, deck = position((), ("Badlands", "Underground Sea"))
+    for name in ("Rhystic Study", "Necropotence", "Arcane Signet", "Ragavan, Nimble Pilferer"):
+        bare = value(state, deck)
+        assert bare < value(replace(state, top=(name,)), deck) < value(replace(state, hand=(Thing("it", find(name)),)), deck), name
+    assert value(replace(state, top=("Ad Nauseam",)), deck) > value(replace(state, top=("Ragavan, Nimble Pilferer",)), deck)

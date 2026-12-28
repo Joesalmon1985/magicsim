@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter as Bag
 from collections.abc import Callable, Iterator
 from heapq import nlargest
 from itertools import islice
@@ -24,6 +25,7 @@ from .value import value
 from .wanted import wanted
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
+SAME = 2                                              # lines of these that end with the same card
 WIDTH, DEPTH = 5, 6                                   # of the search for a good turn
 WAYS = 40                                             # to play one card that are looked at in one position
 WORK = 500                                            # plays tried in it at most; what a full hand leaves out comes after the next replan
@@ -274,7 +276,7 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
                 worth += WEIGHTS.plan["wins"] * by_draw(now.after, state)
                 if worth > start + 0.05:
                     good.append((worth, -len(good), now))
-        beam = [line for _, _, line in sorted(layer, reverse=True, key=lambda e: e[:2]) if not line.after.over][:WIDTH]
+        beam = _of_several([line for _, _, line in sorted(layer, reverse=True, key=lambda e: e[:2]) if not line.after.over])
         if not beam:
             break
     if not good:
@@ -283,13 +285,24 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
     return plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn", best if rich else _answer_left(state, best, deck, wishes))
 
 
+def _of_several(lines: list[Line]) -> list[Line]:
+    """The first WIDTH, but no more than SAME that play the same card last while there are others: one with many targets is not all we go on with."""
+    met: Bag[str] = Bag()
+    first, rest = [], []
+    for line in lines:
+        name = next((a.source.name for a in reversed(line.steps) if a.source is not None), "")
+        met[name] += 1
+        (first if met[name] <= SAME else rest).append(line)
+    return (first + rest)[:WIDTH]
+
+
 def _next(after: State, deck: Deck) -> float:
     """What a chance to win next turn is worth, in the measure of ``value``."""
     return 0.0 if after.won or after.stopped else WEIGHTS.plan["wins_next"] * ahead.chance(after, deck, _there)
 
 
 def _answer_left(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
-    """The same turn with its last payment made otherwise, if that leaves the cheapest answer in hand payable and costs nothing."""
+    """The same turn with its last payment made otherwise, if that leaves the cheapest answer in hand payable and costs less than that is worth."""
     costs = [c for t in line.after.hand if facts.answers(t.card) and (c := t.card.cost) is not None and c.value and not c.xs]
     last = max((k for k, a in enumerate(line.steps) if a.payment.steps), default=None)
     if not costs or last is None or line.after.over:
@@ -306,7 +319,7 @@ def _answer_left(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
             after = apply(before, b)
             for a in line.steps[last + 1:]:
                 after = apply(after, a)
-            if len(after.pool) <= len(line.after.pool) and all_payable(after, keep) and value(after, deck) > value(line.after, deck) - 0.01:
+            if all_payable(after, keep) and value(after, deck) > value(line.after, deck) - WEIGHTS.plan["answers"]:
                 return Line((*line.steps[:last], b, *line.steps[last + 1:]), after)
     return line
 
