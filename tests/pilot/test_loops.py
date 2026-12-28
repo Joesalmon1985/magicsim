@@ -182,12 +182,14 @@ class Open(Desk):
         return state
 
     def _float(self, pilot: Pilot, id: str) -> None:
-        """A land or a creature tapped at priority: it makes one thing, so nothing is asked."""
+        """A land or a creature tapped at priority: which colour is what the pilot has decided."""
         made = next(m for m in sources(self.state) if m.ref.id == id)
-        assert len(made.makes) == 1
+        said = pilot.current.pick("colour") if pilot.current is not None and len(made.makes) > 1 else None
+        word = said.word if said is not None else made.makes[0]
+        assert word in made.makes and (said is not None or len(made.makes) == 1)
         thing = self.state.thing(id)
         assert thing is not None
-        self.state = apply(self.state, Action(Kind.MANA, made.ref, thing.card.mana_abilities[0].key, picks=(Pick("colour", word=made.makes[0]),)))
+        self.state = apply(self.state, Action(Kind.MANA, made.ref, thing.card.mana_abilities[0].key, picks=(Pick("colour", word=word),)))
         self.plays.append(f"mana {made.ref.name}")
 
     def _observe(self) -> dict:

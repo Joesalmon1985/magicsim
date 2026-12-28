@@ -220,7 +220,8 @@ class Pilot:
                              cause_of(s.before, expected, state, differ), differ)
             self.counts.seen[word] += 1
             made = s.action if s.action is not PASS else s.before.stack[0].action if s.before.stack else None
-            if made is not None and any(d.split(":")[0] in OUTCOME for d in differ):       # it did something else: not the same again this turn
+            if made is not None and not s.foreseen.stopped and any(d.split(":")[0] in OUTCOME for d in differ):
+                # it did something else: not the same again this turn. A draw that came is no such case: what is missing went another way
                 self._refuse(made)
         if go.phase is Phase.ACTIVE and go.foreseen is not None:
             on = go.foreseen.stopped is UNNAMED and go.plan is not None and go.at < len(go.plan.steps)        # it goes on without knowing them

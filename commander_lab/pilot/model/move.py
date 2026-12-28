@@ -86,11 +86,19 @@ def worth_in_grave(card: Card) -> float:
     return 0.0 if card.is_land else max(0.1, 1.0 + bool(card.mana_abilities) + 1.0 * (not card.is_permanent) - 0.2 * card.value)
 
 
+@lru_cache(maxsize=None)
+def _taps_another(card: Card) -> bool:
+    return any(isinstance(c, v.TapOther) for a in card.mana_abilities for c in a.extra)
+
+
 def taps(state: State, s: Spend | Tap | Convoke) -> bool:
-    """Whether this part of a payment taps its source. A filter paid with mana may have no {T} among its costs: it stays as it is."""
+    """Whether this part of a payment taps its source. What is paid for with mana, or by tapping
+    another, may have no {T} among its costs: it stays as it is."""
     if isinstance(s, Spend):
         return False
-    if isinstance(s, Convoke) or not s.feeds or (thing := state.thing(s.source.id)) is None:
+    if isinstance(s, Convoke) or (thing := state.thing(s.source.id)) is None:
+        return True
+    if not s.feeds and not _taps_another(thing.card):
         return True
     made = [a for a in all_abilities(state, thing) if a.is_mana]
     return s.ability >= len(made) or any(isinstance(c, v.TapSelf) for c in made[s.ability].extra)
