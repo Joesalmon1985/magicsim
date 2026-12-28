@@ -148,6 +148,9 @@ def refused(state: State, action: Action) -> str:
     if action.kind is Kind.LAND:
         side = find(t.card.back) if action.ability == "back" and t.card.back else t.card
         return "" if side.is_land and (Kind.LAND, None) in plays(state, t) else "no land may be played"
+    if action.kind is Kind.MANA:                                      # any source may be tapped at priority, though few plans need it
+        made = next((a for a in all_abilities(state, t) if a.is_mana and a.key == action.ability and usable(state, t, a)), None)
+        return _ability_refused(state, t, action, made) if made is not None else "it is not allowed now"
     how = next((h for kind, h in plays(state, t) if kind is action.kind and (h.key if h is not None else "") == action.ability), t)
     if isinstance(how, Thing):
         return "it is not allowed now"
@@ -181,8 +184,11 @@ def _ability_refused(state: State, t: Thing, action: Action, a: v.Ability) -> st
     if action.kind is Kind.MANA:
         made = source(state, t, a, 0, False)
         colour = action.pick("colour")
-        return "" if made is not None and not cost_of(a.cost).value and colour is not None and colour.word in {m[0] for m in made.makes} and rest == Payment() \
-            else "it cannot make this"
+        if made is None or made.only is not None or made.only_spells or made.only_abilities:
+            return "its mana is for one use only"                     # what floats does not remember for what
+        if colour is None or not any(colour.word in (m, m[0]) for m in made.makes):
+            return "it cannot make this"
+        return "" if pays(state, cost_of(a.cost), rest, ability_of=t.card, exclude=used | {t.id}) else "the payment"
     if not pays(state, ability_cost(state, t, a, action.x), rest, ability_of=t.card, exclude=used):
         return "the payment"
     return "" if _well_aimed(state, a.effects, _asker(t, action), action.targets) else "the targets"
