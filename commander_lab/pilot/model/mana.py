@@ -9,7 +9,7 @@ from ..cards.card import Card, Cost, FREE, cost_of
 from ..cards.vocabulary import (Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
 from .rules import all_abilities, amount, forbidden, holds, matches, rested, usable
-from .state import Ref, State, Thing
+from .state import Ref, State, Thing, replace
 
 ANY_COLOUR = "WUBRG"
 
@@ -30,6 +30,7 @@ class Source:
     only_spells: bool = False
     only_abilities: bool = False
     later: int = 0                     # life lost by a trigger that waits on the stack
+    wastes: int = 0                    # mana it could still make without being given up, if this gives it up
 
     def allows(self, spell: Card | None, ability_of: Card | None = None) -> bool:
         """May its mana pay for this spell, or for an ability of this card?"""
@@ -67,7 +68,8 @@ def _of(state: State, thing: Thing) -> list[Source]:
             continue
         if (s := source(state, thing, a, k, len(abilities) > 1)) is not None:
             out.append(s)
-    return out
+    still = max((len(s.makes[0]) for s in out if not s.gone), default=0)
+    return [replace(s, wastes=still) if s.gone and still else s for s in out]
 
 
 def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> Source | None:
@@ -75,7 +77,7 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     taps = any(isinstance(c, TapSelf) for c in a.extra)
     if taps and (thing.tapped or not rested(state, thing)) or forbidden(state, "activate", thing.card, mana_ability=True):
         return None
-    if thing.id not in {t.id for t in state.me.battlefield} and a.zone == "battlefield" or not holds(state, a.condition, me=thing):
+    if a.zone == "battlefield" and state.zone_of(thing.id) != "battlefield" or not holds(state, a.condition, me=thing):
         return None
     life = sum(c.n for c in a.extra if isinstance(c, PayLife) and isinstance(c.n, int))
     makes: tuple[str, ...] = ()
@@ -149,10 +151,13 @@ def _among(state: State, thing: Thing, among: str) -> str:
 def _more(state: State, thing: Thing, made: str) -> list[str]:
     """After effects that change what tapping this permanent makes."""
     out = [made]
-    for s, controller in state.statics:
-        if isinstance(s, PayLessMana) and matches(s.what, thing.card, thing=thing) and len(made) > s.only_if_more_than:
+    if "taps for more" not in state.memo:
+        state.memo["taps for more"] = tuple(s for s, _ in state.statics if isinstance(s, PayLessMana)), sorted(
+            (sc for sc in state.statics if isinstance(sc[0], MoreMana)), key=lambda sc: sc[0].times == 1)
+    less, more = state.memo["taps for more"]
+    for s in less:
+        if matches(s.what, thing.card, thing=thing) and len(made) > s.only_if_more_than:
             out = [s.mana]
-    more = sorted((sc for sc in state.statics if isinstance(sc[0], MoreMana)), key=lambda sc: sc[0].times == 1)
     for s, controller in more:                                             # "three times as much" first: what is added comes after it
         near = any(t.attached == thing.id and any(x is s for x in t.card.static) for t in state.me.battlefield) if isinstance(s.what, str) \
             else matches(s.what, thing.card, thing=thing)

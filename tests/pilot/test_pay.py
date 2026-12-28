@@ -2,12 +2,14 @@
 
 from collections import Counter
 from random import Random
+from time import process_time
 
 import pytest
 from desk import fixture
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import Cost, cost_of
+from commander_lab.pilot.cards import vocabulary as v
 from commander_lab.pilot.model.mana import Source, sources
 from commander_lab.pilot.model.pay import all_payable, paid, payments
 from commander_lab.pilot.model.state import Spend, State, Tap, Thing, replace
@@ -119,3 +121,41 @@ def test_what_is_kept_back_is_kept_if_it_can_be(block: int) -> None:
             some = any(all_payable(paid(state, p), (later,)) for p in payments(state, cost, limit=200))
             if some:
                 assert ways and all_payable(paid(state, ways[0]), (later,)), (seed, state.pool, cost, later)
+
+
+# ---- many sources ------------------------------------------------------------------------------------------------
+ENGINE = ("Talon Gates of Madara", "Enduring Vitality", "Tropical Island", "Sol Ring")
+
+
+@pytest.mark.parametrize("cost", ["{2}{G}", "{6}{G}{U}", "{W}{U}{B}{R}{G}", "{8}"])
+def test_more_equal_tokens_change_neither_the_payment_nor_the_time(cost: str) -> None:
+    """Beside a filter, where every source may feed it."""
+    few, many = (board((*ENGINE, *("Squirrel",) * n)) for n in (12, 60))
+    began = process_time()
+    ways = [[sorted(s.source.name for s in p.steps if isinstance(s, Tap)) for p in payments(s, cost_of(cost), limit=1)] for s in (few, many)]
+    assert ways[0] and ways[0] == ways[1]
+    assert process_time() - began < 0.25                              # 10 ms on a free machine
+
+
+def test_of_equal_sources_only_one_is_tried() -> None:
+    ways = payments(board(("Squirrel",) * 9 + ("Enduring Vitality", "Forest")), cost_of("{G}"), limit=9)
+    assert len({tuple(s.source.name for s in p.steps if isinstance(s, Tap)) for p in ways}) == len({p.steps for p in ways})
+
+
+@pytest.mark.parametrize("pool", ["", "G" * 50, "WUBRGC" * 10])
+def test_a_large_cost_from_many_sources_is_paid(pool: str) -> None:
+    """Whatever the work is limited to, what can be paid is paid."""
+    state = board((*LANDS, *ROCKS), pool)
+    for cost in ("{10}{G}", "{14}", "{12}{U}", "{4}{B}{B}{U}"):
+        found = payments(state, cost_of(cost), limit=12)
+        assert found
+        for p in found:
+            carried_through(state, cost_of(cost), p.steps)
+
+
+def test_what_is_used_up_already_goes_first() -> None:
+    """Lands may be sacrificed for mana: the tapped one goes, the untapped one stays."""
+    grant = next(e for e in find("Rain of Filth").cast if isinstance(e, v.Grant))
+    state = replace(board(("Volcanic Island", "Tundra", "Volcanic Island")), grants=(grant,))
+    state = state.with_me(battlefield=tuple(replace(t, tapped=t.card.name == "Tundra") for t in state.me.battlefield))
+    assert [r.name for r in payments(state, cost_of("{B}"), limit=1)[0].sacrificed] == ["Tundra"]
