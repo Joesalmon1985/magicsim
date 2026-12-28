@@ -13,7 +13,9 @@ from ..wire.prompts import Ask, Option, Prompt, Topic
 
 # asked by the rules of the game rather than by one of our plays: no plan can foresee them, so they are not counted
 EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.PAY_TAX, Topic.PAY_UPKEEP,
-                      Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER})
+                      Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER, Topic.OPENING})
+# asked again and again while one of ours resolves; the answer hangs on what the last card was, so it cannot stand in the plan
+REPEATED = frozenset({Topic.AGAIN})
 
 
 def unplanned(p: Prompt, state: State, deck: Deck) -> w.Answer:
@@ -40,6 +42,8 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
         return False
     if p.topic is Topic.PAY_TAX:
         return small.pays(cost_of(p.cost).value, state, _at_stake(p, state))
+    if p.topic is Topic.AGAIN:
+        return small.one_more(state, deck)
     if p.topic is Topic.PHYREXIAN:
         return state.me.life > 6
     if p.topic is Topic.PAY_TO_ENTER:
@@ -78,4 +82,4 @@ def _of(p: Prompt, best: list[Thing]) -> w.Answer:
     return w.choose(next((keys[t.id] for t in best if t.id in keys), p.options[0]).key)
 
 
-__all__ = ["EXPECTED", "unplanned"]
+__all__ = ["EXPECTED", "REPEATED", "unplanned"]

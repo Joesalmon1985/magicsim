@@ -178,7 +178,7 @@ def name_of(game: dict, run: str) -> str:
 
 
 def report(label: str, most: int) -> None:
-    tally, unplanned, causes, lines, prompts, ms = Counter(), Counter(), Counter(), [], 0, []
+    tally, unplanned, causes, lines, prompts, ms, again = Counter(), Counter(), Counter(), [], 0, [], 0
     for g in games_of(label):
         name = name_of(g, label)
         o = of_seat(g, name)
@@ -193,6 +193,7 @@ def report(label: str, most: int) -> None:
                 if seen["word"] in ("differs", "beyond"):
                     causes[seen["cause"]] += 1
                     lines.append(f"{g['run_id']} row {r['decision_id'][-5:]}: {seen['word']}: {seen['step']}: {seen['cause']}: {'; '.join(seen.get('what', []))}")
+            again += note.get("topic") == "again"
             if note.get("kind") == "unplanned" and note.get("counted"):
                 unplanned[note["topic"]] += 1
                 lines.append(f"{g['run_id']} row {r['decision_id'][-5:]}: unplanned {note['topic']}: {re.sub('<[^>]+>', '', r['message'])[:110]} -> {r['decision']}")
@@ -206,7 +207,9 @@ def report(label: str, most: int) -> None:
     print(f"\nsteps: {dict(tally)}; as foreseen {100 * tally['as foreseen'] / max(1, checked):.1f}% of {checked}, "
           f"beyond the model {tally['beyond']} ({100 * tally['beyond'] / max(1, checked + tally['beyond']):.1f}%)")
     print("causes:", *(f"\n  {n:4} {k}" for k, n in causes.most_common()))
-    print(f"unplanned: {sum(unplanned.values())} of {prompts} prompts ({100 * sum(unplanned.values()) / max(1, prompts):.2f}%) {dict(unplanned)}")
+    prompts -= again                                       # "one more card?" is asked by the dozen: left out, not to thin the percentage
+    print(f"unplanned: {sum(unplanned.values())} of {prompts} prompts ({100 * sum(unplanned.values()) / max(1, prompts):.2f}%) {dict(unplanned)}; "
+          f"besides {again} times \"one more card?\"")
     ms.sort()
     if ms:
         print(f"ms per decision: median {ms[len(ms) // 2]:.1f}, 99% {ms[int(0.99 * (len(ms) - 1))]:.0f}, most {ms[-1]:.0f}")

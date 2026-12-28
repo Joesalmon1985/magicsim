@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from ..cards import find
 from ..decks.recipe import Deck
-from ..model.state import State, Thing
+from ..model.state import State, Thing, replace
 from . import facts
 from .search import mana_at_hand
-from .value import in_hand, on_board
+from .value import in_hand, on_board, value
 
 SMALLEST_HAND = 5                                     # below this every hand is kept
 
@@ -43,6 +44,20 @@ def to_lose(things: Iterable[Thing], deck: Deck) -> list[Thing]:
     return sorted(things, key=lambda t: (on_board(t, deck), t.id))
 
 
+def one_more(state: State, deck: Deck) -> bool:
+    """Reveal another card and pay its mana value in life: worth it as long as the position after it is better on the average of
+    the cards we have not seen. The value of a position knows what little life is worth, and what none is."""
+    if not state.unseen or state.me.library_size == 0:
+        return False
+    now = value(state, deck)
+    after = 0.0
+    for name in state.unseen:
+        card = find(name)
+        life = state.me.life - card.value
+        after += value(replace(state, hand=(*state.hand, Thing("next", card)), me=replace(state.me, life=life), lost=life <= 0), deck)
+    return after / len(state.unseen) > now
+
+
 def attackers(state: State) -> tuple[tuple[str, ...], str]:
     """Who attacks, and which player: only where nobody untapped could block and kill, and not with what makes mana."""
     able = [t for t in state.me.battlefield if t.card.is_creature and not t.tapped and not t.sick and _power(t) > 0
@@ -68,4 +83,4 @@ def pays(cost: int, state: State, saves: float) -> bool:
     return mana_at_hand(state) >= cost and saves > 0.6 * cost
 
 
-__all__ = ["attackers", "dearest", "keep_hand", "least", "pays", "to_lose"]
+__all__ = ["attackers", "dearest", "keep_hand", "least", "one_more", "pays", "to_lose"]

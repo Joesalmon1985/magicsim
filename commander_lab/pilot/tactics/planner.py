@@ -151,7 +151,8 @@ def _left(state: State, r: Recipe) -> float:
         else:
             far += 1.0 if names & in_hand else 1.5 if names & sought else 3.0
             mana += min(find(n).value for n in group)
-    return far + 0.35 * max(0, mana - mana_at_hand(state)) - 0.02 * len(state.pool)
+    here = mana_at_hand(state)                                      # floating or untapped alike: nothing is tapped before it is needed
+    return far + 0.35 * max(0, mana - here) - 0.02 * here
 
 
 # ---- a good turn -------------------------------------------------------------------------------------------------

@@ -17,11 +17,11 @@ def choose(key: str) -> Answer:
     return {"choice": key}
 
 
-def play(key: str, entries: tuple[str, ...] = (), exact: bool = True) -> Answer:
-    """A play with the payment to carry out. ``exact``: the bridge may not fill in sources of its own."""
-    if not entries:
-        return {"choice": key}
-    return {"choice": key, "mana_plan": ",".join(entries), **({"auto_tap": False} if exact else {})}
+def play(key: str, entries: tuple[str, ...] = (), exact: bool = True, ability: str = "") -> Answer:
+    """A play with the payment to carry out. ``exact``: the bridge may not fill in sources of its own. ``ability``: the words of
+    the one that is meant, where a permanent has several; else the bridge takes the first."""
+    out: Answer = {"choice": key, **({"text": ability} if ability else {})}
+    return {**out, "mana_plan": ",".join(entries), **({"auto_tap": False} if exact else {})} if entries else out
 
 
 def float_mana(key: str) -> Answer:

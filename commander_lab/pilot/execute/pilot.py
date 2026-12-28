@@ -25,13 +25,13 @@ from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
 from ..tactics.small import attackers
 from ..wire import answers as w
-from ..wire.prompts import Ask, Prompt, Topic, parse
+from ..wire.prompts import Ask, Option, Prompt, Topic, parse
 from .bind import bind
 from .cause import cause_of
 from .memory import Memory
 from .reply import reply
 from .send import start
-from .unplanned import EXPECTED, unplanned
+from .unplanned import EXPECTED, REPEATED, unplanned
 
 
 class Phase(Enum):
@@ -86,7 +86,7 @@ class Pilot:
         self.current: Action | None = None                         # whose prompts we answer
         self.asked: Bag = Bag()
         self.attacked = ""
-        self.offered: frozenset[str] = frozenset()                 # what the engine lets us play at this prompt
+        self.offered: dict[str, Option] = {}                       # what the engine lets us play at this prompt
         self.exact = False                                         # this bridge carries out a payment to the letter
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
 
@@ -108,7 +108,7 @@ class Pilot:
                 self._undone(self.current, back.why)
         state = self.memory.see(req, frozenset(o.id for o in told if o.failed))
         if prompt.ask is Ask.PRIORITY:
-            self.offered = frozenset(o.key for o in prompt.options)
+            self.offered = {o.key: o for o in prompt.options}
             return self._priority(state)
         if prompt.ask is Ask.ATTACKERS:
             who, self.attacked = attackers(state)
@@ -130,7 +130,7 @@ class Pilot:
                 return said
         if p.topic is Topic.TARGET and self.attacked and (o := p.named(self.attacked)):
             return w.choose(o.key)
-        counted = p.topic not in EXPECTED
+        counted = p.topic not in EXPECTED | REPEATED
         if counted:
             self.counts.unplanned[p.topic.value] += 1
         self.record = Record(kind="unplanned", topic=p.topic.value, counted=counted)
@@ -231,7 +231,7 @@ class Pilot:
             self.asked = Bag()
         else:
             self.current = None
-        return start(a, self.exact)
+        return start(a, self.exact, self.offered.get(a.source.id) if a.source else None)
 
     # ---- what went wrong -----------------------------------------------------------------------------------------
     def _undone(self, sent: Action, why: str = "") -> None:

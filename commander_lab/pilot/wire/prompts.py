@@ -49,6 +49,9 @@ class Topic(Enum):
     CONFIRM_TARGET = "confirm target"
     CAST_IT = "cast it"
     BARGAIN = "bargain"
+    AGAIN = "again"                            # one card more, for its mana value in life
+    TAKE_IT = "take it"                        # a named card on the way through the library
+    OPENING = "opening"                        # a card that may begin on the battlefield
     MAY = "may"
     OTHER = "other"
 
@@ -62,6 +65,12 @@ class Option:
     whose: str = ""                            # the controller shown for permanents ("" ours)
     you: bool = False
     is_player: bool = False
+    abilities: tuple[str, ...] = ()            # of a permanent at priority: the rules text of each that can be used
+
+    def ability(self, cost: str) -> str:
+        """The words that tell the ability with this cost ("{3}", "+1") from the others, as the engine prints them."""
+        found = [a for a in self.abilities if _symbols(a.partition(":")[0]) == _symbols(cost)]
+        return _HOLE.split((found or [""])[0])[0]
 
 
 @dataclass(frozen=True)
@@ -84,6 +93,14 @@ class Prompt:
 
     def named(self, name: str) -> Option | None:
         return next((o for o in self.options if o.name == name), None)
+
+
+_HOLE = re.compile(r"\{this\}|\{source\}|\.\.\.$")
+
+
+def _symbols(cost: str) -> list[str]:
+    """The mana and loyalty part of an ability's cost."""
+    return sorted(re.findall(r"\{(?![TQ]\})[^}]+\}|^[+\-\u2212][0-9X]+", cost.strip().replace("\u2212", "-")))
 
 
 _TAGS = re.compile(r"<[^>]+>|\s*\[[0-9a-f]{3}\]")
@@ -112,6 +129,9 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"enters, you may|onto the battlefield with a luck counter", Topic.ENTER_CHOICE),
     (r"^Pay (\{[^}]+\})+ to untap|to untap ", Topic.PAY_UPKEEP),
     (r"^Pay (\{[^}]+\})+", Topic.PAY_TAX),
+    (r"^Reveal the top card of your library and put that card into your hand\?", Topic.AGAIN),
+    (r"^Put .+ into your hand\?$", Topic.TAKE_IT),
+    (r"^Put Gemstone Caverns onto the battlefield\?", Topic.OPENING),
     (r"without paying its mana cost|^Cast ", Topic.CAST_IT),
     (r"untapped creature", Topic.TAP_COST),
 )
@@ -129,7 +149,8 @@ def parse(req: Any) -> Prompt:
             topic = Topic.FIND if _all_cards(legal.choices) and re.search(r"\bcard\b", text) else Topic.TARGET
         elif topic is Topic.OTHER and ask is Ask.YES_NO:
             topic = Topic.MAY
-    names = frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
+    taken = re.findall(r"^Put (.+) into your hand\?$", text)
+    names = frozenset(taken) | frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
     chosen = re.search(r"selected (\d+)", text)
     cost = re.search(r"^Pay ((?:\{[^}]+\})+)", text)
     return Prompt(ask, topic, options, may_decline=legal.can_pass, low=int(legal.min or 0), high=int(legal.max or 0),
@@ -158,4 +179,5 @@ def _option(c: dict) -> Option:
     text = str(c.get("description") or c.get("ability_text") or " | ".join(c.get("playable_abilities") or ()))
     action = "cast" if text.startswith(("Cast ", "Flashback ")) else str(c.get("action") or "")      # a commander, an escape: listed as "activate"
     return Option(str(key), str(c.get("name") or c.get("description") or ""), _TAGS.sub("", text), action,
-                  str(c.get("controller") or ""), bool(c.get("is_you")), c.get("target_type") == "player")
+                  str(c.get("controller") or ""), bool(c.get("is_you")), c.get("target_type") == "player",
+                  tuple(map(str, c.get("playable_abilities") or ())) if action == "activate" else ())

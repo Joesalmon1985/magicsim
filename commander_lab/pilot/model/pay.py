@@ -6,6 +6,7 @@ then the one that uses up least. The planner tries more than the first when a la
 
 from __future__ import annotations
 
+from collections import Counter as Bag
 from collections.abc import Iterator
 from dataclasses import dataclass
 from heapq import heappop, heappush
@@ -152,8 +153,15 @@ def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of:
         return []
     good: list[Payment] = []
     other: list[Payment] = []
+    seen: set[Payment] = set()
     for at in _walk(_At(state.pool, frozenset()), _need(cost.pips), cost.generic, have, helpers, state):
-        p = _done(at)
+        steps = carried_out(cost, at.steps, at.phyrexian)
+        if steps is None:                                        # it taps more than the engine asks for: the smaller one comes too
+            continue
+        p = Payment(steps, life=at.life, sacrificed=at.gone, tapped=at.partners, phyrexian=at.phyrexian)
+        if p in seen:
+            continue
+        seen.add(p)
         (good if not reserve or all_payable(paid(state, p), reserve) else other).append(p)
         if len(good) >= limit or len(other) >= 12:
             break
@@ -171,10 +179,58 @@ def _enough(pool: str, cost: Cost, have: tuple[Source, ...], helpers: int) -> bo
     return bool(helpers) or all("P" in p or p & colours for p in cost.pips)
 
 
-def _done(at: _At) -> Payment:
-    """Convoke comes last: after it the engine takes no more mana abilities for the spell."""
-    steps = tuple(s for s in at.steps if not isinstance(s, Convoke)) + tuple(s for s in at.steps if isinstance(s, Convoke))
-    return Payment(steps, life=at.life, sacrificed=at.gone, tapped=at.partners, phyrexian=at.phyrexian)
+def carried_out(cost: Cost, steps: tuple[Spend | Tap | Convoke, ...], phyrexian: int = 0) -> tuple[Spend | Tap | Convoke, ...] | None:
+    """The same payment as the engine makes it. What floated before is spent first, by name. What a source makes goes at once to
+    all that is still owed, coloured symbols first, a generic cost from colourless on; only what is over stays. Convoke comes
+    last. None: it is paid before all sources are used."""
+    life = [p for p in cost.pips if "P" in p][:phyrexian]
+    owed = [p - {"P"} for p in cost.pips]
+    for p in life:
+        owed.remove(p - {"P"})
+    owed, rest = sorted(owed, key=lambda p: (len(p), sorted(p))), cost.generic
+    out: list[Spend | Tap | Convoke] = []
+
+    def give(colour: str) -> bool:
+        nonlocal rest
+        pip = next((p for p in owed if colour in p), None)
+        if pip is not None:
+            owed.remove(pip)
+        elif rest:
+            rest -= 1
+        else:
+            return False
+        return True
+
+    made = Bag(c for s in steps if isinstance(s, Tap) for c in fresh(s))
+    floating = Bag(s.colour for s in steps if isinstance(s, Spend)) - made
+    for c in sorted(floating.elements(), key=lambda c: (c == "C", c)):
+        if not give(c):
+            return None
+        out.append(Spend(c))
+    for s in steps:
+        if isinstance(s, Tap):
+            if not owed and not rest:
+                return None
+            out.append(s)
+            new = sorted(fresh(s), key="CBUWGR".index)
+            for c in [c for c in new for p in owed if p == {c}] + new:           # symbols of one colour before hybrid ones
+                if c in new and give(c):
+                    new.remove(c)
+                    out.append(Spend(c))
+    for s in steps:
+        if isinstance(s, Convoke):
+            if s.pays == "1":
+                rest -= 1
+            else:
+                give(s.pays)
+            out.append(s)
+    return None if owed or rest else tuple(out)
+
+
+def fresh(s: Tap) -> str:
+    """What using a source leaves in the pool that was not there before: its mana, and what is over from what paid for it."""
+    over = Bag(c for f in s.feeds if isinstance(f, Tap) for c in fresh(f)) - Bag(f.colour for f in s.feeds if isinstance(f, Spend))
+    return s.makes + "".join(sorted(over.elements()))
 
 
 def pay(state: State, cost: Cost, reserve: tuple[Cost, ...] = (), *, spell: Card | None = None,

@@ -29,6 +29,8 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
         return _yes_no(pick.word == "yes") if pick else None
     if p.topic is Topic.ENTER_CHOICE and p.ask is Ask.YES_NO:
         return _yes_no(a.pick("imprint") is not None or a.pick("enter paying") is not None)
+    if p.topic is Topic.TAKE_IT:
+        return _yes_no(any(r.name in p.names for r in _picked(a, "search")))
     if p.topic is Topic.CAST_IT:
         return _yes_no(a.pick("cast it") is not None) if a.pick("search") else None
     if p.topic is Topic.BARGAIN:
