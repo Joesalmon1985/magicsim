@@ -155,3 +155,15 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
   is a likely win and never a proven one; its waiting test should ask for the plan, not for certainty.
 - 9: stays "which cards an opponent leaves us": the plan ends there.
 - 12: `NoTriggers`, `StaysOut`, `ExiledInstead`, `Forbid(CAST_FROM_GRAVE)`, and the six locks in `cards/locks.py`.
+
+**From the model, after the laws' finding on `one-object-by-id`** (28 December):
+
+- For `execute/unplanned.py`: the picks in `model/` name objects by id, not by name. The fault is in `_pick`: at `Topic.TARGET` it takes the
+  first option of an opponent whatever the effect does, so an untap no plan aimed helps an opponent. `model.choices.aims(state, item)` gives, for
+  the object on top of the stack, the targets by id, what does good at ours first; the first one among the options is the answer, and only when
+  it gives none the present rule. It speaks for an untap only where the card says `Untap(..., exactly=True)`: an ability that targets needs that word
+  (Tyvar's, r23:gf-fresh-18, has none yet).
+- For `model/pay.py`: with a big pool (48 to 65 mana) and some 37 permanents twelve payments of one play took 3 to 11 s each in the model
+  check (gf-seen-16, rows 654 to 681). Where the pool pays all, one payment for each choice of colours is enough.
+- Lists cut by their order: `together` in `model/choices.py` keeps each single answer at least once and then those nearest to the best; pairs of targets are cut
+  only above 20 that differ, by stated worth. Still cut: X above 20 (`actions.MOST_X`), and two cards of least worth where nothing is set off.
