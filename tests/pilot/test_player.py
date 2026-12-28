@@ -9,6 +9,7 @@ from desk import FIXTURES
 from commander_lab.config import SeatConfig
 from commander_lab.decisions import DecisionRequest, LegalSpec, validate
 from commander_lab.factory import make_player
+from commander_lab.pilot.execute.pilot import Pilot
 from commander_lab.pilot.player import PilotPlayer
 from commander_lab.players.base import SeatInfo
 
@@ -45,3 +46,20 @@ def test_every_question_has_an_answer(kind: str, message: str, legal: LegalSpec,
     assert validate(decision.params, legal) is None and decision.rationale
     player.on_rejected(req, decision, "no")
     assert validate(player.decide(req).params, legal) is None
+
+
+@pytest.mark.parametrize("whom", [("a", "a"), ("a", "b")], ids=["one is left", "two are left"])
+def test_an_attack_names_all_that_are_still_to_attack(whom: tuple[str, str]) -> None:
+    """With one opponent left the engine asks nothing in between: what is not named with the first stays at home. With two it asks whom
+    the first one attacks, and then for attackers again."""
+    d = json.loads((FIXTURES / "rogsi_turn3.json").read_text(encoding="utf-8"))
+    pilot = Pilot(d["player"], d["deck"], ["Somebody Unknown"])
+    pilot.attacks = (("p1", whom[0]), ("p2", whom[1]))
+
+    def asks(*ids: str) -> DecisionRequest:
+        legal = LegalSpec("select", [c for c in CARDS if c["id"] in ids], combat_phase="declare_attackers")
+        return DecisionRequest("t", 3, d["player"], 1, "GAME_SELECT", "Select attackers", "", d["turn"], d["step"], d["active_player"], d["observation"], legal)
+
+    assert (pilot.answer(asks("p1", "p2")), pilot.attacked) == ({"attackers": "p1,p2"}, whom[0])
+    assert (pilot.answer(asks("p2")), pilot.attacked) == ({"attackers": "p2"}, whom[1])
+    assert pilot.answer(asks()) == {"choice": "no"}

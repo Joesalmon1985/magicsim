@@ -121,14 +121,15 @@ class Pilot:
             self.offered = {o.key: o for o in prompt.options}
             return self._priority(state)
         if prompt.ask is Ask.ATTACKERS:
-            if self.attacks is None:                                                    # decided once for all; the engine takes one at a time
+            if self.attacks is None:                                                    # decided once for all; with several to attack it asks again after each
                 plan = self._fight("attack", attacks(state, self.deck, frozenset(o.key for o in prompt.options)))
                 self.attacks = tuple((a.id, whom.name) for a, whom in zip(plan.steps[0].targets[::2], plan.steps[0].targets[1::2]))
             able = [(i, name) for i, name in self.attacks if prompt.option(i)]
             self.attacked = able[0][1] if able else ""
             self.record = replace(self.record, kind="attack", action=f"attack {self.attacked} with {able[0][0]}" if able else "no more attacks")
             self.attacks = tuple(able[1:])
-            return {"attackers": able[0][0]} if able else w.NO
+            # All still to come: the bridge names one after the other and then ends the attack, unless it is asked whom one attacks.
+            return {"attackers": ",".join(i for i, _ in able)} if able else w.NO
         if prompt.ask is Ask.BLOCKERS:
             plan = self._fight("block", blocks(state, self.deck, frozenset(o.key for o in prompt.options)))
             to = plan.steps[0].targets
