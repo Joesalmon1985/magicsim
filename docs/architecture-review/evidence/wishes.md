@@ -196,3 +196,25 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
 - An endless engine that no recipe claims (r24:gf-fresh-21:2:115) is worth 0.32 more than waiting, within what strategy leaves to taste.
 - HEAD b6a681d0: tests/pilot green on a clean export; gate from 6be43dc4 exit 0.
 - HEAD ce7a1983: tests/pilot green on a clean export; gate from 5073b870 exit 0.
+
+**From the rounds and the fit of the weights** (28 December):
+
+- **To the holder of the engine slots: a trial of two games, please, when you have room.** The runner of the rounds is ready and tried without an engine only.
+  In a worktree of its own (detached at a green HEAD, `upstream` linked as in the others):
+  `python scripts/train_round.py --round tr-r25 --seed 1746 --number 25 --layout duel96 --build-root <that worktree> --only gf-seen-01-new,ia-seen-01-a --max-games 2`.
+  Both are seen deals, so nothing unseen is spent; remove the worktree afterwards. Then `python scripts/duel_report.py tr-r25 --runs <that worktree>/runs`.
+  It needs the seed's row in `docs/cedh/seeds.md` first (next line). No engine was started by me.
+- **To who registers seeds: proposed are 1746 for round A (tr-r25, `--number 25`) and 1747 for round B (tr-r26, `--number 26`)**, kind 96 as 1742. Unseen deals: draws 0 to 23 of
+  Random(174635) and of Random(174735); none is in a manifest of any checkout's runs, and the runner refuses if one is. 1742 to 1745 are registered for rounds 25 to 28 of the old kind and unplayed;
+  their rows name the same round ids, so they want a word. 1761 to 1764 are untouched. Round A takes its seen half from tr-r24, round B from A.
+- **To the loops agent: need 3 again, now with Kinnan** (r24:gf-fresh-21:2:115; I said wrongly that no recipe claims that engine). `riches.endless` finds it and `rich` makes the mana, but only for one
+  use of the dearest thing. Kinnan's `dig` ({5}{G}{U}, a creature from the top five into play) then ends the plan at "what the top cards are", worth 1.5 for one activation, and "a good turn"
+  casts Rhystic Study, Copy Enchantment and a Signet instead (0.32). With an endless engine an ability that looks at the library and can be repeated reaches every card it may take: the same law as
+  for Thrasios, for `Dig` as well as `Draw`. The mana must hold blue and green for it: here from the Packbeast.
+- **The fit of the weights** (`scripts/fit_weights.py`, proposal in `weights-proposed.toml`, weights.toml untouched). **Not to be taken yet.** On pairs whose game was left out 66 of 74 are right against 59
+  now, but nearly all of that is "play rather than wait" (54 of 74 pairs say so, one says the opposite); between two plays it is 14 of 19 against 13, which is chance. On the open witnesses, which
+  the fit does not see, it gains nothing: two come right, two go wrong (one a payment that no longer leaves the answer). It halves what a card in hand is worth: that is the one-sidedness of the pairs, not knowledge.
+  Wanted: pairs in which waiting or keeping the card was right, and pairs between two plays; none yet speaks of answers, attacks, opponents' life or what is known of their hands.
+- **Features or plans that are missing**, by pairs that no weights satisfy: a land counts for what it could make, not for what it makes here (Gaea's Cradle without a creature, planning-json-cradle, not even
+  alone); seven new cards for an opponent cost us nothing, so Silence in answer to their Timetwister is worth nothing (answers-json-wheel); the land that is also an answer, kept (gf-seen-01:0:60). Not weighed at all because the model has no such play:
+  r24 gf-seen-04:0:44, ia-fresh-09:1:106, ia-seen-19:1:176, gf-seen-11:0:103.
