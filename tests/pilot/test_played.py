@@ -1,6 +1,7 @@
 """What games over the bridge showed the model had wrong: each a rule or a description, on cards of its kind."""
 
 from dataclasses import fields
+from dataclasses import replace as fresh_copy
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +11,7 @@ from test_riches import position
 from commander_lab.decisions import LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import TABLE
-from commander_lab.pilot.cards.vocabulary import CREATURE, Ability, of
+from commander_lab.pilot.cards.vocabulary import CREATURE, Ability, CannotLose, Draw, May, PutCounters, of
 from commander_lab.pilot.decks import kinnan
 from commander_lab.pilot.execute.bind import bind
 from commander_lab.pilot.execute.memory import Memory
@@ -20,8 +21,8 @@ from commander_lab.pilot.execute.unplanned import unplanned
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.legal import refused
-from commander_lab.pilot.model.rules import matches
-from commander_lab.pilot.model.state import PASS, Action, Item, Kind, Pick, Ref, Thing, replace
+from commander_lab.pilot.model.rules import matches, still_in
+from commander_lab.pilot.model.state import PASS, Action, Item, Kind, Pick, Ref, Side, State, Thing, replace
 from commander_lab.pilot.tactics import facts
 from commander_lab.pilot.wire.prompts import Prompt
 
@@ -177,3 +178,23 @@ def test_a_play_missing_for_another_reason_floats_nothing() -> None:
     state, _ = position((), ("Thrasios, Triton Hero", "Forest", "Island", "Elvish Mystic", "Birds of Paradise"))
     dig = next(a for a in actions(state) if a.kind is Kind.ACTIVATE and a.source.name == "Thrasios, Triton Hero")
     assert floated_first(dig, state) == ()
+
+
+@pytest.mark.parametrize("effects", [(May((PutCounters("+1/+1"),), cost="{G}"),), (May((Draw(1),)),)], ids=["for a price", "for nothing"])
+def test_with_an_opponent_dead_an_optional_trigger_is_answered_as_foreseen(effects: tuple) -> None:
+    """The engine goes on listing who has lost. "Something else is different than before" must not come from that."""
+    asked = request("GAME_ASK", "Pay it?")
+    asked.observation["board"] += [{"name": "a", "life": 0}, {"name": "b", "life": 7}, {"name": "c", "life": -3}]
+    state = Memory.new("me", ["Forest"], []).see(asked)
+    assert [o.name for o in state.others] == ["b"]
+    no = Action(Kind.ANSWER, Ref("t", "Emiel the Blessed"), picks=(Pick("may", (), "no"),))
+    waits = replace(state, stack=(Item("t", find("Emiel the Blessed"), True, "me", effects, False, action=no),))
+    after = apply(waits, PASS)
+    assert not after.stopped and [f.name for f in fields(State) if f.name != "stack" and getattr(waits, f.name) != getattr(after, f.name)] == []
+
+
+def test_who_cannot_lose_is_still_there() -> None:
+    held = replace(position((), ())[0], others=(Side("a", life=0), Side("b", life=5)))
+    assert [o.name for o in still_in(held)] == ["b"]
+    angel = Thing("x", fresh_copy(find("Sol Ring"), static=(CannotLose(),)))
+    assert [o.name for o in still_in(replace(held, others=(Side("a", life=0, battlefield=(angel,)), Side("b", life=5))))] == ["a", "b"]

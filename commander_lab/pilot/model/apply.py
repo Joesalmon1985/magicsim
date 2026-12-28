@@ -9,7 +9,7 @@ from .effects import Scene, resolve
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
 from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps
 from .pay import pay
-from .rules import all_abilities, countered_if_free
+from .rules import all_abilities, countered_if_free, still_in
 from .state import Action, Item, Kind, LIB, Payment, State, Thing, UNNAMED, replace
 
 
@@ -35,10 +35,8 @@ def _one_of_each(state: State) -> State:
 def _judged(state: State) -> State:
     """Who has no life left, or had to draw from an empty library, has lost, whatever did it; with no opponent left we have won."""
     state = _one_of_each(state)
-    if state.won or state.lost or state.stopped and state.stopped is not UNNAMED or not any(o.life <= 0 or o.lost for o in state.others):
+    if state.won or state.lost or state.stopped and state.stopped is not UNNAMED or (left := still_in(state)) == state.others:
         return state
-    spared = {who for s, who in state.statics if isinstance(s, v.CannotLose)}
-    left = tuple(o for o in state.others if o.life > 0 and not o.lost or o.name in spared)
     if not left:
         return replace(state, won=True)
     here = {state.me.name, *(o.name for o in left)}

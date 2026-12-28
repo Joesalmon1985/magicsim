@@ -13,6 +13,7 @@ from ..cards import find
 from ..cards.card import Card
 from ..cards.text import effects_said
 from ..cards.vocabulary import Effect, Grant, Unsaid
+from .rules import still_in
 from .state import Assault, Item, Ref, Side, State, Thing, replace
 
 _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
@@ -99,12 +100,14 @@ def read(req: Any, known: Knowledge) -> State:
         for m in (_PLAYED.search(str(r)) for r in p.get("rules") or []):
             if m:
                 casts[p["name"]] = max(casts.get(p["name"], 0), int(m.group(1)))
-    return State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), round=req.turn or 0,
+    state = State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), round=req.turn or 0,
                  active=req.active_player or "", step=req.step or "", lands_played=int(obs.get("land_drops_used") or 0),
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
                  convokes=known.convokes, used=tuple(sorted(known.used)), lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
+    left = still_in(state)                                                   # the engine goes on showing who has lost; the model does not
+    return state if left == others else replace(state, others=left)
 
 
 def _combat(groups: list[dict]) -> tuple[Assault, ...]:

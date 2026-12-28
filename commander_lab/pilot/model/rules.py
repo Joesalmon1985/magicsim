@@ -10,7 +10,7 @@ from collections import Counter
 from ..cards import find
 from ..cards.card import Card, Cost, cost_of
 from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
-                                CAST_FROM_ELSEWHERE, CAST_FROM_GRAVE, BATTLEFIELD, CREATURE, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
+                                CAST_FROM_ELSEWHERE, CAST_FROM_GRAVE, BATTLEFIELD, CREATURE, CannotLose, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
                                 Tax, TurnIs, Value, Was, Way, YOU)
 from .state import Item, Ref, Side, State, Thing, replace
@@ -92,6 +92,14 @@ def power(state: State, t: Thing) -> int:
     boosts = sum(amount(state, s.power, me=t) for s, who in state.statics
                  if isinstance(s, Boost) and who == state.me.name and not isinstance(s.what, str) and matches(s.what, t.card, thing=t))
     return (t.card.power or 0) + t.counter(PLUS) + boosts + sum(amount(state, s.power, me=t) for s in own)
+
+
+def still_in(state: State) -> tuple[Side, ...]:
+    """The opponents who have not lost: life left, and no draw from an empty library, or something that keeps them in the game."""
+    if all(o.life > 0 and not o.lost for o in state.others):
+        return state.others
+    spared = {who for s, who in state.statics if isinstance(s, CannotLose)}
+    return tuple(o for o in state.others if o.life > 0 and not o.lost or o.name in spared)
 
 
 def hasty(state: State, t: Thing) -> bool:
