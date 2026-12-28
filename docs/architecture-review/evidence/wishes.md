@@ -33,6 +33,9 @@ Counts are from 64 seats of round 24 for each deck, or from our own goldfish gam
    Calling X=14 for Wan Shi Tong, Librarian draws 7 cards in the model, 0 in the game. X should be 0 where `Scene.asks` is not "".
    Law: what a card fetched by an X spell does on entering does not hang on that X. *Blocks a repair of the payer:* the false draw
    wins against the right plan in `test_chord_names_what_pays_the_signet`.
+   *Waiting for it (12:50):* `model/pay.py` with `tests/pilot/test_pay.py`: a payment is found exactly when a plain search of every
+   order finds one (40,000 made cases without convoke and Phyrexian mana). With the one-line repair in a copy all tests pass; without
+   it two of test_slice fail. It is committed as soon as this point is in.
 2. **A dig onto the battlefield is worth nothing** (`effects._dig`). `gained` is 0 for `to=BATTLEFIELD`, so Kinnan's own ability is never
    used, with 14 mana open in our games. Expected: `take` times the chance that at least one of `look` cards of `unseen` fits.
 3. **Necropotence** (215 resolutions left out). Two delayed or own triggers:
