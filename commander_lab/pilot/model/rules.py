@@ -8,7 +8,7 @@ from __future__ import annotations
 from ..cards import find
 from ..cards.card import Card, Cost, cost_of
 from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
-                                CAST_FROM_ELSEWHERE, BATTLEFIELD, CREATURE, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
+                                CAST_FROM_ELSEWHERE, CAST_FROM_GRAVE, BATTLEFIELD, CREATURE, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
                                 Tax, TurnIs, Value, Was, Way, YOU)
 from .state import Item, Ref, Side, State, Thing, replace
@@ -285,7 +285,7 @@ def castable(state: State, thing: Thing, way: Way | None = None) -> bool:
     card, zone = thing.card, state.zone_of(thing.id)
     if card.is_land or card.cost is None or forbidden(state, CAST, card):
         return False
-    if zone != "hand" and forbidden(state, CAST_FROM_ELSEWHERE, card):
+    if zone != "hand" and forbidden(state, CAST_FROM_ELSEWHERE, card) or zone == "graveyard" and forbidden(state, CAST_FROM_GRAVE, card):
         return False
     if way is not None and not isinstance(way.condition, Was) and not holds(state, way.condition, me=thing):
         return False

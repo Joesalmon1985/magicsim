@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from itertools import combinations, product
+from itertools import product
 
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import SELF
-from .choices import Asker, asked_by, choices, entering, set_off
+from .choices import Asker, asked_by, choices, entering, given_up, set_off
 from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
@@ -239,13 +239,13 @@ def _part(state: State, t: Thing, c: v.CostPart, so_far: Payment, w: Wishes, x: 
     if isinstance(c, v.Sacrifice):
         if c.what == SELF:
             return [Payment(sacrificed=(t.ref,))]
-        return [Payment(sacrificed=refs) for refs in _chosen(state, t, c.what, state.me.battlefield, c.count, w)]
+        return [Payment(sacrificed=refs) for refs in _chosen(state, t, c.what, state.me.battlefield, c.count, w, v.SACRIFICED)]
     if isinstance(c, v.DiscardCost):
         if c.what == "hand":
             return [Payment(discarded=tuple(h.ref for h in state.hand if h.id != t.id))]
         if c.what == SELF:
             return [Payment(discarded=(t.ref,))]
-        return [Payment(discarded=refs) for refs in _chosen(state, t, c.what, state.hand, c.count, w)]
+        return [Payment(discarded=refs) for refs in _chosen(state, t, c.what, state.hand, c.count, w, v.DISCARDED)]
     if isinstance(c, v.ExileCost):
         if c.what == SELF:
             return [Payment(exiled=(t.ref,))]
@@ -267,12 +267,12 @@ def _life_worth(state: State) -> list[int]:
 
 
 def _chosen(state: State, asker: Thing, what: object, zone: tuple[Thing, ...], count: object,
-            w: Wishes) -> list[tuple[Ref, ...]]:
-    """Which cards to give up: the least worth first, a few alternatives."""
+            w: Wishes, when: str = "") -> list[tuple[Ref, ...]]:
+    """Which cards to give up: the least worth first, a few alternatives, and what sets something off (``when``)."""
     n = count if isinstance(count, int) else 1
     fit = sorted((t for t in zone if t.id != asker.id and matches(what, t.card, thing=t, asker=asker.card)),       # type: ignore[arg-type]
                  key=lambda t: (t.card.name in w.keep, worth(state, t), t.id))
-    return [tuple(t.ref for t in group) for group in list(combinations(fit[:n + VICTIMS - 1], n))[:VICTIMS]]
+    return [tuple(t.ref for t in group) for group in given_up(state, fit, n, when)] if len(fit) >= n else []
 
 
 def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payment]:

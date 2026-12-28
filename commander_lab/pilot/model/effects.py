@@ -12,10 +12,10 @@ from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
 from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, imprinted, safe, stop, tapped, with_counters
 from .mana import outputs
-from .move import changed, from_library, leave, move, paid, put, worth_in_grave
+from .move import changed, exiled_instead, from_library, leave, move, paid, put, worth_in_grave
 from .pay import pay
 from .rules import PLUS, Unreadable, amount, exact, holds, matches
-from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Tap, Thing, added, replace
+from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Tap, Thing, UNKNOWN, added, replace
 
 
 @dataclass(frozen=True)
@@ -87,6 +87,9 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
     return replace(state, pool=added(state.pool, made[0])) if made and made[0] else state
 
 
+MAYBE_DRAWN = "whether it is among the cards just drawn"
+
+
 def _search(state: State, e: v.Search, scene: Scene) -> State:
     if e.who != YOU:
         return state                                                          # what others find is not ours to foresee
@@ -97,6 +100,8 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
         return stop(state, "a search without a choice")
     what = exact(state, e.what, me=scene.me, x=scene.x, aim=scene.aim, it=scene.item.cause, gone=scene.gone)
     refs = pick.refs[:number(state, e.count, scene)]
+    if state.drawn and any(r.id.startswith(LIB) for r in refs):
+        return stop(state, MAYBE_DRAWN)
     for ref in refs:
         known = state.thing(ref.id) if v.GRAVEYARD in e.zones and not ref.id.startswith(LIB) else None
         if known is None and ref.name not in state.unseen or not matches(what, find(ref.name), x=scene.x, asker=scene.item.card):
@@ -120,7 +125,7 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
             state = replace(state, top=(ref.name,), unseen=state.unseen | {ref.name},
                             me=replace(state.me, library_size=state.me.library_size + 1))
         elif e.to == v.BATTLEFIELD:
-            state = enter(state, replace(thing, tapped=e.tapped), scene.item.action)
+            state = enter(state, replace(thing, tapped=e.tapped), scene.item.action, zone=v.LIBRARY if known is None else v.GRAVEYARD)
         elif (free := e.cast_free) and (e.cast_if is None or holds(state, e.cast_if, was=scene.was)) \
                 and matches(free, thing.card) and not thing.card.is_land and scene.pick("cast it"):
             item = Item(thing.id, thing.card, True, state.me.name, thing=thing, free=True, zone="exile", action=scene.item.action)
@@ -135,8 +140,10 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
 
 def _draw(state: State, e: v.Draw, scene: Scene) -> State:
     if e.who != YOU and e.who != v.EACH and not (e.who == v.CONTROLLER and _ours(state, scene)):
-        return state                                                          # others draw: their hands are not foreseen
+        return _others_draw(state, e, number(state, e.n, scene), scene)
     n = number(state, e.n, scene)
+    if e.who == v.EACH:
+        state = _others_draw(state, e, n, scene)
     for _ in range(n):
         if state.me.library_size == 0:
             return state if safe(state) else replace(state, lost=True)
@@ -146,6 +153,14 @@ def _draw(state: State, e: v.Draw, scene: Scene) -> State:
         else:
             state = _unnamed(state.with_me(library_size=state.me.library_size - 1))
     return state
+
+
+def _others_draw(state: State, e: v.Draw, n: int, scene: Scene) -> State:
+    """Their hands are not foreseen, but who has to draw from an empty library has lost."""
+    if e.may or e.unless_paid or e.who not in (v.EACH, v.OPPONENTS):
+        return state
+    return replace(state, others=tuple(replace(o, library_size=max(0, o.library_size - n), hand_size=o.hand_size + min(n, o.library_size),
+                                               lost=o.lost or o.library_size < n) for o in state.others))
 
 
 def _unnamed(state: State) -> State:
@@ -177,7 +192,7 @@ def _exile_until_named(state: State, e: v.ExileUntilNamed, scene: Scene) -> Stat
     named = scene.pick("name")
     if named is None:
         return stop(state, "no name chosen")
-    if named.word in state.unseen:
+    if named.word in state.unseen:                                             # among the cards drawn it only makes it surer
         return stop(state, "how deep the named card lies")
     return _no_library(state)
 
@@ -206,7 +221,7 @@ def _dig(state: State, e: v.Dig, scene: Scene) -> State:
     state, thing = from_library(state, state.top[0])
     to = e.to if matches(e.what, thing.card) else e.rest
     if to == v.BATTLEFIELD:
-        return enter(state, replace(thing, tapped=e.tapped), scene.item.action)
+        return enter(state, replace(thing, tapped=e.tapped), scene.item.action, zone=v.LIBRARY)
     return put(state, (thing,), to) if to != v.BOTTOM else replace(
         state, unseen=state.unseen | {thing.card.name}, me=replace(state.me, library_size=state.me.library_size + 1))
 
@@ -224,6 +239,8 @@ def _dig_for_life(state: State, e: v.DigForLife, scene: Scene) -> State:
 
 def _reveal_until(state: State, e: v.RevealUntil, scene: Scene) -> State:
     """Known if the library holds no more of them than are looked for: then all enter, in the order we want their triggers in."""
+    if state.drawn:
+        return stop(state, MAYBE_DRAWN)
     order, n = scene.pick("order"), number(state, e.count, scene)
     fit = {c for c in state.unseen if matches(e.what, find(c))}
     if order is None or {r.name for r in order.refs} != fit or len(fit) > n:
@@ -231,7 +248,7 @@ def _reveal_until(state: State, e: v.RevealUntil, scene: Scene) -> State:
     entered = []
     for ref in reversed(order.refs):                                          # the last trigger put on the stack resolves first
         state, thing = from_library(state, ref.name)
-        state = enter(state, thing, scene.item.action)
+        state = enter(state, thing, scene.item.action, zone=v.LIBRARY)
         entered.append(thing.ref)
     state = replace(state, top=())
     return move(state, tuple(entered), "gone") if e.given_away else state
@@ -270,7 +287,11 @@ def _discard(state: State, e: v.Discard, scene: Scene) -> State:
     if e.random:
         return state if not state.hand else stop(state, "a discard at random")
     pick = scene.pick("discard")
-    return discarded(state, pick.refs, scene.item.action) if pick else state if not state.hand else stop(state, "which card is discarded")
+    if pick is None:
+        return state if not state.hand and not state.drawn else stop(state, "which card is discarded")
+    n = min(sum(r == UNKNOWN for r in pick.refs), state.drawn)                 # of those just drawn: what they are we shall see
+    state = replace(state, drawn=state.drawn - n, milled=state.milled + n * (not exiled_instead(state)))
+    return discarded(state, tuple(r for r in pick.refs if r != UNKNOWN), scene.item.action)
 
 
 def _mill(state: State, e: v.Mill, scene: Scene) -> State:
@@ -281,7 +302,7 @@ def _mill(state: State, e: v.Mill, scene: Scene) -> State:
         for name in state.top[:n]:
             state, thing = from_library(state, name)
             state, n = put(state, (thing,), "graveyard"), n - 1
-        state = replace(state, me=replace(state.me, library_size=state.me.library_size - n), milled=state.milled + n)
+        state = replace(state, me=replace(state.me, library_size=state.me.library_size - n), milled=state.milled + n * (not exiled_instead(state)))
         return all_milled(state) if state.me.library_size == 0 else state
     return _side(state, whom, lambda s: replace(s, library_size=max(0, s.library_size - n)))
 
@@ -326,7 +347,7 @@ def _return(state: State, e: v.Return, scene: Scene) -> State:
         if thing is None:
             return stop(state, "a card that is not in our graveyard")
         if e.to == v.BATTLEFIELD:
-            state = enter(leave(state, {ref.id})[0], thing, scene.item.action, but=e.but)
+            state = enter(leave(state, {ref.id})[0], thing, scene.item.action, but=e.but, zone=e.zone)
         else:
             state = move(state, (ref,), e.to)
     return state if refs else stop(state, "which card returns")

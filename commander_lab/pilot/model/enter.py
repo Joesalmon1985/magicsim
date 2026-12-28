@@ -12,7 +12,7 @@ from ..cards.card import Card, make
 from ..cards.vocabulary import SELF, YOU
 from .move import changed, move, put
 from .rules import amount, holds, matches
-from .state import Action, Item, Ref, Spend, State, Thing, replace
+from .state import Action, Item, Ref, Spend, State, Thing, UNNAMED, replace
 
 
 @dataclass(frozen=True)
@@ -23,7 +23,7 @@ class MakeCopies:
 
 
 def stop(state: State, why: str) -> State:
-    return replace(state, stopped=state.stopped or why)
+    return replace(state, stopped=why if state.stopped is UNNAMED else state.stopped or why)
 
 
 def safe(state: State) -> bool:
@@ -140,8 +140,26 @@ def tapped(state: State, things: Iterable[Thing], action: Action | None) -> Stat
     return happened(state, v.TAPPED, things, action)
 
 
-def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.But(), was: frozenset[str] = frozenset()) -> State:
-    """A permanent of ours enters, with the choices the action holds; its triggers go on the stack. ``was``: how it was cast, if it was."""
+def _kept_out(state: State, thing: Thing, zone: str) -> State | None:
+    """A lock keeps it from entering unless it was cast: it stays where it is, or is exiled."""
+    for s, _ in state.statics:
+        if isinstance(s, v.StaysOut) and not thing.token and (not s.zones or zone in s.zones) and matches(s.what, thing.card, thing=thing):
+            if s.exiled or zone != v.LIBRARY:
+                return put(state, (thing,), "exile" if s.exiled else zone)
+            return replace(state.with_me(library_size=state.me.library_size + 1), unseen=state.unseen | {thing.card.name})
+    return None
+
+
+def silent(state: State, when: str, thing: Thing) -> bool:
+    """A lock in play: this happening to this permanent sets nothing off."""
+    return any(isinstance(s, v.NoTriggers) and when in s.when and matches(s.what, thing.card, thing=thing) for s, _ in state.statics)
+
+
+def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.But(), was: frozenset[str] = frozenset(), zone: str = "") -> State:
+    """A permanent of ours enters, with the choices the action holds; its triggers go on the stack. ``was``: how it was cast, if it was;
+    ``zone``: where it comes from, if a lock may ask."""
+    if not was and (out := _kept_out(state, thing, zone)) is not None:
+        return out
     copies = next((e for e in thing.card.enters if isinstance(e, v.EntersAsCopy)), None)
     if copies is not None:
         chosen = action.pick("copy") if action else None
@@ -171,6 +189,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     state = put(state, (new,), "battlefield")
     if "haste" in but.keywords:
         state = changed(state, new.id, sick=False)
+    if silent(state, v.ENTERS, new):
+        return state
     state = happened(state, v.ENTERS, (new,), action, was)
     way = thing.card.way(action.ability) if action and was else None
     then = tuple(e for e in (way.then if way is not None else ()) if not isinstance(e, v.Attach))
@@ -185,5 +205,5 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     return state
 
 
-__all__ = ["MakeCopies", "cast_happens", "differing", "discarded", "enter", "happened", "hurt", "imprinted", "safe", "stop", "tapped", "trigger", "was_of",
+__all__ = ["MakeCopies", "cast_happens", "differing", "discarded", "enter", "happened", "hurt", "imprinted", "safe", "silent", "stop", "tapped", "trigger", "was_of",
            "with_counters"]

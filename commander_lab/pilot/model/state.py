@@ -77,6 +77,7 @@ class Side:
     command: tuple[Thing, ...] = ()
     known_hand: tuple[Card, ...] = ()                 # cards everybody saw go to the hand
     id: str = ""
+    lost: bool = False                                # though there is life left: no card to draw, poison
 
 
 @dataclass(frozen=True)
@@ -231,7 +232,8 @@ class State:
 
     @property
     def over(self) -> bool:
-        return self.won or self.lost or bool(self.stopped)
+        """Nothing more can be foreseen. After a draw without names what lies on the stack still resolves; no plan is certain then."""
+        return self.won or self.lost or bool(self.stopped) and not (self.stopped is UNNAMED and self.stack)
 
     @cached_property
     def statics(self) -> tuple[tuple[Static, str], ...]:
@@ -267,7 +269,7 @@ class State:
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
                 me.life, me.library_size, self.top, self.milled, self.drawn, self.pool, self.lands_played, self.casts, self.grants,
                 tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped,
-                tuple((o.life, o.library_size, len(o.battlefield)) for o in self.others))
+                tuple((o.life, o.lost, o.library_size, len(o.battlefield)) for o in self.others))
 
 
 def spent(pool: str, colour: str) -> str:

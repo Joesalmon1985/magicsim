@@ -23,6 +23,7 @@ YOU, OPPONENT, OPPONENTS, EACH, ANYONE, CONTROLLER, OWNER = (
     "you", "opponent", "opponents", "each", "anyone", "controller", "owner")
 
 TURN, FOREVER = "turn", "forever"                                    # how long a granted static lasts
+CAST_FROM_GRAVE = "cast from a graveyard or library"
 CAST, CAST_FROM_ELSEWHERE, ACTIVATE, SEARCH, DRAW_CARDS, ATTACK_WITH = (
     "cast", "cast from elsewhere", "activate", "search", "draw", "attack")   # what a lock can forbid
 SELF = "self"                                                         # the permanent or card itself

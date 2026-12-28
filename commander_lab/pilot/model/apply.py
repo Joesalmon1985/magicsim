@@ -12,6 +12,23 @@ from .state import Action, Item, Kind, Spend, State, Thing, UNNAMED, replace
 
 
 def apply(state: State, action: Action) -> State:
+    """The position after it, with whoever has lost by then out of the game."""
+    return _judged(_applied(state, action))
+
+
+def _judged(state: State) -> State:
+    """Who has no life left, or had to draw from an empty library, has lost, whatever did it; with no opponent left we have won."""
+    if state.won or state.lost or state.stopped and state.stopped is not UNNAMED or not any(o.life <= 0 or o.lost for o in state.others):
+        return state
+    spared = {who for s, who in state.statics if isinstance(s, v.CannotLose)}
+    left = tuple(o for o in state.others if o.life > 0 and not o.lost or o.name in spared)
+    if not left:
+        return replace(state, won=True)
+    here = {state.me.name, *(o.name for o in left)}
+    return replace(state, others=left, stack=tuple(i for i in state.stack if i.mine or not i.owner or i.owner in here))
+
+
+def _applied(state: State, action: Action) -> State:
     if action.kind is Kind.PASS:
         return resolve_top(state) if state.stack else stop(state, "the turn goes on")
     thing = state.thing(action.source.id) if action.source else None
@@ -83,12 +100,13 @@ def _activate(state: State, thing: Thing, action: Action) -> State:
 
 def resolve_top(state: State) -> State:
     """The top of the stack resolves, nobody answering."""
-    return _named_all(_resolve_top(state), state)
+    go_on = replace(state, stopped="") if state.stopped is UNNAMED else state      # what was set off meanwhile still happens
+    return _named_all(_judged(_resolve_top(go_on)), state)
 
 
 def _named_all(after: State, before: State) -> State:
     """What was drawn without a name ends the plan, but only once the whole effect is done."""
-    return stop(after, UNNAMED) if after.drawn > before.drawn and not after.over else after
+    return stop(after, UNNAMED) if (after.drawn > before.drawn or before.stopped is UNNAMED) and not after.over and not after.stopped else after
 
 
 def _resolve_top(state: State) -> State:

@@ -103,3 +103,55 @@ Without 1, 2 and 6 Sisay cannot prove any win; 3 to 5 are Hashaton's.
     its own {T} (Relic of Legends taps a legend), and ids with ":" (a card found on the way is `lib:<name>`).
 12. **Unknown locks.** Torpor Orb, Hushbringer, Grafdigger's Cage, Containment Priest, Rest in Peace and Leyline of the Void are not described; in a made position the planner claims the win
     through them. None is in the six lists.
+
+## Decks RogThras and Blue Farm (28 December), most important first
+
+Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made by `waits` in `test_deck_rogthras.py`. The reason of each names its wish. Tried on b48b56f6.
+
+1. **Two wins are claimed that are none** (`tactics/combat.py`, `tactics/riches.py`).
+   - *Haste for abilities does not attack.* `combat.strike` asks `rules.rested`, which also counts `ActsAsHasty`. With Shang-Chi in play an army that came this turn "attacks" and
+     the plan is a proven win. Law: what lets an ability be used at once never adds an attacker.
+   - *A finish may be cast.* `riches._cast` calls `actions.casts` without asking whether the spell may be cast (Rule of Law, a spell cast already). Law: every step of a plan is
+     in the list of legal plays of the position it starts from.
+2. **A loop judged by what it leaves** (`loops.gains`). It wants the same board, tapped cards included, and more mana in the pool, cards milled or cards in the graveyard. So no loop starts when
+   the first turn is paid by spare lands, when the gain is creatures (Squirrel Girl: 17, 27, 47 permanents after three turns, called no loop) or a source that stands untapped (Cradle after Snap or
+   Oboro). Wanted: nothing the loop needs is gone, and mana in the pool with what untapped sources can make, or things on the board, or cards seen, has grown. Law: one more untapped land, or
+   one more creature, never turns a loop into none. *This one need holds back all four engines of RogThras.* The floating of any source at priority (Hashaton and Sisay, 2) belongs to it.
+3. **Endless mana and a draw that can be repeated is the whole library** (Thrasios). The plan now stops at "what the top cards are". When the engine stands, each unseen card
+   comes to hand in the end, so a finish among `unseen` is certain (cards drawn that end the game on an empty library kept in mind). Seven of the ten RogThras games were won so.
+4. **An engine that makes attackers.** Endless or only many tokens, and haste for them: the loop runs until `combat.strike` is true (`riches.finish` knows only spells that grow with X).
+   In `ia-seen-18` 19 mana, Samut and three activations did it. Tokens of a storm spell the same way.
+5. **An engine that does not run bars nothing** (`riches.finish`). `endless` takes the first engine whose permanents are in play; if its loop does not turn (Witness and Cradle there, Snap not), the
+   finish with the mana that is there is not tried. Law: one more permanent of ours never takes a win away.
+6. **The payer beside a filter and many equal sources** (`pay._feed`, `_tap`). 90 % of 13 s in one decision with 22 permanents; the longest took 56 s. Equal sources (same makes, same cost, same
+   use elsewhere) are one source with a count. Law: ten more equal tokens do not make a payment slower than a few milliseconds.
+7. **A search that ends too early** (`search`, 200 nodes). `gf-fresh-08` is proved on the recorded position and not on the same position with other names for the opponents: the names order the
+   candidates. Found at 400 nodes. An ability aimed at a player has four candidates though three are alike. Law: other names for players change nothing.
+8. **The exiler in answer to the Oracle's trigger.** With our own object on the stack only a pass and special mana are tried. This order is safer against an answer, and the only one where the
+   lands are given up for black mana after they paid the blue (`gf-seen-15`).
+9. **What is used up already pays first** (`model/pay.py`). When lands may be sacrificed for mana (Rain of Filth), a tapped one should go before an untapped one
+   (`ia-fresh-17`). Law: of two payments the one that leaves more behind is always among those offered.
+10. **One of several cards in a play of a recipe** (`recipe.Do.card` as a tuple), and what the play gives up. The Station turns with any artifact for {0}: Petal, Diamond, either Mox. Now each needs a
+    recipe of its own, and with a second artifact in play the sacrifice takes the wrong one. Also alternative finishes for one loop, and `Do("tap")` for a Petal.
+11. **Protection before the win.** A recipe's pieces need not be used, so a cover (Silence, Grand Abolisher) is never put before a win that is found without it, and `risk` does not see what `Forbid`
+    and `NoCounter` in play are worth. The same win with the cover in front should be a plan of its own, for the strategy to choose.
+12. **`Demonic Tutor` in the graveyard under Breach**: `planner._zones` opens the graveyard only when a piece of the recipe allows it. The position decides, not the recipe.
+13. **A draw of the known top card helps** (Vampiric Tutor, then Borne Upon a Wind): `planner._helps` does not count it.
+14. **A depth not known need not end a plan.** Tainted Pact taking the Oracle, then Consultation: how deep it lies does not matter, only that it is there.
+15. **An optional trigger answered without a plan** (`Topic.ENTER_CHOICE`): "Whenever an artifact enters, you may untap Grinding Station" is answered yes, rightly, but counted as unplanned.
+16. **Loops of triggers** (Springheart Nantuko on Dryad Arbor, a land entering makes the next one): `Do` names plays only.
+17. **Beyond the model:** what an opponent chooses (Intuition, Gifts Ungiven), an extra turn (Final Fortune), Tymna's cards, spells from opponents' graveyards (Mnemonic Betrayal), opponents who
+    draw from an empty library.
+
+**Of the decks' list, 1, 3, 5, 8, 9 and 12 are done in the model** (28 December, in the commit that adds this line), tests in `test_model_cards.py`:
+
+- 1: after every step `apply._judged` takes out who has 0 life or had to draw from an empty library (`Side.lost`), unless something says they cannot
+  lose; with none left we have won. Our own loss comes first. Poison and commander damage: the prompt shows neither to `read`, so nothing
+  sets them; whoever reads them can set `Side.lost`.
+- 3: `choices.given_up`: two of least worth, and one set for each card whose discard or sacrifice sets something off, for costs and effects alike.
+- 5: a card returned from the top of the graveyard is asked what it asks on entering.
+- 8: a named card is chosen for an effect's discard; what is missing is `UNKNOWN`, one of the cards just drawn. What was set off then resolves too, and
+  only after that the plan ends. It ends uncertain on purpose: a card a search needs may be among those drawn, so Careful Study with Dack
+  is a likely win and never a proven one; its waiting test should ask for the plan, not for certainty.
+- 9: stays "which cards an opponent leaves us": the plan ends there.
+- 12: `NoTriggers`, `StaysOut`, `ExiledInstead`, `Forbid(CAST_FROM_GRAVE)`, and the six locks in `cards/locks.py`.

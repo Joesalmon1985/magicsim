@@ -520,6 +520,27 @@ class CannotLose:
 
 
 @dataclass(frozen=True)
+class NoTriggers:
+    """When this happens to permanents that match, no ability triggers (Torpor Orb)."""
+    what: Filter
+    when: tuple[str, ...] = ("enters",)
+
+
+@dataclass(frozen=True)
+class StaysOut:
+    """Cards that match do not enter unless they are cast: from these zones (none named: from anywhere) they stay there, or are exiled."""
+    what: Filter
+    zones: tuple[str, ...] = ()
+    exiled: bool = False
+
+
+@dataclass(frozen=True)
+class ExiledInstead:
+    """Cards of ``who`` that would go to the graveyard are exiled."""
+    who: str = EACH
+
+
+@dataclass(frozen=True)
 class CountersFree:
     """A spell of ``who`` for which no mana was spent is countered (Vexing Bauble)."""
     who: str = EACH
@@ -527,7 +548,7 @@ class CountersFree:
 
 Static = Union[Forbid, Tax, PayLessMana, MoreMana, TakesSearches, CastFromGraveyard, AsFlash, NoCounter, SkipDraw, StaysTapped,
                MoreLandDrops, Protection, HasAbility, AbilitiesOf, ActsAsHasty, AnyColour, EnterTapped, ExtraTrigger, CannotLose,
-               CountersFree, Boost, Unsaid]
+               CountersFree, NoTriggers, StaysOut, ExiledInstead, Boost, Unsaid]
 
 
 # ---- entering ----------------------------------------------------------------------------------------------------

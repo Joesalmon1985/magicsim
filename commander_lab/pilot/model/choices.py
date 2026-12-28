@@ -16,7 +16,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..cards.vocabulary import IT, SELF, YOU
 from .rules import amount, exact, holds, matches
-from .state import LIB, Pick, Ref, State, Thing
+from .state import LIB, Pick, Ref, State, Thing, UNKNOWN
 
 T = TypeVar("T")
 MOST = 60                                             # sets of choices told apart for one play
@@ -153,9 +153,39 @@ def _may(state: State, e: v.May, a: Asker) -> list[Chosen]:
         if not isinstance(c, v.DiscardCost) or not isinstance(c.what, v.Filter):
             return [no]
         hand = [h for h in state.hand if h.id != a.thing.id and h.id not in a.gone and matches(c.what, h.card)]
-        given = [(*g, Pick("discard", (h.ref,), of=a.of)) for g in given for h in _least(hand, a)[:VICTIMS]]
+        given = [(*g, Pick("discard", (h.ref,), of=a.of), *p) for g in given for (h,) in given_up(state, _least(hand, a), 1, v.DISCARDED)
+                 for p in _set_off_by(state, (h,), a)]
     declined = [(t, (*no[1], *p)) for t, p in choices(state, e.otherwise, a)]
     return [(t, (Pick("may", about, "yes", a.of), *g, *p)) for g in given for t, p in choices(state, e.effects, a)] + declined
+
+
+def given_up(state: State, fit: list[Thing], n: int, when: str = "") -> list[tuple[Thing, ...]]:
+    """Which of these to give up, the least worth first in ``fit``: a few sets, and one for each card whose loss sets something of
+    ours off. So cheap cards beside it never hide it. What is set off by any card at all speaks for none."""
+    sets = list(combinations(fit[:n + VICTIMS - 1], n))[:VICTIMS]
+    if when and n:
+        ours = [(trig, t.card) for t in state.me.battlefield for trig in t.card.triggers if trig.when == when and trig.what != v.ANY
+                and trig.who in (YOU, v.EACH) and not isinstance(trig.what, str)]
+        for t in fit:
+            if any(trig.when == when and trig.what == SELF for trig in t.card.triggers) or any(matches(trig.what, t.card, thing=t, asker=c) for trig, c in ours):
+                if not any(t in s for s in sets) and len(fit) >= n:
+                    sets.append((t, *[o for o in fit if o.id != t.id][:n - 1]))
+    return sets
+
+
+def _discards(state: State, e: v.Discard, a: Asker) -> list[Chosen] | None:
+    """Named cards of our hand; what is missing comes from cards drawn just before, which have no name yet."""
+    if e.who != YOU or e.random:
+        return None
+    n = amount(state, e.n, me=a.thing, x=a.x_of(a.thing))
+    hand = _least([h for h in state.hand if h.id != a.thing.id and h.id not in a.gone], a)
+    sets = given_up(state, hand, min(n, len(hand)), v.DISCARDED)
+    return [((), (Pick("discard", (*(t.ref for t in s), *(UNKNOWN,) * (n - len(s))), of=a.of), *p))
+            for s in sets for p in _set_off_by(state, s, a)]
+
+
+def _set_off_by(state: State, lost: Iterable[Thing], a: Asker) -> list[tuple[Pick, ...]]:
+    return set_off(state, v.DISCARDED, lost, _deeper(a)) if a.depth < 2 else [()]
 
 
 def _least(things: list[Thing], a: Asker) -> list[Thing]:
@@ -233,8 +263,13 @@ def _again(state: State, e: v.NewTargets, a: Asker) -> list[Chosen] | None:
 
 
 def _returns(state: State, e: v.Return, a: Asker) -> list[Chosen] | None:
-    """This very card, from where it is: only its entering asks something."""
-    if e.what.name != SELF or e.to != v.BATTLEFIELD:
+    """This very card, from where it is, or the one on top of the graveyard: only its entering asks something."""
+    if e.to != v.BATTLEFIELD:
+        return None
+    if e.top:
+        fit = [g for g in state.me.graveyard if _fits(state, e.what, g.card, a, g)]
+        return [((), p) for p in _comes(state, fit[-1:], a)] if not state.milled else None
+    if e.what.name != SELF:
         return None
     return [((), p) for p in _comes(state, [a.thing], a)]
 
@@ -248,7 +283,7 @@ def _put(state: State, e: v.PutFromHand, a: Asker) -> list[Chosen] | None:
 _ASK: dict[type, Callable[..., list[Chosen] | None]] = {
     v.If: _if, v.May: _may, v.Choose: _choose, v.Search: _search, v.MakeSacrifice: _give_up, v.MakeToken: _copy_token,
     v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.NewTargets: _again, v.PutFromHand: _put,
-    v.Return: _returns}
+    v.Return: _returns, v.Discard: _discards}
 
 
 # ---- entering, and what it sets off -------------------------------------------------------------------------------
@@ -307,4 +342,4 @@ def set_off(state: State, when: str, things: Iterable[Thing], a: Asker) -> list[
     return [tuple(p for ps in one for p in ps) for one in islice(product(*parts), MOST)] if parts else [()]
 
 
-__all__ = ["Asker", "choices", "entering", "set_off", "targets_of"]
+__all__ = ["Asker", "choices", "entering", "given_up", "set_off", "targets_of"]

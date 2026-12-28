@@ -4,13 +4,14 @@ import pytest
 from test_model import at, do, names, plays
 
 from commander_lab.pilot.cards import TABLE, find
+from commander_lab.pilot.cards.card import make
 from commander_lab.pilot.cards.text import effects_said
-from commander_lab.pilot.cards.vocabulary import ANY, Draw, Filter, LoseLife, MakeToken, Untap, Value
+from commander_lab.pilot.cards.vocabulary import ANY, CannotLose, Damage, Draw, Filter, LoseLife, MakeToken, Search, Untap, Value
 from commander_lab.pilot.model import actions, apply
 from commander_lab.pilot.model.apply import resolve_top, settle
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.rules import all_abilities, amount, power
-from commander_lab.pilot.model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
+from commander_lab.pilot.model.state import Action, Item, Kind, Pick, Ref, Side, State, Thing, replace
 
 HASHATON, SISAY, THRASIOS = "Hashaton, Scarab's Fist", "Sisay, Weatherlight Captain", "Thrasios, Triton Hero"
 MARVIN, CAULDRON = "Marvin, Murderous Mimic", "Agatha's Soul Cauldron"
@@ -585,3 +586,103 @@ def test_there_is_a_most_of_tokens() -> None:
     s = s.with_me(battlefield=(*s.me.battlefield, *tokens))
     s = resolve_top(replace(s, stack=(Item("t", find("Forest"), True, "me", (MakeToken("Squirrel", 300),), False, None, ()),)))
     assert sum(t.token for t in s.me.battlefield) == 500
+
+
+# ---- who has lost, what is given up, locks -----------------------------------------------------------------------
+def rivals(state: State, *lives: int, library: int = 50) -> State:
+    return replace(state, others=tuple(Side(f"o{k}", life=n, library_size=library, id=f"o{k}") for k, n in enumerate(lives)))
+
+
+@pytest.mark.parametrize("effect", [LoseLife(3, who="opponents"), Damage(3, to="each opponent")])
+@pytest.mark.parametrize("lives, won, left", [((3, 2, 1), True, 3), ((4, 2, 1), False, 1), ((4, 4, 4), False, 3)])
+def test_a_table_without_life_has_lost_whatever_did_it(effect, lives: tuple, won: bool, left: int) -> None:
+    s = rivals(at("", "Forest"), *lives)
+    s = resolve_top(replace(s, stack=(Item("t", find("Forest"), True, "me", (effect,), False, None, ()),)))
+    assert (s.won, len(s.others)) == (won, left)
+
+
+def test_who_cannot_lose_has_not_lost() -> None:
+    s = rivals(at("", "Forest"), 1)
+    held = Thing("w", make("A Shield", "", "Artifact", static=[CannotLose()]))
+    s = replace(s, others=(replace(s.others[0], battlefield=(held,)),))
+    assert not resolve_top(replace(s, stack=(Item("t", find("Forest"), True, "me", (LoseLife(3, who="opponents"),), False, None, ()),))).won
+
+
+def test_our_own_death_comes_first() -> None:
+    s = rivals(at("", "Forest").with_me(life=2), 1)
+    s = resolve_top(replace(s, stack=(Item("t", find("Forest"), True, "me", (LoseLife(3), LoseLife(3, who="opponents")), False, None, ()),)))
+    assert s.lost and not s.won
+
+
+@pytest.mark.parametrize("library, won", [(0, True), (1, False)])
+def test_a_draw_from_an_empty_library_loses(library: int, won: bool) -> None:
+    s = rivals(at("", "Faerie Mastermind", pool="UCCC", top=("Island",)), 40, 40, library=library)
+    s = do(s, "Faerie Mastermind")
+    assert s.won is won and (won or [o.library_size for o in s.others] == [0, 0])
+
+
+CHEAP = "Dispel|Swan Song|Mental Misstep|Mox Amber|Lotus Petal"
+
+
+@pytest.mark.parametrize("n", range(6))
+def test_cheap_cards_never_hide_what_sets_something_off(n: int) -> None:
+    more = "|".join(["Leveler", *CHEAP.split("|")[:n]])
+    s = at(more, f"{HASHATON}|The Underworld Cookbook", pool="UCC")
+    assert any("Leveler" in {r.name for r in a.payment.discarded} and a.pick("may").word == "yes" for a in plays(s, "The Underworld Cookbook"))
+    s = at(more, "The Underworld Cookbook", pool="UCC")                      # nobody cares: two alternatives are enough
+    assert len({a.payment.discarded for a in plays(s, "The Underworld Cookbook")}) <= 2
+
+
+def test_a_named_card_is_discarded_after_a_draw_without_names() -> None:
+    s = at("Careful Study|Leveler", HASHATON, pool="UUCC", unseen="Island|Ponder|Tundra|Swamp")
+    s = option(s, "Careful Study", lambda a: "Leveler" in picked(a, "discard") and a.pick("may").word == "yes")
+    assert any(t.token for t in s.me.battlefield) and (s.drawn, s.milled) == (1, 1) and s.stopped
+    known = option(at("Careful Study|Leveler", pool="U", unseen="Island|Ponder|Tundra", top=("Island", "Ponder")), "Careful Study", lambda a: True)
+    assert not known.stopped or known.drawn == 0
+
+
+def test_what_may_have_been_drawn_is_not_found_for_sure() -> None:
+    s = at("", HASHATON, unseen="Leveler|Ponder|Island")
+    found = Action(Kind.ANSWER, Ref("", "Sol Ring"), picks=(Pick("search", (Ref("lib:Leveler", "Leveler"),)),))
+    both = Item("t", find("Demonic Tutor"), True, "me", (Draw(), Search()), True, found, ())
+    s = resolve_top(replace(s, stack=(replace(both, is_spell=False),)))
+    assert s.stopped and "Leveler" not in names(s.hand)
+
+
+def test_what_the_card_on_top_of_the_graveyard_asks() -> None:
+    s = at("Shallow Grave", pool="BC", grave="Birds of Paradise|Dack Fayden, Helping Hand", unseen="Leveler|Ponder|Island")
+    assert all(a.pick("order") for a in plays(s, "Shallow Grave"))
+    s = option(s, "Shallow Grave", lambda a: True)
+    assert "Dack Fayden, Helping Hand" in names(s.me.battlefield) and "Birds of Paradise" in names(s.me.graveyard)
+    assert s.me.library_size == 0 and not s.stopped                          # what it brings along has happened too
+
+
+@pytest.mark.parametrize("lock, draws", [("", 1), ("Torpor Orb", 0), ("Hushbringer", 0), ("Containment Priest", 1), ("Null Rod", 1)])
+def test_locks_on_entering_triggers(lock: str, draws: int) -> None:
+    s = at("Spellseeker", pool="UCCCC", other=lock, unseen="Brainstorm|Island")
+    s = option(s, "Spellseeker", lambda a: a.pick("search"), "Brainstorm")
+    assert names(s.hand).count("Brainstorm") == draws and "Spellseeker" in names(s.me.battlefield)
+
+
+@pytest.mark.parametrize("lock, there, back", [("", "battlefield", True), ("Grafdigger's Cage", "graveyard", False), ("Containment Priest", "exile", False)])
+def test_locks_on_creatures_that_are_not_cast(lock: str, there: str, back: bool) -> None:
+    s = option(at("Reanimate", pool="B", grave="Birds of Paradise", other=lock), "Reanimate", lambda a: a.targets[0].name == "Birds of Paradise")
+    assert "Birds of Paradise" in names(getattr(s.me, there))
+    s = at("Chord of Calling", pool="GGGC", other=lock, unseen="Birds of Paradise|Island")
+    s = option(s, "Chord of Calling", lambda a: a.x == 1 and a.pick("search"), "Birds of Paradise")
+    assert ("Birds of Paradise" in names(s.me.battlefield)) is back
+    assert ("Birds of Paradise" in s.unseen) is (lock == "Grafdigger's Cage")
+
+
+@pytest.mark.parametrize("lock, zone", [("", "graveyard"), ("Rest in Peace", "exile"), ("Leyline of the Void", "exile"), ("Torpor Orb", "graveyard")])
+def test_locks_on_the_graveyard(lock: str, zone: str) -> None:
+    s = option(at("Leveler", "Lion's Eye Diamond", other=lock), "Lion's Eye Diamond", lambda a: True)
+    assert sorted(names(getattr(s.me, zone))) == ["Leveler", "Lion's Eye Diamond"]
+    ours = option(at("Leveler", "Lion's Eye Diamond|Leyline of the Void"), "Lion's Eye Diamond", lambda a: True)
+    assert "Leveler" in names(ours.me.graveyard)                             # ours touches the opponents only
+
+
+def test_the_cage_stops_casts_from_the_graveyard() -> None:
+    grave = "Lotus Petal|Ponder|Island|Swamp|Tundra"
+    assert plays(at("", "Underworld Breach", grave=grave), "Lotus Petal")
+    assert not plays(at("", "Underworld Breach", grave=grave, other="Grafdigger's Cage"), "Lotus Petal")

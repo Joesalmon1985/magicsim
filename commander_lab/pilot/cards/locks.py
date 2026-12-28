@@ -32,3 +32,10 @@ card("Orcish Bowmasters", "{1}{B}", "Creature - Orc Archer", pt="1/1", keywords=
                Trigger(CARD_DRAWN, (Damage(1), Amass("Orc Army")), what=ANY, who=OPPONENT,
                        condition=Was("not the first in the draw step"))])
 card("Orc Army", "", "Creature - Orc Army", pt="0/0", extra_colours="B")
+card("Torpor Orb", "{2}", "Artifact", static=[NoTriggers(of(CREATURE))])
+card("Hushbringer", "{1}{W}", "Creature - Faerie", pt="1/2", keywords="flying lifelink", static=[NoTriggers(of(CREATURE), when=(ENTERS, DIES))])
+card("Grafdigger's Cage", "{1}", "Artifact", static=[StaysOut(of(CREATURE), zones=(GRAVEYARD, LIBRARY)), Forbid(CAST_FROM_GRAVE)])
+card("Containment Priest", "{1}{W}", "Creature - Human Cleric", pt="2/2", keywords="flash", static=[StaysOut(of(CREATURE), exiled=True)])
+card("Rest in Peace", "{1}{W}", "Enchantment", static=[ExiledInstead()],
+     triggers=[Trigger(ENTERS, (Unsaid("all graveyards are exiled", trifle=True),))])
+card("Leyline of the Void", "{2}{B}{B}", "Enchantment", static=[ExiledInstead(OPPONENTS)])

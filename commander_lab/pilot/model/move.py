@@ -23,6 +23,8 @@ def leave(state: State, ids: set[str]) -> tuple[State, tuple[Thing, ...]]:
 
 def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
     """Into a zone, as new objects: untapped, without counters. "gone": an opponent has it now. A commander goes to the command zone instead of grave or exile."""
+    if zone == "graveyard" and exiled_instead(state):
+        zone = "exile"
     for t in things if zone != "gone" else ():
         if t.token and zone != "battlefield":
             continue
@@ -35,6 +37,11 @@ def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
         else:
             state = state.with_me(**{to: (*getattr(state.me, to), clean)})
     return state
+
+
+def exiled_instead(state: State) -> bool:
+    """A lock in play: our cards never reach the graveyard."""
+    return any(isinstance(s, v.ExiledInstead) and (s.who == v.EACH or who != state.me.name) for s, who in state.statics)
 
 
 def move(state: State, refs: tuple[Ref, ...], zone: str) -> State:
@@ -94,4 +101,4 @@ def paid(state: State, p: Payment) -> State:
     return move(move(state, p.exiled, "exile"), p.returned, "hand")
 
 
-__all__ = ["changed", "from_library", "leave", "move", "paid", "put", "steps_of", "worth_in_grave"]
+__all__ = ["changed", "exiled_instead", "from_library", "leave", "move", "paid", "put", "steps_of", "worth_in_grave"]
