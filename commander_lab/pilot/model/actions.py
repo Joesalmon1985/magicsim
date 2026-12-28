@@ -5,16 +5,18 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import product
+from typing import Any
 
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import SELF
 from .choices import Asker, asked_by, choices, entering, given_up, set_off
+from .legal import busy, given_from, plays, ready
 from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
-from .rules import ability_cost, all_abilities, holds, matches, rested, spell_cost, usable, ways
+from .rules import ability_cost, holds, spell_cost
 from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
 VICTIMS = 2                                           # different cards tried for one cost
@@ -59,20 +61,14 @@ def _all(state: State, w: Wishes) -> Iterator[Action]:
         return
     if state.stack:
         yield PASS
-    if state.main_phase and not state.stack and state.lands_played < 1 + sum(
-            s.n for s, who in state.statics if isinstance(s, v.MoreLandDrops) and who == state.me.name):
-        for t in state.hand:
-            if (t.card.is_land or t.card.back) and (w.only is None or t.card.name in w.only):
-                yield from lands(state, t, w)
-    for t in (*state.hand, *state.me.command, *state.me.graveyard):
-        if w.only is None or t.card.name in w.only:
-            for way in ways(state, t):
-                yield from casts(state, t, way, w)
-    for t in (*state.me.battlefield, *state.hand, *state.me.command):
-        if w.only is None or t.card.name in w.only:
-            for a in all_abilities(state, t):
-                if not a.is_mana and usable(state, t, a):
-                    yield from _activations(state, t, a, w)
+    def may(kind: Kind, *zones: tuple[Thing, ...]) -> Iterator[tuple[Thing, Any]]:
+        return ((t, how) for zone in zones for t in zone if w.only is None or t.card.name in w.only for k, how in plays(state, t) if k is kind)
+    for t, _ in may(Kind.LAND, state.hand):
+        yield from lands(state, t, w)
+    for t, way in may(Kind.CAST, state.hand, state.me.command, state.me.graveyard):
+        yield from casts(state, t, way, w)
+    for t, a in may(Kind.ACTIVATE, state.me.battlefield, state.hand, state.me.command):
+        yield from _activations(state, t, a, w)
     for t, a, s in outside(state):
         for given in _given(state, t, a.extra, w):
             for more in _by_costs(state, t, given, w):
@@ -122,11 +118,12 @@ def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x
             asked = None
             if any(isinstance(c, v.PayLife) and c.n == "X" for c in extra):
                 n = given.life
-            for p in payments(state, cost, spell=t.card, exclude=_busy(state, given), reserve=w.reserve, limit=w.payments):
+            for p in payments(state, cost, spell=t.card, exclude=busy(state, given), reserve=w.reserve, limit=w.payments):
                 action = Action(Kind.CAST, t.ref, way.key if way else "", x=n, payment=_joined(p, given))
                 asked = _asked(state, t, way, given, n, w) if asked is None else asked
                 for mode, targets, picks in asked:
-                    yield replace(action, mode=mode, targets=targets, picks=picks)
+                    if not set(targets) & set(p.sacrificed):                      # what pays for it is gone when it resolves
+                        yield replace(action, mode=mode, targets=targets, picks=picks)
 
 
 def _asked(state: State, t: Thing, way: v.Way | None, given: Payment, x: int, w: Wishes) -> list[tuple]:
@@ -165,12 +162,14 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
     for x in _ability_xs(state, t, a, own):
         for given in _given(state, t, a.extra, w, x):
             asked = None
-            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=_busy(state, given) | own, reserve=w.reserve,
+            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own, reserve=w.reserve,
                               limit=w.payments):
                 if asked is None:
                     more = _by_costs(state, t, given, w)
                     asked = [(targets, (*picks, *q)) for targets, picks in choices(state, a.effects, _asker(t, w, given, x)) for q in more]
                 for targets, picks in asked:
+                    if set(targets) & set(p.sacrificed):
+                        continue
                     yield Action(Kind.ACTIVATE, t.ref, a.key, x=x, targets=targets, payment=_joined(p, given), picks=picks)
 
 
@@ -202,14 +201,6 @@ def _most(payable: Callable[[int], bool]) -> list[int]:
     return list(range(least, -1, -1))
 
 
-def _busy(state: State, given: Payment) -> frozenset[str]:
-    """What cannot make mana for this play too. A land is tapped for mana first and returned or sacrificed after that; what gives
-    itself up for its mana cannot be given up twice."""
-    gone = [t for r in (*given.sacrificed, *given.returned) if (t := state.thing(r.id)) is not None]
-    return frozenset(r.id for r in given.tapped) | {
-        t.id for t in gone if any(isinstance(c, (v.Sacrifice, v.ReturnCost)) for a in t.card.mana_abilities for c in a.extra)}
-
-
 def _joined(p: Payment, given: Payment) -> Payment:
     return Payment(p.steps, p.life + given.life, (*p.sacrificed, *given.sacrificed), given.discarded, given.exiled, given.returned,
                    (*p.tapped, *given.tapped), p.phyrexian)
@@ -230,37 +221,32 @@ def _plus(a: Payment, b: Payment) -> Payment:
 
 
 def _part(state: State, t: Thing, c: v.CostPart, so_far: Payment, w: Wishes, x: int = 0) -> list[Payment]:
-    if isinstance(c, v.TapSelf):
-        return [] if t.tapped or not rested(state, t) else [Payment()]
-    if isinstance(c, v.AddCounters):
-        return [Payment()]
+    if isinstance(c, (v.TapSelf, v.AddCounters, v.RemoveCounters)):
+        return [Payment()] if ready(state, t, c, x) else []
     if isinstance(c, v.PayLife) and c.n == "X":
         return [Payment(life=n) for n in _life_worth(state) if state.me.life > n + so_far.life]
     if isinstance(c, v.PayLife) and isinstance(c.n, int):
         return [Payment(life=c.n)] if state.me.life > c.n + so_far.life else []
-    if isinstance(c, v.RemoveCounters):
-        return [Payment()] if t.counter(c.kind) >= (x if c.count == "X" else c.count) else []     # type: ignore[operator]
     if isinstance(c, v.Sacrifice):
         if c.what == SELF:
             return [Payment(sacrificed=(t.ref,))]
-        return [Payment(sacrificed=refs) for refs in _chosen(state, t, c.what, state.me.battlefield, c.count, w, v.SACRIFICED)]
+        return [Payment(sacrificed=refs) for refs in _chosen(state, t, c, w, v.SACRIFICED)]
     if isinstance(c, v.DiscardCost):
         if c.what == "hand":
             return [Payment(discarded=tuple(h.ref for h in state.hand if h.id != t.id))]
         if c.what == SELF:
             return [Payment(discarded=(t.ref,))]
-        return [Payment(discarded=refs) for refs in _chosen(state, t, c.what, state.hand, c.count, w, v.DISCARDED)]
+        return [Payment(discarded=refs) for refs in _chosen(state, t, c, w, v.DISCARDED)]
     if isinstance(c, v.ExileCost):
         if c.what == SELF:
             return [Payment(exiled=(t.ref,))]
         if c.zone == "graveyard":
             return _from_grave(state, t, c, w)
-        return [Payment(exiled=refs) for refs in _chosen(state, t, c.what, state.hand, c.count, w)]
+        return [Payment(exiled=refs) for refs in _chosen(state, t, c, w)]
     if isinstance(c, v.ReturnCost):
-        return [Payment(returned=refs) for refs in _chosen(state, t, c.what, state.me.battlefield, c.count, w)]
+        return [Payment(returned=refs) for refs in _chosen(state, t, c, w)]
     if isinstance(c, v.TapOther):
-        free = tuple(b for b in state.me.battlefield if not b.tapped)
-        return [Payment(tapped=refs) for refs in _chosen(state, t, c.what, free, c.count, w)]
+        return [Payment(tapped=refs) for refs in _chosen(state, t, c, w)]
     return []
 
 
@@ -270,11 +256,10 @@ def _life_worth(state: State) -> list[int]:
                    if (n := b.toughness if b.toughness is not None else b.card.toughness or 0) > 0})
 
 
-def _chosen(state: State, asker: Thing, what: object, zone: tuple[Thing, ...], count: object,
-            w: Wishes, when: str = "") -> list[tuple[Ref, ...]]:
+def _chosen(state: State, asker: Thing, c: v.CostPart, w: Wishes, when: str = "") -> list[tuple[Ref, ...]]:
     """Which cards to give up: the least worth first, a few alternatives, and what sets something off (``when``)."""
-    n = count if isinstance(count, int) else 1
-    fit = sorted((t for t in zone if t.id != asker.id and matches(what, t.card, thing=t, asker=asker.card)),       # type: ignore[arg-type]
+    n = c.count if isinstance(c.count, int) else 1                                                 # type: ignore[union-attr]
+    fit = sorted(given_from(state, asker, c),
                  key=lambda t: (t.card.name in w.keep, worth(state, t), t.id))
     return [tuple(t.ref for t in group) for group in given_up(state, fit, n, when)] if len(fit) >= n else []
 
@@ -282,7 +267,7 @@ def _chosen(state: State, asker: Thing, what: object, zone: tuple[Thing, ...], c
 def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payment]:
     """Escape: lands first, then cards we have not seen (when it is time we shall choose among them), then the least worth."""
     n = c.count if isinstance(c.count, int) else 1
-    known = sorted((g for g in state.me.graveyard if g.id != t.id), key=lambda g: (g.card.name in w.keep, worth_in_grave(g.card), g.id))
+    known = sorted(given_from(state, t, c), key=lambda g: (g.card.name in w.keep, worth_in_grave(g.card), g.id))
     refs = (tuple(g.ref for g in known if worth_in_grave(g.card) == 0.0) + (UNKNOWN,) * state.milled
             + tuple(g.ref for g in known if worth_in_grave(g.card) > 0.0))
     return [Payment(exiled=refs[:n])] if len(refs) >= n else []

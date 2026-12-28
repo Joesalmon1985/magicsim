@@ -16,6 +16,7 @@ from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
 from ..weights import WEIGHTS, total
 from . import combat, facts, loops, riches, risk
 from .plan import Aim, Features, Plan
+from .proof import prove
 from .search import Goal, Line, mana_at_hand, search
 from .value import mana_next_turn, value
 from .wanted import wanted
@@ -31,6 +32,7 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     """At our priority. Always holds at least HOLD. ``avoid``: what the engine has refused."""
     state = in_order(state)
     hold = _plan(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
+    assert hold is not None                                          # waiting is always allowed
     if state.stack and not state.stack[0].mine:
         return (*_answers(state, deck, avoid), hold)
     if state.stack:
@@ -40,9 +42,9 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     found = [p for r in deck.recipes if (p := of_recipe(state, deck, r, avoid)) is not None]
     engine = riches.endless(deck, state)
     if state.step == "PRECOMBAT_MAIN" and combat.strike(state):
-        found.append(_plan(state, deck, Aim.WIN, "attack", Line((PASS,), replace(state, won=True))))
+        found += _some(_plan(state, deck, Aim.WIN, "attack", Line((PASS,), replace(state, won=True))))
     elif (end := riches.finish(state, engine, deck, avoid)) is not None:
-        found.append(_plan(state, deck, Aim.WIN, "grow and attack", end))
+        found += _some(_plan(state, deck, Aim.WIN, "grow and attack", end))
     if any(p.certain and p.after.won for p in found):
         return (*found, hold)
     planned = frozenset(p.name for p in found)
@@ -224,7 +226,7 @@ def _answers(state: State, deck: Deck, avoid: Refused) -> Iterable[Plan]:
         after = replace(apply(state, a), stack=state.stack[1:])
         plan = _plan(state, deck, Aim.PROTECT if protects else Aim.ANSWER, f"stop {top.card.name}", Line((a,), after), saved=stake)
         old = best.get(a.source.name)                                                              # type: ignore[union-attr]
-        if old is None or plan.features.gain > old.features.gain:
+        if plan is not None and (old is None or plan.features.gain > old.features.gain):
             best[a.source.name] = plan                                                             # type: ignore[union-attr]
     yield from best.values()
 
@@ -239,12 +241,22 @@ def at_stake(state: State, item: Item) -> float:
 
 
 # ---- numbers for strategy ----------------------------------------------------------------------------------------
-def _plan(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: float = 0.0) -> Plan:
-    after = line.after
+def _some(plan: Plan | None) -> list[Plan]:
+    return [plan] if plan is not None else []
+
+
+def _plan(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: float = 0.0) -> Plan | None:
+    """The plan with its numbers. What it claims is checked first: None if a step may not be done, and a win only if it is one."""
+    proof = prove(state, line.steps)
+    if not proof.legal:
+        return None
+    after = line.after if proof.won or not line.after.won else proof.after
+    if line.after.won and not proof.won:
+        aim = Aim.DEVELOP
     rates = WEIGHTS.rates
     danger, kinds, known = risk.of_plan(state, line.steps)
     new = after.fresh - state.fresh                                        # some may be on their way already
-    chance = 1.0 if after.won else min(rates["win_at_most"], rates["win_for_each_fresh_card"] * new * (1.0 if new >= BIG_DRAW else 0.0))
+    chance = (1.0 if proof.certain else rates["win_at_most"]) if after.won else min(rates["win_at_most"], rates["win_for_each_fresh_card"] * new * (1.0 if new >= BIG_DRAW else 0.0))
     gain = 0.0 if after.won else value(after, deck) - value(state, deck)                # a win is counted as a win, not as a position
     f = Features(
         wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved,
@@ -254,8 +266,7 @@ def _plan(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: floa
                                                                          for a in line.steps)),
         danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round),
         saves_game=float(saved > 0 and facts.ends_game(state.stack[0].card)))
-    certain = not after.stopped
-    return Plan(aim, name, line.steps, after, certain, chance, kinds, _needed(deck), f)
+    return Plan(aim, name, line.steps, after, proof.certain, chance, kinds, _needed(deck), f)
 
 
 def _answers_ready(state: State) -> int:

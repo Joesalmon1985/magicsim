@@ -41,6 +41,11 @@ class Source:
         return paid_for is not None and matches(self.only, paid_for)
 
 
+def special(a: Ability) -> bool:
+    """It spends our hand, a creature or a card: a decision of its own, not a step of a payment."""
+    return any(isinstance(c, (DiscardCost, ExileCost)) or isinstance(c, Sacrifice) and c.what != SELF for c in a.extra)
+
+
 def abilities_of(state: State, thing: Thing) -> tuple[Ability, ...]:
     """Printed mana abilities, then those another permanent or a spell gives it."""
     return tuple(a for a in all_abilities(state, thing) if a.is_mana)
@@ -58,7 +63,7 @@ def _of(state: State, thing: Thing) -> list[Source]:
     out = []
     abilities = abilities_of(state, thing)
     for k, a in enumerate(abilities):
-        if any(isinstance(c, (DiscardCost, ExileCost)) or isinstance(c, Sacrifice) and c.what != SELF for c in a.extra):
+        if special(a):
             continue
         if (s := source(state, thing, a, k, len(abilities) > 1)) is not None:
             out.append(s)
@@ -161,7 +166,6 @@ def outside(state: State) -> tuple[tuple[Thing, Ability, Source], ...]:
     out = []
     for t in (*state.me.battlefield, *state.hand):
         for k, a in enumerate(abilities_of(state, t)):
-            special = any(isinstance(c, (DiscardCost, ExileCost)) or isinstance(c, Sacrifice) and c.what != SELF for c in a.extra)
-            if special and usable(state, t, a) and (s := source(state, t, a, k, len(t.card.abilities) > 1)) is not None:
+            if special(a) and usable(state, t, a) and (s := source(state, t, a, k, len(t.card.abilities) > 1)) is not None:
                 out.append((t, a, s))
     return tuple(out)

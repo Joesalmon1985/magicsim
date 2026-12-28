@@ -91,12 +91,17 @@ def power(state: State, t: Thing) -> int:
     return (t.card.power or 0) + t.counter(PLUS) + boosts + sum(amount(state, s.power, me=t) for s in own)
 
 
+def hasty(state: State, t: Thing) -> bool:
+    """It may attack: it was here since the turn began, or has haste."""
+    return not t.sick or "haste" in t.card.keywords or any(
+        who == state.me.name and isinstance(s, Boost) and "haste" in s.keywords and not isinstance(s.what, str) and matches(s.what, t.card, thing=t)
+        for s, who in state.statics)
+
+
 def rested(state: State, t: Thing) -> bool:
-    """It may use an ability with {T}: it was here since the turn began, or has haste, or something lets it act as if it had."""
-    if not t.sick or CREATURE not in t.card.types or "haste" in t.card.keywords:
-        return True
-    return any(who == state.me.name and (isinstance(s, ActsAsHasty) or isinstance(s, Boost) and "haste" in s.keywords and not isinstance(s.what, str))
-               and matches(s.what, t.card, thing=t) for s, who in state.statics)                   # type: ignore[union-attr, arg-type]
+    """It may use an ability with {T}: as for an attack, or something lets it use abilities as if it had haste."""
+    return CREATURE not in t.card.types or hasty(state, t) or any(
+        who == state.me.name and isinstance(s, ActsAsHasty) and matches(s.what, t.card, thing=t) for s, who in state.statics)
 
 
 def _power(card: Card, thing: Thing | None) -> int:
@@ -326,5 +331,5 @@ def countered_if_free(state: State, item: Item) -> bool:
         isinstance(s, CountersFree) and _concerns(state, s.who, "", controller) for s, controller in state.statics)
 
 
-__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "castable", "countered_if_free", "escape", "exact", "forbidden", "holds",
+__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "castable", "countered_if_free", "escape", "exact", "forbidden", "hasty", "holds",
            "matches", "power", "rested", "spell_cost", "usable", "ways"]

@@ -59,7 +59,7 @@ def test_an_army_with_haste_attacks() -> None:
 @pytest.mark.parametrize(("field", "theirs"), [
     pytest.param(f"{GIRL}|Samut, Hazoret's Champion|{squirrels(14, '~')}", 8, id="too few"),
     pytest.param(f"{GIRL}~|{squirrels(24, '~')}", 8, id="nothing gives haste"),
-    waits("haste for abilities only", f"{GIRL}~|Shang-Chi, Master of Kung Fu~|{squirrels(24, '~')}", 8, wish="haste for abilities does not attack"),
+    pytest.param(f"{GIRL}~|Shang-Chi, Master of Kung Fu~|{squirrels(24, '~')}", 8, id="haste for abilities only"),
 ])
 def test_an_army_that_cannot_attack_is_no_win(field: str, theirs: int) -> None:
     assert win(seat("rogthras", "", field, theirs=theirs), DECK) is None
@@ -77,7 +77,7 @@ def test_the_finale_with_the_mana_there() -> None:
     pytest.param(KILL.replace("|Taiga|Tropical Island", ""), {}, id="mana short"),
     pytest.param(KILL.replace("|Gaea's Cradle", ""), {}, id="no Cradle"),
     pytest.param(KILL, {"theirs": 200}, id="too much life"),
-    waits("one spell a turn", KILL, {"other": "Rule of Law", "casts": 1, "table_casts": 1}, wish="a finish may be cast"),
+    pytest.param(KILL, {"other": "Rule of Law", "casts": 1, "table_casts": 1}, id="one spell a turn"),
 ])
 def test_the_finale_that_lacks_something(field: str, more: dict) -> None:
     assert win(seat("rogthras", FINALE, field, **{"theirs": 10, **more}), DECK) is None

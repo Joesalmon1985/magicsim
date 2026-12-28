@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..cards import vocabulary as v
-from ..model.rules import amount, holds, rested
+from ..model.rules import amount, forbidden, hasty, holds
+from ..model.rules import power as size
 from ..model.state import Side, State, Thing
 from . import facts
 
@@ -40,8 +41,10 @@ def grows(t: Thing) -> bool:
 def strike(state: State, more: Growth = Growth()) -> tuple[Attack, ...]:
     """Attacks that kill every opponent this turn, whatever is blocked; empty if we see none. Each opponent is met by the smallest
     group that does it, the one with most life first."""
-    able = sorted(((power(t) + more.power, t.id) for t in state.me.battlefield if t.card.is_creature and not t.tapped
-                   and (more.haste or not t.sick or rested(state, t))), reverse=True)
+    if any(map(_sheltered, state.others)):
+        return ()
+    able = sorted(((size(state, t) + more.power, t.id) for t in state.me.battlefield if t.card.is_creature and not t.tapped
+                   and "defender" not in t.card.keywords and (more.haste or hasty(state, t)) and not forbidden(state, v.ATTACK_WITH, t.card)), reverse=True)
     able = [a for a in able if a[0] > 0]
     out: list[Attack] = []
     for o in sorted((o for o in state.others if o.life > 0), key=lambda o: (-o.life, o.name)):
@@ -51,6 +54,14 @@ def strike(state: State, more: Growth = Growth()) -> tuple[Attack, ...]:
         able = [a for a in able if a not in group]
         out.append((tuple(i for _, i in group), o.name))
     return tuple(out)
+
+
+def _sheltered(o: Side) -> bool:
+    """Something of theirs may keep all damage from them until their next turn: whether it still does is not shown."""
+    def whole(s: object) -> bool:
+        return isinstance(s, v.Protection) and s.what is None and s.who == v.YOU
+    return any(whole(s) for t in o.battlefield for s in t.card.static) or any(
+        isinstance(e, v.Grant) and whole(e.gives) for t in o.battlefield for trig in t.card.triggers for e in trig.effects)
 
 
 def _enough(able: list[tuple[int, str]], o: Side) -> list[tuple[int, str]]:
