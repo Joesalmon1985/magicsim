@@ -79,6 +79,15 @@ LAYOUT eval60 (methodology v8): the tournament after every fifth development rou
     --odd new|old        with --frozen: mixed tables, one new pilot against three old ones, or one old against three new:
                          30 of the 60 deals, two of each set, every deck five times the odd one, in the seats as evenly as
                          can be. Both directions use the same 30 deals and the same odd seat.
+LAYOUT duel96 (docs/architecture-review/ROUNDS.md): the new pilots against the old ones.
+    --layout duel96      48 deals, half seen and half unseen, each played twice: 96 one-game cells. Goldfish: 24 deals, four per deck,
+                         once in every seat, against three seats that do nothing: once the new pilot (-new), once the old one (-old).
+                         Interactive: 24 deals, every deck four times in every seat, two seats new and two old, and again with new
+                         and old exchanged (-a, -b). Seen deals are the previous round's unseen ones; unseen ones are draws 0-11
+                         (goldfish) and 12-23 (interactive) of Random(R*100+35), refused if any checkout's runs/ holds them.
+                         Refused unless commander_lab/agents is that of tag v11-round24-stop (but for opening.py) and, before a game,
+                         unless the tree is as committed: play from a worktree of its own (--build-root). Every one of the 96 is
+                         kept: a crash is a result with its reason (runs/<round>/lost/). Report: scripts/duel_report.py.
     --replay-of ROUND   replay ROUND's exact deals and seats (every game of its manifest, any layout) under the new
                          --round id; --seed/--number default to the source's.
 
@@ -107,6 +116,7 @@ import os
 import queue
 import random
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -138,8 +148,9 @@ PAIRINGS = [("BlueFarm", "Kinnan"), ("BlueFarm", "RogThras"), ("BlueFarm", "Sisa
 SEEN_SINGLE_SEED = {"gf": 1716, "ia": 171701}
 SEEN_DUP_BASE = {"gf": 180000, "ia": 180100}
 MODES = ("gf", "ia")
-DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "replay")   # every game a chosen deal in a cell of its own
+DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "replay")   # every game a chosen deal in a cell of its own
 SEEDS = ("seen", "fresh")
+EARLIER: list[Path] = []   # other checkouts' runs/ folders: a duel96 round looks there for earlier rounds and played deals
 RUNS = ROOT / "runs"   # --runs-dir replaces it (dry runs into a scratch folder)
 EVAL_EVERY = 5
 SEEN_PER_GROUP = 3     # v4: games per group of the 24-game layout
@@ -680,20 +691,22 @@ def dev_earlier(round_ids: list[str]) -> tuple[str | None, dict[str, list[dict]]
     older: dict[str, list[dict]] = {m: [] for m in MODES}
     known: set[int] = set()
     for rid in round_ids:
-        mp = RUNS / rid / "manifest.json"
+        mp = next((p for p in (d / rid / "manifest.json" for d in (RUNS, *EARLIER)) if p.exists()), RUNS / rid / "manifest.json")
         man = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
-        if man.get("layout") not in ("six24", "dev24", "dev48", "dev96"):
+        if man.get("layout") not in ("six24", "dev24", "dev48", "dev96", "duel96"):
             continue
         first, newest = newest is None, newest or rid
         for g in sorted(man["games"], key=lambda g: g["seeds"] != "fresh"):
             seats = [deck_of(x) for x in g["seats"]]
+            if g["game_seed"] in known and "pilots" in g:
+                continue                                   # the same deal with the pilots exchanged
             history.update(left_out([seats]))
             if g["game_seed"] in known:
                 continue
             known.add(g["game_seed"])
             (previous if first and g["seeds"] == "fresh" else older)[g["mode"]].append(
                 {"game_seed": g["game_seed"], "seat_decks": seats,
-                 "origin": {"round": rid, "cell": g["cell"], "game_index": g["game_index"]}})
+                 "origin": {"round": rid, "cell": g["cell"], "game_index": g["game_index"]}, **({"focal": g["focal"]} if "focal" in g else {})})
     return newest, previous, older, history
 
 
@@ -875,6 +888,127 @@ def cell_defs_even(layout: str, seed: int, number: int, previous: dict[str, list
     return out
 
 
+# ---------------------------------------------------------------- new pilots against old ones (docs/architecture-review/ROUNDS.md)
+
+DUEL_FRESH_BASE = 35
+OLD_PILOTS = "v11-round24-stop"
+OLD_MAY_DIFFER = {"commander_lab/agents/opening.py"}      # the runner's hand switch, no pilot
+NEW_PILOT = "configs/agents/pilot-v11.toml"
+DUEL_CLASSES = "CommanderAILab-engine-classes/eng26"
+DUEL_GAMES = 4                                             # at once, at most
+FREE_GB = 10.0                                             # no game is started with less left on the disk (a round takes about 8)
+SPLITS = ((0, 1), (0, 2), (0, 3))                          # the seats that are new in the first game of an interactive deal, in turn
+
+
+def focused(deals: list[dict], rng: random.Random) -> list[dict]:
+    """Twelve of these goldfish deals with the deck that plays (``focal``, its seat): each deck twice, in two seats, each seat three times.
+    The deals of an earlier duel96 round keep theirs."""
+    if deals and all("focal" in d for d in deals):
+        return deals
+    for _ in range(4000):
+        decks, seats, places, out = Counter(), Counter(), set(), []
+        for d in rng.sample(deals, len(deals)):
+            open_ = [s for s, x in enumerate(d["seat_decks"]) if decks[x] < 2 and seats[s] < 3 and (x, s) not in places]
+            if open_ and len(out) < 12:
+                s = min(open_, key=lambda s: (decks[d["seat_decks"][s]], seats[s], s))
+                decks[d["seat_decks"][s]] += 1
+                seats[s] += 1
+                places.add((d["seat_decks"][s], s))
+                out.append(dict(d, focal=s))
+        if len(out) == 12:
+            return out
+    raise SystemExit("no twelve of the seen goldfish deals give every deck two seats; name other rounds with --seen-from")
+
+
+def cell_defs_duel96(seed: int, number: int, previous: dict[str, list[dict]], older: dict[str, list[dict]], history: Counter,
+                     used: set[int]) -> list[dict]:
+    """The 96 cells: 48 deals, each in two cells with the same ``deal``. ``pilots`` says who sits where: new, old or inert."""
+    rng, base = random.Random(number), seed * 100 + DUEL_FRESH_BASE
+    seeds = draws(base, 24)
+    if len(set(seeds)) != 24 or set(seeds) & used:
+        raise SystemExit(f"unseen deals already played: {sorted(set(seeds) & used)}; register another seed")
+    fresh = [{"game_seed": g, "origin": {"seed": base, "draw": i}} for i, g in enumerate(seeds)]
+    gf = focused(previous["gf"], rng)
+    left = [(d, s) for d in SIX_DECKS for s in range(4) if (d, s) not in {(x["seat_decks"][x["focal"]], x["focal"]) for x in gf}]
+    if len(gf) != 12 or len(left) != 12:
+        raise SystemExit(f"{len(gf)} seen goldfish deals leave {len(left)} places for the 12 unseen ones; name other rounds with --seen-from")
+    beside: Counter = Counter()                            # how often each deck looks on in the unseen deals
+    new_gf = []
+    for (deck, s), d in zip(left, fresh[:12]):
+        others = sorted((x for x in SIX_DECKS if x != deck), key=lambda x: (beside[x], rng.random()))[:3]
+        beside.update(others)
+        pod = rng.sample(others, 3)
+        new_gf.append(dict(d, seat_decks=[*pod[:s], deck, *pod[s:]], focal=s))
+    seen = even_seen(previous["ia"], older["ia"], 12)
+    got = seat_counts([d["seat_decks"] for d in seen])
+    want = Counter({(d, s): 4 - got[d, s] for d in SIX_DECKS for s in range(4)})
+    if min(want.values()) < 0:
+        raise SystemExit("the seen interactive deals are too uneven to be completed; name other rounds with --seen-from")
+    pairs = even_pairs({d: 12 - sum(want[d, s] for s in range(4)) for d in SIX_DECKS}, history)
+    rng.shuffle(pairs)
+    pods = even_seats([tuple(d for d in SIX_DECKS if d not in p) for p in pairs], want, rng)
+    new_ia = [dict(d, seat_decks=pod) for d, pod in zip(fresh[12:], pods)]
+    out = []
+    for i in range(12):
+        for m, kind, d in (("gf", "seen", gf[i]), ("ia", "seen", seen[i]), ("gf", "fresh", new_gf[i]), ("ia", "fresh", new_ia[i])):
+            name, two = f"{m}-{kind}-{i + 1:02d}", SPLITS[(i + (kind == "fresh")) % 3]
+            for tag in ("new", "old") if m == "gf" else ("a", "b"):
+                pilots = [tag if s == d["focal"] else "inert" for s in range(4)] if m == "gf" else \
+                    ["new" if (s in two) == (tag == "a") else "old" for s in range(4)]
+                cell = _deal_cell(f"{name}-{tag}", f"{m}-{kind}", m, kind, list(d["seat_decks"]), list(d["seat_decks"]), d["game_seed"], d["origin"])
+                out.append(cell | {"deal": name, "pilots": pilots} | ({"focal": d["focal"]} if m == "gf" else {}))
+    if len({c["game_seed"] for c in out}) != 48:
+        raise SystemExit("a deal would serve twice in this round")
+    return out
+
+
+def old_pilots_differ() -> list[str]:
+    """Files of the old pilots that are not those of the tag, committed or not. Empty: they are exactly the tag's."""
+    def git(*a: str) -> list[str]:
+        r = subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f"cannot compare the old pilots with {OLD_PILOTS}: {r.stderr.strip()}")
+        return r.stdout.splitlines()
+    agents = "commander_lab/agents"
+    own = sorted({c for c in AGENT.values()})
+    return sorted({*git("diff", "--name-only", OLD_PILOTS, "--", agents, *own), *git("ls-files", "-o", "--exclude-standard", "--", agents)} - OLD_MAY_DIFFER)
+
+
+def ready_for_duel(earlier: dict | None) -> None:
+    """Before any game: the same code for all 96, the engine classes and the draws of round 24."""
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", "commander_lab", "configs", "decks", "data"], cwd=ROOT, capture_output=True, text=True).stdout
+    if dirty.strip():
+        raise SystemExit("the tree is not as committed, so the games would not be those of one build; play from a worktree of its own "
+                         f"(--build-root):\n{dirty}")
+    head = build_stamp()["head"]
+    begun = (earlier or {}).get("played_by")
+    if begun and subprocess.run(["git", "diff", "--quiet", begun, head, "--", "commander_lab", "configs", "decks", "data"], cwd=ROOT).returncode:
+        raise SystemExit(f"this round was begun by {begun[:8]}, and the pilots have changed since: go on with that commit, or name a new --round")
+    classes = Path(os.environ.setdefault("COMMANDER_LAB_PATCH_CLASSES", str(Path(__file__).resolve().parents[2] / DUEL_CLASSES)))
+    if not classes.is_dir() or classes.name != Path(DUEL_CLASSES).name:
+        raise SystemExit(f"COMMANDER_LAB_PATCH_CLASSES must be the engine classes {DUEL_CLASSES}, not {classes}")
+    if os.environ.setdefault("COMMANDER_LAB_CHOICE", "explore") != "explore":
+        raise SystemExit("COMMANDER_LAB_CHOICE must be explore, as in round 24")
+
+
+def disk_full() -> str:
+    """Why no further game may start, or nothing."""
+    free = shutil.disk_usage(RUNS).free / 1e9
+    return f"STOPPED: only {free:.1f} GB free on the disk of {RUNS}, and {FREE_GB:.0f} are kept. Make room, then give the same command again" if free < FREE_GB else ""
+
+
+def lost_file(round_id: str, cell_id: str) -> Path:
+    return RUNS / round_id / "lost" / f"{cell_id}.json"
+
+
+def wait_for_person() -> None:
+    """Nothing starts while a person plays."""
+    from interface_test import owner_is_playing
+    while (who := owner_is_playing()) is not None:
+        stamp(f"a person plays; waiting: {who[:80]}")
+        time.sleep(60)
+
+
 # ---------------------------------------------------------------- methodology v8: the tournament (METHOD.md)
 
 EVAL_SETS = list(itertools.combinations(SIX_DECKS, 4))
@@ -988,6 +1122,11 @@ def config_text(cell: dict) -> str:
             lines.append(f"{m.group(1)} = {sim[m.group(1)]}")
             continue
         lines.append(ln)
+    if "pilots" in cell:
+        kind = {"inert": lambda d: 'type = "inert"\n', "new": lambda d: f'type = "competitive"\nagent_config = "{NEW_PILOT}"\n',
+                "old": lambda d: f'type = "competitive"\nagent_config = "{AGENT[cell["mode"], d]}"\n'}
+        seats = [f'[[seats]]\nname = "{n}"\ndeck = "{DECKS[d]}"\n{kind[p](d)}' for n, d, p in zip(cell["seat_names"], cell["seat_decks"], cell["pilots"])]
+        return "\n".join(lines).rstrip() + "\n\n" + "\n".join(seats)
     seats = [f'[[seats]]\nname = "{n}"\ntype = "competitive"\ndeck = "{DECKS[d]}"\n'
              f'agent_config = "{AGENT[(cell["mode"], d)]}"\n' + (f'build = "{b}"\n' if b else "")
              for n, d, b in zip(cell["seat_names"], cell["seat_decks"], cell.get("seat_builds") or [None] * 4)]
@@ -1014,7 +1153,7 @@ def manifest_games(cells: list[dict], round_id: str) -> list[dict]:
             games.append({"cell": c["id"], "group": c["group"], "mode": c["mode"], "seeds": c["seeds"],
                           "table": c["table"], "composition": c["composition"], "pairing": c["pairing"],
                           "run_seed": c["run_seed"], "game_index": idx, "game_seed": seeds[idx], "seats": seats,
-                          "run_id": f"{round_id}-{c['id']}", **{k: c[k] for k in ("origin", "seat_builds", "odd_seat") if k in c}})
+                          "run_id": f"{round_id}-{c['id']}", **{k: c[k] for k in ("origin", "seat_builds", "odd_seat", "deal", "pilots", "focal") if k in c}})
     return games
 
 
@@ -1044,7 +1183,9 @@ def finished_games(run_dir: Path) -> list[dict]:
 
 def cell_done(round_id: str, cell: dict) -> bool:
     d = RUNS / f"{round_id}-{cell['id']}"
-    return d.exists() and len(finished_games(d)) >= cell["games"]
+    if "pilots" in cell and lost_file(round_id, cell["id"]).exists():
+        return True                                        # a result as well: --force plays it again
+    return d.exists() and len([g for g in finished_games(d) if g.get("status") != "interrupted"]) >= cell["games"]
 
 
 def set_aside(round_dir: Path, run_dir: Path) -> None:
@@ -1228,6 +1369,7 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
     tries: dict[str, int] = {}
     answers: queue.Queue = queue.Queue()
     workers: list[PoolWorker] = []
+    stopped: list[str] = []
     born: dict[int, float] = {}                            # worker number -> when its processes were started
     extra_gb = max((frozen_gb(c) for c in cells), default=0.0)
 
@@ -1239,7 +1381,15 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
     def next_job(w: PoolWorker) -> bool:
         if not pending:
             return False
+        if "pilots" in pending[0]:
+            wait_for_person()
+            if why := disk_full():
+                stopped.append(why)
+                stamp(why)
+                pending.clear()                            # the games that run are played to their end
+                return False
         c = dict(pending.pop(0), concurrency=1)
+        lost_file(round_id, c["id"]).unlink(missing_ok=True)
         set_aside(round_dir, RUNS / f"{round_id}-{c['id']}")
         cfg = round_dir / "cfg" / f"{c['id']}.toml"
         cfg.write_text(config_text(c), encoding="utf-8")
@@ -1267,6 +1417,12 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
                       + ("" if res["ok"] else f" ({res['error']})"))
             if c is not None and (res is None or not res["ok"]):
                 tries[c["id"]] = tries.get(c["id"], 0) + 1
+                if "pilots" in c:                          # a crash is a result: it is kept, and no second try hides it
+                    tries[c["id"]] = 2
+                    why = "the worker's process ended" if res is None else str(res["error"])
+                    lost_file(round_id, c["id"]).parent.mkdir(exist_ok=True)
+                    lost_file(round_id, c["id"]).write_text(json.dumps({"cell": c["id"], "reason": why, "minutes": round((time.time() - w.t0) / 60, 1),
+                                                                        "time": time.strftime("%Y-%m-%dT%H:%M:%S")}), encoding="utf-8")
                 stamp(f"LOST  {c['id']}: worker {w.idx} {'ended' if res is None else 'could not play it'}"
                       + ("; playing it again" if tries[c["id"]] < 2 else "; given up"))
                 if tries[c["id"]] < 2:
@@ -1291,6 +1447,8 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
             stamp(f"interrupted: stopping worker {w.idx} (pid {w.proc.pid}, started by this script)")
             kill_tree(w.proc.pid)
         raise
+    if stopped:
+        raise SystemExit(stopped[0])
 
 
 def summary_line(round_id: str, games: list[dict]) -> str:
@@ -1314,9 +1472,10 @@ def main() -> None:
     ap.add_argument("--round", required=True, help="round id and run-id prefix, e.g. tr-r01")
     ap.add_argument("--seed", type=int, help="the round's registered seed R (required unless --replay-of)")
     ap.add_argument("--number", type=int, help="round number N, 1 for the first round (required unless --replay-of)")
-    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60"), default="default",
+    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96"), default="default",
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
-                         "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament")
+                         "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament; duel96 = new pilots against old ones on 48 deals, each played twice")
+    ap.add_argument("--earlier", type=Path, action="append", help="duel96: a runs/ folder with earlier rounds (default: those of all CommanderAILab* checkouts beside this one)")
     ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
     ap.add_argument("--frozen", metavar="BUILD", help="eval60: this frozen build in all four seats (data/training/frozen-builds.json)")
     ap.add_argument("--odd", choices=("new", "old"), help="with --frozen: 30 mixed tables with one new pilot, or one old one")
@@ -1373,7 +1532,7 @@ def main() -> None:
               f"evaluation is --eval; this one plays layout {layout}.", file=sys.stderr)
     if (a.frozen and layout != "eval60") or (a.odd and not a.frozen):
         raise SystemExit("--frozen belongs to --layout eval60, and --odd to --frozen")
-    if layout in ("dev24", "dev48", "dev96", "val192", "eval60"):
+    if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96"):
         check_seed(a.seed, layout)
     if a.eval_ and not is_eval_round(a.number):
         print(f"note: round {a.number} is not a fifth round; --eval used anyway.", file=sys.stderr)
@@ -1428,6 +1587,24 @@ def main() -> None:
         seen_meta = {"seen_from": src_ids, "fresh_seed": a.seed * 100 + {"dev96": EVEN_FRESH_BASE, "val192": VALIDATION_BASE}.get(layout, DEV_FRESH_BASE),
                      "seen_rule": f"the unseen deals of {newest} with their own pods; where it has too few of a mode, the "
                                   "best spread deals of earlier six-deck rounds, marked in the origin"}
+    elif layout == "duel96":
+        if not re.fullmatch(r"tr-r\d+", a.round):
+            raise SystemExit("a duel96 round is called tr-r and a number: the laws find its records by that name")
+        if changed := old_pilots_differ():
+            raise SystemExit(f"the old pilots are not those of {OLD_PILOTS}; nothing is played:\n  " + "\n  ".join(changed))
+        if a.max_games > DUEL_GAMES:
+            raise SystemExit(f"a duel96 round plays at most {DUEL_GAMES} games at once")
+        if a.fresh_engines:
+            raise SystemExit("a duel96 round is played by the pool of workers, not with --fresh-engines")
+        EARLIER[:] = a.earlier or sorted(p for p in Path(__file__).resolve().parents[2].glob("CommanderAILab*/runs") if p != RUNS)
+        src_ids = [x.strip() for x in a.seen_from.split(",") if x.strip()] if a.seen_from else default_seen_from(a.round, a.number)
+        newest, previous, older, history = dev_earlier(src_ids)
+        rn = round_number(newest or "")
+        if not a.seen_from and (rn is None or rn[1] != a.number - 1):
+            raise SystemExit(f"the seen deals come from round {a.number - 1}, but the newest six-deck manifest is {newest}'s")
+        cells = cell_defs_duel96(a.seed, a.number, previous, older, history, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
+        seen_meta = {"seen_from": [newest], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
+                     "seen_rule": f"twelve unseen deals of each mode from {newest}, chosen for equal seats"}
     elif layout == "eval60":
         cells = cell_defs_eval60(a.seed)
         played = {c["game_seed"] for c in cells} & used_game_seeds(RUNS, a.round, but_seed=a.seed)
@@ -1481,6 +1658,16 @@ def main() -> None:
             extra.update(seen_meta)
             extra["seat_balance"] = {m: {d: dict(Counter(g["seats"].index(d) for g in games if g["mode"] == m and d in g["seats"]))
                                          for d in SIX_DECKS} for m in MODES}
+        if layout == "duel96":
+            extra.update(seen_meta)
+            extra["seat_balance"] = {f"{m}-{p}": {d: dict(sorted(Counter(s for g in games if g["mode"] == m for s, x in enumerate(g["seats"])
+                                                                          if x == d and g["pilots"][s] == p).items())) for d in SIX_DECKS}
+                                     for m in MODES for p in ("new", "old")}
+            if (old or {}).get("played_by"):
+                extra["played_by"] = old["played_by"]
+            elif not a.manifest_only:
+                ready_for_duel(None)
+                extra["played_by"] = now["head"]
         if layout == "eval60":
             extra.update(seen_meta)
             extra["seat_balance"] = {d: dict(Counter(g["seats"].index(d) for g in games if d in g["seats"])) for d in SIX_DECKS}
@@ -1493,12 +1680,14 @@ def main() -> None:
         "round": a.round, "seed": a.seed, "number": a.number, **extra, "build": builds[0], "builds": builds,
         "cells": [{k: c[k] for k in ("id", "group", "mode", "seeds", "table", "composition", "pairing", "games",
                                      "run_seed", "rotate_seats", "seat_names")}
-                  | {k: c[k] for k in ("game_seed", "origin", "seat_builds", "odd_seat") if k in c} for c in cells],
+                  | {k: c[k] for k in ("game_seed", "origin", "seat_builds", "odd_seat", "deal", "pilots", "focal") if k in c} for c in cells],
         "games": games}, indent=1), encoding="utf-8")
     stamp(f"manifest: {len(games)} games in {len(cells)} cells -> {mpath} (build {now['head'][:8]}"
           f"{' dirty' if now['dirty'] else ''})")
     if a.manifest_only:
         return
+    if layout == "duel96":
+        ready_for_duel(old)
     sel = None
     if a.only:
         sel = {x.strip() for x in a.only.split(",") if x.strip()}
