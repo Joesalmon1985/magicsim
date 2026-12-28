@@ -6,6 +6,7 @@ from ..cards import find
 from ..cards.card import cost_of
 from ..cards.vocabulary import Draw, LoseGame, NextUpkeep, YOU
 from ..decks.recipe import Deck
+from ..model.rules import best_type
 from ..model.state import Action, Kind, State, Thing
 from ..tactics import facts, small
 from ..tactics.asked import decide, played, welcome
@@ -27,6 +28,8 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     def says(a: Action) -> w.Answer | None:
         nothing = p.ask is Ask.ONE_OF and p.may_decline and not (a.targets or a.picks or a.mode or a.source is None)
         return w.NO if nothing and a.kind is Kind.ANSWER else reply(p, a, state, asked)
+    if p.topic is Topic.CREATURE_TYPE and (named := best_type(state)):
+        return w.spell_out(named)                                                        # as the model does when it enters
     if p.topic is Topic.ENTER_CHOICE and (said := _welcomed(p, state, deck)) is not None:
         return said
     for item in state.stack:

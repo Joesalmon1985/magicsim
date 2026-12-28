@@ -1,4 +1,4 @@
-"""Attacks: which creatures attack whom, and what a spell that lets ours grow would make of it."""
+"""The attack that wins, and what a spell that lets ours grow would make of it. Every other attack: ``defence``."""
 
 from __future__ import annotations
 
@@ -77,27 +77,4 @@ def _enough(able: list[tuple[int, str]], o: Side) -> list[tuple[int, str]]:
     return []
 
 
-def power(t: Thing) -> int:
-    return (t.power if t.power is not None else t.card.power) or 0
-
-
-def attackers(state: State) -> tuple[Attack, ...]:
-    """All opponents at once if that wins; else one player, only where nobody untapped could block and kill, and not with what
-    makes mana."""
-    if won := strike(state):
-        return won
-    able = [t for t in state.me.battlefield if t.card.is_creature and not t.tapped and not t.sick and power(t) > 0
-            and not t.card.mana_abilities]
-    best: tuple[int, tuple[str, ...], str] = (0, (), "")
-    for o in sorted(state.others, key=lambda o: (o.life, o.name)):
-        if o.life <= 0:
-            continue
-        walls = [t for t in o.battlefield if t.card.is_creature and not t.tapped]
-        safe = [t for t in able if all(power(w) < (t.toughness or t.card.toughness or 0) for w in walls)]
-        damage = sum(map(power, safe[len(walls):] if walls else safe))
-        if damage > best[0]:
-            best = damage, tuple(t.id for t in safe), o.name
-    return ((best[1], best[2]),) if best[1] else ()
-
-
-__all__ = ["Attack", "Growth", "attackers", "grows", "growth", "power", "strike"]
+__all__ = ["Attack", "Growth", "grows", "growth", "strike"]

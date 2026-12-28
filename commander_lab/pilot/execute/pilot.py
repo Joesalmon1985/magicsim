@@ -23,7 +23,7 @@ from ..model.compare import differences
 from ..model.state import Action, Kind, PASS, State, replace
 from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
-from ..tactics.combat import attackers
+from ..tactics.defence import attacks, blocks
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic, parse
 from .bind import bind
@@ -121,16 +121,27 @@ class Pilot:
             return self._priority(state)
         if prompt.ask is Ask.ATTACKERS:
             if self.attacks is None:                                                    # decided once for all; the engine takes one at a time
-                self.attacks = tuple((i, name) for group, name in attackers(state) for i in group)
+                plan = self._fight("attack", attacks(state, self.deck, frozenset(o.key for o in prompt.options)))
+                self.attacks = tuple((a.id, whom.name) for a, whom in zip(plan.steps[0].targets[::2], plan.steps[0].targets[1::2]))
             able = [(i, name) for i, name in self.attacks if prompt.option(i)]
             self.attacked = able[0][1] if able else ""
-            self.record = Record(kind="attack", action=f"attack {self.attacked} with {able[0][0]}" if able else "no more attacks")
+            self.record = replace(self.record, kind="attack", action=f"attack {self.attacked} with {able[0][0]}" if able else "no more attacks")
             self.attacks = tuple(able[1:])
             return {"attackers": able[0][0]} if able else w.NO
         if prompt.ask is Ask.BLOCKERS:
-            self.record = Record(kind="block", action="no block")
-            return w.NO
+            plan = self._fight("block", blocks(state, self.deck, frozenset(o.key for o in prompt.options)))
+            to = plan.steps[0].targets
+            return w.block([(b.id, a.id) for b, a in zip(to[::2], to[1::2])]) if to else w.NO
         return self._question(prompt, state)
+
+    def _fight(self, kind: str, offered: tuple[Plan, ...]) -> Plan:
+        """Attacks and blocks are plans like all others."""
+        k = choose(offered, self.weights, self.random.random(), self.aim)
+        self.record = Record(kind=kind, plan=offered[k].name, aim=offered[k].aim.value, action=str(offered[k].steps[0]), chosen=k, offers=self._shown(offered))
+        return offered[k]
+
+    def _shown(self, offered: tuple[Plan, ...]) -> tuple[Offer, ...]:
+        return tuple(Offer(p.aim.value, p.name, tuple(map(str, p.steps)), p.certain, round(worth(p, self.weights), 3), p.features.vector()) for p in offered)
 
     def _question(self, p: Prompt, state: State) -> w.Answer:
         for a in self._asking(state):
@@ -225,8 +236,7 @@ class Pilot:
             self.counts.not_offered += 1                                        # the model allows what the engine does not: a fault to repair
             avoid |= {plan.steps[0].source}                                     # type: ignore[arg-type]
         self.record = Record(kind="plan", plan=plan.name, aim=plan.aim.value, action=str(plan.steps[0]), steps=len(plan.steps), step=1,
-                             broken=reason, chosen=k, offers=tuple(Offer(p.aim.value, p.name, tuple(map(str, p.steps)), p.certain,
-                                                                         round(worth(p, self.weights), 3), p.features.vector()) for p in offered))
+                             broken=reason, chosen=k, offers=self._shown(offered))
         if plan.aim is Aim.HOLD:
             return self._send(PASS, state, follow=False)
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it

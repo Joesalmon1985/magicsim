@@ -58,9 +58,9 @@ card("Vibrance", "{3}{R/G}{R/G}", "Creature - Elemental Incarnation", pt="4/4",
 # ---- cards -------------------------------------------------------------------------------------------------------
 card("Thrasios, Triton Hero", "{G}{U}", "Legendary Creature - Merfolk Wizard", pt="1/3", keywords="partner",
      abilities=[Ability("dig", "{4}", effects=(Scry(1), Dig(1, of(LAND), to=BATTLEFIELD, tapped=True, rest=HAND)))])
+_HIT = Count(zone="players hit", whose=OPPONENT)
 card("Tymna the Weaver", "{1}{W}{B}", "Legendary Creature - Human Cleric", pt="2/2", keywords="lifelink partner",
-     triggers=[Trigger("second main phase", (
-         Unsaid("we may pay X life and draw X cards, X the opponents dealt combat damage this turn"),))])
+     triggers=[Trigger("second main phase", (May((LoseLife(_HIT), Draw(_HIT))),))])
 card("Prophet of Distortion", "{U}", "Creature - Eldrazi Drone", pt="1/2", keywords="devoid",
      abilities=[Ability("draw", "{3}{C}", effects=(Draw(),))])
 card("Tataru Taru", "{1}{W}", "Legendary Creature - Dwarf Advisor", pt="0/3",

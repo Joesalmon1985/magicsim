@@ -24,6 +24,11 @@ def play(key: str, entries: tuple[str, ...] = (), exact: bool = True, ability: s
     return {**out, "mana_plan": ",".join(entries), **({"auto_tap": False} if exact else {})} if entries else out
 
 
+def block(pairs: list[tuple[str, str]]) -> Answer:
+    """All at once: the engine asks for blockers a single time."""
+    return {"blockers": ",".join(f"{b}:{a}" for b, a in pairs)}
+
+
 def float_mana(key: str) -> Answer:
     return {"choice": "mana:" + key}
 

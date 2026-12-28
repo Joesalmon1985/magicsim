@@ -11,9 +11,10 @@ from ..cards import find
 from ..cards.card import Card
 from ..cards.text import effects_said
 from ..cards.vocabulary import Effect, Grant, Unsaid
-from .state import Item, Ref, Side, State, Thing, replace
+from .state import Assault, Item, Ref, Side, State, Thing, replace
 
 _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
+_TYPE = "Chosen type: "
 _PLAYED = re.compile(r"Commander (\d+) times? played")
 
 
@@ -30,13 +31,14 @@ class Knowledge:
     grants: tuple[Grant, ...] = ()
     commander_casts: tuple[tuple[str, int], ...] = ()
     top: tuple[str, ...] = ()                          # we put these on top; ends with the next shuffle or draw
+    hit: frozenset[str] = frozenset()                  # opponents our creatures dealt combat damage to
     coming: int = 0                                    # cards set aside this turn that come to our hand at its end
     convokes: bool = True
 
     def at(self, round: int, active: str) -> "Knowledge":
         if self.turn == (round, active):
             return self
-        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0)
+        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset())
 
 
 def read(req: Any, known: Knowledge) -> State:
@@ -68,7 +70,13 @@ def read(req: Any, known: Knowledge) -> State:
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
-                 convokes=known.convokes, lost=me.life <= 0)
+                 convokes=known.convokes, lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
+
+
+def _combat(groups: list[dict]) -> tuple[Assault, ...]:
+    def refs(things: list[dict] | None) -> tuple[Ref, ...]:
+        return tuple(Ref(str(t.get("id")), str(t.get("name"))) for t in things or ())
+    return tuple(Assault(a, str(g.get("defending")), refs(g.get("blockers"))) for g in groups for a in refs(g.get("attackers")))
 
 
 def _side(p: dict, commanders: tuple[str, ...]) -> Side:
@@ -84,14 +92,15 @@ def _thing(c: dict, commanders: tuple[str, ...]) -> Thing:
     rules = tuple(str(r) for r in c.get("rules") or ())
     card = _card(c, rules)
     imprint = next((m.group(1) for r in rules for m in [_IMPRINT.search(r)] if m), "")
-    return Thing(str(c.get("id")), card, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
+    named = next((r.removeprefix(_TYPE) for r in rules if r.startswith(_TYPE)), "")
+    return Thing(str(c.get("id")), card, of_type=named, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
                  counters=tuple(sorted((str(k), int(n)) for k, n in (c.get("counters") or {}).items())),
                  imprint="".join(sorted(find(imprint).colours)) if imprint else "", token=bool(c.get("token")),
                  commander=card.name in commanders and not c.get("copy"), power=_int(c.get("power")), toughness=_int(c.get("toughness")))
 
 
 def _card(c: dict, rules: tuple[str, ...]) -> Card:
-    plain = tuple(r for r in rules if not r.startswith(("Commander ", "[")))
+    plain = tuple(r for r in rules if not r.startswith(("Commander ", "[", _TYPE)))
     return find(str(c["name"]), plain, str(c.get("mana_cost") or ""), c.get("power"), c.get("toughness"), land=bool(c.get("is_land")))
 
 

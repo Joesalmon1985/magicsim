@@ -31,6 +31,7 @@ class Topic(Enum):
     COLOUR = "colour"
     MANA_TYPE = "mana type"
     CARD_NAME = "card name"
+    CREATURE_TYPE = "creature type"
     SACRIFICE = "sacrifice"
     DISCARD = "discard"
     HAND_LIMIT = "hand limit"                  # down to seven at the end of the turn
@@ -117,6 +118,7 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"color of mana|mana color|^Select a color|^Choose a color", Topic.COLOUR),
     (r"type of mana", Topic.MANA_TYPE),
     (r"^Choose a card name", Topic.CARD_NAME),
+    (r"^Choose a creature type", Topic.CREATURE_TYPE),
     (r"bargain", Topic.BARGAIN),
     (r"command zone instead of your hand", Topic.BACK_TO_HAND),
     (r"command zone", Topic.COMMAND_ZONE),

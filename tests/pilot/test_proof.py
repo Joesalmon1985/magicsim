@@ -1,6 +1,7 @@
 """No plan says "certain" unless the checker has walked it. Here the checker itself is held to the rules, by plain counting that asks
 the model as little as possible, on made positions of all six decks: with locks, sick creatures and casts already made this turn."""
 
+from dataclasses import replace as fresh_copy
 from functools import lru_cache
 from pathlib import Path
 from random import Random
@@ -154,8 +155,9 @@ def test_waiting_is_never_a_proof_and_the_end_is_judged_here() -> None:
 
 
 def test_nothing_is_certain_with_a_card_that_is_not_read_whole() -> None:
-    """The type named for Cavern of Souls is not known, so its coloured mana may not pay for this creature."""
-    me = Side("me", 40, 1, 0, tuple(Thing(f"b{k}", find(n)) for k, n in enumerate(("Cavern of Souls", "Island"))), id="me")
+    """A land whose mana may be spent on some spells only, with words we could not read: they may be about that."""
+    unread = fresh_copy(find("Cavern of Souls"), static=(v.Unsaid("something"),))
+    me = Side("me", 40, 1, 0, (Thing("b0", unread, of_type="Wizard"), Thing("b1", find("Island"))), id="me")
     state = State(me, (Thing("h", find("Thassa's Oracle")),), (Side("o", id="o"),), active="me", colours="U")
     a = next(iter(actions(state)))
     assert prove(state, (a, PASS, PASS)).won and not prove(state, (a, PASS, PASS)).certain

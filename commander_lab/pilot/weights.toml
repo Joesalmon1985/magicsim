@@ -25,6 +25,8 @@ board_token_mana = 0.8
 board_draws = 0.45               # each card it draws in time, up to 10
 board_body = 0.2
 board_power = 0.15
+their_life = -0.015              # each point of each opponent, up to 40
+an_opponent = -3.0               # each who is still there
 theirs = -0.15                   # the value of what the opponents have in play
 board_static = 1.2               # a lock, a tax, more mana
 
@@ -39,6 +41,9 @@ known_gain = -1.0                # times 1 if an opponent is known to hold an an
 known_wins = -14.0
 known_spent = -1.2
 life_short = -4.0                # part of 40 below 0.12
+exposed = -12.0                  # an attack after which what we see can kill us
+answers_used = -1.7              # an answer spent or given up is not there for the next win of an opponent
+idle = -0.2                      # each mana of a creature that attacks
 
 [threat]                         # tactics/facts.py: an opponent's spell, by what it does
 empties_library = 9.0
@@ -47,13 +52,13 @@ draws = 0.8
 searches = 2.0
 static = 1.5
 mana_value = 0.3
-least = 4.0                      # below this an answer is kept
 most = 8.0                       # what does not win by itself counts no more than this
 
 [stake]                          # our own spell that somebody tries to stop
 spell = 1.0
 mana_value = 0.7
 draws = 1.0
+ends_game = 14.0                 # it wins: the same as a win among plans
 
 [rates]                          # estimates of facts, to be measured on records rather than fitted
 free_answer = 0.05               # an unknown card of an opponent is an answer that costs no mana

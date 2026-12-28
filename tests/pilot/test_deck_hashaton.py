@@ -113,11 +113,17 @@ WAITING = {
     "Tainted Pact, Oracle: the lands are kept for her": dict(hand=(ORACLE, "Tainted Pact"), field=(*LANDS[:3], "Sol Ring")),
     "Leveler cast, then Oracle": dict(hand=(LEVELER, ORACLE), field=(*LANDS, "Sol Ring", "Ancient Tomb")),
     "Cookbook, Dack among other cards": dict(hand=(DACK, "Dispel", "Swan Song", "Mental Misstep"), field=(HASHATON, COOKBOOK, *LANDS[:3])),
-    "Careful Study, Dack": dict(hand=(DACK, "Careful Study"), field=(HASHATON, *LANDS)),
     "Twincast over a tutor": dict(hand=("Demonic Tutor", "Twincast"), field=(HASHATON, *LANDS)),
     "Intuition for any one of three": dict(hand=(DACK, "Intuition"), field=(HASHATON, *LANDS)),
     "Demonic Tutor for Consultation: the blue is kept": dict(hand=(ORACLE, "Demonic Tutor"), field=("Ancient Tomb", *LANDS)),
 }
+
+
+@pytest.mark.xfail(reason="a need of wishes.md: a win that is likely and not certain is no plan yet", strict=True)
+def test_what_is_drawn_first_makes_a_likely_win() -> None:
+    """Two cards come before two are discarded: either may be the one he looks for, so it is a plan and no proof."""
+    s = made(CARDS, hand=(DACK, "Careful Study"), field=(HASHATON, *LANDS))
+    assert any(p.after.won and not p.certain and "Careful Study" in str(p.steps[0]) for p in plans(s, DECK))
 
 
 @pytest.mark.parametrize("line", WAITING)

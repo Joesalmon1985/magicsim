@@ -151,3 +151,13 @@ def threat(card: Card) -> float:
     least = max(w["empties_library"] * ends_game(card), w["opens_graveyard"] * any(isinstance(s, v.CastFromGraveyard) for s in card.static))
     return max(least, min(w["most"], total({"draws": draws(card), "searches": bool(searches(card) and not card.is_land),
                                             "static": bool(card.static), "mana_value": card.value}, w)))
+
+
+def threat_of(effects: tuple[v.Effect, ...]) -> float:
+    """The same for an ability: only what it does now counts."""
+    said = tuple(words(effects))
+    if any(isinstance(e, v.WinGame) for e in said):
+        return 10.0
+    drawn = sum(e.n if isinstance(e.n, int) else 2 for e in said if isinstance(e, v.Draw) and e.who == v.YOU)
+    big = 10 * any(isinstance(e, (v.DrawForLife, v.ExileThenHand)) for e in said)
+    return min(WEIGHTS.threat["most"], total({"draws": drawn + big, "searches": any(isinstance(e, v.Search) for e in said)}, WEIGHTS.threat))

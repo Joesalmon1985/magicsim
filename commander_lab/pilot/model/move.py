@@ -31,7 +31,7 @@ def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
         to = "command" if t.commander and zone in ("graveyard", "exile") else zone
         clean = Thing(t.id, t.card, commander=t.commander, token=t.token, imprint=t.imprint if to == "battlefield" else "",
                       sick=to == "battlefield" and "haste" not in t.card.keywords, tapped=t.tapped and to == "battlefield",
-                      counters=t.counters if to == "battlefield" else ())
+                      counters=t.counters if to == "battlefield" else (), of_type=t.of_type if to == "battlefield" else "")
         if to == "hand":
             state = replace(state, hand=(*state.hand, clean), me=replace(state.me, hand_size=len(state.hand) + 1))
         else:

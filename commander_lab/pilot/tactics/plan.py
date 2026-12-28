@@ -16,6 +16,7 @@ class Aim(Enum):
     ANSWER = "answer"
     REMOVE = "remove"
     ATTACK = "attack"
+    BLOCK = "block"
     HOLD = "hold"
 
 
@@ -33,7 +34,10 @@ class Features:
     mana: float = 0.0                  # mana next turn, less what it is now
     danger: float = 0.0                # threat of what stands on the stack against us
     round: float = 0.0
-    saves_game: float = 0.0            # 1: it stops what would win for an opponent
+    saves_game: float = 0.0            # 1: it stops what would win for an opponent, or a deadly attack
+    exposed: float = 0.0               # 1: after this attack the creatures we see can kill us before our next turn
+    answers_used: float = 0.0          # answers cast, unless the plan wins
+    idle: float = 0.0                  # mana of creatures that attack instead of making it
 
     def terms(self) -> dict[str, float]:
         """What the weights of [plan] multiply. Products stand here as features of their own, so the worth stays a plain sum."""
@@ -41,7 +45,7 @@ class Features:
         return {"gain": self.gain, "wins": self.wins, "answers": self.answers,
                 "risk_gain": unknown * self.gain, "risk_wins": unknown * self.wins, "risk_spent": unknown * self.spent,
                 "known_gain": self.known * self.gain, "known_wins": self.known * self.wins, "known_spent": self.known * self.spent,
-                "life_short": max(0.0, 0.12 - self.life)}
+                "life_short": max(0.0, 0.12 - self.life), "exposed": self.exposed, "answers_used": self.answers_used, "idle": self.idle}
 
     def vector(self) -> tuple[float, ...]:
         return tuple(float(getattr(self, f.name)) for f in fields(self))

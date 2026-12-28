@@ -19,9 +19,8 @@ card("Exotic Orchard", "", "Land", abilities=[_tap(any=1, among="opponents' land
 card("Forbidden Orchard", "", "Land", abilities=[_tap(any=1)],
      triggers=[Trigger(TAPPED, (MakeToken("Spirit", who=OPPONENT),))],
      static=[Unsaid("the Spirit comes only when it is tapped for mana", trifle=True)])
-card("Cavern of Souls", "", "Land", abilities=[_tap("C"), _tap(any=1, only=of(CREATURE), only_spells=True)],
-     static=[Unsaid("a creature type is chosen on entering: the coloured mana is for creature spells of that type only"),
-             Unsaid("a spell paid with the coloured mana cannot be countered", trifle=True)])
+card("Cavern of Souls", "", "Land", abilities=[_tap("C"), _tap(any=1, only=of(CREATURE, subtypes=(CHOSEN,)), only_spells=True)],
+     enters=[ChoosesType()], static=[Unsaid("a spell paid with the coloured mana cannot be countered", trifle=True)])
 card("Gaea's Cradle", "", "Legendary Land", abilities=[_tap("G", times=Count(of(CREATURE)))])
 card("Deserted Temple", "", "Land",
      abilities=[_tap("C"), Ability("untap", "{1}", extra=(TAP,), effects=(Untap(of(LAND), exactly=True),))])

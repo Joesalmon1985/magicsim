@@ -35,6 +35,8 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     for t in me.battlefield:
         out.update(on_board(t, deck, life))
     out["theirs"] = sum(map(_theirs, state.others))
+    out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
+    out["an_opponent"] = sum(o.life > 0 for o in state.others)
     return dict(out)
 
 

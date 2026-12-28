@@ -571,6 +571,14 @@ class Imprint:
 
 
 @dataclass(frozen=True)
+class ChoosesType:
+    """On entering we name a creature type; ``Filter(subtypes=(CHOSEN,))`` speaks of it."""
+
+
+CHOSEN = "the chosen type"
+
+
+@dataclass(frozen=True)
 class EntersOnlyIf:
     """Without this payment it goes to the graveyard instead (Mox Diamond)."""
     cost: CostPart

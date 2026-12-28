@@ -1,0 +1,75 @@
+"""The numbers of a plan, for strategy: measured alike for a win, a good turn, an answer, an attack and a block."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from ..decks.recipe import Deck
+from ..model.rules import spell_cost
+from ..model.state import Action, Kind, State
+from ..weights import WEIGHTS
+from . import facts, risk
+from .plan import Aim, Features, Plan
+from .proof import prove
+from .search import Line, mana_at_hand
+from .value import mana_next_turn, value
+
+BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
+
+
+def needed(deck: Deck) -> frozenset[str]:
+    return frozenset(n for r in deck.recipes for g in (*r.pieces, r.also) for n in g)
+
+
+def plan_of(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: float = 0.0, saves_game: float = 0.0) -> Plan | None:
+    """The plan with its numbers. What it claims is checked first: None if a step may not be done, and a win only if it is one."""
+    proof = prove(state, line.steps)
+    if not proof.legal:
+        return None
+    after = line.after if proof.won or not line.after.won else proof.after
+    if line.after.won and not proof.won:
+        aim = Aim.DEVELOP
+    f = measured(state, deck, after, line.steps, proof.certain, saved, saves_game)
+    return Plan(aim, name, line.steps, after, proof.certain, f.wins, risk.of_plan(state, line.steps)[1], needed(deck), f)
+
+
+def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], certain: bool, saved: float = 0.0, saves_game: float = 0.0,
+             exposed: float = 0.0) -> Features:
+    rates = WEIGHTS.rates
+    danger, _, known = risk.of_plan(state, steps)
+    new = after.fresh - state.fresh                                        # some may be on their way already
+    chance = (1.0 if certain else rates["win_at_most"]) if after.won else min(rates["win_at_most"], rates["win_for_each_fresh_card"] * new * (1.0 if new >= BIG_DRAW else 0.0))
+    gain = 0.0 if after.won else value(after, deck) - value(state, deck)                # a win is counted as a win, not as a position
+    cast = {a.source.id for a in steps if a.kind is Kind.CAST and a.source is not None}              # one thrown away is a card less already
+    return Features(
+        wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved,
+        mana=float(mana_next_turn(after) - mana_next_turn(state)), life=max(0, after.me.life) / 40.0,
+        answers=float(answers_ready(after)), risk=danger, known=float(known),
+        spent=float(sum(1 for a in steps if a.kind is Kind.CAST) + sum(len(a.payment.sacrificed) + len(a.payment.discarded) for a in steps)),
+        danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round),
+        saves_game=saves_game, exposed=exposed, answers_used=(1 - chance) * sum(1 for t in state.hand if t.id in cast and facts.answers(t.card)))
+
+
+def answers_ready(state: State) -> int:
+    """Answers in hand that we could pay for now, each alone."""
+    mana = mana_at_hand(state)
+    n = 0
+    for t in state.hand:
+        if facts.answers(t.card):
+            costs = [c.value for w in (None, *t.card.ways) if (c := spell_cost(state, t, w, 0)) is not None]
+            n += bool(costs) and min(costs) <= mana
+    return n
+
+
+def only(*plans: Plan | None) -> list[Plan]:
+    return [p for p in plans if p is not None]
+
+
+def undominated(plans: Iterable[tuple[Plan, tuple[float, ...]]]) -> list[Plan]:
+    """Without those that another one beats in some respect and equals in all others: that is no matter of taste. Of equals the first."""
+    found = list(plans)
+    return [p for i, (p, a) in enumerate(found) if not any(
+        all(y >= x for x, y in zip(a, b)) and (b != a or j < i) for j, (_, b) in enumerate(found) if j != i)]
+
+
+__all__ = ["BIG_DRAW", "answers_ready", "measured", "needed", "only", "plan_of", "undominated"]

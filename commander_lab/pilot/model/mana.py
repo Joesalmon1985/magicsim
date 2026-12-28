@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import combinations_with_replacement
 
 from ..cards.card import Card, Cost, FREE, cost_of
-from ..cards.vocabulary import (Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
+from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
 from .rules import all_abilities, amount, forbidden, holds, matches, rested, usable
 from .state import Ref, State, Thing, replace
@@ -103,6 +103,8 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
                 return None
     if not makes or life + later >= state.me.life:
         return None
+    if limit is not None and limit.only is not None and CHOSEN in limit.only.subtypes:
+        limit = replace(limit, only=replace(limit.only, subtypes=(thing.of_type,)))
     return Source(thing.ref, index, makes, many, cost_of(a.cost), life, any(isinstance(c, (Sacrifice, ExileCost)) for c in a.extra),
                   not any(isinstance(s, StaysTapped) for s in thing.card.static), partner,
                   *((limit.only, limit.only_spells, limit.only_abilities) if limit else (None, False, False)), later)

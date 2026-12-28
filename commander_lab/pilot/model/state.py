@@ -55,6 +55,7 @@ class Thing:
     given: tuple[Ability, ...] = ()                   # activated abilities it has besides those of its card
     attached: str = ""                                # the id of what it is attached to
     holds: tuple[str, ...] = ()                       # names of the cards exiled with it
+    of_type: str = ""                                 # the creature type named for it
 
     @property
     def ref(self) -> Ref:
@@ -102,6 +103,14 @@ class Item:
     thing: Thing | None = None
     free: bool = False                                # no mana was spent
     cause: Thing | None = None                        # what a trigger speaks of: the card discarded, the creature that entered
+
+
+@dataclass(frozen=True)
+class Assault:
+    """One attacker, whom it attacks, and who blocks it."""
+    attacker: Ref
+    whom: str
+    blockers: tuple[Ref, ...] = ()
 
 
 class Kind(Enum):
@@ -227,6 +236,8 @@ class State:
     lost: bool = False
     stopped: str = ""                                 # why the model cannot see further: a draw, an unknown effect
     fresh: float = 0.0                                # cards we expect to have drawn at that point
+    combat: tuple[Assault, ...] = ()                  # who attacks whom now
+    hit: frozenset[str] = frozenset()                 # opponents our creatures dealt combat damage to this turn
 
     @property
     def mine(self) -> bool:
@@ -287,5 +298,5 @@ def added(pool: str, mana: str) -> str:
     return "".join(sorted(pool + mana))
 
 
-__all__ = ["Action", "Convoke", "Item", "Kind", "LIB", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
+__all__ = ["Action", "Assault", "Convoke", "Item", "Kind", "LIB", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
            "Spend", "State", "Tap", "Thing", "UNKNOWN", "UNNAMED", "added", "replace", "spent"]

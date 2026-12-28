@@ -5,6 +5,8 @@ Each is asked in one place, whatever the mode, the deck or the kind of play.
 
 from __future__ import annotations
 
+from collections import Counter
+
 from ..cards import find
 from ..cards.card import Card, Cost, cost_of
 from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
@@ -150,6 +152,8 @@ def _value(state: State, n: Value, me: Thing | None, x: int, aim: Thing | None, 
 def _count(state: State, n: Count, target: Side | None) -> int:
     if n.zone == "players":
         return len(state.others)
+    if n.zone == "players hit":
+        return len(state.hit)
     if n.zone == "library":
         return state.me.library_size
     if n.zone == "cast this turn":
@@ -194,8 +198,20 @@ def _concerns(state: State, who: str, during: str, controller: str) -> bool:
     return during != "not theirs" or not state.mine
 
 
+def best_type(state: State) -> str:
+    """The creature type most of the coloured creatures have that we can cast, then most of those we may still draw."""
+    at_hand, later = Counter(), Counter()                                                            # type: ignore[var-annotated]
+    for cards, n in ((t.card for t in (*state.hand, *state.me.command)), at_hand), ((find(name) for name in state.unseen), later):
+        for c in cards:
+            if c.is_creature and c.colours:
+                n.update(c.subtypes)
+    return max(sorted(at_hand | later), key=lambda t: (at_hand[t], later[t]), default="")
+
+
 def forbidden(state: State, action: str, card: Card, *, mana_ability: bool = False) -> bool:
-    """A lock in play stops us from doing this with this card."""
+    """A lock in play stops us from doing this with this card, or a spell with split second on the stack."""
+    if action in (CAST, ACTIVATE) and not mana_ability and any(i.is_spell and "split_second" in i.card.keywords for i in state.stack):
+        return True
     for s, controller in state.statics:
         if not isinstance(s, Forbid) or s.action != action or not _concerns(state, s.who, s.during, controller):
             continue

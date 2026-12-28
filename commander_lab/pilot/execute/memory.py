@@ -71,9 +71,9 @@ class Memory:
         self.came = (*_new(last, state), *self.came)
         self.known = replace(self.known, commander_casts=_most(state.commander_casts, self.known.commander_casts))
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
-        self.known = replace(self.known, top=top)
+        self.known = replace(self.known, top=top, hit=self.known.hit | _hit(last, state))
         state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
-                        commander_casts=self.known.commander_casts, grants=self.known.grants, fresh=float(self.known.coming),
+                        commander_casts=self.known.commander_casts, grants=self.known.grants, fresh=float(self.known.coming), hit=self.known.hit,
                         top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         if req.action_type == "GAME_SELECT" and not state.stack:
             self.said = self.came = ()
@@ -187,6 +187,14 @@ def _told(item: Item, state: State) -> Action | None:
     there = any(t.id == item.targets[0].id for s in (state.me, *state.others) for t in s.battlefield)
     fit = [k for k, effects in enumerate(modes) for e in effects[:1] if there == (v.BATTLEFIELD in getattr(e, "zones", (v.BATTLEFIELD,)))]
     return Action(Kind.ANSWER, Ref("", item.card.name), picks=(Pick("mode", word=str(fit[0]), of=item.card.name),)) if len(fit) == 1 else None
+
+
+def _hit(last: State | None, now: State) -> frozenset[str]:
+    """Whom our attackers reached: the combat seen last is over, and nobody had blocked."""
+    if last is None or not now.mine or not last.combat or now.combat and now.step in ("DECLARE_ATTACKERS", "DECLARE_BLOCKERS"):
+        return frozenset()
+    struck = {t.id for t in last.me.battlefield if (t.power if t.power is not None else t.card.power or 0) > 0}
+    return frozenset(a.whom for a in last.combat if a.attacker.id in struck and not a.blockers and any(o.name == a.whom for o in now.others))
 
 
 def _most(a: tuple[tuple[str, int], ...], b: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:

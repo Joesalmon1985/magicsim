@@ -11,7 +11,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card, make
 from ..cards.vocabulary import SELF, YOU
 from .move import changed, move, put
-from .rules import amount, holds, matches
+from .rules import amount, best_type, holds, matches
 from .state import Action, Item, Ref, Spend, State, Thing, UNNAMED, replace
 
 
@@ -185,7 +185,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
                 return put(state, (thing,), "graveyard")
             state = discarded(state, paying.refs, action)
     is_tapped = is_tapped or any(isinstance(s, v.EnterTapped) and who != state.me.name and matches(s.what, thing.card) for s, who in state.statics)
-    new = replace(thing, tapped=is_tapped, counters=counters)
+    named = best_type(state) if any(isinstance(e, v.ChoosesType) for e in thing.card.enters) else ""
+    new = replace(thing, tapped=is_tapped, counters=counters, of_type=named)
     state = put(state, (new,), "battlefield")
     if "haste" in but.keywords:
         state = changed(state, new.id, sick=False)
