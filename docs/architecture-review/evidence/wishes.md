@@ -234,6 +234,8 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
 
 **From the goldfish games over the bridge** (28 December, evening):
 
-- **To the model agent: `DigForLife` (Lim-Dûl's Vault) ends every plan at "how deep the wanted card lies"**, so a card that finds anything for two mana is never cast for its own sake
-  (`pg-ni-RogSi-gf-fresh-13`: in hand from turn 3 to 11 with the mana there, while nothing else was to be done). It could go on as a guess: the wanted card on top, the life paid the expected
-  number of looks (a card among n lies n / 2 deep: n / 10 looks at five), `state.guessed` set, nothing certain. Then `facts.searches` can count it and the look at our next turn sees "Ad Nauseam, next turn".
+- **To the model agent, chance (two cases, both seat RogSi, row numbers of `decisions/seat*.jsonl` counted from 0):**
+  1. `runs/pg-nj-RogSi-gf-fresh-09/20261228-184116-g01-34e8/`, row 169, turn 8: a discard at random ends the plan (`Gamble`). In hand Thassa's Oracle, Gamble; mana for Gamble, Demonic Consultation and the Oracle: a win this turn unless the
+     discard takes one of the two. It cast Timetwister. Wanted: go on with the chance that what the plan still needs stays, that chance times the win, and nothing certain.
+  2. `runs/pg-nj-RogSi-gf-fresh-03/20261228-183905-g01-0d89/`, rows 219 to 290, turns 11 to 16: Demonic Consultation and Tainted Pact in hand, the Oracle in the library. Consultation can name the Oracle: it is lost only among the first six cards
+     (6 of 65). Now the name is always one we do not have (`choices._name`). It waited five turns.
