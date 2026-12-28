@@ -32,23 +32,25 @@ class Proof:
 
 
 def prove(start: State, steps: tuple[Action, ...]) -> Proof:
-    """The walk. A card of ours that we could not read whole is walked like the others, but nothing is certain with it."""
-    proof, unread = _walk(start, steps)
-    return replace(proof, certain=False, why=f"{unread} is not read whole") if unread and proof.certain else proof
+    """The walk. A card of ours that we could not read whole is walked like the others, but nothing is certain with it; nor with one
+    that may lie elsewhere."""
+    proof, doubt = _walk(start, steps)
+    return replace(proof, certain=False, why=doubt) if doubt and proof.certain else proof
 
 
 def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str]:
-    state, unread = start, ""
+    state, doubt = start, ""
     for k, a in enumerate(steps):
         if a.kind is Kind.PASS and not state.stack:                        # we go on to combat: that ends what is walked
-            return _end(start, state, k == len(steps) - 1), unread
+            return _end(start, state, k == len(steps) - 1), doubt
         if state.over and state.stopped is not UNNAMED:                   # the plan goes further than the model sees
-            return Proof(state, won=state.won, certain=state.won, why=state.stopped), unread
+            return Proof(state, won=state.won, certain=state.won, why=state.stopped), doubt
         if why := _nameless(state, a) or refused(state, a):
-            return Proof(state, legal=False, why=f"{a}: {why}"), unread
-        unread = unread or _in_part(state, a)
-        state = _grown(state, apply(state, a), a)
-    return _end(start, state, True), unread
+            return Proof(state, legal=False, why=f"{a}: {why}"), doubt
+        after = _grown(state, apply(state, a), a)
+        doubt = doubt or _in_part(state, a) or _elsewhere(start, state, a, after)
+        state = after
+    return _end(start, state, True), doubt
 
 
 def _end(start: State, state: State, last: bool) -> Proof:
@@ -69,6 +71,17 @@ def _nameless(state: State, a: Action) -> str:
     return next((f"{r.name} may be among the cards just drawn" for r in named if r.name in state.unseen), "")
 
 
+def _elsewhere(start: State, before: State, a: Action, after: State) -> str:
+    """A step may count on a card we have not seen only if it must lie in the library: not if more of them have not been seen than lie
+    there (one is exiled face down, or was taken from us), and not if one of them came to our hand without a name."""
+    if len(start.unseen) <= start.me.library_size and not before.drawn:
+        return ""
+    if after.guessed and not before.guessed:
+        return "which cards were milled is a guess"
+    found = next((r.name for p in a.picks if p.what == "search" for r in p.refs if r.name in before.unseen), "")
+    return f"{found} may not be in the library" if found else ""
+
+
 def _unread(state: State) -> bool:
     """An opponent has something in play whose words we could not read: it may forbid or tax an attack."""
     return any(_silent(t.card) for o in state.others for t in o.battlefield)
@@ -81,11 +94,11 @@ def _silent(card: Card) -> bool:
 def _in_part(state: State, a: Action) -> str:
     """The card played, or a source of mana that may be spent on some things only, if its description leaves something out."""
     if a.kind is Kind.CAST and a.source is not None and (t := state.thing(a.source.id)) is not None and _silent(t.card):
-        return t.card.name
+        return f"{t.card.name} is not read whole"
     for s in steps_of(a.payment):
         if isinstance(s, Tap) and (t := state.thing(s.source.id)) is not None and _silent(t.card):
             if any(isinstance(e, v.AddMana) and (e.only or e.only_spells) for e in abilities_of(state, t)[s.ability].effects):
-                return t.card.name
+                return f"{t.card.name} is not read whole"
     return ""
 
 

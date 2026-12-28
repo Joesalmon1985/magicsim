@@ -138,9 +138,8 @@ def test_a_plan_that_was_tampered_with_is_refused(deck: Deck) -> None:
     seen = 0
     for seed in range(SEEDS):
         state = position(deck, seed)
-        here = {t.id for t in state.me.battlefield}                   # a land the plan itself fetches cannot be tapped beforehand
         for p in offers(deck, seed):
-            paid = [k for k, a in enumerate(p.steps) if any(isinstance(s, Tap) and s.source.id in here for s in a.payment.steps)]
+            paid = [k for k, a in enumerate(p.steps) if any(isinstance(s, Tap) for s in a.payment.steps)]
             if not p.certain or not paid:
                 continue
             k, seen = paid[0], seen + 1
@@ -190,3 +189,41 @@ def test_a_card_drawn_without_a_name_goes_with_the_hand() -> None:
     oracle = replace(state, stopped="", hand=(Thing("lib:Thassa's Oracle", find("Thassa's Oracle")),))
     cast = next(x for x in actions(oracle) if x.source is not None and x.source.name == "Thassa's Oracle" and x.kind is Kind.CAST)
     assert not prove(start, (*steps, cast, PASS, PASS)).certain
+
+
+def walked(state: State, *plays: tuple[str, str]) -> tuple:
+    """These plays one after the other; of each card the way that is aimed at us or finds what is said."""
+    steps, now = [], state
+    for name, wanted in plays:
+        ways = [a for a in actions(replace(now, stopped=""), Wishes(wants=frozenset({wanted}))) if a.source and a.source.name == name] if name else [PASS]
+        ways.sort(key=lambda a: wanted not in {r.name for r in (*a.targets, *(r for p in a.picks for r in p.refs))})
+        steps.append(ways[0])
+        now = apply(now, ways[0])
+    return tuple(steps)
+
+
+@pytest.mark.parametrize("missing", [0, 1])
+def test_a_card_that_may_lie_elsewhere_proves_nothing(missing: int) -> None:
+    """Three cards of ours have not been seen. With two in the library one of them is somewhere else, and it may be the one we need."""
+    grave = tuple(Thing(f"g{k}", find(n)) for k, n in enumerate(("Forest", "Sol Ring", "Mox Opal", "Chrome Mox", "Arcane Signet", "Mox Amber")))
+    unseen = frozenset({"Thassa's Oracle", "Ponder", "Island"})
+    done: tuple[tuple[str, str], ...] = (("Thassa's Oracle", ""), ("", ""), ("", ""))
+    freeze = State(Side("me", 40, 1, 3 - missing, (Thing("b", find("Underworld Breach")),), grave, id="me"), (Thing("h", find("Brain Freeze")),),
+                   (Side("o", id="o"),), active="me", pool="U" * 8, colours="UBR", unseen=unseen)
+    steps = walked(freeze, ("Brain Freeze", "me"), ("", ""), ("", ""), *done)
+    assert prove(freeze, steps).won and prove(freeze, steps).certain == (not missing)
+    tutor = State(Side("me", 40, 2, 3 - missing, id="me"), (Thing("h0", find("Demonic Tutor")), Thing("h1", find("Demonic Consultation"))),
+                  (Side("o", id="o"),), active="me", pool="U" * 4 + "B" * 4, colours="UBR", unseen=unseen)
+    steps = walked(tutor, ("Demonic Tutor", "Thassa's Oracle"), ("", ""), ("Demonic Consultation", ""), ("", ""), *done)
+    assert prove(tutor, steps).won and prove(tutor, steps).certain == (not missing)
+
+
+def test_what_was_milled_beside_a_card_without_a_name_is_a_guess() -> None:
+    """One card of three is drawn, the others are milled: the Oracle lies in the graveyard only perhaps, though the game would be won."""
+    grave = tuple(Thing(f"g{k}", find(n)) for k, n in enumerate(("Forest", "Sol Ring", "Mox Opal", "Chrome Mox", "Arcane Signet", "Mox Amber")))
+    field = (Thing("b", find("Underworld Breach")), Thing("w", find("Waterlogged Grove")))
+    start = State(Side("me", 40, 1, 3, field, grave, id="me"), (Thing("h", find("Brain Freeze")),), (Side("o", id="o"),), active="me",
+                  pool="U" * 9, colours="UBR", unseen=frozenset({"Thassa's Oracle", "Ponder", "Island"}))
+    steps = walked(start, ("Waterlogged Grove", ""), ("", ""), ("Brain Freeze", "me"), ("", ""), ("", ""), ("Thassa's Oracle", ""), ("", ""), ("", ""))
+    proof = prove(start, steps)
+    assert proof.legal and proof.won and not proof.certain

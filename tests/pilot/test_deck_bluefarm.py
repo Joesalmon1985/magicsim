@@ -37,7 +37,7 @@ def cards_of(name: str) -> list[str]:
 
 
 def seat(name: str, hand: str = "", field: str = "", grave: str = "", other: str = "", life: int = 40, theirs: int = 40,
-         library: int | None = None, **more) -> State:
+         library: int | None = None, exile: str = "", **more) -> State:
     """Our main phase with these cards, separated by "|": "*" behind a name is tapped, "~" came this turn. The library holds the
     rest of the list. Three opponents with empty hands, the first with ``other`` in play."""
     deck, count = DECKS[name], iter(range(1, 999))
@@ -48,11 +48,11 @@ def seat(name: str, hand: str = "", field: str = "", grave: str = "", other: str
             n = word.strip("*~")
             out.append(Thing(f"p{next(count)}", find(n), tapped="*" in word, sick="~" in word, token=n in TOKENS, commander=n in deck.commanders))
         return tuple(out)
-    held, board, buried = zone(hand), zone(field), zone(grave)
-    seen = {t.card.name for t in (*held, *board, *buried)}
+    held, board, buried, away = zone(hand), zone(field), zone(grave), zone(exile)
+    seen = {t.card.name for t in (*held, *board, *buried, *away)}
     unseen = frozenset(cards_of(name)) - seen - deck.commanders
     me = Side("me", life, len(held), len(unseen) if library is None else library, board, buried,
-              command=zone("|".join(sorted(deck.commanders - seen))), id="me")
+              command=zone("|".join(sorted(deck.commanders - seen))), exile=away, id="me")
     others = tuple(Side(f"o{k}", theirs, 0, 90, zone(other) if k == 0 else (), id=f"o{k}") for k in range(3))
     return State(me, held, others, round=4, active="me", colours=COLOURS[name], unseen=unseen, **more)
 
@@ -230,10 +230,10 @@ RECORDED = {
                                      "|Wheel of Fortune", "Badlands|Tundra", "Imperial Seal|Mystic Remora"), {"life": 36}),
     "Breach, Diamond, Freeze, ia-fresh-08": (("Lion's Eye Diamond|Mayhem Devil", "Cavern of Souls*|Lotho, Corrupt Shirriff|Underground Sea*|Underworld Breach|Volcanic Island*",
                                               "Ad Nauseam|Borne Upon a Wind|Brain Freeze|Grand Abolisher|Imperial Seal|Opposition Agent|Redirect Lightning|Silence|Swan Song"
-                                              "|Tataru Taru|Valley Floodcaller"), {"life": 35, "library": 77, "casts": 3, "table_casts": 3, "lands_played": 1}),
+                                              "|Tataru Taru|Valley Floodcaller"), {"life": 35, "library": 77, "exile": "Gamble|Lotus Petal|Misty Rainforest", "casts": 3, "table_casts": 3, "lands_played": 1}),
     "Breach, Diamond, Freeze, ia-seen-12": (("", "Lion's Eye Diamond|Scrubland*|Sol Ring*|Tundra*|Underworld Breach|Voice of Victory~",
                                              "Bloodstained Mire|Brain Freeze|Deflecting Swat|Esper Sentinel|Gifts Ungiven|Mental Misstep|Misty Rainforest|Necropotence|Snapback"),
-                                            {"life": 35, "library": 82, "casts": 3, "table_casts": 3}),
+                                            {"life": 35, "library": 82, "exile": "Sevinne's Reclamation", "casts": 3, "table_casts": 3}),
     "Beseech for Breach, gf-fresh-08": (("Beseech the Mirror|Culling the Weak|Lion's Eye Diamond|Otawara, Soaring City", "Badlands|Delney, Streetwise Lookout"
                                          "|Grinding Station|Mana Vault*|Plateau", "City of Traitors|Flooded Strand|Polluted Delta"), {"life": 36, "library": 86, "lands_played": 1}),
 }
