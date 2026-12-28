@@ -45,16 +45,27 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
 
 def decided(state: State, item: Item, deck: Deck) -> Action | None:
     """What we shall say when this trigger of ours asks, known before it does. A price in mana is answered as the question will be."""
-    priced = next((e for e in item.effects if isinstance(e, May) and e.cost), None)
+    priced = _priced(item)
     if priced is None:
         return decide(state, item, deck)
+    asked = Prompt(Ask.YES_NO, Topic.PAY_UPKEEP if any(isinstance(e, Untap) for e in priced.effects) else Topic.PAY_TAX,
+                   names=frozenset({item.card.name}), cost=price(state, item))
+    yes = unplanned(asked, state, deck) == w.YES
+    return decide(state, item, deck, lambda a: any(k.what == "may" and k.word == "yes" for k in a.picks) == yes)
+
+
+def _priced(item: Item) -> May | None:
+    return next((e for e in item.effects if isinstance(e, May) and e.cost), None)
+
+
+def price(state: State, item: Item) -> str:
+    """The mana this object of ours asks for as it resolves; "" for none."""
+    if (priced := _priced(item)) is None:
+        return ""
     before = item.effects[:item.effects.index(priced)]
     times = amount(state, priced.times, me=item.thing) + sum(                    # what it puts on itself first counts already
         e.n for e in before if isinstance(e, PutCounters) and isinstance(e.n, int) and isinstance(priced.times, Counters) and priced.times.kind == e.kind)
-    keeps = any(isinstance(e, Untap) for e in priced.effects)
-    asked = Prompt(Ask.YES_NO, Topic.PAY_UPKEEP if keeps else Topic.PAY_TAX, names=frozenset({item.card.name}), cost=priced.cost * times)
-    yes = unplanned(asked, state, deck) == w.YES
-    return decide(state, item, deck, lambda a: any(k.what == "may" and k.word == "yes" for k in a.picks) == yes)
+    return priced.cost * times
 
 
 def _welcomed(p: Prompt, state: State, deck: Deck) -> w.Answer | None:
@@ -169,4 +180,4 @@ def _of(p: Prompt, best: list[Thing]) -> w.Answer:
     return w.choose(next((keys[t.id] for t in best if t.id in keys), p.options[0]).key)
 
 
-__all__ = ["EXPECTED", "REPEATED", "decided", "unplanned", "weighed"]
+__all__ = ["EXPECTED", "REPEATED", "decided", "price", "unplanned", "weighed"]

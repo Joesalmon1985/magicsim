@@ -104,9 +104,16 @@ def is_offered(action: Action, offered: Option) -> bool:
 def floated_first(action: Action, state: State) -> tuple[Action, ...]:
     """The same play with its mana made before it. The engine lists only what it finds payable, and does not count there what another
     permanent adds to a source: once that mana floats, the play is listed. Empty: this is not why it is missing."""
-    p, now, first = action.payment, state, []
-    if not any(isinstance(s, Tap) and _more_than_said(s, state) for s in p.steps):
+    if not any(isinstance(s, Tap) and _more_than_said(s, state) for s in action.payment.steps):
         return ()
+    first, p, now = made_first(action.payment, state)
+    last = replace(action, payment=p)
+    return (*first, last) if first and not refused(now, last) else ()
+
+
+def made_first(p: Payment, state: State) -> tuple[tuple[Action, ...], Payment, State]:
+    """The mana of this payment as plays of their own, what is left of the payment, and where we stand then."""
+    now, first = state, []
     for s in p.steps:
         thing = now.thing(s.source.id) if isinstance(s, Tap) and not s.feeds else None
         if thing is None or not isinstance(s, Tap):
@@ -125,8 +132,7 @@ def floated_first(action: Action, state: State) -> tuple[Action, ...]:
         steps = list(p.steps)
         steps.remove(s)
         p = replace(p, steps=tuple(steps), life=p.life - life, tapped=tuple(r for r in p.tapped if r not in beside))
-    last = replace(action, payment=p)
-    return (*first, last) if first and not refused(now, last) else ()
+    return tuple(first), p, now
 
 
 def _more_than_said(s: Tap, state: State) -> bool:
@@ -147,4 +153,4 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
     return w.play(action.source.id, (*entries(action.payment, state), *later), exact=exact, ability=words_of(action, offered))
 
 
-__all__ = ["entries", "floated_first", "is_offered", "start"]
+__all__ = ["entries", "floated_first", "made_first", "is_offered", "start"]
