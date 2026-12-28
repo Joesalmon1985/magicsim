@@ -83,7 +83,7 @@ def test_reasons_are_never_read(f: Path) -> None:
             assert not (told and any(isinstance(s, ast.Constant) and isinstance(s.value, str) and s.value for s in sides)), ast.dump(n)
 
 
-@pytest.mark.parametrize("module", ["model.state", "tactics.plan", "tactics.search", "decks.recipe", "cards.card", "cards.vocabulary",
+@pytest.mark.parametrize("module", ["model.state", "tactics.plan", "tactics.search", "decks.recipe", "cards.card", "cards.vocabulary", "cards.words",
                                     "wire.prompts", "weights", "learn.record"])
 def test_types_are_frozen(module: str) -> None:
     m = importlib.import_module(f"commander_lab.pilot.{module}")

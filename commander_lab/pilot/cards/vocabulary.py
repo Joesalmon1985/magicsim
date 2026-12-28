@@ -1,7 +1,7 @@
 """The words a card is described with. Frozen data only: what a word does is written once, in ``model``.
 
-Four families: filters (which objects), costs, effects (what happens on resolution) and statics (what is true while the
-permanent stays). README.md shows how to use them.
+Four families: filters (which objects) and costs, both in ``words``; effects (what happens on resolution) and statics (what is
+true while the permanent stays). README.md shows how to use them.
 """
 
 from __future__ import annotations
@@ -9,194 +9,24 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Union
 
-# ---- plain words -------------------------------------------------------------------------------------------------
-COLOURS = "WUBRG"
-
-LAND, CREATURE, ARTIFACT, ENCHANTMENT = "Land", "Creature", "Artifact", "Enchantment"
-INSTANT, SORCERY, PLANESWALKER, BATTLE = "Instant", "Sorcery", "Planeswalker", "Battle"
-LEGENDARY, BASIC, SNOW = "Legendary", "Basic", "Snow"
-PERMANENT_TYPES = frozenset({LAND, CREATURE, ARTIFACT, ENCHANTMENT, PLANESWALKER, BATTLE})
-
-HAND, LIBRARY, TOP, BOTTOM = "hand", "library", "top", "bottom"
-BATTLEFIELD, GRAVEYARD, EXILE, COMMAND, STACK = "battlefield", "graveyard", "exile", "command", "stack"
-
-YOU, OPPONENT, OPPONENTS, EACH, ANYONE, CONTROLLER, OWNER = (
-    "you", "opponent", "opponents", "each", "anyone", "controller", "owner")
-
-TURN, FOREVER = "turn", "forever"                                    # how long a granted static lasts
-CAST, CAST_FROM_ELSEWHERE, ACTIVATE, SEARCH, DRAW_CARDS, ATTACK_WITH = (
-    "cast", "cast from elsewhere", "activate", "search", "draw", "attack")   # what a lock can forbid
-SELF = "self"                                                         # the permanent or card itself, as a cost
-
-
-# ---- filters -----------------------------------------------------------------------------------------------------
-@dataclass(frozen=True)
-class Filter:
-    """Which cards, permanents or spells. Every field given must hold; a tuple or string field holds if one entry does."""
-    types: tuple[str, ...] = ()
-    without: tuple[str, ...] = ()          # types, subtypes or supertypes it must not have
-    subtypes: tuple[str, ...] = ()
-    supers: tuple[str, ...] = ()
-    colours: str = ""                      # has one of these colours; "C": is colourless
-    name: str = ""
-    value: Union[int, str, None] = None    # exact mana value; "same": the value of the card that asks
-    max_value: Union[int, str, None] = None                          # an int, "X" or "lands" (lands you control)
-    min_value: int | None = None
-    max_power: int | None = None
-    whose: str = ANYONE                    # YOU, OPPONENT or ANYONE controls it
-    token: bool | None = None
-    tapped: bool | None = None
-    makes_mana: bool | None = None         # has a mana ability
-    ability: bool = False                  # an ability on the stack, not a spell
-    single_target: bool = False            # a spell with exactly one target
-    other: bool = False                    # not the object that asks
-    either: tuple["Filter", ...] = ()      # or any one of these
-
-
-ANY = Filter()
-
-
-def of(*types: str, **more: object) -> Filter:
-    """``of(CREATURE)``, ``of(INSTANT, SORCERY)``, ``of(whose=YOU)``."""
-    return Filter(types=types, **more)  # type: ignore[arg-type]
-
-
-def either(*filters: Filter) -> Filter:
-    return Filter(either=filters)
-
-
-NONCREATURE = Filter(without=(CREATURE,))
-NONLAND = Filter(without=(LAND,))
-INSTANT_OR_SORCERY = of(INSTANT, SORCERY)
-
-
-# ---- amounts and conditions --------------------------------------------------------------------------------------
-@dataclass(frozen=True)
-class Count:
-    """How many objects: ``Count(of(CREATURE), whose=YOU)``; ``Count(ANY, zone=HAND, whose=OPPONENT)``."""
-    what: Filter = ANY
-    zone: str = BATTLEFIELD
-    whose: str = YOU
-    times: int = 1
-    plus: int = 0
-
-
-@dataclass(frozen=True)
-class CardTypes:
-    """The number of different card types in your graveyard (delirium)."""
-
-
-@dataclass(frozen=True)
-class Devotion:
-    colour: str
-
-
-@dataclass(frozen=True)
-class Counters:
-    """Counters of this kind on the permanent itself."""
-    kind: str
-
-
-@dataclass(frozen=True)
-class Value:
-    """A number read from an object: ``Value("power")``, ``Value("mana value", of="sacrificed")``."""
-    what: str
-    of: str = SELF                         # SELF, "target", "sacrificed", "found"
-    plus: int = 0
-
-
-Amount = Union[int, str, Count, CardTypes, Devotion, Counters, Value]                       # the string "X": the announced X
-
-
-@dataclass(frozen=True)
-class AtLeast:
-    """A condition: ``AtLeast(Count(of(ARTIFACT)), 3)``."""
-    amount: Amount
-    n: Amount
-
-
-@dataclass(frozen=True)
-class Was:
-    """Something said while casting is true: ``Was("bargained")``, ``Was("cast")``, ``Was("kicked")``."""
-    word: str
-
-
-@dataclass(frozen=True)
-class TurnIs:
-    """``TurnIs(YOU)``; ``TurnIs(YOU, first=3)``: one of our first three turns."""
-    whose: str = YOU
-    first: int | None = None
-
-
-Condition = Union[AtLeast, Was, TurnIs]
-
-
-# ---- costs -------------------------------------------------------------------------------------------------------
-@dataclass(frozen=True)
-class TapSelf:
-    pass
-
-
-@dataclass(frozen=True)
-class UntapSelf:
-    pass
-
-
-@dataclass(frozen=True)
-class TapOther:
-    what: Filter
-    count: Amount = 1
-
-
-@dataclass(frozen=True)
-class Sacrifice:
-    what: Union[Filter, str] = SELF
-    count: Amount = 1
-
-
-@dataclass(frozen=True)
-class PayLife:
-    n: Amount
-
-
-@dataclass(frozen=True)
-class DiscardCost:
-    """Discard ``count`` cards; ``SELF``: this card; ``"hand"``: the whole hand."""
-    what: Union[Filter, str] = ANY
-    count: Amount = 1
-
-
-@dataclass(frozen=True)
-class ExileCost:
-    """Exile cards as a cost: from hand (pitch), graveyard (escape, delve), or ``SELF``."""
-    what: Union[Filter, str] = ANY
-    zone: str = HAND
-    count: Amount = 1
-
-
-@dataclass(frozen=True)
-class ReturnCost:
-    what: Filter
-    count: int = 1
-
-
-@dataclass(frozen=True)
-class RemoveCounters:
-    kind: str
-    count: Amount = 1
-
-
-@dataclass(frozen=True)
-class AddCounters:
-    kind: str
-    count: Amount = 1
-
-
-CostPart = Union[TapSelf, UntapSelf, TapOther, Sacrifice, PayLife, DiscardCost, ExileCost, ReturnCost, RemoveCounters, AddCounters]
-TAP, UNTAP = TapSelf(), UntapSelf()
+from .words import *  # noqa: F403 - one language, two files
+from .words import (ANY, BATTLEFIELD, BOTTOM, COLOURS, CREATURE, EACH, EXILE, GRAVEYARD,  # noqa: F401
+                    HAND, LAND, LIBRARY, NONLAND, OPPONENTS, SELF, TURN, YOU, Amount, Condition, CostPart, Filter, of)
 
 
 # ---- effects -----------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class But:
+    """How something comes in or is copied, where it differs from the card: ``But(pt="4/4", types=("Zombie",), tapped=True)``."""
+    types: tuple[str, ...] = ()            # types and subtypes it has besides
+    no_creature: bool = False              # it loses the type creature
+    pt: str = ""
+    keywords: tuple[str, ...] = ()
+    colours: str = ""                      # its colours besides, if the cost does not show them
+    tapped: bool = False
+    until: str = ""                        # "end step": then it is exiled or sacrificed
+
+
 @dataclass(frozen=True)
 class AddMana:
     """``AddMana("BBB")``; ``AddMana(any=1)``: one mana of any colour; ``AddMana(any=3)``: three of one colour.
@@ -208,6 +38,7 @@ class AddMana:
     any: Amount = 0
     among: str = COLOURS
     split: bool = False
+    each: bool = False                     # one mana of every colour ``among`` names, not one in all
     times: Amount = 1
     only: Filter | None = None             # what this mana may be spent on
     only_spells: bool = False              # not on abilities
@@ -216,7 +47,11 @@ class AddMana:
 
 @dataclass(frozen=True)
 class Search:
-    """Look for ``count`` cards that match ``what`` in our library and put them ``to`` HAND, TOP, BATTLEFIELD, GRAVEYARD or EXILE."""
+    """Look for ``count`` cards that match ``what`` in our library and put them ``to`` HAND, TOP, BATTLEFIELD, GRAVEYARD or EXILE.
+
+    ``to_grave``: so many of them, chosen by an opponent, go to our graveyard instead. ``pay_above``: a card worth more than this
+    comes only if we pay the difference, else it goes to the graveyard.
+    """
     what: Filter = ANY
     to: str = HAND
     count: Amount = 1
@@ -224,16 +59,36 @@ class Search:
     cast_free: Filter | None = None        # it may be cast at once for nothing, if it matches
     cast_if: Condition | None = None
     who: str = YOU
+    zones: tuple[str, ...] = (LIBRARY,)    # where it may be found
+    to_grave: int = 0
+    pay_above: Amount | None = None
 
 
 @dataclass(frozen=True)
 class Dig:
-    """Look at the top ``look`` cards, put up to ``take`` that match ``what`` ``to`` a zone, the rest at ``rest``."""
+    """Look at the top ``look`` cards, put up to ``take`` that match ``what`` ``to`` a zone, the rest at ``rest``: BOTTOM, HAND ..."""
     look: Amount
     what: Filter = ANY
     to: str = HAND
     take: Amount = 1
     rest: str = BOTTOM
+    tapped: bool = False
+
+
+@dataclass(frozen=True)
+class DigForLife:
+    """Look at the top ``look`` cards; for ``life`` each time put them on the bottom and see the next; the last ones stay on top."""
+    look: int
+    life: int = 1
+
+
+@dataclass(frozen=True)
+class RevealUntil:
+    """Reveal cards until ``count`` match; those enter the battlefield, the rest is shuffled back. ``given_away``: each opponent
+    then gains control of one of them; what they do on entering is still ours."""
+    what: Filter
+    count: Amount
+    given_away: bool = False
 
 
 @dataclass(frozen=True)
@@ -323,18 +178,21 @@ class Counter:
 
 @dataclass(frozen=True)
 class NewTargets:
-    """Choose new targets for a spell or ability; ``control``: it becomes ours; ``copy``: for a copy of it."""
-    what: Filter = ANY
+    """Choose new targets for a spell or ability; ``control``: it becomes ours; ``copy``: for a copy of it. SELF: this very spell."""
+    what: Union[Filter, str] = ANY
     control: bool = False
     copy: bool = False
 
 
 @dataclass(frozen=True)
 class Bounce:
+    """To its owner's hand, or ``to`` TOP. ``zones``: STACK for a spell, which is no counterspell."""
     what: Filter
     count: Amount = 1
     each: bool = False                     # every one that matches, without targets
     to: str = HAND
+    zones: tuple[str, ...] = (BATTLEFIELD,)
+    up_to: bool = False                    # fewer targets or none will do
 
 
 @dataclass(frozen=True)
@@ -352,6 +210,7 @@ class ExileObject:
     zone: str = BATTLEFIELD
     each: bool = False
     returns: str = ""                      # "at once" (blink), "end step", "when this leaves"
+    up_to: bool = False
 
 
 @dataclass(frozen=True)
@@ -364,6 +223,28 @@ class MakeSacrifice:
 @dataclass(frozen=True)
 class GiveItself:
     """An opponent gains control of this permanent."""
+
+
+@dataclass(frozen=True)
+class GainControl:
+    """We gain control of a target. ``giving``: in exchange for this permanent, which is sacrificed if there is no exchange."""
+    what: Filter
+    lasts: str = FOREVER
+    giving: bool = False
+    but: But = But()
+
+
+@dataclass(frozen=True)
+class BecomeCopy:
+    """This permanent becomes a copy of a target until end of turn."""
+    what: Filter
+    zone: str = BATTLEFIELD
+
+
+@dataclass(frozen=True)
+class Attach:
+    """Equip: this permanent is attached to a target."""
+    what: Filter
 
 
 @dataclass(frozen=True)
@@ -382,11 +263,13 @@ class Tap:
 
 @dataclass(frozen=True)
 class Return:
-    """Take a card out of a zone (graveyard, exile) to another."""
+    """Take a card out of a zone (graveyard, exile) to another. ``top``: no choice, the topmost one that matches."""
     what: Filter
     zone: str = GRAVEYARD
     to: str = HAND
     count: Amount = 1
+    top: bool = False
+    but: But = But()
 
 
 @dataclass(frozen=True)
@@ -398,15 +281,18 @@ class PutFromHand:
 
 @dataclass(frozen=True)
 class MakeToken:
-    """``token`` is the name of a card in the table (``cards/tokens.py``): "Treasure"."""
-    token: str
+    """``token`` is the name of a card in the table: "Treasure". ``copy_of``: of a target that matches, of IT, or of what this is
+    "attached" to."""
+    token: str = ""
     count: Amount = 1
     who: str = YOU
-    copy_of: Filter | None = None
+    copy_of: Union[Filter, str, None] = None
+    but: But = But()
 
 
 @dataclass(frozen=True)
 class PutCounters:
+    """``on``: SELF, IT, or a target that matches."""
     kind: str
     n: Amount = 1
     on: Union[Filter, str] = SELF
@@ -414,11 +300,12 @@ class PutCounters:
 
 @dataclass(frozen=True)
 class Boost:
-    """Power and toughness until end of turn (or while a static)."""
+    """Power and toughness until end of turn (or while a static), of all that match or of one ``target``."""
     power: Amount
     toughness: Amount
     what: Union[Filter, str] = SELF
     keywords: tuple[str, ...] = ()
+    target: bool = False
 
 
 @dataclass(frozen=True)
@@ -463,8 +350,17 @@ class May:
 
 
 @dataclass(frozen=True)
+class Choose:
+    """From ``least`` to ``most`` of these modes, in an ability or trigger (a spell has ``modes`` of its own)."""
+    modes: tuple[tuple["Effect", ...], ...]
+    least: int = 1
+    most: int = 1
+
+
+@dataclass(frozen=True)
 class Grant:
-    """A static, or an activated ability given to ``what``, for a time: Silence, Rain of Filth, Borne Upon a Wind."""
+    """A static, or an activated ability given to ``what``, for a time: Silence, Rain of Filth, Borne Upon a Wind. ``what`` "target":
+    a static about cards is then about the one card it was aimed at."""
     gives: Union["Static", "Ability"]
     what: Union[Filter, str] = SELF
     lasts: str = TURN
@@ -472,19 +368,22 @@ class Grant:
 
 @dataclass(frozen=True)
 class Unsaid:
-    """A part of the card the model leaves out. It must be said, so that nobody trusts the model there."""
+    """A part of the card the model leaves out. It must be said, so that nobody trusts the model there: as an effect it ends what
+    can be foreseen. ``trifle``: it does not matter for our plays, and the model goes on."""
     text: str
+    trifle: bool = False
 
 
 # ---- statics -----------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Forbid:
-    """``Forbid(CAST_FROM_ELSEWHERE, who=OPPONENTS)``; ``per_turn``: more than this many each turn; ``during``: whose turn."""
+    """``Forbid(CAST_FROM_ELSEWHERE, who=OPPONENTS)``; ``per_turn``: more than this many each turn; ``during``: whose turn. An amount
+    in ``what`` is that of the player it concerns ("more than the lands they control")."""
     action: str
     who: str = EACH
     what: Filter = ANY
     per_turn: int | None = None
-    during: str = ""                       # "" always, YOU: our turn, OPPONENTS: turns of others, "not theirs"
+    during: str = ""                       # "" always, YOU: our turn, OPPONENTS: turns of others, "not theirs", SLOW
     mana_abilities_too: bool = False       # for ACTIVATE: mana abilities as well
 
 
@@ -558,25 +457,66 @@ class MoreLandDrops:
 
 @dataclass(frozen=True)
 class Protection:
-    """``who`` (or ``what`` permanents) cannot be hurt or targeted by opponents."""
+    """``who`` (or ``what`` permanents) cannot be hurt or targeted by opponents; ``colours``: only by cards of these."""
     who: str = YOU
     what: Filter | None = None
+    colours: str = ""
 
 
 @dataclass(frozen=True)
 class HasAbility:
-    """Permanents that match have this ability (Cryptolith Rite, Paradise Mantle: ``what="equipped"``)."""
+    """Permanents that match have this ability (Cryptolith Rite; Paradise Mantle: "attached", what it is attached to; or SELF)."""
     what: Union[Filter, str]
     ability: "Ability"
 
 
 @dataclass(frozen=True)
+class AbilitiesOf:
+    """``given_to`` has all activated abilities of the cards that match: of permanents, or of the cards "exiled with this"."""
+    what: Filter
+    given_to: Union[Filter, str] = SELF
+    zone: str = BATTLEFIELD
+
+
+@dataclass(frozen=True)
+class ActsAsHasty:
+    """Abilities with {T} of our permanents that match may be used at once; they still cannot attack."""
+    what: Filter
+
+
+@dataclass(frozen=True)
+class AnyColour:
+    """Mana of any colour pays for the activated abilities of our permanents that match."""
+    what: Filter
+
+
+@dataclass(frozen=True)
+class EnterTapped:
+    """Permanents of ``who`` that match enter tapped."""
+    what: Filter
+    who: str = OPPONENTS
+
+
+@dataclass(frozen=True)
+class ExtraTrigger:
+    """Triggered abilities of our permanents that match trigger once more."""
+    what: Filter
+
+
+@dataclass(frozen=True)
+class CannotLose:
+    """We cannot lose, and damage leaves us at 1 life."""
+
+
+@dataclass(frozen=True)
 class CountersFree:
-    """A spell for which no mana was spent is countered (Vexing Bauble)."""
+    """A spell of ``who`` for which no mana was spent is countered (Vexing Bauble)."""
+    who: str = EACH
 
 
 Static = Union[Forbid, Tax, PayLessMana, MoreMana, TakesSearches, CastFromGraveyard, AsFlash, NoCounter, SkipDraw, StaysTapped,
-               MoreLandDrops, Protection, HasAbility, CountersFree, Boost, Unsaid]
+               MoreLandDrops, Protection, HasAbility, AbilitiesOf, ActsAsHasty, AnyColour, EnterTapped, ExtraTrigger, CannotLose,
+               CountersFree, Boost, Unsaid]
 
 
 # ---- entering ----------------------------------------------------------------------------------------------------
@@ -606,7 +546,9 @@ class EntersOnlyIf:
 
 @dataclass(frozen=True)
 class EntersAsCopy:
+    """We may have it enter as a copy; without one it is what is printed."""
     what: Filter
+    but: But = But()
 
 
 Entering = Union[EntersTapped, EntersWith, Imprint, EntersOnlyIf, EntersAsCopy]
@@ -616,11 +558,13 @@ Entering = Union[EntersTapped, EntersWith, Imprint, EntersOnlyIf, EntersAsCopy]
 ENTERS, LEAVES, DIES, UPKEEP, DRAW_STEP, END_STEP, ATTACKS, HITS_PLAYER = (
     "enters", "leaves", "dies", "upkeep", "draw step", "end step", "attacks", "hits a player")
 SPELL_CAST, CARD_DRAWN, LAND_PLAYED, TAPPED, SEARCHED = "spell cast", "card drawn", "land played", "tapped", "searched"
+DISCARDED, SACRIFICED = "discarded", "sacrificed"
 
 
 @dataclass(frozen=True)
 class Trigger:
-    """``when`` something happens to an object of ``what`` (default: this permanent), done by ``who``."""
+    """``when`` something happens to an object of ``what`` (default: this permanent), done by ``who``. In its effects that object
+    is IT."""
     when: str
     effects: tuple["Effect", ...]
     what: Union[Filter, str] = SELF
@@ -631,9 +575,10 @@ class Trigger:
     is_mana: bool = False                  # resolves at once, without the stack
 
 
-Effect = Union[AddMana, Search, Dig, Draw, DrawForLife, ExileThenHand, ExileUntilNamed, ExileUntilRepeat, ExileTopToPlay, NewHands,
-               Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets, GiveItself, Bounce, Destroy, ExileObject, MakeSacrifice, Untap,
-               Tap, Return, PutFromHand, MakeToken, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May,
+Effect = Union[AddMana, Search, Dig, DigForLife, RevealUntil, Draw, DrawForLife, ExileThenHand, ExileUntilNamed,
+               ExileUntilRepeat, ExileTopToPlay, NewHands, Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets,
+               GiveItself, GainControl, BecomeCopy, Attach, Bounce, Destroy, ExileObject, MakeSacrifice, Untap, Tap, Return,
+               PutFromHand, MakeToken, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May, Choose,
                Grant, Unsaid]
 
 
@@ -666,4 +611,5 @@ class Way:
     extra: tuple[CostPart, ...] = ()
     condition: Condition | None = None
     zone: str = HAND
-    then: tuple[Effect, ...] = field(default=())     # what this way adds
+    then: tuple[Effect, ...] = field(default=())     # what this way adds, before the card's own effects
+    instead: bool = False                            # it also replaces the additional costs ``extra`` of the card

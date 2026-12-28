@@ -76,6 +76,7 @@ class Card:
     enters: tuple[Entering, ...] = ()
     keywords: frozenset[str] = frozenset()           # flash, haste, convoke, storm, delve, uncounterable ...
     extra_colours: str = ""                          # colours the cost does not show
+    back: str = ""                                   # the name of its other side, which may be played instead
     known: bool = True                               # False: made by the generic reader, or nothing is known
 
     @cached_property
