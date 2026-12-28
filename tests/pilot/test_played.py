@@ -40,6 +40,15 @@ def test_a_card_that_came_as_a_copy_unseen_is_the_one_that_was_asked() -> None:
     assert "Clever Impersonator" not in m.see(request("GAME_SELECT", graveyard=[{"id": "p5", "name": "Clever Impersonator"}])).unseen
 
 
+def test_the_engine_names_the_card_behind_a_copy() -> None:
+    """Put into play by a dig, nobody of ours cast it: a later search would count on finding it in the library."""
+    m = Memory.new("me", ["Phyrexian Metamorph", "Mana Vault", "Forest"], [])
+    left = m.see(request("GAME_SELECT", battlefield=[{"id": "p5", "name": "Mana Vault", "copy": True, "original_card": "Phyrexian Metamorph"}])).unseen
+    assert left == {"Mana Vault", "Forest"}
+    other = {"id": "p6", "name": "Mana Vault", "copy": True, "original_card": "Clone"}
+    assert m.see(request("GAME_SELECT", battlefield=[other])).unseen == {"Phyrexian Metamorph", "Mana Vault", "Forest"}, "not a card of ours"
+
+
 def test_who_was_asked_is_forgotten_when_the_play_is_over() -> None:
     m = Memory.new("me", ["Clever Impersonator", "Mana Vault", "Forest"], [])
     m.see(request("GAME_ASK", "Use effect of Clever Impersonator?"))

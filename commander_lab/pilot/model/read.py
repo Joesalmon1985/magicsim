@@ -49,8 +49,8 @@ class Knowledge:
 
 def remember(req: Any, known: Knowledge) -> Knowledge:
     """The name printed on each card of ours, from the first time we see it: later it may be a copy, turned over or face down. An id
-    stays the same in every zone. What we first see as a copy is the card that was asked before whether it comes as one; if none was, it
-    keeps no name: which card it is we do not know."""
+    stays the same in every zone. What we first see as a copy is the card the engine names with it, else the one that was asked before whether
+    it comes as one; if none was, it keeps no name: which card it is we do not know."""
     names = dict(known.cards)
     asked = _COMES_AS.search(str(getattr(req, "message", "") or ""))
     if asked and asked.group(1) in known.deck:
@@ -60,9 +60,12 @@ def remember(req: Any, known: Knowledge) -> Knowledge:
             for c in p.get(zone) or []:
                 if isinstance(c, dict) and c.get("id") and c.get("name") and not c.get("copy") and not c.get("token"):
                     names.setdefault(str(c["id"]), str(c["name"]))
-                elif isinstance(c, dict) and c.get("copy") and not c.get("token") and known.comes and str(c.get("id")) not in names:
-                    names[str(c["id"])] = known.comes
-                    known = replace(known, comes="")
+                elif isinstance(c, dict) and c.get("copy") and not c.get("token") and str(c.get("id")) not in names:
+                    if c.get("original_card") in known.deck:                           # the engine says so
+                        names[str(c["id"])] = str(c["original_card"])
+                    elif known.comes:
+                        names[str(c["id"])] = known.comes
+                        known = replace(known, comes="")
     if known.comes and req.action_type == "GAME_SELECT":                     # it came as itself, or not at all
         known = replace(known, comes="")
     return replace(known, cards=tuple(names.items())) if len(names) > len(known.cards) else known
