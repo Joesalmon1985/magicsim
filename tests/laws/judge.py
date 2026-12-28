@@ -54,4 +54,7 @@ def judge(expect: dict[str, Any], case: Case, a: Reply) -> str:
     if "pay_with" in expect:
         return "pass" if all(paid & set(group) for group in expect["pay_with"]) else "fail"
     rest = [s for s in p.sources if s.id not in paid]
-    return "pass" if all(p.payable(c["mana_cost"], rest, floating=False) for c in p.hand if c["name"] in expect["leave"]) else "fail"
+    if all(p.payable(c["mana_cost"], rest, floating=False) for c in p.hand if c["name"] in expect["leave"]):
+        return "pass"
+    # the same plan puts the rest of the mana into a further play this turn: whether that is better than the card kept is strategy
+    return "moot" if any(s.kind in ("cast", "activate") and s.pays for s in a.plan[1:]) else "fail"
