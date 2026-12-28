@@ -26,10 +26,11 @@ class Knowledge:
     """What must be remembered between prompts. Turn facts end when the turn does; the deck and casts last the game."""
     deck: Bag = field(default_factory=Bag)
     commanders: tuple[str, ...] = ()
-    turn: tuple[int, str] = (0, "")                    # round and player: the end of the four facts below
+    turn: tuple[int, str] = (0, "")                    # round and player: the end of the five facts below
     casts: int = 0
     creature_casts: int = 0
     table_casts: int = 0
+    other_casts: tuple[Card, ...] = ()
     grants: tuple[Grant, ...] = ()
     commander_casts: tuple[tuple[str, int], ...] = ()
     top: tuple[str, ...] = ()                          # we put these on top; ends with the next shuffle or draw
@@ -38,7 +39,7 @@ class Knowledge:
     def at(self, round: int, active: str) -> "Knowledge":
         if self.turn == (round, active):
             return self
-        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, grants=())
+        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=())
 
 
 def read(req: Any, known: Knowledge) -> State:
@@ -67,7 +68,7 @@ def read(req: Any, known: Knowledge) -> State:
                 casts[p["name"]] = max(casts.get(p["name"], 0), int(m.group(1)))
     return State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), round=req.turn or 0,
                  active=req.active_player or "", step=req.step or "", lands_played=int(obs.get("land_drops_used") or 0),
-                 casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts,
+                 casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).colours for n in known.commanders)),
                  convokes=known.convokes, lost=me.life <= 0)

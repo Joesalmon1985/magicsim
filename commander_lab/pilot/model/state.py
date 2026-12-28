@@ -193,6 +193,7 @@ class State:
     casts: int = 0                                    # our spells this turn
     creature_casts: int = 0
     table_casts: int = 0                              # everybody's spells this turn: storm
+    other_casts: tuple[Card, ...] = ()                # the spells opponents cast this turn
     commander_casts: tuple[tuple[str, int], ...] = ()
     unseen: frozenset[str] = frozenset()              # our cards that are in the library, or face down somewhere
     top: tuple[str, ...] = ()                         # known cards on top of the library

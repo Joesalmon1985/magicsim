@@ -88,7 +88,7 @@ def _count(state: State, n: Count, target: Side | None) -> int:
     if n.zone == "library":
         return state.me.library_size
     if n.zone == "cast this turn":
-        return max(0, state.table_casts - state.casts) if n.what is ANY else 0          # which spells they were is not kept
+        return sum(matches(n.what, c) for c in state.other_casts)
     if n.zone == "hand":
         if n.whose == "target":
             return target.hand_size if target else 0

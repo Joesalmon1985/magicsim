@@ -64,7 +64,7 @@ class Memory:
         self.known = replace(self.known, commander_casts=_most(state.commander_casts, self.known.commander_casts))
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top)
-        state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts,
+        state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
                         commander_casts=self.known.commander_casts, grants=self.known.grants,
                         top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         self.last = state
@@ -80,7 +80,8 @@ class Memory:
             if "storm" in cards[name].keywords:                                   # its copies are not cast
                 n = int(before[(name, mine)] == 0)
             k = replace(k, table_casts=k.table_casts + n, casts=k.casts + n * mine,
-                        creature_casts=k.creature_casts + n * (mine and cards[name].is_creature))
+                        creature_casts=k.creature_casts + n * (mine and cards[name].is_creature),
+                        other_casts=k.other_casts if mine else (*k.other_casts, *([cards[name]] * n)))
         self.known = k
 
     def _own_objects(self, last: State | None, now: State, priority: bool) -> None:

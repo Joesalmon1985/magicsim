@@ -5,4 +5,6 @@ from . import (a_creatures, a_lands, a_permanents, a_spells, answers, b_creature
 from .card import Card, Cost, FREE, TABLE, cost_of
 from .generic import find
 
-__all__ = ["Card", "Cost", "FREE", "TABLE", "cost_of", "find"]
+NO_CARD = "Shapeshifter"                              # a name none of our cards has: Demonic Consultation then takes the whole library
+
+__all__ = ["Card", "Cost", "FREE", "NO_CARD", "TABLE", "cost_of", "find"]

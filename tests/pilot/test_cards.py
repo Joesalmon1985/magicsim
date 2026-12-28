@@ -22,7 +22,7 @@ def _activated(rules: list[str]) -> int:
         if '"' in head or _NOT_AN_ABILITY.match(r):
             continue
         n += bool(re.match(r"^((\{[^}]+\})+|[+-]\d+|-X|Sacrifice|Discard|Pay|Exile|Tap|Remove)\b.*?: ", r + " ")) \
-            or bool(re.match(r"^(\{[^}]+\})+(, [^:]+)?: ", r)) or r.lower().startswith(("equip", "cycling"))
+            or bool(re.match(r"^(\{[^}]+\})+(, [^:]+)?: ", r)) or r.lower().startswith(("equip", "cycling", "transmute"))
     return n
 
 

@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import combinations
 
-from ..cards import find
+from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
 from ..cards.card import Card, Cost
 from ..cards.vocabulary import SELF, YOU
@@ -17,7 +17,6 @@ from .rules import ability_cost, castable, holds, matches, spell_cost, usable, w
 from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
 VICTIMS = 2                                           # different cards tried for one cost
-NO_CARD = "Shapeshifter"                              # a name no card has: the consultation then takes the whole library
 
 
 Refused = frozenset[Action | Ref]                     # by the engine: an action as it was sent, or all plays of a card
@@ -216,6 +215,8 @@ def _options(state: State, t: Thing, e: v.Effect) -> list[Ref] | None:
     if isinstance(e, (v.Bounce, v.Destroy, v.ExileObject)) and not e.each:
         sides = [(s, v.OPPONENT) for s in state.others] + [(state.me, YOU)]
         return [b.ref for s, whose in sides for b in s.battlefield if matches(e.what, b.card, thing=b, whose=whose, asker=t.card)]
+    if isinstance(e, v.Return) and e.zone == v.GRAVEYARD and e.count == 1:
+        return [g.ref for g in state.me.graveyard if g.id != t.id and matches(e.what, g.card, thing=g, asker=t.card)]
     if isinstance(e, v.Untap) and not e.each and e.what.name != SELF:
         return None                                                      # up to so many: chosen by the plan, not required
     if isinstance(e, v.Mill) and e.who == "target":

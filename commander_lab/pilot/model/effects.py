@@ -9,7 +9,7 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.vocabulary import SELF, YOU
 from .mana import outputs
-from .move import changed, from_library, move, put, worth_in_grave
+from .move import changed, from_library, leave, move, put, worth_in_grave
 from .rules import amount, holds, matches
 from .state import Action, Item, LIB, Pick, Ref, Side, State, Thing, added, replace
 
@@ -194,6 +194,16 @@ def _hurt(state: State, n: int) -> State:
     return replace(state.with_me(life=state.me.life - n), lost=state.me.life <= n)
 
 
+def _return(state: State, e: v.Return, scene: Scene) -> State:
+    """From our graveyard, the cards that were targeted."""
+    for ref in scene.item.targets:
+        thing = next((t for t in state.me.graveyard if t.id == ref.id), None)
+        if thing is None or e.zone != v.GRAVEYARD:
+            return stop(state, "a card that is not in our graveyard")
+        state = enter(leave(state, {ref.id})[0], thing, scene.item.action) if e.to == v.BATTLEFIELD else move(state, (ref,), e.to)
+    return state if scene.item.targets else stop(state, "which card returns")
+
+
 def _gain_life(state: State, e: v.GainLife, scene: Scene) -> State:
     return state.with_me(life=state.me.life + amount(state, e.n, me=scene.me, x=scene.x, aim=scene.aim)) if e.who == YOU else state
 
@@ -283,7 +293,7 @@ def _nothing(state: State, e: object, scene: Scene) -> State:
 _DO: dict[type, Callable[..., State]] = {
     v.AddMana: _add_mana, v.Search: _search, v.Draw: _draw, v.DrawForLife: _draw_for_life, v.ExileThenHand: _exile_then_hand,
     v.ExileUntilNamed: _exile_until_named, v.ExileUntilRepeat: _exile_until_repeat, v.NewHands: _new_hands, v.Discard: _discard,
-    v.Mill: _mill, v.LoseLife: _lose_life, v.GainLife: _gain_life, v.Damage: _damage, v.Untap: _untap, v.Counter: _counter,
+    v.Return: _return, v.Mill: _mill, v.LoseLife: _lose_life, v.GainLife: _gain_life, v.Damage: _damage, v.Untap: _untap, v.Counter: _counter,
     v.Bounce: _remove("hand"), v.Destroy: _remove("graveyard"), v.ExileObject: _remove("exile"), v.MakeSacrifice: _sacrifice_self,
     v.MakeToken: _token, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _nothing,
     v.Scry: _nothing, v.Unsaid: lambda s, e, c: stop(s, e.text),

@@ -64,7 +64,8 @@ card("Magus of the Candelabra", "{G}", "Creature - Human Wizard", pt="1/2",
 card("Consecrated Sphinx", "{4}{U}{U}", "Creature - Sphinx", pt="4/6", keywords="flying",
      triggers=[Trigger(CARD_DRAWN, (Draw(2, may=True),), what=ANY, who=OPPONENT)])
 card("Drift of Phantasms", "{2}{U}", "Creature - Spirit", pt="0/5", keywords="defender flying",
-     static=[Unsaid("transmute {1}{U}{U}, at sorcery speed: discard this card, find a card of mana value 3")])
+     abilities=[Ability("transmute", "{1}{U}{U}", extra=(DiscardCost(SELF),), zone=HAND, sorcery_speed=True,
+                        effects=(Search(Filter(value="same")),))])
 card("Esper Sentinel", "{W}", "Artifact Creature - Human Soldier", pt="1/1",
      triggers=[Trigger(SPELL_CAST, (Draw(unless_paid="{1}"),), what=NONCREATURE, who=OPPONENT, first_only=True)],
      static=[Unsaid("the payment is its power, 1 as long as nothing changes that")])

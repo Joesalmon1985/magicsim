@@ -50,8 +50,9 @@ card("Talon Gates of Madara", "", "Land - Gate",
      triggers=[Trigger(ENTERS, (Unsaid("up to one target creature phases out"),))],
      abilities=[_tap("C"), _tap(any=1, cost="{1}"),
                 Ability("put", "{4}", zone=HAND, effects=(PutFromHand(Filter(name=SELF)),))])
-card("Tolaria West", "", "Land", enters=[EntersTapped()], abilities=[_tap("U")],
-     static=[Unsaid("transmute {1}{U}{U}, at sorcery speed: discard this card, find a card of mana value 0")])
+card("Tolaria West", "", "Land", enters=[EntersTapped()], abilities=[_tap("U"),
+             Ability("transmute", "{1}{U}{U}", extra=(DiscardCost(SELF),), zone=HAND, sorcery_speed=True,
+                        effects=(Search(Filter(value="same")),))])
 card("Treasure Vault", "", "Artifact Land", abilities=[
     _tap("C"), Ability("treasures", "{X}{X}", extra=(TAP, Sacrifice()), effects=(MakeToken("Treasure", "X"),))])
 card("Urza's Saga", "", "Enchantment Land - Urza's Saga", enters=[EntersWith("lore")], triggers=[

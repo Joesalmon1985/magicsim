@@ -46,13 +46,12 @@ def test_ritual_intent_ad_nauseam_is_one_plan() -> None:
 
 
 def test_a_source_less() -> None:
-    """Without the land for the first black mana there is no such turn, and nothing is thrown away for half of it."""
+    """Without the Caverns the big draw is not payable this turn. It is looked for all the same, but not tried to be cast."""
     state, deck, commanders = fixture("rogsi_turn3")
     desk, pilot = sit(without(state, "Gemstone Caverns"), deck, commanders)
-    desk.play(pilot)
-    assert "undone" not in " ".join(desk.plays)
-    if "Ad Nauseam" not in desk.plays:
-        assert "Dark Ritual" not in desk.plays or len(desk.plays) > 1
+    end = desk.play(pilot)
+    assert names(desk) == ["Dark Ritual", "Diabolic Intent"] and pilot.counts.undone == 0
+    assert "Ad Nauseam" in {t.card.name for t in end.hand}
 
 
 def test_a_lock_in_play() -> None:
