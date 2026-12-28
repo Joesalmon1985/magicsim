@@ -26,7 +26,7 @@ from agent_replay import request_from_row  # noqa: E402
 from commander_lab.pilot.cards import TABLE  # noqa: E402
 from commander_lab.pilot.execute.memory import Memory  # noqa: E402
 from commander_lab.pilot.execute.send import entries  # noqa: E402
-from commander_lab.pilot.model import Action, Kind, Ref, State, actions, apply, resolve_top  # noqa: E402
+from commander_lab.pilot.model import Action, Kind, Ref, State, Wishes, actions, apply, resolve_top  # noqa: E402
 from commander_lab.pilot.model.state import Tap  # noqa: E402
 from commander_lab.pilot.model.compare import differences  # noqa: E402
 from commander_lab.pilot.wire.answers import COLOUR_NAMES  # noqa: E402
@@ -82,7 +82,7 @@ def check(job: tuple[str, int]) -> dict:
 def _resolves(state: State, after: dict, between: int, tally: Counter) -> bool:
     """We passed with our own object on top: it resolved if the next position has one less and it is still our turn or theirs as before."""
     top = state.stack[0]
-    if not top.mine or top.card.name not in TABLE or after.get("active_player") != state.active:
+    if not top.mine or top.card.name not in TABLE or (after.get("active_player"), after.get("step")) != (state.active, state.step):
         return False
     if len(after["observation"].get("stack") or []) != len(state.stack) - 1:
         return False
@@ -100,8 +100,8 @@ def _same(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
         o = a.option(str(r["decision"].get("choice")))
         if o is not None:
             said[o.name] += 1
-    best, best_score = None, -1.0
-    for a in actions(state, frozenset(said) & state.unseen, choices=12):
+    best, best_score = None, float("-inf")
+    for a in actions(state, Wishes(frozenset(said) & state.unseen, payments=12)):
         if a.source is None or a.source.id != chosen.key or a.kind is not KINDS[chosen.action] and a.kind is not Kind.MANA:
             continue
         ours = Counter(entries(a.payment))

@@ -8,7 +8,7 @@ from ..cards import vocabulary as v
 from ..cards.vocabulary import YOU
 from .effects import Scene, cast_happens, enter, resolve, stop, trigger
 from .mana import abilities_of
-from .move import changed, leave, move, paid, put, steps_of
+from .move import changed, leave, paid, put, steps_of
 from .rules import countered_if_free
 from .state import Action, Item, Kind, State, Tap, Thing
 
@@ -33,9 +33,9 @@ def _land(state: State, thing: Thing, action: Action) -> State:
     state, things = leave(state, {thing.id})
     state = enter(replace(state, lands_played=state.lands_played + 1), things[0], action)
     for t in before:
-        if any(trig.when == v.LAND_PLAYED and trig.who == YOU and any(isinstance(e, v.MakeSacrifice) for e in trig.effects)
-               for trig in t.card.triggers):
-            state = move(state, (t.ref,), "graveyard")                     # its trigger only waits
+        for trig in t.card.triggers:
+            if trig.when == v.LAND_PLAYED and trig.who == YOU:
+                state = trigger(state, t, trig)
     return state
 
 

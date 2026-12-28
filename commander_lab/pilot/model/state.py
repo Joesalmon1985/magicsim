@@ -19,6 +19,9 @@ class Ref:
     name: str = ""
 
 
+UNKNOWN = Ref("unknown", "a milled card")             # one of our graveyard that the plan cannot name yet
+
+
 @dataclass(frozen=True)
 class Thing:
     """A card or permanent in some zone."""
@@ -239,4 +242,4 @@ def added(pool: str, mana: str) -> str:
 
 
 __all__ = ["Action", "Convoke", "Item", "Kind", "LIB", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
-           "Spend", "State", "Tap", "Thing", "added", "spent"]
+           "Spend", "State", "Tap", "Thing", "UNKNOWN", "added", "spent"]

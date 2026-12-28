@@ -16,6 +16,6 @@ card("Demonic Counsel", "{1}{B}", "Sorcery",
      cast=[If(AtLeast(CardTypes(), 4), (Search(),), (Search(Filter(subtypes=("Demon",))),))])
 card("Wishclaw Talisman", "{1}{B}", "Artifact", enters=[EntersWith("wish", 3)], abilities=[
     Ability("search", "{1}", extra=(TAP, RemoveCounters("wish")), condition=TurnIs(YOU),
-            effects=(Search(), Unsaid("an opponent gains control of it")))])
+            effects=(Search(), GiveItself()))])
 card("Chord of Calling", "{X}{G}{G}{G}", "Instant", keywords="convoke",
      cast=[Search(of(CREATURE, max_value="X"), to=BATTLEFIELD)])

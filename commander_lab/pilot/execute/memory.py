@@ -109,7 +109,7 @@ class Memory:
             f = next((f for f in left if i.mine and f.name == i.card.name and f.is_spell == i.is_spell), None)
             if f is not None:
                 left.remove(f)
-                i = replace(i, id=f.item.id, action=f.item.action, thing=f.item.thing, zone=f.item.zone, targets=i.targets or f.item.targets)
+                i = replace(i, id=f.item.id, action=f.item.action, thing=i.thing or f.item.thing, zone=f.item.zone, targets=i.targets or f.item.targets)
             elif i.mine and i.is_spell and "storm" in i.card.keywords:
                 i = replace(i, is_copy=True)
             out.insert(0, i)

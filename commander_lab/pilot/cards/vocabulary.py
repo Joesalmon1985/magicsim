@@ -362,6 +362,11 @@ class MakeSacrifice:
 
 
 @dataclass(frozen=True)
+class GiveItself:
+    """An opponent gains control of this permanent."""
+
+
+@dataclass(frozen=True)
 class Untap:
     what: Filter
     count: Amount = 1                      # up to
@@ -627,7 +632,7 @@ class Trigger:
 
 
 Effect = Union[AddMana, Search, Dig, Draw, DrawForLife, ExileThenHand, ExileUntilNamed, ExileUntilRepeat, ExileTopToPlay, NewHands,
-               Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets, Bounce, Destroy, ExileObject, MakeSacrifice, Untap,
+               Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets, GiveItself, Bounce, Destroy, ExileObject, MakeSacrifice, Untap,
                Tap, Return, PutFromHand, MakeToken, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May,
                Grant, Unsaid]
 

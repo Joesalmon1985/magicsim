@@ -9,7 +9,7 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.vocabulary import SELF, YOU
 from .mana import outputs
-from .move import changed, from_library, move, put
+from .move import changed, from_library, move, put, worth_in_grave
 from .rules import amount, holds, matches
 from .state import Action, Item, LIB, Pick, Ref, Side, State, Thing, added
 
@@ -171,10 +171,9 @@ def _mill(state: State, e: v.Mill, scene: Scene) -> State:
 
 
 def all_milled(state: State) -> State:
-    """With no library left every card we have not seen lies in the graveyard."""
-    names = sorted(state.unseen)
-    if len(names) > state.milled:                              # some are face down elsewhere, or were exiled unseen
-        return state
+    """With no library left every card we have not seen lies in the graveyard, but for those exiled meanwhile: we give up
+    the least worth first."""
+    names = sorted(state.unseen, key=lambda n: (-worth_in_grave(find(n)), n))[:state.milled]
     state = replace(state, milled=state.milled - len(names), unseen=frozenset())
     return put(state, tuple(Thing(LIB + n, find(n)) for n in names), "graveyard")
 
@@ -213,6 +212,11 @@ def _untap(state: State, e: v.Untap, scene: Scene) -> State:
     picked = {t.id for t in scene.item.targets} | {r.id for r in (scene.pick("untap") or Pick("untap")).refs}
     if e.what.name == SELF and scene.me:
         picked = {scene.me.id}
+    elif not e.each and not picked:                                      # up to so many: those that make most
+        fit = [t for t in state.me.battlefield if t.tapped and matches(e.what, t.card, thing=t)]
+        fit.sort(key=lambda t: -max((len(m) for a in t.card.mana_abilities for x in a.effects if isinstance(x, v.AddMana)
+                                     for m in [x.mana or "1"]), default=0))
+        picked = {t.id for t in fit[:amount(state, e.count)]}
     return state.with_me(battlefield=tuple(
         replace(t, tapped=False) if t.tapped and (e.each and matches(e.what, t.card, thing=t) or t.id in picked) else t
         for t in state.me.battlefield))
@@ -281,8 +285,9 @@ _DO: dict[type, Callable[..., State]] = {
     v.Mill: _mill, v.LoseLife: _lose_life, v.GainLife: _gain_life, v.Damage: _damage, v.Untap: _untap, v.Counter: _counter,
     v.Bounce: _remove("hand"), v.Destroy: _remove("graveyard"), v.ExileObject: _remove("exile"), v.MakeSacrifice: _sacrifice_self,
     v.MakeToken: _token, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _nothing,
-    v.Scry: _nothing, v.Unsaid: _nothing,
+    v.Scry: _nothing, v.Unsaid: lambda s, e, c: stop(s, e.text),
     v.Dig: lambda s, e, c: s if e.to == v.TOP else stop(s, "what the top cards are"),
+    v.GiveItself: lambda s, e, c: move(s, (c.me.ref,), "gone") if c.me else s,
     MakeCopies: lambda s, e, c: _copies(s, e, c),
     v.WinGame: lambda s, e, c: replace(s, won=True),
     v.ExtraTurn: lambda s, e, c: stop(s, "another turn"),

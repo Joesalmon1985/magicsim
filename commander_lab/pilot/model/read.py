@@ -51,6 +51,8 @@ def read(req: Any, known: Knowledge) -> State:
     hand = tuple(_thing(c, known.commanders) for c in mine.get("hand") or obs.get("your_hand") or [])
     below = list(obs.get("stack") or [])
     stack = tuple(_item(s, len(below) - k, me.name) for k, s in enumerate(below))
+    here = {t.card.name: t for t in me.battlefield}
+    stack = tuple(replace(i, thing=here.get(i.card.name)) if i.mine and not i.is_spell else i for i in stack)
     seen = Bag(t.card.name for zone in (hand, me.battlefield, me.graveyard, me.command, me.exile) for t in zone if not t.token)
     seen.update(i.card.name for i in stack if i.mine and i.is_spell)
     unseen = frozenset((known.deck - seen).keys())

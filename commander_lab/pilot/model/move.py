@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..cards import find
-from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, added, spent
+from ..cards.card import Card
+from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, UNKNOWN, added, spent
 
 
 def leave(state: State, ids: set[str]) -> tuple[State, tuple[Thing, ...]]:
@@ -22,8 +23,8 @@ def leave(state: State, ids: set[str]) -> tuple[State, tuple[Thing, ...]]:
 
 
 def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
-    """Into a zone, as new objects: untapped, without counters. A commander goes to the command zone instead of grave or exile."""
-    for t in things:
+    """Into a zone, as new objects: untapped, without counters. "gone": an opponent has it now. A commander goes to the command zone instead of grave or exile."""
+    for t in things if zone != "gone" else ():
         if t.token and zone != "battlefield":
             continue
         to = "command" if t.commander and zone in ("graveyard", "exile") else zone
@@ -67,6 +68,11 @@ def steps_of(payment: Payment) -> tuple[Tap | Spend | Convoke, ...]:
     return tuple(out)
 
 
+def worth_in_grave(card: Card) -> float:
+    """Permanents that stay are dead there; cheap spells are what an escape wants."""
+    return 0.0 if card.is_land else max(0.1, 1.0 + bool(card.mana_abilities) + 1.0 * (not card.is_permanent) - 0.2 * card.value)
+
+
 def paid(state: State, p: Payment) -> State:
     """The position after a payment: mana spent, sources tapped or gone, life lost, cards given up."""
     pool, tapped, flat = state.pool, {r.id for r in p.tapped}, steps_of(p)
@@ -82,7 +88,8 @@ def paid(state: State, p: Payment) -> State:
     field = tuple(replace(t, tapped=True) if t.id in tapped else t for t in me.battlefield) if tapped else me.battlefield
     state = replace(state, pool=pool, me=replace(me, battlefield=field, life=me.life - p.life))
     state = move(state, (*p.sacrificed, *p.discarded), "graveyard")
+    state = replace(state, milled=state.milled - sum(r == UNKNOWN for r in p.exiled))
     return move(move(state, p.exiled, "exile"), p.returned, "hand")
 
 
-__all__ = ["changed", "from_library", "leave", "move", "paid", "put", "steps_of"]
+__all__ = ["changed", "from_library", "leave", "move", "paid", "put", "steps_of", "worth_in_grave"]
