@@ -200,8 +200,12 @@ def a_win_stays_payable(p: Position, a: Reply, _: Case) -> str | None:
 
 def endless_mana_is_used(p: Position, a: Reply, _: Case) -> str | None:
     """A permanent that untaps for less than it makes, and an ability to put the mana in: the turn is not ended before.
-    With the library nearly drawn the looks are done, and the turn may well go on to the attack."""
+    With the library nearly drawn the looks are done, and the turn may well go on to the attack; so it may when the
+    creatures that can attack have the power to kill somebody."""
     if not p.main or p.me["library_size"] <= 15:
+        return None
+    ready = sum(int(c["power"]) for c in p.field if str(c.get("power", "")).isdigit() and not c.get("tapped") and not c.get("summoning_sick"))
+    if p.row["step"] == "PRECOMBAT_MAIN" and ready >= min((x["life"] for x in p.others), default=99):
         return None
     for c in p.field:
         s = p.source(c["id"]) or p.source_of({**c, "tapped": False})                         # tapped, its untap may be paid from the pool

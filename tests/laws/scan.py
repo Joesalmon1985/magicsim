@@ -55,7 +55,8 @@ def frozen(version: str) -> Path:
             (here / "done").touch()
         return here
     sha = git("rev-parse", "--verify", version + "^{commit}").decode().strip()
-    here = Path(tempfile.gettempdir()) / f"laws-{sha[:12]}"
+    trees = b"".join(git("rev-parse", f"{sha}:{part}") for part in PARTS)
+    here = Path(tempfile.gettempdir()) / f"laws-{hashlib.sha256(trees).hexdigest()[:12]}"      # a commit that leaves the pilot alone: the same folder
     if not (here / "done").exists():
         here.mkdir(exist_ok=True)
         with tempfile.TemporaryFile() as f:
@@ -115,19 +116,16 @@ def read(file: str, saved: str = "", most: int = 0) -> list[tuple[str, str, dict
     out, turns = [], Counter()                                       # type: ignore[var-annotated]
     kept = Path(saved) / f"{records.place(file).replace(':', '_')}-{most}.pickle" if saved else None
     told: dict[str, Reply] = pickle.loads(kept.read_bytes()) if kept and kept.exists() else {}
-    known = bool(told)
+    known = len(told)
     for case in records.cases(file):
-        if case.id in _hidden:
-            continue
         turns[case.row["turn"]] += asked(case)
-        if most and turns[case.row["turn"]] > most:
+        if case.id in _hidden or most and turns[case.row["turn"]] > most:
             continue
-        a = told[case.id] if known else reply_to(case)
-        told[case.id] = a
+        a = told[case.id] = told[case.id] if case.id in told else reply_to(case)
         found = [] if a.fault else verdicts(Position(case.row, case.seat), a, case)
         names = culprits(Position(case.row, case.seat), a, case) if any(w for _, w in found) else []
         out.append((case.id, case.seat["name"], a.params, a.aim, found, a.fault, names))
-    if kept and not known:
+    if kept and len(told) > known:
         kept.write_bytes(pickle.dumps(told))
     return out
 

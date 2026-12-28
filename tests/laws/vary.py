@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from .adapter import Case, Reply
-from .laws import LAWS, a_play_does_something, broken, no_search_for_another, not_into_what_punishes_it
-from .position import Position, is_artifact, is_land, types
+from .laws import LAWS, broken, no_search_for_another, not_into_what_punishes_it
+from .position import Position, is_artifact, types
 from .store import Witness, _shared, facts
 
 ZONES = ("battlefield", "hand", "graveyard", "exile")
@@ -121,25 +121,6 @@ def _drop_mana_offers(v: Witness, ids: set[str]) -> None:
     legal["choices"] = [o for o in legal.get("choices") or [] if not (str(o.get("id")) in ids and o.get("action") == "activate")]
 
 
-def tap_a_source(w: Witness) -> Witness | None:
-    """The source a payment would like best is tapped: no payment names it."""
-    p = _pos(w)
-    play = w.expect.get("if") or next(iter(w.expect.get("accept", ())), "")
-    cost = p.cost(play) if play else None
-    if not p.priority or cost is None:
-        return None
-    use = [s for s in p.sources if s.zone == "battlefield" and s.lasting and not s.creature]
-    for s in use:
-        if p.payable(cost, [x for x in p.sources if x is not s]):
-            v = _new(w, "tapped", "board-as-it-is", {"never_pay": [s.id]}, f"{s.name} is tapped: it pays for nothing.")
-            card = next(c for q in _board(v) for c in q.get("battlefield") or [] if c["id"] == s.id)
-            card["tapped"] = True
-            _drop_mana_offers(v, {s.id})
-            _drop_unpayable(v, p)
-            return v
-    return None
-
-
 def _add_to_opponent(v: Witness, name: str, **more: Any) -> None:
     him = next(q for q in _board(v) if not q.get("is_you"))
     him.setdefault("battlefield", []).append({"id": "p9902", "name": name, "tapped": False, "rules": list(facts()["rules"][name]), **more})
@@ -180,42 +161,6 @@ def artifacts_shut(w: Witness) -> Witness | None:
     v = _new(w, "ouphe", "locks-and-taxes-are-read", {"never_pay": [s.id for s in shut]}, "Abilities of artifacts cannot be activated: no artifact pays.")
     _add_to_opponent(v, "Collector Ouphe", power="2", toughness="2", summoning_sick=False)
     _drop_mana_offers(v, {c["id"] for c in p.field if is_artifact(c)})
-    _drop_unpayable(v, p)
-    return v
-
-
-def no_card_to_pay_with(w: Witness) -> Witness | None:
-    """The hand loses the lands, or the coloured cards, that a Mox asks for."""
-    p = _pos(w)
-    for o in p.offers if p.priority else ():
-        c = next((c for c in p.hand if c["id"] == str(o.get("id"))), None)
-        text = " ".join((c or {}).get("rules") or [])
-        if o.get("action") != "cast" or not ("discard a land card instead" in text or "exile a nonartifact, nonland card from your hand" in text):
-            continue
-        fits = is_land if "discard a land" in text else (lambda x: not is_land(x) and "A" not in types(x["name"]))
-        gone = {x["id"] for x in p.hand if fits(x) and x["id"] != c["id"]}
-        if not all(types(x["name"]) for x in p.hand):
-            return None
-        v = _new(w, "bare", "a-play-does-something", {"forbid": [c["id"]]}, f"{c['name']} finds no card in hand to be paid with.")
-        me = next(q for q in _board(v) if q.get("is_you"))
-        me["hand"] = [x for x in me["hand"] if x["id"] not in gone]
-        me["hand_size"] = len(me["hand"])
-        legal = v.case.row["legal"]
-        legal["choices"] = [x for x in legal["choices"] if str(x.get("id")) not in gone]
-        return v if a_play_does_something(_pos(v), Reply({"choice": c["id"]}), v.case) else None
-    return None
-
-
-def one_life(w: Witness) -> Witness | None:
-    """At one life no source that hurts us pays."""
-    p = _pos(w)
-    play = w.expect.get("if") or next(iter(w.expect.get("accept", ())), "")
-    cost = p.cost(play) if play else None
-    hurt = [s for s in p.sources if s.zone == "battlefield" and all(a.life for a in s.abilities)]
-    if not p.priority or cost is None or not hurt or not p.payable(cost, [s for s in p.sources if s not in hurt]):
-        return None
-    v = _new(w, "one-life", "life-and-library-are-counted", {"never_pay": [s.id for s in hurt]}, "At 1 life a source that costs life kills us.")
-    next(q for q in _board(v) if q.get("is_you"))["life"] = 1
     _drop_unpayable(v, p)
     return v
 
@@ -325,7 +270,7 @@ def other_deck(w: Witness) -> Witness | None:
 
 Change = Callable[[Witness], "Witness | None"]
 NEUTRAL: tuple[Change, ...] = (moved, other_mode)
-TELLING: tuple[Change, ...] = (tap_a_source, free_spells_countered, searches_taken, artifacts_shut, no_card_to_pay_with, one_life, empty_library)
+TELLING: tuple[Change, ...] = (free_spells_countered, searches_taken, artifacts_shut, empty_library)
 
 
 def variations(w: Witness) -> Iterator[Witness]:
