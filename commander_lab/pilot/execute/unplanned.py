@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from ..cards import find
 from ..cards.card import cost_of
-from ..cards.vocabulary import LoseGame, NextUpkeep
+from ..cards.vocabulary import Draw, LoseGame, NextUpkeep, YOU
 from ..decks.recipe import Deck
 from ..model.state import State, Thing
-from ..tactics import small
+from ..tactics import facts, small
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
 
@@ -48,6 +48,9 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
         return state.me.life > 6
     if p.topic is Topic.PAY_TO_ENTER:
         return state.me.life > 4
+    if p.topic is Topic.MAY and state.stack:                                             # more cards than the library holds lose the game
+        n = sum(e.n if isinstance(e.n, int) else 1 for e in facts.words(state.stack[0].effects) if isinstance(e, Draw) and e.who == YOU)
+        return not n or n < state.me.library_size
     return True
 
 

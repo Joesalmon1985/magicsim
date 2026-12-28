@@ -12,7 +12,11 @@ WON = 1000.0                                          # the end of the game is n
 
 
 def value(state: State, deck: Deck, *, ends: bool = True) -> float:
-    return WON if state.won else -WON if state.lost else total(features.measure(state, deck, ends=ends), WEIGHTS.position)
+    if state.won:
+        return WON
+    if state.lost or ends and state.me.library_size <= 0:                                         # the next draw loses the game
+        return -WON
+    return total(features.measure(state, deck, ends=ends), WEIGHTS.position)
 
 
 def in_hand(t: Thing, deck: Deck) -> float:

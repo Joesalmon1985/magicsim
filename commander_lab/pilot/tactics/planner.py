@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from itertools import islice
+
 from ..cards import find
 from ..cards.card import Card
 from ..cards.vocabulary import CastFromGraveyard
@@ -20,6 +22,7 @@ from .wanted import wanted
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
 WIDTH, DEPTH = 5, 6                                   # of the search for a good turn
+WAYS = 40                                             # to play one card that are looked at in one position
 WORK = 500                                            # plays tried in it at most; what a full hand leaves out comes after the next replan
 BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
 
@@ -178,10 +181,8 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
         for line in beam:
             if tried > WORK:
                 break
-            for a in actions(line.after, wishes):
+            for a in _some_of_each(line.after, wishes):
                 tried += 1
-                if a.kind is Kind.PASS or a.kind is Kind.MANA:
-                    continue
                 now = loops.settled(apply(line.after, a), (*line.steps, a))
                 if now.after.key in seen or now.after.lost:
                     continue
@@ -194,6 +195,15 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
         if not beam:
             break
     return _plan(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn", best) if best is not None else None
+
+
+def _some_of_each(state: State, w: Wishes) -> Iterator[Action]:
+    """Plays of every card we could use, of each only the first few ways: one with many targets must not take the place of the rest."""
+    names = dict.fromkeys(t.card.name for t in (*state.hand, *state.me.command, *state.me.battlefield, *state.me.graveyard))
+    for n in names:
+        if w.only is None or n in w.only:
+            ours = (a for a in actions(state, replace(w, only=frozenset({n}))) if a.kind is not Kind.PASS and a.kind is not Kind.MANA)
+            yield from islice(ours, WAYS)
 
 
 # ---- answers -----------------------------------------------------------------------------------------------------

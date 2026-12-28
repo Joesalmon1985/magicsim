@@ -103,9 +103,16 @@ def test_an_answer_known_in_an_opponents_hand() -> None:
 
 
 # ---- Chord of Calling with convoke and a Signet ---------------------------------------------------------------------
+def wants_packbeast(pilot):
+    """These two are about how a Chord is carried out: the deck then has one goal, the engine with all three pieces."""
+    recipe = next(r for r in pilot.deck.recipes if ("Stonework Packbeast",) in r.pieces)
+    pilot.deck = replace(pilot.deck, recipes=(replace(recipe, weight=1.0),))
+
+
 def test_chord_names_what_pays_the_signet() -> None:
     state, deck, commanders = fixture("kinnan_chord")
     desk, pilot = sit(state, deck, commanders)
+    wants_packbeast(pilot)
     desk.play(pilot, until=lambda s: any(t.card.name == "Stonework Packbeast" for t in s.me.battlefield))
     assert desk.plays == ["Chord of Calling"]
     assert desk.log[0]["mana_plan"] == "COLORLESS,COLORLESS,p21,COLORLESS,convoke:p6:G"
@@ -115,6 +122,7 @@ def test_chord_names_what_pays_the_signet() -> None:
 def test_a_refused_play_is_never_sent_twice() -> None:
     state, deck, commanders = fixture("kinnan_chord")
     desk, pilot = sit(state, deck, commanders, refuse={"Chord of Calling"})
+    wants_packbeast(pilot)
     desk.play(pilot, most=60)
     sent = [(a["choice"], a.get("mana_plan")) for a in desk.log if a["choice"] == "p84"]
     assert 1 <= len(sent) <= 2 and len(sent) == len(set(sent))

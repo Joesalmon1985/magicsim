@@ -10,10 +10,11 @@ from desk import fixture
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_of
+from commander_lab.pilot.model.actions import Wishes
 from commander_lab.pilot.model.state import State, Thing, replace
 from commander_lab.pilot.tactics.combat import strike
 from commander_lab.pilot.tactics.plan import Aim
-from commander_lab.pilot.tactics.planner import plans
+from commander_lab.pilot.tactics.planner import WAYS, _some_of_each, plans
 
 ENGINE = ("Kinnan, Bonder Prodigy", "Basalt Monolith")
 LANDS = ("Forest", "Forest", "Island")
@@ -89,3 +90,18 @@ def test_a_position_takes_only_cards_of_its_deck(path: Path) -> None:
         deck = Counter({name: int(n) for n, name in lines})
         asked = Counter(c for zone in ("hand", "battlefield", "graveyard", "library") for c in zones.get(zone, ()))
         assert not asked - deck
+
+
+def test_a_card_with_many_targets_leaves_room_for_the_others() -> None:
+    state, _ = position(("Pongify", "Sol Ring"), ("Island",), walls=80)
+    ways = Counter(a.source.name for a in _some_of_each(state, Wishes(payments=1)))
+    assert ways["Sol Ring"] == 1 and 1 < ways["Pongify"] <= WAYS
+
+
+def test_no_turn_ends_with_an_empty_library() -> None:
+    """The last card is not drawn for its own sake: the next draw would lose the game."""
+    def draws(library: int) -> bool:
+        state, deck = position((), (*ENGINE, "Prophet of Distortion"), lands_played=1)
+        state = replace(state, me=replace(state.me, library_size=library))
+        return any("Prophet of Distortion draw" in str(s) for p in plans(state, deck) for s in p.steps)    # type: ignore[arg-type]
+    assert draws(40) and not draws(1)
