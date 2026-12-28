@@ -58,10 +58,10 @@ def recorded(line: dict[str, Any], runs: Path) -> Case:
 
 
 def cases(runs: Path) -> Iterator[tuple[str, str, str, dict[str, Any], Case]]:
-    """(id, game, family, expectation, case)"""
+    """(id, game, family, expectation, case). Rounds play the same deals again, new ones as known ones: all with one number are left out together."""
     for w in load(False):
         if "better" in w.expect:
-            yield w.id, " ".join(w.source.split()[:2]), w.family, w.expect, w.case
+            yield w.id, re.sub(r"^tr-r\d+ (\w+)-(seen|fresh)-(\d+).*", r"\1 \3", w.source), w.family, w.expect, w.case
     for x in WANTED.read_text(encoding="utf-8").splitlines() if WANTED.exists() else ():
         line = json.loads(x)
         yield line["id"], line["run"], line["family"], line, recorded(line, runs)
