@@ -5,7 +5,7 @@ from test_model import at, do, names, plays
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.vocabulary import Value
-from commander_lab.pilot.model import Wishes, actions, apply
+from commander_lab.pilot.model import actions, apply
 from commander_lab.pilot.model.apply import resolve_top, settle
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.rules import all_abilities, amount, power

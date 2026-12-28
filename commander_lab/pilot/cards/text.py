@@ -1,0 +1,95 @@
+"""Which described ability an object on the stack is. The engine shows its text only, and the text may be that of another card's
+ability: a creature that borrows one shows the lender's words under its own name."""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+from . import vocabulary as v
+from .card import Card, TABLE
+from .generic import catalogue
+
+_THIS = "{this}"
+_COST = r"(?:\{[^}]+\}|Sacrifice|Discard|Pay|Exile|Tap|Remove|Return)"
+_ACTIVATED = re.compile(rf"^(?:{_COST}[^:]*|(?:[+-]?(?:\d+|X)[,:] ?)*[+-]?(?:\d+|X)): ")
+_KEYWORD = re.compile(r"^(equip|cycling|transmute|crew)\b.*?((?:\{[^}]+\})+|\d+)", re.I)
+_CHAPTER = re.compile(r"^(I|II|III) - ")
+_UNFORESEEN = re.compile(r"^(crew|exalted)\b", re.I)              # for combat only
+_LOYALTY = re.compile(r"^(?:[+-]?(?:\d+|X)[:,] ?)+")
+# what the engine's text says when a trigger of this kind is meant
+_CUES = {v.ENTERS: r"\benters\b", v.SPELL_CAST: r"\bcasts?\b", v.CARD_DRAWN: r"\bdraws\b", v.TAPPED: r"becomes tapped|for mana",
+         v.LAND_PLAYED: r"play another land|land you control enters", v.UPKEEP: r"\bupkeep\b", v.DISCARDED: r"\bdiscard",
+         v.SACRIFICED: r"\bsacrifice", v.HITS_PLAYER: r"combat damage to a player", "hits us": r"combat damage to you",
+         "first main phase": r"first main phase", "second main phase": r"postcombat main phase", "cumulative upkeep": r"^cumulative upkeep",
+         v.DRAW_STEP: r"draw step", v.END_STEP: r"end step", v.LEAVES: r"\bleaves\b", v.DIES: r"\bdies\b", v.ATTACKS: r"\battacks\b", v.SEARCHED: r"searches"}
+
+
+def _bare(text: str, name: str) -> str:
+    """The words without names, reminders and marks; an ability word in front ("Landfall -") says nothing."""
+    text = re.sub(r"<i>.*?</i>|<[^>]+>|\([^()]*\)", " ", text.replace("&mdash;", "-").replace("&bull", " "))
+    text = re.sub(r"\s+", " ", text.replace(name, _THIS)).strip(" :")
+    text = re.sub(r"^- (?=[A-Z{])", "", text)
+    if not _CHAPTER.match(text):
+        text = re.sub(r"^[A-Z][^{}:.]{2,40}? - (?=[A-Z{])", "", text)
+    return text
+
+
+def _key(text: str) -> str:
+    """Two texts of one ability have one key: loyalty and "this card" are written in different ways."""
+    m = _KEYWORD.match(text)
+    if m:
+        return f"{m.group(1)} {m.group(2)}".lower()
+    text = _LOYALTY.sub("", text)
+    return re.sub(r"\W+", " ", re.sub(r"this (?:card|creature|artifact|land|permanent|enchantment)", _THIS, text)).strip().lower()
+
+
+def _is_activated(text: str) -> bool:
+    return bool(_ACTIVATED.match(text) or _KEYWORD.match(text)) and '"' not in text.split(":")[0]
+
+
+@lru_cache(maxsize=1)
+def _abilities() -> tuple[dict[tuple[str, str], v.Ability], dict[str, v.Ability]]:
+    """The described abilities by the engine's text of them, in the printed order: of one card, and of any."""
+    own: dict[tuple[str, str], v.Ability] = {}
+    of_any: dict[str, v.Ability] = {}
+    for name, card in TABLE.items():
+        texts = [t for r in catalogue().get(name, {}).get("rules") or () if _is_activated(t := _bare(r, name))]
+        if len(texts) == len(card.abilities):
+            for text, ability in zip(texts, card.abilities):
+                own[name, _key(text)] = ability
+                of_any.setdefault(_key(text), ability)
+    return own, of_any
+
+
+def effects_said(card: Card, text: str) -> tuple[v.Effect, ...] | None:
+    """The effects of the ability with this text; None if no description fits it."""
+    bare = _bare(text, card.name)
+    if _UNFORESEEN.match(bare):
+        return ()
+    if _is_activated(bare):
+        own, of_any = _abilities()
+        ability = own.get((card.name, _key(bare))) or of_any.get(_key(bare))
+        return ability.effects if ability is not None else None
+    if "its evoke cost was paid" in bare:
+        way = card.way("evoke")
+        return way.then if way is not None else None
+    if bare.lower().startswith("when {this} enters") and (imprint := next((e for e in card.enters if isinstance(e, v.Imprint)), None)):
+        return (imprint,)
+    if bare.endswith("counter that spell.") and any(isinstance(s, v.CountersFree) for s in card.static):
+        return (v.Counter(),)
+    if chapter := _CHAPTER.match(bare):
+        found = [t for t in card.triggers if t.when == f"chapter {len(chapter.group(1))}"]
+    else:
+        found = [t for t in card.triggers if re.search(_CUES.get(t.when, re.escape(t.when)), bare, re.I)]
+        # the first words say when it happens; the others, what it does
+        head = bare.split(",")[0]
+        found = [t for t in found if re.search(_CUES.get(t.when, re.escape(t.when)), head, re.I)] or found
+    said = [t for t in found if isinstance(t.condition, v.Was) and t.condition.word.removesuffix(" spent") in bare]
+    if len(found) > 1:                                                        # "if {G}{G} was spent", "if it was kicked"
+        found = said or [t for t in found if t.condition is None] or found
+    effects = dict.fromkeys(t.effects for t in found)
+    return next(iter(effects)) if len(effects) == 1 else None
+
+
+__all__ = ["effects_said"]

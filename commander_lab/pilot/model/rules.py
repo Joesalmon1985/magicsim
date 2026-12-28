@@ -16,6 +16,10 @@ from .state import Item, Ref, Side, State, Thing, replace
 COMMANDER_TAX = 2
 
 
+class Unreadable(ValueError):
+    """An amount hangs on an object we do not know, as with a trigger the prompt shows without what set it off."""
+
+
 # ---- filters and amounts -----------------------------------------------------------------------------------------
 PLUS = "+1/+1"
 
@@ -134,7 +138,7 @@ def _value(state: State, n: Value, me: Thing | None, x: int, aim: Thing | None, 
         return max((power(state, t) if n.what == "power" else t.card.value for t in there), default=0)
     whom = {"target": aim, SELF: me, IT: it}.get(n.of) if n.of != "sacrificed" else Thing(gone.id, find(gone.name)) if gone else None
     if whom is None:
-        raise ValueError(f"nobody to read {n!r} from")
+        raise Unreadable(f"{n.what} of {n.of}")
     return power(state, whom) if n.what == "power" else whom.card.value
 
 
@@ -322,5 +326,5 @@ def countered_if_free(state: State, item: Item) -> bool:
         isinstance(s, CountersFree) and _concerns(state, s.who, "", controller) for s, controller in state.statics)
 
 
-__all__ = ["PLUS", "ability_cost", "all_abilities", "amount", "castable", "countered_if_free", "escape", "exact", "forbidden", "holds",
+__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "castable", "countered_if_free", "escape", "exact", "forbidden", "holds",
            "matches", "power", "rested", "spell_cost", "usable", "ways"]

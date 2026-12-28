@@ -9,11 +9,11 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
-from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, safe, stop, tapped, with_counters
+from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, imprinted, safe, stop, tapped, with_counters
 from .mana import outputs
 from .move import changed, from_library, leave, move, paid, put, worth_in_grave
 from .pay import pay
-from .rules import PLUS, amount, exact, holds, matches
+from .rules import PLUS, Unreadable, amount, exact, holds, matches
 from .state import Action, Item, LIB, Pick, Ref, Side, State, Tap, Thing, added, replace
 
 
@@ -60,7 +60,10 @@ def resolve(state: State, effects: tuple[v.Effect, ...], scene: Scene) -> State:
         if scene.item.thing and (now := state.thing(scene.item.thing.id)) is not None and now is not scene.item.thing:
             scene = replace(scene, item=replace(scene.item, thing=now))        # as it is after the effect before
         do = _DO.get(type(e))
-        state = do(state, e, scene) if do else stop(state, f"{type(e).__name__} of {scene.item.card.name}")
+        try:
+            state = do(state, e, scene) if do else stop(state, f"{type(e).__name__} of {scene.item.card.name}")
+        except Unreadable as why:
+            return stop(state, str(why))
     return state
 
 
@@ -82,6 +85,8 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
     if e.who != YOU:
         return state                                                          # what others find is not ours to foresee
     pick = scene.pick("search")
+    if pick is None and scene.item.action is not None and not any(matches(e.what, find(n), x=scene.x, asker=scene.item.card) for n in state.unseen):
+        return replace(state, top=())                                         # there is nothing to find
     if pick is None:
         return stop(state, "a search without a choice")
     what = exact(state, e.what, me=scene.me, x=scene.x, aim=scene.aim, it=scene.item.cause, gone=scene.gone)
@@ -489,7 +494,8 @@ def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
 
 
 def _if(state: State, e: v.If, scene: Scene) -> State:
-    return resolve(state, e.then if holds(state, e.condition, me=scene.me, x=scene.x, was=scene.was, it=scene.item.cause, aim=scene.aim) else e.otherwise, scene)
+    yes = holds(state, e.condition, me=scene.me, x=scene.x, was=scene.was, it=scene.item.cause, aim=scene.aim)
+    return resolve(state, e.then if yes else e.otherwise, scene)
 
 
 def _may(state: State, e: v.May, scene: Scene) -> State:
@@ -530,6 +536,11 @@ def _grant(state: State, e: v.Grant, scene: Scene) -> State:
     return replace(state, grants=(*state.grants, e))
 
 
+def _imprint(state: State, e: v.Imprint, scene: Scene) -> State:
+    state, colours = imprinted(state, scene.item.action)
+    return changed(state, scene.me.id, imprint=colours) if scene.me and colours else state
+
+
 def _exile_and_hold(state: State, e: v.ExileObject, scene: Scene) -> State:
     """A permanent that lends the abilities of what it exiled remembers it."""
     after = _remove("exile")(state, e, scene)
@@ -555,7 +566,7 @@ _DO: dict[type, Callable[..., State]] = {
     v.Bounce: _remove("hand"), v.Destroy: _remove("graveyard"), v.ExileObject: _exile_and_hold, v.MakeSacrifice: _sacrifice,
     v.NewTargets: _new_targets, v.GainControl: _gain_control, v.BecomeCopy: _become_copy, v.Attach: _attach, v.Tap: _tap,
     v.DigForLife: _dig_for_life, v.RevealUntil: _reveal_until, v.ExileTopToPlay: _to_play, v.PutFromHand: _put_from_hand,
-    v.Choose: _choose,
+    v.Choose: _choose, v.Imprint: _imprint,
     v.MakeToken: _token, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _boost,
     v.Scry: _nothing, v.Unsaid: lambda s, e, c: s if e.trifle else stop(s, e.text),
     v.Dig: _dig,

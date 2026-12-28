@@ -77,6 +77,14 @@ def cast_happens(state: State, item: Item) -> State:
     return state
 
 
+def imprinted(state: State, action: Action | None) -> tuple[State, str]:
+    """The chosen card goes to exile; its colours stay with the permanent. In the engine this is a trigger."""
+    chosen = action.pick("imprint") if action else None
+    if chosen is None:
+        return state, ""
+    return move(state, chosen.refs, "exile"), "".join(c for r in chosen.refs if (t := state.thing(r.id)) for c in sorted(t.card.colours))
+
+
 def was_of(state: State, item: Item) -> frozenset[str]:
     """What can be said of how this spell was cast."""
     words = {"cast"}
@@ -157,9 +165,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
             if paying is None or not paying.refs:
                 return put(state, (thing,), "graveyard")
             state = discarded(state, paying.refs, action)
-        elif isinstance(e, v.Imprint) and (chosen := action.pick("imprint") if action else None):
-            imprint = "".join(c for r in chosen.refs if (t := state.thing(r.id)) for c in sorted(t.card.colours))
-            state = move(state, chosen.refs, "exile")
+        elif isinstance(e, v.Imprint):
+            state, imprint = imprinted(state, action)
     is_tapped = is_tapped or any(isinstance(s, v.EnterTapped) and who != state.me.name and matches(s.what, thing.card) for s, who in state.statics)
     new = replace(thing, tapped=is_tapped, counters=counters, imprint=imprint)
     state = put(state, (new,), "battlefield")
@@ -176,5 +183,5 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     return state
 
 
-__all__ = ["MakeCopies", "cast_happens", "differing", "discarded", "enter", "happened", "hurt", "safe", "stop", "tapped", "trigger", "was_of",
+__all__ = ["MakeCopies", "cast_happens", "differing", "discarded", "enter", "happened", "hurt", "imprinted", "safe", "stop", "tapped", "trigger", "was_of",
            "with_counters"]

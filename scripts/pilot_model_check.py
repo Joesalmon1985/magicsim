@@ -172,7 +172,7 @@ def main() -> int:
     jobs = jobs[:a.games] if a.games else jobs
     tally: Counter = Counter()
     lines: list[str] = []
-    with ProcessPoolExecutor(4) as ex:
+    with ProcessPoolExecutor(3) as ex:
         for r in ex.map(check, jobs):
             tally += r["tally"]
             lines += r["lines"]

@@ -578,7 +578,7 @@ class Trigger:
     is_mana: bool = False                  # resolves at once, without the stack
 
 
-Effect = Union[AddMana, Search, Dig, DigForLife, RevealUntil, Draw, DrawForLife, ExileThenHand, ExileUntilNamed,
+Effect = Union[AddMana, Search, Dig, DigForLife, RevealUntil, Imprint, Draw, DrawForLife, ExileThenHand, ExileUntilNamed,
                ExileUntilRepeat, ExileTopToPlay, NewHands, Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets,
                GiveItself, GainControl, BecomeCopy, Attach, Bounce, Destroy, ExileObject, MakeSacrifice, Untap, Tap, Return,
                PutFromHand, MakeToken, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May, Choose,

@@ -6,6 +6,7 @@ import pytest
 
 from commander_lab.pilot.cards import TABLE, cost_of, find
 from commander_lab.pilot.cards.generic import catalogue
+from commander_lab.pilot.cards.text import effects_said
 from commander_lab.pilot.cards.vocabulary import (ARTIFACT, AddMana, Counter, Filter, Forbid, HAND, HasAbility, RemoveCounters, Search, Tax, Unsaid)
 
 ROWS = catalogue()
@@ -84,3 +85,32 @@ def test_a_granted_ability_is_a_static_of_the_giver() -> None:
     assert any(isinstance(s, HasAbility) for s in TABLE["Paradise Mantle"].static)
     assert TABLE["Force of Will"].cast == (Counter(),)
     assert ARTIFACT in TABLE["Null Rod"].static[0].what.types
+
+
+# ---- the text of an object on the stack ----------------------------------------------------------------------------
+@pytest.mark.parametrize("name", [n for n in KNOWN if TABLE[n].abilities])
+def test_each_printed_ability_is_found_by_its_text(name: str) -> None:
+    card, said = TABLE[name], [effects_said(TABLE[name], r) for r in ROWS[name]["rules"]]
+    assert all(a.effects in said for a in card.abilities)
+
+
+def test_an_ability_lent_by_another_card_is_found() -> None:
+    marvin, emiel = find("Marvin, Murderous Mimic"), find("Emiel the Blessed")
+    text = "{3}: Exile another target creature you control, then return it to the battlefield under its owner's control."
+    assert effects_said(marvin, text) == emiel.ability("blink").effects
+
+
+def test_which_of_two_triggers_the_text_means() -> None:
+    vibrance = find("Vibrance")
+    red = effects_said(vibrance, "When Vibrance enters, if {R}{R} was spent to cast it, Vibrance deals 3 damage to any target.")
+    green = effects_said(vibrance, "When Vibrance enters, if {G}{G} was spent to cast it, search your library for a land card, reveal it, "
+                                   "put it into your hand, then shuffle. You gain 2 life.")
+    assert red != green and None not in (red, green)
+    assert effects_said(vibrance, "Whenever Vibrance becomes tapped, it deals damage equal to its power to up to one target creature.") is None
+
+
+@pytest.mark.parametrize("name, identity", [("Hashaton, Scarab's Fist", "WUB"), ("Sisay, Weatherlight Captain", "WUBRG"),
+                                            ("Thrasios, Triton Hero", "UG"), ("Tymna the Weaver", "WB"), ("Sol Ring", "")])
+def test_colour_identity(name: str, identity: str) -> None:
+    """Command Tower makes all of these, not only the colours of the cost."""
+    assert find(name).identity == set(identity)

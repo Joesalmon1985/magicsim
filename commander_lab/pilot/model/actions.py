@@ -14,7 +14,7 @@ from .choices import Asker, asked_by, choices, entering, set_off
 from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
-from .rules import ability_cost, all_abilities, castable, holds, matches, rested, spell_cost, usable, ways
+from .rules import ability_cost, all_abilities, holds, matches, rested, spell_cost, usable, ways
 from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
 VICTIMS = 2                                           # different cards tried for one cost

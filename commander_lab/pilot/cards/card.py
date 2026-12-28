@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from functools import cached_property
 
-from .vocabulary import (Ability, COLOURS, CREATURE, CostPart, Effect, Entering, INSTANT, LAND, PERMANENT_TYPES, Static,
+from .vocabulary import (Ability, AddMana, COLOURS, CREATURE, CostPart, Effect, Entering, INSTANT, LAND, PERMANENT_TYPES, Static,
                          Trigger, Way)
 
 _SYMBOL = re.compile(r"\{([^}]+)\}")
@@ -87,6 +87,11 @@ class Card:
         return frozenset(pips | set(self.extra_colours))
 
     @cached_property
+    def identity(self) -> frozenset[str]:
+        """Its colour identity: the colours of its cost and of every symbol in its text."""
+        return self.colours | frozenset(_symbols((self.abilities, self.triggers, self.static, self.ways, self.optional, self.cast)))
+
+    @cached_property
     def value(self) -> int:
         return self.cost.value if self.cost else 0
 
@@ -115,6 +120,19 @@ class Card:
 
     def way(self, key: str) -> Way | None:
         return next((w for w in (*self.ways, *self.optional) if w.key == key), None)
+
+
+def _symbols(part: object) -> set[str]:
+    """The colours of all mana symbols somewhere in a description: of costs "{2}{U}" and of the mana made."""
+    if isinstance(part, str):
+        return {c for symbol in _SYMBOL.findall(part) for c in symbol if c in COLOURS}
+    if isinstance(part, AddMana):
+        return {c for c in part.mana if c in COLOURS}
+    if isinstance(part, tuple):
+        return set().union(*map(_symbols, part))
+    if is_dataclass(part):
+        return set().union(*(_symbols(getattr(part, f.name)) for f in fields(part)))
+    return set()
 
 
 TABLE: dict[str, Card] = {}                          # filled on import of ``cards``, never changed afterwards
