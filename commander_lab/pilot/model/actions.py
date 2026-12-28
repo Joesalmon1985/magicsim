@@ -267,7 +267,7 @@ def _part(state: State, t: Thing, c: v.CostPart, so_far: Payment, w: Wishes, x: 
             return _from_grave(state, t, c, w)
         return [Payment(exiled=refs) for refs in _chosen(state, t, c, w)]
     if isinstance(c, v.ReturnCost):
-        return [Payment(returned=refs) for refs in _chosen(state, t, c, w)]
+        return [Payment(returned=refs) for refs in _chosen(state, t, c, w, back=True)]
     if isinstance(c, v.TapOther):
         return [Payment(tapped=refs) for refs in _chosen(state, t, c, w)]
     return []
@@ -279,11 +279,12 @@ def _life_worth(state: State) -> list[int]:
                    if (n := b.toughness if b.toughness is not None else b.card.toughness or 0) > 0})
 
 
-def _chosen(state: State, asker: Thing, c: v.CostPart, w: Wishes, when: str = "") -> list[tuple[Ref, ...]]:
-    """Which cards to give up: the least worth first, a few alternatives, and what sets something off (``when``)."""
+def _chosen(state: State, asker: Thing, c: v.CostPart, w: Wishes, when: str = "", back: bool = False) -> list[tuple[Ref, ...]]:
+    """Which cards to give up: the least worth first, a few alternatives, and what sets something off (``when``). ``back``: they go to our
+    hand, where one with an ability for there is not lost at all."""
     n = c.count if isinstance(c.count, int) else 1                                                 # type: ignore[union-attr]
     fit = sorted(given_from(state, asker, c),
-                 key=lambda t: (t.card.name in w.keep, worth(state, t), t.card.name, t.id))
+                 key=lambda t: (back and not any(a.zone == v.HAND for a in t.card.abilities), t.card.name in w.keep, worth(state, t), t.card.name, t.id))
     return [tuple(t.ref for t in group) for group in given_up(state, fit, n, when)] if len(fit) >= n else []
 
 

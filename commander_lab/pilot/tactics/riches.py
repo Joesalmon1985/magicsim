@@ -23,6 +23,7 @@ from .wanted import wanted
 MOST_X = 20                                           # what an X spell gets when nothing says how much is enough
 FINISH = 60                                           # the turns of a finish
 LARGEST = 100                                         # the largest X tried for one
+BROODS = 12                                           # turns of a loop whose mana stands on the board, not in the pool
 
 
 def endless(deck: Deck, state: State) -> Recipe | None:
@@ -270,6 +271,23 @@ def _grown(state: State, r: Recipe | None, deck: Deck, avoid: Refused) -> Line |
                 line = _cast(before, spell, x, r, against, deck, avoid)
                 if line is not None:
                     return line
+            if r is not None and (line := _bred(before, spell, r, against, deck, avoid)) is not None:
+                return line
+    return None
+
+
+def _bred(before: Line, t: Thing, r: Recipe, against: Callable[[State], State], deck: Deck, avoid: Refused) -> Line | None:
+    """A loop that leaves creatures which make mana, or tap for a land, and floats none: turned until some of them can pay and the
+    rest is enough."""
+    line, mana = before, replace(r, loop=r.loop[:-1]) if len(r.loop) > 1 else None             # the plays before the last make what it costs
+    for _ in range(BROODS):
+        more = loops.run(line.after, r, lambda s, at=line.after: s is not at, avoid, by=1)                               # type: ignore[misc]
+        if more is None or more.after.won:
+            return None
+        line = Line(line.steps + more.steps, more.after)
+        for x in _enough(against(line.after), t):
+            if (end := _cast(line, t, x, mana, against, deck, avoid)) is not None:
+                return end
     return None
 
 

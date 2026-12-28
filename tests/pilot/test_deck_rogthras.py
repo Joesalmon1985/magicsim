@@ -8,6 +8,7 @@ from test_deck_bluefarm import cards_of, played, seat, win
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import rogthras
+from commander_lab.pilot.model.state import replace
 from commander_lab.pilot.tactics import Plan, plans
 
 DECK = rogthras.DECK
@@ -83,20 +84,30 @@ def test_the_finale_that_lacks_something(field: str, more: dict) -> None:
     assert win(seat("rogthras", FINALE, field, **{"theirs": 10, **more}), DECK) is None
 
 
-# ---- endless mana, and what waits for a wish ------------------------------------------------------------------------
-LOOP = "a loop judged by what it leaves"
+# ---- endless mana, and what it wins with ---------------------------------------------------------------------------
+ENGINES = {
+    "Squirrels, then the Finale": (FINALE, f"{GIRL}|Enduring Vitality|Shang-Chi, Master of Kung Fu|{LANDS}|{squirrels(4)}"),
+    "Squirrels with haste attack": ("", f"{GIRL}|Enduring Vitality|Samut, Hazoret's Champion|{LANDS}|{squirrels(4)}"),
+    "Earthcraft, then the Finale": (FINALE, f"{GIRL}|Earthcraft|{LANDS}|{squirrels(4)}"),
+    "Talon Gates, then the Finale": (FINALE, f"Oboro Breezecaller|Talon Gates of Madara|Gaea's Cradle|{BODIES}|{LANDS}"),
+    "Witness, then the Finale": (f"{FINALE}|Snap", f"Eternal Witness|Gaea's Cradle|{BODIES}|{LANDS}"),
+}
 
 
-@pytest.mark.parametrize(("hand", "field"), [
-    waits("Squirrels, then the Finale", FINALE, f"{GIRL}|Enduring Vitality|Shang-Chi, Master of Kung Fu|{LANDS}|{squirrels(4)}", wish=LOOP),
-    pytest.param("", f"{GIRL}|Enduring Vitality|Samut, Hazoret's Champion|{LANDS}|{squirrels(4)}", id="Squirrels with haste attack"),
-    waits("Earthcraft, then the Finale", FINALE, f"{GIRL}|Earthcraft|{LANDS}|{squirrels(4)}", wish=LOOP),
-    waits("Talon Gates, then the Finale", FINALE, f"Oboro Breezecaller|Talon Gates of Madara|Gaea's Cradle|{BODIES}|{LANDS}", wish=LOOP),
-    waits("Witness, then the Finale", f"{FINALE}|Snap", f"Eternal Witness|Gaea's Cradle|{BODIES}|{LANDS}", wish=LOOP),
-    pytest.param(FINALE, KILL.replace("Spellseeker", "Eternal Witness"), id="an engine that lacks its spell bars nothing"),
-])
-def test_a_win_that_waits_for_a_wish(hand: str, field: str) -> None:
-    assert win(seat("rogthras", hand, field, theirs=10 if "Magus" in field else 40), DECK) is not None
+@pytest.mark.parametrize("line", ENGINES)
+def test_an_engine_and_its_finish(line: str) -> None:
+    assert win(seat("rogthras", *ENGINES[line]), DECK) is not None
+
+
+@pytest.mark.parametrize("line", [n for n in ENGINES if FINALE in ENGINES[n][0]])
+def test_an_engine_without_its_finish_is_no_win(line: str) -> None:
+    hand, field = ENGINES[line]
+    state = seat("rogthras", hand.replace(FINALE, "").strip("|"), field)
+    assert win(replace(state, unseen=state.unseen - {FINALE}), DECK) is None
+
+
+def test_an_engine_that_lacks_its_spell_bars_nothing() -> None:
+    assert win(seat("rogthras", FINALE, KILL.replace("Spellseeker", "Eternal Witness"), theirs=10), DECK) is not None
 
 
 @pytest.mark.parametrize("lock", ["Cursed Totem", "Collector Ouphe"])
