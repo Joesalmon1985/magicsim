@@ -26,7 +26,8 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     """The answer of an object of ours on the stack that nobody planned: what leaves the best position. None: the model does not know
     what the question is about."""
     def says(a: Action) -> w.Answer | None:
-        nothing = p.ask is Ask.ONE_OF and p.may_decline and not (a.targets or a.picks or a.mode or a.source is None)
+        whom = any(o.is_player for o in p.options)                                       # silence about players is a gap in the description, not a "no"
+        nothing = p.ask is Ask.ONE_OF and p.may_decline and not whom and not (a.targets or a.picks or a.mode or a.source is None)
         return w.NO if nothing and a.kind is Kind.ANSWER else reply(p, a, state, asked)
     if p.topic is Topic.CREATURE_TYPE and (named := best_type(state)):
         return w.spell_out(named)                                                        # as the model does when it enters
@@ -110,7 +111,11 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
 
 
 def _aim(o: Option, state: State, deck: Deck) -> tuple[bool, float, str]:
-    """Of what the model does not know we expect harm: to others, and there to what is worth most or to who has least life left."""
+    """What lets us draw is for us, then for who is furthest from winning by cards. Of all else that the model does not know we expect
+    harm: to others, and there to what is worth most or to who has least life left."""
+    top = state.stack[0] if state.stack else None
+    if o.is_player and top is not None and top.mine and any(isinstance(e, Draw) and e.who == YOU for e in facts.words(top.effects)):
+        return not o.you, next((s.hand_size for s in state.others if s.name == o.name), 0), o.name
     for s in state.others:
         if o.is_player and o.name == s.name:
             return False, s.life, o.name

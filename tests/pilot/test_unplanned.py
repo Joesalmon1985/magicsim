@@ -4,7 +4,7 @@ import pytest
 from test_model import at
 
 from commander_lab.pilot.cards import find
-from commander_lab.pilot.cards.vocabulary import CREATURE, Destroy, Draw, EntersAsCopy, LoseLife, Untap, of
+from commander_lab.pilot.cards.vocabulary import CREATURE, OPPONENT, Destroy, Draw, EntersAsCopy, LoseLife, Untap, of
 from commander_lab.pilot.decks import deck_of
 from commander_lab.pilot.execute.unplanned import unplanned, weighed
 from commander_lab.pilot.model.state import Item, State, replace
@@ -54,3 +54,13 @@ def test_what_the_model_cannot_read_harms_others() -> None:
     s = at("", MINE, other=MINE)
     assert weighed(target(MINE, THEIRS), s, DECK, 0) is None
     assert unplanned(target(MINE, THEIRS), s, DECK) == {"choice": THEIRS}
+
+
+@pytest.mark.parametrize("effect, whom", [(Draw(1), "me"), (LoseLife(3, who=OPPONENT), "you")])
+@pytest.mark.parametrize("order", [1, -1])
+def test_which_player_hangs_on_what_it_does(effect, whom: str, order: int) -> None:
+    s = asked(at("", "Island"), effect)
+    seats = (Option("p1", "me", you=True, is_player=True), Option("p2", "you", is_player=True))
+    p = Prompt(Ask.ONE_OF, Topic.TARGET, seats[::order], may_decline=True)
+    said = weighed(p, s, DECK, 0) or unplanned(p, s, DECK)
+    assert said == {"choice": {"me": "p1", "you": "p2"}[whom]}
