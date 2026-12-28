@@ -24,8 +24,9 @@ def position(hand: tuple[str, ...], board: tuple[str, ...], **more) -> tuple[Sta
     def things(names: tuple[str, ...], where: str) -> tuple[Thing, ...]:
         return tuple(Thing(f"{where}{k}", find(n)) for k, n in enumerate(names))
     me = replace(state.me, battlefield=things(board, "b"), graveyard=(), hand_size=len(hand))
-    here = {*hand, *board, *commanders}
-    return replace(state, me=me, hand=things(hand, "h"), stack=(), pool="", unseen=frozenset(deck) - here, **more), deck_of(tuple(commanders))
+    unseen = frozenset(deck) - {*hand, *board, *commanders}
+    me = replace(me, library_size=len(unseen))
+    return replace(state, me=me, hand=things(hand, "h"), stack=(), pool="", unseen=unseen, **more), deck_of(tuple(commanders))
 
 
 def steps(state: State, deck: object) -> list[str]:

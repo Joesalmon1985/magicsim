@@ -51,7 +51,7 @@ def chance(state: State, deck: Deck, finds: Finds) -> float:
         plans = (finds(there, deck, r) for r in deck.recipes if r.aim != ENGINE) if there is not None else ()
         strikes = there is not None and bool(combat.strike(there))              # what is there now attacks then
         left = WEIGHTS.rates["a_turn_of_theirs"] ** sum(o.life > 0 and not o.lost for o in state.others)
-        state.memo["ahead"] = left * (1.0 if strikes else max((p.features.wins * _unstopped(p.features) for p in plans if p is not None), default=0.0))
+        state.memo["ahead"] = state.chance * left * (1.0 if strikes else max((p.features.wins * _unstopped(p.features) for p in plans if p is not None), default=0.0))
     return state.memo["ahead"]
 
 

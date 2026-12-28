@@ -6,11 +6,12 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Cost
 from .effects import Scene, resolve
+from .chance import all_goes, spared
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
-from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps
+from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps, worth_in_grave
 from .pay import pay
-from .rules import all_abilities, countered_if_free, still_in
-from .state import Action, Item, Kind, LIB, Payment, State, Thing, UNNAMED, replace
+from .rules import all_abilities, countered_if_free, escapes, still_in
+from .state import Action, Item, Kind, LIB, Payment, State, Thing, UNKNOWN, UNNAMED, replace
 
 
 def apply(state: State, action: Action) -> State:
@@ -67,8 +68,10 @@ def _land(state: State, thing: Thing, action: Action) -> State:
 
 def _cast(state: State, thing: Thing, action: Action) -> State:
     zone, before = state.zone_of(thing.id), state
+    if any(thing.id in lot.ids for lot in state.lots) and not action.ability:
+        state = _wherever_it_lies(state, thing)
     state, _ = leave(state, {thing.id})                                    # on the stack before costs are paid
-    state = paid(state, action.payment)
+    state = _paid(state, action, _extra(thing, action))
     if zone == "command":
         casts = dict(state.commander_casts)
         casts[thing.card.name] = casts.get(thing.card.name, 0) + 1
@@ -76,6 +79,23 @@ def _cast(state: State, thing: Thing, action: Action) -> State:
     state = cast_happens(state, Item(thing.id, thing.card, True, state.me.name, action=action, targets=action.targets,
                                      thing=thing, free=not steps_of(action.payment), zone=zone))
     return _by_costs(state, action, before, _extra(thing, action))
+
+
+def _wherever_it_lies(state: State, thing: Thing) -> State:
+    """It may have been given up at random. If it can be cast from the graveyard as well, that is no matter: we count what the dearer
+    way costs, the others that leave the graveyard with it."""
+    n = escapes(state, thing.card)
+    others = [*(t.ref for t in sorted(state.me.graveyard, key=lambda t: (worth_in_grave(t.card), t.card.name, t.id))),
+              *(UNKNOWN,) * (state.milled - 1)]                                                       # one of those without a name is itself
+    return state if n is None or len(others) < n else spared(paid(state, Payment(exiled=tuple(others[:n]))), thing.id)
+
+
+def _paid(state: State, action: Action, extra: tuple[v.CostPart, ...]) -> State:
+    return paid(all_goes(state) if state.lots and _gives_hand(extra) else state, action.payment)
+
+
+def _gives_hand(extra: tuple[v.CostPart, ...]) -> bool:
+    return any(isinstance(c, v.DiscardCost) and c.what == "hand" for c in extra)
 
 
 def _extra(thing: Thing, action: Action) -> tuple[v.CostPart, ...]:
@@ -86,7 +106,7 @@ def _extra(thing: Thing, action: Action) -> tuple[v.CostPart, ...]:
 def _by_costs(state: State, action: Action, before: State, extra: tuple[v.CostPart, ...]) -> State:
     """What was tapped or given up to pay sets off triggers, once the play is paid."""
     p = action.payment
-    if before.drawn and any(isinstance(c, v.DiscardCost) and c.what == "hand" for c in extra):
+    if before.drawn and _gives_hand(extra):
         state = hand_gone(state)
     state = tapped(state, [t for s in steps_of(p) if taps(before, s) and (t := state.thing(s.source.id)) is not None], action)
     if p.discarded:
@@ -101,7 +121,7 @@ def _activate(state: State, thing: Thing, action: Action) -> State:
     ability = next((a for a in all_abilities(state, thing) if a.key == action.ability), None)
     if ability is None:
         return stop(state, f"{thing.card.name} has no such ability")
-    state = paid(state, action.payment)
+    state = _paid(state, action, ability.extra)
     if any(isinstance(c, v.TapSelf) for c in ability.extra) and state.thing(thing.id) is not None:
         state = tapped(changed(state, thing.id, tapped=True), (thing,), action)
     if ability.per_turn:
@@ -129,7 +149,7 @@ def resolve_top(state: State) -> State:
 def _named_all(after: State, before: State) -> State:
     """What was drawn without a name ends the plan, but only once the whole effect is done. With the last card of the library all of
     them have a name: nothing else is left that they could be."""
-    if after.drawn and after.me.library_size == 0 and after.stopped in ("", UNNAMED) and not after.stack and after.drawn == len(after.unseen):
+    if after.drawn and not after.lots and after.me.library_size == 0 and after.stopped in ("", UNNAMED) and not after.stack and after.drawn == len(after.unseen):
         return replace(after, drawn=0, stopped="", unseen=frozenset(), top=(),
                        hand=(*after.hand, *(Thing(LIB + n, find(n)) for n in sorted(after.unseen))))
     return stop(after, UNNAMED) if (after.drawn > before.drawn or before.stopped is UNNAMED) and not after.over and not after.stopped else after

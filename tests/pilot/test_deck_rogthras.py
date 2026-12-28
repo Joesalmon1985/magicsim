@@ -111,7 +111,7 @@ def test_the_finale_of_ia_fresh_04() -> None:
     state = seat("rogthras", f"Borne Upon a Wind|Chatterstorm|{FINALE}|Island|Snap|This Town Ain't Big Enough",
                  "Birds of Paradise|City of Brass|Command Tower*|Delighted Halfling|Deserted Temple*|Gaea's Cradle|Magus of the Candelabra*|Marwyn, the Preserver"
                  "|Rhystic Study|Rograkh, Son of Rohgahh|Samut, Hazoret's Champion|Thrasios, Triton Hero|Tropical Island*|Valley Floodcaller|Volcanic Island*",
-                 "Flusterstorm|Misty Rainforest|Polluted Delta|Sylvan Scrying|Veil of Summer", library=73, exile="Gamble", pool="GGGGGG", lands_played=1, casts=5, table_casts=6)
+                 "Flusterstorm|Misty Rainforest|Polluted Delta|Sylvan Scrying|Veil of Summer", exile="Gamble", pool="GGGGGG", lands_played=1, casts=5, table_casts=6)
     others = tuple(o.__class__(**{**vars(o), "life": life}) for o, life in zip(state.others, (4, 35, 30)))
     assert win(state.__class__(**{**vars(state), "others": others}), DECK) is not None
 

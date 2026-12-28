@@ -2,7 +2,7 @@
 
 It knows nothing of how a plan was found: it walks the steps from the position we are in, asks the model of each whether it may be
 done there, and looks at the end by the rules. Cards may be drawn unseen on the way, as long as no step counts on one of them and all
-have a name at the end. So a fault in a search, a loop or a shortcut costs a plan, never a false proof.
+have a name at the end. Where chance decided (``model/chance.py``) nothing after it is certain, however likely. So a fault in a search, a loop or a shortcut costs a plan, never a false proof.
 """
 
 from __future__ import annotations
@@ -11,73 +11,95 @@ from dataclasses import dataclass
 
 from ..cards import vocabulary as v
 from ..cards.card import Card
+from ..model import chance
 from ..model.apply import apply
 from ..model.legal import refused
 from ..model.mana import abilities_of
 from ..model.move import steps_of
 from ..model.rules import power
-from ..model.state import Action, Item, Kind, State, Tap, Thing, UNNAMED, replace
+from ..model.state import Action, Item, Kind, LIB, State, Tap, Thing, UNNAMED, replace
 from .combat import growth, strike
 
 
 @dataclass(frozen=True)
 class Proof:
-    """``legal``: each step may be done where it stands, as far as the walk could see. ``certain``: that was to the end, and nothing
-    was unknown on the way. ``won``: the end is won by the rules, by an effect or by an attack that nobody can survive."""
+    """``legal``: each step may be done where it stands, as far as the walk could see. ``clear``: that was to the end, and nothing
+    was unknown on the way but what ``after.chance`` counts. ``certain``: clear, and chance decided nothing. ``won``: the end is won by
+    the rules, by an effect or by an attack that nobody can survive."""
     after: State
     legal: bool = True
-    certain: bool = False
+    clear: bool = False
     won: bool = False
     why: str = ""                                      # for people: what was refused, or where the model stopped
+
+    @property
+    def certain(self) -> bool:
+        return self.clear and self.after.chance == 1.0 and not self.after.luck and not self.after.lots
 
 
 def prove(start: State, steps: tuple[Action, ...]) -> Proof:
     """The walk. A card of ours that we could not read whole is walked like the others, but nothing is certain with it; nor with one
-    that may lie elsewhere."""
-    proof, doubt = _walk(start, steps)
-    return replace(proof, certain=False, why=doubt) if doubt and proof.certain else proof
+    that may lie elsewhere, unless the model has counted how likely that is."""
+    proof, doubt, elsewhere, supposed = _walk(start, steps)
+    if supposed is not None:
+        away = max(0, len(start.unseen) - start.me.library_size) + max(0, proof.after.drawn - start.drawn)
+        there = max(0.0, 1 - away / max(1, len(start.unseen))) ** len(supposed)
+        proof = replace(proof, after=chance.guess(chance.happens(proof.after, there, chance.MILLED), chance.MILLED))
+    doubt = doubt or elsewhere * (not proof.after.luck)
+    return replace(proof, clear=False, why=doubt) if doubt and proof.clear else proof
 
 
-def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str]:
-    state, doubt = start, ""
+def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str, str, set[str] | None]:
+    """With what it doubts, and the cards it played that we only take to have been milled: None if it never had to."""
+    state, doubt, elsewhere, supposed = start, "", "", None
     for k, a in enumerate(steps):
         if a.kind is Kind.PASS and not state.stack:                        # we go on to combat: that ends what is walked
-            return _end(start, state, k == len(steps) - 1), doubt
+            return _end(start, state, k == len(steps) - 1), doubt, elsewhere, supposed
         if state.over and state.stopped is not UNNAMED:                   # the plan goes further than the model sees
-            return Proof(state, won=state.won, certain=state.won, why=state.stopped), doubt
+            return Proof(state, won=state.won, clear=state.won, why=state.stopped), doubt, elsewhere, supposed
         if why := _nameless(state, a) or refused(state, a):
-            return Proof(state, legal=False, why=f"{a}: {why}"), doubt
+            return Proof(state, legal=False, why=f"{a}: {why}"), doubt, elsewhere, supposed
         after = _grown(state, apply(state, a), a)
-        doubt = doubt or _in_part(state, a) or _elsewhere(start, state, a, after)
+        doubt = doubt or _in_part(state, a)
+        if supposed is not None:
+            supposed |= _from_grave(state, a)
+        elif after.guessed and not state.guessed and (len(start.unseen) > start.me.library_size or state.drawn):
+            supposed = set()
+        elsewhere = elsewhere or _elsewhere(start, state, a)
         state = after
-    return _end(start, state, True), doubt
+    return _end(start, state, True), doubt, elsewhere, supposed
 
 
 def _end(start: State, state: State, last: bool) -> Proof:
     if state.stopped or state.lost or not last:
         return Proof(state, why=state.stopped)
     if state.won:
-        return Proof(state, certain=True, won=True)
+        return Proof(state, clear=True, won=True, why=", ".join(state.luck))
     attack = not state.stack and state.mine and state.step == "PRECOMBAT_MAIN" and bool(strike(state))
-    return Proof(state, certain=not (attack and _unread(start)), won=attack)
+    return Proof(state, clear=not (attack and _unread(start)), won=attack, why=", ".join(state.luck))
 
 
 def _nameless(state: State, a: Action) -> str:
-    """While cards of our hand have no name, whatever we have not seen may be one of them: no step may count on where it is."""
+    """While cards of our hand have no name, whatever we have not seen may be one of them: no step may count on where it is. A search
+    may look for it: the model takes the chance that it is still there."""
     if not state.drawn:
         return ""
     p = a.payment
-    named = (*((a.source,) if a.source else ()), *a.targets, *(r for k in a.picks for r in k.refs), *p.discarded, *p.exiled, *p.sacrificed, *p.returned)
+    named = (*((a.source,) if a.source else ()), *a.targets, *(r for k in a.picks if k.what not in ("search", "order") for r in k.refs), *p.discarded, *p.exiled, *p.sacrificed, *p.returned)
     return next((f"{r.name} may be among the cards just drawn" for r in named if r.name in state.unseen), "")
 
 
-def _elsewhere(start: State, before: State, a: Action, after: State) -> str:
+def _from_grave(state: State, a: Action) -> set[str]:
+    """What it plays or aims at in our graveyard that nobody has seen there."""
+    refs = (*((a.source,) if a.source else ()), *a.targets, *(r for p in a.picks for r in p.refs))
+    return {r.name for r in refs if r.id.startswith(LIB) and state.zone_of(r.id) == "graveyard"}
+
+
+def _elsewhere(start: State, before: State, a: Action) -> str:
     """A step may count on a card we have not seen only if it must lie in the library: not if more of them have not been seen than lie
     there (one is exiled face down, or was taken from us), and not if one of them came to our hand without a name."""
     if len(start.unseen) <= start.me.library_size and not before.drawn:
         return ""
-    if after.guessed and not before.guessed:
-        return "which cards were milled is a guess"
     found = next((r.name for p in a.picks if p.what == "search" for r in p.refs if r.name in before.unseen), "")
     return f"{found} may not be in the library" if found else ""
 

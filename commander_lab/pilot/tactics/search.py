@@ -23,6 +23,7 @@ class Goal:
     left: Callable[[State], float]                    # how far it still is, 0 when there; orders the search
     wishes: Wishes
     pieces: tuple[tuple[str, ...], ...] = ()          # one of each group is still to be paid for: what pays one leaves the others payable
+    in_turn: bool = False                             # one play after the other: no piece is played while another waits, which leaves far fewer ways
 
 
 @dataclass(frozen=True)
@@ -31,7 +32,7 @@ class Line:
     after: State
 
 
-def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = ()) -> Iterable[Action]:
+def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = (), in_turn: bool = False) -> Iterable[Action]:
     """With our own play on the stack we let it resolve, break what must be used before it does, or answer it ourselves with a piece that
     can be played now, and the mana that is only there now: what it waits for may be just that."""
     if not state.stack:
@@ -42,7 +43,7 @@ def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = ()
             out += [m for m in actions(state, w) if m.kind is Kind.MANA and m.source == t.ref]
             break
     now = {t.card.name for t in (*state.hand, *state.me.graveyard) if any(t.card.name in g for g in pieces) and (t.card.instant_speed or castable(state, t))}
-    if now and state.stack[0].mine:
+    if now and state.stack[0].mine and not in_turn:
         burnt = {t.card.name for t, _, _ in outside(state)}
         only = now | burnt if w.only is None else (now | burnt) & w.only
         out += [a for a in actions(state, replace(w, only=only)) if a.kind is not Kind.PASS and a not in out]
@@ -67,38 +68,44 @@ def _sparing(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...]) -> It
     return out
 
 
+UNLUCKY = 2.0                                         # so far off a way is held that chance will not allow: what is certain is found first
 NODES = 400                                           # positions one search looks at, at most
 TRIES = 600                                           # and plays it tries: they are what costs time
 
 
 def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, lines: int = 6) -> list[Line]:
-    """Ways to reach the goal, the first found first."""
+    """Ways to reach the goal, the first found first; those that need luck come last and do not end the search: a certain one may be a little longer."""
     n = count()
     todo: list[tuple[float, int, State, tuple[Action, ...]]] = [(0.0, next(n), start, ())]
-    seen: set[tuple] = set()
+    seen: dict[tuple, float] = {}                                 # by how likely a way we came there
     far: dict[tuple, float] = {}                                  # how far each position is, measured once
-    soonest: dict[tuple, int] = {}                                # in how many plays it waits already: a longer way there is never looked at
+    soonest: dict[tuple, tuple[int, float]] = {}                  # in how many plays it waits already, how likely: a longer way there is never looked at, but for a likelier one
     found: list[Line] = []
+    lucky: list[Line] = []
     while todo and nodes > 0 and tries > 0 and len(found) < lines:
         _, _, state, steps = heappop(todo)
-        if state.key in seen:
+        if seen.get(state.key, -1.0) >= state.chance:
             continue
-        seen.add(state.key)
+        seen[state.key] = state.chance
         nodes -= 1
-        for a in successors(state, goal.wishes, goal.pieces):
+        for a in successors(state, goal.wishes, goal.pieces, goal.in_turn):
             tries -= 1
             after = _after(state, a)
             if goal.done(after):
-                found.append(Line((*steps, a), after))
-            elif not after.over and after.key not in seen:
+                (found if after.chance == start.chance else lucky).append(Line((*steps, a), after))
+            elif not after.over and seen.get(after.key, -1.0) < after.chance:
                 played, key = len(steps) + 1, after.key
-                if soonest.get(key, played + 1) <= played:
+                before, chance = soonest.get(key, (played + 1, -1.0))
+                if before <= played and chance >= after.chance:
                     continue
-                soonest[key] = played
+                soonest[key] = played, after.chance
                 if key not in far:
                     far[key] = goal.left(after)
-                heappush(todo, (far[key] + 0.15 * played, next(n), after, (*steps, a)))
-    return found
+                heappush(todo, (far[key] + 0.15 * played + UNLUCKY * (start.chance - after.chance), next(n), after, (*steps, a)))
+    if len(found) >= lines or not lucky:
+        return found
+    first, likeliest = lucky[:lines - len(found)], max(lucky, key=lambda line: line.after.chance)
+    return found + first + [likeliest] * (likeliest.after.chance > max(line.after.chance for line in first))
 
 
 def _after(state: State, a: Action) -> State:

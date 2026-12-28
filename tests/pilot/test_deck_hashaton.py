@@ -1,6 +1,7 @@
 """Every way Hashaton's deck wins, from a made position: found, each step legal, each payment carried out by the desk's own payer."""
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -119,11 +120,12 @@ WAITING = {
 }
 
 
-@pytest.mark.xfail(reason="a need of wishes.md: a win that is likely and not certain is no plan yet", strict=True)
 def test_what_is_drawn_first_makes_a_likely_win() -> None:
     """Two cards come before two are discarded: either may be the one he looks for, so it is a plan and no proof."""
     s = made(CARDS, hand=(DACK, "Careful Study"), field=(HASHATON, *LANDS))
-    assert any(p.after.won and not p.certain and "Careful Study" in str(p.steps[0]) for p in plans(s, DECK))
+    best = next(p for p in plans(s, DECK) if p.after.won)
+    n, k = len(s.unseen), sum(find(c).is_creature for c in s.unseen)                            # one card stays unseen in hand, one in the graveyard
+    assert not best.certain and "Careful Study" in str(best.steps[0]) and best.features.wins == pytest.approx(math.comb(n - 2, k) / math.comb(n, k))
 
 
 @pytest.mark.parametrize("line", WAITING)

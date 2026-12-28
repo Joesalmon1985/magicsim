@@ -22,7 +22,7 @@ from .defence import answers, survivals
 from .numbers import BIG_DRAW, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
 from .search import NODES, TRIES, Goal, Line, colours_at_hand, mana_at_hand, search
-from .value import value
+from .value import hoped, value
 from .wanted import wanted
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
@@ -113,7 +113,7 @@ def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None
     found = search(state, Goal(done=complete, left=lambda s: _left(s, r), pieces=r.pieces,
                                wishes=Wishes(wants=wants, keep=needed(deck), only=useful, avoid=avoid)), nodes=SETUPS, lines=3)
     good = [line for line in found if ahead.chance(line.after, deck, _there) > 0]
-    best = max(good, key=lambda line: (ahead.chance(line.after, deck, _there), value(line.after, deck), -len(line.steps)), default=None)
+    best = max(good, key=lambda line: (ahead.chance(line.after, deck, _there), hoped(line.after, state, deck, value(state, deck)), -len(line.steps)), default=None)
     return plan_of(state, deck, Aim.DEVELOP, f"{r.name}, next turn", best) if best is not None else None
 
 
@@ -164,9 +164,12 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
         found = _loop_wins(state, r, goal, nodes, tries)
     else:
         found = search(state, goal, nodes=nodes, tries=tries, lines=6 if nodes == NODES else 1)
+        if r.aim == WIN and nodes == NODES and not any(line.after.chance == 1.0 for line in found):
+            found += search(state, replace(goal, in_turn=True, wishes=replace(goal.wishes, only=_bare(state, r, missing))), tries=tries)
     if not found:
         return None
-    best = max(found, key=lambda line: (value(line.after, deck), -len(line.steps)))
+    best = max(found, key=lambda line: (hoped(line.after, state, deck, value(state, deck)), -len(line.steps)))
+    best = _before_luck(state, best, goal.wishes, goal.done)
     if nodes == NODES:
         best = _other_land(state, best, deck, goal.wishes, goal.done)
     return plan_of(state, deck, AIMS[r.aim], r.name, _lasting_first(state, best, deck, goal.wishes))
@@ -207,6 +210,34 @@ def _replayed(line: Line, rest: tuple[Action, ...], w: Wishes) -> Line | None:
     return None if line.after.stopped else line
 
 
+def _before_luck(state: State, line: Line, w: Wishes, done: Callable[[State], bool]) -> Line:
+    """What we hold is played before cards are given up at random, if the same plays can be paid in that order: then it cannot be lost."""
+    if line.after.chance >= state.chance:
+        return line
+    before = state
+    for k, a in enumerate(line.steps):
+        after = _resolved(Line((), apply(before, a))).after if a.kind is Kind.CAST else before
+        if len(after.lots) > len(before.lots):
+            break
+        before = apply(before, a)
+    else:
+        return line
+    held, start = {t.id for t in before.hand} - {a.source.id if a.source else ""}, Line(line.steps[:k], before)
+    for b in [b for b in line.steps[k + 1:] if b.kind is Kind.CAST and b.source is not None and b.source.id in held]:
+        rest = tuple(x for x in line.steps[k:] if x is not b)
+        first = _replayed(start, (b,), w)
+        other = _replayed(first, rest, w) if first is not None else None
+        if other is not None and done(other.after) and other.after.chance > line.after.chance:
+            return _before_luck(state, other, w, done)
+    return line
+
+
+def _bare(state: State, r: Recipe, missing: frozenset[str]) -> frozenset[str]:
+    """The pieces, what finds them and what gives a creature up for mana: a full hand has too many other plays to come to the end of these."""
+    return frozenset(n for g in r.pieces for n in g) | {t.card.name for t in _zones(state, r) if any(_finds(t.card, n, r) for n in missing)} | {
+        t.card.name for t in state.me.battlefield for a in t.card.mana_abilities for c in a.extra if isinstance(c, v.Sacrifice) and c.what != v.SELF}
+
+
 def _lasting_first(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
     """The same plays with less used up for the first of them, if the rest can still be paid and it ends no worse: stopped half way we
     have more left."""
@@ -244,16 +275,20 @@ def _paid_otherwise(state: State, a: Action, w: Wishes) -> list[Action]:
 
 def _loop_wins(state: State, r: Recipe, goal: Goal, nodes: int, tries: int) -> list[Line]:
     """Get the loop started, turn it until there is enough, finish."""
-    started = [Line((), state)] if loops.can_start(state, r) else search(state, replace(goal, done=lambda s: loops.can_start(s, r) and not s.stack),
-                                                                           nodes=nodes, tries=tries)
+    ready = replace(goal, done=lambda s: loops.can_start(s, r) and not s.stack and all(_held(s, r, g) for g in r.pieces))
+    started = [Line((), state)] if loops.can_start(state, r) else search(state, ready, nodes=nodes, tries=tries)
+    found: list[Line] = []
     for line in started:
+        line = _before_luck(state, line, goal.wishes, lambda s: loops.can_start(s, r))
         turned = loops.run(line.after, r, lambda s: s.me.library_size == 0, goal.wishes.avoid)
         if turned is None:
             continue
         end = loops.once(turned.after, r.finish, r, goal.wishes.avoid) if not turned.after.won else Line((), turned.after)
         if end is not None and end.after.won:
-            return [Line(line.steps + turned.steps + end.steps, end.after)]
-    return []
+            found.append(Line(line.steps + turned.steps + end.steps, end.after))
+            if end.after.chance == 1.0:
+                return found[-1:]
+    return found
 
 
 def _mana_for(r: Recipe, state: State) -> Callable[[State], bool]:
@@ -352,7 +387,7 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
     wishes = Wishes(wants=wants, keep=needed(deck), payments=1, avoid=avoid)
     start = value(state, deck)
     first = rich or Line((), state)
-    beam, seen = [first], {first.after.key}
+    beam, seen = [first], {first.after.key: first.after.chance}
     good: list[tuple[float, int, Line]] = []
     tried = 0
     for _ in range(DEPTH):
@@ -363,10 +398,10 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
             for a in _some_of_each(line.after, wishes):
                 tried += 1
                 now = loops.settled(apply(line.after, a), (*line.steps, a))
-                if now.after.key in seen or now.after.lost:
+                if seen.get(now.after.key, -1.0) >= now.after.chance or now.after.lost:
                     continue
-                seen.add(now.after.key)
-                worth = value(now.after, deck)
+                seen[now.after.key] = now.after.chance
+                worth = hoped(now.after, state, deck, start)
                 layer.append((worth + 0.4 * len(now.after.pool), -len(layer), now))
                 worth += WEIGHTS.plan["wins"] * by_draw(now.after, state)
                 if worth > start + 0.05:

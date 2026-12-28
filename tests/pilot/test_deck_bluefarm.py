@@ -278,8 +278,10 @@ def test_after_digging_for_a_card_nobody_counts_the_library() -> None:
         after = settle(apply(dug, a))
         assert after.stopped and not prove(state, (take, PASS, a, PASS, PASS)).certain
     hidden = replace(state, me=replace(state.me, library_size=state.me.library_size - 1))           # one of ours lies face down somewhere
-    assert apply(apply(hidden, take), PASS).stopped
-    assert apply(apply(replace(state, drawn=1), take), PASS).stopped
+    size = len(state.unseen)
+    for other in (hidden, replace(hidden, drawn=1)):                                                 # or among the cards just drawn
+        found = apply(apply(other, take), PASS)
+        assert not found.stopped and abs(found.chance - (size - 1) / size) < 1e-9 and found.luck and not prove(other, (take, PASS)).certain
 
 
 @pytest.mark.parametrize("game", [pytest.param(n, marks=pytest.mark.xfail(strict=False, reason=f"wish: {w}")) for n, (_, _, w) in LOST.items()])

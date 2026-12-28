@@ -10,6 +10,8 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
+from . import chance
+from .digs import at_random, dig_for_life, exile_until_named, exile_until_repeat, no_library
 from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, imprinted, safe, stop, tapped, with_counters
 from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave
@@ -92,10 +94,6 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
     return replace(state, pool=added(state.pool, made[0])) if made and made[0] else state
 
 
-MAYBE_DRAWN = "whether it is among the cards just drawn"
-HOW_MANY = "how many cards are left in the library"
-
-
 def _search(state: State, e: v.Search, scene: Scene) -> State:
     if e.who != YOU:
         return state                                                          # what others find is not ours to foresee
@@ -106,14 +104,14 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
         return stop(state, "a search without a choice")
     what = exact(state, e.what, me=scene.me, x=scene.x, aim=scene.aim, it=scene.item.cause, gone=scene.gone)
     refs = pick.refs[:number(state, e.count, scene)]
-    if state.drawn and any(r.id.startswith(LIB) for r in refs):
-        return stop(state, MAYBE_DRAWN)
     for ref in refs:
         known = state.thing(ref.id) if v.GRAVEYARD in e.zones and not ref.id.startswith(LIB) else None
         if known is None and ref.name not in state.unseen or not matches(what, find(ref.name), x=scene.x, asker=scene.item.card):
             return stop(state, f"{ref.name} is not to be found")
         if any(isinstance(s, v.TakesSearches) and who != state.me.name for s, who in state.statics):
             return stop(from_library(state, ref.name)[0], "an opponent takes what we find")
+        if known is None and (state := chance.happens(state, chance.in_library(state, ref.name), chance.MAYBE_DRAWN)).over:
+            return state
         if known is not None:
             state, (thing, *_) = leave(state, {known.id})
         else:
@@ -150,8 +148,8 @@ def _draw(state: State, e: v.Draw, scene: Scene) -> State:
     n = number(state, e.n, scene)
     if e.who == v.EACH:
         state = _others_draw(state, e, n, scene)
-    if n and state.unsure:
-        return stop(state, HOW_MANY)
+    if n and state.unsure and (state := chance.happens(state, chance.at_least(state, n), chance.HOW_MANY)).over:
+        return state
     for _ in range(n):
         if state.me.library_size == 0:
             return state if safe(state) else replace(state, lost=True)
@@ -196,32 +194,6 @@ def _exile_then_hand(state: State, e: v.ExileThenHand, scene: Scene) -> State:
     return replace(state, me=replace(state.me, library_size=state.me.library_size - n), top=state.top[n:], fresh=state.fresh + 0.9 * n)
 
 
-def _exile_until_named(state: State, e: v.ExileUntilNamed, scene: Scene) -> State:
-    named = scene.pick("name")
-    if named is None:
-        return stop(state, "no name chosen")
-    if named.word in state.unseen:                                             # among the cards drawn it only makes it surer
-        return stop(state, "how deep the named card lies")
-    return _no_library(state)
-
-
-def _exile_until_repeat(state: State, e: v.ExileUntilRepeat, scene: Scene) -> State:
-    """Our decks hold each card once but for basic lands: the whole library can go, or a card we want be taken on the way."""
-    pick = scene.pick("search")
-    if pick is None:
-        return _no_library(state)
-    if state.drawn:
-        return stop(state, MAYBE_DRAWN)
-    if pick.refs[0].name not in state.unseen or state.me.library_size != len(state.unseen):      # or two basic lands may end it before
-        return stop(state, "whether we come to the wanted card")
-    state, thing = from_library(state, pick.refs[0].name)
-    return replace(put(state, (thing,), "hand"), unseen=frozenset(), top=(), unsure=True)        # how many went with it nobody knows
-
-
-def _no_library(state: State) -> State:
-    return replace(state, me=replace(state.me, library_size=0), unseen=frozenset(), top=(), unsure=False)
-
-
 def _dig(state: State, e: v.Dig, scene: Scene) -> State:
     """Certain only where we know what lies on top; the others are cards we expect to have if they come to hand."""
     if e.to == v.TOP:
@@ -249,27 +221,17 @@ def _expected(state: State, what: v.Filter, look: int, take: int) -> float:
     return sum(min(k, take) * comb(fit, k) * comb(size - fit, look - k) for k in range(1, min(look, fit) + 1)) / comb(size, look)
 
 
-def _dig_for_life(state: State, e: v.DigForLife, scene: Scene) -> State:
-    """A guess where nothing can be known: one card lies half way down on the average, and each look costs life. What it comes to is
-    decided with the cards before us, look by look (``small.look_again``)."""
-    pick, looks = scene.pick("search"), (len(state.unseen) + 1) // (2 * e.look)
-    if pick is None:
-        return stop(replace(state, top=()), "what the top cards are")
-    if (paid := looks * e.life) >= state.me.life:
-        return stop(replace(state, top=()), "how deep the wanted card lies")
-    return stop(replace(state.with_me(life=state.me.life - paid), top=(pick.refs[0].name,)), "how deep the wanted card lies")
-
-
 def _reveal_until(state: State, e: v.RevealUntil, scene: Scene) -> State:
-    """Known if the library holds no more of them than are looked for: then all enter, in the order we want their triggers in."""
-    if state.drawn:
-        return stop(state, MAYBE_DRAWN)
+    """Known if the library holds no more of them than are looked for: then all enter, in the order we want their triggers in.
+    Where some of them may lie elsewhere the chance is that all are still there."""
     order, n = scene.pick("order"), number(state, e.count, scene)
     fit = {c for c in state.unseen if matches(e.what, find(c))}
     if order is None or {r.name for r in order.refs} != fit or len(fit) > n:
         return stop(state, "which cards are revealed")
     entered = []
     for ref in reversed(order.refs):                                          # the last trigger put on the stack resolves first
+        if (state := chance.happens(state, chance.in_library(state, ref.name), chance.MAYBE_DRAWN)).over:
+            return state
         state, thing = from_library(state, ref.name)
         state = enter(state, thing, scene.item.action, zone=v.LIBRARY)
         entered.append(thing.ref)
@@ -298,6 +260,7 @@ def _put_from_hand(state: State, e: v.PutFromHand, scene: Scene) -> State:
 
 
 def _new_hands(state: State, e: v.NewHands, scene: Scene) -> State:
+    state = chance.all_goes(state)
     if not e.shuffle:
         state = hand_gone(move(state, tuple(t.ref for t in state.hand), "graveyard"))
     n = 7.0 if e.n == "most" else float(amount(state, e.n))
@@ -308,7 +271,7 @@ def _discard(state: State, e: v.Discard, scene: Scene) -> State:
     if e.who != YOU:
         return state                                                          # others discard: their hands are not foreseen
     if e.random:
-        return state if not state.hand and not state.drawn else stop(state, "a discard at random")
+        return at_random(state, number(state, e.n, scene))
     pick = scene.pick("discard")
     if pick is None:
         return state if not state.hand and not state.drawn else stop(state, "which card is discarded")
@@ -322,7 +285,7 @@ def _mill(state: State, e: v.Mill, scene: Scene) -> State:
     whom = scene.item.targets[0] if scene.item.targets else None
     if whom is None or whom.name == state.me.name:
         if state.unsure:
-            return stop(state, HOW_MANY)
+            return stop(state, chance.HOW_MANY)
         n = min(n, state.me.library_size)
         for name in state.top[:n]:
             state, thing = from_library(state, name)
@@ -443,7 +406,7 @@ def _remove(to: str) -> Callable[[State, object, Scene], State]:
         ids &= {*here, *(i.id for i in state.stack if v.STACK in zones)}      # the other targets are for its other effects
         if getattr(e, "each", False):
             if getattr(e, "zone", "") == v.LIBRARY:
-                return _no_library(state)
+                return no_library(state)
             if getattr(e, "zone", "") == v.GRAVEYARD:
                 return replace(state, others=tuple(replace(o, graveyard=()) for o in state.others))
             what = exact(state, e.what, me=scene.me, x=scene.x)                                      # type: ignore[attr-defined]
@@ -675,11 +638,11 @@ def _copies(state: State, e: MakeCopies, scene: Scene) -> State:
 
 _DO: dict[type, Callable[..., State]] = {
     v.AddMana: _add_mana, v.Search: _search, v.Draw: _draw, v.DrawForLife: _draw_for_life, v.ExileThenHand: _exile_then_hand,
-    v.ExileUntilNamed: _exile_until_named, v.ExileUntilRepeat: _exile_until_repeat, v.NewHands: _new_hands, v.Discard: _discard,
+    v.ExileUntilNamed: exile_until_named, v.ExileUntilRepeat: exile_until_repeat, v.NewHands: _new_hands, v.Discard: _discard,
     v.Return: _return, v.Mill: _mill, v.LoseLife: _lose_life, v.GainLife: _gain_life, v.Damage: _damage, v.Untap: _untap, v.Counter: _counter,
     v.Bounce: _remove("hand"), v.Destroy: _remove("graveyard"), v.ExileObject: _exile_and_hold, v.MakeSacrifice: _sacrifice,
     v.NewTargets: _new_targets, v.GainControl: _gain_control, v.BecomeCopy: _become_copy, v.Attach: _attach, v.Tap: _tap,
-    v.DigForLife: _dig_for_life, v.RevealUntil: _reveal_until, v.ExileTopToPlay: _to_play, v.PutFromHand: _put_from_hand,
+    v.DigForLife: dig_for_life, v.RevealUntil: _reveal_until, v.ExileTopToPlay: _to_play, v.PutFromHand: _put_from_hand,
     v.Choose: _choose, v.Imprint: _imprint,
     v.MakeToken: _token, v.Amass: _amass, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _boost,
     v.Scry: _nothing, v.ShuffleItself: _nothing, v.Unsaid: lambda s, e, c: s if e.trifle else stop(s, e.text),

@@ -27,8 +27,7 @@ def position(hand: tuple[str, ...], board: tuple[str, ...], life: int = 40, wall
     unseen = frozenset(deck) - {*hand, *board, *commanders}
     me = replace(state.me, battlefield=things(board, "b"), graveyard=(), command=(), hand_size=len(hand), library_size=len(unseen))
     others = tuple(replace(o, life=life, battlefield=things(("Elvish Mystic",) * walls, o.name)) for o in state.others)
-    base = dict(me=me, others=others, hand=things(hand, "h"), stack=(), pool="", step="PRECOMBAT_MAIN",
-                unseen=unseen)
+    base = dict(me=me, others=others, hand=things(hand, "h"), stack=(), pool="", step="PRECOMBAT_MAIN", unseen=unseen)
     return replace(state, **{**base, **more}), deck_of(tuple(commanders))
 
 

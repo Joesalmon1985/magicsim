@@ -6,13 +6,13 @@ from collections.abc import Iterable
 
 from ..decks.recipe import Deck
 from ..model.rules import spell_cost
-from ..model.state import Action, Kind, State
+from ..model.state import Action, Kind, State, replace
 from ..weights import WEIGHTS
 from . import facts, risk
 from .plan import Aim, Features, Plan
 from .proof import prove
 from .search import Line, mana_at_hand
-from .value import mana_next_turn, value
+from .value import hoped, mana_next_turn, value
 
 BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
 
@@ -27,19 +27,23 @@ def plan_of(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: fl
     if not proof.legal:
         return None
     after = line.after if proof.won or not line.after.won else proof.after
+    if after.chance != proof.after.chance:                                  # the proof saw one more thing that chance decides
+        after = replace(after, chance=proof.after.chance, luck=proof.after.luck)
     if line.after.won and not proof.won:
         aim = Aim.DEVELOP
-    f = measured(state, deck, after, line.steps, proof.certain, saved, saves_game)
+    f = measured(state, deck, after, line.steps, proof.clear, saved, saves_game)
     return Plan(aim, name, line.steps, after, proof.certain, f.wins, risk.of_plan(state, line.steps)[1], needed(deck), f)
 
 
-def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], certain: bool, saved: float = 0.0, saves_game: float = 0.0,
+def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], clear: bool, saved: float = 0.0, saves_game: float = 0.0,
              exposed: float = 0.0) -> Features:
+    """``clear``: nothing was unknown on the way but what the position's own chance counts."""
     rates = WEIGHTS.rates
     danger, _, known = risk.of_plan(state, steps)
     new = after.fresh - state.fresh                                        # some may be on their way already
-    chance = (1.0 if certain else rates["win_at_most"]) if after.won else by_draw(after, state)
-    gain = 0.0 if after.won else (1.0 - chance) * (value(after, deck) - value(state, deck) + saved)     # what we hold after a win is worth nothing
+    here = value(state, deck)
+    chance = after.chance / state.chance * (1.0 if clear else rates["win_at_most"]) if after.won else by_draw(after, state)
+    gain = 0.0 if after.won else (1.0 - chance) * (hoped(after, state, deck, here) - here + saved)     # what we hold after a win is worth nothing
     cast = {a.source.id for a in steps if a.kind is Kind.CAST and a.source is not None}              # one thrown away is a card less already
     return Features(
         wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved * after.won,
@@ -61,7 +65,8 @@ def _used_up(state: State, steps: tuple[Action, ...]) -> int:
 def by_draw(after: State, before: State) -> float:
     """The chance to win with cards we cannot name yet; some may have been on their way already."""
     new = after.fresh - before.fresh
-    return min(WEIGHTS.rates["win_at_most"], WEIGHTS.rates["win_for_each_fresh_card"] * new) if new >= BIG_DRAW and not after.won else 0.0
+    p = after.chance / before.chance
+    return p * min(WEIGHTS.rates["win_at_most"], WEIGHTS.rates["win_for_each_fresh_card"] * new) if new >= BIG_DRAW and not after.won else 0.0
 
 
 def answers_ready(state: State) -> int:

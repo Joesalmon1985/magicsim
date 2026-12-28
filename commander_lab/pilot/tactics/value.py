@@ -25,6 +25,13 @@ def value(state: State, deck: Deck, *, ends: bool = True) -> float:
     return worth - (1.5 if features.life_to_come(state) <= 0 else 1.0) * WON
 
 
+def hoped(after: State, before: State, deck: Deck, start: float) -> float:
+    """What a plan is worth that ends there: where chance decides on the way, what it gains counts as often as it comes to that.
+    ``start``: the value before."""
+    p = after.chance / before.chance
+    return value(after, deck) if p == 1.0 else start + p * (value(after, deck) - start)
+
+
 def _wins_empty(state: State) -> bool:
     """We hold what may win now that nothing is left to draw."""
     return any(facts.wins(t.card) for t in (*state.hand, *state.me.battlefield, *state.me.command))

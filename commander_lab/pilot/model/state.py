@@ -208,6 +208,18 @@ UNNAMED = "cards drawn that have no name yet"          # State.stopped, when all
 
 
 @dataclass(frozen=True)
+class Lot:
+    """``n`` of ``size`` cards of our hand were given up at random. ``ids``: those of them that have a name and were not used since."""
+    ids: frozenset[str]
+    size: int
+    n: int
+
+    def stays(self, id: str) -> float:
+        """The chance that this card was not given up; one that is known to be here still leaves the others fewer places."""
+        return max(0, self.size - self.n) / max(1, self.size) if id in self.ids else 1.0
+
+
+@dataclass(frozen=True)
 class State:
     me: Side
     hand: tuple[Thing, ...] = ()
@@ -228,7 +240,7 @@ class State:
     used: tuple[str, ...] = ()                        # permanents whose ability "once each turn" was used
     milled: int = 0                                   # cards in our graveyard whose names we cannot know yet
     drawn: int = 0                                    # cards in our hand whose names we cannot know yet
-    unsure: bool = False                              # the library holds library_size cards at most: we dug in it for one of them
+    unsure: bool = False                              # the library holds library_size cards at most, any number as likely: we dug in it for one card
     guessed: bool = False                             # which cards lie in our graveyard is known but for a few of little worth
     grants: tuple[Grant, ...] = ()                    # given until end of turn
     colours: str = ""                                 # of our commanders
@@ -239,6 +251,9 @@ class State:
     fresh: float = 0.0                                # cards we expect to have drawn at that point
     combat: tuple[Assault, ...] = ()                  # who attacks whom now
     hit: frozenset[str] = frozenset()                 # opponents our creatures dealt combat damage to this turn
+    chance: float = 1.0                               # that all went as we want it where chance decided: model/chance.py
+    luck: tuple[str, ...] = ()                        # what it decided; with any of it nothing is certain
+    lots: tuple[Lot, ...] = ()                        # cards given up at random: the hand still shows them all
 
     @property
     def mine(self) -> bool:
@@ -252,6 +267,16 @@ class State:
     def over(self) -> bool:
         """Nothing more can be foreseen. After a draw without names what lies on the stack still resolves; no plan is certain then."""
         return self.won or self.lost or bool(self.stopped) and not (self.stopped is UNNAMED and self.stack)
+
+    @property
+    def given_up(self) -> int:
+        """How many of the cards the hand shows lie in the graveyard."""
+        return sum(lot.n for lot in self.lots)
+
+    @property
+    def held(self) -> int:
+        """Cards in our hand, with a name or without."""
+        return len(self.hand) + self.drawn - self.given_up
 
     @cached_property
     def statics(self) -> tuple[tuple[Static, str], ...]:
@@ -287,13 +312,13 @@ class State:
 
     @cached_property
     def key(self) -> tuple:
-        """Equal for positions that play alike: the order of equal plays does not matter."""
+        """Equal for positions that play alike: the order of equal plays does not matter, nor how likely it was to come to them."""
         me = self.me
         return (tuple(sorted(t.id for t in self.hand)),
                 tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given)) for t in me.battlefield)), self.used,
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
                 me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.lands_played, self.casts, self.grants,
-                tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped,
+                tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots,
                 tuple((o.life, o.lost, o.library_size, len(o.battlefield)) for o in self.others))
 
 
@@ -306,5 +331,5 @@ def added(pool: str, mana: str) -> str:
     return "".join(sorted(pool + mana))
 
 
-__all__ = ["Action", "Assault", "Convoke", "Item", "Kind", "LIB", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
+__all__ = ["Action", "Assault", "Convoke", "Item", "Kind", "LIB", "Lot", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
            "Spend", "State", "Tap", "Thing", "UNKNOWN", "UNNAMED", "added", "replace", "spent"]

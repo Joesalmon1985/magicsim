@@ -189,14 +189,14 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
 
 def _place(state: State) -> tuple:
     """Positions that are alike, what came this turn told apart: it may not tap."""
-    return state.key, frozenset(t.id for t in state.me.battlefield if t.sick)
+    return state.key, state.chance, frozenset(t.id for t in state.me.battlefield if t.sick)
 
 
 def _order(state: State, need: Cost, on: Cost, colours: bool) -> tuple:
     """What the loop goes on with first, then the colours if they are asked for, then all that is left."""
     mana, things, seen, harm = measure(state)
     lack = -len(short(state.pool, need))
-    return _goes_on(state, on), lack * colours, mana, len(state.pool), lack, harm, things, seen, sum(not t.tapped for t in state.me.battlefield)
+    return state.chance, _goes_on(state, on), lack * colours, mana, len(state.pool), lack, harm, things, seen, sum(not t.tapped for t in state.me.battlefield)
 
 
 def _goes_on(state: State, on: Cost) -> bool:

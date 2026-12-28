@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter as Bag
 from functools import lru_cache
+from math import prod
 
 from ..cards import find
 from ..cards import vocabulary as v
@@ -37,6 +38,8 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
     coming = made | {c for t in state.hand if t.card.is_land for c in facts.colours(t.card)}
     held = [in_hand(t, deck, made, coming) if _toll(t.card) < life else {"hand_card": 1} for t in state.hand]
+    if state.lots:                                                    # one that may be gone counts by the chance that it is here
+        held = [{k: n * prod(lot.stays(t.id) for lot in state.lots) for k, n in f.items()} for t, f in zip(state.hand, held)]
     if ends and len(held) > HAND_LIMIT:
         held = sorted(held, key=lambda f: -total(f, WEIGHTS.position))[:HAND_LIMIT]
     out["fresh_cards"] = _kept(len(held), state.fresh) if ends else state.fresh

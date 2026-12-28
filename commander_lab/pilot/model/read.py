@@ -19,6 +19,7 @@ from .state import Assault, Item, Ref, Side, State, Thing, replace
 _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
 _COMES_AS = re.compile(r"Use effect of (.+?)\?")          # asked while a card of ours enters that may be a copy
 _TYPE = "Chosen type: "
+HIDDEN = "Face Down"                                       # how the engine lists a card that lies turned over: that is not its name
 _PLAYED = re.compile(r"Commander (\d+) times? played")
 
 
@@ -59,7 +60,7 @@ def remember(req: Any, known: Knowledge) -> Knowledge:
     for p in req.observation.get("board") or []:
         for zone in ("hand", "graveyard", "battlefield", "exile") if isinstance(p, dict) and p.get("is_you") else ():
             for c in p.get(zone) or []:
-                if isinstance(c, dict) and c.get("id") and c.get("name") and not c.get("copy") and not c.get("token"):
+                if isinstance(c, dict) and c.get("id") and c.get("name") and not c.get("copy") and not c.get("token") and not str(c["name"]).startswith(HIDDEN):
                     names.setdefault(str(c["id"]), str(c["name"]))
                 elif isinstance(c, dict) and c.get("copy") and not c.get("token") and str(c.get("id")) not in names:
                     if c.get("original_card") in known.deck:                           # the engine says so

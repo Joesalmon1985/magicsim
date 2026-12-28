@@ -60,3 +60,9 @@ def test_tokens_and_unknown_copies_take_no_card_away() -> None:
 
 def test_an_opponent_with_the_same_card_takes_nothing() -> None:
     assert "Mana Vault" in unseen(fresh(), theirs=(card("q1", "Mana Vault"),))
+
+
+def test_a_card_turned_over_gets_its_name_when_it_is_turned_up() -> None:
+    m = fresh()
+    assert "Forest" in unseen(m, exile=[card("p1", "Face Down: Forest")])
+    assert "Forest" not in unseen(m, battlefield=[card("p1", "Forest")])

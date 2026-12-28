@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from ..tactics.plan import Aim, Plan
 from ..weights import WEIGHTS, total
 
+AS_GOOD_AS_WON = 0.95                                 # a win that chance can hardly spoil is a win: nothing we may gain besides comes before it
 NEARLY = 0.4                                          # plans this close in worth are a matter of taste: the draw decides
 
 
@@ -23,7 +24,7 @@ def worth(plan: Plan, weights: Mapping[str, float]) -> float:
 def choose(plans: Sequence[Plan], weights: Mapping[str, float], draw: float, aim: Aim | None = None) -> int:
     """The index of the plan to play. ``draw`` from 0 to 1, by the seed of the game. ``aim``: forced, for tests and lessons."""
     forced = [i for i, p in enumerate(plans) if p.aim is aim]
-    safe = [i for i, p in enumerate(plans) if p.certain and p.features.wins == 1.0 and p.features.risk == 0.0]
+    safe = [i for i, p in enumerate(plans) if p.features.wins >= AS_GOOD_AS_WON and p.features.risk == 0.0]
     saving = [i for i, p in enumerate(plans) if p.features.saves_game]
     for group in (forced, safe, saving):                                           # the last two are never left to taste
         if group:

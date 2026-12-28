@@ -214,13 +214,16 @@ class Pilot:
             expected = draw_step(s.foreseen, s.before, state)
             if expected.stopped is UNNAMED:                                     # all but the names of the cards drawn is foreseen, and compared
                 expected = replace(expected, stopped="")
+            chancy = bool(s.foreseen.luck or s.foreseen.lots)                    # in this very step: what came of it we see now
             differ = () if expected.stopped else self._differs(expected, state)
-            word = "beyond" if expected.stopped else "differs" if differ else "as foreseen"
+            word = "beyond" if expected.stopped else "by chance" if chancy else "differs" if differ else "as foreseen"
             self.seen = Seen(word, str(s.action) + (f" {s.before.stack[0].card.name}" if s.action is PASS else ""),
                              cause_of(s.before, expected, state, differ), differ)
             self.counts.seen[word] += 1
             made = s.action if s.action is not PASS else s.before.stack[0].action if s.before.stack else None
-            if made is not None and not s.foreseen.stopped and any(d.split(":")[0] in OUTCOME for d in differ):
+            if chancy and go.phase is Phase.ACTIVE:
+                self.progress = go = Progress(Phase.DONE)
+            elif made is not None and not s.foreseen.stopped and any(d.split(":")[0] in OUTCOME for d in differ):
                 # it did something else: not the same again this turn. A draw that came is no such case: what is missing went another way
                 self._refuse(made)
         if go.phase is Phase.ACTIVE and go.foreseen is not None:

@@ -170,7 +170,7 @@ def _count(state: State, n: Count, target: Side | None) -> int:
     if n.zone == "hand":
         if n.whose == "target":
             return target.hand_size if target else 0
-        return len(state.hand) + state.drawn if n.whose == YOU else sum(o.hand_size for o in state.others)
+        return state.held if n.whose == YOU else sum(o.hand_size for o in state.others)
     sides = (state.me,) if n.whose == YOU else state.others if n.whose in (OPPONENT, OPPONENTS) else (state.me, *state.others)
     unknown = state.milled if n.zone == "graveyard" and n.what is ANY and state.me in sides else 0
     return unknown + sum(matches(n.what, t.card, thing=t, whose=YOU if s is state.me else OPPONENT) for s in sides for t in getattr(s, n.zone))
@@ -385,6 +385,14 @@ def ways(state: State, thing: Thing) -> tuple[Way | None, ...]:
     return tuple(w for w in out if castable(state, thing, w))
 
 
+def escapes(state: State, card: Card) -> int | None:
+    """How many others in our graveyard it takes to cast this card from there, by leave of a permanent, and have it as if from the hand."""
+    if card.is_land or card.cost is None or forbidden(state, CAST, card) or forbidden(state, CAST_FROM_GRAVE, card) or forbidden(state, CAST_FROM_ELSEWHERE, card):
+        return None
+    return min((s.exile for s, controller in state.statics if isinstance(s, CastFromGraveyard) and controller == state.me.name
+                and not s.exiled_after and matches(s.what, card)), default=None)
+
+
 def escape(exile: int, exiled_after: bool = False) -> Way:
     return Way("flashback" if exiled_after else "escape", cost=None, extra=(ExileCost(Filter(other=True), "graveyard", exile),) if exile else (), zone="graveyard")
 
@@ -403,5 +411,5 @@ def countered_if_free(state: State, item: Item) -> bool:
         isinstance(s, CountersFree) and _concerns(state, s.who, "", controller) for s, controller in state.statics)
 
 
-__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "exact", "forbidden", "hasty", "holds",
+__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "escapes", "exact", "forbidden", "hasty", "holds",
            "matches", "power", "rested", "spell_cost", "surroundings", "usable", "ways"]

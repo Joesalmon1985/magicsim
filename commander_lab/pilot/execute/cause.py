@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from ..model.chance import GIVEN_UP
 from ..model.state import Side, State
 
 
 def cause_of(before: State, foreseen: State, real: State, differ: tuple[str, ...]) -> str:
     if foreseen.stopped:
         return foreseen.stopped
+    if foreseen.luck or foreseen.lots:
+        return ", ".join(foreseen.luck) or GIVEN_UP
     if not differ:
         return ""
     if (before.round, before.active) != (real.round, real.active):

@@ -52,6 +52,7 @@ class Desk:
     numbered: bool = False                              # the repaired bridge: prompt numbers and receipts
     receipts: list[dict] = field(default_factory=list)
     counter: set[str] = field(default_factory=set)      # spells of ours that are countered
+    unlucky: str = ""                                   # the card that a discard at random takes
     seq: int = 0
     ids: int = 900
     casting: Thing | None = None                        # stands on the stack while its costs are asked
@@ -225,6 +226,11 @@ class Desk:
             return tuple(out)
         me = replace(state.me, battlefield=named(state.me.battlefield), graveyard=named(state.me.graveyard))
         state = replace(state, hand=named(state.hand), me=me)
+        if state.lots:                                                          # what is given up at random we choose here: this card, or any other
+            gone = next(t for lot in state.lots for t in state.hand if t.card.name == self.unlucky or not self.unlucky)
+            state = replace(state, hand=tuple(t for t in state.hand if t is not gone), milled=state.milled - 1, lots=(),
+                            me=replace(state.me, graveyard=(*state.me.graveyard, gone)))
+        state = replace(state, chance=1.0, luck=())                             # it has happened
         if state.milled:
             fallen, self.library = self.library[:state.milled], self.library[state.milled:]
             state = replace(state, milled=0, unseen=state.unseen - set(fallen),

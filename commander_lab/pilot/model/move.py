@@ -7,13 +7,14 @@ from functools import lru_cache
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
+from .chance import used
 from .rules import all_abilities
 from .state import LIB, Payment, Ref, Spend, State, Convoke, Tap, Thing, UNKNOWN, added, spent, replace
 
 
 def leave(state: State, ids: set[str]) -> tuple[State, tuple[Thing, ...]]:
     """Take these cards out of wherever they are; they are returned in the order of the zones."""
-    out: list[Thing] = []
+    state, out = used(state, ids) if state.lots else state, []
 
     def keep(zone: tuple[Thing, ...]) -> tuple[Thing, ...]:
         out.extend(t for t in zone if t.id in ids)

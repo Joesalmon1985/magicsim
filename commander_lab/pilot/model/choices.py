@@ -272,7 +272,7 @@ def _discards(state: State, e: v.Discard, a: Asker) -> list[Chosen] | None:
 
 
 def _set_off_by(state: State, lost: Iterable[Thing], a: Asker) -> list[tuple[Pick, ...]]:
-    return set_off(state, v.DISCARDED, lost, _deeper(a)) if a.depth < 2 else [()]
+    return set_off(state, v.DISCARDED, lost, a) if a.depth < 2 else [()]                        # each trigger goes one deeper itself
 
 
 def _least(things: list[Thing], a: Asker) -> list[Thing]:
@@ -333,7 +333,8 @@ def _reveal_until(state: State, e: v.RevealUntil, a: Asker) -> list[Chosen] | No
 
 
 def _name(state: State, e: v.ExileUntilNamed, a: Asker) -> list[Chosen]:
-    return [((), (Pick("name", word=NO_CARD),))]
+    """A card that is nowhere, for the whole library to go; or one we want, for the first cards and all that lies above it."""
+    return [((), (Pick("name", word=n),)) for n in (NO_CARD, *sorted(a.dig & state.unseen))]
 
 
 def _on_the_way(state: State, e: v.ExileUntilRepeat, a: Asker) -> list[Chosen]:

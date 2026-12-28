@@ -227,3 +227,4 @@ def test_what_was_milled_beside_a_card_without_a_name_is_a_guess() -> None:
     steps = walked(start, ("Waterlogged Grove", ""), ("", ""), ("Brain Freeze", "me"), ("", ""), ("", ""), ("Thassa's Oracle", ""), ("", ""), ("", ""))
     proof = prove(start, steps)
     assert proof.legal and proof.won and not proof.certain
+    assert proof.clear and proof.after.chance == pytest.approx(2 / 3), "one of the three is the one drawn"

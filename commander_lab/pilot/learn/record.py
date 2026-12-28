@@ -19,7 +19,7 @@ class Offer:
 @dataclass(frozen=True)
 class Seen:
     """What became of our last step, held against what the model foresaw."""
-    word: str                                          # "as foreseen", "differs", "beyond" (the model had stopped there)
+    word: str                                          # "as foreseen", "differs", "beyond" (the model had stopped there), "by chance"
     step: str
     cause: str = ""
     what: tuple[str, ...] = ()
