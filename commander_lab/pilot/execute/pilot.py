@@ -332,6 +332,7 @@ class Pilot:
         if not top.trigger or top.action is not None or (said := decided(state, top, self.deck)) is None:
             return None
         self.decided = top.id, said
+        self.memory.voices[top.id] = said                              # not that of the mana we make for it
         return self._with_decided(state)
 
     def _for_price(self, state: State) -> Action | None:
