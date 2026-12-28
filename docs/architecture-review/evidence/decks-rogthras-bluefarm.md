@@ -86,4 +86,5 @@ The misses and their causes:
 
 - Blue Farm `gf-seen-15`: the lands must pay the blue for the Oracle, then be given up for black mana for Pact; that is the exiler in answer to the trigger (8).
 - `ia-fresh-17` is proved, but only after the first three plays of the turn; before that the payment that gives up the tapped land is not among those tried (9).
+- `gf-seen-01` is proved only at the end of the old pilot's loop with Chrome Mox (10), `ia-fresh-08` only once Breach and the first Brain Freeze were played.
 - RogThras, engine never started: `gf-seen-10`, `ia-fresh-19`, `ia-seen-13`, `ia-seen-18` (Squirrels: 2, 4), `ia-fresh-02`, `ia-fresh-15`, `ia-seen-14` (Talon Gates or Snap, then Thrasios: 2, 3).
