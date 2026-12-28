@@ -18,9 +18,11 @@ from ..model.legal import refused
 from ..model.mana import Source, abilities_of, sources
 from ..model.pay import fresh, payments
 from ..model.rules import ability_cost, all_abilities, matches, spell_cost
-from ..model.state import Action, Kind, PASS, Pick, Ref, Spend, State, Tap, Thing, UNNAMED, replace, spent
+from ..model.state import Action, Kind, PASS, Pick, Ref, Spend, State, Tap, Thing, UNNAMED, added, replace, spent
 from .search import Line, mana_at_hand
 
+CASTS = ("casts", "creature_casts", "table_casts")
+NEAR = 10                                             # life at which a turn is walked and not counted
 MOST = 40                                             # turns, where the caller does not know how many it may take
 WIDTH = 8                                             # positions kept between two plays of one turn
 KINDS = {"cast": Kind.CAST, "tap": Kind.MANA, "use": Kind.ACTIVATE}
@@ -84,7 +86,10 @@ def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Re
     repeats: tuple[Repeat, ...] = ()
     known = known or Known()
     now = measure(state)
-    for _ in range(most + 1):
+    last: tuple[tuple[Action, ...], _Sum | None] = ((), None)            # the turn before, and what it added
+    left = most + 1
+    while left > 0:
+        left -= 1
         if enough(state):
             return Turned(steps, state, repeats)
         lack = short(state.pool, need)
@@ -93,14 +98,104 @@ def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Re
             return None
         then = measure(turn.after)
         gain = tuple(b - a for a, b in zip(now, then))
-        grew = gain[by] > 0 if by is not None else max(gain) > 0 or len(short(turn.after.pool, need)) < len(lack)
+        grew = _grows(gain, by) or by is None and len(short(turn.after.pool, need)) < len(lack)
         if not grew and not turn.after.won and not enough(turn.after):       # the last turn may bring less than it costs: a library of one card
             return None
         repeats = _noted(repeats, turn.steps, len(steps), gain)
+        more = _sum(state, turn.after)
         steps, state, now = steps + turn.steps, turn.after, then
         if state.won:
             return Turned(steps, state, repeats)
+        if more is not None and last == (turn.steps, more) and _grows(gain, by) and all(n > 0 for _, n in more.pool):     # walked twice alike: the rest is counted
+            n, state = _counted(state, more, left, enough, need, known)
+            steps, left, now = steps + turn.steps * n, left - n, measure(state)
+            repeats = (*repeats[:-1], replace(repeats[-1], times=repeats[-1].times + n))
+        last = turn.steps, more
     return None
+
+
+def _grows(gain: tuple[int, ...], by: int | None) -> bool:
+    return gain[by] > 0 if by is not None else max(gain) > 0
+
+
+@dataclass(frozen=True)
+class _Sum:
+    """What one turn adds, if it changes nothing but sums: mana, life, spells cast."""
+    pool: tuple[tuple[str, int], ...]
+    life: tuple[int, ...]                             # ours, then the opponents'
+    casts: tuple[int, ...]
+
+
+def _sum(a: State, b: State) -> _Sum | None:
+    sides = (a.me, *a.others), (b.me, *b.others)
+    if len(sides[0]) != len(sides[1]) or any(replace(x, life=y.life) != y for x, y in zip(*sides)):
+        return None
+    casts = tuple(getattr(b, f) - getattr(a, f) for f in CASTS)
+    if replace(a, pool=b.pool, me=b.me, others=b.others, **{f: getattr(b, f) for f in CASTS}) != b:                 # type: ignore[arg-type]
+        return None
+    pool = Bag(b.pool)
+    pool.subtract(a.pool)
+    return _Sum(tuple(sorted((c, n) for c, n in pool.items() if n)), tuple(y.life - x.life for x, y in zip(*sides)), casts)
+
+
+def _plus(state: State, d: _Sum) -> State:
+    """After one more such turn."""
+    life = [side.life + n for side, n in zip((state.me, *state.others), d.life)]
+    pool = added(state.pool, "".join(c * n for c, n in d.pool))
+    for c, n in d.pool:
+        pool = pool.replace(c, "", max(0, -n))
+    return replace(state, pool=pool, me=state.me if not d.life[0] else replace(state.me, life=life[0]),
+                   others=state.others if not any(d.life[1:]) else tuple(replace(o, life=n) for o, n in zip(state.others, life[1:])),
+                   **{f: getattr(state, f) + n for f, n in zip(CASTS, d.casts)})                                              # type: ignore[arg-type]
+
+
+def _counted(state: State, d: _Sum, most: int, enough: Callable[[State], bool], need: Cost, known: Known) -> tuple[int, State]:
+    """The same turn as often as walking would do it: until there is enough, another colour is missing, one that was sought in vain is
+    worth another try, or a life comes near its end. What comes then is walked again."""
+    lack, n = short(state.pool, need), 0
+    again = known.vain.get((shape(state), lack, True), 0) if lack else 0
+    while n < most and not enough(state) and short(state.pool, need) == lack and (not lack or len(state.pool) < again):
+        if _near_the_end(state, d):
+            break
+        n, state = n + 1, _plus(state, d)
+    return n, state
+
+
+def _near_the_end(state: State, d: _Sum) -> bool:
+    """Of a life: ours pays for plays, and what a player does who has none left is for the model to say."""
+    return d.life[0] < 0 and state.me.life <= NEAR - 2 * d.life[0] or any(0 < o.life <= -n for o, n in zip(state.others, d.life[1:]))
+
+
+def _spends(steps: tuple[object, ...]) -> Iterator[str]:
+    for s in steps:
+        if isinstance(s, Spend):
+            yield s.colour
+        elif isinstance(s, Tap):
+            yield from _spends(s.feeds)
+
+
+def walked(line: Line, plays: tuple[Action, ...]) -> Line | None:
+    """These plays once more from here, if every one of them is still allowed."""
+    state = line.after
+    for a in plays:
+        if state.over or a.kind is not PASS.kind and refused(state, a) or a.kind is PASS.kind and not state.stack:
+            return None
+        state = apply(state, a)
+    return Line(line.steps + plays, state) if plays and (state.won or not ended(state)) and not state.stack else None
+
+
+def repeated(line: Line, since: Line) -> Line:
+    """``line`` goes on from ``since``, a part of it. If the plays between only add up they can be made again from here, and are, as
+    long as no life comes near its end and, of a colour that gets less, all they spend is there."""
+    d = _sum(since.after, line.after)
+    if d is None or not any(n < 0 for n in d.life[1:]):
+        return line
+    again, n, state = line.steps[len(since.steps):], 0, line.after
+    spend = Bag(c for a in again for c in _spends(a.payment.steps))
+    less = [c for c, n in d.pool if n < 0]
+    while not _near_the_end(state, d) and all(state.pool.count(c) >= spend[c] for c in less):
+        n, state = n + 1, _plus(state, d)
+    return Line(line.steps + again * n, state)
 
 
 def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known) -> Line | None:
@@ -108,7 +203,7 @@ def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known
     still as much as is needed. Else the turn that leaves most."""
     lack = short(state.pool, need)
     for colours in (True, False) if lack else (False,):
-        place = (_shape(state), lack, colours)
+        place = (shape(state), lack, colours)
         if colours and len(state.pool) < known.vain.get(place, 0):
             continue
         turn = _again(state, known.turns.get(place, ())) or once(state, recipe.loop, recipe, avoid, need, colours=colours)
@@ -127,7 +222,7 @@ def _noted(repeats: tuple[Repeat, ...], turn: tuple[Action, ...], at: int, gain:
     return (*repeats, Repeat(at, turn, 1, gain))
 
 
-def _shape(state: State) -> tuple:
+def shape(state: State) -> tuple:
     """What a play may use besides mana: the same again means that the same plays are there."""
     me = state.me
     return (tuple(sorted((t.id, t.tapped, t.sick, t.attached, t.counters) for t in me.battlefield)), tuple(sorted(t.id for t in state.hand)),
@@ -136,7 +231,7 @@ def _shape(state: State) -> tuple:
 
 def play(state: State, d: Do, recipe: Recipe, avoid: Refused, known: Known) -> Line | None:
     """One play by itself."""
-    place = (_shape(state), d)
+    place = (shape(state), d)
     line = _again(state, known.turns.get(place, ())) or once(state, (d,), recipe, avoid)
     if line is not None:
         known.turns[place] = line.steps
@@ -163,7 +258,16 @@ def _again(state: State, turn: tuple[Action, ...]) -> Line | None:
 
 def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = frozenset(), need: Cost = FREE,
          colours: bool = False) -> Line | None:
-    """These plays one after the other, each resolved before the next, in the way that leaves most: ``colours``, of what ``need`` lacks."""
+    """These plays one after the other, each resolved before the next, in the way that leaves most: ``colours``, of what ``need`` lacks.
+    One decision asks it of the same position many times: the answer is kept."""
+    asked = state.shared.setdefault("once", {})
+    place = (_place(state), doings, recipe, avoid, need, colours)
+    if place not in asked:
+        asked[place] = _once(state, doings, recipe, avoid, need, colours)
+    return asked[place]
+
+
+def _once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused, need: Cost, colours: bool) -> Line | None:
     keep = frozenset({n for d in (*recipe.loop, *recipe.finish) for n in d.cards} | {n for group in recipe.pieces for n in group} | set(recipe.also))
     beam, on = [Line((), state)], upkeep(state, recipe)
     ends = {n for d in recipe.finish if d.how == "use" for n in d.cards}         # not tapped for mana: the finish needs them standing
@@ -347,4 +451,4 @@ def _narrow_first(cost: Cost) -> list[frozenset[str]]:
     return sorted(cost.pips, key=lambda p: (len(p), sorted(p)))
 
 
-__all__ = ["Known", "Repeat", "Turned", "can_start", "cost_to", "covers", "ended", "measure", "once", "play", "run", "settled", "short", "stands", "upkeep"]
+__all__ = ["Known", "Repeat", "Turned", "can_start", "cost_to", "covers", "ended", "measure", "once", "play", "repeated", "run", "settled", "shape", "short", "stands", "upkeep", "walked"]

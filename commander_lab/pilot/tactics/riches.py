@@ -6,6 +6,7 @@ With a draw that repeats it is the whole library: then a finish may lie there to
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from functools import lru_cache
 
 from ..cards import find
 from ..cards import vocabulary as v
@@ -15,7 +16,7 @@ from ..model.actions import Refused, Wishes, casts
 from ..model.apply import apply
 from ..model.mana import sources
 from ..model.rules import matches
-from ..model.state import LIB, State, Thing, replace
+from ..model.state import Action, LIB, State, Thing, replace
 from . import combat, facts, loops
 from .search import Line
 from .wanted import wanted
@@ -91,6 +92,51 @@ def finish(state: State, r: Recipe | None, deck: Deck, avoid: Refused = frozense
     engines = list(dict.fromkeys((*((r,) if r is not None else ()), *_turning(deck, state, avoid))))
     return _ending(state, engines, deck, avoid) or next(
         (line for e in engines if (line := _library(state, e, engines, deck, avoid)) is not None), None) or _joined(state, engines, deck, avoid)
+
+
+def promised(state: State, deck: Deck, r: Recipe | None = None, avoid: Refused = frozenset()) -> bool:
+    """Whether an engine that stands, ``r`` or any, has a finish, without playing it: each card of the finish is there or can be fetched, as
+    ``_found`` would, or a spell that lets our creatures grow kills with an X that endless mana pays; and a turn of the loop leaves more.
+    The turn is asked last, since it costs most. Any other finish is looked for in full, and every finish if something was refused."""
+    stand = [e for e in (deck.recipes if r is None else (r,)) if e.aim == ENGINE and loops.can_start(state, e)]
+    grows = [t for t in state.hand if combat.grows(t.card)]
+    if not stand:
+        return r is None and bool(grows) and finish(state, None, deck, avoid) is not None
+    if avoid:
+        return finish(state, r, deck if r is None else replace(deck, recipes=(r,)), avoid) is not None
+    if any(e.finish and all(_near(state, n) for d in e.finish for n in (*d.cards, d.at) if n) and _leaves_more(_Board(state), e) for e in stand):
+        return True
+    if any(_enough(state, t) for t in grows) and any(_leaves_more(_Board(state), e) for e in stand):
+        return True
+    plain = tuple(e for e in stand if not e.finish)
+    return bool(plain) and finish(state, None, replace(deck, recipes=plain), avoid) is not None
+
+
+class _Board:
+    """A position as far as a turn of a loop depends on it. From one decision to the next it is mostly the same, and is asked once."""
+    def __init__(self, state: State) -> None:
+        self.state = state
+        self.key = (loops.shape(state), state.me.life, state.pool, state.casts, state.table_casts, state.grants, state.unseen,
+                    tuple(sorted((t.card.name, t.tapped) for o in state.others for t in o.battlefield)))
+
+    def __hash__(self) -> int:
+        return hash(self.key)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Board) and other.key == self.key
+
+
+@lru_cache(maxsize=1024)
+def _leaves_more(board: _Board, e: Recipe) -> bool:
+    here = loops.measure(board.state)
+    return loops.run(board.state, e, lambda s: any(b > a for a, b in zip(here, loops.measure(s))), most=1) is not None
+
+
+def _near(state: State, name: str) -> bool:
+    if any(t.card.name == name for t in (*state.me.battlefield, *state.hand)):
+        return True
+    return name in state.unseen and any(facts.finds(t.card, name) and any(isinstance(e, v.Search) for a in t.card.abilities for e in facts.words(a.effects))
+                                        for t in state.me.battlefield)
 
 
 def _joined(state: State, turning: list[Recipe], deck: Deck, avoid: Refused) -> Line | None:
@@ -213,14 +259,30 @@ def _worked(state: State, r: Recipe, avoid: Refused) -> Line | None:
         return None
     begun = (_all_played(line, r, r.finish[k:], avoid, known) for k in range(len(r.finish)))           # a circle too: a tapped land is woken first
     line = next((b for b in begun if b is not None), None)
+    rounds: list[Line] = []                                             # where each began
+    last: tuple[Action, ...] = ()                                       # the plays of the one before
     for _ in range(FINISH):
         if line is None or line.after.won:
             return line
-        before = loops.measure(line.after)[-1]
-        line = _all_played(line, r, r.finish, avoid, known)
-        if line is None or not line.after.won and loops.measure(line.after)[-1] <= before:
+        alike = (s for s in reversed(rounds) if _alive(s.after) == _alive(line.after))
+        line = next((more for s in alike if len((more := loops.repeated(line, s)).steps) > len(line.steps)), line)       # what adds up is counted
+        rounds.append(line)
+        before = line
+        line = loops.walked(before, last)                               # what did it the last time may do it again
+        if line is None or not _hurts(before, line):
+            line = _all_played(before, r, r.finish, avoid, known)
+        if line is None or not _hurts(before, line):
             return None
+        last = line.steps[len(before.steps):]
     return None
+
+
+def _hurts(before: Line, after: Line) -> bool:
+    return after.after.won or loops.measure(after.after)[-1] > loops.measure(before.after)[-1]
+
+
+def _alive(state: State) -> int:
+    return sum(o.life > 0 and not o.lost for o in state.others)
 
 
 def _all_played(line: Line | None, r: Recipe, plays: tuple[Do, ...], avoid: Refused, known: loops.Known) -> Line | None:
@@ -330,4 +392,4 @@ def _cast(before: Line, t: Thing, x: int, r: Recipe | None, against: Callable[[S
     return None
 
 
-__all__ = ["dug", "endless", "finish", "harder", "rich"]
+__all__ = ["dug", "endless", "finish", "harder", "promised", "rich"]
