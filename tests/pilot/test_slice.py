@@ -5,8 +5,10 @@ from random import Random
 import pytest
 from desk import Desk, fixture
 
+from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.execute.pilot import Phase, Pilot
+from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.state import State, Thing, replace
 
 
@@ -30,6 +32,13 @@ def opponent_gets(state: State, *names: str, hand: tuple[str, ...] = ()) -> Stat
     return replace(state, others=(first, *rest))
 
 
+def desk_request(desk: Desk) -> DecisionRequest:
+    s, told = desk.state, desk.receipts
+    desk.seq, desk.receipts = desk.seq + 1, []
+    return DecisionRequest("t", 0, s.me.name, desk.seq, "GAME_SELECT", "Play spells and abilities", "", s.round, s.step, s.active, desk._observe(),
+                           LegalSpec("select", desk._playable()), prompt=desk.seq, receipts=told)
+
+
 def names(desk: Desk) -> list[str]:
     return [p for p in desk.plays if not p.startswith("mana")]
 
@@ -46,12 +55,13 @@ def test_ritual_intent_ad_nauseam_is_one_plan() -> None:
 
 
 def test_a_source_less() -> None:
-    """Without the Caverns the big draw is not payable this turn. It is looked for all the same, but not tried to be cast."""
+    """Without the Caverns the big draw is not payable this turn, so it is never tried. Whether to look for it now or to wait
+    is judgement; no position settles it."""
     state, deck, commanders = fixture("rogsi_turn3")
-    desk, pilot = sit(without(state, "Gemstone Caverns"), deck, commanders)
-    end = desk.play(pilot)
-    assert names(desk) == ["Dark Ritual", "Diabolic Intent"] and pilot.counts.undone == 0
-    assert "Ad Nauseam" in {t.card.name for t in end.hand}
+    for seed in range(6):
+        desk, pilot = sit(without(state, "Gemstone Caverns"), deck, commanders, seed)
+        desk.play(pilot)
+        assert "Ad Nauseam" not in names(desk) and pilot.counts.undone == 0
 
 
 def test_a_lock_in_play() -> None:
@@ -121,3 +131,39 @@ def test_breach_wins_with_whatever_is_milled(seed: int) -> None:
     end = desk.play(pilot)
     assert end.won, desk.plays
     assert pilot.counts.plans == 1 and pilot.progress.phase is Phase.ACTIVE and not pilot.counts.unplanned
+
+
+# ---- what the bridge tells ---------------------------------------------------------------------------------------
+@pytest.mark.parametrize("numbered", [False, True])
+def test_the_slice_with_and_without_receipts(numbered: bool) -> None:
+    state, deck, commanders = fixture("rogsi_turn3")
+    desk, pilot = sit(state, deck, commanders, numbered=numbered)
+    desk.play(pilot)
+    assert names(desk) == ["Dark Ritual", "Diabolic Intent", "Ad Nauseam"] and pilot.counts.plans == 1
+    assert [a.get("auto_tap") for a in desk.log if "mana_plan" in a] == [False if numbered else None] * 3
+
+
+def test_a_receipt_tells_of_a_refusal() -> None:
+    state, deck, commanders = fixture("rogsi_turn3")
+    desk, pilot = sit(state, deck, commanders, numbered=True, refuse={"Dark Ritual"})
+    desk.play(pilot)
+    sent = [(a["choice"], a.get("mana_plan")) for a in desk.log if a["choice"] != "no"]
+    assert pilot.counts.undone >= 1 and len(sent) == len(set(sent))
+
+
+def test_a_countered_spell_leaves_no_effect_behind() -> None:
+    """In the graveyard a countered spell looks like one that resolved; the receipt tells them apart."""
+    state, deck, commanders = fixture("rogsi_turn3")
+    rain = replace(state, hand=(*(t for t in state.hand if t.card.name == "Rain of Filth"),))
+    assert rain.hand
+    for countered in (False, True):
+        desk, pilot = sit(rain, deck, commanders, numbered=True, counter={"Rain of Filth"} if countered else set())
+        t = rain.hand[0]
+        pilot.memory.see(desk_request(desk))
+        action = next(a for a in actions(rain, Wishes()) if a.source == t.ref)
+        pilot._send(action, rain)
+        desk._play(pilot, t.id, "p25:0")
+        pilot.answer(desk_request(desk))
+        desk._resolve(pilot)
+        pilot.answer(desk_request(desk))
+        assert bool(pilot.memory.known.grants) is not countered

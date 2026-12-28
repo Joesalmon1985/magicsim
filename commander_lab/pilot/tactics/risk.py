@@ -8,9 +8,9 @@ from ..cards import find
 from ..cards.card import Card
 from ..model.rules import matches, spell_cost
 from ..model.state import Action, Kind, Side, State, Thing, replace
+from ..weights import WEIGHTS
 from . import facts
 
-FREE, OPEN = 0.05, 0.10                               # chance that one unknown card is a free answer, or one that costs mana
 
 
 def open_mana(side: Side) -> int:
@@ -39,16 +39,24 @@ def _as(state: State, side: Side) -> State:
     return replace(state, me=side, others=tuple(o for o in state.others if o.name != side.name) + (state.me,), hand=(), pool="")
 
 
+def takes_part(state: State, o: Side) -> float:
+    """From 1 down: a player who has shown fewer cards than there were rounds plays less, and answers less. Whoever has done
+    nothing at all fades out of the reckoning, so a table without opposition needs no word for it."""
+    shown = len(o.battlefield) + len(o.graveyard) + len(o.exile)
+    return min(1.0, (1 + shown) / max(1, state.round))
+
+
 def of_plan(state: State, steps: tuple[Action, ...]) -> tuple[float, tuple[str, ...], bool]:
     """The chance that somebody stops it, the kinds of answer that do, and whether we know of one."""
     spells = [t.card for a in steps if a.kind is Kind.CAST and a.source and (t := _card(state, a))]
     if not spells:
         return 0.0, (), False
     known = any(known_answers(state, s) for s in spells)
-    safe = 1.0
+    safe, rates = 1.0, WEIGHTS.rates
     for o in state.others:
         unknown = max(0, o.hand_size - len(o.known_hand))
-        safe *= (1.0 - FREE - (OPEN if open_mana(o) else 0.0)) ** unknown
+        chance = rates["free_answer"] + (rates["paid_answer"] if open_mana(o) else 0.0)
+        safe *= (1.0 - chance * takes_part(state, o)) ** unknown
     return (1.0 if known else 1.0 - safe), ("counterspell",), known
 
 

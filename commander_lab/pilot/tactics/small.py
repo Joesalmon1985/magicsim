@@ -38,9 +38,9 @@ def dearest(things: Iterable[Thing], deck: Deck) -> list[Thing]:
     return sorted(things, key=lambda t: (-in_hand(t, deck), t.card.name))
 
 
-def to_lose(things: Iterable[Thing]) -> list[Thing]:
+def to_lose(things: Iterable[Thing], deck: Deck) -> list[Thing]:
     """What we give up from the battlefield, first the cheapest."""
-    return sorted(things, key=lambda t: (on_board(t), t.id))
+    return sorted(things, key=lambda t: (on_board(t, deck), t.id))
 
 
 def attackers(state: State) -> tuple[tuple[str, ...], str]:

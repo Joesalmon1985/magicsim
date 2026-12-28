@@ -22,17 +22,26 @@ class Aim(Enum):
 @dataclass(frozen=True)
 class Features:
     """Numbers only: all that strategy sees of a plan."""
+    gain: float = 0.0                  # value of the position after it, less the value now; with what an answer saves
     wins: float = 0.0                  # chance of a win this turn, if nobody answers
-    cards: float = 0.0                 # cards gained or lost
-    gain: float = 0.0                  # value of the position after it, less the value now
-    mana: float = 0.0                  # mana next turn, less what it is now
-    life: float = 0.0                  # life afterwards, as a part of 40
     answers: float = 0.0               # answers we can still pay for
     risk: float = 0.0                  # chance that somebody stops it
-    known_answer: float = 0.0          # 1: an opponent is known to hold one that stops it, and can pay for it
+    known: float = 0.0                 # 1: an opponent is known to hold an answer to it, and can pay for it
     spent: float = 0.0                 # cards used up: what is lost if it fails
-    danger: float = 0.0                # how close the opponents are to a win
+    life: float = 1.0                  # life afterwards, as a part of 40
+    cards: float = 0.0                 # cards gained or lost; not weighed yet, as the four below
+    mana: float = 0.0                  # mana next turn, less what it is now
+    danger: float = 0.0                # threat of what stands on the stack against us
     round: float = 0.0
+    saves_game: float = 0.0            # 1: it stops what would win for an opponent
+
+    def terms(self) -> dict[str, float]:
+        """What the weights of [plan] multiply. Products stand here as features of their own, so the worth stays a plain sum."""
+        unknown = self.risk * (1.0 - self.known)
+        return {"gain": self.gain, "wins": self.wins, "answers": self.answers,
+                "risk_gain": unknown * self.gain, "risk_wins": unknown * self.wins, "risk_spent": unknown * self.spent,
+                "known_gain": self.known * self.gain, "known_wins": self.known * self.wins, "known_spent": self.known * self.spent,
+                "life_short": max(0.0, 0.12 - self.life)}
 
     def vector(self) -> tuple[float, ...]:
         return tuple(float(getattr(self, f.name)) for f in fields(self))

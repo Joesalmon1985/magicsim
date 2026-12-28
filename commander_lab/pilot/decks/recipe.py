@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 WIN, DRAW, ENGINE = "win", "draw", "engine"
 
@@ -36,9 +36,14 @@ class Deck:
     name: str
     commanders: frozenset[str]
     recipes: tuple[Recipe, ...]
-    worth: dict[str, float] = field(default_factory=dict)       # of a card in hand, where the general measure is wrong
+    style: str = "even"                                          # its row of factors in weights.toml
+    not_wanted: frozenset[str] = frozenset()                     # never worth casting for itself: it is there for its colours
     keep_lands: tuple[int, int] = (1, 4)                         # of an opening hand
     keep_mana: int = 3                                           # sources of mana, lands included
+
+    def weight_of(self, name: str) -> float:
+        """Of the best recipe this card is a piece of."""
+        return max((r.weight for r in self.recipes for g in r.pieces if name in g), default=0.0)
 
 
 NO_DECK = Deck("unknown", frozenset(), ())

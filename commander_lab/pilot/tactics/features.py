@@ -1,0 +1,60 @@
+"""The named features of a position. Their weighted sum is its value; the weights stand in ``weights.toml`` alone."""
+
+from __future__ import annotations
+
+from collections import Counter as Bag
+
+from ..cards import vocabulary as v
+from ..decks.recipe import Deck, ENGINE
+from ..model.state import State, Thing
+from . import facts
+
+LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
+
+
+def measure(state: State, deck: Deck) -> dict[str, float]:
+    me = state.me
+    out: Bag = Bag(life=min(me.life, 40), life_short_of_9=max(0, 9 - me.life), fresh_cards=state.fresh,
+                   mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh), graveyard=min(len(me.graveyard) + state.milled, 10))
+    here = {t.card.name for t in me.battlefield}
+    out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
+    for t in state.hand:
+        out.update(in_hand(t, deck))
+    for t in me.battlefield:
+        out.update(on_board(t, deck))
+    return dict(out)
+
+
+def in_hand(t: Thing, deck: Deck) -> dict[str, float]:
+    c = t.card
+    piece = {"hand_piece": deck.weight_of(c.name)}
+    if c.is_land:
+        return {"hand_land": 1, **piece}
+    return {"hand_card": 1, "hand_searches": bool(facts.searches(c)), "hand_answers": bool(facts.answers(c)),
+            "hand_draws": min(facts.draws(c), 5), **piece}
+
+
+def stays_tapped(t: Thing) -> bool:
+    return any(isinstance(s, v.StaysTapped) for s in t.card.static)
+
+
+def on_board(t: Thing, deck: Deck) -> dict[str, float]:
+    c = t.card
+    if c.name in deck.not_wanted:
+        return {}
+    mana = facts.makes(c) if c.mana_abilities else 0
+    if c.is_land:
+        return {"board_land": 1, "board_land_mana": mana}
+    if t.token and mana:
+        return {"board_token_mana": 1}
+    out: dict[str, float] = {"board_draws": min(facts.draws(c), 10), "board_static": any(isinstance(s, LOCKS) for s in c.static)}
+    if c.is_creature:
+        out.update(board_body=1, board_power=c.power or 0)
+    if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):
+        out["board_one_use_mana"] = 1
+    else:
+        out["board_mana_spent" if t.tapped and stays_tapped(t) else "board_mana"] = mana
+    return out
+
+
+__all__ = ["in_hand", "measure", "on_board", "stays_tapped"]

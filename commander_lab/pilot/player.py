@@ -16,6 +16,7 @@ _LINE = re.compile(r"^\d+ | \(commander\)$")
 
 class PilotPlayer(Player):
     kind = "competitive"
+    strict_link = True                                  # numbered answers, never bent by the bridge
 
     def __init__(self, name: str = "pilot-v11") -> None:
         self.name = name

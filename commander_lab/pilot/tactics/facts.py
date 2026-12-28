@@ -9,6 +9,7 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..model.rules import matches
+from ..weights import WEIGHTS, total
 
 
 def words(effects: tuple[v.Effect, ...]) -> Iterator[v.Effect]:
@@ -85,12 +86,17 @@ def wins(card: Card) -> bool:
 
 
 @lru_cache(maxsize=None)
+def ends_game(card: Card) -> bool:
+    """Its owner wins if it resolves, or empties their library, which is done for nothing else."""
+    return wins(card) or any(isinstance(e, (v.ExileUntilNamed, v.ExileUntilRepeat)) for e in spell_words(card))
+
+
+@lru_cache(maxsize=None)
 def threat(card: Card) -> float:
     """How much we would like an opponent's spell not to resolve, from 0 to 10."""
+    w = WEIGHTS.threat
     if wins(card):
         return 10.0
-    if any(isinstance(e, (v.ExileUntilNamed, v.ExileUntilRepeat, v.ExtraTurn)) for e in spell_words(card)):
-        return 9.0
-    if any(isinstance(s, v.CastFromGraveyard) for s in card.static):
-        return 8.0
-    return min(8.0, 0.8 * draws(card) + 2.0 * bool(searches(card) and not card.is_land) + 1.5 * bool(card.static) + 0.3 * card.value)
+    least = max(w["empties_library"] * ends_game(card), w["opens_graveyard"] * any(isinstance(s, v.CastFromGraveyard) for s in card.static))
+    return max(least, min(w["most"], total({"draws": draws(card), "searches": bool(searches(card) and not card.is_land),
+                                            "static": bool(card.static), "mana_value": card.value}, w)))

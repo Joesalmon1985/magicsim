@@ -7,10 +7,6 @@ from collections import Counter as Bag
 from ..model.state import Action, Kind, Payment, Spend, Tap
 from ..wire import answers as w
 
-# The bridge gives up a later "pay {1}?" when a used-up exact plan is still held (fault C of evidence/3-interface.md).
-# Until that is repaired it may fill in what a plan lacks; a plan of ours lacks nothing.
-EXACT = False
-
 
 def entries(payment: Payment) -> tuple[str, ...]:
     """The payment as the bridge carries it out, one entry for each time it is asked.
@@ -46,13 +42,14 @@ def _tap(s: Tap) -> list[str]:
     return out
 
 
-def start(action: Action) -> w.Answer:
-    """The answer at priority that begins this action."""
+def start(action: Action, exact: bool) -> w.Answer:
+    """The answer at priority that begins this action. ``exact``: nothing but the named sources may pay. A bridge from before
+    the repairs drops a later "pay {1}?" while a used-up exact plan is held, so there it may fill in."""
     if action.kind is Kind.PASS or action.source is None:
         return w.NO
     if action.kind is Kind.MANA:
         return w.float_mana(action.source.id)
-    return w.play(action.source.id, entries(action.payment), exact=EXACT)
+    return w.play(action.source.id, entries(action.payment), exact=exact)
 
 
-__all__ = ["EXACT", "entries", "start"]
+__all__ = ["entries", "start"]

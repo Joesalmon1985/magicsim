@@ -54,13 +54,13 @@ class Memory:
         self.known = replace(k, casts=k.casts - 1, table_casts=k.table_casts - 1, creature_casts=k.creature_casts - f.item.card.is_creature,
                              commander_casts=tuple(sorted(casts.items())))
 
-    def see(self, req: Any) -> State:
-        """Read a prompt and bring the turn facts up to date."""
+    def see(self, req: Any, failed: frozenset[str] = frozenset()) -> State:
+        """Read a prompt and bring the turn facts up to date. ``failed``: ids of our spells that were cast and had no effect."""
         self.known = self.known.at(req.turn or 0, req.active_player or "")
         state = bind_commanders(read(req, self.known), req.legal.choices)
         last = self.last if self.last is not None and (self.last.round, self.last.active) == (state.round, state.active) else None
         self._count_casts(last, state)
-        self._own_objects(last, state, req.action_type == "GAME_SELECT")
+        self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
         self.known = replace(self.known, commander_casts=_most(state.commander_casts, self.known.commander_casts))
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top)
@@ -84,7 +84,7 @@ class Memory:
                         other_casts=k.other_casts if mine else (*k.other_casts, *([cards[name]] * n)))
         self.known = k
 
-    def _own_objects(self, last: State | None, now: State, priority: bool) -> None:
+    def _own_objects(self, last: State | None, now: State, priority: bool, failed: frozenset[str]) -> None:
         """Our sent action is on the stack now, or has happened already; objects that left the stack have resolved."""
         action = self.sent
         if priority:                                                              # until then it may still be asking for its costs
@@ -107,7 +107,7 @@ class Memory:
             if names[(f.name, f.is_spell)] > 0:
                 names[(f.name, f.is_spell)] -= 1
                 still.insert(0, f)
-            elif f.is_spell and now.zone_of(f.item.id) in ("graveyard", "battlefield", "exile"):
+            elif f.is_spell and f.item.id not in failed and now.zone_of(f.item.id) in ("graveyard", "battlefield", "exile"):
                 self._resolved(f.item)
         self.flying = tuple(still)
 

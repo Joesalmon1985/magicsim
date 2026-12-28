@@ -48,6 +48,9 @@ class Desk:
     plays: list[str] = field(default_factory=list)
     refuse: set[str] = field(default_factory=set)       # cards whose payment the engine will not carry out
     cancelled: dict | None = None
+    numbered: bool = False                              # the repaired bridge: prompt numbers and receipts
+    receipts: list[dict] = field(default_factory=list)
+    counter: set[str] = field(default_factory=set)      # spells of ours that are countered
     seq: int = 0
     ids: int = 900
     casting: Thing | None = None                        # stands on the stack while its costs are asked
@@ -74,10 +77,14 @@ class Desk:
     def ask(self, pilot, kind: str, message: str, legal: LegalSpec) -> dict:
         self.seq += 1
         obs = self._observe()
+        if self.numbered:
+            self.cancelled = None
         if self.cancelled:
             obs["cancelled"], self.cancelled = self.cancelled, None
         s = self.state
-        said = pilot.answer(DecisionRequest("t", 0, s.me.name, self.seq, kind, message, "", s.round, s.step, s.active, obs, legal))
+        said = pilot.answer(DecisionRequest("t", 0, s.me.name, self.seq, kind, message, "", s.round, s.step, s.active, obs, legal,
+                                            prompt=self.seq if self.numbered else None, receipts=self.receipts if self.numbered else []))
+        self.receipts = []
         assert validate(said, legal) is None, (message, said, validate(said, legal))
         return said
 
@@ -115,9 +122,11 @@ class Desk:
                 raise Undone
             state = carry_out(before, spell_cost(before, t, way, x), plan, t.card)
             self.plays.append(t.card.name)
+            self.receipts += [{"n": self.seq, "state": s, "kind": "cast", "id": id, "name": t.card.name} for s in ("accepted", "on_stack")]
             self.state = apply(state, Action(Kind.CAST, t.ref, way.key if way else "", x=x, targets=targets, payment=given))
         except Undone:
             self.state = before
+            self.receipts.append({"n": self.seq, "state": "undone", "id": id, "name": t.card.name, "reason": "not paid"})
             self.cancelled = {"id": id, "prompt": f"Pay for {t.card.name}", "reason": "no mana source left"}
             self.plays.append(f"undone {t.card.name}")
         finally:
@@ -165,6 +174,11 @@ class Desk:
         item = self.state.stack[0]
         if not item.mine:
             self.state = replace(self.state, stack=self.state.stack[1:])
+            return
+        if item.is_spell and item.card.name in self.counter:
+            self.receipts.append({"n": self.seq, "state": "countered", "id": item.id, "name": item.card.name, "by": "Counterspell"})
+            me = replace(self.state.me, graveyard=(*self.state.me.graveyard, item.thing or Thing(item.id, item.card)))
+            self.state = replace(self.state, stack=self.state.stack[1:], me=me)
             return
         picks: tuple[Pick, ...] = ()
         for e in item.card.cast if item.is_spell else ():

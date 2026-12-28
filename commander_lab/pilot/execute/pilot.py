@@ -21,7 +21,7 @@ from ..model.actions import Refused
 from ..model.apply import apply
 from ..model.compare import differences
 from ..model.state import Action, Kind, PASS, State
-from ..strategy import Attributes, ENGINE, TURBO, choose, worth
+from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
 from ..tactics.small import attackers
 from ..wire import answers as w
@@ -61,11 +61,11 @@ class Counts:
 
 
 class Pilot:
-    def __init__(self, me: str, deck: Iterable[str], commanders: Iterable[str], seed: str = "", attributes: Attributes | None = None,
+    def __init__(self, me: str, deck: Iterable[str], commanders: Iterable[str], seed: str = "",
                  aim: Aim | None = None) -> None:
         self.memory = Memory.new(me, deck, commanders)
         self.deck = deck_of(self.memory.known.commanders)
-        self.attributes = attributes or (TURBO if any(r.aim == "draw" for r in self.deck.recipes) else ENGINE)
+        self.weights = inclined(self.deck.style)
         self.aim = aim
         self.random = Random(f"{seed}:{me}")
         self.progress = Progress()
@@ -74,6 +74,7 @@ class Pilot:
         self.current: Action | None = None                         # whose prompts we answer
         self.asked: Bag = Bag()
         self.attacked = ""
+        self.exact = False                                         # this bridge carries out a payment to the letter
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
 
     # ---- every prompt --------------------------------------------------------------------------------------------
@@ -81,10 +82,13 @@ class Pilot:
         self.counts.prompts += 1
         self.record = Record()
         prompt = parse(req)
-        gone = w.undone(req)
-        if gone and self.current is not None and self.current.source is not None and self.current.source.id == gone:
-            self._undone(self.current)
-        state = self.memory.see(req)
+        self.exact = w.numbered(req)
+        told = w.outcomes(req)
+        if self.current is not None and self.current.source is not None:
+            back = next((o for o in told if o.undone and o.id == self.current.source.id), None)
+            if back is not None:
+                self._undone(self.current, back.why)
+        state = self.memory.see(req, frozenset(o.id for o in told if o.failed))
         if prompt.ask is Ask.PRIORITY:
             return self._priority(state)
         if prompt.ask is Ask.ATTACKERS:
@@ -161,11 +165,11 @@ class Pilot:
             self._refused = now, frozenset()
         reason = self.record.broken
         offered = plans(state, self.deck, self._refused[1])
-        k = choose(offered, self.attributes, self.random.random() if len(offered) > 1 else 0.0, self.aim)
+        k = choose(offered, self.weights, self.random.random() if len(offered) > 1 else 0.0, self.aim)
         plan = offered[k]
         self.record = Record(kind="plan", plan=plan.name, aim=plan.aim.value, action=str(plan.steps[0]), steps=len(plan.steps), step=1,
                              broken=reason, chosen=k, offers=tuple(Offer(p.aim.value, p.name, tuple(map(str, p.steps)), p.certain,
-                                                                         round(worth(p, self.attributes), 3), p.features.vector()) for p in offered))
+                                                                         round(worth(p, self.weights), 3), p.features.vector()) for p in offered))
         if plan.aim is Aim.HOLD:
             return self._send(PASS, state, follow=False)
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it
@@ -185,10 +189,10 @@ class Pilot:
             self.asked = Bag()
         else:
             self.current = None
-        return start(a)
+        return start(a, self.exact)
 
     # ---- what went wrong -----------------------------------------------------------------------------------------
-    def _undone(self, sent: Action) -> None:
+    def _undone(self, sent: Action, why: str = "") -> None:
         """The engine took a play back. It is not sent again this turn: the same payment would fail the same way.
         After two different payments the card is left alone until the next turn."""
         self.memory.undo(sent)
@@ -199,7 +203,7 @@ class Pilot:
         old = self._refused[1] if self._refused[0] == now else frozenset()
         again = sent.source is not None and any(isinstance(a, Action) and a.source == sent.source for a in old)
         self._refused = now, old | {sent.source if again else sent}                 # type: ignore[arg-type]
-        self._break((f"undone: {sent}",))
+        self._break((f"undone: {sent}" + (f" ({why})" if why else ""),))
 
     def _break(self, why: tuple[str, ...]) -> None:
         if self.progress.phase is Phase.ACTIVE:

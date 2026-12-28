@@ -1,0 +1,71 @@
+# Every judgement of the pilot, in one place. Each number multiplies one named feature; nothing else in tactics/ or strategy/
+# may hold a weight. Not to be adjusted by hand for one case: recorded pairs ("this plan is better than that one, here") are
+# fitted all together (DESIGN.md, 9a). The numbers below are first guesses in units of "one ordinary card"; none is fitted yet.
+
+[position]                       # tactics/features.py, measure(): summed over a position
+life = 0.03                      # each point, up to 40
+life_short_of_9 = -0.35          # each point below 9
+fresh_cards = 1.0                # cards drawn that we cannot name yet
+mana_for_fresh_cards = 0.3       # floating mana while such cards are there
+engine_stands = 12.0             # a recipe for endless mana is complete
+graveyard = 0.15                 # each card, up to 10
+hand_land = 0.7
+hand_card = 1.0
+hand_searches = 0.8
+hand_answers = 0.5
+hand_draws = 0.1                 # each card it would draw, up to 5
+hand_piece = 1.5                 # times the weight of its recipe
+board_land = 1.0
+board_land_mana = 0.4            # each mana
+board_mana = 1.5                 # each mana of a permanent that stays and untaps
+board_mana_spent = 1.05          # the same, tapped, and it does not untap by itself
+board_one_use_mana = 0.8         # a permanent used up for its mana
+board_token_mana = 0.8
+board_draws = 0.45               # each card it draws in time, up to 10
+board_body = 0.2
+board_power = 0.15
+board_static = 1.2               # a lock, a tax, more mana
+
+[plan]                           # tactics/plan.py, Features.terms(): the worth of a plan for strategy
+gain = 1.0                       # value of the position after it, less the value now, with what an answer saves
+wins = 14.0                      # chance to win this turn
+answers = 0.3                    # answers still payable afterwards
+risk_gain = -0.45                # the same, times the chance that somebody stops it
+risk_wins = -6.0
+risk_spent = -0.5                # cards used up, times that chance
+known_gain = -1.0                # times 1 if an opponent is known to hold an answer and can pay for it; then the guess at the unknown does not count
+known_wins = -14.0
+known_spent = -1.2
+life_short = -4.0                # part of 40 below 0.12
+
+[threat]                         # tactics/facts.py: an opponent's spell, by what it does
+empties_library = 9.0
+opens_graveyard = 8.0
+draws = 0.8
+searches = 2.0
+static = 1.5
+mana_value = 0.3
+least = 4.0                      # below this an answer is kept
+most = 8.0                       # what does not win by itself counts no more than this
+
+[stake]                          # our own spell that somebody tries to stop
+spell = 1.0
+mana_value = 0.7
+draws = 1.0
+
+[rates]                          # estimates of facts, to be measured on records rather than fitted
+free_answer = 0.05               # an unknown card of an opponent is an answer that costs no mana
+paid_answer = 0.10               # or one that does, if they have mana open
+win_for_each_fresh_card = 0.035
+win_at_most = 0.85               # after a draw
+
+# How a deck is inclined: factors on the weights of [plan]. Which style a deck has is said in decks/.
+[style.even]
+
+[style.turbo]
+wins = 1.1
+answers = 0.7
+risk_gain = 0.75
+risk_wins = 0.7
+risk_spent = 0.75
+known_wins = 1.1

@@ -11,15 +11,15 @@ from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.rules import spell_cost
 from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
+from ..weights import WEIGHTS, total
 from . import facts, loops, risk
 from .plan import Aim, Features, Plan
 from .search import Goal, Line, mana_at_hand, search
-from .value import WON, mana_next_turn, value
+from .value import mana_next_turn, value
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
 WIDTH, DEPTH = 5, 6                                   # of the search for a good turn
 BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
-CHANCE_PER_CARD = 0.035                               # of a win this turn, for each fresh card with mana left; from no data yet
 
 
 def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan, ...]:
@@ -147,7 +147,7 @@ def _left(state: State, r: Recipe) -> float:
 def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
             avoid: Refused = frozenset()) -> Plan | None:
     """Plays that leave us better off, found step by step with a narrow beam."""
-    wants = frozenset(sorted((n for n in deck.worth if n in state.unseen and n not in planned), key=lambda n: (-deck.worth[n], n))[:2])
+    wants = frozenset(sorted((_needed(deck) & state.unseen) - planned, key=lambda n: (-deck.weight_of(n), -facts.draws(find(n)), n))[:2])
     wishes = Wishes(wants=wants, keep=_needed(deck), payments=1, avoid=avoid)
     start = value(state, deck)
     beam, best, best_value, seen = [Line((), state)], None, start + 0.05, {state.key}
@@ -198,23 +198,26 @@ def at_stake(state: State, item: Item) -> float:
     """What we save by stopping it, in the measure of ``value``."""
     aimed = [i for ref in item.targets for i in state.stack if i.mine and i.id == ref.id]
     if aimed:
-        return 1.0 + 0.7 * aimed[0].card.value + 1.0 * min(facts.draws(aimed[0].card), 6)
-    return facts.threat(item.card) if facts.threat(item.card) >= 4.0 else 0.0
+        return total({"spell": 1, "mana_value": aimed[0].card.value, "draws": min(facts.draws(aimed[0].card), 6)}, WEIGHTS.stake)
+    threat = facts.threat(item.card)
+    return threat if threat >= WEIGHTS.threat["least"] else 0.0
 
 
 # ---- numbers for strategy ----------------------------------------------------------------------------------------
 def _plan(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: float = 0.0) -> Plan:
     after = line.after
+    rates = WEIGHTS.rates
     danger, kinds, known = risk.of_plan(state, line.steps)
-    chance = 1.0 if after.won else min(0.85, CHANCE_PER_CARD * after.fresh * (1.0 if after.fresh >= BIG_DRAW else 0.0))
-    gain = (WON if after.won else value(after, deck)) - value(state, deck)
+    chance = 1.0 if after.won else min(rates["win_at_most"], rates["win_for_each_fresh_card"] * after.fresh * (1.0 if after.fresh >= BIG_DRAW else 0.0))
+    gain = 0.0 if after.won else value(after, deck) - value(state, deck)                # a win is counted as a win, not as a position
     f = Features(
-        wins=chance, cards=len(after.hand) + after.fresh - len(state.hand), gain=min(gain, 30.0) + saved,
+        wins=chance, cards=len(after.hand) + after.fresh - len(state.hand), gain=gain + saved,
         mana=float(mana_next_turn(after) - mana_next_turn(state)), life=max(0, after.me.life) / 40.0,
-        answers=float(_answers_ready(after)), risk=danger, known_answer=float(known),
+        answers=float(_answers_ready(after)), risk=danger, known=float(known),
         spent=float(sum(1 for a in line.steps if a.kind is Kind.CAST) + sum(len(a.payment.sacrificed) + len(a.payment.discarded)
                                                                          for a in line.steps)),
-        danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round))
+        danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round),
+        saves_game=float(saved > 0 and facts.ends_game(state.stack[0].card)))
     certain = not after.stopped
     return Plan(aim, name, line.steps, after, certain, chance, kinds, _needed(deck), f)
 

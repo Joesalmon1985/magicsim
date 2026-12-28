@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 POOL = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
@@ -47,7 +48,31 @@ def convoke(key: str, pays: str) -> str:
     return f"convoke:{key}:{pays}"
 
 
-def undone(req: Any) -> str:
-    """The id of a play the bridge took back just before this prompt, or ""."""
+@dataclass(frozen=True)
+class Outcome:
+    """What became of a play of ours."""
+    id: str
+    state: str                          # accepted, on_stack, resolved, undone, refused, countered, fizzled, left_stack
+    why: str = ""
+
+    @property
+    def undone(self) -> bool:
+        return self.state in ("undone", "refused")
+
+    @property
+    def failed(self) -> bool:
+        """It was cast, and it left the stack without its effect."""
+        return self.state in ("countered", "fizzled", "left_stack")
+
+
+def numbered(req: Any) -> bool:
+    """A bridge that numbers its prompts also gives receipts and keeps exact payments apart."""
+    return req.prompt is not None
+
+
+def outcomes(req: Any) -> tuple[Outcome, ...]:
+    """From the receipts; a record made before there were any tells only of the play taken back last."""
+    if numbered(req) or req.receipts:
+        return tuple(Outcome(str(r.get("id") or ""), str(r.get("state")), str(r.get("reason") or r.get("by") or "")) for r in req.receipts)
     told = req.observation.get("cancelled")
-    return str(told.get("id") or "") if isinstance(told, dict) else ""
+    return (Outcome(str(told.get("id") or ""), "undone", str(told.get("reason") or "")),) if isinstance(told, dict) else ()

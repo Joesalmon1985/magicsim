@@ -60,7 +60,7 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
     if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD):
         return _of(p, small.least(_things(p, state), deck, state))
     if p.topic is Topic.SACRIFICE:
-        return _of(p, small.to_lose(_things(p, state)))
+        return _of(p, small.to_lose(_things(p, state), deck))
     if p.topic is Topic.FIND:
         return _of(p, small.dearest(_things(p, state), deck))
     if p.topic is Topic.TARGET:
