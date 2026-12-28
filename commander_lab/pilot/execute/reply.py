@@ -6,6 +6,8 @@ import re
 
 from ..cards import find
 from ..cards.vocabulary import Choose, Tap as TapIt, Untap
+from ..model.effects import worth_untapping
+from ..model.rules import all_abilities
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Tap, replace
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
@@ -211,13 +213,18 @@ def _first(p: Prompt, refs: tuple[Ref, ...]) -> Option | None:
 
 
 def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:
-    """"Untap up to two lands": the model takes those that make most; here those that are tapped, in the same order."""
-    card = find(a.source.name) if a.source else None
-    if card is None or not any(isinstance(e, Untap) for e in card.cast):
+    """"Untap up to two lands": those the model takes, in its order; what is chosen already is no longer listed."""
+    card, thing = (find(a.source.name), state.thing(a.source.id)) if a.source else (None, None)
+    if card is None:
         return None
-    tapped = [t.id for t in state.me.battlefield if t.tapped]
-    o = next((o for o in p.options if o.key in tapped), None)
-    return w.choose(o.key) if o else w.NO
+    top = state.stack[0] if state.stack else None
+    does = top.effects if top is not None and top.trigger and top.card is card else next((b.effects for b in all_abilities(state, thing) if b.key == a.ability), ()) if a.kind is Kind.ACTIVATE and thing else card.cast
+    e = next((e for e in does if isinstance(e, Untap) and not e.each), None)
+    if e is None:
+        return None
+    listed = {o.key for o in p.options}
+    best = next((t for t in worth_untapping(state, e, thing) if t.id in listed), None)
+    return w.choose(best.id) if best else w.NO
 
 
 __all__ = ["ASKED_AS", "asked_by", "meant_for", "reply"]

@@ -44,12 +44,14 @@ class Memory:
 
     def send(self, action: Action) -> None:
         self.sent = action
+        self._use(action, True)
         if action.source is not None:
             self.said = (action, *self.said)
 
     def undo(self, action: Action) -> None:
         """The engine took this play back: it was no cast, and it is not on the stack."""
         self.sent = None
+        self._use(action, False)
         self.said = tuple(a for a in self.said if a != action)
         f = next((f for f in self.flying if f.item.action == action), None)
         if f is None:
@@ -62,6 +64,14 @@ class Memory:
             casts[f.name] = max(0, casts.get(f.name, 0) - 1)
         self.known = replace(k, casts=k.casts - 1, table_casts=k.table_casts - 1, creature_casts=k.creature_casts - f.item.card.is_creature,
                              commander_casts=tuple(sorted(casts.items())))
+
+    def _use(self, action: Action, now: bool) -> None:
+        """An ability for once a turn is used up when it is sent, and is there again if the engine takes it back."""
+        thing = self.last.thing(action.source.id) if self.last is not None and action.source is not None else None
+        if thing is None or action.kind is not Kind.ACTIVATE or not any(a.key == action.ability and a.per_turn for a in all_abilities(self.last, thing)):     # type: ignore[arg-type]
+            return
+        k = self.known
+        self.known = replace(k, used=k.used | {thing.id} if now else k.used - {thing.id})
 
     def see(self, req: Any, failed: frozenset[str] = frozenset()) -> State:
         """Read a prompt and bring the turn facts up to date. ``failed``: ids of our spells that were cast and had no effect."""

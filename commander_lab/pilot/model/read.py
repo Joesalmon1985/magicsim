@@ -39,11 +39,12 @@ class Knowledge:
     convokes: bool = True
     cards: tuple[tuple[str, str], ...] = ()            # id and printed name of every card of ours seen so far, whatever it looks like now
     comes: str = ""                                    # the card of ours that was asked whether it comes as a copy
+    used: frozenset[str] = frozenset()                 # permanents whose ability for once a turn was used
 
     def at(self, round: int, active: str) -> "Knowledge":
         if self.turn == (round, active):
             return self
-        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset())
+        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset())
 
 
 def remember(req: Any, known: Knowledge) -> Knowledge:
@@ -100,7 +101,7 @@ def read(req: Any, known: Knowledge) -> State:
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
-                 convokes=known.convokes, lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
+                 convokes=known.convokes, used=tuple(sorted(known.used)), lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
 
 
 def _combat(groups: list[dict]) -> tuple[Assault, ...]:

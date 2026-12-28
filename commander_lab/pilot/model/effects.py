@@ -411,6 +411,13 @@ def _die(state: State, dies: Callable[[Thing], bool]) -> State:
 
 
 # ---- permanents and the stack ------------------------------------------------------------------------------------
+def worth_untapping(state: State, e: v.Untap, me: Thing | None) -> list[Thing]:
+    """Of ours that are tapped and fit, first what makes most."""
+    fit = [t for t in state.me.battlefield if t.tapped and matches(e.what, t.card, thing=t) and not (e.what.other and me and t.id == me.id)]
+    return sorted(fit, key=lambda t: (-max((len(x.mana or "1") for a in t.card.mana_abilities for x in a.effects if isinstance(x, v.AddMana)), default=0),
+                                      t.card.name, t.id))
+
+
 def _untap(state: State, e: v.Untap, scene: Scene) -> State:
     aimed = {t.id for t in scene.item.targets}                               # another effect of the same card may have asked for them
     picked = {t.id for s in (state.me, *state.others) for t in s.battlefield if t.id in aimed and matches(e.what, t.card, thing=t, whose=e.what.whose)}
@@ -420,10 +427,7 @@ def _untap(state: State, e: v.Untap, scene: Scene) -> State:
     elif e.each:
         picked = set()
     elif not e.each and not picked:                                      # up to so many: those that make most
-        fit = [t for t in state.me.battlefield if t.tapped and matches(e.what, t.card, thing=t) and not (e.what.other and scene.me and t.id == scene.me.id)]
-        fit.sort(key=lambda t: (-max((len(x.mana or "1") for a in t.card.mana_abilities for x in a.effects if isinstance(x, v.AddMana)), default=0),
-                                  t.card.name, t.id))
-        picked = {t.id for t in fit[:number(state, e.count, scene)]}
+        picked = {t.id for t in worth_untapping(state, e, scene.me)[:number(state, e.count, scene)]}
     return state.with_me(battlefield=tuple(
         replace(t, tapped=False) if t.tapped and (e.each and matches(e.what, t.card, thing=t) or t.id in picked) else t
         for t in state.me.battlefield))

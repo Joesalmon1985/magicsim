@@ -46,6 +46,22 @@ def test_who_was_asked_is_forgotten_when_the_play_is_over() -> None:
     assert "Clever Impersonator" in m.see(request("GAME_SELECT", battlefield=[{"id": "p5", "name": "Mana Vault", "copy": True}])).unseen
 
 
+def test_once_a_turn_holds_over_the_next_prompts() -> None:
+    walker = {"id": "p5", "name": "Tezzeret the Seeker", "counters": {"loyalty": 4}}
+    m = Memory.new("me", ["Tezzeret the Seeker", "Mana Vault"], [])
+    state = m.see(request("GAME_SELECT", battlefield=[walker]))
+    use = next(a for a in actions(state) if a.kind is Kind.ACTIVATE and a.ability == "untap")
+    m.send(use)
+    after = m.see(request("GAME_SELECT", battlefield=[walker]))
+    assert not [a for a in actions(after) if a.source and a.source.id == "p5"]
+    m.undo(use)
+    assert [a for a in actions(m.see(request("GAME_SELECT", battlefield=[walker]))) if a.source and a.source.id == "p5"], "taken back, it is there again"
+    m.send(use)
+    later = request("GAME_SELECT", battlefield=[walker])
+    later.turn = 2
+    assert [a for a in actions(m.see(later)) if a.source and a.source.id == "p5"], "and in the next turn"
+
+
 def test_a_land_that_is_a_creature_is_both() -> None:
     m = Memory.new("me", ["Mana Confluence", "Forest"], [])
     state = m.see(request("GAME_SELECT", battlefield=[{"id": "p1", "name": "Mana Confluence", "power": "1", "toughness": "1", "counters": {"+1/+1": 1}},
@@ -60,6 +76,25 @@ def test_a_spell_that_shuffles_itself_in_can_be_found_again() -> None:
     play = next(a for a in actions(state, Wishes(wants=frozenset({"Birds of Paradise"}))) if a.source and a.source.name == "Green Sun's Zenith" and a.x == 1)
     after = apply(apply(state, play), PASS)
     assert "Green Sun's Zenith" in after.unseen and not after.me.graveyard and after.me.library_size == state.me.library_size
+
+
+def test_what_is_untapped_is_what_the_model_untaps() -> None:
+    state, _ = position((), ("Tezzeret the Seeker", "Mana Vault", "Sol Ring", "Mox Amber", "Arcane Signet"))
+    state = state.with_me(battlefield=tuple(replace(t, tapped=True, counters=(("loyalty", 4),)) if t.card.name == "Tezzeret the Seeker" else
+                                            replace(t, tapped=t.card.name != "Arcane Signet") for t in state.me.battlefield))
+    use = next(a for a in actions(state) if a.kind is Kind.ACTIVATE and a.source.name == "Tezzeret the Seeker" and a.ability == "untap")
+    left = [t for t in state.me.battlefield if t.card.name != "Tezzeret the Seeker"]
+    said = []
+    for k in range(2):
+        p = one_of(f"Select artifacts (selected {k} of 2)", tuple(t.card.name for t in left))
+        p = replace(p, options=tuple(replace(o, key=t.id) for o, t in zip(p.options, left)))
+        answer = reply(p, use, state, k)
+        assert answer is not None
+        t = next(t for t in left if t.id == answer["choice"])
+        said.append(t.id)
+        left.remove(t)
+    done = apply(apply(state, use), PASS)
+    assert set(said) == {t.id for t in state.me.battlefield if t.tapped and not done.thing(t.id).tapped and t.card.name != "Tezzeret the Seeker"}
 
 
 def test_a_search_nobody_planned_takes_only_what_it_may() -> None:
@@ -85,6 +120,12 @@ def test_what_is_paid_while_a_spell_resolves_goes_with_it(given: str, found: str
     sent = start(play, True, None, state)["mana_plan"].split(",")
     assert sent[:2] == list(entries(play.payment, state)) and len(sent) == 2 + more == len({e.split(":")[0] for e in sent})
     assert found in [t.card.name for t in apply(apply(state, play), PASS).me.battlefield]
+
+
+def test_a_commander_listed_only_later_is_found_by_its_plan() -> None:
+    state, _ = position((), ("Forest", "Island"))
+    state = state.with_me(command=(Thing("p8", find("Kinnan, Bonder Prodigy"), commander=True),))
+    assert bind(Action(Kind.CAST, Ref("command:Kinnan, Bonder Prodigy", "Kinnan, Bonder Prodigy")), state).source.id == "p8"
 
 
 PRICES = {"cost", "pay_above"}                          # the fields that say what we pay while something resolves
