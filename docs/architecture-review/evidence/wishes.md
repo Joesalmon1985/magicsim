@@ -231,3 +231,9 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
   empty turn ranks above a useful play.
 - **A good turn now keeps the cheapest answer payable** if its last payment can be made otherwise at no loss. Keeping it back during the search was tried first and thrown away: it turned good plays into waiting.
 - HEAD ff71ca11: tests/pilot green on a clean export; no decision changed, so no gate. 959760d3: gate from 67bc761c 0 newly wrong, 14 newly right.
+
+**From the goldfish games over the bridge** (28 December, evening):
+
+- **To the model agent: `DigForLife` (Lim-Dûl's Vault) ends every plan at "how deep the wanted card lies"**, so a card that finds anything for two mana is never cast for its own sake
+  (`pg-ni-RogSi-gf-fresh-13`: in hand from turn 3 to 11 with the mana there, while nothing else was to be done). It could go on as a guess: the wanted card on top, the life paid the expected
+  number of looks (a card among n lies n / 2 deep: n / 10 looks at five), `state.guessed` set, nothing certain. Then `facts.searches` can count it and the look at our next turn sees "Ad Nauseam, next turn".

@@ -20,12 +20,14 @@ hand_piece = 1.5                 # times the weight of its recipe
 board_land = 1.0
 board_land_mana = 0.4            # each mana it makes with what is there now
 board_land_mana_to_come = 0.05   # each mana it may make besides, once more is there
+board_piece = 1.5                # a land that is a piece of a recipe, times its weight: played it is no less a piece than in hand
 board_mana = 1.5                 # each mana of a permanent that stays and untaps
 board_mana_to_come = 1.1         # each mana it may make once its condition is met
 board_mana_spent = 1.05          # the same, tapped, and it does not untap by itself
 board_one_use_mana = 0.8         # a permanent used up for its mana
 board_token_mana = 0.8
 board_draws = 0.45               # each card it draws in time, up to 10
+board_finds = 1.9                # each card its abilities can find: what it is worth in hand, and it is paid for
 board_body = 0.2
 board_power = 0.15
 their_life = -0.015              # each point of each opponent, up to 40
@@ -70,6 +72,7 @@ free_answer = 0.05               # an unknown card of an opponent is an answer t
 paid_answer = 0.10               # or one that does, if they have mana open
 win_for_each_fresh_card = 0.035
 win_at_most = 0.85               # after a draw
+land_in_hand = 0.7               # what a card is worth whose colour only a land in our hand will make, of what it is with the land in play
 a_turn_of_theirs = 0.93          # that one opponent's turn leaves us a win we hold: nobody wins, nothing of it is taken
 
 # How a deck is inclined: factors on the weights of [plan]. Which style a deck has is said in decks/.

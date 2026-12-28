@@ -5,15 +5,17 @@ from __future__ import annotations
 from collections.abc import Iterator
 from functools import lru_cache
 
-from ..cards import find
+from ..cards import TABLE, find
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..limits import limit
 from ..model.rules import matches
+from ..model.state import Thing
 from ..weights import WEIGHTS, total
 
 
 OF_OTHERS = ("legends", "own permanents", "opponents' lands")           # AddMana.among: whose colours it takes
+SOME = 2                                              # cards an ability that costs mana finds while it matters
 AGAIN = 4                                             # times something that happens again and again happens while it matters
 
 
@@ -144,10 +146,27 @@ def draws_while_here(card: Card, life: int = 40) -> float:
 
 
 @lru_cache(maxsize=None)
-def hurts(card: Card, tapped: bool) -> int:
-    """Life this permanent of ours is sure to cost us before our next main phase."""
-    return sum(e.n for t in card.triggers if t.when in (v.UPKEEP, v.DRAW_STEP) and t.who == v.YOU and (t.condition is None or t.condition == v.Was("tapped") and tapped)
-               for e in t.effects if isinstance(e, (v.Damage, v.LoseLife)) and isinstance(e.n, int) and getattr(e, "to", getattr(e, "who", "")) == v.YOU)
+def finds_while_here(card: Card) -> int:
+    """Cards a permanent can still find for us: one if it is gone by that, several if not. A search for nothing but lands is mana."""
+    spells = [c for n in TABLE if not (c := find(n)).is_land]
+    n = 0
+    for a in card.abilities:
+        if a.zone == v.BATTLEFIELD and any(isinstance(e, v.Dig) or isinstance(e, v.Search) and e.who == v.YOU and any(matches(e.what, c, x=99, asker=card) for c in spells)
+                                           for e in words(a.effects)):
+            gone = any(isinstance(c, v.Sacrifice) and c.what == v.SELF for c in a.extra) or any(isinstance(e, v.GiveItself) for e in words(a.effects))
+            n += 1 if gone else SOME
+    return n
+
+
+def hurts(thing: Thing) -> int:
+    """Life this permanent of ours is sure to cost us before our next main phase, as it stands now: tapped or not, with its counters."""
+    return sum(n if isinstance(n, int) else thing.counter(n.kind) for n in _upkeep(thing.card, thing.tapped))
+
+
+@lru_cache(maxsize=None)
+def _upkeep(card: Card, tapped: bool) -> tuple[int | v.Counters, ...]:
+    return tuple(e.n for t in card.triggers if t.when in (v.UPKEEP, v.DRAW_STEP) and t.who == v.YOU and (t.condition is None or t.condition == v.Was("tapped") and tapped)
+                 for e in t.effects if isinstance(e, (v.Damage, v.LoseLife)) and isinstance(e.n, (int, v.Counters)) and getattr(e, "to", getattr(e, "who", "")) == v.YOU)
 
 
 @lru_cache(maxsize=None)

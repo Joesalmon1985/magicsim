@@ -28,7 +28,8 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     here = {t.card.name for t in me.battlefield}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
-    held = [in_hand(t, deck, made) for t in state.hand]
+    coming = made | {c for t in state.hand if t.card.is_land for c in facts.colours(t.card)}
+    held = [in_hand(t, deck, made, coming) for t in state.hand]
     if ends and len(held) > HAND_LIMIT:
         held = sorted(held, key=lambda f: -total(f, WEIGHTS.position))[:HAND_LIMIT]
     out["fresh_cards"] = _kept(len(held), state.fresh) if ends else state.fresh
@@ -37,6 +38,10 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
         out.update(f)
     for t in me.battlefield:
         out.update(on_board(t, deck, life, state))
+    if any(isinstance(s, v.TakesSearches) and who != me.name for s, who in state.statics):
+        out["board_finds"] = 0                                                                       # what it looks for now would be theirs; a card in hand can wait
+    # the next land we play brings its mana as it brings its colours: which of two comes first is told by what we can do before that
+    out["board_land_mana"] += WEIGHTS.rates["land_in_hand"] * max((_makes(state, t) for t in state.hand if t.card.is_land), default=0)
     out["theirs"] = sum(map(_theirs, state.others))
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
@@ -52,7 +57,7 @@ def _theirs(o: Side) -> float:
 
 def life_to_come(state: State) -> int:
     """What is left in our next main phase if nobody else does anything."""
-    return state.me.life - sum(facts.hurts(t.card, t.tapped) for t in state.me.battlefield)
+    return state.me.life - sum(map(facts.hurts, state.me.battlefield))
 
 
 def _kept(held: int, fresh: float) -> float:
@@ -62,18 +67,22 @@ def _kept(held: int, fresh: float) -> float:
     return sum(min(1.0, HAND_LIMIT / (held + k)) for k in range(1, whole + 1)) + (fresh - whole) * min(1.0, HAND_LIMIT / (held + whole + 1))
 
 
-def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None) -> dict[str, float]:
-    """``made``: the colours our permanents make. What is special about a card counts once they can pay its colours; until then
-    it is one card like another."""
+def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None, coming: frozenset[str] = frozenset()) -> dict[str, float]:
+    """``made``: the colours our permanents make. What is special about a card counts once they can pay its colours, and a part
+    of it if a land in hand will (``coming``); until then it is one card like another."""
     c = t.card
-    if made is not None and c.cost is not None and not c.ways and any(not p & made and "P" not in p for p in c.cost.pips):
-        return {"hand_card": 1}
+    part = 1.0
+    if made is not None and c.cost is not None and not c.ways:
+        missing = [p for p in c.cost.pips if not p & made and "P" not in p]
+        if any(not p & coming for p in missing):
+            return {"hand_card": 1}
+        part = WEIGHTS.rates["land_in_hand"] if missing else 1.0
     piece = {"hand_piece": deck.weight_of(c.name)}
     if c.is_land:
         return {"hand_land": 1, "hand_land_use": any(a.zone == v.HAND for a in c.abilities) and not facts.answers_from_hand(c),
                 "hand_land_answers": facts.answers_from_hand(c), **piece}
-    return {"hand_card": 1, "hand_searches": bool(facts.searches(c)), "hand_answers": bool(facts.answers(c)),
-            "hand_draws": min(facts.draws(c), 5), **piece}
+    return {"hand_card": 1, "hand_searches": part * bool(facts.searches(c)), "hand_answers": part * bool(facts.answers(c)),
+            "hand_draws": part * min(facts.draws(c), 5), "hand_piece": part * piece["hand_piece"]}
 
 
 def stays_tapped(t: Thing) -> bool:
@@ -86,21 +95,28 @@ def makes_here(state: State, t: Thing) -> int:
     return min(max(made, default=0), MOST_MANA)
 
 
+def _makes(state: State, t: Thing) -> int:
+    return makes_here(state, t) if facts.varies(t.card) else facts.makes(t.card)
+
+
 def on_board(t: Thing, deck: Deck, life: int = 40, state: State | None = None) -> dict[str, float]:
     """``state``: the position it stands in, to count what it makes there and not what its text allows at most."""
-    return {} if t.card.name in deck.not_wanted else _board(t, life, state)
+    if t.card.name in deck.not_wanted:
+        return {}
+    return {**_board(t, life, state), "board_piece": deck.weight_of(t.card.name)} if t.card.is_land else _board(t, life, state)
 
 
 def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, float]:
     c = t.card
     mana = facts.makes(c) if c.mana_abilities and (t.imprint or not facts.needs_imprint(c)) else 0
-    here = makes_here(state, t) if state is not None and mana and facts.varies(c) else mana
+    here = _makes(state, t) if state is not None and mana else mana
     to_come = max(0, mana - here)
     if c.is_land:
         return {"board_land": 1, "board_land_mana": here, "board_land_mana_to_come": to_come}
     if t.token and mana:
         return {"board_token_mana": 1}
-    out: dict[str, float] = {"board_draws": min(facts.draws_while_here(c, life), 10), "board_static": any(isinstance(s, LOCKS) for s in c.static)}
+    out: dict[str, float] = {"board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
+                             "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
     if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):

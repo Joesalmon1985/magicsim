@@ -25,3 +25,20 @@ spend the piece.
 
 The two lie 0.1 apart since the chance to win next turn has a weight (`wins_next`, a first guess). A big draw that is in play now also
 finds next turn's win: the fit should see such pairs from both sides.
+
+## Seven cards we know, or seven new ones, after a big draw (28 December, RogSi)
+
+| Decision | Position | Better | Worse |
+|---|---|---|---|
+| `pg-nio-RogSi-gf-fresh-06`, row 66 | after Ad Nauseam: 7 life, 25 cards in hand and no win among them, {B} floating | Mana Vault, Mox Opal, a land, Defense Grid, then Wheel of Fortune for seven new cards (worth 4.6); the old pilot won in this turn by a line of this kind | the same permanents, Mystic Remora, and seven of the known cards kept (worth 11.9). Mana Vault then took the life, and the game was not won |
+
+The search looks at both. The value holds a known card to be worth as much as a new one, though all known ones together do not win.
+
+## Mystic Remora in our first turn, or waiting (28 December)
+
+| Decision | Position | Better | Worse |
+|---|---|---|---|
+| r24:gf-fresh-09:3:7 | first turn, Misty Rainforest in play; hand: Badgermole Cub, Deserted Temple, Dryad Arbor, Gaea's Cradle, Mystic Remora, Talon Gates of Madara | fetch, Rograkh, Mystic Remora (worth -0.27) | wait (worth 0) |
+| r24:ia-fresh-03:3:41 | three lands, 40 life; hand has Birds of Paradise and nothing dearer to do | Birds of Paradise (0.297) | wait (0.3) |
+
+The gain is seen (1.0 and 0.7); `risk_spent` takes 0.33 for every card spent, however cheap, as if an answer to one of them undid the others.

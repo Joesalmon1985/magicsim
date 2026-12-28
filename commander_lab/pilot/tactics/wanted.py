@@ -7,9 +7,9 @@ from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..decks.recipe import Deck
 from ..model.rules import matches
-from ..model.state import State, Thing
+from ..model.state import State, Thing, replace
 from . import facts
-from .value import in_hand
+from .value import in_hand, value
 
 EACH = 2                                              # cards tried for one search
 
@@ -25,25 +25,20 @@ def wanted(state: State, deck: Deck, *, without: frozenset[str] = frozenset(), l
             done.add(s.what)
             fit = [c for n in state.unseen - without if matches(s.what, c := find(n), x=99, asker=t.card)]
             if fit and all(c.is_land for c in fit):
-                out |= _lands(fit, state)
+                out |= _lands(fit, state, deck)
             elif not lands_only:
                 out |= {c.name for c in sorted(fit, key=lambda c: (-in_hand(Thing("", c), deck), c.name))[:EACH]}
     return frozenset(out)
 
 
-def _lands(fit: list[Card], state: State) -> set[str]:
-    """First the one that makes most of the colours our hand asks for and we cannot make, then most colours at all; the next one
-    for what the first leaves open, since we may have two such searches."""
-    here = {m for t in state.me.battlefield for m in facts.colours(t.card)}
-    asked = {p for t in (*state.hand, *state.me.command) if t.card.cost for pip in t.card.cost.pips for p in pip} - here
+def _lands(fit: list[Card], state: State, deck: Deck) -> set[str]:
+    """The one that leaves us best off in play, by the value of the position, of equals one that enters without conditions; then the best beside it, since we may have two such searches."""
     out: set[str] = set()
-    for _ in range(EACH):
-        left = [c for c in fit if c.name not in out]
-        if not left:
-            break
-        best = min(left, key=lambda c: (-len(facts.colours(c) & asked), -len(facts.colours(c)), -facts.makes(c), c.name))
-        out.add(best.name)
-        asked -= facts.colours(best)
+    for _ in range(min(EACH, len(fit))):
+        there = [(value(after := replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, Thing(f"found:{c.name}", c)))), deck), not c.enters, c.name, after)
+                 for c in fit if c.name not in out]
+        _, _, name, state = max(there, key=lambda x: x[:3])
+        out.add(name)
     return out
 
 

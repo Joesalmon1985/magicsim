@@ -6,8 +6,9 @@ from desk import fixture
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import TABLE
 from commander_lab.pilot.cards.vocabulary import Filter
-from commander_lab.pilot.decks import deck_of
+from commander_lab.pilot.decks import DECKS, deck_of
 from commander_lab.pilot.model.pay import payments
+from commander_lab.pilot.model.rules import matches
 from commander_lab.pilot.model.state import Side, State, Thing, replace
 from commander_lab.pilot.tactics import facts
 from commander_lab.pilot.tactics.planner import develop
@@ -137,3 +138,75 @@ def test_cards_for_life_are_worth_the_life_there_is() -> None:
     worth = [facts.draws_while_here(necro, life) for life in range(1, 41)]
     assert worth == sorted(worth) and worth[0] < 0 < worth[-1] == 10
     assert facts.draws_while_here(find("Rhystic Study"), 1) == facts.draws_while_here(find("Rhystic Study"), 40)
+
+
+DUALS = {"Badlands": "BR", "Underground Sea": "UB", "Volcanic Island": "UR"}
+CARDS = {"B": ("Vampiric Tutor", "Demonic Tutor"), "R": ("Pyroblast", "Gamble"), "U": ("Mystical Tutor", "An Offer You Can't Refuse")}
+
+
+@pytest.mark.parametrize("fetch, held", [(f, h) for f in ("Wooded Foothills", "Polluted Delta", "Scalding Tarn", "Bloodstained Mire") for h in DUALS])
+def test_a_land_is_fetched_for_the_colour_no_land_of_ours_will_make(fetch: str, held: str) -> None:
+    """A land in hand will make its colours; the search brings the third one, whichever it is, if the fetch land can."""
+    third = ({"B", "R", "U"} - set(DUALS[held])).pop()
+    state, deck = position((held, fetch, *(c for cards in CARDS.values() for c in cards)), ())
+    can = {c for n in state.unseen if (c := find(n)).is_land and any(matches(s.what, c, asker=find(fetch)) for s in facts.searches(find(fetch)))}
+    if not any(third in facts.colours(c) for c in can):
+        pytest.skip("it has no such land")
+    plan = develop(state, deck)
+    assert plan is not None
+    made = {c for t in (*plan.after.me.battlefield, *plan.after.hand) if t.card.is_land for c in facts.colours(t.card)}
+    assert {"B", "R", "U"} <= made, [str(s) for s in plan.steps]
+
+
+def test_a_colour_that_comes_is_worth_less_than_one_that_is_there() -> None:
+    there = position(("Vampiric Tutor",), ("Badlands",))
+    coming = position(("Vampiric Tutor", "Badlands"), ())
+    never = position(("Vampiric Tutor", "Volcanic Island"), ())
+    def tutor(at):                                                                                   # type: ignore[no-untyped-def]
+        state, deck = at
+        return value(state, deck) - value(replace(state, hand=state.hand[1:]), deck)
+    assert tutor(there) > tutor(coming) > tutor(never)
+
+
+def test_what_searches_is_worth_no_less_in_play_than_in_hand() -> None:
+    """For every permanent with such an ability; one whose search takes only lands counts by its mana, and a spell not at all."""
+    state, deck = position((), ("Badlands", "Underground Sea"))
+    n = 0
+    for name in TABLE:
+        c = find(name)
+        if c.is_land or not facts.finds_while_here(c):
+            continue
+        n += 1
+        held = replace(state, hand=(Thing("it", c),))
+        there = replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, Thing("it", c))))
+        assert value(there, deck) > value(held, deck), name
+    assert n >= 6
+    assert not facts.finds_while_here(find("Demonic Tutor")) and not facts.finds_while_here(find("Mana Vault"))
+
+
+def test_a_search_we_can_put_down_now_is_put_down() -> None:
+    state, deck = position(("Wishclaw Talisman", "Snap"), ("Badlands", "Underground Sea"), lands_played=1)
+    assert any("Wishclaw" in s for s in steps(state, deck))
+
+
+@pytest.mark.parametrize("deck", DECKS, ids=lambda d: d.name)
+def test_a_land_played_is_worth_more_than_one_held(deck) -> None:                                    # type: ignore[no-untyped-def]
+    """Every land of our recipes and some others, beside another land in hand or not."""
+    state, _ = position((), ("Underground Sea",))
+    lands = {n for r in deck.recipes for g in r.pieces for n in g if find(n).is_land} | {"Gaea's Cradle", "Ancient Tomb", "Island", "City of Traitors", "Polluted Delta"}
+    for name in lands:
+        for beside in ((), ("Badlands",), ("Ancient Tomb",)):
+            rest = tuple(Thing(f"r{n}", find(n)) for n in beside)
+            land = Thing("it", find(name))
+            held = replace(state, hand=(*rest, land))
+            there = replace(state, hand=rest, me=replace(state.me, battlefield=(*state.me.battlefield, land)))
+            assert value(there, deck) > value(held, deck) + 0.05, (name, beside)
+
+
+def test_what_searches_is_worth_nothing_more_while_an_opponent_takes_what_it_finds() -> None:
+    state, deck = position((), ("Badlands", "Underground Sea"))
+    agent = replace(state.others[0], battlefield=(*state.others[0].battlefield, Thing("agent", find("Opposition Agent"))))
+    def more(others) -> float:                                                                       # type: ignore[no-untyped-def]
+        bare = replace(state, others=others)
+        return value(replace(bare, me=replace(bare.me, battlefield=(*bare.me.battlefield, Thing("it", find("Wishclaw Talisman"))))), deck) - value(bare, deck)
+    assert more(state.others) > 1.5 and more((agent, *state.others[1:])) < 0.2

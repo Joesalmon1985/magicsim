@@ -29,7 +29,7 @@ WAYS = 40                                             # to play one card that ar
 WORK = 500                                            # plays tried in it at most; what a full hand leaves out comes after the next replan
 FUELS = 3                                             # sources of mana a search for next turn may take
 SETUPS = 60                                           # positions looked at for a win next turn
-LOOK = 30                                             # and of that turn itself, if we hold all pieces; else a third
+LOOK = 60                                             # and of that turn itself, if we hold all pieces; else a third
 FINAL = 3                                             # good turns of which we ask what they leave for the next
 
 

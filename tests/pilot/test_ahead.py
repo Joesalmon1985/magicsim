@@ -6,10 +6,12 @@ import pytest
 
 from commander_lab.pilot.decks import rogsi
 from commander_lab.pilot.model.state import State, Thing, replace
-from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards import TABLE, find
+from commander_lab.pilot.cards import vocabulary as v
 from commander_lab.pilot.strategy.choose import choose, inclined
-from commander_lab.pilot.tactics import ahead
+from commander_lab.pilot.tactics import ahead, facts
 from commander_lab.pilot.tactics.planner import plans
+from commander_lab.pilot.tactics.value import value
 from test_wanted import position
 
 LANDS = ("Underground Sea", "Volcanic Island", "Badlands", "Watery Grave")
@@ -70,3 +72,18 @@ def test_what_is_a_little_better_than_waiting_is_done(draw: float) -> None:
     state = replace(state, pool="BBB", me=replace(state.me, battlefield=tuple(replace(t, tapped=True) for t in state.me.battlefield)))
     found = plans(state, rogsi.DECK)
     assert "Fellwar Stone" in str(found[choose(found, inclined("even"), draw)].steps)
+
+
+@pytest.mark.parametrize("name", [n for n in sorted(TABLE) if any(tr.when in (v.UPKEEP, v.DRAW_STEP) and tr.who == v.YOU and any(isinstance(e, (v.LoseLife, v.Damage)) for e in tr.effects)
+                                                            for tr in find(n).triggers)])
+def test_life_our_own_permanent_takes_before_next_turn_is_seen(name: str) -> None:
+    """Whatever the card is and however it counts (a number, its counters, tapped): with no more life than it takes the next turn never comes."""
+    state, deck = position((), LANDS[:2])
+    thing = Thing("own", find(name), tapped=True, counters=(("burden", 3),))
+    there = replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, thing)))
+    takes = facts.hurts(thing)
+    assert takes > 0
+    assert ahead.next_turn(replace(there, me=replace(there.me, life=takes)), deck) is None
+    after = ahead.next_turn(replace(there, me=replace(there.me, life=takes + 1)), deck)
+    assert after is not None and after.me.life == 1
+    assert value(replace(there, me=replace(there.me, life=takes)), deck) < value(replace(there, me=replace(there.me, life=takes + 1)), deck) - 5
