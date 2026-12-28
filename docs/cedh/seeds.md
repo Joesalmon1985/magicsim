@@ -156,6 +156,8 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1743 | 96 | training round 26 (tr-r26, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174345); 48 seen deals) (registered 24 Dec before any game) | held-out |
 | 1744 | 96 | training round 27 (tr-r27, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174445); 48 seen deals) (registered 24 Dec before any game) | held-out |
 | 1745 | 96 | training round 28 (tr-r28, dev96 layout from 26 Dec, dev24 before: 24 goldfish + 24 interactive unseen = draws 0-47 of Random(174545); 48 seen deals) (registered 24 Dec before any game) | held-out |
+| 1746 | 96 | round A of new against old pilots (duel96 layout, docs/architecture-review/ROUNDS.md: 48 deals, each played twice; run name tr-r25, which row 1742 meant for a round never played) (registered 28 Dec before any game) | held-out |
+| 1747 | 96 | round B of new against old pilots (duel96 layout; run name tr-r26, which row 1743 meant for a round never played) (registered 28 Dec before any game) | held-out |
 | 1761 | 60 | tournament after round 23 (eval60 layout, interactive: draws 0-59 of Random(176190)) (registered 24 Dec before any game) | held-out |
 | 1762 | 60 | tournament after round 28 (eval60 layout, interactive: draws 0-59 of Random(176290)) (registered 24 Dec before any game) | held-out |
 | 1763 | 192 | validation 1 (val192 layout: 48 goldfish + 48 interactive unseen = draws 0-95 of Random(176395); the seen half are earlier rounds' deals) (registered 26 Dec before any game) | held-out |
