@@ -13,6 +13,7 @@ from commander_lab.pilot.cards.card import TABLE
 from commander_lab.pilot.cards.generic import catalogue
 from commander_lab.pilot.cards.vocabulary import HAND
 from commander_lab.pilot.execute.bind import bind
+from commander_lab.pilot.execute.memory import Memory, _new
 from commander_lab.pilot.execute.pilot import Pilot, Sent
 from commander_lab.pilot.execute.reply import ASKED_AS
 from commander_lab.pilot.execute.send import is_offered, start
@@ -109,3 +110,16 @@ def test_only_another_outcome_blocks(what: str, blocked: bool) -> None:
     now = {"hand": replace(state, hand=state.hand[1:]), "pool": replace(state, pool="CC"), "nothing": state}[what]
     pilot._compare(now)
     assert bool(pilot._refused[1]) is blocked and (pilot.blocked != "") is blocked
+
+
+# ---- what a trigger speaks of ----------------------------------------------------------------------------------------
+def test_a_trigger_knows_what_entered() -> None:
+    """Selvala's question is about the power of the creature that came. Two that fit: we do not know which, and say nothing."""
+    deck = ["Selvala, Heart of the Wilds", "Badgermole Cub", "Elvish Mystic", "Sol Ring"]
+    memory = Memory.new("me", deck, ())
+    selvala, cub, elf, ring = (Thing(f"p{k}", find(n), power=find(n).power) for k, n in enumerate(deck))
+    before = State(me=Side("me", battlefield=(selvala,)))
+    memory.came = _new(before, before.with_me(battlefield=(selvala, cub, ring)))
+    assert {t.id for t in memory.came} == {"p1", "p3"} and memory._cause(selvala.card) == cub and memory._cause(ring.card) is None
+    memory.came = _new(before, before.with_me(battlefield=(selvala, cub, elf)))
+    assert memory._cause(selvala.card) is None and _new(None, before) == ()

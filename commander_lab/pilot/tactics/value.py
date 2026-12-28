@@ -16,6 +16,8 @@ def value(state: State, deck: Deck, *, ends: bool = True) -> float:
         return WON
     if state.lost or state.me.library_size <= 0 and not _wins_empty(state):                         # the next draw loses the game
         return -WON
+    if ends and features.life_to_come(state) <= 0:                                                  # our own permanents kill us first
+        return -WON
     return total(features.measure(state, deck, ends=ends), WEIGHTS.position)
 
 

@@ -19,7 +19,8 @@ HAND_LIMIT = 7
 def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     """``ends``: as at the end of the turn, when all but seven cards of the hand are given up. False while we still draw."""
     me = state.me
-    out: Bag = Bag(life=min(me.life, 40), life_short_of_9=max(0, 9 - me.life),
+    life = life_to_come(state)
+    out: Bag = Bag(life=min(life, 40), life_short_of_9=max(0, 9 - life),
                    mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh))
     here = {t.card.name for t in me.battlefield}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
@@ -32,8 +33,13 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     for f in held:
         out.update(f)
     for t in me.battlefield:
-        out.update(on_board(t, deck))
+        out.update(on_board(t, deck, life))
     return dict(out)
+
+
+def life_to_come(state: State) -> int:
+    """What is left in our next main phase if nobody else does anything."""
+    return state.me.life - sum(facts.hurts(t.card, t.tapped) for t in state.me.battlefield)
 
 
 def _kept(held: int, fresh: float) -> float:
@@ -60,7 +66,7 @@ def stays_tapped(t: Thing) -> bool:
     return any(isinstance(s, v.StaysTapped) for s in t.card.static)
 
 
-def on_board(t: Thing, deck: Deck) -> dict[str, float]:
+def on_board(t: Thing, deck: Deck, life: int = 40) -> dict[str, float]:
     c = t.card
     if c.name in deck.not_wanted:
         return {}
@@ -69,7 +75,7 @@ def on_board(t: Thing, deck: Deck) -> dict[str, float]:
         return {"board_land": 1, "board_land_mana": mana}
     if t.token and mana:
         return {"board_token_mana": 1}
-    out: dict[str, float] = {"board_draws": min(facts.draws_while_here(c), 10), "board_static": any(isinstance(s, LOCKS) for s in c.static)}
+    out: dict[str, float] = {"board_draws": min(facts.draws_while_here(c, life), 10), "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
     if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):
@@ -79,4 +85,4 @@ def on_board(t: Thing, deck: Deck) -> dict[str, float]:
     return out
 
 
-__all__ = ["in_hand", "measure", "on_board", "stays_tapped"]
+__all__ = ["in_hand", "life_to_come", "measure", "on_board", "stays_tapped"]

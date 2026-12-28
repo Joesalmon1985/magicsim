@@ -120,3 +120,20 @@ def test_an_empty_library_without_a_win_is_a_loss(ends: bool) -> None:
     held = replace(state, hand=(Thing("h", find("Thassa's Oracle")),))
     assert value(held, deck, ends=ends) > -WON                                              # emptied on purpose: the win is in hand
     assert value(state, deck, ends=ends) == -WON and value(replace(state, won=True), deck, ends=ends) == WON
+
+
+@pytest.mark.parametrize("life, tapped, lost", [(1, True, True), (2, True, False), (1, False, False)])
+def test_what_our_own_permanents_take_for_certain(life: int, tapped: bool, lost: bool) -> None:
+    """A tapped Mana Vault deals 1 damage in our draw step: at 1 life the turn must not end so."""
+    deck = deck_of(("Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept"))
+    state = State(me=Side("me", life=life, library_size=40, battlefield=(Thing("v", find("Mana Vault"), tapped=tapped),)))
+    assert (value(state, deck) == -WON) is lost
+    assert value(state, deck, ends=False) > -WON                                             # while the turn goes on it is only a threat
+
+
+def test_cards_for_life_are_worth_the_life_there_is() -> None:
+    """Necropotence takes our draws away: once no life can be paid it costs as many as another card would bring."""
+    necro = find("Necropotence")
+    worth = [facts.draws_while_here(necro, life) for life in range(1, 41)]
+    assert worth == sorted(worth) and worth[0] < 0 < worth[-1] == 10
+    assert facts.draws_while_here(find("Rhystic Study"), 1) == facts.draws_while_here(find("Rhystic Study"), 40)

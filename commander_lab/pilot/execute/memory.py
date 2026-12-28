@@ -11,10 +11,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..cards import vocabulary as v
+from ..cards.card import Card
 from ..model.effects import MakeCopies
 from ..model.read import Knowledge, bind_commanders, read
-from ..model.rules import all_abilities
-from ..model.state import Action, Item, Kind, Pick, Ref, State, replace
+from ..model.rules import all_abilities, matches
+from ..model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class Memory:
     last: State | None = None
     sent: Action | None = None                        # the last action given to the engine and not yet seen to happen
     flying: tuple[Flying, ...] = field(default=())    # the top first
+    came: tuple[Thing, ...] = ()                      # entered or were discarded since the stack was last empty: what triggers speak of
     said: tuple[Action, ...] = ()                     # sent since the stack was last empty: they hold the answers for what they set off
 
     @classmethod
@@ -66,6 +68,7 @@ class Memory:
         last = self.last if self.last is not None and (self.last.round, self.last.active) == (state.round, state.active) else None
         self._count_casts(last, state)
         self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
+        self.came = (*_new(last, state), *self.came)
         self.known = replace(self.known, commander_casts=_most(state.commander_casts, self.known.commander_casts))
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top)
@@ -73,7 +76,7 @@ class Memory:
                         commander_casts=self.known.commander_casts, grants=self.known.grants, fresh=float(self.known.coming),
                         top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         if req.action_type == "GAME_SELECT" and not state.stack:
-            self.said = ()
+            self.said = self.came = ()
         self.last = state
         return state
 
@@ -137,6 +140,12 @@ class Memory:
             elif isinstance(e, v.Search) and e.to == v.TOP and item.action and (p := item.action.pick("search")):
                 self.known = replace(self.known, top=tuple(r.name for r in p.refs))
 
+    def _cause(self, card: Card) -> Thing | None:
+        """What a trigger of this card speaks of, if only one thing that came fits."""
+        about = {t.id: t for trig in card.triggers if trig.when in (v.ENTERS, v.DISCARDED) and isinstance(trig.what, v.Filter)
+                 for t in self.came if matches(trig.what, t.card, thing=t, whose=v.YOU, asker=card)}
+        return next(iter(about.values())) if len(about) == 1 else None
+
     def _linked(self, state: State) -> tuple[Item, ...]:
         """Our objects on the stack with the Actions that made them; what storm made lies above the spell it copies."""
         left = list(reversed(self.flying))
@@ -145,16 +154,28 @@ class Memory:
             f = next((f for f in left if i.mine and f.name == i.card.name and f.is_spell == i.is_spell), None)
             if f is not None:
                 left.remove(f)
-                i = replace(i, id=f.item.id, action=f.item.action, thing=i.thing or f.item.thing, zone=f.item.zone, targets=i.targets or f.item.targets)
+                gone = f.is_spell and state.zone_of(f.item.id) in ("graveyard", "exile", "battlefield")          # the card is there: a copy is left
+                i = replace(i, id=f.item.id, action=f.item.action, thing=i.thing or f.item.thing, zone=f.item.zone, targets=i.targets or f.item.targets,
+                            is_copy=gone)
             elif i.mine and i.is_spell and "storm" in i.card.keywords:
                 i = replace(i, is_copy=True)
             elif i.mine and out and out[0].is_spell and out[0].card is i.card and "storm" in i.card.keywords:
                 i = replace(i, effects=(MakeCopies(out[0], self.known.table_casts - 1),))        # type: ignore[arg-type]
             elif i.mine and not i.is_spell:
                 i = replace(i, action=next((a for a in self.said if any(p.of == i.card.name for p in a.picks)), None)
-                            or next((a for a in self.said if a.kind is Kind.CAST and a.source and a.source.name == i.card.name), None) or _told(i, state))
+                            or next((a for a in self.said if a.kind is Kind.CAST and a.source and a.source.name == i.card.name), None) or _told(i, state),
+                            cause=i.cause or self._cause(i.card))
             out.insert(0, i)
         return tuple(out)
+
+
+def _new(last: State | None, now: State) -> tuple[Thing, ...]:
+    """What came onto a battlefield, or out of our hand into our graveyard."""
+    if last is None:
+        return ()
+    there = {t.id for s in (last.me, *last.others) for t in s.battlefield}
+    held = {t.id for t in last.hand}
+    return (*(t for s in (now.me, *now.others) for t in s.battlefield if t.id not in there), *(t for t in now.me.graveyard if t.id in held))
 
 
 def _told(item: Item, state: State) -> Action | None:

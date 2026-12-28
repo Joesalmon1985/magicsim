@@ -79,12 +79,17 @@ def draws(card: Card) -> float:
 
 
 @lru_cache(maxsize=None)
-def draws_while_here(card: Card) -> float:
-    """Cards a permanent goes on to bring: what happens again and again brings several, what it did as it entered nothing more."""
-    n = 0.0
+def draws_while_here(card: Card, life: int = 40) -> float:
+    """Cards a permanent goes on to bring: what happens again and again brings several, what it did as it entered nothing more.
+    ``life``: what we can still pay for them. A permanent that takes our draws away costs as many as another would bring."""
+    n = 0.0 - AGAIN * any(isinstance(s, v.SkipDraw) for s in card.static)
+    for a in card.abilities:
+        price = sum(c.n for c in a.extra if isinstance(c, v.PayLife) and isinstance(c.n, int))
+        if price and any(isinstance(e, (v.Draw, v.ExileThenHand)) for e in words(a.effects)):
+            n += min(10 + AGAIN, max(0, life - 1) // price)
     often = [(t.effects, AGAIN) for t in card.triggers if t.when != v.ENTERS]
     often += [(a.effects, 1 if any(isinstance(c, v.Sacrifice) and c.what == v.SELF for c in a.extra) else AGAIN)
-              for a in card.abilities if a.zone == v.BATTLEFIELD]
+              for a in card.abilities if a.zone == v.BATTLEFIELD and not any(isinstance(c, v.PayLife) for c in a.extra)]
     for effects, times in often:
         for e in words(effects):
             if isinstance(e, v.Draw) and e.who == v.YOU:
@@ -92,6 +97,13 @@ def draws_while_here(card: Card) -> float:
             elif isinstance(e, (v.DrawForLife, v.ExileThenHand)):
                 n += 10
     return n
+
+
+@lru_cache(maxsize=None)
+def hurts(card: Card, tapped: bool) -> int:
+    """Life this permanent of ours is sure to cost us before our next main phase."""
+    return sum(e.n for t in card.triggers if t.when in (v.UPKEEP, v.DRAW_STEP) and t.who == v.YOU and (t.condition is None or t.condition == v.Was("tapped") and tapped)
+               for e in t.effects if isinstance(e, (v.Damage, v.LoseLife)) and isinstance(e.n, int) and getattr(e, "to", getattr(e, "who", "")) == v.YOU)
 
 
 @lru_cache(maxsize=None)
