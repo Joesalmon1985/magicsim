@@ -82,9 +82,10 @@ HERE = Path(__file__).parent
 def test_a_position_takes_only_cards_of_its_deck(path: Path) -> None:
     """The engine stops without a word to us when a card is asked for that the deck does not hold."""
     position = tomllib.loads(path.read_text(encoding="utf-8"))
-    decks = HERE.parents[1] / "decks" / "benchmark" / "cedh-pod-v1"
+    folders = [HERE.parents[1] / "decks" / "benchmark" / d for d in ("cedh-pod-v1", "cedh-six-v1")]
+    found = {p.stem: p for d in folders for p in d.glob("*.txt")}
     for seat, zones in position["position"].items():
-        lines = re.findall(r"^(\d+) (.+?)\s*$", (decks / f"{seat.lower()}.txt").read_text(encoding="utf-8"), re.M)
+        lines = re.findall(r"^(\d+) (.+?)\s*$", found[seat.lower()].read_text(encoding="utf-8"), re.M)
         deck = Counter({name: int(n) for n, name in lines})
         asked = Counter(c for zone in ("hand", "battlefield", "graveyard", "library") for c in zones.get(zone, ()))
         assert not asked - deck
