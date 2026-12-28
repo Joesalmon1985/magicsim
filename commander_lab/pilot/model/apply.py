@@ -160,7 +160,7 @@ def _resolve_top(state: State) -> State:
         effects = tuple(e for k in chosen for e in item.card.modes[k])
     way = item.card.way(item.action.ability) if item.action and not item.is_copy else None
     state = resolve(state, (*way.then, *effects) if way else effects, Scene(item, was_of(state, item), _aim(state, item)))
-    return state if item.is_copy else _to_grave(state, item)
+    return state if item.is_copy else _to_grave(state, item, done=True)
 
 
 def _aim(state: State, item: Item) -> Thing | None:
@@ -188,10 +188,13 @@ def paid_later(state: State, a: Action) -> Payment | None:
     return pay(then, Cost(generic=more)) if more > 0 else None
 
 
-def _to_grave(state: State, item: Item) -> State:
+def _to_grave(state: State, item: Item, done: bool = False) -> State:
+    """``done``: it resolved, and what it says of itself holds."""
     if item.thing is None:                                                 # read from the prompt: only its name is known
         item = replace(item, thing=Thing(item.id, item.card))
     flashed = item.action is not None and item.action.ability in ("flashback", "harmonize")
+    if done and not flashed and any(isinstance(e, v.ShuffleItself) for e in item.card.cast):
+        return replace(state, top=(), unseen=state.unseen | {item.card.name}, me=replace(state.me, library_size=state.me.library_size + 1))
     return put(state, (item.thing,), "exile" if flashed else "graveyard")       # type: ignore[arg-type]
 
 

@@ -40,6 +40,13 @@ def test_a_land_that_is_a_creature_is_both() -> None:
     assert not find("Mana Confluence").is_creature, "the card itself is as it was"
 
 
+def test_a_spell_that_shuffles_itself_in_can_be_found_again() -> None:
+    state, _ = position(("Green Sun's Zenith",), ("Forest", "Tropical Island"))
+    play = next(a for a in actions(state, Wishes(wants=frozenset({"Birds of Paradise"}))) if a.source and a.source.name == "Green Sun's Zenith" and a.x == 1)
+    after = apply(apply(state, play), PASS)
+    assert "Green Sun's Zenith" in after.unseen and not after.me.graveyard and after.me.library_size == state.me.library_size
+
+
 @pytest.mark.parametrize("given, found, more", [("Sol Ring", "Basalt Monolith", 2), ("Mana Vault", "Grim Monolith", 1), ("Sol Ring", "Mana Vault", 0)])
 def test_what_is_paid_while_a_spell_resolves_goes_with_it(given: str, found: str, more: int) -> None:
     """The bridge pays nothing for a spell that resolves but from what its plan has left."""

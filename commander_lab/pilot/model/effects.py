@@ -674,7 +674,7 @@ _DO: dict[type, Callable[..., State]] = {
     v.DigForLife: _dig_for_life, v.RevealUntil: _reveal_until, v.ExileTopToPlay: _to_play, v.PutFromHand: _put_from_hand,
     v.Choose: _choose, v.Imprint: _imprint,
     v.MakeToken: _token, v.Amass: _amass, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _boost,
-    v.Scry: _nothing, v.Unsaid: lambda s, e, c: s if e.trifle else stop(s, e.text),
+    v.Scry: _nothing, v.ShuffleItself: _nothing, v.Unsaid: lambda s, e, c: s if e.trifle else stop(s, e.text),
     v.Dig: _dig,
     v.GiveItself: lambda s, e, c: move(s, (c.me.ref,), "gone") if c.me else s,
     MakeCopies: _copies,

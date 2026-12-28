@@ -18,7 +18,7 @@ card("Finale of Devastation", "{X}{G}{G}", "Sorcery", cast=[
     If(AtLeast("X", 10), (Boost("X", "X", what=of(CREATURE, whose=YOU), keywords=("haste",)),))])
 card("Gifts Ungiven", "{3}{U}", "Instant", cast=[Search(count=4, to_grave=2)])
 card("Green Sun's Zenith", "{X}{G}", "Sorcery", cast=[
-    Search(of(CREATURE, colours="G", max_value="X"), to=BATTLEFIELD), Unsaid("this card is shuffled into the library", trifle=True)])
+    Search(of(CREATURE, colours="G", max_value="X"), to=BATTLEFIELD), ShuffleItself()])
 card("Grim Tutor", "{1}{B}{B}", "Sorcery", cast=[Search(), LoseLife(3)])
 card("Intuition", "{2}{U}", "Instant", cast=[Search(count=3, to_grave=2)])
 card("Lim-Dûl's Vault", "{U}{B}", "Instant", cast=[DigForLife(5)])

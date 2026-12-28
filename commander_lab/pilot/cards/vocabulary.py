@@ -377,6 +377,11 @@ class Grant:
 
 
 @dataclass(frozen=True)
+class ShuffleItself:
+    """The spell goes back into its owner's library instead of the graveyard: it can be found and drawn again."""
+
+
+@dataclass(frozen=True)
 class Unsaid:
     """A part of the card the model leaves out. It must be said, so that nobody trusts the model there: as an effect it ends what
     can be foreseen. ``trifle``: it does not matter for our plays, and the model goes on."""
@@ -619,7 +624,7 @@ Effect = Union[AddMana, Search, Dig, DigForLife, RevealUntil, Imprint, Draw, Dra
                ExileUntilRepeat, ExileTopToPlay, NewHands, Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets,
                GiveItself, GainControl, BecomeCopy, Attach, Bounce, Destroy, ExileObject, MakeSacrifice, Untap, Tap, Return,
                PutFromHand, MakeToken, Amass, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May, Choose,
-               Grant, Unsaid]
+               Grant, ShuffleItself, Unsaid]
 
 
 # ---- abilities ---------------------------------------------------------------------------------------------------
