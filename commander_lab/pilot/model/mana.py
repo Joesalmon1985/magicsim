@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from itertools import combinations_with_replacement
 
 from ..cards.card import Card, Cost, FREE, cost_of
@@ -31,6 +31,11 @@ class Source:
     partner: Ref | None = None         # a creature tapped with it
     only: Filter | None = None         # what its mana may be spent on
     only_spells: bool = False
+
+    @cached_property
+    def most(self) -> int:
+        """Mana it leaves at best when its own cost is paid."""
+        return max(map(len, self.makes)) - self.cost.value
     only_abilities: bool = False
     later: int = 0                     # life lost by a trigger that waits on the stack
     wastes: int = 0                    # mana it could still make without being given up, if this gives it up
@@ -65,18 +70,22 @@ def sources(state: State, exclude: frozenset[str] = frozenset()) -> tuple[Source
 
 def _of_each(state: State) -> Iterator[Source]:
     """Of several permanents that are equal but for their id one is asked, and the others make the same."""
-    known: dict[Thing, list[Source]] = {}
+    known: dict[int, tuple[tuple[Source, ...], dict[str, tuple[Source, ...]]]] = {}
+    twins = state.shared.setdefault("twins", {})
     under = {t.attached for t in state.me.battlefield}                     # an aura on it tells it from its like
     for t in state.me.battlefield:
-        like = replace(t, id="") if t.token and t.id not in under else None
-        if like is None:
+        like = id(state.like(t)) if t.token and t.id not in under else 0
+        if not like:
             yield from _of(state, t)
-        elif like in known:
-            yield from (replace(s, ref=t.ref) for s in known[like])
-        else:
+        elif (own := known.get(like)) is None:
             yield from (own := _of(state, t))
             if all(s.partner is None for s in own):
-                known[like] = own
+                known[like] = twins.setdefault(tuple(own), (tuple(own), {}))
+        else:
+            first, by_id = own
+            if (twin := by_id.get(t.id)) is None:
+                twin = by_id[t.id] = tuple(replace(s, ref=t.ref) for s in first)
+            yield from twin
 
 
 def _of(state: State, thing: Thing) -> list[Source]:
@@ -119,7 +128,7 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     taps = any(isinstance(c, TapSelf) for c in a.extra)
     if taps and (thing.tapped or not rested(state, thing)) or forbidden(state, "activate", thing.card, mana_ability=True):
         return None
-    if a.zone == "battlefield" and state.zone_of(thing.id) != "battlefield" or not holds(state, a.condition, me=thing):
+    if state.zone_of(thing.id) != a.zone or not holds(state, a.condition, me=thing):
         return None
     life = sum(c.n for c in a.extra if isinstance(c, PayLife) and isinstance(c.n, int))
     makes: tuple[str, ...] = ()

@@ -8,6 +8,7 @@ from test_model import at
 
 from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
+from commander_lab.pilot.execute import pilot as pilot_module
 from commander_lab.pilot.execute.pilot import Phase, Pilot
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
@@ -192,6 +193,17 @@ def test_a_play_the_engine_does_not_offer_is_not_sent() -> None:
     desk.play(pilot)
     assert "Dark Ritual" not in names(desk) and pilot.counts.not_offered and pilot.counts.undone == 0
 
+
+@pytest.mark.parametrize("name", ["rogsi_turn3"])
+def test_what_the_engine_forbids_is_learned_at_once(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A lock we do not see takes many cards together. To find that out card by card took 45 s for one decision."""
+    state, deck, commanders = fixture(name)
+    hidden = {t.card.name for t in state.hand if not t.card.is_land}
+    desk, pilot = sit(state, deck, commanders, hide=hidden)
+    times = []
+    monkeypatch.setattr(pilot_module, "plans", lambda *a, _plans=pilot_module.plans: times.append(a) or _plans(*a))
+    pilot.answer(desk_request(desk))
+    assert len(hidden) > 2 and pilot.counts.not_offered == 1 and len(times) == 2
 
 # ---- what is sure to be countered ------------------------------------------------------------------------------------
 FREE_LOCKS = ("Lavinia, Azorius Renegade", "Vexing Bauble")

@@ -89,7 +89,9 @@ def read(req: Any, known: Knowledge) -> State:
     copies = {str(c.get("id")) for c in mine.get("battlefield") or [] if c.get("copy")} - set(printed)     # which card of ours it is, is not shown
     seen = Bag(printed.get(t.id, t.card.name) for zone in (hand, me.battlefield, me.graveyard, me.command, me.exile) for t in zone
                if not t.token and t.id not in copies)
-    seen.update(printed[str(c.get("id"))] for p in board if not p.get("is_you") for c in p.get("battlefield") or [] if str(c.get("id")) in printed)
+    # ours by its id wherever it lies open: given away, taken, a copy by now. Face down it may be any
+    seen.update(printed[str(c.get("id"))] for p in board if not p.get("is_you") for zone in ("battlefield", "graveyard", "exile", "hand") for c in p.get(zone) or []
+                if isinstance(c, dict) and str(c.get("id")) in printed and not str(c.get("name")).startswith("Face Down"))
     seen.update(i.card.name for i in stack if i.mine and i.is_spell)
     unseen = frozenset((known.deck - seen).keys())
     pool = "".join(c * int(n) for c, n in (mine.get("mana_pool") or {}).items() if c in "WUBRGC")

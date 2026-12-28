@@ -124,7 +124,7 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
             if p is None:
                 state = put(state, (thing,), "graveyard")
                 continue
-            state = paid(state, p)
+            state = _priced(state, p)
         if e.to == v.TOP:
             state = replace(state, top=(ref.name,), unseen=state.unseen | {ref.name},
                             me=replace(state.me, library_size=state.me.library_size + 1))
@@ -590,8 +590,13 @@ def _may(state: State, e: v.May, scene: Scene) -> State:
         p = pay(state, cost_of(e.cost * number(state, e.times, scene)))
         if p is None:
             return resolve(state, e.otherwise, scene)
-        state = tapped(paid(state, p), _tapped_by(state, p.steps), a)
+        state = tapped(_priced(state, p), _tapped_by(state, p.steps), a)
     return resolve(state, e.effects, scene)
+
+
+def _priced(state: State, p: Payment) -> State:
+    """Paid while something resolves: kept, for the link sends it with the play that led here."""
+    return replace(paid(state, p), prices=(*state.prices, p))
 
 
 def _tapped_by(state: State, steps: tuple) -> tuple[Thing, ...]:

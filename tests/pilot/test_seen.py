@@ -2,14 +2,16 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from commander_lab.pilot.execute.memory import Memory
 
 DECK = ["Clever Impersonator", "Basalt Monolith", "Mana Vault", "Sink into Stupor", "Forest", "Gilded Drake", "Finale of Devastation"]
 
 
-def unseen(memory: Memory, theirs: tuple[dict, ...] = (), library: int = 9, **zones: list[dict]) -> set[str]:
+def unseen(memory: Memory, theirs: tuple[dict, ...] = (), library: int = 9, elsewhere: dict | None = None, **zones: list[dict]) -> set[str]:
     me = {"name": "me", "is_you": True, "life": 40, "library_size": library, "hand_size": len(zones.get("hand", ())), **zones}
-    other = {"name": "o", "life": 40, "library_size": 90, "battlefield": list(theirs)}
+    other = {"name": "o", "life": 40, "library_size": 90, "battlefield": list(theirs), **(elsewhere or {})}
     req = SimpleNamespace(observation={"board": [me, other]}, turn=1, active_player="me", step="PRECOMBAT_MAIN", player_name="me",
                           action_type="GAME_SELECT", legal=SimpleNamespace(choices=[]))
     return set(memory.see(req).unseen)
@@ -66,3 +68,19 @@ def test_a_card_turned_over_gets_its_name_when_it_is_turned_up() -> None:
     m = fresh()
     assert "Forest" in unseen(m, exile=[card("p1", "Face Down: Forest")])
     assert "Forest" not in unseen(m, battlefield=[card("p1", "Forest")])
+
+
+@pytest.mark.parametrize("zone", ["battlefield", "graveyard", "exile"])
+@pytest.mark.parametrize(("looks", "known"), [
+    pytest.param({"name": "Gilded Drake"}, True, id="as it is"),
+    pytest.param({"name": "Mana Vault", "copy": True}, True, id="a copy by now"),
+    pytest.param({"name": "Soporific Springs"}, True, id="turned over"),
+    pytest.param({"name": "Face Down: Gilded Drake"}, False, id="face down"),
+])
+def test_ours_with_another_player_is_ours_by_its_id(zone: str, looks: dict, known: bool) -> None:
+    """Given in exchange, taken or exiled by them: it lies open, so it is not in the library, and what else is unseen must be there."""
+    m = fresh()
+    unseen(m, hand=[card("p1", "Gilded Drake")])
+    left = unseen(m, elsewhere={zone: [{"id": "p1", **looks}]}, library=6)
+    assert ("Gilded Drake" not in left) is known and "Mana Vault" in left
+    assert (len(left) <= 6) is known, "no more unseen than the library holds: a card may be counted on"

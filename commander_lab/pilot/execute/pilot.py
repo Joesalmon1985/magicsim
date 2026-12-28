@@ -20,10 +20,10 @@ from ..cards import called, find
 from ..cards.text import effects_said
 from ..decks import NO_DECK, deck_of
 from ..learn.record import Offer, Record, Seen
-from ..model.actions import Refused
+from ..model.actions import Refused, actions
 from ..model.apply import apply
 from ..model.compare import differences, draw_step
-from ..model.state import Action, Kind, PASS, State, UNNAMED, replace
+from ..model.state import Action, Kind, PASS, Ref, State, UNNAMED, replace
 from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
 from ..tactics.defence import attacks, blocks
@@ -308,7 +308,7 @@ class Pilot:
                 plan = replace(plan, steps=(*first, *plan.steps[1:]))
                 break
             self.counts.not_offered += 1                                        # the model allows what the engine does not: a fault to repair
-            avoid |= {plan.steps[0].source}                                     # type: ignore[arg-type]
+            avoid |= {plan.steps[0].source, *self._unlisted(state)}             # type: ignore[arg-type]
         self.record = Record(kind="plan", plan=plan.name, aim=plan.aim.value, action=str(plan.steps[0]), steps=len(plan.steps), step=1,
                              broken=reason, chosen=k, offers=self._shown(offered))
         if plan.aim is Aim.HOLD:
@@ -318,6 +318,11 @@ class Pilot:
         self.counts.plans += 1
         self.progress = Progress(Phase.ACTIVE, plan, at=1)
         return self._send(plan.steps[0], state)
+
+    def _unlisted(self, state: State) -> set[Ref]:
+        """What else the model would let us play now and the engine does not list. What forbids one card is seldom about that card alone,
+        and to find them one by one is to plan as often."""
+        return {a.source for a in actions(state) if a.source is not None and not self._offers(a) and not floated_first(a, state)}
 
     def _offers(self, a: Action) -> bool:
         """The engine lists every play it allows, only mana abilities it does not."""
