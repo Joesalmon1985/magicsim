@@ -161,7 +161,7 @@ def _count(state: State, n: Count, target: Side | None) -> int:
     if n.zone == "hand":
         if n.whose == "target":
             return target.hand_size if target else 0
-        return len(state.hand) if n.whose == YOU else sum(o.hand_size for o in state.others)
+        return len(state.hand) + state.drawn if n.whose == YOU else sum(o.hand_size for o in state.others)
     sides = (state.me,) if n.whose == YOU else state.others if n.whose in (OPPONENT, OPPONENTS) else (state.me, *state.others)
     unknown = state.milled if n.zone == "graveyard" and n.what is ANY and state.me in sides else 0
     return unknown + sum(matches(n.what, t.card, thing=t, whose=YOU if s is state.me else OPPONENT) for s in sides for t in getattr(s, n.zone))
@@ -288,8 +288,14 @@ def all_abilities(state: State, thing: Thing) -> tuple[Ability, ...]:
     printed = len(out)
     for a in given:                                                    # what the board shows and we work out ourselves is one ability
         if not any((a.cost, a.extra, a.effects) == (b.cost, b.extra, b.effects) for b in out[printed:]):
-            out.append(a)
+            out.append(a if all(a.key != b.key for b in out) else replace(a, key=f"{a.key} of {_lender(state, a)}"))
     return tuple(out)
+
+
+def _lender(state: State, a: Ability) -> str:
+    """Who gives this ability: a key means one ability only, so the second of a name is told by its giver."""
+    return next((t.card.name for t in state.me.battlefield for s in t.card.static
+                 if isinstance(s, HasAbility) and (s.ability.cost, s.ability.extra, s.ability.effects) == (a.cost, a.extra, a.effects)), "another")
 
 
 def _borrowed(state: State, thing: Thing, s: AbilitiesOf) -> list[Ability]:
