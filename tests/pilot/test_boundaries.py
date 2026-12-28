@@ -17,14 +17,15 @@ FILES = sorted(ROOT.rglob("*.py"))
 MAY = {
     "wire": set(),
     "cards": set(),
-    "model": {"cards"},
+    "model": {"cards", "limits"},
     "decks": {"cards"},
-    "tactics": {"cards", "model", "decks", "weights"},
+    "tactics": {"cards", "model", "decks", "weights", "limits"},
     "strategy": {"tactics.plan", "weights"},
     "learn": set(),
     "execute": {"cards", "wire", "model", "tactics", "strategy", "decks", "learn"},
     "player.py": {"execute", "wire"},
     "weights.py": set(),
+    "limits.py": set(),
     "__init__.py": set(),
 }
 CACHES = {"TABLE", "_ROWS"}                            # filled once, by the card files and the generic reader
@@ -84,7 +85,7 @@ def test_reasons_are_never_read(f: Path) -> None:
 
 
 @pytest.mark.parametrize("module", ["model.state", "tactics.plan", "tactics.search", "decks.recipe", "cards.card", "cards.vocabulary", "cards.words",
-                                    "wire.prompts", "weights", "learn.record"])
+                                    "wire.prompts", "weights", "limits", "learn.record"])
 def test_types_are_frozen(module: str) -> None:
     m = importlib.import_module(f"commander_lab.pilot.{module}")
     for _, c in inspect.getmembers(m, inspect.isclass):

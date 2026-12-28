@@ -6,6 +6,7 @@ from collections.abc import Iterable
 
 from ..cards import find
 from ..decks.recipe import Deck
+from ..limits import Limit, limit
 from ..model.state import State, Thing, replace
 from . import facts
 from .search import mana_at_hand
@@ -49,6 +50,11 @@ def one_more(state: State, deck: Deck) -> bool:
     the cards we have not seen. The value of a position knows what little life is worth, and what none is."""
     if not state.unseen or state.me.library_size == 0:
         return False
+    bound = next((limit(i.card.name) for i in state.stack if i.mine), Limit())
+    if state.me.life <= bound.life_left:
+        return False
+    if state.me.life > bound.goes_on_above and not any(find(n).value >= state.me.life for n in state.unseen):
+        return True
     now = value(state, deck, ends=False)
     after = 0.0
     for name in state.unseen:

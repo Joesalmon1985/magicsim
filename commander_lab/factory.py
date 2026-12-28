@@ -29,6 +29,15 @@ def make_provider(cfg: LabConfig, seat: SeatConfig, workdir: Path, seed: int | N
 
 
 def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Path, seed: int | None) -> Player | None:
+    player = _make_player(cfg, seat, seat_index, game_dir, seed)
+    if seat.opening is None or player is None:
+        return player
+    from .agents.opening import RecordedOpening
+
+    return RecordedOpening(player, seat.opening)
+
+
+def _make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Path, seed: int | None) -> Player | None:
     if seat.build is not None:
         from .agents.frozen import make_frozen   # an older build's pilot in a process of its own
 

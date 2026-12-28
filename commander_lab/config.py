@@ -34,6 +34,7 @@ class SeatConfig:
     native_ai: str = "COMPUTER_MAD"
     seed: int | None = None
     agent_config: Path | None = None   # generalist seats: weights/params file (default configs/agents/generalist-v1.toml)
+    opening: Path | None = None        # decisions file of a recorded game of this deal: its mulligans are taken over (agents/opening.py)
     build: str | None = None           # an older build plays this seat (data/training/frozen-builds.json, agents/frozen.py)
 
 
@@ -193,6 +194,8 @@ def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | No
         raw["deck"] = _resolve(raw["deck"], base)
         if raw.get("agent_config"):
             raw["agent_config"] = _resolve(raw["agent_config"], base)
+        if raw.get("opening"):
+            raw["opening"] = _resolve(raw["opening"], base)
         seats.append(_take(raw, SeatConfig, f"seat {i}"))
     cfg = LabConfig(seats=seats, game=game, llm=llm, sim=sim, source=source, perf=perf)
     validate_config(cfg)

@@ -81,8 +81,8 @@ def test_life_is_not_paid_for_cards_that_must_be_thrown_away() -> None:
         state, deck = position((), ("Necropotence",), lands_played=1)
         state = replace(state, fresh=float(coming), me=replace(state.me, life=life))
         return any("Necropotence" in s for s in steps(state, deck))
-    assert pays(30, 0) and pays(8, 0) and pays(30, 8)
-    assert not pays(8, 25)
+    assert pays(30, 0) and pays(16, 0) and pays(30, 8)
+    assert not pays(8, 0) and not pays(30, 25)
 
 
 def test_what_draws_again_and_again_is_worth_casting() -> None:

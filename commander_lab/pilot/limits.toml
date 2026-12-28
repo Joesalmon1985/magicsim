@@ -1,0 +1,11 @@
+# How far life may be spent on cards. The owner of the lab decided these (docs/briefs/line-execution-lab-v1.md, 16 December, and again
+# on 28 December 2026 for this pilot): they are facts of play, not weights, and nobody fits them. The code names no card; it asks for the
+# limit of the card in question, and a card that is not here may cost all life but the last point.
+
+[Necropotence]
+life_left = 10                   # never paid below this
+cards_a_turn = 20                # cleanup leaves seven of them: more can not be used
+
+["Ad Nauseam"]
+life_left = 3                    # never revealed on at or below this
+goes_on_above = 10               # above this always one more; between the two the worth of the position decides

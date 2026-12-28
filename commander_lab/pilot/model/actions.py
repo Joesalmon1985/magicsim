@@ -11,6 +11,7 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import SELF
+from ..limits import limit
 from .choices import Asker, asked_by, choices, entering, given_up, set_off
 from .legal import busy, given_from, plays, ready
 from .mana import outside
@@ -226,7 +227,8 @@ def _part(state: State, t: Thing, c: v.CostPart, so_far: Payment, w: Wishes, x: 
     if isinstance(c, v.PayLife) and c.n == "X":
         return [Payment(life=n) for n in _life_worth(state) if state.me.life > n + so_far.life]
     if isinstance(c, v.PayLife) and isinstance(c.n, int):
-        return [Payment(life=c.n)] if state.me.life > c.n + so_far.life else []
+        bound = limit(t.card.name)
+        return [Payment(life=c.n)] if state.me.life - c.n - so_far.life >= bound.life_left and state.fresh < bound.cards_a_turn else []
     if isinstance(c, v.Sacrifice):
         if c.what == SELF:
             return [Payment(sacrificed=(t.ref,))]

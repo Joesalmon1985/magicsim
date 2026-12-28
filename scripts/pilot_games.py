@@ -39,11 +39,11 @@ PORT_BASE = 48000
 
 
 # ---- what is played ----------------------------------------------------------------------------------------------------
-def config(seats: list[tuple[str, str]], seed: int, *, turns: int = 60, position: Path | None = None) -> str:
+def config(seats: list[tuple[str, str]], seed: int, *, turns: int = 60, position: Path | None = None, more: dict[str, str] | None = None) -> str:
     """``seats``: (deck, agent config or "inert"), in their order at the table."""
     text = tr.BASE.read_text(encoding="utf-8").split("[[seats]]")[0]
-    more = {"games": "1", "concurrency": "1", "seed": str(seed), "rotate_seats": "false", "max_turns": str(turns)}
-    for k, v in more.items():
+    sim = {"games": "1", "concurrency": "1", "seed": str(seed), "rotate_seats": "false", "max_turns": str(turns)}
+    for k, v in sim.items():
         text, n = re.subn(rf"^{k} = [^\n#]*", f"{k} = {v} ", text, count=1, flags=re.M)
         assert n, k
     text = re.sub(r"^\[sim(ulation)?\]\n", lambda m: m.group(0) + f'output_dir = "{RUNS.as_posix()}"\n', text, count=1, flags=re.M)
@@ -52,7 +52,7 @@ def config(seats: list[tuple[str, str]], seed: int, *, turns: int = 60, position
         text = text.replace("[game]\n", f'[game]\nscenario_files = ["{position.as_posix()}"]\n', 1)
     for deck, agent in seats:
         kind = 'type = "inert"' if agent == "inert" else f'type = "competitive"\nagent_config = "{agent}"'
-        text += f'\n[[seats]]\nname = "{deck}"\ndeck = "{tr.DECKS[deck]}"\n{kind}\n'
+        text += f'\n[[seats]]\nname = "{deck}"\ndeck = "{tr.DECKS[deck]}"\n{kind}\n{(more or {}).get(deck, "")}\n'
     return text
 
 
@@ -75,7 +75,7 @@ def positions(label: str, only: str) -> list[dict]:
     return jobs
 
 
-def goldfish(label: str, deck: str, who: str, table: str, cells: str, turns: int) -> list[dict]:
+def goldfish(label: str, deck: str, who: str, table: str, cells: str, turns: int, openings: str = "") -> list[dict]:
     games = [g for g in json.loads(ROUND.read_text(encoding="utf-8"))["games"] if g["mode"] == "gf" and deck in g["seats"]]
     games.sort(key=lambda g: g["cell"])
     if not cells.isdigit():
@@ -84,9 +84,18 @@ def goldfish(label: str, deck: str, who: str, table: str, cells: str, turns: int
         games = games[:int(cells)]
     jobs = []
     for g in games:
+        taken = f'opening = "{opening(openings, deck, g["cell"])}"' if openings else ""
         seats = [(s, (NEW if who == "new" else tr.AGENT["gf", s]) if s == deck else tr.AGENT["gf", s] if table == "old" else "inert") for s in g["seats"]]
-        jobs.append(job(label, f"{deck}-{g['cell']}", g["game_seed"], config(seats, g["game_seed"], turns=turns)))
+        jobs.append(job(label, f"{deck}-{g['cell']}", g["game_seed"], config(seats, g["game_seed"], turns=turns, more={deck: taken})))
     return jobs
+
+
+def opening(label: str, deck: str, cell: str) -> str:
+    """The recorded decisions of this deck's seat in the game of that label on the same deal."""
+    g = game_of(f"pg-{label}-{deck}-{cell}")
+    if g is None:
+        raise SystemExit(f"no finished game of {deck} on {cell} under {label}")
+    return (g["dir"] / "decisions" / f"seat{next(s['seat'] for s in g['seats'] if s['name'] == deck)}.jsonl").as_posix()
 
 
 def folder(label: str) -> Path:
@@ -273,6 +282,7 @@ def main() -> int:
     ap.add_argument("--deck", default="RogSi")
     ap.add_argument("--who", choices=("new", "old"), default="new")
     ap.add_argument("--table", choices=("old", "inert"), default="inert")
+    ap.add_argument("--openings", default="", help="a label: the deck's mulligans are those of its game there on the same deal")
     ap.add_argument("--cells", default="12", help="how many, or their names with commas")
     ap.add_argument("--turns", type=int, default=60)
     ap.add_argument("--workers", type=int, default=2)
@@ -284,7 +294,7 @@ def main() -> int:
     if a.what == "compare":
         compare(*a.labels)
         return 0
-    jobs = positions(a.label, a.only) if a.what == "positions" else goldfish(a.label, a.deck, a.who, a.table, a.cells, a.turns)
+    jobs = positions(a.label, a.only) if a.what == "positions" else goldfish(a.label, a.deck, a.who, a.table, a.cells, a.turns, a.openings)
     return min(1, play(a.label, jobs, min(2, a.workers)))
 
 

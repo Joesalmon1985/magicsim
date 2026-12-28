@@ -8,6 +8,7 @@ from functools import lru_cache
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
+from ..limits import limit
 from ..model.rules import matches
 from ..weights import WEIGHTS, total
 
@@ -86,7 +87,7 @@ def draws_while_here(card: Card, life: int = 40) -> float:
     for a in card.abilities:
         price = sum(c.n for c in a.extra if isinstance(c, v.PayLife) and isinstance(c.n, int))
         if price and any(isinstance(e, (v.Draw, v.ExileThenHand)) for e in words(a.effects)):
-            n += min(10 + AGAIN, max(0, life - 1) // price)
+            n += min(10 + AGAIN, max(0, life - limit(card.name).life_left) // price)
     often = [(t.effects, AGAIN) for t in card.triggers if t.when != v.ENTERS]
     often += [(a.effects, 1 if any(isinstance(c, v.Sacrifice) and c.what == v.SELF for c in a.extra) else AGAIN)
               for a in card.abilities if a.zone == v.BATTLEFIELD and not any(isinstance(c, v.PayLife) for c in a.extra)]
