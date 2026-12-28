@@ -1,0 +1,72 @@
+"""One search over our own actions, for every deck and aim. Best first, a table of visited positions, a limit of nodes."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from heapq import heappop, heappush
+from itertools import count
+
+from ..cards.vocabulary import DiscardCost
+from ..model.actions import Wishes, actions
+from ..model.apply import apply
+from ..model.mana import outside, sources
+from ..model.state import Action, Kind, PASS, State
+
+
+@dataclass(frozen=True)
+class Goal:
+    done: Callable[[State], bool]
+    left: Callable[[State], float]                    # how far it still is, 0 when there; orders the search
+    wishes: Wishes
+
+
+@dataclass(frozen=True)
+class Line:
+    steps: tuple[Action, ...]
+    after: State
+
+
+def successors(state: State, w: Wishes) -> Iterable[Action]:
+    """With our own play on the stack we only let it resolve, or break what must be used before it does."""
+    if not state.stack:
+        return actions(state, w)
+    out = [PASS]
+    for t, a, s in outside(state):
+        if any(isinstance(c, DiscardCost) and c.what == "hand" for c in a.extra):
+            out += [m for m in actions(state, w) if m.kind is Kind.MANA and m.source == t.ref]
+            break
+    return out
+
+
+def search(start: State, goal: Goal, *, nodes: int = 300, lines: int = 6) -> list[Line]:
+    """Ways to reach the goal, the first found first."""
+    n = count()
+    todo: list[tuple[float, int, State, tuple[Action, ...]]] = [(0.0, next(n), start, ())]
+    seen: set[tuple] = set()
+    found: list[Line] = []
+    while todo and nodes > 0 and len(found) < lines:
+        _, _, state, steps = heappop(todo)
+        if state.key in seen:
+            continue
+        seen.add(state.key)
+        nodes -= 1
+        for a in successors(state, goal.wishes):
+            after = apply(state, a)
+            if goal.done(after):
+                found.append(Line((*steps, a), after))
+            elif not after.over and after.key not in seen:
+                played = len(steps) + 1
+                heappush(todo, (goal.left(after) + 0.15 * played, next(n), after, (*steps, a)))
+    return found
+
+
+def mana_at_hand(state: State) -> int:
+    """Floating and untapped mana, each permanent once: never too little."""
+    best: dict[str, int] = {}
+    for s in sources(state):
+        best[s.ref.id] = max(best.get(s.ref.id, 0), max(map(len, s.makes)) - s.cost.value)
+    return len(state.pool) + sum(best.values())
+
+
+__all__ = ["Goal", "Line", "mana_at_hand", "search", "successors"]

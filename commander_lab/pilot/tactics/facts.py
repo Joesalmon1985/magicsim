@@ -1,0 +1,96 @@
+"""What a card is good for, derived from its description. There is no other list."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from functools import lru_cache
+
+from ..cards import find
+from ..cards import vocabulary as v
+from ..cards.card import Card
+from ..model.rules import matches
+
+
+def words(effects: tuple[v.Effect, ...]) -> Iterator[v.Effect]:
+    """All effects, those inside conditions too."""
+    for e in effects:
+        yield e
+        if isinstance(e, v.If):
+            yield from words((*e.then, *e.otherwise))
+        elif isinstance(e, v.May):
+            yield from words(e.effects)
+
+
+@lru_cache(maxsize=None)
+def spell_words(card: Card) -> tuple[v.Effect, ...]:
+    return tuple(words((*card.cast, *(e for m in card.modes for e in m))))
+
+
+@lru_cache(maxsize=None)
+def makes(card: Card) -> int:
+    """Mana one use of it makes at most: a ritual resolving, a rock tapped."""
+    best = 0
+    for e in (*spell_words(card), *(e for a in card.abilities if a.is_mana for e in words(a.effects))):
+        if isinstance(e, v.AddMana):
+            n = len(e.mana) or (e.any if isinstance(e.any, int) else 3)
+            best = max(best, n * (e.times if isinstance(e.times, int) else 5))
+        elif isinstance(e, v.MakeToken) and e.who == v.YOU and find(e.token).mana_abilities:
+            best = max(best, e.count if isinstance(e.count, int) else 1)
+        elif isinstance(e, v.Grant) and isinstance(e.gives, v.Ability) and e.gives.is_mana:
+            best = max(best, 3)
+        elif isinstance(e, v.Untap) and e.each:
+            best = max(best, 3)
+    return best
+
+
+@lru_cache(maxsize=None)
+def searches(card: Card) -> tuple[v.Search, ...]:
+    """What it can look for: when cast, or by an ability."""
+    return tuple(e for e in (*spell_words(card), *(e for a in card.abilities for e in words(a.effects))) if isinstance(e, v.Search))
+
+
+def finds(card: Card, name: str) -> bool:
+    return any(matches(s.what, find(name), x=99, asker=card) for s in searches(card))
+
+
+@lru_cache(maxsize=None)
+def answers(card: Card) -> tuple[v.Counter | v.ExileObject | v.NewTargets, ...]:
+    """The ways it stops a spell."""
+    return tuple(e for e in spell_words(card) if isinstance(e, (v.Counter, v.NewTargets)) or isinstance(e, v.ExileObject) and e.zone == v.STACK)
+
+
+@lru_cache(maxsize=None)
+def draws(card: Card) -> float:
+    """Cards it brings, roughly."""
+    n = 0.0
+    for e in (*spell_words(card), *(e for t in card.triggers for e in words(t.effects)), *(e for a in card.abilities for e in words(a.effects))):
+        if isinstance(e, v.Draw) and e.who == v.YOU:
+            n += e.n if isinstance(e.n, int) else 2
+        elif isinstance(e, (v.DrawForLife, v.ExileThenHand)):
+            n += 10
+        elif isinstance(e, v.NewHands):
+            n += 4
+    return n
+
+
+@lru_cache(maxsize=None)
+def fodder(card: Card) -> bool:
+    """Something cheap to sacrifice."""
+    return card.is_creature and card.value <= 1
+
+
+@lru_cache(maxsize=None)
+def wins(card: Card) -> bool:
+    return any(isinstance(e, v.WinGame) for e in (*spell_words(card), *(e for t in card.triggers for e in words(t.effects))))
+
+
+@lru_cache(maxsize=None)
+def threat(card: Card) -> float:
+    """How much we would like an opponent's spell not to resolve, from 0 to 10."""
+    if wins(card):
+        return 10.0
+    if any(isinstance(e, (v.ExileUntilNamed, v.ExileUntilRepeat, v.ExtraTurn)) for e in spell_words(card)):
+        return 9.0
+    if any(isinstance(s, v.CastFromGraveyard) for s in card.static):
+        return 8.0
+    return min(8.0, 0.8 * draws(card) + 2.0 * bool(searches(card) and not card.is_land) + 1.5 * bool(card.static) + 0.3 * card.value)

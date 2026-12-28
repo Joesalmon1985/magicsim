@@ -1,0 +1,231 @@
+"""The best plan for each aim in this position. Which of them is played is not decided here."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import replace
+
+from ..cards import find
+from ..cards.card import Card
+from ..cards.vocabulary import CastFromGraveyard
+from ..decks.recipe import DRAW, Deck, ENGINE, Recipe, WIN
+from ..model.actions import Wishes, actions
+from ..model.apply import apply
+from ..model.rules import spell_cost
+from ..model.state import Action, Item, Kind, PASS, State, Thing
+from . import facts, loops, risk
+from .plan import Aim, Features, Plan
+from .search import Goal, Line, mana_at_hand, search
+from .value import WON, mana_next_turn, value
+
+AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
+WIDTH, DEPTH = 5, 6                                   # of the search for a good turn
+BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
+CHANCE_PER_CARD = 0.035                               # of a win this turn, for each fresh card with mana left; from no data yet
+
+
+def plans(state: State, deck: Deck) -> tuple[Plan, ...]:
+    """At our priority. Always holds at least HOLD."""
+    hold = _plan(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
+    if state.stack and not state.stack[0].mine:
+        return (*_answers(state, deck), hold)
+    if state.stack:
+        return (hold,)                                               # ours resolves first; breaking a Diamond in answer is part of a plan
+    if not state.main_phase:
+        return (hold,)
+    found = [p for r in deck.recipes if (p := of_recipe(state, deck, r)) is not None]
+    if any(p.certain and p.after.won for p in found):
+        return (*found, hold)
+    planned = frozenset(p.name for p in found)
+    turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g))
+    return (*found, *((turn,) if turn is not None else ()), hold)
+
+
+# ---- recipes -----------------------------------------------------------------------------------------------------
+def of_recipe(state: State, deck: Deck, r: Recipe) -> Plan | None:
+    if not _reachable(state, r):
+        return None
+    pieces = frozenset(n for group in r.pieces for n in group)
+    missing = frozenset(n for group in r.pieces if not _held(state, r, group) for n in group)
+    useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command)
+                       if _helps(t.card, missing)}
+    goal = Goal(done=lambda s: _done(s, r), left=lambda s: _left(s, r),
+                wishes=Wishes(wants=missing, keep=pieces | set(r.also), only=useful))
+    if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state))) is not None:
+        found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal)]
+    elif r.aim == WIN and r.loop:
+        found = _loop_wins(state, r, goal)
+    else:
+        found = search(state, goal)
+    if not found:
+        return None
+    best = max(found, key=lambda line: (value(line.after, deck), -len(line.steps)))
+    return _plan(state, deck, AIMS[r.aim], r.name, best)
+
+
+def _loop_wins(state: State, r: Recipe, goal: Goal) -> list[Line]:
+    """Get the loop started, turn it until there is enough, finish."""
+    started = [Line((), state)] if loops.can_start(state, r) else search(state, replace(goal, done=lambda s: loops.can_start(s, r) and not s.stack))
+    for line in started:
+        turned = loops.run(line.after, r, lambda s: s.me.library_size == 0)
+        if turned is None:
+            continue
+        end = loops.once(turned.after, r.finish, r) if not turned.after.won else Line((), turned.after)
+        if end is not None and end.after.won:
+            return [Line(line.steps + turned.steps + end.steps, end.after)]
+    return []
+
+
+def _mana_for(r: Recipe, state: State) -> Callable[[State], bool]:
+    """Enough for the dearest way to what is missing: the piece itself, or any search for it with X as its value."""
+    missing = [n for group in r.pieces if not _in_play(state, group) for n in group]
+    costs = [find(n).value for n in missing] + [t.card.value + find(n).value for t in state.hand for n in missing if facts.finds(t.card, n)]
+    need = max(costs, default=0)
+    return lambda s: len(s.pool) >= need
+
+
+def _held(state: State, r: Recipe, group: tuple[str, ...]) -> bool:
+    return any(t.card.name in group for t in _zones(state, r))
+
+
+def _zones(state: State, r: Recipe) -> tuple[Thing, ...]:
+    """Where a piece can be played from: the graveyard too, once a piece of the recipe allows it."""
+    ours = (*state.hand, *state.me.battlefield, *state.me.command)
+    opens = any(isinstance(s, CastFromGraveyard) for t in ours if any(t.card.name in g for g in r.pieces) for s in t.card.static)
+    return (*ours, *state.me.graveyard) if opens else ours
+
+
+def _in_play(state: State, group: tuple[str, ...]) -> bool:
+    return any(t.card.name in group for t in state.me.battlefield)
+
+
+def _reachable(state: State, r: Recipe) -> bool:
+    """Each piece is held, or something we hold can find one. Cheap, so that most recipes cost nothing."""
+    zones = (*state.hand, *state.me.battlefield, *state.me.command)
+    for group in r.pieces:
+        if not _held(state, r, group) and not any(n in state.unseen and facts.finds(t.card, n) for n in group for t in zones):
+            return False
+    return not all(_in_play(state, group) for group in r.pieces) or r.aim == WIN
+
+
+def _helps(card: Card, missing: frozenset[str]) -> bool:
+    return bool(card.is_land or facts.makes(card) or facts.fodder(card) or any(facts.finds(card, n) for n in missing))
+
+
+def _done(state: State, r: Recipe) -> bool:
+    if r.aim == WIN:
+        return state.won
+    if state.lost:
+        return False
+    last = r.pieces[-1]
+    if r.aim == DRAW and state.stopped:
+        return state.fresh >= BIG_DRAW
+    return not state.stopped and not state.stack and _in_play(state, last)
+
+
+def _left(state: State, r: Recipe) -> float:
+    """How far from done: a piece in hand is one play away, one to be found two; and the mana that is short."""
+    far, mana = 0.0, 0
+    on_stack = {i.card.name for i in state.stack if i.mine}
+    sought = {ref.name for i in state.stack if i.action for p in i.action.picks if p.what == "search" for ref in p.refs}
+    in_hand = {t.card.name for t in _zones(state, r)}
+    for group in r.pieces:
+        names = set(group)
+        if names & on_stack:
+            far += 0.5
+        elif _in_play(state, group) or state.me.library_size == 0 and names & {t.card.name for t in state.me.graveyard}:
+            continue
+        else:
+            far += 1.0 if names & in_hand else 1.5 if names & sought else 3.0
+            mana += min(find(n).value for n in group)
+    return far + 0.35 * max(0, mana - mana_at_hand(state)) - 0.02 * len(state.pool)
+
+
+# ---- a good turn -------------------------------------------------------------------------------------------------
+def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset()) -> Plan | None:
+    """Plays that leave us better off, found step by step with a narrow beam."""
+    wants = frozenset(sorted((n for n in deck.worth if n in state.unseen and n not in planned), key=lambda n: (-deck.worth[n], n))[:2])
+    pieces = frozenset(n for r in deck.recipes for g in r.pieces for n in g)
+    wishes = Wishes(wants=wants, keep=pieces, payments=1)
+    start = value(state, deck)
+    beam, best, best_value, seen = [Line((), state)], None, start + 0.05, {state.key}
+    for _ in range(DEPTH):
+        layer: list[tuple[float, int, Line]] = []
+        for line in beam:
+            for a in actions(line.after, wishes):
+                if a.kind is Kind.PASS or a.kind is Kind.MANA:
+                    continue
+                now = loops.settled(apply(line.after, a), (*line.steps, a))
+                if now.after.key in seen or now.after.lost:
+                    continue
+                seen.add(now.after.key)
+                worth = value(now.after, deck)
+                layer.append((worth + 0.4 * len(now.after.pool), -len(layer), now))
+                if worth > best_value:
+                    best, best_value = now, worth
+        beam = [line for _, _, line in sorted(layer, reverse=True, key=lambda e: e[:2]) if not line.after.over][:WIDTH]
+        if not beam:
+            break
+    return _plan(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn", best) if best is not None else None
+
+
+# ---- answers -----------------------------------------------------------------------------------------------------
+def _answers(state: State, deck: Deck) -> Iterable[Plan]:
+    """Each way to stop the opponent's object on top of the stack."""
+    top = state.stack[0]
+    if not top.is_spell:
+        return
+    stake = at_stake(state, top)
+    names = frozenset(t.card.name for t in state.hand if facts.answers(t.card))
+    if not names or stake <= 0:
+        return
+    protects = any(ref.id == i.id for ref in top.targets for i in state.stack if i.mine)
+    best: dict[str, Plan] = {}
+    for a in actions(state, Wishes(only=names, payments=1)):
+        if a.kind is not Kind.CAST or not any(t.id == top.id for t in a.targets):
+            continue
+        after = replace(apply(state, a), stack=state.stack[1:])
+        plan = _plan(state, deck, Aim.PROTECT if protects else Aim.ANSWER, f"stop {top.card.name}", Line((a,), after), saved=stake)
+        old = best.get(a.source.name)                                                              # type: ignore[union-attr]
+        if old is None or plan.features.gain > old.features.gain:
+            best[a.source.name] = plan                                                             # type: ignore[union-attr]
+    yield from best.values()
+
+
+def at_stake(state: State, item: Item) -> float:
+    """What we save by stopping it, in the measure of ``value``."""
+    aimed = [i for ref in item.targets for i in state.stack if i.mine and i.id == ref.id]
+    if aimed:
+        return 1.0 + 0.7 * aimed[0].card.value + 1.0 * min(facts.draws(aimed[0].card), 6)
+    return facts.threat(item.card) if facts.threat(item.card) >= 4.0 else 0.0
+
+
+# ---- numbers for strategy ----------------------------------------------------------------------------------------
+def _plan(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: float = 0.0) -> Plan:
+    after = line.after
+    danger, kinds, known = risk.of_plan(state, line.steps)
+    chance = 1.0 if after.won else min(0.85, CHANCE_PER_CARD * after.fresh * (1.0 if after.fresh >= BIG_DRAW else 0.0))
+    gain = (WON if after.won else value(after, deck)) - value(state, deck)
+    f = Features(
+        wins=chance, cards=len(after.hand) + after.fresh - len(state.hand), gain=min(gain, 30.0) + saved,
+        mana=float(mana_next_turn(after) - mana_next_turn(state)), life=max(0, after.me.life) / 40.0,
+        answers=float(_answers_ready(after)), risk=danger, known_answer=float(known),
+        spent=float(sum(1 for a in line.steps if a.kind is Kind.CAST) + sum(len(a.payment.sacrificed) + len(a.payment.discarded)
+                                                                         for a in line.steps)),
+        danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round))
+    certain = not after.stopped
+    return Plan(aim, name, line.steps, after, certain, chance, kinds, frozenset(n for r in deck.recipes for g in r.pieces for n in g), f)
+
+
+def _answers_ready(state: State) -> int:
+    """Answers in hand that we could pay for now, each alone."""
+    mana = mana_at_hand(state)
+    n = 0
+    for t in state.hand:
+        if facts.answers(t.card):
+            costs = [c.value for w in (None, *t.card.ways) if (c := spell_cost(state, t, w, 0)) is not None]
+            n += bool(costs) and min(costs) <= mana
+    return n
+
+
+__all__ = ["at_stake", "develop", "of_recipe", "plans"]

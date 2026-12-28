@@ -1,0 +1,44 @@
+"""What a deck knows about itself, as data: how it wins, what it wants to draw into, which cards matter."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+WIN, DRAW, ENGINE = "win", "draw", "engine"
+
+
+@dataclass(frozen=True)
+class Do:
+    """One turn of a loop, in words of the model: cast a card (from wherever it may be cast), or use its mana ability."""
+    how: str                                          # "cast", "tap" (float its mana), "use" (the ability ``key``)
+    card: str
+    colour: str = ""                                  # the mana it should make
+    key: str = ""
+    at: str = ""                                      # "me": aim it at ourselves
+
+
+@dataclass(frozen=True)
+class Recipe:
+    """``pieces``: one of each group must resolve, in this order. ``loop`` is repeated until ``finish`` can be done."""
+    name: str
+    aim: str
+    pieces: tuple[tuple[str, ...], ...]
+    loop: tuple[Do, ...] = ()
+    finish: tuple[Do, ...] = ()
+    loop_needs: tuple[str, ...] = ()                  # on the battlefield before the loop can start; empty: the first piece
+    until: str = ""                                   # "empty library", or "mana": as much as the rest of the recipe may cost
+    also: tuple[str, ...] = ()                        # cards it uses that may lie in any zone, the library included
+    weight: float = 1.0                               # how good it is among recipes of the same aim
+
+
+@dataclass(frozen=True)
+class Deck:
+    name: str
+    commanders: frozenset[str]
+    recipes: tuple[Recipe, ...]
+    worth: dict[str, float] = field(default_factory=dict)       # of a card in hand, where the general measure is wrong
+    keep_lands: tuple[int, int] = (1, 4)                         # of an opening hand
+    keep_mana: int = 3                                           # sources of mana, lands included
+
+
+NO_DECK = Deck("unknown", frozenset(), ())
