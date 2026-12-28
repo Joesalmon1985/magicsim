@@ -29,9 +29,10 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import train_round as tr  # noqa: E402
 from interface_test import owner_is_playing  # noqa: E402
 
-RUNS = ROOT / "runs"
-CLASSES = ROOT.parent / "CommanderAILab-engine-classes" / "eng26"
-ROUND = ROOT.parent / "CommanderAILab-perfbase" / "runs" / "tr-r24" / "manifest.json"
+LAB = Path(os.environ.get("PILOT_LAB") or ROOT)            # set when this is a frozen copy: the games still go to the lab's own runs
+RUNS = LAB / "runs"
+CLASSES = LAB.parent / "CommanderAILab-engine-classes" / "eng26"
+ROUND = LAB.parent / "CommanderAILab-perfbase" / "runs" / "tr-r24" / "manifest.json"
 NEW = "configs/agents/pilot-v11.toml"
 SEATS = ("RogSi", "Kinnan", "Sisay", "BlueFarm")
 PORT_BASE = 48000
