@@ -11,10 +11,10 @@ from ..cards import vocabulary as v
 from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
 from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, imprinted, safe, stop, tapped, with_counters
-from .mana import outputs
+from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, leave, move, paid, put, worth_in_grave
 from .pay import pay
-from .rules import PLUS, Unreadable, amount, exact, holds, matches
+from .rules import PLUS, Unreadable, all_abilities, amount, exact, holds, matches
 from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Tap, Thing, UNKNOWN, added, replace
 
 
@@ -81,9 +81,14 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
         made = (e.mana * amount(state, e.times, target=target),)
     else:
         made = outputs(state, thing, e)
-    colour = scene.pick("colour")
-    if len(made) > 1 and colour:
-        made = tuple(m for m in made if m[0] == colour.word) or made
+    if scene.item.action is not None and scene.item.action.kind is Kind.MANA and any(
+            isinstance(c, v.TapSelf) for a in all_abilities(state, thing) if a.key == scene.item.action.ability for c in a.extra):
+        made = tuple(dict.fromkeys(m for one in made for m in _more(state, thing, one)))
+    if made and (colour := scene.pick("colour")):                              # all of it, "WWBRG", or the one colour it is all of
+        fit = [m for m in made if sorted(m) == sorted(colour.word)] or [m for m in made if len(colour.word) == 1 and m[0] == colour.word]
+        if not fit:
+            return stop(state, f"{thing.card.name} does not make {colour.word}")
+        made = (fit[0],)
     return replace(state, pool=added(state.pool, made[0])) if made and made[0] else state
 
 
