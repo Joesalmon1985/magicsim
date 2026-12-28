@@ -1,0 +1,6 @@
+# Oboro wakes the Cradle, Talon Gates puts the land back, then the Finale.
+pilot = "RogThras"
+turns = 4
+[position.RogThras]
+hand = ["Finale of Devastation"]
+battlefield = ["Oboro Breezecaller", "Talon Gates of Madara", "Gaea's Cradle", "Thrasios, Triton Hero", "Ragavan, Nimble Pilferer", "Rograkh, Son of Rohgahh", "Pia, Aether Ascetic", "Faerie Mastermind", "Cloud of Faeries", "Forest", "Taiga", "Tropical Island", "Command Tower", "Breeding Pool"]

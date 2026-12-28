@@ -1,0 +1,6 @@
+# Snap on the Witness wakes the Cradle, the Witness brings Snap back, then the Finale.
+pilot = "RogThras"
+turns = 4
+[position.RogThras]
+hand = ["Finale of Devastation", "Snap"]
+battlefield = ["Eternal Witness", "Gaea's Cradle", "Thrasios, Triton Hero", "Ragavan, Nimble Pilferer", "Rograkh, Son of Rohgahh", "Pia, Aether Ascetic", "Faerie Mastermind", "Cloud of Faeries", "Forest", "Taiga", "Tropical Island", "Command Tower", "Breeding Pool"]

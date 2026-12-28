@@ -1,0 +1,6 @@
+# Squirrels that tap for mana; Shang-Chi gives no haste to attack, so the Finale does.
+pilot = "RogThras"
+turns = 4
+[position.RogThras]
+hand = ["Finale of Devastation"]
+battlefield = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Shang-Chi, Master of Kung Fu", "Forest", "Taiga", "Tropical Island", "Command Tower", "Breeding Pool", "Thrasios, Triton Hero", "Ragavan, Nimble Pilferer", "Rograkh, Son of Rohgahh", "Pia, Aether Ascetic"]

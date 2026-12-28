@@ -1,0 +1,5 @@
+# Squirrels that tap for mana, with haste from Samut: made until they kill everybody.
+pilot = "RogThras"
+turns = 4
+[position.RogThras]
+battlefield = ["The Unbeatable Squirrel Girl", "Enduring Vitality", "Samut, Hazoret's Champion", "Forest", "Taiga", "Tropical Island", "Command Tower", "Breeding Pool", "Thrasios, Triton Hero", "Ragavan, Nimble Pilferer", "Rograkh, Son of Rohgahh", "Pia, Aether Ascetic"]
