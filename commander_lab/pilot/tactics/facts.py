@@ -59,8 +59,9 @@ def finds(card: Card, name: str) -> bool:
 
 @lru_cache(maxsize=None)
 def answers(card: Card) -> tuple[v.Counter | v.ExileObject | v.NewTargets, ...]:
-    """The ways it stops a spell."""
-    return tuple(e for e in spell_words(card) if isinstance(e, (v.Counter, v.NewTargets)) or isinstance(e, v.ExileObject) and e.zone == v.STACK)
+    """The ways it stops a spell. New targets for itself or its own copies stop nothing."""
+    return tuple(e for e in spell_words(card) if isinstance(e, v.Counter) or isinstance(e, v.NewTargets) and isinstance(e.what, v.Filter)
+                 or isinstance(e, v.ExileObject) and e.zone == v.STACK)
 
 
 @lru_cache(maxsize=None)

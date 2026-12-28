@@ -180,7 +180,25 @@ def name_of(game: dict, run: str) -> str:
         game["run_id"].startswith(f"pg-{run}-{s}-") for s in seats) else seats[0]
 
 
+def certain_wins(rows: list[dict], won: bool) -> tuple[int, list[str]]:
+    """Turns in which a win called certain was begun, and of those that did not win what went otherwise first."""
+    begun: dict[int, tuple[str, str]] = {}
+    last = rows[-1]["turn"] if rows else 0
+    for r in rows:
+        note = json.loads(r["plan"]) if r.get("plan") else {}
+        offer = (note.get("offers") or [{}])[note.get("chosen") or 0] if note.get("kind") == "plan" else {}
+        if offer.get("aim") == "win" and offer.get("certain") and r["turn"] not in begun:
+            begun[r["turn"]] = (offer["name"], "nothing differed")
+        elif r["turn"] in begun and begun[r["turn"]][1] == "nothing differed":
+            seen = note.get("seen") or {}
+            why = "; ".join(note.get("broken") or ()) or (f"{seen.get('step')}: {seen.get('cause')}" if seen.get("word") in ("differs", "beyond") else "")
+            if why:
+                begun[r["turn"]] = (begun[r["turn"]][0], why)
+    return len(begun), [f"turn {t}: {name}: {why}" for t, (name, why) in begun.items() if not (won and t == last)]
+
+
 def report(label: str, most: int) -> None:
+    sure, broken = 0, []
     tally, unplanned, causes, lines, prompts, ms, again = Counter(), Counter(), Counter(), [], 0, [], 0
     for g in games_of(label):
         name = name_of(g, label)
@@ -203,6 +221,9 @@ def report(label: str, most: int) -> None:
             if not r["accepted"] or r["source"] == "fallback":
                 mine["refused by the bridge"] += 1
         tally += mine
+        n, bad = certain_wins(o["rows"], o["won"])
+        sure += n
+        broken += [f"{g['run_id']} {b}" for b in bad]
         print(f"{g['run_id']}: {'WON' if o['won'] else 'not won'} in own turn {o['turn']} ({o['why']}), {len(o['rows'])} prompts, "
               f"pilot {o['agent_s']:.1f} s of {o['active_s']:.0f} s; {dict(mine)}")
     print("\n".join(lines[:most]))
@@ -210,6 +231,7 @@ def report(label: str, most: int) -> None:
     print(f"\nsteps: {dict(tally)}; as foreseen {100 * tally['as foreseen'] / max(1, checked):.1f}% of {checked}, "
           f"beyond the model {tally['beyond']} ({100 * tally['beyond'] / max(1, checked + tally['beyond']):.1f}%)")
     print("causes:", *(f"\n  {n:4} {k}" for k, n in causes.most_common()))
+    print(f"wins called certain: {sure}, of them not won: {len(broken)}", *(f"\n  {b[:260]}" for b in broken))
     prompts -= again                                       # "one more card?" is asked by the dozen: left out, not to thin the percentage
     print(f"unplanned: {sum(unplanned.values())} of {prompts} prompts ({100 * sum(unplanned.values()) / max(1, prompts):.2f}%) {dict(unplanned)}; "
           f"besides {again} times \"one more card?\"")

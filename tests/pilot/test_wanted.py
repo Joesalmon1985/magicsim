@@ -3,11 +3,14 @@
 from desk import fixture
 
 from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards.card import TABLE
+from commander_lab.pilot.cards.vocabulary import Filter
 from commander_lab.pilot.decks import deck_of
 from commander_lab.pilot.model.pay import payments
 from commander_lab.pilot.model.state import State, Thing, replace
 from commander_lab.pilot.tactics import facts
 from commander_lab.pilot.tactics.planner import develop
+from commander_lab.pilot.tactics.risk import _stops
 from commander_lab.pilot.tactics.value import value
 from commander_lab.pilot.tactics.wanted import wanted
 
@@ -99,3 +102,10 @@ def test_a_land_for_the_colours_of_the_hand_is_worth_the_one_it_costs() -> None:
     assert any("Misty Rainforest" in s for s in steps(state, deck))
     state, deck = position(("Misty Rainforest",), board)
     assert not any("Misty Rainforest" in s for s in steps(state, deck))
+
+
+def test_every_answer_can_be_held_against_every_spell() -> None:
+    cards = [c for c in map(find, sorted(TABLE)) if c.cost is not None]
+    for a in (c for c in cards if facts.answers(c)):
+        assert any([_stops(a, c) for c in cards]), a.name
+    assert not facts.answers(find("Flusterstorm")) or all(isinstance(e.what, Filter) for e in facts.answers(find("Flusterstorm")))
