@@ -192,7 +192,8 @@ def test_what_an_opponent_divides(name: str, n: int, kept: int) -> None:
 def test_a_wanted_card_is_looked_for_five_at_a_time() -> None:
     s = at("Lim-Dûl's Vault", pool="UB")
     assert picked(plays(s, "Lim-Dûl's Vault", "Ponder")[0], "search") == ("Ponder",)
-    assert do(s, "Lim-Dûl's Vault", "Ponder").stopped
+    then = do(s, "Lim-Dûl's Vault", "Ponder")
+    assert then.stopped and then.top == ("Ponder",)
 
 
 def test_the_creature_may_come_from_the_graveyard() -> None:

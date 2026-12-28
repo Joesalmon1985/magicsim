@@ -19,7 +19,7 @@ from .reply import reply
 EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.BACK_TO_HAND, Topic.PAY_TAX, Topic.PAY_UPKEEP,
                       Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER, Topic.OPENING, Topic.HAND_LIMIT})
 # asked again and again while one of ours resolves; the answer hangs on what the last card was, so it cannot stand in the plan
-REPEATED = frozenset({Topic.AGAIN})
+REPEATED = frozenset({Topic.AGAIN, Topic.LOOK_AGAIN, Topic.TO_TOP})
 
 
 def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
@@ -69,6 +69,11 @@ def unplanned(p: Prompt, state: State, deck: Deck) -> w.Answer:
 
 
 def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
+    """What we do not know is agreed to only if it is free, and no question is worth our last life, however often it is asked."""
+    if p.life >= state.me.life:
+        return False
+    if p.topic is Topic.LOOK_AGAIN:
+        return small.look_again(state, deck, p.seen, p.life)
     if p.topic is Topic.MULLIGAN:
         return not small.keep_hand(state, deck)
     if p.topic in (Topic.PAY_UPKEEP, Topic.BACK_TO_HAND):
@@ -81,6 +86,8 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
         return state.me.life > 6
     if p.topic is Topic.PAY_TO_ENTER:
         return state.me.life > 4
+    if p.price:
+        return False                                                                      # nobody can say what it brings: the model has been asked before
     if p.topic is Topic.MAY and state.stack:                                             # more cards than the library holds lose the game
         n = sum(e.n if isinstance(e.n, int) else 1 for e in facts.words(state.stack[0].effects) if isinstance(e, Draw) and e.who == YOU)
         return not n or n < state.me.library_size
@@ -101,6 +108,9 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
         return w.NO
     if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD, Topic.HAND_LIMIT):
         return _of(p, small.least(_things(p, state), deck, state))
+    if p.topic is Topic.TO_TOP:                                                           # the last one named lies on top
+        order = small.on_top(state, deck, [o.name for o in p.options])
+        return w.choose(max(p.options, key=lambda o: order.index(o.name)).key)
     if p.topic is Topic.SACRIFICE:
         return _of(p, small.to_lose(_things(p, state), deck))
     if p.topic is Topic.FIND:

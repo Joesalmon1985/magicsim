@@ -250,7 +250,14 @@ def _expected(state: State, what: v.Filter, look: int, take: int) -> float:
 
 
 def _dig_for_life(state: State, e: v.DigForLife, scene: Scene) -> State:
-    return stop(replace(state, top=()), "how deep the wanted card lies" if scene.pick("search") else "what the top cards are")
+    """A guess where nothing can be known: one card lies half way down on the average, and each look costs life. What it comes to is
+    decided with the cards before us, look by look (``small.look_again``)."""
+    pick, looks = scene.pick("search"), (len(state.unseen) + 1) // (2 * e.look)
+    if pick is None:
+        return stop(replace(state, top=()), "what the top cards are")
+    if (paid := looks * e.life) >= state.me.life:
+        return stop(replace(state, top=()), "how deep the wanted card lies")
+    return stop(replace(state.with_me(life=state.me.life - paid), top=(pick.refs[0].name,)), "how deep the wanted card lies")
 
 
 def _reveal_until(state: State, e: v.RevealUntil, scene: Scene) -> State:

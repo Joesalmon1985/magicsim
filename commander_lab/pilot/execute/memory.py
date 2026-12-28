@@ -130,6 +130,11 @@ class Memory:
                 self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)))
         self.flying = tuple(f for f, flies in reversed(still) if flies)
 
+    def put_on_top(self, names: tuple[str, ...]) -> None:
+        """We are putting these back, the first of them topmost. Of several questions about one lot the first says it all."""
+        if not set(names) <= set(self.known.top):
+            self.known = replace(self.known, top=names)
+
     def _commander_cast(self, name: str) -> None:
         casts = dict(self.known.commander_casts)
         casts[name] = casts.get(name, 0) + 1

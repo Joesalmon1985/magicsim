@@ -52,6 +52,8 @@ class Topic(Enum):
     CONFIRM_TARGET = "confirm target"
     CAST_IT = "cast it"
     BARGAIN = "bargain"
+    LOOK_AGAIN = "look again"                  # life for other cards from the top of the library
+    TO_TOP = "to top"                          # the order of cards put back on top, the topmost last
     AGAIN = "again"                            # one card more, for its mana value in life
     TAKE_IT = "take it"                        # a named card on the way through the library
     OPENING = "opening"                        # a card that may begin on the battlefield
@@ -91,6 +93,9 @@ class Prompt:
     total_low: int = 0
     names: frozenset[str] = frozenset()        # card names the question mentions
     cost: str = ""                             # "{3}{U}{U}": what a tax or upkeep asks for
+    life: int = 0                              # what "yes" costs us in life
+    price: bool = False                        # "yes" costs something: life, mana, a card or a permanent
+    seen: tuple[str, ...] = ()                 # cards we look at while we are asked
     chosen: int = 0                            # of a repeated choice, how many are made already
     text: str = ""                             # for people
 
@@ -109,6 +114,7 @@ def _symbols(cost: str) -> list[str]:
     return sorted(re.findall(r"\{(?!(?:[TQ]|this|source)\})[^}]+\}|^[+\-\u2212][0-9X]+|^0$", cost.strip().replace("\u2212", "-")))
 
 
+_PRICE = re.compile(r"\b(pay|lose \S+ life|sacrifice|discard|exile .+ from your)\b", re.I)
 _TAGS = re.compile(r"<[^>]+>|\s*\[[0-9a-f]{3}\]")
 # the first pattern that matches gives the topic; the order matters where one text holds two
 _TOPICS: tuple[tuple[str, Topic], ...] = (
@@ -126,6 +132,8 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"command zone instead of your hand", Topic.BACK_TO_HAND),
     (r"command zone", Topic.COMMAND_ZONE),
     (r"on the bottom of your library", Topic.TO_BOTTOM),
+    (r"ORDER to put on the top of your library", Topic.TO_TOP),
+    (r"^Pay \d+ life and look at the next", Topic.LOOK_AGAIN),
     (r"\(to sacrifice\)|to sacrifice", Topic.SACRIFICE),
     (r"pay \d+ life\? \(otherwise|goes to graveyard\)", Topic.PAY_TO_ENTER),                # "Discard land? (Otherwise Mox Diamond goes ..."
     (r"to discard|^Discard ", Topic.DISCARD),
@@ -164,8 +172,11 @@ def parse(req: Any) -> Prompt:
     names = frozenset(taken) | frozenset(played) | frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
     chosen = re.search(r"selected (\d+)", text)
     cost = re.search(r"^Pay ((?:\{[^}]+\})+)", text)
+    life = re.search(r"\b(?:pay|lose) (\d+) life\b", text, re.I)
     return Prompt(ask, topic, options, may_decline=legal.can_pass, low=int(legal.min or 0), high=int(legal.max or 0),
                   items=len(legal.items), total_low=int(legal.total_min or 0), names=names,
+                  life=int(life.group(1)) if life else 0, price=ask is Ask.YES_NO and bool(_PRICE.search(text)),
+                  seen=tuple(str(c.get("name")) for c in req.observation.get("looked_at") or []),
                   cost=cost.group(1) if cost else "", chosen=int(chosen.group(1)) if chosen else 0, text=text)
 
 

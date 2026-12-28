@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from math import comb
 
 from ..cards import find
 from ..decks.recipe import Deck
@@ -76,9 +77,33 @@ def one_more(state: State, deck: Deck) -> bool:
     return after / len(state.unseen) > now
 
 
+def _drawn_next(state: State, deck: Deck, names: Iterable[str]) -> dict[str, float]:
+    return {n: value(replace(state, top=(n,)), deck) for n in names}
+
+
+def on_top(state: State, deck: Deck, names: Iterable[str]) -> list[str]:
+    """The best to draw next first."""
+    worth = _drawn_next(state, deck, names)
+    return sorted(names, key=lambda n: (-worth[n], n))
+
+
+def look_again(state: State, deck: Deck, seen: tuple[str, ...], price: int) -> bool:
+    """Life for as many other cards from the library: if the best of them is, on the average, better than the best we see by more than
+    the life is worth. It ends by itself: life is dearer the less there is."""
+    bound = next((limit(i.card.name) for i in state.stack if i.mine), Limit())
+    others = sorted(state.unseen - set(seen))
+    if not seen or state.me.life - price < max(1, bound.life_left) or len(others) < len(seen):
+        return False
+    worth = _drawn_next(state, deck, {*seen, *others})
+    ranked, k = sorted((worth[n] for n in others), reverse=True), len(seen)
+    best = sum(x * comb(len(ranked) - i - 1, k - 1) for i, x in enumerate(ranked)) / comb(len(ranked), k)
+    loses = value(state, deck) - value(state.with_me(life=state.me.life - price), deck)
+    return best - loses > max(worth[n] for n in seen)
+
+
 def pays(cost: int, state: State, saves: float) -> bool:
     """A tax or upkeep somebody asks for, when we can pay it."""
     return mana_at_hand(state) >= cost and saves > 0.6 * cost
 
 
-__all__ = ["dearest", "keep_hand", "kept_on_top", "least", "one_more", "pays", "to_lose"]
+__all__ = ["dearest", "keep_hand", "kept_on_top", "least", "look_again", "on_top", "one_more", "pays", "to_lose"]
