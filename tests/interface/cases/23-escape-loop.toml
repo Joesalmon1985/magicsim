@@ -1,0 +1,32 @@
+title = "Three rounds of Lion's Eye Diamond by escape: the exiled cards are asked for each time, the mana adds up"
+loop = [1, 7, 3]
+[position.SeatA]
+battlefield = ["Underworld Breach"]
+graveyard = ["Lion's Eye Diamond", "Opt", "Brainstorm", "Sol Ring", "Faithless Looting", "Night's Whisper", "Counterspell", "Unsummon", "Mind Stone", "Vampiric Tutor", "Abrade"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Lion's Eye Diamond}" }
+[[step]]
+expect = "GAME_TARGET"
+answer = { index = 0 }
+[[step]]
+expect = "GAME_TARGET"
+answer = { index = 0 }
+[[step]]
+expect = "GAME_TARGET"
+answer = { index = 0 }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Lion's Eye Diamond}" }
+[[step]]
+expect = "GAME_CHOOSE_CHOICE"
+answer = { text = "Red" }
+[[check]]
+stack = []
+pool = { R = 9 }
+zone = "graveyard"
+count = 2
+has = ["Lion's Eye Diamond"]
