@@ -69,3 +69,37 @@ Counts are from 64 seats of round 24 for each deck, or from our own goldfish gam
   behind it counted on that. An answer in an Action (`Kind.ANSWER`, `Pick("may", word=..., of=card)`) resolves it.
 - A trigger that speaks of another object (Selvala and the power of what entered) has no `cause` when it is read from the prompt: the model
   stops there. The memory knows what entered last and could fill it in.
+
+## From the decks Hashaton and Sisay (28 December), most important first
+
+Most have a waiting test (`WAITING` in `test_deck_hashaton.py`, `test_deck_sisay.py`) that turns to "passed" when the need is met; then it moves to the lines.
+Without 1, 2 and 6 Sisay cannot prove any win; 3 to 5 are Hashaton's.
+
+1. **`model/`: a player at 0 life or less has lost; when all opponents have lost, we have won.** Now `won` comes from `WinGame` only. Law: damage or loss of life
+   that takes the last opponent to 0 ends the game, whatever dealt it.
+2. **`tactics/loops.py`, `recipe.Do`: loops with an aim, in stages.** Tried on d3481a94 for Cradle, Bloom Tender and Selvala: none starts. Needed:
+   - `Do("tap")` for **any** source: `actions.outside` lists only the special ones, so what a land or creature makes beyond the cost never floats, and the payer
+     takes the floating mana first and leaves the source untapped: the untap is wasted.
+   - what the ability is aimed at, and what the trigger it sets off is aimed at (Emiel at Derevi, Derevi's trigger at the source). `_order` counts mana only, so
+     it cannot see that an untapped source is the gain. A choice left with one candidate has no pick, only the mode.
+   - a group of names where one name stands now (the source is Cradle or Bloom Tender or Selvala).
+   - stages: mana until there is enough of each colour; then use it (search the library for the piece that is missing, once or several times); then the loop that kills.
+   - more than 40 turns (`MOST`): 40 life at one point each. One turn proved twice with the same board is enough; the rest is a count.
+   - `riches.rich` counts the mana value; an ability for {W}{U}{B}{R}{G} needs the colours.
+3. **`model/actions.py`, `_chosen`: a card whose loss sets something of ours off is always among the cards to give up.** Only the two least worth are offered (`VICTIMS`), so with
+   two cheap cards beside Dack the Cookbook never discards him, with Hashaton in play and the mana there: the win is not seen. Law: cheap cards added to the
+   hand never take a win away.
+4. **`tactics/planner.py`, `search`: keep the mana for the pieces still to come** (`reserve`; DESIGN 6). Tainted Pact is paid with the blue lands beside a Sol Ring that cannot
+   pay {U}{U} later; the same with Leveler, and with Demonic Tutor before Consultation and Oracle. Law: a win that can be paid in one order of sources is found.
+5. **`model/choices.py`, `_returns`: `Return(top=True)`** gives no picks for what the returned card asks on entering ("which cards are revealed"). With a target (Reanimate) it works.
+6. **`planner._done` for an ENGINE looks at the last piece only.** Emiel in play and Derevi missing counts as done, so nothing is searched (round 24, `ia-seen-07` row 297).
+   All groups must stand.
+7. **Plans outside our own main phase, and answers to our own stack.** The discard to hand size and an outlet in another player's turn set Hashaton off; Twincast wants our tutor on
+   the stack. Combat: Derevi's damage untaps a source, then Sisay searches (round 24, `gf-fresh-20`, `ia-fresh-21`).
+8. **A choice from the known hand after a draw without names** (Careful Study: draw two, discard two; Dack was in hand before). A named card that we hold can be chosen.
+9. **A choice an opponent makes** (Intuition): the plan holds if it holds for each answer.
+10. **Zones in a recipe**: a piece that must lie in the graveyard (raisers), be held, or be lent from exile (Agatha's Soul Cauldron).
+11. **`tests/pilot/desk.py`**: prompts for a target in a graveyard, "you may pay", a discard as a cost, and a blink; `carry_out` refuses an ability of a tapped permanent whose cost is not
+    its own {T} (Relic of Legends taps a legend), and ids with ":" (a card found on the way is `lib:<name>`).
+12. **Unknown locks.** Torpor Orb, Hushbringer, Grafdigger's Cage, Containment Priest, Rest in Peace and Leyline of the Void are not described; in a made position the planner claims the win
+    through them. None is in the six lists.

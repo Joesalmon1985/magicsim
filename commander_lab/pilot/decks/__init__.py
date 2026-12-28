@@ -1,9 +1,9 @@
 """The decks, found by their commanders."""
 
-from . import kinnan, rogsi
+from . import hashaton, kinnan, rogsi, sisay
 from .recipe import DRAW, Deck, Do, ENGINE, NO_DECK, Recipe, WIN
 
-DECKS = (rogsi.DECK, kinnan.DECK)
+DECKS = (rogsi.DECK, kinnan.DECK, hashaton.DECK, sisay.DECK)
 
 
 def deck_of(commanders: tuple[str, ...]) -> Deck:
