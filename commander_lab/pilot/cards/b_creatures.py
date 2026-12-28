@@ -25,7 +25,7 @@ card("The Cabbage Merchant", "{2}{G}", "Legendary Creature - Human Citizen", pt=
                Trigger("hits us", (MakeSacrifice(Filter(subtypes=("Food",), token=True), who=YOU),), what=of(CREATURE), who=EACH)],
      abilities=[Ability("any", extra=(TapOther(Filter(subtypes=("Food",), whose=YOU), 2),), effects=(AddMana(any=1),))])
 card("Oboro Breezecaller", "{1}{U}", "Creature - Moonfolk Wizard", pt="1/1", keywords="flying",
-     abilities=[Ability("untap", "{2}", extra=(ReturnCost(of(LAND)),), effects=(Untap(of(LAND)),))])
+     abilities=[Ability("untap", "{2}", extra=(ReturnCost(of(LAND)),), effects=(Untap(of(LAND), exactly=True),))])
 card("Seedborn Muse", "{3}{G}{G}", "Creature - Spirit", pt="2/4",
      triggers=[Trigger("untap step", (Untap(Filter(whose=YOU), each=True),), who=OPPONENT)])
 card("Marwyn, the Preserver", "{1}{G}", "Legendary Creature - Elf Druid", pt="3/2", static=[Protection(what=of(LAND, whose=YOU))],

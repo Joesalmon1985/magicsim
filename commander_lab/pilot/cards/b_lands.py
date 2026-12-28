@@ -31,7 +31,7 @@ card("Waterlogged Grove", "", "Land", abilities=[
 card("Soporific Springs", "", "Land", abilities=[_tap("U")], enters=[EntersTapped(unless=PayLife(3))])
 
 card("Minamo, School at Water's Edge", "", "Legendary Land", abilities=[
-    _tap("U"), Ability("untap", "{U}", extra=(TAP,), effects=(Untap(Filter(supers=(LEGENDARY,))),))])
+    _tap("U"), Ability("untap", "{U}", extra=(TAP,), effects=(Untap(Filter(supers=(LEGENDARY,)), exactly=True),))])
 card("Mistrise Village", "", "Land", enters=[EntersTapped(unless=AtLeast(Count(Filter(subtypes=("Mountain", "Forest"))), 1))],
      abilities=[_tap("U"), Ability("protect", "{U}", extra=(TAP,), effects=(
          Grant(NoCounter(), YOU, lasts="next spell"),))])

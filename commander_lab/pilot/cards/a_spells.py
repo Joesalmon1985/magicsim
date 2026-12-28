@@ -53,5 +53,5 @@ card("Flash Photography", "{2}{U}{U}", "Sorcery", cast=[MakeToken(copy_of=ANY)],
      static=[Unsaid("it may be cast as though it had flash if it targets a permanent we control", trifle=True)])
 card("Flashback", "{R}", "Instant", cast=[Grant(CastFromGraveyard(INSTANT_OR_SORCERY, exiled_after=True, per_turn=1), "target")])
 card("Legolas's Quick Reflexes", "{G}", "Instant", keywords="split_second", cast=[
-    Untap(of(CREATURE)), Unsaid("until end of turn it has hexproof, reach, and whenever it becomes tapped it deals damage "
+    Untap(of(CREATURE), exactly=True), Unsaid("until end of turn it has hexproof, reach, and whenever it becomes tapped it deals damage "
                                 "equal to its power to up to one target creature", trifle=True)])

@@ -57,7 +57,7 @@ card("Tezzeret the Seeker", "{3}{U}{U}", "Legendary Planeswalker - Tezzeret", en
                 _loyal("animate", 5, Unsaid("our artifacts are 5/5 artifact creatures until end of turn", trifle=True), down=True)])
 card("Tezzeret, Cruel Captain", "{3}", "Legendary Planeswalker - Tezzeret", enters=[EntersWith(_LOYALTY, 4)],
      triggers=[Trigger(ENTERS, (PutCounters(_LOYALTY),), what=of(ARTIFACT, whose=YOU))],
-     abilities=[_loyal("untap", 0, Untap(of(ARTIFACT, CREATURE)), Unsaid("an artifact creature gets a +1/+1 counter", trifle=True)),
+     abilities=[_loyal("untap", 0, Untap(of(ARTIFACT, CREATURE), exactly=True), Unsaid("an artifact creature gets a +1/+1 counter", trifle=True)),
                 _loyal("search", 3, Search(of(ARTIFACT, max_value=1)), down=True),
                 _loyal("emblem", 7, Unsaid("emblem: at our combat three +1/+1 counters on target artifact we control, "
                                            "it becomes a creature", trifle=True), down=True)])

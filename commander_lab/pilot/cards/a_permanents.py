@@ -17,7 +17,7 @@ card("Copy Enchantment", "{2}{U}", "Enchantment", enters=[EntersAsCopy(of(ENCHAN
 card("Cryptolith Rite", "{1}{G}", "Enchantment", static=[HasAbility(of(CREATURE, whose=YOU), _tap(any=1))])
 card("Cursed Totem", "{2}", "Artifact", static=[Forbid(ACTIVATE, what=of(CREATURE), mana_abilities_too=True)])
 card("Earthcraft", "{1}{G}", "Enchantment", abilities=[
-    Ability("untap", extra=(TapOther(of(CREATURE)),), effects=(Untap(of(LAND, supers=(BASIC,))),))])
+    Ability("untap", extra=(TapOther(of(CREATURE)),), effects=(Untap(of(LAND, supers=(BASIC,)), exactly=True),))])
 card("Fellwar Stone", "{2}", "Artifact", abilities=[_tap(any=1, among="opponents' lands")])
 card("Gleaming Splendor", "{1}{W}", "Enchantment",
      triggers=[Trigger(CARD_DRAWN, (MakeToken("Treasure"),), what=ANY, who=OPPONENT, condition=Was("their second this turn"))],

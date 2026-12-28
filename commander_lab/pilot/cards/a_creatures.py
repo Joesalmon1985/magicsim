@@ -6,7 +6,7 @@ from .vocabulary import *  # noqa: F403
 
 _SECOND = Was("their second this turn")              # the second card drawn, or spell cast, by that player this turn
 _ITSELF = Filter(name=SELF)
-_TAP_OR_UNTAP = (Choose(((Untap(ANY),), (Tap(ANY),))),)
+_TAP_OR_UNTAP = (Choose(((Untap(ANY, exactly=True),), (Tap(ANY),))),)
 
 # ---- mana --------------------------------------------------------------------------------------------------------
 card("Avacyn's Pilgrim", "{G}", "Creature - Human Monk", pt="1/1", abilities=[_tap("W")])
@@ -51,9 +51,9 @@ card("Emiel the Blessed", "{2}{W}{W}", "Legendary Creature - Unicorn", pt="4/4",
                        what=of(CREATURE, whose=YOU, other=True))])
 card("Formidable Speaker", "{2}{G}", "Creature - Elf Druid", pt="2/4",
      triggers=[Trigger(ENTERS, (May((Search(of(CREATURE)),), giving=(DiscardCost(),)),))],
-     abilities=[Ability("untap", "{1}", extra=(TAP,), effects=(Untap(Filter(other=True)),))])
+     abilities=[Ability("untap", "{1}", extra=(TAP,), effects=(Untap(Filter(other=True), exactly=True),))])
 card("Ioreth of the Healing House", "{2}{U}", "Legendary Creature - Human Cleric", pt="1/4", abilities=[
-    Ability("untap", extra=(TAP,), effects=(Untap(Filter(other=True)),)),
+    Ability("untap", extra=(TAP,), effects=(Untap(Filter(other=True), exactly=True),)),
     Ability("untap legends", extra=(TAP,), effects=(Untap(of(CREATURE, supers=(LEGENDARY,), other=True), 2, exactly=True),))])
 card("Magus of the Candelabra", "{G}", "Creature - Human Wizard", pt="1/2",
      abilities=[Ability("untap", "{X}", extra=(TAP,), effects=(Untap(of(LAND), "X"),))])

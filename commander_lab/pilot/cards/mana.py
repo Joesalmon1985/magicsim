@@ -68,7 +68,7 @@ card("Mox Opal", "{0}", "Legendary Artifact", abilities=[
     Ability("any", extra=(TAP,), effects=(AddMana(any=1),), condition=AtLeast(Count(of(ARTIFACT)), 3))])
 card("Sol Ring", "{1}", "Artifact", abilities=[_tap("CC")])
 card("Mana Vault", "{1}", "Artifact", static=[StaysTapped()], abilities=[_tap("CCC")],
-     triggers=[Trigger(UPKEEP, (May((Untap(ANY),), cost="{4}"),)),
+     triggers=[Trigger(UPKEEP, (May((Untap(Filter(name=SELF)),), cost="{4}"),)),
                Trigger(DRAW_STEP, (Damage(1, to=YOU),), condition=Was("tapped"))])
 card("Grim Monolith", "{2}", "Artifact", static=[StaysTapped()],
      abilities=[_tap("CCC"), Ability("untap", "{4}", effects=(Untap(Filter(name=SELF)),))])

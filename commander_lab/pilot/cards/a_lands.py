@@ -24,7 +24,7 @@ card("Cavern of Souls", "", "Land", abilities=[_tap("C"), _tap(any=1, only=of(CR
              Unsaid("a spell paid with the coloured mana cannot be countered", trifle=True)])
 card("Gaea's Cradle", "", "Legendary Land", abilities=[_tap("G", times=Count(of(CREATURE)))])
 card("Deserted Temple", "", "Land",
-     abilities=[_tap("C"), Ability("untap", "{1}", extra=(TAP,), effects=(Untap(of(LAND)),))])
+     abilities=[_tap("C"), Ability("untap", "{1}", extra=(TAP,), effects=(Untap(of(LAND), exactly=True),))])
 card("Emergence Zone", "", "Land",
      abilities=[_tap("C"), Ability("flash", "{1}", extra=(TAP, Sacrifice()), effects=(Grant(AsFlash()),))])
 card("Boseiju, Who Endures", "", "Legendary Land", abilities=[_tap("G"), Ability(
