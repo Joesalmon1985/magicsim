@@ -38,11 +38,12 @@ class Features:
     exposed: float = 0.0               # 1: after this attack the creatures we see can kill us before our next turn
     answers_used: float = 0.0          # answers cast, unless the plan wins
     idle: float = 0.0                  # mana of creatures that attack instead of making it
+    wins_next: float = 0.0             # chance of a win next turn with what we then hold for certain, if nobody does anything
 
     def terms(self) -> dict[str, float]:
         """What the weights of [plan] multiply. Products stand here as features of their own, so the worth stays a plain sum."""
         unknown = self.risk * (1.0 - self.known)
-        return {"gain": self.gain, "wins": self.wins, "answers": self.answers,
+        return {"gain": self.gain, "wins": self.wins, "wins_next": self.wins_next, "answers": self.answers,
                 "risk_gain": unknown * self.gain, "risk_wins": unknown * self.wins, "risk_spent": unknown * self.spent,
                 "known_gain": self.known * self.gain, "known_wins": self.known * self.wins, "known_spent": self.known * self.spent,
                 "life_short": max(0.0, 0.12 - self.life), "exposed": self.exposed, "answers_used": self.answers_used, "idle": self.idle}

@@ -16,3 +16,12 @@ graveyard later, when nothing else in the deck wins at once. Both games were los
 What the two have in common: a card that finishes a recipe is given for something worth far less than the win it would be. If that same
 search completes an engine at once, it may well be right: a pair for that side is still wanted, so that the fit does not learn never to
 spend the piece.
+
+## Necropotence now, or a search for Ad Nauseam next turn (28 December, RogSi)
+
+| Decision | Position | Better | Worse |
+|---|---|---|---|
+| witness `tests-fixtures-r21-planning-json-culling` | Rograkh, one Underground Sea; hand: Arcane Signet, Cabal Ritual, Culling the Weak, Necropotence, The One Ring, Vampiric Tutor; 37 life | Culling the Weak for {B}{B}{B}, Necropotence now (worth 2.23) | Vampiric Tutor for Ad Nauseam, cast next turn (worth 2.32) |
+
+The two lie 0.1 apart since the chance to win next turn has a weight (`wins_next`, a first guess). A big draw that is in play now also
+finds next turn's win: the fit should see such pairs from both sides.

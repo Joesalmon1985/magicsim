@@ -4,7 +4,7 @@
 
 [Necropotence]
 life_left = 10                   # never paid below this
-cards_a_turn = 20                # cleanup leaves seven of them: more can not be used
+hand = 20                        # 15 to 20 cards in hand at the end, those we hold and those on their way together, are enough
 
 ["Ad Nauseam"]
 life_left = 3                    # never revealed on at or below this

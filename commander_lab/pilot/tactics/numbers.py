@@ -38,7 +38,7 @@ def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], 
     rates = WEIGHTS.rates
     danger, _, known = risk.of_plan(state, steps)
     new = after.fresh - state.fresh                                        # some may be on their way already
-    chance = (1.0 if certain else rates["win_at_most"]) if after.won else min(rates["win_at_most"], rates["win_for_each_fresh_card"] * new * (1.0 if new >= BIG_DRAW else 0.0))
+    chance = (1.0 if certain else rates["win_at_most"]) if after.won else by_draw(after, state)
     gain = 0.0 if after.won else value(after, deck) - value(state, deck)                # a win is counted as a win, not as a position
     cast = {a.source.id for a in steps if a.kind is Kind.CAST and a.source is not None}              # one thrown away is a card less already
     return Features(
@@ -48,6 +48,12 @@ def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], 
         spent=float(sum(1 for a in steps if a.kind is Kind.CAST) + sum(len(a.payment.sacrificed) + len(a.payment.discarded) for a in steps)),
         danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round),
         saves_game=saves_game, exposed=exposed, answers_used=(1 - chance) * sum(1 for t in state.hand if t.id in cast and facts.answers(t.card)))
+
+
+def by_draw(after: State, before: State) -> float:
+    """The chance to win with cards we cannot name yet; some may have been on their way already."""
+    new = after.fresh - before.fresh
+    return min(WEIGHTS.rates["win_at_most"], WEIGHTS.rates["win_for_each_fresh_card"] * new) if new >= BIG_DRAW and not after.won else 0.0
 
 
 def answers_ready(state: State) -> int:
@@ -72,4 +78,4 @@ def undominated(plans: Iterable[tuple[Plan, tuple[float, ...]]]) -> list[Plan]:
         all(y >= x for x, y in zip(a, b)) and (b != a or j < i) for j, (_, b) in enumerate(found) if j != i)]
 
 
-__all__ = ["BIG_DRAW", "answers_ready", "measured", "needed", "only", "plan_of", "undominated"]
+__all__ = ["BIG_DRAW", "answers_ready", "by_draw", "measured", "needed", "only", "plan_of", "undominated"]

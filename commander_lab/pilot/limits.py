@@ -12,7 +12,7 @@ from types import MappingProxyType
 @dataclass(frozen=True)
 class Limit:
     life_left: int = 1                                # what must remain
-    cards_a_turn: int = 1000
+    hand: int = 1000                                  # cards in hand and on their way, after which no more are bought
     goes_on_above: int = 1000                         # with more life than this one more card is always taken
 
 

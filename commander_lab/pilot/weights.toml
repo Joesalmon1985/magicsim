@@ -33,6 +33,7 @@ board_static = 1.2               # a lock, a tax, more mana
 [plan]                           # tactics/plan.py, Features.terms(): the worth of a plan for strategy
 gain = 1.0                       # value of the position after it, less the value now, with what an answer saves
 wins = 14.0                      # chance to win this turn
+wins_next = 9.0                  # the same for our next turn, with what is held then; a first guess like the others
 answers = 0.3                    # answers still payable afterwards
 risk_gain = -0.45                # the same, times the chance that somebody stops it
 risk_wins = -6.0
@@ -65,6 +66,7 @@ free_answer = 0.05               # an unknown card of an opponent is an answer t
 paid_answer = 0.10               # or one that does, if they have mana open
 win_for_each_fresh_card = 0.035
 win_at_most = 0.85               # after a draw
+a_turn_of_theirs = 0.93          # that one opponent's turn leaves us a win we hold: nobody wins, nothing of it is taken
 
 # How a deck is inclined: factors on the weights of [plan]. Which style a deck has is said in decks/.
 [style.even]

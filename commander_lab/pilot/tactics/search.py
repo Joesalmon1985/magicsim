@@ -60,7 +60,10 @@ def _sparing(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...]) -> It
     return out
 
 
-def search(start: State, goal: Goal, *, nodes: int = 400, lines: int = 6) -> list[Line]:
+NODES = 400                                           # positions one search looks at, at most
+
+
+def search(start: State, goal: Goal, *, nodes: int = NODES, lines: int = 6) -> list[Line]:
     """Ways to reach the goal, the first found first."""
     n = count()
     todo: list[tuple[float, int, State, tuple[Action, ...]]] = [(0.0, next(n), start, ())]
@@ -90,4 +93,4 @@ def mana_at_hand(state: State) -> int:
     return len(state.pool) + sum(best.values())
 
 
-__all__ = ["Goal", "Line", "mana_at_hand", "search", "successors"]
+__all__ = ["NODES", "Goal", "Line", "mana_at_hand", "search", "successors"]

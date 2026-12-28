@@ -30,4 +30,6 @@ def choose(plans: Sequence[Plan], weights: Mapping[str, float], draw: float, aim
             return max(group, key=lambda i: (worth(plans[i], weights), -len(plans[i].steps)))
     ranked = sorted(range(len(plans)), key=lambda i: (-worth(plans[i], weights), i))
     close = [i for i in ranked if worth(plans[ranked[0]], weights) - worth(plans[i], weights) <= NEARLY]
+    if plans[ranked[0]].aim is Aim.DEVELOP:                                        # we can still wait after it: to wait instead is no matter of taste
+        close = [i for i in close if plans[i].aim is not Aim.HOLD]
     return close[min(len(close) - 1, int(draw * len(close)))]
