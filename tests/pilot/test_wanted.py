@@ -4,6 +4,7 @@ from desk import fixture
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_of
+from commander_lab.pilot.model.pay import payments
 from commander_lab.pilot.model.state import State, Thing, replace
 from commander_lab.pilot.tactics.planner import develop
 from commander_lab.pilot.tactics.value import value
@@ -55,3 +56,15 @@ def test_an_eighth_card_is_worth_no_less_kept_than_thrown_away() -> None:
     thrown = replace(state, hand=state.hand[:-1], me=replace(state.me, graveyard=(state.hand[-1],)))
     assert value(state, deck) >= value(thrown, deck)
     assert not any("Rite of Flame" in s for s in steps(state, deck))
+
+
+def test_a_cost_as_high_as_all_our_mana_is_payable() -> None:
+    """Six lands of many colours for {4}{U}{U}: many ways to pay, and the search for the best must not end with none."""
+    lands = ("City of Brass", "Command Tower", "Mana Confluence", "Ancient Tomb", "Underground Sea", "Steam Vents", "Watery Grave")
+    for n in (5, 6, 7):
+        state, _ = position(("Consecrated Sphinx",), lands[:n], lands_played=1)
+        mana = sum(2 if x == "Ancient Tomb" else 1 for x in lands[:n])
+        paid = payments(state, find("Consecrated Sphinx").cost, spell=find("Consecrated Sphinx"), limit=1)
+        assert bool(paid) == (mana >= 6)
+        five = position(("Consecrated Sphinx",), lands[:3], lands_played=1)[0]
+        assert not payments(five, find("Consecrated Sphinx").cost, spell=find("Consecrated Sphinx"), limit=1)

@@ -72,42 +72,47 @@ def _add(at: _At, step: Tap, made: str) -> _At:
 def _feed(at: _At, cost: Cost, state: State) -> Iterator[_At]:
     """Pay a source's own cost: no filters inside filters."""
     plain = tuple(s for s in sources(state, at.used) if s.cost.value == 0)
-    yield from _walk(at, _need(cost.pips), cost.generic, plain, (), state)
+    yield from _best_first(at, _need(cost.pips), cost.generic, plain, (), state)
 
 
-def _walk(at: _At, pips: list[frozenset[str]], generic: int, have: tuple[Source, ...], helpers: tuple[tuple[Ref, frozenset[str]], ...],
-          state: State) -> Iterator[_At]:
-    """The cheapest unfinished payment is taken further first, so complete ones come out in the order of their loss."""
+def _best_first(at: _At, pips: list[frozenset[str]], generic: int, have: tuple[Source, ...], helpers: tuple[tuple[Ref, frozenset[str]], ...],
+                state: State, hurry: float = 0.0) -> Iterator[_At]:
+    """Complete payments, the one with the least loss first; with ``hurry`` what is nearest to its end is taken further first."""
     seen: set[tuple] = set()
     n = count()
     todo = [(0.0, next(n), at, tuple(pips), generic, 0)]
-    while todo and next(n) < NODES:
+    work = NODES * (1 + 9 * (hurry > 0))
+    while todo and next(n) < work:
         _, _, now, owed, rest, first = heappop(todo)
-        key = (now.pool, now.used, owed, rest, now.phyrexian, first)
+        fed = tuple(s.source.id for s in now.steps if isinstance(s, Tap) and s.feeds and _eaten(s))     # it may be refused in the end
+        key = (now.pool, now.used, owed, rest, now.phyrexian, first, fed)
         if key in seen:
             continue
         seen.add(key)
         if not owed and not rest:
             yield now
             continue
-        for t, pips_left, left, later in _next(now, owed, rest, first, have, helpers, state):
+        for t, pips_left, left, later in _next(now, owed, rest, first, have, helpers, state, thorough=hurry > 0):
             due = len(pips_left) + left
-            guess = 0.3 * due + 0.2 * max(0, due - len(t.pool))          # never more than what the rest will cost
+            if hurry and not pips_left and not helpers and len(t.pool) + _most(have[later:], t.used) < left:
+                continue                                              # sources passed over are missing now
+            guess = 0.3 * due + 0.2 * max(0, due - len(t.pool)) + hurry * due          # without hurry never more than what the rest will cost
             heappush(todo, (t.loss + guess, next(n), t, pips_left, left, later))
 
 
 def _next(now: _At, owed: tuple[frozenset[str], ...], rest: int, first: int, have: tuple[Source, ...],
-          helpers: tuple[tuple[Ref, frozenset[str]], ...], state: State) -> Iterator[tuple[_At, tuple[frozenset[str], ...], int, int]]:
+          helpers: tuple[tuple[Ref, frozenset[str]], ...], state: State,
+          thorough: bool = False) -> Iterator[tuple[_At, tuple[frozenset[str], ...], int, int]]:
     """``first``: for a generic cost sources are used in their order only, or each set of them would be tried in every order."""
     if owed:
         pip, later = owed[0], owed[1:]
         floating = pip & set(now.pool)
         for c in sorted(floating):
             yield _spend(now, c), later, rest, 0
-        if not floating:
+        if not floating or thorough:
             for s in have:
                 for made in s.makes:
-                    if pip & set(made):
+                    if pip & set(made) and (not floating or s.cost.value):        # what floats may feed a filter instead
                         for t in _tap(now, s, made, state):
                             yield t, owed, rest, 0
         if "P" in pip and now.life + PHYREXIAN_LIFE < state.me.life:
@@ -128,6 +133,14 @@ def _next(now: _At, owed: tuple[frozenset[str], ...], rest: int, first: int, hav
     for ref, _ in helpers:
         if ref.id not in now.used:
             yield _convoke(now, ref, "1"), owed, rest - 1, first
+
+
+def _most(have: tuple[Source, ...], used: frozenset[str]) -> int:
+    best: dict[str, int] = {}
+    for s in have:
+        if s.ref.id not in used:
+            best[s.ref.id] = max(best.get(s.ref.id, 0), max(map(len, s.makes)))
+    return sum(best.values())
 
 
 def _cheap(s: Source) -> tuple[str, ...]:
@@ -154,16 +167,20 @@ def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of:
     good: list[Payment] = []
     other: list[Payment] = []
     seen: set[Payment] = set()
-    for at in _walk(_At(state.pool, frozenset()), _need(cost.pips), cost.generic, have, helpers, state):
-        steps = carried_out(cost, at.steps, at.phyrexian)
-        if steps is None:                                        # it taps more than the engine asks for: the smaller one comes too
-            continue
-        p = Payment(steps, life=at.life, sacrificed=at.gone, tapped=at.partners, phyrexian=at.phyrexian)
-        if p in seen:
-            continue
-        seen.add(p)
-        (good if not reserve or all_payable(paid(state, p), reserve) else other).append(p)
-        if len(good) >= limit or len(other) >= 12:
+    start, need = _At(state.pool, frozenset()), _need(cost.pips)
+    for hurry in (0.0, 10.0):                                    # if the work ran out before there was one, any is better than none
+        for at in _best_first(start, need, cost.generic, have, helpers, state, hurry):
+            steps = carried_out(cost, at.steps, at.phyrexian, state.pool)
+            if steps is None:                                    # it taps more than the engine asks for: the smaller one comes too
+                continue
+            p = Payment(steps, life=at.life, sacrificed=at.gone, tapped=at.partners, phyrexian=at.phyrexian)
+            if p in seen:
+                continue
+            seen.add(p)
+            (good if not reserve or all_payable(paid(state, p), reserve) else other).append(p)
+            if len(good) >= limit or len(other) >= 12 or hurry:
+                break
+        if good or other:
             break
     return (good + other)[:limit]
 
@@ -179,10 +196,11 @@ def _enough(pool: str, cost: Cost, have: tuple[Source, ...], helpers: int) -> bo
     return bool(helpers) or all("P" in p or p & colours for p in cost.pips)
 
 
-def carried_out(cost: Cost, steps: tuple[Spend | Tap | Convoke, ...], phyrexian: int = 0) -> tuple[Spend | Tap | Convoke, ...] | None:
+def carried_out(cost: Cost, steps: tuple[Spend | Tap | Convoke, ...], phyrexian: int = 0,
+                pool: str = "") -> tuple[Spend | Tap | Convoke, ...] | None:
     """The same payment as the engine makes it. What floated before is spent first, by name. What a source makes goes at once to
     all that is still owed, coloured symbols first, a generic cost from colourless on; only what is over stays. Convoke comes
-    last. None: it is paid before all sources are used."""
+    last. None: it is paid before all sources are used, or a source would be fed with mana that is gone by then."""
     life = [p for p in cost.pips if "P" in p][:phyrexian]
     owed = [p - {"P"} for p in cost.pips]
     for p in life:
@@ -207,16 +225,20 @@ def carried_out(cost: Cost, steps: tuple[Spend | Tap | Convoke, ...], phyrexian:
         if not give(c):
             return None
         out.append(Spend(c))
+    stays = Bag(pool) - floating
     for s in steps:
         if isinstance(s, Tap):
-            if not owed and not rest:
+            eaten = _eaten(s)
+            if not owed and not rest or eaten - stays:
                 return None
+            stays -= eaten
             out.append(s)
             new = sorted(fresh(s), key="CBUWGR".index)
             for c in [c for c in new for p in owed if p == {c}] + new:           # symbols of one colour before hybrid ones
                 if c in new and give(c):
                     new.remove(c)
                     out.append(Spend(c))
+            stays.update(new)
     for s in steps:
         if isinstance(s, Convoke):
             if s.pays == "1":
@@ -225,6 +247,13 @@ def carried_out(cost: Cost, steps: tuple[Spend | Tap | Convoke, ...], phyrexian:
                 give(s.pays)
             out.append(s)
     return None if owed or rest else tuple(out)
+
+
+def _eaten(s: Tap) -> Bag:
+    """The mana from before that pays for a source: what its feeding sources do not make themselves."""
+    taps = [f for f in s.feeds if isinstance(f, Tap)]
+    own = Bag(f.colour for f in s.feeds if isinstance(f, Spend)) - Bag(c for f in taps for c in fresh(f))
+    return own + sum((_eaten(f) for f in taps), Bag())
 
 
 def fresh(s: Tap) -> str:
