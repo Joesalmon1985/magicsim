@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import combinations_with_replacement
 
@@ -56,8 +57,22 @@ def sources(state: State, exclude: frozenset[str] = frozenset()) -> tuple[Source
     """All that can be used inside a payment. What spends another resource (our hand, a creature, a card) is a decision of
     its own: ``outside`` lists it."""
     if "sources" not in state.memo:
-        state.memo["sources"] = tuple(s for t in state.me.battlefield for s in _of(state, t))
+        state.memo["sources"] = tuple(_of_each(state))
     return tuple(s for s in state.memo["sources"] if s.ref.id not in exclude) if exclude else state.memo["sources"]
+
+
+def _of_each(state: State) -> Iterator[Source]:
+    """Of several permanents that are equal but for their id one is asked, and the others make the same."""
+    known: dict[Thing, list[Source]] = {}
+    under = {t.attached for t in state.me.battlefield}                     # an aura on it tells it from its like
+    for t in state.me.battlefield:
+        like = replace(t, id="") if t.token and t.id not in under else t
+        if like in known:
+            yield from (replace(s, ref=t.ref) for s in known[like])
+        else:
+            yield from (own := _of(state, t))
+            if all(s.partner is None for s in own):
+                known[like] = own
 
 
 def _of(state: State, thing: Thing) -> list[Source]:

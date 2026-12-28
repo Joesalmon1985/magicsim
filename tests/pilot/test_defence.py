@@ -1,5 +1,7 @@
 """A full table: answers, blocks and attacks are plans like all others. Laws, each with a near counter-example."""
 
+from time import process_time
+
 import pytest
 from test_model import at
 
@@ -10,7 +12,7 @@ from commander_lab.pilot.model import Wishes, actions, apply
 from commander_lab.pilot.model.apply import settle
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.rules import best_type
-from commander_lab.pilot.model.state import Assault, Item, Kind, Ref, State, replace
+from commander_lab.pilot.model.state import Assault, Item, Kind, Ref, Side, State, Thing, replace
 from commander_lab.pilot.strategy import choose
 from commander_lab.pilot.tactics import Aim, Plan, plans
 from commander_lab.pilot.tactics.defence import attacks, blocks, fought
@@ -124,3 +126,18 @@ def test_an_answer_thrown_away_is_not_one_spent() -> None:
     assert all(p.features.answers_used == 0 for p in plans(s, DECK))
     used = [p for p in plans(under("Thassa's Oracle", "Pyroblast"), DECK) if p.aim is Aim.ANSWER]
     assert [p.features.answers_used for p in used] == [1]
+
+
+@pytest.mark.parametrize("army", [5, 70])
+def test_an_army_of_equal_tokens_attacks_in_time(army: int) -> None:
+    """Which of several equal ones attacks or is blocked is no question: seventy take no longer than a few."""
+    squirrel = replace(find("Llanowar Elves"), abilities=())
+    ours = (Thing("w", find("Eternal Witness")), Thing("d", find("Spellseeker")), *(Thing(f"t{k}", squirrel, token=True, power=1) for k in range(army)))
+    walls = tuple(Thing(f"x{k}", find(n)) for k, n in enumerate(("Kraum, Ludevic's Opus", "Tymna the Weaver", "Esper Sentinel", "Mayhem Devil")))
+    me = Side("me", 40, 0, 50, ours, id="me")
+    s = State(me, (), tuple(Side(f"o{k}", life, 3, 60, walls, id=f"o{k}") for k, life in enumerate((27, 35, 12))), active="me",
+              step="DECLARE_ATTACKERS", colours="GU")
+    start = process_time()
+    found = attacks(s, DECK)
+    assert found and process_time() - start < 10
+    assert army < 10 or any(len(p.steps[0].targets) // 2 >= 12 for p in found)

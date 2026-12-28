@@ -28,6 +28,7 @@ from .search import Line
 from .value import on_board, value
 
 WIDTH = 24                                            # sets of blocks followed at once
+ONE_BY_ONE = 12                                       # attackers up to which each number of them is tried
 SHOWN = 3                                             # of blocks or attacks offered to strategy
 
 
@@ -235,19 +236,31 @@ def blocks(state: State, deck: Deck, able: frozenset[str]) -> tuple[Plan, ...]:
 
 
 def _sets(state: State, fight: tuple[Assault, ...], walls: list[Thing], worth) -> list[Pairs]:             # type: ignore[no-untyped-def]
-    """Sets of blocks, the best by ``worth`` first. The strongest attackers are looked at first."""
+    """Sets of blocks, the best by ``worth`` first. The strongest attackers are looked at first; of equal ones the next is blocked
+    only if the one before it is."""
     there = {t.id: t for s in (state.me, *state.others) for t in s.battlefield}
     come = sorted((there[f.attacker.id] for f in fight if f.attacker.id in there), key=lambda t: (-size(state, t), t.id))
     beam: list[Pairs] = [()]
+    known: dict[Pairs, float] = {}
+    last: dict[Thing, str] = {}
+
+    def rank(p: Pairs) -> tuple[float, int]:
+        if p not in known:
+            known[p] = -worth(fought(state, fight, p))
+        return known[p], len(p)
     for a in come:
+        before = last.get(kind := replace(a, id=""))
+        last[kind] = a.id
         fit = [b for b in walls if may_block(b, a)]
         alone = [] if "menace" in a.card.keywords else [(b,) for b in fit]
         pairs = [(b, c) for i, b in enumerate(fit) for c in fit[i + 1:]]
         more = list(beam)
         for old in beam:
             used = {b for b, _ in old}
+            if before is not None and not any(at == before for _, at in old):
+                continue
             more += [(*old, *((b.id, a.id) for b in group)) for group in (*alone, *pairs) if not any(b.id in used for b in group)]
-        beam = sorted(more, key=lambda p: (-worth(fought(state, fight, p)), len(p)))[:WIDTH]
+        beam = sorted(more, key=rank)[:WIDTH]
     return beam
 
 
@@ -266,7 +279,13 @@ def attacks(state: State, deck: Deck, able: frozenset[str] | None = None) -> tup
     now: tuple[Assault, ...] = ()
     while len(now) < len(ready):                                             # one attacker more, as long as it pays
         used = {f.attacker.id for f in now}
-        more = [_offered(state, deck, (*now, Assault(t.ref, o.name)), before) for t in ready if t.id not in used for o in state.others if o.life > 0]
+        alike: dict[Thing, list[Thing]] = {}                                 # which of several equal ones attacks is no question
+        for t in ready:
+            if t.id not in used:
+                alike.setdefault(replace(t, id=""), []).append(t)
+        n = max(1, len(now)) if len(ready) > ONE_BY_ONE else 1               # an army goes in groups: as many again as go already
+        more = [_offered(state, deck, (*now, *(Assault(t.ref, o.name) for t in group[:n])), before)
+                for group in alike.values() for o in state.others if o.life > 0]
         if not more:
             break
         best = max(more, key=lambda x: (_worth(x[0]), x[1]))
