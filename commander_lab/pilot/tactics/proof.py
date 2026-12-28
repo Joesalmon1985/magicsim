@@ -1,7 +1,8 @@
 """The checker. Whoever makes a plan only proposes it; whether it is certain is said here and nowhere else.
 
 It knows nothing of how a plan was found: it walks the steps from the position we are in, asks the model of each whether it may be
-done there, and looks at the end by the rules. So a fault in a search, a loop or a shortcut costs a plan, never a false proof.
+done there, and looks at the end by the rules. Cards may be drawn unseen on the way, as long as no step counts on one of them and all
+have a name at the end. So a fault in a search, a loop or a shortcut costs a plan, never a false proof.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from ..model.legal import refused
 from ..model.mana import abilities_of
 from ..model.move import steps_of
 from ..model.rules import power
-from ..model.state import Action, Item, Kind, State, Tap, Thing, replace
+from ..model.state import Action, Item, Kind, State, Tap, Thing, UNNAMED, replace
 from .combat import growth, strike
 
 
@@ -41,9 +42,9 @@ def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str]:
     for k, a in enumerate(steps):
         if a.kind is Kind.PASS and not state.stack:                        # we go on to combat: that ends what is walked
             return _end(start, state, k == len(steps) - 1), unread
-        if state.over:                                                    # the plan goes further than the model sees
+        if state.over and state.stopped is not UNNAMED:                   # the plan goes further than the model sees
             return Proof(state, won=state.won, certain=state.won, why=state.stopped), unread
-        if why := refused(state, a):
+        if why := _nameless(state, a) or refused(state, a):
             return Proof(state, legal=False, why=f"{a}: {why}"), unread
         unread = unread or _in_part(state, a)
         state = _grown(state, apply(state, a), a)
@@ -57,6 +58,15 @@ def _end(start: State, state: State, last: bool) -> Proof:
         return Proof(state, certain=True, won=True)
     attack = not state.stack and state.mine and state.step == "PRECOMBAT_MAIN" and bool(strike(state))
     return Proof(state, certain=not (attack and _unread(start)), won=attack)
+
+
+def _nameless(state: State, a: Action) -> str:
+    """While cards of our hand have no name, whatever we have not seen may be one of them: no step may count on where it is."""
+    if not state.drawn:
+        return ""
+    p = a.payment
+    named = (*((a.source,) if a.source else ()), *a.targets, *(r for k in a.picks for r in k.refs), *p.discarded, *p.exiled, *p.sacrificed, *p.returned)
+    return next((f"{r.name} may be among the cards just drawn" for r in named if r.name in state.unseen), "")
 
 
 def _unread(state: State) -> bool:

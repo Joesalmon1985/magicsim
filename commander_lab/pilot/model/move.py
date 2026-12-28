@@ -101,4 +101,9 @@ def paid(state: State, p: Payment) -> State:
     return move(move(state, p.exiled, "exile"), p.returned, "hand")
 
 
-__all__ = ["changed", "exiled_instead", "from_library", "leave", "move", "paid", "put", "steps_of", "worth_in_grave"]
+def hand_gone(state: State) -> State:
+    """Our whole hand went: the cards drawn without a name with it. They lie in the graveyard now, still without one."""
+    return replace(state, drawn=0, milled=state.milled + state.drawn * (not exiled_instead(state))) if state.drawn else state
+
+
+__all__ = ["changed", "exiled_instead", "hand_gone", "from_library", "leave", "move", "paid", "put", "steps_of", "worth_in_grave"]

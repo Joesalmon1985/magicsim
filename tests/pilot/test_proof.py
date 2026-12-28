@@ -67,8 +67,12 @@ def by_the_rules(state: State, plan: Plan) -> str:
     """What a judge with paper and pencil would object to; "" if nothing."""
     locks = [t.card.name for o in state.others for t in o.battlefield if t.card.name in ONE_A_TURN]
     lands, counted = state.lands_played, dict.fromkeys(locks, state.casts)
-    now = state
+    now, library = state, state.me.library_size
+    shown = {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command)}
     for a in plan.steps:
+        shown |= {r.name for p in a.picks if p.what == "search" for r in p.refs}
+        if a.source is not None and a.source.name not in shown and (library or state.me.library_size != len(state.unseen)):
+            return f"{a}: drawn, but nobody could know it by then"          # only an empty library, counted card by card, tells what we drew
         if a.kind is Kind.PASS and not now.stack:
             break
         if a.kind is Kind.LAND:
@@ -94,8 +98,12 @@ def by_the_rules(state: State, plan: Plan) -> str:
         if any(spends.count(c) > made.count(c) for c in set(spends)):
             return f"{a}: mana from nowhere"
         now = apply(now, a)
-        if now.stopped or now.lost:
+        if now.lost or now.stopped and "no name yet" not in now.stopped:
             return f"{a}: {now.stopped or 'we lose'}"
+        library = now.me.library_size
+        shown |= {t.card.name for t in (*now.me.battlefield, *now.me.graveyard, *now.me.command)}
+    if now.stopped:
+        return f"the end: {now.stopped}"
     if plan.after.won and not now.won:                                    # so it says that an attack wins
         able = [t for t in now.me.battlefield if t.card.is_creature and not t.tapped]
         spells = [find(a.source.name) for a in plan.steps if a.kind is Kind.CAST]
@@ -164,3 +172,21 @@ def test_nothing_is_certain_with_a_card_that_is_not_read_whole() -> None:
     assert prove(state, (a, PASS, PASS)).won and not prove(state, (a, PASS, PASS)).certain
     two = state.with_me(battlefield=tuple(Thing(f"b{k}", find("Island")) for k in range(2)))
     assert prove(two, (next(iter(actions(two))), PASS, PASS)).certain
+
+
+def test_a_card_drawn_without_a_name_goes_with_the_hand() -> None:
+    """Two cards are left, one of them wins. The first is drawn, the hand is given up, the second is drawn: which one is it?"""
+    island, grove, diamond = find("Island"), find("Waterlogged Grove"), find("Lion's Eye Diamond")
+    me = Side("me", 40, 1, 2, (Thing("g", grove), Thing("d", diamond), Thing("i", island)), id="me")
+    start = State(me, (Thing("b", find("Borne Upon a Wind")),), (Side("o", id="o"),), active="me", colours="U", pool="UUUUUU",
+                  unseen=frozenset(("Thassa's Oracle", "Ponder")))
+    steps, state = [], start
+    for name, kind in (("Borne Upon a Wind", Kind.CAST), ("Waterlogged Grove", Kind.ACTIVATE), ("", Kind.PASS), ("Lion's Eye Diamond", Kind.MANA), ("", Kind.PASS)):
+        a = PASS if kind is Kind.PASS else next((x for x in actions(replace(state, stopped="")) if x.source is not None and x.source.name == name and x.kind is kind), None)
+        assert a is not None, name
+        steps.append(a)
+        state = apply(state, a)
+    assert state.me.library_size == 0 and state.drawn == 1 and state.milled == 1 and not state.hand and state.stopped
+    oracle = replace(state, stopped="", hand=(Thing("lib:Thassa's Oracle", find("Thassa's Oracle")),))
+    cast = next(x for x in actions(oracle) if x.source is not None and x.source.name == "Thassa's Oracle" and x.kind is Kind.CAST)
+    assert not prove(start, (*steps, cast, PASS, PASS)).certain

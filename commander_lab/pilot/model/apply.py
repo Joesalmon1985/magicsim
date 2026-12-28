@@ -6,9 +6,9 @@ from ..cards import find
 from ..cards import vocabulary as v
 from .effects import Scene, resolve
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
-from .move import changed, leave, move, paid, put, steps_of
+from .move import changed, hand_gone, leave, move, paid, put, steps_of
 from .rules import all_abilities, countered_if_free
-from .state import Action, Item, Kind, Spend, State, Thing, UNNAMED, replace
+from .state import Action, Item, Kind, LIB, Spend, State, Thing, UNNAMED, replace
 
 
 def apply(state: State, action: Action) -> State:
@@ -72,12 +72,19 @@ def _cast(state: State, thing: Thing, action: Action) -> State:
         state = replace(state, commander_casts=tuple(sorted(casts.items())))
     state = cast_happens(state, Item(thing.id, thing.card, True, state.me.name, action=action, targets=action.targets,
                                      thing=thing, free=not steps_of(action.payment), zone=zone))
-    return _by_costs(state, action, before)
+    return _by_costs(state, action, before, _extra(thing, action))
 
 
-def _by_costs(state: State, action: Action, before: State) -> State:
+def _extra(thing: Thing, action: Action) -> tuple[v.CostPart, ...]:
+    way = thing.card.way(action.ability)
+    return way.extra if way is not None and way.instead else (*thing.card.extra, *(way.extra if way else ()))
+
+
+def _by_costs(state: State, action: Action, before: State, extra: tuple[v.CostPart, ...]) -> State:
     """What was tapped or given up to pay sets off triggers, once the play is paid."""
     p = action.payment
+    if before.drawn and any(isinstance(c, v.DiscardCost) and c.what == "hand" for c in extra):
+        state = hand_gone(state)
     state = tapped(state, [t for s in steps_of(p) if not isinstance(s, Spend) and (t := state.thing(s.source.id)) is not None], action)
     if p.discarded:
         state = happened(state, v.DISCARDED, [t for r in p.discarded if (t := before.thing(r.id)) is not None], action)
@@ -106,8 +113,8 @@ def _activate(state: State, thing: Thing, action: Action) -> State:
     item = Item(f"ability:{thing.id}:{len(state.stack)}", thing.card, True, state.me.name, ability.effects, False, action,
                 action.targets, source=thing.id, thing=thing)
     if ability.is_mana:
-        return _named_all(_by_costs(resolve(state, ability.effects, Scene(item)), action, before), before)
-    return _by_costs(replace(state, stack=(item, *state.stack)), action, before)
+        return _named_all(_by_costs(resolve(state, ability.effects, Scene(item)), action, before, ability.extra), before)
+    return _by_costs(replace(state, stack=(item, *state.stack)), action, before, ability.extra)
 
 
 def resolve_top(state: State) -> State:
@@ -117,7 +124,11 @@ def resolve_top(state: State) -> State:
 
 
 def _named_all(after: State, before: State) -> State:
-    """What was drawn without a name ends the plan, but only once the whole effect is done."""
+    """What was drawn without a name ends the plan, but only once the whole effect is done. With the last card of the library all of
+    them have a name: nothing else is left that they could be."""
+    if after.drawn and after.me.library_size == 0 and after.stopped in ("", UNNAMED) and not after.stack and after.drawn == len(after.unseen):
+        return replace(after, drawn=0, stopped="", unseen=frozenset(), top=(),
+                       hand=(*after.hand, *(Thing(LIB + n, find(n)) for n in sorted(after.unseen))))
     return stop(after, UNNAMED) if (after.drawn > before.drawn or before.stopped is UNNAMED) and not after.over and not after.stopped else after
 
 

@@ -12,7 +12,7 @@ from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
 from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, imprinted, safe, stop, tapped, with_counters
 from .mana import _more, outputs
-from .move import changed, exiled_instead, from_library, leave, move, paid, put, worth_in_grave
+from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, worth_in_grave
 from .pay import pay
 from .rules import PLUS, Unreadable, all_abilities, amount, exact, holds, matches
 from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Tap, Thing, UNKNOWN, added, replace
@@ -229,6 +229,8 @@ def _dig(state: State, e: v.Dig, scene: Scene) -> State:
     look = min(number(state, e.look, scene), state.me.library_size)
     if look == 0:
         return state
+    if look == 1 and not state.top and e.rest == v.HAND:                       # whatever it is, it comes to us
+        return _unnamed(state.with_me(library_size=state.me.library_size - 1))
     if len(state.top) < look or look > 1:
         gained = look if e.rest == v.HAND else _expected(state, e.what, look, number(state, e.take, scene))
         return stop(replace(state, fresh=state.fresh + gained), "what the top cards are")
@@ -290,7 +292,7 @@ def _put_from_hand(state: State, e: v.PutFromHand, scene: Scene) -> State:
 
 def _new_hands(state: State, e: v.NewHands, scene: Scene) -> State:
     if not e.shuffle:
-        state = move(state, tuple(t.ref for t in state.hand), "graveyard")
+        state = hand_gone(move(state, tuple(t.ref for t in state.hand), "graveyard"))
     n = 7.0 if e.n == "most" else float(amount(state, e.n))
     return stop(replace(state, hand=(), fresh=state.fresh + n), "new hands")
 
@@ -299,7 +301,7 @@ def _discard(state: State, e: v.Discard, scene: Scene) -> State:
     if e.who != YOU:
         return state                                                          # others discard: their hands are not foreseen
     if e.random:
-        return state if not state.hand else stop(state, "a discard at random")
+        return state if not state.hand and not state.drawn else stop(state, "a discard at random")
     pick = scene.pick("discard")
     if pick is None:
         return state if not state.hand and not state.drawn else stop(state, "which card is discarded")
