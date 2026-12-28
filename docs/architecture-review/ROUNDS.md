@@ -11,7 +11,7 @@ At least two rounds of 96 games, split between the new and the old pilots, each 
 | Goldfish | 24 (12 seen, 12 new), four per deck | 48 | one pilot against passive opponents: once new, once old |
 | Interactive | 24 (12 seen, 12 new) | 48 | two new and two old pilots; the second game has the same deal with new and old exchanged |
 
-So each pilot plays every seat, hand and library that the other plays, and at every table the two kinds meet. Four new against four old would not say who is better. Old pilots: `v11-reference`, frozen. Both on the same engine classes (eng26). Seeds 1761 to 1764 stay unused.
+So each pilot plays every seat, hand and library that the other plays, and at every table the two kinds meet. Four new against four old would not say who is better. Old pilots: tag `v11-round24-stop`, frozen: the old approach at its best, with the repairs of round 24 (not `v11-reference`, the version in main without them). So both kinds of pilot enter the rounds freshly repaired, and the same laws show whose repairs hold. Both on the same engine classes (eng26). Seeds 1761 to 1764 stay unused.
 
 ## What decides
 
