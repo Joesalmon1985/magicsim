@@ -41,7 +41,7 @@ know cards by name; an answer is not added to a known hand, because what follows
 | | witnesses | pairs | neutral variations | telling variations |
 |---|---|---|---|---|
 | open (1,367 cases, 7 minutes) | 191 of 196 | 63 of 66 | 836 of 870 | 128 of 128 |
-| held back (926 cases) | 73 of 78 | 18 of 20 | 669 of 707 | 91 of 91 |
+| held back (953 cases) | 73 of 78 | 18 of 20 | 669 of 707 | 91 of 91 |
 
 Read it with care: this pilot was repaired on many of these very positions, and most of the machine-found cases are ones it
 already played right in round 24. The 59 round 24 cases that carry a failure id were all failed by the pilot as it played that

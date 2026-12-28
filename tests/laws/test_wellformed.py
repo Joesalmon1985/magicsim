@@ -41,8 +41,9 @@ def test_the_cases_are_in_order(held):
 
 
 def test_nobody_is_named():
+    """The owner's seat is called Owner, and no path of a machine is in a file."""
     for f in [*HERE.glob("*.json*"), *(HERE / "held_back").glob("*.jsonl")]:
-        assert not re.search(r"\bJoe\b|joesa", f.read_text(encoding="utf-8")), f.name
+        assert not re.search(r"\bJ[o]e\b|[A-Z]:[/\\]+Users", f.read_text(encoding="utf-8")), f.name
 
 
 def test_an_expected_answer_breaks_no_law_and_a_variation_keeps_its_own_order():
