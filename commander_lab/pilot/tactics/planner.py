@@ -35,6 +35,7 @@ SETUPS = 60                                           # positions looked at for 
 LOOK = 60                                             # and of that turn itself, if we hold all pieces; else a third
 GLANCE = 90                                           # and plays tried in it: under a Breach one position has very many
 FINAL = 3                                             # good turns of which we ask what they leave for the next
+STARTS = 60                                           # of a loop that are tried to the end
 SECOND = 200                                          # plays tried for another way to win once one is certain
 
 
@@ -284,21 +285,36 @@ def _paid_otherwise(state: State, a: Action, w: Wishes) -> list[Action]:
 
 
 def _loop_wins(state: State, r: Recipe, goal: Goal, nodes: int, tries: int) -> list[Line]:
-    """Get the loop started, turn it until there is enough, finish."""
-    ready = replace(goal, done=lambda s: loops.can_start(s, r) and not s.stack and all(_held(s, r, g) for g in r.pieces))
-    started = [Line((), state)] if loops.can_start(state, r) else search(state, ready, nodes=nodes, tries=tries)
-    found: list[Line] = []
-    for line in started:
+    """Get the loop started, turn it until there is enough, finish. A start from which it does not get there is no way: the search goes on.
+    One that needs luck to the end is taken only if there is no other."""
+    ends: dict[tuple, Line | None] = {}
+    sure = True
+
+    def wins(s: State) -> bool:
+        if s.stack or not loops.can_start(s, r) or not all(_held(s, r, g) for g in r.pieces):
+            return False
+        if s.key not in ends and len(ends) < STARTS:
+            ends[s.key] = _turned(s, r, goal)
+        end = ends.get(s.key)
+        return end is not None and (not sure or end.after.chance >= s.chance)
+    found = [Line((), state)] if wins(state) else search(state, replace(goal, done=wins), nodes=nodes, tries=tries, lines=1)
+    if not found and any(ends.values()):
+        sure = False
+        found = [Line((), state)] if wins(state) else search(state, replace(goal, done=wins), nodes=nodes, tries=tries, lines=1)
+    out = []
+    for line in found:
         line = _before_luck(state, line, goal.wishes, lambda s: loops.can_start(s, r))
-        turned = loops.run(line.after, r, lambda s: s.me.library_size == 0, goal.wishes.avoid)
-        if turned is None:
-            continue
-        end = loops.once(turned.after, r.finish, r, goal.wishes.avoid) if not turned.after.won else Line((), turned.after)
-        if end is not None and end.after.won:
-            found.append(Line(line.steps + turned.steps + end.steps, end.after))
-            if end.after.chance == 1.0:
-                return found[-1:]
-    return found
+        end = ends.get(line.after.key) or _turned(line.after, r, goal)
+        out += [Line(line.steps + end.steps, end.after)] if end is not None else []
+    return out
+
+
+def _turned(state: State, r: Recipe, goal: Goal) -> Line | None:
+    turned = loops.run(state, r, lambda s: s.me.library_size == 0, goal.wishes.avoid)
+    if turned is None:
+        return None
+    end = loops.once(turned.after, r.finish, r, goal.wishes.avoid) if not turned.after.won else Line((), turned.after)
+    return Line(turned.steps + end.steps, end.after) if end is not None and end.after.won else None
 
 
 def _mana_for(r: Recipe, state: State) -> Callable[[State], bool]:
