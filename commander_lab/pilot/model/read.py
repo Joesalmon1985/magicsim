@@ -34,11 +34,24 @@ class Knowledge:
     hit: frozenset[str] = frozenset()                  # opponents our creatures dealt combat damage to
     coming: int = 0                                    # cards set aside this turn that come to our hand at its end
     convokes: bool = True
+    cards: tuple[tuple[str, str], ...] = ()            # id and printed name of every card of ours seen so far, whatever it looks like now
 
     def at(self, round: int, active: str) -> "Knowledge":
         if self.turn == (round, active):
             return self
         return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset())
+
+
+def remember(req: Any, known: Knowledge) -> Knowledge:
+    """The name printed on each card of ours, from the first time we see it: later it may be a copy, turned over or face down. An id
+    stays the same in every zone. What we first see as a copy keeps no name: which card it is we do not know."""
+    names = dict(known.cards)
+    for p in req.observation.get("board") or []:
+        for zone in ("hand", "graveyard", "battlefield", "exile") if isinstance(p, dict) and p.get("is_you") else ():
+            for c in p.get(zone) or []:
+                if isinstance(c, dict) and c.get("id") and c.get("name") and not c.get("copy") and not c.get("token"):
+                    names.setdefault(str(c["id"]), str(c["name"]))
+    return replace(known, cards=tuple(names.items())) if len(names) > len(known.cards) else known
 
 
 def read(req: Any, known: Knowledge) -> State:
@@ -53,7 +66,11 @@ def read(req: Any, known: Knowledge) -> State:
     stack = tuple(_item(s, len(below) - k, me.name) for k, s in enumerate(below))
     here = {t.card.name: t for t in me.battlefield}
     stack = tuple(replace(i, thing=here.get(i.card.name)) if i.mine and not i.is_spell else i for i in stack)
-    seen = Bag(t.card.name for zone in (hand, me.battlefield, me.graveyard, me.command, me.exile) for t in zone if not t.token)
+    printed = dict(known.cards)
+    copies = {str(c.get("id")) for c in mine.get("battlefield") or [] if c.get("copy")} - set(printed)     # which card of ours it is, is not shown
+    seen = Bag(printed.get(t.id, t.card.name) for zone in (hand, me.battlefield, me.graveyard, me.command, me.exile) for t in zone
+               if not t.token and t.id not in copies)
+    seen.update(printed[str(c.get("id"))] for p in board if not p.get("is_you") for c in p.get("battlefield") or [] if str(c.get("id")) in printed)
     seen.update(i.card.name for i in stack if i.mine and i.is_spell)
     unseen = frozenset((known.deck - seen).keys())
     pool = "".join(c * int(n) for c, n in (mine.get("mana_pool") or {}).items() if c in "WUBRGC")
