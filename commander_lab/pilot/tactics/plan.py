@@ -28,7 +28,7 @@ class Features:
     answers: float = 0.0               # answers we can still pay for
     risk: float = 0.0                  # chance that somebody stops it
     known: float = 0.0                 # 1: an opponent is known to hold an answer to it, and can pay for it
-    spent: float = 0.0                 # cards used up: what is lost if it fails
+    spent: float = 0.0                 # cards of ours used up, each once: what is lost if it fails
     life: float = 1.0                  # life afterwards, as a part of 40
     cards: float = 0.0                 # cards gained or lost; not weighed yet, as the four below
     mana: float = 0.0                  # mana next turn, less what it is now

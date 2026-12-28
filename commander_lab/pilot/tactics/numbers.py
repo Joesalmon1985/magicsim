@@ -45,9 +45,17 @@ def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], 
         wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved,
         mana=float(mana_next_turn(after) - mana_next_turn(state)), life=max(0, after.me.life) / 40.0,
         answers=float(answers_ready(after)), risk=danger, known=float(known),
-        spent=float(sum(1 for a in steps if a.kind is Kind.CAST) + sum(len(a.payment.sacrificed) + len(a.payment.discarded) for a in steps)),
+        spent=float(_used_up(state, steps)),
         danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round),
         saves_game=saves_game, exposed=exposed, answers_used=(1 - chance) * sum(1 for t in state.hand if t.id in cast and facts.answers(t.card)))
+
+
+def _used_up(state: State, steps: tuple[Action, ...]) -> int:
+    """Cards of ours, from hand or in play, that this casts, sacrifices or discards: each once, however often a loop plays it. What
+    comes out of the library or the graveyard on the way was not ours to lose."""
+    ours = {t.id for zone in (state.hand, state.me.battlefield, state.me.command) for t in zone}
+    cast = {a.source.id for a in steps if a.kind is Kind.CAST and a.source is not None}
+    return len(ours & (cast | {r.id for a in steps for r in (*a.payment.sacrificed, *a.payment.discarded)}))
 
 
 def by_draw(after: State, before: State) -> float:
