@@ -184,3 +184,4 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
   `MAYBE_DRAWN` in `model/effects.py`. Going on there as a guess needs a proof that says "won, not certain" for `state.guessed`.
 - An endless engine that no recipe claims (r24:gf-fresh-21:2:115) is worth 0.32 more than waiting, within what strategy leaves to taste.
 - HEAD b6a681d0: tests/pilot green on a clean export; gate from 6be43dc4 exit 0.
+- HEAD ce7a1983: tests/pilot green on a clean export; gate from 5073b870 exit 0.
