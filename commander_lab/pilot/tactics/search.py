@@ -9,12 +9,12 @@ from itertools import count
 
 from ..cards import find
 from ..cards.card import FREE
-from ..cards.vocabulary import DiscardCost
+from ..cards.vocabulary import SELF, DiscardCost, MakeSacrifice
 from ..model.actions import Wishes, actions
 from ..model.apply import apply
-from ..model.mana import outside, sources
+from ..model.mana import abilities_of, outside, sources
 from ..model.rules import castable
-from ..model.state import Action, Kind, PASS, State, replace
+from ..model.state import Action, Kind, PASS, Payment, Pick, State, replace
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,19 @@ def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = ()
         burnt = {t.card.name for t, _, _ in outside(state)}
         only = now | burnt if w.only is None else (now | burnt) & w.only
         out += [a for a in actions(state, replace(w, only=only)) if a.kind is not Kind.PASS and a not in out]
-    return out
+    return [*out, *_last_use(state)]
+
+
+def _last_use(state: State) -> Iterable[Action]:
+    """A trigger of ours is about to sacrifice its own permanent (another land beside a City of Traitors): its mana is there until then."""
+    top = state.stack[0]
+    if not top.mine or top.is_spell or not any(isinstance(e, MakeSacrifice) and e.what.name == SELF for e in top.effects):
+        return
+    for s in sources(state):
+        thing = state.thing(s.ref.id)
+        if thing is not None and top.thing is not None and s.ref.id == top.thing.id and not s.cost.value and s.partner is None:
+            for made in s.makes:
+                yield Action(Kind.MANA, s.ref, abilities_of(state, thing)[s.index].key, payment=Payment(life=s.life), picks=(Pick("colour", word=made),))
 
 
 def _sparing(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...]) -> Iterable[Action]:
