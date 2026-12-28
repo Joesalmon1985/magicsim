@@ -120,6 +120,8 @@ def _may(p: Prompt, a: Action, state: State) -> w.Answer | None:
     if (way := re.match(r"(Tap|Untap) that permanent\?", p.text)) and (mode := a.pick("mode")) and state.stack:
         meant = [e for c in state.stack[0].effects if isinstance(c, Choose) for e in c.modes[int(mode.word or 0)]]
         return _yes_no(any(isinstance(e, Untap if way[1] == "Untap" else TapIt) for e in meant))
+    if p.text.startswith("Do you want to pay {X} to put it"):               # it was sent with the play what pays for it
+        return w.YES
     said = a.pick("may")
     return _yes_no(said.word == "yes") if said else None
 

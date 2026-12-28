@@ -38,3 +38,36 @@ def test_a_land_that_is_a_creature_is_both() -> None:
     alive, plain = state.me.battlefield
     assert alive.card.is_land and matches(of(CREATURE), alive.card, thing=alive) and not matches(of(CREATURE), plain.card, thing=plain)
     assert not find("Mana Confluence").is_creature, "the card itself is as it was"
+
+
+@pytest.mark.parametrize("given, found, more", [("Sol Ring", "Basalt Monolith", 2), ("Mana Vault", "Grim Monolith", 1), ("Sol Ring", "Mana Vault", 0)])
+def test_what_is_paid_while_a_spell_resolves_goes_with_it(given: str, found: str, more: int) -> None:
+    """The bridge pays nothing for a spell that resolves but from what its plan has left."""
+    state, _ = position(("Transmute Artifact",), ("Island", "Tropical Island", "Forest", "Breeding Pool", "Command Tower", given))
+    state = state.with_me(battlefield=tuple(replace(t, tapped=t.card.name == given) for t in state.me.battlefield))
+    play = next(a for a in actions(state, Wishes(wants=frozenset({found}))) if a.source and a.source.name == "Transmute Artifact"
+                and (pick := a.pick("search")) and pick.refs[0].name == found)
+    sent = start(play, True, None, state)["mana_plan"].split(",")
+    assert sent[:2] == list(entries(play.payment, state)) and len(sent) == 2 + more == len({e.split(":")[0] for e in sent})
+    assert found in [t.card.name for t in apply(apply(state, play), PASS).me.battlefield]
+
+
+PRICES = {"cost", "pay_above"}                          # the fields that say what we pay while something resolves
+
+
+def priced(effects: tuple) -> set[str]:
+    return {f"{type(e).__name__}.{f.name}" for e in facts.words(effects) if not isinstance(e, Ability) for f in fields(e)
+            if f.name in PRICES and getattr(e, f.name)}
+
+
+def test_every_price_paid_while_something_resolves_is_sent_or_asked_apart() -> None:
+    """The bridge asks a trigger's price as a payment of its own. For what we play itself it pays only what was sent with it: a new
+    card with such a price must be sent too, or this fails."""
+    sent, unsent, apart = set(), set(), set()
+    for card in TABLE.values():
+        sent |= {(card.name, k) for k in priced(card.cast) if k == "Search.pay_above"}
+        unsent |= {(card.name, k) for k in priced(card.cast) if k != "Search.pay_above"}
+        unsent |= {(card.name, k) for effects in (*card.modes, *(a.effects for a in card.abilities), *(w.then for w in card.ways)) for k in priced(effects)}
+        apart |= {(card.name, k) for t in card.triggers for k in priced(t.effects)}
+    assert sent and apart and not unsent
+    assert {k for _, k in apart} == {"May.cost"}

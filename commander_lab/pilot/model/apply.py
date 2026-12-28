@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from ..cards import find
 from ..cards import vocabulary as v
+from ..cards.card import Cost
 from .effects import Scene, resolve
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
 from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps
+from .pay import pay
 from .rules import all_abilities, countered_if_free
-from .state import Action, Item, Kind, LIB, State, Thing, UNNAMED, replace
+from .state import Action, Item, Kind, LIB, Payment, State, Thing, UNNAMED, replace
 
 
 def apply(state: State, action: Action) -> State:
@@ -172,6 +174,18 @@ def _named(state: State, item: Item) -> tuple[v.Effect, ...]:
     if item.effects or item.action is None or item.thing is None or item.action.kind is not Kind.ACTIVATE:
         return item.effects
     return next((a.effects for a in all_abilities(state, item.thing) if a.key == item.action.ability), ())
+
+
+def paid_later(state: State, a: Action) -> Payment | None:
+    """What the play pays while it resolves, for a card that is worth more than what was given up. The bridge takes it with the play."""
+    thing, found = state.thing(a.source.id) if a.source else None, a.pick("search")
+    e = next((e for e in thing.card.cast if isinstance(e, v.Search) and e.pay_above is not None), None) if thing and a.kind is Kind.CAST else None
+    given = a.pick("sacrifice")
+    if e is None or thing is None or not found or not given or not given.refs or not found.refs:
+        return None
+    more = find(found.refs[0].name).value - find(given.refs[0].name).value
+    then = move(apply(state, a), given.refs, "graveyard")
+    return pay(then, Cost(generic=more)) if more > 0 else None
 
 
 def _to_grave(state: State, item: Item) -> State:

@@ -9,6 +9,7 @@ from ..cards import find
 from ..cards.generic import catalogue
 from ..cards.text import effects_said
 from ..cards.vocabulary import HAND, AddCounters, RemoveCounters, TapSelf
+from ..model.apply import apply, paid_later
 from ..model.mana import abilities_of, source
 from ..model.pay import fresh
 from ..model.state import Action, Kind, Payment, Spend, State, Tap
@@ -104,7 +105,9 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
     if action.kind is Kind.MANA:
         said, plan = mana_words(action), ",".join(entries(action.payment, state))
         return {**w.float_mana(action.source.id), **({"text": said} if said else {}), **({"mana_plan": plan} if plan else {})}
-    return w.play(action.source.id, entries(action.payment, state), exact=exact, ability=words_of(action, offered))
+    later = paid_later(state, action) if state is not None else None
+    after = entries(later, apply(state, action)) if later is not None and state is not None else ()        # the bridge keeps what the first payment leaves
+    return w.play(action.source.id, (*entries(action.payment, state), *after), exact=exact, ability=words_of(action, offered))
 
 
 __all__ = ["entries", "is_offered", "start"]
