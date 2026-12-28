@@ -66,8 +66,16 @@ def varies(card: Card) -> bool:
 
 @lru_cache(maxsize=None)
 def searches(card: Card) -> tuple[v.Search, ...]:
-    """What it can look for: when cast, or by an ability."""
-    return tuple(e for e in (*spell_words(card), *(e for a in card.abilities for e in words(a.effects))) if isinstance(e, v.Search))
+    """What it can look for: when cast, as it enters, or by an ability."""
+    from_hand = (e for a in card.abilities if a.zone == v.HAND for e in words(a.effects))
+    return tuple(e for e in (*spell_words(card), *from_hand) if isinstance(e, v.Search)) + finds_in_play(card)
+
+
+@lru_cache(maxsize=None)
+def finds_in_play(card: Card) -> tuple[v.Search, ...]:
+    """The part of it that is left if it is put into play instead of cast."""
+    enters = (e for t in card.triggers if t.when == v.ENTERS and t.what == v.SELF for e in words(t.effects))
+    return tuple(e for e in (*enters, *(e for a in card.abilities if a.zone != v.HAND for e in words(a.effects))) if isinstance(e, v.Search))
 
 
 def finds(card: Card, name: str) -> bool:

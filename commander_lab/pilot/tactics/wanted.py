@@ -27,8 +27,19 @@ def wanted(state: State, deck: Deck, *, without: frozenset[str] = frozenset(), l
             if fit and all(c.is_land for c in fit):
                 out |= _lands(fit, state, deck)
             elif not lands_only:
-                out |= {c.name for c in sorted(fit, key=lambda c: (-in_hand(Thing("", c), deck), c.name))[:EACH]}
+                ways = sorted(((_leads_to(c, state, deck, s.to), c.name) for c in fit), key=lambda w: (-w[0][0], w[1]))
+                out |= {n for (_, then), name in ways[:EACH] for n in (name, then) if n}
     return frozenset(out)
+
+
+def _leads_to(c: Card, state: State, deck: Deck, to: str) -> tuple[float, str]:
+    """Its worth, with that of the best card it finds in turn, and which that is: the way to a piece may be two searches long. ``to``:
+    where it goes; put into play it is not cast, and what it does from the hand is lost."""
+    here = in_hand(Thing("", c), deck)
+    further = [] if c.is_land else [s for s in facts.searches(c) if to != v.BATTLEFIELD or s in facts.finds_in_play(c)]
+    there = [(in_hand(Thing("", card), deck), n) for n in sorted(state.unseen) if n != c.name and any(matches(s.what, card := find(n), x=99, asker=c) for s in further)]
+    best, name = max(there, key=lambda x: x[0], default=(0.0, ""))
+    return here + best, name
 
 
 def _lands(fit: list[Card], state: State, deck: Deck) -> set[str]:
