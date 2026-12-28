@@ -12,7 +12,7 @@ from ..model.apply import apply
 from ..model.rules import spell_cost
 from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
 from ..weights import WEIGHTS, total
-from . import facts, loops, risk
+from . import combat, facts, loops, riches, risk
 from .plan import Aim, Features, Plan
 from .search import Goal, Line, mana_at_hand, search
 from .value import mana_next_turn, value
@@ -35,10 +35,16 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     if not state.main_phase:
         return (hold,)
     found = [p for r in deck.recipes if (p := of_recipe(state, deck, r, avoid)) is not None]
+    engine = riches.endless(deck, state)
+    if state.step == "PRECOMBAT_MAIN" and combat.strike(state):
+        found.append(_plan(state, deck, Aim.WIN, "attack", Line((PASS,), replace(state, won=True))))
+    elif (end := riches.finish(state, engine, deck, avoid)) is not None:
+        found.append(_plan(state, deck, Aim.WIN, "grow and attack", end))
     if any(p.certain and p.after.won for p in found):
         return (*found, hold)
     planned = frozenset(p.name for p in found)
-    turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid)
+    turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid,
+                   riches.rich(state, engine, avoid) if engine is not None else None)
     return (*found, *((turn,) if turn is not None else ()), hold)
 
 
@@ -158,12 +164,13 @@ def _left(state: State, r: Recipe) -> float:
 
 # ---- a good turn -------------------------------------------------------------------------------------------------
 def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
-            avoid: Refused = frozenset()) -> Plan | None:
-    """Plays that leave us better off, found step by step with a narrow beam."""
+            avoid: Refused = frozenset(), rich: Line | None = None) -> Plan | None:
+    """Plays that leave us better off, found step by step with a narrow beam. ``rich``: the mana of an endless loop, made first."""
     wants = wanted(state, deck, without=planned)
     wishes = Wishes(wants=wants, keep=_needed(deck), payments=1, avoid=avoid)
     start = value(state, deck)
-    beam, best, best_value, seen = [Line((), state)], None, start + 0.05, {state.key}
+    first = rich or Line((), state)
+    beam, best, best_value, seen = [first], None, start + 0.05, {first.after.key}
     tried = 0
     for _ in range(DEPTH):
         layer: list[tuple[float, int, Line]] = []

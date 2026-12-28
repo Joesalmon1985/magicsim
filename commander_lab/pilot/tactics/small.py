@@ -58,29 +58,9 @@ def one_more(state: State, deck: Deck) -> bool:
     return after / len(state.unseen) > now
 
 
-def attackers(state: State) -> tuple[tuple[str, ...], str]:
-    """Who attacks, and which player: only where nobody untapped could block and kill, and not with what makes mana."""
-    able = [t for t in state.me.battlefield if t.card.is_creature and not t.tapped and not t.sick and _power(t) > 0
-            and not t.card.mana_abilities]
-    best: tuple[int, tuple[str, ...], str] = (0, (), "")
-    for o in sorted(state.others, key=lambda o: (o.life, o.name)):
-        if o.life <= 0:
-            continue
-        walls = [t for t in o.battlefield if t.card.is_creature and not t.tapped]
-        safe = [t for t in able if all(_power(w) < (t.toughness or t.card.toughness or 0) for w in walls)]
-        damage = sum(map(_power, safe[len(walls):] if walls else safe))
-        if damage > best[0]:
-            best = damage, tuple(t.id for t in safe), o.name
-    return best[1], best[2]
-
-
-def _power(t: Thing) -> int:
-    return (t.power if t.power is not None else t.card.power) or 0
-
-
 def pays(cost: int, state: State, saves: float) -> bool:
     """A tax or upkeep somebody asks for, when we can pay it."""
     return mana_at_hand(state) >= cost and saves > 0.6 * cost
 
 
-__all__ = ["attackers", "dearest", "keep_hand", "least", "one_more", "pays", "to_lose"]
+__all__ = ["dearest", "keep_hand", "least", "one_more", "pays", "to_lose"]

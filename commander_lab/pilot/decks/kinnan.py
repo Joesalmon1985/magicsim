@@ -9,6 +9,6 @@ DECK = Deck(
     commanders=frozenset({KINNAN}),
     recipes=(
         Recipe("endless mana of any colour", ENGINE, ((KINNAN,), (MONOLITH,), (OUTLET,)),
-               loop=(Do("use", MONOLITH, key="untap"),), loop_needs=(KINNAN, MONOLITH), until="mana"),
+               loop=(Do("use", MONOLITH, key="untap", itself=True),), loop_needs=(KINNAN, MONOLITH), until="mana"),
     ),
     keep_lands=(1, 5), keep_mana=3)

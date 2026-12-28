@@ -1,0 +1,6 @@
+# Endless mana stands and a Finale is in hand: the loop, X as large as it must be, and one attacker for each opponent.
+pilot = "Kinnan"
+turns = 4
+[position.Kinnan]
+hand = ["Finale of Devastation"]
+battlefield = ["Basalt Monolith", "Kinnan, Bonder Prodigy", "Forest", "Forest", "Island", "Thrasios, Triton Hero", "Elvish Mystic"]

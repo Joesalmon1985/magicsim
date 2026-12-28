@@ -8,7 +8,9 @@ from collections.abc import Callable, Iterator
 from ..decks.recipe import Do, Recipe
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
-from ..model.state import Action, Kind, PASS, State
+from ..model.pay import payments
+from ..model.rules import ability_cost, all_abilities
+from ..model.state import Action, Kind, PASS, State, replace
 from .search import Line
 
 MOST = 40                                             # repetitions; a loop that needs more is not one we can play out
@@ -20,11 +22,12 @@ def can_start(state: State, recipe: Recipe) -> bool:
     return bool(recipe.loop) and set(needs) <= {t.card.name for t in state.me.battlefield}
 
 
-def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Refused = frozenset()) -> Line | None:
+def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Refused = frozenset(),
+        most: int = MOST) -> Line | None:
     """The loop until there is enough. None: it does not run, or it does not get there."""
     steps: tuple[Action, ...] = ()
     seen: list[State] = []
-    for _ in range(MOST):
+    for _ in range(most):
         if enough(state):
             return Line(steps, state)
         turn = once(state, recipe.loop, recipe, avoid)
@@ -77,7 +80,18 @@ def fitting(state: State, d: Do, w: Wishes) -> Iterator[Action]:
             continue
         if d.at == "me" and a.targets and a.targets[0].name != state.me.name:
             continue
-        yield a
+        yield _paid_by_itself(state, a, w) if d.itself else a
+
+
+def _paid_by_itself(state: State, a: Action, w: Wishes) -> Action:
+    """With the mana of its own source, while that is untapped; what floats is kept."""
+    assert a.source is not None
+    thing = next(t for t in state.me.battlefield if t.id == a.source.id)
+    ability = next(b for b in all_abilities(state, thing) if b.key == a.ability)
+    others = frozenset(t.id for t in state.me.battlefield if t.id != thing.id)
+    own = next(iter(payments(replace(state, pool=""), ability_cost(state, thing, ability), exclude=others, limit=1)), None)
+    paid = replace(a, payment=own) if own is not None else a
+    return paid if paid not in w.avoid else a
 
 
 def settled(state: State, steps: tuple[Action, ...]) -> Line:

@@ -23,7 +23,7 @@ from ..model.compare import differences
 from ..model.state import Action, Kind, PASS, State, replace
 from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
-from ..tactics.small import attackers
+from ..tactics.combat import attackers
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic, parse
 from .bind import bind
@@ -85,7 +85,8 @@ class Pilot:
         self.seen: Seen | None = None                              # what was found out about it at this prompt
         self.current: Action | None = None                         # whose prompts we answer
         self.asked: Bag = Bag()
-        self.attacked = ""
+        self.attacked = ""                                         # whom the attacker just named attacks
+        self.attacks: tuple[tuple[str, str], ...] | None = None    # attackers still to be named, and whom each attacks
         self.offered: dict[str, Option] = {}                       # what the engine lets us play at this prompt
         self.exact = False                                         # this bridge carries out a payment to the letter
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
@@ -107,14 +108,19 @@ class Pilot:
             if back is not None:
                 self._undone(self.current, back.why)
         state = self.memory.see(req, frozenset(o.id for o in told if o.failed))
+        if prompt.ask is not Ask.ATTACKERS and prompt.topic is not Topic.TARGET:
+            self.attacks = None
         if prompt.ask is Ask.PRIORITY:
             self.offered = {o.key: o for o in prompt.options}
             return self._priority(state)
         if prompt.ask is Ask.ATTACKERS:
-            who, self.attacked = attackers(state)
-            able = [i for i in who if prompt.option(i)]
-            self.record = Record(kind="attack", action=f"attack {self.attacked} with {len(able)}" if able else "no attack")
-            return {"attackers": ",".join(able)} if able else w.NO
+            if self.attacks is None:                                                    # decided once for all; the engine takes one at a time
+                self.attacks = tuple((i, name) for group, name in attackers(state) for i in group)
+            able = [(i, name) for i, name in self.attacks if prompt.option(i)]
+            self.attacked = able[0][1] if able else ""
+            self.record = Record(kind="attack", action=f"attack {self.attacked} with {able[0][0]}" if able else "no more attacks")
+            self.attacks = tuple(able[1:])
+            return {"attackers": able[0][0]} if able else w.NO
         if prompt.ask is Ask.BLOCKERS:
             self.record = Record(kind="block", action="no block")
             return w.NO

@@ -15,6 +15,7 @@ class Do:
     colour: str = ""                                  # the mana it should make
     key: str = ""
     at: str = ""                                      # "me": aim it at ourselves
+    itself: bool = False                              # paid with its own mana, as long as it is untapped
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,70 @@
+"""Endless mana is used, a finish is found with the least X, and an attack that kills everybody is an attack on everybody."""
+
+import pytest
+from desk import fixture
+
+from commander_lab.pilot.cards import find
+from commander_lab.pilot.decks import deck_of
+from commander_lab.pilot.model.state import State, Thing, replace
+from commander_lab.pilot.tactics.combat import strike
+from commander_lab.pilot.tactics.plan import Aim
+from commander_lab.pilot.tactics.planner import plans
+
+ENGINE = ("Kinnan, Bonder Prodigy", "Basalt Monolith")
+LANDS = ("Forest", "Forest", "Island")
+
+
+def position(hand: tuple[str, ...], board: tuple[str, ...], life: int = 40, walls: int = 0, **more) -> tuple[State, object]:
+    state, deck, commanders = fixture("kinnan_chord")
+    def things(names: tuple[str, ...], where: str) -> tuple[Thing, ...]:
+        return tuple(Thing(f"{where}{k}", find(n)) for k, n in enumerate(names))
+    me = replace(state.me, battlefield=things(board, "b"), graveyard=(), command=(), hand_size=len(hand))
+    others = tuple(replace(o, life=life, battlefield=things(("Elvish Mystic",) * walls, o.name)) for o in state.others)
+    base = dict(me=me, others=others, hand=things(hand, "h"), stack=(), pool="", step="PRECOMBAT_MAIN",
+                unseen=frozenset(deck) - {*hand, *board, *commanders})
+    return replace(state, **{**base, **more}), deck_of(tuple(commanders))
+
+
+def wins(state: State, deck: object) -> list:
+    return [p for p in plans(state, deck) if p.aim is Aim.WIN]                                        # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("bodies", [("Thrasios, Triton Hero", "Elvish Mystic"), ("Elvish Mystic", "Birds of Paradise", "Fyndhorn Elves")])
+def test_endless_mana_and_a_finale_win(bodies: tuple[str, ...]) -> None:
+    state, deck = position(("Finale of Devastation",), (*ENGINE, *LANDS, *bodies))
+    found = wins(state, deck)
+    assert found and found[0].certain
+    cast = found[0].steps[[str(s).startswith("cast Finale") for s in found[0].steps].index(True)]
+    assert 34 <= cast.x <= 40
+
+
+def test_not_after_combat_and_not_without_enough_bodies() -> None:
+    state, deck = position(("Finale of Devastation",), (*ENGINE, *LANDS, "Thrasios, Triton Hero", "Elvish Mystic"))
+    assert not wins(replace(state, step="POSTCOMBAT_MAIN"), deck)
+    state, deck = position(("Finale of Devastation",), (*ENGINE, *LANDS, "Elvish Mystic"), walls=2)
+    assert not wins(state, deck)
+
+
+@pytest.mark.parametrize("engine", [ENGINE, ("Kinnan, Bonder Prodigy",)])
+def test_endless_mana_is_used(engine: tuple[str, ...]) -> None:
+    """A big spell is cast from the loop, and only from it."""
+    state, deck = position(("Consecrated Sphinx",), (*engine, "Island", "Island"), lands_played=1)
+    cast = any("cast Consecrated Sphinx" in str(s) for p in plans(state, deck) for s in p.steps)      # type: ignore[arg-type]
+    assert cast == (engine == ENGINE)
+
+
+@pytest.mark.parametrize("life, walls, power, kills", [(5, 0, 5, True), (6, 0, 5, False), (5, 1, 5, False)])
+def test_an_attack_that_kills_everybody(life: int, walls: int, power: int, kills: bool) -> None:
+    state, _ = position((), ("Elvish Mystic",) * 3, life=life, walls=walls)
+    state = state.with_me(battlefield=tuple(replace(t, power=power) for t in state.me.battlefield))
+    got = strike(state)
+    assert bool(got) == kills
+    if kills:
+        assert {name for _, name in got} == {o.name for o in state.others}
+        assert len({i for group, _ in got for i in group}) == 3
+
+
+def test_a_creature_that_came_this_turn_does_not_attack() -> None:
+    state, _ = position((), ("Elvish Mystic",) * 3, life=5)
+    ours = tuple(replace(t, power=5, sick=k == 0) for k, t in enumerate(state.me.battlefield))
+    assert not strike(state.with_me(battlefield=ours))
