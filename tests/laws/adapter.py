@@ -32,6 +32,7 @@ class Case:
 class Reply:
     params: dict[str, Any]                       # as the bridge takes it: choice, mana_plan, amount, attackers ...
     plan: tuple[Step, ...] = ()                  # the steps from here on, the chosen one first; empty if the pilot has none
+    aim: str = ""                                # what the chosen plan is for, in the pilot's own word
     fault: str = ""                              # the pilot failed on the prompt
 
     @property

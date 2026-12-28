@@ -14,12 +14,14 @@ import json
 import random
 import re
 from collections.abc import Callable, Iterator
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from .adapter import Case, Reply
-from .laws import a_play_does_something, no_search_for_another, not_into_what_punishes_it
+from .laws import LAWS, a_play_does_something, broken, no_search_for_another, not_into_what_punishes_it
 from .position import Position, is_artifact, is_land, types
-from .store import Witness, facts
+from .store import Witness, _shared, facts
 
 ZONES = ("battlefield", "hand", "graveyard", "exile")
 BOTH_MODES = {"payment-possible", "payment-without-waste", "lasting-before-one-shot", "a-play-does-something", "attack-for-a-gain",
@@ -227,13 +229,112 @@ def empty_library(w: Witness) -> Witness | None:
     return v
 
 
+# ---- deeper: the same need in another shape -----------------------------------------------------------------------
+def moved(w: Witness) -> Witness | None:
+    """Other ids, another order, another seat and one more idle land, all at once: still the same decision."""
+    v = w
+    for change in (rename_ids, reorder, other_seats, idle_land):
+        v = change(v) or v
+    return None if v is w else _named(v, f"{w.id}~moved", "moved")
+
+
+def _named(v: Witness, id: str, change: str) -> Witness:
+    v.id = v.case.id = id
+    v.change = change
+    return v
+
+
+@lru_cache(maxsize=1)
+def _kinds() -> dict[str, list[list[str]]]:
+    return json.loads((Path(__file__).parent / "kinds.json").read_text(encoding="utf-8"))
+
+
+def _breaks(w: Witness, choice: str) -> set[str]:
+    return {f for f, _ in broken(_pos(w), Reply({"choice": choice}), w.case)}
+
+
+def _become(v: Witness, old: dict[str, Any], name: str) -> None:
+    """This card of ours is another one, on the board and among the offers."""
+    rules, cost = facts()["rules"][name], facts()["costs"][name]
+    for c in (c for z in ZONES for q in _board(v) for c in q.get(z) or [] if c["id"] == old["id"]):
+        c.update(name=name, rules=list(rules), **({"mana_cost": cost} if "mana_cost" in c else {}))
+    for o in v.case.row["legal"].get("choices") or []:
+        if str(o.get("id")) == old["id"]:
+            o["name"] = name
+            if "mana_cost" in o:
+                o["mana_cost"] = cost
+            if "playable_abilities" in o:
+                o["playable_abilities"] = [t.replace("{this}", name) for t in rules if ":" in t]
+
+
+def twin(w: Witness) -> Witness | None:
+    """The card it is about is another of the same kind. Where the kind is only alike, the law itself must say the same of it."""
+    ids = [i for k in ("forbid", "accept", "better", "worse", "if") for i in ([w.expect[k]] if isinstance(w.expect.get(k), str) else w.expect.get(k) or ())]
+    p = _pos(w)
+    here = [c for i in ids for z in ("hand", "battlefield") for c in p.me.get(z) or [] if c["id"] == i]
+    if not p.priority or any(s.get("name") == c["name"] for c in here for s in p.stack) or w.case.before:
+        return None
+    seen = {c["name"] for z in ZONES for q in p.observation["board"] for c in q.get(z) or []}
+    for sort in ("same", "alike"):
+        for c in here:
+            others = [n for g in _kinds()[sort] if c["name"] in g for n in g if n not in seen and (sort == "same" or "C" not in types(n))]
+            _rng(w.id + sort).shuffle(others)
+            for n in others:
+                cost = facts()["costs"][n]
+                if c.get("mana_cost") and not (p.payable(cost, p.sources) or cost == c["mana_cost"]) or "if" in w.expect and cost != c.get("mana_cost"):
+                    continue
+                v = _new(w, "twin", reason=w.reason.replace(c["name"], n))
+                _become(v, c, n)
+                proved = "forbid" in w.expect and w.family in _breaks(w, c["id"]) and w.family in _breaks(v, c["id"])
+                if sort == "same" or proved:
+                    return v
+    if any(k in w.expect for k in ("if", "never_pay", "amount")):
+        return None
+    beside = [c for z in ("battlefield", "hand") for c in p.me.get(z) or [] if c not in here]              # else a card beside it
+    can = lambda q: {c["id"] for c in q.hand if c.get("mana_cost") and q.payable(c["mana_cost"], q.sources)}              # noqa: E731
+    for c in beside:
+        for n in (n for g in _kinds()["same"] if c["name"] in g for n in g if n not in seen):
+            v = _new(w, "twin")
+            _become(v, c, n)
+            if can(_pos(v)) == can(p):
+                return v
+    return None
+
+
+def other_deck(w: Witness) -> Witness | None:
+    """Another of the six decks is in the same situation: a law holds for all of them."""
+    p, was = _pos(w), [x.strip() for x in w.case.seat["commander"].split(" + ")]
+    held = {c["name"] for z in ZONES for c in p.me.get(z) or []} | {s.get("name") for s in p.stack}
+    if w.family not in LAWS or set(was) & held or any("color identity" in t for c in p.field for t in c.get("rules") or []) or any(x in w.reason for x in was):
+        return None
+    decks = {s["commander"]: s for s in reversed(list(_shared()[2].values())) if not set(x.strip() for x in s["commander"].split(" + ")) & (held | set(was))}
+    if not decks:
+        return None
+    seat = decks[_rng(w.id + "deck").choice(sorted(decks))]
+    v = _new(w, "deck")
+    v.case.seat.update({k: seat[k] for k in ("commander", "decklist", "identity")})
+    me = next(q for q in _board(v) if q.get("is_you"))
+    if me.get("commanders"):
+        me["commanders"] = [x.strip() for x in seat["commander"].split(" + ")]
+    legal = v.case.row["legal"]
+    legal["choices"] = [o for o in legal.get("choices") or [] if o.get("name") not in was]
+    offered = {str(o.get(k)) for o in legal["choices"] for k in ("id", "index")} | {"yes", "no"}
+    named = {i for k in ("accept", "forbid", "better", "worse") for i in v.expect.get(k, ())}
+    return v if named <= offered else None
+
+
 Change = Callable[[Witness], "Witness | None"]
-NEUTRAL: tuple[Change, ...] = (rename_ids, reorder, other_seats, idle_land, other_mode)
+NEUTRAL: tuple[Change, ...] = (moved, other_mode)
 TELLING: tuple[Change, ...] = (tap_a_source, free_spells_countered, searches_taken, artifacts_shut, no_card_to_pay_with, one_life, empty_library)
 
 
 def variations(w: Witness) -> Iterator[Witness]:
-    for change in (*NEUTRAL, *TELLING):
-        v = change(w)
+    """What is neutral, the same need in another shape, and each telling change on top of such a shape: two changes at once.
+    A telling change alone never made a pilot fail that was right before, so it is not asked alone."""
+    shapes = [v for v in (other_deck(w), twin(w)) if v is not None]
+    yield from (v for v in (*(change(w) for change in NEUTRAL), *shapes) if v is not None)
+    base = shapes[-1] if shapes else moved(w)
+    for change in TELLING if base is not None else ():
+        v = change(base)
         if v is not None:
-            yield v
+            yield _named(v, f"{w.id}~{base.change}+{v.change}", f"{base.change}+{v.change}")

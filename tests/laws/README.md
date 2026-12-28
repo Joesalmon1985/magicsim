@@ -6,16 +6,22 @@ green on the open cases and the reviewer reports the held-back ones green too (d
 | File | What it holds |
 |---|---|
 | `families.json` | the 506 tactical and interface failures in 40 families by cause: what must hold, law or judgement, member ids; strategic and uncertain ones apart |
-| `laws.py`, `position.py` | general predicates over (position, offers, answer), read from the rules text; no card names |
+| `laws.py`, `laws_play.py`, `reading.py`, `position.py` | general predicates over (position, offers, answer), read from the rules text; no card names. A law returns nothing where it has nothing to say, "" where it is kept, a text where it is broken |
+| `described.json` | repaired failures that one of these laws states: the measure of "errors return" |
 | `witnesses.jsonl` | recorded positions with the answers that are right, or wrong, by the rules of Magic, and why; `sure` is high or medium |
 | `pairs.jsonl` | "plan A is better than plan B here", for errors of judgement |
 | `texts.json`, `cards.json`, `seats.json` | rules texts, card facts and seats the cases point to |
 | `store.py`, `judge.py` | reads the cases; says pass, fail or moot |
-| `vary.py` | made variations: neutral ones keep the verdict, telling ones bring their own |
+| `vary.py`, `kinds.json` | made variations: moved as a whole, the other mode, another deck, another card of the same kind, and telling changes on top of one of these. `kinds.json` is written by scripts/laws_kinds.py from the pilot's card descriptions |
 | `adapter.py`, `adapter_pilot.py` | the interface a pilot must offer; the only file that knows the new pilot |
 | `run.py` | asks a pilot all cases, in parallel, and counts by family |
+| `records.py`, `scan.py` | every own decision of rounds 23 and 24 held against every law; the records are outside the repository (`LAWS_RUNS`) |
+| `gate.py` | two versions of the new pilot held against each other: for every repair |
 | `held_back/` | one quarter of the cases, chosen by a hash of the id: see its README before touching it |
 
+    python tests/laws/gate.py HEAD work                                         # before a repair is committed; exit code 0, 1 or 2
+    python tests/laws/scan.py --answers work                                    # all recorded decisions, by family per 10,000
+    python tests/laws/scan.py --most 0                                          # the same for the answers as recorded
     python tests/laws/run.py --show                                             # the new pilot
     python tests/laws/run.py --adapter scripts/laws_old_pilot.py:OldPilot       # the old one
     python tests/laws/run.py --cases witnesses --family payment-possible        # quick, one family
@@ -29,20 +35,21 @@ never from what a pilot did or an old test expected. If two sound players could 
 of `expect` are in `judge.py`. An id whose hash falls in the held-back quarter goes to the reviewer
 (`store.held_back(id)`), and tests/laws/test_wellformed.py says if a file is not in order.
 
-**Families without a case here:** `engine-tells-all` (tested in tests/interface); `public-knowledge-is-kept`,
-`holds-are-priced`, `threat-is-read`, `gifts-are-priced`: no recorded position was found in which only one answer is
-sound. `board-as-it-is` is tested by variations alone.
+**What the gate says.** (a) cases, and laws on recorded decisions, that NEW breaks and OLD does not: these must be mended or
+explained. (b) recorded decisions answered otherwise, by the families whose laws speak there and by aim before and after: read
+whether a repair changed more than it meant to. The held-back cases are neither asked nor counted. Of each turn the first 12
+decisions are read (`--most`), since a few endless turns hold two thirds of all rows. The recorded position is the old
+pilot's; in the middle of one of its lines the new pilot is asked without its own plan.
+
+**A new law** goes into `LAWS` of its family. Run the scan, read ten places it reports, and sharpen it until nine of ten are real.
+
+**Not testable offline:** `engine-tells-all` (tested in tests/interface); `model-of-a-step` needs the position after the step
+(scripts/pilot_model_check.py); `one-rule-everywhere` is about code, not about one decision. `public-knowledge-is-kept`,
+`holds-are-priced`, `threat-is-read` and `gifts-are-priced`: no recorded position was found in which only one answer is sound.
+`locks-and-taxes-are-read`, `top-card-is-kept` and `found-win-is-started` have a predicate, but no recorded decision of the two
+rounds gave it something to judge.
 
 **Not varied:** colours are not permuted, because a card's cost, colours and searches hang together in its text and the pilots
 know cards by name; an answer is not added to a known hand, because what follows from it is judgement.
 
-**Baseline, 28 December 2026, old pilot (csi-001 on this branch), pass of asked:**
-
-| | witnesses | pairs | neutral variations | telling variations |
-|---|---|---|---|---|
-| open (1,367 cases, 7 minutes) | 191 of 196 | 63 of 66 | 836 of 870 | 128 of 128 |
-| held back (953 cases) | 73 of 78 | 18 of 20 | 669 of 707 | 91 of 91 |
-
-Read it with care: this pilot was repaired on many of these very positions, and most of the machine-found cases are ones it
-already played right in round 24. The 59 round 24 cases that carry a failure id were all failed by the pilot as it played that
-round. The table therefore says what a new pilot must not lose, not how good the old one is.
+**Baseline:** docs/architecture-review/evidence/9-laws.md.

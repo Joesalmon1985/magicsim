@@ -1,0 +1,237 @@
+{
+ "same": [
+  [
+   "Arid Mesa",
+   "Bloodstained Mire",
+   "Flooded Strand",
+   "Marsh Flats",
+   "Misty Rainforest",
+   "Polluted Delta",
+   "Scalding Tarn",
+   "Verdant Catacombs",
+   "Windswept Heath",
+   "Wooded Foothills"
+  ],
+  [
+   "Avacyn's Pilgrim",
+   "Elvish Mystic",
+   "Fyndhorn Elves",
+   "Llanowar Elves"
+  ],
+  [
+   "Badlands",
+   "Bayou",
+   "Plateau",
+   "Savannah",
+   "Scrubland",
+   "Taiga",
+   "Tropical Island",
+   "Tundra",
+   "Underground Sea",
+   "Volcanic Island"
+  ],
+  [
+   "Blood Crypt",
+   "Breeding Pool",
+   "Godless Shrine",
+   "Hallowed Fountain",
+   "Steam Vents",
+   "Watery Grave"
+  ],
+  [
+   "Elvish Spirit Guide",
+   "Simian Spirit Guide"
+  ],
+  [
+   "Ignoble Hierarch",
+   "Noble Hierarch"
+  ],
+  [
+   "Morphic Pool",
+   "Rejuvenating Springs",
+   "Sea of Clouds",
+   "Vault of Champions"
+  ],
+  [
+   "Pyroblast",
+   "Red Elemental Blast"
+  ]
+ ],
+ "alike": [
+  [
+   "An Offer You Can't Refuse",
+   "Strix Serenade",
+   "Swan Song"
+  ],
+  [
+   "Arcane Signet",
+   "Fellwar Stone",
+   "Mox Amber",
+   "Simic Signet",
+   "Sol Ring"
+  ],
+  [
+   "Arid Mesa",
+   "Bloodstained Mire",
+   "Flooded Strand",
+   "Marsh Flats",
+   "Misty Rainforest",
+   "Polluted Delta",
+   "Scalding Tarn",
+   "Verdant Catacombs",
+   "Windswept Heath",
+   "Wooded Foothills"
+  ],
+  [
+   "Avacyn's Pilgrim",
+   "Birds of Paradise",
+   "Bloom Tender",
+   "Elvish Mystic",
+   "Fyndhorn Elves",
+   "Llanowar Elves"
+  ],
+  [
+   "Badlands",
+   "Bayou",
+   "Plateau",
+   "Savannah",
+   "Scrubland",
+   "Taiga",
+   "Tropical Island",
+   "Tundra",
+   "Underground Sea",
+   "Volcanic Island"
+  ],
+  [
+   "Basalt Monolith",
+   "Grim Monolith"
+  ],
+  [
+   "Blood Crypt",
+   "Breeding Pool",
+   "Godless Shrine",
+   "Hallowed Fountain",
+   "Steam Vents",
+   "Watery Grave"
+  ],
+  [
+   "Chatterstorm",
+   "Strike It Rich"
+  ],
+  [
+   "Chord of Calling",
+   "Crop Rotation",
+   "Eladamri's Call",
+   "Enlightened Tutor",
+   "Entomb",
+   "Gifts Ungiven",
+   "Intuition",
+   "Mystical Tutor",
+   "Worldly Tutor"
+  ],
+  [
+   "Command Tower",
+   "Exotic Orchard"
+  ],
+  [
+   "Commandeer",
+   "Flare of Duplication",
+   "Misdirection",
+   "Twincast"
+  ],
+  [
+   "Copy Enchantment",
+   "Mirrormade"
+  ],
+  [
+   "Culling the Weak",
+   "Dark Ritual"
+  ],
+  [
+   "Cyclonic Rift",
+   "Into the Flood Maw"
+  ],
+  [
+   "Daze",
+   "Dispel",
+   "Fierce Guardianship",
+   "Flare of Denial",
+   "Flusterstorm",
+   "Force of Will",
+   "Mental Misstep",
+   "Spell Snare"
+  ],
+  [
+   "Deadly Rollick",
+   "Mindbreak Trap"
+  ],
+  [
+   "Deflecting Swat",
+   "Redirect Lightning"
+  ],
+  [
+   "Demonic Tutor",
+   "Diabolic Intent",
+   "Fabricate",
+   "Nature's Rhythm",
+   "Reshape",
+   "Sylvan Scrying"
+  ],
+  [
+   "Deserted Temple",
+   "Minamo, School at Water's Edge"
+  ],
+  [
+   "Elvish Spirit Guide",
+   "Simian Spirit Guide"
+  ],
+  [
+   "Endurance",
+   "Tymna the Weaver"
+  ],
+  [
+   "Flesh Duplicate",
+   "Phantasmal Image"
+  ],
+  [
+   "Force of Negation",
+   "Trickbind"
+  ],
+  [
+   "Grim Tutor",
+   "Imperial Seal"
+  ],
+  [
+   "Ignoble Hierarch",
+   "Noble Hierarch"
+  ],
+  [
+   "Infernal Plunge",
+   "Rite of Flame"
+  ],
+  [
+   "Morphic Pool",
+   "Rejuvenating Springs",
+   "Sea of Clouds",
+   "Vault of Champions"
+  ],
+  [
+   "Pyroblast",
+   "Red Elemental Blast"
+  ],
+  [
+   "Sink into Stupor",
+   "Snapback",
+   "This Town Ain't Big Enough"
+  ],
+  [
+   "Spellseeker",
+   "Trophy Mage"
+  ],
+  [
+   "Timetwister",
+   "Wheel of Fortune",
+   "Windfall"
+  ]
+ ]
+}

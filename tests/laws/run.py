@@ -77,7 +77,7 @@ def ask(w: Witness) -> dict[str, Any]:
 
 def table(rows: list[dict[str, Any]]) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    neutral = {"ids", "order", "seats", "idle", "mode"}
+    neutral = {"moved", "mode", "deck", "twin"}
     for name, part in (("witnesses", [r for r in rows if r["kind"] == "witnesses" and not r["change"]]),
                        ("pairs", [r for r in rows if r["kind"] == "pairs" and not r["change"]]),
                        ("neutral", [r for r in rows if r["change"] in neutral]), ("telling", [r for r in rows if r["change"] and r["change"] not in neutral])):

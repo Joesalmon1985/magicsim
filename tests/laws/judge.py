@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .adapter import Case, Reply
-from .laws import PASS
+from .reading import PASS
 from .position import Position, is_creature
 
 FORMS = {"accept", "forbid", "better", "worse", "if", "pay_not", "pay_with", "leave", "never_pay", "amount", "attack_not", "not_again"}

@@ -115,7 +115,14 @@ class Position:
     @cached_property
     def taxed(self) -> bool:
         """Something in play changes what a spell costs."""
-        return any(re.search(r"costs? .{0,40}(more|less) to cast|costs? \{\d+\} more", t) for _, t in self.statics())
+        return bool(self.cost_changes)
+
+    @cached_property
+    def cost_changes(self) -> list[tuple[str, str]]:
+        """(controller, text) of all that makes spells dearer or cheaper. A condition the record shows as not met is no change."""
+        idle = {m[1] for _, t in self.statics() if (m := re.search(r"(\w+) cards in your graveyard: [012]\b", t))}
+        return [(who, t) for who, t in self.statics() if re.search(r"costs? .{0,40}(more|less) to cast|costs? \{\d+\} more", t)
+                and not ((m := re.search(r"as long as there are three or more (\w+) cards in your graveyard", t)) and m[1] in idle)]
 
     # ---- mana ----------------------------------------------------------------------------------------------------
     @cached_property
@@ -123,9 +130,17 @@ class Position:
         return Counter({k: int(v) for k, v in (self.me.get("mana_pool") or {}).items() if k in "WUBRGC" and int(v)})
 
     @cached_property
-    def doubling(self) -> str:
-        """The text of ours that adds mana to what a permanent makes, if there is one."""
-        return next((t for c in self.field for t in c.get("rules") or [] if re.match(r"(Whenever|If) you tap a (nonland )?permanent for mana", t)), "")
+    def multiplied(self) -> list[tuple[str, int]]:
+        """What of ours changes the mana a permanent makes: (what it is about, one more: 0, or so many times as much)."""
+        out = []
+        for c in self.field:
+            for t in c.get("rules") or []:
+                if m := re.match(r"(?:Whenever|If) you tap an? (nonland )?permanent for mana, (.*)", t):
+                    many = next((n for w, n in (("twice", 2), ("three times", 3)) if w in m[2]), 0)
+                    out.append(((m[1] or "").strip(), many))
+                elif re.match(r"(?i)whenever (enchanted|a|an|you tap) .{0,40}tap", t) and " for mana" in t and "creature" not in t:
+                    out.append(("land", -1))                          # an aura or the like on some land: which, is not said
+        return out
 
     @cached_property
     def creature_bonus(self) -> str:
@@ -169,10 +184,11 @@ class Position:
             options = (fixed,) if fixed else ()
         if "three or more artifacts" in effect and sum(is_artifact(c) for c in self.field) < 3:
             return None
-        if self.doubling and zone == "battlefield":
-            if "nonland" not in self.doubling or not is_land(card):
-                if "{T}" in cost:
-                    options = tuple(o + o[-1:] for o in options)
+        if zone == "battlefield" and "{T}" in cost:
+            touched = [n for what, n in self.multiplied if what != "nonland" and (what != "land" or is_land(card)) or what == "nonland" and not is_land(card)]
+            sure = sure and len(touched) < 2 and -1 not in touched
+            for n in sorted(touched, reverse=True):
+                options = tuple(o * n if n > 0 else o + o[-1:] if n == 0 else o for o in options)
         if self.creature_bonus and zone == "battlefield" and "{T}" in cost and is_creature(card):
             options = tuple(o + self.creature_bonus for o in options)
         options = tuple(o for o in options if o)
@@ -185,21 +201,30 @@ class Position:
                        bool(re.search(r"[Tt]ap (an|two) untapped|Sacrifice a", cost)))
 
     @cached_property
+    def _frozen(self) -> list[Any]:
+        said = " ".join(t for _, t in self.statics())
+        return [fits for word, fits in (("creatures", is_creature), ("artifacts", is_artifact)) if re.search(rf"(?i)activated abilities of [^.]*{word}[^.]* can't be activated", said)]
+
+    def locked(self, c: dict[str, Any]) -> bool:
+        """Something in play forbids its abilities."""
+        return any(fits(c) for fits in self._frozen)
+
+    @cached_property
     def sources(self) -> list[Source]:
         """What of ours can make mana now."""
-        said = " ".join(t for _, t in self.statics())
-        frozen = [fits for word, fits in (("creatures", is_creature), ("artifacts", is_artifact)) if re.search(rf"(?i)activated abilities of [^.]*{word}[^.]* can't be activated", said)]
         out = []
         for zone in ("battlefield", "hand"):
             for c in self.me.get(zone) or []:
-                made = [a for i, t in enumerate(x for x in c.get("rules") or [] if ":" in x and MAKES.search(x))
-                        if (a := self._ability(i, t, c, zone)) is not None]
-                made = [a for a in made if not (a.taps and (c.get("tapped") or c.get("summoning_sick")))]
-                if any(fits(c) for fits in frozen):
-                    made = []
-                if made:
-                    out.append(Source(c["id"], c["name"], tuple(made), zone, is_creature(c)))
+                if not self.locked(c) and (s := self.source_of(c, zone)) is not None:
+                    out.append(s)
         return out
+
+    def source_of(self, c: dict[str, Any], zone: str = "battlefield") -> Source | None:
+        """The card as a source of mana, as it stands."""
+        made = [a for i, t in enumerate(x for x in c.get("rules") or [] if ":" in x and MAKES.search(x))
+                if (a := self._ability(i, t, c, zone)) is not None]
+        made = [a for a in made if not (a.taps and (c.get("tapped") or c.get("summoning_sick")))]
+        return Source(c["id"], c["name"], tuple(made), zone, is_creature(c)) if made else None
 
     def source(self, id: str) -> Source | None:
         return next((s for s in self.sources if s.id == id), None)
@@ -214,7 +239,10 @@ class Position:
             made = [o for a in s.abilities if (a.sure or unsure) and not a.mana and (unsure or not a.creature) and a.life < self.me["life"] for o in a.options]
             if made:
                 options.append(tuple(sorted(set(made))))
-        pool = tuple(sorted(self.pool.elements())) if floating else ()
+        pool = tuple(k for k in sorted(self.pool) for _ in range(min(self.pool[k], sum(need)))) if floating else ()      # more is never needed
+        if len(options) > 40:                                          # a board that makes mana without end: enough of each sort will do
+            kinds = Counter(options)
+            options = [o for o in kinds for _ in range(min(kinds[o], sum(need)))]
         return _pay(need, tuple((p,) for p in pool) + tuple(sorted(options, key=len)))
 
     # ---- payments ------------------------------------------------------------------------------------------------
@@ -234,6 +262,8 @@ class Position:
         c, o = next((c for c in self.hand if c["id"] == choice), None), self.offer(choice)
         if c is None or o is None or o.get("action") != "cast" or not c.get("mana_cost") or "X" in c["mana_cost"] or "*" in c["mana_cost"]:
             return None
+        if re.search(r"(?i)this spell costs|affinity|convoke|delve|improvise|additional cost [^.]*pay \{|discard (this card|\{this\}):|kicker", " ".join(c.get("rules") or [])):
+            return None                                                # what is paid may not be what is printed
         return c["mana_cost"]
 
 

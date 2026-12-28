@@ -34,7 +34,8 @@ class PilotAdapter:
         for row in case.before:
             player.decide(request(row))
         params = dict(player.decide(request(case.row)).params)
-        return Reply(params, self._plan(player.pilot))
+        said = player.pilot.record
+        return Reply(params, self._plan(player.pilot), said.aim or said.kind)
 
     @staticmethod
     def _plan(pilot: Any) -> tuple[Step, ...]:

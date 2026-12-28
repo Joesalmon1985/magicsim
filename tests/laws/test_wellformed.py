@@ -59,4 +59,4 @@ def test_an_expected_answer_breaks_no_law_and_a_variation_keeps_its_own_order():
             if not named <= offered:
                 wrong.append((v.id, "not offered"))
     assert not wrong
-    assert len(NEUTRAL) == 5
+    assert len(NEUTRAL) == 2
