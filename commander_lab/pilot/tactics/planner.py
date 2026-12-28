@@ -157,7 +157,42 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
     if not found:
         return None
     best = max(found, key=lambda line: (value(line.after, deck), -len(line.steps)))
-    return plan_of(state, deck, AIMS[r.aim], r.name, best)
+    return plan_of(state, deck, AIMS[r.aim], r.name, _lasting_first(state, best, deck, goal.wishes))
+
+
+def _lasting_first(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
+    """The same plays with less used up for the first of them, if the rest can still be paid and it ends no worse: stopped half way we
+    have more left."""
+    first = next((k for k, a in enumerate(line.steps) if a.payment.steps), None)
+    if first is None or not line.steps[first].payment.sacrificed or line.after.stopped or line.after.stack:
+        return line
+    before = state
+    for a in line.steps[:first]:
+        before = apply(before, a)
+    for b in _paid_otherwise(before, line.steps[first], w):
+        if len(b.payment.sacrificed) >= len(line.steps[first].payment.sacrificed):
+            continue
+        other = _resolved(Line((*line.steps[:first], b), apply(before, b)))
+        for a in line.steps[first + 1:]:
+            if a.kind is Kind.PASS or other is None:
+                continue                                              # another source may set off a trigger: we pass as often as it takes
+            again = next(iter(_paid_otherwise(other.after, a, w)), None) if a.payment.steps else a
+            other = _resolved(Line((*other.steps, again), apply(other.after, again))) if again is not None else None
+        if other is not None and value(other.after, deck) > value(line.after, deck) - 0.01 and other.after.won == line.after.won:
+            return other
+    return line
+
+
+def _resolved(line: Line) -> Line:
+    while line.after.stack and not line.after.over:
+        line = Line((*line.steps, PASS), apply(line.after, PASS))
+    return line
+
+
+def _paid_otherwise(state: State, a: Action, w: Wishes) -> list[Action]:
+    """This play with each way to pay for it."""
+    only = frozenset({a.source.name}) if a.source is not None else None
+    return [b for b in actions(state, replace(w, only=only, reserve=(), payments=4)) if replace(b, payment=a.payment) == a]
 
 
 def _loop_wins(state: State, r: Recipe, goal: Goal, nodes: int) -> list[Line]:
@@ -316,7 +351,10 @@ def _answer_left(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
     if not costs or last is None or line.after.over:
         return line
     keep = (min(costs, key=lambda c: (c.value, str(c))),)
-    if all_payable(line.after, keep):
+
+    def kept(s: State) -> bool:
+        return all_payable(replace(s, pool=""), keep)                 # what floats is gone when an answer is needed
+    if kept(line.after):
         return line
     before = state
     for a in line.steps[:last]:
@@ -327,7 +365,7 @@ def _answer_left(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
             after = apply(before, b)
             for a in line.steps[last + 1:]:
                 after = apply(after, a)
-            if all_payable(after, keep) and value(after, deck) > value(line.after, deck) - WEIGHTS.plan["answers"]:
+            if kept(after) and value(after, deck) > value(line.after, deck) - WEIGHTS.plan["answers"]:
                 return Line((*line.steps[:last], b, *line.steps[last + 1:]), after)
     return line
 

@@ -10,7 +10,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..decks.recipe import Deck, ENGINE
 from ..model.mana import outputs
-from ..model.rules import holds
+from ..model.rules import forbidden, holds
 from ..model.state import Side, State, Thing
 from ..weights import WEIGHTS, total
 from . import facts
@@ -121,7 +121,12 @@ def on_board(t: Thing, deck: Deck, life: int = 40, state: State | None = None) -
     """``state``: the position it stands in, to count what it makes there and not what its text allows at most."""
     if t.card.name in deck.not_wanted:
         return {}
-    return {**_board(t, life, state), "board_piece": 0 if t.token or t.commander or not t.card.is_land and used_by_playing(t.card) else deck.weight_of(t.card.name)}
+    return {**_board(t, life, state), "board_piece": 0 if _locked(state, t.card) or t.token or t.commander or not t.card.is_land and used_by_playing(t.card) else deck.weight_of(t.card.name)}
+
+
+def _locked(state: State | None, card: Card) -> bool:
+    """A lock in play shuts its mana abilities, so that played it does nothing for us: in hand it can wait."""
+    return state is not None and bool(card.mana_abilities) and not card.is_land and forbidden(state, v.ACTIVATE, card, mana_ability=True)
 
 
 @lru_cache(maxsize=None)
@@ -135,19 +140,22 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     if c.is_land and _fetches(c):
         return {"board_land": 1, "board_land_mana": WEIGHTS.rates["land_in_hand"]}
     mana = facts.makes(c) if c.mana_abilities and (t.imprint or not facts.needs_imprint(c)) else 0
+    locked = mana > 0 and _locked(state, c)
+    if locked:
+        mana = 0
     here = _makes(state, t) if state is not None and mana else mana
     to_come = max(0, mana - here)
     if c.is_land:
         return {"board_land": 1, "board_land_mana": here, "board_land_mana_to_come": to_come}
     if t.token and mana:
         return {"board_token_mana": 1}
-    out: dict[str, float] = {"board_card": not (t.token or t.commander or facts.leaves_by_itself(c)),
+    out: dict[str, float] = {"board_card": not (locked or t.token or t.commander or facts.leaves_by_itself(c)),
                              "board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
                              "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
     if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):
-        out["board_one_use_mana"] = 1
+        out["board_one_use_mana"] = bool(mana)
     else:
         out["board_mana_spent" if t.tapped and stays_tapped(t) else "board_mana"] = here
         out["board_mana_to_come"] = to_come
