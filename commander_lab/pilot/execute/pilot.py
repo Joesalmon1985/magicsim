@@ -17,12 +17,14 @@ from random import Random
 from typing import Any
 
 from ..cards import called, find
+from ..cards.card import cost_of
 from ..cards.text import effects_said
 from ..decks import NO_DECK, deck_of
 from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused, actions
 from ..model.apply import apply
 from ..model.compare import differences, draw_step
+from ..model.pay import pay
 from ..model.state import Action, Kind, PASS, Ref, State, UNNAMED, replace
 from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
@@ -34,8 +36,8 @@ from .bind import bind
 from .cause import cause_of
 from .memory import Memory
 from .reply import asked_by, meant_for, reply
-from .send import floated_first, is_offered, start
-from .unplanned import EXPECTED, REPEATED, decided, unplanned, weighed
+from .send import floated_first, is_offered, made_first, start
+from .unplanned import EXPECTED, REPEATED, decided, price, unplanned, weighed
 
 
 # where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
@@ -332,6 +334,9 @@ class Pilot:
         if a.source is not None or state.stack and state.stack[0].mine:
             after = apply(state, a)
             if a is PASS and after.stopped and (said := self._made_up(state)) is not None:
+                if (mana := self._for_price(said)) is not None:
+                    self.progress.at -= follow and self.progress.phase is Phase.ACTIVE       # letting it resolve is still the step to take
+                    return self._send(mana, state, follow)
                 state, after = said, apply(said, a)
             self.sent = Sent(a, state, after)
             self.memory.foreseen = self.sent.foreseen.stack
@@ -354,6 +359,13 @@ class Pilot:
             return None
         self.decided = top.id, said
         return self._with_decided(state)
+
+    def _for_price(self, state: State) -> Action | None:
+        """We shall pay for it as it resolves, and the engine would choose what is tapped for that: so the mana is made before."""
+        top = state.stack[0]
+        cost = price(state, top) if top.action is not None and any(k.what == "may" and k.word == "yes" for k in top.action.picks) else ""
+        paid = pay(state, cost_of(cost)) if cost else None
+        return next(iter(made_first(paid, state)[0]), None) if paid is not None else None
 
     def _with_decided(self, state: State) -> State:
         """The position with that decision beside the object it is for, as long as it lies on top."""
