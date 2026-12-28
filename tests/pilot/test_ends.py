@@ -79,3 +79,12 @@ def test_who_wins_with_an_empty_library_fears_none() -> None:
     assert runs_out(army(0, 0, {ORACLE})) == 0 and runs_out(army(0, 0, {FINALE})) == 1
     assert runs_out(replace(army(0, 0), hand=(Thing("h", find(ORACLE)),))) == 0
     assert runs_out(army(0, 0).with_me(graveyard=(Thing("g", find(ORACLE)),))) == 1
+
+
+@pytest.mark.parametrize("power, walls, sees", [(120, 0, True), (110, 0, False), (120, 1, False)])
+def test_an_army_that_wins_next_turn_is_seen_now(power: int, walls: int, sees: bool) -> None:
+    """Though it came this turn and cannot attack yet."""
+    state, deck = position((), (), life=40, walls=walls)
+    body = tuple(Thing(f"b{k}", find("Elvish Mystic"), power=10, sick=True) for k in range(power // 10))
+    state = state.with_me(battlefield=body)
+    assert not strike(state) and (chance(state, deck, lambda *_: None) > 0) == sees                                       # type: ignore[arg-type]

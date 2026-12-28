@@ -58,6 +58,8 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     if any(p.certain and p.after.won for p in found):
         return (*found, hold)
     planned = frozenset(p.name for p in found)
+    if engine is not None and (dug := riches.dug(state, engine, avoid)) is not None:
+        found += only(plan_of(state, deck, Aim.DRAW, "all it can find", dug))
     turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid,
                    riches.rich(state, engine, avoid) if engine is not None else None)
     ready = [p for r in deck.recipes if r.name not in planned and (p := _prepare(state, deck, r, avoid)) is not None]
