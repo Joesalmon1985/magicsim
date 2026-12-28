@@ -99,7 +99,8 @@ def _colour(p: Prompt, a: Action, asked: int) -> w.Answer | None:
     by_name = {o.name: o for o in p.options}
     pick = a.pick("colour")
     taps = [s for s in _taps(a) if p.topic is Topic.COLOUR or len(s.makes) > 1]
-    wanted = list(pick.word[asked:] + pick.word[:asked]) if pick else []        # one question for each mana, or one for all of one colour
+    word = (pick.word[::-1] if p.topic is Topic.MANA_TYPE else pick.word) if pick else ""      # what another permanent adds stands last
+    wanted = list(word[asked:] + word[:asked])                              # one question for each mana, or one for all of one colour
     if p.topic is Topic.MANA_TYPE:
         wanted += [s.makes[-1] for s in taps[asked:] + taps[:asked]]
     else:                                                                   # a source that makes several colours asks for each
@@ -109,11 +110,12 @@ def _colour(p: Prompt, a: Action, asked: int) -> w.Answer | None:
 
 
 def _split(p: Prompt, a: Action) -> w.Answer | None:
-    """"Distribute mana among colors": how much of each, in the order of the colours."""
+    """"Distribute mana among colors": how much of each, in the order of the colours. What another permanent adds to it stands last in
+    the word, and is asked for afterwards."""
     pick = a.pick("colour")
-    if pick is None or p.items != len(COLOURS) or len(pick.word) != p.total_low:
+    if pick is None or p.items != len(COLOURS) or len(pick.word) < p.total_low:
         return None
-    return w.amounts([pick.word.count(c) for c in COLOURS])
+    return w.amounts([pick.word[:p.total_low].count(c) for c in COLOURS])
 
 
 def _taps(a: Action) -> list[Tap]:

@@ -13,6 +13,7 @@ from commander_lab.pilot.cards.generic import catalogue
 from commander_lab.pilot.execute.reply import reply
 from commander_lab.pilot.execute.send import mana_words, start
 from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Side, Spend, State, Thing
 from commander_lab.pilot.wire.prompts import Prompt, parse
 
@@ -80,7 +81,7 @@ def test_mana_is_distributed_as_planned(word: str, amounts: list[int]) -> None:
     p = prompt("GAME_GET_MULTI_AMOUNT", "Distribute mana among colors",
                LegalSpec("multi_amount", items=[{"description": c, "min": 0, "max": 4} for c in "WUBRG"], total_min=4, total_max=4))
     assert reply(p, floated(SELVALA, "any", word, "G"), table(SELVALA), 0) == {"amounts": amounts}
-    assert reply(p, floated(SELVALA, "any", word + "G", "G"), table(SELVALA), 0) is None
+    assert reply(p, floated(SELVALA, "any", word[1:], "G"), table(SELVALA), 0) is None
 
 
 @pytest.mark.parametrize("message", ["Select a color of mana to add 1 of it", "Choose color", "Pick a mana color"])
@@ -89,10 +90,24 @@ def test_the_one_colour_asked_for(message: str) -> None:
     assert said is not None and said["choice"] == "3"
 
 
-def test_each_colour_once_where_the_order_is_asked() -> None:
-    a, state, left = floated("Bloom Tender", "any", "WBG"), table("Bloom Tender"), ["White", "Black", "Green"]
-    for asked in range(3):
-        said = reply(one_of("Pick the type of mana to produce", tuple(left)), a, state, asked)
-        assert said is not None
-        left.pop(int(said["choice"]))
-    assert not left
+@pytest.mark.parametrize("name, paid, total", [(SELVALA, "G", 6), ("Bloom Tender", "", 0)])
+def test_what_another_permanent_adds_is_asked_afterwards(name: str, paid: str, total: int) -> None:
+    """Round 24, gf-fresh-09: X is distributed, then "Pick the type of mana to produce" asks for the one more. Together they are what the model made."""
+    state = table(name, paid, "Colossal Skyturtle", "Kinnan, Bonder Prodigy")
+    made = next(s for s in sources(state) if s.ref.name == name)
+    for word in made.makes:
+        a, got = floated(name, "any", word, paid), ""
+        if total:
+            p = prompt("GAME_GET_MULTI_AMOUNT", "Distribute mana among colors",
+                       LegalSpec("multi_amount", items=[{"description": c} for c in "WUBRG"], total_min=total, total_max=total))
+            said = reply(p, a, state, 0)
+            assert said is not None
+            got = "".join(c * n for c, n in zip("WUBRG", said["amounts"]))
+        else:
+            got = "".join(dict.fromkeys(word))
+        produced = tuple(n for c, n in zip("WUBRG", COLOURS) if c in got)
+        for asked in range(len(word) - len(got)):
+            said = reply(one_of("Pick the type of mana to produce", produced), a, state, asked)
+            assert said is not None
+            got += "WUBRG"[COLOURS.index(produced[int(said["choice"])])]
+        assert len(word) > max(total, 1) and "".join(sorted(got)) == apply(state, a).pool
