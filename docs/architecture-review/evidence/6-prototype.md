@@ -77,3 +77,58 @@ Numbers that are still outside the file: the guidance of the search (`planner._l
 2. Triggers of Necropotence and Bowmasters, then the model check again: 99% before more decks.
 3. Kinnan's dig, recipes of the other four decks.
 4. First recorded pairs, and a fit of the weights, before mixed tables.
+
+# 28 December, evening: in the real engine
+
+19 goldfish games over the bridge at 4226b68f (runs `pg-nk-*`): RogSi on twelve deals of round 24, Kinnan on seven, three passive opponents. The old pilots' games are on the same deals (`pg-ob-*`), with their own opening hands.
+
+## The gate again
+
+| Gate | Asked | Found | Met |
+|---|---|---|---|
+| Model, own games | 99% of steps as foreseen | 99.6% of 4,673; 18 differ; besides 46 steps (1.0%) end where the model stops | yes |
+| Model, recorded games of round 24 | 99% | Kinnan 99.2% of 8,434; RogSi **98.4%** of 2,169 | **RogSi no** |
+| Prompts | under 1% unplanned | 0.33% of 7,821, besides 189 times "one more card?" | yes |
+| Speed, all prompts of a game | median < 10 ms, 99% < 0.5 s, none > 3 s | median 1.7 ms, 99% **725 ms**, max **6.2 s** (3 prompts above 3 s) | **no** |
+| Speed, own plans in a main phase alone | (not in the gate) | median 2.6 ms, 90% 528 ms, 99% 1.8 s, max 6.2 s, of 1,233 | - |
+| Pilot's time per game | a tenth of the old | 10.2 s against 79.0 s: an eighth | **not quite** |
+| Wins called certain | all won | 16 of 16 | yes |
+
+Left out of the recorded check: Kinnan 157 times cards from the top of the library, 93 plays the check could not find again, a few others; RogSi 38 plays not found, 32 stops (random discards 8, big draws 6, new hands 6, top cards 3, others 9), 6 others.
+Of RogSi's 34 differences most look like a free choice of the record that the check does not hand to the model: which source with a price paid, the name for a Consultation or a Pact, a commander left in the graveyard, flashback read as escape. That is a reading of the list, not something tested.
+For some hours the check showed 90.8% and 94.4%: the script counted drawn cards twice (87944154).
+
+What stays unplanned: a card to choose (11), whom to aim at (8), "you may" (6), paying to enter (1).
+
+The slowest ten: hands of 8 to 41 cards on boards of 4 to 44 permanents, always at a decision for "a good turn" or for waiting.
+
+## Strength
+
+A gate of known errors says nothing about strength, so this stands beside it. Nineteen deals show only big changes.
+
+| | Won, new | Won, old pilots |
+|---|---|---|
+| RogSi, 12 deals | 9 | 12 |
+| Kinnan, 7 deals | 7 | 7 |
+
+Turns, new minus old, over the 16 deals won by both: +0.88 (standard error 1.02). Against the new pilot of 16c9b009, 14 deals won by both: -0.21 (standard error 0.26).
+
+Turn of the win, new / old: RogSi 01 none/7, 02 5/2, 03 11/10, 04 7/7, 05 5/3, 06 4/3, 08 12/5, 09 none/6, 10 none/6, 12 2/14, 13 10/4, 16 10/8. Kinnan 01 3/3, 02 5/4, 06 3/5, 07 8/7, 09 4/3, 14 4/3, 17 6/4.
+**RogSi loses three deals the old one won**, and the mean leaves those three out; one deal (12, twelve turns faster) carries much of it.
+
+## Causes, by place
+
+- Search: a piece that wins counted as done when it lay in the graveyard beside an empty library. RogSi 01 had a certain win for two turns and waited. Repaired, not landed when this was written.
+- Search: mana of a land that is about to be sacrificed was never used. Same state.
+- Search, open: with ten times the positions it sees a certain win one turn earlier on three more deals (06, 08, 16).
+- Link: a price asked while something resolves was paid with what the bridge chose, 2 life from an Ancient Tomb three times in RogSi 09. Same state as the first.
+- Card description, open: the engine writes "Lim-Dul's Vault", the table "Lim-Dûl's Vault". In play the card was unknown and its description never applied. The tests used the table's spelling and so could not show it.
+- Value: only floating mana counted for cards still to come, so a source tapped for nothing looked like a gain. Repaired in 4226b68f.
+- Opening hands: hands without a source of colour are kept or sent back as before (RogSi 08). That rule is the owner's to change.
+- RogSi 09 and 10: no certain win was found in either, not with ten times the positions. In 09 a win hung on a discard at random (in `wishes.md`).
+
+## Corrections to commit messages
+
+- 44bd5034 says three tests failed at 295eb2bf. They did not.
+- a1ba11eb was committed with a failing test; c7fc7a1a repaired it.
+- cfa6dbe4 names Stonework Packbeast, but another commit had repaired that before; this one adds sources that tap another permanent.
