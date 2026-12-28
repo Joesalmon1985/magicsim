@@ -6,9 +6,10 @@ from test_model import at, do, names, plays
 from commander_lab.pilot.cards import TABLE, find
 from commander_lab.pilot.cards.card import make
 from commander_lab.pilot.cards.text import effects_said
-from commander_lab.pilot.cards.vocabulary import ANY, CannotLose, Damage, Draw, Filter, LoseLife, MakeToken, Search, Untap, Value
+from commander_lab.pilot.cards.vocabulary import ANY, Boost, CannotLose, Damage, Destroy, Draw, Filter, LoseLife, MakeToken, PutCounters, Search, Untap, Value
 from commander_lab.pilot.model import actions, apply
 from commander_lab.pilot.model.apply import resolve_top, settle
+from commander_lab.pilot.model.choices import Asker, aims, choices, together
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.rules import all_abilities, amount, power
 from commander_lab.pilot.model.state import Action, Item, Kind, Pick, Ref, Side, State, Thing, replace
@@ -706,3 +707,36 @@ def test_a_land_pays_before_it_is_given_up(name: str, field: str, pool: str, gon
 def test_what_gives_itself_up_for_mana_is_not_given_up_twice() -> None:
     assert not plays(at("Reshape", "Lotus Petal|Island", unseen="Sol Ring|Island"), "Reshape", "Sol Ring")
     assert plays(at("Reshape", "Lotus Petal|Island|Tundra", unseen="Sol Ring|Island"), "Reshape", "Sol Ring")
+
+
+# ---- the order of a list decides nothing -------------------------------------------------------------------------
+@pytest.mark.parametrize("sizes", [(3, 4), (100, 2), (2, 100), (30, 30, 30), (61,)])
+def test_no_answer_is_lost_by_its_place(sizes: tuple[int, ...]) -> None:
+    parts = [list(range(n)) for n in sizes]
+    sets = together(parts)
+    assert len(sets) == len(set(sets)) and sets[0] == (0,) * len(sizes)
+    assert all({s[k] for s in sets} == set(p) for k, p in enumerate(parts))
+
+
+GOOD = {"counter": PutCounters("+1/+1", on=Filter(types=("Creature",))), "growth": Boost(2, 2, what=Filter(types=("Creature",)), target=True)}
+
+
+@pytest.mark.parametrize("kind", GOOD)
+def test_help_is_aimed_at_ours(kind: str) -> None:
+    a, theirs = Asker(Thing("q", find("Sol Ring"))), "Birds of Paradise|Leveler"
+    assert {r.id for t, _ in choices(at("", theirs, other=theirs), (GOOD[kind],), a) for r in t} == {"Birds of Paradise", "Leveler"}
+    assert {r.id for t, _ in choices(at("", "", other=theirs), (GOOD[kind],), a) for r in t} == {"their Birds of Paradise", "their Leveler"}
+    less = Boost(-1, -1, what=Filter(types=("Creature",)), target=True)
+    assert len(choices(at("", theirs, other=theirs), (less,), a)) == 4        # harm may be aimed at either
+
+
+@pytest.mark.parametrize("effect, first", [(PutCounters("+1/+1", on=ANY), "Birds of Paradise"), (Destroy(Filter(types=("Creature",))), "their Birds of Paradise")])
+def test_what_nobody_planned_is_aimed_by_what_it_does(effect, first: str) -> None:
+    s = at("", "Birds of Paradise", other="Birds of Paradise")
+    assert aims(s, Item("t", find("Sol Ring"), True, "me", (effect,), False))[0].id == first
+
+
+def test_any_land_may_be_the_one_to_spare() -> None:
+    lands = "Island|Swamp|Tundra|Forest|Bayou"
+    s = at(f"Mox Diamond|{lands}")
+    assert {a.pick("enter paying").refs[0].name for a in plays(s, "Mox Diamond")} == set(lands.split("|"))

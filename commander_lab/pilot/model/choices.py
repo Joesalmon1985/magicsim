@@ -6,6 +6,7 @@ at all means that a target is needed and there is none.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import combinations, islice, permutations, product
@@ -16,7 +17,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..cards.vocabulary import IT, SELF, YOU
 from .rules import amount, exact, holds, matches
-from .state import LIB, Pick, Ref, State, Thing, UNKNOWN
+from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN
 
 T = TypeVar("T")
 MOST = 60                                             # sets of choices told apart for one play
@@ -50,7 +51,31 @@ def choices(state: State, effects: tuple[v.Effect, ...], a: Asker) -> list[Chose
     parts = [p for e in effects if (p := _of(state, e, a)) is not None]
     if not parts:
         return [NOTHING]
-    return [(tuple(r for t, _ in one for r in t), tuple(p for _, ps in one for p in ps)) for one in islice(product(*parts), MOST)]
+    return [(tuple(r for t, _ in one for r in t), tuple(p for _, ps in one for p in ps)) for one in together(parts)]
+
+
+def together(parts: list[list[T]]) -> list[tuple[T, ...]]:
+    """One answer of each part. Every part lists its best first; where there are too many sets those nearest to the best of all stay,
+    and each single answer stays at least once, with the best of the others."""
+    size = 1
+    for p in parts:
+        size *= len(p)
+    if size <= MOST:
+        return list(product(*parts))
+    best = [p[0] for p in parts]
+    out = [tuple(best)] + [(*best[:k], x, *best[k + 1:]) for k, p in enumerate(parts) for x in p[1:]]
+    near = (tuple(p[i] for p, i in zip(parts, at)) for total in range(2, 12) for at in _sums([len(p) for p in parts], total) if sum(i > 0 for i in at) > 1)
+    return [*out, *islice(near, max(0, MOST - len(out)))]
+
+
+def _sums(sizes: list[int], total: int) -> Iterable[tuple[int, ...]]:
+    """Every set of places that adds up to this."""
+    if not sizes:
+        if total == 0:
+            yield ()
+        return
+    for i in range(min(sizes[0] - 1, total) + 1):
+        yield from ((i, *rest) for rest in _sums(sizes[1:], total - i))
 
 
 def _of(state: State, e: v.Effect, a: Asker) -> list[Chosen] | None:
@@ -66,7 +91,7 @@ def _of(state: State, e: v.Effect, a: Asker) -> list[Chosen] | None:
 def _comes(state: State, things: Iterable[Thing | None], a: Asker) -> list[tuple[Pick, ...]]:
     """What is asked when these enter together."""
     parts = [entering(state, t, a) for t in things if t is not None]
-    return [tuple(p for ps in one for p in ps) for one in islice(product(*parts), MOST)]
+    return [tuple(p for ps in one for p in ps) for one in together(parts)]
 
 
 # ---- targets -----------------------------------------------------------------------------------------------------
@@ -86,7 +111,7 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
         if isinstance(e, v.Bounce) and v.STACK in e.zones:
             fit = [Ref(i.id, i.card.name) for i in state.stack if i.is_spell and _fits(state, e.what, i.card, a, whose=YOU if i.mine else v.OPPONENT)] + fit
         none: list[tuple[Ref, ...]] = [()] if getattr(e, "up_to", False) else []
-        pairs = list(combinations(fit[:TWOS] + fit[TWOS:][-TWOS:], 2)) if e.count == 2 else []
+        pairs = list(combinations(_telling(state, fit), 2)) if e.count == 2 else []
         return [*_single(fit), *pairs, *none]
     if isinstance(e, v.Return) and e.zone == v.GRAVEYARD and not e.top and e.what.name != SELF:
         return _single(g.ref for g in state.me.graveyard if g.id != a.thing.id and _fits(state, e.what, g.card, a, g))
@@ -102,9 +127,10 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
         fit = sorted((r for r in _permanents(state, e.what, a)), key=lambda r: not getattr(state.thing(r.id), "tapped", False))
         return list(combinations(fit[:TWOS], amount(state, e.count, x=a.x)))
     if isinstance(e, v.PutCounters) and isinstance(e.on, v.Filter):
-        return _single(_permanents(state, e.on, a))
+        return _single(_helped(state, _permanents(state, e.on, a)))
     if isinstance(e, v.Boost) and e.target and isinstance(e.what, v.Filter):
-        return _single(_permanents(state, e.what, a))
+        fit = _permanents(state, e.what, a)
+        return _single(fit if amount(state, e.toughness, me=a.thing, x=a.x) < 0 else _helped(state, fit))
     if isinstance(e, v.MakeToken) and isinstance(e.copy_of, v.Filter):
         return _single(_permanents(state, e.copy_of, a))
     if isinstance(e, v.Grant) and e.what == "target" and isinstance(e.gives, v.CastFromGraveyard):
@@ -119,6 +145,35 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
     if isinstance(e, v.AddMana) and isinstance(e.times, v.Count) and e.times.whose == "target":
         return _single(Ref(o.id, o.name) for o in sorted(state.others, key=lambda o: -o.hand_size)[:1])
     return None
+
+
+def aims(state: State, item: Item) -> list[Ref]:
+    """What this object on the stack would be aimed at if nobody planned it: by id, what does good at ours, the first the best."""
+    a = Asker(item.thing or Thing(item.id, item.card), item.action.x if item.action else 0)
+    return list(dict.fromkeys(r for targets, _ in choices(state, item.effects or item.card.cast, a) for r in targets))
+
+
+def _helped(state: State, fit: list[Ref]) -> list[Ref]:
+    """What does good is aimed at ours; at others only if the play needs a target and we have none."""
+    mine = {b.id for b in state.me.battlefield}
+    return [r for r in fit if r.id in mine] or fit
+
+
+def _telling(state: State, fit: list[Ref]) -> list[Ref]:
+    """For pairs: those alike twice at most, then the dearest of the others' and of ours the tapped and the dearest."""
+    there = {b.id: (b, s is state.me) for s, _ in _sides(state) for b in s.battlefield}
+    seen, kept = Counter[tuple](), []
+    for r in fit:
+        b, ours = there.get(r.id, (None, False))
+        alike = (r.id,) if b is None else (b.card, b.tapped, b.counters, ours)
+        seen[alike] += 1
+        if seen[alike] <= 2:
+            kept.append(r)
+    if len(kept) <= 2 * TWOS:
+        return kept
+    theirs = sorted((r for r in kept if not there.get(r.id, (None, False))[1]), key=lambda r: -find(r.name).value)
+    ours_ = sorted((r for r in kept if there.get(r.id, (None, False))[1]), key=lambda r: (not there[r.id][0].tapped, -find(r.name).value))
+    return theirs[:TWOS] + ours_[:TWOS]
 
 
 def _single(refs: Iterable[Ref]) -> list[tuple[Ref, ...]]:
@@ -213,7 +268,7 @@ def _search(state: State, e: v.Search, a: Asker) -> list[Chosen] | None:
         fit += [g.ref for g in state.me.graveyard if g.id != a.thing.id and matches(what, g.card, thing=g, x=a.x, asker=a.thing.card)]
     n = amount(state, e.count, me=a.thing, x=a.x)
     if n > 1:                                                        # fewer wanted than may be found: the rest is filled up
-        fill = [Ref(LIB + c, c) for c in sorted(state.unseen - a.wants) if matches(what, find(c), x=a.x, asker=a.thing.card)]
+        fill = [Ref(LIB + c, c) for c in sorted(state.unseen - a.wants, key=lambda c: (-find(c).value, c)) if matches(what, find(c), x=a.x, asker=a.thing.card)]
         sets = list(combinations(fit, n)) or ([(*fit, *fill)[:n]] if fit else [])
         return [((), (Pick("search", s, of=a.of),)) for s in sets]
     out: list[Chosen] = []
@@ -301,7 +356,8 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
             fit = [h for h in hand if matches(e.cost.what, h.card)]                          # type: ignore[arg-type]
             if not fit:
                 return []
-            out = [(*p, Pick("enter paying", (h.ref,), "yes")) for h in fit[:VICTIMS] for p in out]
+            each = {h.card.name: h for h in _least(fit, a)}.values()                          # any of them may be the one we can spare
+            out = [(*p, Pick("enter paying", (h.ref,), "yes")) for h in each for p in out]
         elif isinstance(e, v.Imprint):
             fit = sorted((h for h in hand if matches(e.what, h.card) and h.card.colours),
                          key=lambda h: (h.card.name in a.wants | a.keep, -len(h.card.colours), h.card.value))
@@ -318,7 +374,7 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
     for trig in t.card.triggers:
         if trig.when == v.ENTERS and trig.what == SELF:
             parts.append(asked_by(state, trig, t, t, a))
-    return [tuple(p for ps in one for p in ps) for one in islice(product(*parts), MOST)]
+    return [tuple(p for ps in one for p in ps) for one in together(parts)]
 
 
 def asked_by(state: State, trig: v.Trigger, source: Thing, it: Thing | None, a: Asker) -> list[tuple[Pick, ...]]:
@@ -342,7 +398,7 @@ def set_off(state: State, when: str, things: Iterable[Thing], a: Asker) -> list[
     parts = [asked_by(state, trig, t, it, a) for t in state.me.battlefield for trig in t.card.triggers
              if trig.when == when and trig.who in (YOU, v.EACH) and not isinstance(trig.what, str)
              for it in things if matches(trig.what, it.card, thing=it, asker=t.card)]
-    return [tuple(p for ps in one for p in ps) for one in islice(product(*parts), MOST)] if parts else [()]
+    return [tuple(p for ps in one for p in ps) for one in together(parts)] if parts else [()]
 
 
-__all__ = ["Asker", "choices", "entering", "given_up", "set_off", "targets_of"]
+__all__ = ["Asker", "aims", "choices", "entering", "given_up", "set_off", "targets_of", "together"]
