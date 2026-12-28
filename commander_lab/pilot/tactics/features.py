@@ -10,7 +10,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..decks.recipe import Deck, ENGINE
 from ..model.mana import outputs
-from ..model.rules import forbidden, holds
+from ..model.rules import all_abilities, forbidden, holds
 from ..model.state import Side, State, Thing
 from ..weights import WEIGHTS, total
 from . import facts
@@ -164,6 +164,12 @@ def _most(t: Thing) -> int:
     return facts.makes(t.card) or int(_fetches(t.card))
 
 
+def _lent(state: State | None, t: Thing) -> int:
+    """1 if something else gives it an ability that makes mana, and it has none of its own."""
+    return int(state is not None and not t.card.mana_abilities and any(a.is_mana for a in all_abilities(state, t))
+               and not forbidden(state, v.ACTIVATE, t.card, mana_ability=True))
+
+
 def on_board(t: Thing, deck: Deck, life: int = 40, state: State | None = None) -> dict[str, float]:
     """``state``: the position it stands in, to count what it makes there and not what its text allows at most."""
     if t.card.name in deck.not_wanted:
@@ -194,7 +200,8 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     to_come = max(0, mana - here)
     if c.is_land:
         return {"board_land": 1, "board_land_mana": here, "board_land_mana_to_come": to_come}
-    if t.token and mana:
+    lent = _lent(state, t)
+    if t.token and (mana or lent):
         return {"board_token_mana": 1}
     out: dict[str, float] = {"board_card": not (locked or t.token or t.commander or facts.leaves_by_itself(c)),
                              "board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
@@ -204,7 +211,7 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):
         out["board_one_use_mana"] = bool(mana)
     else:
-        out["board_mana_spent" if t.tapped and stays_tapped(t) else "board_mana"] = here
+        out["board_mana_spent" if t.tapped and stays_tapped(t) else "board_mana"] = here + lent
         out["board_mana_to_come"] = to_come
     return out
 

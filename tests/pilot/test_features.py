@@ -41,6 +41,15 @@ def test_a_creature_more_is_worth_more_beside_what_counts_creatures() -> None:
     assert f[1]["board_land_mana"] == f[0]["board_land_mana"] + 1 and f[1]["board_land_mana_to_come"] < f[0]["board_land_mana_to_come"]
 
 
+def test_mana_that_another_permanent_lends_counts_once_for_each_that_had_none() -> None:
+    def mana(field: str) -> float:
+        return measure(at("", field), DECK).get("board_mana", 0)
+    bare = "Spellseeker|Eternal Witness"
+    assert mana(f"{bare}|Cryptolith Rite") - mana(bare) == 2
+    assert mana("Llanowar Elves|Cryptolith Rite") == mana("Llanowar Elves") and mana("Island|Cryptolith Rite") == mana("Island")
+    assert mana(f"{bare}|Cryptolith Rite|Cursed Totem") == mana(bare)
+
+
 def test_of_two_lands_the_one_that_is_an_answer_too_stays_in_hand() -> None:
     assert value(at("Otawara, Soaring City", "Island"), DECK) > value(at("Island", "Otawara, Soaring City"), DECK)
     assert not facts.answers_from_hand(find("Island"))
