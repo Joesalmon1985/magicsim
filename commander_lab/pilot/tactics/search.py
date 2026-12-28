@@ -13,6 +13,7 @@ from ..cards.vocabulary import DiscardCost
 from ..model.actions import Wishes, actions
 from ..model.apply import apply
 from ..model.mana import outside, sources
+from ..model.rules import castable
 from ..model.state import Action, Kind, PASS, State, replace
 
 
@@ -31,7 +32,8 @@ class Line:
 
 
 def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = ()) -> Iterable[Action]:
-    """With our own play on the stack we only let it resolve, or break what must be used before it does."""
+    """With our own play on the stack we let it resolve, break what must be used before it does, or answer it ourselves with a piece that
+    can be played now, and the mana that is only there now: what it waits for may be just that."""
     if not state.stack:
         return _sparing(state, w, pieces)
     out = [PASS]
@@ -39,6 +41,11 @@ def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = ()
         if any(isinstance(c, DiscardCost) and c.what == "hand" for c in a.extra):
             out += [m for m in actions(state, w) if m.kind is Kind.MANA and m.source == t.ref]
             break
+    now = {t.card.name for t in (*state.hand, *state.me.graveyard) if any(t.card.name in g for g in pieces) and (t.card.instant_speed or castable(state, t))}
+    if now and state.stack[0].mine:
+        burnt = {t.card.name for t, _, _ in outside(state)}
+        only = now | burnt if w.only is None else (now | burnt) & w.only
+        out += [a for a in actions(state, replace(w, only=only)) if a.kind is not Kind.PASS and a not in out]
     return out
 
 
@@ -102,4 +109,16 @@ def mana_at_hand(state: State) -> int:
     return state.memo["at hand"]
 
 
-__all__ = ["NODES", "Goal", "Line", "mana_at_hand", "search", "successors"]
+def colours_at_hand(state: State) -> dict[str, int]:
+    """Of each colour, how much there can be at most: floating, and each permanent once."""
+    if "colours" not in state.memo:
+        best: dict[tuple[str, str], int] = {}
+        for s in sources(state):
+            for made in s.makes:
+                for c in set(made):
+                    best[s.ref.id, c] = max(best.get((s.ref.id, c), 0), made.count(c))
+        state.memo["colours"] = {c: state.pool.count(c) + sum(n for (_, k), n in best.items() if k == c) for c in "WUBRG"}
+    return state.memo["colours"]
+
+
+__all__ = ["NODES", "Goal", "Line", "colours_at_hand", "mana_at_hand", "search", "successors"]

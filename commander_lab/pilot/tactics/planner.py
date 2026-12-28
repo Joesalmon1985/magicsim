@@ -21,7 +21,7 @@ from . import ahead, combat, facts, loops, riches
 from .defence import answers, survivals
 from .numbers import BIG_DRAW, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
-from .search import NODES, Goal, Line, mana_at_hand, search
+from .search import NODES, Goal, Line, colours_at_hand, mana_at_hand, search
 from .value import value
 from .wanted import wanted
 
@@ -312,7 +312,7 @@ def _ready(state: State, group: tuple[str, ...]) -> bool:
 
 def _left(state: State, r: Recipe) -> float:
     """How far from done: a piece in hand is one play away, one to be found two; and the mana that is short."""
-    far, mana = 0.0, 0
+    far, mana, due = 0.0, 0, []
     on_stack = {i.card.name for i in state.stack if i.mine}
     sought = {ref.name for i in state.stack if i.action for p in i.action.picks if p.what == "search" for ref in p.refs}
     in_hand = {t.card.name for t in _zones(state, r)}
@@ -327,9 +327,14 @@ def _left(state: State, r: Recipe) -> float:
         else:
             there = names & state.unseen or names & grave                   # what lies elsewhere does not come back
             far += 1.0 if names & in_hand else 1.5 if names & sought else 2.0 if names & set(state.top) else 3.0 if there else 9.0
-            mana += min(find(n).value for n in group)
+            card = min(map(find, group), key=lambda c: c.value)
+            mana += card.value
+            due += [card.cost] if card.cost is not None else []
     here = mana_at_hand(state)                                      # floating or untapped alike: nothing is tapped before it is needed
-    return far + 0.35 * max(0, mana - here) - 0.02 * here
+    pips = [next(iter(p)) for c in due for p in c.pips if len(p) == 1]
+    there = colours_at_hand(state) if pips and mana <= here else {}
+    short = 0.35 * max(0, mana - here, *(pips.count(p) - n for p, n in there.items()))         # enough of it, but not of these colours, is short too
+    return far + short - 0.02 * here
 
 
 # ---- a good turn -------------------------------------------------------------------------------------------------
