@@ -1,0 +1,15 @@
+title = "What each offered play costs now, a tax included (-Dlab.offeredCosts=true)"
+[position.SeatA]
+hand = ["Vampiric Tutor"]
+battlefield = ["Swamp", "Swamp", "Swamp", "Cryptolith Rite"]
+[position.SeatB]
+battlefield = ["Thorn of Amethyst"]
+[[step]]
+expect = "GAME_SELECT"
+offers = ["costs_now", "{1}{B}"]
+answer = { choice = "{Vampiric Tutor}" }
+[[check]]
+stack = ["Vampiric Tutor"]
+tapped = ["Swamp", "Swamp"]
+[[check]]
+receipts = [{ state = "on_stack", cost = "{1}{B}" }]

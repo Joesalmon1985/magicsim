@@ -8,3 +8,5 @@ answer = { choice = "{Sisay, Weatherlight Captain}", text = "Search your library
 tapped = ["Sisay, Weatherlight Captain", "Plains", "Island", "Swamp", "Mountain"]
 stack = ["Sisay, Weatherlight Captain"]
 pool = {}
+[[check]]
+receipts = [{ state = "on_stack", kind = "activate", sources = ["Plains", "Island", "Swamp", "Mountain", "Sisay, Weatherlight Captain"] }]

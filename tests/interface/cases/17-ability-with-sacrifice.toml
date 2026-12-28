@@ -16,3 +16,5 @@ has = ["Mind Stone"]
 [[check]]
 zone = "hand"
 count = 1
+[[check]]
+receipts = [{ state = "accepted", kind = "activate", name = "Mind Stone" }, { state = "on_stack" }, { state = "resolved", name = "Mind Stone" }]

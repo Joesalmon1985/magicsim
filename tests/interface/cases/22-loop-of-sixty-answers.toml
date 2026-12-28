@@ -1,0 +1,17 @@
+title = "Sixty answers in one main phase: Kinnan and Basalt Monolith, twenty rounds"
+loop = [1, 3, 20]
+[position.SeatA]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith"]
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "mana:{Basalt Monolith}", text = "Add" }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "{Basalt Monolith}", text = "Untap", mana_plan = "COLORLESS,COLORLESS,COLORLESS", auto_tap = false }
+[[step]]
+expect = "GAME_SELECT"
+answer = { choice = "no" }
+[[check]]
+pool = { C = 20 }
+tapped = []
+stack = []

@@ -16,3 +16,5 @@ tapped = ["Island"]
 pool = {}
 tapped = ["Island"]
 stack = ["Brainstorm"]
+[[check]]
+receipts = [{ state = "resolved", kind = "mana", name = "Island" }, { state = "on_stack", name = "Brainstorm", paid = "U" }]

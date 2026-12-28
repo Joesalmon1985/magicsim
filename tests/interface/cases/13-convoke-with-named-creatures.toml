@@ -12,3 +12,5 @@ answer = { amount = 0 }
 tapped = ["Elvish Mystic", "Llanowar Elves", "Fyndhorn Elves"]
 stack = ["Chord of Calling"]
 pool = {}
+[[check]]
+receipts = [{ state = "on_stack", name = "Chord of Calling", sources = ["Elvish Mystic", "Llanowar Elves", "Fyndhorn Elves"] }]

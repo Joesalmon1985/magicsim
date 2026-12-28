@@ -9,3 +9,8 @@ answer = { choice = "{Night's Whisper}", mana_plan = "{Swamp},{Island}" }
 tapped = ["Swamp", "Island"]
 stack = ["Night's Whisper"]
 pool = {}
+[[check]]
+receipts = [{ state = "accepted", kind = "cast", name = "Night's Whisper" }, { state = "on_stack", cost = "{1}{B}", paid = "B", sources = ["Swamp", "Island"] }]
+[[check]]
+seat = "SeatB"
+never = { name = "Night's Whisper" }

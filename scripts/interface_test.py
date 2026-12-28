@@ -380,7 +380,7 @@ def lab_config(deck: Path):
     perf = PerfConfig(loopback=True, tcp_no_delay=True, ready_poll_s=0.1, persistent_session=True, http_keepalive=True,
                       no_compress=True, shared_view_copy=True, shared_view_copy_playable=True, prompt_only_views=True,
                       lazy_card_copy=True, turn_snapshots=True, data_only_spectator=True, mana_effects_once=True,
-                      server_heap_mb=2048, spectator_heap_mb=768, shared_bridge_jvm=True, jvm_flags=["-XX:+UseSerialGC"],
+                      server_heap_mb=2048, spectator_heap_mb=768, shared_bridge_jvm=True, jvm_flags=["-XX:+UseSerialGC", "-Dlab.offeredCosts=true"],
                       recording="benchmark")
     return LabConfig(seats=[SeatConfig(name=s, type="inert", deck=deck) for s in SEATS],
                      game=GameConfig(engine_seed=True, bridge_max_interactions_per_turn=750), perf=perf)
@@ -418,6 +418,9 @@ def play_case(case: dict, session: Any, cfg: Any, out: Path, conceders: dict[str
         time.sleep(0.05)
     stop = threading.Event()
     steps = list(enumerate(case["step"], 1))
+    if "loop" in case:                        # [first, last, times]: these steps come that many times
+        first, last, times = case["loop"]
+        steps = steps[:first - 1] + steps[first - 1:last] * times + steps[last:]
     seats = [Seat(s, [(n, st) for n, st in steps if st.get("seat", SEATS[0]) == s], clients[i], stop, trace, i == 0)
              for i, s in enumerate(SEATS)]
     for s in seats:

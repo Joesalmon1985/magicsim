@@ -16,3 +16,5 @@ pool = {}
 [[check]]
 zone = "hand"
 has = ["Finale of Devastation"]
+[[check]]
+receipts = [{ state = "accepted", name = "Finale of Devastation" }, { state = "undone", name = "Finale of Devastation", reason = "not paid" }]
