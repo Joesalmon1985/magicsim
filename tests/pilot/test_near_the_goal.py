@@ -29,7 +29,7 @@ def test_the_winner_in_the_graveyard_is_not_the_goal(deck: str, recipe: str, spe
 
 @pytest.mark.parametrize("spell", ["Demonic Consultation", "Tainted Pact"])
 @pytest.mark.parametrize("more", ["", "|Orcish Bowmasters", "|Rograkh, Son of Rohgahh|Sol Ring"])
-@pytest.mark.parametrize("hand", [""])
+@pytest.mark.parametrize("hand", ["", "|Brain Freeze|Flusterstorm|Ad Nauseam"])
 def test_the_third_colour_from_a_land_in_hand_is_found_beside_what_discards_our_hand(spell: str, more: str, hand: str) -> None:
     """A diamond that throws our hand away is there too, and what pays life for each card thrown away."""
     s = at(f"Marsh Flats|Thassa's Oracle|{spell}{hand}", f"City of Traitors|Lion's Eye Diamond|Mana Confluence|Mox Diamond|Necropotence{more}",

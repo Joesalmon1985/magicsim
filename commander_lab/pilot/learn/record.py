@@ -38,6 +38,7 @@ class Record:
     chosen: int = 0
     offers: tuple[Offer, ...] = ()
     seen: Seen | None = None
+    cut: tuple[str, ...] = ()                          # recipes for which the search found nothing and ended at its limit: not the same as nothing there
     counted: bool = False                              # an unplanned prompt that a plan should have foreseen
     lost: str = ""                                     # an answer the plan held for this question that did not reach it: a fault
     blocked: str = ""                                  # refused, or did something else than foreseen: not tried again this turn
