@@ -184,3 +184,15 @@ def test_a_search_goes_to_the_zone_of_the_card(lies: str, zone: str, said: str) 
     ("Tap a creature to reduce the cost of this spell?", "Nature's Rhythm", (), "no")])
 def test_what_the_plan_left_out_is_declined(message: str, name: str, picks: tuple[Pick, ...], said: str) -> None:
     assert reply(prompt("GAME_ASK", message, LegalSpec("boolean")), Action(Kind.CAST, Ref("p9", name), picks=picks), table("Sol Ring"), 0) == {"choice": said}
+
+
+@pytest.mark.parametrize("aim, give", [(0, 1), (1, 0), (2, 1)])
+@pytest.mark.parametrize("cost", ["returned", "sacrificed", "tapped"])
+def test_the_same_words_asked_again_are_the_cost(cost: str, aim: int, give: int) -> None:
+    """Target and cost may be asked for in the same words, the target first: the second time the answer is what the plan pays with, by its id."""
+    state = table("Oboro Breezecaller", "", "Gaea's Cradle", "Forest", "Forest")
+    lands = [t for t in state.me.battlefield if t.card.is_land]
+    p = prompt("GAME_TARGET", "Select a land", LegalSpec("index", [{"index": n, "id": t.id, "name": t.card.name, "target_type": "permanent"} for n, t in enumerate(lands)]))
+    a = Action(Kind.ACTIVATE, state.me.battlefield[0].ref, "untap", targets=(lands[aim].ref,), payment=Payment(**{cost: (lands[give].ref,)}))
+    assert reply(p, a, state, 0) == {"choice": a.targets[0].id}
+    assert reply(p, a, state, 1) == {"choice": getattr(a.payment, cost)[0].id} != {"choice": a.targets[0].id}

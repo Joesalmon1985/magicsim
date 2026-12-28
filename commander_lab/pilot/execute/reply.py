@@ -89,7 +89,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     if p.topic is Topic.CONFIRM_TARGET:
         return w.YES
     if p.ask is Ask.ONE_OF:
-        return _one_of(p, a, state)
+        return _one_of(p, a, state, asked)
     return None
 
 
@@ -186,13 +186,14 @@ def _taps(a: Action) -> list[Tap]:
     return out
 
 
-def _one_of(p: Prompt, a: Action, state: State) -> w.Answer | None:
+def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     pay = a.payment
+    due = a.targets[asked:] if p.topic is Topic.TARGET else a.targets            # each is asked for once; the same words again are the cost
     refs = {Topic.SACRIFICE: pay.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: pay.tapped,
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     fit = [k.refs for k in a.picks if p.topic in ASKED_AS[k.what]]
-    for group in (refs, a.targets, *fit, pay.exiled, pay.discarded,
-                  pay.returned, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks)):
+    for group in (refs, due, *fit, pay.exiled, pay.discarded,
+                  pay.returned, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks), a.targets):
         if (o := _first(p, group)) is not None:
             return w.choose(o.key)
     return _untapped(p, a, state)
