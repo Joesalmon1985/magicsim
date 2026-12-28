@@ -7,8 +7,9 @@ as it is, and one whose sign follows from its meaning never changes sign. Nothin
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 
 FREE = frozenset({"position.graveyard", "position.hand_land_use", "plan.idle"})      # may as well be good as bad: the pairs say
 UNIT = "plan.gain"                                    # the unit of all others: fitting it too would only stretch the scale
@@ -116,14 +117,18 @@ def held(pairs: Sequence[Pair], w: Mapping[str, float], by: float = 0.0) -> list
     return [lead(p, w)[0] > by for p in pairs]
 
 
-def left_out(pairs: Sequence[Pair], start: Mapping[str, float], pull: float) -> list[float]:
+def left_out(pairs: Sequence[Pair], start: Mapping[str, float], pull: float, over: Callable[..., Iterable[dict[str, float]]] = map) -> list[float]:
     """The lead in each pair under weights fitted without its whole game. Each fit begins at the present weights: begun at the fit to all, it
-    would remember what it is to be tested on."""
-    out = {}
-    for g in dict.fromkeys(p.group for p in pairs):
-        w = fit([p for p in pairs if p.group != g], start, pull)
-        out |= {p.id: lead(p, w)[0] for p in pairs if p.group == g}
+    would remember what it is to be tested on. ``over``: a map that may work on several at once."""
+    out: dict[str, float] = {}
+    for some in over(partial(_without, pairs, start, pull), dict.fromkeys(p.group for p in pairs)):
+        out |= some
     return [out[p.id] for p in pairs]
+
+
+def _without(pairs: Sequence[Pair], start: Mapping[str, float], pull: float, group: str) -> dict[str, float]:
+    w = fit([p for p in pairs if p.group != group], start, pull)
+    return {p.id: lead(p, w)[0] for p in pairs if p.group == group}
 
 
 def beyond_weights(pairs: Sequence[Pair], start: Mapping[str, float], pull: float = 1e-4) -> dict[str, str]:

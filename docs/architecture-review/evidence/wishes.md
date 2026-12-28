@@ -219,3 +219,14 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
   alone); seven new cards for an opponent cost us nothing, so Silence in answer to their Timetwister is worth nothing (answers-json-wheel); the land that is also an answer, kept (gf-seen-01:0:60). Not weighed at all because the model has no such play:
   r24 gf-seen-04:0:44, ia-fresh-09:1:106, ia-seen-19:1:176, gf-seen-11:0:103.
 - HEAD 65d5260a: tests/pilot green on a clean export; no decision changed, so no gate.
+
+**Features, 183 pairs and the second fit** (28 December):
+
+- **No proposal: the first guesses stand.** 194 pairs of 62 deals in numbers. Present weights 178 right; with the deal left out 179 at the pull taken, 182 at the best pull. Between two plays 87 of 95 either way.
+  The old proposal is superseded and deleted. In 54 pairs waiting is the worse side now, in 43 the better.
+- **What the new pairs cannot say:** most were found by rule in the records (a piece of a win, an answer or a silence spent on nothing; a Pact that cannot be paid; a card for a Mox), so many are alike, and the pilot
+  already played most of them right. They guard against a relapse more than they teach. Still in no pair: opponents' life, an opponent out of the game, what is known of hands, exposure, [threat], [stake], [rates].
+- **Open pairs that no weights satisfy**, for who holds the module (I wrote them, so I do not mend them): r24 ia-fresh-15:1:109, Flusterstorm against Demonic Consultation over the Oracle's trigger loses to
+  waiting by 3.0; ia-seen-20:2:138, one-shot mana ranks level with an endless source; ia-fresh-14:0:18, a colourless land ranks level with one of all colours; ia-seen-01:0:9 (r23) and ia-fresh-06:3:90, Silence into our own
+  empty turn ranks above a useful play.
+- **A good turn now keeps the cheapest answer payable** if its last payment can be made otherwise at no loss. Keeping it back during the search was tried first and thrown away: it turned good plays into waiting.

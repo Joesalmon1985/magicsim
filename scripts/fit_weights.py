@@ -14,6 +14,7 @@ import json
 import re
 import sys
 from collections.abc import Iterator, Mapping
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -111,7 +112,7 @@ def read(runs: Path) -> tuple[list[f.Pair], dict[str, str]]:
             pilot.decide(request(row))
         pilot.decide(request(case.row))
         state, deck = in_order(pilot.pilot.memory.last), pilot.pilot.deck
-        style = WEIGHTS.style[deck.style]
+        style = dict(WEIGHTS.style[deck.style])
         if case.row["decision_type"] != "GAME_SELECT":
             if "discard" not in case.row["message"].lower():
                 rest[id] = "a question the planner answers while it makes the plan"
@@ -161,6 +162,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, help="where the proposal goes; never weights.toml")
     ap.add_argument("--runs", type=Path, default=ROOT / "runs", help="the pilot's own games, for pairs-wanted.jsonl")
     ap.add_argument("--pull", type=float, nargs="+", default=[0.03, 0.3, 1.0, 3.0, 10.0], help="towards the present weights; of those as good as the best on games left out the strongest is taken")
+    ap.add_argument("--processes", type=int, default=3)
     ap.add_argument("--details", action="store_true")
     a = ap.parse_args()
     if a.out and a.out.resolve() == FILE.resolve():
@@ -178,7 +180,8 @@ def main() -> int:
     tried = {}
     for pull in a.pull:
         w = f.fit(pairs, was, pull)
-        out = f.left_out(pairs, was, pull)
+        with ProcessPoolExecutor(a.processes) as pool:
+            out = f.left_out(pairs, was, pull, pool.map)
         tried[pull] = (sum(x > 0 for x in out), sum(min(x, f.CLEAR) for x in out), out, w)
         print(f"pull {pull:<5}: fitted {sum(f.held(pairs, w))} lead, {sum(f.held(pairs, w, f.CLEAR))} clearly; their game left out {tried[pull][0]} lead, "
               f"{sum(x > f.CLEAR for x in out)} clearly")
