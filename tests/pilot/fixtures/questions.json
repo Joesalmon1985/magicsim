@@ -1,0 +1,170 @@
+[
+[
+"GAME_ASK",
+"Put NAME into your hand?"
+],
+[
+"GAME_CHOOSE_ABILITY",
+"Choose mode (selected 0 of 1, min 0): NAME"
+],
+[
+"GAME_ASK",
+"Draw a card (NAME)"
+],
+[
+"GAME_ASK",
+"Change this 1 of 1 target: NAME?"
+],
+[
+"GAME_GET_AMOUNT",
+"Announce the value for {X} (source: NAME)"
+],
+[
+"GAME_CHOOSE_ABILITY",
+"Choose spell or ability to play: NAME"
+],
+[
+"GAME_ASK",
+"Pay {4} to untap NAME? (NAME is untapped)"
+],
+[
+"GAME_ASK",
+"pay 2 life? (otherwise NAME becomes tapped)"
+],
+[
+"GAME_ASK",
+"Use effect of NAME?"
+],
+[
+"GAME_ASK",
+"Imprint &mdash; When NAME enters, you may exile a nonartifact, nonland card from your hand."
+],
+[
+"GAME_ASK",
+"Whenever an artifact enters, you may untap NAME."
+],
+[
+"GAME_ASK",
+"Move NAME to the command zone or leave it in current zone (GRAVEYARD)?"
+],
+[
+"GAME_ASK",
+"Discard land? (Otherwise NAME goes to graveyard)"
+],
+[
+"GAME_ASK",
+"Put NAME onto the battlefield?"
+],
+[
+"GAME_ASK",
+"Move NAME to command zone instead of your hand?"
+],
+[
+"GAME_ASK",
+"When NAME enters, you may return target card from your graveyard to your hand."
+],
+[
+"GAME_TARGET",
+"Select a different opponent to gain control of NAME"
+],
+[
+"GAME_CHOOSE_ABILITY",
+"Choose which mana to produce from NAME (tapping to pay for a spell)"
+],
+[
+"GAME_TARGET",
+"Select a protector for NAME"
+],
+[
+"GAME_ASK",
+"Exchange NAME's text box and another creature's?"
+],
+[
+"GAME_TARGET",
+"Select a creature on the battlefield with mana value less than or equal to the amount of mana spent to cast NAME"
+],
+[
+"GAME_TARGET",
+"Select up to one a land to sacrifice (to be able to copy NAME) (to sacrifice)"
+],
+[
+"GAME_TARGET",
+"Select a NAME to keep (Legendary Rule)?"
+],
+[
+"GAME_ASK",
+"When NAME enters, you may search your library for an instant or sorcery card with mana value 2 or less, reveal it, put it into your hand, then shuffle."
+],
+[
+"GAME_ASK",
+"Pay {2}{U} and create a tapped token that's a copy of that card, except it's a 4/4 black Zombie? (Discarded card: NAME)"
+],
+[
+"GAME_GET_MULTI_AMOUNT",
+"Assign combat damage among creatures blocking NAME, P/T: 2/2 (Unassigned damage tramples through)"
+],
+[
+"GAME_GET_AMOUNT",
+"Announce the value for {X} (loyality counters to remove) (source: NAME)"
+],
+[
+"GAME_ASK",
+"Cast spell without paying its mana cost (NAME)?"
+],
+[
+"GAME_TARGET",
+"Select untapped NAMEs you control (selected 0 of 1, min 0)"
+],
+[
+"GAME_ASK",
+"pay 3 life? (otherwise NAME becomes tapped)"
+],
+[
+"GAME_ASK",
+"When NAME enters, you may search your library for an artifact card with mana value 3, reveal it, put it into your hand, then shuffle."
+],
+[
+"GAME_ASK",
+"Promise an opponent a tapped NAME?"
+],
+[
+"GAME_GET_AMOUNT",
+"Announce the value for {X} (life to pay) (source: NAME)"
+],
+[
+"GAME_ASK",
+"Move NAME to the command zone or leave it in current zone (EXILED)?"
+],
+[
+"GAME_TARGET",
+"Select a NAME token (to sacrifice)"
+],
+[
+"GAME_GET_AMOUNT",
+"Announce the value for {X}{X} (source: NAME)"
+],
+[
+"GAME_TARGET",
+"Select a permanent or player for NAME to attack (must attack effect)"
+],
+[
+"GAME_ASK",
+"Look at NAME"
+],
+[
+"GAME_GET_MULTI_AMOUNT",
+"Assign combat damage among creatures blocking NAME, P/T: 2/2"
+],
+[
+"GAME_PLAY_MANA",
+"Pay {1}NAME"
+],
+[
+"GAME_TARGET",
+"Select an NAME"
+],
+[
+"GAME_ASK",
+"When NAME enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle."
+]
+]

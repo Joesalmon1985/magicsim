@@ -13,11 +13,12 @@ from commander_lab.pilot.cards.card import TABLE
 from commander_lab.pilot.cards.generic import catalogue
 from commander_lab.pilot.cards.vocabulary import HAND
 from commander_lab.pilot.execute.bind import bind
-from commander_lab.pilot.execute.memory import Memory, _new
+from commander_lab.pilot.execute.memory import Flying, Memory, _new
 from commander_lab.pilot.execute.pilot import Pilot, Sent
 from commander_lab.pilot.execute.reply import ASKED_AS
 from commander_lab.pilot.execute.send import is_offered, start
-from commander_lab.pilot.model.state import Action, Convoke, Kind, Payment, Pick, Ref, Side, Spend, State, Tap, Thing
+from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.state import PASS, Action, Convoke, Item, Kind, Payment, Pick, Ref, Side, Spend, State, Tap, Thing
 from commander_lab.pilot.wire.prompts import _option
 
 MODEL = Path(__file__).parents[2] / "commander_lab" / "pilot"
@@ -123,3 +124,18 @@ def test_a_trigger_knows_what_entered() -> None:
     assert {t.id for t in memory.came} == {"p1", "p3"} and memory._cause(selvala.card) == cub and memory._cause(ring.card) is None
     memory.came = _new(before, before.with_me(battlefield=(selvala, cub, elf)))
     assert memory._cause(selvala.card) is None and _new(None, before) == ()
+
+
+@pytest.mark.parametrize("ours", ["p1", "p2"])
+def test_of_two_with_one_name_the_one_that_was_sent(ours: str) -> None:
+    """Two Basalt Monoliths: the ability on the stack untaps the one it was activated of, whichever is read first."""
+    stone = find("Basalt Monolith")
+    twins = tuple(Thing(p, stone, tapped=p == ours) for p in ("p1", "p2"))
+    memory = Memory.new("me", ["Basalt Monolith"], ())
+    a = Action(Kind.ACTIVATE, Ref(ours, "Basalt Monolith"), "untap")
+    effects = stone.ability("untap").effects                                                        # type: ignore[union-attr]
+    memory.flying = (Flying("Basalt Monolith", False, Item(ours, stone, True, "me", effects, False, a, thing=replace(twins[0], id=ours))),)
+    for read_as in twins:
+        state = State(me=Side("me", library_size=9, battlefield=twins), stack=(Item("stack:0:Basalt Monolith", stone, True, "me", effects, False, thing=read_as),))
+        state = replace(state, stack=memory._linked(state))
+        assert not any(t.tapped for t in apply(state, PASS).me.battlefield)

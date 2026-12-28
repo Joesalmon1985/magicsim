@@ -155,7 +155,8 @@ class Memory:
             if f is not None:
                 left.remove(f)
                 gone = f.is_spell and state.zone_of(f.item.id) in ("graveyard", "exile", "battlefield")          # the card is there: a copy is left
-                i = replace(i, id=f.item.id, action=f.item.action, thing=i.thing or f.item.thing, zone=f.item.zone, targets=i.targets or f.item.targets,
+                thing = (None if f.is_spell else state.thing(f.item.id)) or f.item.thing or i.thing                  # by the id we sent: two may have one name
+                i = replace(i, id=f.item.id, action=f.item.action, thing=thing, zone=f.item.zone, targets=i.targets or f.item.targets,
                             is_copy=gone)
             elif i.mine and i.is_spell and "storm" in i.card.keywords:
                 i = replace(i, is_copy=True)
