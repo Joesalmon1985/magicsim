@@ -1,0 +1,5 @@
+# Sisay finds Emiel; Emiel blinks Derevi, who untaps the Cradle: endless mana, then the finish the recipe names.
+pilot = "Sisay"
+turns = 4
+[position.Sisay]
+battlefield = ["Sisay, Weatherlight Captain", "Derevi, Empyrial Tactician", "Gaea's Cradle", "Lotho, Corrupt Shirriff", "Magda, Brazen Outlaw", "Savannah", "Tundra", "Plateau", "Bayou"]

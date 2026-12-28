@@ -1,0 +1,7 @@
+# Breach, Diamond, Freeze: the line the tests prove, played over the bridge.
+pilot = "BlueFarm"
+turns = 4
+[position.BlueFarm]
+hand = ["Underworld Breach", "Lion's Eye Diamond", "Brain Freeze"]
+battlefield = ["Volcanic Island", "Badlands"]
+graveyard = ["Arid Mesa", "Marsh Flats", "Gamble", "Dark Ritual"]

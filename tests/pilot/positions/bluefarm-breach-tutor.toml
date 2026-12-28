@@ -1,0 +1,7 @@
+# Breach found by a tutor: the line the tests prove, played over the bridge.
+pilot = "BlueFarm"
+turns = 4
+[position.BlueFarm]
+hand = ["Demonic Tutor", "Lion's Eye Diamond", "Brain Freeze"]
+battlefield = ["Underground Sea", "Volcanic Island", "Badlands", "Scrubland"]
+graveyard = ["Arid Mesa", "Marsh Flats", "Gamble", "Dark Ritual"]
