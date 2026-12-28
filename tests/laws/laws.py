@@ -201,6 +201,11 @@ def _no_search_for_another(p: Position, a: Reply, _: Case) -> str | None:
     text = said if o.get("action") == "activate" and ":" in said else said_on(card)
     if not SEARCH.search(text) or re.search(r"(?i)choose (one|two)", text):
         return None
+    if o.get("action") == "cast" and any(re.search(r"(?i)whenever you cast a spell", t) and re.search(r"(?i)return target nonland permanent", " ".join(c.get("rules") or []))
+                                         for c in p.field for t in c.get("rules") or []):
+        return None                                                  # our trigger resolves before the spell and can take the thief away first
+    if re.search(r"(?i)library and/or graveyard", text) and any("C" in types(c["name"]) for c in p.me.get("graveyard") or []):
+        return None                                                  # the graveyard alone may be searched
     if any(re.search(r"(?i)you control your opponents while they're searching", t) for _, t in p.statics("others")):
         return f"what {o['name']} finds is taken by an opponent"
     return None

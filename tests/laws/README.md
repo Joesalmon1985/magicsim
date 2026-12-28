@@ -44,6 +44,8 @@ pilot's; in the middle of one of its lines the new pilot is asked without its ow
 It takes about 220 seconds when the machine is free and up to 460 when others work on it; answers of a version asked before are
 kept in the temp folder, so the next run asks only the other one. Two copies of one version differ in nothing.
 
+**A case that judged wrongly** gets the field `withdrawn` with the reason: it stays in the file and is not asked. Only its keeper does this.
+
 **A new law** goes into `LAWS` of its family. Run the scan, read ten places it reports, and sharpen it until nine of ten are real.
 
 **Not testable offline:** `engine-tells-all` (tested in tests/interface); `model-of-a-step` needs the position after the step

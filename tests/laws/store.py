@@ -62,6 +62,8 @@ def load(held: bool = False) -> list[Witness]:
     for name in ("witnesses.jsonl", "pairs.jsonl"):
         for line in ((HELD if held else HERE) / name).read_text(encoding="utf-8").splitlines():
             r = json.loads(line)
+            if "withdrawn" in r:                                     # it judged wrongly; it stays in the file with the reason
+                continue
             case = Case(r["id"], {**copy.deepcopy(seats[r["seat"]]), **{k: facts()[k] for k in ("texts", "legends", "costs")}}, _expand(r["row"], texts), _expand(r.get("before", []), texts))
             out.append(Witness(r["id"], r["family"], r["deck"], r["sure"], r["expect"], r["reason"], r["source"], case, r.get("failures", [])))
     return out
