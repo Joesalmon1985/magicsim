@@ -16,7 +16,7 @@ from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..cards.vocabulary import IT, SELF, YOU
-from .rules import amount, exact, holds, matches
+from .rules import all_abilities, amount, exact, holds, matches
 from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN
 
 T = TypeVar("T")
@@ -124,8 +124,7 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
             fit = [r for r in fit if r.id not in down]
         return _single(fit) or ([()] if isinstance(e, v.GainControl) and e.giving else [])
     if isinstance(e, v.Untap) and e.exactly:
-        fit = sorted((r for r in _permanents(state, e.what, a)), key=lambda r: not getattr(state.thing(r.id), "tapped", False))
-        return list(combinations(fit[:TWOS], amount(state, e.count, x=a.x)))
+        return _to_untap(state, _permanents(state, e.what, a), amount(state, e.count, x=a.x))
     if isinstance(e, v.PutCounters) and isinstance(e.on, v.Filter):
         return _single(_helped(state, _permanents(state, e.on, a)))
     if isinstance(e, v.Boost) and e.target and isinstance(e.what, v.Filter):
@@ -157,6 +156,22 @@ def _helped(state: State, fit: list[Ref]) -> list[Ref]:
     """What does good is aimed at ours; at others only if the play needs a target and we have none."""
     mine = {b.id for b in state.me.battlefield}
     return [r for r in fit if r.id in mine] or fit
+
+
+def _to_untap(state: State, fit: list[Ref], n: int) -> list[tuple[Ref, ...]]:
+    """Exactly ``n`` of these, equal ones told apart no further. Ours that are tapped, or make mana and so may be tapped by the time
+    this resolves: the play is not paid yet. If those are too few, whatever stands, ours before theirs."""
+    ids = {r.id for r in fit}
+    ours = sorted((t for t in state.me.battlefield if t.id in ids), key=lambda t: not t.tapped)
+    theirs = [t for o in state.others for t in o.battlefield if t.id in ids] if len(ours) < n else []
+    bearers = {t.attached for t in (*state.me.battlefield, *theirs) if t.attached}
+    enough = next((some for some in ([t for t in ours if t.tapped or any(a.is_mana for a in all_abilities(state, t))], ours, [*ours, *theirs])
+                   if len(some) >= n), [])
+    alike = {t.id: repr((t.card.name, t.tapped, t.sick, t.counters, t.attached, t.imprint, t.holds, t.id if t.id in bearers else "")) for t in enough}
+    out: dict[tuple[str, ...], tuple[Ref, ...]] = {}
+    for some in combinations(enough, n):
+        out.setdefault(tuple(sorted(alike[t.id] for t in some)), tuple(t.ref for t in some))
+    return list(out.values())
 
 
 def _telling(state: State, fit: list[Ref]) -> list[Ref]:
