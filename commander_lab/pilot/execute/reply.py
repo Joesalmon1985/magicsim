@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import re
+
 from ..cards import find
 from ..cards.vocabulary import Untap
-from ..model.state import Action, Ref, State, Tap
+from ..model.state import Action, Kind, Ref, State, Tap
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
+from .send import mana_words
+
+COLOURS = "WUBRG"                                       # the order in which the engine asks for them
 
 
 def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
@@ -19,9 +24,15 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
         return _mode(p, a)
     if p.topic is Topic.MAY and (said := _may(p, a, state)) is not None:
         return said
+    if p.ask is Ask.AMOUNTS:
+        return _split(p, a)
+    if p.topic is Topic.ABILITY and a.kind is Kind.MANA:
+        words = mana_words(a)
+        o = next((o for o in p.options if words in re.sub(r"<[^>]+>", "", o.name).lower()), None)
+        return w.choose(o.key) if o else None
     if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
         return _way(p, a)
-    if p.topic in (Topic.COLOUR, Topic.MANA_TYPE):
+    if p.topic in (Topic.COLOUR, Topic.MANA_TYPE) or p.options and {o.name for o in p.options} <= set(w.COLOUR_NAMES.values()):
         return _colour(p, a, asked)
     if p.topic is Topic.CARD_NAME:
         pick = a.pick("name")
@@ -88,13 +99,21 @@ def _colour(p: Prompt, a: Action, asked: int) -> w.Answer | None:
     by_name = {o.name: o for o in p.options}
     pick = a.pick("colour")
     taps = [s for s in _taps(a) if p.topic is Topic.COLOUR or len(s.makes) > 1]
-    wanted = [pick.word] if pick else []
+    wanted = list(pick.word[asked:] + pick.word[:asked]) if pick else []        # one question for each mana, or one for all of one colour
     if p.topic is Topic.MANA_TYPE:
         wanted += [s.makes[-1] for s in taps[asked:] + taps[:asked]]
     else:                                                                   # a source that makes several colours asks for each
         made = [c for s in taps for c in (s.makes if len(set(s.makes)) > 1 else s.makes[:1])]
         wanted += made[asked:] + made[:asked]
     return next((w.choose(by_name[n].key) for c in wanted if (n := w.COLOUR_NAMES[c]) in by_name), None)
+
+
+def _split(p: Prompt, a: Action) -> w.Answer | None:
+    """"Distribute mana among colors": how much of each, in the order of the colours."""
+    pick = a.pick("colour")
+    if pick is None or p.items != len(COLOURS) or len(pick.word) != p.total_low:
+        return None
+    return w.amounts([pick.word.count(c) for c in COLOURS])
 
 
 def _taps(a: Action) -> list[Tap]:

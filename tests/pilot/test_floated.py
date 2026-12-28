@@ -7,13 +7,17 @@ import re
 
 import pytest
 
+from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.generic import catalogue
+from commander_lab.pilot.execute.reply import reply
 from commander_lab.pilot.execute.send import mana_words, start
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Side, Spend, State, Thing
+from commander_lab.pilot.wire.prompts import Prompt, parse
 
 SELVALA = "Selvala, Heart of the Wilds"
+COLOURS = ("White", "Blue", "Black", "Red", "Green")
 
 
 def table(name: str, pool: str = "", *others: str) -> State:
@@ -24,6 +28,14 @@ def table(name: str, pool: str = "", *others: str) -> State:
 def floated(name: str, key: str, word: str = "", paid: str = "") -> Action:
     return Action(Kind.MANA, Thing("p1", find(name)).ref, key, payment=Payment(tuple(Spend(c) for c in paid)),
                   picks=(Pick("colour", word=word),) if word else ())
+
+
+def prompt(kind: str, message: str, legal: LegalSpec) -> Prompt:
+    return parse(DecisionRequest("t", 0, "me", 1, kind, message, "", 5, "PRECOMBAT_MAIN", "me", {}, legal))
+
+
+def one_of(message: str, names: tuple[str, ...]) -> Prompt:
+    return prompt("GAME_CHOOSE_CHOICE", message, LegalSpec("select", [{"index": n, "description": c} for n, c in enumerate(names)]))
 
 
 @pytest.mark.parametrize("word", ["WWWWWW", "GGGGGG", "WUBRGG"])
@@ -61,3 +73,26 @@ def test_its_own_cost_is_paid_from_the_pool() -> None:
     said = start(floated(SELVALA, "any", "GGGGG", "G"), True)
     assert said is not None and said["choice"] == "mana:p1" and said["mana_plan"] == "GREEN"
     assert "mana_plan" not in (start(floated("Savannah", "G"), True) or {})
+
+
+@pytest.mark.parametrize("word, amounts", [("WUBR", [1, 1, 1, 1, 0]), ("GGGG", [0, 0, 0, 0, 4]), ("BRRG", [0, 0, 1, 2, 1])])
+def test_mana_is_distributed_as_planned(word: str, amounts: list[int]) -> None:
+    p = prompt("GAME_GET_MULTI_AMOUNT", "Distribute mana among colors",
+               LegalSpec("multi_amount", items=[{"description": c, "min": 0, "max": 4} for c in "WUBRG"], total_min=4, total_max=4))
+    assert reply(p, floated(SELVALA, "any", word, "G"), table(SELVALA), 0) == {"amounts": amounts}
+    assert reply(p, floated(SELVALA, "any", word + "G", "G"), table(SELVALA), 0) is None
+
+
+@pytest.mark.parametrize("message", ["Select a color of mana to add 1 of it", "Choose color", "Pick a mana color"])
+def test_the_one_colour_asked_for(message: str) -> None:
+    said = reply(one_of(message, COLOURS), floated("City of Brass", "any", "R"), table("City of Brass"), 0)
+    assert said is not None and said["choice"] == "3"
+
+
+def test_each_colour_once_where_the_order_is_asked() -> None:
+    a, state, left = floated("Bloom Tender", "any", "WBG"), table("Bloom Tender"), ["White", "Black", "Green"]
+    for asked in range(3):
+        said = reply(one_of("Pick the type of mana to produce", tuple(left)), a, state, asked)
+        assert said is not None
+        left.pop(int(said["choice"]))
+    assert not left
