@@ -219,7 +219,8 @@ class Desk:
     # ---- what the seat sees --------------------------------------------------------------------------------------
     def _playable(self) -> list[dict]:
         s = self.state
-        return [{"id": t.id, "name": t.card.name, "action": "cast"} for z in (s.hand, s.me.command, s.me.graveyard, s.me.battlefield) for t in z if t.card.name not in self.hide]
+        return [_listed(t, zone) for z, zone in ((s.hand, v.HAND), (s.me.command, "command"), (s.me.graveyard, "graveyard"), (s.me.battlefield, "battlefield"))
+                for t in z if t.card.name not in self.hide]
 
     def _observe(self) -> dict:
         s = self.state
@@ -228,6 +229,13 @@ class Desk:
         return {"board": board, "stack": now + [{"name": i.card.name, "owner": s.me.name if i.mine else i.owner,
                                            **({} if i.is_spell else {"ability_text": STORM if i.id.startswith("storm:") else "{3}: Untap {this}.", "source_card": i.card.name})} for i in s.stack],
                 "land_drops_used": s.lands_played, "shown_hands": {o.name: [c.name for c in o.known_hand] for o in s.others if o.known_hand}}
+
+
+def _listed(t: Thing, zone: str) -> dict:
+    """As the engine lists it: by one use, with the words of the abilities that can be used beside it."""
+    use = "activate" if zone == "battlefield" else "land" if t.card.is_land else "cast"
+    said = [f"{a.cost}, Discard this card:..." for a in t.card.abilities if a.zone == zone == v.HAND]
+    return {"id": t.id, "name": t.card.name, "action": use, **({"playable_abilities": said} if said else {})}
 
 
 def _side(side: Side, s: State, me: bool) -> dict:

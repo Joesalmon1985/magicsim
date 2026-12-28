@@ -29,9 +29,13 @@ from ..wire.prompts import Ask, Option, Prompt, Topic, parse
 from .bind import bind
 from .cause import cause_of
 from .memory import Memory
-from .reply import reply
-from .send import start
+from .reply import meant_for, reply
+from .send import is_offered, start
 from .unplanned import EXPECTED, REPEATED, unplanned
+
+
+# where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
+OUTCOME = frozenset({"stack", "hand", "graveyard", "library", "command zone"})
 
 
 class Phase(Enum):
@@ -65,6 +69,7 @@ class Counts:
     broken: Bag = field(default_factory=Bag)                       # by what differed
     plans: int = 0
     undone: int = 0
+    lost: int = 0                                                  # answers a plan held that did not reach the question: must stay 0
     not_offered: int = 0                                           # plays the model allowed and the engine did not
     kept: int = 0                                                  # steps played without thinking again
     seen: Bag = field(default_factory=Bag)                         # of our steps: as foreseen, differs, beyond the model
@@ -89,14 +94,15 @@ class Pilot:
         self.attacks: tuple[tuple[str, str], ...] | None = None    # attackers still to be named, and whom each attacks
         self.offered: dict[str, Option] = {}                       # what the engine lets us play at this prompt
         self.exact = False                                         # this bridge carries out a payment to the letter
+        self.blocked = ""                                          # what is not tried again this turn, found at this prompt
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
 
     # ---- every prompt --------------------------------------------------------------------------------------------
     def answer(self, req: Any) -> w.Answer:
         self.counts.prompts += 1
-        self.record, self.seen = Record(), None
+        self.record, self.seen, self.blocked = Record(), None, ""
         said = self._answer(req)
-        self.record = replace(self.record, seen=self.seen)
+        self.record = replace(self.record, seen=self.seen, blocked=self.blocked)
         return said
 
     def _answer(self, req: Any) -> w.Answer:
@@ -137,9 +143,11 @@ class Pilot:
         if p.topic is Topic.TARGET and self.attacked and (o := p.named(self.attacked)):
             return w.choose(o.key)
         counted = p.topic not in EXPECTED | REPEATED
+        lost = next((str(k) for a in self._asking(state) for k in a.picks if meant_for(k, p, state)), "")
+        self.counts.lost += bool(lost)
         if counted:
             self.counts.unplanned[p.topic.value] += 1
-        self.record = Record(kind="unplanned", topic=p.topic.value, counted=counted)
+        self.record = Record(kind="unplanned", topic=p.topic.value, counted=counted, lost=lost)
         return unplanned(p, state, self.deck)
 
     def _asking(self, state: State) -> list[Action]:
@@ -168,6 +176,9 @@ class Pilot:
             self.seen = Seen(word, str(s.action) + (f" {s.before.stack[0].card.name}" if s.action is PASS else ""),
                              cause_of(s.before, s.foreseen, state, differ), differ)
             self.counts.seen[word] += 1
+            made = s.action if s.action is not PASS else s.before.stack[0].action if s.before.stack else None
+            if made is not None and any(d.split(":")[0] in OUTCOME for d in differ):       # it did something else: not the same again this turn
+                self._refuse(made)
         if go.phase is Phase.ACTIVE and go.foreseen is not None:
             if go.foreseen.stopped:
                 self.progress = Progress(Phase.DONE)
@@ -222,7 +233,7 @@ class Pilot:
 
     def _offers(self, a: Action) -> bool:
         """The engine lists every play it allows, only mana abilities it does not."""
-        return a.source is None or a.kind is Kind.MANA or a.source.id in self.offered
+        return a.source is None or a.kind is Kind.MANA or a.source.id in self.offered and is_offered(a, self.offered[a.source.id])
 
     def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
         if a.source is not None or state.stack and state.stack[0].mine:
@@ -237,7 +248,7 @@ class Pilot:
             self.asked = Bag()
         else:
             self.current = None
-        return start(a, self.exact, self.offered.get(a.source.id) if a.source else None)
+        return start(a, self.exact, self.offered.get(a.source.id) if a.source else None, state)
 
     # ---- what went wrong -----------------------------------------------------------------------------------------
     def _undone(self, sent: Action, why: str = "") -> None:
@@ -248,12 +259,16 @@ class Pilot:
         if self.sent is not None:
             self.sent, self.seen = None, Seen("differs", str(sent), "taken back by the engine", (why,))
         self.counts.undone += 1
+        self._refuse(sent)
+        self._break((f"undone: {sent}" + (f" ({why})" if why else ""),))
+
+    def _refuse(self, sent: Action) -> None:
         last = self.memory.last
         now = (last.round, last.active) if last is not None else (0, "")
         old = self._refused[1] if self._refused[0] == now else frozenset()
         again = sent.source is not None and any(isinstance(a, Action) and a.source == sent.source for a in old)
         self._refused = now, old | {sent.source if again else sent}                 # type: ignore[arg-type]
-        self._break((f"undone: {sent}" + (f" ({why})" if why else ""),))
+        self.blocked = str(sent.source.name if again and sent.source else sent)
 
     def _break(self, why: tuple[str, ...]) -> None:
         if self.progress.phase is Phase.ACTIVE:

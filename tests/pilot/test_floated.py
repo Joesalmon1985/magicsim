@@ -10,12 +10,14 @@ import pytest
 from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.generic import catalogue
+from commander_lab.pilot.cards.vocabulary import LAND, Ability, AddMana, Grant, Sacrifice, of
+from commander_lab.pilot.execute.bind import bind
 from commander_lab.pilot.execute.reply import reply
-from commander_lab.pilot.execute.send import mana_words, start
+from commander_lab.pilot.execute.send import entries, is_offered, mana_words, start
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.mana import sources
-from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Side, Spend, State, Thing
-from commander_lab.pilot.wire.prompts import Prompt, parse
+from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Ref, Side, Spend, State, Tap, Thing, replace
+from commander_lab.pilot.wire.prompts import Prompt, Topic, _option, parse
 
 SELVALA = "Selvala, Heart of the Wilds"
 COLOURS = ("White", "Blue", "Black", "Red", "Green")
@@ -111,3 +113,74 @@ def test_what_another_permanent_adds_is_asked_afterwards(name: str, paid: str, t
             assert said is not None
             got += "WUBRG"[COLOURS.index(produced[int(said["choice"])])]
         assert len(word) > max(total, 1) and "".join(sorted(got)) == apply(state, a).pool
+
+
+# ---- what the engine lists -------------------------------------------------------------------------------------------
+def _sourced(name: str, key: str = "") -> Action:
+    return Action(Kind.ACTIVATE if key else Kind.CAST, Ref("p1", name), key)
+
+
+@pytest.mark.parametrize("name, key, listed, allowed", [
+    ("Drift of Phantasms", "transmute", {"action": "cast"}, True),                           # beside a card that is no land nothing is told
+    ("Drift of Phantasms", "", {"action": "cast"}, True),
+    ("Boseiju, Who Endures", "channel", {"action": "land", "playable_abilities": ["Channel &mdash; {1}{G}, Discard this card:..."]}, True),
+    ("Boseiju, Who Endures", "channel", {"action": "land"}, False),
+    ("Boseiju, Who Endures", "channel", {"action": "activate", "playable_abilities": ["Channel &mdash; {1}{G}, Discard this card:..."]}, True)])
+def test_an_ability_the_engine_does_not_list_is_not_sent(name: str, key: str, listed: dict, allowed: bool) -> None:
+    assert is_offered(_sourced(name, key), _option({"id": "p1", "name": name, **listed})) is allowed
+
+
+def test_an_ability_of_a_card_in_hand_is_named() -> None:
+    """Else the bridge takes the first use, which is the cast."""
+    listed = _option({"id": "p1", "name": "Drift of Phantasms", "action": "cast"})
+    assert (start(_sourced("Drift of Phantasms", "transmute"), True, listed) or {})["text"] == "{1}{U}{U}"
+    assert "text" not in (start(_sourced("Drift of Phantasms"), True, listed) or {})
+
+
+@pytest.mark.parametrize("tapped, number", [(True, 0), (False, 2)])
+def test_the_bridge_counts_only_what_can_be_used(tapped: bool, number: int) -> None:
+    """A tapped land that a spell lets us sacrifice for mana: the bridge lists that ability alone, so it is the first."""
+    land = Thing("p1", find("Blood Crypt"), tapped=tapped)
+    filth = Ability("filth", extra=(Sacrifice(),), effects=(AddMana("B"),))
+    state = replace(table("Blood Crypt"), grants=(Grant(filth, what=of(LAND)),)).with_me(battlefield=(land,))
+    assert entries(Payment((Tap(land.ref, 2, "B", many=True), Spend("B"))), state) == (f"p1:{number}",)
+
+
+def test_our_commander_returns_to_our_hand() -> None:
+    p = prompt("GAME_ASK", "Move Kinnan, Bonder Prodigy to command zone instead of your hand?", LegalSpec("boolean"))
+    assert p.topic is Topic.BACK_TO_HAND
+
+
+# ---- a later step of a plan says what the plan said ------------------------------------------------------------------
+def test_binding_changes_ids_only() -> None:
+    """Every field of every answer stays: only cards known by name alone get the id they have by now."""
+    said = (Pick("mode", word="", of="Hullbreaker Horror"), Pick("may", word="no", of="Trophy Mage"), Pick("colour", word="GU"),
+            Pick("target", (Ref("lib:Sol Ring", "Sol Ring"),), of="Hullbreaker Horror"), Pick("search", (Ref("lib:Island", "Island"),)))
+    state = table("Sol Ring", "", "Hullbreaker Horror")
+    bound = bind(Action(Kind.CAST, Ref("p9", "Mana Vault"), picks=said), state)
+    assert bound.picks == (*said[:3], replace(said[3], refs=(Ref("p1", "Sol Ring"),)), said[4])
+
+
+def test_no_mode_is_an_answer_at_every_step() -> None:
+    a = Action(Kind.CAST, Ref("p9", "Mana Vault"), picks=(Pick("mode", word="", of="Hullbreaker Horror"),))
+    p = one_of("Choose mode (selected 0 of 1, min 0): Hullbreaker Horror", ("2. Return target nonland permanent to its owner's hand.", "Done", "Cancel"))
+    state = table("Sol Ring", "", "Hullbreaker Horror")
+    assert reply(p, a, state, 0) == reply(p, bind(a, state), state, 0) == {"choice": "1"}
+
+
+@pytest.mark.parametrize("lies, zone, said", [("grave", "library", "no"), ("grave", "graveyard", "yes"), ("deck", "library", "yes"), ("deck", "graveyard", "no")])
+def test_a_search_goes_to_the_zone_of_the_card(lies: str, zone: str, said: str) -> None:
+    dead = Thing("p8", find("Consecrated Sphinx"))
+    state = table("Sol Ring").with_me(graveyard=(dead,) if lies == "grave" else ())
+    a = Action(Kind.CAST, Ref("p9", "Finale of Devastation"), x=10,
+               picks=(Pick("search", (dead.ref if lies == "grave" else Ref("lib:Consecrated Sphinx", "Consecrated Sphinx"),)),))
+    p = prompt("GAME_ASK", f"Search your {zone} for a creature card with mana value X or less?", LegalSpec("boolean"))
+    assert reply(p, a, state, 0) == {"choice": said}
+
+
+@pytest.mark.parametrize("message, name, picks, said", [
+    ("Use effect of Clever Impersonator?", "Clever Impersonator", (Pick("copy", (Ref("p1", "Sol Ring"),)),), "yes"),
+    ("Use effect of Clever Impersonator?", "Clever Impersonator", (), "no"),
+    ("Tap a creature to reduce the cost of this spell?", "Nature's Rhythm", (), "no")])
+def test_what_the_plan_left_out_is_declined(message: str, name: str, picks: tuple[Pick, ...], said: str) -> None:
+    assert reply(prompt("GAME_ASK", message, LegalSpec("boolean")), Action(Kind.CAST, Ref("p9", name), picks=picks), table("Sol Ring"), 0) == {"choice": said}

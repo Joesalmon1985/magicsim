@@ -1,5 +1,6 @@
 """What our searches look for, and what the hand limit is worth: laws, each with near counter-examples."""
 
+import pytest
 from desk import fixture
 
 from commander_lab.pilot.cards import find
@@ -7,11 +8,11 @@ from commander_lab.pilot.cards.card import TABLE
 from commander_lab.pilot.cards.vocabulary import Filter
 from commander_lab.pilot.decks import deck_of
 from commander_lab.pilot.model.pay import payments
-from commander_lab.pilot.model.state import State, Thing, replace
+from commander_lab.pilot.model.state import Side, State, Thing, replace
 from commander_lab.pilot.tactics import facts
 from commander_lab.pilot.tactics.planner import develop
 from commander_lab.pilot.tactics.risk import _stops
-from commander_lab.pilot.tactics.value import value
+from commander_lab.pilot.tactics.value import WON, value
 from commander_lab.pilot.tactics.wanted import wanted
 
 
@@ -109,3 +110,13 @@ def test_every_answer_can_be_held_against_every_spell() -> None:
     for a in (c for c in cards if facts.answers(c)):
         assert any([_stops(a, c) for c in cards]), a.name
     assert not facts.answers(find("Flusterstorm")) or all(isinstance(e.what, Filter) for e in facts.answers(find("Flusterstorm")))
+
+
+@pytest.mark.parametrize("ends", [True, False])
+def test_an_empty_library_without_a_win_is_a_loss(ends: bool) -> None:
+    """Whatever the cards drawn are worth, and whether or not the plan goes on this turn."""
+    state = replace(State(me=Side("me", library_size=0)), fresh=30.0)
+    deck = deck_of(("Kinnan, Bonder Prodigy",))
+    held = replace(state, hand=(Thing("h", find("Thassa's Oracle")),))
+    assert value(held, deck, ends=ends) > -WON                                              # emptied on purpose: the win is in hand
+    assert value(state, deck, ends=ends) == -WON and value(replace(state, won=True), deck, ends=ends) == WON

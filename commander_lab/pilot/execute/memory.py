@@ -40,7 +40,7 @@ class Memory:
 
     def send(self, action: Action) -> None:
         self.sent = action
-        if any(p.of for p in action.picks):
+        if action.source is not None:
             self.said = (action, *self.said)
 
     def undo(self, action: Action) -> None:
@@ -151,7 +151,8 @@ class Memory:
             elif i.mine and out and out[0].is_spell and out[0].card is i.card and "storm" in i.card.keywords:
                 i = replace(i, effects=(MakeCopies(out[0], self.known.table_casts - 1),))        # type: ignore[arg-type]
             elif i.mine and not i.is_spell:
-                i = replace(i, action=next((a for a in self.said if any(p.of == i.card.name for p in a.picks)), None) or _told(i, state))
+                i = replace(i, action=next((a for a in self.said if any(p.of == i.card.name for p in a.picks)), None)
+                            or next((a for a in self.said if a.kind is Kind.CAST and a.source and a.source.name == i.card.name), None) or _told(i, state))
             out.insert(0, i)
         return tuple(out)
 

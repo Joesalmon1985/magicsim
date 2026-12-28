@@ -39,6 +39,8 @@ class Record:
     offers: tuple[Offer, ...] = ()
     seen: Seen | None = None
     counted: bool = False                              # an unplanned prompt that a plan should have foreseen
+    lost: str = ""                                     # an answer the plan held for this question that did not reach it: a fault
+    blocked: str = ""                                  # refused, or did something else than foreseen: not tried again this turn
 
     def data(self) -> str:
         """For the game's record, without what is empty."""

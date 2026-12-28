@@ -6,7 +6,7 @@ import re
 
 from ..cards import find
 from ..cards.vocabulary import Untap
-from ..model.state import Action, Kind, Ref, State, Tap
+from ..model.state import Action, Kind, Pick, Ref, State, Tap
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
 from .send import mana_words
@@ -57,12 +57,33 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     return None
 
 
+# which question each answer of a plan belongs to. "none" says that nothing will be asked
+ASKED_AS: dict[str, frozenset[Topic]] = {
+    "search": frozenset({Topic.FIND, Topic.TAKE_IT}), "cast it": frozenset({Topic.CAST_IT}), "imprint": frozenset({Topic.ENTER_CHOICE, Topic.FIND}),
+    "enter paying": frozenset({Topic.PAY_TO_ENTER, Topic.ENTER_CHOICE, Topic.DISCARD}), "colour": frozenset({Topic.COLOUR, Topic.MANA_TYPE}),
+    "copy": frozenset({Topic.TARGET, Topic.FIND}), "discard": frozenset({Topic.DISCARD}), "may": frozenset({Topic.MAY}), "mode": frozenset({Topic.MODE}),
+    "name": frozenset({Topic.CARD_NAME}), "none": frozenset(), "order": frozenset({Topic.TRIGGER_ORDER}), "put": frozenset({Topic.FIND, Topic.TARGET}),
+    "sacrifice": frozenset({Topic.SACRIFICE, Topic.TARGET}), "target": frozenset({Topic.TARGET, Topic.FIND}), "untap": frozenset({Topic.TARGET})}
+
+
+def meant_for(k: Pick, p: Prompt, state: State) -> bool:
+    """An answer the plan holds for this very question. If the question is nevertheless put as one nobody planned, the answer was lost."""
+    asker = state.stack[0].card.name if state.stack else ""
+    return p.topic in ASKED_AS[k.what] and k.of in ("", asker) and not (k.refs and p.options and k.what not in ("mode", "may") and _first(p, k.refs) is None)
+
+
 def _yes_no(yes: bool) -> w.Answer:
     return w.YES if yes else w.NO
 
 
 def _may(p: Prompt, a: Action, state: State) -> w.Answer | None:
-    """"You may ...": of the trigger that resolves, else of the play itself."""
+    """"You may ...": of the trigger that resolves, else of the play itself. A search of two zones is asked zone by zone."""
+    if (zone := re.match(r"Search your (library|graveyard) for", p.text)) and (sought := _picked(a, "search")):
+        return _yes_no(any((state.zone_of(r.id) == "graveyard") == (zone[1] == "graveyard") for r in sought))
+    if p.text.startswith("Tap a creature to reduce the cost"):              # our payment is for the whole cost, or names who taps
+        return _yes_no(bool(a.payment.tapped))
+    if p.text.startswith("Use effect of ") and (a.pick("copy") or a.source and a.source.name in p.text):
+        return _yes_no(a.pick("copy") is not None)
     top = state.stack[0].card.name if state.stack else ""
     said = next((k for of in dict.fromkeys((top, "")) for k in a.picks if k.what == "may" and k.of == of), None)
     return _yes_no(said.word == "yes") if said else None
@@ -161,4 +182,4 @@ def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:
     return w.choose(o.key) if o else w.NO
 
 
-__all__ = ["reply"]
+__all__ = ["ASKED_AS", "meant_for", "reply"]

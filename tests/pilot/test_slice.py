@@ -156,7 +156,9 @@ def test_a_receipt_tells_of_a_refusal() -> None:
     desk, pilot = sit(state, deck, commanders, numbered=True, refuse={"Dark Ritual"})
     desk.play(pilot)
     sent = [(a["choice"], a.get("mana_plan")) for a in desk.log if a["choice"] != "no"]
-    assert pilot.counts.undone >= 1 and len(sent) == len(set(sent))
+    tries = [i for i, s in enumerate(sent) if s[0] == sent[0][0]]
+    assert 1 <= pilot.counts.undone <= 2 and len(tries) <= 2
+    assert all(sent[a] != sent[b] or b > a + 1 for a, b in zip(tries, tries[1:]))      # the same words only for another ability, given since
 
 
 def test_a_countered_spell_leaves_no_effect_behind() -> None:

@@ -6,7 +6,7 @@ from ..decks.recipe import Deck
 from ..model.mana import sources
 from ..model.state import State, Thing, replace
 from ..weights import WEIGHTS, total
-from . import features
+from . import facts, features
 
 WON = 1000.0                                          # the end of the game is no judgement: more than any sum of features
 
@@ -14,9 +14,14 @@ WON = 1000.0                                          # the end of the game is n
 def value(state: State, deck: Deck, *, ends: bool = True) -> float:
     if state.won:
         return WON
-    if state.lost or ends and state.me.library_size <= 0:                                         # the next draw loses the game
+    if state.lost or state.me.library_size <= 0 and not _wins_empty(state):                         # the next draw loses the game
         return -WON
     return total(features.measure(state, deck, ends=ends), WEIGHTS.position)
+
+
+def _wins_empty(state: State) -> bool:
+    """We hold what may win now that nothing is left to draw."""
+    return any(facts.wins(t.card) for t in (*state.hand, *state.me.battlefield, *state.me.command))
 
 
 def in_hand(t: Thing, deck: Deck) -> float:

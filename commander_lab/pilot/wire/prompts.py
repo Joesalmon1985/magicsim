@@ -40,6 +40,7 @@ class Topic(Enum):
     FIND = "find"                              # a card from the library
     TO_BOTTOM = "to bottom"
     COMMAND_ZONE = "command zone"
+    BACK_TO_HAND = "back to hand"              # our commander returns to our hand: there it costs no more than printed
     PAY_TO_ENTER = "pay to enter"
     ENTER_CHOICE = "enter choice"              # imprint, discard a land
     PHYREXIAN = "phyrexian"
@@ -66,11 +67,11 @@ class Option:
     whose: str = ""                            # the controller shown for permanents ("" ours)
     you: bool = False
     is_player: bool = False
-    abilities: tuple[str, ...] = ()            # of a permanent at priority: the rules text of each that can be used
+    abilities: tuple[str, ...] = ()            # at priority: the rules text of each that can be used, of a card in hand too
 
     def ability(self, cost: str) -> str:
         """The words that tell the ability with this cost ("{3}", "+1") from the others, as the engine prints them."""
-        found = [a for a in self.abilities if _symbols(a.partition(":")[0]) == _symbols(cost)]
+        found = [a for a in self.abilities if _symbols(re.split(r":|\(", a)[0]) == _symbols(cost)]      # "Transmute {1}{U}{U} ({1}{U}{U}, ..."
         return _HOLE.split((found or [""])[0])[0]
 
 
@@ -101,7 +102,7 @@ _HOLE = re.compile(r"\{this\}|\{source\}|\.\.\.$")
 
 def _symbols(cost: str) -> list[str]:
     """The mana and loyalty part of an ability's cost."""
-    return sorted(re.findall(r"\{(?![TQ]\})[^}]+\}|^[+\-\u2212][0-9X]+", cost.strip().replace("\u2212", "-")))
+    return sorted(re.findall(r"\{(?!(?:[TQ]|this|source)\})[^}]+\}|^[+\-\u2212][0-9X]+|^0$", cost.strip().replace("\u2212", "-")))
 
 
 _TAGS = re.compile(r"<[^>]+>|\s*\[[0-9a-f]{3}\]")
@@ -117,6 +118,7 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"type of mana", Topic.MANA_TYPE),
     (r"^Choose a card name", Topic.CARD_NAME),
     (r"bargain", Topic.BARGAIN),
+    (r"command zone instead of your hand", Topic.BACK_TO_HAND),
     (r"command zone", Topic.COMMAND_ZONE),
     (r"on the bottom of your library", Topic.TO_BOTTOM),
     (r"\(to sacrifice\)|to sacrifice", Topic.SACRIFICE),
@@ -183,4 +185,4 @@ def _option(c: dict) -> Option:
     action = "cast" if text.startswith(("Cast ", "Flashback ")) else str(c.get("action") or "")      # a commander, an escape: listed as "activate"
     return Option(str(key), str(c.get("name") or c.get("description") or ""), _TAGS.sub("", text), action,
                   str(c.get("controller") or ""), bool(c.get("is_you")), c.get("target_type") == "player",
-                  tuple(map(str, c.get("playable_abilities") or ())) if action == "activate" else ())
+                  tuple(map(str, c.get("playable_abilities") or ())))

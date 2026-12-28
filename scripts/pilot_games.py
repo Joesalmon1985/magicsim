@@ -198,7 +198,7 @@ def certain_wins(rows: list[dict], won: bool) -> tuple[int, list[str]]:
 
 
 def report(label: str, most: int) -> None:
-    sure, broken = 0, []
+    sure, broken, lost, blocked = 0, [], 0, 0
     tally, unplanned, causes, lines, prompts, ms, again = Counter(), Counter(), Counter(), [], 0, [], 0
     for g in games_of(label):
         name = name_of(g, label)
@@ -215,6 +215,10 @@ def report(label: str, most: int) -> None:
                     causes[seen["cause"]] += 1
                     lines.append(f"{g['run_id']} row {r['decision_id'][-5:]}: {seen['word']}: {seen['step']}: {seen['cause']}: {'; '.join(seen.get('what', []))}")
             again += note.get("topic") == "again"
+            lost += bool(note.get("lost"))
+            blocked += bool(note.get("blocked"))
+            if note.get("lost"):
+                lines.append(f"{g['run_id']} row {r['decision_id'][-5:]}: LOST ANSWER {note['lost'][:160]}")
             if note.get("kind") == "unplanned" and note.get("counted"):
                 unplanned[note["topic"]] += 1
                 lines.append(f"{g['run_id']} row {r['decision_id'][-5:]}: unplanned {note['topic']}: {re.sub('<[^>]+>', '', r['message'])[:110]} -> {r['decision']}")
@@ -235,6 +239,7 @@ def report(label: str, most: int) -> None:
     prompts -= again                                       # "one more card?" is asked by the dozen: left out, not to thin the percentage
     print(f"unplanned: {sum(unplanned.values())} of {prompts} prompts ({100 * sum(unplanned.values()) / max(1, prompts):.2f}%) {dict(unplanned)}; "
           f"besides {again} times \"one more card?\"")
+    print(f"answers of a plan that did not arrive: {lost}; plays not tried again that turn: {blocked}")
     ms.sort()
     if ms:
         print(f"ms per decision: median {ms[len(ms) // 2]:.1f}, 99% {ms[int(0.99 * (len(ms) - 1))]:.0f}, most {ms[-1]:.0f}")

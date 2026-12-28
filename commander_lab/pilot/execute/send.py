@@ -8,14 +8,15 @@ from collections import Counter as Bag
 from ..cards import find
 from ..cards.generic import catalogue
 from ..cards.text import effects_said
-from ..cards.vocabulary import AddCounters, RemoveCounters, TapSelf
+from ..cards.vocabulary import HAND, AddCounters, RemoveCounters, TapSelf
+from ..model.mana import abilities_of, source
 from ..model.pay import fresh
-from ..model.state import Action, Kind, Payment, Spend, Tap
+from ..model.state import Action, Kind, Payment, Spend, State, Tap
 from ..wire import answers as w
 from ..wire.prompts import Option
 
 
-def entries(payment: Payment) -> tuple[str, ...]:
+def entries(payment: Payment, state: State | None = None) -> tuple[str, ...]:
     """The payment as the bridge carries it out, one entry for each time it is asked.
 
     Mana made while paying is spent by the engine itself, so only mana that floated before is named, and it goes first. A
@@ -30,19 +31,27 @@ def entries(payment: Payment) -> tuple[str, ...]:
             else:
                 floating.append(w.POOL[s.colour])
         elif isinstance(s, Tap):
-            taps += _tap(s)
+            taps += _tap(s, state)
             made.update(fresh(s))
         else:
             convoked.append(w.convoke(s.source.id, s.pays) if s.pays != "1" else f"convoke:{s.source.id}")
     return (*sorted(floating, key=lambda c: c == "COLORLESS"), *taps, *convoked)
 
 
-def _tap(s: Tap) -> list[str]:
-    out = [w.tap(s.source.id, s.ability if s.many else None)]
+def _number(s: Tap, state: State | None) -> int:
+    """The bridge counts the mana abilities that can be used now, we count all: of a tapped land that may be sacrificed the last is its first."""
+    thing = state.thing(s.source.id) if state is not None else None
+    if state is None or thing is None:
+        return s.ability
+    return sum(1 for k, a in enumerate(abilities_of(state, thing)[:s.ability]) if source(state, thing, a, k, True) is not None)
+
+
+def _tap(s: Tap, state: State | None) -> list[str]:
+    out = [w.tap(s.source.id, _number(s, state) if s.many else None)]
     over = Bag(c for f in s.feeds if isinstance(f, Tap) for c in fresh(f))
     for f in s.feeds:
         if isinstance(f, Tap):
-            out += _tap(f)
+            out += _tap(f, state)
         elif over[f.colour]:
             over[f.colour] -= 1
         else:
@@ -55,7 +64,9 @@ def words_of(action: Action, offered: Option | None) -> str:
     ability = find(action.source.name).ability(action.ability) if action.source and action.kind is Kind.ACTIVATE else None
     if ability is None or offered is None:
         return ""
-    loyalty = next((f"{sign}{c.count}" for c in ability.extra for kind, sign in ((AddCounters, "+"), (RemoveCounters, "-"))
+    if ability.zone == HAND:                                                 # its words may stand in tags; unnamed, the bridge takes the cast
+        return ability.cost
+    loyalty = next((f"{sign}{c.count}" if c.count else "0" for c in ability.extra for kind, sign in ((AddCounters, "+"), (RemoveCounters, "-"))
                     if isinstance(c, kind) and c.kind == "loyalty"), "")
     return offered.ability(loyalty or ability.cost)
 
@@ -73,15 +84,21 @@ def mana_words(action: Action) -> str:
     return (tapped or said or [""])[0].partition("{this}")[0].strip().lower()
 
 
-def start(action: Action, exact: bool, offered: Option | None = None) -> w.Answer:
+def is_offered(action: Action, offered: Option) -> bool:
+    """A land in hand is listed with the abilities that can be used now. Of other cards the bridge does not tell them."""
+    ability = find(action.source.name).ability(action.ability) if action.source and action.kind is Kind.ACTIVATE else None
+    return ability is None or offered.action != "land" or bool(offered.ability(ability.cost))
+
+
+def start(action: Action, exact: bool, offered: Option | None = None, state: State | None = None) -> w.Answer:
     """The answer at priority that begins this action. ``exact``: nothing but the named sources may pay. A bridge from before
     the repairs drops a later "pay {1}?" while a used-up exact plan is held, so there it may fill in."""
     if action.kind is Kind.PASS or action.source is None:
         return w.NO
     if action.kind is Kind.MANA:
-        said, plan = mana_words(action), ",".join(entries(action.payment))
+        said, plan = mana_words(action), ",".join(entries(action.payment, state))
         return {**w.float_mana(action.source.id), **({"text": said} if said else {}), **({"mana_plan": plan} if plan else {})}
-    return w.play(action.source.id, entries(action.payment), exact=exact, ability=words_of(action, offered))
+    return w.play(action.source.id, entries(action.payment, state), exact=exact, ability=words_of(action, offered))
 
 
-__all__ = ["entries", "start"]
+__all__ = ["entries", "is_offered", "start"]

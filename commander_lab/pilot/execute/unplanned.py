@@ -12,7 +12,7 @@ from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
 
 # asked by the rules of the game rather than by one of our plays: no plan can foresee them, so they are not counted
-EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.PAY_TAX, Topic.PAY_UPKEEP,
+EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.BACK_TO_HAND, Topic.PAY_TAX, Topic.PAY_UPKEEP,
                       Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER, Topic.OPENING, Topic.HAND_LIMIT})
 # asked again and again while one of ours resolves; the answer hangs on what the last card was, so it cannot stand in the plan
 REPEATED = frozenset({Topic.AGAIN})
@@ -38,7 +38,7 @@ def unplanned(p: Prompt, state: State, deck: Deck) -> w.Answer:
 def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
     if p.topic is Topic.MULLIGAN:
         return not small.keep_hand(state, deck)
-    if p.topic is Topic.PAY_UPKEEP:
+    if p.topic in (Topic.PAY_UPKEEP, Topic.BACK_TO_HAND):
         return False
     if p.topic is Topic.PAY_TAX:
         return small.pays(cost_of(p.cost).value, state, _at_stake(p, state))

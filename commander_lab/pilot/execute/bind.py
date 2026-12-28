@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..model.move import worth_in_grave
-from ..model.state import Action, Convoke, Payment, Pick, Ref, State, Tap, UNKNOWN, replace
+from ..model.state import Action, Convoke, Ref, State, Tap, UNKNOWN, replace
 
 FORESEEN = ("lib:", "token:")
 
@@ -52,10 +52,10 @@ def bind(a: Action, state: State, keep: frozenset[str] = frozenset()) -> Action:
 
     p = a.payment
     steps = tuple(map(step, p.steps))
-    payment = Payment(steps, p.life, tuple(map(_same, p.sacrificed)), refs(p.discarded), tuple(map(exiled, p.exiled)), refs(p.returned),           # type: ignore[arg-type]
-                      tuple(map(_same, p.tapped)), p.phyrexian)
+    payment = replace(p, steps=steps, sacrificed=tuple(map(_same, p.sacrificed)), discarded=refs(p.discarded), exiled=tuple(map(exiled, p.exiled)),
+                      returned=refs(p.returned), tapped=tuple(map(_same, p.tapped)))
     return replace(a, source=_same(a.source) if a.source else None, targets=refs(a.targets), payment=payment,
-                   picks=tuple(Pick(k.what, k.refs if k.what == "search" else refs(k.refs), k.word) for k in a.picks))
+                   picks=tuple(replace(k, refs=k.refs if k.what == "search" else refs(k.refs)) for k in a.picks))
 
 
 __all__ = ["bind"]
