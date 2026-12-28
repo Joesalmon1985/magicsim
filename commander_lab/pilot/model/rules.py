@@ -5,16 +5,21 @@ Each is asked in one place, whatever the mode, the deck or the kind of play.
 
 from __future__ import annotations
 
+from ..cards import find
 from ..cards.card import Card, Cost, cost_of
-from ..cards.vocabulary import (ANY, ACTIVATE, Ability, AsFlash, AtLeast, CAST, CAST_FROM_ELSEWHERE, CardTypes, CastFromGraveyard,
-                                Condition, Count, Counters, CountersFree, Devotion, ExileCost, Filter, Forbid, OPPONENT, OPPONENTS,
-                                SELF, Tax, TurnIs, Value, Was, Way, YOU)
-from .state import Item, Side, State, Thing
+from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
+                                CAST_FROM_ELSEWHERE, BATTLEFIELD, CREATURE, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
+                                CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, OPPONENT, OPPONENTS, SELF, SLOW,
+                                Tax, TurnIs, Value, Was, Way, YOU)
+from .state import Item, Ref, Side, State, Thing, replace
 
 COMMANDER_TAX = 2
 
 
 # ---- filters and amounts -----------------------------------------------------------------------------------------
+PLUS = "+1/+1"
+
+
 def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0, whose: str = YOU, asker: Card | None = None) -> bool:
     if what is ANY:
         return True
@@ -22,10 +27,9 @@ def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0,
         return False
     if what.either:
         return any(matches(f, card, thing=thing, x=x, whose=whose, asker=asker) for f in what.either)
-    words = card.types | card.subtypes | card.supers
     if what.types and not card.types & set(what.types):
         return False
-    if what.without and words & set(what.without):
+    if what.without and (card.types | card.subtypes | card.supers | card.colours) & set(what.without):
         return False
     if what.subtypes and not card.subtypes & set(what.subtypes):
         return False
@@ -41,9 +45,11 @@ def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0,
         return False
     if what.value is not None and card.value != (asker.value if what.value == "same" and asker else what.value):
         return False
-    if what.max_value is not None and card.value > (x if what.max_value == "X" else what.max_value):    # type: ignore[operator]
+    if what.max_value is not None and (most := _bound(what.max_value, x)) is not None and card.value > most:
         return False
-    if what.min_value is not None and card.value < what.min_value:
+    if what.min_value is not None and (least := _bound(what.min_value, x)) is not None and card.value < least:
+        return False
+    if what.counter and not (thing is not None and thing.counter(what.counter)):
         return False
     if what.max_power is not None and _power(card, thing) > what.max_power:
         return False
@@ -56,12 +62,47 @@ def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0,
     return what.makes_mana is None or what.makes_mana == bool(card.mana_abilities)
 
 
+def _bound(n: object, x: int) -> int | None:
+    """None: it depends on the position, which ``exact`` has to fill in; without it the bound is not known."""
+    return x if n == "X" else n if isinstance(n, int) else None
+
+
+def exact(state: State, what: Filter, **seen: object) -> Filter:
+    """The filter with its amounts worked out in this position. ``seen`` as in ``amount``."""
+    if what.either:
+        return replace(what, either=tuple(exact(state, f, **seen) for f in what.either))
+    if (what.max_value is None or isinstance(what.max_value, (int, str))) and (what.min_value is None or isinstance(what.min_value, (int, str))):
+        return what
+    return replace(what, max_value=None if what.max_value is None else amount(state, what.max_value, **seen),       # type: ignore[arg-type]
+                   min_value=None if what.min_value is None else amount(state, what.min_value, **seen))             # type: ignore[arg-type]
+
+
+def power(state: State, t: Thing) -> int:
+    """Its power now. What the board showed is kept, but for a creature whose size counts something: that changes under way."""
+    own = [s for s in t.card.static if isinstance(s, Boost) and s.what == SELF and not isinstance(s.power, int)]
+    if t.power is not None and not own:
+        return t.power
+    boosts = sum(amount(state, s.power, me=t) for s, who in state.statics
+                 if isinstance(s, Boost) and who == state.me.name and not isinstance(s.what, str) and matches(s.what, t.card, thing=t))
+    return (t.card.power or 0) + t.counter(PLUS) + boosts + sum(amount(state, s.power, me=t) for s in own)
+
+
+def rested(state: State, t: Thing) -> bool:
+    """It may use an ability with {T}: it was here since the turn began, or has haste, or something lets it act as if it had."""
+    if not t.sick or CREATURE not in t.card.types or "haste" in t.card.keywords:
+        return True
+    return any(who == state.me.name and (isinstance(s, ActsAsHasty) or isinstance(s, Boost) and "haste" in s.keywords and not isinstance(s.what, str))
+               and matches(s.what, t.card, thing=t) for s, who in state.statics)                   # type: ignore[union-attr, arg-type]
+
+
 def _power(card: Card, thing: Thing | None) -> int:
     return (thing.power if thing is not None and thing.power is not None else card.power) or 0
 
 
-def amount(state: State, n: object, *, me: Thing | None = None, x: int = 0, target: Side | None = None, aim: Thing | None = None) -> int:
-    """The number a card means now. ``target``: the player, ``aim``: the object it was aimed at."""
+def amount(state: State, n: object, *, me: Thing | None = None, x: int = 0, target: Side | None = None, aim: Thing | None = None,
+           it: Thing | None = None, gone: Ref | None = None) -> int:
+    """The number a card means now. ``target``: the player, ``aim``: the object it was aimed at, ``it``: what a trigger speaks of,
+    ``gone``: what was sacrificed for it."""
     if isinstance(n, int):
         return n
     if n == "X":
@@ -74,12 +115,27 @@ def amount(state: State, n: object, *, me: Thing | None = None, x: int = 0, targ
         return len({ty for t in state.me.graveyard for ty in t.card.types})
     if isinstance(n, Count):
         return n.times * _count(state, n, target) + n.plus
+    if isinstance(n, Colours):
+        return len({c for t in state.me.battlefield if t is not me and (me is None or t.id != me.id) or not n.what.other for c in t.card.colours
+                    if matches(n.what, t.card, thing=t)})
     if isinstance(n, Value):
-        whom = aim if n.of == "target" else me if n.of == SELF else None
-        if whom is None:
-            raise ValueError(f"nobody to read {n!r} from")
-        return (_power(whom.card, whom) if n.what == "power" else whom.card.value) + n.plus
+        got = n.times * _value(state, n, me, x, aim, it, gone) + n.plus
+        return got // 2 if n.half else got
     raise ValueError(f"unknown amount {n!r}")
+
+
+def _value(state: State, n: Value, me: Thing | None, x: int, aim: Thing | None, it: Thing | None, gone: Ref | None) -> int:
+    if n.what == "X":
+        return x
+    if isinstance(n.of, Filter):
+        but = it if it is not None else me
+        there = [t for s in (state.me, *state.others) for t in s.battlefield if not (n.of.other and but is not None and t.id == but.id)
+                 and matches(n.of, t.card, thing=t, whose=YOU if s is state.me else OPPONENT)]
+        return max((power(state, t) if n.what == "power" else t.card.value for t in there), default=0)
+    whom = {"target": aim, SELF: me, IT: it}.get(n.of) if n.of != "sacrificed" else Thing(gone.id, find(gone.name)) if gone else None
+    if whom is None:
+        raise ValueError(f"nobody to read {n!r} from")
+    return power(state, whom) if n.what == "power" else whom.card.value
 
 
 def _count(state: State, n: Count, target: Side | None) -> int:
@@ -95,14 +151,15 @@ def _count(state: State, n: Count, target: Side | None) -> int:
         return len(state.hand) if n.whose == YOU else sum(o.hand_size for o in state.others)
     sides = (state.me,) if n.whose == YOU else state.others if n.whose in (OPPONENT, OPPONENTS) else (state.me, *state.others)
     unknown = state.milled if n.zone == "graveyard" and n.what is ANY and state.me in sides else 0
-    return unknown + sum(matches(n.what, t.card, thing=t) for s in sides for t in getattr(s, n.zone))
+    return unknown + sum(matches(n.what, t.card, thing=t, whose=YOU if s is state.me else OPPONENT) for s in sides for t in getattr(s, n.zone))
 
 
-def holds(state: State, condition: Condition | None, *, me: Thing | None = None, x: int = 0, was: frozenset[str] = frozenset()) -> bool:
+def holds(state: State, condition: Condition | None, *, me: Thing | None = None, x: int = 0, was: frozenset[str] = frozenset(),
+          it: Thing | None = None) -> bool:
     if condition is None:
         return True
     if isinstance(condition, AtLeast):
-        return amount(state, condition.amount, me=me, x=x) >= amount(state, condition.n, me=me, x=x)
+        return amount(state, condition.amount, me=me, x=x, it=it) >= amount(state, condition.n, me=me, x=x, it=it)
     if isinstance(condition, Was):
         return condition.word in was
     if isinstance(condition, TurnIs):
@@ -120,6 +177,8 @@ def _concerns(state: State, who: str, during: str, controller: str) -> bool:
         return state.active == controller
     if during == OPPONENTS:
         return state.active != controller
+    if during == SLOW:
+        return not (state.main_phase and not state.stack)
     return during != "not theirs" or not state.mine
 
 
@@ -128,7 +187,7 @@ def forbidden(state: State, action: str, card: Card, *, mana_ability: bool = Fal
     for s, controller in state.statics:
         if not isinstance(s, Forbid) or s.action != action or not _concerns(state, s.who, s.during, controller):
             continue
-        if mana_ability and not s.mana_abilities_too or not matches(s.what, card):
+        if mana_ability and not s.mana_abilities_too or not matches(exact(state, s.what), card):
             continue
         if s.per_turn is None:
             return True
@@ -170,7 +229,48 @@ def ability_cost(state: State, thing: Thing, ability: Ability, x: int = 0) -> Co
         if isinstance(s, Tax) and s.abilities and _concerns(state, s.who, s.during, controller) and matches(s.what, thing.card):
             n = amount(state, s.n)
             more, less, floor = more + max(0, n), less + min(0, n), max(floor, s.minimum if n < 0 else 0)
-    return _reduced(cost_of(ability.cost).with_x(x).plus(more), less, floor)
+    cost = _reduced(cost_of(ability.cost).with_x(x).plus(more), less, floor)
+    if any(isinstance(s, AnyColour) and who == state.me.name and matches(s.what, thing.card, thing=thing) for s, who in state.statics):
+        cost = Cost(tuple(p for p in cost.pips if p == {"C"}), cost.generic + sum(p != {"C"} for p in cost.pips))
+    return cost
+
+
+def all_abilities(state: State, thing: Thing) -> tuple[Ability, ...]:
+    """The activated abilities of a permanent of ours: printed, read from the board, and given by statics and grants."""
+    given = list(thing.given)
+    for s, who in state.statics:
+        if who != state.me.name:
+            continue
+        if isinstance(s, HasAbility) and not isinstance(s.what, str) and matches(s.what, thing.card, thing=thing):
+            given.append(s.ability)
+        elif isinstance(s, AbilitiesOf) and not isinstance(s.given_to, str) and matches(s.given_to, thing.card, thing=thing):
+            given += _borrowed(state, thing, s)
+    for s in thing.card.static:
+        if isinstance(s, HasAbility) and s.what == SELF:
+            given.append(s.ability)
+        elif isinstance(s, AbilitiesOf) and s.given_to == SELF:
+            given += _borrowed(state, thing, s)
+    for t in state.me.battlefield:
+        if t.attached == thing.id:
+            given += [s.ability for s in t.card.static if isinstance(s, HasAbility) and s.what == "attached"]
+    given += [g.gives for g in state.grants if isinstance(g.gives, Ability) and not isinstance(g.what, str) and matches(g.what, thing.card, thing=thing)]
+    if not given:
+        return thing.card.abilities
+    out = list(thing.card.abilities)
+    printed = len(out)
+    for a in given:                                                    # what the board shows and we work out ourselves is one ability
+        if not any((a.cost, a.extra, a.effects) == (b.cost, b.extra, b.effects) for b in out[printed:]):
+            out.append(a)
+    return tuple(out)
+
+
+def _borrowed(state: State, thing: Thing, s: AbilitiesOf) -> list[Ability]:
+    """Named by their owner too: two cards may each have an "untap" of another cost."""
+    if s.zone == BATTLEFIELD:
+        cards = [t.card for t in state.me.battlefield if t.id != thing.id and t.card.name != thing.card.name and matches(s.what, t.card, thing=t)]
+    else:
+        cards = [c for t in state.me.battlefield if any(x is s for x in t.card.static) for c in map(find, t.holds) if matches(s.what, c)]
+    return [replace(a, key=f"{a.key} of {c.name}") for c in dict.fromkeys(cards) for a in c.abilities if a.zone == BATTLEFIELD]
 
 
 def castable(state: State, thing: Thing, way: Way | None = None) -> bool:
@@ -180,7 +280,7 @@ def castable(state: State, thing: Thing, way: Way | None = None) -> bool:
         return False
     if zone != "hand" and forbidden(state, CAST_FROM_ELSEWHERE, card):
         return False
-    if way is not None and not holds(state, way.condition, me=thing):
+    if way is not None and not isinstance(way.condition, Was) and not holds(state, way.condition, me=thing):
         return False
     allowed = way.zone if way is not None else "hand"
     if zone != allowed and not (zone == "command" and allowed == "hand"):
@@ -197,25 +297,27 @@ def ways(state: State, thing: Thing) -> tuple[Way | None, ...]:
     out += [w for w in card.ways]
     for s, controller in state.statics:
         if isinstance(s, CastFromGraveyard) and controller == state.me.name and matches(s.what, card):
-            out.append(escape(s.exile))
+            out.append(escape(s.exile, s.exiled_after))
     return tuple(w for w in out if castable(state, thing, w))
 
 
-def escape(exile: int) -> Way:
-    return Way("escape", cost=None, extra=(ExileCost(Filter(other=True), "graveyard", exile),) if exile else (), zone="graveyard")
+def escape(exile: int, exiled_after: bool = False) -> Way:
+    return Way("flashback" if exiled_after else "escape", cost=None, extra=(ExileCost(Filter(other=True), "graveyard", exile),) if exile else (), zone="graveyard")
 
 
 def usable(state: State, thing: Thing, ability: Ability) -> bool:
     """An activated ability may be used now, its costs aside."""
     if state.zone_of(thing.id) != ability.zone or forbidden(state, ACTIVATE, thing.card, mana_ability=ability.is_mana):
         return False
-    if ability.sorcery_speed and not (state.main_phase and not state.stack):
+    if ability.sorcery_speed and not (state.main_phase and not state.stack) or ability.per_turn and thing.id in state.used:
         return False
     return holds(state, ability.condition, me=thing)
 
 
 def countered_if_free(state: State, item: Item) -> bool:
-    return item.free and item.is_spell and any(isinstance(s, CountersFree) for s, _ in state.statics)
+    return item.free and item.is_spell and any(
+        isinstance(s, CountersFree) and _concerns(state, s.who, "", controller) for s, controller in state.statics)
 
 
-__all__ = ["ability_cost", "amount", "castable", "countered_if_free", "escape", "forbidden", "holds", "matches", "spell_cost", "usable", "ways"]
+__all__ = ["PLUS", "ability_cost", "all_abilities", "amount", "castable", "countered_if_free", "escape", "exact", "forbidden", "holds",
+           "matches", "power", "rested", "spell_cost", "usable", "ways"]

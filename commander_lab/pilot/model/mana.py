@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations_with_replacement
 
 from ..cards.card import Card, Cost, FREE, cost_of
-from ..cards.vocabulary import (Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, HasAbility, If, LoseLife, MoreMana, PayLessMana, PayLife,
+from ..cards.vocabulary import (Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
-from .rules import amount, forbidden, holds, matches, usable
+from .rules import all_abilities, amount, forbidden, holds, matches, rested, usable
 from .state import Ref, State, Thing
 
 ANY_COLOUR = "WUBRG"
@@ -42,12 +43,7 @@ class Source:
 
 def abilities_of(state: State, thing: Thing) -> tuple[Ability, ...]:
     """Printed mana abilities, then those another permanent or a spell gives it."""
-    given = [s.ability for s, controller in state.statics
-             if isinstance(s, HasAbility) and controller == state.me.name and not isinstance(s.what, str)
-             and matches(s.what, thing.card, thing=thing) and s.ability.is_mana]
-    given += [g.gives for g in state.grants if isinstance(g.gives, Ability) and not isinstance(g.what, str)
-              and matches(g.what, thing.card, thing=thing) and g.gives.is_mana]
-    return (*thing.card.mana_abilities, *given)
+    return tuple(a for a in all_abilities(state, thing) if a.is_mana)
 
 
 def sources(state: State, exclude: frozenset[str] = frozenset()) -> tuple[Source, ...]:
@@ -72,7 +68,7 @@ def _of(state: State, thing: Thing) -> list[Source]:
 def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> Source | None:
     """This ability as a source, or None if it cannot be used now."""
     taps = any(isinstance(c, TapSelf) for c in a.extra)
-    if taps and (thing.tapped or thing.sick and thing.card.is_creature) or forbidden(state, "activate", thing.card, mana_ability=True):
+    if taps and (thing.tapped or not rested(state, thing)) or forbidden(state, "activate", thing.card, mana_ability=True):
         return None
     if thing.id not in {t.id for t in state.me.battlefield} and a.zone == "battlefield" or not holds(state, a.condition, me=thing):
         return None
@@ -110,8 +106,21 @@ def outputs(state: State, thing: Thing, e: AddMana) -> tuple[str, ...]:
     times = amount(state, e.times, me=thing)
     if e.mana:
         return (e.mana * times,) if times else ()
-    n = amount(state, e.any, me=thing) * times
-    return tuple(c * n for c in _among(state, thing, e.among)) if n else ()
+    n, colours = amount(state, e.any, me=thing) * times, _among(state, thing, e.among)
+    if e.each:
+        return (colours * n,) if n and colours else ()
+    if e.split and n > 1:
+        return _mixed(colours, n)
+    return tuple(c * n for c in colours) if n else ()
+
+
+def _mixed(colours: str, n: int) -> tuple[str, ...]:
+    """Any combination. With more than three mana not all of them: one colour throughout, or as many colours as there are."""
+    if n <= 3:
+        return tuple("".join(m) for m in combinations_with_replacement(colours, n))
+    spread = [sorted((colours * n)[k:k + n], key=ANY_COLOUR.index) for k in range(len(colours))]
+    pairs = [a + b * (n - 1) for a in colours for b in colours if a != b]
+    return tuple(dict.fromkeys((*("".join(s) for s in spread), *(c * n for c in colours), *("".join(sorted(p, key=ANY_COLOUR.index)) for p in pairs))))
 
 
 def _among(state: State, thing: Thing, among: str) -> str:
