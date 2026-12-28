@@ -24,6 +24,7 @@ BIG_DRAW = 4.0                                        # cards that count as a dr
 
 def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan, ...]:
     """At our priority. Always holds at least HOLD. ``avoid``: what the engine has refused."""
+    state = in_order(state)
     hold = _plan(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
     if state.stack and not state.stack[0].mine:
         return (*_answers(state, deck, avoid), hold)
@@ -37,6 +38,15 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     planned = frozenset(p.name for p in found)
     turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid)
     return (*found, *((turn,) if turn is not None else ()), hold)
+
+
+def in_order(state: State) -> State:
+    """The same position with its things in one fixed order, so that ties do not hang on how the engine happens to list them."""
+    def zone(things: tuple[Thing, ...]) -> tuple[Thing, ...]:
+        return tuple(sorted(things, key=lambda t: (t.card.value, t.card.name, t.tapped, t.sick, t.counters, t.id)))
+    me = state.me
+    return replace(state, hand=zone(state.hand), me=replace(me, battlefield=zone(me.battlefield), graveyard=zone(me.graveyard), command=zone(me.command)),
+                   others=tuple(sorted(state.others, key=lambda o: o.name)))
 
 
 # ---- recipes -----------------------------------------------------------------------------------------------------
