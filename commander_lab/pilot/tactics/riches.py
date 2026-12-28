@@ -220,7 +220,7 @@ def _grown(state: State, r: Recipe | None, deck: Deck, avoid: Refused) -> Line |
     """A spell that lets our creatures grow by X, so that the attack after it kills everybody: with a loop also a harder table than we
     see, if that can be; else with the least X."""
     for t in (*state.hand, *(state.me.graveyard if r is not None else ())):
-        if not combat.grows(t):
+        if not combat.grows(t.card):
             continue
         before = _regained(state, t, r, avoid) if r is not None and t not in state.hand else Line((), state)
         spell = next((h for h in before.after.hand if h.card is t.card), None) if before is not None else None

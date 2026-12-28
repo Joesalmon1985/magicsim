@@ -1,0 +1,81 @@
+"""Which ways to win are left: a fact of the position, the same for every deck."""
+
+import pytest
+from test_riches import position
+
+from commander_lab.pilot.cards import find
+from commander_lab.pilot.decks import bluefarm, kinnan, rogthras
+from commander_lab.pilot.model.state import Side, State, Thing, replace
+from commander_lab.pilot.tactics.ahead import chance
+from commander_lab.pilot.tactics.combat import strike
+from commander_lab.pilot.tactics.ends import runs_out, ways_left
+from commander_lab.pilot.tactics.features import measure
+from commander_lab.pilot.weights import WEIGHTS, total
+
+ORACLE, FINALE = "Thassa's Oracle", "Finale of Devastation"
+WITH = {"rogthras": (rogthras.DECK, {FINALE, "Eternal Witness", "Snap", "Gaea's Cradle"}),
+        "kinnan": (kinnan.DECK, {FINALE, "Basalt Monolith", "Kinnan, Bonder Prodigy"}),
+        "bluefarm": (bluefarm.DECK, {ORACLE, "Demonic Consultation", "Tainted Pact"})}
+
+
+def lies(unseen: set[str], grave: tuple[str, ...] = (), exile: tuple[str, ...] = (), hand: tuple[str, ...] = (), field: tuple[str, ...] = (), library: int = 60) -> State:
+    def things(names: tuple[str, ...]) -> tuple[Thing, ...]:
+        return tuple(Thing(f"{n}!", find(n)) for n in names)
+    return State(me=Side("me", graveyard=things(grave), exile=things(exile), battlefield=things(field), library_size=library), hand=things(hand),
+                 unseen=frozenset(unseen) - {*grave, *exile, *hand, *field})
+
+
+@pytest.mark.parametrize("deck, last", [("kinnan", FINALE), ("bluefarm", ORACLE)])
+def test_the_last_way_is_lost_with_its_card_wherever_it_goes(deck: str, last: str) -> None:
+    plan, cards = WITH[deck]
+    whole = ways_left(lies(cards), plan)
+    assert whole >= 1 and whole == ways_left(lies(cards, hand=(last,)), plan), "in the library and in hand it is there"
+    assert ways_left(lies(cards, grave=(last,)), plan) == ways_left(lies(cards, exile=(last,)), plan) == 0
+
+
+def test_each_further_way_counts_for_less() -> None:
+    more = [{"Demonic Consultation"}, {"Demonic Consultation", "Underworld Breach", "Grinding Station", "Lotus Petal"},
+            {"Demonic Consultation", "Underworld Breach", "Grinding Station", "Lotus Petal", "Lion's Eye Diamond", "Brain Freeze"}]
+    found = [ways_left(lies({ORACLE, *m}), bluefarm.DECK) for m in more]
+    steps = [found[0], found[1] - found[0], found[2] - found[1]]
+    assert steps[0] > steps[1] > steps[2] > 0
+
+
+def test_a_card_that_can_come_back_is_half_lost() -> None:
+    plan, cards = WITH["rogthras"]
+    whole, back, gone = (ways_left(s, plan) for s in (lies(cards), lies(cards, grave=(FINALE,)), lies(cards, exile=(FINALE,))))
+    assert whole > back > gone == 0
+    assert ways_left(lies(cards, grave=(FINALE, "Eternal Witness")), plan) == 0, "who fetches must be there itself"
+
+
+def test_an_engine_without_an_end_is_no_way() -> None:
+    assert ways_left(lies({"Basalt Monolith", "Kinnan, Bonder Prodigy"}), kinnan.DECK) == 0
+    assert ways_left(lies({FINALE}), kinnan.DECK) == 0
+
+
+def test_the_last_end_is_worth_more_than_a_small_creature() -> None:
+    state, deck = position((FINALE,), ("Forest", "Island", "Command Tower", "Kinnan, Bonder Prodigy"))
+    body = Thing("n1", find("Birds of Paradise"))
+    spent = replace(state.with_me(graveyard=(Thing("h0", find(FINALE)),), battlefield=(*state.me.battlefield, body)), hand=())
+    assert total(measure(spent, deck), WEIGHTS.position) < total(measure(state, deck), WEIGHTS.position)                  # type: ignore[arg-type]
+
+
+def army(power: int, library: int, unseen: set[str] = frozenset(), life: int = 40, walls: int = 0) -> State:                    # type: ignore[assignment]
+    body = tuple(Thing(f"b{k}", find("Elvish Mystic"), power=10) for k in range(power // 10))
+    stand = tuple(Thing(f"w{k}", find("Elvish Mystic")) for k in range(walls))
+    return State(me=Side("me", battlefield=body, library_size=library), others=(Side("a", life=life, battlefield=stand), Side("b", life=0)), unseen=frozenset(unseen))
+
+
+@pytest.mark.parametrize("power, library, walls, fear", [
+    (0, 40, 0, 0), (0, 3, 0, 0.25), (0, 0, 0, 1),                    # nothing shows how it ends
+    (40, 1, 0, 0), (40, 0, 0, 1),                                      # the army wins next turn: one draw is needed
+    (20, 2, 0, 0), (20, 1, 0, 0.5), (40, 1, 2, 0.5)])                  # two turns, or one with nobody in the way
+def test_the_library_must_last_until_we_win(power: int, library: int, walls: int, fear: float) -> None:
+    assert runs_out(army(power, library, walls=walls)) == fear
+    assert runs_out(replace(army(power, library, walls=walls), won=True)) == 0
+
+
+def test_who_wins_with_an_empty_library_fears_none() -> None:
+    assert runs_out(army(0, 0, {ORACLE})) == 0 and runs_out(army(0, 0, {FINALE})) == 1
+    assert runs_out(replace(army(0, 0), hand=(Thing("h", find(ORACLE)),))) == 0
+    assert runs_out(army(0, 0).with_me(graveyard=(Thing("g", find(ORACLE)),))) == 1

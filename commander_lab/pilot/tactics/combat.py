@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..cards import vocabulary as v
+from ..cards.card import Card
 from ..model.rules import amount, forbidden, hasty, holds
 from ..model.rules import power as size
 from ..model.state import Side, State, Thing
@@ -33,9 +34,9 @@ def growth(state: State, t: Thing, x: int) -> Growth:
     return out
 
 
-def grows(t: Thing) -> bool:
+def grows(card: Card) -> bool:
     """Could this spell make our creatures larger by its X?"""
-    return bool(t.card.cost and t.card.cost.xs) and any(isinstance(e, v.Boost) and e.power == "X" for e in facts.spell_words(t.card))
+    return bool(card.cost and card.cost.xs) and any(isinstance(e, v.Boost) and e.power == "X" for e in facts.spell_words(card))
 
 
 def strike(state: State, more: Growth = Growth()) -> tuple[Attack, ...]:

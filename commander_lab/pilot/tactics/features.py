@@ -14,6 +14,7 @@ from ..model.rules import forbidden, holds
 from ..model.state import Side, State, Thing
 from ..weights import WEIGHTS, total
 from . import facts
+from .ends import runs_out, ways_left
 
 LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
@@ -52,6 +53,8 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     out["theirs"] = sum(map(_theirs, state.others))
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
+    out["ways_to_win"] = ways_left(state, deck)
+    out["runs_out"] = runs_out(state)
     return dict(out)
 
 

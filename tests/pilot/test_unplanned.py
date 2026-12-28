@@ -38,11 +38,16 @@ def test_help_goes_to_ours_and_harm_to_theirs_in_any_order(effect, key: str, ord
 
 
 def test_a_card_is_drawn_unless_it_kills() -> None:
-    s = at("", "Island")
+    s = at("", "Island").with_me(library_size=40)
     assert weighed(MAY, asked(s, Draw(1)), DECK, 0) == {"choice": "yes"}
     empty = s.with_me(library_size=1)
     assert weighed(MAY, asked(empty, Draw(1)), DECK, 0) == {"choice": "no"}
     assert weighed(MAY, asked(s.with_me(life=3), LoseLife(3), Draw(1)), DECK, 0) == {"choice": "no"}
+
+
+def test_the_last_turns_are_not_drawn_away() -> None:
+    """Two cards are left and nothing we have shows how the game ends: a card more is a turn less."""
+    assert weighed(MAY, asked(at("", "Island").with_me(library_size=2), Draw(1)), DECK, 0) == {"choice": "no"}
 
 
 def test_a_copy_is_no_second_legend() -> None:
@@ -73,7 +78,7 @@ def test_what_lies_below_does_not_speak_for_what_asks(monkeypatch) -> None:
     top, low = Item("t2", find("Sol Ring"), True, "me", (Draw(1),), False), Item("t1", find("Emiel the Blessed"), True, "me", (), False)
     no = Action(Kind.ANSWER, Ref("t1", low.card.name), picks=(Pick("may", (), "no"),))
     monkeypatch.setattr("commander_lab.pilot.execute.unplanned.decide", lambda state, item, deck, fits: no if item is low and fits(no) else None)
-    s = at("", "Island")
+    s = at("", "Island").with_me(library_size=40)
     assert weighed(MAY, replace(s, stack=(low, top)), DECK, 0) == {"choice": "no"}
     assert weighed(MAY, replace(s, stack=(top, low)), DECK, 0) == {"choice": "yes"}
 
