@@ -227,9 +227,22 @@ class Pilot:
             on = go.foreseen.stopped is UNNAMED and go.plan is not None and go.at < len(go.plan.steps)        # it goes on without knowing them
             if go.foreseen.stopped and not on:
                 self.progress = Progress(Phase.DONE)
-            elif differ := self._differs(go.foreseen, state):
+            elif (differ := self._differs(go.foreseen, state)) and not self._came_already(state):
                 self._break(differ)
         return False
+
+    def _came_already(self, state: State) -> bool:
+        """What our next pass was to bring has happened while an opponent's object resolved, as foreseen: a lock that counters by a trigger
+        does it before we pass. The plan goes on behind that pass."""
+        go = self.progress
+        if go.plan is None or go.foreseen is None or go.at >= len(go.plan.steps) or go.plan.steps[go.at] is not PASS \
+                or not go.foreseen.stack or not go.foreseen.stack[0].mine:
+            return False
+        after = apply(go.foreseen, PASS)
+        if after.stopped or self._differs(after, state):
+            return False
+        self.progress = replace(go, at=go.at + 1, foreseen=after)
+        return True
 
     @staticmethod
     def _differs(foreseen: State, state: State) -> tuple[str, ...]:

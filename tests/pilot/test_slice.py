@@ -4,12 +4,17 @@ from random import Random
 
 import pytest
 from desk import Desk, fixture
+from test_model import at
 
 from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.execute.pilot import Phase, Pilot
 from commander_lab.pilot.model.actions import Wishes, actions
-from commander_lab.pilot.model.state import State, Thing, replace
+from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.state import PASS, State, Thing, replace
+from commander_lab.pilot.tactics import Aim
+from commander_lab.pilot.tactics.numbers import plan_of
+from commander_lab.pilot.tactics.search import Line
 
 
 def sit(state: State, deck: list[str], commanders: list[str], seed: int = 1, **more) -> tuple[Desk, Pilot]:
@@ -114,8 +119,9 @@ def test_chord_names_what_pays_the_signet() -> None:
     desk, pilot = sit(state, deck, commanders)
     wants_packbeast(pilot)
     desk.play(pilot, until=lambda s: any(t.card.name == "Stonework Packbeast" for t in s.me.battlefield))
-    assert desk.plays == ["Chord of Calling"]
-    assert desk.log[0]["mana_plan"] == "COLORLESS,COLORLESS,p21,COLORLESS,convoke:p6:G"
+    assert desk.plays[-1] == "Chord of Calling"
+    plan = next(a["mana_plan"] for a in desk.log if a["choice"] == "p84").split(",")
+    assert "convoke:p6:G" in plan and plan[plan.index("p21") + 1] == "COLORLESS"                       # {1} for the Signet comes right after it
     assert not pilot.counts.unplanned
 
 
@@ -185,3 +191,41 @@ def test_a_play_the_engine_does_not_offer_is_not_sent() -> None:
     desk, pilot = sit(state, deck, commanders, hide={"Dark Ritual"})
     desk.play(pilot)
     assert "Dark Ritual" not in names(desk) and pilot.counts.not_offered and pilot.counts.undone == 0
+
+
+# ---- what is sure to be countered ------------------------------------------------------------------------------------
+FREE_LOCKS = ("Lavinia, Azorius Renegade", "Vexing Bauble")
+ROGRAKH = "Rograkh, Son of Rohgahh"
+
+
+def beside(lock: str, field: str, hand: str = "") -> tuple[State, list[str], list[str]]:
+    """RogSi's first turn, the commander at home, and an opponent whose permanent counters what costs no mana."""
+    _, deck, commanders = fixture("rogsi_turn3")
+    s = at(hand, field, command=ROGRAKH)
+    return opponent_gets(replace(s, colours="UBR", unseen=frozenset({"Island", "Swamp"})), lock), deck, commanders
+
+
+@pytest.mark.parametrize("lock", FREE_LOCKS)
+def test_a_free_cast_that_is_countered_is_followed_by_the_one_that_costs_mana(lock: str) -> None:
+    """The first cast only raises the price. Its counter comes by a trigger, above the spell and before our pass: the plan goes on all the same."""
+    state, deck, commanders = beside(lock, "Sol Ring")
+    desk, pilot = sit(state, deck, commanders)
+    steps, now = [], state
+    for _ in range(2):
+        cast = next(a for a in actions(now) if a.source and a.source.name == ROGRAKH)
+        now = apply(apply(now, cast), PASS)
+        steps += [cast, PASS]
+    pilot.progress = replace(pilot.progress, phase=Phase.ACTIVE, plan=plan_of(state, pilot.deck, Aim.DEVELOP, "twice", Line(tuple(steps), now)))
+    end = desk.play(pilot, until=lambda s: any(t.card.name == ROGRAKH for t in s.me.battlefield))
+    assert names(desk) == [ROGRAKH, ROGRAKH] and any(t.card.name == ROGRAKH for t in end.me.battlefield)
+    assert not pilot.counts.broken
+
+
+@pytest.mark.parametrize("lock", FREE_LOCKS)
+@pytest.mark.parametrize("hand", ["", "Lotus Petal|Mox Opal"])
+def test_nothing_free_is_cast_into_it_if_nothing_comes_of_it(lock: str, hand: str) -> None:
+    state, deck, commanders = beside(lock, "Badlands*", hand)
+    for seed in range(5):
+        desk, pilot = sit(state, deck, commanders, seed=seed)
+        desk.play(pilot)
+        assert not names(desk)

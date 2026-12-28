@@ -18,8 +18,8 @@ from commander_lab.pilot.cards import vocabulary as v
 from commander_lab.pilot.model import apply
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.read import Knowledge, bind_commanders, read
-from commander_lab.pilot.model.rules import ability_cost, holds, matches, spell_cost, ways
-from commander_lab.pilot.model.state import Action, Kind, PASS, Payment, Pick, Ref, Side, State, Thing, added, replace
+from commander_lab.pilot.model.rules import ability_cost, countered_if_free, holds, matches, spell_cost, ways
+from commander_lab.pilot.model.state import Action, Item, Kind, PASS, Payment, Pick, Ref, Side, State, Thing, added, replace
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WORDS = {"WHITE": "W", "BLUE": "U", "BLACK": "B", "RED": "R", "GREEN": "G", "COLORLESS": "C"}
@@ -125,6 +125,7 @@ class Desk:
             self.plays.append(t.card.name)
             self.receipts += [{"n": self.seq, "state": s, "kind": "cast", "id": id, "name": t.card.name} for s in ("accepted", "on_stack")]
             self.state = apply(state, Action(Kind.CAST, t.ref, way.key if way else "", x=x, targets=targets, payment=given))
+            self._locks(bool(plan))
         except Undone:
             self.state = before
             self.receipts.append({"n": self.seq, "state": "undone", "id": id, "name": t.card.name, "reason": "not paid"})
@@ -132,6 +133,14 @@ class Desk:
             self.plays.append(f"undone {t.card.name}")
         finally:
             self.casting = None
+
+    def _locks(self, paid: bool) -> None:
+        """A permanent of theirs that counters what cost no mana does it by a trigger, above our spell."""
+        self.state = replace(self.state, stack=tuple(replace(i, free=i.free and not paid) if i.is_spell and i.mine else i for i in self.state.stack))
+        spell = next((i for i in self.state.stack if i.is_spell and i.mine), None)
+        who = next(((o, t) for o in self.state.others for t in o.battlefield if any(isinstance(e, v.CountersFree) for e in t.card.static)), None)
+        if spell is not None and who is not None and countered_if_free(self.state, spell):
+            self.state = replace(self.state, stack=(Item("lock", who[1].card, False, who[0].name, is_spell=False), *self.state.stack))
 
     def _targets(self, pilot, t: Thing) -> tuple[Ref, ...]:
         if any(isinstance(e, v.Mill) and e.who == "target" for e in t.card.cast):
@@ -175,6 +184,8 @@ class Desk:
         item = self.state.stack[0]
         if not item.mine:
             self.state = replace(self.state, stack=self.state.stack[1:])
+            if item.id == "lock":                                       # the spell below it is countered, before anybody passes for it
+                self.state = apply(self.state, PASS)
             return
         if item.is_spell and item.card.name in self.counter:
             self.receipts.append({"n": self.seq, "state": "countered", "id": item.id, "name": item.card.name, "by": "Counterspell"})
