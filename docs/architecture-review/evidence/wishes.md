@@ -336,7 +336,7 @@ Still answered without a plan: which opponent gets the cards Dack gives away, th
 - *Next step, 1:* repeat the shortest round, without its refill, and land it alone. What is left of the time is `loops._once`, which looks for one turn anew for each colour that is missing (45 times in one decision).
 - *Next step, 2:* `promised` looks for the whole finish as soon as anything was refused; let it leave out only the cards that were. Then time all Sisay decisions (mean at most a fifth more, none over 3 s), gate, land.
 
-**The law that holds this class: `tests/pilot/test_sent.py`.** Every proved line of the six decks, and wins proved from mixed hands, is carried out as the link sends it: new ids for what was found, made or milled, and each price
+**The law that holds this class: `tests/pilot/test_sent.py`.** Proved lines of the six decks (all of Hashaton, Blue Farm and Sisay; 4 of RogThras, 3 of RogSi, 2 of Kinnan), and wins proved from mixed hands, are carried out as the link sends it: new ids for what was found, made or milled, and each price
 sent before it is paid. Without the first repair 36 of its cases fail, without the second 2. The prompts for X, targets, costs, searches, names, modes and "you may" are put to `execute/reply.py` too (`tests/pilot/sent.py`); that part is still weak: of three faults made in `reply.py` on purpose it caught one. Wanted: lines with a cost asked for in the words of the target, and with two cards of one play on one list.
 
 **Cards of ours with another player** (`read.py`): ours by their id in every open zone of theirs, so they no longer count as unseen; face down they stay unknown. An object on the stack has no id from the bridge, so
