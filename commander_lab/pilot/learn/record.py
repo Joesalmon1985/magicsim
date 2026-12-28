@@ -27,7 +27,7 @@ class Seen:
 
 @dataclass(frozen=True)
 class Record:
-    kind: str = ""                                     # plan, step, answer, unplanned
+    kind: str = ""                                     # plan, step, answer, weighed (nobody planned it), unplanned
     plan: str = ""
     aim: str = ""
     action: str = ""

@@ -6,16 +6,45 @@ from ..cards import find
 from ..cards.card import cost_of
 from ..cards.vocabulary import Draw, LoseGame, NextUpkeep, YOU
 from ..decks.recipe import Deck
-from ..model.state import State, Thing
+from ..model.state import Action, Kind, State, Thing
 from ..tactics import facts, small
+from ..tactics.asked import decide, played, welcome
+from ..tactics.value import on_board
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
+from .reply import reply
 
 # asked by the rules of the game rather than by one of our plays: no plan can foresee them, so they are not counted
 EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.BACK_TO_HAND, Topic.PAY_TAX, Topic.PAY_UPKEEP,
                       Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER, Topic.OPENING, Topic.HAND_LIMIT})
 # asked again and again while one of ours resolves; the answer hangs on what the last card was, so it cannot stand in the plan
 REPEATED = frozenset({Topic.AGAIN})
+
+
+def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
+    """The answer of an object of ours on the stack that nobody planned: what leaves the best position. None: the model does not know
+    what the question is about."""
+    def says(a: Action) -> w.Answer | None:
+        nothing = p.ask is Ask.ONE_OF and p.may_decline and not (a.targets or a.picks or a.mode or a.source is None)
+        return w.NO if nothing and a.kind is Kind.ANSWER else reply(p, a, state, asked)
+    if p.topic is Topic.ENTER_CHOICE and (said := _welcomed(p, state, deck)) is not None:
+        return said
+    for item in state.stack:
+        if item.mine and (a := decide(state, item, deck, lambda a: says(a) is not None)) is not None:
+            return says(a)
+    if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
+        for name in sorted(p.names):
+            if (a := played(state, name, deck, lambda a: says(a) is not None)) is not None:
+                return says(a)
+    return _welcomed(p, state, deck) if p.topic is Topic.MAY else None
+
+
+def _welcomed(p: Prompt, state: State, deck: Deck) -> w.Answer | None:
+    """The whole trigger or nothing of it."""
+    if p.ask is not Ask.YES_NO or not state.stack or not state.stack[0].mine or state.stack[0].is_spell:
+        return None
+    yes = welcome(state, state.stack[0], deck)
+    return None if yes is None else w.YES if yes else w.NO
 
 
 def unplanned(p: Prompt, state: State, deck: Deck) -> w.Answer:
@@ -64,6 +93,8 @@ def _at_stake(p: Prompt, state: State) -> float:
 def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
     if p.topic is Topic.STARTING_PLAYER:
         return w.choose(next((o for o in p.options if o.you), p.options[0]).key)
+    if p.topic is Topic.TO_BOTTOM and p.may_decline and (thing := _things(p, state)[0]) and small.kept_on_top(thing, deck, state):
+        return w.NO
     if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD, Topic.HAND_LIMIT):
         return _of(p, small.least(_things(p, state), deck, state))
     if p.topic is Topic.SACRIFICE:
@@ -71,9 +102,19 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
     if p.topic is Topic.FIND:
         return _of(p, small.dearest(_things(p, state), deck))
     if p.topic is Topic.TARGET:
-        others = [o for o in p.options if o.whose or o.is_player and not o.you]
-        return w.choose((others or list(p.options))[0].key)
-    return w.choose(p.options[0].key)
+        return w.choose(min(p.options, key=lambda o: _aim(o, state, deck)).key)
+    return _of(p, small.dearest(_things(p, state), deck))
+
+
+def _aim(o: Option, state: State, deck: Deck) -> tuple[bool, float, str]:
+    """Of what the model does not know we expect harm: to others, and there to what is worth most or to who has least life left."""
+    for s in state.others:
+        if o.is_player and o.name == s.name:
+            return False, s.life, o.name
+        for t in s.battlefield:
+            if t.id == o.key:
+                return False, -on_board(t, deck), o.key
+    return not o.whose or o.you, 0.0, o.key
 
 
 def _things(p: Prompt, state: State) -> list[Thing]:
@@ -85,4 +126,4 @@ def _of(p: Prompt, best: list[Thing]) -> w.Answer:
     return w.choose(next((keys[t.id] for t in best if t.id in keys), p.options[0]).key)
 
 
-__all__ = ["EXPECTED", "REPEATED", "unplanned"]
+__all__ = ["EXPECTED", "REPEATED", "unplanned", "weighed"]

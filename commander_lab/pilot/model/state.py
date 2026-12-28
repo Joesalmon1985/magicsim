@@ -79,6 +79,11 @@ class Side:
     id: str = ""
     lost: bool = False                                # though there is life left: no card to draw, poison
 
+    @cached_property
+    def memo(self) -> dict[str, Any]:
+        """As ``State.memo``: who does not change is not asked twice."""
+        return {}
+
 
 @dataclass(frozen=True)
 class Item:

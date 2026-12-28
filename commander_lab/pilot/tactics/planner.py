@@ -50,7 +50,20 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     planned = frozenset(p.name for p in found)
     turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid,
                    riches.rich(state, engine, avoid) if engine is not None else None)
-    return (*found, *((turn,) if turn is not None else ()), hold)
+    return (*found, *((turn,) if turn is not None else ()), _land(state, deck, avoid, turn) or hold)
+
+
+def _land(state: State, deck: Deck, avoid: Refused, turn: Plan | None) -> Plan | None:
+    """What waiting is measured by: a land costs nothing, so if one leaves us better off it is played before we wait. The one the good
+    turn plays, if it plays one."""
+    if state.lands_played:
+        return None
+    if (first := next((a for a in turn.steps if a.kind is Kind.LAND), None) if turn is not None else None) is not None:
+        return _plan(state, deck, Aim.DEVELOP, "a land", loops.settled(apply(state, first), (first,)))
+    here = [(value(after := loops.settled(apply(state, a), (a,)).after, deck), a, after) for a in actions(state, Wishes(
+        wants=wanted(state, deck, lands_only=True), keep=_needed(deck), avoid=avoid)) if a.kind is Kind.LAND]
+    best = max(here, key=lambda x: x[0], default=None)
+    return _plan(state, deck, Aim.DEVELOP, "a land", Line((best[1],), best[2])) if best is not None and best[0] > value(state, deck) else None
 
 
 def in_order(state: State) -> State:

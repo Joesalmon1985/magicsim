@@ -16,8 +16,20 @@ def apply(state: State, action: Action) -> State:
     return _judged(_applied(state, action))
 
 
+def _one_of_each(state: State) -> State:
+    """Two legends of one name: one goes to the graveyard, a token or a tapped one first."""
+    seen: dict[str, Thing] = {}
+    for t in state.me.battlefield:
+        if "Legendary" in t.card.supers:
+            other = seen.setdefault(t.card.name, t)
+            if other is not t:
+                return _one_of_each(move(state, (max((t, other), key=lambda x: (x.token, x.tapped)).ref,), "graveyard"))
+    return state
+
+
 def _judged(state: State) -> State:
     """Who has no life left, or had to draw from an empty library, has lost, whatever did it; with no opponent left we have won."""
+    state = _one_of_each(state)
     if state.won or state.lost or state.stopped and state.stopped is not UNNAMED or not any(o.life <= 0 or o.lost for o in state.others):
         return state
     spared = {who for s, who in state.statics if isinstance(s, v.CannotLose)}

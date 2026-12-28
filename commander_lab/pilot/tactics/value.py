@@ -14,7 +14,9 @@ WON = 1000.0                                          # the end of the game is n
 def value(state: State, deck: Deck, *, ends: bool = True) -> float:
     if state.won:
         return WON
-    if state.lost or state.me.library_size <= 0 and not _wins_empty(state):                         # the next draw loses the game
+    if state.lost:
+        return -2 * WON                                                                             # worse than what loses with the next draw
+    if state.me.library_size <= 0 and not _wins_empty(state):
         return -WON
     if ends and features.life_to_come(state) <= 0:                                                  # our own permanents kill us first
         return -WON

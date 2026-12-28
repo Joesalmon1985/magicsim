@@ -122,13 +122,13 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"command zone", Topic.COMMAND_ZONE),
     (r"on the bottom of your library", Topic.TO_BOTTOM),
     (r"\(to sacrifice\)|to sacrifice", Topic.SACRIFICE),
+    (r"pay \d+ life\? \(otherwise|goes to graveyard\)", Topic.PAY_TO_ENTER),                # "Discard land? (Otherwise Mox Diamond goes ..."
     (r"to discard|^Discard ", Topic.DISCARD),
     (r"to exile", Topic.EXILE_COST),
     (r"triggered ability \(goes to the stack", Topic.TRIGGER_ORDER),
     (r"replacement effect", Topic.EFFECT_ORDER),
     (r"1 of 1 target|this \d+ of \d+ target", Topic.CONFIRM_TARGET),
     (r"^Pay \d+ life instead of ", Topic.PHYREXIAN),
-    (r"pay \d+ life\? \(otherwise|goes to graveyard\)", Topic.PAY_TO_ENTER),
     (r"enters, you may|onto the battlefield with a luck counter", Topic.ENTER_CHOICE),
     (r"^Pay (\{[^}]+\})+ to untap|to untap ", Topic.PAY_UPKEEP),
     (r"^Pay (\{[^}]+\})+", Topic.PAY_TAX),
@@ -155,7 +155,8 @@ def parse(req: Any) -> Prompt:
         elif topic is Topic.DISCARD and req.step == "CLEANUP" and not req.observation.get("stack"):
             topic = Topic.HAND_LIMIT
     taken = re.findall(r"^Put (.+) into your hand\?$", text)
-    names = frozenset(taken) | frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
+    played = re.findall(r"^Choose spell or ability to play: (.+)$", text)
+    names = frozenset(taken) | frozenset(played) | frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
     chosen = re.search(r"selected (\d+)", text)
     cost = re.search(r"^Pay ((?:\{[^}]+\})+)", text)
     return Prompt(ask, topic, options, may_decline=legal.can_pass, low=int(legal.min or 0), high=int(legal.max or 0),

@@ -31,7 +31,7 @@ from .cause import cause_of
 from .memory import Memory
 from .reply import meant_for, reply
 from .send import is_offered, start
-from .unplanned import EXPECTED, REPEATED, unplanned
+from .unplanned import EXPECTED, REPEATED, unplanned, weighed
 
 
 # where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
@@ -145,6 +145,10 @@ class Pilot:
         counted = p.topic not in EXPECTED | REPEATED
         lost = next((str(k) for a in self._asking(state) for k in a.picks if meant_for(k, p, state)), "")
         self.counts.lost += bool(lost)
+        if counted and (said := weighed(p, state, self.deck, self.asked[p.topic])) is not None:
+            self.asked[p.topic] += 1
+            self.record = Record(kind="weighed", topic=p.topic.value, lost=lost)
+            return said
         if counted:
             self.counts.unplanned[p.topic.value] += 1
         self.record = Record(kind="unplanned", topic=p.topic.value, counted=counted, lost=lost)

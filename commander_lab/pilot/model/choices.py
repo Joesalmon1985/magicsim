@@ -99,9 +99,9 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
     """The possible targets of one effect, each a set. None: it has no target."""
     if isinstance(e, v.Counter) or isinstance(e, v.NewTargets) and isinstance(e.what, v.Filter):
         copies = isinstance(e, v.NewTargets) and e.copy
-        return _single(Ref(i.id, i.card.name) for i in state.stack if (copies or not i.mine) and i.is_spell and _fits(state, e.what, i.card, a))
+        return _single(_objects(state, e.what, a, ours=copies))
     if isinstance(e, v.ExileObject) and e.zone == v.STACK:
-        return _single(Ref(i.id, i.card.name) for i in state.stack if not i.mine and i.is_spell and _fits(state, e.what, i.card, a))
+        return _single(_objects(state, e.what, a))
     if isinstance(e, v.ExileObject) and e.what.name == IT:
         return None
     if isinstance(e, v.ExileObject) and e.zone == v.GRAVEYARD and not e.each:
@@ -201,6 +201,13 @@ def _sides(state: State) -> list[tuple]:
 
 def _fits(state: State, what: v.Filter, card: Card, a: Asker, thing: Thing | None = None, whose: str = YOU) -> bool:
     return matches(exact(state, what, me=a.thing, x=a.x, it=a.it), card, thing=thing, x=a.x, whose=whose, asker=a.thing.card)
+
+
+def _objects(state: State, what: v.Filter, a: Asker, ours: bool = False) -> list[Ref]:
+    """Spells, and abilities only where the filter speaks of them."""
+    def fits(i: Item, f: v.Filter) -> bool:
+        return f.ability != i.is_spell and (not f.single_target or len(i.targets) == 1) and _fits(state, f, i.card, a)
+    return [Ref(i.id, i.card.name) for i in state.stack if (ours or not i.mine) and any(fits(i, f) for f in what.either or (what,))]
 
 
 def _permanents(state: State, what: v.Filter, a: Asker) -> list[Ref]:
@@ -353,10 +360,22 @@ def _put(state: State, e: v.PutFromHand, a: Asker) -> list[Chosen] | None:
     return [((), (Pick("put", (h.ref,), of=a.of),)) for h in state.hand if h.id != a.thing.id and matches(e.what, h.card)] or None
 
 
+def _imprints(hand: Iterable[Thing], e: v.Imprint, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
+    """A card of our hand to exile for its colours, or none."""
+    fit = sorted((h for h in hand if matches(e.what, h.card) and h.card.colours),
+                 key=lambda h: (h.card.name in a.wants | a.keep, -len(h.card.colours), h.card.value))
+    return [*((Pick("imprint", (h.ref,), "yes", t.card.name),) for h in fit[:VICTIMS]), ()]
+
+
+def _imprint(state: State, e: v.Imprint, a: Asker) -> list[Chosen]:
+    """The same as a trigger already on the stack."""
+    return [((), p) for p in _imprints([h for h in state.hand if h.id != a.thing.id and h.id not in a.gone], e, a.thing, a)]
+
+
 _ASK: dict[type, Callable[..., list[Chosen] | None]] = {
     v.If: _if, v.May: _may, v.Choose: _choose, v.Search: _search, v.MakeSacrifice: _give_up, v.MakeToken: _copy_token,
     v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.NewTargets: _again, v.PutFromHand: _put,
-    v.Return: _returns, v.Discard: _discards}
+    v.Return: _returns, v.Discard: _discards, v.Imprint: _imprint}
 
 
 # ---- entering, and what it sets off -------------------------------------------------------------------------------
@@ -374,9 +393,7 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
             each = {h.card.name: h for h in _least(fit, a)}.values()                          # any of them may be the one we can spare
             out = [(*p, Pick("enter paying", (h.ref,), "yes")) for h in each for p in out]
         elif isinstance(e, v.Imprint):
-            fit = sorted((h for h in hand if matches(e.what, h.card) and h.card.colours),
-                         key=lambda h: (h.card.name in a.wants | a.keep, -len(h.card.colours), h.card.value))
-            out = [(*p, Pick("imprint", (h.ref,), "yes", t.card.name)) for h in fit[:VICTIMS] for p in out] + out       # or none
+            out = [(*p, *one) for one in _imprints(hand, e, t, a) for p in out]
         elif isinstance(e, v.EntersAsCopy) and a.depth < 2:
             what = exact(state, e.what, me=t, x=a.x_of(t))
             once = {b.card.name: b for s, whose in _sides(state) for b in s.battlefield

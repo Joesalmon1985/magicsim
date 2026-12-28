@@ -6,7 +6,7 @@ from collections import Counter as Bag
 
 from ..cards import vocabulary as v
 from ..decks.recipe import Deck, ENGINE
-from ..model.state import State, Thing
+from ..model.state import Side, State, Thing
 from ..weights import WEIGHTS, total
 from . import facts
 
@@ -34,7 +34,15 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
         out.update(f)
     for t in me.battlefield:
         out.update(on_board(t, deck, life))
+    out["theirs"] = sum(map(_theirs, state.others))
     return dict(out)
+
+
+def _theirs(o: Side) -> float:
+    """What an opponent has in play, weighed as ours would be. It changes seldom while we think."""
+    if "board" not in o.memo:
+        o.memo["board"] = sum(total(_board(t), WEIGHTS.position) for t in o.battlefield)
+    return o.memo["board"]
 
 
 def life_to_come(state: State) -> int:
@@ -57,7 +65,7 @@ def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None) -> dict[st
         return {"hand_card": 1}
     piece = {"hand_piece": deck.weight_of(c.name)}
     if c.is_land:
-        return {"hand_land": 1, **piece}
+        return {"hand_land": 1, "hand_land_use": any(a.zone == v.HAND for a in c.abilities), **piece}
     return {"hand_card": 1, "hand_searches": bool(facts.searches(c)), "hand_answers": bool(facts.answers(c)),
             "hand_draws": min(facts.draws(c), 5), **piece}
 
@@ -67,10 +75,12 @@ def stays_tapped(t: Thing) -> bool:
 
 
 def on_board(t: Thing, deck: Deck, life: int = 40) -> dict[str, float]:
+    return {} if t.card.name in deck.not_wanted else _board(t, life)
+
+
+def _board(t: Thing, life: int = 40) -> dict[str, float]:
     c = t.card
-    if c.name in deck.not_wanted:
-        return {}
-    mana = facts.makes(c) if c.mana_abilities else 0
+    mana = facts.makes(c) if c.mana_abilities and (t.imprint or not facts.needs_imprint(c)) else 0
     if c.is_land:
         return {"board_land": 1, "board_land_mana": mana}
     if t.token and mana:

@@ -10,6 +10,7 @@ mana_for_fresh_cards = 0.3       # floating mana while such cards are there
 engine_stands = 12.0             # a recipe for endless mana is complete
 graveyard = 0.15                 # each card, up to 10
 hand_land = 0.7
+hand_land_use = 0.3              # a land that does something from the hand too
 hand_card = 1.0
 hand_searches = 0.8
 hand_answers = 0.5
@@ -24,6 +25,7 @@ board_token_mana = 0.8
 board_draws = 0.45               # each card it draws in time, up to 10
 board_body = 0.2
 board_power = 0.15
+theirs = -0.15                   # the value of what the opponents have in play
 board_static = 1.2               # a lock, a tax, more mana
 
 [plan]                           # tactics/plan.py, Features.terms(): the worth of a plan for strategy

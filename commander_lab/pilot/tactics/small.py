@@ -26,13 +26,25 @@ def keep_hand(state: State, deck: Deck) -> bool:
 
 
 def least(things: Iterable[Thing], deck: Deck, state: State) -> list[Thing]:
-    """The least needed cards of a hand first. Lands beyond the third count for little."""
-    things = list(things)
+    """The least needed cards of a hand first."""
+    need = _need(things := list(things), deck, state)
+    return sorted(things, key=lambda t: (need[t.id], t.id))
+
+
+def kept_on_top(t: Thing, deck: Deck, state: State) -> bool:
+    """A card we may put away: kept if we need it no less than the average of those that come instead."""
+    rest = [Thing(n, find(n)) for n in state.unseen]
+    need = _need([t, *rest], deck, state)
+    return not rest or need[t.id] >= sum(need[r.id] for r in rest) / len(rest)
+
+
+def _need(things: list[Thing], deck: Deck, state: State) -> dict[str, float]:
+    """How much we need each. Lands beyond the third count for little."""
     lands = [t for t in things if t.card.is_land]
     spare = {t.id for t in lands[max(0, 3 - sum(t.card.is_land for t in state.me.battlefield)):]}
     pieces = {n for r in deck.recipes for g in r.pieces for n in g}
-    return sorted(things, key=lambda t: ((0.2 if t.id in spare else 2.5 if t.card.is_land else in_hand(t, deck))
-                                         + 1.0 * (t.card.name in pieces) - 0.1 * t.card.value, t.id))
+    return {t.id: (0.2 if t.id in spare else 2.5 if t.card.is_land else in_hand(t, deck)) + 1.0 * (t.card.name in pieces) - 0.1 * t.card.value
+            for t in things}
 
 
 def dearest(things: Iterable[Thing], deck: Deck) -> list[Thing]:
@@ -69,4 +81,4 @@ def pays(cost: int, state: State, saves: float) -> bool:
     return mana_at_hand(state) >= cost and saves > 0.6 * cost
 
 
-__all__ = ["dearest", "keep_hand", "least", "one_more", "pays", "to_lose"]
+__all__ = ["dearest", "keep_hand", "kept_on_top", "least", "one_more", "pays", "to_lose"]

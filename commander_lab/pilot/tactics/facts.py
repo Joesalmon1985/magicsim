@@ -49,6 +49,12 @@ def makes(card: Card) -> int:
 
 
 @lru_cache(maxsize=None)
+def needs_imprint(card: Card) -> bool:
+    """It makes mana of the colours of what it exiled, and none without."""
+    return any(isinstance(e, v.AddMana) and e.among == "imprint" for a in card.mana_abilities for e in words(a.effects))
+
+
+@lru_cache(maxsize=None)
 def searches(card: Card) -> tuple[v.Search, ...]:
     """What it can look for: when cast, or by an ability."""
     return tuple(e for e in (*spell_words(card), *(e for a in card.abilities for e in words(a.effects))) if isinstance(e, v.Search))
