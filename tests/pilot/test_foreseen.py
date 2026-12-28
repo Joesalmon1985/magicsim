@@ -21,7 +21,7 @@ def upkeep(name: str, field: str, **counters: int) -> State:
     s = at("", field, step="UPKEEP", unseen="Ponder|Gamble|Snap|Island")
     thing = Thing("u", find(name), tapped=name == "Mana Vault", counters=tuple(counters.items()))
     x = next(t for t in find(name).triggers if t.when in (UPKEEP, "cumulative upkeep"))
-    return replace(s, me=replace(s.me, battlefield=(*s.me.battlefield, thing)), stack=(Item("t", find(name), True, "me", x.effects, False, thing=thing, source="u"),))
+    return replace(s, me=replace(s.me, battlefield=(*s.me.battlefield, thing)), stack=(Item("t", find(name), True, "me", x.effects, False, thing=thing, trigger=True),))
 
 
 @pytest.mark.parametrize("name, field, counters, topic, cost", [
