@@ -10,7 +10,7 @@ from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.rules import power
 from commander_lab.pilot.model.state import Action, Kind, PASS, State, replace
 from commander_lab.pilot.tactics.planner import in_order, of_recipe
-from commander_lab.pilot.tactics import Aim, plans
+from commander_lab.pilot.tactics import Aim, ahead, plans, riches
 
 SISAY, EMIEL, DEREVI, DOOM = "Sisay, Weatherlight Captain", "Emiel the Blessed", "Derevi, Empyrial Tactician", "Mount Doom"
 IORETH, MARVIN, SELVALA = "Ioreth of the Healing House", "Marvin, Murderous Mimic", "Selvala, Heart of the Wilds"
@@ -174,3 +174,12 @@ def test_a_win_begun_is_still_a_win(line: str) -> None:
             clear.append((k, state))
     for k, there in (*clear[:4], *clear[4:-1:max(1, len(clear) // 3)]):
         assert any(p.certain and p.after.won for p in plans(there, DECK)), f"after step {k}: {steps[k]}"
+
+
+@pytest.mark.parametrize("life", [5, 33, 80])
+def test_a_finish_that_repeats_does_not_run_dry(life: int) -> None:
+    """Each turn of the loop ends so that the next can begin: what its own abilities tapped stands again, whatever colours were asked for."""
+    state, _, _ = fixture("sisay_ioreth")
+    then = ahead.next_turn(replace(state, stack=(), pool=""), DECK)
+    built = next(p.after for p in plans(then, DECK) if p.name == TURNS)                                  # type: ignore[arg-type]
+    assert riches.finish(replace(built, others=tuple(replace(o, life=life) for o in built.others)), None, DECK) is not None

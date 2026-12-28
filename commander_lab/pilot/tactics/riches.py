@@ -21,7 +21,7 @@ from .search import Line
 from .wanted import wanted
 
 MOST_X = 20                                           # what an X spell gets when nothing says how much is enough
-FINISH = 60                                           # the turns of a finish
+FINISH = 120                                          # the turns of a finish
 LARGEST = 100                                         # the largest X tried for one
 BROODS = 12                                           # turns of a loop whose mana stands on the board, not in the pool
 

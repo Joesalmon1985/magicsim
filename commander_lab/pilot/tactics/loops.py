@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from ..cards.card import Cost, FREE, cost_of
-from ..cards.vocabulary import PayLife, TapOther
+from ..cards.vocabulary import PayLife, TapOther, TapSelf
 from ..decks.recipe import Do, Recipe
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
@@ -168,6 +168,8 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
     beam, on = [Line((), state)], upkeep(state, recipe)
     ends = {n for d in recipe.finish if d.how == "use" for n in d.cards}         # not tapped for mana: the finish needs them standing
     spared = tuple(dict.fromkeys(t.card.name for t in state.me.battlefield if t.card.name not in ends))
+    taps = frozenset(t.card.name for t in state.me.battlefield for a in all_abilities(state, t)
+                     if any(d.how == "use" and t.card.name in d.cards and a.key == d.key for d in recipe.loop) and any(isinstance(c, TapSelf) for c in a.extra))
     for d in doings:
         found: dict[tuple, Line] = {}
         wishes = Wishes(keep=keep, wants=frozenset(d.finds), only=frozenset(d.cards), avoid=avoid)
@@ -183,7 +185,7 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
                     found.setdefault(_place(then.after), then)
         if not found:
             return None
-        beam = sorted(found.values(), key=lambda line: _order(line.after, need, on, colours), reverse=True)[:WIDTH]
+        beam = sorted(found.values(), key=lambda line: _order(line.after, need, on, colours, taps), reverse=True)[:WIDTH]
     return beam[0]
 
 
@@ -192,11 +194,12 @@ def _place(state: State) -> tuple:
     return state.key, state.chance, frozenset(t.id for t in state.me.battlefield if t.sick)
 
 
-def _order(state: State, need: Cost, on: Cost, colours: bool) -> tuple:
-    """What the loop goes on with first, then the colours if they are asked for, then all that is left."""
+def _order(state: State, need: Cost, on: Cost, colours: bool, taps: frozenset[str]) -> tuple:
+    """What the loop goes on with first, those of its cards untapped whose ability taps them, then the colours if they are asked for, then all that is left."""
     mana, things, seen, harm = measure(state)
     lack = -len(short(state.pool, need))
-    return state.chance, _goes_on(state, on), lack * colours, mana, len(state.pool), lack, harm, things, seen, sum(not t.tapped for t in state.me.battlefield)
+    ready = sum(not t.tapped for t in state.me.battlefield if t.card.name in taps)
+    return state.chance, _goes_on(state, on), ready, lack * colours, mana, len(state.pool), lack, harm, things, seen, sum(not t.tapped for t in state.me.battlefield)
 
 
 def _goes_on(state: State, on: Cost) -> bool:
