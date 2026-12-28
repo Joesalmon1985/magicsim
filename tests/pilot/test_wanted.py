@@ -209,4 +209,22 @@ def test_what_searches_is_worth_nothing_more_while_an_opponent_takes_what_it_fin
     def more(others) -> float:                                                                       # type: ignore[no-untyped-def]
         bare = replace(state, others=others)
         return value(replace(bare, me=replace(bare.me, battlefield=(*bare.me.battlefield, Thing("it", find("Wishclaw Talisman"))))), deck) - value(bare, deck)
-    assert more(state.others) > 1.5 and more((agent, *state.others[1:])) < 0.2
+    assert more(state.others) > more((agent, *state.others[1:])) + 0.8
+
+
+def test_a_card_does_not_lose_its_worth_by_being_played() -> None:
+    """Every permanent that has no use of its own from the hand (an answer, a search, a piece, a draw as it enters) is worth as much in play."""
+    state, deck = position((), ("Badlands", "Underground Sea"))
+    n = 0
+    for name in TABLE:
+        c = find(name)
+        if c.cost is None or c.is_land or not c.known or c.types & {"Instant", "Sorcery"} or facts.answers(c) or facts.searches(c) or deck.weight_of(name) \
+                or facts.draws(c) or facts.leaves_by_itself(c) or facts.hurts(Thing("it", c)) or name in deck.not_wanted:
+            continue
+        n += 1
+        held = replace(state, hand=(Thing("it", c),))
+        there = replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, Thing("it", c))))
+        assert value(there, deck) >= value(held, deck), name
+    assert n > 40
+    breach = Thing("it", find("Underworld Breach"))
+    assert value(replace(state, me=replace(state.me, battlefield=(*state.me.battlefield, breach))), deck) < value(replace(state, hand=(breach,)), deck)

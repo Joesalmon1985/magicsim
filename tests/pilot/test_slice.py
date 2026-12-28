@@ -106,7 +106,7 @@ def test_an_answer_known_in_an_opponents_hand() -> None:
 def wants_packbeast(pilot):
     """These two are about how a Chord is carried out: the deck then has one goal, the engine with all three pieces."""
     recipe = next(r for r in pilot.deck.recipes if ("Stonework Packbeast",) in r.pieces)
-    pilot.deck = replace(pilot.deck, recipes=(replace(recipe, weight=1.0),))
+    pilot.deck = replace(pilot.deck, recipes=(replace(recipe, weight=2.0),))
 
 
 def test_chord_names_what_pays_the_signet() -> None:

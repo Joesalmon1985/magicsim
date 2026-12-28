@@ -158,6 +158,12 @@ def finds_while_here(card: Card) -> int:
     return n
 
 
+@lru_cache(maxsize=None)
+def leaves_by_itself(card: Card) -> bool:
+    """Gone before our next turn."""
+    return any(t.when == v.END_STEP and any(isinstance(e, v.MakeSacrifice) and e.what.name == v.SELF for e in t.effects) for t in card.triggers)
+
+
 def hurts(thing: Thing) -> int:
     """Life this permanent of ours is sure to cost us before our next main phase, as it stands now: tapped or not, with its counters."""
     return sum(n if isinstance(n, int) else thing.counter(n.kind) for n in _upkeep(thing.card, thing.tapped))

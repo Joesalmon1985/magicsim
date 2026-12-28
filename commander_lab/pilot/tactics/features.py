@@ -41,7 +41,9 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     if any(isinstance(s, v.TakesSearches) and who != me.name for s, who in state.statics):
         out["board_finds"] = 0                                                                       # what it looks for now would be theirs; a card in hand can wait
     # the next land we play brings its mana as it brings its colours: which of two comes first is told by what we can do before that
-    out["board_land_mana"] += WEIGHTS.rates["land_in_hand"] * max((_makes(state, t) for t in state.hand if t.card.is_land), default=0)
+    here, most = max(((_makes(state, t), facts.makes(t.card)) for t in state.hand if t.card.is_land), default=(0, 0))
+    out["board_land_mana"] += WEIGHTS.rates["land_in_hand"] * here
+    out["board_land_mana_to_come"] += WEIGHTS.rates["land_in_hand"] * max(0, most - here)
     out["theirs"] = sum(map(_theirs, state.others))
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
@@ -115,7 +117,7 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
         return {"board_land": 1, "board_land_mana": here, "board_land_mana_to_come": to_come}
     if t.token and mana:
         return {"board_token_mana": 1}
-    out: dict[str, float] = {"board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
+    out: dict[str, float] = {"board_card": not (t.token or t.commander or facts.leaves_by_itself(c)), "board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
                              "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
