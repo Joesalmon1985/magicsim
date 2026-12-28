@@ -156,10 +156,11 @@ def _best(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
     first = next((str(r["decision"].get("choice")) for a, r in now if a.topic is Topic.TARGET), "")
     last = next((str(r["decision"].get("choice")) for a, r in reversed(now) if a.topic is Topic.TARGET), "")     # costs are asked after targets
     x = next((r["decision"]["amount"] for a, r in now if a.ask is Ask.AMOUNT and r["decision"].get("amount") is not None), None)
+    modes = [r["decision"].get("choice") for r in after if str(r.get("message")).startswith(("Untap that", "Tap that"))]     # one question for each mode
     ours_now = {t.card.name for z in (state.hand, state.me.battlefield, state.me.graveyard) for t in z}
     best, best_score = None, float("-inf")
     # "keep" what was not named: then what was given up in the record is among the few alternatives the model lists
-    for a in actions(state, Wishes(frozenset(said) & state.unseen, keep=frozenset(ours_now - set(said)), payments=12)):
+    for a in actions(state, Wishes(frozenset(said) & state.unseen, keep=frozenset(ours_now - set(said)), payments=12 if len(state.pool) < 45 else 2)):
         if x is not None and a.x != x:
             continue
         if a.source is None or a.source.id != chosen.key or a.kind is not KINDS[chosen.action] and a.kind is not Kind.MANA:
@@ -175,6 +176,7 @@ def _best(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
         yes = Counter(r["decision"].get("choice") for r in after)["yes"]
         score = 5.0 * any(n.lower().startswith(f"cast with {a.ability} ") for n in said if a.ability) + sum((names & said).values()) - 0.5 * sum((names - said).values()) + 0.1 * (
             sum(k.word == "yes" and not k.refs for k in a.picks) if yes else sum(k.word == "no" for k in a.picks))
+        score += 3.0 * ("yes" in modes and any(k.what == "mode" and k.word == str(modes.index("yes")) for k in a.picks))
         score += 0.4 * bool(p.returned and p.returned[0].id == last) + 0.5 * same + 0.3 * bool(a.targets and a.targets[0].id == first)
         if score > best_score:
             best, best_score = a, score

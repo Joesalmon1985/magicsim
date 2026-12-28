@@ -686,3 +686,9 @@ def test_the_cage_stops_casts_from_the_graveyard() -> None:
     grave = "Lotus Petal|Ponder|Island|Swamp|Tundra"
     assert plays(at("", "Underworld Breach", grave=grave), "Lotus Petal")
     assert not plays(at("", "Underworld Breach", grave=grave, other="Grafdigger's Cage"), "Lotus Petal")
+
+
+def test_tapping_is_aimed_at_what_stands() -> None:
+    s = at("Derevi, Empyrial Tactician", "Forest*|Bayou", pool="GWU", other="Sol Ring|Mana Vault*")
+    aimed = {picked(a, "target") for a in plays(s, "Derevi, Empyrial Tactician") if a.pick("mode") and a.pick("mode").word == "1"}
+    assert ("Sol Ring",) in aimed and ("Bayou",) in aimed and not aimed & {("Mana Vault",), ("Forest",)}
