@@ -9,7 +9,7 @@ from typing import Any
 
 from .adapter import Case, Reply
 from .position import Position, Source, is_land, pips, types
-from .reading import PASS, SEARCH, chosen, counts_plays, covers, payment, plain, said_on
+from .reading import PASS, SEARCH, abilities, chosen, counts_plays, covers, payment, plain, said_on
 
 WINS_WITH_FEW = "greater than or equal to the number of cards in your library, you win the game"
 TAKES_ALL = re.compile(r"reveal cards from the top of your library until you reveal a card with the chosen name")
@@ -214,7 +214,7 @@ def endless_mana_is_used(p: Position, a: Reply, _: Case) -> str | None:
             continue
         rest = [x for x in p.sources if x.id != s.id]
         for o in p.offers:
-            for t in o.get("playable_abilities") or [] if o.get("action") == "activate" and str(o.get("id")) != s.id else []:
+            for t in abilities(p, o) if o.get("action") == "activate" and str(o.get("id")) != s.id else []:
                 price, colon, what = str(t).partition(":")
                 need = "".join(x for x in re.findall(r"\{\w\}", price) if x[1] in "WUBRG")
                 if colon and not what.strip().startswith("Untap") and re.fullmatch(r"(\{\w+\})+", price) and "{T}" not in price and "{X}" not in price and p.payable(need or "{0}", rest):
@@ -254,9 +254,9 @@ def the_card_on_top_is_kept(p: Position, a: Reply, case: Case) -> str | None:
             if q.me["library_size"] != p.me["library_size"] or any(c["id"] == str(o.get("id")) for c in p.hand):
                 return None
             shuffles = [str(x.get("id")) for x in p.offers if x.get("action") == "activate"
-                        and any(re.search(r"(?i)search your library for .{0,60}, put it onto the battlefield", str(t)) for t in x.get("playable_abilities") or [])]
+                        and any(re.search(r"(?i)search your library for .{0,60}, put it onto the battlefield", t) for t in abilities(p, x))]
             return f"{(p.offer(a.choice) or {}).get('name')} shuffles away the card {o['name']} put on top" if a.choice in shuffles else "" if shuffles else None
-        if SEARCH.search(said) or SEARCH.search(" ".join(map(str, o.get("playable_abilities") or []))):
+        if SEARCH.search(said) or SEARCH.search(" ".join(abilities(q, o))):
             return None
     return None
 

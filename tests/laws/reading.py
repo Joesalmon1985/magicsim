@@ -20,6 +20,17 @@ def said_on(c: dict[str, Any] | None) -> str:
     return " ".join((c or {}).get("rules") or [])
 
 
+def abilities(p: Position, o: dict[str, Any]) -> list[str]:
+    """What an offer can do, in full: the offer cuts its texts after some fifty letters, the card has them whole."""
+    whole = (p.card(str(o.get("id"))) or {}).get("rules") or p.seat.get("texts", {}).get(o.get("name")) or []
+    whole = [whole] if isinstance(whole, str) else whole
+    out = []
+    for t in map(str, o.get("playable_abilities") or []):
+        start = re.sub(r"<[^>]*>", "", t.removesuffix("..."))
+        out.append(next((str(r) for r in whole if str(r).startswith(start)), t) if t.endswith("...") else t)
+    return out
+
+
 def chosen(p: Position, a: Reply) -> dict[str, Any] | None:
     return None if a.choice in PASS else p.offer(a.choice)
 

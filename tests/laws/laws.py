@@ -14,7 +14,7 @@ from typing import Any
 from . import laws_play as play
 from .adapter import Case, Reply
 from .position import Position, Source, is_artifact, is_creature, is_land, pips, types
-from .reading import (FINAL, HARM, HELP, PASS, SEARCH, asking, chosen, counters_in_hand, counts_plays, covers, is_ours, payment, plain, said_on,
+from .reading import (FINAL, HARM, HELP, PASS, SEARCH, abilities, asking, chosen, counters_in_hand, counts_plays, covers, is_ours, payment, plain, said_on,
                       wanted)
 
 COST = re.compile(r"(?i)untapped|to sacrifice|to discard|discard cost|to exile|selected power")             # a prompt about a payment
@@ -196,9 +196,10 @@ def _no_search_for_another(p: Position, a: Reply, _: Case) -> str | None:
     o = chosen(p, a)
     if o is None or not p.priority or o.get("action") == "land":
         return None
-    said = " ".join(o.get("playable_abilities") or [])
+    said = " ".join(abilities(p, o))
     card = p.card(a.choice)
-    text = said if o.get("action") == "activate" and ":" in said else said_on(card)
+    # what is cast searches as it resolves or enters; an ability it could use later is another decision
+    text = said if o.get("action") == "activate" and ":" in said else " ".join(t for t in (card or {}).get("rules") or [] if not re.match(r"[^.]*:.*search your library", t, re.I))
     if not SEARCH.search(text) or re.search(r"(?i)choose (one|two)", text):
         return None
     if o.get("action") == "cast" and any(re.search(r"(?i)whenever you cast a spell", t) and re.search(r"(?i)return target nonland permanent", " ".join(c.get("rules") or []))

@@ -35,7 +35,7 @@ Payments and plays into a punishing permanent returned; what one guard can forbi
 | life-and-library-are-counted | 1,206 | 0 | 0 | 815 | 2 | 25 |
 | board-as-it-is | 4,200 | 0 | 0 | 2,800 | 0 | 0 |
 | a-play-does-something | 989 | 0 | 0 | 289 | 2 | 69 |
-| not-into-what-punishes | 387 | 6 | 155 | 263 | 2 | 76 |
+| not-into-what-punishes | 605 | 5 | 83 | 402 | 2 | 50 |
 | an-answer-can-do-it | 772 | 0 | 0 | 656 | 0 | 0 |
 | one-object-by-id | 224 | 1 | 45 | 138 | 41 | 2,971 |
 | card-is-known (free draw refused) | 494 | 156 | 3,158 | 326 | 0 | 0 |
@@ -48,7 +48,7 @@ Read by hand: about ten places a family, all where fewer exist. A last reading r
 turn went on to a deadly attack. Count games, not rows: 130 of the 156 refused draws are one game. The new pilot was asked
 in the middle of lines it did not begin, so its high rates are errors on these positions, not a rate in its own games.
 
-## Cases (pass of asked)
+## Cases (pass of asked, before two cases were withdrawn)
 
 | | Witnesses | Pairs | Neutral | Telling |
 |---|---|---|---|---|
