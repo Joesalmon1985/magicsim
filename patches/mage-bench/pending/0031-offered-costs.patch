@@ -1,0 +1,153 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+index fa18a26..aba04eb 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+@@ -404,6 +404,10 @@ public final class BridgePublishedQueryBuilder {
+                 choiceEntry.put("index", idx);
+                 choiceEntry.put("id", processorServices.viewLocator().getStableShortId(objectId, cardView, gameView));
+ 
++                if (stats.getOfferedCosts() != null && !stats.getOfferedCosts().isEmpty()) {
++                    choiceEntry.put("costs_now", stats.getOfferedCosts());
++                }
++
+                 boolean isOnBattlefield = cardView == null
+                     || (gameView.getMyHand().get(objectId) == null && gameView.getStack().get(objectId) == null);
+ 
+diff --git a/Mage/src/main/java/mage/players/PlayableObjectStats.java b/Mage/src/main/java/mage/players/PlayableObjectStats.java
+index 0fd6f08..dd8667b 100644
+--- a/Mage/src/main/java/mage/players/PlayableObjectStats.java
++++ b/Mage/src/main/java/mage/players/PlayableObjectStats.java
+@@ -10,7 +10,9 @@ import mage.util.Copyable;
+ import java.io.Serializable;
+ import java.util.ArrayList;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Set;
++import java.util.TreeMap;
+ import java.util.UUID;
+ import java.util.stream.Collectors;
+ 
+@@ -36,9 +38,39 @@ public class PlayableObjectStats implements Serializable, Copyable<PlayableObjec
+     // priority, since the payment flow can never use them.
+     List<PlayableObjectRecord> priorityOnlyManaAbilities = new ArrayList<>();
+ 
++    /** commander-lab patch 0031: -Dlab.offeredCosts=true (server and bridge) tells with each play what it costs now, taxes and reductions included. */
++    public static final boolean OFFERED_COSTS = Boolean.getBoolean("lab.offeredCosts");
++
++    // the ability's text -> its mana cost now; none for a play that is possible only by an alternative cost
++    TreeMap<String, String> offeredCosts = null;
++
+     public PlayableObjectStats() {
+     }
+ 
++    void noteOfferedCosts(List<ActivatedAbility> abilities, Map<UUID, String> costs) {
++        offeredCosts = new TreeMap<>();
++        for (ActivatedAbility ability : abilities) {
++            String cost = costs.get(ability.getId());
++            if (cost != null && !ability.isManaAbility()) {
++                offeredCosts.put(shortInfo(ability), cost);
++            }
++        }
++    }
++
++    public Map<String, String> getOfferedCosts() {
++        return offeredCosts;
++    }
++
++    private static String shortInfo(ActivatedAbility ability) {
++        String shortInfo = ability.toString();
++        shortInfo = shortInfo.replace("<br>", " ");
++        shortInfo = shortInfo.replace("\n", " ");
++        if (shortInfo.length() > 50) {
++            shortInfo = shortInfo.substring(0, 50 - 1) + "...";
++        }
++        return shortInfo;
++    }
++
+     public PlayableObjectStats(List<ActivatedAbility> activatedAbilities) {
+         load(activatedAbilities, Set.of());
+     }
+@@ -74,12 +106,7 @@ public class PlayableObjectStats implements Serializable, Copyable<PlayableObjec
+ 
+             // collect info about abilities for card icons popup, must be simple online text (html symbols are possible)
+             // some long html tags can be miss (example: ability extra hint) -- that's ok
+-            String shortInfo = ability.toString();
+-            shortInfo = shortInfo.replace("<br>", " ");
+-            shortInfo = shortInfo.replace("\n", " ");
+-            if (shortInfo.length() > 50) {
+-                shortInfo = shortInfo.substring(0, 50 - 1) + "...";
+-            }
++            String shortInfo = shortInfo(ability);
+             dest.add(new PlayableObjectRecord(ability.getId(), shortInfo));
+ 
+             // Track all mana abilities (tap and non-tap) for headless client mana selection
+@@ -111,6 +138,7 @@ public class PlayableObjectStats implements Serializable, Copyable<PlayableObjec
+         for (PlayableObjectRecord rec : source.priorityOnlyManaAbilities) {
+             this.priorityOnlyManaAbilities.add(rec.copy());
+         }
++        this.offeredCosts = source.offeredCosts == null ? null : new TreeMap<>(source.offeredCosts);
+     }
+ 
+     @Override
+diff --git a/Mage/src/main/java/mage/players/PlayerImpl.java b/Mage/src/main/java/mage/players/PlayerImpl.java
+index 4de2979..527cbea 100644
+--- a/Mage/src/main/java/mage/players/PlayerImpl.java
++++ b/Mage/src/main/java/mage/players/PlayerImpl.java
+@@ -3,6 +3,7 @@ package mage.players;
+ import mage.util.IdUtil;
+ import java.io.Serializable;
+ import java.util.*;
++import java.util.concurrent.ConcurrentHashMap;
+ import java.util.Map.Entry;
+ import java.util.stream.Collectors;
+ 
+@@ -3821,6 +3822,9 @@ public abstract class PlayerImpl implements Player, Serializable {
+      * @param game
+      * @return
+      */
++    /** commander-lab patch 0031: ability id -> what it costs now, while the playable objects are collected and only when asked for. */
++    private transient volatile Map<UUID, String> offeredCosts;
++
+     protected boolean canPlay(ActivatedAbility ability, ManaOptions availableMana, MageObject sourceObject, Game game) {
+         if (ability.isManaActivatedAbility()) {
+             return false;
+@@ -3852,6 +3856,10 @@ public abstract class PlayerImpl implements Player, Serializable {
+             }
+         }
+         if (canBeCastRegularly && canPayMinimumManaCost(copy, availableMana, game)) {
++            Map<UUID, String> costs = offeredCosts;
++            if (costs != null) {
++                costs.put(ability.getId(), copy.getManaCostsToPay().getText());
++            }
+             return true;
+         }
+ 
+@@ -4560,7 +4568,14 @@ public abstract class PlayerImpl implements Player, Serializable {
+     @Override
+     public PlayableObjectsList getPlayableObjects(Game game, Zone zone) {
+         // collect abilities per object
+-        List<ActivatedAbility> playableAbilities = getPlayable(game, true, zone, false); // do not hide duplicated abilities/cards
++        Map<UUID, String> costs = PlayableObjectStats.OFFERED_COSTS ? new ConcurrentHashMap<>() : null;
++        offeredCosts = costs;
++        List<ActivatedAbility> playableAbilities;
++        try {
++            playableAbilities = getPlayable(game, true, zone, false); // do not hide duplicated abilities/cards
++        } finally {
++            offeredCosts = null;
++        }
+         Map<UUID, List<ActivatedAbility>> playableObjects = new HashMap<>();
+         for (ActivatedAbility ability : playableAbilities) {
+             if (ability.getSourceId() != null) {
+@@ -4586,7 +4601,11 @@ public abstract class PlayerImpl implements Player, Serializable {
+                 throw new IllegalStateException("Wrong code usage: ability without source id");
+             }
+         }
+-        return new PlayableObjectsList(playableObjects, priorityOnlyManaAbilityIds(game, playableAbilities));
++        PlayableObjectsList result = new PlayableObjectsList(playableObjects, priorityOnlyManaAbilityIds(game, playableAbilities));
++        if (costs != null) {
++            playableObjects.forEach((objectId, list) -> result.objects.get(objectId).noteOfferedCosts(list, costs));
++        }
++        return result;
+     }
+ 
+     /**

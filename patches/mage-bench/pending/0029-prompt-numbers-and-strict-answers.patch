@@ -1,0 +1,372 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+index 6a56123..87b319a 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+@@ -557,6 +557,11 @@ public class BridgeCallbackHandler {
+     }
+ 
+     public ChooseActionTool.Result chooseAction(Integer index, String id, Boolean answer, Integer amount, int[] amounts, Integer pile, String text, String[] manaPlanArray, Boolean autoTap, String[] attackers, String[] blockersArray) {
++        return chooseAction(index, id, answer, amount, amounts, pile, text, manaPlanArray, autoTap, attackers, blockersArray, null, false);
++    }
++
++    /** prompt: the number of the prompt this answers, or null for whatever is pending; strict: refuse what does not fit (patch 0029). */
++    public ChooseActionTool.Result chooseAction(Integer index, String id, Boolean answer, Integer amount, int[] amounts, Integer pile, String text, String[] manaPlanArray, Boolean autoTap, String[] attackers, String[] blockersArray, Integer prompt, boolean strict) {
+         return mcpActionApi.chooseAction(
+             index,
+             id,
+@@ -568,7 +573,9 @@ public class BridgeCallbackHandler {
+             manaPlanArray,
+             autoTap,
+             attackers,
+-            blockersArray
++            blockersArray,
++            prompt,
++            strict
+         );
+     }
+ 
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/PendingAction.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/PendingAction.java
+index e73b65e..cfe894b 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/PendingAction.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/PendingAction.java
+@@ -8,7 +8,12 @@ import java.util.UUID;
+  * Encapsulates a pending game action that requires a response.
+  * Used in MCP mode to track what action the external client needs to handle.
+  */
+-public record PendingAction(UUID gameId, ClientCallbackMethod method, Object data, String message, int gameSeq) {
++public record PendingAction(UUID gameId, ClientCallbackMethod method, Object data, String message, int gameSeq, int prompt) {
++
++    /** Without a prompt number (0): commander-lab patch 0029 numbers the prompts of a seat as they come in. */
++    public PendingAction(UUID gameId, ClientCallbackMethod method, Object data, String message, int gameSeq) {
++        this(gameId, method, data, message, gameSeq, 0);
++    }
+ 
+     @Override
+     public String toString() {
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/mcp/BridgeMcpActionApi.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/mcp/BridgeMcpActionApi.java
+index 864a085..02f025d 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/mcp/BridgeMcpActionApi.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/mcp/BridgeMcpActionApi.java
+@@ -40,7 +40,9 @@ public final class BridgeMcpActionApi {
+             String[] manaPlanArray,
+             Boolean autoTap,
+             String[] attackers,
+-            String[] blockersArray) {
++            String[] blockersArray,
++            Integer prompt,
++            boolean strict) {
+         BridgeChooseActionInput input = new BridgeChooseActionInput(
+             index,
+             id,
+@@ -54,7 +56,7 @@ public final class BridgeMcpActionApi {
+             attackers,
+             blockersArray
+         );
+-        return runChooseAction(input);
++        return runChooseAction(input.forPrompt(prompt, strict));
+     }
+ 
+     /**
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
+index 61cc425..f9c1f4a 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeCallbackProcessorService.java
+@@ -218,12 +218,13 @@ public final class BridgeCallbackProcessorService
+         String message = extractMessage(data);
+         int gameSeq = 0;
+         GameView gameView = extractGameView(data);
+-        PendingAction newAction = new PendingAction(gameId, method, data, message, gameSeq);
++        int prompt = processorState.decisionState().nextPromptNumber();
++        PendingAction newAction = new PendingAction(gameId, method, data, message, gameSeq, prompt);
+         PendingAction replacedAction;
+         boolean projectedNewAction = false;
+         if (gameView != null) {
+             gameSeq = gameView.getGameSeq();
+-            newAction = new PendingAction(gameId, method, data, message, gameSeq);
++            newAction = new PendingAction(gameId, method, data, message, gameSeq, prompt);
+             replacedAction = processorState.decisionState().replacePendingActionWithoutNotify(newAction);
+             projectedNewAction = updateLastGameView(gameView, "storePendingAction:" + method.name());
+         } else {
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionFlow.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionFlow.java
+index 963ca12..a8010e3 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionFlow.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionFlow.java
+@@ -120,6 +120,12 @@ public final class BridgeChooseActionFlow {
+         }
+ 
+         previousAction = action;
++        if (input.prompt() != null && input.prompt() != action.prompt()) {
++            result.complete(context.buildChooseActionError(new ChooseActionTool.Result(), "stale_prompt",
++                "The answer is for prompt " + input.prompt() + ", but prompt " + action.prompt()
++                    + " is pending. Nothing was answered; call get_action_choices.", true, action));
++            return;
++        }
+         if (tryStartBatchCombat(action)) {
+             return;
+         }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionInput.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionInput.java
+index dcd8d32..cdc8934 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionInput.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeChooseActionInput.java
+@@ -13,7 +13,9 @@ public record BridgeChooseActionInput(
+     String[] attackers,
+     String[] blockers,
+     String skipMode,
+-    String skipGuard
++    String skipGuard,
++    Integer prompt,
++    boolean strict
+ ) {
+     /** Every answer except the skip tool's: no server-side skip. */
+     public BridgeChooseActionInput(
+@@ -28,12 +30,18 @@ public record BridgeChooseActionInput(
+             Boolean autoTap,
+             String[] attackers,
+             String[] blockers) {
+-        this(index, id, answer, amount, amounts, pile, text, manaPlan, autoTap, attackers, blockers, null, null);
++        this(index, id, answer, amount, amounts, pile, text, manaPlan, autoTap, attackers, blockers, null, null, null, false);
++    }
++
++    /** commander-lab patch 0029: the same answer, meant for this prompt only (null: for whatever is pending), and strictly as given. */
++    public BridgeChooseActionInput forPrompt(Integer prompt, boolean strict) {
++        return new BridgeChooseActionInput(index, id, answer, amount, amounts, pile, text, manaPlan, autoTap, attackers, blockers,
++            skipMode, skipGuard, prompt, strict);
+     }
+ 
+     /** The skip tool's answer: pass this priority with a server-side skip (engine patch 0015). */
+     public static BridgeChooseActionInput skip(String skipMode, String skipGuard) {
+-        return new BridgeChooseActionInput(null, null, false, null, null, null, null, null, null, null, null, skipMode, skipGuard);
++        return new BridgeChooseActionInput(null, null, false, null, null, null, null, null, null, null, null, skipMode, skipGuard, null, false);
+     }
+ 
+     public BridgeChooseActionInput {
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index 94acab2..50f26ff 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -425,6 +425,7 @@ public final class BridgeDecisionFlowService {
+                                         }
+                                     }
+                                     processorState.interactionState().setManaPlan(parsedPlan, !(autoTap != null && !autoTap));
++                                    processorState.interactionState().setManaPlanStrict(input.strict());
+                                     result.mana_plan_set = true;
+                                     result.mana_plan_size = parsedPlan.size();
+                                 } else {
+@@ -517,6 +518,11 @@ public final class BridgeDecisionFlowService {
+                     GameClientMessage targetMsg = (GameClientMessage) data;
+                     boolean required = targetMsg.isFlag();
+ 
++                    // commander-lab patch 0029: strict refuses what would otherwise be answered with the first target
++                    if (input.strict() && required && resolvedIndex == null) {
++                        return chooseActionDone(buildChooseActionError(result, "required_target",
++                            "This target must be chosen; \"no\" is not an answer to it.", true, action, true));
++                    }
+                     if (resolvedIndex != null) {
+                         if (answer != null) {
+                             logger.warn("[" + username + "] choose_action: ignoring answer=" + answer + " because index was also provided for GAME_TARGET");
+@@ -528,7 +534,7 @@ public final class BridgeDecisionFlowService {
+                             break;
+                         }
+                         logChoiceOutOfRangeDiagnostic(method, resolvedIndex, choiceBackings, projectedChoices);
+-                        if (!required) {
++                        if (!required || input.strict()) {
+                             return chooseActionDone(buildChooseActionError(result, "index_out_of_range",
+                                 "Index " + resolvedIndex + " is out of range"
+                                     + " (valid: 0-" + (choiceBackings.size() - 1) + ")"
+@@ -652,6 +658,10 @@ public final class BridgeDecisionFlowService {
+                         return chooseActionDone(buildChooseActionError(result, "missing_param",
+                             "Integer 'pile' (1 or 2) required for GAME_CHOOSE_PILE", true, action));
+                     }
++                    if (input.strict() && pile != 1 && pile != 2) {
++                        return chooseActionDone(buildChooseActionError(result, "index_out_of_range",
++                            "Pile " + pile + " does not exist (1 or 2).", true, action));
++                    }
+                     boolean pileChoice = pile == 1;
+                     sendBooleanOrDie(gameId, pileChoice, "chooseAction:GAME_CHOOSE_PILE");
+                     result.action_taken = "selected_pile_" + pile;
+@@ -662,6 +672,10 @@ public final class BridgeDecisionFlowService {
+                             "Integer 'amount' required for GAME_GET_AMOUNT", true, action));
+                     }
+                     GameClientMessage msg = (GameClientMessage) data;
++                    if (input.strict() && (amount < msg.getMin() || amount > msg.getMax())) {
++                        return chooseActionDone(buildChooseActionError(result, "amount_out_of_range",
++                            "Amount " + amount + " is outside " + formatAmountRange(msg.getMin(), msg.getMax()) + ".", true, action));
++                    }
+                     int clamped = Math.max(msg.getMin(), Math.min(msg.getMax(), amount));
+                     sendIntegerOrDie(gameId, clamped, "chooseAction:GAME_GET_AMOUNT");
+                     result.action_taken = "amount_" + clamped;
+@@ -1826,6 +1840,11 @@ public final class BridgeDecisionFlowService {
+                     ? playableForPlan.getObjects().get(targetId) : null;
+                 if (stats != null && (sourceMayPay || !targetId.equals(payingForId))
+                         && !processorState.interactionState().unusablePaymentSource(targetId)) {
++                    if (processorState.interactionState().manaPlanStrict() && entry.abilityIndex() != null
++                            && (entry.abilityIndex() < 0 || entry.abilityIndex() >= stats.getAllManaAbilityNames().size())) {
++                        return cancelSpellFromBadManaPlan(gameId, payingForId, messageText,
++                            "the mana plan's source " + entry.value() + " has no usable mana ability " + entry.abilityIndex());
++                    }
+                     logger.info("[" + username + "] Mana plan: \"" + messageText + "\" -> tapping " + entry.value());
+                     processorState.interactionState().setManaPlanAbilityIndex(entry.abilityIndex());
+                     processorState.interactionState().notePaymentSource(targetId);
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionState.java
+index 1fe5c84..ec65237 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionState.java
+@@ -6,10 +6,16 @@ import java.util.Objects;
+ 
+ public final class BridgeDecisionState {
+     private PendingAction pendingAction = null;
++    private int prompts = 0;
+     private BridgeChooseActionFlow pendingChooseActionFlow = null;
+     private BridgePassPriorityFlow pendingPassPriorityFlow = null;
+     private Runnable pendingActionChangedListener = () -> {};
+ 
++    /** commander-lab patch 0029: the number of the prompt that comes in now; those the bridge answers itself count as well. */
++    public int nextPromptNumber() {
++        return ++prompts;
++    }
++
+     public PendingAction pendingAction() {
+         return pendingAction;
+     }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+index 1be710a..5c06529 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+@@ -28,6 +28,7 @@ public final class BridgeInteractionState {
+     private String poolManaMessage = null;
+     private List<BridgeManaPlanEntry> manaPlan = null;
+     private Integer manaPlanAbilityIndex = null;
++    private boolean manaPlanStrict = false;             // an ability index the source does not have gives the payment up
+     private UUID planPayment = null;                    // the payment the plan was begun for
+     private boolean manaPlanAutoTapFallback = true;
+     private BridgeManaPlanEntry convoke = null;         // the creature being tapped for convoke, until the next payment prompt
+@@ -198,10 +199,19 @@ public final class BridgeInteractionState {
+         this.manaPlan = manaPlan == null ? null : new ArrayList<>(manaPlan);
+         this.manaPlanAutoTapFallback = autoTapFallback;
+         this.manaPlanAbilityIndex = null;
++        this.manaPlanStrict = false;
+         this.planPayment = null;
+         resetConvoke();
+     }
+ 
++    public void setManaPlanStrict(boolean strict) {
++        manaPlanStrict = strict;
++    }
++
++    public boolean manaPlanStrict() {
++        return manaPlanStrict;
++    }
++
+     /**
+      * A payment is asked for. A plan that is used up has paid what it was sent for: another payment that follows ("Pay {2}?"
+      * for Spell Pierce) is not judged by it. The cost of a source of the plan's own payment belongs to that payment.
+@@ -221,6 +231,7 @@ public final class BridgeInteractionState {
+         manaPlan = null;
+         manaPlanAbilityIndex = null;
+         manaPlanAutoTapFallback = true;
++        manaPlanStrict = false;
+         planPayment = null;
+         resetConvoke();
+     }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+index edbdc02..fa18a26 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgePublishedQueryBuilder.java
+@@ -84,6 +84,7 @@ public final class BridgePublishedQueryBuilder {
+         }
+ 
+         result.action_pending = true;
++        result.prompt = action.prompt() > 0 ? action.prompt() : null;
+         result.action_type = action.method().name();
+         result.message = BridgePromptFormatting.stripHtml(action.message());
+ 
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+index 9c80f23..f65d26b 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+@@ -19,6 +19,10 @@ public class ActionResult {
+     @ResultField(description = "Our last spell or ability was undone because its payment failed: {id, prompt, reason}")
+     public Map<String, Object> cancelled;
+ 
++    @ResultField(description = "Number of this prompt; sent back with choose_action, an answer to another prompt is refused",
++        conditional = "action_pending")
++    public Integer prompt;
++
+     @ResultField(description = "XMage callback method name")
+     public String action_type;
+ 
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
+index 4edf33c..ad5b812 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ChooseActionTool.java
+@@ -20,7 +20,7 @@ public class ChooseActionTool {
+         @ResultField(description = "Whether accepted")
+         public Boolean success;
+ 
+-        @ResultField(description = "no_pending_action, missing_param, index_out_of_range, invalid_choice, batch_failed, cancelled, internal_error, unknown_action_type")
++        @ResultField(description = "no_pending_action, stale_prompt, required_target, amount_out_of_range, missing_param, index_out_of_range, invalid_choice, batch_failed, cancelled, internal_error, unknown_action_type")
+         public String error_code;
+ 
+         @ResultField(description = "Can retry with different parameters")
+@@ -67,7 +67,11 @@ public class ChooseActionTool {
+             @Param(description = "Batch attack: comma-separated IDs (e.g. \"p1,p2\") or \"all\". "
+                 + "Auto-confirms.") String attackers,
+             @Param(description = "Batch block: comma-separated \"blocker:attacker\" pairs "
+-                + "(e.g. \"p5:p1,p6:p2\"). Auto-confirms.") String blockers) {
++                + "(e.g. \"p5:p1,p6:p2\"). Auto-confirms.") String blockers,
++            @Param(description = "Number of the prompt this answers (its field prompt). If another one is pending by now, "
++                + "nothing is answered: error_code stale_prompt.") Integer prompt,
++            @Param(description = "Refuse, instead of adjusting, a \"no\" to a required target, an index or an amount out of range "
++                + "and a mana plan's ability that does not exist (default false).") Boolean strict) {
+         // Parse choice into index/id/answer for the handler
+         Integer index = null;
+         String id = null;
+@@ -93,7 +97,7 @@ public class ChooseActionTool {
+         // Treat empty arrays/strings as "not provided"
+         int[] effectiveAmounts = (amounts != null && amounts.length == 0) ? null : amounts;
+         String effectiveText = (text != null && text.isEmpty()) ? null : text;
+-        return handler.chooseAction(index, id, answer, amount, effectiveAmounts, pile, effectiveText, manaPlanArray, auto_tap, attackersArray, blockersArray);
++        return handler.chooseAction(index, id, answer, amount, effectiveAmounts, pile, effectiveText, manaPlanArray, auto_tap, attackersArray, blockersArray, prompt, Boolean.TRUE.equals(strict));
+     }
+ 
+     private static String[] splitCsv(String value) {
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index 490f5a6..a8710f9 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -4981,6 +4981,35 @@ class BridgeCallbackHandlerTest {
+         assertThat(p.cancel()).isNull();
+     }
+ 
++    // -- commander-lab patch 0029: answers for one prompt, and strict answers ------------------------------------------
++
++    private static ChooseActionTool.Result answer(Payment p, Boolean answer, Integer index, Integer prompt, boolean strict) {
++        return p.handler.chooseAction(index, null, answer, null, null, null, null, null, null, null, null, prompt, strict);
++    }
++
++    @Test
++    void anAnswerToAnotherPromptIsRefusedAndNothingIsSent() throws Exception {
++        Payment p = new Payment();
++        setField(p.handler, "pendingAction", new PendingAction(p.gameId, ClientCallbackMethod.GAME_SELECT,
++            new GameClientMessage(p.view(), Collections.<String, Serializable>emptyMap(), "Play"), "Play", p.seq, 7));
++        assertThat(answer(p, false, null, 6, false).error_code).isEqualTo("stale_prompt");
++        assertThat(p.sent).isEmpty();
++        assertThat(p.handler.getActionChoices(null).prompt).isEqualTo(7);
++    }
++
++    @Test
++    void strictRefusesNoAndABadIndexForARequiredTarget() throws Exception {
++        Payment p = new Payment();
++        Map<String, Serializable> options = new HashMap<>();
++        options.put("possibleTargets", new java.util.HashSet<>(List.of(p.permanent("A", manaStats(), "p1"), p.permanent("B", manaStats(), "p2"))));
++        GameClientMessage message = new GameClientMessage(p.view(), options, "Select creature");
++        setField(message, "flag", true);
++        setField(p.handler, "pendingAction", new PendingAction(p.gameId, ClientCallbackMethod.GAME_TARGET, message, "Select", p.seq, 3));
++        assertThat(answer(p, false, null, 3, true).error_code).isEqualTo("required_target");
++        assertThat(answer(p, null, 9, 3, true).error_code).isEqualTo("index_out_of_range");
++        assertThat(p.sent).isEmpty();
++    }
++
+     // -- commander-lab patch 0025: a mode is the player's to choose, whatever plan is held -------------------------------
+ 
+     @Test

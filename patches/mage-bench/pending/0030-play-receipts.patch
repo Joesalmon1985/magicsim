@@ -1,0 +1,719 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index 50f26ff..f681d77 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -72,6 +72,9 @@ public final class BridgeDecisionFlowService {
+     private int manaLoopCount;
+     private final Set<UUID> manaLoopSkip = new HashSet<>();
+ 
++    private UUID chosenObject;                  // chosen at the last priority prompt, until the next decision (patch 0030)
++    private int receiptsBefore;
++
+     private final String username;
+     private final Logger logger;
+     private final BridgeProcessorState processorState;
+@@ -434,6 +437,11 @@ public final class BridgeDecisionFlowService {
+                                     processorState.interactionState().clearManaPlan();
+                                 }
+                                 processorState.interactionState().setAbilityText(text);
++                                if (detectCombatSelect(action) == null) {
++                                    processorState.gameLogState().notePlay(action.prompt());
++                                    chosenObject = chosenUuid;
++                                    receiptsBefore = processorState.gameLogState().receiptsRead();
++                                }
+                                 sendUuidOrDie(gameId, chosenUuid, "chooseAction:GAME_SELECT_index");
+                                 result.action_taken = "selected_" + resolvedIndex;
+                                 usedIndex = true;
+@@ -861,6 +869,14 @@ public final class BridgeDecisionFlowService {
+             PendingAction nextAction) {
+         result.game_seq = nextAction.gameSeq();
+         result.cancelled = processorState.interactionState().consumeCancel();
++        // commander-lab patch 0030: priority again and nothing was begun for the object chosen: the server did not take it
++        if (chosenObject != null && nextAction.method() == ClientCallbackMethod.GAME_SELECT
++                && receiptsBefore == processorState.gameLogState().receiptsRead()) {
++            processorState.gameLogState().addRefused(previousAction.prompt(), processorServices.viewLocator().getStableShortId(chosenObject,
++                processorServices.viewLocator().findCardViewById(chosenObject, processorState.currentGameView()), processorState.currentGameView()));
++        }
++        chosenObject = null;
++        result.receipts = processorState.gameLogState().drainReceipts();
+         mergeActionChoices(result, null, nextAction);
+         String summary = "after=" + summarizePendingAction(previousAction)
+             + ",woke_to=" + summarizePendingAction(nextAction)
+@@ -872,6 +888,7 @@ public final class BridgeDecisionFlowService {
+     public void finishChooseActionWithoutNextDecision(
+             ChooseActionTool.Result result,
+             PendingAction previousAction) {
++        result.receipts = processorState.gameLogState().drainReceipts();
+         String summary = "after=" + summarizePendingAction(previousAction)
+             + ",woke_to=game_over"
+             + ",playerDead=" + processorState.gameState().playerDead()
+@@ -887,6 +904,7 @@ public final class BridgeDecisionFlowService {
+             PendingAction nextAction) {
+         result.game_seq = nextAction.gameSeq();
+         result.cancelled = processorState.interactionState().consumeCancel();
++        result.receipts = processorState.gameLogState().drainReceipts();
+         mergeActionChoices(result, null, nextAction);
+     }
+ 
+@@ -928,6 +946,7 @@ public final class BridgeDecisionFlowService {
+         result.action_type = action.method().name();
+         result.game_seq = action.gameSeq();
+         result.stop_reason = stopReason;
++        result.receipts = processorState.gameLogState().drainReceipts();
+         if (customizer != null) {
+             customizer.accept(result);
+         }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
+index 81d6eed..e2b5ba9 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeGameLogState.java
+@@ -1,11 +1,17 @@
+ package mage.client.bridge.processor;
+ 
++import com.google.gson.Gson;
++import com.google.gson.GsonBuilder;
++import com.google.gson.ToNumberPolicy;
++import com.google.gson.reflect.TypeToken;
+ import mage.client.bridge.tools.ActionResult;
+ import mage.game.BridgeLogEntry;
+ 
+ import java.util.ArrayDeque;
+ import java.util.ArrayList;
++import java.util.HashMap;
+ import java.util.HashSet;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Set;
+@@ -15,6 +21,12 @@ public final class BridgeGameLogState {
+     }
+ 
+     private static final String TABLE_MESSAGE = "TABLE_MESSAGE";     // BridgeLogEntry.TABLE_MESSAGE of the patched engine
++    private static final String LAB_RECEIPT = "LAB_RECEIPT";         // BridgeLogEntry.LAB_RECEIPT, patch 0030
++    private static final Gson GSON = new GsonBuilder().setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE).create();
++    private final List<Map<String, Object>> receipts = new ArrayList<>();
++    private final Map<Object, Integer> promptOfPlay = new HashMap<>();      // number of the play -> the prompt it was the answer to
++    private int receiptsRead = 0;
++    private int playPrompt = 0;
+     private final List<String> unseenChat = new ArrayList<>();
+     private final List<BridgePublishedLogEntry> publishedLog = new ArrayList<>();
+     private final List<String> tableLog = new ArrayList<>();
+@@ -25,7 +37,57 @@ public final class BridgeGameLogState {
+     private int nextPublishedCursor = 0;
+     private int lastPublishedBridgeEventIndex = -1;
+ 
++    /** An object was chosen at this priority prompt: the next play the server accepts is the answer to it. */
++    public void notePlay(int prompt) {
++        playPrompt = prompt;
++    }
++
++    public int receiptsRead() {
++        return receiptsRead;
++    }
++
++    private void recordReceipt(String json) {
++        if (json == null) {
++            return;
++        }
++        Map<String, Object> receipt = GSON.fromJson(json, new TypeToken<LinkedHashMap<String, Object>>() { }.getType());
++        receiptsRead++;
++        if ("accepted".equals(receipt.get("state")) && playPrompt > 0) {
++            promptOfPlay.put(receipt.get("n"), playPrompt);
++            playPrompt = 0;
++        }
++        Integer prompt = promptOfPlay.get(receipt.get("n"));
++        if (prompt != null) {
++            receipt.put("prompt", prompt);
++        }
++        receipts.add(receipt);
++    }
++
++    /** The server began nothing for the object chosen at that prompt. */
++    public void addRefused(int prompt, String id) {
++        playPrompt = 0;
++        Map<String, Object> receipt = new LinkedHashMap<>();
++        receipt.put("state", "refused");
++        receipt.put("prompt", prompt);
++        receipt.put("id", id);
++        receipts.add(receipt);
++    }
++
++    /** What the seat has not been told yet, or null. */
++    public List<Map<String, Object>> drainReceipts() {
++        if (receipts.isEmpty()) {
++            return null;
++        }
++        List<Map<String, Object>> told = new ArrayList<>(receipts);
++        receipts.clear();
++        return told;
++    }
++
+     public void reset() {
++        receipts.clear();
++        promptOfPlay.clear();
++        receiptsRead = 0;
++        playPrompt = 0;
+         unseenChat.clear();
+         publishedLog.clear();
+         synchronized (tableLog) {
+@@ -157,6 +219,10 @@ public final class BridgeGameLogState {
+                 recordTableMessage(event.cardName());
+                 continue;
+             }
++            if (LAB_RECEIPT.equals(event.type())) {
++                recordReceipt(event.cardName());
++                continue;
++            }
+             publishedLog.add(new BridgePublishedLogEntry(nextPublishedCursor++, event, null));
+         }
+     }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+index f65d26b..72d9cd6 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/ActionResult.java
+@@ -23,6 +23,10 @@ public class ActionResult {
+         conditional = "action_pending")
+     public Integer prompt;
+ 
++    @ResultField(description = "What became of our plays since the last prompt, in order: {n, prompt, state, kind, id, name, ...}. state: accepted, "
++        + "on_stack (cost, paid, sources, x), resolved, undone (reason), countered (by), fizzled, left_stack, refused")
++    public List<Map<String, Object>> receipts;
++
+     @ResultField(description = "XMage callback method name")
+     public String action_type;
+ 
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
+index 9db1c89..b6507a9 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/processor/BridgeGameLogStateTest.java
+@@ -97,6 +97,24 @@ class BridgeGameLogStateTest {
+         assertThat(state.tableMessagesSince(0)).isEmpty();
+     }
+ 
++    @Test
++    void receiptsAreToldOnceWithThePromptTheyAnswerAndNotLogged() {
++        BridgeGameLogState state = new BridgeGameLogState();
++        state.notePlay(5);
++        state.recordFetchedBridgeEvents(List.of(receipt(0, "{\"n\":1,\"state\":\"accepted\"}"), receipt(1, null),
++            receipt(2, "{\"n\":1,\"state\":\"on_stack\",\"cost\":\"{G}\"}")));
++        assertThat(state.publishedGameLog().entries()).isEmpty();
++        assertThat(state.receiptsRead()).isEqualTo(2);
++        assertThat(state.drainReceipts()).hasSize(2).allSatisfy(r -> assertThat(r).containsEntry("prompt", 5).containsEntry("n", 1L));
++        assertThat(state.drainReceipts()).isNull();
++        state.addRefused(9, "p3");
++        assertThat(state.drainReceipts()).singleElement().satisfies(r -> assertThat(r).containsEntry("state", "refused").containsEntry("id", "p3"));
++    }
++
++    private static BridgeLogEntry receipt(int index, String json) {
++        return new BridgeLogEntry(index, index, "LAB_RECEIPT", 1, null, null, null, "Alice", json, null, 0, false);
++    }
++
+     private static BridgeLogEntry table(int index, String message) {
+         return new BridgeLogEntry(index, index, "TABLE_MESSAGE", 1, null, null, null, null, message, null, 0, true);
+     }
+diff --git a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+index 5062e89..c496415 100644
+--- a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
++++ b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+@@ -1812,6 +1812,9 @@ public class HumanPlayer extends PlayerImpl {
+             UUID responseId = getFixedResponseUUID(game);
+             if (response.getBoolean() != null) {
+                 // cancel
++                if (game.getLabReceipts() != null) {
++                    game.getLabReceipts().notPaid(this, unpaid.getText());
++                }
+                 return false;
+             } else if (responseId != null) {
+                 // pay from mana object
+diff --git a/Mage/src/main/java/mage/game/BridgeLogEntry.java b/Mage/src/main/java/mage/game/BridgeLogEntry.java
+index 8a9d5ad..ab59513 100644
+--- a/Mage/src/main/java/mage/game/BridgeLogEntry.java
++++ b/Mage/src/main/java/mage/game/BridgeLogEntry.java
+@@ -31,6 +31,9 @@ public record BridgeLogEntry(
+     /** A public game message, or what one player was shown (not visible to all); its text is in cardName. No game event has this name. */
+     public static final String TABLE_MESSAGE = "TABLE_MESSAGE";
+ 
++    /** What became of a play of this player (LabReceipts), as JSON in cardName; given to nobody else. */
++    public static final String LAB_RECEIPT = "LAB_RECEIPT";
++
+     /**
+      * Return a copy with cardName redacted (set to null).
+      * Used for visibility filtering when delivering to non-owning players.
+diff --git a/Mage/src/main/java/mage/game/Game.java b/Mage/src/main/java/mage/game/Game.java
+index 774fd22..8abd25b 100644
+--- a/Mage/src/main/java/mage/game/Game.java
++++ b/Mage/src/main/java/mage/game/Game.java
+@@ -837,4 +837,9 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
+ 
+     // Bridge event log: structured action events for MCP clients
+     java.util.List<BridgeLogEntry> getBridgeEventsSince(int cursor, java.util.UUID playerId);
++
++    /** commander-lab patch 0030: the account of the players' plays; null on every copy and simulation. */
++    default LabReceipts getLabReceipts() {
++        return null;
++    }
+ }
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index 888be9d..cbfb92e 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -190,6 +190,7 @@ public abstract class GameImpl implements Game {
+     // Bridge event log: structured action events for MCP clients.
+     // Transient and NOT copied — simulation copies get null (recordBridgeEvent checks for this).
+     private transient List<BridgeLogEntry> bridgeEventBuffer;
++    private transient LabReceipts labReceipts;          // like the buffer it writes to: null on copies
+ 
+     private static final Set<GameEvent.EventType> BRIDGE_EVENT_TYPES = Set.of(
+             GameEvent.EventType.SPELL_CAST,
+@@ -220,6 +221,7 @@ public abstract class GameImpl implements Game {
+         this.gameSeq = new AtomicInteger(0);
+         this.shortIdRegistry = new ShortIdRegistry();
+         this.bridgeEventBuffer = Collections.synchronizedList(new ArrayList<>());
++        this.labReceipts = new LabReceipts(this::bufferReceipt);
+ 
+         initGameDefaultWatchers();
+     }
+@@ -1982,6 +1984,9 @@ public abstract class GameImpl implements Game {
+         } finally {
+             if (top != null) {
+                 state.getStack().remove(top, this); // seems partly redundant because move card from stack to grave is already done and the stack removed
++                if (!wasError && labReceipts != null) {
++                    labReceipts.resolved(top.getId(), this);
++                }
+                 if (!wasError) {
+                     checkInfiniteLoop(top.getSourceId());
+                 }
+@@ -3671,6 +3676,9 @@ public abstract class GameImpl implements Game {
+     public void fireEvent(GameEvent event) {
+         if (!simulation) {
+             recordBridgeEvent(event);
++            if (labReceipts != null) {
++                labReceipts.event(event, this);
++            }
+         }
+         state.handleEvent(event, this);
+     }
+@@ -4597,6 +4605,18 @@ public abstract class GameImpl implements Game {
+         }
+     }
+ 
++    @Override
++    public LabReceipts getLabReceipts() {
++        return simulation ? null : labReceipts;
++    }
++
++    private void bufferReceipt(String playerName, String receipt) {
++        synchronized (bridgeEventBuffer) {
++            bridgeEventBuffer.add(new BridgeLogEntry(bridgeEventBuffer.size(), getGameSeq(), BridgeLogEntry.LAB_RECEIPT, getTurnNum(),
++                    null, null, null, playerName, receipt, null, 0, false));
++        }
++    }
++
+     @Override
+     public List<BridgeLogEntry> getBridgeEventsSince(int cursor, UUID playerId) {
+         if (bridgeEventBuffer == null) {
+@@ -4613,10 +4633,10 @@ public abstract class GameImpl implements Game {
+                     Player requestingPlayer = getPlayer(playerId);
+                     if (requestingPlayer != null && requestingPlayer.getName().equals(entry.player())) {
+                         result.add(entry);
+-                    } else {
++                    } else if (!BridgeLogEntry.LAB_RECEIPT.equals(entry.type())) {
+                         result.add(entry.redacted());
+                     }
+-                } else {
++                } else if (!BridgeLogEntry.LAB_RECEIPT.equals(entry.type())) {
+                     result.add(entry.redacted());
+                 }
+             }
+diff --git a/Mage/src/main/java/mage/game/LabReceipts.java b/Mage/src/main/java/mage/game/LabReceipts.java
+new file mode 100644
+index 0000000..35cc0d9
+--- /dev/null
++++ b/Mage/src/main/java/mage/game/LabReceipts.java
+@@ -0,0 +1,319 @@
++package mage.game;
++
++import mage.MageObject;
++import mage.abilities.Ability;
++import mage.abilities.ActivatedAbility;
++import mage.abilities.PlayLandAbility;
++import mage.game.events.GameEvent;
++import mage.game.stack.StackObject;
++import mage.players.Player;
++import mage.util.CardUtil;
++
++import java.util.ArrayDeque;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.Deque;
++import java.util.HashMap;
++import java.util.Iterator;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.function.BiConsumer;
++
++/**
++ * commander-lab patch 0030: what became of each play of a player, told to that player only.
++ * <p>
++ * A play is accepted when the engine starts it. From there it is on_stack (paid, with the cost asked and the sources used),
++ * resolved, undone (with the reason), countered (with what countered it), fizzled, or left_stack in some other way. A land, a mana
++ * ability at priority and a special action use no stack: accepted, then resolved or undone. Mana abilities used for a payment are
++ * the sources of that play. Lives on the real game only: copies and simulations have none, so nothing is told of them.
++ */
++public final class LabReceipts {
++
++    private static final class Play {
++        private final int n;
++        private final UUID playerId;
++        private final String player;
++        private final String kind;
++        private final UUID sourceId;
++        private final String id;
++        private final String name;
++        private final String rule;
++        private final List<Map<String, Object>> sources = new ArrayList<>();
++        private UUID stackId;
++        private String reason;
++
++        private Play(int n, Player player, String kind, UUID sourceId, String id, String name, String rule) {
++            this.n = n;
++            this.playerId = player.getId();
++            this.player = player.getName();
++            this.kind = kind;
++            this.sourceId = sourceId;
++            this.id = id;
++            this.name = name;
++            this.rule = rule;
++        }
++
++        private boolean paysForAnother() {
++            return kind.equals("mana") || kind.equals("special_mana");
++        }
++    }
++
++    private final BiConsumer<String, String> sink;                      // player's name, the receipt as JSON
++    private final Map<UUID, Deque<Play>> open = new HashMap<>();        // begun and not finished, the innermost first
++    private final Map<UUID, Play> onStack = new LinkedHashMap<>();
++    private final Map<UUID, Integer> numbers = new HashMap<>();
++
++    LabReceipts(BiConsumer<String, String> sink) {
++        this.sink = sink;
++    }
++
++    /** The engine begins to play this for the player. */
++    public synchronized void begin(Player player, ActivatedAbility ability, Game game) {
++        Deque<Play> plays = open.computeIfAbsent(player.getId(), k -> new ArrayDeque<>());
++        Play play = create(player, kindOf(ability), ability.getSourceId(), ability.getRule(), game,
++                !plays.isEmpty() && (ability.isManaAbility() || kindOf(ability).equals("special_mana")));
++        if (!(play.paysForAnother() && !plays.isEmpty())) {
++            tell(play, "accepted", null);
++        }
++        plays.push(play);
++    }
++
++    /** That play is over: on the stack, done without it, or undone. */
++    public synchronized void end(Player player, boolean done, Game game) {
++        Deque<Play> plays = open.get(player.getId());
++        if (plays == null || plays.isEmpty()) {
++            return;
++        }
++        Play play = plays.pop();
++        if (play.paysForAnother() && !plays.isEmpty()) {
++            if (done) {
++                List<Map<String, Object>> sources = plays.peek().sources;
++                if (play.kind.equals("mana")) {
++                    sources.add(source(play.id, play.name, play.rule));
++                }
++                sources.addAll(play.sources);
++            }
++            return;
++        }
++        if (!done) {
++            tell(play, "undone", Collections.singletonMap("reason",
++                    play.reason != null ? play.reason : "not allowed, or given up while it was announced"));
++        } else if (play.stackId != null) {
++            onStack.put(play.stackId, play);
++            tell(play, "on_stack", payment(play, game));
++        } else {
++            Map<String, Object> more = new LinkedHashMap<>();
++            if (!play.sources.isEmpty()) {
++                more.put("sources", play.sources);
++            }
++            tell(play, "resolved", more);
++        }
++    }
++
++    /** The player gives the payment up with this much still owed. */
++    public synchronized void notPaid(Player player, String owed) {
++        Deque<Play> plays = open.get(player.getId());
++        if (plays != null && !plays.isEmpty()) {
++            plays.peek().reason = "not paid: " + owed + " was still owed";
++        }
++    }
++
++    /** The game's own events. */
++    synchronized void event(GameEvent event, Game game) {
++        switch (event.getType()) {
++            case SPELL_CAST:
++            case ACTIVATED_ABILITY:
++                placed(event, game);
++                break;
++            case TAPPED: {
++                // a creature tapped by the special payment (convoke) that is going on
++                Deque<Play> plays = event.getPlayerId() == null ? null : open.get(event.getPlayerId());
++                if (plays != null && !plays.isEmpty() && plays.peek().kind.equals("special_mana")) {
++                    MageObject tapped = game.getObject(event.getTargetId());
++                    plays.peek().sources.add(source(idOf(event.getTargetId(), game), tapped == null ? null : tapped.getName(), plays.peek().rule));
++                }
++                break;
++            }
++            case COUNTERED: {
++                Play play = take(event.getTargetId());
++                if (play != null) {
++                    MageObject by = event.getSourceId() == null ? null : game.getObject(event.getSourceId());
++                    tell(play, "countered", by == null ? null : Collections.singletonMap("by", by.getName()));
++                }
++                break;
++            }
++            default:
++                break;
++        }
++    }
++
++    /** A spell or ability is on the stack and paid for: one of the plays begun here, or a spell cast by an effect. */
++    private void placed(GameEvent event, Game game) {
++        Deque<Play> plays = open.get(event.getPlayerId());
++        String kind = event.getType() == GameEvent.EventType.SPELL_CAST ? "cast" : "activate";
++        if (plays != null) {
++            for (Play play : plays) {
++                if (play.stackId == null && play.kind.equals(kind) && play.sourceId.equals(event.getSourceId())) {
++                    play.stackId = event.getTargetId();
++                    return;
++                }
++            }
++        }
++        Player player = game.getPlayer(event.getPlayerId());
++        if (player == null || event.getSourceId() == null) {
++            return;
++        }
++        Play play = create(player, kind, event.getSourceId(), null, game, false);
++        play.stackId = event.getTargetId();
++        onStack.put(play.stackId, play);
++        Map<String, Object> more = payment(play, game);
++        more.put("by_effect", true);
++        tell(play, "on_stack", more);
++    }
++
++    /** Its targets are all gone: it does nothing. */
++    public synchronized void fizzled(UUID stackId) {
++        Play play = take(stackId);
++        if (play != null) {
++            tell(play, "fizzled", Collections.singletonMap("reason", "no target is legal any more"));
++        }
++    }
++
++    /** The top of the stack has resolved; whatever else is gone from the stack left it by an effect. */
++    synchronized void resolved(UUID stackId, Game game) {
++        Play play = onStack.remove(stackId);
++        if (play != null) {
++            tell(play, "resolved", null);
++        }
++        for (Iterator<Play> it = onStack.values().iterator(); it.hasNext(); ) {
++            Play other = it.next();
++            if (game.getStack().getStackObject(other.stackId) == null) {
++                it.remove();
++                tell(other, "left_stack", null);
++            }
++        }
++    }
++
++    private Play take(UUID stackOrSourceId) {
++        Play play = onStack.remove(stackOrSourceId);
++        if (play == null && stackOrSourceId != null) {                  // SpellStack.counter takes the card's id as well
++            for (Play other : onStack.values()) {
++                if (stackOrSourceId.equals(other.sourceId) && other.kind.equals("cast")) {
++                    return onStack.remove(other.stackId);
++                }
++            }
++        }
++        return play;
++    }
++
++    private Play create(Player player, String kind, UUID sourceId, String rule, Game game, boolean inner) {
++        MageObject object = game.getObject(sourceId);
++        int n = inner ? 0 : numbers.merge(player.getId(), 1, Integer::sum);
++        return new Play(n, player, kind, sourceId, idOf(sourceId, game), object == null ? null : object.getName(), rule);
++    }
++
++    private static String kindOf(ActivatedAbility ability) {
++        if (ability instanceof PlayLandAbility) {
++            return "land";
++        }
++        switch (ability.getAbilityType()) {
++            case SPELL:
++                return "cast";
++            case ACTIVATED_MANA:
++                return "mana";
++            case SPECIAL_MANA_PAYMENT:
++                return "special_mana";
++            case SPECIAL_ACTION:
++                return "special";
++            default:
++                return "activate";
++        }
++    }
++
++    /** The id the clients know the object by. Never a new one: that would shift the ids given after it. */
++    private static String idOf(UUID objectId, Game game) {
++        int number = objectId == null ? Integer.MAX_VALUE : game.getShortIdRegistry().getSequence(objectId);
++        return number == Integer.MAX_VALUE ? null : "p" + number;
++    }
++
++    private static Map<String, Object> source(String id, String name, String rule) {
++        Map<String, Object> source = new LinkedHashMap<>();
++        source.put("id", id);
++        source.put("name", name);
++        source.put("ability", rule);
++        return source;
++    }
++
++    private Map<String, Object> payment(Play play, Game game) {
++        Map<String, Object> more = new LinkedHashMap<>();
++        StackObject object = game.getStack().getStackObject(play.stackId);
++        Ability ability = object == null ? null : object.getStackAbility();
++        if (ability != null) {
++            more.put("cost", ability.getManaCostsToPay().getText());
++            more.put("paid", ability.getManaCostsToPay().getUsedManaToPay().toString());
++            if (!ability.getManaCostsToPay().getVariableCosts().isEmpty()) {
++                more.put("x", CardUtil.getSourceCostsTag(game, ability, "X", 0));
++            }
++        }
++        more.put("sources", play.sources);
++        return more;
++    }
++
++    private void tell(Play play, String state, Map<String, Object> more) {
++        Map<String, Object> receipt = new LinkedHashMap<>();
++        receipt.put("n", play.n);
++        receipt.put("state", state);
++        receipt.put("kind", play.kind);
++        receipt.put("id", play.id);
++        receipt.put("name", play.name);
++        if (more != null) {
++            receipt.putAll(more);
++        }
++        StringBuilder sb = new StringBuilder();
++        write(sb, receipt);
++        sink.accept(play.player, sb.toString());
++    }
++
++    private static void write(StringBuilder sb, Object value) {
++        if (value instanceof Map) {
++            sb.append('{');
++            String comma = "";
++            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
++                if (entry.getValue() == null) {
++                    continue;
++                }
++                sb.append(comma);
++                write(sb, entry.getKey());
++                sb.append(':');
++                write(sb, entry.getValue());
++                comma = ",";
++            }
++            sb.append('}');
++        } else if (value instanceof List) {
++            sb.append('[');
++            String comma = "";
++            for (Object item : (List<?>) value) {
++                sb.append(comma);
++                write(sb, item);
++                comma = ",";
++            }
++            sb.append(']');
++        } else if (value instanceof Number || value instanceof Boolean) {
++            sb.append(value);
++        } else {
++            sb.append('"');
++            for (char c : String.valueOf(value).toCharArray()) {
++                if (c == '"' || c == '\\') {
++                    sb.append('\\').append(c);
++                } else if (c < ' ') {
++                    sb.append(' ');
++                } else {
++                    sb.append(c);
++                }
++            }
++            sb.append('"');
++        }
++    }
++}
+diff --git a/Mage/src/main/java/mage/game/stack/Spell.java b/Mage/src/main/java/mage/game/stack/Spell.java
+index c9de588..979ef95 100644
+--- a/Mage/src/main/java/mage/game/stack/Spell.java
++++ b/Mage/src/main/java/mage/game/stack/Spell.java
+@@ -328,6 +328,10 @@ public class Spell extends StackObjectImpl implements Card {
+                 return result;
+             }
+             //20091005 - 608.2b
++            mage.game.LabReceipts receipts = game.getLabReceipts();
++            if (receipts != null) {
++                receipts.fizzled(getId());
++            }
+             if (!game.isSimulation()) {
+                 game.informPlayers(getName() + " has been fizzled.");
+             }
+@@ -394,6 +398,10 @@ public class Spell extends StackObjectImpl implements Card {
+                 return controller.moveCards(card, Zone.BATTLEFIELD, ability, game, false, faceDown, false, null);
+             } else {
+                 //20091005 - 608.2b
++                mage.game.LabReceipts receipts = game.getLabReceipts();
++                if (receipts != null) {
++                    receipts.fizzled(getId());
++                }
+                 if (!game.isSimulation()) {
+                     game.informPlayers(getName() + " has been fizzled.");
+                 }
+diff --git a/Mage/src/main/java/mage/game/stack/StackAbility.java b/Mage/src/main/java/mage/game/stack/StackAbility.java
+index a55f248..ba16bd5 100644
+--- a/Mage/src/main/java/mage/game/stack/StackAbility.java
++++ b/Mage/src/main/java/mage/game/stack/StackAbility.java
+@@ -86,6 +86,10 @@ public class StackAbility extends StackObjectImpl implements Ability {
+             game.getStack().remove(this, game);
+             return result;
+         }
++        mage.game.LabReceipts receipts = game.getLabReceipts();
++        if (receipts != null) {
++            receipts.fizzled(getId());
++        }
+         if (!game.isSimulation()) {
+             game.informPlayers("Ability has been fizzled: " + getRule());
+         }
+diff --git a/Mage/src/main/java/mage/players/PlayerImpl.java b/Mage/src/main/java/mage/players/PlayerImpl.java
+index 728bead..4de2979 100644
+--- a/Mage/src/main/java/mage/players/PlayerImpl.java
++++ b/Mage/src/main/java/mage/players/PlayerImpl.java
+@@ -1672,6 +1672,21 @@ public abstract class PlayerImpl implements Player, Serializable {
+ 
+     @Override
+     public boolean activateAbility(ActivatedAbility ability, Game game) {
++        mage.game.LabReceipts receipts = ability == null || ability instanceof PassAbility ? null : game.getLabReceipts();
++        if (receipts == null) {
++            return activateAbilityNow(ability, game);
++        }
++        boolean done = false;
++        receipts.begin(this, ability, game);
++        try {
++            done = activateAbilityNow(ability, game);
++            return done;
++        } finally {
++            receipts.end(this, done, game);
++        }
++    }
++
++    private boolean activateAbilityNow(ActivatedAbility ability, Game game) {
+         if (ability == null) {
+             return false;
+         }

@@ -1,0 +1,83 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index 70c85ef..94acab2 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -1814,6 +1814,7 @@ public final class BridgeDecisionFlowService {
+                 && !processorState.interactionState().endConvoke(messageText)) {
+             return cancelSpellFromBadManaPlan(gameId, payingForId, messageText, "a creature tapped for convoke did not pay");
+         }
++        processorState.interactionState().enterPlanPayment(payingForId);
+         List<BridgeManaPlanEntry> plan = processorState.interactionState().manaPlan();
+         while (plan != null && !plan.isEmpty()) {
+             BridgeManaPlanEntry entry = plan.remove(0);
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+index a0e83b2..1be710a 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+@@ -28,6 +28,7 @@ public final class BridgeInteractionState {
+     private String poolManaMessage = null;
+     private List<BridgeManaPlanEntry> manaPlan = null;
+     private Integer manaPlanAbilityIndex = null;
++    private UUID planPayment = null;                    // the payment the plan was begun for
+     private boolean manaPlanAutoTapFallback = true;
+     private BridgeManaPlanEntry convoke = null;         // the creature being tapped for convoke, until the next payment prompt
+     private String convokePrompt = null;                // the payment prompt it was sent for
+@@ -197,13 +198,30 @@ public final class BridgeInteractionState {
+         this.manaPlan = manaPlan == null ? null : new ArrayList<>(manaPlan);
+         this.manaPlanAutoTapFallback = autoTapFallback;
+         this.manaPlanAbilityIndex = null;
++        this.planPayment = null;
+         resetConvoke();
+     }
+ 
++    /**
++     * A payment is asked for. A plan that is used up has paid what it was sent for: another payment that follows ("Pay {2}?"
++     * for Spell Pierce) is not judged by it. The cost of a source of the plan's own payment belongs to that payment.
++     */
++    public void enterPlanPayment(UUID payingForId) {
++        if (manaPlan == null || payingForId == null || payingForSource(payingForId)) {
++            return;
++        }
++        if (planPayment == null) {
++            planPayment = payingForId;
++        } else if (manaPlan.isEmpty() && !planPayment.equals(payingForId)) {
++            clearManaPlan();
++        }
++    }
++
+     public void clearManaPlan() {
+         manaPlan = null;
+         manaPlanAbilityIndex = null;
+         manaPlanAutoTapFallback = true;
++        planPayment = null;
+         resetConvoke();
+     }
+ 
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index cb44dcf..490f5a6 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -4964,6 +4964,23 @@ class BridgeCallbackHandlerTest {
+             new GameClientMessage(p.view(), new HashMap<>(Map.of("sourceMayPay", true)), text), text, p.seq))).isEqualTo("UUID:Sisay");
+     }
+ 
++    // -- commander-lab patch 0028: a plan that is used up says nothing about the next payment ---------------------------
++
++    @Test
++    void aUsedUpConvokePlanDoesNotEndTheNextPayment() throws Exception {
++        Payment p = new Payment();
++        UUID chord = UUID.randomUUID();
++        UUID pierce = UUID.randomUUID();
++        p.permanent("Swamp", manaStats("{T}: Add {B}."), "p1");
++        UUID elf = p.permanent("Elf", manaStats(), "p2");
++        p.choose(chord);
++        p.plan(convoke("p2", "Green"));
++        assertThat(p.pay("{G}", chord)).isEqualTo("String:special");
++        assertThat(askCreature(p, true, elf)).isEqualTo("UUID:Elf");
++        assertThat(p.pay("{2}", pierce)).isEqualTo("UUID:Swamp");
++        assertThat(p.cancel()).isNull();
++    }
++
+     // -- commander-lab patch 0025: a mode is the player's to choose, whatever plan is held -------------------------------
+ 
+     @Test

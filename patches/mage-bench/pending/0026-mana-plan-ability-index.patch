@@ -1,0 +1,131 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index 2c674c5..befee7c 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -1825,7 +1825,12 @@ public final class BridgeDecisionFlowService {
+                     processorState.interactionState().setManaPlanAbilityIndex(entry.abilityIndex());
+                     processorState.interactionState().notePaymentSource(targetId);
+                     processorState.interactionState().resetPoolManaTracking();
+-                    sendUuidOrDie(gameId, targetId, "manaAuto:plan_tap");
++                    if (entry.abilityIndex() != null && entry.abilityIndex() >= 0) {
++                        // commander-lab patch 0026: the server activates this very ability; sent as a bare id, it takes the first that fits
++                        sendStringOrDie(gameId, "tap:" + targetId + ":" + entry.abilityIndex(), "manaAuto:plan_tap_ability");
++                    } else {
++                        sendUuidOrDie(gameId, targetId, "manaAuto:plan_tap");
++                    }
+                     return true;
+                 }
+                 if (!processorState.interactionState().manaPlanAutoTapFallback()) {
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index a958bd8..a5f1c23 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -4934,6 +4934,20 @@ class BridgeCallbackHandlerTest {
+         return new BridgeManaPlanEntry("tap", shortId, index);
+     }
+ 
++    // -- commander-lab patch 0026: the ability a plan names is sent with its source --------------------------------------
++
++    @Test
++    void aPlanSendsTheAbilityItNamesWithItsSource() throws Exception {
++        Payment p = new Payment();
++        UUID spell = UUID.randomUUID();
++        UUID town = p.permanent("Starting Town", manaStats("{T}: Add {C}.", "{T}, Pay 1 life: Add one mana of any color."), "p1");
++        p.permanent("Island", manaStats("{T}: Add {U}."), "p2");
++        p.choose(spell);
++        p.plan(tap("p1", 1), tap("p2", null));
++        assertThat(p.pay("{1}{B}", spell)).isEqualTo("String:tap:" + town + ":1");
++        assertThat(p.pay("{1}", spell)).isEqualTo("UUID:Island");
++    }
++
+     // -- commander-lab patch 0025: a mode is the player's to choose, whatever plan is held -------------------------------
+ 
+     @Test
+@@ -5059,7 +5073,7 @@ class BridgeCallbackHandlerTest {
+         p.permanent("Taiga", manaStats("{T}: Add {R}.", "{T}: Add {G}."), "p2");
+         p.choose(spell);
+         p.plan(tap("p1", 1), tap("p2", null));
+-        assertThat(p.pay("{U}{R}", spell)).isEqualTo("UUID:Island");       // a lone ability: the engine shows no picker
++        assertThat(p.pay("{U}{R}", spell)).startsWith("String:tap:").endsWith(":1");       // a lone ability: the engine shows no picker
+         assertThat(p.pay("{R}", spell)).isEqualTo("UUID:Taiga");
+         assertThat(p.pick("Add {R}", "Add {G}")).isEqualTo("UUID:Add {R}");    // not the Island's index 1
+     }
+@@ -5071,7 +5085,7 @@ class BridgeCallbackHandlerTest {
+         p.permanent("Talon Gates of Madara", manaStats("{T}: Add {C}.", "{1}, {T}: Add one mana of any color."), "p1");
+         p.choose(spell);
+         p.plan(tap("p1", 1));
+-        assertThat(p.pay("{U}", spell)).isEqualTo("UUID:Talon Gates of Madara");
++        assertThat(p.pay("{U}", spell)).startsWith("String:tap:").endsWith(":1");
+         assertThat(p.pick("Add any")).isEqualTo("UUID:Add any");
+         assertThat(p.pick("Sacrifice {this}: Add three mana")).startsWith("UUID:Sacrifice");  // and without a plan
+     }
+diff --git a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+index 7592222..0337e33 100644
+--- a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
++++ b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+@@ -1771,6 +1771,9 @@ public class HumanPlayer extends PlayerImpl {
+         return types;
+     }
+ 
++    /** commander-lab patch 0026: "tap:object id:N" at a payment prompt activates the N-th of the object's mana abilities that can be used now. */
++    private static final String TAP_WITH_ABILITY = "tap:";
++
+     protected boolean playManaHandling(Ability abilityToCast, ManaCost unpaid, String promptText, Game game) {
+         // choose mana to pay (from permanents or from pool)
+         if (!canCallFeedback(game)) {
+@@ -1799,6 +1802,10 @@ public class HumanPlayer extends PlayerImpl {
+             } else if (responseId != null) {
+                 // pay from mana object
+                 playManaAbilities(responseId, abilityToCast, unpaid, game);
++            } else if (response.getString() != null && response.getString().startsWith(TAP_WITH_ABILITY)) {
++                // commander-lab patch 0026: pay from mana object with the ability the client named
++                String[] tap = response.getString().substring(TAP_WITH_ABILITY.length()).split(":");
++                playManaAbilities(UUID.fromString(tap[0]), abilityToCast, unpaid, game, Integer.parseInt(tap[1]));
+             } else if (response.getString() != null && response.getString().equals("special")) {
+                 // pay from special action
+                 if (unpaid instanceof ManaCostsImpl) {
+@@ -1884,6 +1891,11 @@ public class HumanPlayer extends PlayerImpl {
+     }
+ 
+     protected void playManaAbilities(UUID objectId, Ability abilityToCast, ManaCost unpaid, Game game) {
++        playManaAbilities(objectId, abilityToCast, unpaid, game, -1);
++    }
++
++    /** abilityIndex: which of the usable mana abilities, or -1 for the one that fits the cost (tryToAutoPay) or the player's pick. */
++    private void playManaAbilities(UUID objectId, Ability abilityToCast, ManaCost unpaid, Game game, int abilityIndex) {
+         MageObject object = game.getObject(objectId);
+         if (object == null) {
+             return;
+@@ -1920,8 +1932,12 @@ public class HumanPlayer extends PlayerImpl {
+                     caresAboutManaColor = card.caresAboutManaColor(game);
+                 }
+ 
+-                // Don't auto-pay if the spell cares about the color
+-                if (!caresAboutManaColor) {
++                if (abilityIndex >= 0 && abilityIndex < useableAbilities.size()) {
++                    // the client named the ability: tryToAutoPay would put the first that fits in its place
++                    UUID named = new ArrayList<>(useableAbilities.keySet()).get(abilityIndex);
++                    useableAbilities.keySet().retainAll(Collections.singleton(named));
++                } else if (!caresAboutManaColor) {
++                    // Don't auto-pay if the spell cares about the color
+                     useableAbilities = ManaUtil.tryToAutoPay(unpaid, useableAbilities); // eliminates other abilities if one fits perfectly
+                 }
+                 currentlyUnpaidMana = unpaid;
+diff --git a/Mage/src/main/java/mage/collectors/services/ServerGameEventLogCollector.java b/Mage/src/main/java/mage/collectors/services/ServerGameEventLogCollector.java
+index f6efcad..eb1187e 100644
+--- a/Mage/src/main/java/mage/collectors/services/ServerGameEventLogCollector.java
++++ b/Mage/src/main/java/mage/collectors/services/ServerGameEventLogCollector.java
+@@ -397,6 +397,13 @@ public class ServerGameEventLogCollector extends EmptyDataCollector {
+                 response.put("value", data);
+                 break;
+             case "string":
++                if (data instanceof String && ((String) data).matches("tap:[0-9a-f-]{36}:[0-9]+")) {
++                    // commander-lab patch 0026: a source tapped with a named ability reads like any other tap
++                    String[] tap = ((String) data).split(":");
++                    response = buildResponse(game, "uuid", UUID.fromString(tap[1]), pending);
++                    response.put("ability", Integer.parseInt(tap[2]));
++                    break;
++                }
+                 response.put("value", data);
+                 break;
+             case "integer":

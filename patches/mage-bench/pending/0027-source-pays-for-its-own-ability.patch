@@ -1,0 +1,111 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+index befee7c..70c85ef 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeDecisionFlowService.java
+@@ -1803,6 +1803,10 @@ public final class BridgeDecisionFlowService {
+         String messageText = message.getMessage();
+         UUID payingForId = extractPayingForId(messageText);
+         processorState.interactionState().enterPayment(payingForId);
++        // commander-lab patch 0027: Sisay under Cryptolith Rite may tap for her own ability; the server says when
++        Map<String, Serializable> payOptions = message.getOptions();
++        boolean sourceMayPay = payOptions != null && Boolean.TRUE.equals(payOptions.get("sourceMayPay"));
++        processorState.interactionState().setSourceMayPay(sourceMayPay);
+ 
+         // the ability index of the last tap was for that permanent's own picker only
+         processorState.interactionState().consumeManaPlanAbilityIndex();
+@@ -1819,7 +1823,7 @@ public final class BridgeDecisionFlowService {
+                 PlayableObjectsList playableForPlan = gameView != null ? gameView.getCanPlayObjects() : null;
+                 PlayableObjectStats stats = targetId != null && playableForPlan != null
+                     ? playableForPlan.getObjects().get(targetId) : null;
+-                if (stats != null && !targetId.equals(payingForId)
++                if (stats != null && (sourceMayPay || !targetId.equals(payingForId))
+                         && !processorState.interactionState().unusablePaymentSource(targetId)) {
+                     logger.info("[" + username + "] Mana plan: \"" + messageText + "\" -> tapping " + entry.value());
+                     processorState.interactionState().setManaPlanAbilityIndex(entry.abilityIndex());
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+index 6649313..a0e83b2 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/processor/BridgeInteractionState.java
+@@ -21,6 +21,7 @@ public final class BridgeInteractionState {
+     private UUID outerPayment = null;                   // what the payment in progress is for
+     private final Set<UUID> paymentSources = new HashSet<>();       // the sources activated for it
+     private final Set<UUID> deadPaymentSources = new HashSet<>();   // of those, the ones whose own cost failed
++    private boolean sourceMayPay = false;               // the server says that what is being paid for can pay itself
+     private Map<String, Object> lastCancel = null;
+     private UUID poolManaPayingForId = null;
+     private int poolManaAttempts = 0;
+@@ -161,9 +162,13 @@ public final class BridgeInteractionState {
+         return payingForId != null && !payingForId.equals(outerPayment) && paymentSources.contains(payingForId);
+     }
+ 
+-    /** This object cannot pay: it is what is being paid for, or its own cost could not be paid. */
++    /** This object cannot pay: it is what is being paid for (and cannot tap for that), or its own cost could not be paid. */
+     public boolean unusablePaymentSource(UUID objectId) {
+-        return objectId.equals(outerPayment) || deadPaymentSources.contains(objectId);
++        return objectId.equals(outerPayment) && !sourceMayPay || deadPaymentSources.contains(objectId);
++    }
++
++    public void setSourceMayPay(boolean sourceMayPay) {
++        this.sourceMayPay = sourceMayPay;
+     }
+ 
+     public void markDeadPaymentSource(UUID sourceId) {
+diff --git a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+index a5f1c23..cb44dcf 100644
+--- a/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
++++ b/Mage.Client.Bridge/src/test/java/mage/client/bridge/BridgeCallbackHandlerTest.java
+@@ -4948,6 +4948,22 @@ class BridgeCallbackHandlerTest {
+         assertThat(p.pay("{1}", spell)).isEqualTo("UUID:Island");
+     }
+ 
++    // -- commander-lab patch 0027: a permanent may tap for its own ability when the server says so -----------------------
++
++    @Test
++    void whatIsPaidForMayPayItselfOnlyWhenTheServerSaysSo() throws Exception {
++        Payment p = new Payment();
++        UUID sisay = p.permanent("Sisay", manaStats("{T}: Add one mana of any color."), "p1");
++        p.choose(sisay);
++        p.plan(tap("p1", null));
++        assertThat(p.pay("{G}", sisay)).isEqualTo("Boolean:false");
++        p.choose(sisay);
++        p.plan(tap("p1", null));
++        String text = "Pay {G} <font object_id='" + sisay + "'>x</font>";
++        assertThat(p.ask(new PendingAction(p.gameId, ClientCallbackMethod.GAME_PLAY_MANA,
++            new GameClientMessage(p.view(), new HashMap<>(Map.of("sourceMayPay", true)), text), text, p.seq))).isEqualTo("UUID:Sisay");
++    }
++
+     // -- commander-lab patch 0025: a mode is the player's to choose, whatever plan is held -------------------------------
+ 
+     @Test
+diff --git a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+index 0337e33..5062e89 100644
+--- a/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
++++ b/Mage.Server.Plugins/Mage.Player.Human/src/mage/player/human/HumanPlayer.java
+@@ -1771,6 +1771,17 @@ public class HumanPlayer extends PlayerImpl {
+         return types;
+     }
+ 
++    /** commander-lab patch 0027: whether the permanent whose ability is being paid for may tap for mana itself: its ability has no {T} of its own. */
++    private boolean sourceMayPay(Ability abilityToCast, Game game) {
++        Permanent source = game.getPermanent(abilityToCast.getSourceId());
++        return source != null
++                && !source.isTapped()
++                && source.isControlledBy(getId())
++                && !abilityToCast.isManaAbility()
++                && abilityToCast.getCosts().stream().noneMatch(TapSourceCost.class::isInstance)
++                && !getUseableManaAbilities(source, Zone.BATTLEFIELD, game).isEmpty();
++    }
++
+     /** commander-lab patch 0026: "tap:object id:N" at a payment prompt activates the N-th of the object's mana abilities that can be used now. */
+     private static final String TAP_WITH_ABILITY = "tap:";
+ 
+@@ -1789,6 +1800,9 @@ public class HumanPlayer extends PlayerImpl {
+             if (!payable.isEmpty()) {
+                 options.put("payableManaTypes", payable);
+             }
++            if (sourceMayPay(abilityToCast, game)) {
++                options.put("sourceMayPay", true);
++            }
+             prepareForResponse(game);
+             if (!isExecutingMacro()) {
+                 game.firePlayManaEvent(playerId, "Pay " + promptText, options);
