@@ -16,7 +16,7 @@ from .mana import Source, sources
 from .move import paid
 from .state import Convoke, Payment, Ref, Spend, State, Tap, added, spent
 
-NODES = 1500                                          # payments tried for one cost
+NODES = 300                                           # payments tried for one cost
 PHYREXIAN_LIFE = 2
 
 
@@ -79,53 +79,54 @@ def _walk(at: _At, pips: list[frozenset[str]], generic: int, have: tuple[Source,
     """The cheapest unfinished payment is taken further first, so complete ones come out in the order of their loss."""
     seen: set[tuple] = set()
     n = count()
-    todo = [(0.0, next(n), at, tuple(pips), generic)]
+    todo = [(0.0, next(n), at, tuple(pips), generic, 0)]
     while todo and next(n) < NODES:
-        _, _, now, owed, rest = heappop(todo)
-        key = (now.pool, now.used, owed, rest, now.phyrexian)
+        _, _, now, owed, rest, first = heappop(todo)
+        key = (now.pool, now.used, owed, rest, now.phyrexian, first)
         if key in seen:
             continue
         seen.add(key)
         if not owed and not rest:
             yield now
             continue
-        for t, pips_left, left in _next(now, owed, rest, have, helpers, state):
+        for t, pips_left, left, later in _next(now, owed, rest, first, have, helpers, state):
             due = len(pips_left) + left
             guess = 0.3 * due + 0.2 * max(0, due - len(t.pool))          # never more than what the rest will cost
-            heappush(todo, (t.loss + guess, next(n), t, pips_left, left))
+            heappush(todo, (t.loss + guess, next(n), t, pips_left, left, later))
 
 
-def _next(now: _At, owed: tuple[frozenset[str], ...], rest: int, have: tuple[Source, ...],
-          helpers: tuple[tuple[Ref, frozenset[str]], ...], state: State) -> Iterator[tuple[_At, tuple[frozenset[str], ...], int]]:
+def _next(now: _At, owed: tuple[frozenset[str], ...], rest: int, first: int, have: tuple[Source, ...],
+          helpers: tuple[tuple[Ref, frozenset[str]], ...], state: State) -> Iterator[tuple[_At, tuple[frozenset[str], ...], int, int]]:
+    """``first``: for a generic cost sources are used in their order only, or each set of them would be tried in every order."""
     if owed:
         pip, later = owed[0], owed[1:]
         floating = pip & set(now.pool)
         for c in sorted(floating):
-            yield _spend(now, c), later, rest
+            yield _spend(now, c), later, rest, 0
         if not floating:
             for s in have:
                 for made in s.makes:
                     if pip & set(made):
                         for t in _tap(now, s, made, state):
-                            yield t, owed, rest
+                            yield t, owed, rest, 0
         if "P" in pip and now.life + PHYREXIAN_LIFE < state.me.life:
             yield (_At(now.pool, now.used, now.life + PHYREXIAN_LIFE, now.phyrexian + 1, now.loss + 0.7, now.steps, now.partners,
-                       now.gone), later, rest)
+                       now.gone), later, rest, 0)
         for ref, colours in helpers:
             if ref.id not in now.used:
                 for c in sorted(pip & colours)[:1]:
-                    yield _convoke(now, ref, c), later, rest
+                    yield _convoke(now, ref, c), later, rest, 0
         return
     for c in sorted(set(now.pool), key="WUBRGC".index):
-        yield _spend(now, c), owed, rest - 1
+        yield _spend(now, c), owed, rest - 1, first
     if "C" not in now.pool or len(now.pool) < rest:              # colourless mana has no better use than a generic cost
-        for s in have:
+        for k, s in enumerate(have[first:], first):
             for made in _cheap(s):
                 for t in _tap(now, s, made, state):
-                    yield t, owed, rest
+                    yield t, owed, rest, k
     for ref, _ in helpers:
         if ref.id not in now.used:
-            yield _convoke(now, ref, "1"), owed, rest - 1
+            yield _convoke(now, ref, "1"), owed, rest - 1, first
 
 
 def _cheap(s: Source) -> tuple[str, ...]:
@@ -147,6 +148,8 @@ def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of:
     helpers = tuple((t.ref, frozenset(t.card.colours)) for t in state.me.battlefield
                     if t.card.is_creature and not t.tapped and t.id not in exclude) \
         if spell is not None and "convoke" in spell.keywords and state.convokes else ()
+    if not _enough(state.pool, cost, have, len(helpers)):
+        return []
     good: list[Payment] = []
     other: list[Payment] = []
     for at in _walk(_At(state.pool, frozenset()), _need(cost.pips), cost.generic, have, helpers, state):
@@ -155,6 +158,17 @@ def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of:
         if len(good) >= limit or len(other) >= 12:
             break
     return (good + other)[:limit]
+
+
+def _enough(pool: str, cost: Cost, have: tuple[Source, ...], helpers: int) -> bool:
+    """Whether the mana could suffice at all: seen at once, where the search would try everything before it gave up."""
+    most: dict[str, int] = {}
+    for s in have:
+        most[s.ref.id] = max(most.get(s.ref.id, 0), max(map(len, s.makes)) - s.cost.value * (s.cost.value < max(map(len, s.makes))))
+    if len(pool) + sum(most.values()) + helpers < sum("P" not in p for p in cost.pips) + cost.generic:
+        return False
+    colours = set(pool).union(*(m for s in have for m in s.makes))
+    return bool(helpers) or all("P" in p or p & colours for p in cost.pips)
 
 
 def _done(at: _At) -> Payment:

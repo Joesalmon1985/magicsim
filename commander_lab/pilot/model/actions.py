@@ -21,6 +21,8 @@ VICTIMS = 2                                           # different cards tried fo
 
 Refused = frozenset[Action | Ref]                     # by the engine: an action as it was sent, or all plays of a card
 
+MOST_X = 20
+
 
 @dataclass(frozen=True)
 class Wishes:
@@ -103,14 +105,17 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
 
 
 def _xs(state: State, t: Thing) -> list[int]:
-    """X up to what the mana allows, seen by trying."""
-    out = []
-    for n in range(0, 21):
+    """X up to what the mana allows. What pays for more pays for less, so the most is found by halving."""
+    def payable(n: int) -> bool:
         cost = spell_cost(state, t, None, n)
-        if cost is None or not payments(state, cost, spell=t.card, limit=1):
-            break
-        out.append(n)
-    return out[::-1]
+        return cost is not None and bool(payments(state, cost, spell=t.card, limit=1))
+    if not payable(0):
+        return []
+    least, most = 0, MOST_X
+    while least < most:
+        n = (least + most + 1) // 2
+        least, most = (n, most) if payable(n) else (least, n - 1)
+    return list(range(least, -1, -1))
 
 
 def _ids(p: Payment) -> frozenset[str]:
