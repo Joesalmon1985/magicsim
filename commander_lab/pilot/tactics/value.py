@@ -11,8 +11,8 @@ from . import features
 WON = 1000.0                                          # the end of the game is no judgement: more than any sum of features
 
 
-def value(state: State, deck: Deck) -> float:
-    return WON if state.won else -WON if state.lost else total(features.measure(state, deck), WEIGHTS.position)
+def value(state: State, deck: Deck, *, ends: bool = True) -> float:
+    return WON if state.won else -WON if state.lost else total(features.measure(state, deck, ends=ends), WEIGHTS.position)
 
 
 def in_hand(t: Thing, deck: Deck) -> float:

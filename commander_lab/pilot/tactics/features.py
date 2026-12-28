@@ -7,19 +7,27 @@ from collections import Counter as Bag
 from ..cards import vocabulary as v
 from ..decks.recipe import Deck, ENGINE
 from ..model.state import State, Thing
+from ..weights import WEIGHTS, total
 from . import facts
 
 LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
 
-def measure(state: State, deck: Deck) -> dict[str, float]:
+HAND_LIMIT = 7
+
+
+def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
+    """``ends``: as at the end of the turn, when all but seven cards of the hand are given up. False while we still draw."""
     me = state.me
     out: Bag = Bag(life=min(me.life, 40), life_short_of_9=max(0, 9 - me.life), fresh_cards=state.fresh,
                    mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh), graveyard=min(len(me.graveyard) + state.milled, 10))
     here = {t.card.name for t in me.battlefield}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
-    for t in state.hand:
-        out.update(in_hand(t, deck))
+    held = [in_hand(t, deck) for t in state.hand]
+    if ends and len(held) > HAND_LIMIT:
+        held = sorted(held, key=lambda f: -total(f, WEIGHTS.position))[:HAND_LIMIT]
+    for f in held:
+        out.update(f)
     for t in me.battlefield:
         out.update(on_board(t, deck))
     return dict(out)

@@ -33,6 +33,7 @@ class Topic(Enum):
     CARD_NAME = "card name"
     SACRIFICE = "sacrifice"
     DISCARD = "discard"
+    HAND_LIMIT = "hand limit"                  # down to seven at the end of the turn
     EXILE_COST = "exile cost"
     TAP_COST = "tap cost"
     TARGET = "target"
@@ -149,6 +150,8 @@ def parse(req: Any) -> Prompt:
             topic = Topic.FIND if _all_cards(legal.choices) and re.search(r"\bcard\b", text) else Topic.TARGET
         elif topic is Topic.OTHER and ask is Ask.YES_NO:
             topic = Topic.MAY
+        elif topic is Topic.DISCARD and req.step == "CLEANUP" and not req.observation.get("stack"):
+            topic = Topic.HAND_LIMIT
     taken = re.findall(r"^Put (.+) into your hand\?$", text)
     names = frozenset(taken) | frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
     chosen = re.search(r"selected (\d+)", text)

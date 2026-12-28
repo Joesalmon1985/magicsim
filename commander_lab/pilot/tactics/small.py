@@ -49,12 +49,12 @@ def one_more(state: State, deck: Deck) -> bool:
     the cards we have not seen. The value of a position knows what little life is worth, and what none is."""
     if not state.unseen or state.me.library_size == 0:
         return False
-    now = value(state, deck)
+    now = value(state, deck, ends=False)
     after = 0.0
     for name in state.unseen:
         card = find(name)
         life = state.me.life - card.value
-        after += value(replace(state, hand=(*state.hand, Thing("next", card)), me=replace(state.me, life=life), lost=life <= 0), deck)
+        after += value(replace(state, hand=(*state.hand, Thing("next", card)), me=replace(state.me, life=life), lost=life <= 0), deck, ends=False)
     return after / len(state.unseen) > now
 
 

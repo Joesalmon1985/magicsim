@@ -13,7 +13,7 @@ from ..wire.prompts import Ask, Option, Prompt, Topic
 
 # asked by the rules of the game rather than by one of our plays: no plan can foresee them, so they are not counted
 EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.PAY_TAX, Topic.PAY_UPKEEP,
-                      Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER, Topic.OPENING})
+                      Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER, Topic.OPENING, Topic.HAND_LIMIT})
 # asked again and again while one of ours resolves; the answer hangs on what the last card was, so it cannot stand in the plan
 REPEATED = frozenset({Topic.AGAIN})
 
@@ -61,7 +61,7 @@ def _at_stake(p: Prompt, state: State) -> float:
 def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
     if p.topic is Topic.STARTING_PLAYER:
         return w.choose(next((o for o in p.options if o.you), p.options[0]).key)
-    if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD):
+    if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD, Topic.HAND_LIMIT):
         return _of(p, small.least(_things(p, state), deck, state))
     if p.topic is Topic.SACRIFICE:
         return _of(p, small.to_lose(_things(p, state), deck))

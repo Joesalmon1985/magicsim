@@ -11,6 +11,8 @@ from ..wire.prompts import Ask, Option, Prompt, Topic
 
 def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     """``asked``: how many prompts of this topic the Action has had already."""
+    if p.topic is Topic.HAND_LIMIT:
+        return None
     if p.topic is Topic.X:
         return w.amount(max(p.low, min(a.x, p.high)))
     if p.topic is Topic.MODE:
