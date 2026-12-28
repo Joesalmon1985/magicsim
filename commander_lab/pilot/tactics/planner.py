@@ -374,7 +374,8 @@ def _left(state: State, r: Recipe) -> float:
         names = set(group)
         if names & on_stack:
             far += 0.5
-        elif names & in_play or state.me.library_size == 0 and names & grave:
+        elif names & in_play or state.me.library_size == 0 and any(not find(n).is_permanent for n in names & grave):      # it has done its work; the
+            # creature that wins has not, if it lies there
             continue
         else:
             there = names & state.unseen or names & grave                   # what lies elsewhere does not come back
