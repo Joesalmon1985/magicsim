@@ -194,10 +194,7 @@ def _best(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
 
 def _judge(kind: str, where: str, foreseen: State, real: State, tally: Counter, lines: list) -> None:
     if foreseen.stopped is UNNAMED:                                # all but the names of the cards drawn is foreseen
-        known = Counter(t.card.name for t in foreseen.hand)
-        new = [t for t in real.hand if known[t.card.name] <= 0 or known.subtract([t.card.name])][:foreseen.drawn]
-        real = replace(real, hand=tuple(t for t in real.hand if t not in new))
-        kind += " but for the names drawn" if len(new) == foreseen.drawn else ""
+        kind += " but for the names drawn"                         # their number is compared
     elif foreseen.stopped:
         tally[f"{kind}: the model stops ({foreseen.stopped})"] += 1
         return
