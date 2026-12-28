@@ -68,3 +68,13 @@ def test_a_cost_as_high_as_all_our_mana_is_payable() -> None:
         assert bool(paid) == (mana >= 6)
         five = position(("Consecrated Sphinx",), lands[:3], lands_played=1)[0]
         assert not payments(five, find("Consecrated Sphinx").cost, spell=find("Consecrated Sphinx"), limit=1)
+
+
+def test_life_is_not_paid_for_cards_that_must_be_thrown_away() -> None:
+    """With many cards on their way to seven places the next one is worth little; with an empty hand it is worth a card."""
+    def pays(life: int, coming: int) -> bool:
+        state, deck = position((), ("Necropotence",), lands_played=1)
+        state = replace(state, fresh=float(coming), me=replace(state.me, life=life))
+        return any("Necropotence" in s for s in steps(state, deck))
+    assert pays(30, 0) and pays(8, 0) and pays(30, 8)
+    assert not pays(8, 25)

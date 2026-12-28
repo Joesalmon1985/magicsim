@@ -65,7 +65,7 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset())
     missing = frozenset(n for group in r.pieces if not _held(state, r, group) for n in group)
     useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command)
                        if _helps(t.card, missing)}
-    goal = Goal(done=lambda s: _done(s, r), left=lambda s: _left(s, r),
+    goal = Goal(done=lambda s: _done(s, r, state.fresh), left=lambda s: _left(s, r),
                 wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), keep=pieces | set(r.also), only=useful, avoid=avoid))
     if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state), avoid)) is not None:
         found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal)]
@@ -132,14 +132,14 @@ def _helps(card: Card, missing: frozenset[str]) -> bool:
     return bool(card.is_land or facts.makes(card) or facts.fodder(card) or any(facts.finds(card, n) for n in missing))
 
 
-def _done(state: State, r: Recipe) -> bool:
+def _done(state: State, r: Recipe, before: float = 0.0) -> bool:
     if r.aim == WIN:
         return state.won
     if state.lost:
         return False
     last = r.pieces[-1]
     if r.aim == DRAW and state.stopped:
-        return state.fresh >= BIG_DRAW
+        return state.fresh - before >= BIG_DRAW
     return not state.stopped and not state.stack and _in_play(state, last)
 
 
@@ -232,10 +232,11 @@ def _plan(state: State, deck: Deck, aim: Aim, name: str, line: Line, saved: floa
     after = line.after
     rates = WEIGHTS.rates
     danger, kinds, known = risk.of_plan(state, line.steps)
-    chance = 1.0 if after.won else min(rates["win_at_most"], rates["win_for_each_fresh_card"] * after.fresh * (1.0 if after.fresh >= BIG_DRAW else 0.0))
+    new = after.fresh - state.fresh                                        # some may be on their way already
+    chance = 1.0 if after.won else min(rates["win_at_most"], rates["win_for_each_fresh_card"] * new * (1.0 if new >= BIG_DRAW else 0.0))
     gain = 0.0 if after.won else value(after, deck) - value(state, deck)                # a win is counted as a win, not as a position
     f = Features(
-        wins=chance, cards=len(after.hand) + after.fresh - len(state.hand), gain=gain + saved,
+        wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved,
         mana=float(mana_next_turn(after) - mana_next_turn(state)), life=max(0, after.me.life) / 40.0,
         answers=float(_answers_ready(after)), risk=danger, known=float(known),
         spent=float(sum(1 for a in line.steps if a.kind is Kind.CAST) + sum(len(a.payment.sacrificed) + len(a.payment.discarded)

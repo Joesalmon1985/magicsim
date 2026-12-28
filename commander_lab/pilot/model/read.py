@@ -22,7 +22,7 @@ class Knowledge:
     """What must be remembered between prompts. Turn facts end when the turn does; the deck and casts last the game."""
     deck: Bag = field(default_factory=Bag)
     commanders: tuple[str, ...] = ()
-    turn: tuple[int, str] = (0, "")                    # round and player: the end of the five facts below
+    turn: tuple[int, str] = (0, "")                    # round and player: the end of the facts below
     casts: int = 0
     creature_casts: int = 0
     table_casts: int = 0
@@ -30,12 +30,13 @@ class Knowledge:
     grants: tuple[Grant, ...] = ()
     commander_casts: tuple[tuple[str, int], ...] = ()
     top: tuple[str, ...] = ()                          # we put these on top; ends with the next shuffle or draw
+    coming: int = 0                                    # cards set aside this turn that come to our hand at its end
     convokes: bool = True
 
     def at(self, round: int, active: str) -> "Knowledge":
         if self.turn == (round, active):
             return self
-        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=())
+        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0)
 
 
 def read(req: Any, known: Knowledge) -> State:

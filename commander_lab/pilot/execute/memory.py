@@ -70,7 +70,7 @@ class Memory:
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top)
         state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
-                        commander_casts=self.known.commander_casts, grants=self.known.grants,
+                        commander_casts=self.known.commander_casts, grants=self.known.grants, fresh=float(self.known.coming),
                         top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         if req.action_type == "GAME_SELECT" and not state.stack:
             self.said = ()
@@ -116,6 +116,9 @@ class Memory:
                 still.insert(0, f)
             elif f.is_spell and f.item.id not in failed and now.zone_of(f.item.id) in ("graveyard", "battlefield", "exile"):
                 self._resolved(f.item)
+            elif not f.is_spell and last is not None and now.step != "CLEANUP":
+                aside = sum(e.n for e in f.item.effects if isinstance(e, v.ExileThenHand) and isinstance(e.n, int))
+                self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)))
         self.flying = tuple(still)
 
     def _commander_cast(self, name: str) -> None:
