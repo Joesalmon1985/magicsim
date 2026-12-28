@@ -42,6 +42,8 @@ class Record:
     lost: str = ""                                     # an answer the plan held for this question that did not reach it: a fault
     blocked: str = ""                                  # refused, or did something else than foreseen: not tried again this turn
 
+    unknown: tuple[str, ...] = ()                      # a warning: cards of our deck for which we have no description under that name
+
     def data(self) -> str:
         """For the game's record, without what is empty."""
         return json.dumps({k: v for k, v in asdict(self).items() if v}, ensure_ascii=False)
@@ -52,4 +54,6 @@ class Record:
             words.append(f"asked for {self.topic}")
         if self.broken:
             words.append("new plan, since " + "; ".join(self.broken))
+        if self.unknown:
+            words.append("WARNING, no such card in our table: " + "; ".join(self.unknown))
         return ". ".join(words)

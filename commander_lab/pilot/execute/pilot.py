@@ -11,12 +11,14 @@ from __future__ import annotations
 from collections import Counter as Bag
 from collections.abc import Iterable
 from dataclasses import dataclass, field, fields
+from dataclasses import replace as fresh_copy
 from enum import Enum
 from random import Random
 from typing import Any
 
+from ..cards import called, find
 from ..cards.text import effects_said
-from ..decks import deck_of
+from ..decks import NO_DECK, deck_of
 from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused
 from ..model.apply import apply
@@ -74,7 +76,13 @@ class Counts:
     lost: int = 0                                                  # answers a plan held that did not reach the question: must stay 0
     not_offered: int = 0                                           # plays the model allowed and the engine did not
     kept: int = 0                                                  # steps played without thinking again
+    unknown: Bag = field(default_factory=Bag)                      # cards of our deck by names the table does not have: must stay empty
     seen: Bag = field(default_factory=Bag)                         # of our steps: as foreseen, differs, beyond the model
+
+
+def _in_our_words(p: Prompt) -> Prompt:
+    """The engine writes some cards' names another way than we do."""
+    return fresh_copy(p, options=tuple(fresh_copy(o, name=called(o.name)) for o in p.options), names=frozenset(map(called, p.names)), seen=tuple(map(called, p.seen)))
 
 
 class Pilot:
@@ -97,19 +105,31 @@ class Pilot:
         self.offered: dict[str, Option] = {}                       # what the engine lets us play at this prompt
         self.decided: tuple[str, Action] | None = None              # for our trigger that resolves next: its id, and what we shall say
         self.exact = False                                         # this bridge carries out a payment to the letter
+        self.unknown: tuple[str, ...] = ()                         # cards of our deck without a description, or not of our list, seen first at this prompt
         self.blocked = ""                                          # what is not tried again this turn, found at this prompt
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
+
+    def _strange(self, state: State) -> None:
+        """A card of one of our decks that we have no description for is guessed at from its text, and one that is in our hand but not on our
+        list goes by another name: either is a fault of ours, said once in the game's record."""
+        if self.deck is NO_DECK:
+            return
+        ours = self.memory.known.deck
+        found = {n for n in ours if not find(n).known} if self.counts.prompts == 1 else set()
+        found |= {t.card.name for t in state.hand if not t.token and (not t.card.known or t.card.name not in ours and t.card.name not in self.deck.commanders)}
+        self.unknown = tuple(sorted(found - set(self.counts.unknown)))
+        self.counts.unknown.update(self.unknown)
 
     # ---- every prompt --------------------------------------------------------------------------------------------
     def answer(self, req: Any) -> w.Answer:
         self.counts.prompts += 1
-        self.record, self.seen, self.blocked = Record(), None, ""
+        self.record, self.seen, self.blocked, self.unknown = Record(), None, "", ()
         said = self._answer(req)
-        self.record = replace(self.record, seen=self.seen, blocked=self.blocked)
+        self.record = replace(self.record, seen=self.seen, blocked=self.blocked, unknown=self.unknown)
         return said
 
     def _answer(self, req: Any) -> w.Answer:
-        prompt = parse(req)
+        prompt = _in_our_words(parse(req))
         self.exact = w.numbered(req)
         told = w.outcomes(req)
         if self.current is not None and self.current.source is not None:
@@ -117,6 +137,7 @@ class Pilot:
             if back is not None:
                 self._undone(self.current, back.why)
         state = self.memory.see(req, frozenset(o.id for o in told if o.failed))
+        self._strange(state)
         if prompt.ask is not Ask.ATTACKERS and prompt.topic is not Topic.TARGET:
             self.attacks = None
         if prompt.ask is not Ask.PRIORITY:

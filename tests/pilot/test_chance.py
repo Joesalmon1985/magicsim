@@ -219,6 +219,14 @@ def test_wins_that_were_not_seen(game: str) -> None:
     assert best.features.wins == pytest.approx(p) and best.certain == (p == 1.0)
 
 
+def test_a_slow_finder_does_not_hide_the_win() -> None:
+    """r24:gf-seen-08:1:52: the Vault in the graveyard could put a piece on top, and so every card that draws was tried with it."""
+    s = made([BOSS, *(n for n in list_of(ROGSI) if n != BOSS)], hand=("Arid Mesa", "Pact of Negation", "Red Elemental Blast", "Rite of Flame", "Underworld Breach", "Simian Spirit Guide"),
+             field=(BOSS, "Steam Vents", "Underground Sea", "Sol Ring", "Springleaf Drum"),
+             grave=("Misty Rainforest", "Wooded Foothills", "Dark Ritual", "Demonic Counsel", VAULT, "Valley Floodcaller", "Wheel of Fortune", "The One Ring"))
+    assert any(p.certain for p in likely(s))
+
+
 @pytest.mark.parametrize("unlucky", ["Mindbreak Trap", CONSULT])
 def test_the_pilot_looks_again_once_chance_has_spoken(unlucky: str) -> None:
     """At the desk: it goes on to the win if the pieces stayed, and thinks anew if one is gone; neither is a fault of the model."""

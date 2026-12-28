@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -35,7 +36,35 @@ def catalogue() -> dict[str, dict]:
 def find(name: str, rules: tuple[str, ...] = (), cost: str = "", power: str | None = None, toughness: str | None = None,
          *, land: bool = False) -> Card:
     """The card of this name: from the table, else read from its text (what the prompt shows, else the catalogue)."""
-    return TABLE.get(name) or TABLE.get(name.removesuffix(" Token")) or _read(name, tuple(rules), cost or "", power, toughness, land)
+    return _described(name) or _read(name, tuple(rules), cost or "", power, toughness, land)
+
+
+def called(name: str) -> str:
+    """A card's name as we write it, whichever way the engine or a list does; any other word stays as it is."""
+    card = None if name in TABLE else _described(name)
+    return name if card is None or name.endswith(" Token") else card.name
+
+
+def in_plain_letters(name: str) -> str:
+    """As the engine writes it: "Lim-Dul", "Eowyn"."""
+    return "".join(c for c in unicodedata.normalize("NFKD", name.replace("\u2019", "'")) if not unicodedata.combining(c))
+
+
+@lru_cache(maxsize=None)
+def _described(name: str) -> Card | None:
+    """The card in the table: by its name, or that without accents and capitals, or by the first half of "one // other"."""
+    whole = _key(name.removesuffix(" Token"))
+    return TABLE.get(name) or _keys().get(whole) or _keys().get(whole.split("/")[0].strip())
+
+
+@lru_cache(maxsize=1)
+def _keys() -> dict[str, Card]:
+    out = {_key(half): c for n, c in TABLE.items() for half in n.split("//")}
+    return {**out, **{_key(n): c for n, c in TABLE.items()}}
+
+
+def _key(name: str) -> str:
+    return " ".join(in_plain_letters(name).casefold().split())
 
 
 @lru_cache(maxsize=4096)

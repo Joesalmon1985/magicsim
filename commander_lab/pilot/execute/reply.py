@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ..cards import find
+from ..cards import find, in_plain_letters
 from ..cards.vocabulary import Choose, Tap as TapIt, Untap
 from ..model.effects import worth_untapping
 from ..model.rules import all_abilities
@@ -71,7 +71,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
         return _colour(p, a, asked)
     if p.topic is Topic.CARD_NAME:
         pick = a.pick("name")
-        return w.spell_out(pick.word) if pick else None
+        return w.spell_out(in_plain_letters(pick.word)) if pick else None
     if p.topic is Topic.PHYREXIAN:
         return w.YES if asked < a.payment.phyrexian else w.NO
     if p.topic is Topic.PAY_TO_ENTER:

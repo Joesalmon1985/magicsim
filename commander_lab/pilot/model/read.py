@@ -9,7 +9,7 @@ from dataclasses import replace as fresh_copy          # a Card keeps what it wo
 from functools import lru_cache
 from typing import Any
 
-from ..cards import find
+from ..cards import called, find
 from ..cards.card import Card
 from ..cards.text import effects_said
 from ..cards.vocabulary import Effect, Grant, Unsaid
@@ -55,16 +55,16 @@ def remember(req: Any, known: Knowledge) -> Knowledge:
     it comes as one; if none was, it keeps no name: which card it is we do not know."""
     names = dict(known.cards)
     asked = _COMES_AS.search(str(getattr(req, "message", "") or ""))
-    if asked and asked.group(1) in known.deck:
-        known = replace(known, comes=asked.group(1))
+    if asked and called(asked.group(1)) in known.deck:
+        known = replace(known, comes=called(asked.group(1)))
     for p in req.observation.get("board") or []:
         for zone in ("hand", "graveyard", "battlefield", "exile") if isinstance(p, dict) and p.get("is_you") else ():
             for c in p.get(zone) or []:
                 if isinstance(c, dict) and c.get("id") and c.get("name") and not c.get("copy") and not c.get("token") and not str(c["name"]).startswith(HIDDEN):
-                    names.setdefault(str(c["id"]), str(c["name"]))
+                    names.setdefault(str(c["id"]), called(str(c["name"])))
                 elif isinstance(c, dict) and c.get("copy") and not c.get("token") and str(c.get("id")) not in names:
-                    if c.get("original_card") in known.deck:                           # the engine says so
-                        names[str(c["id"])] = str(c["original_card"])
+                    if called(str(c.get("original_card"))) in known.deck:              # the engine says so
+                        names[str(c["id"])] = called(str(c["original_card"]))
                     elif known.comes:
                         names[str(c["id"])] = known.comes
                         known = replace(known, comes="")
@@ -100,7 +100,7 @@ def read(req: Any, known: Knowledge) -> State:
     for p in mine.get("battlefield") or []:                                  # the engine counts for us while it is in play
         for m in (_PLAYED.search(str(r)) for r in p.get("rules") or []):
             if m:
-                casts[p["name"]] = max(casts.get(p["name"], 0), int(m.group(1)))
+                casts[called(p["name"])] = max(casts.get(called(p["name"]), 0), int(m.group(1)))
     state = State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), round=req.turn or 0,
                  active=req.active_player or "", step=req.step or "", lands_played=int(obs.get("land_drops_used") or 0),
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
@@ -113,7 +113,7 @@ def read(req: Any, known: Knowledge) -> State:
 
 def _combat(groups: list[dict]) -> tuple[Assault, ...]:
     def refs(things: list[dict] | None) -> tuple[Ref, ...]:
-        return tuple(Ref(str(t.get("id")), str(t.get("name"))) for t in things or ())
+        return tuple(Ref(str(t.get("id")), called(str(t.get("name")))) for t in things or ())
     return tuple(Assault(a, str(g.get("defending")), refs(g.get("blockers"))) for g in groups for a in refs(g.get("attackers")))
 
 
@@ -161,7 +161,7 @@ def _item(s: dict, height: int, me: str) -> Item:
     """The engine gives no id for a stack object: its height from the bottom and its name serve."""
     text = str(s.get("ability_text") or "")
     card = find(str(s.get("source_card") or s.get("name")))
-    targets = tuple(Ref(str(t.get("id")), str(t.get("name")).removesuffix(" (you)")) for t in s.get("targets") or [] if isinstance(t, dict))
+    targets = tuple(Ref(str(t.get("id")), called(str(t.get("name")).removesuffix(" (you)"))) for t in s.get("targets") or [] if isinstance(t, dict))
     return Item(id=f"stack:{height}:{s.get('name')}", card=card, mine=s.get("owner") == me, owner=str(s.get("owner")),
                 effects=_effects_of(card, text) if text else (), is_spell=not text, targets=targets)
 
@@ -174,7 +174,7 @@ def _effects_of(card: Card, text: str) -> tuple[Effect, ...]:
 
 def bind_commanders(state: State, choices: list[dict]) -> State:
     """Commanders in the command zone have no id on the board; the list of plays shows it."""
-    ids = {str(c.get("name")): str(c.get("id")) for c in choices if c.get("id")}
+    ids = {called(str(c.get("name"))): str(c.get("id")) for c in choices if c.get("id")}
     held = {t.id for z in (state.hand, state.me.battlefield, state.me.graveyard) for t in z}
     return state.with_me(command=tuple(replace(t, id=ids[t.card.name]) if t.card.name in ids and ids[t.card.name] not in held else t
                                        for t in state.me.command))

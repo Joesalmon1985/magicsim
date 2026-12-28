@@ -13,11 +13,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from commander_lab.decisions import DecisionRequest, LegalSpec, validate
-from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards import called, find
 from commander_lab.pilot.cards import vocabulary as v
+from commander_lab.pilot.execute.memory import Memory
 from commander_lab.pilot.model import apply
 from commander_lab.pilot.model.mana import sources
-from commander_lab.pilot.model.read import Knowledge, bind_commanders, read
+from commander_lab.pilot.model.read import bind_commanders, read
 from commander_lab.pilot.model.rules import ability_cost, countered_if_free, holds, matches, spell_cost, ways
 from commander_lab.pilot.model.state import Action, Item, Kind, PASS, Payment, Pick, Ref, Side, State, Thing, added, replace
 
@@ -32,8 +33,8 @@ def fixture(name: str) -> tuple[State, list[str], list[str]]:
     d = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
     req = DecisionRequest("t", 0, d["player"], 1, "GAME_SELECT", d["message"], "", d["turn"], d["step"], d["active_player"], d["observation"],
                           LegalSpec("select", d["choices"]))
-    known = Knowledge(deck=Bag(d["deck"]), commanders=tuple(d["commanders"]))
-    return bind_commanders(read(req, known), d["choices"]), d["deck"], d["commanders"]
+    known = Memory.new(d["player"], d["deck"], d["commanders"]).known
+    return bind_commanders(read(req, known), d["choices"]), [called(n) for n in d["deck"]], d["commanders"]
 
 
 class Undone(Exception):

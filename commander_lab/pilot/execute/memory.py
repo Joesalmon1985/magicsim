@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..cards import vocabulary as v
+from ..cards import called, vocabulary as v
 from ..cards.card import Card
 from ..model.effects import MakeCopies
 from ..model.read import Knowledge, bind_commanders, read, remember
@@ -40,7 +40,7 @@ class Memory:
 
     @classmethod
     def new(cls, me: str, deck: Iterable[str], commanders: Iterable[str]) -> "Memory":
-        return cls(me, Knowledge(deck=Bag(deck), commanders=tuple(commanders)))
+        return cls(me, Knowledge(deck=Bag(map(called, deck)), commanders=tuple(map(called, commanders))))
 
     def send(self, action: Action) -> None:
         self.sent = action

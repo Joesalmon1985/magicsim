@@ -32,6 +32,8 @@ card("Invasion of Ikoria", "{X}{G}{G}", "Battle - Siege",
      triggers=[Trigger(ENTERS, (Search(of(CREATURE, without=("Human",), max_value="X"), to=BATTLEFIELD,
                                        zones=(LIBRARY, GRAVEYARD)),))],
      static=[Unsaid("an opponent protects it; when it is defeated we cast its other side for nothing", trifle=True)])
+card("Zilortha, Apex of Ikoria", "", "Legendary Creature - Dinosaur", pt="8/8", keywords="reach", extra_colours="G",         # that other side
+     static=[Unsaid("our creatures that are no Humans may deal their damage as though they were not blocked")])
 card("Loki's Scepter", "{2}{R}", "Legendary Artifact", abilities=[_tap(any=1)],
      triggers=[Trigger(ENTERS, (GainControl(of(CREATURE), lasts=TURN, but=But(types=("Villain",), keywords=("haste",))), Untap(of(CREATURE))))])
 

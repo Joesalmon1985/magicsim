@@ -164,8 +164,11 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
         found = _loop_wins(state, r, goal, nodes, tries)
     else:
         found = search(state, goal, nodes=nodes, tries=tries, lines=6 if nodes == NODES else 1)
-        if r.aim == WIN and nodes == NODES and not any(line.after.chance == 1.0 for line in found):
-            found += search(state, replace(goal, in_turn=True, wishes=replace(goal.wishes, only=_bare(state, r, missing))), tries=tries)
+    if r.aim == WIN and nodes == NODES and not any(line.after.chance == 1.0 for line in found):
+        near = _at_once(state, r, missing) if r.loop else _bare(state, r, missing)
+        if near != useful:
+            fewer = replace(goal, in_turn=True, wishes=replace(goal.wishes, only=near))
+            found += _loop_wins(state, r, fewer, nodes, tries) if r.loop else search(state, fewer, tries=tries)
     if not found:
         return None
     best = max(found, key=lambda line: (hoped(line.after, state, deck, value(state, deck)), -len(line.steps)))
@@ -230,6 +233,13 @@ def _before_luck(state: State, line: Line, w: Wishes, done: Callable[[State], bo
         if other is not None and done(other.after) and other.after.chance > line.after.chance:
             return _before_luck(state, other, w, done)
     return line
+
+
+def _at_once(state: State, r: Recipe, missing: frozenset[str]) -> frozenset[str]:
+    """The pieces, mana, and what finds a piece for now: not what puts one on top of the library, and every card that would draw it then."""
+    slow = {t.card.name for t in _zones(state, r) if (found := facts.searches(t.card)) and all(s.to == v.TOP for s in found)}
+    return frozenset(n for g in r.pieces for n in g) | {
+        t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command) if _helps(t.card, missing, False, r)} - slow
 
 
 def _bare(state: State, r: Recipe, missing: frozenset[str]) -> frozenset[str]:
