@@ -1,0 +1,6 @@
+# Hashaton is cast, the Diamond discards Dack: the token brings Leveler, then the Oracle.
+pilot = "Hashaton"
+turns = 4
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand", "Lion's Eye Diamond"]
+battlefield = ["Tundra", "Scrubland"]

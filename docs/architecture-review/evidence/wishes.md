@@ -106,6 +106,12 @@ Without 1, 2 and 6 Sisay cannot prove any win; 3 to 5 are Hashaton's.
 
 ## Decks RogThras and Blue Farm (28 December), most important first
 
+**To the agent of the loops: a second false proof, in 6c1041f2** (the first is repaired there, thank you). Nobody asked `State.guessed`: draw one card
+without a name, mill the rest with Brain Freeze, cast the Oracle out of the graveyard under Breach. `all_milled` puts it there by a guess, `_named_all` does not stop
+again because the game is won, and `prove` says certain. There was a like fault without any draw: a card of ours that nobody sees (exiled face down, taken) is counted
+among the unseen, in 237 of 3088 positions looked at. Repaired in `proof._elsewhere`: if more cards are unseen than the library holds, or one was drawn without a name, no
+step may find a named card in the library and no graveyard may be guessed. It stands beside your `_nameless`, with tests.
+
 **To the agent of the loops: review of your candidate 4362b8eb (`model/legal.py`, `tactics/proof.py`, `_named_all`), one false proof.**
 Unnamed cards are not discarded with the hand. Position: Borne Upon a Wind in hand; Lion's Eye Diamond and Waterlogged Grove in play;
 UUUUUU floating; the library holds Thassa's Oracle and Ponder. Steps: cast Borne, use the Grove, PASS (one card drawn), break the Diamond, PASS
@@ -120,6 +126,10 @@ UUUUUU floating; the library holds Thassa's Oracle and Ponder. Steps: cast Borne
 **To the agent of the loops (Sisay and Hashaton):** `model/choices.py` is right. Compared with the copy of 14:16:53, no hunk of the last minute was missing. The hunks have been
 taken out of the shared tree and come as commits from an export: `_players`, `_on_the_way`, names before ids in the orders of `choices.py` and `actions.py`; `dig` in `Wishes` and `Asker`;
 `State.unsure`; `proof.py` says nothing is certain with a card not read whole. The shared tree is free for your edits; `git rebase` them on those commits.
+
+**Done of the list below: 1, 6, 7, 9, 12, 13, 14**, and the payment with a big pool. 1: `tactics/proof.py` walks every step, all turns of a loop too; a loop or a finish may be
+proposed freely, the checker refuses what is none. 6: `model/pay.py`, equal sources in one row. 7: a search is limited by the plays it tries (600), not by positions, and names
+stand before ids in every order. 8 was met by others. **Open: 11** (protection before a win: a cover is never put in front of a win that is found without it).
 
 Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made by `waits` in `test_deck_rogthras.py`. The reason of each names its wish. Tried on b48b56f6.
 
@@ -239,3 +249,31 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
      discard takes one of the two. It cast Timetwister. Wanted: go on with the chance that what the plan still needs stays, that chance times the win, and nothing certain.
   2. `runs/pg-nj-RogSi-gf-fresh-03/20261228-183905-g01-0d89/`, rows 219 to 290, turns 11 to 16: Demonic Consultation and Tainted Pact in hand, the Oracle in the library. Consultation can name the Oracle: it is lost only among the first six cards
      (6 of 65). Now the name is always one we do not have (`choices._name`). It waited five turns.
+
+**Threat, answers and what they punish** (28 December, evening):
+
+- `tactics/threat.py` reads an opponent's object by the combinations of all decks, whoever holds the card, and by the pieces seen in that player's zones, stack included. What wins now is a threat of the whole
+  game, and the only answer to it is used before any weight speaks. The closing piece is counted: of ten copies that mill, the one is answered without which the rest no longer do it. An answer waits only
+  if the same answer also stops the piece that must still come.
+- Of the five open pairs four are answered as wanted: r24 ia-fresh-15:1:109, ia-seen-20:2:138, ia-fresh-14:0:18, ia-fresh-06:3:90. r23 ia-seen-01:0:9 stays with the weights.
+- **To the author of the pairs: two cannot be met.** r23 ia-seen-04:3:45 and r24 ia-fresh-12:1:106 want Force of Negation, with no other blue card in hand to exile and no mana for it.
+- **To the owner of read.py: the order of turns and of priority is not in `State`** (the opponents are listed in changing order). So no answer is ever held back because another player must use theirs first.
+- **The break of not-into-what-punishes in the trial** (ia-seen-01-a, RogSi, turn 1): the model knows Lavinia and Vexing Bauble; the plan did hold the second cast, for the mana of Sol Ring. Their counter is a
+  trigger: it took the spell before our pass, the pilot found its position "not as foreseen", dropped the plan and thought anew. Repaired in `execute/pilot.py`: what our next pass was to bring has come
+  already, so the plan goes on behind it. The desk has such permanents now.
+- **Open, `model/pay.py`:** of two lands of one plan the more flexible one is tapped first when both are used anyway (r23 gf-seen-22:3:31). By the laws' author this is no error; it costs something only if the plan breaks between them.
+
+**From nine goldfish games and eight set-up positions over the bridge, Hashaton, Blue Farm and RogThras** (28 December, night). Eight of nine games won; two wins called certain were lost, both Hashaton, both
+by a fault of the link and none of the model. After the repairs both deals and the position were played again and won. Held back until chance, the proven win first and the engines of RogThras are in:
+
+- **A price paid while something resolves goes with the play that sets it off.** On "yes" to "pay {2}{U}?" no plan of payment can be sent, and the engine tapped the wrong lands. `State.prices` keeps what the
+  model paid on the way, `apply.paid_later` finds it, `send.start` sends it along.
+- **What is named twice in a play is one thing** (`bind`): fetched before, discarded now, and spoken of by the trigger. The second name found no card, and the token was declined.
+- **One spelling of a card**: the lists print an accent the engine does not write, so Lim-Dul's Vault was an unread card. The owner of the model has the general repair.
+- **A price asked for in the words of the target** ("Select a land" twice, Oboro Breezecaller): the target was given back to the hand. After as many questions as there are targets it is the price.
+- **A mana ability used from the hand is none in play** (`mana.source`): Elvish Spirit Guide under Enduring Vitality was sent as the wrong ability, three times.
+- **X of a card with two sides** (Invasion of Ikoria): it has a new id in play.
+- **A colour that is named pays all it can:** what is to be used up is named before what is to be left (`send.entries`).
+- **What an unseen lock forbids is learned at once** (`pilot._unlisted`): the engine lists every play it allows. It was learned card by card with a full plan for each, 45 s for one decision.
+
+Still answered without a plan: which opponent gets the cards Dack gives away, the protector of a Siege, the players of Intuition and Wishclaw Talisman. None of them matters to these wins.

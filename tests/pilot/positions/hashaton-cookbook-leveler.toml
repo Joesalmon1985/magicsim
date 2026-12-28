@@ -1,0 +1,6 @@
+# The Cookbook discards Leveler: the token empties the library, then the Oracle is cast.
+pilot = "Hashaton"
+turns = 4
+[position.Hashaton]
+hand = ["Leveler", "Thassa's Oracle"]
+battlefield = ["Hashaton, Scarab's Fist", "The Underworld Cookbook", "Underground Sea", "Tundra", "Scrubland", "Watery Grave", "Sol Ring"]

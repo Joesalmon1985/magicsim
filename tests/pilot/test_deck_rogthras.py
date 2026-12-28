@@ -89,11 +89,11 @@ LOOP = "a loop judged by what it leaves"
 
 @pytest.mark.parametrize(("hand", "field"), [
     waits("Squirrels, then the Finale", FINALE, f"{GIRL}|Enduring Vitality|Shang-Chi, Master of Kung Fu|{LANDS}|{squirrels(4)}", wish=LOOP),
-    waits("Squirrels with haste attack", "", f"{GIRL}|Enduring Vitality|Samut, Hazoret's Champion|{LANDS}|{squirrels(4)}", wish="an engine that makes attackers"),
+    pytest.param("", f"{GIRL}|Enduring Vitality|Samut, Hazoret's Champion|{LANDS}|{squirrels(4)}", id="Squirrels with haste attack"),
     waits("Earthcraft, then the Finale", FINALE, f"{GIRL}|Earthcraft|{LANDS}|{squirrels(4)}", wish=LOOP),
     waits("Talon Gates, then the Finale", FINALE, f"Oboro Breezecaller|Talon Gates of Madara|Gaea's Cradle|{BODIES}|{LANDS}", wish=LOOP),
     waits("Witness, then the Finale", f"{FINALE}|Snap", f"Eternal Witness|Gaea's Cradle|{BODIES}|{LANDS}", wish=LOOP),
-    waits("an engine that lacks its spell", FINALE, KILL.replace("Spellseeker", "Eternal Witness"), wish="an engine that does not run bars nothing"),
+    pytest.param(FINALE, KILL.replace("Spellseeker", "Eternal Witness"), id="an engine that lacks its spell bars nothing"),
 ])
 def test_a_win_that_waits_for_a_wish(hand: str, field: str) -> None:
     assert win(seat("rogthras", hand, field, theirs=10 if "Magus" in field else 40), DECK) is not None

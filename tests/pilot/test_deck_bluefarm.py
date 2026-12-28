@@ -138,6 +138,8 @@ LINES = {
     "a small library": (("Thassa's Oracle", "Volcanic Island|Tundra|Rhystic Study"), {"library": 3}),
     "Breach, Diamond, Freeze": (("Underworld Breach|Lion's Eye Diamond|Brain Freeze", "Volcanic Island|Badlands", FUEL), {}),
     "Breach found by a tutor": (("Demonic Tutor|Lion's Eye Diamond|Brain Freeze", "Underground Sea|Volcanic Island|Badlands|Scrubland", FUEL), {}),
+    "spare lands beside Breach, Diamond, Freeze": (("Demonic Tutor|Lion's Eye Diamond|Brain Freeze", SIX, FUEL), {}),
+    "another artifact beside the Station": (("Underworld Breach|Grinding Station|Lotus Petal", f"{SIX}|Sol Ring", "Arid Mesa|Marsh Flats"), {}),
     "Breach, Station, Petal": (("Underworld Breach|Grinding Station|Lotus Petal", SIX, "Arid Mesa|Marsh Flats"), {}),
     "Breach, Station, Diamond": (("Underworld Breach|Grinding Station|Lion's Eye Diamond", "Volcanic Island|Badlands|Scrubland|Tundra", FUEL), {}),
     "Pact takes the Oracle": (("Demonic Consultation|Tainted Pact", SIX), {}),
@@ -176,6 +178,7 @@ SHORT = {                                                                       
     "a tutor finds the Oracle": ("Scrubland",), "a second Oracle": ("Command Tower", "Scrubland"), "the Oracle returns": ("Command Tower", "Scrubland", "Badlands"),
     "Consultation out of the graveyard": ("Scrubland",), "both out of the graveyard": ("Scrubland",), "a small library": ("Tundra",),
     "Breach, Diamond, Freeze": ("Badlands",), "Breach found by a tutor": ("Scrubland",),
+    "spare lands beside Breach, Diamond, Freeze": ("Command Tower", "Scrubland", "Badlands"), "another artifact beside the Station": ("Command Tower", "Sol Ring"),
     "Breach, Station, Petal": ("Command Tower",), "Breach, Station, Diamond": ("Tundra",),
     "Pact takes the Oracle": ("Command Tower", "Scrubland"), "a tutor for the top and a draw": ("Sol Ring", "Command Tower"),
     "a tutor out of the graveyard": ("Command Tower", "Scrubland"),
@@ -185,6 +188,7 @@ MISSING = {
     "a tutor finds the Oracle": "Demonic Tutor", "a second Oracle": "Flash Photography", "the Oracle returns": "Thassa's Oracle",
     "Consultation out of the graveyard": "Gamble", "both out of the graveyard": "Underworld Breach", "a small library": "Rhystic Study",
     "Breach, Diamond, Freeze": "Brain Freeze", "Breach found by a tutor": "Lion's Eye Diamond",
+    "spare lands beside Breach, Diamond, Freeze": "Lion's Eye Diamond", "another artifact beside the Station": "Lotus Petal",
     "Breach, Station, Petal": "Lotus Petal", "Breach, Station, Diamond": "Grinding Station",
     "Pact takes the Oracle": "Tainted Pact", "a tutor for the top and a draw": "Vampiric Tutor", "a tutor out of the graveyard": "Demonic Tutor",
 }
@@ -208,9 +212,6 @@ def test_a_lock_is_no_win(line: str) -> None:
 
 # ---- what the planner cannot do yet: each waits for a wish ------------------------------------------------------------
 WAITING = {
-    "spare lands beside Breach, Diamond, Freeze": (("Demonic Tutor|Lion's Eye Diamond|Brain Freeze", SIX, FUEL), "a loop judged by what it leaves"),
-    "another artifact beside the Station": (("Underworld Breach|Grinding Station|Lotus Petal", f"{SIX}|Sol Ring", "Arid Mesa|Marsh Flats"),
-                                            "what a play of a recipe gives up"),
     "the Station with a Mox": (("Underworld Breach|Grinding Station|Mox Opal", SIX, "Arid Mesa|Marsh Flats|Gamble"), "one of several cards in a play"),
     "Breach, Petal, Freeze": (("Underworld Breach|Lotus Petal|Brain Freeze", f"{SIX}|Polluted Delta", f"{FUEL}|Silence|Swan Song|Ponder|Brainstorm|Mental Misstep"),
                               "one of several cards in a play"),
@@ -236,11 +237,11 @@ RECORDED = {
                                             {"life": 35, "library": 82, "exile": "Sevinne's Reclamation", "casts": 3, "table_casts": 3}),
     "Beseech for Breach, gf-fresh-08": (("Beseech the Mirror|Culling the Weak|Lion's Eye Diamond|Otawara, Soaring City", "Badlands|Delney, Streetwise Lookout"
                                          "|Grinding Station|Mana Vault*|Plateau", "City of Traitors|Flooded Strand|Polluted Delta"), {"life": 36, "library": 86, "lands_played": 1}),
-}
-LOST = {                                                                       # won by the old pilot, not proved by this one
     "Pact with lands given up, gf-seen-15": (("Borne Upon a Wind|Demonic Tutor|Lotus Petal|Rain of Filth|Tainted Pact|Thassa's Oracle",
                                               "Mana Confluence|Mox Diamond*|Necropotence|Underground Sea", "Enlightened Tutor|Flooded Strand|Otawara, Soaring City"),
-                                             {"life": 15, "library": 72}, "the exiler in answer to the Oracle"),
+                                             {"life": 15, "library": 72}),
+}
+LOST = {                                                                       # won by the old pilot, not proved by this one
     "Consultation under Breach, ia-fresh-17": (("Chrome Mox|Deflecting Swat|Force of Will|Gemstone Caverns|Lotus Petal|Otawara, Soaring City|Polluted Delta"
                                                 "|Rain of Filth|Thassa's Oracle|Underworld Breach|Verdant Catacombs|Volcanic Island|Windswept Heath",
                                                 "Rhystic Study|Tundra*|Underground Sea", "City of Traitors|Demonic Consultation|Enlightened Tutor|Final Fortune"

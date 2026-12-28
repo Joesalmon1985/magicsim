@@ -17,21 +17,22 @@ Each proved line has a near miss with a piece missing, one with less mana and (a
 | the same, paid by a ritual | | yes | yes | |
 | the same, Oracle found by Demonic Tutor | {1}{B} more | yes | yes | |
 | Oracle first, the exiler in answer to its trigger | same mana, safer | no | | 8 |
-| Consultation and Pact, Pact takes the Oracle | {U}{U}{B}{B}{1} | no | | 14 |
+| Consultation and Pact, Pact takes the Oracle | {U}{U}{B}{B}{1} | yes | not tried: the desk's Pact takes nothing | |
 | Oracle with devotion for a small library | library no larger than devotion | yes | yes | |
 | Oracle in play, exiler, Flash Photography on it | {2}{U}{U} | yes | not tried: no recorded prompt | |
 | Oracle in the graveyard, exiler, Sevinne's Reclamation | {2}{W} | yes | yes | |
 | Oracle or exiler or both out of the graveyard under Breach | {1}{R}, 3 other cards each | yes | yes | |
-| Demonic Tutor out of the graveyard under Breach | | no | | 12 |
+| Demonic Tutor out of the graveyard under Breach | {1}{B}, 3 other cards | yes | yes | |
 | Breach, Diamond, Brain Freeze | {1}{R}, 3 other cards | yes | yes | |
 | the same, Breach found by Demonic Tutor | mana that just suffices | yes | yes | |
-| the same with lands to spare | | no | | 2 |
+| the same with lands to spare | | yes | yes | |
 | Breach, Station, Petal | {1}{R}, {2}, {U}{U} | yes | yes | |
 | Breach, Station, Diamond | {1}{R}, {2} | yes | yes | |
-| Breach, Station, another Mox; or another artifact in play | | no | | 10 |
+| Breach, Station, Petal, another artifact in play | the same | yes | yes | |
+| Breach, Station, another Mox | | no | | 10 |
 | Breach, Brain Freeze with Petal or rituals as mana | | no | | 10 |
-| a tutor for the top and a draw this turn | | no | | 13 |
-| Beseech for the missing half | {1}{B}{B}{B} and something to give up | in one recorded game (Breach) | | 7 |
+| a tutor for the top and a draw this turn | | yes | yes | |
+| Beseech for the missing half | {1}{B}{B}{B} and something to give up | in one recorded game (Breach) | | |
 | cover first (Silence, Grand Abolisher, Voice of Victory) | | the win is found, the cover is not put before it | | 11 |
 | Intuition, Gifts Ungiven, Final Fortune, Mnemonic Betrayal, Tymna's cards | | no | | 17 |
 | Brain Freeze on all opponents, then Wheel of Fortune | | no | | 17 |
@@ -39,8 +40,8 @@ Each proved line has a near miss with a piece missing, one with less mana and (a
 
 Cards, not wins (recipes that draw): Ad Nauseam, Necropotence, Wheel of Fortune, Rhystic Study and Mystic Remora. Kraum and Tymna are cast by "a good turn"; that their attacks bring cards is not planned.
 
-From recorded games, proved from the made copy of the position: `gf-fresh-12` and `ia-seen-04` (Pact), `ia-fresh-08` and `ia-seen-12` (Breach, Diamond, Freeze). Waiting: `gf-seen-15` (8), `ia-fresh-17` (9),
-`gf-seen-01` (10), `gf-fresh-08` (7; proved on the recorded position itself).
+From recorded games, proved from the made copy of the position: `gf-fresh-12` and `ia-seen-04` (Pact), `ia-fresh-08` and `ia-seen-12` (Breach, Diamond, Freeze). `gf-fresh-08` (Beseech for Breach) and `gf-seen-15`
+(Pact with lands given up). Waiting: `ia-fresh-17` (a long search; proved in the replay of the game after the first plays) and `gf-seen-01` (10).
 
 ## RogThras
 
@@ -60,8 +61,8 @@ From recorded games, proved from the made copy of the position: `gf-fresh-12` an
 | Chatterstorm with many spells, then haste | | | no | 4 |
 
 A look at the top card, one at a time, stays an ordinary play worth its chance; no line is proved on it.
-Near misses that hold: too few creatures, no haste, mana short, no Cradle, too much life, Cursed Totem on the Squirrels. **Two that do not hold** (wish 1): Shang-Chi's haste for abilities lets a fresh army
-"attack", and under Rule of Law a second spell is planned. Both are claimed as proven wins, so they come before everything else.
+Near misses that hold: too few creatures, no haste, mana short, no Cradle, too much life, Cursed Totem on the Squirrels. Two that did not hold, haste for abilities only and a second
+spell under Rule of Law, are repaired (wish 1).
 
 Recorded: `ia-fresh-04` (Finale) is proved. `ia-seen-18` waits for 4.
 
@@ -81,6 +82,11 @@ RogThras: positions with more than 30 permanents of ours were left out for their
 The full planner proved `gf-seen-16` and `ia-fresh-04` (Finale) and `ia-seen-15` (attack). On the large positions only the check for an attack or a Finale was run, with haste counted rightly:
 it finds the win in `gf-seen-10`, `ia-fresh-02`, `ia-fresh-15`, `ia-fresh-19`, `ia-seen-13`, `ia-seen-14` and `ia-seen-18` as well, but only after the old pilot had made the mana and the Squirrels
 or dug for the Finale. **From the start of the turn the new pilot would have won few of them**: the engines do not run yet.
+
+**Blue Farm again, 28 December in the evening** (6a1d1638, the machine shared with other work, so times are too long): 2619 prompts, none left out; mean 36 ms, median 0 ms, 99 % 1.27 s, longest 2.5 s; 3.9 %
+without a plan's answer; a proven win no later than the old pilot's winning turn in 10 of 10, so the misses of Blue Farm below are met.
+
+**Over the bridge** (goldfish, three deals each): Blue Farm won in its turns 4, 6 and 6, RogThras in 8, 6 and 8, Hashaton in 10 and 9 and once only after a repair of the link (see wishes.md).
 
 The misses and their causes:
 

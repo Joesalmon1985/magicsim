@@ -1,0 +1,6 @@
+# Entomb buries Dack, Shallow Grave raises him.
+pilot = "Hashaton"
+turns = 4
+[position.Hashaton]
+hand = ["Entomb", "Shallow Grave"]
+battlefield = ["Underground Sea", "Tundra", "Scrubland"]

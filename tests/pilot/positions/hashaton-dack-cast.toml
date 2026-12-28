@@ -1,0 +1,6 @@
+# Dack is cast, nothing else.
+pilot = "Hashaton"
+turns = 4
+[position.Hashaton]
+hand = ["Dack Fayden, Helping Hand"]
+battlefield = ["Tundra", "Scrubland", "Ancient Tomb", "Mana Vault"]

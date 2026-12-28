@@ -1,0 +1,6 @@
+# Tainted Pact to the last card, then the Oracle.
+pilot = "Hashaton"
+turns = 4
+[position.Hashaton]
+hand = ["Thassa's Oracle", "Tainted Pact"]
+battlefield = ["Underground Sea", "Tundra", "Scrubland", "Sol Ring"]

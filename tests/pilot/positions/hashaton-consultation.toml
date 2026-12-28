@@ -1,0 +1,6 @@
+# Consultation names a card that is not there, then the Oracle.
+pilot = "Hashaton"
+turns = 4
+[position.Hashaton]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "Tundra", "Scrubland"]
