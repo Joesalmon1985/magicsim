@@ -7,7 +7,8 @@ from commander_lab.pilot.cards import TABLE, find
 from commander_lab.pilot.cards.card import make
 from commander_lab.pilot.cards.text import effects_said
 from commander_lab.pilot.cards.vocabulary import ANY, Boost, CannotLose, Damage, Destroy, Draw, Filter, LoseLife, MakeToken, PutCounters, Search, Untap, Value
-from commander_lab.pilot.model import actions, apply
+from commander_lab.pilot.model import Wishes, actions, apply
+from commander_lab.pilot.model.actions import casts
 from commander_lab.pilot.model.apply import resolve_top, settle
 from commander_lab.pilot.model.choices import Asker, aims, choices, together
 from commander_lab.pilot.model.mana import sources
@@ -483,7 +484,7 @@ def trigger_of(state: State, name: str, when: str, *, targets: tuple = (), actio
 def test_what_a_fetched_card_does_does_not_hang_on_the_x_that_fetched_it(name: str) -> None:
     s = at("Chord of Calling", "Forest", pool="GGG" + "C" * 9, unseen=f"{name}|Island|Ponder|Tundra|Swamp|Bayou")
     ends = {x: {(tuple(sorted((t.card.name, t.counters) for t in e.me.battlefield)), e.drawn, e.me.life, e.me.library_size, e.stopped, len(e.stack))
-                for a in plays(s, "Chord of Calling", name) if a.x == x and a.pick("search") for e in [settle(apply(s, a))]} for x in (4, 6)}
+                for a in casts(s, s.hand[0], None, Wishes(wants=frozenset({name})), x=x) if a.pick("search") for e in [settle(apply(s, a))]} for x in (4, 6)}
     assert ends[4] == ends[6] != set()
 
 

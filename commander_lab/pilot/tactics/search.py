@@ -1,4 +1,4 @@
-"""One search over our own actions, for every deck and aim. Best first, a table of visited positions, a limit of nodes."""
+"""One search over our own actions, for every deck and aim. Best first, a table of visited positions, a limit of plays tried."""
 
 from __future__ import annotations
 
@@ -68,9 +68,10 @@ def _sparing(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...]) -> It
 
 
 NODES = 400                                           # positions one search looks at, at most
+TRIES = 600                                           # and plays it tries: they are what costs time
 
 
-def search(start: State, goal: Goal, *, nodes: int = NODES, lines: int = 6) -> list[Line]:
+def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, lines: int = 6) -> list[Line]:
     """Ways to reach the goal, the first found first."""
     n = count()
     todo: list[tuple[float, int, State, tuple[Action, ...]]] = [(0.0, next(n), start, ())]
@@ -78,14 +79,15 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, lines: int = 6) -> l
     far: dict[tuple, float] = {}                                  # how far each position is, measured once
     soonest: dict[tuple, int] = {}                                # in how many plays it waits already: a longer way there is never looked at
     found: list[Line] = []
-    while todo and nodes > 0 and len(found) < lines:
+    while todo and nodes > 0 and tries > 0 and len(found) < lines:
         _, _, state, steps = heappop(todo)
         if state.key in seen:
             continue
         seen.add(state.key)
         nodes -= 1
         for a in successors(state, goal.wishes, goal.pieces):
-            after = apply(state, a)
+            tries -= 1
+            after = _after(state, a)
             if goal.done(after):
                 found.append(Line((*steps, a), after))
             elif not after.over and after.key not in seen:
@@ -97,6 +99,14 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, lines: int = 6) -> l
                     far[key] = goal.left(after)
                 heappush(todo, (far[key] + 0.15 * played, next(n), after, (*steps, a)))
     return found
+
+
+def _after(state: State, a: Action) -> State:
+    """Kept with the position: the next way to win starts from the same one, and all that was worked out there serves again."""
+    known = state.memo.setdefault("after", {})
+    if (after := known.get(a)) is None:
+        after = known[a] = apply(state, a)
+    return after
 
 
 def mana_at_hand(state: State) -> int:
@@ -121,4 +131,4 @@ def colours_at_hand(state: State) -> dict[str, int]:
     return state.memo["colours"]
 
 
-__all__ = ["NODES", "Goal", "Line", "colours_at_hand", "mana_at_hand", "search", "successors"]
+__all__ = ["NODES", "TRIES", "Goal", "Line", "colours_at_hand", "mana_at_hand", "search", "successors"]

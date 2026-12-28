@@ -15,20 +15,22 @@ from ..decks.recipe import Deck
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply, resolve_top
 from ..model.move import move
+from ..model.pay import all_payable
 from ..model.rules import forbidden, hasty, matches
 from ..model.rules import power as size
 from ..model.state import Action, Assault, Item, Kind, Ref, Side, State, Thing, replace
 from ..weights import WEIGHTS, total
-from . import facts, risk
+from . import facts, risk, threat
 from .asked import decide
 from .combat import strike
 from .numbers import measured, only, plan_of, undominated
 from .plan import Aim, Plan
 from .search import Line
-from .value import on_board, value
+from .value import on_board, untapped, value
 
 WIDTH = 24                                            # sets of blocks followed at once
 ONE_BY_ONE = 12                                       # attackers up to which each number of them is tried
+HOPE = 0.1                                            # that somebody who can pay does not: only if the game is lost otherwise
 SHOWN = 3                                             # of blocks or attacks offered to strategy
 
 
@@ -42,15 +44,19 @@ def answers(state: State, deck: Deck, avoid: Refused = frozenset()) -> Iterable[
     if stake <= 0:
         return
     aim = Aim.PROTECT if any(ref.id == i.id for ref in top.targets for i in state.stack if i.mine) else Aim.ANSWER
+    wins = threat.wins_now(state, top)
+    later = frozenset(t.card.name for t in state.hand if t.card.name in names and threat.can_wait(state, top, t.card))
     best: dict[str, Plan] = {}
-    for a in actions(state, Wishes(only=names, payments=1, avoid=avoid)):
+    for a in actions(state, Wishes(only=names - later, payments=1, avoid=avoid)):
         if a.source is None or top.id not in {r.id for r in (*a.targets, *(r for p in a.picks for r in p.refs))}:
             continue
-        sure = works(state, a, top)
+        sure = works(state, a, top) or wins and HOPE * works(state, a, top, pays=False)
         if not sure:
             continue
         after = _answered(state, a, top)
-        plan = plan_of(state, deck, aim, f"stop {top.card.name}", Line((a,), after), stake * sure, sure * ends_game(top))
+        if aim is Aim.ANSWER and not _debt_paid(state.thing(a.source.id).card, after):                # type: ignore[union-attr]
+            continue                                                                               # we would lose in our next upkeep instead
+        plan = plan_of(state, deck, aim, f"stop {top.card.name}", Line((a,), after), stake * sure, sure * wins)
         old = best.get(a.source.name)
         if plan is not None and (old is None or plan.features.gain > old.features.gain):
             best[a.source.name] = plan
@@ -90,20 +96,20 @@ def _stops(e: v.Effect) -> bool:
         or isinstance(e, v.ExileObject) and e.zone == v.STACK or isinstance(e, v.Bounce) and v.STACK in e.zones
 
 
-def works(state: State, a: Action, top: Item) -> float:
-    """1 if this answer stops it, 0 if it does nothing to it."""
+def works(state: State, a: Action, top: Item, pays: bool = True) -> float:
+    """1 if this answer stops it, 0 if it does nothing to it. ``pays``: they pay what keeps it, if they can."""
     card = state.thing(a.source.id).card                                                             # type: ignore[union-attr]
     said = [e for e in (*(x for k in a.mode for x in facts.words(card.modes[k])), *facts.words(card.cast), *(
         x for b in card.abilities if a.kind is Kind.ACTIVATE and b.key == a.ability for x in facts.words(b.effects)), *(
         x for t in card.triggers if a.kind is Kind.CAST and t.when == v.ENTERS for x in facts.words(t.effects))) if _stops(e)]
-    owner = next((o for o in state.others if o.name == top.owner), None)
+    owner = threat.owner_of(state, top)
     if owner is None:
         return 0.0
-    sheltered = "uncounterable" in top.card.keywords or any(
-        isinstance(s, v.NoCounter) and who == owner.name and (not isinstance(s.what, v.Filter) or matches(s.what, top.card)) for s, who in state.statics)
+    safe = top.is_spell and threat.uncounterable(state, owner, top.card)
+    times = 1 + state.table_casts * ("storm" in card.keywords and a.kind is Kind.CAST)                 # each copy asks again
     for e in said:
         if isinstance(e, v.Counter):
-            if not (sheltered and top.is_spell) and not (e.unless and cost_of(e.unless).value <= risk.open_mana(owner)):
+            if not safe and not (pays and e.unless and times * cost_of(e.unless).value <= risk.open_mana(owner)):
                 return 1.0
         elif isinstance(e, v.NewTargets):
             if e.control or top.targets:
@@ -122,7 +128,14 @@ def _answered(state: State, a: Action, top: Item) -> State:
     return after if after.over and not after.stopped else replace(after, stopped="", stack=below)
 
 
+def _debt_paid(card: Card, after: State) -> bool:
+    """What must be paid in our next upkeep can be paid then."""
+    owed = [cost_of(x.unless_paid) for e in facts.spell_words(card) if isinstance(e, v.NextUpkeep) for x in e.effects if isinstance(x, v.LoseGame) and x.unless_paid]
+    return not owed or all_payable(untapped(replace(after, stack=(), stopped="")), tuple(owed))
+
+
 def ends_game(item: Item) -> bool:
+    """Ours."""
     return facts.ends_game(item.card) if item.is_spell else any(isinstance(e, v.WinGame) for e in facts.words(item.effects))
 
 
@@ -134,8 +147,7 @@ def at_stake(state: State, item: Item, deck: Deck) -> float:
         mine = aimed[0]
         return total({"spell": mine.is_spell, "mana_value": mine.card.value * mine.is_spell, "draws": min(facts.draws(mine.card), 6),
                       "ends_game": ends_game(mine)}, WEIGHTS.stake)
-    brings = facts.threat(item.card) if item.is_spell else facts.threat_of(item.effects)
-    return brings + _taken(state, item, deck)
+    return threat.of(state, item) + _taken(state, item, deck)
 
 
 def _taken(state: State, item: Item, deck: Deck) -> float:
@@ -235,7 +247,7 @@ def blocks(state: State, deck: Deck, able: frozenset[str]) -> tuple[Plan, ...]:
     return tuple(undominated(out))
 
 
-def _sets(state: State, fight: tuple[Assault, ...], walls: list[Thing], worth) -> list[Pairs]:             # type: ignore[no-untyped-def]
+def _sets(state: State, fight: tuple[Assault, ...], walls: list[Thing], worth, width: int = WIDTH) -> list[Pairs]:             # type: ignore[no-untyped-def]
     """Sets of blocks, the best by ``worth`` first. The strongest attackers are looked at first; of equal ones the next is blocked
     only if the one before it is."""
     there = {t.id: t for s in (state.me, *state.others) for t in s.battlefield}
@@ -260,7 +272,7 @@ def _sets(state: State, fight: tuple[Assault, ...], walls: list[Thing], worth) -
             if before is not None and not any(at == before for _, at in old):
                 continue
             more += [(*old, *((b.id, a.id) for b in group)) for group in (*alone, *pairs) if not any(b.id in used for b in group)]
-        beam = sorted(more, key=rank)[:WIDTH]
+        beam = sorted(more, key=rank)[:width]
     return beam
 
 
@@ -274,18 +286,21 @@ def attacks(state: State, deck: Deck, able: frozenset[str] | None = None) -> tup
         return (Plan(Aim.WIN, "attack", (_attack(fight),), after, True, 1.0, features=measured(state, deck, after, (), True)),)
     ready = [t for t in state.me.battlefield if t.card.is_creature and not t.tapped and hasty(state, t) and size(state, t) > 0
              and "defender" not in t.card.keywords and not forbidden(state, v.ATTACK_WITH, t.card) and (able is None or t.id in able)]
+    army = len(ready) > ONE_BY_ONE
+    if army:
+        ready.sort(key=lambda t: (_rank(state, t)[:2], t.token, t.card.name, t.id), reverse=True)
     before = _deadly(state)
     found: list[tuple[Plan, tuple[float, ...]]] = [_offered(state, deck, (), before)]
     now: tuple[Assault, ...] = ()
     while len(now) < len(ready):                                             # one attacker more, as long as it pays
         used = {f.attacker.id for f in now}
-        alike: dict[Thing, list[Thing]] = {}                                 # which of several equal ones attacks is no question
-        for t in ready:
-            if t.id not in used:
-                alike.setdefault(replace(t, id=""), []).append(t)
-        n = max(1, len(now)) if len(ready) > ONE_BY_ONE else 1               # an army goes in groups: as many again as go already
-        more = [_offered(state, deck, (*now, *(Assault(t.ref, o.name) for t in group[:n])), before)
-                for group in alike.values() for o in state.others if o.life > 0]
+        left = [t for t in ready if t.id not in used]
+        first: dict[object, int] = {}                                        # which of several equal ones attacks is no question
+        for k, t in enumerate(left):
+            first.setdefault(_rank(state, t) if army else replace(t, id=""), k)
+        n = max(1, len(now)) if army else 1                                  # an army goes in groups: as many again as go already
+        more = [_offered(state, deck, (*now, *(Assault(t.ref, o.name) for t in left[k:k + n])), before)
+                for k in first.values() for o in state.others if o.life > 0]
         if not more:
             break
         best = max(more, key=lambda x: (_worth(x[0]), x[1]))
@@ -293,6 +308,11 @@ def attacks(state: State, deck: Deck, able: frozenset[str] | None = None) -> tup
         now = tuple(Assault(a, w.name) for a, w in zip(best[0].steps[0].targets[::2], best[0].steps[0].targets[1::2]))
     kept = undominated(found)
     return tuple(p for p in kept if p in sorted(kept, key=_worth, reverse=True)[:SHOWN])
+
+
+def _rank(state: State, t: Thing) -> tuple[object, ...]:
+    """In an army those that fight alike and are missed alike are one."""
+    return size(state, t), _toughness(t), t.card.keywords, t.token, bool(t.card.mana_abilities), t.commander
 
 
 def _worth(p: Plan) -> float:
@@ -311,7 +331,12 @@ def _offered(state: State, deck: Deck, fight: tuple[Assault, ...], before: bool)
     for o in state.others:
         theirs = tuple(f for f in fight if f.whom == o.name)
         if theirs:
-            blocked += _sets(sent, theirs, [t for t in o.battlefield if t.card.is_creature], lambda s: -value(s, deck))[0]
+            known = state.memo.setdefault("blocked", {})                     # who else is attacked does not change what one player blocks
+            if theirs not in known:
+                walls = [t for t in o.battlefield if t.card.is_creature]
+                many = len(theirs) > ONE_BY_ONE and len(walls) * len(theirs) > 4 * WIDTH
+                known[theirs] = _sets(sent, theirs, walls, lambda s: -value(s, deck), WIDTH // 4 if many else WIDTH)[0]
+            blocked += known[theirs]
     after = _set_off(fought(sent, fight, blocked), sent, fight, blocked, deck) if fight else state
     exposed = float(not before and not after.won and _deadly(after))
     idle = -float(sum(facts.makes(t.card) for t in sent.me.battlefield if t.id in gone and t.card.mana_abilities))

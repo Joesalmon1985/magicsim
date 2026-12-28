@@ -9,18 +9,22 @@ from __future__ import annotations
 from collections import Counter as Bag
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, fields
+from functools import cached_property
 from heapq import heappop, heappush
 from itertools import count, islice
 
+from ..cards import vocabulary as v
 from ..cards.card import Card, Cost
 from .mana import Source, sources
 from .move import paid
+from .rules import all_abilities
 from .state import Convoke, Payment, Ref, Spend, State, Tap, Thing, added, replace, spent
 
 NODES = 300                                           # payments tried for one cost
 PLENTY = 5                                            # with this much still floating nothing is tapped to spare a colour
 SPENDINGS = 24                                        # ways to spend what floats, for one generic cost
 PHYREXIAN_LIFE = 2
+_ANY = Ref("", "")
 _ALIKE = tuple(f.name for f in fields(Thing) if f.name != "id")
 
 
@@ -33,6 +37,46 @@ class _Means:
     helpers: tuple[tuple[Ref, frozenset[str]], ...] = ()    # creatures that convoke
     plain: tuple[Source, ...] = ()                   # without a cost of their own: they feed those that have one
     before: dict[str, str] = field(default_factory=dict)    # of several equal permanents each is used only after this one
+
+    @cached_property
+    def _rows(self) -> tuple[dict[str, str], dict[str, list[list[tuple[int, Source]]]]]:
+        """Equal permanents stand in one row: the first of each one's row, and the sources of each row, permanent by permanent."""
+        first: dict[str, str] = {}
+        rows: dict[str, dict[str, list[tuple[int, Source]]]] = {}
+        for id in dict.fromkeys(s.ref.id for s in self.have):
+            head = id
+            for _ in self.before:                                                  # never longer than the row, whatever the ids are
+                if head not in self.before or head in first:
+                    break
+                head = self.before[head]
+            first[id] = first.get(head, head)
+        for k, s in enumerate(self.have):
+            rows.setdefault(first[s.ref.id], {}).setdefault(s.ref.id, []).append((k, s))
+        return first, {head: list(row.values()) for head, row in rows.items()}
+
+    def next(self, used: frozenset[str]) -> list[tuple[int, Source]]:
+        """The sources that may be used now: of each row the first permanent that is left; in their order."""
+        first, rows = self._rows
+        gone = Bag(first[i] for i in used if i in first)
+        return sorted((x for head, row in rows.items() if gone[head] < len(row) for x in row[gone[head]]), key=lambda x: x[0])
+
+    @cached_property
+    def _tails(self) -> dict[int, tuple[dict[str, int], int]]:
+        return {}
+
+    def most(self, later: int, used: frozenset[str]) -> int:
+        """The mana that the sources from this place on can still make."""
+        if later not in self._tails:
+            best: dict[str, int] = {}
+            for s in self.have[later:]:
+                best[s.ref.id] = max(best.get(s.ref.id, 0), max(map(len, s.makes)))
+            self._tails[later] = best, sum(best.values())
+        best, total = self._tails[later]
+        return total - sum(best.get(i, 0) for i in used)
+
+    @cached_property
+    def cheapest(self) -> list[tuple[float, int, str, int]]:
+        return _cheapest(self)
 
 
 @dataclass(frozen=True)
@@ -95,7 +139,7 @@ def _best_first(at: _At, pips: list[frozenset[str]], generic: int, m: _Means, hu
     seen: set[tuple] = set()
     n = count()
     todo = [(0.0, 0, next(n), at, tuple(pips), generic, 0, 0)]
-    cheap = _cheapest(m)
+    cheap = m.cheapest
     work = NODES * (1 + 9 * (hurry > 0))
     while todo and next(n) < work:
         _, _, _, now, owed, rest, first, new = heappop(todo)
@@ -109,7 +153,7 @@ def _best_first(at: _At, pips: list[frozenset[str]], generic: int, m: _Means, hu
             continue
         for t, pips_left, left, later, more in _next(now, owed, rest, first, new, m, hurry > 0):
             due = len(pips_left) + left
-            if hurry and not pips_left and not m.helpers and len(t.pool) + _most(m.have[later:], t.used) < left:
+            if hurry and not pips_left and not m.helpers and len(t.pool) + m.most(later, t.used) < left:
                 continue                                              # sources passed over are missing now
             short = max(0, due - len(t.pool))
             easy = m.helpers or any("P" in p for p in pips_left)                               # life or a creature may pay for it instead
@@ -150,7 +194,7 @@ def _next(now: _At, owed: tuple[frozenset[str], ...], rest: int, first: int, new
         for c in sorted(floating):
             yield _spend(now, c), later, rest, 0, 0
         if not floating or thorough:
-            for s in m.have:
+            for _, s in m.next(now.used):
                 fit = [made for made in s.makes if pip & set(made)]
                 if fit and (not floating or s.cost.value):                         # what floats may feed a filter instead
                     for t in _tap(now, s, fit, m):
@@ -168,8 +212,8 @@ def _next(now: _At, owed: tuple[frozenset[str], ...], rest: int, first: int, new
             yield _spend(now, colours), owed, 0, first, new
     left = len(now.pool) - rest                                  # colourless mana has no better use, and with much left colours are no matter
     if new < rest and (left < 0 or "C" not in now.pool and left < PLENTY):
-        for k, s in enumerate(m.have[first:], first):
-            if len(s.makes[0]) <= s.cost.value:
+        for k, s in m.next(now.used):
+            if k < first or len(s.makes[0]) <= s.cost.value:
                 continue                                         # it changes colours only
             spare = len(now.pool) + len(s.makes[0]) > rest and len(s.makes[0]) > 1      # only then its colours matter
             for t in _tap(now, s, s.makes if spare else s.makes[:1], m):
@@ -193,24 +237,27 @@ def _spendings(pool: str, n: int) -> Iterator[str]:
     return islice(of(kinds, n), SPENDINGS)
 
 
-def _most(have: tuple[Source, ...], used: frozenset[str]) -> int:
-    best: dict[str, int] = {}
-    for s in have:
-        if s.ref.id not in used:
-            best[s.ref.id] = max(best.get(s.ref.id, 0), max(map(len, s.makes)))
-    return sum(best.values())
-
-
 def _convoke(at: _At, ref: Ref, pays: str) -> _At:
     return _At(at.pool, at.used | {ref.id}, at.life, at.phyrexian, at.loss + 0.5, (*at.steps, Convoke(ref, pays)), at.partners, at.gone)
 
 
 def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of: Card | None = None,
-             exclude: frozenset[str] = frozenset(), reserve: tuple[Cost, ...] = (), limit: int = 4) -> list[Payment]:
+             exclude: frozenset[str] = frozenset(), reserve: tuple[Cost, ...] = (), limit: int = 4,
+             best: bool = True) -> list[Payment]:
     """The different ways to pay, best first, at most ``limit``. ``spell`` or ``ability_of``: what is paid for.
-    ``exclude``: permanents given up for the same play. With a ``reserve`` the payments that keep it payable come first."""
+    ``exclude``: permanents given up for the same play. With a ``reserve`` the payments that keep it payable come first.
+    Not ``best``: any one, to see whether it can be paid."""
     if cost.value == 0:
         return [Payment()]
+    known = state.memo.setdefault("payments", {})
+    key = cost, spell, ability_of, exclude, reserve, limit, best
+    if key not in known:
+        known[key] = _payments(state, *key)
+    return known[key]
+
+
+def _payments(state: State, cost: Cost, spell: Card | None, ability_of: Card | None, exclude: frozenset[str], reserve: tuple[Cost, ...],
+              limit: int, best: bool) -> list[Payment]:
     have = tuple(s for s in sources(state, exclude) if s.allows(spell, ability_of))
     helpers = tuple((t.ref, frozenset(t.card.colours)) for t in state.me.battlefield
                     if t.card.is_creature and not t.tapped and t.id not in exclude) \
@@ -220,7 +267,10 @@ def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of:
     every = sources(state, exclude)
     if reserve and not helpers and not _enough(state.pool, Cost(generic=cost.value + sum(c.value for c in reserve)), every, 0):
         reserve = ()                                             # there is not mana for all: nothing can be kept back
-    means = _Means(state, state.me.life, have, helpers, tuple(s for s in every if s.cost.value == 0), _equals(state, every, exclude))
+    known = state.memo.setdefault("means", {})
+    key = exclude, tuple(s in have for s in every) if len(have) < len(every) else (), bool(helpers)
+    if (means := known.get(key)) is None:
+        means = known[key] = _Means(state, state.me.life, have, helpers, tuple(s for s in every if s.cost.value == 0), _equals(state, every, exclude))
     good: list[Payment] = []
     for aside, pool, life in _kept_back(state, reserve, exclude) if reserve else ():
         less = _Means(state, life, tuple(s for s in have if s.ref.id not in aside), tuple(h for h in helpers if h[0].id not in aside),
@@ -230,10 +280,10 @@ def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of:
                 good.append(p)
     if len(good) >= limit:
         return good
-    return [*good, *(p for p in _found(means, cost, state.pool, reserve, limit) if p not in good)][:limit]
+    return [*good, *(p for p in _found(means, cost, state.pool, reserve, limit, best) if p not in good)][:limit]
 
 
-def _found(m: _Means, cost: Cost, pool: str, reserve: tuple[Cost, ...], limit: int) -> list[Payment]:
+def _found(m: _Means, cost: Cost, pool: str, reserve: tuple[Cost, ...], limit: int, best: bool = True) -> list[Payment]:
     """The payments that leave the reserve payable, then others."""
     good: list[Payment] = []
     other: list[Payment] = []
@@ -241,7 +291,7 @@ def _found(m: _Means, cost: Cost, pool: str, reserve: tuple[Cost, ...], limit: i
     start, need = _At(pool, frozenset()), _need(cost.pips)
     if not _enough(pool, cost, m.have, len(m.helpers)):
         return []
-    for hurry in (0.0, 10.0):                                    # if the work ran out before there was one, any is better than none
+    for hurry in (0.0, 10.0) if best else (10.0,):                                    # if the work ran out before there was one, any is better than none
         for at in _best_first(start, need, cost.generic, m, hurry):
             steps = carried_out(cost, at.steps, at.phyrexian, pool)
             if steps is None:                                    # it taps more than the engine asks for: the smaller one comes too
@@ -259,10 +309,22 @@ def _found(m: _Means, cost: Cost, pool: str, reserve: tuple[Cost, ...], limit: i
 
 
 def _equals(state: State, every: tuple[Source, ...], exclude: frozenset[str]) -> dict[str, str]:
-    """For each permanent the one before it that differs in nothing but its id: which of several equal ones pays is no question."""
+    """For each permanent the one before it that is as good to pay with: which of several such pays is no question, the first in the
+    order of the battlefield goes first. As good: it differs in nothing but its id, or it stays and makes the same mana in the same
+    way, is a creature or a land as the other is, and has no other use for being untapped."""
     if "alike" not in state.memo:
         apart = {s.partner.id for s in every if s.partner} | {t.attached for t in state.me.battlefield}
-        state.memo["alike"] = tuple((t.id, (t.id,) if t.id in apart else tuple(getattr(t, f) for f in _ALIKE)) for t in state.me.battlefield)
+        makes: dict[str, list[Source]] = {}
+        for s in every:
+            makes.setdefault(s.ref.id, []).append(s)
+
+        def kind(t: Thing) -> tuple:
+            if t.id in apart:
+                return (t.id,)
+            if t.id not in makes or any(s.gone for s in makes[t.id]) or any(not a.is_mana and any(isinstance(c, v.TapSelf) for c in a.extra) for a in all_abilities(state, t)):
+                return tuple(getattr(t, f) for f in _ALIKE)
+            return t.card.is_creature, t.card.is_land, t.tapped, tuple(replace(s, ref=_ANY) for s in makes[t.id])
+        state.memo["alike"] = tuple((t.id, kind(t)) for t in state.me.battlefield)
     last: dict[tuple, str] = {}
     out: dict[str, str] = {}
     for id, kind in state.memo["alike"]:

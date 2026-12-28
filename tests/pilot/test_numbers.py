@@ -4,6 +4,7 @@ import pytest
 from test_deck_bluefarm import LINES, seat
 
 from commander_lab.pilot.decks import bluefarm
+from commander_lab.pilot.model.state import replace
 from commander_lab.pilot.strategy.choose import inclined, worth
 from commander_lab.pilot.tactics import plans
 from commander_lab.pilot.tactics.numbers import by_draw
@@ -34,6 +35,7 @@ def test_a_proven_win_goes_before_all_that_may_win(line: str) -> None:
 def test_the_position_counts_for_the_part_in_which_we_do_not_win() -> None:
     where, more = LINES["Breach found by a tutor"]
     state = seat("bluefarm", *where, **more)
+    state = replace(state, unseen=state.unseen - {"Underworld Breach"})                 # no win is proved: beside one no draw is planned
     draw = next(p for p in plans(state, bluefarm.DECK) if p.features.wins and not p.after.won)
     chance = by_draw(draw.after, state)
     assert 0 < chance < 1 and draw.features.gain == pytest.approx((1 - chance) * (value(draw.after, bluefarm.DECK) - value(state, bluefarm.DECK)))

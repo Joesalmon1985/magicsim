@@ -21,7 +21,7 @@ from . import ahead, combat, facts, loops, riches
 from .defence import answers, survivals
 from .numbers import BIG_DRAW, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
-from .search import NODES, Goal, Line, colours_at_hand, mana_at_hand, search
+from .search import NODES, TRIES, Goal, Line, colours_at_hand, mana_at_hand, search
 from .value import value
 from .wanted import wanted
 
@@ -33,7 +33,9 @@ WORK = 500                                            # plays tried in it at mos
 FUELS = 3                                             # sources of mana a search for next turn may take
 SETUPS = 60                                           # positions looked at for a win next turn
 LOOK = 60                                             # and of that turn itself, if we hold all pieces; else a third
+GLANCE = 90                                           # and plays tried in it: under a Breach one position has very many
 FINAL = 3                                             # good turns of which we ask what they leave for the next
+SECOND = 200                                          # plays tried for another way to win once one is certain
 
 
 def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan, ...]:
@@ -49,7 +51,12 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
         return (hold,)                                               # ours resolves first; breaking a Diamond in answer is part of a plan
     if not state.main_phase:
         return (hold,)
-    found = [p for r in deck.recipes if (p := of_recipe(state, deck, r, avoid)) is not None]
+    found: list[Plan] = []
+    for r in sorted(deck.recipes, key=lambda r: r.aim != WIN):
+        sure = any(p.certain and p.after.won for p in found)
+        if sure and r.aim != WIN:                                                                    # nobody draws cards instead of winning
+            break
+        found += only(of_recipe(state, deck, r, avoid, tries=SECOND if sure else TRIES))             # another win only if it is near
     engine = riches.endless(deck, state)
     if state.step == "PRECOMBAT_MAIN" and combat.strike(state):
         found += only(plan_of(state, deck, Aim.WIN, "attack", Line((PASS,), replace(state, won=True))))
@@ -84,7 +91,7 @@ def _looked(state: State, deck: Deck, r: Recipe) -> Plan | None:
     due = sum(min(find(n).value for n in g) for g in r.pieces if not _in_play(state, g))
     if due > mana_at_hand(state) + sum(facts.makes(t.card) for t in state.hand):
         return None
-    return of_recipe(state, deck, r, nodes=LOOK if all(_held(state, r, g) for g in r.pieces) else LOOK // 3)
+    return of_recipe(state, deck, r, nodes=LOOK if all(_held(state, r, g) for g in r.pieces) else LOOK // 3, tries=GLANCE)
 
 
 def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None:
@@ -139,8 +146,8 @@ def in_order(state: State) -> State:
 
 
 # ---- recipes -----------------------------------------------------------------------------------------------------
-def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(), nodes: int = NODES) -> Plan | None:
-    """``nodes``: positions looked at, at most; fewer to know whether there is a way than to choose the best."""
+def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(), nodes: int = NODES, tries: int = TRIES) -> Plan | None:
+    """``nodes`` and ``tries``: as for ``search``; fewer to know whether there is a way than to choose the best."""
     if not _reachable(state, r):
         return None
     pieces = frozenset(n for group in r.pieces for n in group)
@@ -152,11 +159,11 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
                 wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), dig=missing if r.aim == WIN else frozenset(), keep=pieces | set(r.also), only=useful, avoid=avoid),
                 pieces=r.pieces)
     if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state), avoid)) is not None:
-        found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal)]
+        found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal, nodes=nodes, tries=tries)]
     elif r.aim == WIN and r.loop:
-        found = _loop_wins(state, r, goal, nodes)
+        found = _loop_wins(state, r, goal, nodes, tries)
     else:
-        found = search(state, goal, nodes=nodes, lines=6 if nodes == NODES else 1)
+        found = search(state, goal, nodes=nodes, tries=tries, lines=6 if nodes == NODES else 1)
     if not found:
         return None
     best = max(found, key=lambda line: (value(line.after, deck), -len(line.steps)))
@@ -235,10 +242,10 @@ def _paid_otherwise(state: State, a: Action, w: Wishes) -> list[Action]:
     return [b for b in actions(state, replace(w, only=only, reserve=(), payments=4)) if replace(b, payment=a.payment) == a]
 
 
-def _loop_wins(state: State, r: Recipe, goal: Goal, nodes: int) -> list[Line]:
+def _loop_wins(state: State, r: Recipe, goal: Goal, nodes: int, tries: int) -> list[Line]:
     """Get the loop started, turn it until there is enough, finish."""
     started = [Line((), state)] if loops.can_start(state, r) else search(state, replace(goal, done=lambda s: loops.can_start(s, r) and not s.stack),
-                                                                           nodes=nodes)
+                                                                           nodes=nodes, tries=tries)
     for line in started:
         turned = loops.run(line.after, r, lambda s: s.me.library_size == 0, goal.wishes.avoid)
         if turned is None:

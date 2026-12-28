@@ -221,9 +221,12 @@ def _special(state: State, thing: Thing) -> list[tuple[int, Ability]]:
 
 def outside(state: State) -> tuple[tuple[Thing, Ability, Source], ...]:
     """Mana abilities that cost a creature, a card or our hand: used by an Action of their own."""
+    if "outside" in state.memo:
+        return state.memo["outside"]
     out = []
     for t in (*state.me.battlefield, *state.hand):
         for k, a in _special(state, t):
             if usable(state, t, a) and (s := source(state, t, a, k, len(t.card.abilities) > 1)) is not None:
                 out.append((t, a, s))
-    return tuple(out)
+    state.memo["outside"] = tuple(out)
+    return state.memo["outside"]

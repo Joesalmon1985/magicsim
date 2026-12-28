@@ -326,7 +326,9 @@ def _all_abilities(state: State, thing: Thing) -> tuple[Ability, ...]:
             given.append(s.ability)
         elif isinstance(s, AbilitiesOf) and s.given_to == SELF:
             given += _borrowed(state, thing, s)
-    for t in state.me.battlefield:
+    if "attached" not in state.memo:
+        state.memo["attached"] = tuple(t for t in state.me.battlefield if t.attached)
+    for t in state.memo["attached"]:
         if t.attached == thing.id:
             given += [s.ability for s in t.card.static if isinstance(s, HasAbility) and s.what == "attached"]
     given += [g.gives for g in state.grants if isinstance(g.gives, Ability) and not isinstance(g.what, str) and matches(g.what, thing.card, thing=thing)]

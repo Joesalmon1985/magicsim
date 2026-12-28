@@ -19,23 +19,23 @@ def open_mana(side: Side) -> int:
 
 
 @lru_cache(maxsize=None)
-def _stops(answer: Card, spell: Card) -> bool:
+def stops(answer: Card, spell: Card) -> bool:
     return any(matches(e.what, spell) for e in facts.answers(answer))
 
 
 def known_answers(state: State, spell: Card) -> tuple[Card, ...]:
     """Cards we saw go to an opponent's hand that stop this spell and can be paid for."""
-    return tuple(c for o in state.others for c in o.known_hand if _stops(c, spell) and _payable(state, o, c))
+    return tuple(c for o in state.others for c in o.known_hand if stops(c, spell) and _payable(state, o, c))
 
 
 def _payable(state: State, side: Side, answer: Card) -> bool:
-    as_them = _as(state, side)
+    theirs = as_them(state, side)
     thing = Thing("known", answer)
-    costs = [c for w in (None, *answer.ways) if (c := spell_cost(as_them, thing, w, 0)) is not None]
+    costs = [c for w in (None, *answer.ways) if (c := spell_cost(theirs, thing, w, 0)) is not None]
     return any(c.value <= open_mana(side) and (w is None or side.hand_size >= 2 or c.value) for c, w in zip(costs, (None, *answer.ways)))
 
 
-def _as(state: State, side: Side) -> State:
+def as_them(state: State, side: Side) -> State:
     return replace(state, me=side, others=tuple(o for o in state.others if o.name != side.name) + (state.me,), hand=(), pool="")
 
 
@@ -64,4 +64,4 @@ def _card(state: State, a: Action) -> Thing | None:
     return state.thing(a.source.id) or Thing(a.source.id, find(a.source.name)) if a.source else None
 
 
-__all__ = ["known_answers", "of_plan", "open_mana"]
+__all__ = ["as_them", "known_answers", "of_plan", "open_mana", "stops"]

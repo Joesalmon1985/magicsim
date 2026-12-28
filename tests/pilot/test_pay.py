@@ -10,9 +10,11 @@ from desk import fixture
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import Cost, cost_of
 from commander_lab.pilot.cards import vocabulary as v
+from commander_lab.pilot.model.actions import actions, x_only_limits
 from commander_lab.pilot.model.mana import Source, sources
 from commander_lab.pilot.model.pay import all_payable, paid, payments
-from commander_lab.pilot.model.state import Spend, State, Tap, Thing, replace
+from commander_lab.pilot.model.apply import apply, resolve_top
+from commander_lab.pilot.model.state import Kind, Side, Spend, State, Tap, Thing, replace
 
 LANDS = ("Underground Sea", "Badlands", "City of Brass", "Mana Confluence", "Command Tower", "Ancient Tomb", "Yavimaya Coast", "Steam Vents",
          "Waterlogged Grove", "Treasure Vault")
@@ -159,3 +161,48 @@ def test_what_is_used_up_already_goes_first() -> None:
     state = replace(board(("Volcanic Island", "Tundra", "Volcanic Island")), grants=(grant,))
     state = state.with_me(battlefield=tuple(replace(t, tapped=t.card.name == "Tundra") for t in state.me.battlefield))
     assert [r.name for r in payments(state, cost_of("{B}"), limit=1)[0].sacrificed] == ["Tundra"]
+
+
+def test_x_that_only_limits_a_choice_is_no_larger_than_the_choice_needs() -> None:
+    """Mockingbird with much mana: each creature is copied once, for the least X that reaches it."""
+    creatures = ("Birds of Paradise", "Eternal Witness", "Kinnan, Bonder Prodigy", "Seedborn Muse")
+    me = Side("me", 40, 1, 60, tuple(Thing(f"b{k}", find(n)) for k, n in enumerate(creatures)), id="me")
+    state = State(me, (Thing("h", find("Mockingbird")),), (Side("o", id="o"),), active="me", pool="U" * 21, colours="GU")
+    found = [(a.pick("copy").refs[0].name, a.x) for a in actions(state) if a.source and a.source.id == "h" and a.pick("copy") and a.pick("copy").refs]
+    assert sorted(found) == [("Birds of Paradise", 0), ("Eternal Witness", 2), ("Kinnan, Bonder Prodigy", 1), ("Seedborn Muse", 4)]
+    assert x_only_limits(find("Chord of Calling")) and not x_only_limits(find("Finale of Devastation")) and not x_only_limits(find("Toxic Deluge"))
+
+
+@pytest.mark.parametrize("pool", ["", "GW"])
+@pytest.mark.parametrize("cost", ["{4}{G}{G}", "{5}{G}{U}", "{6}{G}{G}", "{9}{G}{G}", "{8}"])
+def test_many_creatures_that_make_any_colour_pay_with_as_few_as_do(cost: str, pool: str) -> None:
+    """Ten different creatures, two mana each: a way to pay is found at once, and no creature is tapped in vain."""
+    names = ("Cloud of Faeries", "Faerie Mastermind", "Oboro Breezecaller", "Thrasios, Triton Hero", "Eternal Witness", "Eternal Witness",
+             "Spellseeker", "Sowing Mycospawn", "Enduring Vitality", "Kinnan, Bonder Prodigy")
+    me = Side("me", 40, 0, 60, tuple(Thing(f"b{k}", find(n)) for k, n in enumerate(names)), id="me")
+    state = State(me, (), (Side("o", id="o"),), active="me", pool=pool, colours="GUR")
+    start = process_time()
+    found = payments(state, cost_of(cost), limit=1)
+    assert found and process_time() - start < 0.25
+    short = cost_of(cost).value - len(pool)
+    assert sum(isinstance(s, Tap) for s in found[0].steps) <= (short + 1) // 2 + (pool == "GW")
+
+
+def test_no_two_permanents_have_one_name_and_a_payment_always_ends() -> None:
+    """A Treasure is used while another stays, and one more is made: two of one id sent the payer round in a circle."""
+    strike = Thing("s", find("Strike It Rich"))
+    state = State(Side("me", 40, 1, 60, (Thing("v", find("Volcanic Island")), Thing("m", find("Mountain")), Thing("n", find("Mountain"))), (), id="me"),
+                  (strike, replace(strike, id="t")), (Side("o", id="o"),), active="me")
+
+    def one(state: State, name: str) -> State:
+        state = apply(state, next(a for a in actions(state) if a.source and a.source.name == name and a.kind is Kind.CAST))
+        return resolve_top(state)
+
+    def treasures(state: State) -> list[Thing]:
+        return [t for t in state.me.battlefield if t.token]
+    state = one(one(state, "Strike It Rich"), "Strike It Rich")
+    first, second = treasures(state)
+    gone = replace(state, me=replace(state.me, battlefield=tuple(t for t in state.me.battlefield if t.id != first.id)), hand=(strike,))
+    more = one(gone, "Strike It Rich")
+    assert len({t.id for t in more.me.battlefield}) == len(more.me.battlefield) and len(treasures(more)) == 2 and second in treasures(more)
+    assert len(payments(more, cost_of("{1}{R}"))) >= 1

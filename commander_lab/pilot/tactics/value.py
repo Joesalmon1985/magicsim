@@ -38,10 +38,15 @@ def on_board(t: Thing, deck: Deck) -> float:
     return total(features.on_board(t, deck), WEIGHTS.position)
 
 
+def untapped(state: State) -> State:
+    """Our permanents as they stand when our next turn begins."""
+    return replace(state, pool="", me=replace(state.me, battlefield=tuple(
+        replace(t, sick=False, tapped=t.tapped and features.stays_tapped(t)) for t in state.me.battlefield)))
+
+
 def mana_next_turn(state: State) -> int:
     """Mana our lasting sources make once untapped."""
-    fresh = replace(state, pool="", me=replace(state.me, battlefield=tuple(
-        replace(t, sick=False, tapped=t.tapped and features.stays_tapped(t)) for t in state.me.battlefield)))
+    fresh = untapped(state)
     best: dict[str, int] = {}
     for s in sources(fresh):
         best[s.ref.id] = max(best.get(s.ref.id, 0), len(s.makes[0]) - s.cost.value)

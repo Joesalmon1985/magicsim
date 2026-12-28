@@ -81,7 +81,7 @@ class Side:
     lost: bool = False                                # though there is life left: no card to draw, poison
 
     @cached_property
-    def memo(self) -> dict[str, Any]:
+    def memo(self) -> dict[Any, Any]:
         """As ``State.memo``: who does not change is not asked twice."""
         return {}
 
@@ -260,7 +260,7 @@ class State:
         return tuple(found) + tuple((g.gives, self.me.name) for g in self.grants)
 
     @cached_property
-    def memo(self) -> dict[str, Any]:
+    def memo(self) -> dict[Any, Any]:
         """Answers to pure questions about this position, kept by those who ask them often."""
         return {}
 

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
+from functools import lru_cache
 from itertools import islice, product
 from typing import Any
 
 from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.card import Cost, cost_of
+from ..cards.card import Card, Cost, cost_of
 from ..cards.vocabulary import SELF
 from ..limits import limit
 from .choices import Asker, asked_by, choices, entering, given_up, set_off
@@ -64,7 +65,8 @@ def _all(state: State, w: Wishes) -> Iterator[Action]:
     if state.stack:
         yield PASS
     def may(kind: Kind, *zones: tuple[Thing, ...]) -> Iterator[tuple[Thing, Any]]:
-        return ((t, how) for zone in zones for t in zone if w.only is None or t.card.name in w.only for k, how in plays(state, t) if k is kind)
+        return ((t, how) for zone in zones for t in zone if (w.only is None or t.card.name in w.only) and t.ref not in w.avoid
+                for k, how in plays(state, t) if k is kind)
     for t, _ in may(Kind.LAND, state.hand):
         yield from lands(state, t, w)
     for t, way in may(Kind.CAST, state.hand, state.me.command, state.me.graveyard):
@@ -111,7 +113,9 @@ def _by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[P
 def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x: int | None = None) -> Iterator[Action]:
     """The casts of one card in one way."""
     base = t.card.cost
-    for n in ([x] if x is not None else _xs(state, t) if base and base.xs else [0]):
+    ns = [x] if x is not None else _xs(state, t) if base and base.xs else [0]
+    least, seen = len(ns) > 1 and x_only_limits(t.card), set[tuple]()                    # then what a smaller X reaches needs no larger one
+    for n in reversed(ns) if least else ns:
         cost = spell_cost(state, t, way, n)
         if cost is None:
             continue
@@ -120,12 +124,28 @@ def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x
             asked = None
             if any(isinstance(c, v.PayLife) and c.n == "X" for c in extra):
                 n = given.life
-            for p in _payments(state, cost, spell=t.card, exclude=busy(state, given), reserve=w.reserve, limit=w.payments):
+            for p in payments(state, cost, spell=t.card, exclude=busy(state, given), reserve=w.reserve, limit=w.payments):
                 action = Action(Kind.CAST, t.ref, way.key if way else "", x=n, payment=_joined(p, given))
-                asked = _asked(state, t, way, given, n, w) if asked is None else asked
+                if asked is None:
+                    asked = _asked(state, t, way, given, n, w)
+                    if least:
+                        asked = [a for a in asked if (given, a) not in seen]
+                        seen |= {(given, a) for a in asked}
                 for mode, targets, picks in asked:
                     if not set(targets) & set(p.sacrificed):                      # what pays for it is gone when it resolves
                         yield replace(action, mode=mode, targets=targets, picks=picks)
+
+
+@lru_cache(maxsize=None)
+def x_only_limits(card: Card) -> bool:
+    """X does nothing but say how dear a chosen card may be ("with mana value X or less")."""
+    def elsewhere(part: object) -> bool:
+        if isinstance(part, (tuple, list)):
+            return any(map(elsewhere, part))
+        if isinstance(part, v.Value) and part.what == "X" or part == "X":
+            return True
+        return is_dataclass(part) and any(elsewhere(getattr(part, f.name)) for f in fields(part) if f.name != "max_value")
+    return card.known and not any(elsewhere(getattr(card, f.name)) for f in fields(card) if f.name not in ("name", "cost"))
 
 
 def _asked(state: State, t: Thing, way: v.Way | None, given: Payment, x: int, w: Wishes) -> list[tuple]:
@@ -164,7 +184,7 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
     for x in _ability_xs(state, t, a, own):
         for given in _given(state, t, a.extra, w, x):
             asked = None
-            for p in _payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own, reserve=w.reserve,
+            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own, reserve=w.reserve,
                               limit=w.payments):
                 if asked is None:
                     more = _by_costs(state, t, given, w)
@@ -182,21 +202,21 @@ def _ability_xs(state: State, t: Thing, a: v.Ability, own: frozenset[str]) -> li
         return list(range(t.counter(counted.kind), -1, -1))
     if not cost_of(a.cost).xs:
         return [0]
-    return _most(lambda n: bool(_payments(state, ability_cost(state, t, a, n), ability_of=t.card, exclude=own, limit=1)))
+    return _most(lambda n: bool(payments(state, ability_cost(state, t, a, n), ability_of=t.card, exclude=own, limit=1, best=False)))
 
 
 def _xs(state: State, t: Thing) -> list[int]:
     """X up to what the mana allows. What pays for more pays for less, so the most is found by halving."""
     def payable(n: int) -> bool:
         cost = spell_cost(state, t, None, n)
-        return cost is not None and bool(_payments(state, cost, spell=t.card, limit=1))
+        return cost is not None and bool(payments(state, cost, spell=t.card, limit=1, best=False))
     return _most(payable)
 
 
 def _most(payable: Callable[[int], bool]) -> list[int]:
     if not payable(0):
         return []
-    least, most = 0, MOST_X
+    least, most = MOST_X if payable(MOST_X) else 0, MOST_X
     while least < most:
         n = (least + most + 1) // 2
         least, most = (n, most) if payable(n) else (least, n - 1)
@@ -209,14 +229,6 @@ def _joined(p: Payment, given: Payment) -> Payment:
 
 
 # ---- what is given up --------------------------------------------------------------------------------------------
-def _payments(state: State, cost: Cost, *, exclude: frozenset[str] = frozenset(), reserve: tuple[Cost, ...] = (), limit: int = 4, **what: Card) -> list[Payment]:
-    """``payments``, kept with the position: several searches come through the same one and ask the same."""
-    known, asked = state.memo.setdefault("payments", {}), (cost, exclude, reserve, limit, *what.items())
-    if asked not in known:
-        known[asked] = payments(state, cost, exclude=exclude, reserve=reserve, limit=limit, **what)
-    return known[asked]
-
-
 def _given(state: State, t: Thing, extra: tuple[v.CostPart, ...], w: Wishes, x: int = 0) -> list[Payment]:
     """The ways to pay costs that are not mana. An empty list: they cannot be paid."""
     found = [Payment()]

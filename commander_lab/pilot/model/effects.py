@@ -557,6 +557,11 @@ def _boost(state: State, e: v.Boost, scene: Scene) -> State:
 MOST_TOKENS = 500                                                             # the engine makes no more for one player
 
 
+def _name(state: State, kind: str) -> str:
+    """An id that no permanent has: an earlier token may be gone while a later one is still here."""
+    return f"token:{kind}:{1 + max((int(n) for t in state.me.battlefield if t.token and (n := t.id.rpartition(':')[2]).isdecimal()), default=0)}"
+
+
 def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
     if e.who != YOU:
         return state
@@ -570,10 +575,9 @@ def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
         card = of.card
     card = differing(card, e.but)
     for _ in range(number(state, e.count, scene)):
-        n = sum(t.token for t in state.me.battlefield)
-        if n >= MOST_TOKENS:
+        if sum(t.token for t in state.me.battlefield) >= MOST_TOKENS:
             break
-        state = enter(state, Thing(f"token:{card.name}:{n}", card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None)
+        state = enter(state, Thing(_name(state, card.name), card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None)
     return state
 
 
@@ -581,7 +585,7 @@ def _amass(state: State, e: v.Amass, scene: Scene) -> State:
     n = number(state, e.n, scene)
     army = next((t for t in state.me.battlefield if "Army" in t.card.subtypes), None)
     if army is None:
-        return enter(state, Thing(f"token:{e.token}:{len(state.me.battlefield)}", find(e.token), token=True, counters=((PLUS, n),)), None)
+        return enter(state, Thing(_name(state, e.token), find(e.token), token=True, counters=((PLUS, n),)), None)
     return _grow(state, army, PLUS, n)
 
 
