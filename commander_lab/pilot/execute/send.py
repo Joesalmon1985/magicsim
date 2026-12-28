@@ -8,11 +8,12 @@ from collections import Counter as Bag
 from ..cards import find
 from ..cards.generic import catalogue
 from ..cards.text import effects_said
-from ..cards.vocabulary import HAND, AddCounters, RemoveCounters, TapSelf
+from ..cards.vocabulary import HAND, AddCounters, AddMana, PayLife, RemoveCounters, TapSelf
 from ..model.apply import apply, paid_later
-from ..model.mana import abilities_of, source
+from ..model.legal import refused
+from ..model.mana import abilities_of, outputs, source
 from ..model.pay import fresh
-from ..model.state import Action, Kind, Payment, Spend, State, Tap
+from ..model.state import Action, Kind, Payment, Pick, Spend, State, Tap, replace
 from ..wire import answers as w
 from ..wire.prompts import Option
 
@@ -97,6 +98,40 @@ def is_offered(action: Action, offered: Option) -> bool:
     return ability is None or offered.action != "land" or bool(offered.ability(ability.cost))
 
 
+def floated_first(action: Action, state: State) -> tuple[Action, ...]:
+    """The same play with its mana made before it. The engine lists only what it finds payable, and does not count there what another
+    permanent adds to a source: once that mana floats, the play is listed. Empty: this is not why it is missing."""
+    p, now, first = action.payment, state, []
+    if not any(isinstance(s, Tap) and _more_than_said(s, state) for s in p.steps):
+        return ()
+    for s in p.steps:
+        thing = now.thing(s.source.id) if isinstance(s, Tap) and not s.feeds else None
+        if thing is None or not isinstance(s, Tap):
+            continue
+        ability = abilities_of(now, thing)[s.ability]
+        made = source(now, thing, ability, s.ability, s.many)
+        if made is None or made.gone:
+            continue
+        life = sum(c.n for c in ability.extra if isinstance(c, PayLife) and isinstance(c.n, int))
+        beside = (made.partner,) if made.partner is not None else ()
+        play = Action(Kind.MANA, s.source, ability.key, payment=Payment(life=life, tapped=beside), picks=(Pick("colour", word=s.makes),))
+        if refused(now, play):
+            continue
+        first.append(play)
+        now = apply(now, play)
+        steps = list(p.steps)
+        steps.remove(s)
+        p = replace(p, steps=tuple(steps), life=p.life - life, tapped=tuple(r for r in p.tapped if r not in beside))
+    last = replace(action, payment=p)
+    return (*first, last) if first and not refused(now, last) else ()
+
+
+def _more_than_said(s: Tap, state: State) -> bool:
+    thing = state.thing(s.source.id)
+    said = [len(o) for e in abilities_of(state, thing)[s.ability].effects if isinstance(e, AddMana) for o in outputs(state, thing, e)] if thing else []
+    return bool(said) and len(s.makes) > max(said)
+
+
 def start(action: Action, exact: bool, offered: Option | None = None, state: State | None = None) -> w.Answer:
     """The answer at priority that begins this action. ``exact``: nothing but the named sources may pay. A bridge from before
     the repairs drops a later "pay {1}?" while a used-up exact plan is held, so there it may fill in."""
@@ -110,4 +145,4 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
     return w.play(action.source.id, (*entries(action.payment, state), *after), exact=exact, ability=words_of(action, offered))
 
 
-__all__ = ["entries", "is_offered", "start"]
+__all__ = ["entries", "floated_first", "is_offered", "start"]

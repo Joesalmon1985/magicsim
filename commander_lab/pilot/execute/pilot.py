@@ -32,7 +32,7 @@ from .bind import bind
 from .cause import cause_of
 from .memory import Memory
 from .reply import asked_by, meant_for, reply
-from .send import is_offered, start
+from .send import floated_first, is_offered, start
 from .unplanned import EXPECTED, REPEATED, unplanned, weighed
 
 
@@ -238,6 +238,9 @@ class Pilot:
         step = go.plan.steps[go.at]
         step = PASS if step.kind is Kind.PASS else bind(step, state, go.plan.keep)        # what is asked while it resolves looks for this very PASS
         if not self._offers(step):
+            if first := floated_first(step, state):
+                go.plan = replace(go.plan, steps=(*go.plan.steps[:go.at], *first, *go.plan.steps[go.at + 1:]))
+                return self._next(state)
             self._break((f"not offered: {step}",))
             return self._think(state)
         go.at += 1
@@ -256,6 +259,9 @@ class Pilot:
             k = choose(offered, self.weights, draw, self.aim)
             plan = offered[k]
             if self._offers(plan.steps[0]):
+                break
+            if first := floated_first(plan.steps[0], state):
+                plan = replace(plan, steps=(*first, *plan.steps[1:]))
                 break
             self.counts.not_offered += 1                                        # the model allows what the engine does not: a fault to repair
             avoid |= {plan.steps[0].source}                                     # type: ignore[arg-type]

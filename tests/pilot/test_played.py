@@ -15,10 +15,11 @@ from commander_lab.pilot.decks import kinnan
 from commander_lab.pilot.execute.bind import bind
 from commander_lab.pilot.execute.memory import Memory
 from commander_lab.pilot.execute.reply import reply
-from commander_lab.pilot.execute.send import entries, start
+from commander_lab.pilot.execute.send import entries, floated_first, start
 from commander_lab.pilot.execute.unplanned import unplanned
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.legal import refused
 from commander_lab.pilot.model.rules import matches
 from commander_lab.pilot.model.state import PASS, Action, Item, Kind, Pick, Ref, Thing, replace
 from commander_lab.pilot.tactics import facts
@@ -147,3 +148,23 @@ def test_every_price_paid_while_something_resolves_is_sent_or_asked_apart() -> N
         apart |= {(card.name, k) for t in card.triggers for k in priced(t.effects)}
     assert sent and apart and not unsent
     assert {k for _, k in apart} == {"May.cost"}
+
+
+def test_a_play_missing_for_want_of_added_mana_floats_it_first() -> None:
+    """Kinnan adds one to what others make; the engine lists a play as if they made one each."""
+    state, _ = position((), ("Kinnan, Bonder Prodigy", "Thrasios, Triton Hero", "Elvish Mystic", "Birds of Paradise"))
+    dig = next(a for a in actions(state) if a.kind is Kind.ACTIVATE and a.source.name == "Thrasios, Triton Hero")
+    first = floated_first(dig, state)
+    assert [a.kind for a in first] == [Kind.MANA, Kind.MANA, Kind.ACTIVATE]
+    now = state
+    for a in first:
+        assert not refused(now, a)
+        now = apply(now, a)
+    assert now.pool == apply(state, dig).pool and [t.tapped for t in now.me.battlefield] == [t.tapped for t in apply(state, dig).me.battlefield]
+    assert floated_first(first[-1], state) == (), "with the mana there and still not listed, something else is the matter"
+
+
+def test_a_play_missing_for_another_reason_floats_nothing() -> None:
+    state, _ = position((), ("Thrasios, Triton Hero", "Forest", "Island", "Elvish Mystic", "Birds of Paradise"))
+    dig = next(a for a in actions(state) if a.kind is Kind.ACTIVATE and a.source.name == "Thrasios, Triton Hero")
+    assert floated_first(dig, state) == ()
