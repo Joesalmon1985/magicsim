@@ -9,7 +9,7 @@ from desk import fixture
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import Cost, cost_of
 from commander_lab.pilot.model.mana import Source, sources
-from commander_lab.pilot.model.pay import payments
+from commander_lab.pilot.model.pay import all_payable, paid, payments
 from commander_lab.pilot.model.state import Spend, State, Tap, Thing, replace
 
 LANDS = ("Underground Sea", "Badlands", "City of Brass", "Mana Confluence", "Command Tower", "Ancient Tomb", "Yavimaya Coast", "Steam Vents",
@@ -107,3 +107,15 @@ def test_the_cases_hold_both_answers_and_tight_ones() -> None:
     """The judge would be worth little if nearly everything, or nothing, could be paid."""
     answers = Counter(can_pay(*case(seed)) for seed in range(200))
     assert min(answers[True], answers[False]) >= 40
+
+
+@pytest.mark.parametrize("block", range(8))
+def test_what_is_kept_back_is_kept_if_it_can_be(block: int) -> None:
+    """Two costs payable one after the other by some payment of the first: then the first one named leaves the second payable."""
+    for seed in range(block * 25, block * 25 + 25):
+        state, cost = case(seed)
+        for later in (cost_of("{U}{U}"), cost_of("{1}{B}")):
+            ways = payments(state, cost, reserve=(later,), limit=3)
+            some = any(all_payable(paid(state, p), (later,)) for p in payments(state, cost, limit=200))
+            if some:
+                assert ways and all_payable(paid(state, ways[0]), (later,)), (seed, state.pool, cost, later)

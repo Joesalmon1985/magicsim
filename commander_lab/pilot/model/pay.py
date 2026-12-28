@@ -15,7 +15,7 @@ from itertools import count
 from ..cards.card import Card, Cost
 from .mana import Source, sources
 from .move import paid
-from .state import Convoke, Payment, Ref, Spend, State, Tap, added, spent
+from .state import Convoke, Payment, Ref, Spend, State, Tap, added, replace, spent
 
 NODES = 300                                           # payments tried for one cost
 PHYREXIAN_LIFE = 2
@@ -167,6 +167,13 @@ def payments(state: State, cost: Cost, *, spell: Card | None = None, ability_of:
     good: list[Payment] = []
     other: list[Payment] = []
     seen: set[Payment] = set()
+    for aside, pool, life in _set_aside(state, reserve, exclude) if reserve else ():
+        for p in payments(replace(state, pool=pool, me=replace(state.me, life=life)), cost, spell=spell, ability_of=ability_of, exclude=exclude | aside, limit=1):
+            if p not in seen and len(good) < limit and all_payable(paid(state, p), reserve):
+                seen.add(p)
+                good.append(p)
+    if len(good) >= limit:
+        return good
     start, need = _At(state.pool, frozenset()), _need(cost.pips)
     for hurry in (0.0, 10.0):                                    # if the work ran out before there was one, any is better than none
         for at in _best_first(start, need, cost.generic, have, helpers, state, hurry):
@@ -266,6 +273,25 @@ def pay(state: State, cost: Cost, reserve: tuple[Cost, ...] = (), *, spell: Card
         exclude: frozenset[str] = frozenset()) -> Payment | None:
     """The best payment, or None."""
     return next(iter(payments(state, cost, spell=spell, exclude=exclude, reserve=reserve, limit=1)), None)
+
+
+def _set_aside(state: State, reserve: tuple[Cost, ...], exclude: frozenset[str]) -> Iterator[tuple[frozenset[str], str, int]]:
+    """What pays the reserve, in a few ways: the permanents, and the floating mana and the life left for something else."""
+    if not reserve:
+        yield frozenset(), state.pool, state.me.life
+        return
+    for p in payments(state, reserve[0], exclude=exclude, limit=3):
+        after = paid(state, p)
+        used = frozenset(s.source.id for s in _all_taps(p.steps)) | {t.id for t in p.tapped}
+        for more, pool, life in _set_aside(after, reserve[1:], exclude | used):
+            yield used | more, "".join((Bag(state.pool) & Bag(pool)).elements()), life
+
+
+def _all_taps(steps: tuple[Spend | Tap | Convoke, ...]) -> Iterator[Tap]:
+    for s in steps:
+        if isinstance(s, Tap):
+            yield s
+            yield from _all_taps(s.feeds)
 
 
 def all_payable(state: State, costs: tuple[Cost, ...]) -> bool:

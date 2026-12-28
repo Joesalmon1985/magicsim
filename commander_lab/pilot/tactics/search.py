@@ -7,11 +7,13 @@ from dataclasses import dataclass
 from heapq import heappop, heappush
 from itertools import count
 
+from ..cards import find
+from ..cards.card import FREE
 from ..cards.vocabulary import DiscardCost
 from ..model.actions import Wishes, actions
 from ..model.apply import apply
 from ..model.mana import outside, sources
-from ..model.state import Action, Kind, PASS, State
+from ..model.state import Action, Kind, PASS, State, replace
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,7 @@ class Goal:
     done: Callable[[State], bool]
     left: Callable[[State], float]                    # how far it still is, 0 when there; orders the search
     wishes: Wishes
+    pieces: tuple[tuple[str, ...], ...] = ()          # one of each group is still to be paid for: what pays one leaves the others payable
 
 
 @dataclass(frozen=True)
@@ -27,15 +30,33 @@ class Line:
     after: State
 
 
-def successors(state: State, w: Wishes) -> Iterable[Action]:
+def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = ()) -> Iterable[Action]:
     """With our own play on the stack we only let it resolve, or break what must be used before it does."""
     if not state.stack:
-        return actions(state, w)
+        return _sparing(state, w, pieces)
     out = [PASS]
     for t, a, s in outside(state):
         if any(isinstance(c, DiscardCost) and c.what == "hand" for c in a.extra):
             out += [m for m in actions(state, w) if m.kind is Kind.MANA and m.source == t.ref]
             break
+    return out
+
+
+def _sparing(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...]) -> Iterable[Action]:
+    """All actions; the payments tried first for a piece spare the mana for the other pieces, those for anything else spare it for all."""
+    used = {t.card.name for t in (*state.me.battlefield, *state.me.graveyard)}
+    left = [(g, min((c for n in g if (c := find(n).cost) is not None), key=lambda c: c.value, default=FREE)) for g in pieces if not used & set(g)]
+    here = mana_at_hand(state)
+    if not left or w.only is None or sum(c.value for _, c in left) > here:
+        return actions(state, w)
+    ours = {t.card.name for t in (*state.hand, *state.me.command, *state.me.graveyard, *state.me.battlefield)} & w.only
+    out: dict[Action, None] = {}
+    rest = ours
+    for g, _ in left:
+        if mine := rest & set(g):
+            out.update(dict.fromkeys(actions(state, replace(w, only=mine, reserve=tuple(c for h, c in left if h is not g and c.value)))))
+            rest = rest - mine
+    out.update(dict.fromkeys(actions(state, replace(w, only=rest, reserve=tuple(c for _, c in left if c.value)))))
     return out
 
 
@@ -51,7 +72,7 @@ def search(start: State, goal: Goal, *, nodes: int = 200, lines: int = 6) -> lis
             continue
         seen.add(state.key)
         nodes -= 1
-        for a in successors(state, goal.wishes):
+        for a in successors(state, goal.wishes, goal.pieces):
             after = apply(state, a)
             if goal.done(after):
                 found.append(Line((*steps, a), after))
