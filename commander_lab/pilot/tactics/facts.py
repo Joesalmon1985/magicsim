@@ -12,6 +12,9 @@ from ..model.rules import matches
 from ..weights import WEIGHTS, total
 
 
+AGAIN = 4                                             # times something that happens again and again happens while it matters
+
+
 def words(effects: tuple[v.Effect, ...]) -> Iterator[v.Effect]:
     """All effects, those inside conditions too."""
     for e in effects:
@@ -72,6 +75,29 @@ def draws(card: Card) -> float:
         elif isinstance(e, v.NewHands):
             n += 4
     return n
+
+
+@lru_cache(maxsize=None)
+def draws_while_here(card: Card) -> float:
+    """Cards a permanent goes on to bring: what happens again and again brings several, what it did as it entered nothing more."""
+    n = 0.0
+    often = [(t.effects, AGAIN) for t in card.triggers if t.when != v.ENTERS]
+    often += [(a.effects, 1 if any(isinstance(c, v.Sacrifice) and c.what == v.SELF for c in a.extra) else AGAIN)
+              for a in card.abilities if a.zone == v.BATTLEFIELD]
+    for effects, times in often:
+        for e in words(effects):
+            if isinstance(e, v.Draw) and e.who == v.YOU:
+                n += times * (e.n if isinstance(e.n, int) else 2)
+            elif isinstance(e, (v.DrawForLife, v.ExileThenHand)):
+                n += 10
+    return n
+
+
+@lru_cache(maxsize=None)
+def colours(card: Card) -> frozenset[str]:
+    """Colours its own mana abilities can make."""
+    return frozenset(m for a in card.abilities if a.is_mana for e in words(a.effects) if isinstance(e, v.AddMana)
+                     for m in (e.mana or ("WUBRG" if e.any else "")))
 
 
 @lru_cache(maxsize=None)

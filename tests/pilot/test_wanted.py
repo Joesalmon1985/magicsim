@@ -6,6 +6,7 @@ from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_of
 from commander_lab.pilot.model.pay import payments
 from commander_lab.pilot.model.state import State, Thing, replace
+from commander_lab.pilot.tactics import facts
 from commander_lab.pilot.tactics.planner import develop
 from commander_lab.pilot.tactics.value import value
 from commander_lab.pilot.tactics.wanted import wanted
@@ -78,3 +79,23 @@ def test_life_is_not_paid_for_cards_that_must_be_thrown_away() -> None:
         return any("Necropotence" in s for s in steps(state, deck))
     assert pays(30, 0) and pays(8, 0) and pays(30, 8)
     assert not pays(8, 25)
+
+
+def test_what_draws_again_and_again_is_worth_casting() -> None:
+    for card, board in (("Mystic Remora", ("Underground Sea",)), ("Rhystic Study", ("Underground Sea", "Ancient Tomb"))):
+        state, deck = position((card,), board, lands_played=1)
+        assert any(card in s for s in steps(state, deck)), card
+
+
+def test_what_draws_once_is_no_engine() -> None:
+    assert facts.draws_while_here(find("Vexing Bauble")) == 1 and facts.draws_while_here(find("Cloud of Faeries")) == 0
+    assert facts.draws_while_here(find("Rhystic Study")) > 1
+
+
+def test_a_land_for_the_colours_of_the_hand_is_worth_the_one_it_costs() -> None:
+    """City of Traitors goes when another land comes. For cards that wait for their colours that is right, for nothing it is not."""
+    board = ("City of Traitors", "Sol Ring")
+    state, deck = position(("Misty Rainforest", "Mystical Tutor", "Thassa's Oracle", "Necropotence"), board)
+    assert any("Misty Rainforest" in s for s in steps(state, deck))
+    state, deck = position(("Misty Rainforest",), board)
+    assert not any("Misty Rainforest" in s for s in steps(state, deck))

@@ -23,7 +23,8 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
                    mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh))
     here = {t.card.name for t in me.battlefield}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
-    held = [in_hand(t, deck) for t in state.hand]
+    made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
+    held = [in_hand(t, deck, made) for t in state.hand]
     if ends and len(held) > HAND_LIMIT:
         held = sorted(held, key=lambda f: -total(f, WEIGHTS.position))[:HAND_LIMIT]
     out["fresh_cards"] = _kept(len(held), state.fresh) if ends else state.fresh
@@ -42,8 +43,12 @@ def _kept(held: int, fresh: float) -> float:
     return sum(min(1.0, HAND_LIMIT / (held + k)) for k in range(1, whole + 1)) + (fresh - whole) * min(1.0, HAND_LIMIT / (held + whole + 1))
 
 
-def in_hand(t: Thing, deck: Deck) -> dict[str, float]:
+def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None) -> dict[str, float]:
+    """``made``: the colours our permanents make. What is special about a card counts once they can pay its colours; until then
+    it is one card like another."""
     c = t.card
+    if made is not None and c.cost is not None and not c.ways and any(not p & made and "P" not in p for p in c.cost.pips):
+        return {"hand_card": 1}
     piece = {"hand_piece": deck.weight_of(c.name)}
     if c.is_land:
         return {"hand_land": 1, **piece}
@@ -64,7 +69,7 @@ def on_board(t: Thing, deck: Deck) -> dict[str, float]:
         return {"board_land": 1, "board_land_mana": mana}
     if t.token and mana:
         return {"board_token_mana": 1}
-    out: dict[str, float] = {"board_draws": min(facts.draws(c), 10), "board_static": any(isinstance(s, LOCKS) for s in c.static)}
+    out: dict[str, float] = {"board_draws": min(facts.draws_while_here(c), 10), "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
     if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):
