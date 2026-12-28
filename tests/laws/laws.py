@@ -299,7 +299,11 @@ def the_plan_answers_its_prompts(p: Position, a: Reply, case: Case) -> str | Non
     o = chosen(p, a)
     if not a.plan or o is None or p.priority or COST.search(p.message) or not (a.plan[0].targets or a.plan[0].picks):
         return None
-    named = {*a.plan[0].targets, *a.plan[0].picks}
+    aimed = {str(t.get("id")) for s in p.stack[:1] for t in s.get("targets") or [] if isinstance(t, dict)}
+    text = asking(p)[0]
+    full = aimed and len(re.findall(r"(?i)\btarget\b", text)) <= len(aimed) and not re.search(r"(?i)(X|two|three|any number of|up to \w+) (other )?target", text)
+    # the ability has its targets: what is asked now is something else, such as the land returned as its cost
+    named = {*(() if full else a.plan[0].targets), *a.plan[0].picks} - aimed
     offered = {str(c.get("id")) for c in p.offers} | {str(c.get("name")) for c in p.offers}
     if not named & offered:
         return None

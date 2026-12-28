@@ -6,7 +6,7 @@ from typing import Any
 
 from .adapter import Case, Reply
 from .reading import PASS, payment
-from .position import Position, is_creature
+from .position import Position, is_creature, pips
 
 FORMS = {"accept", "forbid", "better", "worse", "if", "pay_not", "pay_with", "leave", "never_pay", "amount", "attack_not", "not_again"}
 
@@ -50,7 +50,7 @@ def judge(expect: dict[str, Any], case: Case, a: Reply) -> str:
     if (known := payment(p, a)) and known[0] != p.cost(choice):      # it also pays what is asked on resolution, a tax or the card's own price: no waste, and a choice
         return "moot"
     if "pay_not" in expect:
-        return "fail" if paid & set(expect["pay_not"]) else "pass"
+        return "pass" if not paid & set(expect["pay_not"]) else "moot" if _all_is_needed(p, a) else "fail"
     if "pay_with" in expect:
         return "pass" if all(paid & set(group) for group in expect["pay_with"]) else "fail"
     rest = [s for s in p.sources if s.id not in paid]
@@ -58,3 +58,12 @@ def judge(expect: dict[str, Any], case: Case, a: Reply) -> str:
         return "pass"
     # the same plan puts the rest of the mana into a further play this turn: whether that is better than the card kept is strategy
     return "moot" if any(s.kind in ("cast", "activate") and s.pays for s in a.plan[1:]) else "fail"
+
+
+def _all_is_needed(p: Position, a: Reply) -> bool:
+    """The spells this plan casts from hand cannot all be paid by what stays: then the source given up goes in any order."""
+    casts = [s.source for s in a.plan if s.kind == "cast"]
+    costs = [p.cost(c) for c in casts]
+    if len(casts) < 2 or a.choice not in casts or any(c is None or pips(c) is None for c in costs):
+        return False
+    return not p.payable("".join(str(c) for c in costs), [s for s in p.sources if s.lasting])
