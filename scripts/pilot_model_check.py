@@ -29,7 +29,7 @@ from commander_lab.pilot.execute.send import entries  # noqa: E402
 from commander_lab.pilot.model import Action, Kind, Ref, State, Wishes, actions, apply, resolve_top  # noqa: E402
 from commander_lab.pilot.model.mana import sources  # noqa: E402
 from commander_lab.pilot.model.move import paid  # noqa: E402
-from commander_lab.pilot.model.state import Payment, Tap  # noqa: E402
+from commander_lab.pilot.model.state import Payment, Tap, UNNAMED  # noqa: E402
 from commander_lab.pilot.model.compare import differences  # noqa: E402
 from commander_lab.pilot.wire.answers import COLOUR_NAMES, POOL  # noqa: E402
 from commander_lab.pilot.wire.prompts import Ask, Topic, parse  # noqa: E402
@@ -73,7 +73,7 @@ def check(job: tuple[str, int]) -> dict:
         end = next((k for k in priority if k > here and chosen.name not in str(rows[k]["observation"].get("stack"))), there)
         action = _same(state, chosen, row, rows[here + 1:end], asks[here + 1:end])     # what it looks for is asked as it resolves
         if action is None:                                                             # is it the play, or the search for a payment?
-            action = _same(state, chosen, row, rows[here + 1:end], asks[here + 1:end], nodes=10 * NODES)
+            action = _same(state, chosen, row, rows[here + 1:end], asks[here + 1:end], nodes=(10 if len(state.pool) < 20 else 1) * NODES)
             tally["play found only with a longer search for its payment"] += action is not None
         if action is None and (floated := _floated(state, chosen, row)) is not None:
             foreseen = ("mana", f"{where}: {chosen.name} for mana", floated)
@@ -95,7 +95,7 @@ def _resolves(state: State, after: dict, between: int, tally: Counter) -> bool:
         return False
     if len(after["observation"].get("stack") or []) != len(state.stack) - 1:
         return False
-    if top.action is None and top.is_spell:
+    if top.action is None and top.is_spell and not top.is_copy:
         tally["resolution of a play not found"] += 1
         return False
     return True
@@ -168,10 +168,18 @@ def _best(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
 
 
 def _judge(kind: str, where: str, foreseen: State, real: State, tally: Counter, lines: list) -> None:
-    if foreseen.stopped:
+    if foreseen.stopped is UNNAMED:                                # all but the names of the cards drawn is foreseen
+        known = Counter(t.card.name for t in foreseen.hand)
+        new = [t for t in real.hand if known[t.card.name] <= 0 or known.subtract([t.card.name])][:foreseen.drawn]
+        real = replace(real, hand=tuple(t for t in real.hand if t not in new))
+        kind += " but for the names drawn" if len(new) == foreseen.drawn else ""
+    elif foreseen.stopped:
         tally[f"{kind}: the model stops ({foreseen.stopped})"] += 1
         return
     found = differences(foreseen, real)
+    if found and foreseen.drawn and real.me.library_size - foreseen.me.library_size == foreseen.drawn:
+        tally[f"{kind.split(' but')[0]}: an opponent paid for us not to draw"] += 1
+        return
     if len(found) == 1 and found[0].startswith("battlefield") and Counter(t.card.name for t in foreseen.me.battlefield) == Counter(
             t.card.name for t in real.me.battlefield) and sum(t.tapped for t in foreseen.me.battlefield) == sum(t.tapped for t in real.me.battlefield):
         tally[f"{kind}: as foreseen, but the record untaps another permanent than the model would"] += 1
@@ -205,8 +213,8 @@ def main() -> int:
     print("\n".join(lines[:a.list]))
     for k, n in tally.most_common():
         print(f"{n:6} {k}")
-    good = tally["play foreseen"] + tally["resolution foreseen"] + tally["mana foreseen"]
-    bad = tally["play differs"] + tally["resolution differs"] + tally["mana differs"]
+    good = sum(n for k, n in tally.items() if k.endswith(" foreseen"))
+    bad = sum(n for k, n in tally.items() if k.endswith(" differs"))
     print(f"{len(jobs)} seats; {good} of {good + bad} positions foreseen exactly ({100 * good / max(1, good + bad):.1f}%)")
     return 0
 

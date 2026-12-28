@@ -549,3 +549,12 @@ def test_a_mox_is_on_the_battlefield_before_its_card_is_exiled() -> None:
     s = resolve_top(apply(s, plays(s, "Chrome Mox")[0]))
     assert len(s.stack) == 1 and names(s.hand) == ["Brainstorm"] and not makes(s, "Chrome Mox")
     assert makes(settle(s), "Chrome Mox") == ("U",) and names(settle(s).me.exile) == ["Brainstorm"]
+
+
+def test_one_army_grows() -> None:
+    s = trigger_of(at("", "Orcish Bowmasters"), "Orcish Bowmasters", "enters", targets=(Ref("you"),))
+    s = trigger_of(s, "Orcish Bowmasters", "enters", targets=(Ref("you"),))
+    armies = [t for t in s.me.battlefield if t.token]
+    assert [t.counter("+1/+1") for t in armies] == [2] and s.others[0].life == 38
+    two = do(do(at("Mox Amber|Lotus Petal", "Lotho, Corrupt Shirriff", casts=1), "Mox Amber"), "Lotus Petal")
+    assert sum(t.token for t in two.me.battlefield) == 1                    # other tokens are made anew: here only for the second spell

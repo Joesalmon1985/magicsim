@@ -292,6 +292,13 @@ class MakeToken:
 
 
 @dataclass(frozen=True)
+class Amass:
+    """Our Army gets ``n`` +1/+1 counters; without one this token is made first."""
+    token: str
+    n: Amount = 1
+
+
+@dataclass(frozen=True)
 class PutCounters:
     """``on``: SELF, IT, or a target that matches."""
     kind: str
@@ -582,7 +589,7 @@ class Trigger:
 Effect = Union[AddMana, Search, Dig, DigForLife, RevealUntil, Imprint, Draw, DrawForLife, ExileThenHand, ExileUntilNamed,
                ExileUntilRepeat, ExileTopToPlay, NewHands, Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets,
                GiveItself, GainControl, BecomeCopy, Attach, Bounce, Destroy, ExileObject, MakeSacrifice, Untap, Tap, Return,
-               PutFromHand, MakeToken, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May, Choose,
+               PutFromHand, MakeToken, Amass, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May, Choose,
                Grant, Unsaid]
 
 

@@ -28,7 +28,7 @@ card("Thalia, Guardian of Thraben", "{1}{W}", "Legendary Creature - Human Soldie
 card("Sphere of Resistance", "{2}", "Artifact", static=[Tax(1)])
 card("Trinisphere", "{3}", "Artifact", static=[Tax(0, minimum=3)])
 card("Orcish Bowmasters", "{1}{B}", "Creature - Orc Archer", pt="1/1", keywords="flash",
-     triggers=[Trigger(ENTERS, (Damage(1), MakeToken("Orc Army"))),
-               Trigger(CARD_DRAWN, (Damage(1), MakeToken("Orc Army")), what=ANY, who=OPPONENT,
+     triggers=[Trigger(ENTERS, (Damage(1), Amass("Orc Army"))),
+               Trigger(CARD_DRAWN, (Damage(1), Amass("Orc Army")), what=ANY, who=OPPONENT,
                        condition=Was("not the first in the draw step"))])
-card("Orc Army", "", "Creature - Orc Army", pt="0/0", extra_colours="B", static=[Unsaid("amass: one Army grows", trifle=True)])
+card("Orc Army", "", "Creature - Orc Army", pt="0/0", extra_colours="B")

@@ -520,6 +520,19 @@ def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
     return state
 
 
+def _amass(state: State, e: v.Amass, scene: Scene) -> State:
+    n = number(state, e.n, scene)
+    army = next((t for t in state.me.battlefield if "Army" in t.card.subtypes), None)
+    if army is None:
+        return enter(state, Thing(f"token:{e.token}:{len(state.me.battlefield)}", find(e.token), token=True, counters=((PLUS, n),)), None)
+    return _grow(state, army, PLUS, n)
+
+
+def _grow(state: State, t: Thing, kind: str, n: int) -> State:
+    size = {"power": t.power + n, "toughness": (t.toughness or 0) + n} if kind == PLUS and t.power is not None else {}
+    return changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
+
+
 def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
     ids = {scene.me.id} if e.on == SELF and scene.me else {scene.item.cause.id} if e.on == IT and scene.item.cause else {
         t.id for t in scene.item.targets} if isinstance(e.on, v.Filter) else set()
@@ -527,9 +540,7 @@ def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
         return stop(state, "where the counters go")
     for t in state.me.battlefield:
         if t.id in ids:
-            n = amount(state, e.n, me=t, x=scene.x)
-            grown = {"power": t.power + n, "toughness": (t.toughness or 0) + n} if e.kind == PLUS and t.power is not None else {}
-            state = changed(state, t.id, counters=with_counters(t.counters, e.kind, n), **grown)
+            state = _grow(state, t, e.kind, amount(state, e.n, me=t, x=scene.x))
     return state
 
 
@@ -609,7 +620,7 @@ _DO: dict[type, Callable[..., State]] = {
     v.NewTargets: _new_targets, v.GainControl: _gain_control, v.BecomeCopy: _become_copy, v.Attach: _attach, v.Tap: _tap,
     v.DigForLife: _dig_for_life, v.RevealUntil: _reveal_until, v.ExileTopToPlay: _to_play, v.PutFromHand: _put_from_hand,
     v.Choose: _choose, v.Imprint: _imprint,
-    v.MakeToken: _token, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _boost,
+    v.MakeToken: _token, v.Amass: _amass, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _boost,
     v.Scry: _nothing, v.Unsaid: lambda s, e, c: s if e.trifle else stop(s, e.text),
     v.Dig: _dig,
     v.GiveItself: lambda s, e, c: move(s, (c.me.ref,), "gone") if c.me else s,

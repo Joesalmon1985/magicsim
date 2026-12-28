@@ -33,6 +33,16 @@ Rules
 4. `Filter` fields are all required together; a tuple holds if one entry does. `either(a, b)` for "or".
 5. `who` and `whose` are seen from the controller of the card. An amount is a number, `"X"`, or `Count(...)`, `Devotion(...)`.
 6. Reminder text and keywords without effect on play need no word.
+7. `Unsaid(..., trifle=True)` says that the rest does not matter: the model goes on. Without it the model stops there. What is left, with a
+   verdict for each: `docs/architecture-review/evidence/8-cards-left.md`.
+8. `IT` is what a trigger speaks of (the card discarded, the creature that entered); `SELF` is the card itself. X belongs to the object that
+   announced it.
+9. How a copy, a token or a returned card differs from the original is one word for all: `But(pt="4/4", types=("Zombie",), tapped=True)`.
+10. A bound that depends on the position is an amount: `Filter(max_value=Value("power", plus=-1))`.
+11. Each choice a word asks for is listed in `model/choices.py` and stands in the Action before it is sent, also the choices of triggers. A
+   word that asks something needs an entry there, a rule in `model/effects.py`, an example and a near counter-example.
+12. `cards/text.py` finds the described ability for the engine's words on the stack, from the printed order. A trigger of a new kind
+   needs a line in `_CUES`.
 
 Tests (`tests/pilot/test_cards.py`) compare every card in the table with the engine's cost, types, colours, power and
 number of activated abilities. Give each card whose effect the model applies one worked example in `test_model_cards.py`.
