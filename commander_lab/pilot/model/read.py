@@ -18,7 +18,9 @@ _PLAYED = re.compile(r"Commander (\d+) times? played")
 _ACTIVATED = re.compile(r"^(\{|[+-]?[0-9X]*:|Sacrifice|Discard|Pay|Exile|Remove)")
 
 _WHEN = {v.SPELL_CAST: ("casts a", "cast a"), v.CARD_DRAWN: ("draws a card", "draw a card"), v.TAPPED: ("becomes tapped",),
-         v.LAND_PLAYED: ("play another land",), v.UPKEEP: ("beginning of your upkeep",), v.HITS_PLAYER: ("combat damage to a player",)}
+         v.LAND_PLAYED: ("play another land",), v.UPKEEP: ("beginning of your upkeep",), v.HITS_PLAYER: ("combat damage to a player",),
+         v.DISCARDED: ("discard a card", "discards a card"), v.SEARCHED: ("searches their library",),
+         v.END_STEP: ("end step",), v.DRAW_STEP: ("beginning of your draw step",)}
 
 
 @dataclass(frozen=True)
@@ -122,7 +124,7 @@ def _effects_of(card: Card, text: str) -> tuple[Effect, ...]:
         found = [t.effects for t in card.triggers]
         if len(found) > 1:
             found = [t.effects for t in card.triggers if any(w in text.lower() for w in _WHEN.get(t.when, (t.when,)))]
-    return found[0] if len(found) == 1 else (Unsaid(text[:120]),)
+    return found[0] if found and all(f == found[0] for f in found) else (Unsaid(text[:120]),)
 
 
 def bind_commanders(state: State, choices: list[dict]) -> State:

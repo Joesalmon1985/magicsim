@@ -46,6 +46,8 @@ def config(seats: list[tuple[str, str]], seed: int, *, turns: int = 60, position
     for k, v in more.items():
         text, n = re.subn(rf"^{k} = [^\n#]*", f"{k} = {v} ", text, count=1, flags=re.M)
         assert n, k
+    text = re.sub(r"^\[sim(ulation)?\]\n", lambda m: m.group(0) + f'output_dir = "{RUNS.as_posix()}"\n', text, count=1, flags=re.M)
+    assert "output_dir" in text
     if position is not None:
         text = text.replace("[game]\n", f'[game]\nscenario_files = ["{position.as_posix()}"]\n', 1)
     for deck, agent in seats:

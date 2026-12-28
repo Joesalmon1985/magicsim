@@ -13,7 +13,8 @@ from typing import Any
 from ..cards import vocabulary as v
 from ..model.effects import MakeCopies
 from ..model.read import Knowledge, bind_commanders, read
-from ..model.state import Action, Item, Kind, State, replace
+from ..model.rules import all_abilities
+from ..model.state import Action, Item, Kind, Pick, Ref, State, replace
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class Memory:
     last: State | None = None
     sent: Action | None = None                        # the last action given to the engine and not yet seen to happen
     flying: tuple[Flying, ...] = field(default=())    # the top first
+    said: tuple[Action, ...] = ()                     # sent since the stack was last empty: they hold the answers for what they set off
 
     @classmethod
     def new(cls, me: str, deck: Iterable[str], commanders: Iterable[str]) -> "Memory":
@@ -38,10 +40,13 @@ class Memory:
 
     def send(self, action: Action) -> None:
         self.sent = action
+        if any(p.of for p in action.picks):
+            self.said = (action, *self.said)
 
     def undo(self, action: Action) -> None:
         """The engine took this play back: it was no cast, and it is not on the stack."""
         self.sent = None
+        self.said = tuple(a for a in self.said if a != action)
         f = next((f for f in self.flying if f.item.action == action), None)
         if f is None:
             return
@@ -67,6 +72,8 @@ class Memory:
         state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
                         commander_casts=self.known.commander_casts, grants=self.known.grants,
                         top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
+        if req.action_type == "GAME_SELECT" and not state.stack:
+            self.said = ()
         self.last = state
         return state
 
@@ -95,7 +102,7 @@ class Memory:
             spell = action.kind is Kind.CAST
             if thing is not None and names[(thing.card.name, spell)] > sum(
                     f.name == thing.card.name and f.is_spell == spell for f in self.flying):
-                ability = None if spell else thing.card.ability(action.ability)
+                ability = None if spell else next((a for a in all_abilities(last, thing) if a.key == action.ability), None)
                 self.flying = (Flying(thing.card.name, spell, Item(
                     action.source.id, thing.card, True, self.me, ability.effects if ability else (), spell, action,
                     action.targets, thing=thing, zone=last.zone_of(action.source.id))), *self.flying)
@@ -119,6 +126,10 @@ class Memory:
     def _resolved(self, item: Item) -> None:
         for e in item.card.cast:
             if isinstance(e, v.Grant):
+                if e.what == "target" and isinstance(e.gives, v.CastFromGraveyard):
+                    if not item.targets:
+                        continue
+                    e = replace(e, gives=replace(e.gives, what=v.Filter(name=item.targets[0].name)))
                 self.known = replace(self.known, grants=(*self.known.grants, e))
             elif isinstance(e, v.Search) and e.to == v.TOP and item.action and (p := item.action.pick("search")):
                 self.known = replace(self.known, top=tuple(r.name for r in p.refs))
@@ -136,8 +147,20 @@ class Memory:
                 i = replace(i, is_copy=True)
             elif i.mine and out and out[0].is_spell and out[0].card is i.card and "storm" in i.card.keywords:
                 i = replace(i, effects=(MakeCopies(out[0], self.known.table_casts - 1),))        # type: ignore[arg-type]
+            elif i.mine and not i.is_spell:
+                i = replace(i, action=next((a for a in self.said if any(p.of == i.card.name for p in a.picks)), None) or _told(i, state))
             out.insert(0, i)
         return tuple(out)
+
+
+def _told(item: Item, state: State) -> Action | None:
+    """Of a trigger nobody planned: the mode, as far as the kind of its target tells it."""
+    modes = next((e.modes for e in item.effects if isinstance(e, v.Choose)), ())
+    if not modes or not item.targets:
+        return None
+    there = any(t.id == item.targets[0].id for s in (state.me, *state.others) for t in s.battlefield)
+    fit = [k for k, effects in enumerate(modes) for e in effects[:1] if there == (v.BATTLEFIELD in getattr(e, "zones", (v.BATTLEFIELD,)))]
+    return Action(Kind.ANSWER, Ref("", item.card.name), picks=(Pick("mode", word=str(fit[0]), of=item.card.name),)) if len(fit) == 1 else None
 
 
 def _most(a: tuple[tuple[str, int], ...], b: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:

@@ -17,6 +17,8 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
         return w.amount(max(p.low, min(a.x, p.high)))
     if p.topic is Topic.MODE:
         return _mode(p, a)
+    if p.topic is Topic.MAY and (said := _may(p, a, state)) is not None:
+        return said
     if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
         return _way(p, a)
     if p.topic in (Topic.COLOUR, Topic.MANA_TYPE):
@@ -48,12 +50,22 @@ def _yes_no(yes: bool) -> w.Answer:
     return w.YES if yes else w.NO
 
 
+def _may(p: Prompt, a: Action, state: State) -> w.Answer | None:
+    """"You may ...": of the trigger that resolves, else of the play itself."""
+    top = state.stack[0].card.name if state.stack else ""
+    said = next((k for of in dict.fromkeys((top, "")) for k in a.picks if k.what == "may" and k.of == of), None)
+    return _yes_no(said.word == "yes") if said else None
+
+
 def _mode(p: Prompt, a: Action) -> w.Answer | None:
     """Modes are numbered in the text from 1, as printed; the list may leave out those chosen or not possible."""
-    if not a.mode:
+    asker = p.text.rpartition(": ")[2].strip()                              # "Choose mode (...): Hullbreaker Horror"
+    pick = a.pick("mode", asker) or (a.pick("mode", "") if a.source and asker == a.source.name else None)
+    mode = tuple(int(k) for k in pick.word.split(",") if k) if pick else a.mode
+    if not mode and pick is None:
         return None
-    if p.chosen < len(a.mode):
-        wanted = a.mode[p.chosen]
+    if p.chosen < len(mode):
+        wanted = mode[p.chosen]
         numbered = next((o for o in p.options if o.name.startswith(f"{wanted + 1}.")), None)
         return w.choose((numbered or p.options[min(wanted, len(p.options) - 1)]).key)
     done = next((o for o in p.options if o.name in ("Done", "None")), None)
@@ -77,7 +89,11 @@ def _colour(p: Prompt, a: Action, asked: int) -> w.Answer | None:
     pick = a.pick("colour")
     taps = [s for s in _taps(a) if p.topic is Topic.COLOUR or len(s.makes) > 1]
     wanted = [pick.word] if pick else []
-    wanted += [s.makes[-1 if p.topic is Topic.MANA_TYPE else 0] for s in taps[asked:] + taps[:asked]]
+    if p.topic is Topic.MANA_TYPE:
+        wanted += [s.makes[-1] for s in taps[asked:] + taps[:asked]]
+    else:                                                                   # a source that makes several colours asks for each
+        made = [c for s in taps for c in (s.makes if len(set(s.makes)) > 1 else s.makes[:1])]
+        wanted += made[asked:] + made[:asked]
     return next((w.choose(by_name[n].key) for c in wanted if (n := w.COLOUR_NAMES[c]) in by_name), None)
 
 
@@ -94,7 +110,7 @@ def _one_of(p: Prompt, a: Action, state: State) -> w.Answer | None:
     refs = {Topic.SACRIFICE: pay.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: pay.tapped,
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     for group in (refs, a.targets, _picked(a, "search"), _picked(a, "imprint"), _picked(a, "enter paying"), pay.exiled, pay.discarded,
-                  pay.returned, pay.sacrificed, pay.tapped):
+                  pay.returned, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks)):
         if (o := _first(p, group)) is not None:
             return w.choose(o.key)
     return _untapped(p, a, state)
