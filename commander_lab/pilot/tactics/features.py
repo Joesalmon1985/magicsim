@@ -15,6 +15,7 @@ from ..model.state import Side, State, Thing
 from ..weights import WEIGHTS, total
 from . import facts
 from .ends import runs_out, ways_left
+from .search import mana_at_hand
 
 LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
@@ -30,7 +31,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     life = life_to_come(state)
     lasts = life_that_lasts(state)
     out: Bag = Bag(life=min(lasts, 40), life_short_of_9=max(0, 9 - lasts),
-                   mana_for_fresh_cards=len(state.pool) * min(1.0, state.fresh))
+                   mana_for_fresh_cards=_for_fresh(state))
     here = {t.card.name for t in me.battlefield}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
@@ -62,6 +63,13 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     out["ways_to_win"] = ways_left(state, deck)
     out["runs_out"] = runs_out(state)
     return dict(out)
+
+
+def _for_fresh(state: State) -> float:
+    """Mana for cards we cannot name yet: in our main phase floating and untapped alike, or tapping for nothing would look like a gain."""
+    if not state.fresh:
+        return 0.0
+    return (mana_at_hand(state) if state.main_phase else len(state.pool)) * min(1.0, state.fresh)
 
 
 def _theirs(o: Side) -> float:
