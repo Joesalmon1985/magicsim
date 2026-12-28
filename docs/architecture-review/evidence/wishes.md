@@ -277,3 +277,10 @@ by a fault of the link and none of the model. After the repairs both deals and t
 - **What an unseen lock forbids is learned at once** (`pilot._unlisted`): the engine lists every play it allows. It was learned card by card with a full plan for each, 45 s for one decision.
 
 Still answered without a plan: which opponent gets the cards Dack gives away, the protector of a Siege, the players of Intuition and Wishclaw Talisman. None of them matters to these wins.
+
+**Answered, chance and card names** (28 December, 22:12; 6101239e and fa147177; HEAD 412f4f85 green on a clean export, 3052 passed):
+
+- Both chance cases above are closed. The State carries the chance, a plan goes on past a random discard or a dig of unknown depth, and nothing after it is certain. The position of game 09, turn 8, also holds a certain win by Underworld Breach; the pilot takes that one.
+- One spelling of a card: closed in `cards/generic.py` for every name. A law holds the table against all names the engine has sent for the six lists.
+- Still open: `Dig` (look at N cards) and `ExileTopToPlay` count expected cards and stop there; the library left after a dig of unknown depth is a range, not an exact count.
+- `r24:gf-fresh-08:1:62` (Breach, Station, Diamond): found on 4226b68f, not on 6a1d1638. The limit of plays tried is the likely cause, not proved.
