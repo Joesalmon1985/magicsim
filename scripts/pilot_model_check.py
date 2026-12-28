@@ -27,9 +27,11 @@ from commander_lab.pilot.cards import TABLE  # noqa: E402
 from commander_lab.pilot.execute.memory import Memory  # noqa: E402
 from commander_lab.pilot.execute.send import entries  # noqa: E402
 from commander_lab.pilot.model import Action, Kind, Ref, State, Wishes, actions, apply, resolve_top  # noqa: E402
-from commander_lab.pilot.model.state import Tap  # noqa: E402
+from commander_lab.pilot.model.mana import sources  # noqa: E402
+from commander_lab.pilot.model.move import paid  # noqa: E402
+from commander_lab.pilot.model.state import Payment, Tap  # noqa: E402
 from commander_lab.pilot.model.compare import differences  # noqa: E402
-from commander_lab.pilot.wire.answers import COLOUR_NAMES  # noqa: E402
+from commander_lab.pilot.wire.answers import COLOUR_NAMES, POOL  # noqa: E402
 from commander_lab.pilot.wire.prompts import Ask, Topic, parse  # noqa: E402
 
 KINDS = {"cast": Kind.CAST, "land": Kind.LAND, "activate": Kind.ACTIVATE}
@@ -69,6 +71,9 @@ def check(job: tuple[str, int]) -> dict:
             continue
         end = next((k for k in priority if k > here and chosen.name not in str(rows[k]["observation"].get("stack"))), there)
         action = _same(state, chosen, row, rows[here + 1:end], asks[here + 1:end])     # what it looks for is asked as it resolves
+        if action is None and (floated := _floated(state, chosen, row)) is not None:
+            foreseen = ("mana", f"{where}: {chosen.name} for mana", floated)
+            continue
         if action is None:
             tally["play not found"] += 1
             lines.append(f"{where}: not found: {chosen.action} {chosen.name} {row['decision'].get('mana_plan', '')}")
@@ -90,6 +95,18 @@ def _resolves(state: State, after: dict, between: int, tally: Counter) -> bool:
         tally["resolution of a play not found"] += 1
         return False
     return True
+
+
+def _floated(state: State, chosen, row: dict) -> State | None:
+    """The old pilot also taps a permanent for floating mana, naming the kind that another card adds. The new one has no such play:
+    it taps while it pays."""
+    word = str(row["decision"].get("mana_plan") or "")
+    for s in sources(state):
+        if s.ref.id == chosen.key and s.cost.value == 0:
+            made = next((m for m in s.makes if not word or m[-1] == next((c for c, n in POOL.items() if n == word), "")), None)
+            if made is not None:
+                return paid(state, Payment((Tap(s.ref, s.index, made, s.many),)))
+    return None
 
 
 def _same(state: State, chosen, row: dict, after: list[dict], asks: list) -> Action | None:
@@ -162,8 +179,8 @@ def main() -> int:
     print("\n".join(lines[:a.list]))
     for k, n in tally.most_common():
         print(f"{n:6} {k}")
-    good = tally["play foreseen"] + tally["resolution foreseen"]
-    bad = tally["play differs"] + tally["resolution differs"]
+    good = tally["play foreseen"] + tally["resolution foreseen"] + tally["mana foreseen"]
+    bad = tally["play differs"] + tally["resolution differs"] + tally["mana differs"]
     print(f"{len(jobs)} seats; {good} of {good + bad} positions foreseen exactly ({100 * good / max(1, good + bad):.1f}%)")
     return 0
 
