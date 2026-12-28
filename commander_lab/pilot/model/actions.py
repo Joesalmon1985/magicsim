@@ -13,7 +13,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card, Cost, cost_of
 from ..cards.vocabulary import SELF
 from ..limits import limit
-from .choices import Asker, asked_by, choices, entering, given_up, set_off
+from .choices import VICTIMS, Asker, asked_by, choices, entering, given_up, set_off
 from .legal import busy, given_from, plays, ready
 from .mana import outside
 from .move import worth_in_grave
@@ -21,7 +21,6 @@ from .pay import payments
 from .rules import ability_cost, holds, spell_cost
 from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
-VICTIMS = 2                                           # different cards tried for one cost
 
 
 Refused = frozenset[Action | Ref]                     # by the engine: an action as it was sent, or all plays of a card
@@ -36,6 +35,7 @@ class Wishes:
     keep: frozenset[str] = frozenset()                # names not to be given up if anything else can be
     reserve: tuple[Cost, ...] = ()                    # costs that should stay payable
     payments: int = 3                                 # different payments tried for one play
+    victims: int = VICTIMS                            # different cards tried for what is given up
     dig: frozenset[str] = frozenset()                 # names worth all of the library above them: what a win still lacks
     only: frozenset[str] | None = None                # look at these cards only
     avoid: Refused = frozenset()
@@ -101,7 +101,7 @@ def _joint(*parts: list[tuple[Pick, ...]]) -> list[tuple[Pick, ...]]:
 
 def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: frozenset[str] = frozenset()) -> Asker:
     gone = frozenset(r.id for r in (*given.discarded, *given.exiled, *given.sacrificed, *given.returned))
-    return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep, dig=w.dig)
+    return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep, dig=w.dig, victims=w.victims)
 
 
 def _by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
@@ -285,7 +285,7 @@ def _chosen(state: State, asker: Thing, c: v.CostPart, w: Wishes, when: str = ""
     n = c.count if isinstance(c.count, int) else 1                                                 # type: ignore[union-attr]
     fit = sorted(given_from(state, asker, c),
                  key=lambda t: (back and not any(a.zone == v.HAND for a in t.card.abilities), t.card.name in w.keep, worth(state, t), t.card.name, t.id))
-    return [tuple(t.ref for t in group) for group in given_up(state, fit, n, when)] if len(fit) >= n else []
+    return [tuple(t.ref for t in group) for group in given_up(state, fit, n, when, w.victims)] if len(fit) >= n else []
 
 
 def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payment]:
