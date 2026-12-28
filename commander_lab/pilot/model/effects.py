@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from math import comb
 
 from ..cards import find
 from ..cards import vocabulary as v
@@ -14,7 +15,7 @@ from .mana import outputs
 from .move import changed, from_library, leave, move, paid, put, worth_in_grave
 from .pay import pay
 from .rules import PLUS, Unreadable, amount, exact, holds, matches
-from .state import Action, Item, LIB, Pick, Ref, Side, State, Tap, Thing, added, replace
+from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Tap, Thing, added, replace
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,11 @@ class Scene:
 
     @property
     def x(self) -> int:
-        return self.item.action.x if self.item.action else 0
+        """X belongs to the object that announced it: this spell, its copy, this ability, or the spell this permanent was."""
+        a = self.item.action
+        if a is None or self.asks == "":
+            return a.x if a is not None else 0
+        return a.x_of(self.item.thing.id) if self.item.thing is not None and a.kind is Kind.CAST else 0
 
     @property
     def me(self) -> Thing | None:
@@ -35,8 +40,9 @@ class Scene:
     @property
     def asks(self) -> str:
         """Whose answers these are: a trigger looks for its own, under its card's name."""
-        return "" if self.item.is_spell or self.item.action is None or self.item.action.source is None \
-            or self.item.action.source.id == self.item.source and self.item.cause is None else self.item.card.name
+        i, played = self.item, self.item.action.source if self.item.action is not None else None
+        own = played is None or i.is_spell or i.cause is None and bool(played.id) and played.id in (i.id, i.source)
+        return "" if own else i.card.name
 
     def pick(self, what: str) -> Pick | None:
         return self.item.action.pick(what, self.asks) if self.item.action else None
@@ -134,12 +140,17 @@ def _draw(state: State, e: v.Draw, scene: Scene) -> State:
     for _ in range(n):
         if state.me.library_size == 0:
             return state if safe(state) else replace(state, lost=True)
-        if not state.top:
-            return stop(replace(state, fresh=state.fresh + n), "a draw")
-        state, thing = from_library(state, state.top[0])
-        state = put(state, (thing,), "hand")
-        n -= 1
+        if state.top:
+            state, thing = from_library(state, state.top[0])
+            state = put(state, (thing,), "hand")
+        else:
+            state = _unnamed(state.with_me(library_size=state.me.library_size - 1))
     return state
+
+
+def _unnamed(state: State) -> State:
+    """A card we cannot name comes to hand. The rest of the effect is carried out; then the plan ends (``apply``)."""
+    return replace(state, drawn=state.drawn + 1, fresh=state.fresh + 1)
 
 
 def _ours(state: State, scene: Scene) -> bool:
@@ -190,7 +201,7 @@ def _dig(state: State, e: v.Dig, scene: Scene) -> State:
     if look == 0:
         return state
     if len(state.top) < look or look > 1:
-        gained = look if e.rest == v.HAND else number(state, e.take, scene) if e.to == v.HAND else 0
+        gained = look if e.rest == v.HAND else _expected(state, e.what, look, number(state, e.take, scene))
         return stop(replace(state, fresh=state.fresh + gained), "what the top cards are")
     state, thing = from_library(state, state.top[0])
     to = e.to if matches(e.what, thing.card) else e.rest
@@ -198,6 +209,13 @@ def _dig(state: State, e: v.Dig, scene: Scene) -> State:
         return enter(state, replace(thing, tapped=e.tapped), scene.item.action)
     return put(state, (thing,), to) if to != v.BOTTOM else replace(
         state, unseen=state.unseen | {thing.card.name}, me=replace(state.me, library_size=state.me.library_size + 1))
+
+
+def _expected(state: State, what: v.Filter, look: int, take: int) -> float:
+    """How many of the cards wanted we may take from so many looked at, on average, to hand or straight onto the battlefield."""
+    size = max(state.me.library_size, len(state.unseen))
+    fit = sum(matches(what, find(n)) for n in state.unseen)
+    return sum(min(k, take) * comb(fit, k) * comb(size - fit, look - k) for k in range(1, min(look, fit) + 1)) / comb(size, look)
 
 
 def _dig_for_life(state: State, e: v.DigForLife, scene: Scene) -> State:
@@ -301,6 +319,8 @@ def _return(state: State, e: v.Return, scene: Scene) -> State:
             return state
     else:
         refs = scene.item.targets
+    if e.zone == v.EXILE and e.to == v.HAND:                                  # face down: the prompt names it only when we hold it
+        return _unnamed(state)
     for ref in refs:
         thing = next((t for t in (state.me.command if e.zone == v.COMMAND else state.me.graveyard) if t.id == ref.id), None)
         if thing is None:
@@ -322,8 +342,26 @@ def _damage(state: State, e: v.Damage, scene: Scene) -> State:
         return hurt(state, n, damage=True)
     if e.to == "each opponent":
         return replace(state, others=tuple(replace(o, life=o.life - n) for o in state.others))
-    whom = next((t for t in scene.item.targets if any(t.id == o.id for o in state.others)), None)
-    return _side(state, whom, lambda s: replace(s, life=s.life - n)) if whom else stop(state, "where the damage goes")
+    if not scene.item.targets:
+        return stop(state, "where the damage goes")
+    whom = scene.item.targets[0]
+    if whom.id == state.me.id or whom.name == state.me.name:
+        return hurt(state, n, damage=True)
+    if any(whom.id == o.id or whom.name == o.name for o in state.others):
+        return _side(state, whom, lambda s: replace(s, life=s.life - n))
+    return _die(state, lambda t: t.id == whom.id and _size(t) <= n)
+
+
+def _size(t: Thing) -> int:
+    return t.toughness if t.toughness is not None else (t.card.toughness or 0) + t.counter(PLUS)
+
+
+def _die(state: State, dies: Callable[[Thing], bool]) -> State:
+    """These creatures die, whoever controls them."""
+    def goes(t: Thing) -> bool:
+        return t.card.is_creature and dies(t)
+    state = replace(state, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if not goes(t))) for o in state.others))
+    return move(state, tuple(t.ref for t in state.me.battlefield if goes(t)), "graveyard")
 
 
 # ---- permanents and the stack ------------------------------------------------------------------------------------
@@ -346,6 +384,8 @@ def _untap(state: State, e: v.Untap, scene: Scene) -> State:
 def _remove(to: str) -> Callable[[State, object, Scene], State]:
     def do(state: State, e: object, scene: Scene) -> State:
         ids = {t.id for t in scene.item.targets}
+        if e.what.name == IT and scene.item.cause is not None:                                       # type: ignore[attr-defined]
+            ids = {scene.item.cause.id}
         zones = getattr(e, "zones", None) or (getattr(e, "zone", v.BATTLEFIELD),)
         here = [t.id for z in ("battlefield", "graveyard") if z in zones for s in (state.me, *state.others) for t in getattr(s, z)]
         ids &= {*here, *(i.id for i in state.stack if v.STACK in zones)}      # the other targets are for its other effects
@@ -453,11 +493,11 @@ def _boost(state: State, e: v.Boost, scene: Scene) -> State:
     ids = {t.id for t in scene.item.targets}
     what = exact(state, e.what, me=scene.me, x=scene.x)
 
-    def dies(t: Thing, whose: str) -> bool:
-        size = t.toughness if t.toughness is not None else (t.card.toughness or 0) + t.counter(PLUS)
-        return t.card.is_creature and size + less <= 0 and (t.id in ids if e.target else matches(what, t.card, thing=t, whose=whose))
-    state = replace(state, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if not dies(t, v.OPPONENT))) for o in state.others))
-    return move(state, tuple(t.ref for t in state.me.battlefield if dies(t, YOU)), "graveyard")
+    if e.target:
+        return _die(state, lambda t: t.id in ids and _size(t) + less <= 0)
+    fit = {t.id for s, whose in ((state.me, YOU), *((o, v.OPPONENT) for o in state.others)) for t in s.battlefield
+           if matches(what, t.card, thing=t, whose=whose)}
+    return _die(state, lambda t: t.id in fit and _size(t) + less <= 0)
 
 
 
@@ -503,6 +543,8 @@ def _may(state: State, e: v.May, scene: Scene) -> State:
     a, about = scene.item.action, scene.item.cause
     said = next((p for p in (a.picks if a else ()) if p.what == "may" and p.of == scene.asks
                  and (not p.refs or about is not None and p.refs[0].id == about.id)), None)
+    if a is None and e.otherwise:
+        return stop(state, "whether we pay")                                  # nobody planned it, and either way something happens
     if said is None or said.word != "yes":
         return resolve(state, e.otherwise, scene)
     if e.giving:
@@ -510,7 +552,7 @@ def _may(state: State, e: v.May, scene: Scene) -> State:
             return resolve(state, e.otherwise, scene)
         state = discarded(state, gone.refs, a)
     if e.cost:
-        p = pay(state, cost_of(e.cost))
+        p = pay(state, cost_of(e.cost * number(state, e.times, scene)))
         if p is None:
             return resolve(state, e.otherwise, scene)
         state = tapped(paid(state, p), _tapped_by(state, p.steps), a)

@@ -71,6 +71,8 @@ def effects_said(card: Card, text: str) -> tuple[v.Effect, ...] | None:
         own, of_any = _abilities()
         ability = own.get((card.name, _key(bare))) or of_any.get(_key(bare))
         return ability.effects if ability is not None else None
+    if bare.endswith("put that face down card into your hand."):
+        return (v.Return(v.ANY, zone=v.EXILE),)
     if "its evoke cost was paid" in bare:
         way = card.way("evoke")
         return way.then if way is not None else None

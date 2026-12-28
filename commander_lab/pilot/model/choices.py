@@ -40,6 +40,10 @@ class Asker:
     keep: frozenset[str] = frozenset()
     depth: int = 0                                    # triggers within triggers
 
+    def x_of(self, t: Thing) -> int:
+        """X belongs to the card that is played, not to one that comes along with it."""
+        return self.x if t.id == self.thing.id else 0
+
 
 def choices(state: State, effects: tuple[v.Effect, ...], a: Asker) -> list[Chosen]:
     """Every set of choices worth telling apart for these effects, one after the other."""
@@ -73,6 +77,8 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
         return _single(Ref(i.id, i.card.name) for i in state.stack if (copies or not i.mine) and i.is_spell and _fits(state, e.what, i.card, a))
     if isinstance(e, v.ExileObject) and e.zone == v.STACK:
         return _single(Ref(i.id, i.card.name) for i in state.stack if not i.mine and i.is_spell and _fits(state, e.what, i.card, a))
+    if isinstance(e, v.ExileObject) and e.what.name == IT:
+        return None
     if isinstance(e, v.ExileObject) and e.zone == v.GRAVEYARD and not e.each:
         return _single(g.ref for s, whose in _sides(state) for g in s.graveyard if g.id not in a.gone and _fits(state, e.what, g.card, a, g, whose))
     if isinstance(e, (v.Bounce, v.Destroy, v.ExileObject)) and not e.each:
@@ -103,7 +109,10 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
     if isinstance(e, v.Mill) and e.who == "target":
         return _single([Ref(state.me.id, state.me.name), *(Ref(o.id, o.name) for o in state.others)])
     if isinstance(e, v.Damage) and e.to == "any target":
-        return _single(Ref(o.id, o.name) for o in state.others)
+        n = e.n if isinstance(e.n, int) else 0
+        dying = [b.ref for o in state.others for b in o.battlefield if b.card.is_creature
+                 and (b.toughness if b.toughness is not None else b.card.toughness or 0) <= n]
+        return _single([*(Ref(o.id, o.name) for o in state.others), *dying])
     if isinstance(e, v.AddMana) and isinstance(e.times, v.Count) and e.times.whose == "target":
         return _single(Ref(o.id, o.name) for o in sorted(state.others, key=lambda o: -o.hand_size)[:1])
     return None
@@ -260,9 +269,9 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
                          key=lambda h: (h.card.name in a.wants | a.keep, -len(h.card.colours), h.card.value))
             out = [(*p, Pick("imprint", (h.ref,), "yes", t.card.name)) for h in fit[:VICTIMS] for p in out] + out       # or none
         elif isinstance(e, v.EntersAsCopy) and a.depth < 2:
-            what = exact(state, e.what, me=t, x=a.x)
+            what = exact(state, e.what, me=t, x=a.x_of(t))
             once = {b.card.name: b for s, whose in _sides(state) for b in s.battlefield
-                    if b.id not in a.gone and b.id != t.id and matches(what, b.card, thing=b, x=a.x, whose=whose)}
+                    if b.id not in a.gone and b.id != t.id and matches(what, b.card, thing=b, x=a.x_of(t), whose=whose)}
             return [(Pick("copy", (b.ref,)), *p) for b in once.values()
                     for p in entering(state, replace_card(t, b.card), _deeper(a))] + [()]
     if a.depth >= 2:
@@ -277,7 +286,7 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
 def asked_by(state: State, trig: v.Trigger, source: Thing, it: Thing | None, a: Asker) -> list[tuple[Pick, ...]]:
     """The picks for one trigger. "none": it finds no target, and so never comes on the stack."""
     name = source.card.name
-    found = choices(state, trig.effects, Asker(source, a.x, a.was, name, it, a.gone, a.wants, a.keep, a.depth + 1))
+    found = choices(state, trig.effects, Asker(source, a.x_of(source), a.was, name, it, a.gone, a.wants, a.keep, a.depth + 1))
     return [(*((Pick("target", t, of=name),) if t else ()), *p) for t, p in found] or [(Pick("none", of=name),)]
 
 

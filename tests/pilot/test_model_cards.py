@@ -3,13 +3,14 @@
 import pytest
 from test_model import at, do, names, plays
 
-from commander_lab.pilot.cards import find
-from commander_lab.pilot.cards.vocabulary import Value
+from commander_lab.pilot.cards import TABLE, find
+from commander_lab.pilot.cards.text import effects_said
+from commander_lab.pilot.cards.vocabulary import ANY, Draw, LoseLife, Untap, Value
 from commander_lab.pilot.model import actions, apply
 from commander_lab.pilot.model.apply import resolve_top, settle
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.rules import all_abilities, amount, power
-from commander_lab.pilot.model.state import Kind, State, Thing, replace
+from commander_lab.pilot.model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
 
 HASHATON, SISAY, THRASIOS = "Hashaton, Scarab's Fist", "Sisay, Weatherlight Captain", "Thrasios, Triton Hero"
 MARVIN, CAULDRON = "Marvin, Murderous Mimic", "Agatha's Soul Cauldron"
@@ -145,7 +146,7 @@ def test_enchanted_and_equipped() -> None:
 def test_a_mox_enters_without_a_card_to_imprint() -> None:
     assert not makes(do(at("Chrome Mox"), "Chrome Mox"), "Chrome Mox")
     s = at("Chrome Mox|Brainstorm")
-    assert [picked(a, "imprint") for a in plays(s, "Chrome Mox")] == [("Brainstorm",), ()]
+    assert {picked(a, "imprint") for a in plays(s, "Chrome Mox")} == {("Brainstorm",), ()}
     assert makes(do(s, "Chrome Mox"), "Chrome Mox") == ("U",)
     assert all(not picked(a, "imprint") for a in plays(at("Chrome Mox|Sol Ring|Island"), "Chrome Mox"))
 
@@ -277,7 +278,6 @@ def test_what_a_copy_may_cost() -> None:
 
 # ---- the stack and the board -------------------------------------------------------------------------------------
 def with_spell(state: State, name: str) -> State:
-    from commander_lab.pilot.model.state import Item
     return replace(state, stack=(Item("theirs", find(name), False, "you"),))
 
 
@@ -466,3 +466,86 @@ def test_two_that_ask_the_same_have_an_answer_each() -> None:
     assert asked == {("Emiel the Blessed", "yes"), ("Emiel the Blessed", "no")}
     s = option(s, "Cloud of Faeries", lambda a: a.pick("may", "Emiel the Blessed").word == "yes")
     assert s.thing("Cloud of Faeries").counter("+1/+1") == 1
+
+
+# ---- needs from play ---------------------------------------------------------------------------------------------
+def trigger_of(state: State, name: str, when: str, *, targets: tuple = (), action: Action | None = None) -> State:
+    """This trigger of a card in play is on the stack as the prompt shows it; it resolves."""
+    thing = state.thing(name) or Thing(name, find(name))
+    effects = next(t.effects for t in thing.card.triggers if t.when == when)
+    return resolve_top(replace(state, stack=(Item("t", thing.card, True, "me", effects, False, action, targets, thing=thing),)))
+
+
+@pytest.mark.parametrize("name", sorted(n for n, c in TABLE.items() if c.is_creature and c.cost and 0 < c.value <= 3))
+def test_what_a_fetched_card_does_does_not_hang_on_the_x_that_fetched_it(name: str) -> None:
+    s = at("Chord of Calling", "Forest", pool="GGG" + "C" * 9, unseen=f"{name}|Island|Ponder|Tundra|Swamp|Bayou")
+    ends = {x: {(tuple(sorted((t.card.name, t.counters) for t in e.me.battlefield)), e.drawn, e.me.life, e.me.library_size, e.stopped, len(e.stack))
+                for a in plays(s, "Chord of Calling", name) if a.x == x and a.pick("search") for e in [settle(apply(s, a))]} for x in (4, 6)}
+    assert ends[4] == ends[6] != set()
+
+
+def test_a_card_cast_for_x_reads_its_own_x() -> None:
+    wan = "Wan Shi Tong, Librarian"
+    s = at(wan, pool="UUCCCC", unseen="Island|Ponder|Tundra")
+    s = option(s, wan, lambda a: a.x == 4)
+    assert s.thing(wan).counter("+1/+1") == 4 and s.drawn == 2
+
+
+def test_digging_for_the_battlefield_is_worth_the_chance_to_find() -> None:
+    def worth(unseen: str) -> float:
+        return do(at("", "Kinnan, Bonder Prodigy", pool="UGCCCCC", unseen=unseen), "Kinnan, Bonder Prodigy").fresh
+    lands = "Island|Tundra|Swamp|Bayou|Forest|Badlands|Taiga|Savannah"
+    assert worth(lands) == 0.0
+    assert 0.5 < worth(lands + "|Leveler") < worth(lands + "|Leveler|Birds of Paradise") < 1.0
+    assert worth("Leveler|Birds of Paradise") == 1.0
+
+
+def test_a_draw_without_a_name_ends_the_plan_after_the_whole_effect() -> None:
+    s = at("", "Sol Ring*", unseen="Island|Ponder|Tundra")
+    s = resolve_top(replace(s, stack=(Item("t", find("Sol Ring"), True, "me", (Draw(2), LoseLife(3), Untap(ANY)), False, None, ()),)))
+    assert (s.drawn, s.fresh, s.me.library_size, s.me.life) == (2, 2, 1, 37) and s.stopped and not s.thing("Sol Ring").tapped
+    known = at("", unseen="Island|Ponder|Tundra", top=("Ponder",))
+    known = resolve_top(replace(known, stack=(Item("t", find("Sol Ring"), True, "me", (Draw(),), False, None, ()),)))
+    assert names(known.hand) == ["Ponder"] and not known.stopped and not known.drawn
+
+
+def test_a_card_exiled_face_down_comes_to_hand_later() -> None:
+    necro = find("Necropotence")
+    effects = effects_said(necro, "At the beginning of your next end step, put that face down card into your hand.")
+    s = resolve_top(replace(at("", "Necropotence"), stack=(Item("t", necro, True, "me", effects, False, None, (Ref("x", "Face Down"),)),)))
+    assert s.drawn == 1 and s.me.library_size == 2
+
+
+def test_what_is_discarded_goes_to_exile() -> None:
+    s = option(at("Leveler", "Necropotence|Lion's Eye Diamond"), "Lion's Eye Diamond", lambda a: True)
+    assert names(s.me.exile) == ["Leveler"] and names(s.me.graveyard) == ["Lion's Eye Diamond"]
+    s = trigger_of(at("", "Necropotence", grave="Leveler|Ponder"), "Necropotence", "discarded", targets=(Ref("Leveler"),))
+    assert names(s.me.exile) == ["Leveler"] and names(s.me.graveyard) == ["Ponder"]
+
+
+@pytest.mark.parametrize("target, life, left", [("you", 39, 2), ("their Birds of Paradise", 40, 1), ("their Leveler", 40, 2)])
+def test_damage_goes_where_the_prompt_says(target: str, life: int, left: int) -> None:
+    s = at("", "Orcish Bowmasters", other="Birds of Paradise|Leveler")
+    s = trigger_of(s, "Orcish Bowmasters", "enters", targets=(Ref(target),))
+    assert (s.others[0].life, len(s.others[0].battlefield)) == (life, left) and "Orc Army" in names(s.me.battlefield)
+
+
+def test_damage_may_be_aimed_at_what_it_kills() -> None:
+    s = at("Orcish Bowmasters", pool="BC", other="Birds of Paradise|Leveler")
+    assert {picked(a, "target") for a in plays(s, "Orcish Bowmasters")} == {("you",), ("Birds of Paradise",)}
+
+
+@pytest.mark.parametrize("word, stays", [("yes", True), ("no", False)])
+def test_an_upkeep_that_grows(word: str, stays: bool) -> None:
+    s = with_counter(at("", "Mystic Remora", pool="CCC"), "Mystic Remora", "age", 1)
+    a = Action(Kind.ANSWER, Ref("", "Mystic Remora"), picks=(Pick("may", (), word, "Mystic Remora"),))
+    s2 = trigger_of(s, "Mystic Remora", "cumulative upkeep", action=a)
+    assert ("Mystic Remora" in names(s2.me.battlefield)) is stays and s2.pool == ("C" if stays else "CCC")
+    assert trigger_of(s, "Mystic Remora", "cumulative upkeep").stopped     # nobody said
+
+
+def test_a_mox_is_on_the_battlefield_before_its_card_is_exiled() -> None:
+    s = at("Chrome Mox|Brainstorm")
+    s = resolve_top(apply(s, plays(s, "Chrome Mox")[0]))
+    assert len(s.stack) == 1 and names(s.hand) == ["Brainstorm"] and not makes(s, "Chrome Mox")
+    assert makes(settle(s), "Chrome Mox") == ("U",) and names(settle(s).me.exile) == ["Brainstorm"]

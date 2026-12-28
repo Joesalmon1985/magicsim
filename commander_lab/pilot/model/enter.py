@@ -78,7 +78,7 @@ def cast_happens(state: State, item: Item) -> State:
 
 
 def imprinted(state: State, action: Action | None) -> tuple[State, str]:
-    """The chosen card goes to exile; its colours stay with the permanent. In the engine this is a trigger."""
+    """The chosen card goes to exile; its colours stay with the permanent."""
     chosen = action.pick("imprint") if action else None
     if chosen is None:
         return state, ""
@@ -151,7 +151,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
         if not of:                                                            # it stays as printed, and a 0/0 dies
             return put(state, (thing,), "graveyard" if thing.card.is_creature and not thing.card.toughness else "battlefield")
         thing = replace(thing, card=differing(of.card, copies.but))
-    is_tapped, counters, imprint = thing.tapped or but.tapped, thing.counters, ""
+    is_tapped, counters = thing.tapped or but.tapped, thing.counters
+    x = action.x_of(thing.id) if action is not None and was else 0
     paying = action.pick("enter paying") if action else None
     for e in thing.card.enters:
         if isinstance(e, v.EntersTapped):
@@ -160,15 +161,13 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
             elif e.unless is None or isinstance(e.unless, v.PayLife) or not holds(state, e.unless):        # type: ignore[arg-type]
                 is_tapped = True
         elif isinstance(e, v.EntersWith):
-            counters = with_counters(counters, e.kind, amount(state, e.n))
+            counters = with_counters(counters, e.kind, amount(state, e.n, x=x))
         elif isinstance(e, v.EntersOnlyIf):
             if paying is None or not paying.refs:
                 return put(state, (thing,), "graveyard")
             state = discarded(state, paying.refs, action)
-        elif isinstance(e, v.Imprint):
-            state, imprint = imprinted(state, action)
     is_tapped = is_tapped or any(isinstance(s, v.EnterTapped) and who != state.me.name and matches(s.what, thing.card) for s, who in state.statics)
-    new = replace(thing, tapped=is_tapped, counters=counters, imprint=imprint)
+    new = replace(thing, tapped=is_tapped, counters=counters)
     state = put(state, (new,), "battlefield")
     if "haste" in but.keywords:
         state = changed(state, new.id, sick=False)
@@ -177,6 +176,9 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     then = tuple(e for e in (way.then if way is not None else ()) if not isinstance(e, v.Attach))
     if then:
         state = trigger(state, new, v.Trigger(v.ENTERS, then), None, new)
+    for e in thing.card.enters:
+        if isinstance(e, v.Imprint):                                          # written "As it enters", but a trigger in the game
+            state = trigger(state, new, v.Trigger(v.ENTERS, (e,)), action)
     for trig in thing.card.triggers:
         if (trig.when == v.ENTERS or trig.when == "chapter 1") and trig.what == SELF and holds(state, trig.condition, me=new, was=was):
             state = trigger(state, new, trig, action)

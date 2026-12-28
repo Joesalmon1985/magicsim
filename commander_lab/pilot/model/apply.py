@@ -8,7 +8,7 @@ from .effects import Scene, resolve
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
 from .move import changed, leave, move, paid, put, steps_of
 from .rules import all_abilities, countered_if_free
-from .state import Action, Item, Kind, Spend, State, Thing, replace
+from .state import Action, Item, Kind, Spend, State, Thing, UNNAMED, replace
 
 
 def apply(state: State, action: Action) -> State:
@@ -77,12 +77,21 @@ def _activate(state: State, thing: Thing, action: Action) -> State:
     item = Item(f"ability:{thing.id}:{len(state.stack)}", thing.card, True, state.me.name, ability.effects, False, action,
                 action.targets, source=thing.id, thing=thing)
     if ability.is_mana:
-        return _by_costs(resolve(state, ability.effects, Scene(item)), action, before)
+        return _named_all(_by_costs(resolve(state, ability.effects, Scene(item)), action, before), before)
     return _by_costs(replace(state, stack=(item, *state.stack)), action, before)
 
 
 def resolve_top(state: State) -> State:
     """The top of the stack resolves, nobody answering."""
+    return _named_all(_resolve_top(state), state)
+
+
+def _named_all(after: State, before: State) -> State:
+    """What was drawn without a name ends the plan, but only once the whole effect is done."""
+    return stop(after, UNNAMED) if after.drawn > before.drawn and not after.over else after
+
+
+def _resolve_top(state: State) -> State:
     item, state = state.stack[0], replace(state, stack=state.stack[1:])
     if not item.mine:
         return stop(state, f"{item.card.name} of an opponent resolves")

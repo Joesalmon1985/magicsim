@@ -349,6 +349,7 @@ class May:
     cost: str = ""
     giving: tuple[CostPart, ...] = ()
     otherwise: tuple["Effect", ...] = ()   # what happens if we do not
+    times: Amount = 1                      # so many times the cost
 
 
 @dataclass(frozen=True)

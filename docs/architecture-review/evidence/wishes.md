@@ -46,3 +46,17 @@ Counts are from 64 seats of round 24 for each deck, or from our own goldfish gam
    and went on, all else after the draw could be compared, and the rest of the effect would be carried out.
 7. Lands and creatures whose entering trigger is not read: Hedge Maze (surveil), Badgermole Cub (earthbend), Endurance.
 8. Mystic Remora's "Cumulative upkeep {1}" (15): pay or sacrifice, one counter more.
+
+**All eight done** (28 December, in the commit that adds this line), each with a test in `test_model_cards.py`:
+
+1. X: a trigger read the X of the Action that caused it, whoever had announced it; "only while `asks` is empty" would have hidden that and
+   broken a creature that is itself cast for X. Now `Action.x_of(id)`: X belongs to the object that announced it (the spell, its copy, the
+   ability, the permanent that spell became). Tested over every creature of the table worth 1 to 3, fetched with X=4 and X=6. A second fault
+   lay beside it: a trigger read from the prompt, joined to an Action without a source, looked for its answers as if it were the play itself.
+2. Dig: the chance to find is counted (`effects._expected`), to hand or onto the battlefield, by what `unseen` holds.
+3. Necropotence: both triggers. 4. Bowmasters: damage goes to the first target the prompt shows, a creature dies if it is enough, and
+   what it kills is among the targets offered. 5. Imprint is a trigger, as in the engine.
+6. A draw without a name: `State.drawn` counts such cards, the effect is carried out to its end, then the plan stops with `UNNAMED`.
+   `compare.differences` may leave `foreseen.drawn` names of the hand out and compare all else when `stopped` is `UNNAMED`.
+7. Hedge Maze, Badgermole Cub, Endurance: read once `read._effects_of` calls `cards.text.effects_said` (first section, point 3).
+8. Cumulative upkeep: `May(times=Counters("age"), otherwise=sacrifice)`; without an answer in a pick the model stops.
