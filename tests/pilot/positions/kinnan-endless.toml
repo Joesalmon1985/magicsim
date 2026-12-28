@@ -3,4 +3,4 @@ pilot = "Kinnan"
 turns = 4
 [position.Kinnan]
 hand = ["Finale of Devastation"]
-battlefield = ["Basalt Monolith", "Kinnan, Bonder Prodigy", "Forest", "Forest", "Island", "Thrasios, Triton Hero", "Elvish Mystic"]
+battlefield = ["Basalt Monolith", "Kinnan, Bonder Prodigy", "Forest", "Breeding Pool", "Island", "Thrasios, Triton Hero", "Elvish Mystic"]

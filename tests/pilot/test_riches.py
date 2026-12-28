@@ -1,5 +1,10 @@
 """Endless mana is used, a finish is found with the least X, and an attack that kills everybody is an attack on everybody."""
 
+import re
+import tomllib
+from collections import Counter
+from pathlib import Path
+
 import pytest
 from desk import fixture
 
@@ -68,3 +73,18 @@ def test_a_creature_that_came_this_turn_does_not_attack() -> None:
     state, _ = position((), ("Elvish Mystic",) * 3, life=5)
     ours = tuple(replace(t, power=5, sick=k == 0) for k, t in enumerate(state.me.battlefield))
     assert not strike(state.with_me(battlefield=ours))
+
+
+HERE = Path(__file__).parent
+
+
+@pytest.mark.parametrize("path", sorted((HERE / "positions").glob("*.toml")), ids=lambda p: p.stem)
+def test_a_position_takes_only_cards_of_its_deck(path: Path) -> None:
+    """The engine stops without a word to us when a card is asked for that the deck does not hold."""
+    position = tomllib.loads(path.read_text(encoding="utf-8"))
+    decks = HERE.parents[1] / "decks" / "benchmark" / "cedh-pod-v1"
+    for seat, zones in position["position"].items():
+        lines = re.findall(r"^(\d+) (.+?)\s*$", (decks / f"{seat.lower()}.txt").read_text(encoding="utf-8"), re.M)
+        deck = Counter({name: int(n) for n, name in lines})
+        asked = Counter(c for zone in ("hand", "battlefield", "graveyard", "library") for c in zones.get(zone, ()))
+        assert not asked - deck
