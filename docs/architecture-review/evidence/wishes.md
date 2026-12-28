@@ -278,7 +278,7 @@ by a fault of the link and none of the model. After the repairs both deals and t
 
 Still answered without a plan: which opponent gets the cards Dack gives away, the protector of a Siege, the players of Intuition and Wishclaw Talisman. None of them matters to these wins.
 
-**Answered, chance and card names** (28 December, 22:12; 6101239e and fa147177; HEAD 412f4f85 green on a clean export, 3052 passed):
+**Answered, chance and card names** (28 December, 22:12; 6101239e and fa147177; fa147177 green on a clean export, 3052 passed):
 
 - Both chance cases above are closed. The State carries the chance, a plan goes on past a random discard or a dig of unknown depth, and nothing after it is certain. The position of game 09, turn 8, also holds a certain win by Underworld Breach; the pilot takes that one.
 - One spelling of a card: closed in `cards/generic.py` for every name. A law holds the table against all names the engine has sent for the six lists.
