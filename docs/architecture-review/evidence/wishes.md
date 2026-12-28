@@ -230,3 +230,4 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
   waiting by 3.0; ia-seen-20:2:138, one-shot mana ranks level with an endless source; ia-fresh-14:0:18, a colourless land ranks level with one of all colours; ia-seen-01:0:9 (r23) and ia-fresh-06:3:90, Silence into our own
   empty turn ranks above a useful play.
 - **A good turn now keeps the cheapest answer payable** if its last payment can be made otherwise at no loss. Keeping it back during the search was tried first and thrown away: it turned good plays into waiting.
+- HEAD ff71ca11: tests/pilot green on a clean export; no decision changed, so no gate. 959760d3: gate from 67bc761c 0 newly wrong, 14 newly right.
