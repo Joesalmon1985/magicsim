@@ -45,3 +45,17 @@ def test_a_plan_that_waits_for_it_still_waits_after_the_mana() -> None:
         assert pilot.progress.at == 0
         pilot._send(PASS, replace(pilot.sent.foreseen))
         assert pilot.sent.action is PASS
+
+
+@pytest.mark.parametrize("field", ["Island", "Swamp|Ancient Tomb", "Badlands|Sol Ring"])
+def test_the_mana_made_for_it_does_not_take_over_its_answer(field: str) -> None:
+    """The engine's next request shows the trigger again, and memory says whose it is: it stays the one we decided for."""
+    _, deck, commanders = fixture("rogsi_turn3")
+    pilot = Pilot("me", deck, commanders, seed="1")
+    s = upkeep("Mystic Remora", field)
+    pilot.offered = {}
+    pilot._send(PASS, s)
+    if pilot.sent.action.kind is Kind.MANA:
+        top = s.stack[0]
+        voice = pilot.memory.voices[top.id]
+        assert voice.kind is Kind.ANSWER and voice.source.name == top.card.name
