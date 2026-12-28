@@ -42,3 +42,9 @@ The search looks at both. The value holds a known card to be worth as much as a 
 | r24:ia-fresh-03:3:41 | three lands, 40 life; hand has Birds of Paradise and nothing dearer to do | Birds of Paradise (0.297) | wait (0.3) |
 
 The gain is seen (1.0 and 0.7); `risk_spent` takes 0.33 for every card spent, however cheap, as if an answer to one of them undid the others.
+
+## The only land given to Mox Diamond (28 December)
+
+| Decision | Position | Better | Worse |
+|---|---|---|---|
+| `pg-nj-RogSi-gf-fresh-01`, row 13 | first turn, nothing in play; hand: An Offer You Can't Refuse, Arid Mesa, Brain Freeze, Flusterstorm, Lotus Petal, Mox Diamond, Tainted Pact | Arid Mesa as the land, Rograkh, Lotus Petal; Mox Diamond waits for a second land (so the old pilot, which won on turn 7) | Mox Diamond for Arid Mesa, Lotus Petal, Rograkh: no land in play and none in hand (won on turn 10) |
