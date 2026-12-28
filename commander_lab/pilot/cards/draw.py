@@ -12,7 +12,7 @@ card("Rhystic Study", "{2}{U}", "Enchantment",
 card("Mystic Remora", "{U}", "Enchantment",
      triggers=[Trigger(SPELL_CAST, (Draw(may=True, unless_paid="{4}"),), what=NONCREATURE, who=OPPONENT),
                Trigger("cumulative upkeep", (Unsaid("{1} for each age counter, or it is sacrificed"),))])
-card("Gitaxian Probe", "{U/P}", "Sorcery", cast=[Unsaid("we see target player's hand"), Draw()])
+card("Gitaxian Probe", "{U/P}", "Sorcery", cast=[Unsaid("we see target player's hand", trifle=True), Draw()])
 card("Wheel of Fortune", "{2}{R}", "Sorcery", cast=[NewHands(7)])
 card("Windfall", "{2}{U}", "Sorcery", cast=[NewHands("most")])
 card("Timetwister", "{2}{U}", "Sorcery", cast=[NewHands(7, shuffle=True)])

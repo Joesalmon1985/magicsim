@@ -341,6 +341,9 @@ def _untap(state: State, e: v.Untap, scene: Scene) -> State:
 def _remove(to: str) -> Callable[[State, object, Scene], State]:
     def do(state: State, e: object, scene: Scene) -> State:
         ids = {t.id for t in scene.item.targets}
+        zones = getattr(e, "zones", None) or (getattr(e, "zone", v.BATTLEFIELD),)
+        here = [t.id for z in ("battlefield", "graveyard") if z in zones for s in (state.me, *state.others) for t in getattr(s, z)]
+        ids &= {*here, *(i.id for i in state.stack if v.STACK in zones)}      # the other targets are for its other effects
         if getattr(e, "each", False):
             if getattr(e, "zone", "") == v.LIBRARY:
                 return _no_library(state)
@@ -486,7 +489,7 @@ def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
 
 
 def _if(state: State, e: v.If, scene: Scene) -> State:
-    return resolve(state, e.then if holds(state, e.condition, me=scene.me, x=scene.x, was=scene.was, it=scene.item.cause) else e.otherwise, scene)
+    return resolve(state, e.then if holds(state, e.condition, me=scene.me, x=scene.x, was=scene.was, it=scene.item.cause, aim=scene.aim) else e.otherwise, scene)
 
 
 def _may(state: State, e: v.May, scene: Scene) -> State:
@@ -495,15 +498,15 @@ def _may(state: State, e: v.May, scene: Scene) -> State:
     said = next((p for p in (a.picks if a else ()) if p.what == "may" and p.of == scene.asks
                  and (not p.refs or about is not None and p.refs[0].id == about.id)), None)
     if said is None or said.word != "yes":
-        return state
+        return resolve(state, e.otherwise, scene)
     if e.giving:
         if (gone := scene.pick("discard")) is None:
-            return state
+            return resolve(state, e.otherwise, scene)
         state = discarded(state, gone.refs, a)
     if e.cost:
         p = pay(state, cost_of(e.cost))
         if p is None:
-            return state
+            return resolve(state, e.otherwise, scene)
         state = tapped(paid(state, p), _tapped_by(state, p.steps), a)
     return resolve(state, e.effects, scene)
 

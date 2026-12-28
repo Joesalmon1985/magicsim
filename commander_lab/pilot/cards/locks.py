@@ -6,7 +6,7 @@ from .vocabulary import *  # noqa: F403
 card("Drannith Magistrate", "{1}{W}", "Creature - Human Wizard", pt="1/3", static=[Forbid(CAST_FROM_ELSEWHERE, who=OPPONENTS)])
 card("Rule of Law", "{2}{W}", "Enchantment", static=[Forbid(CAST, per_turn=1)])
 card("Archon of Emeria", "{2}{W}", "Creature - Archon", pt="2/3", keywords="flying",
-     static=[Forbid(CAST, per_turn=1), Unsaid("nonbasic lands of opponents enter tapped")])
+     static=[Forbid(CAST, per_turn=1), EnterTapped(of(LAND, without=(BASIC,)))])
 card("Deafening Silence", "{W}", "Enchantment", static=[Forbid(CAST, what=NONCREATURE, per_turn=1)])
 card("Ethersworn Canonist", "{1}{W}", "Artifact Creature - Human Cleric", pt="2/2",
      static=[Forbid(CAST, what=Filter(without=(ARTIFACT,)), per_turn=1)])
@@ -31,4 +31,4 @@ card("Orcish Bowmasters", "{1}{B}", "Creature - Orc Archer", pt="1/1", keywords=
      triggers=[Trigger(ENTERS, (Damage(1), MakeToken("Orc Army"))),
                Trigger(CARD_DRAWN, (Damage(1), MakeToken("Orc Army")), what=ANY, who=OPPONENT,
                        condition=Was("not the first in the draw step"))])
-card("Orc Army", "", "Creature - Orc Army", pt="0/0", extra_colours="B", static=[Unsaid("amass: one Army grows")])
+card("Orc Army", "", "Creature - Orc Army", pt="0/0", extra_colours="B", static=[Unsaid("amass: one Army grows", trifle=True)])

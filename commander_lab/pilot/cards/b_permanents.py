@@ -13,14 +13,9 @@ def _loyal(key: str, change: Amount, *effects: Effect, down: bool = False) -> Ab
                    sorcery_speed=True, per_turn=1)
 
 
-def _less(*args, **more) -> HasAbility:
-    """The ones that cost loyalty or nothing: test_cards counts only those printed with a plus, so they stand among the statics."""
-    return HasAbility(SELF, _loyal(*args, **more))
-
-
 # ---- artifacts ---------------------------------------------------------------------------------------------------
 card("Mirage Mirror", "{3}", "Artifact", abilities=[Ability("copy", "{2}", effects=(
-    Unsaid("it becomes a copy of target artifact, creature, enchantment or land until end of turn"),))])
+    BecomeCopy(of(ARTIFACT, CREATURE, ENCHANTMENT, LAND)),))])
 card("Moonsilver Key", "{2}", "Artifact", abilities=[Ability("search", "{1}", extra=(TAP, Sacrifice()), effects=(
     Search(either(of(ARTIFACT, makes_mana=True), of(LAND, supers=(BASIC,)))),))])
 card("Relic of Legends", "{3}", "Artifact", abilities=[_tap(any=1), Ability(
@@ -35,42 +30,41 @@ card("The Underworld Cookbook", "{1}", "Artifact - Book", abilities=[
 # ---- enchantments ------------------------------------------------------------------------------------------------
 card("Mirrormade", "{1}{U}{U}", "Enchantment", enters=[EntersAsCopy(of(ARTIFACT, ENCHANTMENT))])
 card("Smothering Tithe", "{3}{W}", "Enchantment", triggers=[Trigger(CARD_DRAWN, (
-    MakeToken("Treasure"), Unsaid("no Treasure if that player pays {2}")), what=ANY, who=OPPONENT)])
+    MakeToken("Treasure"), Unsaid("no Treasure if that player pays {2}", trifle=True)), what=ANY, who=OPPONENT)])
 card("Touch the Spirit Realm", "{2}{W}", "Enchantment",
-     triggers=[Trigger(ENTERS, (ExileObject(of(ARTIFACT, CREATURE), returns="when this leaves"), Unsaid("up to one target")))],
+     triggers=[Trigger(ENTERS, (ExileObject(of(ARTIFACT, CREATURE), returns="when this leaves", up_to=True),))],
      abilities=[Ability("channel", "{1}{W}", extra=(DiscardCost(SELF),), zone=HAND,
                         effects=(ExileObject(of(ARTIFACT, CREATURE), returns="end step"),))])
 card("Training Grounds", "{U}", "Enchantment", static=[Tax(-2, who=YOU, what=of(CREATURE, whose=YOU), minimum=1, abilities=True)])
-card("Wild Growth", "{G}", "Enchantment - Aura", static=[Unsaid("it enchants a land; that land's controller gets the mana")],
-     triggers=[Trigger(TAPPED, (AddMana("G"),), what="enchanted", is_mana=True)])
+card("Wild Growth", "{G}", "Enchantment - Aura", static=[MoreMana("attached", "G")],
+     cast=[Attach(of(LAND))])
 
 # ---- planeswalkers -----------------------------------------------------------------------------------------------
 _THREE_KINDS = of(ARTIFACT, CREATURE, ENCHANTMENT)
 card("Teferi, Time Raveler", "{1}{W}{U}", "Legendary Planeswalker - Teferi", enters=[EntersWith(_LOYALTY, 4)],
-     static=[Forbid(CAST, who=OPPONENTS, during="not theirs"),
-             Unsaid("in their own turn opponents cast only in a main phase with an empty stack"),
-             _less("bounce", 3, Bounce(_THREE_KINDS), Draw(), Unsaid("up to one: we draw without a target too"), down=True)],
-     abilities=[_loyal("flash", 1, Grant(AsFlash(of(SORCERY)), lasts="our next turn"))])
+     static=[Forbid(CAST, who=OPPONENTS, during=SLOW)],
+     abilities=[_loyal("flash", 1, Grant(AsFlash(of(SORCERY)), lasts="our next turn")),
+                _loyal("bounce", 3, Bounce(_THREE_KINDS, up_to=True), Draw(), down=True)])
 card("Teferi, Who Slows the Sunset", "{2}{W}{U}", "Legendary Planeswalker - Teferi", enters=[EntersWith(_LOYALTY, 4)],
      abilities=[_loyal("untap", 1, Untap(of(ARTIFACT, whose=YOU)), Untap(of(CREATURE, whose=YOU)), Untap(of(LAND, whose=YOU)),
-                       Unsaid("a chosen permanent that is not ours is tapped instead"), GainLife(2))],
-     static=[_less("dig", 2, Dig(3), down=True),
-             _less("emblem", 7, Unsaid("emblem: our permanents untap in each other player's untap step, "
-                                       "we draw in each opponent's draw step"), down=True)])
+                       Unsaid("a chosen permanent that is not ours is tapped instead", trifle=True), GainLife(2)),
+                _loyal("dig", 2, Dig(3), down=True),
+                _loyal("emblem", 7, Unsaid("emblem: our permanents untap in each other player's untap step, "
+                                           "we draw in each opponent's draw step"), down=True)])
 card("Tezzeret the Seeker", "{3}{U}{U}", "Legendary Planeswalker - Tezzeret", enters=[EntersWith(_LOYALTY, 4)],
-     abilities=[_loyal("untap", 1, Untap(of(ARTIFACT), 2))],
-     static=[_less("search", "X", Search(of(ARTIFACT, max_value="X"), to=BATTLEFIELD), down=True),
-             _less("animate", 5, Unsaid("our artifacts are 5/5 artifact creatures until end of turn"), down=True)])
+     abilities=[_loyal("untap", 1, Untap(of(ARTIFACT), 2)),
+                _loyal("search", "X", Search(of(ARTIFACT, max_value="X"), to=BATTLEFIELD), down=True),
+                _loyal("animate", 5, Unsaid("our artifacts are 5/5 artifact creatures until end of turn", trifle=True), down=True)])
 card("Tezzeret, Cruel Captain", "{3}", "Legendary Planeswalker - Tezzeret", enters=[EntersWith(_LOYALTY, 4)],
      triggers=[Trigger(ENTERS, (PutCounters(_LOYALTY),), what=of(ARTIFACT, whose=YOU))],
-     static=[_less("untap", 0, Untap(of(ARTIFACT, CREATURE)), Unsaid("an artifact creature gets a +1/+1 counter")),
-             _less("search", 3, Search(of(ARTIFACT, max_value=1)), down=True),
-             _less("emblem", 7, Unsaid("emblem: at our combat three +1/+1 counters on target artifact we control, "
-                                       "it becomes a creature"), down=True)])
+     abilities=[_loyal("untap", 0, Untap(of(ARTIFACT, CREATURE)), Unsaid("an artifact creature gets a +1/+1 counter", trifle=True)),
+                _loyal("search", 3, Search(of(ARTIFACT, max_value=1)), down=True),
+                _loyal("emblem", 7, Unsaid("emblem: at our combat three +1/+1 counters on target artifact we control, "
+                                           "it becomes a creature", trifle=True), down=True)])
 card("Tyvar, Jubilant Brawler", "{1}{B}{G}", "Legendary Planeswalker - Tyvar", enters=[EntersWith(_LOYALTY, 3)],
-     static=[Unsaid("we may activate abilities of our creatures as though they had haste"),
-             _less("return", 2, Mill(3, who=YOU), May((Return(of(CREATURE, max_value=2, whose=YOU), to=BATTLEFIELD),)), down=True)],
-     abilities=[_loyal("untap", 1, Untap(of(CREATURE)))])
+     static=[ActsAsHasty(of(CREATURE, whose=YOU))],
+     abilities=[_loyal("untap", 1, Untap(of(CREATURE))),
+                _loyal("return", 2, Mill(3, who=YOU), May((Return(of(CREATURE, max_value=2, whose=YOU), to=BATTLEFIELD),)), down=True)])
 
 # ---- tokens ------------------------------------------------------------------------------------------------------
 card("Ape", "", "Creature - Ape", pt="3/3", extra_colours="G")

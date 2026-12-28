@@ -93,7 +93,10 @@ def resolve_top(state: State) -> State:
             return stop(state, f"an ability of {item.card.name} we cannot read")
         return resolve(state, _named(state, item), Scene(item, was_of(state, item), _aim(state, item)))
     if item.card.is_permanent:
-        return enter(state, item.thing or Thing(item.id, item.card), item.action, was=was_of(state, item))
+        state = enter(state, item.thing or Thing(item.id, item.card), item.action, was=was_of(state, item))
+        way = item.card.way(item.action.ability) if item.action else None
+        what = (*item.card.cast, *(e for e in (way.then if way else ()) if isinstance(e, v.Attach)))      # an Aura, or bestowed
+        return resolve(state, what, Scene(replace(item, thing=state.thing(item.id)))) if what and not state.over else state
     effects = item.card.cast
     if item.card.modes:
         chosen = item.action.mode if item.action else ()
@@ -106,8 +109,9 @@ def resolve_top(state: State) -> State:
 
 
 def _aim(state: State, item: Item) -> Thing | None:
-    ids = {t.id for t in item.targets}
-    return next((t for s in (state.me, *state.others) for t in (*s.battlefield, *s.graveyard) if t.id in ids), None)
+    """The first thing it was aimed at."""
+    everywhere = {t.id: t for s in (state.me, *state.others) for t in (*s.battlefield, *s.graveyard)} if item.targets else {}
+    return next((everywhere[r.id] for r in item.targets if r.id in everywhere), None)
 
 
 def _named(state: State, item: Item) -> tuple[v.Effect, ...]:

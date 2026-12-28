@@ -78,8 +78,8 @@ card("Arcane Signet", "{2}", "Artifact", abilities=[_tap(any=1, among="identity"
 card("Simic Signet", "{2}", "Artifact", abilities=[_tap("GU", cost="{1}")])
 card("Springleaf Drum", "{1}", "Artifact", abilities=[_tap(any=1, extra=(TapOther(of(CREATURE)),))])
 card("Paradise Mantle", "{0}", "Artifact - Equipment",
-     static=[HasAbility("equipped", _tap(any=1))],
-     abilities=[Ability("equip", "{1}", sorcery_speed=True, effects=(Unsaid("attached to target creature we control"),))])
+     static=[HasAbility("attached", _tap(any=1))],
+     abilities=[Ability("equip", "{1}", sorcery_speed=True, effects=(Attach(of(CREATURE, whose=YOU)),))])
 
 # ---- rituals -----------------------------------------------------------------------------------------------------
 card("Dark Ritual", "{B}", "Instant", cast=[AddMana("BBB")])

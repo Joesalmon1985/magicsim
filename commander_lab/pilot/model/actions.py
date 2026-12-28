@@ -138,7 +138,8 @@ def _asked(state: State, t: Thing, way: v.Way | None, given: Payment, x: int, w:
     then = way.then if way else ()
     card = t.card
     if card.is_permanent:
-        found = [((), (), (*p, *q)) for p in entering(state, t, a) for q in set_off(state, v.ENTERS, [t], a)]
+        aura = choices(state, (*then, *card.cast), a)
+        found = [((), targets, (*o, *p, *q)) for targets, o in aura for p in entering(state, t, a) for q in set_off(state, v.ENTERS, [t], a)]
     elif card.modes:
         every = card.choose_all_if is not None and holds(state, card.choose_all_if, me=t)     # type: ignore[arg-type]
         chosen = [tuple(range(len(card.modes)))] if every else [(k,) for k in range(len(card.modes))]

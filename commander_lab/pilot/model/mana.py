@@ -149,7 +149,9 @@ def _more(state: State, thing: Thing, made: str) -> list[str]:
             out = [s.mana]
     more = sorted((sc for sc in state.statics if isinstance(sc[0], MoreMana)), key=lambda sc: sc[0].times == 1)
     for s, controller in more:                                             # "three times as much" first: what is added comes after it
-        if controller == state.me.name and matches(s.what, thing.card, thing=thing):
+        near = any(t.attached == thing.id and any(x is s for x in t.card.static) for t in state.me.battlefield) if isinstance(s.what, str) \
+            else matches(s.what, thing.card, thing=thing)
+        if controller == state.me.name and near:
             out = [m * s.times if s.times > 1 else m + extra for m in out for extra in (s.mana or "".join(dict.fromkeys(m)))]
     return out
 

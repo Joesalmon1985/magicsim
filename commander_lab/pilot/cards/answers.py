@@ -29,4 +29,4 @@ card("Deflecting Swat", "{2}{R}", "Instant", cast=[NewTargets(either(ANY, Filter
 card("Deadly Rollick", "{3}{B}", "Instant", cast=[ExileObject(of(CREATURE))], ways=[Way("free", condition=_COMMANDER)])
 card("Snap", "{1}{U}", "Instant", cast=[Bounce(of(CREATURE)), Untap(of(LAND), 2)])
 card("Chain of Vapor", "{U}", "Instant",
-     cast=[Bounce(NONLAND), Unsaid("its controller may sacrifice a land to copy this")])
+     cast=[Bounce(NONLAND), Unsaid("its controller may sacrifice a land to copy this", trifle=True)])

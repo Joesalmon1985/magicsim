@@ -6,7 +6,7 @@ import pytest
 
 from commander_lab.pilot.cards import TABLE, cost_of, find
 from commander_lab.pilot.cards.generic import catalogue
-from commander_lab.pilot.cards.vocabulary import (ARTIFACT, AddMana, Counter, Forbid, HasAbility, Tax, Unsaid)
+from commander_lab.pilot.cards.vocabulary import (ARTIFACT, AddMana, Counter, Filter, Forbid, HAND, HasAbility, RemoveCounters, Search, Tax, Unsaid)
 
 ROWS = catalogue()
 KNOWN = sorted(n for n in TABLE if n in ROWS)
@@ -21,7 +21,7 @@ def _activated(rules: list[str]) -> int:
         head = r.split(":")[0]
         if '"' in head or _NOT_AN_ABILITY.match(r):
             continue
-        n += bool(re.match(r"^((\{[^}]+\})+|[+-]\d+|-X|Sacrifice|Discard|Pay|Exile|Tap|Remove)\b.*?: ", r + " ")) \
+        n += bool(re.match(r"^[+-]?(\d+|X): ", r)) or bool(re.match(r"^((\{[^}]+\})+|[+-]\d+|-X|Sacrifice|Discard|Pay|Exile|Tap|Remove)\b.*?: ", r + " ")) \
             or bool(re.match(r"^(\{[^}]+\})+(, [^:]+)?: ", r)) or r.lower().startswith(("equip", "cycling", "transmute"))
     return n
 
@@ -38,6 +38,28 @@ def test_card_agrees_with_the_engine(name: str) -> None:
         assert (card.power, card.toughness) == (int(row["power"]), int(row["toughness"]))
     assert not set(row["subtypes"]) - card.subtypes
     assert len(card.abilities) == _activated(row["rules"]), row["rules"]
+
+
+def test_both_faces_are_described() -> None:
+    """The other side is a card of the table; the engine shows it as a card of its own."""
+    for card in TABLE.values():
+        assert not card.back or card.back in TABLE, card.name
+
+
+@pytest.mark.parametrize("name", [n for n in KNOWN if "Planeswalker" in TABLE[n].types])
+def test_loyalty_costs(name: str) -> None:
+    """What each loyalty ability costs or adds, in the printed order; all at sorcery speed and one a turn."""
+    printed = [m.group(1) for r in ROWS[name]["rules"] if (m := re.match(r"([+-]?(?:\d+|X)): ", r))]
+    said = [("-" if isinstance(c, RemoveCounters) else "+" if c.count else "") + str(c.count) for a in TABLE[name].abilities for c in a.extra]
+    assert said == printed
+    assert all(a.sorcery_speed and a.per_turn == 1 for a in TABLE[name].abilities)
+
+
+@pytest.mark.parametrize("name", [n for n in KNOWN if any(r.lower().startswith("transmute") for r in ROWS[n]["rules"])])
+def test_transmute(name: str) -> None:
+    cost = next(re.match(r"transmute ((?:\{[^}]+\})+)", r, re.I).group(1) for r in ROWS[name]["rules"] if r.lower().startswith("transmute"))
+    a = TABLE[name].ability("transmute")
+    assert a.cost == cost and a.zone == HAND and a.sorcery_speed and a.effects == (Search(Filter(value="same")),)
 
 
 def test_keys_are_unique_and_costs_readable() -> None:

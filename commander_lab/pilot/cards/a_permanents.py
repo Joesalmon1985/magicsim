@@ -5,14 +5,12 @@ from .mana import _tap
 from .vocabulary import *  # noqa: F403
 
 card("Agatha's Soul Cauldron", "{2}", "Legendary Artifact",
-     static=[Unsaid("mana of any colour pays for activated abilities of our creatures"),
-             Unsaid("our creatures with a +1/+1 counter have the activated abilities of all creature cards exiled with this")],
+     static=[AnyColour(of(CREATURE, whose=YOU)),
+             AbilitiesOf(of(CREATURE), zone="exiled with this", given_to=of(CREATURE, whose=YOU, counter="+1/+1"))],
      abilities=[Ability("exile", extra=(TAP,), effects=(
-         ExileObject(ANY, zone=GRAVEYARD),
-         Unsaid("if it was a creature card: a +1/+1 counter on target creature we control")))])
+         ExileObject(ANY, zone=GRAVEYARD), If(IsA(of(CREATURE), "target"), (PutCounters("+1/+1", on=of(CREATURE, whose=YOU)),))))])
 card("Black Market Connections", "{2}{B}", "Enchantment", triggers=[Trigger("first main phase", (
-    May((MakeToken("Treasure"), LoseLife(1))), May((Draw(), LoseLife(2))), May((MakeToken("Shapeshifter"), LoseLife(3))),
-    Unsaid("at least one of the three must be chosen")))])
+    Choose(((MakeToken("Treasure"), LoseLife(1)), (Draw(), LoseLife(2)), (MakeToken("Shapeshifter"), LoseLife(3))), most=3),))])
 card("Candelabra of Tawnos", "{1}", "Artifact",
      abilities=[Ability("untap", "{X}", extra=(TAP,), effects=(Untap(of(LAND), "X"),))])
 card("Copy Enchantment", "{2}{U}", "Enchantment", enters=[EntersAsCopy(of(ENCHANTMENT))])
@@ -23,20 +21,19 @@ card("Earthcraft", "{1}{G}", "Enchantment", abilities=[
 card("Fellwar Stone", "{2}", "Artifact", abilities=[_tap(any=1, among="opponents' lands")])
 card("Gleaming Splendor", "{1}{W}", "Enchantment",
      triggers=[Trigger(CARD_DRAWN, (MakeToken("Treasure"),), what=ANY, who=OPPONENT, condition=Was("their second this turn"))],
-     abilities=[Ability("draw", "{2}{W}", effects=(Draw(), Unsaid("a second target player draws a card too")))])
+     abilities=[Ability("draw", "{2}{W}", effects=(Draw(), Unsaid("a second target player draws a card too", trifle=True)))])
 card("Grinding Station", "{2}", "Artifact",
      abilities=[Ability("mill", extra=(TAP, Sacrifice(of(ARTIFACT))), effects=(Mill(3),))],
      triggers=[Trigger(ENTERS, (Untap(Filter(name=SELF)),), what=of(ARTIFACT), may=True)])
-card("Imposter Mech", "{1}{U}", "Artifact - Vehicle", pt="3/1", enters=[EntersAsCopy(of(CREATURE, whose=OPPONENT))],
-     static=[Unsaid("the copy is a Vehicle artifact with crew 3 and no creature until crewed"),
-             Unsaid("crew 3: tap creatures of total power 3, it is a creature until end of turn")])
+card("Imposter Mech", "{1}{U}", "Artifact - Vehicle", pt="3/1", 
+     enters=[EntersAsCopy(of(CREATURE, whose=OPPONENT), But(types=(ARTIFACT, "Vehicle"), no_creature=True))],
+     static=[Unsaid("crew 3: tap creatures of total power 3, it is a creature until end of turn", trifle=True)])
 card("Invasion of Ikoria", "{X}{G}{G}", "Battle - Siege",
-     triggers=[Trigger(ENTERS, (Search(of(CREATURE, without=("Human",), max_value="X"), to=BATTLEFIELD),
-                                Unsaid("the card may come from our graveyard instead")))],
-     static=[Unsaid("an opponent protects it; when it is defeated we cast its other side for nothing")])
+     triggers=[Trigger(ENTERS, (Search(of(CREATURE, without=("Human",), max_value="X"), to=BATTLEFIELD,
+                                       zones=(LIBRARY, GRAVEYARD)),))],
+     static=[Unsaid("an opponent protects it; when it is defeated we cast its other side for nothing", trifle=True)])
 card("Loki's Scepter", "{2}{R}", "Legendary Artifact", abilities=[_tap(any=1)],
-     triggers=[Trigger(ENTERS, (Unsaid("we control target creature until end of turn, it has haste and is a Villain"),
-                                Untap(of(CREATURE))))])
+     triggers=[Trigger(ENTERS, (GainControl(of(CREATURE), lasts=TURN, but=But(types=("Villain",), keywords=("haste",))), Untap(of(CREATURE))))])
 
 # ---- tokens ------------------------------------------------------------------------------------------------------
 card("Fish", "", "Creature - Fish", pt="1/1", extra_colours="U")

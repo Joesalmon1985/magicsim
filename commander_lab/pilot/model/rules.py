@@ -9,7 +9,7 @@ from ..cards import find
 from ..cards.card import Card, Cost, cost_of
 from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
                                 CAST_FROM_ELSEWHERE, BATTLEFIELD, CREATURE, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
-                                CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, OPPONENT, OPPONENTS, SELF, SLOW,
+                                CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
                                 Tax, TurnIs, Value, Was, Way, YOU)
 from .state import Item, Ref, Side, State, Thing, replace
 
@@ -155,13 +155,16 @@ def _count(state: State, n: Count, target: Side | None) -> int:
 
 
 def holds(state: State, condition: Condition | None, *, me: Thing | None = None, x: int = 0, was: frozenset[str] = frozenset(),
-          it: Thing | None = None) -> bool:
+          it: Thing | None = None, aim: Thing | None = None) -> bool:
     if condition is None:
         return True
     if isinstance(condition, AtLeast):
         return amount(state, condition.amount, me=me, x=x, it=it) >= amount(state, condition.n, me=me, x=x, it=it)
     if isinstance(condition, Was):
-        return condition.word in was
+        return condition.word in was or condition.word == "attached" and me is not None and any(t.id == me.attached for t in state.me.battlefield)
+    if isinstance(condition, IsA):
+        whom = it if condition.of == IT else aim
+        return whom is not None and matches(condition.what, whom.card, thing=whom)
     if isinstance(condition, TurnIs):
         return state.mine == (condition.whose == YOU) and (condition.first is None or state.round <= condition.first)
     raise ValueError(f"unknown condition {condition!r}")
@@ -238,9 +241,9 @@ def ability_cost(state: State, thing: Thing, ability: Ability, x: int = 0) -> Co
 def all_abilities(state: State, thing: Thing) -> tuple[Ability, ...]:
     """The activated abilities of a permanent of ours: printed, read from the board, and given by statics and grants."""
     given = list(thing.given)
-    for s, who in state.statics:
-        if who != state.me.name:
-            continue
+    if "lending" not in state.memo:
+        state.memo["lending"] = tuple(s for s, who in state.statics if who == state.me.name and isinstance(s, (HasAbility, AbilitiesOf)))
+    for s in state.memo["lending"]:
         if isinstance(s, HasAbility) and not isinstance(s.what, str) and matches(s.what, thing.card, thing=thing):
             given.append(s.ability)
         elif isinstance(s, AbilitiesOf) and not isinstance(s.given_to, str) and matches(s.given_to, thing.card, thing=thing):

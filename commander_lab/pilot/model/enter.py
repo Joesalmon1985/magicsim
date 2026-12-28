@@ -167,8 +167,9 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
         state = changed(state, new.id, sick=False)
     state = happened(state, v.ENTERS, (new,), action, was)
     way = thing.card.way(action.ability) if action and was else None
-    if way is not None and way.then:
-        state = trigger(state, new, v.Trigger(v.ENTERS, way.then), action)
+    then = tuple(e for e in (way.then if way is not None else ()) if not isinstance(e, v.Attach))
+    if then:
+        state = trigger(state, new, v.Trigger(v.ENTERS, then), None, new)
     for trig in thing.card.triggers:
         if trig.when == v.ENTERS and trig.what == SELF and holds(state, trig.condition, me=new, was=was):
             state = trigger(state, new, trig, action)

@@ -129,7 +129,7 @@ class AtLeast:
 @dataclass(frozen=True)
 class Was:
     """Something said while casting is true: "cast", "cast from a graveyard", "cast without mana", "{G}{G} spent", "a target is
-    ours", "their second this turn", or the key of the way or option used ("bargained", "kicked", "overload")."""
+    ours", "their second this turn", "attached" (this is attached to something of ours), or the key of the way or option used ("bargained", "kicked", "overload")."""
     word: str
 
 
@@ -140,7 +140,14 @@ class TurnIs:
     first: int | None = None
 
 
-Condition = Union[AtLeast, Was, TurnIs]
+@dataclass(frozen=True)
+class IsA:
+    """The object it was aimed at ("target") or the trigger speaks of (IT) matches."""
+    what: Filter
+    of: str = IT
+
+
+Condition = Union[AtLeast, Was, TurnIs, IsA]
 
 
 # ---- costs -------------------------------------------------------------------------------------------------------

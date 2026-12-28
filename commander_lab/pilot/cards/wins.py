@@ -21,7 +21,7 @@ card("Birgi, God of Storytelling", "{2}{R}", "Legendary Creature - God", pt="3/3
 card("Rograkh, Son of Rohgahh", "{0}", "Legendary Creature - Kobold Warrior", pt="0/1", extra_colours="R",
      keywords="first_strike menace trample")
 card("Silas Renn, Seeker Adept", "{1}{U}{B}", "Legendary Artifact Creature - Human", pt="2/2", keywords="deathtouch",
-     triggers=[Trigger(HITS_PLAYER, (Unsaid("we may cast an artifact from our graveyard this turn"),))])
+     triggers=[Trigger(HITS_PLAYER, (Unsaid("we may cast an artifact from our graveyard this turn", trifle=True),))])
 card("Kinnan, Bonder Prodigy", "{G}{U}", "Legendary Creature - Human Druid", pt="2/2",
      static=[MoreMana(Filter(without=(LAND,), whose=YOU))],
      abilities=[Ability("dig", "{5}{G}{U}",

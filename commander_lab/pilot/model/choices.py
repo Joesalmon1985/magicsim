@@ -89,6 +89,9 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
             return _single(g.ref for g in state.me.graveyard if _fits(state, e.what, g.card, a, g))
         fit = [r for r in _permanents(state, e.what, a) if not isinstance(e, v.GainControl) or all(r.id != t.id for t in state.me.battlefield)]
         return _single(fit) or ([()] if isinstance(e, v.GainControl) and e.giving else [])
+    if isinstance(e, v.Untap) and e.exactly:
+        fit = sorted((r for r in _permanents(state, e.what, a)), key=lambda r: not getattr(state.thing(r.id), "tapped", False))
+        return list(combinations(fit[:TWOS], amount(state, e.count, x=a.x)))
     if isinstance(e, v.PutCounters) and isinstance(e.on, v.Filter):
         return _single(_permanents(state, e.on, a))
     if isinstance(e, v.Boost) and e.target and isinstance(e.what, v.Filter):
@@ -127,6 +130,8 @@ def _permanents(state: State, what: v.Filter, a: Asker) -> list[Ref]:
 
 # ---- other questions ---------------------------------------------------------------------------------------------
 def _if(state: State, e: v.If, a: Asker) -> list[Chosen]:
+    if isinstance(e.condition, v.IsA) and e.condition.of == "target":         # another choice decides; what is not needed is not used
+        return choices(state, e.then, a) or [NOTHING]
     return choices(state, e.then if holds(state, e.condition, me=a.thing, x=a.x, was=a.was, it=a.it) else e.otherwise, a)
 
 
@@ -140,7 +145,8 @@ def _may(state: State, e: v.May, a: Asker) -> list[Chosen]:
             return [no]
         hand = [h for h in state.hand if h.id != a.thing.id and h.id not in a.gone and matches(c.what, h.card)]
         given = [(*g, Pick("discard", (h.ref,), of=a.of)) for g in given for h in _least(hand, a)[:VICTIMS]]
-    return [(t, (Pick("may", about, "yes", a.of), *g, *p)) for g in given for t, p in choices(state, e.effects, a)] + [no]
+    declined = [(t, (*no[1], *p)) for t, p in choices(state, e.otherwise, a)]
+    return [(t, (Pick("may", about, "yes", a.of), *g, *p)) for g in given for t, p in choices(state, e.effects, a)] + declined
 
 
 def _least(things: list[Thing], a: Asker) -> list[Thing]:
@@ -217,6 +223,13 @@ def _again(state: State, e: v.NewTargets, a: Asker) -> list[Chosen] | None:
             for p in entering(state, g, a)] or None
 
 
+def _returns(state: State, e: v.Return, a: Asker) -> list[Chosen] | None:
+    """This very card, from where it is: only its entering asks something."""
+    if e.what.name != SELF or e.to != v.BATTLEFIELD:
+        return None
+    return [((), p) for p in _comes(state, [a.thing], a)]
+
+
 def _put(state: State, e: v.PutFromHand, a: Asker) -> list[Chosen] | None:
     if e.what.name == SELF or e.count != 1:
         return None
@@ -225,7 +238,8 @@ def _put(state: State, e: v.PutFromHand, a: Asker) -> list[Chosen] | None:
 
 _ASK: dict[type, Callable[..., list[Chosen] | None]] = {
     v.If: _if, v.May: _may, v.Choose: _choose, v.Search: _search, v.MakeSacrifice: _give_up, v.MakeToken: _copy_token,
-    v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.NewTargets: _again, v.PutFromHand: _put}
+    v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.NewTargets: _again, v.PutFromHand: _put,
+    v.Return: _returns}
 
 
 # ---- entering, and what it sets off -------------------------------------------------------------------------------

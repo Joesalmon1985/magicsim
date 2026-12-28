@@ -1,0 +1,453 @@
+"""One worked example for each word of the vocabulary, and a near one where it must not apply."""
+
+import pytest
+from test_model import at, do, names, plays
+
+from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards.vocabulary import Value
+from commander_lab.pilot.model import Wishes, actions, apply
+from commander_lab.pilot.model.apply import resolve_top, settle
+from commander_lab.pilot.model.mana import sources
+from commander_lab.pilot.model.rules import all_abilities, amount, power
+from commander_lab.pilot.model.state import Kind, State, Thing, replace
+
+HASHATON, SISAY, THRASIOS = "Hashaton, Scarab's Fist", "Sisay, Weatherlight Captain", "Thrasios, Triton Hero"
+MARVIN, CAULDRON = "Marvin, Murderous Mimic", "Agatha's Soul Cauldron"
+FIVE = "WUBRG"
+
+
+def makes(state: State, name: str) -> tuple[str, ...]:
+    return next((s.makes for s in sources(state) if s.ref.name == name), ())
+
+
+def sick(state: State, name: str) -> State:
+    return state.with_me(battlefield=tuple(replace(t, sick=True) if t.card.name == name else t for t in state.me.battlefield))
+
+
+def with_counter(state: State, name: str, kind: str, n: int) -> State:
+    return state.with_me(battlefield=tuple(replace(t, counters=((kind, n),)) if t.card.name == name else t for t in state.me.battlefield))
+
+
+def option(state: State, name: str, test, *wants: str, **more) -> State:
+    """The first play of this card that fits, resolved."""
+    return settle(apply(state, next(a for a in plays(state, name, *wants) if test(a))))
+
+
+def picked(a, what: str) -> tuple[str, ...]:
+    return tuple(r.name for p in a.picks if p.what == what for r in p.refs)
+
+
+# ---- Hashaton ----------------------------------------------------------------------------------------------------
+def test_a_discarded_creature_comes_as_a_token() -> None:
+    s = at("Leveler", f"{HASHATON}|Lion's Eye Diamond", unseen="Island|Ponder")
+    s = option(s, "Lion's Eye Diamond", lambda a: a.pick("colour").word == "U" and a.pick("may").word == "yes")
+    token = next(t for t in s.me.battlefield if t.token)
+    assert (token.card.name, token.card.power, token.tapped) == ("Leveler", 4, True) and "Zombie" in token.card.subtypes
+    assert s.me.library_size == 0 and not s.pool                          # what the copy does on entering happens
+    assert find("Leveler").power == 10                                    # the card itself stays as it is
+
+
+def test_no_token_for_a_card_that_is_no_creature_nor_unpaid() -> None:
+    s = at("Ponder", f"{HASHATON}|Lion's Eye Diamond")
+    assert all(a.pick("may") is None for a in plays(s, "Lion's Eye Diamond"))
+    s = at("Leveler", f"{HASHATON}|Lion's Eye Diamond")
+    s = option(s, "Lion's Eye Diamond", lambda a: a.pick("colour").word == "R" and a.pick("may").word == "yes")
+    assert not any(t.token for t in s.me.battlefield) and s.pool == "RRR"
+
+
+def test_all_creatures_of_the_library_enter_and_win() -> None:
+    dack = "Dack Fayden, Helping Hand"
+    s = at(dack, "Tundra", pool="WWCCCC", unseen="Leveler|Thassa's Oracle|Island")
+    s = replace(s, others=(*s.others, replace(s.others[0], name="third", id="third")))
+    assert any(settle(apply(s, a)).won for a in plays(s, dack))
+    more = replace(s, unseen=s.unseen | {"Grand Abolisher", "Birds of Paradise"})
+    assert all(settle(apply(more, a)).stopped for a in plays(more, dack))   # which of them come is not known
+
+
+# ---- Sisay -------------------------------------------------------------------------------------------------------
+def test_her_power_counts_colours_and_bounds_the_search() -> None:
+    s = at("", f"{SISAY}|Selvala, Heart of the Wilds|Tyvar, Jubilant Brawler", pool=FIVE, unseen="Emiel the Blessed|Mox Amber|Kraum, Ludevic's Opus")
+    me = s.thing(SISAY)
+    assert power(s, me) == 4                                              # 2, and green and black
+    found = {picked(a, "search")[0] for a in plays(s, SISAY, "Emiel the Blessed", "Mox Amber", "Kraum, Ludevic's Opus")}
+    assert found == {"Mox Amber"}
+    s = option(s, SISAY, lambda a: True, "Mox Amber")
+    assert "Mox Amber" in names(s.me.battlefield)
+
+
+def test_her_own_colours_and_other_permanents_do_not_count() -> None:
+    s = at("", f"{SISAY}|Bayou|Birds of Paradise")
+    assert power(s, s.thing(SISAY)) == 2
+
+
+# ---- borrowed abilities ------------------------------------------------------------------------------------------
+def test_marvin_has_what_our_creatures_have() -> None:
+    s = at("", f"{MARVIN}|Birds of Paradise|{THRASIOS}", pool="CCCC", other="Deathrite Shaman")
+    keys = {a.key for a in all_abilities(s, s.thing(MARVIN))}
+    assert keys == {"any of Birds of Paradise", f"dig of {THRASIOS}"}     # nothing of an opponent's
+    assert makes(s, MARVIN) == tuple(FIVE)
+    assert settle(apply(s, plays(s, MARVIN)[0])).stopped                  # the top card is not known
+
+
+def test_the_cauldron_gives_abilities_and_counters() -> None:
+    s = at("", f"{CAULDRON}|Leveler", grave="Llanowar Elves|Ponder")
+    a = next(a for a in plays(s, CAULDRON) if [t.name for t in a.targets] == ["Llanowar Elves", "Leveler"])
+    s = settle(apply(s, a))
+    assert s.thing("Leveler").counter("+1/+1") == 1 and "Llanowar Elves" not in names(s.me.graveyard)
+    assert makes(s, "Leveler") == ("G",)
+
+
+def test_the_cauldron_gives_nothing_for_other_cards_or_without_a_counter() -> None:
+    s = at("", f"{CAULDRON}|Leveler", grave="Ponder")
+    s = settle(apply(s, plays(s, CAULDRON)[0]))
+    assert not s.thing("Leveler").counters and not makes(s, "Leveler")
+    s = at("", f"{CAULDRON}|Leveler")
+    s = s.with_me(battlefield=tuple(replace(t, holds=("Llanowar Elves",)) if t.card.name == CAULDRON else t for t in s.me.battlefield))
+    assert not makes(s, "Leveler") and makes(with_counter(s, "Leveler", "+1/+1", 1), "Leveler") == ("G",)
+
+
+def test_any_colour_pays_for_abilities_of_creatures_only() -> None:
+    assert plays(at("", f"{CAULDRON}|{SISAY}", pool="GGGGG", unseen="Mox Amber"), SISAY, "Mox Amber")
+    assert not plays(at("", SISAY, pool="GGGGG", unseen="Mox Amber"), SISAY, "Mox Amber")
+    assert not plays(at("Brainstorm", CAULDRON, pool="G"), "Brainstorm")
+
+
+# ---- mana --------------------------------------------------------------------------------------------------------
+def test_one_mana_of_each_colour() -> None:
+    assert makes(at("", f"Bloom Tender|{THRASIOS}"), "Bloom Tender") == ("UG",)
+    assert makes(at("", "Birds of Paradise|Sol Ring|Tundra"), "Bloom Tender") == ()
+    assert len(makes(at("", f"Birds of Paradise|{THRASIOS}"), "Birds of Paradise")) == 5
+
+
+def test_the_greatest_power_of_ours() -> None:
+    selvala = "Selvala, Heart of the Wilds"
+    s = at("", f"{selvala}|Leveler|Forest", other="Nyxbloom Ancient")
+    assert {len(m) for m in makes(s, selvala)} == {10}
+    assert {len(m) for m in makes(at("", f"{selvala}|Forest", other="Leveler"), selvala)} == {2}
+
+
+def test_abilities_at_once() -> None:
+    s = sick(at("", "Birds of Paradise|Tyvar, Jubilant Brawler"), "Birds of Paradise")
+    assert makes(s, "Birds of Paradise")
+    assert not makes(sick(at("", "Birds of Paradise", other="Tyvar, Jubilant Brawler"), "Birds of Paradise"), "Birds of Paradise")
+
+
+def test_enchanted_and_equipped() -> None:
+    s = do(at("Wild Growth", "Forest|Island", pool="G"), "Wild Growth")
+    host = s.me.battlefield[-1].attached
+    assert makes(s, host) == ({"Forest": "G", "Island": "U"}[host] + "G" if host == "Forest" else "UG",)
+    assert makes(s, "Island" if host == "Forest" else "Forest") in (("U",), ("G",))
+    s = do(at("", "Paradise Mantle|Leveler", pool="C"), "Paradise Mantle")
+    assert makes(s, "Leveler") == tuple(FIVE)
+    assert not makes(at("", "Paradise Mantle|Leveler"), "Leveler")
+
+
+def test_mana_of_a_saga_from_its_first_chapter() -> None:
+    assert makes(with_counter(at("", "Urza's Saga"), "Urza's Saga", "lore", 1), "Urza's Saga") == ("C",)
+    assert not makes(at("", "Urza's Saga"), "Urza's Saga")
+    s = with_counter(at("", "Urza's Saga", pool="CC"), "Urza's Saga", "lore", 1)
+    assert not plays(s, "Urza's Saga") and plays(with_counter(s, "Urza's Saga", "lore", 2), "Urza's Saga")
+
+
+# ---- cards from the library --------------------------------------------------------------------------------------
+@pytest.mark.parametrize("top, field, hand", [("Island", ["Island"], []), ("Ponder", [], ["Ponder"])])
+def test_a_land_enters_any_other_card_is_drawn(top: str, field: list, hand: list) -> None:
+    s = do(at("", THRASIOS, pool="CCCC", top=(top,)), THRASIOS)
+    assert names(s.me.battlefield) == sorted([THRASIOS, *field]) and names(s.hand) == hand and not s.stopped
+    assert all(t.tapped for t in s.me.battlefield if t.card.is_land)
+
+
+def test_an_unknown_top_card_ends_the_plan() -> None:
+    s = do(at("", THRASIOS, pool="CCCC"), THRASIOS)
+    assert s.stopped and s.fresh == 1
+
+
+@pytest.mark.parametrize("name, n, kept", [("Intuition", 3, 1), ("Gifts Ungiven", 4, 2)])
+def test_what_an_opponent_divides(name: str, n: int, kept: int) -> None:
+    s = at(name, unseen="Ponder|Brainstorm|Sol Ring|Mox Amber|Island", pool="UUCC")
+    a = plays(s, name, "Ponder", "Brainstorm", "Sol Ring", "Mox Amber")[0]
+    assert len(picked(a, "search")) == n
+    after = settle(apply(s, a))
+    assert after.stopped and after.fresh == kept and after.me.library_size == 5 - n and not after.hand
+
+
+def test_a_wanted_card_is_looked_for_five_at_a_time() -> None:
+    s = at("Lim-Dûl's Vault", pool="UB")
+    assert picked(plays(s, "Lim-Dûl's Vault", "Ponder")[0], "search") == ("Ponder",)
+    assert do(s, "Lim-Dûl's Vault", "Ponder").stopped
+
+
+def test_the_creature_may_come_from_the_graveyard() -> None:
+    s = at("Finale of Devastation", grave="Llanowar Elves", pool="GGG")
+    assert "Llanowar Elves" in names(option(s, "Finale of Devastation", lambda a: a.x == 1).me.battlefield)
+    assert not any(a.picks for a in plays(s, "Finale of Devastation") if a.x == 0)       # too dear
+    assert not any(a.picks for a in plays(at("Chord of Calling", grave="Llanowar Elves", pool="GGGG"), "Chord of Calling"))
+
+
+@pytest.mark.parametrize("pool, field", [("UUCC", True), ("UUC", False)])
+def test_the_difference_is_paid_or_the_card_is_lost(pool: str, field: bool) -> None:
+    s = at("Transmute Artifact", "Sol Ring", unseen="Basalt Monolith", pool=pool)
+    s = do(s, "Transmute Artifact", "Basalt Monolith")
+    assert ("Basalt Monolith" in names(s.me.battlefield)) is field and ("Basalt Monolith" in names(s.me.graveyard)) is not field
+    assert s.pool == ("" if field else "C") and "Sol Ring" in names(s.me.graveyard)
+
+
+def test_a_card_not_dearer_costs_nothing_more() -> None:
+    s = do(at("Transmute Artifact", "Basalt Monolith", unseen="Sol Ring", pool="UU"), "Transmute Artifact", "Sol Ring")
+    assert "Sol Ring" in names(s.me.battlefield)
+
+
+def test_a_creature_that_searches_for_a_discard() -> None:
+    s = at("Formidable Speaker|Ponder", pool="GCC", unseen="Leveler|Island")
+    s = option(s, "Formidable Speaker", lambda a: a.pick("may").word == "yes", "Leveler")
+    assert names(s.hand) == ["Leveler"] and names(s.me.graveyard) == ["Ponder"]
+    alone = at("Formidable Speaker", pool="GCC", unseen="Leveler|Island")
+    assert all(a.pick("may").word == "no" for a in plays(alone, "Formidable Speaker", "Leveler"))
+
+
+# ---- graveyards --------------------------------------------------------------------------------------------------
+def test_the_topmost_creature_returns_with_haste() -> None:
+    s = do(at("Shallow Grave", grave="Leveler|Birds of Paradise|Ponder", pool="BC"), "Shallow Grave")
+    birds = s.thing("Birds of Paradise")
+    assert names(s.me.battlefield) == ["Birds of Paradise"] and not birds.sick
+    assert do(at("Reanimate", grave="Birds of Paradise", pool="B"), "Reanimate").thing("Birds of Paradise").sick
+
+
+@pytest.mark.parametrize("grave, back", [("Sevinne's Reclamation|Sol Ring|Mox Amber", 2), ("Sol Ring|Mox Amber", 1)])
+def test_the_copy_of_a_spell_from_the_graveyard(grave: str, back: int) -> None:
+    hand = "" if "Sevinne" in grave else "Sevinne's Reclamation"
+    s = at(hand, grave=grave, pool="WCCCC")
+    ends = [settle(apply(s, a)) for a in plays(s, "Sevinne's Reclamation")]
+    assert max(len(e.me.battlefield) for e in ends) == back
+    assert all(("Sevinne's Reclamation" in names(e.me.exile)) is (back == 2) for e in ends)
+
+
+def test_only_the_card_aimed_at_gains_flashback() -> None:
+    s = at("Flashback", grave="Dark Ritual|Brainstorm", pool="RUB")
+    s = option(s, "Flashback", lambda a: a.targets[0].name == "Dark Ritual")
+    assert plays(s, "Dark Ritual") and not plays(s, "Brainstorm")
+    assert names(do(s, "Dark Ritual").me.exile) == ["Dark Ritual"]
+
+
+# ---- copies ------------------------------------------------------------------------------------------------------
+def test_a_permanent_becomes_a_copy() -> None:
+    s = option(at("", "Mirage Mirror|Llanowar Elves", pool="CC", other="Sol Ring"), "Mirage Mirror", lambda a: a.targets[0].name == "Sol Ring")
+    assert s.thing("Mirage Mirror").card.name == "Sol Ring" and makes(s, "Sol Ring") == ("CC",)
+    assert all(a.targets[0].name != "Tyvar, Jubilant Brawler"
+               for a in plays(at("", "Mirage Mirror", pool="CC", other="Tyvar, Jubilant Brawler|Sol Ring"), "Mirage Mirror"))
+
+
+def test_a_land_copies_a_permanent_card_of_the_graveyard() -> None:
+    s = at("", "Shifting Woodland", grave="Sol Ring|Toxic Deluge|Brainstorm|Leveler", pool="GGCC")
+    assert {a.targets[0].name for a in plays(s, "Shifting Woodland")} == {"Sol Ring", "Leveler"}
+    few = at("", "Shifting Woodland", grave="Sol Ring|Brainstorm", pool="GGCC")
+    assert not plays(few, "Shifting Woodland")
+
+
+def test_entering_as_a_copy() -> None:
+    s = at("Phyrexian Metamorph", pool="UCCC", other="Cloud of Faeries", field="Island*|Tundra*")
+    s = option(s, "Phyrexian Metamorph", lambda a: picked(a, "copy") == ("Cloud of Faeries",))
+    copy = s.me.battlefield[-1]
+    assert copy.card.name == "Cloud of Faeries" and copy.card.is_creature and "Artifact" in copy.card.types
+    assert not any(t.tapped for t in s.me.battlefield)                    # the copy's own trigger untapped two lands
+    alone = do(at("Phantasmal Image", pool="UC"), "Phantasmal Image")
+    assert names(alone.me.graveyard) == ["Phantasmal Image"]
+
+
+def test_what_a_copy_may_cost() -> None:
+    s = at("Mockingbird", pool="UC", other="Cloud of Faeries|Leveler")
+    seen = {n for a in plays(s, "Mockingbird") for n in picked(a, "copy")}
+    assert seen == {"Cloud of Faeries"}
+
+
+# ---- the stack and the board -------------------------------------------------------------------------------------
+def with_spell(state: State, name: str) -> State:
+    from commander_lab.pilot.model.state import Item
+    return replace(state, stack=(Item("theirs", find(name), False, "you"),))
+
+
+def test_a_cast_returns_a_spell_or_a_permanent() -> None:
+    s = with_spell(at("Brainstorm", "Hullbreaker Horror|Sol Ring*", pool="U", other="Rule of Law"), "Thassa's Oracle")
+    found = {picked(a, "target") for a in plays(s, "Brainstorm")}
+    assert {("Thassa's Oracle",), ("Sol Ring",), ("Rule of Law",), ()} <= found
+    a = next(a for a in plays(s, "Brainstorm") if picked(a, "target") == ("Thassa's Oracle",))
+    assert not any(i.card.name == "Thassa's Oracle" for i in resolve_top(apply(s, a)).stack)
+    a = next(a for a in plays(s, "Brainstorm") if picked(a, "target") == ("Sol Ring",))
+    assert names(resolve_top(apply(s, a)).hand) == ["Sol Ring"]
+    without = with_spell(at("Brainstorm", "Sol Ring", pool="U"), "Thassa's Oracle")
+    assert not any(picked(a, "target") for a in plays(without, "Brainstorm"))
+
+
+def test_a_spell_or_a_permanent_and_the_land_on_the_other_side() -> None:
+    s = with_spell(at("Sink into Stupor", pool="UUC", other="Sol Ring|Island", field="Mox Amber"), "Leveler")
+    assert {a.targets[0].name for a in plays(s, "Sink into Stupor")} == {"Leveler", "Sol Ring"}
+    s = at("Sink into Stupor")
+    s = option(s, "Sink into Stupor", lambda a: a.kind is Kind.LAND and a.pick("enter paying").word == "yes")
+    assert names(s.me.battlefield) == ["Soporific Springs"] and s.me.life == 37 and s.lands_played == 1
+    assert not [a for a in plays(at("Snap"), "Snap") if a.kind is Kind.LAND]
+
+
+def test_control_is_exchanged_or_the_drake_dies() -> None:
+    s = option(at("Gilded Drake", pool="UC", other="Leveler"), "Gilded Drake", lambda a: picked(a, "target") == ("Leveler",))
+    assert names(s.me.battlefield) == ["Leveler"] and names(s.others[0].battlefield) == ["Gilded Drake"]
+    s = do(at("Gilded Drake", "Birds of Paradise", pool="UC", other="Sol Ring"), "Gilded Drake")
+    assert names(s.me.battlefield) == ["Birds of Paradise"] and names(s.me.graveyard) == ["Gilded Drake"]
+
+
+def test_tap_or_untap() -> None:
+    derevi = "Derevi, Empyrial Tactician"
+    s = at("", "Sol Ring*", command=derevi, pool="WUGC", other="Sol Ring")
+    a = next(a for a in plays(s, derevi) if a.kind is Kind.ACTIVATE and a.pick("mode").word == "0")
+    after = settle(apply(s, a))
+    assert not after.thing("Sol Ring").tapped and derevi in names(after.me.battlefield)
+    assert after.commander_casts == ()                                    # put there, not cast
+    a = next(a for a in plays(s, derevi) if a.pick("mode").word == "1" and picked(a, "target") == ("Sol Ring",) and a.pick("target").refs[0].id != "Sol Ring")
+    assert settle(apply(s, a)).others[0].battlefield[0].tapped
+
+
+def test_a_blinked_creature_enters_again() -> None:
+    emiel = "Emiel the Blessed"
+    s = at("", f"{emiel}|Cloud of Faeries*|Island*|Tundra*", pool="CCC")
+    s = option(s, emiel, lambda a: a.targets[0].name == "Cloud of Faeries")
+    assert not any(t.tapped for t in s.me.battlefield)
+    assert all(a.targets[0].name != emiel for a in plays(at("", f"{emiel}|Leveler", pool="CCC"), emiel))
+
+
+def test_two_targets_are_needed() -> None:
+    ioreth = "Ioreth of the Healing House"
+    keys = {a.ability for a in plays(at("", f"{ioreth}|{SISAY}*|{THRASIOS}*"), ioreth)}
+    assert keys == {"untap", "untap legends"}
+    s = option(at("", f"{ioreth}|{SISAY}*|{THRASIOS}*"), ioreth, lambda a: a.ability == "untap legends")
+    assert not s.thing(SISAY).tapped and not s.thing(THRASIOS).tapped
+    assert {a.ability for a in plays(at("", f"{ioreth}|{SISAY}*"), ioreth)} == {"untap"}
+
+
+def test_up_to_two_targets_and_cheaper_with_one_of_ours() -> None:
+    town = "This Town Ain't Big Enough"
+    cheap = plays(at(town, "Sol Ring", pool="UC", other="Rule of Law"), town)
+    assert cheap and all(any(t.id == "Sol Ring" for t in a.targets) for a in cheap) and any(len(a.targets) == 2 for a in cheap)
+    assert not plays(at(town, pool="UC", other="Rule of Law"), town)
+
+
+def test_all_creatures_shrink_or_one() -> None:
+    s = at("Toxic Deluge", "Birds of Paradise|Leveler", pool="BCC", other="Collector Ouphe|Eternal Witness")
+    a = next(a for a in plays(s, "Toxic Deluge") if a.x == 2)
+    s = settle(apply(s, a))
+    assert s.me.life == 38 and not s.others[0].battlefield and names(s.me.battlefield) == ["Leveler"]
+    s = at("Dismember", pool="BBC", other="Collector Ouphe|Eternal Witness")
+    assert len(do(s, "Dismember").others[0].battlefield) == 1
+
+
+def test_a_nonblack_creature() -> None:
+    s = at("Snuff Out", pool="BCCC", other="Opposition Agent|Collector Ouphe|Sol Ring")
+    assert {a.targets[0].name for a in plays(s, "Snuff Out")} == {"Collector Ouphe"}
+
+
+def test_the_ways_that_replace_a_cost() -> None:
+    s = with_spell(at("Louisoix's Sacrifice", pool="UUC"), "Brainstorm")
+    assert {a.ability for a in plays(s, "Louisoix's Sacrifice")} == {"pay"}
+    s = with_spell(at("Louisoix's Sacrifice", THRASIOS, pool="U"), "Brainstorm")
+    assert {(a.ability, len(a.payment.sacrificed)) for a in plays(s, "Louisoix's Sacrifice")} == {("", 1)}
+
+
+# ---- statics, planeswalkers, the rest ----------------------------------------------------------------------------
+def test_free_spells_of_opponents_only() -> None:
+    lavinia = "Lavinia, Azorius Renegade"
+    assert do(at("Mox Amber", lavinia), "Mox Amber").me.battlefield[-1].card.name == "Mox Amber"
+    assert names(do(at("Mox Amber", other=lavinia), "Mox Amber").me.graveyard) == ["Mox Amber"]
+    assert not plays(at("Rhystic Study", "Island|Tundra", pool="UCC", other=lavinia), "Rhystic Study")       # three with two lands
+    assert plays(at("Rhystic Study", "Island|Tundra|Swamp", pool="UCC", other=lavinia), "Rhystic Study")
+
+
+def test_their_statics_tap_what_enters() -> None:
+    assert do(at("Sol Ring", pool="C", other="Spider-Woman, Stunning Savior"), "Sol Ring").thing("Sol Ring").tapped
+    assert not do(at("Sol Ring", pool="C", field="Spider-Woman, Stunning Savior"), "Sol Ring").thing("Sol Ring").tapped
+    assert not do(at("Rhystic Study", pool="UCC", other="Spider-Woman, Stunning Savior"), "Rhystic Study").thing("Rhystic Study").tapped
+
+
+def test_only_at_sorcery_speed() -> None:
+    teferi = "Teferi, Time Raveler"
+    assert plays(at("Brainstorm", pool="U", other=teferi), "Brainstorm")
+    assert not plays(with_spell(at("Brainstorm", pool="U", other=teferi), "Ponder"), "Brainstorm")
+    assert not plays(at("Brainstorm", pool="U", other=teferi, step="UPKEEP"), "Brainstorm")
+
+
+def test_nobody_loses_this_turn() -> None:
+    s = at("Angel's Grace", pool="W").with_me(life=2)
+    s = do(s, "Angel's Grace")
+    s = settle(apply(replace(s, pool="BBCCC", hand=(Thing("a", find("Ad Nauseam")),)), next(
+        a for a in actions(replace(s, pool="BBCCC", hand=(Thing("a", find("Ad Nauseam")),))) if a.source and a.source.id == "a")))
+    assert s.fresh == s.me.library_size and not s.lost
+    s = at("Vampiric Tutor", pool="B").with_me(life=2)
+    assert do(s, "Vampiric Tutor", "Ponder").lost
+
+
+def test_one_loyalty_ability_a_turn() -> None:
+    tezzeret = "Tezzeret the Seeker"
+    s = with_counter(at("", f"{tezzeret}|Sol Ring*", unseen="Basalt Monolith|Mox Amber"), tezzeret, "loyalty", 4)
+    assert {a.x for a in plays(s, tezzeret, "Basalt Monolith", "Mox Amber") if a.ability == "search"} == {0, 1, 2, 3, 4}
+    up = option(s, tezzeret, lambda a: a.ability == "untap")
+    assert up.thing(tezzeret).counter("loyalty") == 5 and not up.thing("Sol Ring").tapped and not plays(up, tezzeret)
+    down = option(s, tezzeret, lambda a: a.x == 4, "Mox Amber")
+    assert names(down.me.graveyard) == [tezzeret]                         # its last counters are gone
+
+
+def test_triggers_twice() -> None:
+    delney = "Delney, Streetwise Lookout"
+    s = apply(at("Eternal Witness", delney, pool="GGC", grave="Ponder"), plays(at("Eternal Witness", delney, pool="GGC", grave="Ponder"), "Eternal Witness")[0])
+    assert len(resolve_top(s).stack) == 2
+    s = at("Consecrated Sphinx", delney, pool="UUCCCC")
+    assert not resolve_top(apply(s, plays(s, "Consecrated Sphinx")[0])).stack
+
+
+def test_no_target_no_trigger() -> None:
+    s = do(at("Eternal Witness", pool="GGC"), "Eternal Witness")
+    assert not s.stopped and names(s.me.battlefield) == ["Eternal Witness"]
+
+
+def test_a_second_spell_is_counted() -> None:
+    lotho = "Lotho, Corrupt Shirriff"
+    assert [t.card.name for t in do(at("Mox Amber", lotho, casts=1), "Mox Amber").me.battlefield if t.token] == ["Treasure"]
+    assert not any(t.token for t in do(at("Mox Amber", lotho), "Mox Amber").me.battlefield)
+
+
+def test_a_copy_of_a_spell_on_the_stack() -> None:
+    s = at("Dark Ritual|Twincast", pool="BUU")
+    s = apply(s, plays(s, "Dark Ritual")[0])
+    s = settle(apply(s, plays(s, "Twincast")[0]))
+    assert s.pool == "BBBBBB"
+    assert not plays(at("Twincast", pool="UU"), "Twincast")
+
+
+def test_evoke_and_bestow() -> None:
+    s = at("Subtlety|Brainstorm")
+    s = option(s, "Subtlety", lambda a: a.ability == "evoke")
+    assert names(s.me.graveyard) == ["Subtlety"]
+    nantuko = "Springheart Nantuko"
+    s = option(at(f"{nantuko}|Forest", "Leveler", pool="GC"), nantuko, lambda a: a.ability == "bestow")
+    assert s.thing(nantuko).attached == "Leveler"
+    s = replace(s, pool="GC")
+    copy = option(s, "Forest", lambda a: a.pick("may").word == "yes")
+    assert [t.card.name for t in copy.me.battlefield if t.token] == ["Leveler"] and copy.me.library_size == 0
+    small = option(s, "Forest", lambda a: a.pick("may").word == "no")
+    assert [t.card.name for t in small.me.battlefield if t.token] == ["Insect"]
+
+
+def test_what_was_paid_decides_a_trigger() -> None:
+    s = at("Vibrance", pool="GGCCC", unseen="Island|Ponder")
+    s = option(s, "Vibrance", lambda a: True, "Island")
+    assert names(s.hand) == ["Island"] and s.me.life == 42
+    s = at("Vibrance", pool="RRCCC", unseen="Island|Ponder")
+    assert not option(s, "Vibrance", lambda a: True, "Island").hand
+
+
+def test_amounts_from_x() -> None:
+    assert amount(at(), Value("X", half=True), x=5) == 2 and amount(at(), Value("X", times=-1), x=5) == -5
+
+
+def test_two_that_ask_the_same_have_an_answer_each() -> None:
+    s = at("Cloud of Faeries", "Emiel the Blessed|Island*|Tundra*", pool="UCG")
+    asked = {(p.of, p.word) for a in plays(s, "Cloud of Faeries") for p in a.picks if p.what == "may"}
+    assert asked == {("Emiel the Blessed", "yes"), ("Emiel the Blessed", "no")}
+    s = option(s, "Cloud of Faeries", lambda a: a.pick("may", "Emiel the Blessed").word == "yes")
+    assert s.thing("Cloud of Faeries").counter("+1/+1") == 1

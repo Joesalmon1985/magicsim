@@ -252,6 +252,7 @@ class Untap:
     what: Filter
     count: Amount = 1                      # up to
     each: bool = False
+    exactly: bool = False                  # it needs as many targets as ``count``
 
 
 @dataclass(frozen=True)
@@ -347,6 +348,7 @@ class May:
     effects: tuple["Effect", ...]
     cost: str = ""
     giving: tuple[CostPart, ...] = ()
+    otherwise: tuple["Effect", ...] = ()   # what happens if we do not
 
 
 @dataclass(frozen=True)
@@ -409,8 +411,9 @@ class PayLessMana:
 
 @dataclass(frozen=True)
 class MoreMana:
-    """A permanent that matches makes extra mana when tapped for mana: ``mana=""``: one of a type it made."""
-    what: Filter
+    """A permanent that matches (or what this is "attached" to) makes extra mana when tapped for mana: ``mana=""``: one of a type it
+    made."""
+    what: Union[Filter, str]
     mana: str = ""
     times: int = 1                         # 3: three times as much instead
 
