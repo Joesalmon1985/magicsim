@@ -39,10 +39,10 @@ def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], 
     danger, _, known = risk.of_plan(state, steps)
     new = after.fresh - state.fresh                                        # some may be on their way already
     chance = (1.0 if certain else rates["win_at_most"]) if after.won else by_draw(after, state)
-    gain = 0.0 if after.won else value(after, deck) - value(state, deck)                # a win is counted as a win, not as a position
+    gain = 0.0 if after.won else (1.0 - chance) * (value(after, deck) - value(state, deck) + saved)     # what we hold after a win is worth nothing
     cast = {a.source.id for a in steps if a.kind is Kind.CAST and a.source is not None}              # one thrown away is a card less already
     return Features(
-        wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved,
+        wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved * after.won,
         mana=float(mana_next_turn(after) - mana_next_turn(state)), life=max(0, after.me.life) / 40.0,
         answers=float(answers_ready(after)), risk=danger, known=float(known),
         spent=float(_used_up(state, steps)),
