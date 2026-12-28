@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter as Bag
 
 from ..cards import find
-from ..cards.vocabulary import AddCounters, RemoveCounters
+from ..cards.generic import catalogue
+from ..cards.text import effects_said
+from ..cards.vocabulary import AddCounters, RemoveCounters, TapSelf
 from ..model.pay import fresh
 from ..model.state import Action, Kind, Payment, Spend, Tap
 from ..wire import answers as w
@@ -57,13 +60,27 @@ def words_of(action: Action, offered: Option | None) -> str:
     return offered.ability(loyalty or ability.cost)
 
 
+def mana_words(action: Action) -> str:
+    """The engine's words for a mana ability, up to the first name in them. Several of one permanent differ in nothing else."""
+    assert action.source is not None
+    key, _, lender = action.ability.partition(" of ")
+    card = find(lender or action.source.name)
+    ability = card.ability(key)
+    if ability is None:                                                       # given by another permanent, whose words stand around it
+        return "{t}: add "
+    said = [t for r in catalogue().get(card.name, {}).get("rules") or () if effects_said(card, t := re.sub(r"<[^>]+>", "", r)) == ability.effects]
+    tapped = [t for t in said if ("{T}" in t.partition(":")[0]) == any(isinstance(c, TapSelf) for c in ability.extra)]
+    return (tapped or said or [""])[0].partition("{this}")[0].strip().lower()
+
+
 def start(action: Action, exact: bool, offered: Option | None = None) -> w.Answer:
     """The answer at priority that begins this action. ``exact``: nothing but the named sources may pay. A bridge from before
     the repairs drops a later "pay {1}?" while a used-up exact plan is held, so there it may fill in."""
     if action.kind is Kind.PASS or action.source is None:
         return w.NO
     if action.kind is Kind.MANA:
-        return w.float_mana(action.source.id)
+        said, plan = mana_words(action), ",".join(entries(action.payment))
+        return {**w.float_mana(action.source.id), **({"text": said} if said else {}), **({"mana_plan": plan} if plan else {})}
     return w.play(action.source.id, entries(action.payment), exact=exact, ability=words_of(action, offered))
 
 
