@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any
 
 from ..decisions import Decision, DecisionRequest, validate
@@ -34,13 +35,16 @@ class PilotPlayer(Player):
 
     def decide(self, req: DecisionRequest) -> Decision:
         assert self.pilot is not None
+        begun = time.perf_counter()
         params = self.pilot.answer(req)
-        why = self.pilot.record.sentence()
+        record = self.pilot.record
+        why = record.sentence()
         fault = validate(params, req.legal)
         if fault is not None:
             params, why = _legal(req), f"{why}. Not sent: {fault}"
             self.pilot.counts.unplanned["refused before sending"] += 1
-        return Decision(params=params, source=f"agent:{self.name}", rationale=why)
+        return Decision(params=params, source=f"agent:{self.name}", rationale=why, plan=record.data(),
+                        latency_ms=1000 * (time.perf_counter() - begun))
 
     def on_rejected(self, req: DecisionRequest, decision: Decision, reason: str) -> None:
         if self.pilot is not None:

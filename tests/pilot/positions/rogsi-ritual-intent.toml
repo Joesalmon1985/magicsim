@@ -1,0 +1,7 @@
+# Round 24, game 78: Dark Ritual, Diabolic Intent (giving up the commander), Ad Nauseam, as one plan.
+pilot = "RogSi"
+turns = 4
+[position.RogSi]
+hand = ["An Offer You Can't Refuse", "Dark Ritual", "Daze", "Demonic Counsel", "Diabolic Intent", "Rain of Filth", "Valley Floodcaller"]
+battlefield = ["Blood Crypt", "Gemstone Caverns", "Mana Vault", "Rograkh, Son of Rohgahh"]
+life = 38

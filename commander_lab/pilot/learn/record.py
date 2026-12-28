@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,15 @@ class Offer:
     certain: bool
     worth: float
     features: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What became of our last step, held against what the model foresaw."""
+    word: str                                          # "as foreseen", "differs", "beyond" (the model had stopped there)
+    step: str
+    cause: str = ""
+    what: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -27,6 +37,12 @@ class Record:
     broken: tuple[str, ...] = ()                       # why the plan before this one ended
     chosen: int = 0
     offers: tuple[Offer, ...] = ()
+    seen: Seen | None = None
+    counted: bool = False                              # an unplanned prompt that a plan should have foreseen
+
+    def data(self) -> str:
+        """For the game's record, without what is empty."""
+        return json.dumps({k: v for k, v in asdict(self).items() if v}, ensure_ascii=False)
 
     def sentence(self) -> str:
         words = [f"{self.plan} ({self.step} of {self.steps}): {self.action}" if self.plan else self.action or self.kind]

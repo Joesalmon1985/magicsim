@@ -16,17 +16,18 @@ from random import Random
 from typing import Any
 
 from ..decks import deck_of
-from ..learn.record import Offer, Record
+from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused
 from ..model.apply import apply
 from ..model.compare import differences
-from ..model.state import Action, Kind, PASS, State
+from ..model.state import Action, Kind, PASS, State, replace
 from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, plans
 from ..tactics.small import attackers
 from ..wire import answers as w
 from ..wire.prompts import Ask, Prompt, Topic, parse
 from .bind import bind
+from .cause import cause_of
 from .memory import Memory
 from .reply import reply
 from .send import start
@@ -42,12 +43,19 @@ class Phase(Enum):
 
 @dataclass
 class Progress:
-    """The plan we follow. ``at``: the step to come. ``before`` and ``foreseen``: around the step sent last."""
+    """The plan we follow. ``at``: the step to come. ``foreseen``: the position after the step sent last."""
     phase: Phase = Phase.NONE
     plan: Plan | None = None
     at: int = 0
-    before: State | None = None
     foreseen: State | None = None
+
+
+@dataclass(frozen=True)
+class Sent:
+    """A step on its way, of a plan or not: compared with what came of it as soon as that can be seen."""
+    action: Action
+    before: State
+    foreseen: State
 
 
 @dataclass
@@ -59,6 +67,7 @@ class Counts:
     undone: int = 0
     not_offered: int = 0                                           # plays the model allowed and the engine did not
     kept: int = 0                                                  # steps played without thinking again
+    seen: Bag = field(default_factory=Bag)                         # of our steps: as foreseen, differs, beyond the model
 
 
 class Pilot:
@@ -72,6 +81,8 @@ class Pilot:
         self.progress = Progress()
         self.counts = Counts()
         self.record: Record = Record()
+        self.sent: Sent | None = None
+        self.seen: Seen | None = None                              # what was found out about it at this prompt
         self.current: Action | None = None                         # whose prompts we answer
         self.asked: Bag = Bag()
         self.attacked = ""
@@ -82,7 +93,12 @@ class Pilot:
     # ---- every prompt --------------------------------------------------------------------------------------------
     def answer(self, req: Any) -> w.Answer:
         self.counts.prompts += 1
-        self.record = Record()
+        self.record, self.seen = Record(), None
+        said = self._answer(req)
+        self.record = replace(self.record, seen=self.seen)
+        return said
+
+    def _answer(self, req: Any) -> w.Answer:
         prompt = parse(req)
         self.exact = w.numbered(req)
         told = w.outcomes(req)
@@ -114,9 +130,10 @@ class Pilot:
                 return said
         if p.topic is Topic.TARGET and self.attacked and (o := p.named(self.attacked)):
             return w.choose(o.key)
-        if p.topic not in EXPECTED:
+        counted = p.topic not in EXPECTED
+        if counted:
             self.counts.unplanned[p.topic.value] += 1
-        self.record = Record(kind="unplanned", topic=p.topic.value)
+        self.record = Record(kind="unplanned", topic=p.topic.value, counted=counted)
         return unplanned(p, state, self.deck)
 
     def _asking(self, state: State) -> list[Action]:
@@ -126,27 +143,34 @@ class Pilot:
 
     # ---- priority ------------------------------------------------------------------------------------------------
     def _priority(self, state: State) -> w.Answer:
-        go = self.progress
+        waits = self._compare(state)
         if state.stack and not state.stack[0].mine:                             # an opponent acts: our plan waits
             return self._think(state)
+        if self.progress.phase is Phase.ACTIVE:
+            return self._send(PASS, state) if waits else self._next(state)      # waits: something of theirs resolved, ours has not yet
+        return self._think(state)
+
+    def _compare(self, state: State) -> bool:
+        """Hold what came of the last step against the model. True: it has not happened yet, what they put above it comes first."""
+        s, go = self.sent, self.progress
+        if s is not None:
+            if s.action is PASS and not self._differs(s.before, state):
+                return True
+            self.sent = None
+            differ = () if s.foreseen.stopped else self._differs(s.foreseen, state)
+            word = "beyond" if s.foreseen.stopped else "differs" if differ else "as foreseen"
+            self.seen = Seen(word, str(s.action) + (f" {s.before.stack[0].card.name}" if s.action is PASS else ""),
+                             cause_of(s.before, s.foreseen, state, differ), differ)
+            self.counts.seen[word] += 1
         if go.phase is Phase.ACTIVE and go.foreseen is not None:
-            if not (differ := self._differs(go.foreseen, state)):
-                return self._next(state)
-            if go.at and go.plan is not None and go.plan.steps[go.at - 1] is PASS and go.before is not None \
-                    and not self._differs(go.before, state):
-                return self._send(PASS, state)                                  # something of theirs resolved: ours still waits
             if go.foreseen.stopped:
                 self.progress = Progress(Phase.DONE)
-            else:
+            elif differ := self._differs(go.foreseen, state):
                 self._break(differ)
-        elif go.phase is Phase.ACTIVE:                                          # what came of it was not foreseeable
-            self.progress = Progress(Phase.DONE)
-        return self._think(state)
+        return False
 
     @staticmethod
     def _differs(foreseen: State, state: State) -> tuple[str, ...]:
-        if foreseen.stopped:
-            return ("beyond the model: " + foreseen.stopped,)
         locks = {(s, who) for s, who in state.statics if who != state.me.name} - set(foreseen.statics)
         return (*differences(foreseen, state), *(("the table: a new lock",) if locks else ()))
 
@@ -195,8 +219,10 @@ class Pilot:
         return a.source is None or a.kind is Kind.MANA or a.source.id in self.offered
 
     def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
-        if follow:
-            self.progress.before, self.progress.foreseen = state, apply(state, a)
+        if a.source is not None or state.stack and state.stack[0].mine:
+            self.sent = Sent(a, state, apply(state, a))
+            if follow:
+                self.progress.foreseen = self.sent.foreseen
         if a.kind is not Kind.PASS:
             self.memory.send(a)
             self.current, self.asked, self.attacked = a, Bag(), ""
@@ -213,6 +239,8 @@ class Pilot:
         After two different payments the card is left alone until the next turn."""
         self.memory.undo(sent)
         self.current = None
+        if self.sent is not None:
+            self.sent, self.seen = None, Seen("differs", str(sent), "taken back by the engine", (why,))
         self.counts.undone += 1
         last = self.memory.last
         now = (last.round, last.active) if last is not None else (0, "")

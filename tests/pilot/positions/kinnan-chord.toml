@@ -1,0 +1,8 @@
+# Round 24, game 77: Chord of Calling with X=2, paid with a filter's own cost and a creature for convoke.
+pilot = "Kinnan"
+turns = 4
+[position.Kinnan]
+hand = ["Ancient Tomb", "Chord of Calling", "Grim Monolith", "Mirrormade"]
+battlefield = ["Arcane Signet", "Basalt Monolith", "Kinnan, Bonder Prodigy", "Rejuvenating Springs", "Simic Signet", "Sol Ring", "Tezzeret the Seeker", "Tropical Island"]
+tapped = ["Arcane Signet", "Rejuvenating Springs", "Tropical Island"]
+graveyard = ["Badgermole Cub", "Dramatic Reversal", "Drift of Phantasms", "Moonsilver Key", "Thrasios, Triton Hero"]
