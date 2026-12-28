@@ -151,3 +151,13 @@ def test_waiting_is_never_a_proof_and_the_end_is_judged_here() -> None:
     calm = replace(state, me=replace(state.me, battlefield=()))
     assert not prove(calm, (PASS,)).won
     assert not prove(replace(calm, stopped="a draw"), ()).certain
+
+
+def test_nothing_is_certain_with_a_card_that_is_not_read_whole() -> None:
+    """The type named for Cavern of Souls is not known, so its coloured mana may not pay for this creature."""
+    me = Side("me", 40, 1, 0, tuple(Thing(f"b{k}", find(n)) for k, n in enumerate(("Cavern of Souls", "Island"))), id="me")
+    state = State(me, (Thing("h", find("Thassa's Oracle")),), (Side("o", id="o"),), active="me", colours="U")
+    a = next(iter(actions(state)))
+    assert prove(state, (a, PASS, PASS)).won and not prove(state, (a, PASS, PASS)).certain
+    two = state.with_me(battlefield=tuple(Thing(f"b{k}", find("Island")) for k in range(2)))
+    assert prove(two, (next(iter(actions(two))), PASS, PASS)).certain

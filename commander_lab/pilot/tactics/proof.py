@@ -9,10 +9,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..cards import vocabulary as v
+from ..cards.card import Card
 from ..model.apply import apply
 from ..model.legal import refused
+from ..model.mana import abilities_of
+from ..model.move import steps_of
 from ..model.rules import power
-from ..model.state import Action, Item, Kind, State, Thing, replace
+from ..model.state import Action, Item, Kind, State, Tap, Thing, replace
 from .combat import growth, strike
 
 
@@ -28,16 +31,23 @@ class Proof:
 
 
 def prove(start: State, steps: tuple[Action, ...]) -> Proof:
-    state = start
+    """The walk. A card of ours that we could not read whole is walked like the others, but nothing is certain with it."""
+    proof, unread = _walk(start, steps)
+    return replace(proof, certain=False, why=f"{unread} is not read whole") if unread and proof.certain else proof
+
+
+def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str]:
+    state, unread = start, ""
     for k, a in enumerate(steps):
         if a.kind is Kind.PASS and not state.stack:                        # we go on to combat: that ends what is walked
-            return _end(start, state, k == len(steps) - 1)
+            return _end(start, state, k == len(steps) - 1), unread
         if state.over:                                                    # the plan goes further than the model sees
-            return Proof(state, won=state.won, certain=state.won, why=state.stopped)
+            return Proof(state, won=state.won, certain=state.won, why=state.stopped), unread
         if why := refused(state, a):
-            return Proof(state, legal=False, why=f"{a}: {why}")
+            return Proof(state, legal=False, why=f"{a}: {why}"), unread
+        unread = unread or _in_part(state, a)
         state = _grown(state, apply(state, a), a)
-    return _end(start, state, True)
+    return _end(start, state, True), unread
 
 
 def _end(start: State, state: State, last: bool) -> Proof:
@@ -51,7 +61,22 @@ def _end(start: State, state: State, last: bool) -> Proof:
 
 def _unread(state: State) -> bool:
     """An opponent has something in play whose words we could not read: it may forbid or tax an attack."""
-    return any(isinstance(s, v.Unsaid) and not s.trifle for o in state.others for t in o.battlefield for s in t.card.static)
+    return any(_silent(t.card) for o in state.others for t in o.battlefield)
+
+
+def _silent(card: Card) -> bool:
+    return any(isinstance(s, v.Unsaid) and not s.trifle for s in card.static)
+
+
+def _in_part(state: State, a: Action) -> str:
+    """The card played, or a source of mana that may be spent on some things only, if its description leaves something out."""
+    if a.kind is Kind.CAST and a.source is not None and (t := state.thing(a.source.id)) is not None and _silent(t.card):
+        return t.card.name
+    for s in steps_of(a.payment):
+        if isinstance(s, Tap) and (t := state.thing(s.source.id)) is not None and _silent(t.card):
+            if any(isinstance(e, v.AddMana) and (e.only or e.only_spells) for e in abilities_of(state, t)[s.ability].effects):
+                return t.card.name
+    return ""
 
 
 def _grown(before: State, after: State, a: Action) -> State:
