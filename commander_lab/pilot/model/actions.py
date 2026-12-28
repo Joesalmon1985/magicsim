@@ -122,7 +122,7 @@ def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x
             asked = None
             if any(isinstance(c, v.PayLife) and c.n == "X" for c in extra):
                 n = given.life
-            for p in payments(state, cost, spell=t.card, exclude=_ids(given), reserve=w.reserve, limit=w.payments):
+            for p in payments(state, cost, spell=t.card, exclude=_busy(state, given), reserve=w.reserve, limit=w.payments):
                 action = Action(Kind.CAST, t.ref, way.key if way else "", x=n, payment=_joined(p, given))
                 asked = _asked(state, t, way, given, n, w) if asked is None else asked
                 for mode, targets, picks in asked:
@@ -165,7 +165,7 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
     for x in _ability_xs(state, t, a, own):
         for given in _given(state, t, a.extra, w, x):
             asked = None
-            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=_ids(given) | own, reserve=w.reserve,
+            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=_busy(state, given) | own, reserve=w.reserve,
                               limit=w.payments):
                 if asked is None:
                     more = _by_costs(state, t, given, w)
@@ -202,8 +202,12 @@ def _most(payable: Callable[[int], bool]) -> list[int]:
     return list(range(least, -1, -1))
 
 
-def _ids(p: Payment) -> frozenset[str]:
-    return frozenset(r.id for r in (*p.sacrificed, *p.tapped, *p.returned))
+def _busy(state: State, given: Payment) -> frozenset[str]:
+    """What cannot make mana for this play too. A land is tapped for mana first and returned or sacrificed after that; what gives
+    itself up for its mana cannot be given up twice."""
+    gone = [t for r in (*given.sacrificed, *given.returned) if (t := state.thing(r.id)) is not None]
+    return frozenset(r.id for r in given.tapped) | {
+        t.id for t in gone if any(isinstance(c, (v.Sacrifice, v.ReturnCost)) for a in t.card.mana_abilities for c in a.extra)}
 
 
 def _joined(p: Payment, given: Payment) -> Payment:

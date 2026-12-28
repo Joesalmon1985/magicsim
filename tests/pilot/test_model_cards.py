@@ -692,3 +692,17 @@ def test_tapping_is_aimed_at_what_stands() -> None:
     s = at("Derevi, Empyrial Tactician", "Forest*|Bayou", pool="GWU", other="Sol Ring|Mana Vault*")
     aimed = {picked(a, "target") for a in plays(s, "Derevi, Empyrial Tactician") if a.pick("mode") and a.pick("mode").word == "1"}
     assert ("Sol Ring",) in aimed and ("Bayou",) in aimed and not aimed & {("Mana Vault",), ("Forest",)}
+
+
+@pytest.mark.parametrize("name, field, pool, gone", [
+    ("Crop Rotation", "Forest", "", "sacrificed"), ("Oboro Breezecaller", "Oboro Breezecaller|Forest|Island", "", "returned")])
+def test_a_land_pays_before_it_is_given_up(name: str, field: str, pool: str, gone: str) -> None:
+    s = at("Crop Rotation" if name == "Crop Rotation" else "", field, pool=pool, unseen="Tundra|Island")
+    found = plays(s, name, "Tundra")
+    assert found and any(getattr(a.payment, gone)[0].id in {t.source.id for t in a.payment.steps if hasattr(t, "source")} for a in found)
+    assert not plays(at("Crop Rotation" if name == "Crop Rotation" else "", field.replace("Forest", "Forest*"), unseen="Tundra|Island"), name, "Tundra")
+
+
+def test_what_gives_itself_up_for_mana_is_not_given_up_twice() -> None:
+    assert not plays(at("Reshape", "Lotus Petal|Island", unseen="Sol Ring|Island"), "Reshape", "Sol Ring")
+    assert plays(at("Reshape", "Lotus Petal|Island|Tundra", unseen="Sol Ring|Island"), "Reshape", "Sol Ring")
