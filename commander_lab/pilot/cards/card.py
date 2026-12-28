@@ -1,0 +1,140 @@
+"""One card as data, and the table of all described cards."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import cached_property
+
+from .vocabulary import (Ability, COLOURS, CREATURE, CostPart, Effect, Entering, INSTANT, LAND, PERMANENT_TYPES, Static,
+                         Trigger, Way)
+
+_SYMBOL = re.compile(r"\{([^}]+)\}")
+_SUPERS = {"Legendary", "Basic", "Snow", "World"}
+_TYPES = PERMANENT_TYPES | {"Instant", "Sorcery", "Kindred"}
+
+
+@dataclass(frozen=True)
+class Cost:
+    """A mana cost. ``pips`` are the coloured symbols, each a set of colours that pay it; "P" in one: or two life."""
+    pips: tuple[frozenset[str], ...] = ()
+    generic: int = 0
+    xs: int = 0                                      # how many {X}
+
+    @property
+    def value(self) -> int:
+        return len(self.pips) + self.generic
+
+    def with_x(self, x: int) -> "Cost":
+        return Cost(self.pips, self.generic + self.xs * x, 0)
+
+    def plus(self, generic: int) -> "Cost":
+        return Cost(self.pips, max(0, self.generic + generic), self.xs) if generic else self
+
+    def __str__(self) -> str:
+        pips = "".join("{" + "/".join(sorted(p, key="WUBRGCP".index)) + "}" for p in self.pips)
+        return "{X}" * self.xs + (f"{{{self.generic}}}" if self.generic or not (self.pips or self.xs) else "") + pips
+
+
+FREE = Cost()
+
+
+def cost_of(text: str) -> Cost:
+    pips, generic, xs = [], 0, 0
+    for s in _SYMBOL.findall(text or ""):
+        if s.isdigit():
+            generic += int(s)
+        elif s == "X":
+            xs += 1
+        else:
+            parts = s.split("/")
+            if parts[0].isdigit():                   # {2/B}: read as the coloured half
+                parts = parts[1:]
+            pips.append(frozenset(parts))
+    return Cost(tuple(pips), generic, xs)
+
+
+@dataclass(frozen=True, eq=False)                  # compared by identity: one Card per name, so states hash fast
+class Card:
+    name: str
+    cost: Cost | None                                # None: cannot be cast (a land)
+    types: frozenset[str]
+    supers: frozenset[str] = frozenset()
+    subtypes: frozenset[str] = frozenset()
+    power: int | None = None
+    toughness: int | None = None
+    cast: tuple[Effect, ...] = ()                    # an instant or sorcery resolving
+    modes: tuple[tuple[Effect, ...], ...] = ()       # instead of ``cast``: choose ``choose`` of these
+    choose: int = 1
+    choose_all_if: object = None                     # a Condition: then all may be chosen
+    extra: tuple[CostPart, ...] = ()                 # additional costs of casting
+    optional: tuple[Way, ...] = ()                   # additional costs we may add: bargain, kicker
+    ways: tuple[Way, ...] = ()                       # other ways to cast it
+    abilities: tuple[Ability, ...] = ()
+    triggers: tuple[Trigger, ...] = ()
+    static: tuple[Static, ...] = ()
+    enters: tuple[Entering, ...] = ()
+    keywords: frozenset[str] = frozenset()           # flash, haste, convoke, storm, delve, uncounterable ...
+    extra_colours: str = ""                          # colours the cost does not show
+    known: bool = True                               # False: made by the generic reader, or nothing is known
+
+    @cached_property
+    def colours(self) -> frozenset[str]:
+        pips = {c for p in (self.cost.pips if self.cost else ()) for c in p if c in COLOURS}
+        return frozenset(pips | set(self.extra_colours))
+
+    @cached_property
+    def value(self) -> int:
+        return self.cost.value if self.cost else 0
+
+    @cached_property
+    def is_land(self) -> bool:
+        return LAND in self.types
+
+    @cached_property
+    def is_creature(self) -> bool:
+        return CREATURE in self.types
+
+    @cached_property
+    def is_permanent(self) -> bool:
+        return bool(self.types & PERMANENT_TYPES)
+
+    @cached_property
+    def instant_speed(self) -> bool:
+        return INSTANT in self.types or "flash" in self.keywords
+
+    @cached_property
+    def mana_abilities(self) -> tuple[Ability, ...]:
+        return tuple(a for a in self.abilities if a.is_mana)
+
+    def ability(self, key: str) -> Ability | None:
+        return next((a for a in self.abilities if a.key == key), None)
+
+    def way(self, key: str) -> Way | None:
+        return next((w for w in (*self.ways, *self.optional) if w.key == key), None)
+
+
+TABLE: dict[str, Card] = {}                          # filled on import of ``cards``, never changed afterwards
+
+
+def make(name: str, cost: str, line: str, **parts: object) -> Card:
+    """A Card from its type line: ``make("Badlands", "", "Land - Swamp Mountain", ...)``. Lists become tuples."""
+    left, _, right = line.partition(" - ")
+    words = left.split()
+    pt = parts.pop("pt", None)
+    power, toughness = (int(v) for v in pt.split("/")) if isinstance(pt, str) else (None, None)
+    keywords = frozenset(str(parts.pop("keywords", "")).split())
+    modes = tuple(tuple(m) for m in parts.pop("modes", ()))  # type: ignore[attr-defined]
+    fixed = {k: tuple(v) if isinstance(v, list) else v for k, v in parts.items()}
+    types = frozenset(w for w in words if w in _TYPES)
+    return Card(name=name, cost=None if LAND in types and not cost else cost_of(cost), types=types,
+                supers=frozenset(w for w in words if w in _SUPERS), subtypes=frozenset(right.split()),
+                power=power, toughness=toughness, keywords=keywords, modes=modes, **fixed)  # type: ignore[arg-type]
+
+
+def card(name: str, cost: str, line: str, **parts: object) -> Card:
+    """Describe a card and put it in the table. A name may be described once."""
+    if name in TABLE:
+        raise ValueError(f"{name} is described twice")
+    TABLE[name] = c = make(name, cost, line, **parts)
+    return c

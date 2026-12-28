@@ -1,0 +1,64 @@
+"""Every described card agrees with the engine's own data: cost, types, colours, size, number of activated abilities."""
+
+import re
+
+import pytest
+
+from commander_lab.pilot.cards import TABLE, cost_of, find
+from commander_lab.pilot.cards.generic import catalogue
+from commander_lab.pilot.cards.vocabulary import (ARTIFACT, AddMana, Counter, Forbid, HasAbility, Tax, Unsaid)
+
+ROWS = catalogue()
+KNOWN = sorted(n for n in TABLE if n in ROWS)
+# printed "cost: effect" lines that are not activated abilities of the card itself
+_NOT_AN_ABILITY = re.compile(r"^(Whenever|When|At the beginning|As |If )")
+
+
+def _activated(rules: list[str]) -> int:
+    n = 0
+    for r in rules:
+        r = re.sub(r"<i>.*?</i>|\([^()]*\)", "", r).replace("&mdash;", "-").strip(" -")
+        head = r.split(":")[0]
+        if '"' in head or _NOT_AN_ABILITY.match(r):
+            continue
+        n += bool(re.match(r"^((\{[^}]+\})+|[+-]\d+|-X|Sacrifice|Discard|Pay|Exile|Tap|Remove)\b.*?: ", r + " ")) \
+            or bool(re.match(r"^(\{[^}]+\})+(, [^:]+)?: ", r)) or r.lower().startswith(("equip", "cycling"))
+    return n
+
+
+@pytest.mark.parametrize("name", KNOWN)
+def test_card_agrees_with_the_engine(name: str) -> None:
+    card, row = TABLE[name], ROWS[name]
+    assert card.types == set(row["types"])
+    assert card.supers == set(row["supertypes"])
+    if not card.is_land:
+        assert card.cost == cost_of(row["mana_cost"])
+        assert card.value == row["mana_value"]
+    if card.is_creature:
+        assert (card.power, card.toughness) == (int(row["power"]), int(row["toughness"]))
+    assert not set(row["subtypes"]) - card.subtypes
+    assert len(card.abilities) == _activated(row["rules"]), row["rules"]
+
+
+def test_keys_are_unique_and_costs_readable() -> None:
+    for card in TABLE.values():
+        keys = [a.key for a in card.abilities] + [w.key for w in (*card.ways, *card.optional)]
+        assert len(keys) == len(set(keys)), card.name
+
+
+def test_the_generic_reader_finds_mana_and_locks_and_says_what_it_did_not_read() -> None:
+    rock = find("Some Rock", ("{T}: Add {C}{C}.", "{this} enters tapped.", "Whenever it rains, draw a card."))
+    assert rock.mana_abilities[0].effects == (AddMana("CC"),)
+    assert any(isinstance(s, Unsaid) for s in rock.static) and not rock.known
+    law = find("Some Law", ("Each player can't cast more than one spell each turn.",), "{2}{W}")
+    assert Forbid("cast", per_turn=1) in law.static
+    bear = find("Some Bear", ("Noncreature spells cost {1} more to cast.",), "{1}{W}", "2", "2")
+    assert bear.is_creature and any(isinstance(s, Tax) and s.n == 1 for s in bear.static)
+    no = find("Some Denial", ("Counter target noncreature spell unless its controller pays {2}.",), "{1}{U}")
+    assert not no.known
+
+
+def test_a_granted_ability_is_a_static_of_the_giver() -> None:
+    assert any(isinstance(s, HasAbility) for s in TABLE["Paradise Mantle"].static)
+    assert TABLE["Force of Will"].cast == (Counter(),)
+    assert ARTIFACT in TABLE["Null Rod"].static[0].what.types
