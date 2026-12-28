@@ -3,7 +3,7 @@
     python tests/laws/scan.py [--answers recorded | VERSION] [--rounds 23 24] [--processes 3] [--most 40] [--out scan.json]
 
 VERSION is a commit of this repository, "work" (the files as they are now) or a folder made by an earlier run. A pilot is asked afresh at each priority, and at a
-question from the last priority on. Positions that serve as held-back cases are left out."""
+question from the last priority on; it remembers what this seat was shown in the game before that (LAWS_PAST=0: it does not). Positions that serve as held-back cases are left out."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import time
 from collections import Counter
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -33,6 +34,8 @@ from tests.laws.position import Position  # noqa: E402
 from tests.laws.store import HELD  # noqa: E402
 
 PARTS = ("commander_lab", "data/catalogue", "decks")            # what a pilot is made of and reads
+
+REMEMBERS = os.environ.get("LAWS_PAST") != "0"                   # 0: each decision is asked as if the game began there
 
 _pilot: Any = None
 _hidden: frozenset[str] = frozenset()
@@ -90,6 +93,30 @@ def hidden() -> frozenset[str]:
     return frozenset(out)
 
 
+class Past:
+    """All that one seat was asked in one game, in order, and what a pilot remembers of it. It is walked only as far as somebody asks."""
+
+    def __init__(self) -> None:
+        self.cases: list[Case] = []
+        self.at, self.memory = 0, None                               # type: ignore[var-annotated]
+
+    def before(self, n: int) -> Any:
+        assert self.at <= n
+        for case in self.cases[self.at:n]:
+            self.memory = _pilot.follow(case, self.memory)
+        self.at = n
+        return self.memory
+
+
+def cases(file: str) -> Iterator[Case]:
+    """The recorded decisions, each with the way to what the seat had seen before it."""
+    past = Past()
+    for case in records.cases(file):
+        past.cases.append(case)
+        case.memory = past if REMEMBERS else None
+        yield case
+
+
 def reply_to(case: Case) -> Reply:
     if _pilot is None:
         return Reply(case.row["decision"])
@@ -100,7 +127,10 @@ def reply_to(case: Case) -> Reply:
         last = next((i for i in range(len(case.before) - 1, -1, -1) if Position(case.before[i]).priority), None)
         before = [] if last is None else case.before[last:]
     try:
-        return _pilot.ask(Case(case.id, case.seat, case.row, before))
+        memory = case.memory
+        if isinstance(memory, Past):
+            memory = memory.before(int(case.id.rsplit(":", 1)[1]) - 1 - len(before))
+        return _pilot.ask(Case(case.id, case.seat, case.row, before, memory))
     except Exception as e:                                           # it has not answered
         return Reply({}, fault=f"{type(e).__name__}: {e}"[:200])
 
@@ -114,10 +144,10 @@ def read(file: str, saved: str = "", most: int = 0) -> list[tuple[str, str, dict
     """(id, deck, answer, aim, verdicts, fault, broken laws, certain win) for each decision. ``saved``: a folder of answers, read if there, else written.
     ``most``: of each turn only so many; a turn that repeats a loop has thousands."""
     out, turns = [], Counter()                                       # type: ignore[var-annotated]
-    kept = Path(saved) / f"{records.place(file).replace(':', '_')}-{most}.pickle" if saved else None
+    kept = Path(saved) / f"{records.place(file).replace(':', '_')}-{most}{'-past' if REMEMBERS else ''}.pickle" if saved else None
     told: dict[str, Reply] = pickle.loads(kept.read_bytes()) if kept and kept.exists() else {}
     known = len(told)
-    for case in records.cases(file):
+    for case in cases(file):
         turns[case.row["turn"]] += asked(case)
         if case.id in _hidden or most and turns[case.row["turn"]] > most:
             continue

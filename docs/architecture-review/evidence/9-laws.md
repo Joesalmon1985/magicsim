@@ -47,6 +47,8 @@ Payments and plays into a punishing permanent returned; what one guard can forbi
 Read by hand: about ten places a family, all where fewer exist. A last reading removed five false alarms of the endless law: the
 turn went on to a deadly attack. Count games, not rows: 130 of the 156 refused draws are one game. The new pilot was asked
 in the middle of lines it did not begin, so its high rates are errors on these positions, not a rate in its own games.
+It was also asked without what the seat had seen earlier in the game. That changes nothing in substance: asked again with it, commit
+6101239e answers 73 of 79,912 decisions otherwise (12 a turn), breaks the same laws, and holds seven more certain wins and none fewer.
 
 ## Cases (pass of asked, before two cases were withdrawn)
 

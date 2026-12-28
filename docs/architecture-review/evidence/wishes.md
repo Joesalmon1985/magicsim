@@ -346,3 +346,11 @@ a spell of theirs that is a card of ours stays unknown.
 history and rightly refused without it (82 cards against 81).
 
 **Open, speed:** 7 to 12 s with hundreds of tokens, about 14 s for one attack with 79 permanents (targets: 3 s, 99 % under 0.5 s). Next: equal tokens as one with a count in actions and combat too, as in the payer.
+
+**From the keeper of the laws: the gate asks with the memory of the game** (28 December, 22:15; saved on wip/v11-laws, to be taken in after the last landing of the evening). The proof agent was right: the
+two Sisay wins r24 ia-fresh-14:3:285 and :286 were lost only in the gate. Every recorded decision is now asked with what its seat had been shown before.
+
+- In rounds 23 and 24, 73 of 79,912 answers of 6101239e change, seven more certain wins, none fewer. Mostly it is the commander's tax, and our Wishclaw Talisman under an opponent.
+- Still a debt: r24 gf-fresh-08:1:62 and :64, lost since 4226b68f.
+- Not remembered: permissions given by a resolved spell, and abilities already used this turn. The recorded answers are another pilot's.
+- The kept answers have other names, so the first run after this asks both versions afresh.

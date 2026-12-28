@@ -3,6 +3,7 @@ the plan; nothing else here knows the pilot."""
 
 from __future__ import annotations
 
+from copy import copy
 from typing import Any
 
 from .adapter import Case, Reply, Step
@@ -24,6 +25,14 @@ def seat_info(case: Case) -> Any:
                     opponents=list(s["opponents"]), choice_seed="laws")
 
 
+def _own(memory: Any) -> Any:
+    """A copy: all in it is frozen but this one table."""
+    memory = copy(memory)
+    if hasattr(memory, "voices"):
+        memory.voices = dict(memory.voices)
+    return memory
+
+
 class PilotAdapter:
     name = "pilot-v11"
 
@@ -31,12 +40,28 @@ class PilotAdapter:
         from commander_lab.pilot.player import PilotPlayer
         player = PilotPlayer()
         player.on_game_start(seat_info(case))
+        if case.memory is not None:
+            player.pilot.memory = _own(case.memory)
+        ours = True                                                  # it would have made the play that this question is about
         for row in case.before:
-            player.decide(request(row))
+            did = player.decide(request(row)).params
+            ours &= not row["legal"].get("choices") or str(did.get("choice")) == str(row["decision"].get("choice"))
         params = dict(player.decide(request(case.row)).params)
         said = player.pilot.record
         sure = [" > ".join(o.steps) for o in said.offers if o.certain and o.aim == "win"]
-        return Reply(params, self._plan(player.pilot), said.aim or said.kind, win=(sure or [""])[0])
+        return Reply(params, self._plan(player.pilot) if ours else (), said.aim or said.kind, win=(sure or [""])[0])
+
+    def follow(self, case: Case, memory: Any) -> Any:
+        """Only what is seen. What was sent is another player's, and the pilot does not take it for its own: of permissions given by a
+        spell it knows nothing afterwards, and nothing of abilities used once a turn."""
+        if memory is None:
+            from commander_lab.pilot.player import PilotPlayer
+            player = PilotPlayer()
+            player.on_game_start(seat_info(case))
+            memory = player.pilot.memory
+        memory = _own(memory)
+        memory.see(request(case.row))
+        return memory
 
     @staticmethod
     def _plan(pilot: Any) -> tuple[Step, ...]:

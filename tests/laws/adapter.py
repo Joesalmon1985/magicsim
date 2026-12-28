@@ -1,7 +1,8 @@
 """What a pilot must offer to be judged: a position in, the chosen answer and (if it has one) its plan out.
 
 An adapter is a class with ``ask(case) -> Reply``. It gets the case's seat, the earlier prompts with the answers that were
-sent then, and the prompt to answer. It must not be given the expected outcome."""
+sent then, and the prompt to answer. It must not be given the expected outcome. ``follow(case, memory) -> memory`` lets it
+take note of a recorded prompt without answering it; the memory given stays as it is."""
 
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ class Case:
     seat: dict[str, Any]                         # name, seat, commander, decklist, identity, opponents, goldfish
     row: dict[str, Any]                          # the prompt, as recorded, without the recorded answer
     before: list[dict[str, Any]] = field(default_factory=list)      # earlier prompts, each with "decision": what was sent
+    memory: Any = None                           # what the adapter's ``follow`` made of all that this seat saw before those
 
 
 @dataclass
@@ -45,3 +47,5 @@ class Adapter(Protocol):
     name: str
 
     def ask(self, case: Case) -> Reply: ...
+
+    def follow(self, case: Case, memory: Any) -> Any: ...

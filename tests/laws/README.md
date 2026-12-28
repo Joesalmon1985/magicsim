@@ -41,7 +41,13 @@ whether a repair changed more than it meant to. The held-back cases are neither 
 decisions are read (`--most`), since a few endless turns hold two thirds of all rows. The recorded position is the old
 pilot's; in the middle of one of its lines the new pilot is asked without its own plan.
 
-It takes about 220 seconds when the machine is free and up to 460 when others work on it; answers of a version asked before are
+**What the pilot remembers.** Each recorded decision, and each case that is one, is asked with what that seat was shown in its game
+before: the scan walks its prompts through the pilot's memory (`follow` of the adapter) without letting it answer them. That gives it the tax
+of a commander, the card behind a copy and a card of ours under another player. What was sent is not told: it knows of no permission given by a
+spell and no ability already used this turn. Made variations have no past. `LAWS_PAST=0` asks as if the game began at the prompt. A question that follows
+another play than the pilot's own is judged without its plan.
+
+With two versions not asked before it took 701 seconds while others worked on the machine; answers of a version asked before are
 kept in the temp folder, so the next run asks only the other one. Two copies of one version differ in nothing.
 
 **A case that judged wrongly** gets the field `withdrawn` with the reason: it stays in the file and is not asked. Only its keeper does this.
