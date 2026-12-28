@@ -26,7 +26,7 @@ from agent_replay import request_from_row  # noqa: E402
 from commander_lab.pilot.cards import TABLE  # noqa: E402
 from commander_lab.pilot.execute.memory import Memory  # noqa: E402
 from commander_lab.pilot.execute.send import entries  # noqa: E402
-from commander_lab.pilot.model import Action, Kind, Ref, State, Wishes, actions, apply, resolve_top  # noqa: E402
+from commander_lab.pilot.model import Action, Kind, Pick, Ref, State, Wishes, actions, apply, resolve_top  # noqa: E402
 from commander_lab.pilot.model.mana import sources  # noqa: E402
 from commander_lab.pilot.model.move import paid  # noqa: E402
 from commander_lab.pilot.model.state import Payment, Tap, UNNAMED  # noqa: E402
@@ -65,7 +65,8 @@ def check(job: tuple[str, int]) -> dict:
         where = f"{gdir.parent.name} row {here + 1}"
         if chosen is None:
             if state.stack and _resolves(state, rows[there], there - here, tally):
-                foreseen = ("resolution", f"{where}: {state.stack[0].card.name} resolves", resolve_top(state))
+                foreseen = ("resolution", f"{where}: {state.stack[0].card.name} resolves",
+                            resolve_top(_answered(state, rows[here + 1:there], asks[here + 1:there])))
             continue
         if chosen.name not in TABLE or chosen.action not in KINDS:
             tally["card not in the table"] += 1
@@ -101,6 +102,27 @@ def _resolves(state: State, after: dict, between: int, tally: Counter) -> bool:
     return True
 
 
+def _answered(state: State, after: list[dict], asks: list) -> State:
+    """A trigger nobody planned asks as it resolves: what the record answered stands in its Action, as the pilot's own answer would."""
+    top = state.stack[0]
+    if top.is_spell or any(p.of == top.card.name for p in (top.action.picks if top.action else ())):
+        return state
+    words = [str(r["decision"].get("choice")) for r in after]
+    said = [w for w in words if w in ("yes", "no")]
+    named = [Ref(o.key, o.name) for w, a in zip(words, asks) if (o := a.option(w)) is not None]
+    held = tuple(r for r in named if any(t.id == r.id for t in state.hand))[:1]
+    found = tuple(r for r in named if r.name in state.unseen and r not in held)
+    if not (said or named):
+        return state
+    of = top.card.name
+    picks = [Pick("may", word="yes" if "yes" in said or not said else "no", of=of)]
+    picks += [Pick("mode", word=str(said.index("yes")), of=of)] if "yes" in said else []
+    picks += [Pick("discard", held, of=of)] if held else []
+    picks += [Pick("search", found, of=of)] if found else []
+    action = replace(top.action, picks=(*top.action.picks, *picks)) if top.action else Action(Kind.ANSWER, Ref("", of), picks=tuple(picks))
+    return replace(state, stack=(replace(top, action=action), *state.stack[1:]))
+
+
 def _floated(state: State, chosen, row: dict) -> State | None:
     """The old pilot also taps a permanent for floating mana, naming the kind that another card adds. The new one has no such play:
     it taps while it pays."""
@@ -132,6 +154,7 @@ def _best(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
             said[o.name] += 1
     now = [(a, r) for r, a in zip(after, asks[:next((k for k, a in enumerate(asks) if a.ask is Ask.PRIORITY), len(asks))])]    # while it is played
     first = next((str(r["decision"].get("choice")) for a, r in now if a.topic is Topic.TARGET), "")
+    last = next((str(r["decision"].get("choice")) for a, r in reversed(now) if a.topic is Topic.TARGET), "")     # costs are asked after targets
     x = next((r["decision"]["amount"] for a, r in now if a.ask is Ask.AMOUNT and r["decision"].get("amount") is not None), None)
     ours_now = {t.card.name for z in (state.hand, state.me.battlefield, state.me.graveyard) for t in z}
     best, best_score = None, float("-inf")
@@ -152,7 +175,7 @@ def _best(state: State, chosen, row: dict, after: list[dict], asks: list) -> Act
         yes = Counter(r["decision"].get("choice") for r in after)["yes"]
         score = 5.0 * any(n.lower().startswith(f"cast with {a.ability} ") for n in said if a.ability) + sum((names & said).values()) - 0.5 * sum((names - said).values()) + 0.1 * (
             sum(k.word == "yes" and not k.refs for k in a.picks) if yes else sum(k.word == "no" for k in a.picks))
-        score += 0.5 * same + 0.3 * bool(a.targets and a.targets[0].id == first)
+        score += 0.4 * bool(p.returned and p.returned[0].id == last) + 0.5 * same + 0.3 * bool(a.targets and a.targets[0].id == first)
         if score > best_score:
             best, best_score = a, score
     if best is not None and best.payment.sacrificed and (victims := [

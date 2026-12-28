@@ -5,7 +5,7 @@ from test_model import at, do, names, plays
 
 from commander_lab.pilot.cards import TABLE, find
 from commander_lab.pilot.cards.text import effects_said
-from commander_lab.pilot.cards.vocabulary import ANY, Draw, LoseLife, Untap, Value
+from commander_lab.pilot.cards.vocabulary import ANY, Draw, Filter, LoseLife, MakeToken, Untap, Value
 from commander_lab.pilot.model import actions, apply
 from commander_lab.pilot.model.apply import resolve_top, settle
 from commander_lab.pilot.model.mana import sources
@@ -558,3 +558,30 @@ def test_one_army_grows() -> None:
     assert [t.counter("+1/+1") for t in armies] == [2] and s.others[0].life == 38
     two = do(do(at("Mox Amber|Lotus Petal", "Lotho, Corrupt Shirriff", casts=1), "Mox Amber"), "Lotus Petal")
     assert sum(t.token for t in two.me.battlefield) == 1                    # other tokens are made anew: here only for the second spell
+
+
+def test_a_second_effect_does_not_take_the_target_of_the_first() -> None:
+    s = at("Snap", "Forest*|Bayou*|Birds of Paradise*", pool="UC", other="Leveler")
+    s = option(s, "Snap", lambda a: picked(a, "target") == ("Leveler",) or a.targets[0].name == "Leveler")
+    assert not s.thing("Forest").tapped and not s.thing("Bayou").tapped and s.thing("Birds of Paradise").tapped
+    aimed = trigger_like(at("", "Oboro Breezecaller|Forest*|Bayou*"), "Oboro Breezecaller", (Untap(Filter(types=("Land",))),), "Forest")
+    assert not aimed.thing("Forest").tapped and aimed.thing("Bayou").tapped            # its own target, and nothing else
+
+
+def trigger_like(state: State, name: str, effects: tuple, target: str) -> State:
+    return resolve_top(replace(state, stack=(Item("t", find(name), True, "me", effects, False, None, (Ref(target),)),)))
+
+
+def test_what_nobody_decided_is_not_taken_for_a_no() -> None:
+    s = at("Leveler", "Formidable Speaker")
+    assert trigger_of(s, "Formidable Speaker", "enters").stopped
+    no = Action(Kind.ANSWER, Ref("", "Formidable Speaker"), picks=(Pick("may", (), "no", "Formidable Speaker"),))
+    assert not trigger_of(s, "Formidable Speaker", "enters", action=no).stopped
+
+
+def test_there_is_a_most_of_tokens() -> None:
+    tokens = tuple(Thing(f"q{k}", find("Squirrel"), token=True) for k in range(300))
+    s = at("", "Forest")
+    s = s.with_me(battlefield=(*s.me.battlefield, *tokens))
+    s = resolve_top(replace(s, stack=(Item("t", find("Forest"), True, "me", (MakeToken("Squirrel", 300),), False, None, ()),)))
+    assert sum(t.token for t in s.me.battlefield) == 500

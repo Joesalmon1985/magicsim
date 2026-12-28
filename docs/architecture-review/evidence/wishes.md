@@ -60,3 +60,12 @@ Counts are from 64 seats of round 24 for each deck, or from our own goldfish gam
    `compare.differences` may leave `foreseen.drawn` names of the hand out and compare all else when `stopped` is `UNNAMED`.
 7. Hedge Maze, Badgermole Cub, Endurance: read once `read._effects_of` calls `cards.text.effects_said` (first section, point 3).
 8. Cumulative upkeep: `May(times=Counters("age"), otherwise=sacrifice)`; without an answer in a pick the model stops.
+
+**For `execute/memory.py`, from the model check** (28 December):
+
+- When the original of a flashback spell with a copy has resolved, `_linked` gives its Action to the object that is left; the model then makes the
+  copy again (Sevinne's Reclamation, 4 times in round 24). What is left should be marked `is_copy`.
+- A trigger nobody planned that says "may" now stops the model ("whether we do it"); before, it was silently taken for a no, and a plan
+  behind it counted on that. An answer in an Action (`Kind.ANSWER`, `Pick("may", word=..., of=card)`) resolves it.
+- A trigger that speaks of another object (Selvala and the power of what entered) has no `cause` when it is read from the prompt: the model
+  stops there. The memory knows what entered last and could fill it in.

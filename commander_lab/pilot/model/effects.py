@@ -366,7 +366,9 @@ def _die(state: State, dies: Callable[[Thing], bool]) -> State:
 
 # ---- permanents and the stack ------------------------------------------------------------------------------------
 def _untap(state: State, e: v.Untap, scene: Scene) -> State:
-    picked = {t.id for t in scene.item.targets} | {r.id for r in (scene.pick("untap") or Pick("untap")).refs}
+    aimed = {t.id for t in scene.item.targets}                               # another effect of the same card may have asked for them
+    picked = {t.id for s in (state.me, *state.others) for t in s.battlefield if t.id in aimed and matches(e.what, t.card, thing=t, whose=e.what.whose)}
+    picked |= {r.id for r in (scene.pick("untap") or Pick("untap")).refs}
     if e.what.name == SELF and scene.me:
         picked = {scene.me.id}
     elif e.each:
@@ -502,6 +504,9 @@ def _boost(state: State, e: v.Boost, scene: Scene) -> State:
 
 
 
+MOST_TOKENS = 500                                                             # the engine makes no more for one player
+
+
 def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
     if e.who != YOU:
         return state
@@ -516,6 +521,8 @@ def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
     card = differing(card, e.but)
     for _ in range(number(state, e.count, scene)):
         n = sum(t.token for t in state.me.battlefield)
+        if n >= MOST_TOKENS:
+            break
         state = enter(state, Thing(f"token:{card.name}:{n}", card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None)
     return state
 
@@ -554,8 +561,8 @@ def _may(state: State, e: v.May, scene: Scene) -> State:
     a, about = scene.item.action, scene.item.cause
     said = next((p for p in (a.picks if a else ()) if p.what == "may" and p.of == scene.asks
                  and (not p.refs or about is not None and p.refs[0].id == about.id)), None)
-    if a is None and e.otherwise:
-        return stop(state, "whether we pay")                                  # nobody planned it, and either way something happens
+    if a is None:
+        return stop(state, "whether we do it")                                # nobody planned it: neither yes nor no is known
     if said is None or said.word != "yes":
         return resolve(state, e.otherwise, scene)
     if e.giving:
