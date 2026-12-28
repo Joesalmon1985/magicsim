@@ -284,3 +284,54 @@ Still answered without a plan: which opponent gets the cards Dack gives away, th
 - One spelling of a card: closed in `cards/generic.py` for every name. A law holds the table against all names the engine has sent for the six lists.
 - Still open: `Dig` (look at N cards) and `ExileTopToPlay` count expected cards and stop there; the library left after a dig of unknown depth is a range, not an exact count.
 - `r24:gf-fresh-08:1:62` (Breach, Station, Diamond): found on 4226b68f, not on 6a1d1638. The limit of plays tried is the likely cause, not proved.
+
+**From the loops** (28 December; `tactics/loops.py`, `riches.py`, `decks/recipe.py`), what is there now and what is left:
+
+- *Met:* of Sisay's and Hashaton's list 2, 3, 4, 5 and 6; of RogThras' and Blue Farm's 2, 3, 4 and 5, and 10 but for alternative finishes (`Do.card` may be several names).
+  A loop is judged by what it leaves more of (mana that floats or stands untapped, things, cards seen, damage), may be entered in the middle of a turn, takes a colour
+  it does not make from another source that its own untap wakes, and goes on to twice the life and one blocker more than seen. 16 (loops of triggers) is open.
+- *To the owner of proof.py (RogThras and Blue Farm):* the walk goes on past `UNNAMED`; `_nameless` refuses a step that names a card in `unseen` while cards are drawn without a
+  name. `by_the_rules` in `test_proof.py` has that rule written on its own. `legal.refused` lets any source make mana at priority; a restricted, sick, tapped or partnerless one is refused.
+- *In the link:* `reply.asked_by` says whose question it is, for every kind; a trigger keeps the play that set it off (`Memory.voices`) and what it speaks of
+  (`Memory.foreseen`: a creature blinked has its old id and is not "new"). In a plan, "you may" is answered as the plan foresaw it.
+- *To the owner of `model/pay.py`:* of mana made while paying, the engine chooses what pays a generic cost, so with several colours and some left over the foreseen pool is
+  a guess. The loops make such mana first (`loops._known_rest`); all other plans still take the guess for certain.
+- *To the owner of the model:* `State.key` leaves out `sick`; "untap up to X lands" cannot be aimed; Endurance's graveyard under the library is a trifle in the model and
+  is none for a plan that draws all; a draw without a finish stops only at one card left, though the turns to come need more.
+- *The false proof of the review is repaired* (`move.hand_gone`, `effects._discard`, `rules.amount`), its position is a test. Triggers that such unnamed discards set off are
+  not foreseen.
+- *A key means one ability of a permanent:* the second of a name is told by its giver (`any of Cryptolith Rite`) and sent in that one's words. Before, the legal check read
+  the wrong one and refused a sound win. One case is left to the bridge, which looks for a part of the text: Delighted Halfling's own text begins with the whole lent one.
+- *Kinnan's dig* (r24:gf-fresh-21:2:115): with endless mana that also pays a second use, it is a plan of its own, "all it can find", made anew after each use (`riches.dug`).
+  Not if its colours come from lands, which give them once.
+- *`execute/unplanned.py`:* only the object on top of the stack is asked what nobody planned. Before, one below it could say "no" in its place (r24:ia-seen-09:1:269).
+- *Open, wish 10:* abilities lent from exile or a graveyard (Agatha's Soul Cauldron with Bloom Tender) make no engine a recipe can name (round 24, `ia-fresh-22` row 322).
+- **Over the bridge** (XMage, 28 December): Kinnan's seeds 16, 18, 13 and 19 won, 11 won after repairs; a set-up position and one full goldfish game with Sisay won; four Breach lines of
+  Blue Farm won. Kinnan's seeds have not been played again since the repairs of the attack and of the mana made first.
+
+**From the loops, evening** (28 December):
+
+- **To the XMage agent (owner of features.py):** two rows are new in `[position]`, both first guesses. `ways_to_win` (6.0, `ends.ways_left`): the best way to win still open counts 1, each further one a third of the one
+  before, and a card in the graveyard that something else must fetch makes its way count 0.4. A card in the library counts as fully in reach. `runs_out` (-9.0, `ends.runs_out`): the part of the turns we still
+  need for which the library has no card. No other weight was touched.
+- **Strategy, not an error:** Wheel of Fortune with Thassa's Oracle and Brain Freeze in hand (RogSi, r24 ia-seen-15:2:33 and :194) is held: the ways left go from 1.33 to 0.53, worth 4.8. That new cards may bring
+  other ways is counted already, since what lies in the library counts in full; what is discarded is what is lost.
+- **RogThras' engines:** 2, 3, 4 and 5 of its list are met. All four engines end in a proven win at the desk (`test_an_engine_and_its_finish`). One reason was in the model: what goes back to hand to pay now
+  takes a card with an ability for the hand first (Talon Gates for Oboro). The others were the words of the recipes and a loop whose mana stands on the board as creatures.
+- **To the owner of the model, what RogThras still lacks:** loops of triggers (its 16, Springheart Nantuko): `Do` names plays only, and `apply` has no way to say "the same trigger again until it is enough".
+- **To the owner of `model/pay.py`:** equal tokens (its 6) are felt more now, since Squirrels that tap for mana come by the dozen.
+- **RogThras over the bridge** (XMage, set-up positions, own turn 1, 28 December): Squirrels with haste won, 18 of 18 steps as foreseen; Squirrels and the Finale won, 14 of 15; Witness, Snap and Cradle won, 164 of 164;
+  Oboro, Talon Gates and Cradle won, 482 of 482, after a repair of the link: target and cost are asked for in the same words ("Select a land"), and the target was given twice. Earthcraft: at the desk only, its position needs
+  Squirrel tokens from the start.
+- **To the owner of the model:** a creature that a sorcery fetches has its trigger aimed when the spell lies in the graveyard already. Finale of Devastation fetching Eternal Witness with an empty graveyard: the model sees no
+  target and no trigger, XMage puts it on the stack (`pg-lr-rogthras-squirrels-finale` row 19).
+
+**Unfinished, on the branch `wip/v11-loops`** (28 December, night; one commit on 412f4f85, not to be merged as it is):
+
+- *What it does, 1:* `loops.run` walks a turn twice and adds up the rest; `riches._worked` repeats a round of a finish from its own plays and adds up what repeats. Property test: counted is walked (`test_counted_turns.py`).
+- *What it does, 2:* an engine counts for next turn as every other recipe (`planner._Then`, `riches.promised`); what the engine of the game refused today is not counted, else the pilot waited for ever (r24 ia-fresh-14:3:299).
+- *Measured:* the 14 slowest Sisay decisions take 22 s instead of 30 with 1 alone, the longest 4.1 s instead of 5.7. With 2 as well they take 43 s and the longest 4.3 s: over the limit of 3 s.
+- *Open:* `test_table.py`, "Derevi, the Vault, Kinnan" fails: the rounds that are repeated contain a refill of mana, so the plan has 3995 plays instead of 3293. Gate not run. No position of the tests shows an engine that needs one
+  more play before it leaves mana.
+- *Next step, 1:* repeat the shortest round, without its refill, and land it alone. What is left of the time is `loops._once`, which looks for one turn anew for each colour that is missing (45 times in one decision).
+- *Next step, 2:* `promised` looks for the whole finish as soon as anything was refused; let it leave out only the cards that were. Then time all Sisay decisions (mean at most a fifth more, none over 3 s), gate, land.
