@@ -171,3 +171,16 @@ Waiting tests: `WAITING` and `LOST` in `test_deck_bluefarm.py`, the cases made b
   check (gf-seen-16, rows 654 to 681). Where the pool pays all, one payment for each choice of colours is enough.
 - Lists cut by their order: `together` in `model/choices.py` keeps each single answer at least once and then those nearest to the best; pairs of targets are cut
   only above 20 that differ, by stated worth. Still cut: X above 20 (`actions.MOST_X`), and two cards of least worth where nothing is set off.
+
+**From the full table and the unplanned prompts** (28 December):
+
+- Everyone: `tactics/asked.py` answers what nobody planned by the value of the position after it; `tactics/defence.py` offers answers (to
+  abilities too), blocks, attacks and what survives a deadly attack, as plans; `tactics/numbers.py` measures every plan (`plan_of`, `measured`).
+- For the owner of planner.py, pilot.py, read.py, memory.py and prompts.py: small hunks of mine there. The planner calls `defence.answers` and
+  `survivals`, and offers a free land in the place of waiting; the pilot asks `defence.attacks` and `blocks` (all blocks in one message);
+  `State.combat` is read from the prompt and `State.hit` (whom our creatures reached) kept by memory; `Topic.CREATURE_TYPE` is new.
+- For the owner of proof.py: `combat.attackers` is gone, `strike` is as it was. Cavern's type is read now, so the test of what is not read
+  whole uses a made card. "Careful Study, Dack" asks for a plan that wins and is not certain. It waits (strict): Dack's effect stops at
+  `MAYBE_DRAWN` in `model/effects.py`. Going on there as a guess needs a proof that says "won, not certain" for `state.guessed`.
+- An endless engine that no recipe claims (r24:gf-fresh-21:2:115) is worth 0.32 more than waiting, within what strategy leaves to taste.
+- HEAD b6a681d0: tests/pilot green on a clean export; gate from 6be43dc4 exit 0.
