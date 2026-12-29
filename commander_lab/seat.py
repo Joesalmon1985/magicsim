@@ -167,6 +167,10 @@ class SeatController(threading.Thread):
                            trace=[f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in traceback.extract_tb(exc.__traceback__)][-12:])
             raise
 
+    def _strict(self) -> bool:
+        """A seat two pilots share (players/relay.py) sends as the one that plays now does."""
+        return self.strict_link and getattr(self.player, "strict_now", True)
+
     def _tell_abilities(self) -> None:
         """Whether answers can be sent strictly, for a pilot with ``strict_link`` (patch 0029), and
         what this engine build can do beyond the common ground, for a pilot that asks: creatures tapped for convoke (patch 0023);
@@ -403,7 +407,7 @@ class SeatController(threading.Thread):
         error: str | None = None
         for _attempt in range(self.limits.max_engine_rejections + 1):
             params = dec.params
-            if self.strict_link and req.prompt is not None:
+            if self._strict() and req.prompt is not None:
                 params = {**params, "prompt": req.prompt, "strict": dec.source != "fallback"}   # the last resort is taken as before
             result = self._engine("choose_action", params)
             error = result.get("error") if isinstance(result, dict) else None
@@ -450,7 +454,7 @@ class SeatController(threading.Thread):
             except BridgeError:
                 pass
         if error:
-            if self.strict_link:
+            if self._strict():
                 return self._pending(req)
             # Still stuck: hand back to the loop with a fresh read of the pending state.
             return self._engine("pass_priority", {})
