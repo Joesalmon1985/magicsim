@@ -32,7 +32,7 @@ class Goal:
     wishes: Wishes
     pieces: tuple[tuple[str, ...], ...] = ()          # one of each group is still to be paid for: what pays one leaves the others payable
     cut: list[bool] = field(default_factory=list, compare=False)          # of each search for it: did it end at its limit? Then finding nothing does not mean there is nothing
-    in_turn: bool = False                             # one play after the other: no piece is played while another waits, which leaves far fewer ways
+    in_turn: bool = False                             # one play after the other: no piece is played while another waits, which leaves far fewer ways, each paid for in several
 
 
 @dataclass(frozen=True)
@@ -190,9 +190,10 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, 
     """Ways to reach the goal, the first found first; those that need luck come last and do not end the search: a certain one may be a little longer.
 
     Each position is looked at in ``ROUNDS``: first every play as it is paid for best, much later the same plays with other payments and
-    other cards given up. So nothing is left out for its place in a list, only for the limit."""
-    n = count()
-    todo: list[tuple[float, int, State, tuple[Action, ...], int, frozenset[Action]]] = [(0.0, next(n), start, (), 0, frozenset())]
+    other cards given up. So nothing is left out for its place in a list, only for the limit. A search with one play after the other has
+    few plays, so it looks at their payments at once: which colours are left decides whether the same finder can be paid for twice."""
+    n, rounds = count(), ROUNDS[1:] if goal.in_turn else ROUNDS
+    todo: list[tuple[float, int, State, tuple[Action, ...], int, frozenset[Action]]] = [(goal.left(start), next(n), start, (), 0, frozenset())]
     seen: dict[tuple, float] = {}                                 # by how likely a way we came there
     far: dict[tuple, float] = {}                                  # how far each position is, measured once
     soonest: dict[tuple, tuple[int, float]] = {}                  # in how many plays it waits already, how likely: a longer way there is never looked at, but for a likelier one
@@ -205,14 +206,14 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, 
                 continue
             seen[state.key] = state.chance
             nodes -= 1
-        payments, victims = ROUNDS[turn]
+        payments, victims = rounds[turn]
         ways = [a for a in successors(state, replace(goal.wishes, payments=payments, victims=victims), goal.pieces, goal.in_turn) if a not in tried]
-        if not turn:
+        if payments == 1:
             once: dict[Action, Action] = {}
             for a in ways:
                 once.setdefault(replace(a, payment=NOTHING), a)
             ways = list(once.values())
-        if turn + 1 < len(ROUNDS) and ways != [PASS]:
+        if turn + 1 < len(rounds) and ways != [PASS]:
             heappush(todo, (near + LATER, next(n), state, steps, turn + 1, tried.union(ways)))
         for a in ways:
             tries -= 1
