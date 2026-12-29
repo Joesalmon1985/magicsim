@@ -375,6 +375,38 @@ first, and not a lost imprint. Not asked: what the pilot says when a play imprin
 rules without the search: **none is false**. 171 of them are wins, at 133 decisions; as the link sends them 2 fail, both by fault 3. No certain win at 2 of the listed ones, the known debt (gf-fresh-08:1:62 and :64).
 The rules used are the model's own `apply`: a card described wrongly is not found this way.
 
+## From the keeper of the laws: the 87 changed answers and the 18 new wins of the search (29 December)
+
+Gate aa942315 -> 276d5cf0, round 24. All 87 were read: **61 better, 16 equal, 10 worse.**
+
+| Decisions | Judgement | By which rule |
+|---|---|---|
+| 7: a win is found now | better | win-is-seen |
+| 24: mana for a price of our own trigger (17 Mystic Remora, 3 Emiel, 4 Hashaton) is made before we pass | better | we choose the source, not the engine; it is paid in the same step |
+| 16: Sisay reaches a stronger engine, or the same one with more left | better | endless-engine-is-used |
+| 7: questions of X, sacrifice, exile and colour are answered by the plan (Reshape X = 3, not 0; Ad Nauseam is not exiled) | better | prompts-follow-the-plan |
+| 7: a land that serves the win, Otawara kept, the finder of the missing piece, Paradise Mantle instead of Gamble (the last two of them right by luck, see 1) | better | land-and-colour, pieces-of-a-win-are-kept |
+| 16: another order or payment of the same plan, a question about another play | equal | |
+| r24:ia-fresh-18:3 rows 142, 145, 147 | worse | 1 |
+| r24:ia-fresh-10:3 rows 45, 47, 49 | worse: a win next turn is no longer seen (the play itself does no harm) | 2 |
+| r24:ia-fresh-15:0:32, gf-seen-11:0:41 | worse, judgement | 3 |
+| one more, held back as a case | worse | 4 |
+| r24:ia-seen-11:3:171 | worse, by the pilot's own worth (7.4, was 8.0) | 5 |
+
+1. **Underworld Breach is counted for next turn.** `ahead._next_turn` keeps every permanent, but Breach is sacrificed at our end step (`facts.leaves_by_itself` knows it). "A good turn" gets 0.57 x 9 for a Breach win that cannot come, and beats Ad Nauseam (4.7).
+   Tried: without such permanents there, all three rows start Ad Nauseam again. The fault is older; the better search made it count. Besides, a draw never gets `wins_next`.
+2. **The hand is no longer given up in answer to a spell that wants it in the graveyard or discarded.** `search._brings` lets Lion's Eye Diamond answer only what puts cards into our hand. Lost: Thassa's Oracle, the Diamond in answer, Hashaton copies Leveler, win.
+   Tried: with the Diamond always allowed the win is back. The gate did not see it because no recorded decision stands there.
+3. **Wishclaw Talisman is used a turn early.** `_prepare` searches now for next turn's win and gives the Talisman away, though next turn's mana pays for search and win together (aa942315 does it too once the Talisman lies there), or though Necropotence is payable now. What an opponent does with it has no price.
+4. **The plan for next turn leaves out the free plays before it:** what they would have saved or made is lost, and made later they can undo it. The case is held back, so only the class is named here.
+5. **A search ends at its sixth line, cheap payments first,** so a better line of the same recipe is not reached: Formidable Speaker discards Louisoix's Sacrifice, not the spare land. No case: the discard is asked only after the pilot's own play.
+
+*Cases:* eight, five open (one witness, four pairs), three held back. 276d5cf0 fails all eight; aa942315 passes six. Four are made from a recorded row, as their `source` says.
+
+*Wins:* the 18 are true and in wins.jsonl (94 now). Each was carried out by the rules without the search and as the link sends it, and read. So were all 223 plans called certain at these decisions: none is false. The rules are the model's own `apply`: a card described wrongly is not found this way.
+
+*Not tested:* the price of Hashaton's trigger is made before we know which card it is for. With two discards the mana may be made for a copy we then decline.
+
 ## The search (measured 28 December, landed 29 December)
 
 - **Measured** on 575 recorded positions (RogSi's 12 deals, the slowest hundred decisions of all decks): a certain win in 96, against 76 with the search of 6101239e and 71 with that of 6a1d1638 at ten times its limits. Nothing the search of 6101239e found is lost there. These positions are mostly RogSi: the first version lost 13 proved Hashaton wins that only the deck tests showed (pieces that come into play without being cast; the price a trigger asks). Repaired in the bound and in `_costs`.
