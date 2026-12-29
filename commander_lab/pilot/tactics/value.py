@@ -46,9 +46,12 @@ def on_board(t: Thing, deck: Deck) -> float:
 
 
 def untapped(state: State) -> State:
-    """Our permanents as they stand when our next turn begins."""
-    return replace(state, pool="", me=replace(state.me, battlefield=tuple(
-        replace(t, sick=False, tapped=t.tapped and features.stays_tapped(t)) for t in state.me.battlefield)))
+    """Our permanents as they stand when our next turn begins: what was here for this turn only is gone, a copy for this turn is itself again."""
+    me = state.me
+    there = [replace(t, card=t.again, again=None, power=None, toughness=None) if t.again is not None else t for t in me.battlefield if not facts.goes(t)]
+    dead = tuple(Thing(t.id, t.card) for t in me.battlefield if facts.goes(t) and not (t.until or t.token or t.commander))
+    return replace(state, pool="", me=replace(me, graveyard=(*me.graveyard, *dead), battlefield=tuple(
+        replace(t, sick=False, tapped=t.tapped and features.stays_tapped(t)) for t in there)))
 
 
 def mana_next_turn(state: State) -> int:

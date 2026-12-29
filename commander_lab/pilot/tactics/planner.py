@@ -31,6 +31,7 @@ WIDTH, DEPTH = 5, 6                                   # of the search for a good
 WAYS = 40                                             # to play one card that are looked at in one position
 WORK = 500                                            # plays tried in it at most; what a full hand leaves out comes after the next replan
 FUELS = 3                                             # sources of mana a search for next turn may take
+FREE = 3                                              # plays that cost nothing put before what prepares the next turn
 SETUPS = 60                                           # positions looked at for a win next turn
 LOOK = 60                                             # and of that turn itself, if we hold all pieces; else a third
 GLANCE = 90                                           # and plays tried in it: under a Breach one position has very many
@@ -113,11 +114,41 @@ def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None
 
     useful = frozenset(t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.command)
                        if t.card.is_land or facts.makes(t.card) or facts.fodder(t.card) or any(facts.finds(t.card, n) for n in wants))
-    found = search(state, Goal(done=complete, left=lambda s: _left(s, r), pieces=r.pieces,
-                               wishes=Wishes(wants=wants, keep=needed(deck), only=useful, avoid=avoid)), nodes=SETUPS, lines=3)
+    wishes = Wishes(wants=wants, keep=needed(deck), only=useful, avoid=avoid)
+    found = search(state, Goal(done=complete, left=lambda s: _left(s, r), pieces=r.pieces, wishes=wishes), nodes=SETUPS, lines=3)
     good = [line for line in found if ahead.chance(line.after, deck, _there) > 0]
     best = max(good, key=lambda line: (ahead.chance(line.after, deck, _there), hoped(line.after, state, deck, value(state, deck)), -len(line.steps)), default=None)
-    return plan_of(state, deck, Aim.DEVELOP, f"{r.name}, next turn", best) if best is not None else None
+    return plan_of(state, deck, Aim.DEVELOP, f"{r.name}, next turn", _with_free(state, best, deck, wishes, complete)) if best is not None else None
+
+
+def _with_free(state: State, line: Line, deck: Deck, w: Wishes, done: Callable[[State], bool]) -> Line:
+    """The same plays after what costs us nothing, a land or a source that makes at least its price, where that leaves us better off and
+    the win of next turn as likely. The search ends with its shortest lines, and done later it could undo what they did."""
+    start = value(state, deck)
+    before = Line((), state)
+    worth, chance = hoped(line.after, state, deck, start), ahead.chance(line.after, deck, _there)
+    for _ in range(FREE):
+        names = frozenset(t.card.name for t in before.after.hand if t.card.is_land or t.card.is_permanent and facts.makes(t.card) >= t.card.value)
+        free = Wishes(wants=wanted(state, deck, lands_only=True), keep=w.keep, only=names, payments=1, avoid=w.avoid)
+        here, found = mana_at_hand(before.after), None
+        for a in actions(before.after, free):
+            if a.source is None or a.kind not in (Kind.LAND, Kind.CAST) or a.source.id not in {t.id for t in before.after.hand}:
+                continue
+            first = _resolved(Line((*before.steps, a), apply(before.after, a)))
+            if first.after.over or mana_at_hand(first.after) < here:
+                continue
+            rest = tuple(b for b in line.steps[len(before.steps):] if b.source is None or b.source.id != a.source.id or b.kind not in (Kind.LAND, Kind.CAST))
+            if a.kind is Kind.LAND and any(b.kind is Kind.LAND for b in rest):
+                continue
+            other = _replayed(first, rest, w)
+            if other is None or not done(other.after) or (now := hoped(other.after, state, deck, start)) <= worth + 0.01:
+                continue
+            if ahead.chance(other.after, deck, _there) >= chance:
+                found, worth = (first, other), now
+        if found is None:
+            break
+        before, line = found
+    return line
 
 
 def _fuel(state: State) -> frozenset[str]:

@@ -12,7 +12,7 @@ from typing import Any
 from ..cards import called, find
 from ..cards.card import Card
 from ..cards.text import effects_said
-from ..cards.vocabulary import Effect, Grant, Unsaid
+from ..cards.vocabulary import BecomeCopy, Effect, Grant, Unsaid
 from .rules import still_in
 from .state import Assault, Item, Ref, Side, State, Thing, replace
 
@@ -42,11 +42,12 @@ class Knowledge:
     cards: tuple[tuple[str, str], ...] = ()            # id and printed name of every card of ours seen so far, whatever it looks like now
     comes: str = ""                                    # the card of ours that was asked whether it comes as a copy
     used: frozenset[str] = frozenset()                 # permanents whose ability for once a turn was used
+    guests: tuple[tuple[str, str], ...] = ()           # id of what is ours for this turn only, and where it goes then
 
     def at(self, round: int, active: str) -> "Knowledge":
         if self.turn == (round, active):
             return self
-        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset())
+        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=())
 
 
 def remember(req: Any, known: Knowledge) -> Knowledge:
@@ -86,6 +87,7 @@ def read(req: Any, known: Knowledge) -> State:
     here = {t.card.name: t for t in me.battlefield}
     stack = tuple(replace(i, thing=here.get(i.card.name)) if i.mine and not i.is_spell else i for i in stack)
     printed = dict(known.cards)
+    me = replace(me, battlefield=_for_now(me.battlefield, {str(c.get("id")) for c in mine.get("battlefield") or [] if c.get("copy")}, printed, dict(known.guests)))
     copies = {str(c.get("id")) for c in mine.get("battlefield") or [] if c.get("copy")} - set(printed)     # which card of ours it is, is not shown
     seen = Bag(printed.get(t.id, t.card.name) for zone in (hand, me.battlefield, me.graveyard, me.command, me.exile) for t in zone
                if not t.token and t.id not in copies)
@@ -111,6 +113,17 @@ def read(req: Any, known: Knowledge) -> State:
                  convokes=known.convokes, used=tuple(sorted(known.used)), lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
     left = still_in(state)                                                   # the engine goes on showing who has lost; the model does not
     return state if left == others else replace(state, others=left)
+
+
+def _for_now(field: tuple[Thing, ...], copies: set[str], printed: dict[str, str], guests: dict[str, str]) -> tuple[Thing, ...]:
+    """What is there, or is a copy, for this turn only. A copy by its own ability becomes itself again; one that entered as a copy stays it."""
+    return tuple(replace(t, until=guests.get(t.id, ""), again=find(printed[t.id]) if t.id in copies and t.id in printed and _turns_into(find(printed[t.id])) else None)
+                 if t.id in guests or t.id in copies else t for t in field)
+
+
+@lru_cache(maxsize=None)
+def _turns_into(card: Card) -> bool:
+    return any(isinstance(e, BecomeCopy) for a in card.abilities for e in a.effects)
 
 
 def _combat(groups: list[dict]) -> tuple[Assault, ...]:

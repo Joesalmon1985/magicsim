@@ -57,6 +57,8 @@ class Thing:
     attached: str = ""                                # the id of what it is attached to
     holds: tuple[str, ...] = ()                       # names of the cards exiled with it
     of_type: str = ""                                 # the creature type named for it
+    until: str = ""                                   # here for this turn only: where it goes at the end of it
+    again: Card | None = None                         # a copy for this turn only: the card it is again after it
 
     @property
     def ref(self) -> Ref:
@@ -330,7 +332,7 @@ class State:
         """Equal for positions that play alike: the order of equal plays does not matter, nor how likely it was to come to them."""
         me = self.me
         return (tuple(sorted(t.id for t in self.hand)),
-                tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given)) for t in me.battlefield)), self.used,
+                tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given), t.until) for t in me.battlefield)), self.used,
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
                 me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.lands_played, self.casts, self.grants,
                 tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots,

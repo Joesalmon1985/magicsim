@@ -476,13 +476,13 @@ def _gain_control(state: State, e: v.GainControl, scene: Scene) -> State:
     state = replace(state, others=tuple(replace(o, battlefield=(*(t for t in o.battlefield if t is not taken), *given)) if o is owner else o
                                         for o in state.others))
     hasty = "haste" in (*e.but.keywords, *taken.card.keywords)
-    return state.with_me(battlefield=(*state.me.battlefield, replace(taken, sick=not hasty)))
+    return state.with_me(battlefield=(*state.me.battlefield, replace(taken, sick=not hasty, until="gone" if e.lasts == v.TURN else "")))
 
 
 def _become_copy(state: State, e: v.BecomeCopy, scene: Scene) -> State:
     if scene.aim is None or scene.me is None:
         return stop(state, "what is copied")
-    return changed(state, scene.me.id, card=scene.aim.card, power=None, toughness=None)
+    return changed(state, scene.me.id, card=scene.aim.card, power=None, toughness=None, again=scene.me.again or scene.me.card)
 
 
 def _attach(state: State, e: v.Attach, scene: Scene) -> State:
@@ -540,7 +540,7 @@ def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
     for _ in range(number(state, e.count, scene)):
         if sum(t.token for t in state.me.battlefield) >= MOST_TOKENS:
             break
-        state = enter(state, Thing(_name(state, card.name), card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None)
+        state = enter(state, Thing(_name(state, card.name), card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None, but=v.But(until=e.but.until))
     return state
 
 

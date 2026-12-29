@@ -190,6 +190,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     state = put(state, (new,), "battlefield")
     if "haste" in but.keywords:
         state = changed(state, new.id, sick=False)
+    if but.until:
+        state = changed(state, new.id, until="exile")
     if silent(state, v.ENTERS, new):
         return state
     state = happened(state, v.ENTERS, (new,), action, was)

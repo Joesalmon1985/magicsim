@@ -173,6 +173,11 @@ def leaves_by_itself(card: Card) -> bool:
     return any(t.when == v.END_STEP and any(isinstance(e, v.MakeSacrifice) and e.what.name == v.SELF for e in t.effects) for t in card.triggers)
 
 
+def goes(thing: Thing) -> bool:
+    """This permanent of ours is not there any more in our next turn."""
+    return bool(thing.until) or leaves_by_itself(thing.card)
+
+
 def hurts(thing: Thing) -> int:
     """Life this permanent of ours is sure to cost us before our next main phase, as it stands now: tapped or not, with its counters."""
     return sum(n if isinstance(n, int) else thing.counter(n.kind) for n in _upkeep(thing.card, thing.tapped))
