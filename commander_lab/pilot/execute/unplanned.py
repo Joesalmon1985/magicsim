@@ -85,7 +85,8 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
         return not small.keep_hand(state, deck)
     top = state.stack[0] if state.stack else None
     if p.topic in (Topic.PAY_UPKEEP, Topic.PAY_TAX) and top is not None and top.mine and priced.of(top) is not None:
-        return (a := decided(state, top, deck)) is not None and priced.said(a) == "yes"
+        now = priced.asking(state, p.cost)
+        return (a := decided(now, now.stack[0], deck)) is not None and priced.said(a) == "yes"
     if p.topic in (Topic.PAY_UPKEEP, Topic.BACK_TO_HAND):
         return False
     if p.topic is Topic.PAY_TAX:

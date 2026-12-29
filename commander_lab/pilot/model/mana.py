@@ -65,7 +65,25 @@ def sources(state: State, exclude: frozenset[str] = frozenset()) -> tuple[Source
     its own: ``outside`` lists it."""
     if "sources" not in state.memo:
         state.memo["sources"] = tuple(_of_each(state))
-    return tuple(s for s in state.memo["sources"] if s.ref.id not in exclude and (s.partner is None or s.partner.id not in exclude)) if exclude else state.memo["sources"]
+    if not exclude:
+        return state.memo["sources"]
+    left = (s if s.partner is None or s.partner.id not in exclude else _with_another(state, s, exclude) for s in state.memo["sources"] if s.ref.id not in exclude)
+    return tuple(s for s in left if s is not None)
+
+
+def _with_another(state: State, s: Source, exclude: frozenset[str]) -> Source | None:
+    """Its partner is wanted elsewhere: the next one that will do."""
+    thing = state.thing(s.ref.id)
+    assert thing is not None
+    what = next(c.what for c in abilities_of(state, thing)[s.index].extra if isinstance(c, TapOther))
+    other = _partner(state, thing, what, exclude)
+    return replace(s, partner=other) if other is not None else None
+
+
+def _partner(state: State, thing: Thing, what: Filter, exclude: frozenset[str] = frozenset()) -> Ref | None:
+    """The cheapest creature that can be tapped with it."""
+    return next((t.ref for t in sorted(state.me.battlefield, key=lambda t: t.card.value)
+                 if not t.tapped and t.id != thing.id and t.id not in exclude and matches(what, t.card, thing=t)), None)
 
 
 def _of_each(state: State) -> Iterator[Source]:
@@ -148,8 +166,7 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     partner = None
     for c in a.extra:
         if isinstance(c, TapOther):
-            partner = next((t.ref for t in sorted(state.me.battlefield, key=lambda t: t.card.value)
-                            if not t.tapped and t.id != thing.id and matches(c.what, t.card, thing=t)), None)
+            partner = _partner(state, thing, c.what)
             if partner is None:
                 return None
     if not makes or life + later >= state.me.life:

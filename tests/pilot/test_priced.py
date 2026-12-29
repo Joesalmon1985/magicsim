@@ -7,7 +7,7 @@ from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import TABLE
 from commander_lab.pilot.decks import DECKS
 from commander_lab.pilot.execute.reply import asked_by, reply
-from commander_lab.pilot.execute.unplanned import decided
+from commander_lab.pilot.execute.unplanned import decided, unplanned
 from commander_lab.pilot.model.state import Side, State, Tap, Thing, replace
 from commander_lab.pilot.tactics import facts, features, priced
 from commander_lab.pilot.wire.prompts import Ask, Prompt, Topic
@@ -66,6 +66,15 @@ def test_a_tapped_vault_is_woken_with_idle_mana_only() -> None:
     assert pays(s) and not pays(holding(s, "The One Ring")) and not pays(s.with_me(battlefield=s.me.battlefield[1:]))
 
 
+@pytest.mark.parametrize("held", [(), ("The One Ring",), ("Arcane Signet",), ("Rhystic Study", "Swamp"), ("Ponder", "Island", "Swamp")])
+@pytest.mark.parametrize("lands", ["Swamp", "Swamp|Badlands", LANDS, LANDS + "|Sol Ring"])
+def test_a_vault_that_is_awake_is_not_paid_for(held: tuple[str, ...], lands: str) -> None:
+    """Its own mana could pay and it would wake again: all it costs is a land, all it buys is nothing."""
+    s = table(holding(upkeep("Mana Vault", lands), *held), 4)
+    vault = next(t for t in s.me.battlefield if t.card.name == "Mana Vault")
+    assert not pays(s.with_me(battlefield=tuple(replace(t, tapped=False) if t is vault else t for t in s.me.battlefield)))
+
+
 @pytest.mark.parametrize("held, topic", [((), Topic.PAY_TAX), (("Necropotence",), Topic.PAY_TAX), ((), Topic.PAY_UPKEEP), (("The One Ring",), Topic.PAY_UPKEEP)])
 def test_the_question_is_answered_as_it_was_decided(held: tuple[str, ...], topic: Topic) -> None:
     s = table(holding(upkeep("Mana Vault" if topic is Topic.PAY_UPKEEP else "Mystic Remora", LANDS), *held), 4)
@@ -73,6 +82,18 @@ def test_the_question_is_answered_as_it_was_decided(held: tuple[str, ...], topic
     now = replace(s, stack=(replace(s.stack[0], action=said),))
     answer = reply(Prompt(Ask.YES_NO, topic), asked_by(now, None, True), now, 0)
     assert answer == {"choice": "yes" if pays(s) else "no"}
+
+
+@pytest.mark.parametrize("held", [(), ("Necropotence",), ("Rhystic Study",), ("The One Ring", "Ponder")])
+@pytest.mark.parametrize("age", [0, 1, 2])
+@pytest.mark.parametrize("lands", ["Swamp", "Swamp|Badlands", LANDS, LANDS + "|Sol Ring"])
+def test_the_price_is_the_one_asked_for(held: tuple[str, ...], age: int, lands: str) -> None:
+    """Before it resolves the counter is still to come, when it asks it lies there: the same price and the same answer."""
+    before, now = (table(holding(upkeep("Mystic Remora", lands, age=n), *held), 4) for n in (age, age + 1))
+    cost = "{1}" * (age + 1)
+    assert priced.price(before, before.stack[0]) == cost and priced.price(priced.asking(now, cost), priced.asking(now, cost).stack[0]) == cost
+    said = unplanned(Prompt(Ask.YES_NO, Topic.PAY_TAX, names=frozenset({"Mystic Remora"}), cost=cost), now, DECK)
+    assert said == {"choice": "yes" if pays(before) else "no"}
 
 
 def test_only_what_asks_for_more_each_turn_fades() -> None:
