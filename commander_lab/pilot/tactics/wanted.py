@@ -28,7 +28,8 @@ def wanted(state: State, deck: Deck, *, without: frozenset[str] = frozenset(), l
                 out |= _lands(fit, state, deck)
             elif not lands_only:
                 ways = sorted(((_leads_to(c, state, deck, s.to), c.name) for c in fit), key=lambda w: (-w[0][0], w[1]))
-                out |= {n for (_, then), name in ways[:EACH] for n in (name, then) if n}
+                free = [x for x in ways if s.cast_free is not None and matches(s.cast_free, find(x[1]))]       # what may be cast for nothing is tried as well
+                out |= {n for (_, then), name in (*ways[:EACH], *free[:EACH]) for n in (name, then) if n}
     return frozenset(out)
 
 

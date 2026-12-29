@@ -78,6 +78,8 @@ def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None =
         return w.choose(o.key) if o else None
     if p.topic is Topic.ABILITY:
         return _ability(p, a)
+    if p.topic in (Topic.OTHER_COST, Topic.ADDED_COST) and _of_another(a, state):
+        return None
     if p.topic is Topic.OTHER_COST:
         return _way(p, a)
     if p.topic in (Topic.COLOUR, Topic.MANA_TYPE) or p.options and {o.name for o in p.options} <= set(w.COLOUR_NAMES.values()):
@@ -174,6 +176,12 @@ def _ability(p: Prompt, a: Action) -> w.Answer | None:
 
 
 _PRICES = {PayLife: "life", ExileCost: "exile", Sacrifice: "sacrifice", ReturnCost: "return", DiscardCost: "discard"}
+
+
+def _of_another(a: Action, state: State) -> bool:
+    """The spell whose price is asked for is announced: it lies on top. Is that a card our play says nothing about?"""
+    top = state.stack[0] if state.stack else None
+    return top is not None and top.mine and top.is_spell and a.source is not None and a.source.name != top.card.name
 
 
 def _way(p: Prompt, a: Action) -> w.Answer | None:
