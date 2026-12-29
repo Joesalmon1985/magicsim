@@ -236,7 +236,8 @@ def twin(w: Witness) -> Witness | None:
     if any(k in w.expect for k in ("if", "never_pay", "amount")):
         return None
     beside = [c for z in ("battlefield", "hand") for c in p.me.get(z) or [] if c not in here]              # else a card beside it
-    can = lambda q: {c["id"] for c in q.hand if c.get("mana_cost") and q.payable(c["mana_cost"], q.sources)}              # noqa: E731
+    kept = lambda q: [s for s in q.sources if not any("Discard your hand" in t for c in q.field if c["id"] == s.id for t in c.get("rules") or [])]     # noqa: E731
+    can = lambda q: {c["id"] for c in q.hand if c.get("mana_cost") and q.payable(c["mana_cost"], kept(q))}              # noqa: E731
     for c in beside:
         for n in (n for g in _kinds()["same"] if c["name"] in g for n in g if n not in seen):
             v = _new(w, "twin")
