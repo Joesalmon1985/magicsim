@@ -16,6 +16,7 @@ from ..model.effects import MakeCopies
 from ..model.read import Knowledge, bind_commanders, read, remember
 from ..model.rules import all_abilities, matches
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
+from ..tactics.facts import words
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,9 @@ class Memory:
         self._count_casts(last, state)
         self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
         self.came = (*_new(last, state), *self.came)
+        if new := _guests(last, state):
+            self.known = replace(self.known, guests=(*self.known.guests, *new.items()))
+            state = state.with_me(battlefield=tuple(replace(t, until=new.get(t.id, t.until)) for t in state.me.battlefield))
         self.known = replace(self.known, commander_casts=_most(state.commander_casts, self.known.commander_casts))
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top, hit=self.known.hit | _hit(last, state))
@@ -218,6 +222,22 @@ def _new(last: State | None, now: State) -> tuple[Thing, ...]:
     there = {t.id for s in (last.me, *last.others) for t in s.battlefield}
     held = {t.id for t in last.hand}
     return (*(t for s in (now.me, *now.others) for t in s.battlefield if t.id not in there), *(t for t in now.me.graveyard if t.id in held))
+
+
+def _guests(last: State | None, now: State) -> dict[str, str]:
+    """What an effect of ours that is over by now has brought for this turn only, and where it goes at the end of it."""
+    if last is None:
+        return {}
+    left = {i.id for i in now.stack}
+    ends = {to for i in last.stack if i.mine and i.id not in left for e in words(i.card.cast if i.is_spell else i.effects) if (to := _leaves_to(e))}
+    ours = {t.id for t in last.me.battlefield}
+    return {t.id: next(iter(ends)) for t in now.me.battlefield if t.id not in ours} if len(ends) == 1 else {}
+
+
+def _leaves_to(e: v.Effect) -> str:
+    if isinstance(e, v.GainControl):
+        return "gone" if e.lasts == v.TURN else ""
+    return "exile" if isinstance(e, (v.Return, v.MakeToken)) and e.but.until else ""
 
 
 def _told(item: Item, state: State) -> Action | None:

@@ -12,7 +12,7 @@ from ..cards.card import Card
 from ..decks.recipe import Deck, ENGINE
 from ..model.mana import outputs
 from ..model.rules import all_abilities, forbidden, holds
-from ..model.state import Side, State, Thing
+from ..model.state import Side, State, Thing, replace
 from ..weights import WEIGHTS, total
 from . import facts
 from .ends import runs_out, ways_left
@@ -101,7 +101,7 @@ def _theirs(o: Side) -> float:
 def life_to_come(state: State) -> int:
     """What is left in our next main phase if nobody else does anything."""
     if "to come" not in state.memo:
-        state.memo["to come"] = state.me.life - sum(map(facts.hurts, state.me.battlefield))
+        state.memo["to come"] = state.me.life - sum(facts.hurts(t) for t in state.me.battlefield if not facts.goes(t))
     return state.memo["to come"]
 
 
@@ -193,7 +193,8 @@ def _lent(state: State | None, t: Thing) -> int:
 
 def on_board(t: Thing, deck: Deck, life: int = 40, state: State | None = None) -> dict[str, float]:
     """``state``: the position it stands in, to count what it makes there and not what its text allows at most."""
-    if t.card.name in deck.not_wanted:
+    t = replace(t, card=t.again, again=None) if t.again is not None else t
+    if t.card.name in deck.not_wanted or t.until:
         return {}
     return {**_board(t, life, state), "board_piece": 0 if _locked(state, t.card) or t.token or t.commander or not t.card.is_land and used_by_playing(t.card) else deck.weight_of(t.card.name)}
 

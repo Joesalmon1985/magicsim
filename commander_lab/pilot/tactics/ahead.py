@@ -14,7 +14,7 @@ from ..model.state import State, Thing, replace
 from ..weights import WEIGHTS
 from . import combat, features
 from .plan import Features, Plan
-from .value import in_hand
+from .value import in_hand, untapped
 
 Finds = Callable[[State, Deck, Recipe], Plan | None]
 
@@ -27,7 +27,7 @@ def next_turn(state: State, deck: Deck) -> State | None:
 
 
 def _next_turn(state: State, deck: Deck) -> State | None:
-    me = state.me
+    me = untapped(state).me
     life = features.life_to_come(state)
     draws = not any(isinstance(s, v.SkipDraw) for t in me.battlefield for s in t.card.static)
     if state.stack or state.won or state.lost or life <= 0 or draws and me.library_size == 0:
@@ -36,9 +36,8 @@ def _next_turn(state: State, deck: Deck) -> State | None:
     given_up = tuple(t for t in state.hand if t not in hand)
     drawn = state.top[:1] if draws else ()
     hand += [Thing(f"next:{n}", find(n)) for n in drawn]
-    field = tuple(replace(t, sick=False, tapped=t.tapped and features.stays_tapped(t)) for t in me.battlefield)
-    return replace(state, me=replace(me, life=life, battlefield=field, library_size=me.library_size - draws, graveyard=(*me.graveyard, *given_up)),
-                   hand=tuple(hand), pool="", lands_played=0, casts=0, creature_casts=0, table_casts=0, other_casts=(), used=(), grants=(),
+    return replace(state, me=replace(me, life=life, library_size=me.library_size - draws, graveyard=(*me.graveyard, *given_up)),
+                   hand=tuple(hand), pool="", lands_played=0, casts=0, creature_casts=0, table_casts=0, other_casts=(), used=(), grants=(), combat=(), hit=frozenset(),
                    round=state.round + 1, step="PRECOMBAT_MAIN", top=state.top[1:] if draws else state.top, stopped="", fresh=0.0,
                    unseen=state.unseen - set(drawn))
 
