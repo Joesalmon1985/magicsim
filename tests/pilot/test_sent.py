@@ -85,11 +85,7 @@ CASES = {
 }
 
 
-FETCHED = {"RogThras: Squirrels, then the Finale"}
-_RED = pytest.mark.xfail(strict=True, reason="the creature that was fetched is answered with no: test_the_trigger_of_a_creature_that_was_fetched_is_answered_as_planned")
-
-
-@pytest.mark.parametrize("case", [pytest.param(c, marks=_RED) if c in FETCHED else c for c in CASES])
+@pytest.mark.parametrize("case", CASES)
 def test_a_proven_win_is_won_as_it_is_sent(case: str) -> None:
     state, deck = CASES[case]
     found = [p for p in plans(state, deck) if p.certain and p.after.won]
@@ -110,14 +106,12 @@ def test_and_what_is_proved_from_mixed_hands(deck: Deck, seed: int) -> None:
             assert won(state, p.steps, after), p.name
 
 
-@pytest.mark.xfail(strict=True, reason="effects._may compares ids: the plan says it of 'lib:Pia', the engine shows her with an id of her own (bind leaves the picks of what lies on the stack)")
 def test_the_trigger_of_a_creature_that_was_fetched_is_answered_as_planned() -> None:
     """r24:gf-seen-16:3:339: Finale for Pia, who discards and finds Cryptolith Rite. Her "you may" was answered with no."""
     state, found = finale_for_pia()
     as_sent(state, (next(a for a in found if a.pick("discard").refs[0].name == "Snap"), PASS, PASS))
 
 
-@pytest.mark.xfail(strict=True, reason="the spell being cast is offered as the card its creature's trigger discards, and effects._may takes it although it is not in hand")
 def test_a_spell_is_not_discarded_for_its_own_creature() -> None:
     state, found = finale_for_pia()
     for a in found:

@@ -8,7 +8,7 @@ from functools import cached_property, lru_cache
 from itertools import combinations_with_replacement
 
 from ..cards.card import Card, Cost, FREE, cost_of
-from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, DiscardCost, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
+from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, DiscardCost, Effect, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
 from .rules import all_abilities, amount, borrows, forbidden, holds, matches, rested, surroundings, usable
 from .state import Ref, State, Thing, replace
@@ -133,9 +133,7 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     life = sum(c.n for c in a.extra if isinstance(c, PayLife) and isinstance(c.n, int))
     makes: tuple[str, ...] = ()
     limit: AddMana | None = None
-    for e in a.effects:
-        if isinstance(e, If):
-            e = (e.then if holds(state, e.condition, me=thing) else e.otherwise)[0]
+    for e in _done(state, thing, a):
         if isinstance(e, AddMana):
             makes, limit = outputs(state, thing, e), e
         elif isinstance(e, (Damage, LoseLife)):
@@ -159,6 +157,17 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     return Source(thing.ref, index, makes, many, cost_of(a.cost), life, any(isinstance(c, (Sacrifice, ExileCost)) for c in a.extra),
                   not any(isinstance(s, StaysTapped) for s in thing.card.static), partner,
                   *((limit.only, limit.only_spells, limit.only_abilities) if limit else (None, False, False)), later)
+
+
+def _done(state: State, thing: Thing, a: Ability) -> Iterator[Effect]:
+    """What the ability does as things stand."""
+    for e in a.effects:
+        yield (e.then if holds(state, e.condition, me=thing) else e.otherwise)[0] if isinstance(e, If) else e
+
+
+def of_itself(state: State, thing: Thing, a: Ability) -> tuple[str, ...]:
+    """What the ability makes before anything is added to it. More than one: the engine asks which."""
+    return next((outputs(state, thing, e) for e in _done(state, thing, a) if isinstance(e, AddMana)), ())
 
 
 def outputs(state: State, thing: Thing, e: AddMana) -> tuple[str, ...]:

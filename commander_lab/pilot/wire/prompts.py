@@ -51,7 +51,7 @@ class Topic(Enum):
     EFFECT_ORDER = "effect order"
     CONFIRM_TARGET = "confirm target"
     CAST_IT = "cast it"
-    BARGAIN = "bargain"
+    ADDED_COST = "added cost"                  # one we may pay on top: bargain, kicker, a gift
     LOOK_AGAIN = "look again"                  # life for other cards from the top of the library
     TO_TOP = "to top"                          # the order of cards put back on top, the topmost last
     AGAIN = "again"                            # one card more, for its mana value in life
@@ -124,11 +124,11 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"^Choose mode", Topic.MODE),
     (r"spell or ability to play|^Choose ability|^Choose which mana to produce", Topic.ABILITY),
     (r"alternative cost", Topic.OTHER_COST),
-    (r"color of mana|mana color|^Select a color|^Choose a color", Topic.COLOUR),
+    (r"color of mana|mana color|^Select a color|^Choose (a )?color", Topic.COLOUR),
     (r"type of mana", Topic.MANA_TYPE),
     (r"^Choose a card name", Topic.CARD_NAME),
     (r"^Choose a creature type", Topic.CREATURE_TYPE),
-    (r"bargain", Topic.BARGAIN),
+    (r"^bargain|^Pay (\d+ times? )?(multi)?kicker|^Promise an opponent", Topic.ADDED_COST),
     (r"command zone instead of your hand", Topic.BACK_TO_HAND),
     (r"command zone", Topic.COMMAND_ZONE),
     (r"on the bottom of your library", Topic.TO_BOTTOM),

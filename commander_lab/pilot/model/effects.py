@@ -17,7 +17,7 @@ from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave
 from .pay import pay
 from .rules import PLUS, Unreadable, all_abilities, amount, exact, holds, matches
-from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, replace
+from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, meant, replace
 
 
 @dataclass(frozen=True)
@@ -577,13 +577,13 @@ def _may(state: State, e: v.May, scene: Scene) -> State:
     """Only if the plan says yes. Its price is paid now, as the payer thinks best; what cannot be paid is not done."""
     a, about = scene.item.action, scene.item.cause
     said = next((p for p in (a.picks if a else ()) if p.what == "may" and p.of == scene.asks
-                 and (not p.refs or about is not None and p.refs[0].id == about.id)), None)
+                 and (not p.refs or about is not None and meant(p.refs[0], about))), None)
     if a is None:
         return stop(state, "whether we do it")                                # nobody planned it: neither yes nor no is known
     if said is None or said.word != "yes":
         return resolve(state, e.otherwise, scene)
     if e.giving:
-        if (gone := scene.pick("discard")) is None:
+        if (gone := scene.pick("discard")) is None or any(state.zone_of(r.id) != "hand" for r in gone.refs):
             return resolve(state, e.otherwise, scene)
         state = discarded(state, gone.refs, a)
     if e.cost:

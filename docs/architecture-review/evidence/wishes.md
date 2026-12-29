@@ -407,6 +407,17 @@ Gate aa942315 -> 276d5cf0, round 24. All 87 were read: **61 better, 16 equal, 10
 
 *Not tested:* the price of Hashaton's trigger is made before we know which card it is for. With two discards the mana may be made for a copy we then decline.
 
+**The prompts repaired** (29 December). The four faults above, by their kind; none is marked xfail any more, `KNOWN` is empty.
+
+1. *Ways of casting:* found by the engine's words (keyword, or price and source); without one of ours: "no alternative cost". Also flashback, overload and bestow, sent by name now: the bridge took the first of the list, the plain spell.
+2. *Colours:* only a source with a choice of its own is asked. The engine leaves the question out if what is owed allows one colour (`ManaUtil.tryToAutoSelectAManaColor`), so the source that asks is told by what is tapped, not by counting.
+3. *"You may" of what was fetched or made:* the same name counts if the plan had only a foreseen id. Two triggers of one card each get their own answer.
+4. *The card being played* is no longer in hand for anything that it sets off.
+
+Of the same nature, repaired: the kicker, gift and bargain questions (gift was promised unplanned), "Sacrifice a legendary creature or {2}?", "Choose color" of Gemstone Caverns, land side or spell side. `tests/pilot/test_said.py` holds the variations.
+
+*To the owner of the model:* kicker, gift and bargain (Beseech the Mirror) are never offered as plays, so they are never paid.
+
 ## The search (measured 28 December, landed 29 December)
 
 - **Measured** on 575 recorded positions (RogSi's 12 deals, the slowest hundred decisions of all decks): a certain win in 96, against 76 with the search of 6101239e and 71 with that of 6a1d1638 at ten times its limits. Nothing the search of 6101239e found is lost there. These positions are mostly RogSi: the first version lost 13 proved Hashaton wins that only the deck tests showed (pieces that come into play without being cast; the price a trigger asks). Repaired in the bound and in `_costs`.

@@ -1,0 +1,6 @@
+# Two colours from sources that ask, Chrome Mox with Swan Song under it, and a land that does not ask.
+pilot = "Hashaton"
+turns = 4
+[position.Hashaton]
+hand = ["Thassa's Oracle", "Demonic Consultation", "Chrome Mox", "Swan Song"]
+battlefield = ["City of Brass", "Watery Grave"]

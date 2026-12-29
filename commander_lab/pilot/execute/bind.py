@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 from ..model.move import worth_in_grave
-from ..model.state import Action, Convoke, Ref, State, Tap, UNKNOWN, replace
-
-FORESEEN = ("lib:", "token:", "command:")          # a commander the engine does not list yet has no id
+from ..model.state import Action, Convoke, FORESEEN, Ref, State, Tap, replace
 
 
 def bind(a: Action, state: State, keep: frozenset[str] = frozenset()) -> Action:

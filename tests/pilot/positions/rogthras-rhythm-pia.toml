@@ -1,0 +1,7 @@
+# Nature's Rhythm twice, the second time from the graveyard with harmonize: Pia comes, takes a card for Cryptolith Rite, never the Rhythm itself.
+pilot = "RogThras"
+turns = 4
+[position.RogThras]
+hand = ["Nature's Rhythm", "Snap"]
+battlefield = ["The Unbeatable Squirrel Girl", "Samut, Hazoret's Champion", "Taiga", "Tropical Island", "Breeding Pool", "Forest", "Volcanic Island", "Thrasios, Triton Hero", "Ragavan, Nimble Pilferer", "Rograkh, Son of Rohgahh", "Gaea's Cradle", "Birds of Paradise", "Dryad Arbor"]
+graveyard = ["Enduring Vitality"]

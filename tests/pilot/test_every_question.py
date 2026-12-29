@@ -15,15 +15,9 @@ from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.state import Action, Item, Kind, PASS, Side, State, Thing, UNNAMED, replace
 
-# What the pilot says wrongly today: the play, by the question. Repaired: take the line out. The two causes stand as red tests at the end.
+# What the pilot says wrongly today: the play, by the question. Repaired: take the line out.
 WAY, COLOUR = "You may choose an alternative cost", "Select a color of mana to add 1 of it"
-KNOWN = {
-    WAY: {"cast Commandeer pitch", "cast Daze return", "cast Deadly Rollick", "cast Deflecting Swat", "cast Fierce Guardianship", "cast Flare of Denial sacrifice",
-          "cast Force of Will pitch", "cast Snapback pitch", "cast Snuff Out life"},
-    COLOUR: {"activate Sisay, Weatherlight Captain search",
-             "cast Derevi, Empyrial Tactician", "cast Derevi, Empyrial Tactician escape", "cast Eladamri's Call", "cast Eladamri's Call escape",
-             "cast Hashaton, Scarab's Fist", "cast Lavinia, Azorius Renegade", "cast Lavinia, Azorius Renegade escape",
-             "cast Lotho, Corrupt Shirriff", "cast Lotho, Corrupt Shirriff escape", "cast Teferi, Time Raveler", "cast Teferi, Time Raveler escape", "cast Tymna the Weaver"}}
+KNOWN: dict[str, set[str]] = {}
 
 FIELD = ("Command Tower", "City of Brass", "Mana Confluence", "Tundra", "Taiga", "Underground Sea", "Volcanic Island", "Bayou", "Forest", "Island",
          "Birds of Paradise", "Sol Ring", "Kinnan, Bonder Prodigy", "Hashaton, Scarab's Fist", "Rhystic Study")
@@ -117,7 +111,7 @@ def test_the_list_of_known_faults_holds_no_repaired_one() -> None:
     assert not {(q, p) for q, plays in KNOWN.items() for p in plays} - here
 
 
-# ---- the two causes, for others to repair ----------------------------------------------------------------------------
+# ---- two causes, by themselves ----------------------------------------------------------------------------
 def _plays(name: str, way: str, field: tuple[str, ...]) -> tuple[State, list[Action]]:
     deck = next(d for d in DECKS if d.name == "Blue Farm")
     s = place(deck, name, "hand")
@@ -125,7 +119,6 @@ def _plays(name: str, way: str, field: tuple[str, ...]) -> tuple[State, list[Act
     return s, [a for a in actions(s, Wishes(only=frozenset({name}))) if a.source is not None and a.source.id == "x" and a.ability == way]
 
 
-@pytest.mark.xfail(strict=True, reason="reply._way looks for our own word (pitch, free, sacrifice, return, life) in the text of the engine, which never has it")
 @pytest.mark.parametrize("name, way, field", [("Force of Will", "pitch", ("Island",)), ("Fierce Guardianship", "", ("Island",) * 3 + ("Tymna the Weaver",))])
 def test_a_spell_is_cast_the_way_that_was_planned(name: str, way: str, field: tuple[str, ...]) -> None:
     """Force of Will for a blue card was answered "no alternative cost", and Fierce Guardianship for its mana "without paying"."""
@@ -134,7 +127,6 @@ def test_a_spell_is_cast_the_way_that_was_planned(name: str, way: str, field: tu
     played(s, found[0])
 
 
-@pytest.mark.xfail(strict=True, reason="reply._taps counts sources that ask nothing: the first question gets the colour of the first source")
 def test_only_a_source_that_asks_is_answered() -> None:
     """Underground Sea for the black, City of Brass for the white: the City, asked alone, is told the colour of the Sea."""
     s, found = _plays("Lotho, Corrupt Shirriff", "", ("Underground Sea", "City of Brass"))

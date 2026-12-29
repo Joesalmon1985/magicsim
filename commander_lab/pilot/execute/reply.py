@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import re
 
-from ..cards import find, in_plain_letters
-from ..cards.vocabulary import Choose, Tap as TapIt, Untap
+from ..cards import called, find, in_plain_letters
+from ..cards.vocabulary import Choose, DiscardCost, ExileCost, HAND, PayLife, ReturnCost, Sacrifice, Tap as TapIt, Untap
+from ..cards.words import TapSelf
 from ..model.effects import worth_untapping
+from ..model.mana import abilities_of, of_itself
 from ..model.rules import all_abilities
-from ..model.state import Action, Item, Kind, Pick, Ref, State, Tap, replace
+from ..model.state import Action, Item, Kind, Pick, Ref, State, Tap, Thing, meant, replace
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
-from .send import mana_words
+from .send import mana_words, words_of
 
 COLOURS = "WUBRG"                                       # the order in which the engine asks for them
 
@@ -29,7 +31,7 @@ def asked_by(state: State, current: Action | None, announced: bool) -> Action | 
     if not top.mine:
         return None
     if top.trigger:
-        return _of_trigger(top.action, top.card.name) if top.action is not None else None
+        return _of_trigger(top.action, top.card.name, top.cause) if top.action is not None else None
     a = top.action or (current if current is not None and _shown(current, top) else None)
     return a and _own(a)
 
@@ -42,33 +44,43 @@ def _own(a: Action) -> Action:
     return replace(a, picks=tuple(k for k in a.picks if not k.of))
 
 
-def _of_trigger(a: Action, name: str) -> Action:
+def _of_trigger(a: Action, name: str, about: Thing | None) -> Action:
     """A trigger has no targets and no payment of its own but what stands in its picks."""
     entering = a.kind in (Kind.CAST, Kind.LAND) and a.source is not None and a.source.name == name
-    picks = (*(k for k in a.picks if k.of == name), *(k for k in a.picks if entering and not k.of and k.what in ENTERING))
+    picks = (*_share(tuple(k for k in a.picks if k.of == name), about), *(k for k in a.picks if entering and not k.of and k.what in ENTERING))
     return Action(Kind.ANSWER, Ref("", name), picks=picks)
 
 
-def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
-    """``a``: from ``asked_by``. ``asked``: how many prompts of this topic the Action has had already."""
+def _share(picks: tuple[Pick, ...], about: Thing | None) -> tuple[Pick, ...]:
+    """Several triggers of one card ask the same, each about something else: the answers from the "may" about this one to the next."""
+    at = [k for k, p in enumerate(picks) if p.what == "may" and p.refs]
+    first = next((k for k in at if about is not None and meant(picks[k].refs[0], about)), None)
+    return picks if first is None else picks[first:next((k for k in at if k > first), len(picks))]
+
+
+def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None = None) -> w.Answer | None:
+    """``a``: from ``asked_by``. ``asked``: how many prompts of this topic the Action has had already. ``before``: the position in which
+    it was sent, with its sources untapped and still there."""
     if p.topic is Topic.HAND_LIMIT:
         return None
     if p.topic is Topic.X:
         return w.amount(max(p.low, min(a.x, p.high)))
     if p.topic is Topic.MODE:
         return _mode(p, a)
-    if p.topic is Topic.MAY and (said := _may(p, a, state)) is not None:
+    if p.topic in (Topic.MAY, Topic.PAY_TAX) and (said := _may(p, a, state)) is not None:
         return said
     if p.ask is Ask.AMOUNTS:
-        return _split(p, a, asked)
+        return _split(p, a, asked, before or state)
     if p.topic is Topic.ABILITY and a.kind is Kind.MANA:
         words = mana_words(a)
         o = next((o for o in p.options if words in re.sub(r"<[^>]+>", "", o.name).lower()), None)
         return w.choose(o.key) if o else None
-    if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
+    if p.topic is Topic.ABILITY:
+        return _ability(p, a)
+    if p.topic is Topic.OTHER_COST:
         return _way(p, a)
     if p.topic in (Topic.COLOUR, Topic.MANA_TYPE) or p.options and {o.name for o in p.options} <= set(w.COLOUR_NAMES.values()):
-        return _colour(p, a, asked)
+        return _colour(p, a, asked, state, before or state)
     if p.topic is Topic.CARD_NAME:
         pick = a.pick("name")
         return w.spell_out(in_plain_letters(pick.word)) if pick else None
@@ -84,8 +96,8 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
         return _yes_no(any(r.name in p.names for r in _picked(a, "search")))
     if p.topic is Topic.CAST_IT:
         return _yes_no(a.pick("cast it") is not None) if a.pick("search") else None
-    if p.topic is Topic.BARGAIN:
-        return _yes_no(bool(a.payment.sacrificed) and a.ability == "bargain")
+    if p.topic is Topic.ADDED_COST and a.source is not None:
+        return _yes_no(any(way.key == a.ability for way in find(a.source.name).optional))
     if p.topic is Topic.CONFIRM_TARGET:
         return w.YES
     if p.ask is Ask.ONE_OF:
@@ -97,7 +109,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
 ASKED_AS: dict[str, frozenset[Topic]] = {
     "search": frozenset({Topic.FIND, Topic.TAKE_IT}), "cast it": frozenset({Topic.CAST_IT}), "imprint": frozenset({Topic.ENTER_CHOICE, Topic.FIND}),
     "enter paying": frozenset({Topic.PAY_TO_ENTER, Topic.ENTER_CHOICE, Topic.DISCARD}), "colour": frozenset({Topic.COLOUR, Topic.MANA_TYPE}),
-    "copy": frozenset({Topic.TARGET, Topic.FIND}), "discard": frozenset({Topic.DISCARD}), "may": frozenset({Topic.MAY}), "mode": frozenset({Topic.MODE}),
+    "copy": frozenset({Topic.TARGET, Topic.FIND}), "discard": frozenset({Topic.DISCARD}), "may": frozenset({Topic.MAY, Topic.PAY_TAX}), "mode": frozenset({Topic.MODE}),
     "name": frozenset({Topic.CARD_NAME}), "none": frozenset(), "order": frozenset({Topic.TRIGGER_ORDER}), "put": frozenset({Topic.FIND, Topic.TARGET}),
     "sacrifice": frozenset({Topic.SACRIFICE, Topic.TARGET}), "target": frozenset({Topic.TARGET, Topic.FIND}), "untap": frozenset({Topic.TARGET})}
 
@@ -124,6 +136,10 @@ def _may(p: Prompt, a: Action, state: State) -> w.Answer | None:
         return _yes_no(any(isinstance(e, Untap if way[1] == "Untap" else TapIt) for e in meant))
     if p.text.startswith("Do you want to pay {X} to put it"):               # it was sent with the play what pays for it
         return w.YES
+    if a.kind is Kind.CAST and a.source and re.match(r"\w+ .+ or .+\?$", p.text):      # "Sacrifice a legendary creature or {2}?": the printed cost first
+        others = [way.key for way in find(a.source.name).ways if way.instead]
+        if others:
+            return _yes_no(a.ability not in others)
     said = a.pick("may")
     return _yes_no(said.word == "yes") if said else None
 
@@ -142,48 +158,118 @@ def _mode(p: Prompt, a: Action) -> w.Answer | None:
     return w.choose(done.key) if done else w.NO
 
 
+def _ability(p: Prompt, a: Action) -> w.Answer | None:
+    """Which side or ability of the card is played. Ways to cast it that are abilities of their own (overload, escape) are named."""
+    if not p.options:
+        return None
+    if a.kind is Kind.ACTIVATE:
+        said = words_of(a, replace(p.options[0], abilities=tuple(o.name for o in p.options)))
+        return w.choose(next((o for o in p.options if said and said in o.name), p.options[0]).key)
+    name = a.source.name if a.source else ""
+    side = find(name).back if a.ability == "back" else name
+    named = next((o for o in p.options if a.ability and a.ability in o.name.replace(name, "").lower()), None)
+    plain = [o for o in p.options if o.name.startswith("Play ") == (a.kind is Kind.LAND) and side in o.name]
+    return w.choose((named or min(plain, key=lambda o: len(o.name), default=p.options[0])).key)
+
+
+_PRICES = {PayLife: "life", ExileCost: "exile", Sacrifice: "sacrifice", ReturnCost: "return", DiscardCost: "discard"}
+
+
 def _way(p: Prompt, a: Action) -> w.Answer | None:
-    """The option that names our way of casting; without one the plain cast, which comes last among alternatives."""
-    words = [o.name.lower() for o in p.options]
-    if a.ability:
-        for o, text in zip(p.options, words):
-            if a.ability.lower() in text:
-                return w.choose(o.key)
-    plain = next((o for o, text in zip(p.options, words) if text.startswith(("play ", "cast "))
-                  and " alternative" not in text and " with " not in text), None)
-    return w.choose((plain or p.options[-1 if p.topic is Topic.OTHER_COST else 0]).key) if p.options else None
+    """The engine names an alternative cost by its keyword (evoke, dash) or by nothing but its price, and says whose it is. The last
+    option is the printed cost: for the plain cast, and for ways that are no alternative cost to the engine (a kicker, one cost of two)."""
+    if not p.options or a.source is None:
+        return None
+    card = find(a.source.name)
+    way = next((x for x in card.ways if x.key == a.ability and x.zone == HAND and not x.instead), None)
+    plain = next((o for o in p.options if "no alternative cost" in o.name), p.options[-1])
+    ours = [o for o in p.options if o is not plain and (whose := re.search(r"\(source: (.+)\)$", o.name)) and called(whose[1]) == card.name]
+    if way is None or not ours:
+        return w.choose(plain.key)
+    prices = {_PRICES[type(c)] for c in way.extra if type(c) in _PRICES}
+
+    def fits(o: Option) -> tuple[bool, int]:
+        text = o.name.lower()
+        return f"with {way.key} alternative" in text, sum(x in text for x in prices)
+    return w.choose(max(ours, key=fits).key)
 
 
-def _colour(p: Prompt, a: Action, asked: int) -> w.Answer | None:
+def _colour(p: Prompt, a: Action, asked: int, state: State, before: State) -> w.Answer | None:
+    """First the sources that pay, in their order, then the mana the play itself makes: one question for each mana, or one for all of one colour."""
     by_name = {o.name: o for o in p.options}
-    pick = a.pick("colour")
-    taps = [s for s in _taps(a) if p.topic is Topic.COLOUR or len(s.makes) > 1]
-    word = (pick.word[::-1] if p.topic is Topic.MANA_TYPE else pick.word) if pick else ""      # what another permanent adds stands last
-    wanted = list(word[asked:] + word[:asked])                              # one question for each mana, or one for all of one colour
-    if p.topic is Topic.MANA_TYPE:
-        wanted += [s.makes[-1] for s in taps[asked:] + taps[:asked]]
-    else:                                                                   # a source that makes several colours asks for each
-        made = [c for s in taps for c in (s.makes if len(set(s.makes)) > 1 else s.makes[:1])]
-        wanted += made[asked:] + made[:asked]
+    pick, taps = a.pick("colour"), [(s, _made(s, before)) for s in _taps(a)]
+    if p.topic is Topic.MANA_TYPE:                                          # what another permanent adds: only if there are several to choose from
+        due = [(s, c) for s, (own, more) in taps if len(set(own)) > 1 for c in more]
+        word = pick.word[::-1] if pick else ""                              # of mana made for itself it stands last
+        rest = [s.makes[-1] for s, _ in taps if len(s.makes) > 1]
+    else:                                                                   # one that makes several colours at once asks for each
+        due = [(s, c) for s, (own, _) in taps if _asks(s, before) for c in (own if len(set(own)) > 1 else own[:1])]
+        word, rest = pick.word if pick else "", [s.makes[0] for s, _ in taps]
+    asked = _at(asked, [s for s, _ in due], state, before)
+    at, own = asked - len(due), [c for _, c in due]
+    wanted = [*own[asked:], *(word[at:] + word[:at] if at > 0 else word), *own[:asked], *rest]
     return next((w.choose(by_name[n].key) for c in wanted if (n := w.COLOUR_NAMES[c]) in by_name), None)
 
 
-def _split(p: Prompt, a: Action, asked: int) -> w.Answer | None:
+def _at(asked: int, due: list[Tap], state: State, before: State) -> int:
+    """Which of these questions is put now. The engine leaves one out if what is still owed allows only one colour, so counting is not
+    enough: the last source that is tapped or gone by now is the one that asks. A source that does not tap, or is paid for by one that
+    asks as well, shows nothing: then the count holds."""
+    def used(s: Tap) -> bool:
+        t, was = state.thing(s.source.id), before.thing(s.source.id)
+        return was is not None and not was.tapped and (t is None or t.tapped)
+    if any(s.feeds or not _spends(s, before) for s in due):
+        return asked
+    at = [k for k, s in enumerate(due) if used(s)]
+    if not at:
+        return asked
+    first = next(k for k, s in enumerate(due) if s == due[at[-1]])
+    return min(max(asked, first), at[-1])
+
+
+def _spends(s: Tap, before: State) -> bool:
+    """It is tapped or given up for its mana."""
+    t = before.thing(s.source.id)
+    abilities = abilities_of(before, t) if t else ()
+    return s.ability < len(abilities) and any(isinstance(c, TapSelf) or c == Sacrifice() for c in abilities[s.ability].extra)
+
+
+def _split(p: Prompt, a: Action, asked: int, before: State) -> w.Answer | None:
     """"Distribute mana among colors": how much of each, in the order of the colours. What another permanent adds to it stands last in
     the word, and is asked for afterwards."""
     pick = a.pick("colour")
-    words = [pick.word] if pick else [s.makes for s in _taps(a) if len(s.makes) > 1][asked:]          # while a play is paid: each source in turn
+    words = [s.makes for s in _taps(a) if _asks(s, before) and any(len(set(o)) > 1 for o in _options(s, before))][asked:]      # while a play is paid: each source in turn
+    words += [pick.word] if pick else []
     if not words or p.items != len(COLOURS) or len(words[0]) < p.total_low:
         return None
     return w.amounts([words[0][:p.total_low].count(c) for c in COLOURS])
 
 
 def _taps(a: Action) -> list[Tap]:
-    out: list[Tap] = []
-    for s in a.payment.steps:
-        if isinstance(s, Tap):
-            out += [f for f in s.feeds if isinstance(f, Tap)] + [s]
-    return out
+    """In the order in which they make their mana: what pays for a filter comes before it."""
+    def each(s: object) -> list[Tap]:
+        return [t for f in s.feeds for t in each(f)] + [s] if isinstance(s, Tap) else []
+    return [t for s in a.payment.steps for t in each(s)]
+
+
+def _options(s: Tap, before: State) -> tuple[str, ...]:
+    """What this source can make by itself. One that came to us later is read from its card."""
+    thing = before.thing(s.source.id) or Thing(s.source.id, find(s.source.name))
+    abilities = abilities_of(before, thing)
+    return of_itself(before, thing, abilities[s.ability]) if s.ability < len(abilities) else ()
+
+
+def _asks(s: Tap, before: State) -> bool:
+    return len(set(_options(s, before))) > 1
+
+
+def _made(s: Tap, before: State) -> tuple[str, str]:
+    """Its own mana, and what other permanents add to it."""
+    own = max((o for o in _options(s, before) if s.makes.startswith(o)), key=len, default=s.makes)
+    n = len(own)
+    while own and s.makes.startswith(own, n):                               # three times as much, of the same
+        n += len(own)
+    return s.makes[:n], s.makes[n:]
 
 
 def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
