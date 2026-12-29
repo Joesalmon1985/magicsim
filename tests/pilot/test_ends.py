@@ -10,6 +10,7 @@ from commander_lab.pilot.tactics.ahead import chance
 from commander_lab.pilot.tactics.combat import strike
 from commander_lab.pilot.tactics.ends import runs_out, ways_left
 from commander_lab.pilot.tactics.features import measure
+from commander_lab.pilot.tactics.planner import _Then
 from commander_lab.pilot.weights import WEIGHTS, total
 
 ORACLE, FINALE = "Thassa's Oracle", "Finale of Devastation"
@@ -87,4 +88,4 @@ def test_an_army_that_wins_next_turn_is_seen_now(power: int, walls: int, sees: b
     state, deck = position((), (), life=40, walls=walls)
     body = tuple(Thing(f"b{k}", find("Elvish Mystic"), power=10, sick=True) for k in range(power // 10))
     state = state.with_me(battlefield=body)
-    assert not strike(state) and (chance(state, deck, lambda *_: None) > 0) == sees                                       # type: ignore[arg-type]
+    assert not strike(state) and (chance(state, deck, _Then()) > 0) == sees
