@@ -115,7 +115,8 @@ def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None
                        if t.card.is_land or facts.makes(t.card) or facts.fodder(t.card) or any(facts.finds(t.card, n) for n in wants))
     found = search(state, Goal(done=complete, left=lambda s: _left(s, r), pieces=r.pieces,
                                wishes=Wishes(wants=wants, keep=needed(deck), only=useful, avoid=avoid)), nodes=SETUPS, lines=3)
-    good = [line for line in found if ahead.chance(line.after, deck, _there) > 0]
+    good = [line for line in found if (then := ahead.next_turn(line.after, deck)) is not None
+            and _there(then, deck, r) is not None and ahead.chance(line.after, deck, _there) > 0]            # by this recipe, not one that is there anyway
     best = max(good, key=lambda line: (ahead.chance(line.after, deck, _there), hoped(line.after, state, deck, value(state, deck)), -len(line.steps)), default=None)
     return plan_of(state, deck, Aim.DEVELOP, f"{r.name}, next turn", best) if best is not None else None
 
