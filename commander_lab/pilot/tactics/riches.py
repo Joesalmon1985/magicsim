@@ -213,9 +213,12 @@ def _worked(state: State, r: Recipe, avoid: Refused) -> Line | None:
         return None
     begun = (_all_played(line, r, r.finish[k:], avoid, known) for k in range(len(r.finish)))           # a circle too: a tapped land is woken first
     line = next((b for b in begun if b is not None), None)
+    rounds: list[Line] = []                                             # where each began
     for _ in range(FINISH):
         if line is None or line.after.won:
             return line
+        line = loops.repeated(line, rounds)
+        rounds.append(line)
         before = loops.measure(line.after)[-1]
         line = _all_played(line, r, r.finish, avoid, known)
         if line is None or not line.after.won and loops.measure(line.after)[-1] <= before:
