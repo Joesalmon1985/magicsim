@@ -26,7 +26,7 @@ Against the hypothesis stands also: in 0 of 43 searches would another card have 
 |---|---|---|---|
 | Action plan | `Action` with targets, modes, X, searches, exact `Payment` (`model/state.py:168-218`); proof (`tactics/proof.py`) | choices on resolution are partly unplanned (`execute/unplanned.py`: 681 of 16,451 answers in the sample timed) | |
 | Turn plan | `Plan` and `Progress`: follows steps, compares with the position foreseen, breaks and replans (`execute/pilot.py`) | the win in progress is not told to `defence.py`: own spells protected 0 of 28 to 30 times | |
-| Multi-turn plan | next turn only | | game plan, milestones, alternatives, fates |
+| Multi-turn plan | next turn only | | one stored sequence of plays by turn, conditions for unknown draws, fates |
 | Distance | `_left`, `complete`, `_affordable`, `ends.ways_left`, `threat.Role.missing`: five partial answers to one question | | one shared evaluation; probability by turn |
 | Certainty | `Plan.certain`, `chance`, `cut` (searches that ended early) | `cut` is recorded but decides nothing; "certain" was read as "nobody can stop it" | graded evidence |
 | Ledger | `payments(reserve=, exclude=)` (`model/pay.py:244`), `Wishes.keep` and `.reserve` (`model/actions.py:35`), restricted and one-shot sources (`model/mana.py:20`) | `reserve` is mana costs only, silently dropped when mana is short (`pay.py:268`); no reserve for costs paid on resolution (`pilot.py:374`, `effects.py:123`, `:591`); `keep` is all recipe names, always (`numbers.needed`) | commitments with owner and price; life, land drop, graveyard fuel, activations |
@@ -55,10 +55,10 @@ Floating restricted mana, general delayed triggers and X or modes of opponents' 
 ## 4. Follow-through as a measure
 
 An objective is opened by a play made for later (search, ritual held, engine piece) and closed with exactly one fate:
-`COMPLETED`, `REPLACED(by, both estimates)`, `INVALIDATED(what changed)`, `INFEASIBLE`, `EXPIRED(game over)`, `LOST`. `LOST` = still feasible, not better replaced, no reason recorded. Target: 0.
+`COMPLETED`, `REPLACED(by, both estimates)`, `INVALIDATED(what changed)`, `INFEASIBLE`, `EXPIRED(game over)`, `LOST`. `LOST` = still feasible, not better replaced, no reason recorded. Target: 0. (These are the fates of a purpose, counted from old records. The fates of single steps in 5.2 replace them once the pilot writes them; `LOST` is then `UNEXPLAINED`.)
 "Offered but valued lower" is `REPLACED` only if the estimate for the new plan is higher *in the same measure*; the Wheel case compares a guess for next turn with board value today, so it is a fault of valuation, not of memory.
 
-The first count above was made from plan names and has two known errors of its own kind (one play carried a second recipe's name; one card's path is unclear). From M3 the pilot writes the fates itself.
+The first count above was made from plan names and has two known errors of its own kind (one play carried a second recipe's name; one card's path is unclear). From M3 the pilot writes the fates itself, step by step (5.2).
 For the old pilots only card fates can be counted, not purposes.
 
 ## 5. Design
@@ -106,36 +106,88 @@ How it is worked out, cheapest first:
 It replaces `_left`, `complete`, `_affordable`, the counting in `ends.ways_left` and `threat.Role.missing`. If those stay beside it, the work has failed.
 The same function reads an opponent's public side, with their hidden cards as unknown draws.
 
-### 5.2 Game plan
+### 5.2 The plan: one sequence of plays, by turn
+
+Revised at the owner's wish: the plan *is* the list of plays intended for each coming turn. The `GamePlan` record proposed before (milestones, guards, commitments, alternatives beside the plays) is dropped; all of that is worked out from the sequence.
+
+```
+T1  play Command Tower; cast Sol Ring
+T2  play Mana Confluence; cast Bloom Tender; cast Kinnan if 2 mana is left
+    until T3: hold Swan Song (U) against a win
+T3  if a land was drawn (41%): play it
+    cast Emiel; cast Derevi; run [Derevi untaps the source] until 12 mana; cast Sisay; search Mount Doom; run [burn] until the table is dead
+```
+(The form only. Whether these plays can be paid for is what the generator has to work out; the figure is made up.)
 
 ```python
 @dataclass(frozen=True)
-class GamePlan:
-    main: Route; others: tuple[Route, ...]        # at most 3 in all
-    distance: tuple[Distance, ...]
-    milestones: tuple[Milestone, ...]             # requirement and own turn; what "on time" means
-    commitments: tuple[Commitment, ...]
-    guards: tuple[Requirement, ...]               # protection wanted, answers to hold, against whom
-    void_if: frozenset[FactKey]                   # facts whose change makes us think again
-    made: Turn; why: tuple[Change, ...]           # history of fates, bounded
-```
+class Step:
+    play: Action | Intent | Run | Hold            # Action: complete, with payment. Intent: kind, card, target or search wish; payment still open
+    when: tuple[Condition, ...] = ()              # all must hold; empty: certain as far as we know
+    otherwise: "Step | None" = None               # one level, no trees
+    serves: RequirementId = ""                    # which gap of the route it fills: the reason, from data
+    evidence: Evidence = Evidence.ESTIMATED
 
-It holds no actions. It is not a script: it says what is wanted and by when. A turn plan is judged by how it changes `distance`, besides the present value. The text for people is generated from these fields.
+Run  = (recipe, bound pieces, until)              # a reference to a recipe or pattern; its plays are not copied in
+Hold = (card, cost, against, until)               # an answer kept ready is an intended play too
+Condition = Drew(filter) | Have(card) | CanPay(cost) | InPlay(filter) | Unanswered(step) | NoLock(kind) | Opponent(who, fact)
 
-### 5.3 Ledger
-
-```python
 @dataclass(frozen=True)
-class Commitment:
-    what: SourceRef | CardRef | Life | LandDrop | GraveyardCards | Activation | Cost
-    for_: RouteId | Guard
-    until: Turn
-    price: float                                  # loss of distance if broken, in the measure of 5.1; not a veto
+class TurnPart:
+    turn: int                                     # our own turns, counted
+    steps: tuple[Step, ...]
+    distance: Distance                            # expected at its end: what "on time" means
+
+@dataclass(frozen=True)
+class Sequence:
+    route: RouteId                                # what it is for
+    turns: tuple[TurnPart, ...]                   # at most 4
+    passed_over: tuple[tuple[RouteId, Distance, str], ...]     # at most 2: name, distance and why not. No second sequence is stored
+    version: int; cause: Change                   # what made this version
 ```
 
-`Ledger.view(state)` gives, from one place: floating, available now, potential, restricted, committed, held for answers, free. It computes from `State` and stores only commitments, so it cannot disagree with the board.
+**Only the present turn is exact.** `turns[0]` holds complete `Action`s, proven by the model. Later turns hold `Intent`s: *what*, not how it is paid. An unknown card is never named: it is a condition with its chance (`Drew(land)`), and what depends on it is worth that much less.
+
+**Can the turn planner run it? Yes [SHOWN in part].** `Progress` already follows a tuple of steps, compares, breaks and replans; `bind.py` already fits a step to the present position; `ahead.next_turn` already gives the position in which T2 begins. So:
+- `Progress.plan` becomes `Sequence`, and the plays it follows are `turns[0].steps`. When our next turn begins, T2 moves up and the turn planner turns its `Intent`s into `Action`s: it starts from them and may improve on them.
+- Today's `Plan` stays as what the planner offers to strategy, a candidate that is thrown away after the choice. Strategy chooses among whole sequences by numbers, as now.
+- So **one** copy of the intentions is stored. The ledger, milestones and the text for people are read from it.
+
+**Trial, read only** (`v12/scripts/roll.py`; 12 games, 48 seats, 191 own turns). The present planner was called on the turn, then on the position it leads to, twice more, with known cards only.
+
+| | this turn | next | the one after |
+|---|---|---|---|
+| Plays written down, new pilots' seats | 384 | 113 | 22 |
+| of these made in that turn | 96% | 84% | 55% |
+| Share of all plays made that were written down | 46% (loops are counted play by play) | 14% | 10% |
+| Old pilots' seats: written plays that the old pilot made | 58% | 36% | 24% |
+
+- 143 of 191 reached a third turn; those that did not mostly stop at unknown draws.
+- What is written comes true rather often; the trouble is that **little is written**. With known cards only, later turns are often empty: a hand short of land says "wait, wait, wait" where a player says "a land, then Tymna". Conditions are therefore the core of the format, not an extra.
+- Median 190 ms, but 7.3 s at the 95th percentile, 13 s at most (while games were being played on the same computer). Calling the full planner for each later turn is too dear.
+- The 96% flatters: for the new seats it is the same planner asked twice. It is no sign of quality. The rows of the old seats show how differently that pilot plays.
+
+**How it is made.**
+1. Routes with their distances and gaps (5.1): at most 3 candidates.
+2. For each, the present turn by today's beam, valued also by distance.
+3. Later turns by a cheap scheduler, `tactics/schedule.py`: the steps the gaps ask for are put into the earliest turn whose lands, mana and colours carry them, and checked by `apply` as far as cards are known. No beam. What waits for a card gets its condition and chance.
+4. Strategy picks one. The random draw that explores between near equals is made once per sequence and kept, or the plan would flip at each prompt.
+5. A new sequence replaces the old only for a named cause and a better estimate beyond a small margin.
+
+**Reading it afterwards.** Each step ends with exactly one fate, written at once, with the event behind it: `DONE`, `MOVED(turn)`, `CONDITION_FALSE(which)`, `OVERTAKEN(better version, both distances)`, `DISRUPTED(event)`, `REFUSED(engine)`, `GAME_OVER`, or `UNEXPLAINED`. Each play that was *not* planned names its cause too: new card, answer, forced choice.
+The report of a game shows for every turn: planned at the end of the turn before, planned as the turn began, played, and the reasons for each difference. `UNEXPLAINED` must be 0.
+Following the plan literally is **not** the aim and not a measure of quality; a good pilot changes its mind when a better card comes. What is measured is whether each change has a reason and whether the distances come true.
+
+**Where the simple form reaches its limits.**
+- It is one line, not a tree. Two equal hopes ("land or rock") need `otherwise` or a wider filter; more than that is left to replanning.
+- Turns 3 and 4 are mostly direction and reservations. They must never overrule a clearly better play now.
+- Loops and long wins stay one `Run`; written out they are hundreds of plays.
+
+### 5.3 Ledger: a view of the sequence, not a store
+
+Every card, source, land drop, life or fuel that a later step or a `Hold` needs is committed *because the step needs it*. `Ledger.view(state, sequence)` works out: floating, available now, potential, restricted, committed (to which step, at what price), free. Nothing else is stored, so it can contradict neither the board nor the plan.
+The price of breaking a commitment is the loss of distance if that step falls away. It is a price, not a veto; survival outweighs any.
 The payment solver stays the only one that pays. It gets commitments through `reserve` and `exclude`, and must *report* what a payment breaks instead of dropping the reserve in silence. Costs paid on resolution (taxes) go the same way.
-Breaking a commitment is always allowed at its price; survival outweighs any.
 
 ### 5.4 Opponents
 
@@ -157,16 +209,16 @@ It replaces the constant 0.93 and the flat worth of what opponents have. `threat
 
 | Layer | Owns | Must not |
 |---|---|---|
-| `model/` | state, rules, payment, `ledger.py` view | know plans or weights |
+| `model/` | state, rules, payment (told what to spare, reports what it breaks) | know plans or weights |
 | `cards/`, `decks/` | capabilities; routes as data | hold decisions |
 | `tactics/routes.py` (new) | requirements, distance, for us and for them | choose |
 | `tactics/opponents.py` (new; takes over most of `threat.py`) | assessments | react to single card names |
-| `tactics/planner.py` | turn plans, now also towards milestones | store anything |
-| `execute/intent.py` (new) | the one stored `GamePlan`; opens, updates, closes with a fate | evaluate |
-| `strategy/` | which game plan and turn plan, from numbers and attributes | see cards |
-| `execute/pilot.py` | `Progress`, sending | a second memory of purposes |
+| `tactics/planner.py` | the exact plays of the present turn, starting from what the sequence intends for it | store anything |
+| `tactics/schedule.py` (new) | writes sequences from routes; the ledger view | choose or store |
+| `strategy/` | which sequence, from numbers and attributes | see cards |
+| `execute/pilot.py` | `Progress` with the one stored `Sequence`; follows it, versions it, closes each step with its fate | hold a second record of purposes |
 
-Three new modules, one enlarged view. Every module above it deletes what it replaces in the same milestone.
+Three new modules, no new store. Every module above it deletes what it replaces in the same milestone.
 
 ### 5.6 Cost
 
@@ -176,7 +228,7 @@ Three new modules, one enlarged view. Every module above it deletes what it repl
 |---|---|---|
 | pass, nothing relevant changed | compare keys | +0.5 ms |
 | a relevant fact changed | refresh the routes touched | 5 ms |
-| own turn begins, a key piece lost, an opponent nearly ready | all routes, new game plan, proofs | 250 ms |
+| own turn begins, a key piece lost, an opponent nearly ready | all routes, new sequence, proofs | 250 ms |
 
 Limits count positions, not time, so games stay reproducible. Total planning time per game at most 1.3 times today's; no decision above 5 s.
 
@@ -189,9 +241,9 @@ Each milestone sits behind a switch, is measured alone, and leaves the frozen ol
 | **M0** Measure | shadow comparison, strict fingerprint, fates counted from records | changing any single field of a position changes its fingerprint; same-kind error at most 0.1%; every round A decision compared |
 | **M1** Faults that are not planning | stack identity; the running win told to `defence`; reserve for taxes; full-throw-away when dying; answers beside the top of the stack | each has a law whose variations fail before and pass after; own win pieces protected at least as often as by the old pilots; Spellskite loop gone |
 | **M2** Distance, read only | `routes.py`, computed and logged, used by nothing | never "impossible" where a win was then made, over all recorded positions; on held-out deals AUC for a win within two more turns at least 0.70 and at least 0.05 above the present value, in no deck below 0.60; time as in 5.6. **Otherwise stop and rethink** |
-| **M3** Persistence, read only | `intent.py` keeps a game plan and writes fates | stored plan equals one made afresh wherever nothing relevant changed; `LOST` = 0; fates agree with a reader in 45 of 50 drawn cases |
+| **M3** Sequence, read only | `schedule.py` writes T1 to T4, `Progress` keeps it in the shadow, fates and the planned-against-played report | a kept sequence equals one made afresh wherever nothing relevant changed; no unknown card is ever named; `UNEXPLAINED` = 0; fates agree with a reader in 45 of 50 drawn cases; conditions come true as often as stated (within 5 points on held-out deals); plays foreseen one turn ahead, conditional ones counted, at least twice the 14% of the trial; budget of 5.6 |
 | **M4** Ledger | commitments into payments, discards, sacrifices, taxes | with no commitments all answers are as before; no payment breaks a commitment unreported; failures 5 to 8 below repaired |
-| **M5** Distance decides | turn plans and searches valued by change of distance | seats ever ready at least 32 of 96 (now 22, old 41); progress per own turn at least 0.9; fewer than half the turns with only "a good turn" (now 74%) |
+| **M5** The sequence decides | the present turn is played from `turns[0]`; plays and searches valued by change of distance | seats ever ready at least 32 of 96 (now 22, old 41); progress per own turn at least 0.9; fewer than half the turns with only "a good turn" (now 74%) |
 | **M6** Opponents | assessment into risk, answers, timing | hidden-card test; readiness predicts opponents' wins on held-out deals better than the constant |
 | **M7** Recovery | alternatives taken when the main route dies | after a stopped win a new route within one own turn wherever one is feasible |
 | **M8** Knowledge | routes from capabilities beside named recipes | all 14 loop recipes found again without their card names; every loop found passes `loops.run`; no false one in 1,000 drawn sets of cards |
@@ -203,9 +255,9 @@ M8 may move forward if the root cause analysis finds unknown wins to be common. 
 **What the swap test changes.** Weak later play (60 or more): order as above. Weak opening (36 or fewer): M5 starts with mulligans and turns 1 and 2, and a horizon beyond next turn loses weight. No clear answer: M1 is played alone first, since its faults may be a good part of the gap.
 
 ### Ablations
-Switches: faults (F), distance (D), persistence (P), ledger (L), opponents (O).
+Switches: faults (F), distance (D), persistence (P: the sequence is kept, against made anew each time), ledger (L), opponents (O), and the horizon H of 1, 2, 3 or 4 turns.
 1. Baseline, then F alone, then F+D, F+D+P, F+D+P+L, F+D+P+L+O.
-2. From the full set, each one taken out: does it still earn its place? **P against D without P is the direct test of the owner's hypothesis.**
+2. From the full set, each one taken out: does it still earn its place? **H = 1 against H = 3, and P on against off, are the direct tests of the owner's hypothesis**: does looking further help, and does keeping the plan help?
 3. A control: distance with its requirements shuffled among routes. If that helps as much, the gain is not understanding.
 
 **What games can tell.** In 96 four-player games with two seats of each kind, chance alone moves wins by about 10 either way (95%). Single switches will seldom show in wins. They are screened on shadow decisions, readiness and progress;
@@ -254,4 +306,4 @@ Limits, said plainly: interactions in Magic cannot be decided in general, so thi
 3. Do the old pilots plan ahead, or do their many rules only push towards pieces? They rate a predicted winning turn in places. If a plain preference for pieces explains their lead, D may do without P.
 4. What of the old pilots is worth taking over as a fact or a bound, not as a preference?
 
-Scripts behind the figures: `v12/scripts/` (`strict.py` section 3, `follow.py` and `purpose.py` section 4, `dist.py` section 1). They read the round's logs, which are not in the repository, and helpers of `wip/v11-swap`.
+Scripts behind the figures: `v12/scripts/` (`strict.py` section 3, `follow.py` and `purpose.py` section 4, `dist.py` section 1, `roll.py` section 5.2). They read the round's logs, which are not in the repository, and helpers of `wip/v11-swap`.
