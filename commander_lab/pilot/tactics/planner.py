@@ -164,7 +164,7 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
         tries = min(tries, SHORT)                                    # what is found at all is found by then
     goal = Goal(done=lambda s: _done(s, r, state.fresh), left=lambda s: _left(s, r),
                 wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), dig=missing if r.aim == WIN else frozenset(), keep=pieces | set(r.also), only=useful, avoid=avoid),
-                pieces=r.pieces)
+                pieces=r.pieces, wins=r.aim == WIN)
     if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state), avoid)) is not None:
         found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal, nodes=nodes, tries=tries)]
     elif r.aim == WIN and r.loop:
