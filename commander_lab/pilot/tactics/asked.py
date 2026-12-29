@@ -41,7 +41,8 @@ def played(state: State, name: str, deck: Deck, fits: Callable[[Action], bool]) 
     best: tuple[float, Action | None] = (0.0, None)
     for a in actions(state, Wishes(wants=wanted(state, deck), payments=1, only=frozenset({name}))):
         if a.source is not None and fits(a):
-            worth = _worth(settle(apply(state, a)), deck)
+            after = settle(apply(state, a))
+            worth = value(after, deck) + NOW * _of_use(after)
             if best[1] is None or worth > best[0]:
                 best = worth, a
     return best[1]
@@ -60,6 +61,14 @@ def welcome(state: State, item: Item, deck: Deck) -> bool | None:
 def _worth(state: State, deck: Deck) -> float:
     """The position, and the mana that can be used in it at once: a land that was untapped is worth no more otherwise."""
     return value(state, deck) + NOW * mana_at_hand(state)
+
+
+def _of_use(state: State) -> int:
+    """Mana left that something of ours can still take: in the turn of another only an instant or an ability."""
+    here = mana_at_hand(state)
+    if state.mine or any(a.cost and not a.is_mana for t in state.me.battlefield for a in t.card.abilities):
+        return here
+    return min(here, sum(t.card.value for t in state.hand if t.card.instant_speed))
 
 
 def _below(state: State, item: Item) -> tuple[Item, ...]:

@@ -1,0 +1,9 @@
+# Cursed Totem of another player stops Kinnan's ability. Into the Flood Maw returns it for a gift (a Fish), without it only a creature.
+pilot = "Kinnan"
+also = ["Hashaton"]
+turns = 2
+[position.Kinnan]
+hand = ["Into the Flood Maw"]
+battlefield = ["Kinnan, Bonder Prodigy", "Basalt Monolith", "Tropical Island", "Breeding Pool", "Forest", "Island"]
+[position.Hashaton]
+battlefield = ["Cursed Totem"]

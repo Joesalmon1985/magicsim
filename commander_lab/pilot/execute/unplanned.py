@@ -7,7 +7,7 @@ from ..cards.card import cost_of
 from ..cards.vocabulary import Counters, Dig, Draw, LoseGame, May, NextUpkeep, PutCounters, Search, Untap, YOU
 from ..decks.recipe import Deck
 from ..model.rules import amount, best_type, matches
-from ..model.state import Action, Item, Kind, State, Thing
+from ..model.state import Action, Item, Kind, State, Thing, replace
 from ..tactics import facts, small
 from ..tactics.asked import decide, played, welcome
 from ..tactics.value import on_board
@@ -33,14 +33,33 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
         return w.spell_out(named)                                                        # as the model does when it enters
     if p.topic is Topic.ENTER_CHOICE and (said := _welcomed(p, state, deck)) is not None:
         return said
+    if p.topic is Topic.OTHER_COST:
+        return _way(p, state, deck, asked)
     for item in state.stack[:1]:                                                           # who asks lies on top; no other speaks for it
         if item.mine and (a := decide(state, item, deck, lambda a: says(a) is not None)) is not None:
             return says(a)
-    if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
+    if p.topic is Topic.ABILITY:
         for name in sorted(p.names):
             if (a := played(state, name, deck, lambda a: says(a) is not None)) is not None:
                 return says(a)
     return _welcomed(p, state, deck) if p.topic is Topic.MAY else None
+
+
+def _way(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
+    """How a spell is cast that nobody planned: for nothing if that is offered; else the best way we can pay for. The engine lists the
+    printed cost without asking whether it can be paid, any other only if it can."""
+    if (free := next((o for o in p.options if "without paying its mana cost" in o.name), None)) is not None:
+        return w.choose(free.key)
+    here, names = state, sorted(p.names)
+    if state.stack and (top := state.stack[0]).mine and top.is_spell:                      # it is announced: seen as it lay before
+        thing, below = top.thing or Thing(top.id, top.card), state.stack[1:]
+        here = replace(state, stack=below).with_me(command=(*state.me.command, thing)) if top.zone == "command" else replace(state, stack=below, hand=(*state.hand, thing))
+        names = [top.card.name]
+    for name in names:
+        if (a := played(here, name, deck, lambda a: a.kind is Kind.CAST)) is not None:
+            return reply(p, a, here, asked)
+    other = next((o for o in p.options if "no alternative cost" not in o.name), None)
+    return w.choose(other.key) if other is not None else None
 
 
 def decided(state: State, item: Item, deck: Deck) -> Action | None:

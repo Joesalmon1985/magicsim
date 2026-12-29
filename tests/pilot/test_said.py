@@ -30,8 +30,8 @@ def announced(name: str, ability: str, *, kind: Kind = Kind.CAST, picks: tuple[P
     return Questions(replace(s, stack=(item, *s.stack)) if kind is not Kind.LAND else replace(s, stack=()), s, a, s)
 
 
-def chosen(q: Questions, text: str, options: list[str], kind: str = "GAME_CHOOSE_CHOICE") -> str:
-    said = q.ask(kind, text, None, LegalSpec("index", [{"index": k, "description": o} for k, o in enumerate(options)]))
+def chosen(q: Questions, text: str, options: list[str], kind: str = "GAME_CHOOSE_CHOICE", planned: bool = True) -> str:
+    said = q.ask(kind, text, None, LegalSpec("index", [{"index": k, "description": o} for k, o in enumerate(options)]), planned)
     return options[int(said["choice"])]
 
 
@@ -50,6 +50,43 @@ def test_the_way_is_found_wherever_it_stands_and_whoever_else_offers_one(name: s
         for options in ([ours, PRINTED], [*others, PRINTED]):
             assert chosen(announced(name, key), "You may choose an alternative cost", options) == ours
             assert chosen(announced(name, ""), "You may choose an alternative cost", options) == PRINTED
+
+
+def unplanned(name: str, lands: tuple[str, ...], options: list[str], *, announced: bool = True, hand: tuple[str, ...] = ("Island",), turn: str = "o1") -> str:
+    """Asked how this card is cast while no plan holds a word about it, with these lands to pay for it."""
+    s = place(CARDS[name], name, "hand")
+    card = next(t for t in s.hand if t.id == "x")
+    held = (*(Thing(f"n{k}", find(n)) for k, n in enumerate(hand)), *(() if announced else (card,)))
+    theirs = Item("s1", find("Rite of Flame"), False, "o1", find("Rite of Flame").cast)
+    item = Item("x", card.card, True, "me", thing=card, zone="hand")
+    s = replace(s, active=turn, hand=held, stack=(item, theirs) if announced else (theirs,)).with_me(battlefield=tuple(Thing(f"l{k}", find(n)) for k, n in enumerate(lands)))
+    return chosen(Questions(s, s, None, s), "You may choose an alternative cost", options, planned=False)        # type: ignore[arg-type]
+
+
+FREE = [n for n, key in WAYS if key == "free"]
+
+
+@pytest.mark.parametrize("lands", [(), ("Island",), ("Command Tower",) * 6])
+@pytest.mark.parametrize("name", FREE)
+def test_with_nothing_planned_the_free_way_is_taken(name: str, lands: tuple[str, ...]) -> None:
+    """Fierce Guardianship, Deadly Rollick and Deflecting Swat were cast for a printed cost that could not be paid."""
+    ours, lent = f"{HOWS['free']} (source: {name})", "Cast with alternative cost: {0} (source: Rooftop Storm)"
+    for options in ([ours, PRINTED], [lent, ours, PRINTED], [ours, lent, PRINTED]):
+        assert unplanned(name, lands, options) == ours
+
+
+@pytest.mark.parametrize("announced", [True, False])
+@pytest.mark.parametrize("lands", [(), ("Island",), ("Mountain",) * 6])
+def test_with_nothing_planned_no_cost_is_chosen_that_cannot_be_paid(lands: tuple[str, ...], announced: bool) -> None:
+    pitch = "Cast with alternative cost: Pay 1 life, Exile a blue card from your hand (source: Force of Will)"
+    for hand in (("Swan Song",), ("Swan Song", "Brain Freeze")):
+        assert unplanned("Force of Will", lands, [pitch, PRINTED], announced=announced, hand=hand) == pitch
+
+
+def test_with_nothing_planned_the_printed_cost_is_taken_where_it_leaves_us_better_off() -> None:
+    """The near counter-example: lands enough in the turn of another, nothing else to use them for, and the other way costs a card."""
+    pitch = "Cast with alternative cost: Pay 1 life, Exile a blue card from your hand (source: Force of Will)"
+    assert unplanned("Force of Will", ("Island",) * 5, [pitch, PRINTED], hand=("Rhystic Study",)) == PRINTED
 
 
 @pytest.mark.parametrize("name", [n for n in sorted(CARDS) if find(n).optional or any(w.instead for w in find(n).ways)])

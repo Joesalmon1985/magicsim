@@ -44,7 +44,7 @@ def test_what_beseech_finds_is_cast_for_an_artifact_an_enchantment_or_a_token(fo
     paid = [a for a in casts(s, BESEECH, found) if a.ability == "bargained"]
     assert paid
     for a in paid:
-        assert not refused(s, a) and [r.name for r in a.payment.sacrificed] == [given]
+        assert not refused(s, a) and [r.name for r in a.payment.price.sacrificed] == [given]
         after = settle(apply(s, a))
         assert given not in in_play(after)
         assert (found in in_play(after)) if find(found).is_permanent else after.fresh or after.stopped
@@ -87,7 +87,7 @@ def test_beseech_escapes_and_is_bargained() -> None:
     both = [a for a in casts(s, BESEECH, NECRO) if a.ability == "escape+bargained"]
     assert both
     for a in both:
-        assert not refused(s, a) and len(a.payment.exiled) == 3 and len(a.payment.sacrificed) == 1
+        assert not refused(s, a) and len(a.payment.exiled) == 3 and len(a.payment.price.sacrificed) == 1
         assert NECRO in in_play(settle(apply(s, a)))
 
 
@@ -128,7 +128,7 @@ def test_the_least_worth_is_given_up(spare: str) -> None:
     s = at((BESEECH,), (*LANDS, "Rhystic Study", "Mana Vault", spare))
     best = next(p for p in plans(s, DECK["RogSi"]) if any(a.ability == "bargained" for a in p.steps))
     a = next(a for a in best.steps if a.ability == "bargained")
-    assert [r.name for r in a.payment.sacrificed] == [spare]
+    assert [r.name for r in a.payment.price.sacrificed] == [spare]
 
 
 def test_beseech_for_breach_wins_with_what_lies_in_the_graveyard() -> None:

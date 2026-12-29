@@ -416,7 +416,9 @@ Gate aa942315 -> 276d5cf0, round 24. All 87 were read: **61 better, 16 equal, 10
 
 Of the same nature, repaired: the kicker, gift and bargain questions (gift was promised unplanned), "Sacrifice a legendary creature or {2}?", "Choose color" of Gemstone Caverns, land side or spell side. `tests/pilot/test_said.py` holds the variations.
 
-*To the owner of the model:* kicker, gift and bargain (Beseech the Mirror) are never offered as plays, so they are never paid.
+*Prices on top* (bargain, kicker, gift) are now ways to cast like every other: `rules.ways` gives each way once more with the price, also by escape ("escape+bargained"). Four cards of the six decks have one: Beseech the Mirror, Into the Flood Maw, Orim's Chant, Sowing Mycospawn (searched in the engine's sources). What Beseech finds is cast with its own targets, choices and triggers. Left out there, so that it comes to the hand: a card that asks for a further cost, an X or a mode, and a second search.
+
+*The way of a spell nobody planned:* for nothing if that is offered, else the best we can pay for. The engine lists the printed cost without asking whether it can be paid.
 
 ## The search (measured 28 December, landed 29 December)
 
