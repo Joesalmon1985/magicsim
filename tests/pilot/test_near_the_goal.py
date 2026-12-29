@@ -40,3 +40,19 @@ def test_the_third_colour_from_a_land_in_hand_is_found_beside_what_discards_our_
 def test_without_the_land_there_is_no_win() -> None:
     s = at("Thassa's Oracle|Demonic Consultation", "City of Traitors|Mana Confluence|Mox Amber", unseen="Badlands|Underground Sea|Ponder", step="PRECOMBAT_MAIN")
     assert not any(p.after.won for p in plans(s, ROGSI, frozenset()))
+
+
+def test_what_a_trigger_brings_back_is_as_near_as_a_spell_on_the_stack() -> None:
+    """r24:ia-fresh-13:3:35. Hashaton makes the Oracle anew out of the graveyard, and the diamond that threw it there has done its work."""
+    from commander_lab.pilot.model.state import Action, Item, Kind, Pick, Ref
+    deck = next(d for d in DECKS if d.name == "Hashaton")
+    r = next(r for r in deck.recipes if r.name == "empty library by a discard, then Oracle")
+    s = replace(at("", "Hashaton, Scarab's Fist|Island", grave="Tainted Pact|Lion's Eye Diamond|Thassa's Oracle"), unseen=frozenset())
+    s = replace(s, me=replace(s.me, library_size=0))
+    oracle = next(t for t in s.me.graveyard if t.card.name == "Thassa's Oracle")
+    us = next(t for t in s.me.battlefield if t.card.name.startswith("Hashaton"))
+
+    def asked(word: str):
+        a = Action(Kind.MANA, us.ref, picks=(Pick("may", (Ref(oracle.id, oracle.card.name),), word),))
+        return replace(s, stack=(Item("t", us.card, True, "me", us.card.triggers[0].effects, False, action=a, thing=us),))
+    assert _left(asked("yes"), r) < 1.0 < _left(asked("no"), r)
