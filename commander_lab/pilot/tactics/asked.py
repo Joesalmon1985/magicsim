@@ -27,7 +27,7 @@ def decide(state: State, item: Item, deck: Deck, fits: Callable[[Action], bool] 
     best: tuple[float, Action | None] = (0.0, None)
     try:
         for a in filter(fits, _ways(state, item, Wishes(wants=wanted(asks, deck), keep=needed))):
-            worth = _worth(_resolved(state, item, a), deck)
+            worth = worth_now(_resolved(state, item, a), deck)
             if best[1] is None or worth > best[0]:                    # of equals the first: the model lists its best first
                 best = worth, a
     except Unreadable:                                                # it speaks of something the prompt does not show
@@ -40,7 +40,7 @@ def played(state: State, name: str, deck: Deck, fits: Callable[[Action], bool]) 
     best: tuple[float, Action | None] = (0.0, None)
     for a in actions(state, Wishes(wants=wanted(state, deck), payments=1, only=frozenset({name}))):
         if a.source is not None and fits(a):
-            worth = _worth(settle(apply(state, a)), deck)
+            worth = worth_now(settle(apply(state, a)), deck)
             if best[1] is None or worth > best[0]:
                 best = worth, a
     return best[1]
@@ -51,12 +51,12 @@ def welcome(state: State, item: Item, deck: Deck) -> bool | None:
     if not _read(item):
         return None
     try:
-        return _worth(_resolved(state, item, decide(state, item, deck)), deck) >= _worth(replace(state, stopped="", stack=_below(state, item)), deck)
+        return worth_now(_resolved(state, item, decide(state, item, deck)), deck) >= worth_now(replace(state, stopped="", stack=_below(state, item)), deck)
     except Unreadable:
         return None
 
 
-def _worth(state: State, deck: Deck) -> float:
+def worth_now(state: State, deck: Deck) -> float:
     """The position, and the mana that can be used in it at once: a land that was untapped is worth no more otherwise."""
     return value(state, deck) + NOW * mana_at_hand(state)
 
@@ -94,4 +94,4 @@ def _ways(state: State, item: Item, w: Wishes) -> Iterator[Action]:
         yield from of(choices(state, card.cast, a))
 
 
-__all__ = ["decide", "played", "welcome"]
+__all__ = ["decide", "played", "welcome", "worth_now"]

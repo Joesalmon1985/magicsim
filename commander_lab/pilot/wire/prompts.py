@@ -169,7 +169,7 @@ def parse(req: Any) -> Prompt:
             topic = Topic.HAND_LIMIT
     taken = re.findall(r"^Put (.+) into your hand\?$", text)
     played = re.findall(r"^Choose spell or ability to play: (.+)$", text)
-    names = frozenset(taken) | frozenset(played) | frozenset(re.findall(r"source: ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
+    names = frozenset(taken) | frozenset(played) | frozenset(re.findall(r"(?:source|Discarded card): ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
     chosen = re.search(r"selected (\d+)", text)
     cost = re.search(r"^Pay ((?:\{[^}]+\})+)", text)
     life = re.search(r"\b(?:pay|lose) (\d+) life\b", text, re.I)
