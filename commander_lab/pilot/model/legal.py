@@ -31,9 +31,10 @@ def plays(state: State, t: Thing) -> tuple[Play, ...]:
 
 def _plays(state: State, t: Thing) -> Iterator[Play]:
     zone = state.zone_of(t.id)
-    if zone == "hand" and (t.card.is_land or t.card.back and find(t.card.back).is_land) and _land_drop(state):
+    lent = zone == "exile" and t.id in state.lent
+    if (zone == "hand" or lent) and (t.card.is_land or t.card.back and find(t.card.back).is_land) and _land_drop(state):
         yield Kind.LAND, None
-    if zone in ("hand", "command", "graveyard"):
+    if zone in ("hand", "command", "graveyard") or lent:
         for w in ways(state, t):
             yield Kind.CAST, w
     if zone in ("battlefield", "hand", "command"):

@@ -155,6 +155,27 @@ def draws_while_here(card: Card, life: int = 40) -> float:
 
 
 @lru_cache(maxsize=None)
+def draws_from_others(card: Card) -> float:
+    """The part of them that only comes when an opponent does something."""
+    return AGAIN * sum(e.n if isinstance(e.n, int) else 2 for t in card.triggers if t.who == v.OPPONENT and t.when != v.ENTERS
+                       for e in words(t.effects) if isinstance(e, v.Draw) and e.who == v.YOU)
+
+
+@lru_cache(maxsize=None)
+def dearer(card: Card) -> str:
+    """The counters by which it asks for more each turn to stay; "" if it does not."""
+    return next((e.times.kind for t in card.triggers for e in t.effects if isinstance(e, v.May) and isinstance(e.times, v.Counters)
+                 and any(isinstance(x, v.MakeSacrifice) and x.what.name == v.SELF for x in e.otherwise)), "")
+
+
+@lru_cache(maxsize=None)
+def too_dear(card: Card, life: int) -> bool:
+    """It draws for life, and its limit lets us spend none of what we have."""
+    said = (*spell_words(card), *(e for a in card.abilities if any(isinstance(c, v.PayLife) for c in a.extra) for e in words(a.effects)))
+    return life <= limit(card.name).life_left and any(isinstance(e, (v.DrawForLife, v.ExileThenHand)) for e in said)
+
+
+@lru_cache(maxsize=None)
 def finds_while_here(card: Card) -> int:
     """Cards a permanent can still find for us: one if it is gone by that, several if not. A search for nothing but lands is mana."""
     spells = [c for n in TABLE if not (c := find(n)).is_land]

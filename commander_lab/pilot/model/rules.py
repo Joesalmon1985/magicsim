@@ -367,7 +367,7 @@ def castable(state: State, thing: Thing, way: Way | None = None) -> bool:
     if way is not None and not isinstance(way.condition, Was) and not holds(state, way.condition, me=thing):
         return False
     allowed = way.zone if way is not None else "hand"
-    if zone != allowed and not (zone == "command" and allowed == "hand"):
+    if zone != allowed and not (allowed == "hand" and (zone == "command" or zone == "exile" and thing.id in state.lent)):
         return False
     return card.instant_speed or (state.main_phase and not state.stack) or any(
         isinstance(s, AsFlash) and controller == state.me.name and matches(s.what, card) for s, controller in state.statics)
@@ -376,7 +376,7 @@ def castable(state: State, thing: Thing, way: Way | None = None) -> bool:
 def ways(state: State, thing: Thing) -> tuple[Way | None, ...]:
     """The printed way (None), the others the card has, and those a permanent gives it (escape)."""
     card, out = thing.card, []
-    if state.zone_of(thing.id) in ("hand", "command"):
+    if state.zone_of(thing.id) in ("hand", "command", "exile"):
         out.append(None)
     out += [w for w in card.ways]
     for s, controller in state.statics:

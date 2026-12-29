@@ -37,7 +37,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
     coming = made | {c for t in state.hand if t.card.is_land for c in facts.colours(t.card)}
-    held = [in_hand(t, deck, made, coming) if _toll(t.card) < life else {"hand_card": 1} for t in state.hand]
+    held = [in_hand(t, deck, made, coming) if usable(t.card, life) else {"hand_card": 1} for t in state.hand]
     if state.lots:                                                    # one that may be gone counts by the chance that it is here
         held = [{k: n * prod(lot.stays(t.id) for lot in state.lots) for k, n in f.items()} for t, f in zip(state.hand, held)]
     if ends and len(held) > HAND_LIMIT:
@@ -129,6 +129,17 @@ def _toll(card: Card) -> int:
     """Life that is gone once it is played for what it is there for."""
     given_up = [a for a in card.abilities if not a.is_mana] if _fetches(card) else ()
     return _taken(card.cast) + min((sum(c.n for c in a.extra if isinstance(c, v.PayLife) and isinstance(c.n, int)) for a in given_up), default=0)
+
+
+def usable(card: Card, life: int) -> bool:
+    """What it is there for can be paid with this life."""
+    return _toll(card) < life and not facts.too_dear(card, life)
+
+
+def pace(state: State) -> float:
+    """What the opponents have in play for each turn they had, one card a turn being full: how much of what waits for their plays will come."""
+    turns = len(state.others) * max(0, state.round - 1)
+    return min(1.0, (1 + sum(not t.token for o in state.others for t in o.battlefield)) / (1 + turns))
 
 
 def _taken(effects: tuple) -> int:
@@ -224,8 +235,10 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     lent = _lent(state, t)
     if t.token and (mana or lent):
         return {"board_token_mana": 1}
-    out: dict[str, float] = {"board_card": not (locked or t.token or t.commander or facts.leaves_by_itself(c)),
-                             "board_draws": min(facts.draws_while_here(c, life), 10), "board_finds": facts.finds_while_here(c),
+    stays = 1.0 / (1 + t.counter(kind)) if (kind := facts.dearer(c)) else 1.0                 # the turns we shall still pay for it grow fewer
+    others = (1.0 - pace(state)) * facts.draws_from_others(c) if state is not None else 0.0
+    out: dict[str, float] = {"board_card": stays * (not (locked or t.token or t.commander or facts.leaves_by_itself(c))),
+                             "board_draws": stays * min(facts.draws_while_here(c, life) - others, 10), "board_finds": facts.finds_while_here(c),
                              "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
@@ -237,4 +250,4 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     return out
 
 
-__all__ = ["doomed", "in_hand", "life_to_come", "makes_here", "measure", "on_board", "stays_tapped", "used_by_playing"]
+__all__ = ["doomed", "in_hand", "life_to_come", "makes_here", "measure", "on_board", "stays_tapped", "usable", "used_by_playing"]
