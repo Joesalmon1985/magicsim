@@ -34,9 +34,8 @@ WAYS = 40                                             # to play one card that ar
 WORK = 500                                            # plays tried in it at most; what a full hand leaves out comes after the next replan
 FUELS = 3                                             # sources of mana a search for next turn may take
 SETUPS = 60                                           # positions looked at for a win next turn
-LOOK = 399                                            # and of that turn itself: as many as for a win now, but the first is enough
-BUILD = 60                                            # the same for an engine: its pieces are few, and one that is far off is dear to look for
-GLANCE = 450                                          # and plays tried in either: under a Breach one position has very many
+LOOK = 120                                            # and of that turn itself, if we hold all pieces; else a third
+GLANCE = 90                                           # and plays tried in it: under a Breach one position has very many
 FINAL = 3                                             # good turns of which we ask what they leave for the next
 SHORT = 300                                           # plays tried for a big draw: a longer look brought nothing more
 STARTS = 60                                           # of a loop that are tried to the end
@@ -142,7 +141,7 @@ def _by_itself(state: State, deck: Deck, avoid: Refused) -> Plan | None:
 
 
 def _set_up(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None:
-    return of_recipe(state, deck, r, avoid, nodes=LOOK if r.aim != ENGINE else BUILD if all(_held(state, r, g) for g in r.pieces) else BUILD // 3, tries=GLANCE)
+    return of_recipe(state, deck, r, avoid, nodes=LOOK if all(_held(state, r, g) for g in r.pieces) else LOOK // 3, tries=GLANCE)
 
 
 def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused, finds: ahead.Finds) -> Plan | None:

@@ -4,7 +4,7 @@ import pytest
 import test_riches as kinnan
 from places import PLACES
 
-from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards.card import Card
 from commander_lab.pilot.decks import DECKS
 from commander_lab.pilot.decks.recipe import Deck, ENGINE
 from commander_lab.pilot.model.state import Ref, State, Thing, replace
@@ -68,5 +68,5 @@ def test_a_refused_card_without_a_part_in_the_win_takes_nothing_away(place: str)
     """Only what was refused is left out, not the engine and its finish."""
     state, deck = PLACES[place]()
     before = evening(state)
-    before = replace(before, hand=(*before.hand, Thing("idle", find("Mountain"))))
-    assert plans(before, deck, frozenset({Ref("idle", "Mountain")}))[-1].features.wins_next == plans(before, deck)[-1].features.wins_next
+    before = replace(before, hand=(*before.hand, Thing("idle", Card("a blank", None, frozenset()))))
+    assert plans(before, deck, frozenset({Ref("idle", "a blank")}))[-1].features.wins_next == plans(before, deck)[-1].features.wins_next
