@@ -3,11 +3,12 @@
 import pytest
 from places import PLACES
 
+from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import Cost, cost_of
 from commander_lab.pilot.decks.recipe import ENGINE
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.legal import refused
-from commander_lab.pilot.model.state import PASS, Payment, State, replace
+from commander_lab.pilot.model.state import PASS, Payment, State, Thing, replace
 from commander_lab.pilot.tactics import ahead, loops, plans, riches
 
 NEEDS = ("", "{9}", "{4}{U}{U}{R}", "{W}{U}{B}{R}{G}", "{25}{G}{G}")
@@ -78,3 +79,21 @@ def test_a_finish_that_repeats_is_counted() -> None:
         assert not refused(state, a) or a.kind is PASS.kind, a
         state = apply(state, a)
     assert state == line.after
+
+
+def test_equal_tokens_and_plays_that_only_tap_are_not_tried_one_by_one() -> None:
+    """More tokens at the table bring no more work to a turn of the loop, and the same turn comes out."""
+    state, deck = PLACES["sisay: Derevi, the Vault, Kinnan"]()
+    engine = next(r for r in deck.recipes if r.aim == ENGINE and loops.can_start(state, r))
+    apply_, tried = loops.apply, []
+
+    def turn(tokens: int) -> tuple[int, tuple]:
+        army = tuple(Thing(f"t{k}", find("Elvish Mystic"), token=True) for k in range(tokens))
+        there = replace(state, others=(replace(state.others[0], battlefield=army), *state.others[1:]))
+        tried.clear()
+        with pytest.MonkeyPatch.context() as m:
+            m.setattr(loops, "apply", lambda s, a: tried.append(a) or apply_(s, a))
+            line = loops.once(there, engine.loop, engine)
+        assert line is not None
+        return len(tried), line.steps
+    assert turn(12) == turn(1)

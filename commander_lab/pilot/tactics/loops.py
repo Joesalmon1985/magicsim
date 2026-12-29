@@ -8,9 +8,11 @@ from __future__ import annotations
 from collections import Counter as Bag
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from functools import lru_cache
 
+from ..cards import find
 from ..cards.card import Cost, FREE, cost_of
-from ..cards.vocabulary import PayLife, TapOther, TapSelf
+from ..cards.vocabulary import Choose, PayLife, Tap as TapDown, TapOther, TapSelf, Untap
 from ..decks.recipe import Do, Recipe
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
@@ -150,7 +152,7 @@ def _counted(state: State, d: _Sum, most: int, enough: Callable[[State], bool], 
     """The same turn as often as walking would do it: until there is enough, another colour is missing, one that was sought in vain is
     worth another try, or a life comes near its end. What comes then is walked again."""
     lack, n = short(state.pool, need), 0
-    again = known.vain.get((_shape(state), lack, True), 0) if lack else 0
+    again = known.vain.get((shape(state), lack, True), 0) if lack else 0
     while n < most and not enough(state) and short(state.pool, need) == lack and (not lack or len(state.pool) < again) and not _near_the_end(state, d):
         n, state = n + 1, _plus(state, d)
     return n, state
@@ -189,7 +191,7 @@ def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known
     still as much as is needed. Else the turn that leaves most."""
     lack = short(state.pool, need)
     for colours in (True, False) if lack else (False,):
-        place = (_shape(state), lack, colours)
+        place = (shape(state), lack, colours)
         if colours and len(state.pool) < known.vain.get(place, 0):
             continue
         turn = _again(state, known.turns.get(place, ())) or once(state, recipe.loop, recipe, avoid, need, colours=colours)
@@ -208,7 +210,7 @@ def _noted(repeats: tuple[Repeat, ...], turn: tuple[Action, ...], at: int, gain:
     return (*repeats, Repeat(at, turn, 1, gain))
 
 
-def _shape(state: State) -> tuple:
+def shape(state: State) -> tuple:
     """What a play may use besides mana: the same again means that the same plays are there."""
     me = state.me
     return (tuple(sorted((t.id, t.tapped, t.sick, t.attached, t.counters) for t in me.battlefield)), tuple(sorted(t.id for t in state.hand)),
@@ -217,7 +219,7 @@ def _shape(state: State) -> tuple:
 
 def play(state: State, d: Do, recipe: Recipe, avoid: Refused, known: Known) -> Line | None:
     """One play by itself."""
-    place = (_shape(state), d)
+    place = (shape(state), d)
     line = _again(state, known.turns.get(place, ())) or once(state, (d,), recipe, avoid)
     if line is not None:
         known.turns[place] = line.steps
@@ -255,10 +257,14 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
         found: dict[tuple, Line] = {}
         wishes = Wishes(keep=keep, wants=frozenset(d.finds), only=frozenset(d.cards), avoid=avoid)
         for line in beam:
+            tried: set[tuple] = set()
             if d.how == "cast" and any(t.card.name in d.cards and not t.tapped for t in line.after.me.battlefield):
                 found.setdefault(_place(line.after), line)             # there already, before the first turn of the loop
                 continue
             for a in fitting(line.after, d if d.cards else replace(d, card=spared), wishes, need, on):
+                if (same := _alike(line.after, a)) in tried or _only_taps(a):
+                    continue
+                tried.add(same)
                 then = settled(apply(line.after, a), (*line.steps, a))
                 if then.after.won:
                     return then
@@ -268,6 +274,29 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
             return None
         beam = sorted(found.values(), key=lambda line: _order(line.after, need, on, colours, taps), reverse=True)[:WIDTH]
     return beam[0]
+
+
+def _alike(state: State, a: Action) -> tuple:
+    """The same for plays that differ only in which of several equal tokens, ours or theirs, they are aimed at."""
+    tokens = state.memo.get("tokens")
+    if tokens is None:
+        sides = (state.me, *state.others)
+        worn = {t.attached for side in sides for t in side.battlefield if t.attached}
+        tokens = state.memo["tokens"] = {t.id: (k, id(state.like(t))) for k, side in enumerate(sides) for t in side.battlefield if t.token and t.id not in worn}
+    return (a.source, a.ability, a.mode, a.x, a.payment, tuple(tokens.get(r.id, r) for r in a.targets),
+            tuple((p.what, tuple(tokens.get(r.id, r) for r in p.refs), p.word, p.of) for p in a.picks))
+
+
+def _only_taps(a: Action) -> bool:
+    """Something that may tap or untap taps: to untap leaves us as much or more."""
+    return any(p.what == "mode" and p.word.isdigit() and int(p.word) in _taps(p.of) for p in a.picks)
+
+
+@lru_cache(maxsize=None)
+def _taps(name: str) -> frozenset[int]:
+    """The modes that tap, of a trigger that has one that untaps."""
+    return frozenset(k for t in find(name).triggers for e in t.effects if isinstance(e, Choose) and any(isinstance(x, Untap) for m in e.modes for x in m)
+                     for k, m in enumerate(e.modes) if any(isinstance(x, TapDown) for x in m))
 
 
 def _place(state: State) -> tuple:
@@ -428,4 +457,4 @@ def _narrow_first(cost: Cost) -> list[frozenset[str]]:
     return sorted(cost.pips, key=lambda p: (len(p), sorted(p)))
 
 
-__all__ = ["Known", "Repeat", "Turned", "can_start", "cost_to", "covers", "ended", "measure", "once", "play", "repeated", "run", "settled", "short", "stands", "upkeep"]
+__all__ = ["Known", "Repeat", "Turned", "can_start", "cost_to", "covers", "ended", "measure", "once", "play", "repeated", "run", "settled", "shape", "short", "stands", "upkeep"]

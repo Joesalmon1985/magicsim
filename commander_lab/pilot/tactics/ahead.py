@@ -5,18 +5,25 @@ finds a win now finds it there: no second idea of what wins."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
+from typing import Protocol
 
 from ..cards import find
 from ..cards import vocabulary as v
 from ..decks.recipe import Deck, ENGINE, Recipe
+from ..model.actions import Refused
 from ..model.state import State, Thing, replace
 from ..weights import WEIGHTS
 from . import combat, features
 from .plan import Features, Plan
 from .value import in_hand, untapped
 
-Finds = Callable[[State, Deck, Recipe], Plan | None]
+
+class Finds(Protocol):
+    """How a win is looked for in a position; no recipe: one without. ``avoid``: what it leaves out, as the engine has refused it."""
+    avoid: Refused
+
+    def __call__(self, state: State, deck: Deck, r: Recipe | None, /) -> Plan | None: ...
 
 
 def next_turn(state: State, deck: Deck) -> State | None:
@@ -45,13 +52,21 @@ def _next_turn(state: State, deck: Deck) -> State | None:
 def chance(state: State, deck: Deck, finds: Finds) -> float:
     """That we win next turn with what is known now: never certain. What the draw brings is not counted; an answer is feared as for a win
     now, and each opponent has a turn before, to win or to take apart what we hold."""
-    if "ahead" not in state.memo:
+    if ("ahead", finds.avoid) not in state.memo:
         there = next_turn(state, deck)
-        plans = (finds(there, deck, r) for r in deck.recipes if r.aim != ENGINE) if there is not None else ()
         strikes = there is not None and bool(combat.strike(there))              # what is there now attacks then
         left = WEIGHTS.rates["a_turn_of_theirs"] ** sum(o.life > 0 and not o.lost for o in state.others)
-        state.memo["ahead"] = state.chance * left * (1.0 if strikes else max((p.features.wins * _unstopped(p.features) for p in plans if p is not None), default=0.0))
-    return state.memo["ahead"]
+        state.memo["ahead", finds.avoid] = state.chance * left * (1.0 if strikes else _best(there, deck, finds) if there is not None else 0.0)
+    return state.memo["ahead", finds.avoid]
+
+
+def _best(there: State, deck: Deck, finds: Finds) -> float:
+    """The best win then. Engines cost most to look at: those that stand are asked first, then one by one, and only if nothing else wins."""
+    def part(r: Recipe | None) -> float:
+        p = finds(there, deck, r)
+        return p.features.wins * _unstopped(p.features) if p is not None else 0.0
+    return max((part(r) for r in deck.recipes if r.aim != ENGINE), default=0.0) or next(
+        (w for r in (None, *(r for r in deck.recipes if r.aim == ENGINE)) if (w := part(r))), 0.0)
 
 
 def _unstopped(f: Features) -> float:
