@@ -336,7 +336,8 @@ class Pilot:
     def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
         if a.source is not None or state.stack and state.stack[0].mine:
             after = apply(state, a)
-            if a is PASS and after.stopped and (said := self._made_up(state)) is not None:
+            said = self._made_up(state) if a is PASS and after.stopped else state if a is PASS and self._is_decided(state) else None
+            if said is not None:
                 if (mana := self._for_price(said)) is not None:
                     self.progress.at -= follow and self.progress.phase is Phase.ACTIVE       # letting it resolve is still the step to take
                     return self._send(mana, state, follow)
@@ -371,6 +372,10 @@ class Pilot:
         planned = top.action.payment if top.action is not None and top.action.payment.steps else None      # with the sources it was weighed with
         paid = planned or pay(state, cost_of(cost)) if cost else None
         return next(iter(made_first(paid, state)[0]), None) if paid is not None else None
+
+    def _is_decided(self, state: State) -> bool:
+        """Our trigger on top has its answer, but not all the mana for it need be made yet."""
+        return self.decided is not None and bool(state.stack) and state.stack[0].id == self.decided[0] and state.stack[0].action == self.decided[1]
 
     def _with_decided(self, state: State) -> State:
         """The position with that decision beside the object it is for, as long as it lies on top."""

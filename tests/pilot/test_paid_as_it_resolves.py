@@ -59,3 +59,25 @@ def test_the_mana_made_for_it_does_not_take_over_its_answer(field: str) -> None:
         top = s.stack[0]
         voice = pilot.memory.voices[top.id]
         assert voice.kind is Kind.ANSWER and voice.source.name == top.card.name
+
+
+@pytest.mark.parametrize("age", range(5))
+@pytest.mark.parametrize("field", ["Swamp|Badlands|Ancient Tomb|Sol Ring|Underground Sea|Command Tower", "Ancient Tomb|City of Brass|Island|Swamp|Badlands|Underground Sea|Volcanic Island"])
+def test_all_the_mana_for_a_price_is_made_before_it_is_asked(field: str, age: int) -> None:
+    """Made in part, the rest was the engine's choice: at one life it tapped the land that hurts, and the game was lost."""
+    _, deck, commanders = fixture("rogsi_turn3")
+    pilot = Pilot("me", deck, commanders, seed="1")
+    s = upkeep("Mystic Remora", field, age=age)
+    s = replace(s, me=replace(s.me, life=1))
+    made = 0
+    for _ in range(12):
+        pilot.offered = {}
+        s = pilot._with_decided(s)
+        pilot._send(PASS, s)
+        if pilot.sent.action is PASS:
+            break
+        made += 1
+        s = replace(apply(pilot.sent.before, pilot.sent.action), stack=tuple(replace(i, action=None) for i in s.stack))
+    paid = any(k.word == "yes" for k in pilot.sent.before.stack[0].action.picks)
+    assert len(s.pool) == (age + 1 if paid else 0) and s.me.life == 1 and bool(made) == paid
+    assert paid or age, "a price of one is paid with idle mana"
