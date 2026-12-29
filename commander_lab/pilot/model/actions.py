@@ -99,15 +99,16 @@ def _joint(*parts: list[tuple[Pick, ...]]) -> list[tuple[Pick, ...]]:
     return [tuple(p for ps in one for p in ps) for one in product(*parts)]
 
 
-def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: frozenset[str] = frozenset()) -> Asker:
-    gone = frozenset(r.id for r in (*given.discarded, *given.exiled, *given.sacrificed, *given.returned))
+def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: frozenset[str] = frozenset(), leaves: bool = True) -> Asker:
+    """``leaves``: the card itself has left our hand when anything is asked; one whose ability is used has not."""
+    gone = frozenset(r.id for r in (*given.discarded, *given.exiled, *given.sacrificed, *given.returned, *((t.ref,) if leaves else ())))
     return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep, dig=w.dig, victims=w.victims)
 
 
 def _by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
     """What is asked because of what we give up for the play."""
     lost = [h for r in given.discarded if (h := state.thing(r.id)) is not None]
-    return set_off(state, v.DISCARDED, lost, _asker(t, w, given)) if lost else [()]
+    return set_off(state, v.DISCARDED, lost, _asker(t, w, given, leaves=state.zone_of(t.id) != "battlefield")) if lost else [()]
 
 
 def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x: int | None = None) -> Iterator[Action]:
@@ -188,7 +189,7 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
                               limit=w.payments):
                 if asked is None:
                     more = _by_costs(state, t, given, w)
-                    asked = [(targets, (*picks, *q)) for targets, picks in choices(state, a.effects, _asker(t, w, given, x)) for q in more]
+                    asked = [(targets, (*picks, *q)) for targets, picks in choices(state, a.effects, _asker(t, w, given, x, leaves=False)) for q in more]
                 for targets, picks in asked:
                     if set(targets) & set(p.sacrificed):
                         continue

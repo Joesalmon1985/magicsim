@@ -371,7 +371,7 @@ def _returns(state: State, e: v.Return, a: Asker) -> list[Chosen] | None:
 def _put(state: State, e: v.PutFromHand, a: Asker) -> list[Chosen] | None:
     if e.what.name == SELF or e.count != 1:
         return None
-    return [((), (Pick("put", (h.ref,), of=a.of),)) for h in state.hand if h.id != a.thing.id and matches(e.what, h.card)] or None
+    return [((), (Pick("put", (h.ref,), of=a.of),)) for h in state.hand if h.id != a.thing.id and h.id not in a.gone and matches(e.what, h.card)] or None
 
 
 def _imprints(hand: Iterable[Thing], e: v.Imprint, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:

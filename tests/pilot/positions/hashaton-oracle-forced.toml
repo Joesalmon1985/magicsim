@@ -1,0 +1,9 @@
+# The next player plays too, without a land: Force of Will for a blue card is the only answer to the Oracle's win.
+pilot = "Hashaton"
+also = ["BlueFarm"]
+turns = 2
+[position.Hashaton]
+hand = ["Thassa's Oracle", "Demonic Consultation"]
+battlefield = ["Underground Sea", "City of Brass", "Command Tower"]
+[position.BlueFarm]
+hand = ["Force of Will", "Rhystic Study"]

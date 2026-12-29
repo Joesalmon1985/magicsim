@@ -25,6 +25,7 @@ def test_position_counts_our_casts_of_this_turn(monkeypatch):
     a, k = seen[0]
     ctx = a[0]
     turn = ctx.view.turn
+    vars(ctx).pop("csi_cast_counted", None)            # the decision is made: its own spell was counted, and taken off again
     for casts, n in (((turn, 1), 1), ((turn, 3), 3), ((turn - 1, 3), 0), (None, 0)):
         ctx.memory.__dict__["csi_casts"] = casts
         assert real(*a, **k).casts_now == n

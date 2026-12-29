@@ -27,6 +27,7 @@ def replace(old: T, **changes: Any) -> T:
 
 
 LIB = "lib:"                                          # id of a card we have not seen yet: "lib:" and its name
+FORESEEN = (LIB, "token:", "command:")                # ids of our own making; a commander the engine does not list yet has none either
 
 
 @dataclass(frozen=True, order=True)
@@ -146,6 +147,11 @@ class Tap:
 class Convoke:
     source: Ref
     pays: str                                         # a colour, or "1"
+
+
+def meant(r: Ref, t: "Ref | Thing") -> bool:
+    """The plan speaks of this very thing: by its id, or by its name if it was found or made after we decided and had none yet."""
+    return r.id == t.id or r.id.startswith(FORESEEN) and not t.id.startswith(FORESEEN) and r.name == (t.name if isinstance(t, Ref) else t.card.name)
 
 
 @dataclass(frozen=True)
@@ -340,5 +346,5 @@ def added(pool: str, mana: str) -> str:
     return "".join(sorted(pool + mana))
 
 
-__all__ = ["Action", "Assault", "Convoke", "Item", "Kind", "LIB", "Lot", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
-           "Spend", "State", "Tap", "Thing", "UNKNOWN", "UNNAMED", "added", "replace", "spent"]
+__all__ = ["Action", "Assault", "Convoke", "FORESEEN", "Item", "Kind", "LIB", "Lot", "NOTHING", "PASS", "Payment", "Pick", "Ref", "Side",
+           "Spend", "State", "Tap", "Thing", "UNKNOWN", "UNNAMED", "added", "meant", "replace", "spent"]

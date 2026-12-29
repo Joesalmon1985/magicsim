@@ -177,7 +177,7 @@ class Pilot:
             self.record = Record(kind="answer", action=f"{o.name} first", topic=p.topic.value)
             return w.choose(o.key)
         a = asked_by(state, self.current, self.memory.sent is None)
-        if a is not None and (said := reply(p, a, state, self.asked[p.topic])) is not None:
+        if a is not None and (said := reply(p, a, state, self.asked[p.topic], self.sent.before if self.sent is not None else None)) is not None:
             self.asked[p.topic] += 1
             self.record = Record(kind="answer", action=str(a), topic=p.topic.value)
             return said

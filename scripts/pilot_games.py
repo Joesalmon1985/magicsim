@@ -63,7 +63,8 @@ def positions(label: str, only: str) -> list[dict]:
             continue
         sc = tomllib.loads(path.read_text(encoding="utf-8"))
         pilot = sc["pilot"]
-        order = [pilot, *(s for s in SEATS if s != pilot)][:4]
+        plays = [pilot, *sc.get("also", ())]                    # "also": seats that play too, in this order; the rest do nothing
+        order = [*plays, *(s for s in SEATS if s not in plays)][:4]
         lines = []
         for seat, pos in sc["position"].items():
             lines += [f"[{seat}]"] + (["start = yes", "skip_draw = yes"] if seat == pilot else [])
@@ -71,7 +72,7 @@ def positions(label: str, only: str) -> list[dict]:
         board = folder(label) / "cfg" / f"{path.stem}.txt"
         board.write_text("\n".join(lines) + "\n", encoding="utf-8")
         jobs.append(job(label, path.stem, sc.get("seed", 4242),
-                        config([(s, NEW if s == pilot else "inert") for s in order], sc.get("seed", 4242), turns=sc.get("turns", 4), position=board)))
+                        config([(s, NEW if s in plays else "inert") for s in order], sc.get("seed", 4242), turns=sc.get("turns", 4), position=board)))
     return jobs
 
 

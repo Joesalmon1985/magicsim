@@ -4,11 +4,13 @@ asks on the way put to the pilot in the engine's words (recorded in round 24), w
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from functools import lru_cache
 
 from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards import vocabulary as v
+from commander_lab.pilot.cards.words import TapSelf
 from commander_lab.pilot.decks import DECKS
 from commander_lab.pilot.execute.bind import bind
 from commander_lab.pilot.execute.pilot import Phase, Pilot, Progress, Sent
@@ -27,7 +29,9 @@ from commander_lab.pilot.wire.prompts import parse
 COLOURS = dict(zip("WUBRG", ("White", "Blue", "Black", "Red", "Green")))
 HOWS = {"evoke": "Cast with Evoke alternative cost: ...", "dash": "Cast with Dash alternative cost: ...", "free": "Cast without paying its mana cost",
         **dict.fromkeys(("pitch", "sacrifice", "return", "trap", "life"), "Cast with alternative cost: ...")}
+ADDED = {"bargained": "Bargain? (To Bargain, sacrifice an artifact, enchantment, or token)", "kicked": "Pay Kicker {W} ?", "gift": "Promise an opponent a tapped Fish?"}
 OPEN = 2147483647
+TEXTS: list[str] = []                                                  # every question put so far
 SETTLED = {"order", "none", "colour"}                                  # asked in other forms: by the order foreseen, or with the mana
 
 
@@ -83,6 +87,7 @@ class Questions:
         """``planned``: the answer must come from the plan, not from a guess that happens to be right. ``wanted`` None: the caller judges."""
         prompt = parse(DecisionRequest("t", 0, "me", 1, kind, text, "", self.state.round, self.state.step, self.state.active, {}, legal))
         said = self.pilot._question(prompt, self.state)
+        TEXTS.append(text)
         if wanted is not None and said != wanted:
             raise Misled(f"{self.a}: {text}, said {said}, meant {wanted}")
         if planned and self.pilot.record.kind != "answer":
@@ -151,6 +156,8 @@ class Questions:
             if isinstance(t, Tap):
                 made.append(t.makes)
             thing = s.thing(t.source.id) if isinstance(t, Tap) else None
+            if thing is not None and any(isinstance(c, TapSelf) for c in abilities_of(s, thing)[t.ability].extra):
+                self.state = self.state.with_me(battlefield=tuple(replace(x, tapped=x.tapped or x.id == thing.id) for x in self.state.me.battlefield))
             could = [o for e in abilities_of(s, thing)[t.ability].effects if isinstance(e, v.AddMana) for o in outputs(s, thing, e)] if thing else []
             if len(set(could)) > 1 and max(map(len, could)) == 1:
                 text, wanted = "Select a color of mana to add 1 of it", "WUBRG".index(t.makes[0])
@@ -162,6 +169,7 @@ class Questions:
         floated = paid - Counter("".join(t.makes for t in steps if isinstance(t, Tap)))
         if wrong and (any(isinstance(t, Tap) and t.feeds for t in steps) or not self._pays("".join((*made, *floated.elements())))):
             raise Misled(wrong)
+        self.state = s
 
     def _pays(self, mana: str) -> bool:
         s, a = self.state, self.a
@@ -200,6 +208,13 @@ class Questions:
                 raise Misled(f"{self.a}: more mana, said {said}, meant {more}")
 
 
+def asked_words(do: Callable[[], None]) -> list[str]:
+    """The questions that are put while this is done."""
+    n = len(TEXTS)
+    do()
+    return TEXTS[n:]
+
+
 def _kind(t: Thing) -> str:
     return "Select a land" if t.card.is_land else "Select a creature" if t.card.is_creature else "Select a permanent"
 
@@ -213,13 +228,14 @@ def played(state: State, a: Action) -> None:
     card, spell = thing.card, a.kind is Kind.CAST
     here = replace(state, stack=(Item(a.source.id, card, True, state.me.name, is_spell=spell), *state.stack)) if a.kind in (Kind.CAST, Kind.ACTIVATE) else state
     q = Questions(here, state, a, apply(state, a))
+    either = next((x for x in card.ways if x.instead), None) if spell else None
     if spell:
         hows = [x.key for x in card.ways if x.zone == v.HAND and x.key in HOWS]
         if hows and state.zone_of(thing.id) == "hand" and (a.ability in hows or not a.ability):
             q.words("You may choose an alternative cost", [*(f"{HOWS[k]} (source: {card.name})" for k in hows), "Cast with no alternative cost: {2}{U}"],
                     hows.index(a.ability) if a.ability else len(hows))
-        if any(x.key == "bargain" for x in card.optional):
-            q.yes("Bargain? (To Bargain, sacrifice an artifact, enchantment, or token)", a.ability == "bargain")
+        for x in card.optional:
+            q.yes(ADDED[x.key], a.ability == x.key)
     if a.x or spell and card.cost is not None and card.cost.xs:
         q.ask("GAME_GET_AMOUNT", f"Announce the value for {{X}} (source: {card.name})", w.amount(a.x), LegalSpec("amount", min=0, max=OPEN))
     if a.mode:
@@ -228,6 +244,9 @@ def played(state: State, a: Action) -> None:
     p, own = a.payment, a.source.id
     if a.kind in (Kind.CAST, Kind.ACTIVATE):                           # a mana ability gives up all of its kind, or itself
         given = {k: tuple(r for r in getattr(p, k) if r.id != own) for k in ("sacrificed", "discarded", "exiled", "returned", "tapped")}
+        if either is not None:                                         # one of two prices: the printed one stands first
+            first = "Pay 5 life" if any(isinstance(c, v.PayLife) for c in card.extra) else "Sacrifice a legendary creature"
+            q.yes(f"{first} or {{2}}?", a.ability != either.key)
         q.pick("Select a permanent (to sacrifice)", given["sacrificed"], ours=True)
         q.pick("Select card to discard", given["discarded"], ours=True, count=True)
         q.pick("Select card to exile", given["exiled"], ours=True, count=True)
@@ -278,11 +297,6 @@ def _enters(q: Questions, card, picks: tuple[Pick, ...]) -> None:
         elif isinstance(e, v.EntersOnlyIf) and paid is not None:
             q.yes(f"Discard land? (Otherwise {card.name} goes to graveyard)", paid.word == "yes")
             q.pick("Select a card to discard", paid.refs)
-        elif isinstance(e, v.Imprint) and (k := found.get("imprint")) is not None:
-            # the engine has a trigger for it. Of a play that imprints nothing we do not ask: what the pilot says then depends on what it sees on the stack
-            q.state = replace(q.state, stack=(replace(q.state.stack[0], id="trigger", effects=(), is_spell=False, trigger=True), *q.state.stack[1:]))
-            q.yes(f"Imprint &mdash; When {card.name} enters, you may exile a nonartifact, nonland card from your hand.", True)
-            q.pick("Select a nonartifact, nonland card", k.refs)
 
 
 def _own_share(picks: tuple[Pick, ...], cause: Thing | None) -> tuple[Pick, ...]:
@@ -312,7 +326,12 @@ def resolves(state: State) -> None:
             effects = tuple(e for m in a.mode for e in top.card.modes[m]) if top.card.modes else top.card.cast
             if top.card.is_permanent:
                 _enters(q, top.card, picks)
-                picks = tuple(k for k in picks if k.what not in ("copy", "enter paying", "imprint"))
+                picks = tuple(k for k in picks if k.what not in ("copy", "enter paying"))
+    if any(isinstance(e, v.Imprint) for e in effects):                 # asked whether or not the plan imprints
+        chosen = tuple(r for k in picks if k.what == "imprint" for r in k.refs)
+        q.yes(f"Imprint &mdash; When {name} enters, you may exile a nonartifact, nonland card from your hand.", bool(chosen))
+        q.pick("Select a nonartifact, nonland card", chosen)
+        return
     words = tuple(facts.words(effects))
     may = next((k for k in picks if k.what == "may"), None)
     if may is not None:
@@ -370,7 +389,7 @@ def _answer(q: Questions, k: Pick, words: tuple, name: str, trigger: bool) -> No
         gone = {r.id for r in q.state.stack[0].targets if r not in k.refs}                # what the spell itself brought back lies there no longer
         q.state = replace(q.state, me=replace(q.state.me, graveyard=tuple(t for t in q.state.me.graveyard if t.id not in gone)))
         q.aim(k.refs)
-    elif k.what in ("target", "untap", "imprint"):
+    elif k.what in ("target", "untap"):
         q.aim(k.refs)
     else:
         raise AssertionError(f"nobody asks {k}")
@@ -416,4 +435,4 @@ def as_sent(state: State, steps: tuple[Action, ...]) -> tuple[State, int]:
     return state, paid
 
 
-__all__ = ["Misled", "as_sent", "in_turn", "played", "resolves"]
+__all__ = ["ADDED", "COLOURS", "HOWS", "Misled", "Questions", "as_sent", "asked_words", "in_turn", "played", "resolves"]

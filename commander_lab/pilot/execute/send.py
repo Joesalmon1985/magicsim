@@ -64,8 +64,13 @@ def _tap(s: Tap, state: State | None) -> list[str]:
     return out
 
 
+APART = ("overload", "bestow", "flashback", "escape", "harmonize")          # to the engine a spell of its own beside the plain one
+
+
 def words_of(action: Action, offered: Option | None) -> str:
     """The engine's words for the ability we mean."""
+    if action.kind is Kind.CAST and action.source is not None and action.ability in APART:
+        return action.ability if any(x.key in APART for x in find(action.source.name).ways) else ""       # else there is but one
     if action.source is None or action.kind is not Kind.ACTIVATE or offered is None:
         return ""
     key, _, lender = action.ability.partition(" of ")                         # an ability it has of another permanent stands in that one's words
@@ -153,4 +158,4 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
     return w.play(action.source.id, (*entries(action.payment, state), *later), exact=exact, ability=words_of(action, offered))
 
 
-__all__ = ["entries", "floated_first", "made_first", "is_offered", "start"]
+__all__ = ["entries", "floated_first", "is_offered", "made_first", "mana_words", "start", "words_of"]
