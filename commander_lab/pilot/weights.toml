@@ -37,6 +37,7 @@ their_life = -0.015              # each point of each opponent, up to 40
 top_card = 0.85                  # the known card we draw next, times its worth in hand: one draw later
 an_opponent = -3.0               # each who is still there
 theirs = -0.15                   # the value of what the opponents have in play
+their_gift = -0.3                # each card that something which passes on when used can find for the opponent who has it, besides what it is worth in play; a first guess
 board_static = 1.2               # a lock, a tax, more mana
 
 [plan]                           # tactics/plan.py, Features.terms(): the worth of a plan for strategy

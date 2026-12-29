@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ..cards import find
 from ..cards.card import cost_of
-from ..cards.vocabulary import Counters, Dig, Draw, LoseGame, May, NextUpkeep, PutCounters, Search, Untap, YOU
-from ..decks.recipe import Deck
+from ..cards.vocabulary import IT, Counters, Dig, Draw, LoseGame, MakeToken, May, NextUpkeep, PutCounters, Search, Untap, YOU
+from ..decks.recipe import Deck, WIN
+from ..model.apply import apply, settle
 from ..model.rules import amount, best_type, matches
-from ..model.state import Action, Item, Kind, State, Thing, replace
+from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
 from ..tactics import facts, small
-from ..tactics.asked import decide, played, welcome
+from ..tactics.asked import decide, played, welcome, worth_now
+from ..tactics.planner import later
+from ..tactics.search import mana_at_hand
 from ..tactics.value import on_board
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
@@ -36,7 +41,7 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     if p.topic is Topic.OTHER_COST:
         return _way(p, state, deck, asked)
     for item in state.stack[:1]:                                                           # who asks lies on top; no other speaks for it
-        if item.mine and (a := decide(state, item, deck, lambda a: says(a) is not None)) is not None:
+        if item.mine and (a := _decided(p, state, item, deck, lambda a: says(a) is not None)) is not None:
             return says(a)
     if p.topic is Topic.ABILITY:
         for name in sorted(p.names):
@@ -62,19 +67,59 @@ def _way(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     return w.choose(other.key) if other is not None else None
 
 
+def _decided(p: Prompt, state: State, item: Item, deck: Deck, fits: Callable[[Action], bool]) -> Action | None:
+    """What we look for is weighed as the plan would: by the win of next turn too."""
+    if p.topic is not Topic.FIND or not state.mine:
+        return decide(state, item, deck, fits)
+    pieces = frozenset(n for r in deck.recipes if r.aim == WIN for g in r.pieces for n in g if n in state.unseen)
+    return decide(state, item, deck, fits, later(deck), pieces)
+
+
 def decided(state: State, item: Item, deck: Deck) -> Action | None:
     """What we shall say when this trigger of ours asks, known before it does. A price in mana is answered as the question will be."""
     priced = _priced(item)
     if priced is None:
         return decide(state, item, deck)
+    if _about(item) and item.cause is None:                                               # which card, the question will say
+        return None
+    if (bought := _bought(state, item, deck)) is not None:
+        return decide(state, item, deck, lambda a: _agreed(a) == bought)
     asked = Prompt(Ask.YES_NO, Topic.PAY_UPKEEP if any(isinstance(e, Untap) for e in priced.effects) else Topic.PAY_TAX,
                    names=frozenset({item.card.name}), cost=price(state, item))
     yes = unplanned(asked, state, deck) == w.YES
-    return decide(state, item, deck, lambda a: any(k.what == "may" and k.word == "yes" for k in a.picks) == yes)
+    return decide(state, item, deck, lambda a: _agreed(a) == yes)
 
 
 def _priced(item: Item) -> May | None:
     return next((e for e in item.effects if isinstance(e, May) and e.cost), None)
+
+
+def _about(item: Item) -> bool:
+    """It makes a copy of the card that set it off."""
+    return any(isinstance(e, MakeToken) and e.copy_of == IT for m in item.effects if isinstance(m, May) for e in m.effects)
+
+
+def _agreed(a: Action) -> bool:
+    return any(k.what == "may" and k.word == "yes" for k in a.picks)
+
+
+def _bought(state: State, item: Item, deck: Deck, names: frozenset[str] = frozenset()) -> bool | None:
+    """Our trigger offers for mana what hangs on the card it speaks of (``names``: as the question says): is the position better with it?
+    None: no such trigger, or the model does not see what comes of it."""
+    if _priced(item) is None or not _about(item):
+        return None
+    cause = item.cause or next((t for t in reversed(state.me.graveyard) if t.card.name in names), None)
+    if cause is None:
+        return None
+    if mana_at_hand(state) < cost_of(price(state, item)).value:
+        return False
+    item = replace(item, cause=cause)
+    alone = replace(state, stack=(item,), stopped="")                                     # with all that comes of it, but not what waits below
+    yes = decide(alone, item, deck, _agreed)
+    after = settle(apply(replace(alone, stack=(replace(item, action=yes, targets=yes.targets),)), PASS)) if yes is not None else None
+    if after is None or after.stopped or after.stack:
+        return None
+    return worth_now(after, deck) > worth_now(replace(alone, stack=()), deck)
 
 
 def price(state: State, item: Item) -> str:
@@ -123,6 +168,8 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
     if p.topic in (Topic.PAY_UPKEEP, Topic.BACK_TO_HAND):
         return False
     if p.topic is Topic.PAY_TAX:
+        if state.stack and state.stack[0].mine and (bought := _bought(state, state.stack[0], deck, p.names)) is not None:
+            return bought
         return small.pays(cost_of(p.cost).value, state, _at_stake(p, state))
     if p.topic is Topic.AGAIN:
         return small.one_more(state, deck)

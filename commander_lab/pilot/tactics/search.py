@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from heapq import heappop, heappush
 from itertools import count
+from math import inf
 
 from ..cards import find
 from ..cards.card import FREE, Card, Cost, cost_of
@@ -34,6 +35,7 @@ class Goal:
     cut: list[bool] = field(default_factory=list, compare=False)          # of each search for it: did it end at its limit? Then finding nothing does not mean there is nothing
     in_turn: bool = False                             # one play after the other: no piece is played while another waits, which leaves far fewer ways, each paid for in several
     wins: bool = True                                 # worth the last round too: every payment of every play takes seconds with many sources
+    worth: Callable[[State], float] | None = None     # of an end: the search goes on as long as its ends still get better
 
 
 @dataclass(frozen=True)
@@ -43,13 +45,13 @@ class Line:
 
 
 def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = (), in_turn: bool = False) -> Iterable[Action]:
-    """With our own play on the stack we let it resolve, give up our hand for mana before it brings us cards, or answer it ourselves with
-    a piece that can be played now, and the mana that is only there now: what it waits for may be just that."""
+    """With our own play on the stack we let it resolve, give up our hand for mana if that is not the same afterwards, or answer it
+    ourselves with a piece that can be played now, and the mana that is only there now: what it waits for may be just that."""
     if not state.stack:
         return [a for a in _useful(state, w, pieces, _sparing(state, w, pieces)) if a.kind is not Kind.ACTIVATE or not _for_nothing(state, a)]
-    if _forced(state, pieces):
+    whole, now = _in_answer(state), _now(state, pieces)
+    if not whole and not now and not any(True for _ in _last_use(state)):
         return (PASS,)
-    whole, now = _whole(state) if _brings(state) else frozenset(), _now(state, pieces)
     out = [PASS]
     if whole:
         names = frozenset(t.card.name for t in (*state.me.battlefield, *state.hand) if t.id in whole)
@@ -82,9 +84,31 @@ def _brings(state: State) -> bool:
     return False
 
 
-def _forced(state: State, pieces: tuple[tuple[str, ...], ...]) -> bool:
-    """Nothing to do but let it resolve; cheap, as it is asked of every play tried."""
-    return not (_brings(state) and _whole(state)) and not _now(state, pieces) and not any(True for _ in _last_use(state))
+def _in_answer(state: State) -> frozenset[str]:
+    """Sources whose mana costs our whole hand and that are worth using before the object on top resolves: with one that brings cards, or
+    where it comes out otherwise than right after it. A discard may set something off, and what resolves may look at our graveyard."""
+    whole = _whole(state)
+    if not whole or _brings(state) or not state.stack[0].mine:
+        return whole
+    then = _after(state, PASS)
+    if then.over or then.stopped or {t.id for t in then.hand} != {t.id for t in state.hand}:
+        return whole
+    out = set()
+    for m in _one_way(state, whole):
+        first = _after(state, m)
+        if len(first.stack) > len(state.stack) or m not in _one_way(then, whole) or _after(first, PASS).key != _after(then, m).key:
+            out.add(m.source.id)                                        # type: ignore[union-attr]
+    return frozenset(out)
+
+
+def _one_way(state: State, ids: frozenset[str]) -> list[Action]:
+    """One mana play for each of these sources."""
+    names = frozenset(t.card.name for t in state.me.battlefield if t.id in ids)
+    found: dict[str, Action] = {}
+    for m in actions(state, Wishes(only=names, payments=1)):
+        if m.kind is Kind.MANA and m.source is not None and m.source.id in ids:
+            found.setdefault(m.source.id, m)
+    return list(found.values())
 
 
 def _for_nothing(state: State, a: Action) -> bool:
@@ -189,6 +213,7 @@ TRIES = 600                                           # and plays it tries: they
 
 def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, lines: int = 6) -> list[Line]:
     """Ways to reach the goal, the first found first; those that need luck come last and do not end the search: a certain one may be a little longer.
+    It ends with ``lines`` of them, or where ends differ in worth, once so many in a row were no better than the best before.
 
     Each position is looked at in ``ROUNDS``: first every play as it is paid for best, much later the same plays with other payments and
     other cards given up. So nothing is left out for its place in a list, only for the limit. A search with one play after the other has
@@ -200,7 +225,8 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, 
     soonest: dict[tuple, tuple[int, float]] = {}                  # in how many plays it waits already, how likely: a longer way there is never looked at, but for a likelier one
     found: list[Line] = []
     lucky: list[Line] = []
-    while todo and nodes > 0 and tries > 0 and len(found) < lines:
+    best, idle = -inf, 0
+    while todo and nodes > 0 and tries > 0 and idle < lines:
         near, _, state, steps, turn, tried = heappop(todo)
         if not turn:
             if seen.get(state.key, -1.0) >= state.chance:
@@ -221,6 +247,9 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, 
             after = _after(state, a)
             if goal.done(after):
                 (found if after.chance == start.chance else lucky).append(Line((*steps, a), after))
+                if after.chance == start.chance:
+                    worth = goal.worth(after) if goal.worth is not None else 0.0
+                    best, idle = (worth, 0) if goal.worth is not None and worth > best else (best, idle + 1)
             elif not after.over and seen.get(after.key, -1.0) < after.chance:
                 played, key = len(steps) + 1, after.key
                 before, chance = soonest.get(key, (played + 1, -1.0))
@@ -230,7 +259,7 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, 
                 if key not in far:
                     far[key] = goal.left(after)
                 heappush(todo, (far[key] + 0.15 * played + UNLUCKY * (start.chance - after.chance), next(n), after, (*steps, a), 0, frozenset()))
-    goal.cut.append(bool(todo) and len(found) < lines)
+    goal.cut.append(bool(todo) and idle < lines)
     if len(found) < lines and lucky:
         first, likeliest = lucky[:lines - len(found)], max(lucky, key=lambda line: line.after.chance)
         found += first + [likeliest] * (likeliest.after.chance > max(line.after.chance for line in first))

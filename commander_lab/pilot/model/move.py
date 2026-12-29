@@ -29,7 +29,9 @@ def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
     """Into a zone, as new objects: untapped, without counters. "gone": an opponent has it now. A commander goes to the command zone instead of grave or exile."""
     if zone == "graveyard" and exiled_instead(state):
         zone = "exile"
-    for t in things if zone != "gone" else ():
+    if zone == "gone":
+        return _given(state, things)
+    for t in things:
         if t.token and zone != "battlefield":
             continue
         to = "command" if t.commander and zone in ("graveyard", "exile") else zone
@@ -41,6 +43,13 @@ def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
         else:
             state = state.with_me(**{to: (*getattr(state.me, to), clean)})
     return state
+
+
+def _given(state: State, things: tuple[Thing, ...]) -> State:
+    """An opponent has these now: which of them is not known here, so the first still in the game."""
+    to = next((o for o in state.others if o.life > 0 and not o.lost), None)
+    return state if to is None else replace(state, others=tuple(
+        replace(o, battlefield=(*o.battlefield, *(replace(t, attached="") for t in things))) if o is to else o for o in state.others))
 
 
 def exiled_instead(state: State) -> bool:

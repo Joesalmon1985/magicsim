@@ -21,19 +21,30 @@ from .wanted import wanted
 NOW = 0.4                                             # as the search for a good turn counts floating mana
 
 
-def decide(state: State, item: Item, deck: Deck, fits: Callable[[Action], bool] = lambda a: True) -> Action | None:
-    """The best answers for this object as an Action, of those that say something to the question (``fits``); None if there are none."""
+def decide(state: State, item: Item, deck: Deck, fits: Callable[[Action], bool] = lambda a: True,
+           besides: Callable[[State], float] = lambda s: 0.0, also: frozenset[str] = frozenset()) -> Action | None:
+    """The best answers for this object as an Action, of those that say something to the question (``fits``); None if there are none.
+    ``besides``: what a position is worth apart from what is there, as the win it holds for the next turn. ``also``: cards it may look for
+    too; without such a win they come after all that is wanted, however good they are to hold."""
     needed = frozenset(n for r in deck.recipes for g in (*r.pieces, r.also) for n in g)
     asks = state.with_me(battlefield=(*state.me.battlefield, item.thing or Thing(item.id, item.card)))       # its own search counts, though it may be gone
-    best: tuple[float, Action | None] = (0.0, None)
+    wants = wanted(asks, deck)
+    found: list[tuple[float, bool, Action]] = []
     try:
-        for a in filter(fits, _ways(state, item, Wishes(wants=wanted(asks, deck), keep=needed))):
-            worth = _worth(_resolved(state, item, a), deck)
-            if best[1] is None or worth > best[0]:                    # of equals the first: the model lists its best first
-                best = worth, a
+        for a in filter(fits, _ways(state, item, Wishes(wants=wants | also, keep=needed))):
+            after = _resolved(state, item, a)
+            more = besides(after)
+            idle = more <= 0 and any(ref.name in also - wants for p in a.picks if p.what == "search" for ref in p.refs)
+            found.append((worth_now(after, deck) + more, idle, a))
     except Unreadable:                                                # it speaks of something the prompt does not show
         return None
-    return best[1]
+    if any(not idle and _found(a) for _, idle, a in found):
+        found = [x for x in found if not x[1]]
+    return max(found, key=lambda x: x[0], default=(0.0, False, None))[2]             # of equals the first: the model lists its best first
+
+
+def _found(a: Action) -> bool:
+    return any(p.what == "search" and p.refs for p in a.picks)
 
 
 def played(state: State, name: str, deck: Deck, fits: Callable[[Action], bool]) -> Action | None:
@@ -53,12 +64,12 @@ def welcome(state: State, item: Item, deck: Deck) -> bool | None:
     if not _read(item):
         return None
     try:
-        return _worth(_resolved(state, item, decide(state, item, deck)), deck) >= _worth(replace(state, stopped="", stack=_below(state, item)), deck)
+        return worth_now(_resolved(state, item, decide(state, item, deck)), deck) >= worth_now(replace(state, stopped="", stack=_below(state, item)), deck)
     except Unreadable:
         return None
 
 
-def _worth(state: State, deck: Deck) -> float:
+def worth_now(state: State, deck: Deck) -> float:
     """The position, and the mana that can be used in it at once: a land that was untapped is worth no more otherwise."""
     return value(state, deck) + NOW * mana_at_hand(state)
 
@@ -104,4 +115,4 @@ def _ways(state: State, item: Item, w: Wishes) -> Iterator[Action]:
         yield from of(choices(state, card.cast, a))
 
 
-__all__ = ["decide", "played", "welcome"]
+__all__ = ["decide", "played", "welcome", "worth_now"]

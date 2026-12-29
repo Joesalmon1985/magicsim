@@ -436,3 +436,23 @@ Of the same nature, repaired: the kicker, gift and bargain questions (gift was p
 - **`riches.finish`** takes about 2 s in Sisay's slowest decisions, more than all searches together (`_filled` turns the loop one by one).
 - **Upkeep price:** the engine took the mana we made (RogSi 09); the forecast repair after it is tested on that recorded game only, not in a new one.
 - **Next:** the 12 RogSi deals and Kinnan's 12 on two versions with the standard error. Twelve deals show only big changes.
+
+## The search, second landing (29 December): what the keeper found worse
+
+- **The Diamond in answer** (2 above): it may answer any object of ours if that comes out otherwise than breaking it right afterwards: the position itself is asked, not the kind of spell. The open case is green.
+  Its variation `~twin` is red and cannot be won: Badlands takes the place of Underground Sea, so {U}{U} for the Oracle is not there before the Diamond. For the keeper to judge.
+- **The Talisman** (3): `_prepare` gives an opponent nothing for a piece that next turn finds and pays for itself. That is the cause of the open case. Besides, `GiveItself` puts the card on the board of
+  an opponent, and `their_gift` counts what it can find for them. Weight -0.3, **a first guess like the others**, about what a searching card of theirs counts (0.15 of ours). It was first -1.8, as much as ours: then
+  the pilot waited with nothing else to do instead of fetching Necropotence for the next turn, at five or more decisions. 0, -0.3, -0.6 and -1.8 were held against the cases and those decisions, so it is no blind guess.
+  Still unpriced: that an opponent with a search is likelier to win before our next turn (`a_turn_of_theirs`), and that a big draw next turn is worth more than a card (a draw never gets `wins_next`).
+- **The best end** (5): a search for cards or an engine goes on until six ends in a row are no better. `planner._worth` compares them by value and the answers we can still pay for, as strategy does.
+  At r24:ia-seen-11:3:171 the spare land is discarded again (worth 8.0). A search for a win still ends at six.
+- **Hashaton's trigger: real.** The engine shows two triggers alike and names the card only when it asks. The mana was made before, and the answer looked at the price alone, so a copy of Leveler was paid for with nothing to win by.
+  Now no mana is made until the card is known, and the copy is paid for if the position is better with it. This is in `execute/unplanned.py`. If the engine asks while we hold no mana, it chooses what is tapped.
+
+## Two causes of the slow deals (29 December, evidence/10-slow-deals.md, 3 and 5)
+
+- **What opens our graveyard helps every win**, though it is no piece of the recipe: `_helps` and `_zones` say so, and `_prepare` asks `_helps` too. With it a piece may find the next one and be played again (`_reachable`).
+  The quick look at next turn is longer there (`TWICE`, 300 plays against 90). A search nobody planned is weighed with the win it brings next turn (`later`), as a plan is.
+  A piece the deck does not want otherwise is fetched only if such a win comes of it: else it stood before Ad Nauseam or a tutor merely by its worth in hand (six decisions of round 24).
+- **A piece known to lie on top** is in reach if something we hold draws. Opt is not counted on: after its scry the model does not know the top card.
