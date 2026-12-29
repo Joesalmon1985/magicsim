@@ -150,7 +150,7 @@ def _counted(state: State, d: _Sum, most: int, enough: Callable[[State], bool], 
     """The same turn as often as walking would do it: until there is enough, another colour is missing, one that was sought in vain is
     worth another try, or a life comes near its end. What comes then is walked again."""
     lack, n = short(state.pool, need), 0
-    again = known.vain.get((_shape(state), lack, True), 0) if lack else 0
+    again = known.vain.get((shape(state), lack, True), 0) if lack else 0
     while n < most and not enough(state) and short(state.pool, need) == lack and (not lack or len(state.pool) < again) and not _near_the_end(state, d):
         n, state = n + 1, _plus(state, d)
     return n, state
@@ -189,7 +189,7 @@ def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known
     still as much as is needed. Else the turn that leaves most."""
     lack = short(state.pool, need)
     for colours in (True, False) if lack else (False,):
-        place = (_shape(state), lack, colours)
+        place = (shape(state), lack, colours)
         if colours and len(state.pool) < known.vain.get(place, 0):
             continue
         turn = _again(state, known.turns.get(place, ())) or once(state, recipe.loop, recipe, avoid, need, colours=colours)
@@ -208,7 +208,7 @@ def _noted(repeats: tuple[Repeat, ...], turn: tuple[Action, ...], at: int, gain:
     return (*repeats, Repeat(at, turn, 1, gain))
 
 
-def _shape(state: State) -> tuple:
+def shape(state: State) -> tuple:
     """What a play may use besides mana: the same again means that the same plays are there."""
     me = state.me
     return (tuple(sorted((t.id, t.tapped, t.sick, t.attached, t.counters) for t in me.battlefield)), tuple(sorted(t.id for t in state.hand)),
@@ -217,7 +217,7 @@ def _shape(state: State) -> tuple:
 
 def play(state: State, d: Do, recipe: Recipe, avoid: Refused, known: Known) -> Line | None:
     """One play by itself."""
-    place = (_shape(state), d)
+    place = (shape(state), d)
     line = _again(state, known.turns.get(place, ())) or once(state, (d,), recipe, avoid)
     if line is not None:
         known.turns[place] = line.steps
@@ -428,4 +428,4 @@ def _narrow_first(cost: Cost) -> list[frozenset[str]]:
     return sorted(cost.pips, key=lambda p: (len(p), sorted(p)))
 
 
-__all__ = ["Known", "Repeat", "Turned", "can_start", "cost_to", "covers", "ended", "measure", "once", "play", "repeated", "run", "settled", "short", "stands", "upkeep"]
+__all__ = ["Known", "Repeat", "Turned", "can_start", "cost_to", "covers", "ended", "measure", "once", "play", "repeated", "run", "settled", "shape", "short", "stands", "upkeep"]
