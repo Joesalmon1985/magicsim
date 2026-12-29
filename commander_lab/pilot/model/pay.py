@@ -369,26 +369,28 @@ def carried_out(cost: Cost, steps: tuple[Spend | Tap | Convoke, ...], phyrexian:
             return False
         return True
 
-    made = Bag(c for s in steps if isinstance(s, Tap) for c in fresh(s))
-    floating = Bag(s.colour for s in steps if isinstance(s, Spend)) - made
+    spends = [s.colour for s in steps if isinstance(s, Spend)]
+    floating = Bag(spends) - Bag("".join(fresh(s) for s in steps if isinstance(s, Tap))) if spends else NONE
     for c in sorted(floating.elements(), key=lambda c: (c == "C", c)):
         if not give(c):
             return None
         out.append(Spend(c))
-    stays = Bag(pool) - floating
+    stays = Bag(pool) - floating if pool else Bag()
     for s in steps:
         if isinstance(s, Tap):
             eaten = _eaten(s)
-            if not owed and not rest or eaten - stays:
+            if not owed and not rest or eaten and eaten - stays:
                 return None
-            stays -= eaten
+            if eaten:
+                stays -= eaten
             out.append(s)
             new = sorted(fresh(s), key="CBUWGR".index)
             for c in [c for c in new for p in owed if p == {c}] + new:           # symbols of one colour before hybrid ones
                 if c in new and give(c):
                     new.remove(c)
                     out.append(Spend(c))
-            stays.update(new)
+            if new:
+                stays.update(new)
     for s in steps:
         if isinstance(s, Convoke):
             if s.pays == "1":
@@ -399,8 +401,13 @@ def carried_out(cost: Cost, steps: tuple[Spend | Tap | Convoke, ...], phyrexian:
     return None if owed or rest else tuple(out)
 
 
+NONE: Bag = Bag()                                     # never changed
+
+
 def _eaten(s: Tap) -> Bag:
     """The mana from before that pays for a source: what its feeding sources do not make themselves."""
+    if not s.feeds:
+        return NONE
     taps = [f for f in s.feeds if isinstance(f, Tap)]
     own = Bag(f.colour for f in s.feeds if isinstance(f, Spend)) - Bag(c for f in taps for c in fresh(f))
     return own + sum((_eaten(f) for f in taps), Bag())
@@ -408,6 +415,8 @@ def _eaten(s: Tap) -> Bag:
 
 def fresh(s: Tap) -> str:
     """What using a source leaves in the pool that was not there before: its mana, and what is over from what paid for it."""
+    if not s.feeds:
+        return s.makes
     over = Bag(c for f in s.feeds if isinstance(f, Tap) for c in fresh(f)) - Bag(f.colour for f in s.feeds if isinstance(f, Spend))
     return s.makes + "".join(sorted(over.elements()))
 
