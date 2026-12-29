@@ -63,6 +63,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     if state.top:                                                     # the card we draw next, whatever brought it there
         out["top_card"] = total(in_hand(Thing("top", find(state.top[0])), deck, made, coming), WEIGHTS.position)
     out["theirs"] = sum(map(_theirs, state.others))
+    out["their_gift"] = sum(facts.finds_while_here(t.card) for o in state.others for t in o.battlefield if facts.passes_on(t.card))
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
     out["ways_to_win"] = ways_left(state, deck)

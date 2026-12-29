@@ -19,7 +19,7 @@ from ..model.state import Action, Kind, PASS, State, Thing, replace
 from ..weights import WEIGHTS
 from . import ahead, bound, combat, facts, loops, riches
 from .defence import answers, survivals
-from .numbers import BIG_DRAW, by_draw, needed, only, plan_of
+from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
 from .search import NODES, TRIES, Goal, Line, colours_at_hand, mana_at_hand, search
 from .value import hoped, value
@@ -164,7 +164,7 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
         tries = min(tries, SHORT)                                    # what is found at all is found by then
     goal = Goal(done=lambda s: _done(s, r, state.fresh), left=lambda s: _left(s, r),
                 wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), dig=missing if r.aim == WIN else frozenset(), keep=pieces | set(r.also), only=useful, avoid=avoid),
-                pieces=r.pieces, wins=r.aim == WIN)
+                pieces=r.pieces, wins=r.aim == WIN, worth=None if r.aim == WIN or nodes < NODES else lambda s: _worth(s, state, deck))
     if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state), avoid)) is not None:
         found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal, nodes=nodes, tries=tries)]
     elif r.aim == WIN and r.loop:
@@ -180,11 +180,16 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
         if nodes == NODES and any(goal.cut):
             state.memo.setdefault("cut", set()).add(r.name)
         return None
-    best = max(found, key=lambda line: (hoped(line.after, state, deck, value(state, deck)), -len(line.steps)))
+    best = max(found, key=lambda line: (_worth(line.after, state, deck), -len(line.steps)))
     best = _before_luck(state, best, goal.wishes, goal.done)
     if nodes == NODES:
         best = _other_land(state, best, deck, goal.wishes, goal.done)
     return plan_of(state, deck, AIMS[r.aim], r.name, _lasting_first(state, best, deck, goal.wishes))
+
+
+def _worth(after: State, before: State, deck: Deck) -> float:
+    """Of an end, as strategy will see it: two that differ only in the card given up differ in the answers we can still pay for."""
+    return hoped(after, before, deck, value(before, deck)) + (0.0 if after.won else WEIGHTS.plan["answers"] * answers_ready(after))
 
 
 def _other_land(state: State, line: Line, deck: Deck, w: Wishes, done: Callable[[State], bool] = lambda s: True) -> Line:

@@ -155,6 +155,12 @@ def draws_while_here(card: Card, life: int = 40) -> float:
 
 
 @lru_cache(maxsize=None)
+def passes_on(card: Card) -> bool:
+    """Who uses it gives it to an opponent, who can use it next."""
+    return any(isinstance(e, v.GiveItself) for a in card.abilities for e in words(a.effects))
+
+
+@lru_cache(maxsize=None)
 def finds_while_here(card: Card) -> int:
     """Cards a permanent can still find for us: one if it is gone by that, several if not. A search for nothing but lands is mana."""
     spells = [c for n in TABLE if not (c := find(n)).is_land]
@@ -162,7 +168,7 @@ def finds_while_here(card: Card) -> int:
     for a in card.abilities:
         if a.zone == v.BATTLEFIELD and any(isinstance(e, v.Dig) or isinstance(e, v.Search) and e.who == v.YOU and any(matches(e.what, c, x=99, asker=card) for c in spells)
                                            for e in words(a.effects)):
-            gone = any(isinstance(c, v.Sacrifice) and c.what == v.SELF for c in a.extra) or any(isinstance(e, v.GiveItself) for e in words(a.effects))
+            gone = any(isinstance(c, v.Sacrifice) and c.what == v.SELF for c in a.extra) or passes_on(card)
             n += 1 if gone else SOME
     return n
 
