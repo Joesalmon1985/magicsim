@@ -33,7 +33,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     lasts = life_that_lasts(state)
     out: Bag = Bag(life=min(lasts, 40), life_short_of_9=max(0, 9 - lasts),
                    mana_for_fresh_cards=_for_fresh(state))
-    here = {t.card.name for t in me.battlefield}
+    here = {(t.again or t.card).name for t in me.battlefield if not t.until}
     out["engine_stands"] = sum(r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces))
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
     coming = made | {c for t in state.hand if t.card.is_land for c in facts.colours(t.card)}
@@ -75,7 +75,7 @@ def _alike(things: tuple[Thing, ...]) -> list[tuple[Thing, int]]:
     kinds: dict[object, int] = {}
     out: list[tuple[Thing, int]] = []
     for t in things:
-        kind = (t.card.name, t.tapped, t.sick, t.counters, t.power, t.toughness, t.attached, t.given, t.holds, t.of_type, t.imprint) if t.token else t.id
+        kind = (t.card.name, t.tapped, t.sick, t.counters, t.power, t.toughness, t.attached, t.given, t.holds, t.of_type, t.imprint, t.until) if t.token else t.id
         if kind in kinds and out[kinds[kind]][0].card is t.card:
             out[kinds[kind]] = (t, out[kinds[kind]][1] + 1)
         else:

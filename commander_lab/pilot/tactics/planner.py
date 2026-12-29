@@ -24,7 +24,7 @@ from .numbers import BIG_DRAW, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
 from .proof import prove
 from .search import NODES, TRIES, Goal, Line, colours_at_hand, mana_at_hand, search
-from .value import hoped, value
+from .value import hoped, on_board, value
 from .wanted import wanted
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
@@ -516,7 +516,7 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
                     continue
                 seen[now.after.key] = now.after.chance
                 worth = hoped(now.after, state, deck, start)
-                layer.append((worth + 0.4 * len(now.after.pool), -len(layer), now))
+                layer.append((worth + 0.4 * len(now.after.pool) + _while_here(now.after, deck), -len(layer), now))
                 worth += WEIGHTS.plan["wins"] * by_draw(now.after, state)
                 if worth > start + 0.05:
                     good.append((worth, -len(good), now))
@@ -527,6 +527,11 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
         return None
     best = max(nlargest(FINAL, good, key=lambda e: e[:2]), key=lambda e: (e[0] + _next(e[2].after, deck, finds or _Then(avoid)), e[1]))[2]
     return plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn", best if rich else _answer_left(state, _other_land(state, best, deck, wishes), deck, wishes))
+
+
+def _while_here(state: State, deck: Deck) -> float:
+    """What is there for this turn only is worth going on with while it can be used, though the end of the turn takes it."""
+    return sum(max(0.0, on_board(replace(t, until="", again=None), deck)) for t in state.me.battlefield if (t.until or t.again) and not t.tapped)
 
 
 def _of_several(lines: list[Line]) -> list[Line]:
