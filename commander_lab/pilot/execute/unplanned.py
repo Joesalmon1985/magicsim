@@ -40,6 +40,8 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
         return said
     if p.topic is Topic.OTHER_COST:
         return _way(p, state, deck, asked)
+    if p.topic is Topic.ADDED_COST:                                                        # not paid if we see nothing that it brings
+        return _as_cast(p, state, deck, asked) or w.NO
     for item in state.stack[:1]:                                                           # who asks lies on top; no other speaks for it
         if item.mine and (a := _decided(p, state, item, deck, lambda a: says(a) is not None)) is not None:
             return says(a)
@@ -55,6 +57,14 @@ def _way(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     printed cost without asking whether it can be paid, any other only if it can."""
     if (free := next((o for o in p.options if "without paying its mana cost" in o.name), None)) is not None:
         return w.choose(free.key)
+    if (said := _as_cast(p, state, deck, asked)) is not None:
+        return said
+    other = next((o for o in p.options if "no alternative cost" not in o.name), None)
+    return w.choose(other.key) if other is not None else None
+
+
+def _as_cast(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
+    """What the best cast of this spell that we can pay for says to the question."""
     here, names = state, sorted(p.names)
     if state.stack and (top := state.stack[0]).mine and top.is_spell:                      # it is announced: seen as it lay before
         thing, below = top.thing or Thing(top.id, top.card), state.stack[1:]
@@ -63,8 +73,7 @@ def _way(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     for name in names:
         if (a := played(here, name, deck, lambda a: a.kind is Kind.CAST)) is not None:
             return reply(p, a, here, asked)
-    other = next((o for o in p.options if "no alternative cost" not in o.name), None)
-    return w.choose(other.key) if other is not None else None
+    return None
 
 
 def _decided(p: Prompt, state: State, item: Item, deck: Deck, fits: Callable[[Action], bool]) -> Action | None:

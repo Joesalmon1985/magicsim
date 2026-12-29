@@ -420,6 +420,8 @@ Of the same nature, repaired: the kicker, gift and bargain questions (gift was p
 
 *The way of a spell nobody planned:* for nothing if that is offered, else the best we can pay for. The engine lists the printed cost without asking whether it can be paid.
 
+*Still open there:* a lock of an opponent is not taken away before a win (Grafdigger's Cage, by Into the Flood Maw with its gift), and no attack is foreseen in an opponent's main phase (a kicked Orim's Chant). For a spell nobody planned the position decides, not a win it could lead to.
+
 ## The search (measured 28 December, landed 29 December)
 
 - **Measured** on 575 recorded positions (RogSi's 12 deals, the slowest hundred decisions of all decks): a certain win in 96, against 76 with the search of 6101239e and 71 with that of 6a1d1638 at ten times its limits. Nothing the search of 6101239e found is lost there. These positions are mostly RogSi: the first version lost 13 proved Hashaton wins that only the deck tests showed (pieces that come into play without being cast; the price a trigger asks). Repaired in the bound and in `_costs`.
