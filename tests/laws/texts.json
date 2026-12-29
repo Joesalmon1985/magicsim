@@ -716,5 +716,8 @@
 "[Imprinted card - Infernal Plunge]",
 "Greatest power among creatures you control: 0",
 "Commander did 3 combat damage to player Hashaton.",
-"Creatures you control: 15"
+"Creatures you control: 15",
+"Creature cards in graveyards and libraries can't enter the battlefield.",
+"Players can't cast spells from graveyards or libraries.",
+"Colors among permanents you control: 4 (black, white, red, green)"
 ]
