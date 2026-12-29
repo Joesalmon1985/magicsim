@@ -25,10 +25,10 @@ def files(rounds: tuple[int, ...] = (23, 24)) -> list[str]:
 
 
 def place(file: str) -> str:
-    """r24:ia-seen-01:2 - round, cell and seat."""
-    m = re.search(r"tr-r(\d+)-([^/]+)/.*seat(\d)\.jsonl$", file)
+    """r24:ia-seen-01:2 - round, cell and seat. Of other games what stands before the cell."""
+    m = re.search(r"tr-(r\d+)-([^/]+)/.*seat(\d)\.jsonl$", file) or re.search(r"/([^/]+)-((?:gf|ia)-[^/]+)/.*seat(\d)\.jsonl$", file)
     assert m, file
-    return f"r{m[1]}:{m[2]}:{m[3]}"
+    return f"{m[1]}:{m[2]}:{m[3]}"
 
 
 @lru_cache(maxsize=8)

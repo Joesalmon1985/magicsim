@@ -10,7 +10,7 @@ from collections.abc import Iterable, Iterator
 from functools import lru_cache
 
 from ..cards import vocabulary as v
-from ..cards.card import Card
+from ..cards.card import Card, cost_of
 from ..decks.recipe import Deck
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply, resolve_top
