@@ -155,6 +155,12 @@ def draws_while_here(card: Card, life: int = 40) -> float:
 
 
 @lru_cache(maxsize=None)
+def opens_graveyard(card: Card) -> bool:
+    """While it is in play we may cast from our graveyard."""
+    return any(isinstance(s, v.CastFromGraveyard) for s in card.static)
+
+
+@lru_cache(maxsize=None)
 def passes_on(card: Card) -> bool:
     """Who uses it gives it to an opponent, who can use it next."""
     return any(isinstance(e, v.GiveItself) for a in card.abilities for e in words(a.effects))

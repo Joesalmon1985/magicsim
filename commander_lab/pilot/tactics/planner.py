@@ -34,6 +34,7 @@ FUELS = 3                                             # sources of mana a search
 SETUPS = 60                                           # positions looked at for a win next turn
 LOOK = 60                                             # and of that turn itself, if we hold all pieces; else a third
 GLANCE = 90                                           # and plays tried in it: under a Breach one position has very many
+TWICE = 300                                           # the same where a spell can be cast again out of the graveyard: that win is longer
 FINAL = 3                                             # good turns of which we ask what they leave for the next
 SHORT = 300                                           # plays tried for a big draw: a longer look brought nothing more
 STARTS = 60                                           # of a loop that are tried to the end
@@ -94,7 +95,14 @@ def _looked(state: State, deck: Deck, r: Recipe) -> Plan | None:
     due = sum(min(find(n).value for n in g) for g in r.pieces if not _in_play(state, g))
     if due > mana_at_hand(state) + sum(facts.makes(t.card) for t in state.hand):
         return None
+    if r.aim == WIN and any(facts.opens_graveyard(t.card) and not any(t.card.name in g for g in r.pieces) for t in state.hand):
+        return of_recipe(state, deck, r, nodes=TWICE // 2, tries=TWICE)
     return of_recipe(state, deck, r, nodes=LOOK if all(_held(state, r, g) for g in r.pieces) else LOOK // 3, tries=GLANCE)
+
+
+def later(state: State, deck: Deck) -> float:
+    """What the win it holds for next turn is worth, in the terms of a plan."""
+    return WEIGHTS.plan["wins_next"] * ahead.chance(state, deck, _there)
 
 
 def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None:
@@ -110,10 +118,13 @@ def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None
 
     def complete(s: State) -> bool:
         then = ahead.next_turn(s, deck) if not s.stopped else None
-        return then is not None and all(_held(then, r, g) for g in r.pieces) and (bool(missing) or any(t.card.name in wants for t in then.hand))
+        if then is None or not missing:
+            return then is not None and all(_held(then, r, g) for g in r.pieces) and any(t.card.name in wants for t in then.hand)
+        return sum(_held(then, r, g) for g in r.pieces) > held and _reachable(then, r)               # one more piece, and next turn the rest of them
 
+    held = sum(_held(there, r, g) for g in r.pieces)
     useful = frozenset(t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.command)
-                       if t.card.is_land or facts.makes(t.card) or facts.fodder(t.card) or any(facts.finds(t.card, n) for n in wants))
+                       if _helps(t.card, wants, False, r) and not facts.leaves_by_itself(t.card))      # that would be gone next turn
     found = search(state, Goal(done=complete, left=lambda s: _left(s, r), pieces=r.pieces,
                                wishes=Wishes(wants=wants, keep=needed(deck), only=useful, avoid=avoid)), nodes=SETUPS, lines=3)
     if anyway:                                                       # then an opponent is given nothing for it: what finds the piece can wait
@@ -352,12 +363,12 @@ def _held(state: State, r: Recipe, group: tuple[str, ...]) -> bool:
 
 
 def _zones(state: State, r: Recipe) -> tuple[Thing, ...]:
-    """Where a piece can be played from: the graveyard too, if something in play allows it or a piece of the recipe will."""
+    """Where a piece can be played from: the graveyard too, if something in play allows it or what we play for the recipe will."""
     ours = (*state.hand, *state.me.battlefield, *state.me.command)
     here = {t.id for t in state.me.battlefield}
     coming = (i.card for i in state.stack if i.mine and i.is_spell)
-    cards = (*coming, *(t.card for t in ours if t.id in here or any(t.card.name in g for g in r.pieces)))
-    opens = any(isinstance(s, v.CastFromGraveyard) for c in cards for s in c.static)
+    cards = (*coming, *(t.card for t in ours if t.id in here or r.aim == WIN or any(t.card.name in g for g in r.pieces)))
+    opens = any(map(facts.opens_graveyard, cards))
     return (*ours, *state.me.graveyard) if opens else ours
 
 
@@ -368,15 +379,18 @@ def _in_play(state: State, group: tuple[str, ...]) -> bool:
 def _reachable(state: State, r: Recipe) -> bool:
     """Each piece is held, or something we hold can find one. Cheap, so that most recipes cost nothing."""
     zones = _zones(state, r)
+    cards, top = {t.card for t in zones}, any(facts.draws(t.card) for t in zones) and set(state.top)
+    if any(map(facts.opens_graveyard, cards)):                        # what is found can be played twice, so it may find the next piece itself
+        cards |= {find(n) for g in r.pieces for n in g if n in state.unseen and any(_finds(c, n, r) for c in cards)}
     for group in r.pieces:
-        if not _held(state, r, group) and not any(n in state.unseen and _finds(t.card, n, r) for n in group for t in zones):
+        if not _held(state, r, group) and not any(top and n in top or n in state.unseen and _finds(c, n, r) for n in group for c in cards):
             return False
     return not all(_in_play(state, group) for group in r.pieces) or r.aim == WIN
 
 
 def _helps(card: Card, missing: frozenset[str], top: bool, r: Recipe) -> bool:
     """``top``: what we look for may lie on top of the library, so that a card drawn is that one."""
-    return bool(top and facts.draws(card) or card.is_land or facts.makes(card) or facts.fodder(card) or any(_finds(card, n, r) for n in missing))
+    return bool(r.aim == WIN and facts.opens_graveyard(card) or top and facts.draws(card) or card.is_land or facts.makes(card) or facts.fodder(card) or any(_finds(card, n, r) for n in missing))
 
 
 def _finds(card: Card, name: str, r: Recipe) -> bool:

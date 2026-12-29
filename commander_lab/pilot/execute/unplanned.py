@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ..cards import find
 from ..cards.card import cost_of
 from ..cards.vocabulary import IT, Counters, Dig, Draw, LoseGame, MakeToken, May, NextUpkeep, PutCounters, Search, Untap, YOU
-from ..decks.recipe import Deck
+from ..decks.recipe import Deck, WIN
 from ..model.apply import apply, settle
 from ..model.rules import amount, best_type, matches
 from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
 from ..tactics import facts, small
 from ..tactics.asked import decide, played, welcome, worth_now
+from ..tactics.planner import later
 from ..tactics.search import mana_at_hand
 from ..tactics.value import on_board
 from ..wire import answers as w
@@ -36,13 +39,21 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     if p.topic is Topic.ENTER_CHOICE and (said := _welcomed(p, state, deck)) is not None:
         return said
     for item in state.stack[:1]:                                                           # who asks lies on top; no other speaks for it
-        if item.mine and (a := decide(state, item, deck, lambda a: says(a) is not None)) is not None:
+        if item.mine and (a := _decided(p, state, item, deck, lambda a: says(a) is not None)) is not None:
             return says(a)
     if p.topic in (Topic.ABILITY, Topic.OTHER_COST):
         for name in sorted(p.names):
             if (a := played(state, name, deck, lambda a: says(a) is not None)) is not None:
                 return says(a)
     return _welcomed(p, state, deck) if p.topic is Topic.MAY else None
+
+
+def _decided(p: Prompt, state: State, item: Item, deck: Deck, fits: Callable[[Action], bool]) -> Action | None:
+    """What we look for is weighed as the plan would: by the win of next turn too."""
+    if p.topic is not Topic.FIND or not state.mine:
+        return decide(state, item, deck, fits)
+    pieces = frozenset(n for r in deck.recipes if r.aim == WIN for g in r.pieces for n in g if n in state.unseen)
+    return decide(state, item, deck, fits, lambda s: later(s, deck), pieces)
 
 
 def decided(state: State, item: Item, deck: Deck) -> Action | None:

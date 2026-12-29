@@ -436,3 +436,9 @@ Gate aa942315 -> 276d5cf0, round 24. All 87 were read: **61 better, 16 equal, 10
   At r24:ia-seen-11:3:171 the spare land is discarded again (worth 8.0). A search for a win still ends at six.
 - **Hashaton's trigger: real.** The engine shows two triggers alike and names the card only when it asks. The mana was made before, and the answer looked at the price alone, so a copy of Leveler was paid for with nothing to win by.
   Now no mana is made until the card is known, and the copy is paid for if the position is better with it. This is in `execute/unplanned.py`. If the engine asks while we hold no mana, it chooses what is tapped.
+
+## Two causes of the slow deals (29 December, evidence/10-slow-deals.md, 3 and 5)
+
+- **What opens our graveyard helps every win**, though it is no piece of the recipe: `_helps` and `_zones` say so, and `_prepare` asks `_helps` too. With it a piece may find the next one and be played again (`_reachable`).
+  The quick look at next turn is longer there (`TWICE`, 300 plays against 90). A search nobody planned is weighed with the win it brings next turn (`later`), as a plan is.
+- **A piece known to lie on top** is in reach if something we hold draws. Opt is not counted on: after its scry the model does not know the top card.

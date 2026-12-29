@@ -20,14 +20,17 @@ from .wanted import wanted
 NOW = 0.4                                             # as the search for a good turn counts floating mana
 
 
-def decide(state: State, item: Item, deck: Deck, fits: Callable[[Action], bool] = lambda a: True) -> Action | None:
-    """The best answers for this object as an Action, of those that say something to the question (``fits``); None if there are none."""
+def decide(state: State, item: Item, deck: Deck, fits: Callable[[Action], bool] = lambda a: True,
+           besides: Callable[[State], float] = lambda s: 0.0, also: frozenset[str] = frozenset()) -> Action | None:
+    """The best answers for this object as an Action, of those that say something to the question (``fits``); None if there are none.
+    ``besides``: what a position is worth apart from what is there, as the win it holds for the next turn. ``also``: cards it may look for."""
     needed = frozenset(n for r in deck.recipes for g in (*r.pieces, r.also) for n in g)
     asks = state.with_me(battlefield=(*state.me.battlefield, item.thing or Thing(item.id, item.card)))       # its own search counts, though it may be gone
     best: tuple[float, Action | None] = (0.0, None)
     try:
-        for a in filter(fits, _ways(state, item, Wishes(wants=wanted(asks, deck), keep=needed))):
-            worth = worth_now(_resolved(state, item, a), deck)
+        for a in filter(fits, _ways(state, item, Wishes(wants=wanted(asks, deck) | also, keep=needed))):
+            after = _resolved(state, item, a)
+            worth = worth_now(after, deck) + besides(after)
             if best[1] is None or worth > best[0]:                    # of equals the first: the model lists its best first
                 best = worth, a
     except Unreadable:                                                # it speaks of something the prompt does not show
