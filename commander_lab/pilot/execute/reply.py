@@ -68,7 +68,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None =
         return w.amount(max(p.low, min(a.x, p.high)))
     if p.topic is Topic.MODE:
         return _mode(p, a)
-    if p.topic in (Topic.MAY, Topic.PAY_TAX) and (said := _may(p, a, state)) is not None:
+    if p.topic in (Topic.MAY, Topic.PAY_TAX, Topic.PAY_UPKEEP) and (said := _may(p, a, state)) is not None:
         return said
     if p.ask is Ask.AMOUNTS:
         return _split(p, a, asked, before or state)
@@ -276,7 +276,7 @@ def _made(s: Tap, before: State) -> tuple[str, str]:
 def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     pay = a.payment
     due = a.targets[asked:] if p.topic is Topic.TARGET else a.targets            # each is asked for once; the same words again are the cost
-    refs = {Topic.SACRIFICE: pay.price.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: (*pay.price.tapped, *pay.tapped),
+    refs = {Topic.SACRIFICE: (*pay.price.sacrificed, *pay.sacrificed), Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: (*pay.price.tapped, *pay.tapped),
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     fit = [k.refs for k in a.picks if p.topic in ASKED_AS[k.what]]
     for group in (refs, due, *fit, pay.exiled, pay.discarded,

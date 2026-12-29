@@ -275,6 +275,7 @@ class State:
     guessed: bool = False                             # which cards lie in our graveyard is known but for a few of little worth
     grants: tuple[Grant, ...] = ()                    # given until end of turn
     colours: str = ""                                 # of our commanders
+    lent: frozenset[str] = frozenset()                # cards of ours in exile that we may play this turn
     convokes: bool = True                             # the engine can be told which creatures to tap
     won: bool = False
     lost: bool = False
@@ -304,6 +305,11 @@ class State:
     def given_up(self) -> int:
         """How many of the cards the hand shows lie in the graveyard."""
         return sum(lot.n for lot in self.lots)
+
+    @property
+    def lent_cards(self) -> tuple[Thing, ...]:
+        """Cards in exile that we may play as if they were in our hand."""
+        return tuple(t for t in self.me.exile if t.id in self.lent) if self.lent else ()
 
     @property
     def held(self) -> int:

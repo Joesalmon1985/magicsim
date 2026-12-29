@@ -6,12 +6,12 @@ from collections.abc import Callable
 
 from ..cards import find
 from ..cards.card import cost_of
-from ..cards.vocabulary import IT, Counters, Dig, Draw, LoseGame, MakeToken, May, NextUpkeep, PutCounters, Search, Untap, YOU
+from ..cards.vocabulary import IT, Dig, Draw, LoseGame, MakeToken, May, NextUpkeep, Search, YOU
 from ..decks.recipe import Deck, WIN
 from ..model.apply import apply, settle
-from ..model.rules import amount, best_type, matches
+from ..model.rules import best_type, matches
 from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
-from ..tactics import facts, small
+from ..tactics import facts, priced, small
 from ..tactics.asked import decide, played, welcome, worth_now
 from ..tactics.planner import later
 from ..tactics.search import mana_at_hand
@@ -77,21 +77,16 @@ def _decided(p: Prompt, state: State, item: Item, deck: Deck, fits: Callable[[Ac
 
 def decided(state: State, item: Item, deck: Deck) -> Action | None:
     """What we shall say when this trigger of ours asks, known before it does. A price in mana is answered as the question will be."""
-    priced = _priced(item)
-    if priced is None:
+    if priced.of(item) is None:
         return decide(state, item, deck)
     if _about(item) and item.cause is None:                                               # which card, the question will say
         return None
     if (bought := _bought(state, item, deck)) is not None:
         return decide(state, item, deck, lambda a: _agreed(a) == bought)
-    asked = Prompt(Ask.YES_NO, Topic.PAY_UPKEEP if any(isinstance(e, Untap) for e in priced.effects) else Topic.PAY_TAX,
-                   names=frozenset({item.card.name}), cost=price(state, item))
-    yes = unplanned(asked, state, deck) == w.YES
-    return decide(state, item, deck, lambda a: _agreed(a) == yes)
-
-
-def _priced(item: Item) -> May | None:
-    return next((e for e in item.effects if isinstance(e, May) and e.cost), None)
+    if _about(item):                                                                      # the model does not see what comes of it: a card
+        yes = small.pays(cost_of(priced.price(state, item)).value, state, 2.0)
+        return decide(state, item, deck, lambda a: _agreed(a) == yes)
+    return priced.answered(state, item, deck)
 
 
 def _about(item: Item) -> bool:
@@ -106,12 +101,12 @@ def _agreed(a: Action) -> bool:
 def _bought(state: State, item: Item, deck: Deck, names: frozenset[str] = frozenset()) -> bool | None:
     """Our trigger offers for mana what hangs on the card it speaks of (``names``: as the question says): is the position better with it?
     None: no such trigger, or the model does not see what comes of it."""
-    if _priced(item) is None or not _about(item):
+    if priced.of(item) is None or not _about(item):
         return None
     cause = item.cause or next((t for t in reversed(state.me.graveyard) if t.card.name in names), None)
     if cause is None:
         return None
-    if mana_at_hand(state) < cost_of(price(state, item)).value:
+    if mana_at_hand(state) < cost_of(priced.price(state, item)).value:
         return False
     item = replace(item, cause=cause)
     alone = replace(state, stack=(item,), stopped="")                                     # with all that comes of it, but not what waits below
@@ -120,16 +115,6 @@ def _bought(state: State, item: Item, deck: Deck, names: frozenset[str] = frozen
     if after is None or after.stopped or after.stack:
         return None
     return worth_now(after, deck) > worth_now(replace(alone, stack=()), deck)
-
-
-def price(state: State, item: Item) -> str:
-    """The mana this object of ours asks for as it resolves; "" for none."""
-    if (priced := _priced(item)) is None:
-        return ""
-    before = item.effects[:item.effects.index(priced)]
-    times = amount(state, priced.times, me=item.thing) + sum(                    # what it puts on itself first counts already
-        e.n for e in before if isinstance(e, PutCounters) and isinstance(e.n, int) and isinstance(priced.times, Counters) and priced.times.kind == e.kind)
-    return priced.cost * times
 
 
 def _welcomed(p: Prompt, state: State, deck: Deck) -> w.Answer | None:
@@ -165,6 +150,10 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
         return small.look_again(state, deck, p.seen, p.life)
     if p.topic is Topic.MULLIGAN:
         return not small.keep_hand(state, deck)
+    top = state.stack[0] if state.stack else None
+    if p.topic in (Topic.PAY_UPKEEP, Topic.PAY_TAX) and top is not None and top.mine and priced.of(top) is not None and not _about(top):
+        now = priced.asking(state, p.cost)
+        return (a := decided(now, now.stack[0], deck)) is not None and priced.said(a) == "yes"
     if p.topic in (Topic.PAY_UPKEEP, Topic.BACK_TO_HAND):
         return False
     if p.topic is Topic.PAY_TAX:
@@ -246,4 +235,4 @@ def _of(p: Prompt, best: list[Thing]) -> w.Answer:
     return w.choose(next((keys[t.id] for t in best if t.id in keys), p.options[0]).key)
 
 
-__all__ = ["EXPECTED", "REPEATED", "decided", "price", "unplanned", "weighed"]
+__all__ = ["EXPECTED", "REPEATED", "decided", "unplanned", "weighed"]

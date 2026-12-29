@@ -44,7 +44,7 @@ def _next_turn(state: State, deck: Deck) -> State | None:
     drawn = state.top[:1] if draws else ()
     hand += [Thing(f"next:{n}", find(n)) for n in drawn]
     return replace(state, me=replace(me, life=life, library_size=me.library_size - draws, graveyard=(*me.graveyard, *given_up)),
-                   hand=tuple(hand), pool="", lands_played=0, casts=0, creature_casts=0, table_casts=0, other_casts=(), used=(), grants=(), combat=(), hit=frozenset(),
+                   hand=tuple(hand), pool="", lands_played=0, casts=0, creature_casts=0, table_casts=0, other_casts=(), used=(), grants=(), lent=frozenset(), combat=(), hit=frozenset(),
                    round=state.round + 1, step="PRECOMBAT_MAIN", top=state.top[1:] if draws else state.top, stopped="", fresh=0.0,
                    unseen=state.unseen - set(drawn))
 

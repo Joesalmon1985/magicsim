@@ -41,13 +41,14 @@ class Knowledge:
     convokes: bool = True
     cards: tuple[tuple[str, str], ...] = ()            # id and printed name of every card of ours seen so far, whatever it looks like now
     comes: str = ""                                    # the card of ours that was asked whether it comes as a copy
+    lent: frozenset[str] = frozenset()                 # cards in exile that the engine let us play this turn
     used: frozenset[str] = frozenset()                 # permanents whose ability for once a turn was used
     guests: tuple[tuple[str, str], ...] = ()           # id of what is ours for this turn only, and where it goes then
 
     def at(self, round: int, active: str) -> "Knowledge":
         if self.turn == (round, active):
             return self
-        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=())
+        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
 
 
 def remember(req: Any, known: Knowledge) -> Knowledge:
@@ -110,7 +111,7 @@ def read(req: Any, known: Knowledge) -> State:
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
-                 convokes=known.convokes, used=tuple(sorted(known.used)), lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
+                 convokes=known.convokes, lent=known.lent, used=tuple(sorted(known.used)), lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
     left = still_in(state)                                                   # the engine goes on showing who has lost; the model does not
     return state if left == others else replace(state, others=left)
 
@@ -185,6 +186,14 @@ def _effects_of(card: Card, text: str) -> tuple[Effect, ...]:
     """Which ability this is, by the engine's words for it; else it is said to be unread."""
     said = effects_said(card, text)
     return said if said is not None else (Unsaid(text[:120]),)
+
+
+def lent_by(req: Any) -> frozenset[str]:
+    """Cards in our exile that the list of plays offers to cast or play: something gave us leave. It lists only what can be paid now."""
+    mine = next((p for p in req.observation.get("board") or [] if isinstance(p, dict) and p.get("is_you")), {})
+    away = {str(c.get("id")) for c in mine.get("exile") or [] if isinstance(c, dict)}
+    return frozenset(str(c["id"]) for c in (req.legal.choices or [] if away else []) if str(c.get("id")) in away and any(
+        str(a).startswith(("Cast ", "Play ")) for a in c.get("playable_abilities") or ()))
 
 
 def bind_commanders(state: State, choices: list[dict]) -> State:

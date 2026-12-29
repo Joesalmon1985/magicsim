@@ -14,6 +14,7 @@ from commander_lab.pilot.execute.reply import reply
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.effects import Scene
 from commander_lab.pilot.model.legal import given_from, refused
+from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.state import Action, Item, Kind, Payment, Ref, Side, State, Tap, Thing, replace
 from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic
 
@@ -116,3 +117,15 @@ def test_a_payment_built_by_hand() -> None:
     petal, signet = Ref("m1", "Lotus Petal"), Ref("b5", "Simic Signet")
     p = Payment((Tap(petal, 0, "U", gone=True),), sacrificed=(petal, signet))
     assert p.price.sacrificed == (signet,) and p.price.steps == ()
+
+
+@pytest.mark.parametrize("wanted", ["Birds of Paradise", "Sisay, Weatherlight Captain", "Samut, Hazoret's Champion"])
+def test_a_source_takes_another_partner_if_its_own_is_wanted(wanted: str) -> None:
+    """Relic of Legends taps any legendary creature: the cheapest, unless that one is given up or used for the play itself."""
+    field = tuple(Thing(f"b{k}", find(n)) for k, n in enumerate(("Relic of Legends", "Birds of Paradise", "Sisay, Weatherlight Captain", "Samut, Hazoret's Champion")))
+    state = State(me=Side("me", 40, 0, 50, field, id="me"), hand=(), others=(), round=4, active="me", colours="WUBRG")
+    out = next(t.id for t in field if t.card.name == wanted)
+    found = [s.partner for s in sources(state, frozenset({out})) if s.partner is not None]
+    assert len(found) == 1 and found[0].id != out and found[0].name != "Birds of Paradise"
+    legends = frozenset(t.id for t in field if "Legendary" in t.card.supers and t.card.is_creature)
+    assert legends and not [s for s in sources(state, legends) if s.partner is not None]

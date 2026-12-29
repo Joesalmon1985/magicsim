@@ -456,3 +456,11 @@ Of the same nature, repaired: the kicker, gift and bargain questions (gift was p
   The quick look at next turn is longer there (`TWICE`, 300 plays against 90). A search nobody planned is weighed with the win it brings next turn (`later`), as a plan is.
   A piece the deck does not want otherwise is fetched only if such a win comes of it: else it stood before Ad Nauseam or a tutor merely by its worth in hand (six decisions of round 24).
 - **A piece known to lie on top** is in reach if something we hold draws. Opt is not counted on: after its scry the model does not know the top card.
+
+## Faults of the slow deals: checker, carrying out, prices (29 December)
+
+- **Mana and price are told apart** (10-slow-deals, 1): a payment knows which thing each mana came from (`Tap.gone`, `Tap.partner`); what is left is the price (`Payment.price`). Checker, effects, link and answers all read that.
+- **A plan is thought over when an engine comes to stand** (6), or the last piece of a win is held, that was not there when it was made. A plan that wins goes on.
+- **A price asked while an object resolves is weighed** (4): "yes" with up to six payments and "no" are each carried out, and the best plan of the turn after it counts. What asks for more each turn counts for less with its age; a draw that waits for opponents counts for what they have done so far. The weights are as they were.
+- **Colours before the dig** (7), **cards in exile that the engine offers** (8), **a card its limit of life forbids to use counts as a plain card** (9).
+- **Open:** a card in exile is known only once the engine has offered it, so not in the forecast of the spell that puts it there.

@@ -72,12 +72,26 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     if any(p.certain and p.after.won for p in found):
         return (*found, hold)
     planned, finds = frozenset(p.name for p in found), _Then(avoid)
-    if engine is not None and (dug := riches.dug(state, engine, avoid)) is not None:
+    if engine is not None and (dug := _dug(state, deck, engine, [p for p in found if p.aim is Aim.DEVELOP], avoid)) is not None:
         found += only(plan_of(state, deck, Aim.DRAW, "all it can find", dug))
     turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid,
                    riches.rich(state, engine, avoid) if engine is not None else None, finds)
     ready = [p for r in deck.recipes if r.name not in planned and (p := _prepare(state, deck, r, avoid, finds)) is not None]
     return tuple(_ahead(p, deck, finds) for p in (*found, *ready, *only(turn), _land(state, deck, avoid, turn) or hold))
+
+
+def complete(state: State, deck: Deck) -> frozenset[str]:
+    """The ways to win of which we hold every piece, and the engines that stand. When there is one more than a plan was made with, the
+    rest of that plan was meant for a poorer position."""
+    return frozenset(r.name for r in deck.recipes if r.aim != DRAW and all(_ready(state, g) if r.aim == ENGINE else _held(state, r, g) for g in r.pieces))
+
+
+def _dug(state: State, deck: Deck, engine: Recipe, engines: list[Plan], avoid: Refused) -> Line | None:
+    """The dig of an endless engine; after a better engine that we can complete first (``engines``), so that its colours do not run out."""
+    for p in sorted(engines, key=lambda p: -p.features.gain):
+        if p.certain and not p.after.stopped and (dug := riches.dug(p.after, riches.endless(deck, p.after) or engine, avoid)) is not None:
+            return Line(p.steps + dug.steps, dug.after)
+    return riches.dug(state, engine, avoid)
 
 
 def _ahead(plan: Plan, deck: Deck, finds: ahead.Finds) -> Plan:
@@ -255,7 +269,7 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
     pieces = frozenset(n for group in r.pieces for n in group)
     missing = frozenset(n for group in r.pieces if not _held(state, r, group) for n in group)
     top = bool(missing) and (any(s.to == v.TOP and s.who == v.YOU for t in _zones(state, r) for s in facts.searches(t.card)) or bool(set(state.top)))
-    useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command)
+    useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command, *state.lent_cards)
                        if _helps(t.card, missing, top, r)}
     if not bound.enough(state, r.pieces, useful):
         return None
@@ -444,7 +458,7 @@ def _held(state: State, r: Recipe, group: tuple[str, ...]) -> bool:
 def _zones(state: State, r: Recipe) -> tuple[Thing, ...]:
     """Where a piece can be played from: the graveyard too, if something in play allows it or what we play for the recipe will,
     held or, if it is a piece, to be found."""
-    ours = (*state.hand, *state.me.battlefield, *state.me.command)
+    ours = (*state.hand, *state.me.battlefield, *state.me.command, *state.lent_cards)
     here = {t.id for t in state.me.battlefield}
     coming = (i.card for i in state.stack if i.mine and i.is_spell)
     cards = (*coming, *(t.card for t in ours if t.id in here or r.aim == WIN or any(t.card.name in g for g in r.pieces)))
@@ -609,11 +623,11 @@ def _answer_left(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
 
 def _some_of_each(state: State, w: Wishes) -> Iterator[Action]:
     """Plays of every card we could use, of each only the first few ways: one with many targets must not take the place of the rest."""
-    names = dict.fromkeys(t.card.name for t in (*state.hand, *state.me.command, *state.me.battlefield, *state.me.graveyard))
+    names = dict.fromkeys(t.card.name for t in (*state.hand, *state.me.command, *state.me.battlefield, *state.me.graveyard, *state.lent_cards))
     for n in names:
         if w.only is None or n in w.only:
             ours = (a for a in actions(state, replace(w, only=frozenset({n}))) if a.kind is not Kind.PASS and a.kind is not Kind.MANA)
             yield from islice(ours, WAYS)
 
 
-__all__ = ["develop", "of_recipe", "plans"]
+__all__ = ["complete", "develop", "of_recipe", "plans"]

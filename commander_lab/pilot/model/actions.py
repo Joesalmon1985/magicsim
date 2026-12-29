@@ -67,9 +67,9 @@ def _all(state: State, w: Wishes) -> Iterator[Action]:
     def may(kind: Kind, *zones: tuple[Thing, ...]) -> Iterator[tuple[Thing, Any]]:
         return ((t, how) for zone in zones for t in zone if (w.only is None or t.card.name in w.only) and t.ref not in w.avoid
                 for k, how in plays(state, t) if k is kind)
-    for t, _ in may(Kind.LAND, state.hand):
+    for t, _ in may(Kind.LAND, state.hand, state.lent_cards):
         yield from lands(state, t, w)
-    for t, way in may(Kind.CAST, state.hand, state.me.command, state.me.graveyard):
+    for t, way in may(Kind.CAST, state.hand, state.me.command, state.me.graveyard, state.lent_cards):
         yield from casts(state, t, way, w)
     for t, a in may(Kind.ACTIVATE, state.me.battlefield, state.hand, state.me.command):
         yield from _activations(state, t, a, w)

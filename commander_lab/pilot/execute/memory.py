@@ -13,7 +13,7 @@ from typing import Any
 from ..cards import called, vocabulary as v
 from ..cards.card import Card
 from ..model.effects import MakeCopies
-from ..model.read import Knowledge, bind_commanders, read, remember
+from ..model.read import Knowledge, bind_commanders, lent_by, read, remember
 from ..model.rules import all_abilities, matches
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
 from ..tactics.facts import words
@@ -77,6 +77,8 @@ class Memory:
     def see(self, req: Any, failed: frozenset[str] = frozenset()) -> State:
         """Read a prompt and bring the turn facts up to date. ``failed``: ids of our spells that were cast and had no effect."""
         self.known = remember(req, self.known.at(req.turn or 0, req.active_player or ""))
+        if lent := lent_by(req) - self.known.lent:
+            self.known = replace(self.known, lent=self.known.lent | lent)
         state = bind_commanders(read(req, self.known), req.legal.choices)
         last = self.last if self.last is not None and (self.last.round, self.last.active) == (state.round, state.active) else None
         self._count_casts(last, state)
