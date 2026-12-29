@@ -53,7 +53,7 @@ class Scene:
     def gone(self) -> Ref | None:
         """What was sacrificed for it."""
         a = self.item.action
-        refs = ((p.refs if (p := self.pick("sacrifice")) else ()) or a.payment.sacrificed) if a else ()
+        refs = ((p.refs if (p := self.pick("sacrifice")) else ()) or a.payment.price.sacrificed) if a else ()
         return refs[0] if refs else None
 
 
