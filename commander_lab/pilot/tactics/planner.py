@@ -389,7 +389,8 @@ def _ready(state: State, group: tuple[str, ...]) -> bool:
 def _left(state: State, r: Recipe) -> float:
     """How far from done: a piece in hand is one play away, one to be found two; and the mana that is short."""
     far, mana, due = 0.0, 0, []
-    on_stack = {i.card.name for i in state.stack if i.mine}
+    on_stack = {i.card.name for i in state.stack if i.mine} | {                                  # and what a trigger of ours is about to bring back
+        ref.name for i in state.stack if i.mine and i.action for p in i.action.picks if p.what == "may" and p.word == "yes" for ref in p.refs}
     sought = {ref.name for i in state.stack if i.action for p in i.action.picks if p.what == "search" for ref in p.refs}
     in_hand = {t.card.name for t in _zones(state, r)}
     grave = {t.card.name for t in state.me.graveyard}
@@ -398,7 +399,7 @@ def _left(state: State, r: Recipe) -> float:
         names = set(group)
         if names & on_stack:
             far += 0.5
-        elif names & in_play or state.me.library_size == 0 and any(not find(n).is_permanent for n in names & grave):      # it has done its work; the
+        elif names & in_play or state.me.library_size == 0 and any(not find(n).is_creature for n in names & grave):       # it has done its work; the
             # creature that wins has not, if it lies there
             continue
         else:
