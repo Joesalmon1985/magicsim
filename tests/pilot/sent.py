@@ -357,6 +357,8 @@ def _answer(q: Questions, k: Pick, words: tuple, name: str, trigger: bool) -> No
             q.yes(f"{type(done[0]).__name__} that permanent?", True)
         else:
             q.modes(name, wanted, len(e.modes), e.most, e.least)
+    elif k.what == "enter paying":                                     # of a land that is fetched
+        q.yes("pay 2 life? (otherwise the land becomes tapped)", k.word == "yes")
     elif k.what == "discard":
         q.pick("Select card to discard", k.refs, ours=True, count=True)
     elif k.what == "sacrifice":
