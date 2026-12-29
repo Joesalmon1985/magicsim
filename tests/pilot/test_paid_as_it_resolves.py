@@ -7,6 +7,7 @@ from test_foreseen import upkeep
 from commander_lab.pilot.execute.pilot import Pilot
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.state import Kind, PASS, replace
+from commander_lab.pilot.wire.answers import POOL
 
 HARM = ("Ancient Tomb", "City of Brass", "Mana Confluence")
 
@@ -73,9 +74,10 @@ def test_all_the_mana_for_a_price_is_made_before_it_is_asked(field: str, age: in
     for _ in range(12):
         pilot.offered = {}
         s = pilot._with_decided(s)
-        pilot._send(PASS, s)
+        said = pilot._send(PASS, s)
         if pilot.sent.action is PASS:
             break
+        assert set(said["mana_plan"].split(",")) >= set(POOL.values()), "the bridge would tap a permanent before it looks at what floats"
         made += 1
         s = replace(apply(pilot.sent.before, pilot.sent.action), stack=tuple(replace(i, action=None) for i in s.stack))
     paid = any(k.word == "yes" for k in pilot.sent.before.stack[0].action.picks)
