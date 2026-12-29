@@ -204,7 +204,7 @@ def test_what_could_be_lost_is_cast_before_the_discard() -> None:
 FULL = {  # two games over the bridge, as they stood when the pilot saw no win: hand, field, life, how likely it is
     "Gamble for Consultation": ((ORACLE, GAMBLE, "Borne Upon a Wind", "Mindbreak Trap", "Necropotence", "Pact of Negation", "Timetwister", "Underworld Breach"),
                                 ("Ancient Tomb", "Badlands", "City of Brass", "Command Tower", "Mana Vault", "Otawara, Soaring City", "Sol Ring", "The One Ring",
-                                 "Underground Sea", BOSS), 1, 6 / 8),
+                                 "Underground Sea", BOSS), 1, 6 / 7),
     "Pact, then Consultation": ((CONSULT, PACT, "Brain Freeze", "Flusterstorm", "Imperial Seal", "Mindbreak Trap", "Necropotence", "Will of the Jeskai"),
                                 ("Ancient Tomb", "City of Brass", "Grim Monolith", "Mana Vault", "Phyrexian Tower", "Rhystic Study", "Springleaf Drum",
                                  "Underground Sea", BOSS), 3, 1.0),
@@ -217,6 +217,24 @@ def test_wins_that_were_not_seen(game: str) -> None:
     s = made([BOSS, *(n for n in list_of(ROGSI) if n != BOSS)], hand=hand, field=field, life=life)
     best = max(likely(s), key=lambda k: k.features.wins)
     assert best.features.wins == pytest.approx(p) and best.certain == (p == 1.0)
+
+
+def test_the_chance_of_a_win_is_the_share_of_games_won() -> None:
+    """Breach, then Gamble for the Diamond: each of the seven cards then in hand is given up in turn. Only the Diamond itself must stay;
+    what goes to the graveyard is cast from there. Gamble for Consultation needs two cards to stay, six of eight."""
+    hand, field, life, p = FULL["Gamble for Consultation"]
+    cards = [BOSS, *(n for n in list_of(ROGSI) if n != BOSS)]
+    s = made(cards, hand=hand, field=field, life=life)
+    first = max(likely(s), key=lambda k: k.features.wins)
+    found = next(r.name for a in first.steps for k in a.picks if k.what == "search" for r in k.refs)
+    spent = {a.source.name for a in first.steps[:next(n for n, a in enumerate(first.steps) if a.pick("search"))] if a.source} | {GAMBLE}
+    held = [n for n in hand if n not in spent] + [found]
+    won = 0
+    for unlucky in held:
+        pilot = Pilot("Me", [n for n in cards if n != BOSS], ["Silas Renn, Seeker Adept", BOSS], seed="1")
+        pilot.memory.known = replace(pilot.memory.known, turn=(s.round, s.active))
+        won += Desk(s, sorted(s.unseen), unlucky=unlucky).play(pilot).won
+    assert won / len(held) >= p and first.features.wins <= won / len(held) + 1e-9
 
 
 def test_a_slow_finder_does_not_hide_the_win() -> None:
