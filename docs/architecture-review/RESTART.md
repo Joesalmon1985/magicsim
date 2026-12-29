@@ -6,7 +6,7 @@
 | Step | State |
 |---|---|
 | Round A, new against old | done: new 14, old 34 of 48 (`round-a/README.md`) |
-| Swap test tr-s01 | answered: new-then-old 62, old-then-new 31 of 93. **The new pilots lose after the opening** (`SWAP-RESULT.md`) |
+| Swap test tr-s01 | answered: new-then-old 63, old-then-new 31 of 94; two games stopped unfinished (ia-fresh-11-a, ia-fresh-19-b). **The new pilots lose after the opening** (`SWAP-RESULT.md`) |
 | Reviews of 24 round A seats by low-cost agents | done, leads only: both claims of a missed win that were checked did not hold. Not in the repository |
 | V12 roadmap | draft pushed: `v12/ROADMAP.md`; the plan is one sequence of plays by turn (section 5.2) |
 | Replays tr-s02 | **not started** |
