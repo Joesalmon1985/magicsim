@@ -423,3 +423,16 @@ Gate aa942315 -> 276d5cf0, round 24. All 87 were read: **61 better, 16 equal, 10
 - **`riches.finish`** takes about 2 s in Sisay's slowest decisions, more than all searches together (`_filled` turns the loop one by one).
 - **Upkeep price:** the engine took the mana we made (RogSi 09); the forecast repair after it is tested on that recorded game only, not in a new one.
 - **Next:** the 12 RogSi deals and Kinnan's 12 on two versions with the standard error. Twelve deals show only big changes.
+
+## The search, second landing (29 December): what the keeper found worse
+
+- **The Diamond in answer** (2 above): it may answer any object of ours if that comes out otherwise than breaking it right afterwards: the position itself is asked, not the kind of spell. The open case is green.
+  Its variation `~twin` is red and cannot be won: Badlands takes the place of Underground Sea, so {U}{U} for the Oracle is not there before the Diamond. For the keeper to judge.
+- **The Talisman** (3): `GiveItself` puts the card on the board of an opponent, and `their_gift` counts what it can find for them. Weight -1.8, **a first guess like the others**: as much as a searching card in our hand is worth to us.
+  `_prepare` takes a line only if this recipe itself wins next turn. Both cases and their variations are green. Still unpriced: that an opponent with a search is likelier to win before our next turn (`a_turn_of_theirs`).
+- **The best end** (5): a search for cards or an engine goes on until six ends in a row are no better. `planner._worth` compares them by value and the answers we can still pay for, as strategy does.
+  At r24:ia-seen-11:3:171 the spare land is discarded again (worth 8.0). A search for a win still ends at six.
+- **Hashaton's trigger: real.** The engine shows two triggers alike and names the card only when it asks. The mana was made before, and the answer looked at the price alone, so a copy of Leveler was paid for with nothing to win by.
+  Now no mana is made until the card is known, and the copy is paid for if the position is better with it. This is in `execute/unplanned.py`. If the engine asks while we hold no mana, it chooses what is tapped.
+- **To judge:** nine decisions of round 24 that used the Talisman for a card of next turn now wait, and two cast Timetwister instead (the ids are in the gate's list: gf-fresh-10:0:43, gf-fresh-11:2:23, :32, :34, :55,
+  ia-seen-16:3:37, :40, :56, :59, ia-seen-20:3:34, :36). A Cyclonic Rift now takes an opponent's Talisman (ia-seen-20:1:59). All of it hangs on the one weight.

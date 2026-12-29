@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..cards import find
 from ..cards.card import cost_of
-from ..cards.vocabulary import IT, Counters, Dig, Draw, LoseGame, May, NextUpkeep, PutCounters, Search, Untap, YOU
+from ..cards.vocabulary import IT, Counters, Dig, Draw, LoseGame, MakeToken, May, NextUpkeep, PutCounters, Search, Untap, YOU
 from ..decks.recipe import Deck
 from ..model.apply import apply, settle
 from ..model.rules import amount, best_type, matches
@@ -65,8 +65,8 @@ def _priced(item: Item) -> May | None:
 
 
 def _about(item: Item) -> bool:
-    """It does something with the card that set it off."""
-    return any(IT in vars(e).values() for m in item.effects if isinstance(m, May) for e in m.effects)
+    """It makes a copy of the card that set it off."""
+    return any(isinstance(e, MakeToken) and e.copy_of == IT for m in item.effects if isinstance(m, May) for e in m.effects)
 
 
 def _agreed(a: Action) -> bool:
