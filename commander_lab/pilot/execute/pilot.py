@@ -27,8 +27,9 @@ from ..model.compare import differences, draw_step
 from ..model.pay import pay
 from ..model.state import Action, Kind, PASS, Ref, State, UNNAMED, replace
 from ..strategy import choose, inclined, worth
-from ..tactics import Aim, Plan, plans
+from ..tactics import Aim, Plan, complete, plans
 from ..tactics.defence import attacks, blocks
+from ..tactics.priced import price
 from ..tactics.small import on_top
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic, parse
@@ -37,7 +38,7 @@ from .cause import cause_of
 from .memory import Memory
 from .reply import asked_by, meant_for, reply
 from .send import floated_first, is_offered, made_first, start
-from .unplanned import EXPECTED, REPEATED, decided, price, unplanned, weighed
+from .unplanned import EXPECTED, REPEATED, decided, unplanned, weighed
 
 
 # where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
@@ -53,11 +54,13 @@ class Phase(Enum):
 
 @dataclass
 class Progress:
-    """The plan we follow. ``at``: the step to come. ``foreseen``: the position after the step sent last."""
+    """The plan we follow. ``at``: the step to come. ``foreseen``: the position after the step sent last. ``had``: what was
+    ``complete`` when it was made."""
     phase: Phase = Phase.NONE
     plan: Plan | None = None
     at: int = 0
     foreseen: State | None = None
+    had: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -278,7 +281,7 @@ class Pilot:
     def _next(self, state: State) -> w.Answer:
         go = self.progress
         assert go.plan is not None
-        if go.at >= len(go.plan.steps):
+        if go.at >= len(go.plan.steps) or not (state.stack or go.plan.after.won) and complete(state, self.deck) - go.had:      # better than it was made for
             self.progress = Progress(Phase.DONE)
             return self._think(state)
         step = go.plan.steps[go.at]
@@ -318,7 +321,7 @@ class Pilot:
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it
             return self._send(plan.steps[0], state, follow=False)
         self.counts.plans += 1
-        self.progress = Progress(Phase.ACTIVE, plan, at=1)
+        self.progress = Progress(Phase.ACTIVE, plan, at=1, had=complete(state, self.deck))
         return self._send(plan.steps[0], state)
 
     def _unlisted(self, state: State) -> set[Ref]:
@@ -365,7 +368,8 @@ class Pilot:
         """We shall pay for it as it resolves, and the engine would choose what is tapped for that: so the mana is made before."""
         top = state.stack[0]
         cost = price(state, top) if top.action is not None and any(k.what == "may" and k.word == "yes" for k in top.action.picks) else ""
-        paid = pay(state, cost_of(cost)) if cost else None
+        planned = top.action.payment if top.action is not None and top.action.payment.steps else None      # with the sources it was weighed with
+        paid = planned or pay(state, cost_of(cost)) if cost else None
         return next(iter(made_first(paid, state)[0]), None) if paid is not None else None
 
     def _with_decided(self, state: State) -> State:

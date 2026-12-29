@@ -9,6 +9,7 @@ from ..decks.recipe import Deck
 from ..model.rules import matches
 from ..model.state import State, Thing, replace
 from . import facts
+from .features import life_to_come, usable
 from .value import in_hand, value
 
 EACH = 2                                              # cards tried for one search
@@ -35,9 +36,13 @@ def wanted(state: State, deck: Deck, *, without: frozenset[str] = frozenset(), l
 def _leads_to(c: Card, state: State, deck: Deck, to: str) -> tuple[float, str]:
     """Its worth, with that of the best card it finds in turn, and which that is: the way to a piece may be two searches long. ``to``:
     where it goes; put into play it is not cast, and what it does from the hand is lost."""
-    here = in_hand(Thing("", c), deck)
+    life = life_to_come(state)
+
+    def worth(card: Card) -> float:
+        return in_hand(Thing("", card), deck) if usable(card, life) else 1.0
+    here = worth(c)
     further = [] if c.is_land else [s for s in facts.searches(c) if to != v.BATTLEFIELD or s in facts.finds_in_play(c)]
-    there = [(in_hand(Thing("", card), deck), n) for n in sorted(state.unseen) if n != c.name and any(matches(s.what, card := find(n), x=99, asker=c) for s in further)]
+    there = [(worth(card), n) for n in sorted(state.unseen) if n != c.name and any(matches(s.what, card := find(n), x=99, asker=c) for s in further)]
     best, name = max(there, key=lambda x: x[0], default=(0.0, ""))
     return here + best, name
 

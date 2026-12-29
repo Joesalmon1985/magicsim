@@ -57,7 +57,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
         return w.amount(max(p.low, min(a.x, p.high)))
     if p.topic is Topic.MODE:
         return _mode(p, a)
-    if p.topic is Topic.MAY and (said := _may(p, a, state)) is not None:
+    if p.topic in (Topic.MAY, Topic.PAY_TAX, Topic.PAY_UPKEEP) and (said := _may(p, a, state)) is not None:
         return said
     if p.ask is Ask.AMOUNTS:
         return _split(p, a, asked)

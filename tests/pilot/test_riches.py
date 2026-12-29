@@ -105,3 +105,13 @@ def test_no_turn_ends_with_an_empty_library() -> None:
         state = replace(state, me=replace(state.me, library_size=library))
         return any("Prophet of Distortion draw" in str(s) for p in plans(state, deck) for s in p.steps)    # type: ignore[arg-type]
     assert draws(40) and not draws(1)
+
+
+@pytest.mark.parametrize("lands", [("Forest", "Island"), ("Forest", "Island", "Breeding Pool", "Tropical Island"), ("Breeding Pool", "Tropical Island", "Waterlogged Grove")])
+@pytest.mark.parametrize("more", [(), ("Rhystic Study",)])
+def test_an_engine_gets_its_colours_before_it_digs(lands: tuple[str, ...], more: tuple[str, ...]) -> None:
+    """What makes the mana of any colour is in hand: with it the dig goes on, without it two lands end it."""
+    state, deck = position(("Stonework Packbeast", *more), (*ENGINE, *lands))
+    dig = next(p for p in plans(state, deck) if p.name == "all it can find")
+    names = [a.source.name for a in dig.steps if a.source is not None and a.kind.value == "cast" or a.ability == "dig"]
+    assert names == ["Stonework Packbeast", "Kinnan, Bonder Prodigy"]
