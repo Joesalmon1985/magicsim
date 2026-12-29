@@ -375,16 +375,17 @@ first, and not a lost imprint. Not asked: what the pilot says when a play imprin
 rules without the search: **none is false**. 171 of them are wins, at 133 decisions; as the link sends them 2 fail, both by fault 3. No certain win at 2 of the listed ones, the known debt (gf-fresh-08:1:62 and :64).
 The rules used are the model's own `apply`: a card described wrongly is not found this way.
 
-## The search on wip/v11-search (28 December, 21:50; not landed, the gate has not run on it)
+## The search (measured 28 December, landed 29 December)
 
-- **Measured** on 575 recorded positions (RogSi's 12 deals, the slowest hundred decisions of all decks): a certain win in 96, against 76 with the search of 6101239e and 71 with that of 6a1d1638 at ten times its limits. Nothing the search of 6101239e found is lost there. These positions are mostly RogSi: the first version lost 13 proved Hashaton wins that only the deck tests showed (pieces that come into play without being cast; the price a trigger asks). Repaired in the bound and in `_costs`; the gate over all decks is still to judge it.
+- **Measured** on 575 recorded positions (RogSi's 12 deals, the slowest hundred decisions of all decks): a certain win in 96, against 76 with the search of 6101239e and 71 with that of 6a1d1638 at ten times its limits. Nothing the search of 6101239e found is lost there. These positions are mostly RogSi: the first version lost 13 proved Hashaton wins that only the deck tests showed (pieces that come into play without being cast; the price a trigger asks). Repaired in the bound and in `_costs`.
 - **Time** is the same, measured in pairs on 115 of them: recipes 200 against 203 ms, a whole decision 634 against 633 ms. Plays tried 249,000 against 327,000. The speed gate is still not met.
-- **Four tests are red**, from the commit "a loop that starts must also win" on: three of `test_one_mana_short_is_no_win` (Blue Farm) and `test_wins_that_were_not_seen[Gamble for Consultation]`. The search now finds wins there that I checked by hand: a Diamond broken in answer to a tutor pays for one land less, and Breach wins 6 of 7 times where the test expects 6 of 8. Their owners should take away one more mana and set the new chance.
-- **Rows 62 and 64** of r24:gf-fresh-08:1 have their win again; the cause was that six starts of a loop that lead nowhere ended the search. Their `missing` marks are off on this branch.
+- **The four red tests are judged** by the keeper of the laws: the wins are real, the tests asked for too much mana and too small a chance. A fifth case (r24 gf-seen-01:2, row 97) was withdrawn the same way: Breach wins there.
+- **Two faults of this search, found by the keeper and by the gate after the rebase, repaired:** (1) the search with one play after the other took only the best payment of each play, and the colour for the second use of a finder was gone (r24:gf-seen-08:1:52); it looks at
+  several payments at once now. That is what `in_turn` is for. The later round of the first position also came before its first plays. (2) `_left` held a card in the graveyard for far away though our trigger was about to bring it back, and a sacrificed artifact for work not done (r24:ia-fresh-13:3:35).
+- **Rows 62 and 64** of r24:gf-fresh-08:1 have their win again; the cause was that six starts of a loop that lead nowhere ended the search. Their `missing` marks are off.
 - **Open: four positions** the tenfold search wins and this one does not: pg-nk RogSi 08 rows 197 and 207, 16 rows 218 and 220 (600 to 4,000 plays). What is left there is independent plays in every order.
 - **Open: the list of wins** has not been filled from the tenfold search over the records of round 24; that takes hours of computing.
 - **Open: the same class elsewhere** (first n kept, then "nothing found"): WAYS and WORK in `develop`, FUELS and SETUPS in `_prepare`, EACH in `wanted`, WIDTH in `loops`. The record now names recipes whose search ended at its limit (`cut`).
-- **`in_turn`**, the second search of a recipe that needs luck, brought nothing on these positions and costs 6% of the plays tried; its author should say what it is for.
 - **`riches.finish`** takes about 2 s in Sisay's slowest decisions, more than all searches together (`_filled` turns the loop one by one).
 - **Upkeep price:** the engine took the mana we made (RogSi 09); the forecast repair after it is tested on that recorded game only, not in a new one.
-- **Next:** rebase on what has landed, gate, then the 12 RogSi deals and Kinnan's 7 on two versions with the standard error. Twelve deals show only big changes.
+- **Next:** the 12 RogSi deals and Kinnan's 12 on two versions with the standard error. Twelve deals show only big changes.
