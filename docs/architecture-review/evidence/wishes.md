@@ -337,7 +337,7 @@ Still answered without a plan: which opponent gets the cards Dack gives away, th
 - *Next step, 2:* `promised` looks for the whole finish as soon as anything was refused; let it leave out only the cards that were. Then time all Sisay decisions (mean at most a fifth more, none over 3 s), gate, land.
 
 **The law that holds this class: `tests/pilot/test_sent.py`.** Proved lines of the six decks (all of Hashaton, Blue Farm and Sisay; 4 of RogThras, 3 of RogSi, 2 of Kinnan), and wins proved from mixed hands, are carried out as the link sends it: new ids for what was found, made or milled, and each price
-sent before it is paid. Without the first repair 36 of its cases fail, without the second 2. The prompts for X, targets, costs, searches, names, modes and "you may" are put to `execute/reply.py` too (`tests/pilot/sent.py`); that part is still weak: of three faults made in `reply.py` on purpose it caught one. Wanted: lines with a cost asked for in the words of the target, and with two cards of one play on one list.
+sent before it is paid. Without the first repair 36 of its cases fail, without the second 2. The prompts for X, targets, costs, searches, names, modes and "you may" are put to `execute/reply.py` too (`tests/pilot/sent.py`); how well, see the keeper's note of 29 December below.
 
 **Cards of ours with another player** (`read.py`): ours by their id in every open zone of theirs, so they no longer count as unseen; face down they stay unknown. An object on the stack has no id from the bridge, so
 a spell of theirs that is a card of ours stays unknown.
@@ -354,3 +354,23 @@ two Sisay wins r24 ia-fresh-14:3:285 and :286 were lost only in the gate. Every 
 - Still a debt: r24 gf-fresh-08:1:62 and :64, lost since 4226b68f.
 - Not remembered: permissions given by a resolved spell, and abilities already used this turn. The recorded answers are another pilot's.
 - The kept answers have other names, so the first run after this asks both versions afresh.
+
+**From the keeper of the laws: the prompts, and false proofs** (29 December).
+
+*The prompts.* `tests/pilot/sent.py` now builds each question in the engine's recorded words and puts it to the pilot itself (`Pilot._question`), with only what lies in the same zone on the list. New lines: RogThras 9,
+RogSi 7, Kinnan 6. `tests/pilot/test_every_question.py` plays every card of the six decks in the ways the model knows, about 3,200 plays. Ten faults of ten kinds put into a copy on purpose (X, targets, costs, searches,
+names, modes, "you may", a cost in the words of the target, two cards on one list, order): all ten caught. Of eight more, six; not the last colour of a word taken
+first, and not a lost imprint. Not asked: what the pilot says when a play imprints nothing on Chrome Mox.
+
+*Real faults found, for others to repair. Each has a red test marked xfail (strict: it speaks up when repaired):*
+
+1. **`reply._way`: another way of casting is not found.** It looks for our own word (pitch, free, sacrifice, return, life) in the engine's text ("Cast with alternative cost: ..."). Force of Will for a blue card is answered
+   "no alternative cost"; Fierce Guardianship for its mana "without paying". Nine cards, `KNOWN` in test_every_question.py.
+2. **`reply._colour`: a source that asks gets the colour of one that does not.** Underground Sea for black and City of Brass for white: the City is told black, and {W}{B} is not paid. Twelve plays of the list, all with two colours.
+3. **A creature that our spell fetched is answered with "no".** The plan says "may" of `lib:Pia, Aether Ascetic`; the engine shows her with an id of her own, and `effects._may` compares ids. Two wins of round 24 would be lost
+   as they are sent (r24:gf-seen-16:3:339 and :356), and Finale for Formidable Speaker.
+4. **A spell is discarded for its own creature.** Finale of Devastation for Pia: the Finale being cast is offered as the discard, and the model takes it though it is in the graveyard. The search is then free.
+
+*False proofs.* `tests/laws/false_proofs.py`, round 24, pilot aa942315, seed 20261229: 300 decisions at random (50 a deck), 300 near a win (50 a deck), all 76 of wins.jsonl. 767 plans called certain were carried out by the
+rules without the search: **none is false**. 171 of them are wins, at 133 decisions; as the link sends them 2 fail, both by fault 3. No certain win at 2 of the listed ones, the known debt (gf-fresh-08:1:62 and :64).
+The rules used are the model's own `apply`: a card described wrongly is not found this way.
