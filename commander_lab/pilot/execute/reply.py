@@ -280,7 +280,7 @@ def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     fit = [k.refs for k in a.picks if p.topic in ASKED_AS[k.what]]
     for group in (refs, due, *fit, pay.exiled, pay.discarded,
-                  pay.returned, pay.price.sacrificed, pay.tapped, *(k.refs for k in a.picks), a.targets):
+                  pay.returned, pay.price.sacrificed, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks), a.targets):
         if (o := _first(p, group)) is not None:
             return w.choose(o.key)
     return _untapped(p, a, state)

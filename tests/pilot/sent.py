@@ -355,6 +355,8 @@ def _answer(q: Questions, k: Pick, words: tuple, name: str, trigger: bool) -> No
         return
     if k.what == "search":
         e = next((e for e in words if isinstance(e, v.Search)), None)
+        if trigger and e is None and any(isinstance(x, v.Search) for t in q.state.stack[0].card.triggers for x in facts.words(t.effects)):
+            return                                                     # said for another trigger of the same card
         if any(isinstance(x, v.ExileUntilRepeat) for x in words):      # card by card
             q.yes("Put Ponder into your hand?" if k.refs[0].name != "Ponder" else "Put Opt into your hand?", False)
             q.yes(f"Put {k.refs[0].name} into your hand?", True)
