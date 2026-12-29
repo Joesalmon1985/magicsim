@@ -423,3 +423,11 @@ Gate aa942315 -> 276d5cf0, round 24. All 87 were read: **61 better, 16 equal, 10
 - **`riches.finish`** takes about 2 s in Sisay's slowest decisions, more than all searches together (`_filled` turns the loop one by one).
 - **Upkeep price:** the engine took the mana we made (RogSi 09); the forecast repair after it is tested on that recorded game only, not in a new one.
 - **Next:** the 12 RogSi deals and Kinnan's 12 on two versions with the standard error. Twelve deals show only big changes.
+
+## Faults of the slow deals: checker, carrying out, prices (29 December)
+
+- **Mana and price are told apart** (10-slow-deals, 1): a payment knows which thing each mana came from (`Tap.gone`, `Tap.partner`); what is left is the price (`Payment.price`). Checker, effects, link and answers all read that.
+- **A plan is thought over when an engine comes to stand** (6), or the last piece of a win is held, that was not there when it was made. A plan that wins goes on.
+- **A price asked while an object resolves is weighed** (4): "yes" with up to six payments and "no" are each carried out, and the best plan of the turn after it counts. What asks for more each turn counts for less with its age; a draw that waits for opponents counts for what they have done so far. The weights are as they were.
+- **Colours before the dig** (7), **cards in exile that the engine offers** (8), **a card its limit of life forbids to use counts as a plain card** (9).
+- **Open:** a card in exile is known only once the engine has offered it, so not in the forecast of the spell that puts it there.
