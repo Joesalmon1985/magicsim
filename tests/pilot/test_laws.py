@@ -6,10 +6,11 @@ import pytest
 from desk import fixture
 
 from commander_lab.pilot.cards import find
-from commander_lab.pilot.cards.vocabulary import TapSelf
+from commander_lab.pilot.cards.vocabulary import BATTLEFIELD, Dig, TapSelf
 from commander_lab.pilot.decks import deck_of
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.compare import differences
+from commander_lab.pilot.model.rules import matches
 from commander_lab.pilot.model.state import State, Tap, Thing, replace
 from commander_lab.pilot.strategy import choose, inclined
 from commander_lab.pilot.tactics import plans
@@ -95,6 +96,42 @@ def test_the_same_question_has_the_same_answer(name: str) -> None:
     assert shape(best(state, commanders)) == first
 
 
+def false_in_the_end(plan, at: list[State]) -> list[str]:
+    """What cannot be true in the position a plan ends in; ``at``: the positions its steps lead through. After an endless dig that position is
+    an estimate: the steps hold the first use only, the position all it can find. Then it must be one the steps lead through before the
+    dig, and more than that only creatures, or what else the dig may take, out of the library of that moment, each once and not yet ready."""
+    end = plan.after
+    wrong = list(differences(end, at[-1]))
+    if not wrong or at[-1].stopped != "what the top cards are" or end.stopped:
+        return wrong
+    use = next(k for k in reversed(range(len(plan.steps))) if plan.steps[k].source is not None)
+    digs = [e for a in find(plan.steps[use].source.name).abilities if a.key == plan.steps[use].ability for e in a.effects if isinstance(e, Dig) and e.to == BATTLEFIELD]
+    if not digs:
+        return wrong
+    best = wrong
+    for s in at[:use + 1]:
+        here = {t.id for t in s.me.battlefield}
+        old, new = (tuple(t for t in end.me.battlefield if (t.id in here) is known) for known in (True, False))
+        size = end.me.library_size + len(new)
+        said = [*differences(replace(end, me=replace(end.me, battlefield=old, library_size=size)), s)]
+        names = [t.card.name for t in new]
+        said += [f"{n} is not in the library" for n in names if n not in s.unseen]
+        said += [f"{n} comes twice" for n in set(names) if names.count(n) > 1]
+        said += [f"{t.card.name} is not what the dig takes" for t in new if not any(matches(e.what, t.card) for e in digs)]
+        said += [f"{t.card.name} is ready at once" for t in new if not t.sick or t.tapped]
+        said += [] if end.unseen == s.unseen - set(names) else ["the rest of the library is another"]
+        said += [] if {o.name: o for o in end.others} == {o.name: o for o in s.others} else ["the opponents have changed"]
+        best = min(best, said, key=len)
+    return best
+
+
+def followed(state: State, plan) -> list[State]:
+    at = [state]
+    for a in plan.steps:
+        at.append(apply(at[-1], a))
+    return at
+
+
 @pytest.mark.parametrize("name", WITNESSES)
 @pytest.mark.parametrize("seed", range(8))
 def test_every_step_of_every_plan_can_be_paid(name: str, seed: int) -> None:
@@ -104,14 +141,36 @@ def test_every_step_of_every_plan_can_be_paid(name: str, seed: int) -> None:
     board = tuple(t for t in state.me.battlefield if rnd.random() < 0.8)
     state = replace(state, me=replace(state.me, battlefield=board))
     for plan in plans(state, deck_of(tuple(commanders))):
-        s = state
-        for a in plan.steps:
+        at = followed(state, plan)
+        for s, a in zip(at, plan.steps):
             for x in a.payment.steps:
                 t = s.thing(x.source.id) if isinstance(x, Tap) else None
                 if t is not None and t.tapped:                       # only an ability without the tap symbol
                     assert x.ability >= len(t.card.mana_abilities) or TapSelf() not in t.card.mana_abilities[x.ability].extra, (plan.name, str(a))
-            s = apply(s, a)
-        assert not differences(plan.after, s)
+        assert not false_in_the_end(plan, at), plan.name
+
+
+def test_the_end_of_an_endless_dig_is_no_free_estimate() -> None:
+    """The check above finds what is put wrongly into it."""
+    state, _, commanders = fixture("kinnan_chord")
+    plan = next(p for p in plans(state, deck_of(tuple(commanders))) if p.name == "all it can find")
+    at, me = followed(state, plan), plan.after.me
+    assert differences(plan.after, at[-1]) and not false_in_the_end(plan, at)
+    found = [t for t in me.battlefield if t.id not in {b.id for s in at for b in s.me.battlefield}]
+    assert len(found) > 5
+    tapped = next(t for t in me.battlefield if t.tapped)
+    lie = lambda **changes: replace(plan, after=replace(plan.after, me=replace(me, **changes)))              # noqa: E731
+    first, rest = found[0], tuple(t for t in me.battlefield if t is not found[0])
+    for wrong in (lie(library_size=me.library_size - 1), lie(life=me.life + 1), lie(graveyard=()),
+                  lie(battlefield=rest),                                                                  # taken out of the library, and nowhere
+                  lie(battlefield=(*rest, replace(first, sick=False))),
+                  lie(battlefield=(*rest, replace(first, card=found[1].card))),
+                  lie(battlefield=(*rest, replace(first, card=find("Island")))),
+                  lie(battlefield=(*rest, replace(first, card=find("Grand Abolisher")))),                 # of no card of ours
+                  lie(battlefield=tuple(replace(t, tapped=False) if t is tapped else t for t in me.battlefield)),
+                  replace(plan, after=replace(plan.after, pool=plan.after.pool + "G")),
+                  replace(plan, after=replace(plan.after, hand=(*plan.after.hand, first)))):
+        assert false_in_the_end(wrong, at)
 
 
 def test_every_feature_has_its_weight_and_every_weight_its_feature() -> None:
