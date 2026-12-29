@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import Any
 
 POOL = {"W": "WHITE", "U": "BLUE", "B": "BLACK", "R": "RED", "G": "GREEN", "C": "COLORLESS"}
+# As a plan: the bridge keeps it for the next payment it is asked for, where it would tap a permanent before it looks at the pool.
+WHAT_FLOATS = tuple(POOL[c] for c in "CWUBRG")
 COLOUR_NAMES = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green", "C": "Colorless"}
 
 Answer = dict[str, Any]

@@ -340,7 +340,8 @@ class Pilot:
             if said is not None:
                 if (mana := self._for_price(said)) is not None:
                     self.progress.at -= follow and self.progress.phase is Phase.ACTIVE       # letting it resolve is still the step to take
-                    return self._send(mana, state, follow)
+                    said = self._send(mana, state, follow)
+                    return {**said, "mana_plan": ",".join((*filter(None, (said.get("mana_plan"),)), *w.WHAT_FLOATS))}
                 state, after = said, apply(said, a)
             self.sent = Sent(a, state, after)
             self.memory.foreseen = self.sent.foreseen.stack
