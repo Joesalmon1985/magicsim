@@ -52,7 +52,7 @@ def bind(a: Action, state: State, keep: frozenset[str] = frozenset()) -> Action:
 
     def step(s: object) -> object:
         if isinstance(s, Tap):
-            return replace(s, source=_same(s.source), feeds=tuple(map(step, s.feeds)))
+            return replace(s, source=_same(s.source), feeds=tuple(map(step, s.feeds)), partner=_same(s.partner) if s.partner else None)
         return replace(s, source=_same(s.source)) if isinstance(s, Convoke) else s
 
     p = a.payment

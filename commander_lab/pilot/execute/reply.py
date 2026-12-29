@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..cards import called, find, in_plain_letters
+from ..cards.card import parts_of
 from ..cards.vocabulary import Choose, DiscardCost, ExileCost, HAND, PayLife, ReturnCost, Sacrifice, Tap as TapIt, Untap
 from ..cards.words import TapSelf
 from ..model.effects import worth_untapping
@@ -97,7 +98,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None =
     if p.topic is Topic.CAST_IT:
         return _yes_no(a.pick("cast it") is not None) if a.pick("search") else None
     if p.topic is Topic.ADDED_COST and a.source is not None:
-        return _yes_no(any(way.key == a.ability for way in find(a.source.name).optional))
+        return _yes_no(any(way.key in parts_of(a.ability) for way in find(a.source.name).optional))
     if p.topic is Topic.CONFIRM_TARGET:
         return w.YES
     if p.ask is Ask.ONE_OF:
@@ -139,7 +140,7 @@ def _may(p: Prompt, a: Action, state: State) -> w.Answer | None:
     if a.kind is Kind.CAST and a.source and re.match(r"\w+ .+ or .+\?$", p.text):      # "Sacrifice a legendary creature or {2}?": the printed cost first
         others = [way.key for way in find(a.source.name).ways if way.instead]
         if others:
-            return _yes_no(a.ability not in others)
+            return _yes_no(not parts_of(a.ability) & set(others))
     said = a.pick("may")
     return _yes_no(said.word == "yes") if said else None
 
@@ -167,7 +168,7 @@ def _ability(p: Prompt, a: Action) -> w.Answer | None:
         return w.choose(next((o for o in p.options if said and said in o.name), p.options[0]).key)
     name = a.source.name if a.source else ""
     side = find(name).back if a.ability == "back" else name
-    named = next((o for o in p.options if a.ability and a.ability in o.name.replace(name, "").lower()), None)
+    named = next((o for o in p.options if any(x in o.name.replace(name, "").lower() for x in parts_of(a.ability))), None)
     plain = [o for o in p.options if o.name.startswith("Play ") == (a.kind is Kind.LAND) and side in o.name]
     return w.choose((named or min(plain, key=lambda o: len(o.name), default=p.options[0])).key)
 
@@ -181,7 +182,7 @@ def _way(p: Prompt, a: Action) -> w.Answer | None:
     if not p.options or a.source is None:
         return None
     card = find(a.source.name)
-    way = next((x for x in card.ways if x.key == a.ability and x.zone == HAND and not x.instead), None)
+    way = next((x for x in card.ways if x.key in parts_of(a.ability) and x.zone == HAND and not x.instead), None)
     plain = next((o for o in p.options if "no alternative cost" in o.name), p.options[-1])
     ours = [o for o in p.options if o is not plain and (whose := re.search(r"\(source: (.+)\)$", o.name)) and called(whose[1]) == card.name]
     if way is None or not ours:
@@ -275,11 +276,11 @@ def _made(s: Tap, before: State) -> tuple[str, str]:
 def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     pay = a.payment
     due = a.targets[asked:] if p.topic is Topic.TARGET else a.targets            # each is asked for once; the same words again are the cost
-    refs = {Topic.SACRIFICE: pay.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: pay.tapped,
+    refs = {Topic.SACRIFICE: pay.price.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: (*pay.price.tapped, *pay.tapped),
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     fit = [k.refs for k in a.picks if p.topic in ASKED_AS[k.what]]
     for group in (refs, due, *fit, pay.exiled, pay.discarded,
-                  pay.returned, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks), a.targets):
+                  pay.returned, pay.price.sacrificed, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks), a.targets):
         if (o := _first(p, group)) is not None:
             return w.choose(o.key)
     return _untapped(p, a, state)

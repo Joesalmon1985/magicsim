@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..cards import find
 from ..cards import vocabulary as v
+from ..cards.card import parts_of
 from .effects import Scene, resolve
 from .chance import all_goes, spared
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
@@ -66,7 +67,7 @@ def _land(state: State, thing: Thing, action: Action) -> State:
 
 def _cast(state: State, thing: Thing, action: Action) -> State:
     zone, before = state.zone_of(thing.id), state
-    if any(thing.id in lot.ids for lot in state.lots) and not action.ability:
+    if any(thing.id in lot.ids for lot in state.lots) and parts_of(action.ability) <= {price.key for price in thing.card.optional}:
         state = _wherever_it_lies(state, thing)
     state, _ = leave(state, {thing.id})                                    # on the stack before costs are paid
     state = _paid(state, action, _extra(thing, action))
@@ -165,7 +166,7 @@ def _resolve_top(state: State) -> State:
         return resolve(state, _named(state, item), Scene(item, was_of(state, item), _aim(state, item)))
     if item.card.is_permanent:
         state = enter(state, item.thing or Thing(item.id, item.card), item.action, was=was_of(state, item))
-        way = item.card.way(item.action.ability) if item.action else None
+        way = item.card.way(item.way)
         what = (*item.card.cast, *(e for e in (way.then if way else ()) if isinstance(e, v.Attach)))      # an Aura, or bestowed
         return resolve(state, what, Scene(replace(item, thing=state.thing(item.id)))) if what and not state.over else state
     effects = item.card.cast
@@ -174,7 +175,7 @@ def _resolve_top(state: State) -> State:
         if not chosen:
             return stop(state, "no mode chosen")
         effects = tuple(e for k in chosen for e in item.card.modes[k])
-    way = item.card.way(item.action.ability) if item.action and not item.is_copy else None
+    way = item.card.way(item.way) if not item.is_copy else None
     state = resolve(state, (*way.then, *effects) if way else effects, Scene(item, was_of(state, item), _aim(state, item)))
     return state if item.is_copy else _to_grave(state, item, done=True)
 
@@ -208,7 +209,7 @@ def _to_grave(state: State, item: Item, done: bool = False) -> State:
     """``done``: it resolved, and what it says of itself holds."""
     if item.thing is None:                                                 # read from the prompt: only its name is known
         item = replace(item, thing=Thing(item.id, item.card))
-    flashed = item.action is not None and item.action.ability in ("flashback", "harmonize")
+    flashed = bool(parts_of(item.way) & {"flashback", "harmonize"})
     if done and not flashed and any(isinstance(e, v.ShuffleItself) for e in item.card.cast):
         return replace(state, top=(), unseen=state.unseen | {item.card.name}, me=replace(state.me, library_size=state.me.library_size + 1))
     return put(state, (item.thing,), "exile" if flashed else "graveyard")       # type: ignore[arg-type]

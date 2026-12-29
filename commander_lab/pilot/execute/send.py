@@ -6,6 +6,7 @@ import re
 from collections import Counter as Bag
 
 from ..cards import find
+from ..cards.card import parts_of
 from ..cards.generic import catalogue
 from ..cards.text import effects_said
 from ..cards.vocabulary import HAND, AddCounters, AddMana, PayLife, RemoveCounters, TapSelf
@@ -69,8 +70,8 @@ APART = ("overload", "bestow", "flashback", "escape", "harmonize")          # to
 
 def words_of(action: Action, offered: Option | None) -> str:
     """The engine's words for the ability we mean."""
-    if action.kind is Kind.CAST and action.source is not None and action.ability in APART:
-        return action.ability if any(x.key in APART for x in find(action.source.name).ways) else ""       # else there is but one
+    if action.kind is Kind.CAST and action.source is not None and (key := next((x for x in APART if x in parts_of(action.ability)), "")):
+        return key if any(x.key in APART for x in find(action.source.name).ways) else ""       # else there is but one
     if action.source is None or action.kind is not Kind.ACTIVATE or offered is None:
         return ""
     key, _, lender = action.ability.partition(" of ")                         # an ability it has of another permanent stands in that one's words

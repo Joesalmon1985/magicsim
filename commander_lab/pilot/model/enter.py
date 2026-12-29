@@ -8,7 +8,7 @@ from dataclasses import replace as fresh_copy          # a Card keeps what it wo
 from functools import lru_cache
 
 from ..cards import vocabulary as v
-from ..cards.card import Card, make
+from ..cards.card import Card, make, parts_of
 from ..cards.vocabulary import SELF, YOU
 from .move import changed, move, put
 from .rules import amount, best_type, holds, matches
@@ -95,7 +95,9 @@ def was_of(state: State, item: Item) -> frozenset[str]:
     if item.zone == "graveyard":
         words.add("cast from a graveyard")
     if (a := item.action) is not None:
-        words.add(a.ability)
+        words |= parts_of(item.way)
+        if item.free and a.source is not None and a.source.name != item.card.name:
+            return frozenset(words)
         spent = "".join(s.colour for s in a.payment.steps if isinstance(s, Spend))
         words |= {f"{{{c}}}" * 2 + " spent" for c in "WUBRG" if spent.count(c) >= 2}
         if any(t.id in {b.id for b in state.me.battlefield} for t in a.targets):

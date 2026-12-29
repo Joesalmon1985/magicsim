@@ -10,6 +10,7 @@ from functools import lru_cache
 from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards import vocabulary as v
+from commander_lab.pilot.cards.card import parts_of
 from commander_lab.pilot.cards.words import TapSelf
 from commander_lab.pilot.decks import DECKS
 from commander_lab.pilot.execute.bind import bind
@@ -235,7 +236,7 @@ def played(state: State, a: Action) -> None:
             q.words("You may choose an alternative cost", [*(f"{HOWS[k]} (source: {card.name})" for k in hows), "Cast with no alternative cost: {2}{U}"],
                     hows.index(a.ability) if a.ability else len(hows))
         for x in card.optional:
-            q.yes(ADDED[x.key], a.ability == x.key)
+            q.yes(ADDED[x.key], x.key in parts_of(a.ability))
     if a.x or spell and card.cost is not None and card.cost.xs:
         q.ask("GAME_GET_AMOUNT", f"Announce the value for {{X}} (source: {card.name})", w.amount(a.x), LegalSpec("amount", min=0, max=OPEN))
     if a.mode:
@@ -354,6 +355,8 @@ def _answer(q: Questions, k: Pick, words: tuple, name: str, trigger: bool) -> No
         return
     if k.what == "search":
         e = next((e for e in words if isinstance(e, v.Search)), None)
+        if trigger and e is None and any(isinstance(x, v.Search) for t in q.state.stack[0].card.triggers for x in facts.words(t.effects)):
+            return                                                     # said for another trigger of the same card
         if any(isinstance(x, v.ExileUntilRepeat) for x in words):      # card by card
             q.yes("Put Ponder into your hand?" if k.refs[0].name != "Ponder" else "Put Opt into your hand?", False)
             q.yes(f"Put {k.refs[0].name} into your hand?", True)

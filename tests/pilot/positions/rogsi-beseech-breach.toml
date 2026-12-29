@@ -1,0 +1,7 @@
+# Beseech the Mirror gives Mox Opal up and casts Underworld Breach for nothing: with the Diamond and what lies in the graveyard that wins.
+pilot = "RogSi"
+turns = 2
+[position.RogSi]
+hand = ["Beseech the Mirror", "Dark Ritual", "Lion's Eye Diamond"]
+battlefield = ["Badlands", "Underground Sea", "Mox Opal"]
+graveyard = ["Brain Freeze", "Gitaxian Probe", "Lotus Petal"]

@@ -9,6 +9,7 @@ from ..cards.vocabulary import Unsaid
 from ..decks.recipe import Deck
 from ..model.actions import Wishes, actions
 from ..model.apply import apply, resolve_top, settle
+from ..model.enter import was_of
 from ..model.rules import Unreadable
 from ..model.choices import Asker, Chosen, choices, entering
 from ..model.state import Action, Item, Kind, Ref, State, Thing, replace
@@ -40,7 +41,8 @@ def played(state: State, name: str, deck: Deck, fits: Callable[[Action], bool]) 
     best: tuple[float, Action | None] = (0.0, None)
     for a in actions(state, Wishes(wants=wanted(state, deck), payments=1, only=frozenset({name}))):
         if a.source is not None and fits(a):
-            worth = _worth(settle(apply(state, a)), deck)
+            after = settle(apply(state, a))
+            worth = value(after, deck) + NOW * _of_use(after)
             if best[1] is None or worth > best[0]:
                 best = worth, a
     return best[1]
@@ -61,6 +63,14 @@ def _worth(state: State, deck: Deck) -> float:
     return value(state, deck) + NOW * mana_at_hand(state)
 
 
+def _of_use(state: State) -> int:
+    """Mana left that something of ours can still take: in the turn of another only an instant or an ability."""
+    here = mana_at_hand(state)
+    if state.mine or any(a.cost and not a.is_mana for t in state.me.battlefield for a in t.card.abilities):
+        return here
+    return min(here, sum(t.card.value for t in state.hand if t.card.instant_speed))
+
+
 def _below(state: State, item: Item) -> tuple[Item, ...]:
     return state.stack[state.stack.index(item) + 1:]
 
@@ -77,7 +87,7 @@ def _read(item: Item) -> bool:
 def _ways(state: State, item: Item, w: Wishes) -> Iterator[Action]:
     thing, card = item.thing or Thing(item.id, item.card), item.card
     sent = item.action
-    a = Asker(thing, sent.x if sent else 0, of="" if item.is_spell else card.name, wants=w.wants, keep=w.keep)
+    a = Asker(thing, sent.x if sent else 0, was_of(state, item), "" if item.is_spell else card.name, wants=w.wants, keep=w.keep)
     said = Action(Kind.ANSWER, Ref(thing.id, card.name), sent.ability if sent else "", x=a.x)
 
     def of(found: list[Chosen], mode: tuple[int, ...] = ()) -> Iterator[Action]:

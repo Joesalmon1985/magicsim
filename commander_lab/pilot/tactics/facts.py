@@ -83,6 +83,11 @@ def finds(card: Card, name: str) -> bool:
     return any(matches(s.what, find(name), x=99, asker=card) for s in searches(card))
 
 
+def casts_found(card: Card, name: str) -> bool:
+    """What it finds may be cast for nothing, for a further cost."""
+    return any(s.cast_free is not None and matches(s.what, find(name), x=99, asker=card) and matches(s.cast_free, find(name)) for s in searches(card))
+
+
 def digs(card: Card) -> bool:
     """Finds any card, for all that lies above it."""
     return any(isinstance(e, (v.ExileUntilNamed, v.ExileUntilRepeat)) for e in spell_words(card))

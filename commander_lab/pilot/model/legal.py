@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.card import cost_of
+from ..cards.card import cost_of, parts_of
 from ..cards.vocabulary import SELF
 from .choices import Asker, targets_of
 from .mana import source, special
@@ -82,7 +82,7 @@ FIELDS = {v.Sacrifice: "sacrificed", v.DiscardCost: "discarded", v.ExileCost: "e
 
 def _after_costs(state: State, t: Thing, extra: tuple[v.CostPart, ...], p: Payment, x: int) -> tuple[str, Given, frozenset[str]]:
     """Which of these costs is not met; else what the payment gives up besides, and the permanents that are used for these costs."""
-    left: Given = {f: Bag(getattr(p, f)) for f in FIELDS.values()}
+    left: Given = {f: Bag(getattr(p.price, f)) for f in FIELDS.values()}
     given: dict[str, tuple[Ref, ...]] = {f: () for f in left}
     for c in extra:
         if isinstance(c, v.UntapSelf) or not ready(state, t, c, x):                                       # untapping itself is not described yet
@@ -170,7 +170,7 @@ def _cast_refused(state: State, t: Thing, action: Action, way: v.Way | None) -> 
     cost = spell_cost(state, t, way, action.x if card.cost is not None and card.cost.xs else 0)
     if cost is None:
         return "it has no cost"
-    was = frozenset({way.key} if way else ()) | ({"cast from a graveyard"} if state.zone_of(t.id) == "graveyard" else frozenset())
+    was = (parts_of(way.key) if way else frozenset()) | ({"cast from a graveyard"} if state.zone_of(t.id) == "graveyard" else frozenset())
     wrong, rest, used = _costs(state, t, extra, action)
     if wrong or not pays(state, cost, rest, spell=card, exclude=used):
         return wrong or "the payment"
@@ -204,10 +204,10 @@ def _costs(state: State, t: Thing, extra: tuple[v.CostPart, ...], action: Action
     p = action.payment
     wrong, left, used = _after_costs(state, t, extra, p, action.x)
     life = sum(action.x if c.n == "X" else c.n for c in extra if isinstance(c, v.PayLife))                 # type: ignore[misc]
-    if wrong or left["discarded"] or left["exiled"] or left["returned"] or p.life < life or p.life and p.life >= state.me.life:
+    if wrong or any(left.values()) or p.life < life or p.life and p.life >= state.me.life:
         return wrong or "what is given up", p, used
-    return "", Payment(p.steps, p.life - life, tuple(left["sacrificed"].elements()), tapped=tuple(left["tapped"].elements()),
-                       phyrexian=p.phyrexian), used
+    return "", Payment(p.steps, p.life - life, tuple((Bag(p.sacrificed) - Bag(p.price.sacrificed)).elements()),
+                       tapped=tuple((Bag(p.tapped) - Bag(p.price.tapped)).elements()), phyrexian=p.phyrexian), used
 
 
 __all__ = ["busy", "given_from", "plays", "ready", "refused"]

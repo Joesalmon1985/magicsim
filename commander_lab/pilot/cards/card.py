@@ -119,7 +119,22 @@ class Card:
         return next((a for a in self.abilities if a.key == key), None)
 
     def way(self, key: str) -> Way | None:
-        return next((w for w in (*self.ways, *self.optional) if w.key == key), None)
+        """"escape+bargained": cast in one way, with a price on top."""
+        found = [w for w in (*self.ways, *self.optional) if w.key in parts_of(key)]
+        return on_top(found[0], found[1]) if len(found) > 1 else found[0] if found else None
+
+
+def parts_of(key: str) -> frozenset[str]:
+    """The parts of the key of a cast."""
+    return frozenset(key.split("+")) if key else frozenset()
+
+
+def on_top(way: Way | None, price: Way) -> Way:
+    """This way of casting with an additional cost that may be paid. A price in mana is written with the printed cost in it."""
+    if way is None:
+        return price
+    return Way(f"{way.key}+{price.key}", price.cost if way.cost is None else way.cost, (*way.extra, *price.extra), way.condition, way.zone,
+               (*way.then, *price.then), way.instead)
 
 
 def _symbols(part: object) -> set[str]:
