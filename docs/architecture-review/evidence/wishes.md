@@ -428,7 +428,7 @@ Gate aa942315 -> 276d5cf0, round 24. All 87 were read: **61 better, 16 equal, 10
 
 - **The Diamond in answer** (2 above): it may answer any object of ours if that comes out otherwise than breaking it right afterwards: the position itself is asked, not the kind of spell. The open case is green.
   Its variation `~twin` is red and cannot be won: Badlands takes the place of Underground Sea, so {U}{U} for the Oracle is not there before the Diamond. For the keeper to judge.
-- **The Talisman** (3): `_prepare` looks for a piece now only if next turn does not win anyway: what finds it can wait. That is the cause of the open case. Besides, `GiveItself` puts the card on the board of
+- **The Talisman** (3): `_prepare` gives an opponent nothing for a piece that next turn finds and pays for itself. That is the cause of the open case. Besides, `GiveItself` puts the card on the board of
   an opponent, and `their_gift` counts what it can find for them. Weight -0.3, **a first guess like the others**, about what a searching card of theirs counts (0.15 of ours). It was first -1.8, as much as ours: then
   the pilot waited with nothing else to do instead of fetching Necropotence for the next turn, at five or more decisions. 0, -0.3, -0.6 and -1.8 were held against the cases and those decisions, so it is no blind guess.
   Still unpriced: that an opponent with a search is likelier to win before our next turn (`a_turn_of_theirs`), and that a big draw next turn is worth more than a card (a draw never gets `wins_next`).

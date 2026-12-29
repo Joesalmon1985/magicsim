@@ -103,8 +103,9 @@ def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None
     if r.aim == ENGINE or there is None:
         return None
     missing = frozenset(n for g in r.pieces if not _held(there, r, g) for n in g)
-    if missing and not _reachable(state, r) or _there(there, deck, r) is not None:
-        return None                                                  # out of reach, or there next turn anyway: what finds a piece can wait until then
+    anyway = _there(there, deck, r) is not None
+    if missing and not _reachable(state, r) or not missing and anyway:
+        return None
     wants = missing or _fuel(state)
 
     def complete(s: State) -> bool:
@@ -115,10 +116,17 @@ def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None
                        if t.card.is_land or facts.makes(t.card) or facts.fodder(t.card) or any(facts.finds(t.card, n) for n in wants))
     found = search(state, Goal(done=complete, left=lambda s: _left(s, r), pieces=r.pieces,
                                wishes=Wishes(wants=wants, keep=needed(deck), only=useful, avoid=avoid)), nodes=SETUPS, lines=3)
+    if anyway:                                                       # then an opponent is given nothing for it: what finds the piece can wait
+        found = [line for line in found if _given(line.after) <= _given(state)]
     good = [line for line in found if (then := ahead.next_turn(line.after, deck)) is not None
             and _there(then, deck, r) is not None and ahead.chance(line.after, deck, _there) > 0]            # by this recipe, not one that is there anyway
     best = max(good, key=lambda line: (ahead.chance(line.after, deck, _there), hoped(line.after, state, deck, value(state, deck)), -len(line.steps)), default=None)
     return plan_of(state, deck, Aim.DEVELOP, f"{r.name}, next turn", best) if best is not None else None
+
+
+def _given(state: State) -> int:
+    """Things that pass on when used and that an opponent has now."""
+    return sum(facts.passes_on(t.card) for o in state.others for t in o.battlefield)
 
 
 def _fuel(state: State) -> frozenset[str]:
