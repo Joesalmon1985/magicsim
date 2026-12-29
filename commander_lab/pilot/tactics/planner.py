@@ -103,8 +103,8 @@ def _prepare(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None
     if r.aim == ENGINE or there is None:
         return None
     missing = frozenset(n for g in r.pieces if not _held(there, r, g) for n in g)
-    if missing and not _reachable(state, r) or not missing and _there(there, deck, r) is not None:
-        return None
+    if missing and not _reachable(state, r) or _there(there, deck, r) is not None:
+        return None                                                  # out of reach, or there next turn anyway: what finds a piece can wait until then
     wants = missing or _fuel(state)
 
     def complete(s: State) -> bool:

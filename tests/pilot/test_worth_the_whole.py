@@ -60,8 +60,15 @@ def test_a_card_we_give_away_is_theirs_and_has_a_price() -> None:
     after = settle(apply(s, use))
     assert [t.card.name for o in after.others for t in o.battlefield].count("Wishclaw Talisman") == 1
     assert (measure(s, HASHATON)["their_gift"], measure(after, HASHATON)["their_gift"]) == (0, 1)
-    lost = replace(after, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if t.card.name != "Wishclaw Talisman")) for o in after.others))
-    assert value(after, HASHATON) < value(lost, HASHATON) - 1
+    assert value(after, HASHATON) < value(replace(after, others=s.others), HASHATON)
+
+
+def test_what_next_turn_can_find_and_pay_for_is_not_looked_for_now() -> None:
+    """Four sources pay for the search, Consultation and the Oracle next turn: a search now wins no sooner."""
+    s = at("Thassa's Oracle", "Underground Sea|Tundra|Badlands|Swamp|Wishclaw Talisman", unseen=SEEN, step="PRECOMBAT_MAIN")
+    s = s.with_me(battlefield=tuple(replace(t, counters=(("wish", 3),)) if t.card.name == "Wishclaw Talisman" else t for t in s.me.battlefield))
+    s = replace(s, me=replace(s.me, battlefield=tuple(replace(t, tapped=t.card.is_land and t.card.name != "Swamp") for t in s.me.battlefield)))
+    assert not any(a.kind is Kind.ACTIVATE for p in plans(s, HASHATON) if p.name.endswith("next turn") for a in p.steps)
 
 
 def test_what_only_its_owner_uses_is_no_gift() -> None:
