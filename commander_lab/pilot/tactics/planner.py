@@ -35,7 +35,8 @@ WORK = 500                                            # plays tried in it at mos
 FUELS = 3                                             # sources of mana a search for next turn may take
 FREE = 3                                              # plays that cost nothing put before what prepares the next turn
 SETUPS = 60                                           # positions looked at for a win next turn
-LOOK = 120                                            # and of that turn itself, if we hold all pieces; else a third
+LOOK = 60                                             # and of that turn itself, if we hold all pieces
+SEEK = 20                                             # and if we do not; twice that for a win that lacks only one
 GLANCE = 90                                           # and plays tried in it: under a Breach one position has very many
 TWICE = 300                                           # the same where a spell can be cast again out of the graveyard: that win is longer
 FINAL = 3                                             # good turns of which we ask what they leave for the next
@@ -159,7 +160,9 @@ def _by_itself(state: State, deck: Deck, avoid: Refused) -> Plan | None:
 def _set_up(state: State, deck: Deck, r: Recipe, avoid: Refused) -> Plan | None:
     if r.aim == WIN and any(facts.opens_graveyard(t.card) and not any(t.card.name in g for g in r.pieces) for t in state.hand):
         return of_recipe(state, deck, r, avoid, nodes=TWICE // 2, tries=TWICE)
-    return of_recipe(state, deck, r, avoid, nodes=LOOK if all(_held(state, r, g) for g in r.pieces) else LOOK // 3, tries=GLANCE)
+    lacks = sum(not _held(state, r, g) for g in r.pieces)
+    nodes = LOOK if not lacks else 2 * SEEK if lacks == 1 and r.aim != DRAW else SEEK
+    return of_recipe(state, deck, r, avoid, nodes=nodes, tries=GLANCE)
 
 
 def later(deck: Deck) -> Callable[[State], float]:

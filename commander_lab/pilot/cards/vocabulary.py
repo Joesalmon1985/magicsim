@@ -7,6 +7,7 @@ true while the permanent stays). README.md shows how to use them.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Union
 
 from .words import *  # noqa: F403 - one language, two files
@@ -641,7 +642,7 @@ class Ability:
     per_turn: int | None = None
     cheaper_by: Amount = 0
 
-    @property
+    @cached_property
     def is_mana(self) -> bool:
         """It makes mana, and at most hurts us besides: then it never uses the stack."""
         flat = [x for e in self.effects for x in ((*e.then, *e.otherwise) if isinstance(e, If) else (e,))]
