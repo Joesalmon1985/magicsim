@@ -8,9 +8,10 @@ from sent import as_sent
 from test_deck_bluefarm import LINES as BLUEFARM
 from test_deck_bluefarm import RECORDED, bluefarm, seat
 from test_deck_hashaton import CARDS, DACK, HASHATON, LANDS, made
+from test_chance import FULL
 from test_deck_hashaton import DECK as HASHATON_DECK
 from test_deck_hashaton import LINES as HASHATON_LINES
-from test_deck_rogthras import FINALE, GIRL, KILL, rogthras, squirrels
+from test_deck_rogthras import ENGINES, FINALE, GIRL, KILL, rogthras, squirrels
 from test_deck_rogthras import LANDS as THRAS_LANDS
 from test_deck_sisay import CARDS as SISAY_CARDS
 from test_deck_sisay import DECK as SISAY_DECK
@@ -22,7 +23,9 @@ from test_riches import position as kinnan
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import DECKS, Deck
-from commander_lab.pilot.model.state import Action, Kind, Side, State, Thing
+from commander_lab.pilot.model.actions import Wishes, actions
+from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.state import Action, Kind, PASS, Side, State, Thing
 from commander_lab.pilot.tactics import plans
 from commander_lab.pilot.tactics.combat import growth, strike
 
@@ -44,8 +47,8 @@ def rogsi(hand: str, field: str, grave: str = "") -> State:
 
 def won(start: State, steps: tuple[Action, ...], after: State) -> bool:
     """At once, or by the attack that follows, with what the last spell lets the creatures grow."""
-    grown = next(((start.thing(a.source.id), a.x) for a in reversed(steps) if a.kind is Kind.CAST and a.x and a.source), None)
-    return after.won or bool(strike(after)) or grown is not None and grown[0] is not None and bool(strike(after, growth(after, *grown)))
+    grown = next(((Thing(a.source.id, find(a.source.name)), a.x) for a in reversed(steps) if a.kind is Kind.CAST and a.x and a.source), None)      # it may have been drawn on the way
+    return after.won or bool(strike(after)) or grown is not None and bool(strike(after, growth(after, *grown)))
 
 
 FOUND_THEN_DISCARDED = {                                 # the card that is fetched is the one the trigger speaks of
@@ -63,17 +66,30 @@ CASES = {
         "an army with haste": (("", f"{GIRL}|Samut, Hazoret's Champion|{squirrels(24, '~')}"), 8),
         "the Finale": ((FINALE, KILL), 10),
         "Squirrels with haste": (("", f"{GIRL}|Enduring Vitality|Samut, Hazoret's Champion|{THRAS_LANDS}|{squirrels(4)}"), 40),
-        "the Finale beside a Witness": ((FINALE, KILL.replace("Spellseeker", "Eternal Witness")), 10)}.items()},
+        "the Finale beside a Witness": ((FINALE, KILL.replace("Spellseeker", "Eternal Witness")), 10),
+        **{n: (where, 40) for n, where in ENGINES.items()}}.items()},
     **{f"Kinnan: {' and '.join(bodies)}": kinnan(("Finale of Devastation",), (*ENGINE, *KINNAN_LANDS, *bodies))
-       for bodies in (("Thrasios, Triton Hero", "Elvish Mystic"), ("Elvish Mystic", "Birds of Paradise", "Fyndhorn Elves"))},
+       for bodies in (("Thrasios, Triton Hero", "Elvish Mystic"), ("Elvish Mystic", "Birds of Paradise", "Fyndhorn Elves"),
+                      ("Thrasios, Triton Hero", "Birds of Paradise", "Elvish Mystic"), ("Elvish Mystic", "Fyndhorn Elves", "Delighted Halfling", "Bloom Tender"))},
+    **{f"Kinnan: {n}": kinnan(hand, (*ENGINE, *KINNAN_LANDS, *more)) for n, (hand, more) in {
+        "Thrasios draws the Finale": ((), ("Thrasios, Triton Hero", "Elvish Mystic")),
+        "a tutor for the Finale": (("Mystical Tutor",), ("Thrasios, Triton Hero", "Elvish Mystic", "Birds of Paradise"))}.items()},
     **{f"RogSi: {n}": (rogsi(*where), ROGSI) for n, where in {
         "Consultation, Oracle": ("Thassa's Oracle|Demonic Consultation", "Underground Sea|Volcanic Island|Badlands|Watery Grave"),
         "Pact, Oracle": ("Thassa's Oracle|Tainted Pact", "Underground Sea|Volcanic Island|Badlands|Watery Grave"),
-        "Breach, Diamond, Freeze": ("Underworld Breach|Lion's Eye Diamond|Brain Freeze", "Volcanic Island|Badlands", "Dark Ritual|Gamble|Snap|Daze")}.items()},
+        "Breach, Diamond, Freeze": ("Underworld Breach|Lion's Eye Diamond|Brain Freeze", "Volcanic Island|Badlands", "Dark Ritual|Gamble|Snap|Daze"),
+        "Pact, then Consultation": ("|".join(FULL["Pact, then Consultation"][0]), "|".join(FULL["Pact, then Consultation"][1])),
+        "a tutor for Consultation": ("Thassa's Oracle|Demonic Tutor", "Underground Sea|Volcanic Island|Badlands|Watery Grave|Sol Ring|Lotus Petal"),
+        "a tutor for the Oracle": ("Demonic Consultation|Vampiric Tutor|Gitaxian Probe", "Underground Sea|Volcanic Island|Badlands|Watery Grave|City of Brass"),
+        "Breach, a tutor for the Diamond": ("Underworld Breach|Demonic Tutor|Brain Freeze", "Volcanic Island|Badlands|Sol Ring|Watery Grave|City of Brass", "Dark Ritual|Gamble|Snap|Daze|Gitaxian Probe")}.items()},
 }
 
 
-@pytest.mark.parametrize("case", CASES)
+FETCHED = {"RogThras: Squirrels, then the Finale"}
+_RED = pytest.mark.xfail(strict=True, reason="the creature that was fetched is answered with no: test_the_trigger_of_a_creature_that_was_fetched_is_answered_as_planned")
+
+
+@pytest.mark.parametrize("case", [pytest.param(c, marks=_RED) if c in FETCHED else c for c in CASES])
 def test_a_proven_win_is_won_as_it_is_sent(case: str) -> None:
     state, deck = CASES[case]
     found = [p for p in plans(state, deck) if p.certain and p.after.won]
@@ -92,6 +108,27 @@ def test_and_what_is_proved_from_mixed_hands(deck: Deck, seed: int) -> None:
         if p.certain and p.after.won:
             after, _ = as_sent(state, p.steps)
             assert won(state, p.steps, after), p.name
+
+
+@pytest.mark.xfail(strict=True, reason="effects._may compares ids: the plan says it of 'lib:Pia', the engine shows her with an id of her own (bind leaves the picks of what lies on the stack)")
+def test_the_trigger_of_a_creature_that_was_fetched_is_answered_as_planned() -> None:
+    """r24:gf-seen-16:3:339: Finale for Pia, who discards and finds Cryptolith Rite. Her "you may" was answered with no."""
+    state, found = finale_for_pia()
+    as_sent(state, (next(a for a in found if a.pick("discard").refs[0].name == "Snap"), PASS, PASS))
+
+
+@pytest.mark.xfail(strict=True, reason="the spell being cast is offered as the card its creature's trigger discards, and effects._may takes it although it is not in hand")
+def test_a_spell_is_not_discarded_for_its_own_creature() -> None:
+    state, found = finale_for_pia()
+    for a in found:
+        after = apply(apply(apply(state, a), PASS), PASS)
+        assert len(after.hand) == 1 or after.stopped, str(a)                    # Snap for Cryptolith Rite, not both
+
+
+def finale_for_pia() -> tuple[State, list[Action]]:
+    state = seat("rogthras", f"{FINALE}|Snap", "Forest|Taiga|Tropical Island|Breeding Pool|Gaea's Cradle|Elvish Mystic|Volcanic Island")
+    wanted = Wishes(wants=frozenset({"Pia, Aether Ascetic", "Cryptolith Rite"}), only=frozenset({FINALE}))
+    return state, [a for a in actions(state, wanted) if (k := a.pick("may", "Pia, Aether Ascetic")) and k.word == "yes" and a.pick("discard")]
 
 
 def test_prices_are_among_them() -> None:
