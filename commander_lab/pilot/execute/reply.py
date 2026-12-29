@@ -189,7 +189,7 @@ def _taps(a: Action) -> list[Tap]:
 def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     pay = a.payment
     due = a.targets[asked:] if p.topic is Topic.TARGET else a.targets            # each is asked for once; the same words again are the cost
-    refs = {Topic.SACRIFICE: pay.price.sacrificed, Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: (*pay.price.tapped, *pay.tapped),
+    refs = {Topic.SACRIFICE: (*pay.price.sacrificed, *pay.sacrificed), Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: (*pay.price.tapped, *pay.tapped),
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     fit = [k.refs for k in a.picks if p.topic in ASKED_AS[k.what]]
     for group in (refs, due, *fit, pay.exiled, pay.discarded,
