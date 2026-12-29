@@ -177,11 +177,16 @@ SHORT = {                                                                       
     "Oracle and Consultation": ("Tundra",), "Oracle and Pact": ("Badlands",), "a ritual pays for it": ("Tundra",),
     "a tutor finds the Oracle": ("Scrubland",), "a second Oracle": ("Command Tower", "Scrubland"), "the Oracle returns": ("Command Tower", "Scrubland", "Badlands"),
     "Consultation out of the graveyard": ("Scrubland",), "both out of the graveyard": ("Scrubland",), "a small library": ("Tundra",),
-    "Breach, Diamond, Freeze": ("Badlands",), "Breach found by a tutor": ("Scrubland",),
-    "spare lands beside Breach, Diamond, Freeze": ("Command Tower", "Scrubland", "Badlands"), "another artifact beside the Station": ("Command Tower", "Sol Ring"),
+    "Breach, Diamond, Freeze": ("Badlands",), "Breach found by a tutor": ("Scrubland", "Badlands"),
+    "spare lands beside Breach, Diamond, Freeze": ("Command Tower", "Scrubland", "Volcanic Island", "Tundra"), "another artifact beside the Station": ("Command Tower", "Sol Ring"),
     "Breach, Station, Petal": ("Command Tower",), "Breach, Station, Diamond": ("Tundra",),
     "Pact takes the Oracle": ("Command Tower", "Scrubland"), "a tutor for the top and a draw": ("Sol Ring", "Command Tower"),
-    "a tutor out of the graveyard": ("Command Tower", "Scrubland"),
+    "a tutor out of the graveyard": ("Command Tower", "Scrubland", "Badlands", "Tundra"),
+}
+JUST_ENOUGH = {                                                                 # the Diamond, broken once the tutor is cast, pays three: a land more than SHORT wins
+    "Breach found by a tutor": [("Scrubland",), ("Badlands",), ("Volcanic Island",)],
+    "spare lands beside Breach, Diamond, Freeze": [("Command Tower", "Scrubland", "Badlands"), ("Command Tower", "Volcanic Island", "Tundra")],
+    "a tutor out of the graveyard": [("Command Tower", "Scrubland", "Badlands"), ("Command Tower", "Volcanic Island", "Scrubland")],
 }
 MISSING = {
     "Oracle and Consultation": "Demonic Consultation", "Oracle and Pact": "Tainted Pact", "a ritual pays for it": "Tainted Pact",
@@ -198,6 +203,13 @@ LOCK = {line: "Collector Ouphe" if "Station" in line or "Diamond" in line or "Br
 @pytest.mark.parametrize("line", LINES)
 def test_one_mana_short_is_no_win(line: str) -> None:
     assert win(poorer(line, *SHORT[line]), bluefarm.DECK) is None
+
+
+@pytest.mark.parametrize("line", JUST_ENOUGH)
+def test_just_enough_mana_is_a_win(line: str) -> None:
+    """The other side of the same law: what SHORT takes is one land more than may go."""
+    for gone in JUST_ENOUGH[line]:
+        assert len(gone) == len(SHORT[line]) - 1 and win(poorer(line, *gone), bluefarm.DECK) is not None, gone
 
 
 @pytest.mark.parametrize("line", LINES)
