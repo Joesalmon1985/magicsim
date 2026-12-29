@@ -5,11 +5,13 @@ from test_proof import cards_of
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import DECKS
+from commander_lab.pilot.execute.unplanned import weighed
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply, settle
 from commander_lab.pilot.model.legal import refused
-from commander_lab.pilot.model.state import Action, Side, State, Thing, replace
+from commander_lab.pilot.model.state import Action, Item, Side, State, Thing, replace
 from commander_lab.pilot.tactics import plans
+from commander_lab.pilot.wire.prompts import Ask, Prompt, Topic
 
 DECK = {d.name: d for d in DECKS}
 BESEECH, BREACH, NECRO = "Beseech the Mirror", "Underworld Breach", "Necropotence"
@@ -135,3 +137,13 @@ def test_beseech_for_breach_wins_with_what_lies_in_the_graveyard() -> None:
     s = at((BESEECH, "Dark Ritual", "Lion's Eye Diamond"), ("Badlands", "Underground Sea", "Mox Opal"), ("Brain Freeze", "Gitaxian Probe", "Lotus Petal"))
     won = [p for p in plans(s, DECK["RogSi"]) if p.certain and p.after.won]
     assert won and any(a.ability == "bargained" for a in won[0].steps)
+
+
+# ---- asked with nothing planned ---------------------------------------------------------------------------------------
+@pytest.mark.parametrize("field, wanted", [((*LANDS, "Lotus Petal"), "yes"), ((*LANDS, "Treasure"), "yes"), ((*LANDS[:3], "Sol Ring", "Mox Opal"), "yes"), (LANDS, "no")])
+def test_the_question_is_answered_by_what_the_price_brings(field: tuple[str, ...], wanted: str) -> None:
+    """A cast that nobody planned was never bargained, though a spent artifact buys a free card."""
+    s = at((BESEECH, "Ad Nauseam"), field)
+    here = replace(s, hand=s.hand[1:], stack=(Item("h0", find(BESEECH), True, "me", thing=s.hand[0], zone="hand"),))
+    asked = Prompt(Ask.YES_NO, Topic.ADDED_COST, names=frozenset({BESEECH}))
+    assert weighed(asked, here, DECK["RogSi"], 0) == {"choice": wanted}
