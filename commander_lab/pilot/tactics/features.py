@@ -67,6 +67,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
     out["ways_to_win"] = ways_left(state, deck)
+    out["another_turn"] = sum(not lose for lose in state.turns)
     out["runs_out"] = runs_out(state)
     return dict(out)
 

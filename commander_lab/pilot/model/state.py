@@ -286,11 +286,20 @@ class State:
     chance: float = 1.0                               # that all went as we want it where chance decided: model/chance.py
     luck: tuple[str, ...] = ()                        # what it decided; with any of it nothing is certain
     lots: tuple[Lot, ...] = ()                        # cards given up at random: the hand still shows them all
+    turns: tuple[bool, ...] = ()                      # extra turns that come to us, the next first; True: at its end we lose the game
+    last_turn: bool = False                           # at the end of this turn we lose the game
+    owed: tuple[str, ...] = ()                        # each to be paid in our next upkeep, or we lose; "": it cannot be paid
+    nth: int = 0                                      # of the turns this player has in this round, from 0
     prices: tuple[Payment, ...] = field(default=(), compare=False)       # what we paid while something resolved, on the way here
 
     @property
     def mine(self) -> bool:
         return self.active == self.me.name
+
+    @property
+    def turn(self) -> tuple[int, str, int]:
+        """Which turn of the game it is. An extra turn has the round and the player of the one before."""
+        return self.round, self.active, self.nth
 
     @property
     def main_phase(self) -> bool:
@@ -364,7 +373,7 @@ class State:
                 tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given), t.until) for t in me.battlefield)), self.used,
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
                 me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.lands_played, self.casts, self.grants,
-                tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots,
+                tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots, self.turns, self.last_turn, self.owed,
                 tuple((o.life, o.lost, o.library_size, len(o.battlefield)) for o in self.others))
 
 

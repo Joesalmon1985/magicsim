@@ -24,7 +24,7 @@ from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
 from .proof import prove
 from .search import NODES, TRIES, Goal, Line, colours_at_hand, mana_at_hand, search
-from .value import hoped, on_board, value
+from .value import debt, hoped, on_board, value
 from .wanted import wanted
 
 AIMS = {WIN: Aim.WIN, DRAW: Aim.DRAW, ENGINE: Aim.DEVELOP}
@@ -52,7 +52,7 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     hold = plan_of(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
     assert hold is not None                                          # waiting is always allowed
     if state.stack and not state.stack[0].mine:
-        return (*answers(state, deck, avoid), hold)
+        return (*(_won_first(p, state, deck, avoid) for p in answers(state, deck, avoid)), hold)
     if state.combat and not state.mine:
         return (*survivals(state, deck, avoid), hold)
     if state.stack:
@@ -78,7 +78,9 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset()) -> tuple[Plan,
     turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid,
                    riches.rich(state, engine, avoid) if engine is not None else None, finds)
     ready = [p for r in deck.recipes if r.name not in planned and (p := _prepare(state, deck, r, avoid, finds)) is not None]
-    return tuple(_ahead(p, deck, finds) for p in (*found, *ready, *only(turn), _land(state, deck, avoid, turn) or hold))
+    rest = _land(state, deck, avoid, turn) or hold
+    more = _another_turn(state, deck, avoid, finds, [Line((), state), *(Line(p.steps, p.after) for p in (*only(turn), *ready, rest) if p is not hold)])
+    return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(turn), rest))
 
 
 def complete(state: State, deck: Deck) -> frozenset[str]:
@@ -95,11 +97,50 @@ def _dug(state: State, deck: Deck, engine: Recipe, engines: list[Plan], avoid: R
     return riches.dug(state, engine, avoid)
 
 
-def _ahead(plan: Plan, deck: Deck, finds: ahead.Finds) -> Plan:
+def _ahead(plan: Plan, state: State, deck: Deck, finds: ahead.Finds) -> Plan:
     """The plan with what it leaves us for next turn."""
     if plan.after.won or plan.after.stopped:
         return plan
-    return replace(plan, features=replace(plan.features, wins_next=ahead.chance(plan.after, deck, finds)))
+    wins = ahead.chance(plan.after, deck, finds)
+    if not debt(plan.after):
+        return replace(plan, features=replace(plan.features, wins_next=wins))
+    return _owing(plan, state, deck, wins)
+
+
+def _owing(plan: Plan, state: State, deck: Deck, wins: float) -> Plan:
+    """A plan after which we owe the game, with the chance that we win before it falls due: that win or a loss. With no such win it keeps
+    the loss that its position is worth, and is never chosen."""
+    if not wins:
+        return plan
+    gain = value(plan.after, deck) + debt(plan.after) - value(state, deck) - debt(state)
+    return replace(plan, features=replace(plan.features, wins=wins, lost=1.0 - wins, gain=(1.0 - wins) * gain))
+
+
+def _another_turn(state: State, deck: Deck, avoid: Refused, finds: ahead.Finds, first: list[Line]) -> list[Plan]:
+    """An extra turn at whose end we lose, taken after one of the plans ``first`` or at once: only for a win found in it."""
+    names = frozenset(t.card.name for t in state.hand if facts.last_turn(t.card))
+    if not names or debt(state):
+        return []
+    wishes = Wishes(wants=frozenset(), keep=needed(deck), only=names, payments=2, avoid=avoid)
+    best: tuple[float, float, Line] | None = None
+    for line in first:
+        for a in actions(line.after, wishes) if not line.after.over and not line.after.stack else ():
+            then = loops.settled(apply(line.after, a), (*line.steps, a))
+            if any(then.after.turns) and (wins := ahead.chance(then.after, deck, finds)) and (best is None or (wins, value(then.after, deck)) > best[:2]):
+                best = wins, value(then.after, deck), then
+    return only(plan_of(state, deck, Aim.DEVELOP, "another turn", best[2])) if best is not None else []
+
+
+def _won_first(plan: Plan, state: State, deck: Deck, avoid: Refused) -> Plan:
+    """An answer that leaves us owing the game saves a spell of ours only for a win this turn."""
+    if debt(plan.after) <= debt(state) or not state.mine:
+        return plan
+    after = loops.settled(replace(plan.after, stopped=""), ()).after
+    ways = (of_recipe(after, deck, r, avoid, tries=GLANCE) for r in deck.recipes if r.aim == WIN) if after.main_phase and not after.over else ()
+    wins = after.chance if after.won else max((p.features.wins for p in ways if p is not None), default=0.0)
+    if not wins:
+        return plan
+    return replace(plan, features=replace(plan.features, lost=1.0 - wins, gain=plan.features.gain + debt(plan.after)))
 
 
 class _Then:

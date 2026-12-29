@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from ..cards.card import cost_of
 from ..decks.recipe import Deck
+from ..model.enter import safe
 from ..model.mana import sources
-from ..model.state import State, Thing, replace
+from ..model.move import paid
+from ..model.pay import pay
+from ..model.state import Side, State, Thing, replace
 from ..weights import WEIGHTS, total
 from . import facts, features
 
@@ -14,6 +18,8 @@ WON = 1000.0                                          # the end of the game is n
 def value(state: State, deck: Deck, *, ends: bool = True) -> float:
     if state.won:
         return WON
+    if owing := debt(state):
+        return value(replace(state, turns=(), last_turn=False, owed=()), deck, ends=ends) - owing
     if state.lost:
         return -2 * WON                                                                             # worse than what loses with the next draw
     if state.me.library_size <= 0 and not _wins_empty(state):
@@ -23,6 +29,25 @@ def value(state: State, deck: Deck, *, ends: bool = True) -> float:
         return worth
     # our own permanents kill us, next turn or the turn after: a loss. Of two such positions the better one still counts, or we would wait for it.
     return worth - (1.5 if features.life_to_come(state) <= 0 else 1.0) * WON
+
+
+def debt(state: State) -> float:
+    """The game, if by our own act it is lost later: at the end of an extra turn, or in our next upkeep for what we shall not be able to pay.
+    Only a win before that can help, and that is not for a position to say: whoever plans looks for it (``planner``)."""
+    if not (state.last_turn or state.turns or state.owed):
+        return 0.0
+    return WON if state.last_turn and not safe(state) or any(state.turns) or state.owed and upkeep(state) is None else 0.0
+
+
+def upkeep(state: State) -> Side | None:
+    """Our side in our next upkeep, untapped and with all paid that is owed then; None if that cannot be paid."""
+    there = untapped(replace(state, stack=(), stopped=""))
+    for cost in map(cost_of, state.owed):
+        p = pay(there, cost) if cost.value else None
+        if p is None:
+            return None
+        there = replace(paid(there, p), pool="")
+    return there.me
 
 
 def hoped(after: State, before: State, deck: Deck, start: float) -> float:

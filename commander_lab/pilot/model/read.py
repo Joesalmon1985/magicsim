@@ -20,6 +20,7 @@ _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
 _COMES_AS = re.compile(r"Use effect of (.+?)\?")          # asked while a card of ours enters that may be a copy
 _TYPE = "Chosen type: "
 HIDDEN = "Face Down"                                       # how the engine lists a card that lies turned over: that is not its name
+EARLY = ("UNTAP", "UPKEEP", "DRAW", "PRECOMBAT_MAIN")        # in this order; after any later step they belong to another turn
 _PLAYED = re.compile(r"Commander (\d+) times? played")
 
 
@@ -29,6 +30,11 @@ class Knowledge:
     deck: Bag = field(default_factory=Bag)
     commanders: tuple[str, ...] = ()
     turn: tuple[int, str] = (0, "")                    # round and player: the end of the facts below
+    step: str = ""                                     # the last one seen
+    nth: int = 0                                       # of the turns this player has in this round: an extra one bears the same number
+    turns: tuple[bool, ...] = ()                       # extra turns that come to us, as in State
+    last_turn: bool = False
+    owed: tuple[str, ...] = ()
     casts: int = 0
     creature_casts: int = 0
     table_casts: int = 0
@@ -45,10 +51,13 @@ class Knowledge:
     used: frozenset[str] = frozenset()                 # permanents whose ability for once a turn was used
     guests: tuple[tuple[str, str], ...] = ()           # id of what is ours for this turn only, and where it goes then
 
-    def at(self, round: int, active: str) -> "Knowledge":
-        if self.turn == (round, active):
-            return self
-        return replace(self, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
+    def at(self, round: int, active: str, step: str = "", me: str = "") -> "Knowledge":
+        same = self.turn == (round, active)
+        if same and not (self.step and step in EARLY and self.step not in EARLY[:EARLY.index(step) + 1]):
+            return self if step in ("", self.step) else replace(self, step=step)
+        ours = active == me                            # what was owed is paid by now, or the game is lost
+        return replace(self, step=step, nth=self.nth + 1 if same else 0, turns=self.turns[1:] if ours else self.turns, last_turn=ours and self.turns[:1] == (True,),
+                       owed=() if ours else self.owed, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
 
 
 def remember(req: Any, known: Knowledge) -> Knowledge:
@@ -78,7 +87,7 @@ def remember(req: Any, known: Knowledge) -> Knowledge:
 def read(req: Any, known: Knowledge) -> State:
     """The position a DecisionRequest shows."""
     obs = req.observation
-    known = known.at(req.turn or 0, req.active_player or "")
+    known = known.at(req.turn or 0, req.active_player or "", req.step or "", req.player_name)
     board = [p for p in obs.get("board") or [] if isinstance(p, dict)]
     mine = next((p for p in board if p.get("is_you")), {"name": req.player_name, "life": 40})
     me = _side(mine, known.commanders)
@@ -111,7 +120,8 @@ def read(req: Any, known: Knowledge) -> State:
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
-                 convokes=known.convokes, lent=known.lent, used=tuple(sorted(known.used)), lost=me.life <= 0, combat=_combat(obs.get("combat") or []))
+                 convokes=known.convokes, lent=known.lent, used=tuple(sorted(known.used)), lost=me.life <= 0,
+                 turns=known.turns, last_turn=known.last_turn, owed=known.owed, nth=known.nth, combat=_combat(obs.get("combat") or []))
     left = still_in(state)                                                   # the engine goes on showing who has lost; the model does not
     return state if left == others else replace(state, others=left)
 

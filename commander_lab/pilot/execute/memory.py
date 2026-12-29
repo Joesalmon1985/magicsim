@@ -76,11 +76,11 @@ class Memory:
 
     def see(self, req: Any, failed: frozenset[str] = frozenset()) -> State:
         """Read a prompt and bring the turn facts up to date. ``failed``: ids of our spells that were cast and had no effect."""
-        self.known = remember(req, self.known.at(req.turn or 0, req.active_player or ""))
+        self.known = remember(req, self.known.at(req.turn or 0, req.active_player or "", req.step or "", self.me))
         if lent := lent_by(req) - self.known.lent:
             self.known = replace(self.known, lent=self.known.lent | lent)
         state = bind_commanders(read(req, self.known), req.legal.choices)
-        last = self.last if self.last is not None and (self.last.round, self.last.active) == (state.round, state.active) else None
+        last = self.last if self.last is not None and self.last.turn == state.turn else None
         self._count_casts(last, state)
         self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
         self.came = (*_new(last, state), *self.came)
@@ -91,7 +91,7 @@ class Memory:
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top, hit=self.known.hit | _hit(last, state))
         state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
-                        commander_casts=self.known.commander_casts, grants=self.known.grants, fresh=float(self.known.coming), hit=self.known.hit,
+                        commander_casts=self.known.commander_casts, grants=self.known.grants, turns=self.known.turns, owed=self.known.owed, fresh=float(self.known.coming), hit=self.known.hit,
                         top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         if req.action_type == "GAME_SELECT" and not state.stack:
             self.said = self.came = ()
@@ -164,6 +164,10 @@ class Memory:
                         continue
                     e = replace(e, gives=replace(e.gives, what=v.Filter(name=item.targets[0].name)))
                 self.known = replace(self.known, grants=(*self.known.grants, e))
+            elif isinstance(e, v.ExtraTurn):
+                self.known = replace(self.known, turns=(e.lose_after, *self.known.turns))
+            elif isinstance(e, v.NextUpkeep):
+                self.known = replace(self.known, owed=(*self.known.owed, *(x.unless_paid for x in e.effects if isinstance(x, v.LoseGame))))
             elif isinstance(e, v.Search) and e.to == v.TOP and item.action and (p := item.action.pick("search")):
                 self.known = replace(self.known, top=tuple(r.name for r in p.refs))
 

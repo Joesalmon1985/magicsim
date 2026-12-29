@@ -10,12 +10,11 @@ from collections.abc import Iterable, Iterator
 from functools import lru_cache
 
 from ..cards import vocabulary as v
-from ..cards.card import Card, cost_of
+from ..cards.card import Card
 from ..decks.recipe import Deck
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply, resolve_top
 from ..model.move import move
-from ..model.pay import all_payable
 from ..model.rules import forbidden, hasty, matches
 from ..model.rules import power as size
 from ..model.state import Action, Assault, Item, Kind, Ref, Side, State, Thing, replace
@@ -26,7 +25,7 @@ from .combat import strike
 from .numbers import measured, only, plan_of, undominated
 from .plan import Aim, Plan
 from .search import Line
-from .value import on_board, untapped, value
+from .value import debt, on_board, value
 
 WIDTH = 24                                            # sets of blocks followed at once
 ONE_BY_ONE = 12                                       # attackers up to which each number of them is tried
@@ -54,7 +53,7 @@ def answers(state: State, deck: Deck, avoid: Refused = frozenset()) -> Iterable[
         if not sure:
             continue
         after = _answered(state, a, top)
-        if aim is Aim.ANSWER and not _debt_paid(state.thing(a.source.id).card, after):                # type: ignore[union-attr]
+        if aim is Aim.ANSWER and debt(after) > debt(state):
             continue                                                                               # we would lose in our next upkeep instead
         plan = plan_of(state, deck, aim, f"stop {top.card.name}", Line((a,), after), stake * sure, sure * wins)
         old = best.get(a.source.name)
@@ -126,12 +125,6 @@ def _answered(state: State, a: Action, top: Item) -> State:
         after = resolve_top(after)
     below = state.stack[1:]
     return after if after.over and not after.stopped else replace(after, stopped="", stack=below)
-
-
-def _debt_paid(card: Card, after: State) -> bool:
-    """What must be paid in our next upkeep can be paid then."""
-    owed = [cost_of(x.unless_paid) for e in facts.spell_words(card) if isinstance(e, v.NextUpkeep) for x in e.effects if isinstance(x, v.LoseGame) and x.unless_paid]
-    return not owed or all_payable(untapped(replace(after, stack=(), stopped="")), tuple(owed))
 
 
 def ends_game(item: Item) -> bool:

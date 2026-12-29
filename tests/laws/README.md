@@ -18,6 +18,7 @@ green on the open cases and the reviewer reports the held-back ones green too (d
 | `records.py`, `scan.py` | every own decision of rounds 23 and 24 held against every law; the records are outside the repository (`LAWS_RUNS`) |
 | `gate.py` | two versions of the new pilot held against each other: for every repair |
 | `false_proofs.py` | plans called certain on a sample of recorded decisions, carried out without the search: by the rules, and as the link sends them |
+| `owing.py` | no plan chosen on a recorded decision leaves us losing later by our own act without a win found, or the mana to pay, before |
 | `held_back/` | one quarter of the cases, chosen by a hash of the id: see its README before touching it |
 
     python tests/laws/gate.py HEAD work                                         # before a repair is committed; exit code 0, 1 or 2

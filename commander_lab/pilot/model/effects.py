@@ -632,8 +632,13 @@ def _exile_and_hold(state: State, e: v.ExileObject, scene: Scene) -> State:
     return after
 
 
+def _owed(state: State, e: v.NextUpkeep, scene: Scene) -> State:
+    """What loses us the game then unless we pay; all else that waits for the upkeep has no weight for this turn's planning."""
+    return replace(state, owed=(*state.owed, *(x.unless_paid for x in e.effects if isinstance(x, v.LoseGame)))) if scene.item.mine else state
+
+
 def _nothing(state: State, e: object, scene: Scene) -> State:
-    """Later, or without weight for this turn's planning: scry, boosts, next upkeep, parts said to be left out."""
+    """Later, or without weight for this turn's planning: scry, boosts, parts said to be left out."""
     return state
 
 
@@ -650,13 +655,13 @@ _DO: dict[type, Callable[..., State]] = {
     v.NewTargets: _new_targets, v.GainControl: _gain_control, v.BecomeCopy: _become_copy, v.Attach: _attach, v.Tap: _tap,
     v.DigForLife: dig_for_life, v.RevealUntil: _reveal_until, v.ExileTopToPlay: _to_play, v.PutFromHand: _put_from_hand,
     v.Choose: _choose, v.Imprint: _imprint,
-    v.MakeToken: _token, v.Amass: _amass, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _nothing, v.Boost: _boost,
+    v.MakeToken: _token, v.Amass: _amass, v.PutCounters: _counters, v.If: _if, v.May: _may, v.NextUpkeep: _owed, v.Boost: _boost,
     v.Scry: _nothing, v.ShuffleItself: _nothing, v.Unsaid: lambda s, e, c: s if e.trifle else stop(s, e.text),
     v.Dig: _dig,
     v.GiveItself: lambda s, e, c: move(s, (c.me.ref,), "gone") if c.me else s,
     MakeCopies: _copies,
     v.WinGame: lambda s, e, c: replace(s, won=True),
-    v.ExtraTurn: lambda s, e, c: stop(s, "another turn"),
+    v.ExtraTurn: lambda s, e, c: replace(s, turns=(e.lose_after, *s.turns)) if c.item.mine else s,
     v.Grant: _grant,
 }
 

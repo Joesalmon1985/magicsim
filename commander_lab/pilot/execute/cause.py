@@ -13,7 +13,7 @@ def cause_of(before: State, foreseen: State, real: State, differ: tuple[str, ...
         return ", ".join(foreseen.luck) or GIVEN_UP
     if not differ:
         return ""
-    if (before.round, before.active) != (real.round, real.active):
+    if before.turn != real.turn:
         return "the turn ended"
     if any(not i.mine for i in (*before.stack, *real.stack)) or len(real.other_casts) != len(before.other_casts) \
             or [_shape(o) for o in before.others] != [_shape(o) for o in real.others]:

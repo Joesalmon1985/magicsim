@@ -12,7 +12,7 @@ from . import facts, risk
 from .plan import Aim, Features, Plan
 from .proof import prove
 from .search import Line, mana_at_hand
-from .value import hoped, mana_next_turn, value
+from .value import debt, hoped, mana_next_turn, value
 
 BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
 
@@ -51,7 +51,8 @@ def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], 
         answers=float(answers_ready(after)), risk=danger, known=float(known),
         spent=float(_used_up(state, steps)),
         danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round),
-        saves_game=saves_game, exposed=exposed, answers_used=(1 - chance) * sum(1 for t in state.hand if t.id in cast and facts.answers(t.card)))
+        saves_game=saves_game, exposed=exposed, lost=(1.0 - chance) * (debt(state) > 0.0),
+        answers_used=(1 - chance) * sum(1 for t in state.hand if t.id in cast and facts.answers(t.card)))
 
 
 def _used_up(state: State, steps: tuple[Action, ...]) -> int:

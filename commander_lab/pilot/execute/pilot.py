@@ -298,7 +298,7 @@ class Pilot:
         return self._send(step, state)
 
     def _think(self, state: State) -> w.Answer:
-        now = (state.round, state.active)
+        now = state.turn
         if self._refused[0] != now:
             self._refused = now, frozenset()
         reason = self.record.broken
@@ -392,7 +392,7 @@ class Pilot:
 
     def _refuse(self, sent: Action) -> None:
         last = self.memory.last
-        now = (last.round, last.active) if last is not None else (0, "")
+        now = last.turn if last is not None else (0, "", 0)
         old = self._refused[1] if self._refused[0] == now else frozenset()
         again = sent.source is not None and any(isinstance(a, Action) and a.source == sent.source for a in old)
         self._refused = now, old | {sent.source if again else sent}                 # type: ignore[arg-type]

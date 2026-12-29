@@ -246,6 +246,12 @@ def wins(card: Card) -> bool:
 
 
 @lru_cache(maxsize=None)
+def last_turn(card: Card) -> bool:
+    """It gives us an extra turn at whose end we lose."""
+    return any(isinstance(e, v.ExtraTurn) and e.lose_after for e in spell_words(card))
+
+
+@lru_cache(maxsize=None)
 def ends_game(card: Card) -> bool:
     """Its owner wins if it resolves, or empties their library, which is done for nothing else."""
     return wins(card) or any(isinstance(e, (v.ExileUntilNamed, v.ExileUntilRepeat)) for e in spell_words(card))
