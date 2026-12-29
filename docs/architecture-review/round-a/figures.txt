@@ -1,0 +1,88 @@
+tr-r25: 96 of 96 games played, 0 lost to a crash, 0 not played yet
+  nobody won gf-seen-01-new: max_turns, 61 turns
+  nobody won gf-fresh-01-new: max_turns, 61 turns
+
+Goldfish: own winning turn on equal deals, new/old
+  BlueFarm  (max_turns)/5  7/6  4/4  5/3   new less old +1.00 (standard error 0.58) on the 3 won by both
+  Hashaton  (max_turns)/3  7/9  9/3  4/3   new less old +1.67 (standard error 2.33) on the 3 won by both
+  Kinnan    5/4  4/7  3/5  4/3   new less old -0.75 (standard error 1.03) on the 4 won by both
+  RogSi     13/7  4/4  9/2  5/7   new less old +2.75 (standard error 2.21) on the 4 won by both
+  RogThras  10/6  10/7  5/4  7/4   new less old +2.75 (standard error 0.63) on the 4 won by both
+  Sisay     6/5  6/5  6/5  4/6   new less old +0.25 (standard error 0.75) on the 4 won by both
+
+Interactive, 24 deals played both ways: wins new 14, old 34, nobody 0. New less old per deal -0.83 (standard error 0.27); better on 2 deals, worse on 12; two equal pilots differ as much in 1% of rounds
+  BlueFarm  new 3 of 16, old 7 of 16
+  Hashaton  new 1 of 16, old 4 of 16
+  Kinnan    new 3 of 16, old 5 of 16
+  RogSi     new 3 of 16, old 6 of 16
+  RogThras  new 1 of 16, old 4 of 16
+  Sisay     new 3 of 16, old 8 of 16
+
+                                 new           old
+seats                            120           120
+prompts                        55960         58801
+median ms                        1.9           6.1
+99% ms                         355.9        2556.5
+most ms                     100580.5       39676.0
+seconds per game                11.3          39.8
+unplanned prompts                225  not recorded
+answers lost                       1  not recorded
+refused plays                      0             2
+wins called certain               43            25
+of them not won                    8             4
+  certain and not won (new): tr-r25-ia-fresh-02-b seat 2: turn 4: Dack buried and raised: the table: a new lock
+  certain and not won (new): tr-r25-ia-seen-04-b seat 2: turn 4: empty library, then Oracle: battlefield: missing ['Volcanic Island'], unforeseen ['Volcanic Island (tapped)']
+  certain and not won (new): tr-r25-ia-seen-04-b seat 3: turn 4: Breach, Diamond, Freeze: life: 3 foreseen, 1 real; hand: missing ['Mental Misstep'], unforeseen []; stack: missing [], unforeseen ['Mental Misstep']
+  certain and not won (new): tr-r25-ia-seen-05-a seat 2: turn 3: Dack buried and raised: graveyard: missing ['Dack Fayden, Helping Hand', 'Entomb'], unforeseen []; library: 86 foreseen, 87 real
+  certain and not won (new): tr-r25-ia-fresh-07-a seat 2: turn 4: Breach, Diamond, Freeze: stack: missing [], unforeseen ["Thassa's Oracle"]; the table: a new lock
+  certain and not won (old): tr-r25-ia-fresh-09-a seat 3: turn 6: transmute Otawara, Soaring City -> Cursed Totem > float Command Tower for B > float Forbidden Orchard for G
+  certain and not won (new): tr-r25-ia-seen-10-a seat 0: turn 3: empty library, then Oracle: battlefield: missing [], unforeseen ['Bird']; library: 0 foreseen, 56 real
+  certain and not won (old): tr-r25-ia-fresh-10-b seat 2: turn 6: cast Basalt Monolith > engine Basalt Monolith > treasure Treasure Vault X=40
+  certain and not won (old): tr-r25-ia-fresh-10-b seat 2: turn 7: engine Basalt Monolith > draw Faerie Mastermind
+  certain and not won (new): tr-r25-ia-fresh-11-a seat 3: turn 3: Breach, Diamond, Freeze: battlefield: missing ['Underworld Breach'], unforeseen []; graveyard: missing [], unforeseen ['Underworld Breach']
+  certain and not won (old): tr-r25-ia-seen-12-a seat 1: turn 6: cast Basalt Monolith > engine Basalt Monolith > cast Chord of Calling X=2 -> Stonework Packbeast
+  certain and not won (new): tr-r25-ia-fresh-12-a seat 0: turn 4: grow and attack: battlefield: missing ['Trophy Mage'], unforeseen []; graveyard: missing ['Finale of Devastation'], unforeseen []; library: 69 foreseen, 70 real; stack: missing ['Trophy Mage']
+
+Laws: decisions that break one / to which it applies
+                                               new               old
+payment-possible                        0 /   5488        1 /   6836
+payment-without-waste                   1 /    470        6 /    450
+lasting-before-one-shot                 0 /    470        2 /    450
+payment-leaves-later-steps              1 /    301        3 /    250
+payment-leaves-the-answer               0 /    160        0 /    137
+life-and-library-are-counted            1 /    189        0 /    209
+board-as-it-is                          0 /   3684        0 /    913
+locks-and-taxes-are-read                0 /      0        1 /      1
+a-play-does-something                   0 /    192        0 /     78
+a-burst-has-a-use                       0 /      1        0 /      3
+not-into-what-punishes                  2 /   1292        0 /   1012
+an-answer-can-do-it                     0 /    158        0 /    156
+one-object-by-id                        0 /     40        0 /     60
+stack-is-read-whole                     0 /     96        0 /    111
+card-is-known                           0 /     61        0 /     75
+win-is-seen                             0 /      8        0 /      2
+found-win-is-started                    0 /      0        0 /      0
+endless-engine-is-used                  0 /   2859        3 /   3274
+order-loses-nothing                     0 /      2        0 /      5
+top-card-is-kept                        0 /      6        0 /      2
+attack-for-a-gain                       0 /     95        0 /     93
+plan-keeps-its-turn                     0 /     25        0 /     25
+prompts-follow-the-plan                 0 /      0        0 /      0
+undone-is-not-repeated                  0 /     10        0 /      5
+
+Findings of round 24 counted as repaired: 141; a law states 13, on the others the laws are silent (reviewers must look).
+A law says that the same kind of mistake is made, not that it is the same position.
+    63 F-091 a_burst_has_a_use: new kept, old kept
+   111 F-091 a_burst_has_a_use: new kept, old kept
+   113 F-091 a_burst_has_a_use: new kept, old kept
+   116 F-091 a_burst_has_a_use: new kept, old kept
+   156 F-159 no_search_for_another: new kept, old kept
+    36 F-092 not_into_what_punishes_it: new broken in 2 games, old kept
+     2 F-015 nothing_named_in_vain: new broken in 1 games, old broken in 5 games
+    52 F-011 payment_is_possible: new kept, old broken in 1 games
+   127 F-384 payment_is_possible: new kept, old broken in 1 games
+    70 F-152 payment_leaves_the_answer: new kept, old kept
+    32 F-055 the_card_on_top_is_kept: new kept, old kept
+     1 F-225 what_lasts_pays_first: new kept, old broken in 2 games
+    59 F-225 what_lasts_pays_first: new kept, old broken in 2 games
+  broken again: new 2 of 13, old 5 of 13
