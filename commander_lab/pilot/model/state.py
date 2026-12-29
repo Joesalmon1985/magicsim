@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter as Bag
 from dataclasses import dataclass, field
 from enum import Enum
 from functools import cached_property
@@ -12,7 +13,7 @@ from ..cards.vocabulary import Ability, Effect, Grant, Static
 
 T = TypeVar("T")
 
-DERIVED = ("statics", "key", "memo", "places")                 # what a State works out once and must not hand on to its successor
+DERIVED = ("statics", "key", "memo", "places", "price")                 # what a State works out once and must not hand on to its successor
 
 
 def replace(old: T, **changes: Any) -> T:
@@ -140,6 +141,8 @@ class Tap:
     makes: str
     many: bool = False                                # the permanent has several: the place must be named
     feeds: tuple["Spend | Tap", ...] = ()
+    gone: bool = False                                # it gives itself up for this mana
+    partner: Ref | None = None                        # a creature tapped for this mana
 
 
 @dataclass(frozen=True)
@@ -150,7 +153,8 @@ class Convoke:
 
 @dataclass(frozen=True)
 class Payment:
-    """Exactly how a cost is paid. ``steps`` in the order they are carried out."""
+    """Exactly how a cost is paid. ``steps`` in the order they are carried out. What is given up or tapped stands here in full,
+    whether it made mana or is a price of the play; ``price`` tells them apart."""
     steps: tuple["Spend | Tap | Convoke", ...] = ()
     life: int = 0
     sacrificed: tuple[Ref, ...] = ()
@@ -159,6 +163,19 @@ class Payment:
     returned: tuple[Ref, ...] = ()
     tapped: tuple[Ref, ...] = ()                      # creatures tapped as a cost
     phyrexian: int = 0                                # symbols paid with life
+
+    @cached_property
+    def price(self) -> "Payment":
+        """Without its mana: what is given up for the play itself, whatever the order it was named in."""
+        gone, beside = Bag[Ref](), Bag[Ref]()
+        todo = list(self.steps)
+        while todo:
+            if isinstance(s := todo.pop(), Tap):
+                gone.update((s.source,) * s.gone)
+                beside.update((s.partner,) if s.partner is not None else ())
+                todo += s.feeds
+        return replace(self, steps=(), phyrexian=0, sacrificed=tuple((Bag(self.sacrificed) - gone).elements()),
+                       tapped=tuple((Bag(self.tapped) - beside).elements()))
 
 
 NOTHING = Payment()

@@ -122,7 +122,7 @@ def _tap(at: _At, s: Source, makes: Iterable[str], m: _Means) -> Iterator[_At]:
         feeds = fed.steps[len(now.steps):]
         for made in makes:
             yield _At(added(fed.pool, made), fed.used, fed.life, fed.phyrexian, fed.loss + _loss(s, made),
-                      (*now.steps, Tap(s.ref, s.index, made, s.many, feeds)), fed.partners, fed.gone)     # type: ignore[arg-type]
+                      (*now.steps, Tap(s.ref, s.index, made, s.many, feeds, s.gone, s.partner)), fed.partners, fed.gone)     # type: ignore[arg-type]
 
 
 def _feed(at: _At, s: Source, m: _Means) -> Iterator[_At]:
@@ -430,7 +430,7 @@ def pays(state: State, cost: Cost, p: Payment, *, spell: Card | None = None, abi
         if isinstance(s, Convoke):
             return s.source.id in helpers and (s.pays == "1" or s.pays in helpers[s.source.id].colours)
         source = have.get((s.source.id, s.ability))
-        if source is None or s.makes not in source.makes or not source.allows(card, ability):
+        if source is None or s.makes not in source.makes or not source.allows(card, ability) or (s.gone, s.partner) != (source.gone, source.partner):
             return False
         life += source.life
         gone.update([s.source.id] * source.gone)

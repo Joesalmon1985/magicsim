@@ -65,7 +65,7 @@ def sources(state: State, exclude: frozenset[str] = frozenset()) -> tuple[Source
     its own: ``outside`` lists it."""
     if "sources" not in state.memo:
         state.memo["sources"] = tuple(_of_each(state))
-    return tuple(s for s in state.memo["sources"] if s.ref.id not in exclude) if exclude else state.memo["sources"]
+    return tuple(s for s in state.memo["sources"] if s.ref.id not in exclude and (s.partner is None or s.partner.id not in exclude)) if exclude else state.memo["sources"]
 
 
 def _of_each(state: State) -> Iterator[Source]:
