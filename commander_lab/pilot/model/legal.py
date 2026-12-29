@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.card import cost_of
+from ..cards.card import cost_of, parts_of
 from ..cards.vocabulary import SELF
 from .choices import Asker, targets_of
 from .mana import source, special
@@ -170,7 +170,7 @@ def _cast_refused(state: State, t: Thing, action: Action, way: v.Way | None) -> 
     cost = spell_cost(state, t, way, action.x if card.cost is not None and card.cost.xs else 0)
     if cost is None:
         return "it has no cost"
-    was = frozenset({way.key} if way else ()) | ({"cast from a graveyard"} if state.zone_of(t.id) == "graveyard" else frozenset())
+    was = (parts_of(way.key) if way else frozenset()) | ({"cast from a graveyard"} if state.zone_of(t.id) == "graveyard" else frozenset())
     wrong, rest, used = _costs(state, t, extra, action)
     if wrong or not pays(state, cost, rest, spell=card, exclude=used):
         return wrong or "the payment"

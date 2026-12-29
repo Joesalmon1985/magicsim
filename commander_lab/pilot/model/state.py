@@ -106,6 +106,12 @@ class Item:
     cause: Thing | None = None                        # what a trigger speaks of: the card discarded, the creature that entered
     trigger: bool = False                             # read from a prompt and not a play of ours: it asks with a voice of its own
 
+    @property
+    def way(self) -> str:
+        """The key of the way it was cast. One found by another spell and cast for nothing carries that one's play: it has no way of its own."""
+        a = self.action
+        return a.ability if a is not None and (a.source is None or a.source.name == self.card.name) else ""
+
 
 @dataclass(frozen=True)
 class Assault:

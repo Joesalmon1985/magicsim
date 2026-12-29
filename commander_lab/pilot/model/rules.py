@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import Counter
 
 from ..cards import find
-from ..cards.card import Card, Cost, cost_of
+from ..cards.card import Card, Cost, cost_of, on_top
 from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
                                 CAST_FROM_ELSEWHERE, CAST_FROM_GRAVE, BATTLEFIELD, CREATURE, CannotLose, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
@@ -374,7 +374,7 @@ def castable(state: State, thing: Thing, way: Way | None = None) -> bool:
 
 
 def ways(state: State, thing: Thing) -> tuple[Way | None, ...]:
-    """The printed way (None), the others the card has, and those a permanent gives it (escape)."""
+    """The printed way (None), the others the card has, those a permanent gives it (escape), and each with an additional cost that may be paid."""
     card, out = thing.card, []
     if state.zone_of(thing.id) in ("hand", "command"):
         out.append(None)
@@ -382,7 +382,14 @@ def ways(state: State, thing: Thing) -> tuple[Way | None, ...]:
     for s, controller in state.statics:
         if isinstance(s, CastFromGraveyard) and controller == state.me.name and matches(s.what, card):
             out.append(escape(s.exile, s.exiled_after))
+    out += [on_top(w, price) for w in out for price in card.optional if w is None or w.cost is None or price.cost is None]
     return tuple(w for w in out if castable(state, thing, w))
+
+
+def free_at_once(state: State, card: Card, what: Filter) -> bool:
+    """A card just found may be cast for nothing. Left out, so that it comes to our hand: what asks for a further cost, for an X or for modes."""
+    return (card.cost is not None and not card.is_land and not card.cost.xs and not card.extra and not card.modes and matches(what, card)
+            and not forbidden(state, CAST, card) and not forbidden(state, CAST_FROM_ELSEWHERE, card))
 
 
 def escapes(state: State, card: Card) -> int | None:
@@ -411,5 +418,5 @@ def countered_if_free(state: State, item: Item) -> bool:
         isinstance(s, CountersFree) and _concerns(state, s.who, "", controller) for s, controller in state.statics)
 
 
-__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "escapes", "exact", "forbidden", "hasty", "holds",
+__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "escapes", "exact", "forbidden", "free_at_once", "hasty", "holds",
            "matches", "power", "rested", "spell_cost", "surroundings", "usable", "ways"]

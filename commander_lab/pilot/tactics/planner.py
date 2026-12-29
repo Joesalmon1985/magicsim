@@ -328,7 +328,7 @@ def _turned(state: State, r: Recipe, goal: Goal) -> Line | None:
 def _mana_for(r: Recipe, state: State) -> Callable[[State], bool]:
     """Enough for the dearest way to what is missing: the piece itself, or any search for it with X as its value."""
     missing = [n for group in r.pieces if not _in_play(state, group) for n in group]
-    costs = [find(n).value for n in missing] + [t.card.value + find(n).value for t in state.hand for n in missing if _finds(t.card, n, r)]
+    costs = [find(n).value for n in missing] + [t.card.value + (0 if facts.casts_found(t.card, n) else find(n).value) for t in state.hand for n in missing if _finds(t.card, n, r)]
     need = max(costs, default=0)
     return lambda s: len(s.pool) >= need
 
@@ -338,13 +338,19 @@ def _held(state: State, r: Recipe, group: tuple[str, ...]) -> bool:
 
 
 def _zones(state: State, r: Recipe) -> tuple[Thing, ...]:
-    """Where a piece can be played from: the graveyard too, if something in play allows it or a piece of the recipe will."""
+    """Where a piece can be played from: the graveyard too, if something in play allows it or a piece of the recipe will,
+    held or to be found."""
     ours = (*state.hand, *state.me.battlefield, *state.me.command)
     here = {t.id for t in state.me.battlefield}
     coming = (i.card for i in state.stack if i.mine and i.is_spell)
     cards = (*coming, *(t.card for t in ours if t.id in here or any(t.card.name in g for g in r.pieces)))
-    opens = any(isinstance(s, v.CastFromGraveyard) for c in cards for s in c.static)
+    found = (c for g in r.pieces for n in g if n in state.unseen and _opens(c := find(n)) and any(_finds(t.card, n, r) for t in ours))
+    opens = any(map(_opens, cards)) or next(found, None) is not None
     return (*ours, *state.me.graveyard) if opens else ours
+
+
+def _opens(card: Card) -> bool:
+    return any(isinstance(s, v.CastFromGraveyard) for s in card.static)
 
 
 def _in_play(state: State, group: tuple[str, ...]) -> bool:

@@ -16,7 +16,7 @@ from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, 
 from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave
 from .pay import pay
-from .rules import PLUS, Unreadable, all_abilities, amount, exact, holds, matches
+from .rules import PLUS, Unreadable, all_abilities, amount, exact, free_at_once, holds, matches
 from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, meant, replace
 
 
@@ -43,7 +43,7 @@ class Scene:
     def asks(self) -> str:
         """Whose answers these are: a trigger looks for its own, under its card's name."""
         i, played = self.item, self.item.action.source if self.item.action is not None else None
-        own = played is None or i.is_spell or i.cause is None and bool(played.id) and played.id in (i.id, i.source)
+        own = played is None or i.is_spell and played.name == i.card.name or not i.is_spell and i.cause is None and bool(played.id) and played.id in (i.id, i.source)
         return "" if own else i.card.name
 
     def pick(self, what: str) -> Pick | None:
@@ -131,8 +131,9 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
         elif e.to == v.BATTLEFIELD:
             state = enter(state, replace(thing, tapped=e.tapped), scene.item.action, zone=v.LIBRARY if known is None else v.GRAVEYARD)
         elif (free := e.cast_free) and (e.cast_if is None or holds(state, e.cast_if, was=scene.was)) \
-                and matches(free, thing.card) and not thing.card.is_land and scene.pick("cast it"):
-            item = Item(thing.id, thing.card, True, state.me.name, thing=thing, free=True, zone="exile", action=scene.item.action)
+                and free_at_once(state, thing.card, free) and scene.pick("cast it"):
+            aimed = scene.item.action.pick("target", thing.card.name) if scene.item.action else None
+            item = Item(thing.id, thing.card, True, state.me.name, action=scene.item.action, targets=aimed.refs if aimed else (), thing=thing, free=True, zone="exile")
             state = cast_happens(state, item)
         else:
             state = put(state, (thing,), e.to)

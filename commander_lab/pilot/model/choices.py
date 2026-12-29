@@ -16,7 +16,7 @@ from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..cards.vocabulary import IT, SELF, YOU
-from .rules import all_abilities, amount, exact, holds, matches
+from .rules import all_abilities, amount, exact, free_at_once, holds, matches
 from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN
 
 T = TypeVar("T")
@@ -305,10 +305,26 @@ def _search(state: State, e: v.Search, a: Asker) -> list[Chosen] | None:
     for r in fit:
         card = find(r.name)
         pick = Pick("search", (r,), of=a.of)
-        free = e.cast_free is not None and not card.is_land and (e.cast_if is None or holds(state, e.cast_if, was=a.was)) and matches(e.cast_free, card)
+        if e.cast_free is not None and (e.cast_if is None or holds(state, e.cast_if, was=a.was)):       # to have it in hand no price need be paid
+            free = _cast_at_once(state, Thing(r.id, card), a) if free_at_once(state, card, e.cast_free) else []
+            out += [((), (pick, Pick("cast it", word="yes", of=a.of), *p)) for p in free]
+            if not any(i.id == a.thing.id for i in state.stack):
+                continue
         more = entering(state, Thing(r.id, card), a) if e.to == v.BATTLEFIELD else [()]
-        out += [((), (pick, *((Pick("cast it", word="yes", of=a.of),) if free else ()), *p)) for p in more]
-    return out or None
+        out += [((), (pick, *p)) for p in more]
+    return out if e.cast_free is not None and fit else out or None
+
+
+def _cast_at_once(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
+    """What is asked when a card just found is cast. None: it has no target. A second search is left out: the first could have found that card."""
+    if any(isinstance(e, v.Search) for e in t.card.cast):
+        return []
+    asked = asked_by(state, v.Trigger(v.SPELL_CAST, t.card.cast), t, None, a) if t.card.cast else [()]
+    parts = [[p for p in asked if not any(k.what == "none" for k in p)], set_off(state, v.SPELL_CAST, [t], a)]
+    parts += [asked_by(state, trig, t, t, a) for trig in t.card.triggers if trig.when == v.SPELL_CAST and trig.what == SELF and holds(state, trig.condition, me=t)]
+    if t.card.is_permanent:
+        parts += [entering(state, t, a), set_off(state, v.ENTERS, [t], a)]
+    return [tuple(p for ps in one for p in ps) for one in together(parts)]
 
 
 def _give_up(state: State, e: v.MakeSacrifice, a: Asker) -> list[Chosen] | None:

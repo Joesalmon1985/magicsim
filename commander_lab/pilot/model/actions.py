@@ -10,7 +10,7 @@ from typing import Any
 
 from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.card import Card, Cost, cost_of
+from ..cards.card import Card, Cost, cost_of, parts_of
 from ..cards.vocabulary import SELF
 from ..limits import limit
 from .choices import VICTIMS, Asker, asked_by, choices, entering, given_up, set_off
@@ -151,7 +151,7 @@ def x_only_limits(card: Card) -> bool:
 
 def _asked(state: State, t: Thing, way: v.Way | None, given: Payment, x: int, w: Wishes) -> list[tuple]:
     """Mode, targets and picks of a cast, and of what it sets off."""
-    was = frozenset({way.key}) if way else frozenset()
+    was = parts_of(way.key) if way else frozenset()
     if state.zone_of(t.id) == "graveyard":
         was |= {"cast from a graveyard"}
     a = _asker(t, w, given, x, was)

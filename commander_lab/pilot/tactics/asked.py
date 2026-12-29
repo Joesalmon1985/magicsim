@@ -9,6 +9,7 @@ from ..cards.vocabulary import Unsaid
 from ..decks.recipe import Deck
 from ..model.actions import Wishes, actions
 from ..model.apply import apply, resolve_top, settle
+from ..model.enter import was_of
 from ..model.rules import Unreadable
 from ..model.choices import Asker, Chosen, choices, entering
 from ..model.state import Action, Item, Kind, Ref, State, Thing, replace
@@ -77,7 +78,7 @@ def _read(item: Item) -> bool:
 def _ways(state: State, item: Item, w: Wishes) -> Iterator[Action]:
     thing, card = item.thing or Thing(item.id, item.card), item.card
     sent = item.action
-    a = Asker(thing, sent.x if sent else 0, of="" if item.is_spell else card.name, wants=w.wants, keep=w.keep)
+    a = Asker(thing, sent.x if sent else 0, was_of(state, item), "" if item.is_spell else card.name, wants=w.wants, keep=w.keep)
     said = Action(Kind.ANSWER, Ref(thing.id, card.name), sent.ability if sent else "", x=a.x)
 
     def of(found: list[Chosen], mode: tuple[int, ...] = ()) -> Iterator[Action]:

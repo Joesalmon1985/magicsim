@@ -33,14 +33,15 @@ def enough(state: State, groups: tuple[tuple[str, ...], ...], useful: frozenset[
     there, colours = _most(state, here)
 
     def price(n: str) -> int:
-        found = 0 if n in held else min((_least(c) for c in seekers if facts.finds(c, n) or facts.digs(c)), default=0)
-        return _least(find(n)) + found
+        if n in held:
+            return _least(find(n))
+        return min((_least(c) + (0 if facts.casts_found(c, n) else _least(find(n))) for c in seekers if facts.finds(c, n) or facts.digs(c)), default=_least(find(n)))
     if any(price(n) <= there for n in held | pieces if _changes_all(find(n)) or n not in pieces and facts.draws(find(n)) >= MANY):
         return True
     to_pay = [g for g in groups if not gone & set(g)]
     if sum(min(map(price, g)) for g in to_pay) > there:
         return False
-    pips = [next(iter(p)) for g in to_pay if len(g) == 1 and (cost := find(g[0]).cost) is not None and not _otherwise(find(g[0])) for p in cost.pips if len(p) == 1]
+    pips = [next(iter(p)) for g in to_pay if len(g) == 1 and not (g[0] not in held and any(facts.casts_found(c, g[0]) for c in seekers)) and (cost := find(g[0]).cost) is not None and not _otherwise(find(g[0])) for p in cost.pips if len(p) == 1]
     return all(pips.count(c) <= colours[c] for c in set(pips) if c in colours)
 
 
