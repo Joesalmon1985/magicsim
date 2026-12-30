@@ -12,11 +12,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import multiprocessing
 import re
 import statistics as st
 import sys
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +108,26 @@ def judged(job: tuple[str, int, str]) -> dict[str, Any]:
     except Exception as exc:                               # the judge could not read this game: said, not hidden
         failed = f"{type(exc).__name__}: {exc}"[:200]
     return {"dir": folder, "own_turns": len(turns), "asked": asked, "ready": ready, "judge_failed": failed}
+
+
+def told(job: tuple[str, int, str], pipe: Any) -> None:
+    pipe.send(judged(job))
+
+
+def judged_in_time(job: tuple[str, int, str], limit: float = 100.0) -> dict[str, Any]:
+    """One slow position must not hold up the report: the judge gets so many seconds a game, and a game not judged is counted as such."""
+    here, there = multiprocessing.Pipe(duplex=False)
+    p = multiprocessing.Process(target=told, args=(job, there))
+    p.start()
+    try:
+        if here.poll(limit):
+            return here.recv()
+    except EOFError:
+        pass
+    finally:
+        p.kill()
+        p.join()
+    return {"dir": job[0], "own_turns": 0, "asked": 0, "ready": [], "judge_failed": "too slow"}
 
 
 # ---- reckoning -----------------------------------------------------------------------------------------------------------
@@ -243,8 +264,8 @@ def main() -> int:
     with ProcessPoolExecutor(a.processes) as pool:
         found = {f["dir"]: f for f in pool.map(figures, jobs)}
     if a.judge:
-        with ProcessPoolExecutor(a.judge) as pool:
-            for f in pool.map(judged, jobs):
+        with ThreadPoolExecutor(a.judge) as pool:
+            for f in pool.map(judged_in_time, jobs):
                 found[f["dir"]] |= f
     for g in games:
         g["f"] = found.get(g.get("dir", ""))
