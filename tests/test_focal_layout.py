@@ -49,3 +49,8 @@ def test_the_tables_are_what_they_are_called() -> None:
 def test_the_seed_is_registered() -> None:
     t.check_seed(1765, "focal")
     assert len({c["game_seed"] for c in CELLS}) == 108
+
+
+def test_the_layout_is_known() -> None:
+    """Left out of the list, a layout is taken for the default one without a word."""
+    assert t.layout_of(24, False, "focal") == "focal"
