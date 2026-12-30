@@ -109,8 +109,9 @@ def is_offered(action: Action, offered: Option) -> bool:
 
 def floated_first(action: Action, state: State) -> tuple[Action, ...]:
     """The same play with its mana made before it. The engine lists only what it finds payable, and does not count there what another
-    permanent adds to a source: once that mana floats, the play is listed. Empty: this is not why it is missing."""
-    if not any(isinstance(s, Tap) and _more_than_said(s, state) for s in action.payment.steps):
+    permanent adds to a source, how much a source makes that counts something, or what a source makes that must be paid for itself: once
+    that mana floats, the play is listed. Empty: this is not why it is missing."""
+    if not any(isinstance(s, Tap) and (s.feeds or _more_than_said(s, state) or _varies(s, state)) for s in action.payment.steps):
         return ()
     first, p, now = made_first(action.payment, state)
     last = replace(action, payment=p)
@@ -118,27 +119,57 @@ def floated_first(action: Action, state: State) -> tuple[Action, ...]:
 
 
 def made_first(p: Payment, state: State) -> tuple[tuple[Action, ...], Payment, State]:
-    """The mana of this payment as plays of their own, what is left of the payment, and where we stand then."""
+    """The mana of this payment as plays of their own, what is left of the payment, and where we stand then. What a source costs is made
+    before it."""
     now, first = state, []
-    for s in p.steps:
-        thing = now.thing(s.source.id) if isinstance(s, Tap) and not s.feeds else None
-        if thing is None or not isinstance(s, Tap):
-            continue
+
+    def make(s: Tap) -> bool:
+        nonlocal now, p
+        fed = tuple(f for f in s.feeds if isinstance(f, Tap))
+        if fed and not all(make(f) for f in fed):
+            return False
+        thing = now.thing(s.source.id)
+        if thing is None:
+            return False
         ability = abilities_of(now, thing)[s.ability]
         made = source(now, thing, ability, s.ability, s.many)
-        if made is None or made.gone:
-            continue
+        if made is None or made.gone and not (s.feeds or s in inside):
+            return False
         life = sum(c.n for c in ability.extra if isinstance(c, PayLife) and isinstance(c.n, int))
         beside = (made.partner,) if made.partner is not None else ()
-        play = Action(Kind.MANA, s.source, ability.key, payment=Payment(life=life, tapped=beside), picks=(Pick("colour", word=s.makes),))
+        gone = (s.source,) if made.gone else ()
+        price = Payment(tuple(f for f in s.feeds if isinstance(f, Spend)), life=life, tapped=beside, sacrificed=gone)
+        play = Action(Kind.MANA, s.source, ability.key, payment=price, picks=(Pick("colour", word=s.makes),))
         if refused(now, play):
-            continue
+            return False
         first.append(play)
         now = apply(now, play)
+        p = replace(p, life=p.life - life, tapped=tuple(r for r in p.tapped if r not in beside), sacrificed=tuple(r for r in p.sacrificed if r not in gone))
+        return True
+
+    inside = {f for s in p.steps if isinstance(s, Tap) for f in _within(s)}
+    for s in p.steps:
+        if not isinstance(s, Tap):
+            continue
+        kept = now, p, len(first)
+        if not make(s):                                                          # its feeds alone would be mana for nothing
+            now, p = kept[0], kept[1]
+            del first[kept[2]:]
+            continue
         steps = list(p.steps)
         steps.remove(s)
-        p = replace(p, steps=tuple(steps), life=p.life - life, tapped=tuple(r for r in p.tapped if r not in beside))
+        p = replace(p, steps=tuple(steps))
     return tuple(first), p, now
+
+
+def _within(s: Tap) -> list[Tap]:
+    return [t for f in s.feeds if isinstance(f, Tap) for t in (f, *_within(f))]
+
+
+def _varies(s: Tap, state: State) -> bool:
+    """What it makes hangs on what else is there."""
+    thing = state.thing(s.source.id)
+    return thing is not None and any(isinstance(e, AddMana) and not (isinstance(e.times, int) and isinstance(e.any, int)) for e in abilities_of(state, thing)[s.ability].effects)
 
 
 def _more_than_said(s: Tap, state: State) -> bool:
