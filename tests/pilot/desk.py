@@ -263,7 +263,9 @@ def _listed(t: Thing, zone: str) -> dict:
 def _side(side: Side, s: State, me: bool) -> dict:
     def cards(zone: tuple[Thing, ...]) -> list[dict]:
         return [{"id": t.id, "name": t.card.name, "tapped": t.tapped, "summoning_sick": t.sick, "token": t.token,
-                 "counters": dict(t.counters), "rules": [], "mana_cost": "", "is_land": t.card.is_land} for t in zone]
+                 "counters": dict(t.counters), "rules": [], "mana_cost": "", "is_land": t.card.is_land,
+                 **({"power": str(t.power if t.power is not None else t.card.power or 0),
+                     "toughness": str(t.toughness if t.toughness is not None else t.card.toughness or 0)} if t.card.is_creature else {})} for t in zone]
     def played(c: dict) -> dict:
         n = dict(s.commander_casts).get(c["name"], 0) if me else 0
         return {**c, "rules": [f"Commander {n} times played from the command zone."]} if n else c

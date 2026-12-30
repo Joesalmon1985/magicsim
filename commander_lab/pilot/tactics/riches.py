@@ -5,6 +5,7 @@ With a draw that repeats it is the whole library: then a finish may lie there to
 
 from __future__ import annotations
 
+from collections import Counter as Bag
 from collections.abc import Callable, Iterator
 from functools import lru_cache
 
@@ -91,7 +92,29 @@ def _woken(state: State, r: Recipe, colour: str, need: Cost, avoid: Refused, kno
 
 
 def finish(state: State, r: Recipe | None, deck: Deck, avoid: Refused = frozenset()) -> Line | None:
-    """The game won with what the engines that stand can make, or with the mana that is there. ``r``: the engine to begin with."""
+    """The game won with what the engines that stand can make, or with the mana that is there. ``r``: the engine to begin with. Plans of one
+    decision, and one decision after the other, come to the same places: each is worked out once."""
+    return _finish(_Place(state), r, deck, avoid)
+
+
+class _Place:
+    """A position with all that a finish depends on: what tells two positions of one search apart, and what that takes as given."""
+    def __init__(self, state: State) -> None:
+        self.state = state
+        self.key = (state.key, state.turn, state.step, state.unseen, state.casts, state.creature_casts, state.table_casts, state.commander_casts, state.lent,
+                    tuple(sorted(t.id for t in state.me.battlefield if t.sick)), tuple(sorted((t.id, t.power, t.toughness) for t in state.me.battlefield)),
+                    tuple((o.name, tuple(sorted((t.id, t.card.name, t.tapped) for t in o.battlefield))) for o in state.others))
+
+    def __hash__(self) -> int:
+        return hash(self.key)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Place) and other.key == self.key
+
+
+@lru_cache(maxsize=512)
+def _finish(place: _Place, r: Recipe | None, deck: Deck, avoid: Refused) -> Line | None:
+    state = place.state
     engines = list(dict.fromkeys((*((r,) if r is not None else ()), *_turning(deck, state, avoid))))
     for e in engines:
         if loops.can_start(state, e) and (woken := loops.awake_again(state, e, avoid)) is not None:            # else what floats is spent, and nothing starts it again
@@ -126,6 +149,22 @@ def prospect(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset()) 
         state.memo[key] = 0.0 if state.stopped or state.stack else 1.0 if promised(state, deck, r, avoid) else (
             WEIGHTS.rates["win_by_dig"] if loops.can_start(state, r) and _digs(_Board(state, r), r, avoid, state.unseen) else 0.0)
     return state.memo[key]
+
+
+def proven(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset()) -> float:
+    """``prospect`` of the plan that is offered in the end: a win only if its finish can be played out from here. The pieces may stand and the
+    mana grow, yet never in the colours that the finish asks for: then it counts as endless mana does."""
+    key = "proven", r, avoid
+    if key not in state.memo:
+        hope = prospect(state, deck, r, avoid)
+        state.memo[key] = min(hope, WEIGHTS.rates["win_by_dig"]) if hope == 1.0 and not _shown(_Place(state), r, deck, avoid) else hope
+    return state.memo[key]
+
+
+@lru_cache(maxsize=512)
+def _shown(place: _Place, r: Recipe, deck: Deck, avoid: Refused) -> bool:
+    """Whether there is a finish. Of one that repeats it is enough to see that it can go on for ever; to deal the last damage takes long."""
+    return _worked(place.state, r, avoid, proof=True) is not None or finish(place.state, r, deck, avoid) is not None
 
 
 class _Board:
@@ -311,7 +350,7 @@ def _drawn_on_the_way(state: State) -> State:
 
 
 # ---- the finish an engine names ------------------------------------------------------------------------------------
-def _worked(state: State, r: Recipe, avoid: Refused) -> Line | None:
+def _worked(state: State, r: Recipe, avoid: Refused, proof: bool = False) -> Line | None:
     """Find what the finish lacks, then repeat it until the game is won. Each play waits until the loop has made its mana."""
     line: Line | None = Line((), state)
     known = loops.Known()
@@ -325,6 +364,8 @@ def _worked(state: State, r: Recipe, avoid: Refused) -> Line | None:
     for _ in range(FINISH):
         if line is None or line.after.won:
             return line
+        if proof and any(_no_poorer(line.after, since.after) for since in rounds):
+            return line
         line = loops.repeated(line, rounds)
         rounds.append(line)
         before = loops.measure(line.after)[-1]
@@ -332,6 +373,11 @@ def _worked(state: State, r: Recipe, avoid: Refused) -> Line | None:
         if line is None or not line.after.won and loops.measure(line.after)[-1] <= before:
             return None
     return None
+
+
+def _no_poorer(now: State, then: State) -> bool:
+    """The same board as before, no life lost, and all the mana that floated then: whatever was played from there can be played again."""
+    return loops.shape(now) == loops.shape(then) and now.me.life >= then.me.life and not Bag(then.pool) - Bag(now.pool)
 
 
 def _all_played(line: Line | None, r: Recipe, plays: tuple[Do, ...], avoid: Refused, known: loops.Known) -> Line | None:

@@ -146,20 +146,22 @@ def _combat(groups: list[dict]) -> tuple[Assault, ...]:
 
 def _side(p: dict, commanders: tuple[str, ...]) -> Side:
     def zone(name: str) -> tuple[Thing, ...]:
-        return tuple(_thing(c, commanders) for c in p.get(name) or [] if isinstance(c, dict) and c.get("name"))
+        return tuple(_thing(c, commanders, name == "battlefield") for c in p.get(name) or [] if isinstance(c, dict) and c.get("name"))
     command = tuple(Thing(f"command:{n}", find(n), commander=True) for n in p.get("commanders") or [])
     return Side(name=str(p.get("name")), life=int(p.get("life") or 0), hand_size=int(p.get("hand_size") or 0),
                 library_size=int(p.get("library_size") or 0), battlefield=zone("battlefield"), graveyard=zone("graveyard"),
                 exile=zone("exile"), command=command, id=str(p.get("id") or ""))
 
 
-def _thing(c: dict, commanders: tuple[str, ...]) -> Thing:
+def _thing(c: dict, commanders: tuple[str, ...], in_play: bool = False) -> Thing:
     rules = tuple(str(r) for r in c.get("rules") or ())
     card = _card(c, rules)
     if c.get("copy") and c.get("original_card"):
         card = _copied(card, called(str(c["original_card"])))
     if card.is_land and not card.is_creature and _int(c.get("power")) is not None:
         card = _alive(card)
+    if in_play and card.is_creature and c.get("power") is None and "tapped" in c:         # it came back without that type
+        card = _no_creature(card)
     imprint = next((m.group(1) for r in rules for m in [_IMPRINT.search(r)] if m), "")
     named = next((r.removeprefix(_TYPE) for r in rules if r.startswith(_TYPE)), "")
     return Thing(str(c.get("id")), card, of_type=named, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
@@ -178,6 +180,12 @@ def _copied(card: Card, by: str) -> Card:
     """What entered as a copy is that card but for what its own words say: a Vehicle and no creature, or an artifact besides."""
     but = next((e.but for e in find(by).enters if isinstance(e, EntersAsCopy)), None)
     return differing(card, but) if but is not None and by != card.name else card
+
+
+@lru_cache(maxsize=None)
+def _no_creature(card: Card) -> Card:
+    """What the engine shows without power is no creature, whatever is printed: an Enduring one that died, a god without devotion."""
+    return fresh_copy(card, types=card.types - {"Creature"}, power=None, toughness=None)
 
 
 @lru_cache(maxsize=None)

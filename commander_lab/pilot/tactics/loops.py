@@ -60,10 +60,13 @@ def can_start(state: State, recipe: Recipe) -> bool:
 
 def upkeep(state: State, recipe: Recipe) -> Cost:
     """The coloured mana the loop itself starts with: what its source costs, if each of its sources costs some. What the loop uses in
-    another way is no source, though it may make mana."""
+    another way is no source, though it may make mana; nor is an ability that makes too little to pay for the rest of the turn."""
     names = {n for g in needed(recipe) for n in ((g,) if isinstance(g, str) else g)} - {n for d in recipe.loop if d.how == "use" for n in d.cards}
-    costs = [cost_of(a.cost) for t in state.me.battlefield if t.card.name in names for a in abilities_of(state, t)]
-    return Cost(min(costs, key=lambda c: c.value).pips) if costs else FREE
+    awake = state.with_me(battlefield=tuple(replace(t, tapped=False, sick=False) for t in state.me.battlefield))
+    makers = [(s.cost, max(map(len, s.makes), default=0) - s.cost.value) for s in sources(awake) if s.ref.name in names]
+    rest = sum(p.value for d in recipe.loop if d.how == "use" and (p := cost_to(state, d)) is not None)
+    enough = [c for c, left in makers if left >= rest] or [c for c, _ in makers]
+    return Cost(min(enough, key=lambda c: c.value).pips) if enough else FREE
 
 
 def to_start(state: State, recipe: Recipe) -> int:
@@ -311,7 +314,7 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
                 if len(d.cards) == 1:
                     continue
             for a in fitting(line.after, d if d.cards else replace(d, card=spared), wishes, need, on):
-                if (same := _alike(line.after, a)) in tried or _only_taps(a):
+                if (same := _alike(line.after, a)) in tried or _only_taps(a) or _wakes_the_wakeful(line.after, a):
                     continue
                 tried.add(same)
                 then = settled(apply(line.after, a), (*line.steps, a))
@@ -346,9 +349,27 @@ def _alike(state: State, a: Action) -> tuple:
             tuple((p.what, tuple(tokens.get(r.id, r) for r in p.refs), p.word, p.of) for p in a.picks))
 
 
+def _wakes_the_wakeful(state: State, a: Action) -> bool:
+    """It untaps what is untapped, and is not tapped to pay for this either: as good as no target, and there are many of them."""
+    if len(a.picks) != 2 or a.picks[1].what != "mode" or a.picks[0].what != "target" or len(a.picks[0].refs) != 1:
+        return False
+    if not a.picks[1].word.isdigit() or int(a.picks[1].word) not in _untaps(a.picks[1].of):
+        return False
+    paid = {r.id for r in a.payment.tapped} | {s.source.id for s in a.payment.steps if isinstance(s, Tap)}
+    aim = a.picks[0].refs[0].id
+    awake = [t.id for t in state.me.battlefield if not t.tapped]
+    return aim in awake and aim not in paid and awake[0] != aim                # one of them is kept: a trigger must have a target
+
+
 def _only_taps(a: Action) -> bool:
     """Something that may tap or untap taps: to untap leaves us as much or more."""
     return any(p.what == "mode" and p.word.isdigit() and int(p.word) in _taps(p.of) for p in a.picks)
+
+
+@lru_cache(maxsize=None)
+def _untaps(name: str) -> frozenset[int]:
+    """The modes that do nothing but untap."""
+    return frozenset(k for t in find(name).triggers for e in t.effects if isinstance(e, Choose) for k, m in enumerate(e.modes) if m and all(isinstance(x, Untap) for x in m))
 
 
 @lru_cache(maxsize=None)

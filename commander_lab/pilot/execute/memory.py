@@ -94,6 +94,7 @@ class Memory:
         last = self.last if self.last is not None and self.last.turn == state.turn else None
         self._count_casts(last, state)
         self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
+        self._bans(last, state, req)
         self.came = (*_new(last, state), *self.came)
         if new := _guests(last, state):
             self.known = replace(self.known, guests=(*self.known.guests, *new.items()))
@@ -156,6 +157,22 @@ class Memory:
                 aside = sum(e.n for e in f.item.effects if isinstance(e, v.ExileThenHand) and isinstance(e.n, int))
                 self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)))
         self.flying = tuple(f for f, flies in reversed(still) if flies)
+
+    def _bans(self, last: State | None, now: State, req: Any) -> None:
+        """What an opponent forbade us for this turn: it leaves the stack and no permanent shows it. A play that the engine offers although
+        it would be forbidden says that it did not resolve."""
+        here = {i.id for i in now.stack}
+        answered = {t.id for i in (last.stack if last else ()) if i.mine for t in i.targets}
+        for i in last.stack if last is not None else ():
+            if i.mine or i.id in here or i.id in answered:
+                continue
+            for e in (*(i.card.cast if i.is_spell else ()), *i.effects):
+                g = e.gives if isinstance(e, v.Grant) else None
+                if isinstance(g, v.Forbid) and (g.who == v.OPPONENTS or g.who == "target" and any(t.name == self.me for t in i.targets)):
+                    self.known = replace(self.known, grants=(*self.known.grants, replace(e, gives=replace(g, who=v.YOU))))         # type: ignore[type-var]
+        if theirs := [e for e in self.known.grants if isinstance(e.gives, v.Forbid) and e.gives.who == v.YOU and e.gives.action == v.CAST]:
+            castable = [t.card for t in now.hand if any(str(c.get("id")) == t.id and str(c.get("action")) == "cast" for c in req.legal.choices or [])]
+            self.known = replace(self.known, grants=tuple(e for e in self.known.grants if e not in theirs or not any(matches(e.gives.what, c) for c in castable)))
 
     def put_on_top(self, names: tuple[str, ...]) -> None:
         """We are putting these back, the first of them topmost. Of several questions about one lot the first says it all."""

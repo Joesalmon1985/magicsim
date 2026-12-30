@@ -219,7 +219,7 @@ def _promising(plan: Plan | None, state: State, deck: Deck, r: Recipe, avoid: Re
     """An engine with the chance that it wins this turn, beside what it is worth to have it."""
     if plan is None or r.aim != ENGINE or not r.loop or plan.after.won:
         return plan
-    wins = riches.prospect(plan.after, deck, r, avoid) * plan.after.chance / state.chance
+    wins = riches.proven(plan.after, deck, r, avoid) * plan.after.chance / state.chance
     return replace(plan, features=replace(plan.features, wins=wins)) if wins else plan
 
 
