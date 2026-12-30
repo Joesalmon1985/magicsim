@@ -16,6 +16,7 @@ from ..weights import WEIGHTS, total
 
 OF_OTHERS = ("legends", "own permanents", "opponents' lands")           # AddMana.among: whose colours it takes
 SOME = 2                                              # cards an ability that costs mana finds while it matters
+EACH_TURN = (v.UPKEEP, v.DRAW_STEP, "first main phase", "second main phase", v.END_STEP)
 AGAIN = 4                                             # times something that happens again and again happens while it matters
 
 
@@ -165,7 +166,7 @@ def draws_while_here(card: Card, life: int = 40) -> float:
         price = sum(c.n for c in a.extra if isinstance(c, v.PayLife) and isinstance(c.n, int))
         if price and any(isinstance(e, (v.Draw, v.ExileThenHand)) for e in words(a.effects)):
             n += min(10 + AGAIN, max(0, life - limit(card.name).life_left) // price)
-    often = [(t.effects, AGAIN) for t in card.triggers if t.when != v.ENTERS]
+    often = [(_each(t.effects), AGAIN) for t in card.triggers if t.when != v.ENTERS]
     often += [(a.effects, 1 if any(isinstance(c, v.Sacrifice) and c.what == v.SELF for c in a.extra) else AGAIN)
               for a in card.abilities if a.zone == v.BATTLEFIELD and not any(isinstance(c, v.PayLife) for c in a.extra)]
     for effects, times in often:
@@ -187,6 +188,25 @@ def opens_graveyard(card: Card) -> bool:
 def passes_on(card: Card) -> bool:
     """Who uses it gives it to an opponent, who can use it next."""
     return any(isinstance(e, v.GiveItself) for a in card.abilities for e in words(a.effects))
+
+
+def _each(effects: tuple[v.Effect, ...]) -> tuple[v.Effect, ...]:
+    """With what may be chosen, if all of it may be."""
+    return tuple(x for e in effects for x in ((y for m in e.modes for y in m) if isinstance(e, v.Choose) and e.most >= len(e.modes) else (e,)))
+
+
+@lru_cache(maxsize=None)
+def treasures_while_here(card: Card) -> tuple[float, float]:
+    """Tokens for mana that a permanent goes on to bring with nothing more from us; and the part of them that waits for an opponent."""
+    n, theirs = 0.0, 0.0
+    for t in card.triggers:
+        if t.when in (v.ENTERS, v.HITS_PLAYER, v.TAPPED) or t.condition is not None or t.what == v.SELF and t.when not in EACH_TURN:
+            continue
+        for e in words(_each(t.effects)):
+            if isinstance(e, v.MakeToken) and e.who == v.YOU and e.token and find(e.token).mana_abilities:
+                n += AGAIN * (e.count if isinstance(e.count, int) else 1)
+                theirs += AGAIN * (t.who == v.OPPONENT)
+    return n, theirs
 
 
 @lru_cache(maxsize=None)

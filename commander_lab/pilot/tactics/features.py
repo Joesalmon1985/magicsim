@@ -224,6 +224,11 @@ def used_by_playing(card: Card) -> bool:
     return bool(card.cast) or any(t.when == v.ENTERS and t.what == v.SELF for t in card.triggers) or facts.leaves_by_itself(card)
 
 
+def _treasures(card: Card, state: State | None) -> float:
+    n, theirs = facts.treasures_while_here(card)
+    return n - (theirs * (1.0 - pace(state)) if state is not None else 0.0)
+
+
 def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, float]:
     c = t.card
     if c.is_land and _fetches(c):
@@ -243,6 +248,7 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     others = (1.0 - pace(state)) * facts.draws_from_others(c) if state is not None else 0.0
     out: dict[str, float] = {"board_card": stays * (not (locked or t.token or t.commander or facts.leaves_by_itself(c))),
                              "board_draws": stays * min(facts.draws_while_here(c, life) - others, 10), "board_finds": facts.finds_while_here(c),
+                             "board_treasures": stays * _treasures(c, state), "board_paid": min(c.value, 4) * (not (t.token or t.commander or locked or used_by_playing(c))),
                              "board_static": any(isinstance(s, LOCKS) for s in c.static)}
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)

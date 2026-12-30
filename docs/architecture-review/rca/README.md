@@ -135,6 +135,19 @@ Blue Farm holds one of the two in about a third of its games. In the games count
 
 On 16 other Blue Farm moments it chooses a pile three times and plays as before in the rest. On the 64 recorded winning turns still 35 picks with a chance to win. **Not shown yet:** a pile carried out in a real game. The slowest of these decisions takes 8 s. Two rows of the matrix stay open: the pile for a discard outlet with Reanimate, and Intuition for three outlets.
 
+## Permanents nobody saw a reason to play
+A permanent that does nothing by itself counted the same in hand as in play. Over 960 seats of `tr-r25`, `tr-s01` and `tr-s03`, cast in games where it could be cast in our own main phase:
+
+| Card | Old pilots | New pilots |
+|---|---|---|
+| The Underworld Cookbook | 13 of 13 | 7 of 17 |
+| Grinding Station | 11 of 16 | 2 of 7 |
+| Mirrormade | 15 of 25 | 8 of 24 |
+| Smothering Tithe | 3 of 20 | 3 of 23 |
+| Black Market Connections | 2 of 6 | 1 of 8 |
+
+Now two things count, read from the words of a card and not from its name: the Treasures it goes on to bring, and a little for mana that is already paid. Both weights are first guesses. On 68 recorded turns four choices change: the Cookbook, Smothering Tithe and Birgi are played where nothing but a land was, and one is the same in another order of worth. Whether it wins more is not shown.
+
 ## A game with the whole library in hand that was not won
 `s03-ia-fresh-14-a-w1`, Kinnan, turn 7: endless mana, 59 cards in hand, Finale of Devastation for 16 announced, and then a pass. Two faults in the interface, both in shared code:
 - **A copy was read as the card it copies.** Imposter Mech copied Simian Spirit Guide; as a Vehicle that is no creature it could not be tapped for mana as the plan wanted, and the engine refused. Now what a copy's own card says of it holds (`model/read.py`). The same moment today pays with Stonework Packbeast.
