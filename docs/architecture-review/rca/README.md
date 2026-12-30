@@ -155,6 +155,9 @@ Now two things count, read from the words of a card and not from its name: the T
 
 **Spellskite did nothing, again and again.** In 6 of 173 games it was used up to 43 times in one turn on something it cannot change, in one of them from 31 life to 1. The engine lists the player a trigger speaks of as its target: of 456 listed targets of abilities, 306 belonged to abilities that name none. Now an ability whose words name no target has none, a permanent can only draw to itself what was aimed at a permanent, and what has been used against an object that is still there is not used against it again. The first three uses in five of those turns, asked again: 15 before, 1 now.
 
+## What we draw next, judged by the win it brings
+`s03-fresh-14-b`, RogSi: Lim-Dûl's Vault was cast to find the other half of a win for next turn, and then stopped at Lion's Eye Diamond. "Look again?" judged each card by its ordinary value only. It now counts next turn's win as well, as the choice of a tutor already did; so does the order of cards put on top. On nine recorded questions of the Vault it now goes on past the Diamond, and stops at Ad Nauseam and at Tainted Pact, the card the old pilot won with. Seen on recorded questions only, not yet in a game. Tests: `tests/pilot/test_dig_for_the_win.py`.
+
 ## Time
 Three of the longest decisions of `tr-s06`, played again on the same machine: 203 s to 22 s, 44 s to under 0.1 s, 37 s to 8 s. On the 64 recorded winning turns: median 1.4 s, longest 7.7 s. A few decisions still take 11 to 22 s; the limit is 10 s.
 

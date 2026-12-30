@@ -156,7 +156,7 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
     if p.life >= state.me.life:
         return False
     if p.topic is Topic.LOOK_AGAIN:
-        return small.look_again(state, deck, p.seen, p.life)
+        return small.look_again(state, deck, p.seen, p.life, later(deck))
     if p.topic is Topic.MULLIGAN:
         return not small.keep_hand(state, deck)
     top = state.stack[0] if state.stack else None
@@ -198,7 +198,7 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
     if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD, Topic.HAND_LIMIT):
         return _of(p, small.least(_things(p, state), deck, state))
     if p.topic is Topic.TO_TOP:                                                           # the last one named lies on top
-        order = small.on_top(state, deck, [o.name for o in p.options])
+        order = small.on_top(state, deck, [o.name for o in p.options], later(deck))
         return w.choose(max(p.options, key=lambda o: order.index(o.name)).key)
     if p.topic is Topic.SACRIFICE:
         return _of(p, small.to_lose(_things(p, state), deck))

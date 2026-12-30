@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from math import comb
 
 from ..cards import find
@@ -12,6 +12,8 @@ from ..model.state import State, Thing, replace
 from . import facts
 from .search import mana_at_hand
 from .value import in_hand, on_board, value
+
+Later = Callable[[State], float]                     # what the win a position holds for next turn is worth
 
 SMALLEST_HAND = 5                                     # below this every hand is kept
 
@@ -77,24 +79,31 @@ def one_more(state: State, deck: Deck) -> bool:
     return after / len(state.unseen) > now
 
 
-def _drawn_next(state: State, deck: Deck, names: Iterable[str]) -> dict[str, float]:
-    return {n: value(replace(state, top=(n,)), deck) for n in names}
+def _drawn_next(state: State, deck: Deck, names: Iterable[str], later: Later) -> dict[str, float]:
+    """The position with each of them as our next draw, and the win that this brings next turn. Asked of a piece or a search only: any other
+    card leaves that win where it was."""
+    if state.stack and state.stack[0].mine:                                   # what asks us is about to be gone
+        state = replace(state, stack=state.stack[1:])
+    pieces = {n for r in deck.recipes for g in (*r.pieces, r.also) for n in g}
+    here = {n: replace(state, top=(n,)) for n in names}
+    anyway = later(replace(state, top=()))
+    return {n: value(s, deck) + (later(s) if n in pieces or facts.searches(find(n)) else anyway) for n, s in here.items()}
 
 
-def on_top(state: State, deck: Deck, names: Iterable[str]) -> list[str]:
+def on_top(state: State, deck: Deck, names: Iterable[str], later: Later) -> list[str]:
     """The best to draw next first."""
-    worth = _drawn_next(state, deck, names)
+    worth = _drawn_next(state, deck, names, later)
     return sorted(names, key=lambda n: (-worth[n], n))
 
 
-def look_again(state: State, deck: Deck, seen: tuple[str, ...], price: int) -> bool:
+def look_again(state: State, deck: Deck, seen: tuple[str, ...], price: int, later: Later) -> bool:
     """Life for as many other cards from the library: if the best of them is, on the average, better than the best we see by more than
     the life is worth. It ends by itself: life is dearer the less there is."""
     bound = next((limit(i.card.name) for i in state.stack if i.mine), Limit())
     others = sorted(state.unseen - set(seen))
     if not seen or state.me.life - price < max(1, bound.life_left) or len(others) < len(seen):
         return False
-    worth = _drawn_next(state, deck, {*seen, *others})
+    worth = _drawn_next(state, deck, {*seen, *others}, later)
     ranked, k = sorted((worth[n] for n in others), reverse=True), len(seen)
     best = sum(x * comb(len(ranked) - i - 1, k - 1) for i, x in enumerate(ranked)) / comb(len(ranked), k)
     loses = value(state, deck) - value(state.with_me(life=state.me.life - price), deck)

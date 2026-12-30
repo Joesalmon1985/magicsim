@@ -30,6 +30,7 @@ from ..strategy import choose, inclined, worth
 from ..tactics import Aim, Plan, complete, plans
 from ..tactics.defence import attacks, blocks
 from ..tactics.priced import price
+from ..tactics.planner import later
 from ..tactics.small import on_top
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic, parse
@@ -208,7 +209,7 @@ class Pilot:
         if p.topic is Topic.TARGET and self.attacked and (o := p.named(self.attacked)):
             return w.choose(o.key)
         if p.topic is Topic.TO_TOP:
-            self.memory.put_on_top(tuple(on_top(state, self.deck, [o.name for o in p.options])))
+            self.memory.put_on_top(tuple(on_top(state, self.deck, [o.name for o in p.options], later(self.deck))))
         counted = p.topic not in EXPECTED | REPEATED
         lost = next((str(k) for k in (a.picks if a is not None else ()) if meant_for(k, p)), "")
         self.counts.lost += bool(lost)
