@@ -1,6 +1,6 @@
 """One seat in three versions: what the matched games show (docs/architecture-review/THREE-WAY.md; played by train_round.py --layout focal).
 
-    python scripts/focal_report.py tr-f01 [--runs runs] [--judge 3] [--out figures.json]
+    python scripts/focal_report.py tr-f01 [--runs runs] [--blocks 3] [--judge 3] [--out figures.json]
 
 Compared are whole sets only: a deal counts once all three of its games have ended. A game that crashed, hung or reached the turn limit has
 ended and is a game the seat did not win, with its reason; games not played are named and counted. ``--judge N``: also ask one and the same planner
@@ -27,26 +27,36 @@ from duel_report import by_chance, result, seat_figures, spread  # noqa: E402
 
 NAMES = {"A": "old pilot", "B": "new, before the repairs", "C": "new, repaired"}
 PAIRS = (("A", "B"), ("B", "C"), ("A", "C"))
+HITS = ("own spells countered", "of these in our turn", "spells of others we countered")
+CAST = re.compile(r"(\S+) casts (.+?)(?: from | targeting | with |$)")
+STOPPED = re.compile(r"(.+?)\s+is countered by (.+?)$")
 WORD = re.compile(r"<[^>]*>|\s*\[[0-9a-f]+\]")
 
 
 def table_figures(folder: str, seat: int, name: str) -> dict[str, Any]:
     """From the engine's own log, alike for every pilot: what the seat cast in the turns of others, and which of its spells were countered."""
-    active, away, ours, mine, stopped = None, 0, 0, 0, []
+    active, away, ours, mine = None, 0, 0, 0
+    by: dict[str, str] = {}                                # who cast the spell of this name last
+    hit: Counter = Counter()
     for line in open(Path(folder) / "privileged" / "server_game_events.jsonl", encoding="utf-8"):
         e = json.loads(line)
         active = e.get("active_player") or active if e["type"] in ("turn_change", "phase_change") else active
         said = WORD.sub("", str(e.get("message") or ""))
         if e["type"] != "game_action":
             continue
+        if cast := CAST.match(said):
+            by[cast[2].strip()] = cast[1]
+        if stop := STOPPED.match(said):
+            victim, stopper = by.get(stop[1].strip()), by.get(stop[2].strip())
+            hit["own spells countered"] += victim == name and stopper != name
+            hit["of these in our turn"] += victim == name and stopper != name and active == name
+            hit["spells of others we countered"] += stopper == name and victim != name
         if said.startswith(f"{name} casts "):
             mine += 1
             away += active not in (None, name)
         elif " casts " in said and active == name:
             ours += 1                                      # others act in our turn
-        if "countered" in said:
-            stopped.append(said[:120])
-    return {"casts": mine, "casts_in_others_turns": away, "others_cast_in_ours": ours, "countered_lines": len(stopped)}
+    return {"casts": mine, "casts_in_others_turns": away, "others_cast_in_ours": ours, **{k: hit[k] for k in HITS}}
 
 
 def errors(folder: str, seat: int) -> dict[str, int]:
@@ -189,17 +199,26 @@ def written(round_id: str, m: dict[str, Any], games: list[dict[str, Any]], judge
         fs = of(v)
         out.append(row(v, sum(f["prompts"] for f in fs), sum(f["refused by the engine"] for f in fs), sum(f["invalid answers"] for f in fs), sum(f["fallback answers"] for f in fs),
                        sum(f["unplanned"] for f in fs) if v != "A" else "not recorded", sum(f["sure"] for f in fs), sum(len(f["missed"]) for f in fs)))
-    out += ["", "## Interaction and protection", "", "From the engine's log, a game.", "", *head("Version", "Spells cast", "Of these in turns of others", "Spells of others in our turns")]
+    out += ["", "## Interaction and protection", "", "From the engine's log, a game.", "", *head("Version", "Spells cast", "Of these in turns of others", "Spells of others in our turns", *(x.capitalize() for x in HITS))]
     for v in "ABC":
         fs = of(v)
-        out.append(row(v, *(f"{st.mean(f[k] for f in fs):.1f}" if fs else "-" for k in ("casts", "casts_in_others_turns", "others_cast_in_ours"))))
+        out.append(row(v, *(f"{st.mean(f[k] for f in fs):.2f}" if fs else "-" for k in ("casts", "casts_in_others_turns", "others_cast_in_ours", *HITS))))
     out += ["", "## Time for a decision", "", "Of the pilot itself, questions it was asked. B and C answer from a process of their own, which adds a little to each.", "",
             *head("Version", "Median ms", "95 % ms", "99 % ms", "Longest s", "Above 10 s", "Seconds a game, median")]
     for v in "ABC":
         ms = [x for f in of(v) for x in f["ms"]]
         out.append(row(v, f"{quantile(ms, .5):.0f}", f"{quantile(ms, .95):.0f}", f"{quantile(ms, .99):.0f}", f"{max(ms, default=0) / 1000:.1f}", sum(x > 10000 for x in ms), f"{st.median(sum(f['ms']) / 1000 for f in of(v)):.0f}" if of(v) else "-"))
-    out += ["", "## Every set", "", *head("Set", "Table", "Seat", "A", "B", "C")]
+    kinds = {"improved: C won, A and B did not": lambda a, b, c: c and not a and not b, "improved by the repairs: C won, B did not": lambda a, b, c: c and not b,
+             "unchanged: all three won": lambda a, b, c: a and b and c, "unchanged: none won": lambda a, b, c: not (a or b or c),
+             "made worse by the repairs: B won, C did not": lambda a, b, c: b and not c, "still behind: A won, B and C did not": lambda a, b, c: a and not b and not c}
+    out += ["", "## Games to look at", "", "The first of each kind in the order of play, not picked by hand.", "", *head("Kind", "How many", "First", "A", "B", "C")]
     word = lambda g: f"won, turn {g['f']['turn']}" if g["win"] else g["winner"] or g["why"]                          # noqa: E731
+    total["examples"] = {}
+    for kind, holds in kinds.items():
+        those = [s for s in sets if holds(*(s[v]["win"] for v in "ABC"))]
+        total["examples"][kind] = [s["A"]["deal"] for s in those]
+        out.append(row(kind, len(those), those[0]["A"]["deal"], *(word(those[0][v]) for v in "ABC")) if those else row(kind, 0, "-", "-", "-", "-"))
+    out += ["", "## Every set", "", *head("Set", "Table", "Seat", "A", "B", "C")]
     out += [row(s["A"]["deal"], s["A"]["tables"], s["A"]["focal"] + 1, *(word(s[v]) for v in "ABC")) for s in sets]
     return out, total
 
@@ -210,10 +229,13 @@ def main() -> int:
     ap.add_argument("--runs", type=Path, default=ROOT / "runs")
     ap.add_argument("--judge", type=int, default=0, metavar="N")
     ap.add_argument("--processes", type=int, default=2)
+    ap.add_argument("--blocks", type=int, default=0, metavar="N", help="only the first N blocks of 18 sets, which are balanced")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     m = json.loads((a.runs / a.round / "manifest.json").read_text(encoding="utf-8"))
     games = [result(a.runs, g) for g in m["games"]]
+    if a.blocks:
+        games = [g for g in games if int(g["cell"][1:g["cell"].index("-")]) <= a.blocks]
     for g in games:
         g["deck"] = g["seats"][g["focal"]]
         g["win"] = g["state"] == "played" and g["winner"] == g["deck"]
