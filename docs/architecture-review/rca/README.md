@@ -174,6 +174,10 @@ The three cells that Kinnan lost were read play by play. Two of them are faults 
 - **An opponent's ban was forgotten** (`r25-ia-fresh-06-b-w1`). Blue Farm gave up Ranger-Captain of Eos: no noncreature spells this turn. The pilot remembered only what *we* had cast. It went on planning with Finale, drew its whole library to get there and passed. In 7 of the 61 games such a ban met some player in that player's own turn. Now it is remembered until the turn ends, unless the engine offers us what it would forbid. On the recorded position the pilot now digs with Kinnan, whose creatures need no spell and who leaves the library as large.
 - **An enchantment was taken for a creature** (`s03-ia-fresh-22-a-w1`). Enduring Vitality had died and come back without its creature type; the pilot tapped it to pay for Finale, the engine took the spell back, and the pilot did not try again. In 41,000 readings a creature always came with its power; what is shown without is none. On the recorded position the pilot now untaps Basalt Monolith for that mana.
 
+Hashaton lost a win in the same way, through a small question (`r25-ia-fresh-10-a-w1`): Demonic Tutor for the last piece, the mana for the rest counted out, and a Rhystic Study asked for {1}. It paid, Fellwar Stone was tapped, the plan ended and so did the turn. Now an opponent's tax is not paid with mana that the rest of a winning plan needs; on the recorded question the answer is no. (`tests/pilot/test_tax.py`)
+
+Two suspicions proved wrong. `s03-ia-fresh-17-a-w1` held no win in turn 4: Deafening Silence allows one spell. And the end of the turn before ours is not passed over: with something to play the pilot was asked there in 17 of 18 turns.
+
 Two more repairs come from playing out the claimed wins:
 - **A loop forgot the mana that its own source asks for.** With Cryptolith Rite in play Selvala has a free ability besides the one for {G}; the loop kept nothing for her, and three white mana left over could not start her again.
 - **A win counts as certain only if its finish can be played out.** Endless green is no win if the finish wants five colours; it counts as endless mana does.

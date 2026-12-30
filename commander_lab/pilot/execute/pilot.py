@@ -19,6 +19,7 @@ from typing import Any
 from ..cards import called, find
 from ..cards.card import cost_of
 from ..cards.text import effects_said
+from ..cards.vocabulary import Counter
 from ..decks import NO_DECK, deck_of
 from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused, actions
@@ -31,7 +32,7 @@ from ..tactics import Aim, Plan, complete, plans
 from ..tactics.defence import attacks, blocks
 from ..tactics.priced import price
 from ..tactics.planner import later
-from ..tactics.small import on_top
+from ..tactics.small import on_top, spent_later
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic, parse
 from ..wire.stops import AGAIN, END, Stop
@@ -206,6 +207,9 @@ class Pilot:
         if (done := self._foreseen_done(p, state)) is not None:
             self.record = Record(kind="answer", action="as foreseen", topic=p.topic.value)
             return w.YES if done else w.NO
+        if p.topic is Topic.PAY_TAX and self._wins_without(state):
+            self.record = Record(kind="answer", action="the mana is for the win", topic=p.topic.value)
+            return w.NO
         if p.topic is Topic.TARGET and self.attacked and (o := p.named(self.attacked)):
             return w.choose(o.key)
         if p.topic is Topic.TO_TOP:
@@ -230,6 +234,13 @@ class Pilot:
         if not state.stack or not state.stack[0].trigger or not s.before.stack or s.before.stack[0].id != state.stack[0].id:
             return None
         return any(getattr(s.foreseen, f.name) != getattr(s.before, f.name) for f in fields(State) if f.name != "stack")
+
+    def _wins_without(self, state: State) -> bool:
+        """An opponent asks for mana that the rest of a winning plan needs: they get what they get. Not if a spell asks: that counters ours."""
+        plan, top = self.progress.plan, state.stack[0] if state.stack else None
+        if plan is None or self.progress.phase is not Phase.ACTIVE or not plan.after.won or top is None or top.mine or top.is_spell or any(isinstance(e, Counter) for e in top.effects):
+            return False
+        return spent_later(plan.steps[self.progress.at:], state)
 
     def _lowest(self, p: Prompt, state: State) -> Option | None:
         """Of triggers that come at once: the one that lies lowest in the position foreseen, of those not on the stack yet."""

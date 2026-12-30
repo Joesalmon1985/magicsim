@@ -8,7 +8,8 @@ from math import comb
 from ..cards import find
 from ..decks.recipe import Deck
 from ..limits import Limit, limit
-from ..model.state import State, Thing, replace
+from ..model.mana import sources
+from ..model.state import Action, Kind, Spend, State, Tap, Thing, replace
 from . import facts
 from .search import mana_at_hand
 from .value import in_hand, on_board, value
@@ -115,4 +116,11 @@ def pays(cost: int, state: State, saves: float) -> bool:
     return mana_at_hand(state) >= cost and saves > 0.6 * cost
 
 
-__all__ = ["dearest", "keep_hand", "kept_on_top", "least", "look_again", "on_top", "one_more", "pays", "to_lose"]
+def spent_later(steps: Iterable[Action], state: State) -> bool:
+    """These plays still need mana that is there now. Whoever pays something else first does not choose which of it: the engine taps for a tax."""
+    paid = [s for a in steps for s in a.payment.steps]
+    needs = {s.source.id for s in paid if isinstance(s, Tap)} | {r.id for a in steps for r in a.payment.tapped} | {a.source.id for a in steps if a.kind is Kind.MANA and a.source is not None}
+    return bool(state.pool) and any(isinstance(s, Spend) for s in paid) or any(s.ref.id in needs for s in sources(state))
+
+
+__all__ = ["dearest", "keep_hand", "kept_on_top", "least", "look_again", "on_top", "one_more", "pays", "spent_later", "to_lose"]
