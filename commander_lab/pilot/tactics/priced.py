@@ -92,7 +92,7 @@ def _bought_nothing(paid_: State, without: State) -> bool:
 
 def _turn(then: State, deck: Deck) -> float:
     """What it is worth with the best plan of this turn."""
-    return value(then, deck) + (0.0 if then.over or not then.mine else max(total(p.features.terms(), WEIGHTS.plan) for p in plans(then, deck)))
+    return value(then, deck) + (0.0 if then.over or not then.mine else max(total(p.features.terms(), WEIGHTS.plan) for p in plans(then, deck, glance=True)))
 
 
 __all__ = ["answered", "asking", "of", "price", "said"]

@@ -57,7 +57,7 @@ def _filled(state: State, r: Recipe, need: Cost, avoid: Refused, known: loops.Kn
 
 def _tinted(state: State, r: Recipe, need: Cost, avoid: Refused, known: loops.Known | None) -> Line | None:
     """The loop has no colours: what else can make them does, a filter paid with the mana of the loop too. None of them: the loop alone."""
-    line: Line = Line((), state)
+    line: Line | loops.Turned = Line((), state)
     for _ in range(2 * len(need.pips) + 1):                       # one colour may be spent on the way to another
         more = loops.run(line.after, r, lambda s: len(s.pool) >= need.value, avoid, 2 * need.value + 10, need=need, known=known)
         if more is None:
@@ -68,7 +68,8 @@ def _tinted(state: State, r: Recipe, need: Cost, avoid: Refused, known: loops.Kn
             return line
         made = next((m for c in sorted(lack[0]) if (m := loops.once(line.after, (Do("tap", colour=c),), r, avoid, need)) is not None), None)
         made = made or next((m for c in sorted(lack[0]) if (m := _woken(line.after, r, c, need, avoid, known)) is not None), None)
-        if made is None:
+        made = made or loops.run(line.after, r, lambda s, n=len(lack): len(loops.short(s.pool, need)) < n, avoid, 2, need=need, known=known)          # type: ignore[misc]
+        if made is None:                                          # nor does another turn of the loop, making this colour instead
             return line
         line = Line(line.steps + made.steps, made.after)
     return None
@@ -105,7 +106,7 @@ def promised(state: State, deck: Deck, r: Recipe | None = None, avoid: Refused =
     grows = [t for t in state.hand if combat.grows(t.card) and t.ref not in out]
     if not stand:
         return r is None and bool(grows) and finish(state, None, deck, avoid) is not None
-    if any(e.finish and all(_near(state, n, out) for d in e.finish for n in (*d.cards, d.at) if n) and _leaves_more(_Board(state, e), e, avoid) for e in stand):
+    if any(e.finish and all(_near(state, n, out) for d in e.finish for n in (*d.cards, *d.aims) if n) and _leaves_more(_Board(state, e), e, avoid) for e in stand):
         return True
     if any(_enough(state, t) for t in grows) and any(_leaves_more(_Board(state, e), e, avoid) for e in stand):
         return True
@@ -145,12 +146,14 @@ def _leaves_more(board: _Board, e: Recipe, avoid: Refused) -> bool:
     """Turn after turn: one that uses up what the next begins with is no loop."""
     state = board.state
     for _ in range(TURNS):
-        here = loops.measure(state)
-        turn = loops.run(state, e, lambda s, was=here: any(b > a for a, b in zip(was, loops.measure(s))), avoid, most=1)          # type: ignore[misc]
+        here, was = loops.measure(state), loops.shape(state)
+        turn = loops.run(state, e, lambda s, had=here: any(b > a for a, b in zip(had, loops.measure(s))), avoid, most=1)          # type: ignore[misc]
         if turn is None:
             return False
         state = turn.after
         if state.won:
+            return True
+        if loops.shape(state) == was and all(b >= a for a, b in zip(here, loops.measure(state))):       # nothing is used up: so on for ever
             return True
     return True
 
@@ -249,7 +252,7 @@ def dug(state: State, r: Recipe, avoid: Refused = frozenset()) -> Line | None:
             price = loops.cost_to(state, d)
             if price is None:
                 continue
-            need = Cost((*price.pips, *on.pips), price.generic)
+            need = Cost((*price.pips, *on.pips), price.generic + loops.to_start(state, r))
             lines: list[Line] = []
             for _ in range(2):                                         # a land gives its colour once: it must be there for a second use too
                 now = replace(lines[-1].after, stopped="") if lines else state
@@ -283,7 +286,7 @@ def _worked(state: State, r: Recipe, avoid: Refused) -> Line | None:
     """Find what the finish lacks, then repeat it until the game is won. Each play waits until the loop has made its mana."""
     line: Line | None = Line((), state)
     known = loops.Known()
-    for n in dict.fromkeys(n for d in r.finish for n in (*d.cards, d.at) if n):
+    for n in dict.fromkeys(n for d in r.finish for n in (*d.cards, *d.aims) if n):
         line = _found(line, r, n, avoid, known) if line is not None else None
     if line is None or not r.finish:
         return None
@@ -387,8 +390,18 @@ def _enough(state: State, t: Thing) -> list[int]:
     boards = [state]
     if any(s.to == v.BATTLEFIELD for s in facts.searches(t.card)):
         boards.insert(0, state.with_me(battlefield=(*state.me.battlefield, _body("guest"))))
-    least = (next((x for x in range(1, LARGEST + 1) if combat.strike(b, combat.growth(b, t, x))), 0) for b in boards)
-    return sorted({x for x in least if x})
+    return sorted({x for b in boards if (x := _least(lambda n, b=b: bool(combat.strike(b, combat.growth(b, t, n)))))})          # type: ignore[misc]
+
+
+def _least(kills: Callable[[int], bool]) -> int:
+    """The least X that does it, 0 for none. What kills with more kills with more still, so it is found by halving."""
+    if not kills(LARGEST):
+        return 0
+    low, high = 0, LARGEST
+    while high - low > 1:
+        x = (low + high) // 2
+        low, high = (low, x) if kills(x) else (x, high)
+    return high
 
 
 def _cast(before: Line, t: Thing, x: int, r: Recipe | None, against: Callable[[State], State], deck: Deck, avoid: Refused) -> Line | None:

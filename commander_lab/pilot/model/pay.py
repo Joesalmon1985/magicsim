@@ -75,6 +75,10 @@ class _Means:
         return total - sum(best.get(i, 0) for i in used)
 
     @cached_property
+    def fed(self) -> dict[tuple, list["_At"]]:
+        return {}
+
+    @cached_property
     def cheapest(self) -> list[tuple[float, int, str, int]]:
         return _cheapest(self)
 
@@ -126,12 +130,17 @@ def _tap(at: _At, s: Source, makes: Iterable[str], m: _Means) -> Iterator[_At]:
 
 
 def _feed(at: _At, s: Source, m: _Means) -> Iterator[_At]:
-    """Pay a source's own cost: no filters inside filters, and nothing that the engine would not come to ask for."""
-    card = next((t.card for t in m.state.me.battlefield if t.id == s.ref.id), None)
-    have = tuple(p for p in m.plain if p.ref.id not in at.used and p.allows(None, card))
-    for fed in _best_first(at, _need(s.cost.pips), s.cost.generic, _Means(m.state, m.life, have, before=m.before)):
-        if carried_out(s.cost, fed.steps[len(at.steps):], 0, at.pool) is not None:
-            yield fed
+    """Pay a source's own cost: no filters inside filters, and nothing that the engine would not come to ask for. How it is paid hangs only on
+    what floats, what is used and the life: found once for these, and added to each payment that comes to it."""
+    key = s.ref.id, s.index, at.pool, at.used, at.life
+    if (ways := m.fed.get(key)) is None:
+        card = next((t.card for t in m.state.me.battlefield if t.id == s.ref.id), None)
+        have = tuple(p for p in m.plain if p.ref.id not in at.used and p.allows(None, card))
+        bare = _At(at.pool, at.used, at.life)
+        ways = m.fed[key] = [f for f in _best_first(bare, _need(s.cost.pips), s.cost.generic, _Means(m.state, m.life, have, before=m.before))
+                             if carried_out(s.cost, f.steps, 0, at.pool) is not None]
+    for f in ways:
+        yield _At(f.pool, f.used, f.life, at.phyrexian + f.phyrexian, at.loss + f.loss, at.steps + f.steps, at.partners + f.partners, at.gone + f.gone)
 
 
 def _best_first(at: _At, pips: list[frozenset[str]], generic: int, m: _Means, hurry: float = 0.0) -> Iterator[_At]:
@@ -408,17 +417,21 @@ def _eaten(s: Tap) -> Bag:
     """The mana from before that pays for a source: what its feeding sources do not make themselves."""
     if not s.feeds:
         return NONE
-    taps = [f for f in s.feeds if isinstance(f, Tap)]
-    own = Bag(f.colour for f in s.feeds if isinstance(f, Spend)) - Bag(c for f in taps for c in fresh(f))
-    return own + sum((_eaten(f) for f in taps), Bag())
+    if (out := s.__dict__.get("eaten")) is None:                    # kept with it: it is asked for in every payment that goes on from this one
+        taps = [f for f in s.feeds if isinstance(f, Tap)]
+        own = Bag(f.colour for f in s.feeds if isinstance(f, Spend)) - Bag(c for f in taps for c in fresh(f))
+        out = s.__dict__["eaten"] = own + sum((_eaten(f) for f in taps), Bag())
+    return out
 
 
 def fresh(s: Tap) -> str:
     """What using a source leaves in the pool that was not there before: its mana, and what is over from what paid for it."""
     if not s.feeds:
         return s.makes
-    over = Bag(c for f in s.feeds if isinstance(f, Tap) for c in fresh(f)) - Bag(f.colour for f in s.feeds if isinstance(f, Spend))
-    return s.makes + "".join(sorted(over.elements()))
+    if (out := s.__dict__.get("fresh")) is None:
+        over = Bag(c for f in s.feeds if isinstance(f, Tap) for c in fresh(f)) - Bag(f.colour for f in s.feeds if isinstance(f, Spend))
+        out = s.__dict__["fresh"] = s.makes + "".join(sorted(over.elements()))
+    return out
 
 
 def pays(state: State, cost: Cost, p: Payment, *, spell: Card | None = None, ability_of: Card | None = None,

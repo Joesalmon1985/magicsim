@@ -26,6 +26,7 @@ from .search import Line, mana_at_hand
 CASTS = ("casts", "creature_casts", "table_casts")
 NEAR = 10                                             # life at which a turn is walked and not counted
 MOST = 40                                             # turns, where the caller does not know how many it may take
+CHOICE = 4                                            # cards looked at for a play that any of many can be
 WIDTH = 8                                             # positions kept between two plays of one turn
 KINDS = {"cast": Kind.CAST, "tap": Kind.MANA, "use": Kind.ACTIVATE}
 
@@ -65,6 +66,13 @@ def upkeep(state: State, recipe: Recipe) -> Cost:
     return Cost(min(costs, key=lambda c: c.value).pips) if costs else FREE
 
 
+def to_start(state: State, recipe: Recipe) -> int:
+    """The mana that must be left for the loop to begin again, if it begins with a spell that is cast again each turn."""
+    first = with_the_best(state, recipe).loop[0]
+    ours = {t.card.name: t.card.value for t in (*state.hand, *state.me.battlefield)}
+    return max((ours[n] for n in first.cards if n in ours), default=0) if first.how == "cast" and isinstance(first.at, tuple) else 0
+
+
 def measure(state: State) -> tuple[int, int, int, int]:
     """What a turn may leave more of: mana (floating, or in untapped sources), things on the board, cards seen, damage done."""
     return (mana_at_hand(state), len(state.me.battlefield), len(state.me.graveyard) + state.milled - state.me.library_size,
@@ -77,6 +85,7 @@ class Known:
     sought in vain."""
     turns: dict[tuple, tuple[Action, ...]] = field(default_factory=dict)
     vain: dict[tuple, int] = field(default_factory=dict)
+    same: dict[Recipe, Recipe] = field(default_factory=dict)          # a loop with a choice of cards goes on with those of its first turn
 
 
 # ---- turning -----------------------------------------------------------------------------------------------------
@@ -87,6 +96,7 @@ def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Re
     steps: tuple[Action, ...] = ()
     repeats: tuple[Repeat, ...] = ()
     known = known or Known()
+    recipe = with_the_best(state, recipe)
     now = measure(state)
     last: tuple[tuple[Action, ...], _Sum | None] = ((), None)            # the turn before, and what it added
     left = most + 1
@@ -95,7 +105,7 @@ def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Re
         if enough(state):
             return Turned(steps, state, repeats)
         lack = short(state.pool, need)
-        turn = _turn(state, recipe, avoid, need, known)
+        turn = _turn(state, known.same.get(recipe, recipe), avoid, need, known) or (_turn(state, recipe, avoid, need, known) if recipe in known.same else None)
         if turn is None or turn.after.lost or not turn.after.won and not stands(turn.after, needed(recipe)):
             return None
         then = measure(turn.after)
@@ -114,6 +124,24 @@ def run(state: State, recipe: Recipe, enough: Callable[[State], bool], avoid: Re
             repeats = (*repeats[:-1], replace(repeats[-1], times=repeats[-1].times + n))
         last = turn.steps, more
     return None
+
+
+def with_the_best(state: State, recipe: Recipe) -> Recipe:
+    """The same loop with the CHOICE best of the cards that we have, where it has a choice of many: those that make most beyond their cost."""
+    many = {d.cards for d in recipe.loop if len(d.cards) > CHOICE}
+    if not many:
+        return recipe
+    ours = {t.card.name: t.card for t in (*state.hand, *state.me.battlefield)}
+    awake = state.with_me(battlefield=(*state.me.battlefield, *(Thing("try:" + n, c) for n, c in sorted(ours.items()) if any(n in m for m in many))))
+    makes = {s.ref.name: max(map(len, s.makes), default=0) - s.cost.value - ours[s.ref.name].value for s in sources(awake) if s.ref.id.startswith("try:")}
+    best = tuple(sorted(makes, key=lambda n: (-makes[n], n))[:CHOICE])
+    return replace(recipe, loop=tuple(replace(d, card=tuple(n for n in best if n in d.cards) or d.card) if d.cards in many else d for d in recipe.loop))
+
+
+def with_these(recipe: Recipe, turn: Line) -> Recipe:
+    """The same loop with only the cards that this turn of it used, where it has a choice of many."""
+    used = {a.source.name for a in turn.steps if a.source is not None}
+    return replace(recipe, loop=tuple(replace(d, card=tuple(n for n in d.cards if n in used) or d.card) for d in recipe.loop))
 
 
 def _grows(gain: tuple[int, ...], by: int | None) -> bool:
@@ -198,6 +226,8 @@ def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known
         if turn is not None and (not colours or len(short(turn.after.pool, need)) < len(lack) and (
                 measure(turn.after)[0] >= measure(state)[0] or len(turn.after.pool) >= need.value)):
             known.turns[place] = turn.steps
+            if any(len(d.cards) > 1 for d in recipe.loop):
+                known.same.setdefault(recipe, with_these(recipe, turn))
             return turn
         known.vain[place] = len(state.pool) + max(1, need.value)
     return None
@@ -260,7 +290,7 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
         wishes = Wishes(keep=keep - comes_again if d.how == "use" else keep, wants=frozenset(d.finds), only=frozenset(d.cards), avoid=avoid)
         for line in beam:
             tried: set[tuple] = set()
-            if d.how == "cast" and any(t.card.name in d.cards and not t.tapped for t in line.after.me.battlefield):
+            if d.how == "cast" and not d.at and any(t.card.name in d.cards and not t.tapped for t in line.after.me.battlefield):
                 found.setdefault(_place(line.after), line)             # there already, before the first turn of the loop; or another one is
                 if len(d.cards) == 1:
                     continue
@@ -282,9 +312,11 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
 
 
 def _again_at_hand(state: State, recipe: Recipe) -> bool:
-    """What the loop casts can be cast in the next turn of it: another thing given up instead would be the end of the loop."""
+    """What the loop casts can be cast in the next turn of it: another thing given up instead would be the end of the loop. Of two that
+    return each other, the first of them."""
     away = {t.card.name for t in (*state.hand, *state.me.graveyard, *state.me.command)}
-    return all(away & set(d.cards) for d in recipe.loop if d.how == "cast")
+    casts = [bool(away & set(d.cards)) for d in recipe.loop if d.how == "cast"]
+    return all(casts) or any(casts[:1]) and any(d.how == "tap" and set(d.cards) & set(c.cards) for d in recipe.loop for c in recipe.loop if c.how == "cast")
 
 
 def _alike(state: State, a: Action) -> tuple:
@@ -372,7 +404,10 @@ def _listed(state: State, d: Do, w: Wishes) -> Iterator[Action]:
             continue
         if d.colour and not any(p.what == "colour" and p.word == d.colour for p in a.picks):
             continue
-        if d.at and a.targets and a.targets[0].name != (state.me.name if d.at == "me" else d.at):
+        if isinstance(d.at, tuple):
+            if not any(p.what == "target" and r.name in d.at for p in a.picks for r in p.refs):
+                continue
+        elif d.at and a.targets and a.targets[0].name != (state.me.name if d.at == "me" else d.at):
             continue
         if d.finds and not any(r.name in d.finds for p in a.picks if p.what == "search" for r in p.refs):
             continue

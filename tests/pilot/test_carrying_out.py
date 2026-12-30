@@ -28,8 +28,15 @@ def cases() -> list[tuple]:
     for deck in DECKS:
         for r in deck.recipes if deck.name in LISTS else ():
             pieces = [next((n for n in g if n in cards(deck.name) or n in deck.commanders), g[0]) for g in r.pieces]
-            out += [(deck, r.name, pieces, last) for last in pieces if r.aim == ENGINE and len(pieces) > 1 and find(last).is_permanent and not find(last).is_land]
+            out += [(deck, r.name, pieces, last) for last in pieces if r.aim == ENGINE and len(pieces) > 1 and find(last).is_permanent and not find(last).is_land
+                    and not returned(r, last)]
     return out
+
+
+def returned(r, last: str) -> bool:
+    """One of two that return each other: the engine is ready with it in hand (test_return_each_other), so it comes to stand with something else."""
+    casts = [d.cards for d in r.loop if d.how == "cast"]
+    return len(casts) == 2 and casts[0] == casts[1] and last in casts[0]
 
 
 def cards(deck: str) -> list[str]:

@@ -15,7 +15,7 @@ class Do:
     card: str | tuple[str, ...] = ()                  # one name, or any of these; empty, to tap: whatever makes mana
     colour: str = ""                                  # the mana it should make
     key: str = ""
-    at: str = ""                                      # the name of what it is aimed at; "me": ourselves
+    at: str | tuple[str, ...] = ""                    # the name of what it is aimed at, "me": ourselves; any of these: what a trigger that this sets off returns
     itself: bool = False                              # paid with its own mana, as long as it is untapped
     wakes: str = ""                                   # this one stands untapped afterwards
     finds: tuple[str, ...] = ()                       # it searches for one of these
@@ -23,6 +23,10 @@ class Do:
     @property
     def cards(self) -> tuple[str, ...]:
         return (self.card,) if isinstance(self.card, str) else self.card
+
+    @property
+    def aims(self) -> tuple[str, ...]:
+        return (self.at,) if isinstance(self.at, str) else self.at
 
 
 @dataclass(frozen=True)

@@ -43,8 +43,9 @@ STARTS = 60                                           # of a loop that are tried
 SECOND = 200                                          # plays tried for another way to win once one is certain
 
 
-def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping[str, float] = NOTHING) -> tuple[Plan, ...]:
-    """At our priority. Always holds at least HOLD. ``avoid``: what the engine has refused. ``meant``: what our spells on the stack were cast for."""
+def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping[str, float] = NOTHING, glance: bool = False) -> tuple[Plan, ...]:
+    """At our priority. Always holds at least HOLD. ``avoid``: what the engine has refused. ``meant``: what our spells on the stack were cast for.
+    ``glance``: only to compare positions, not to be played: is there a way at all."""
     asked, state = state, in_order(state)
     state.memo["cut"] = asked.memo["cut"] = set()
     hold = plan_of(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
@@ -58,16 +59,17 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
     if not state.main_phase:
         return (hold,)
     found: list[Plan] = []
+    engine, at_once = riches.endless(deck, state), None                      # the board as it is wins: seen first, so that nothing more is built up for it
+    if state.step == "PRECOMBAT_MAIN" and combat.strike(state):
+        at_once = plan_of(state, deck, Aim.WIN, "attack", Line((PASS,), replace(state, won=True)))
+    elif (end := riches.finish(state, engine, deck, avoid)) is not None:
+        at_once = plan_of(state, deck, Aim.WIN, "grow and attack", end)
     for r in sorted(deck.recipes, key=lambda r: r.aim != WIN):
-        sure = any(p.certain and p.after.won for p in found)
+        sure = any(p.certain and p.after.won for p in (*found, *only(at_once)))
         if sure and r.aim != WIN:                                                                    # nobody draws cards instead of winning
             break
-        found += only(_promising(of_recipe(state, deck, r, avoid, tries=SECOND if sure else TRIES), state, deck, r, avoid))             # another win only if it is near
-    engine = riches.endless(deck, state)
-    if state.step == "PRECOMBAT_MAIN" and combat.strike(state):
-        found += only(plan_of(state, deck, Aim.WIN, "attack", Line((PASS,), replace(state, won=True))))
-    elif (end := riches.finish(state, engine, deck, avoid)) is not None:
-        found += only(plan_of(state, deck, Aim.WIN, "grow and attack", end))
+        found += only(_promising(of_recipe(state, deck, r, avoid, SETUPS if glance else NODES, SECOND if sure or glance else TRIES), state, deck, r, avoid))             # another win only if it is near
+    found += only(at_once)
     if any(p.certain and p.after.won for p in found):
         return (*found, hold)
     planned, finds = frozenset(p.name for p in found), _Then(avoid)
@@ -85,7 +87,7 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
 def complete(state: State, deck: Deck) -> frozenset[str]:
     """The ways to win of which we hold every piece, and the engines that stand. When there is one more than a plan was made with, the
     rest of that plan was meant for a poorer position."""
-    return frozenset(r.name for r in deck.recipes if r.aim != DRAW and all(_ready(state, g) if r.aim == ENGINE else _held(state, r, g) for g in r.pieces))
+    return frozenset(r.name for r in deck.recipes if r.aim != DRAW and all(_ready(state, r, g) if r.aim == ENGINE else _held(state, r, g) for g in r.pieces))
 
 
 def _dug(state: State, deck: Deck, engine: Recipe, engines: list[Plan], avoid: Refused) -> Line | None:
@@ -587,7 +589,7 @@ def _done(state: State, r: Recipe, before: float = 0.0) -> bool:
     last = r.pieces[-1]
     if r.aim == DRAW and state.stopped:
         return state.fresh - before >= BIG_DRAW
-    return not state.stopped and not state.stack and (all(_ready(state, g) for g in r.pieces) if r.aim == ENGINE else _in_play(state, last))
+    return not state.stopped and not state.stack and (all(_ready(state, r, g) for g in r.pieces) if r.aim == ENGINE else _in_play(state, last))
 
 
 def _turning(deck: Deck, r: Recipe, avoid: Refused) -> Callable[[State], bool]:
@@ -604,9 +606,10 @@ def _turning(deck: Deck, r: Recipe, avoid: Refused) -> Callable[[State], bool]:
     return done
 
 
-def _ready(state: State, group: tuple[str, ...]) -> bool:
-    """An engine turns only with all of it: in play, or in hand if it is a spell to be cast each turn."""
-    return _in_play(state, group) or any(t.card.name in group and not t.card.is_permanent for t in state.hand)
+def _ready(state: State, r: Recipe, group: tuple[str, ...]) -> bool:
+    """An engine turns only with all of it: in play, or in hand if it is cast each turn and need not be in play before the first."""
+    cast = group not in loops.needed(r) and any(d.how == "cast" and set(group) & set(d.cards) for d in r.loop) and len({d.cards for d in r.loop if d.how == "cast"}) == 1
+    return _in_play(state, group) or any(t.card.name in group and (cast or not t.card.is_permanent) for t in state.hand)
 
 
 def _left(state: State, r: Recipe) -> float:
