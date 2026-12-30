@@ -148,7 +148,7 @@ PAIRINGS = [("BlueFarm", "Kinnan"), ("BlueFarm", "RogThras"), ("BlueFarm", "Sisa
 SEEN_SINGLE_SEED = {"gf": 1716, "ia": 171701}
 SEEN_DUP_BASE = {"gf": 180000, "ia": 180100}
 MODES = ("gf", "ia")
-DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "replay")   # every game a chosen deal in a cell of its own
+DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "mono96", "replay")   # every game a chosen deal in a cell of its own
 SEEDS = ("seen", "fresh")
 EARLIER: list[Path] = []   # other checkouts' runs/ folders: a duel96 round looks there for earlier rounds and played deals
 RUNS = ROOT / "runs"   # --runs-dir replaces it (dry runs into a scratch folder)
@@ -962,6 +962,42 @@ def cell_defs_duel96(seed: int, number: int, previous: dict[str, list[dict]], ol
     return out
 
 
+SWAP_AT = 3                                                # own turn of a seat as which the second pilot takes over
+SWAP_FROM = "tr-r25"
+
+
+def cell_defs_swap96(seed: int, used: set[int]) -> list[dict]:
+    """The swap test (docs/architecture-review/SWAP.md): at each table two seats are opened by an old pilot and finished by a new one, the
+    other two the other way about, and again with the pairs exchanged. The 24 interactive deals of round A, and the same 24 pods on unseen deals."""
+    found = next(d / SWAP_FROM / "manifest.json" for d in (RUNS, *EARLIER) if (d / SWAP_FROM / "manifest.json").exists())
+    known = [c for c in json.loads(found.read_text(encoding="utf-8"))["cells"] if c["mode"] == "ia"]
+    seeds = draws(seed * 100 + DUEL_FRESH_BASE, 24)
+    if len(set(seeds)) != 24 or set(seeds) & used:
+        raise SystemExit(f"unseen deals already played: {sorted(set(seeds) & used)}; register another seed")
+    of = dict(zip(sorted({c["deal"] for c in known}), seeds))
+    out = []
+    for kind in ("seen", "fresh"):
+        for c in known:
+            name = f"ia-{kind}-{1 + sorted(of).index(c['deal']):02d}"
+            pilots = [{"new": "old>new", "old": "new>old"}[p] for p in c["pilots"]]
+            game = c["game_seed"] if kind == "seen" else of[c["deal"]]
+            origin = {"seen": c["deal"]} if kind == "seen" else {"seed": seed * 100 + DUEL_FRESH_BASE, "draw": sorted(of).index(c["deal"])}
+            cell = _deal_cell(f"{name}-{c['id'][-1]}", f"ia-{kind}", "ia", kind, list(c["seat_names"]), list(c["seat_names"]), game, origin)
+            out.append(cell | {"deal": name, "pilots": pilots})
+    return out
+
+
+def cell_defs_mono96(source: str) -> list[dict]:
+    """The deals of the swap test ``source`` once with four new pilots and once with four old ones (-new, -old): at such a table there is
+    nothing to exchange, a second game would be the same one."""
+    found = next((d / source / "manifest.json" for d in (RUNS, *EARLIER) if (d / source / "manifest.json").exists()), None)
+    if found is None:
+        raise SystemExit(f"no manifest of {source}")
+    cells = [c for c in json.loads(found.read_text(encoding="utf-8"))["cells"] if c["id"].endswith("-a")]
+    return [_deal_cell(f"{c['deal']}-{kind}", c["group"], "ia", c["seeds"], list(c["seat_names"]), list(c["seat_names"]), c["game_seed"],
+                       {"same as": f"{source} {c['deal']}"}) | {"deal": c["deal"], "pilots": [kind] * 4} for c in cells for kind in ("new", "old")]
+
+
 def old_pilots_differ() -> list[str]:
     """Files of the old pilots that are not those of the tag, committed or not. Empty: they are exactly the tag's."""
     def git(*a: str) -> list[str]:
@@ -1125,6 +1161,8 @@ def config_text(cell: dict) -> str:
     if "pilots" in cell:
         kind = {"inert": lambda d: 'type = "inert"\n', "new": lambda d: f'type = "competitive"\nagent_config = "{NEW_PILOT}"\n',
                 "old": lambda d: f'type = "competitive"\nagent_config = "{AGENT[cell["mode"], d]}"\n'}
+        relay = lambda first, then: lambda d: kind[first](d) + f'relay = "{NEW_PILOT if then == "new" else AGENT[cell["mode"], d]}"\nrelay_at = {SWAP_AT}\n'  # noqa: E731
+        kind |= {"old>new": relay("old", "new"), "new>old": relay("new", "old")}
         seats = [f'[[seats]]\nname = "{n}"\ndeck = "{DECKS[d]}"\n{kind[p](d)}' for n, d, p in zip(cell["seat_names"], cell["seat_decks"], cell["pilots"])]
         return "\n".join(lines).rstrip() + "\n\n" + "\n".join(seats)
     seats = [f'[[seats]]\nname = "{n}"\ntype = "competitive"\ndeck = "{DECKS[d]}"\n'
@@ -1472,7 +1510,7 @@ def main() -> None:
     ap.add_argument("--round", required=True, help="round id and run-id prefix, e.g. tr-r01")
     ap.add_argument("--seed", type=int, help="the round's registered seed R (required unless --replay-of)")
     ap.add_argument("--number", type=int, help="round number N, 1 for the first round (required unless --replay-of)")
-    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96"), default="default",
+    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "mono96"), default="default",
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
                          "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament; duel96 = new pilots against old ones on 48 deals, each played twice")
     ap.add_argument("--earlier", type=Path, action="append", help="duel96: a runs/ folder with earlier rounds (default: those of all CommanderAILab* checkouts beside this one)")
@@ -1532,7 +1570,7 @@ def main() -> None:
               f"evaluation is --eval; this one plays layout {layout}.", file=sys.stderr)
     if (a.frozen and layout != "eval60") or (a.odd and not a.frozen):
         raise SystemExit("--frozen belongs to --layout eval60, and --odd to --frozen")
-    if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96"):
+    if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "mono96"):
         check_seed(a.seed, layout)
     if a.eval_ and not is_eval_round(a.number):
         print(f"note: round {a.number} is not a fifth round; --eval used anyway.", file=sys.stderr)
@@ -1605,6 +1643,19 @@ def main() -> None:
         cells = cell_defs_duel96(a.seed, a.number, previous, older, history, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
         seen_meta = {"seen_from": [newest], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
                      "seen_rule": f"twelve unseen deals of each mode from {newest}, chosen for equal seats"}
+    elif layout in ("swap96", "mono96"):
+        if changed := old_pilots_differ():
+            raise SystemExit("the old pilots have changed:\n  " + "\n  ".join(changed))
+        if a.max_games > DUEL_GAMES or a.fresh_engines:
+            raise SystemExit(f"a {layout} round is played by the pool of workers, at most {DUEL_GAMES} games at once")
+        EARLIER[:] = a.earlier or sorted(p for p in Path(__file__).resolve().parents[2].glob("CommanderAILab*/runs") if p != RUNS)
+        if layout == "swap96":
+            cells = cell_defs_swap96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
+            seen_meta = {"seen_from": [SWAP_FROM], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS, "swap_at": SWAP_AT}
+        else:
+            source = a.seen_from or "tr-s01"
+            cells = cell_defs_mono96(source)
+            seen_meta = {"seen_from": [source], "old_pilots": OLD_PILOTS}
     elif layout == "eval60":
         cells = cell_defs_eval60(a.seed)
         played = {c["game_seed"] for c in cells} & used_game_seeds(RUNS, a.round, but_seed=a.seed)
@@ -1668,6 +1719,13 @@ def main() -> None:
             elif not a.manifest_only:
                 ready_for_duel(None)
                 extra["played_by"] = now["head"]
+        if layout in ("swap96", "mono96"):
+            extra.update(seen_meta)
+            if (old or {}).get("played_by"):
+                extra["played_by"] = old["played_by"]
+            elif not a.manifest_only:
+                ready_for_duel(None)
+                extra["played_by"] = now["head"]
         if layout == "eval60":
             extra.update(seen_meta)
             extra["seat_balance"] = {d: dict(Counter(g["seats"].index(d) for g in games if d in g["seats"])) for d in SIX_DECKS}
@@ -1686,7 +1744,7 @@ def main() -> None:
           f"{' dirty' if now['dirty'] else ''})")
     if a.manifest_only:
         return
-    if layout == "duel96":
+    if layout in ("duel96", "swap96", "mono96"):
         ready_for_duel(old)
     sel = None
     if a.only:

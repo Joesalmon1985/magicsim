@@ -35,6 +35,8 @@ class SeatConfig:
     seed: int | None = None
     agent_config: Path | None = None   # generalist seats: weights/params file (default configs/agents/generalist-v1.toml)
     opening: Path | None = None        # decisions file of a recorded game of this deal: its mulligans are taken over (agents/opening.py)
+    relay: Path | None = None          # agent file of the pilot that takes this seat over (players/relay.py, the swap test)
+    relay_at: int = 3                  # as this own turn of the seat begins
     build: str | None = None           # an older build plays this seat (data/training/frozen-builds.json, agents/frozen.py)
 
 
@@ -194,6 +196,8 @@ def parse_config(data: dict[str, Any], base: Path = REPO_ROOT, source: Path | No
         raw["deck"] = _resolve(raw["deck"], base)
         if raw.get("agent_config"):
             raw["agent_config"] = _resolve(raw["agent_config"], base)
+        if raw.get("relay"):
+            raw["relay"] = _resolve(raw["relay"], base)
         if raw.get("opening"):
             raw["opening"] = _resolve(raw["opening"], base)
         seats.append(_take(raw, SeatConfig, f"seat {i}"))

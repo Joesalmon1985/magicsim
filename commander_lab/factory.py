@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from .config import LabConfig, SeatConfig
@@ -30,6 +31,12 @@ def make_provider(cfg: LabConfig, seat: SeatConfig, workdir: Path, seed: int | N
 
 def make_player(cfg: LabConfig, seat: SeatConfig, seat_index: int, game_dir: Path, seed: int | None) -> Player | None:
     player = _make_player(cfg, seat, seat_index, game_dir, seed)
+    if seat.relay is not None and player is not None:
+        from .players.relay import RelayPlayer
+
+        second = _make_player(cfg, replace(seat, agent_config=seat.relay), seat_index, game_dir, seed)
+        assert second is not None
+        player = RelayPlayer(player, second, seat.relay_at)
     if seat.opening is None or player is None:
         return player
     from .agents.opening import RecordedOpening
