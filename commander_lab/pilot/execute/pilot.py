@@ -36,12 +36,14 @@ from ..wire.prompts import Ask, Option, Prompt, Topic, parse
 from .bind import bind
 from .cause import cause_of
 from .memory import Memory
+from .mend import Verdict, judged
 from .reply import asked_by, meant_for, reply
 from .send import floated_first, is_offered, made_first, start
 from .unplanned import EXPECTED, REPEATED, decided, unplanned, weighed
 
 
 # where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
+PATIENCE = 3                                                       # times the same plan may break in one turn
 OUTCOME = frozenset({"stack", "hand", "graveyard", "library", "command zone"})
 
 
@@ -81,6 +83,7 @@ class Counts:
     lost: int = 0                                                  # answers a plan held that did not reach the question: must stay 0
     not_offered: int = 0                                           # plays the model allowed and the engine did not
     kept: int = 0                                                  # steps played without thinking again
+    judged: Bag = field(default_factory=Bag)                       # what a difference meant for the plan in progress: see mend.py
     unknown: Bag = field(default_factory=Bag)                      # cards of our deck by names the table does not have: must stay empty
     seen: Bag = field(default_factory=Bag)                         # of our steps: as foreseen, differs, beyond the model
 
@@ -113,6 +116,8 @@ class Pilot:
         self.unknown: tuple[str, ...] = ()                         # cards of our deck without a description, or not of our list, seen first at this prompt
         self.blocked = ""                                          # what is not tried again this turn, found at this prompt
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
+        self._begun: tuple[tuple[int, str, int], set[tuple[str, tuple]]] = (0, "", 0), set()       # plans begun this turn, and from where
+        self._breaks: tuple[tuple[int, str, int], Bag] = (0, "", 0), Bag()                 # how often a plan broke this turn
         self._meant: tuple[tuple[int, str], dict[str, float]] = ((0, ""), {})
 
     def _strange(self, state: State) -> None:
@@ -257,7 +262,7 @@ class Pilot:
             on = go.foreseen.stopped is UNNAMED and go.plan is not None and go.at < len(go.plan.steps)        # it goes on without knowing them
             if go.foreseen.stopped and not on:
                 self.progress = Progress(Phase.DONE)
-            elif (differ := self._differs(go.foreseen, state)) and not self._came_already(state):
+            elif (differ := self._differs(go.foreseen, state)) and not self._came_already(state) and not self._goes_on(state):
                 self._break(differ)
         return False
 
@@ -272,6 +277,18 @@ class Pilot:
         if after.stopped or self._differs(after, state):
             return False
         self.progress = replace(go, at=go.at + 1, foreseen=after)
+        return True
+
+    def _goes_on(self, state: State) -> bool:
+        """The rest of the plan leads where it was to lead, whatever differs. With more than was foreseen it is thought over all the same."""
+        go = self.progress
+        if go.plan is None or go.foreseen is None:
+            return False
+        verdict, plan = judged(go.plan, go.at, go.foreseen, state)
+        self.counts.judged[verdict.value] += 1
+        if verdict in (Verdict.ENDS, Verdict.BETTER):
+            return False
+        self.progress = replace(go, plan=plan, foreseen=state)
         return True
 
     @staticmethod
@@ -308,6 +325,9 @@ class Pilot:
             offered = plans(state, self.deck, avoid, self._meant_now(now))
             k = choose(offered, self.weights, draw, self.aim)
             plan = offered[k]
+            if plan.steps[0].source is not None and (plan.name, state.key) in self._begun[1]:         # it was begun from this very position, and led back to it
+                avoid |= {plan.steps[0].source}
+                continue
             if self._offers(plan.steps[0]):
                 break
             if first := floated_first(plan.steps[0], state):
@@ -326,6 +346,9 @@ class Pilot:
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it
             return self._send(plan.steps[0], state, follow=False)
         self.counts.plans += 1
+        if self._begun[0] != state.turn:
+            self._begun = state.turn, set()
+        self._begun[1].add((plan.name, state.key))
         if plan.aim in (Aim.WIN, Aim.DRAW) or any(plan.name == r.name for r in self.deck.recipes):
             what = max(0.0, worth(plan, self.weights))
             self._meant_now(now).update({a.source.name: what for a in plan.steps if a.kind is Kind.CAST and a.source is not None})
@@ -421,8 +444,25 @@ class Pilot:
     def _break(self, why: tuple[str, ...]) -> None:
         if self.progress.phase is Phase.ACTIVE:
             self.counts.broken[why[0].split(":")[0]] += 1
+            self._broken_again()
             self.record = Record(kind="broken", broken=why)
         self.progress = Progress(Phase.BROKEN)
+
+    def _broken_again(self) -> None:
+        """The same plan, broken off after the same first step for the third time this turn, would be broken off for ever: that step is left
+        alone until the next turn."""
+        plan, last = self.progress.plan, self.memory.last
+        first = next((a for a in plan.steps if a.source is not None), None) if plan is not None else None
+        if plan is None or first is None or last is None:
+            return
+        if self._breaks[0] != last.turn:
+            self._breaks = last.turn, Bag()
+        again = plan.name, first.kind, first.source, first.ability, len(plan.steps)
+        self._breaks[1][again] += 1
+        if self._breaks[1][again] >= PATIENCE:
+            now, old = self._refused
+            self._refused = last.turn, (old if now == last.turn else frozenset()) | {first.source}
+            self.blocked = first.source.name
 
     def rejected(self) -> None:
         """The engine did not take the answer: whatever we sent did not happen."""

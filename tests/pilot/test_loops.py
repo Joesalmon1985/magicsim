@@ -222,8 +222,8 @@ def test_the_library_is_drawn_with_one_plan() -> None:
     assert FINALE in desk.plays and pilot.counts.plans == 1 and not pilot.counts.broken
 
 
-def test_a_difference_on_the_way_ends_the_plan() -> None:
-    """A card lost while we draw is seen at once; the new plan still wins."""
+def test_a_difference_on_the_way_is_judged() -> None:
+    """A card lost while we draw is seen at once. The rest of the plan wins without it, so it goes on, and does win."""
     desk, pilot = sat(lie=5)
     desk.play(pilot, most=3000, until=cast)
-    assert pilot.counts.broken and pilot.counts.plans == 2 and FINALE in desk.plays
+    assert pilot.counts.seen["differs"] == 1 and pilot.counts.judged == {"the same": 1} and pilot.counts.plans == 1 and FINALE in desk.plays

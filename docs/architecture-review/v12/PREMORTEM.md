@@ -38,3 +38,6 @@
 Only after G2: valuation of turns, then plans over several turns, each with its own gate. Planning over turns is begun when a test shows positions where it finds a better play; none has been shown yet.
 
 Every report names decisions that are now better, with the position and what XMage did.
+
+## Results so far (30 December)
+G0 done. **G1 not met as written** (+27%, asked +50%). **G2 passed**: 29 of 50, asked 27, none lost. Figures and the seven turns: [root cause analysis](../rca/README.md). Next: plans that outlive harmless differences, then G3.

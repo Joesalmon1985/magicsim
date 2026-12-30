@@ -35,7 +35,7 @@
 |---|---|---|---|---|
 | 1 | Tactical (rules) | A mana ability that does not tap was used only once in a payment. With 100 colourless mana and Stonework Packbeast, Kinnan "could not" pay green and blue | 38 of the 44 plays never listed | repaired; now 7 of 1,855 |
 | 2 | Tactical (search) | The win search ignored everything that untaps a mana source (Teferi, Tyvar, Ioreth) | two Sisay wins with no line at all | repaired; both now have a line, none lost |
-| 3 | Tactical (knowledge) | Kinnan knew one of the six winning patterns of the old pilot | Nyxbloom Ancient with Grim Monolith, seen as "a good turn" with 29 mana floating | two patterns with Nyxbloom added; Hullbreaker Horror open |
+| 3 | Tactical (knowledge) | Kinnan knew one of the six winning patterns of the old pilot | Nyxbloom Ancient with Grim Monolith, seen as "a good turn" with 29 mana floating | two patterns with Nyxbloom added; Hullbreaker Horror with two artifacts added since |
 | 4 | Tactical (model) | An aura was worth the same on any land: Wild Growth went on an opponent's Gaea's Cradle | game record | repaired: what we attach goes on ours |
 | 5 | Interface | Spells and copies on the stack matched wrongly: Commandeer and Deflecting Swat took the wrong spell; Misdirection named the old target again | round A and the reviews | repaired: matched by name and height |
 | 6 | Interface | Targets and modes nobody planned: 393 such answers in 126 of 480 seats; Scheming Symmetry never named its own seat | decision records | our own seat first: repaired; others open |
@@ -57,7 +57,42 @@ The seat that won is given to the other pilot as its winning turn begins; the ga
 | new pilot given an old pilot's winning turn | 50 | 22 (44%) | 31 (62%) |
 | old pilot given a new pilot's winning turn | 26 | 18 (69%) | 20 (77%) |
 
-So part of the gap is that the new pilots do not finish. The rest lies in the turns before. The same 50 turns are played again with the repaired pilots: gate G2.
+So part of the gap is that the new pilots do not finish. The rest lies in the turns before.
+
+## The same turns with the repaired pilot (gate G2: passed)
+The same games again (`tr-s06`), the other new pilots at the table frozen as they were, so that each game is the same up to the handover. In one game seven earlier decisions differed; it was won both times. The mark of 27 was set before a game was played.
+
+| 50 turns | wins that turn | wins within a round |
+|---|---|---|
+| before the repairs | 22 (44%) | 31 (62%) |
+| after | **29 (58%)** | **40 (80%)** |
+
+Seven turns became wins, none was lost. What was played, from the game records:
+
+| Turn | Before | After |
+|---|---|---|
+| Sisay, `r25-ia-seen-01-a`, turn 5 | fetched one piece, a good turn, attacked; RogSi won | Emiel and Derevi for endless mana, Mount Doom kills the table |
+| Sisay, `s03-ia-fresh-22-b`, turn 5 | Teferi, bounced a creature, attacked; nobody won | Derevi loop with Gaea's Cradle, Mount Doom |
+| Sisay, `s03-ia-fresh-12-b`, turn 5 | the loop's pieces found, no finish; attacked; Kinnan won | same start, answers Chain of Vapor, goes on to Mount Doom |
+| Sisay, `s03-ia-fresh-20-b`, turn 8 | 169 plays of the loop, no colour left for the finish; won two turns of the table later | Mount Doom that turn |
+| Kinnan, `s03-ia-fresh-19-a`, turn 7 | Kinnan was countered by Pyroblast; Blue Farm won | Swan Song on the Pyroblast, endless mana, Finale of Devastation for 27 |
+| RogSi, `s03-ia-fresh-10-b`, turn 5 | Breach cast, then drew with The One Ring; Kinnan won | Breach line through Fierce Guardianship, Thassa's Oracle |
+| Blue Farm, `s03-ia-fresh-11-a`, turn 4 | Tymna and a land; nobody won | Breach out of the graveyard, 19 plays, Thassa's Oracle |
+
+This says that the pilot finishes better from positions that another pilot built. **It does not yet say that it wins more games.** That is gate G3.
+
+The 51st game (`s03-ia-fresh-08-a`) never ended and is not in the figures; see "A plan that began again for ever".
+
+## Discovery (gate G1: not met as written)
+On the 27 positions kept closed, wins and engines found rose from 11 to 14, not by the half that was asked; proven wins stayed at 10. Some of these positions had been seen before in another analysis, so the half was not wholly closed. Gaps by name: Hullbreaker Horror with two artifacts (now known), Final Fortune's extra turn, Sisay's loops through Selvala with Ioreth or Loki's Scepter, two RogThras boards. The rule says stop and look at the model of plays, not at depth: no depth was added.
+
+## A plan that began again for ever
+In `s03-ia-fresh-08-a` a RogThras seat (frozen build) began the same plan of 145 steps about 190 times in one turn. It meant to tap a Squirrel for white and keep the rest; the engine is told the source, not the colour, and took green. More mana was left than foreseen, so the plan was given up and made anew, with the same first step. The repaired pilot did the same when asked. Interface fault, not one of planning.
+
+Mana that came out otherwise than foreseen broke 133 of 301 plans in `tr-s06`, but 115 of them lie in a single game that was won, where Deadpool had an opponent's Kinnan text. Payments themselves are carried out as asked: 9,678 of 9,838 out of the pool.
+
+## Time
+Three of the longest decisions of `tr-s06`, played again on the same machine: 203 s to 22 s, 44 s to under 0.1 s, 37 s to 8 s. On the 64 recorded winning turns: median 1.4 s, longest 7.7 s. A few decisions still take 11 to 22 s; the limit is 10 s.
 
 ## Not repaired, and known
 - RogThras: 8 of 17 winning turns with no engine plan at all. Sisay 6, Kinnan 5.
