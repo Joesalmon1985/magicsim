@@ -93,3 +93,9 @@ Compare different planning horizons, action depths and search widths under equiv
 Do not use game win rates alone. Measure tactical accuracy, win readiness, plan feasibility, missed opportunities, resource wastage, interaction effectiveness and decision latency.
 Before implementation, produce an architectural assessment identifying reusable components, missing capabilities, implementation risks, proposed interfaces, milestones and measurable acceptance criteria.
 The eventual goal is a shared tactical planning engine capable of reliably discovering and executing viable plans across different decks, with a separately trainable strategic decision-making system.
+
+## Added the same day (30 December), the owner's words in short
+Before proceeding a pre-mortem: 24 hours on, much code, pilots still weaker; name the likely reasons and change the approach. No large overhaul without better play on the way. Infrastructure, documents and passing tests are not progress.
+A small working slice first: plays, search, valuation, choice, execution. Check that important legal plays are found before searching deeper. Check projected positions against XMage. Keep the tactical knowledge of the old pilots.
+No classification of the card pool and no general combo discovery before value is shown with present cards. Recorded positions and short replays for the work, multiplayer rounds only at milestones. Independent checks for discovery, projection, valuation, execution and cost.
+Explicit stopping points. Historical failures with counterexamples and unseen positions. At each milestone named decisions that are now better, with evidence from play. If planning does not address the main causes, stop and reconsider. "The primary deliverable is improved pilot competence, not completion of the proposed architecture."

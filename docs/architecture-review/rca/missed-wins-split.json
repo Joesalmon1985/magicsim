@@ -1,0 +1,660 @@
+[
+{
+"round": "tr-s01",
+"cell": "ia-seen-01-a",
+"name": "Kinnan",
+"half": "closed",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-14-a",
+"name": "Hashaton",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-14-b",
+"name": "RogThras",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-02-b",
+"name": "RogSi",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-03-a",
+"name": "Kinnan",
+"half": "closed",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-16-b",
+"name": "RogThras",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-04-a",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-04-b",
+"name": "RogThras",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-17-b",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-05-a",
+"name": "BlueFarm",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-18-a",
+"name": "Kinnan",
+"half": "open",
+"before": "engine"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-18-b",
+"name": "Sisay",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-06-a",
+"name": "Sisay",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-06-b",
+"name": "Kinnan",
+"half": "open",
+"before": "engine"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-19-b",
+"name": "RogSi",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-20-b",
+"name": "Hashaton",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-21-b",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-09-a",
+"name": "Sisay",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-22-a",
+"name": "Sisay",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-10-a",
+"name": "RogSi",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-10-b",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-23-a",
+"name": "RogThras",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-23-b",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-11-a",
+"name": "RogSi",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-24-b",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-seen-12-b",
+"name": "Kinnan",
+"half": "closed",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-13-a",
+"name": "Kinnan",
+"half": "open",
+"before": "engine"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-13-b",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-01-a",
+"name": "RogThras",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-01-b",
+"name": "Sisay",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-02-a",
+"name": "RogSi",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-02-b",
+"name": "Kinnan",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-15-b",
+"name": "RogThras",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-03-a",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-03-b",
+"name": "RogThras",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-16-a",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-17-a",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-17-b",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-05-a",
+"name": "RogSi",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-18-a",
+"name": "Kinnan",
+"half": "open",
+"before": "engine"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-18-b",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-06-a",
+"name": "Sisay",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-06-b",
+"name": "Kinnan",
+"half": "closed",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-07-a",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-07-b",
+"name": "RogSi",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-20-a",
+"name": "RogThras",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-20-b",
+"name": "Kinnan",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-08-a",
+"name": "RogThras",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-08-b",
+"name": "RogSi",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-21-a",
+"name": "Sisay",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-09-a",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-09-b",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-22-b",
+"name": "Kinnan",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-10-a",
+"name": "RogSi",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-10-b",
+"name": "Kinnan",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-23-a",
+"name": "RogThras",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-23-b",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-11-b",
+"name": "BlueFarm",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-24-a",
+"name": "Kinnan",
+"half": "closed",
+"before": "engine"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-12-a",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-s01",
+"cell": "ia-fresh-12-b",
+"name": "RogSi",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-01-a",
+"name": "Sisay",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-01-b",
+"name": "BlueFarm",
+"half": "closed",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-01-b",
+"name": "Kinnan",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-02-a",
+"name": "RogSi",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-02-b",
+"name": "RogThras",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-03-a",
+"name": "Kinnan",
+"half": "closed",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-04-a",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-04-b",
+"name": "RogSi",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-05-a",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-05-b",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-05-a",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-05-b",
+"name": "RogThras",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-06-a",
+"name": "Kinnan",
+"half": "open",
+"before": "engine"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-06-b",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-06-a",
+"name": "Sisay",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-06-b",
+"name": "Kinnan",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-07-a",
+"name": "RogSi",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-07-b",
+"name": "BlueFarm",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-07-b",
+"name": "RogSi",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-08-a",
+"name": "Sisay",
+"half": "closed",
+"before": "loop set-up"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-08-b",
+"name": "Hashaton",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-08-a",
+"name": "RogThras",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-09-b",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-09-a",
+"name": "RogThras",
+"half": "closed",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-10-b",
+"name": "Kinnan",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-10-a",
+"name": "Hashaton",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-10-b",
+"name": "BlueFarm",
+"half": "open",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-11-a",
+"name": "BlueFarm",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-11-b",
+"name": "Sisay",
+"half": "open",
+"before": "loop set-up"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-11-a",
+"name": "RogSi",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-11-b",
+"name": "BlueFarm",
+"half": "closed",
+"before": "win"
+},
+{
+"round": "tr-r25",
+"cell": "ia-seen-12-b",
+"name": "Sisay",
+"half": "open",
+"before": "nothing"
+},
+{
+"round": "tr-r25",
+"cell": "ia-fresh-12-b",
+"name": "RogSi",
+"half": "closed",
+"before": "win"
+}
+]
