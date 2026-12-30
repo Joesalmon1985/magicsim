@@ -118,6 +118,7 @@ class Pilot:
         self.unknown: tuple[str, ...] = ()                         # cards of our deck without a description, or not of our list, seen first at this prompt
         self.blocked = ""                                          # what is not tried again this turn, found at this prompt
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
+        self._tried: set[tuple[tuple[int, str], str, str, Ref]] = set()          # when, against what, and with what
         self._begun: tuple[tuple[int, str, int], set[tuple[str, tuple]]] = (0, "", 0), set()       # plans begun this turn, and from where
         self._breaks: tuple[tuple[int, str, int], Bag] = (0, "", 0), Bag()                 # how often a plan broke this turn
         self._meant: tuple[tuple[int, str], dict[str, float]] = ((0, ""), {})
@@ -331,7 +332,7 @@ class Pilot:
         if self._refused[0] != now:
             self._refused = now, frozenset()
         reason = self.record.broken
-        draw, avoid = self.random.random(), self._refused[1]
+        draw, avoid = self.random.random(), self._refused[1] | self._in_vain(state)
         while True:
             offered = plans(state, self.deck, avoid, self._meant_now(now))
             k = choose(offered, self.weights, draw, self.aim)
@@ -354,6 +355,10 @@ class Pilot:
             meant = self._meant_now(now)
             saved = [meant.get(i.card.name, 0.0) for i in state.stack if i.mine and i.id in {r.id for r in state.stack[0].targets}]
             meant[plan.steps[0].source.name] = max(saved, default=0.0)
+        if not state.stack:
+            self._tried.clear()
+        elif not state.stack[0].mine and plan.steps[0].source is not None and plan.steps[0].kind is not Kind.MANA:
+            self._tried.add((now, state.stack[0].id, state.stack[0].owner, plan.steps[0].source))
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it
             return self._send(plan.steps[0], state, follow=False)
         self.counts.plans += 1
@@ -365,6 +370,11 @@ class Pilot:
             self._meant_now(now).update({a.source.name: what for a in plan.steps if a.kind is Kind.CAST and a.source is not None})
         self.progress = Progress(Phase.ACTIVE, plan, at=1, had=complete(state, self.deck))
         return self._send(plan.steps[0], state)
+
+    def _in_vain(self, state: State) -> frozenset[Ref]:
+        """What we have used already against the very object on top, and it is still there: once more would do as little."""
+        top = state.stack[0] if state.stack else None
+        return frozenset(r for now, item, owner, r in self._tried if top is not None and (now, item, owner) == (state.turn, top.id, top.owner))
 
     def _meant_now(self, now: tuple[int, str]) -> dict[str, float]:
         """What the spells of this turn's plans were for: whoever stops one stops that. It outlives the plan, which ends when they act."""
@@ -442,6 +452,7 @@ class Pilot:
             self.sent, self.seen = None, Seen("differs", str(sent), "taken back by the engine", (why,))
         self.counts.undone += 1
         self._refuse(sent)
+        self._begun = self._begun[0], set()                       # the position is the same because nothing happened, not because we went round
         self._break((f"undone: {sent}" + (f" ({why})" if why else ""),))
 
     def _refuse(self, sent: Action) -> None:
@@ -478,7 +489,10 @@ class Pilot:
     def rejected(self) -> None:
         """The engine did not take the answer: whatever we sent did not happen."""
         if self.memory.sent is not None:
-            self._undone(self.memory.sent)
+            sent = self.memory.sent
+            self._undone(sent)
+            if sent.kind is Kind.MANA:                                   # whatever colour we ask for: this source gives none now
+                self._refuse(sent)
 
 
 __all__ = ["Counts", "Phase", "Pilot", "Progress"]

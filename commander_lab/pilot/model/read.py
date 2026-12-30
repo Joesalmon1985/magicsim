@@ -12,7 +12,8 @@ from typing import Any
 from ..cards import called, find
 from ..cards.card import Card
 from ..cards.text import effects_said
-from ..cards.vocabulary import BecomeCopy, Effect, Grant, Unsaid
+from ..cards.vocabulary import BecomeCopy, Effect, EntersAsCopy, Grant, Unsaid
+from .enter import differing
 from .rules import still_in
 from .state import Assault, Item, Ref, Side, State, Thing, replace
 
@@ -155,6 +156,8 @@ def _side(p: dict, commanders: tuple[str, ...]) -> Side:
 def _thing(c: dict, commanders: tuple[str, ...]) -> Thing:
     rules = tuple(str(r) for r in c.get("rules") or ())
     card = _card(c, rules)
+    if c.get("copy") and c.get("original_card"):
+        card = _copied(card, called(str(c["original_card"])))
     if card.is_land and not card.is_creature and _int(c.get("power")) is not None:
         card = _alive(card)
     imprint = next((m.group(1) for r in rules for m in [_IMPRINT.search(r)] if m), "")
@@ -168,6 +171,13 @@ def _thing(c: dict, commanders: tuple[str, ...]) -> Thing:
 def _card(c: dict, rules: tuple[str, ...]) -> Card:
     plain = tuple(r for r in rules if not r.startswith(("Commander ", "[", _TYPE)))
     return find(str(c["name"]), plain, str(c.get("mana_cost") or ""), c.get("power"), c.get("toughness"), land=bool(c.get("is_land")))
+
+
+@lru_cache(maxsize=None)
+def _copied(card: Card, by: str) -> Card:
+    """What entered as a copy is that card but for what its own words say: a Vehicle and no creature, or an artifact besides."""
+    but = next((e.but for e in find(by).enters if isinstance(e, EntersAsCopy)), None)
+    return differing(card, but) if but is not None and by != card.name else card
 
 
 @lru_cache(maxsize=None)
@@ -189,7 +199,8 @@ def _item(s: dict, height: int, me: str) -> Item:
     card = find(str(s.get("source_card") or s.get("name")))
     targets = tuple(Ref(str(t.get("id")), called(str(t.get("name")).removesuffix(" (you)"))) for t in s.get("targets") or [] if isinstance(t, dict))
     return Item(id=f"stack:{height}:{s.get('name')}", card=card, mine=s.get("owner") == me, owner=str(s.get("owner")),
-                effects=_effects_of(card, text) if text else (), is_spell=not text, targets=targets)
+                effects=_effects_of(card, text) if text else (), is_spell=not text, targets=targets,
+                loose=bool(text) and "target" not in text.lower())
 
 
 def _effects_of(card: Card, text: str) -> tuple[Effect, ...]:

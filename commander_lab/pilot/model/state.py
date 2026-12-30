@@ -108,6 +108,7 @@ class Item:
     free: bool = False                                # no mana was spent
     cause: Thing | None = None                        # what a trigger speaks of: the card discarded, the creature that entered
     trigger: bool = False                             # read from a prompt and not a play of ours: it asks with a voice of its own
+    loose: bool = False                               # an ability that names no target: the engine still lists whom it speaks of
     named: tuple[str, ...] = field(default=(), compare=False)          # the ids the engine gives its targets: a spell has another one there than here
 
     @property

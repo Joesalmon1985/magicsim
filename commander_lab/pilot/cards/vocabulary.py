@@ -183,6 +183,7 @@ class NewTargets:
     what: Union[Filter, str] = ANY
     control: bool = False
     copy: bool = False
+    itself: bool = False                   # the only new target it gives is the permanent it belongs to
 
 
 @dataclass(frozen=True)

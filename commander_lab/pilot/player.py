@@ -54,6 +54,10 @@ class PilotPlayer(Player):
         if self.pilot is not None:
             self.pilot.counts.stops[skip.rule] += 1
 
+    def revise(self, req: DecisionRequest, decision: Decision, reason: str) -> Decision | None:
+        """The engine refused a play: we think once more, without it. The last resort passes, and in our own turn that ends the phase."""
+        return self.decide(req) if self.pilot is not None and req.message.startswith("Play") else None
+
     def on_rejected(self, req: DecisionRequest, decision: Decision, reason: str) -> None:
         if self.pilot is not None:
             self.pilot.rejected()

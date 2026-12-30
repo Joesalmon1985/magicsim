@@ -83,7 +83,7 @@ card("Ragavan, Nimble Pilferer", "{R}", "Legendary Creature - Monkey Pirate", pt
 # ---- answers and locks -------------------------------------------------------------------------------------------
 card("Spellskite", "{2}", "Artifact Creature - Phyrexian Horror", pt="0/4",
      abilities=[Ability("redirect", "{U/P}", effects=(
-         NewTargets(either(ANY, Filter(ability=True))), Unsaid("one target of it becomes this creature, nothing else", trifle=True)))])
+         NewTargets(either(ANY, Filter(ability=True)), itself=True), Unsaid("one target of it becomes this creature, nothing else", trifle=True)))])
 card("Subtlety", "{2}{U}{U}", "Creature - Elemental Incarnation", pt="3/3", keywords="flash flying",
      triggers=[Trigger(ENTERS, (Bounce(of(CREATURE, PLANESWALKER), to=TOP, zones=(STACK,), up_to=True),))],
      ways=[Way("evoke", extra=(ExileCost(Filter(colours="U", other=True)),), then=(MakeSacrifice(_ITSELF, who=YOU),))])

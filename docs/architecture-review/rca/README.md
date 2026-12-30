@@ -135,6 +135,13 @@ Blue Farm holds one of the two in about a third of its games. In the games count
 
 On 16 other Blue Farm moments it chooses a pile three times and plays as before in the rest. On the 64 recorded winning turns still 35 picks with a chance to win. **Not shown yet:** a pile carried out in a real game. The slowest of these decisions takes 8 s. Two rows of the matrix stay open: the pile for a discard outlet with Reanimate, and Intuition for three outlets.
 
+## A game with the whole library in hand that was not won
+`s03-ia-fresh-14-a-w1`, Kinnan, turn 7: endless mana, 59 cards in hand, Finale of Devastation for 16 announced, and then a pass. Two faults in the interface, both in shared code:
+- **A copy was read as the card it copies.** Imposter Mech copied Simian Spirit Guide; as a Vehicle that is no creature it could not be tapped for mana as the plan wanted, and the engine refused. Now what a copy's own card says of it holds (`model/read.py`). The same moment today pays with Stonework Packbeast.
+- **After a refusal the lab passed for us**, which ends the phase. Now the pilot thinks once more without that play. A guard against going in circles would also have dropped the next plan of the same name; it starts afresh after a refusal. Such refusals are rare: 4 in the games of `tr-s06` and `tr-s08`.
+
+**Spellskite did nothing, again and again.** In 6 of 173 games it was used up to 43 times in one turn on something it cannot change, in one of them from 31 life to 1. The engine lists the player a trigger speaks of as its target: of 456 listed targets of abilities, 306 belonged to abilities that name none. Now an ability whose words name no target has none, a permanent can only draw to itself what was aimed at a permanent, and what has been used against an object that is still there is not used against it again. The first three uses in five of those turns, asked again: 15 before, 1 now.
+
 ## Time
 Three of the longest decisions of `tr-s06`, played again on the same machine: 203 s to 22 s, 44 s to under 0.1 s, 37 s to 8 s. On the 64 recorded winning turns: median 1.4 s, longest 7.7 s. A few decisions still take 11 to 22 s; the limit is 10 s.
 

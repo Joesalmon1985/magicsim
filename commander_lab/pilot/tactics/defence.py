@@ -114,11 +114,18 @@ def works(state: State, a: Action, top: Item, pays: bool = True) -> float:
             if not safe and not (pays and e.unless and times * cost_of(e.unless).value <= risk.open_mana(owner)):
                 return 1.0
         elif isinstance(e, v.NewTargets):
-            if e.control or top.targets:
+            if e.control or _moves(state, e, top):
                 return 1.0
         else:
             return 1.0
     return 0.0
+
+
+def _moves(state: State, e: v.NewTargets, top: Item) -> bool:
+    """It has a target that can become another: the engine lists the player a trigger speaks of, too, and that is none. What can only be
+    turned to a creature of ours was aimed at a permanent."""
+    there = {t.id for s in (state.me, *state.others) for t in s.battlefield} if e.itself else set()
+    return not top.loose and any(not e.itself or r.id in there for r in top.targets)
 
 
 def _answered(state: State, a: Action, top: Item) -> State:
