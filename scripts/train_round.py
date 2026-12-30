@@ -127,6 +127,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "configs" / "cedh" / "pod-csi-v1.toml"
 sys.path.insert(0, str(ROOT))
 
+from commander_lab.agents.frozen import frozen_build  # noqa: E402
 from commander_lab.held_out import (TOURNAMENT_BASE, VALIDATION_BASE, HeldOut, draws, refuse, refuse_run, register, tournament_deals,
                                      validation_deals)  # noqa: E402
 
@@ -1006,6 +1007,45 @@ def cell_defs_table96(seed: int, used: set[int]) -> list[dict]:
     return out
 
 
+FOCAL_BLOCKS = 6                                           # three were asked for (162 games); the others are played only as far as there is time
+FOCAL_TABLES = ("old", "new", "mix")
+FOCAL_BEFORE, FOCAL_AFTER = "v11-a", "v11-c"               # the new pilot before and after the repairs of 30 December
+FOCAL_VERSIONS = {"A": ("old", None), "B": ("new", FOCAL_BEFORE), "C": ("new", FOCAL_AFTER)}
+
+
+def cell_defs_focal(seed: int, used: set[int]) -> list[dict]:
+    """One seat in three versions (docs/architecture-review/THREE-WAY.md): each unseen deal is played three times, and only the pilot of
+    the ``focal`` seat differs. A block has every deck once at each kind of table: the three others old, new (the frozen build from before
+    the repairs), or mixed. Played block by block, so that what is finished when time runs out is as even as it can be."""
+    base = seed * 100 + DUEL_FRESH_BASE
+    seeds, rng = draws(base, 18 * FOCAL_BLOCKS), random.Random(base)
+    if len(set(seeds)) != len(seeds) or set(seeds) & used:
+        raise SystemExit(f"unseen deals already played: {sorted(set(seeds) & used)}; register another seed")
+    met: Counter = Counter()                               # how often two decks have met, the focal one first
+    seen: Counter = Counter()                              # how often a deck has been one of the others
+    out = []
+    for block in range(FOCAL_BLOCKS):
+        plan = [(d, t) for d in range(6) for t in range(3)]
+        rng.shuffle(plan)
+        for k, (d, t) in enumerate(plan):
+            n, deck, table = 18 * block + k, SIX_DECKS[d], FOCAL_TABLES[t]
+            others = sorted((x for x in SIX_DECKS if x != deck), key=lambda x: (met[deck, x], seen[x], rng.random()))[:3]
+            met.update((deck, x) for x in others)
+            seen.update(others)
+            seat, pod = (d + t + 3 * block) % 4, rng.sample(others, 3)
+            decks = [*pod[:seat], deck, *pod[seat:]]
+            olds = {"old": 3, "new": 0, "mix": 1 + (d + block) % 2}[table]
+            kinds = rng.sample(["old"] * olds + ["new"] * (3 - olds), 3)
+            name, order = f"b{block + 1}-{n + 1:02d}-{deck}-{table}", "ABC"[n % 3:] + "ABC"[:n % 3]
+            for v in order:
+                kind, build = FOCAL_VERSIONS[v]
+                pilots = [*kinds[:seat], kind, *kinds[seat:]]
+                builds = [build if s == seat else FOCAL_BEFORE if x == "new" else None for s, x in enumerate(pilots)]
+                cell = _deal_cell(f"{name}-{v}", f"block{block + 1}", "ia", "fresh", list(decks), list(decks), seeds[n], {"seed": base, "draw": n})
+                out.append(cell | {"deal": name, "pilots": pilots, "seat_builds": builds, "focal": seat, "version": v, "tables": table})
+    return out
+
+
 def cell_defs_twin48(source: str) -> list[dict]:
     """The unseen deals of the swap test ``source`` with the pilots that opened them, each playing on to the end: round A has the same for the
     known deals. Such a game and its swap game run alike up to the handover (docs/architecture-review/v12/scripts/same_start.py)."""
@@ -1263,7 +1303,7 @@ def manifest_games(cells: list[dict], round_id: str) -> list[dict]:
             games.append({"cell": c["id"], "group": c["group"], "mode": c["mode"], "seeds": c["seeds"],
                           "table": c["table"], "composition": c["composition"], "pairing": c["pairing"],
                           "run_seed": c["run_seed"], "game_index": idx, "game_seed": seeds[idx], "seats": seats,
-                          "run_id": f"{round_id}-{c['id']}", **{k: c[k] for k in ("origin", "seat_builds", "odd_seat", "deal", "pilots", "focal", "max_turns") if k in c}})
+                          "run_id": f"{round_id}-{c['id']}", **{k: c[k] for k in ("origin", "seat_builds", "odd_seat", "deal", "pilots", "focal", "max_turns", "version", "tables") if k in c}})
     return games
 
 
@@ -1475,7 +1515,7 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
     """The round's cells on `max_games` long-lived workers (commander_lab/pool.py), each reusing its engine processes. With
     too little memory for that many it begins with fewer, looks again after every game and adds one when there is room."""
     (round_dir / "logs").mkdir(exist_ok=True)
-    pending = longest_first(cells)
+    pending = list(cells) if any("version" in c for c in cells) else longest_first(cells)      # matched games one after the other
     tries: dict[str, int] = {}
     answers: queue.Queue = queue.Queue()
     workers: list[PoolWorker] = []
@@ -1493,7 +1533,7 @@ def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, r
             return False
         if "pilots" in pending[0]:
             wait_for_person()
-            if why := disk_full():
+            if why := disk_full() or ("STOPPED: asked to by the file 'stop' in the round's folder" if (round_dir / "stop").exists() else ""):
                 stopped.append(why)
                 stamp(why)
                 pending.clear()                            # the games that run are played to their end
@@ -1582,7 +1622,7 @@ def main() -> None:
     ap.add_argument("--round", required=True, help="round id and run-id prefix, e.g. tr-r01")
     ap.add_argument("--seed", type=int, help="the round's registered seed R (required unless --replay-of)")
     ap.add_argument("--number", type=int, help="round number N, 1 for the first round (required unless --replay-of)")
-    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late"), default="default",
+    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal"), default="default",
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
                          "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament; duel96 = new pilots against old ones on 48 deals, each played twice")
     ap.add_argument("--earlier", type=Path, action="append", help="duel96: a runs/ folder with earlier rounds (default: those of all CommanderAILab* checkouts beside this one)")
@@ -1645,7 +1685,7 @@ def main() -> None:
         raise SystemExit("--frozen belongs to --layout eval60, and --odd to --frozen")
     if a.rest and layout != "late":
         raise SystemExit("--rest belongs to --layout late")
-    if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late"):
+    if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal"):
         check_seed(a.seed, layout)
     if a.eval_ and not is_eval_round(a.number):
         print(f"note: round {a.number} is not a fifth round; --eval used anyway.", file=sys.stderr)
@@ -1718,7 +1758,7 @@ def main() -> None:
         cells = cell_defs_duel96(a.seed, a.number, previous, older, history, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
         seen_meta = {"seen_from": [newest], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
                      "seen_rule": f"twelve unseen deals of each mode from {newest}, chosen for equal seats"}
-    elif layout in ("swap96", "table96", "mono96", "twin48", "late"):
+    elif layout in ("swap96", "table96", "mono96", "twin48", "late", "focal"):
         if changed := old_pilots_differ():
             raise SystemExit("the old pilots have changed:\n  " + "\n  ".join(changed))
         if a.max_games > DUEL_GAMES or a.fresh_engines:
@@ -1727,6 +1767,10 @@ def main() -> None:
         if layout == "swap96":
             cells = cell_defs_swap96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
             seen_meta = {"seen_from": [SWAP_FROM], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS, "swap_at": SWAP_AT}
+        elif layout == "focal":
+            cells = cell_defs_focal(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
+            seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
+                         "versions": {v: {"pilot": k, "build": frozen_build(b) if b else OLD_PILOTS} for v, (k, b) in FOCAL_VERSIONS.items()}}
         elif layout == "table96":
             cells = cell_defs_table96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
             seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS}
@@ -1798,7 +1842,7 @@ def main() -> None:
             elif not a.manifest_only:
                 ready_for_duel(None)
                 extra["played_by"] = now["head"]
-        if layout in ("swap96", "table96", "mono96", "twin48", "late"):
+        if layout in ("swap96", "table96", "mono96", "twin48", "late", "focal"):
             extra.update(seen_meta)
             if (old or {}).get("played_by"):
                 extra["played_by"] = old["played_by"]
@@ -1817,13 +1861,13 @@ def main() -> None:
         "round": a.round, "seed": a.seed, "number": a.number, **extra, "build": builds[0], "builds": builds,
         "cells": [{k: c[k] for k in ("id", "group", "mode", "seeds", "table", "composition", "pairing", "games",
                                      "run_seed", "rotate_seats", "seat_names")}
-                  | {k: c[k] for k in ("game_seed", "origin", "seat_builds", "odd_seat", "deal", "pilots", "focal", "max_turns") if k in c} for c in cells],
+                  | {k: c[k] for k in ("game_seed", "origin", "seat_builds", "odd_seat", "deal", "pilots", "focal", "max_turns", "version", "tables") if k in c} for c in cells],
         "games": games}, indent=1), encoding="utf-8")
     stamp(f"manifest: {len(games)} games in {len(cells)} cells -> {mpath} (build {now['head'][:8]}"
           f"{' dirty' if now['dirty'] else ''})")
     if a.manifest_only:
         return
-    if layout in ("duel96", "swap96", "table96", "mono96", "twin48", "late"):
+    if layout in ("duel96", "swap96", "table96", "mono96", "twin48", "late", "focal"):
         ready_for_duel(old)
     sel = None
     if a.only:

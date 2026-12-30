@@ -15,6 +15,7 @@ from ..model.rules import Unreadable, holds, matches
 from ..model.state import Item, Side, State, Thing, replace
 from ..weights import WEIGHTS
 from . import facts, risk
+from .shield import uncounterable
 
 WINS = 10.0                                           # the threat of what wins, as in ``facts.threat``
 
@@ -158,12 +159,6 @@ def can_wait(state: State, item: Item, answer: Card) -> bool:
     left = [r.missing(here) for r in roles(item.card.name) if r.aim == WIN]
     least = min(map(len, left), default=0)
     return least > 0 and all(any(all(risk.stops(answer, find(n)) and not sheltered(state, who, find(n)) for n in g) for g in m) for m in left if len(m) == least)
-
-
-def uncounterable(state: State, who: Side, card: Card) -> bool:
-    """This spell of theirs cannot be countered."""
-    return "uncounterable" in card.keywords or any(
-        isinstance(s, v.NoCounter) and whose == who.name and (not isinstance(s.what, v.Filter) or matches(s.what, card)) for s, whose in state.statics)
 
 
 def sheltered(state: State, who: Side, card: Card) -> bool:

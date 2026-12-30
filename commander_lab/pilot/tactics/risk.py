@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..model.rules import matches, spell_cost
-from ..model.state import Action, Kind, Side, State, Thing, replace
+from ..model.state import Action, Side, State, Thing, replace
 from ..weights import WEIGHTS
-from . import facts
-
+from . import facts, shield
 
 
 def open_mana(side: Side) -> int:
@@ -33,7 +31,14 @@ def _fits(e: v.Counter | v.ExileObject | v.NewTargets, spell: Card, aimed: int) 
 
 def known_answers(state: State, spell: Card, aimed: int = 0) -> tuple[Card, ...]:
     """Cards we saw go to an opponent's hand that stop this spell and can be paid for."""
-    return tuple(c for o in state.others for c in o.known_hand if stops(c, spell, aimed) and _payable(state, o, c))
+    return tuple(c for o in state.others for c in o.known_hand
+                 if stops(c, spell, aimed) and not _shut(state, o, c, spell) and _payable(state, o, c))
+
+
+def _shut(state: State, o: Side, answer: Card, spell: Card) -> bool:
+    """They may not cast it, or it only counters what cannot be countered."""
+    return shield.barred(state, o, answer, open_mana(o)) or \
+        shield.uncounterable(state, state.me, spell) and all(isinstance(e, v.Counter) for e in facts.answers(answer))
 
 
 def _payable(state: State, side: Side, answer: Card) -> bool:
@@ -55,13 +60,17 @@ def takes_part(state: State, o: Side) -> float:
 
 
 def of_plan(state: State, steps: tuple[Action, ...]) -> tuple[float, tuple[str, ...], bool]:
-    """The chance that somebody stops it, the kinds of answer that do, and whether we know of one."""
-    spells = [(t.card, len(a.targets)) for a in steps if a.kind is Kind.CAST and a.source and (t := _card(state, a))]
-    if not spells:
+    """The chance that somebody stops it, the kinds of answer that do, and whether we know of one. A spell that only brings mana costs
+    that mana when it is stopped, and a shield draws the answer: they count only where there is nothing else to stop."""
+    cast = list(shield.spells(state, steps))
+    if not cast:
         return 0.0, (), False
-    known = any(known_answers(state, s, n) for s, n in spells)
+    spells = [c for c in cast if not facts.makes(c[1]) and not shield.is_one(c[1])] or cast
+    known = any(known_answers(there, s, n) for _, s, n, there in spells)
     safe, rates = 1.0, WEIGHTS.rates
     for o in state.others:
+        if all(shield.uncounterable(there, there.me, s) or shield.silent(there, o, open_mana(o)) for _, s, _, there in spells):
+            continue
         unknown = max(0, o.hand_size - len(o.known_hand))
         chance = rates["free_answer"] + (rates["paid_answer"] if open_mana(o) else 0.0)
         safe *= (1.0 - chance * takes_part(state, o)) ** unknown
@@ -70,11 +79,7 @@ def of_plan(state: State, steps: tuple[Action, ...]) -> tuple[float, tuple[str, 
 
 def exposed(state: State, steps: tuple[Action, ...]) -> tuple[int, ...]:
     """The steps that cast a spell which an answer we know of stops."""
-    return tuple(k for k, a in enumerate(steps) if a.kind is Kind.CAST and a.source and (t := _card(state, a)) and known_answers(state, t.card, len(a.targets)))
-
-
-def _card(state: State, a: Action) -> Thing | None:
-    return state.thing(a.source.id) or Thing(a.source.id, find(a.source.name)) if a.source else None
+    return tuple(k for k, s, n, there in shield.spells(state, steps) if known_answers(there, s, n))
 
 
 __all__ = ["as_them", "exposed", "known_answers", "of_plan", "open_mana", "stops"]

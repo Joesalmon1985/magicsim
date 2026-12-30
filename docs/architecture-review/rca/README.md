@@ -184,6 +184,27 @@ Two more repairs come from playing out the claimed wins:
 
 Tests: `tests/pilot/test_bans.py`, `tests/pilot/test_claims.py`.
 
+## Full hands: RogSi after a big draw
+RogSi won 2 of 11 handovers one turn before the old pilot's win. In four of the nine lost ones it had drawn a full hand and then did little with it. Read play by play:
+- **The search was cut short, and said so, and nothing came of that** (`r25-ia-seen-07-a-w1`). After Ad Nauseam: 24 cards, among them Demonic Tutor, Dark Ritual and Brain Freeze, with Lion's Eye Diamond in the graveyard. The search for the Breach win used up its limit on the orders of Moxen and tutors. The pilot built up mana, passed and threw eleven cards away. One free Mox later the same search finds the win in 0.7 s. Now, when a search for a win was cut, it is made again from the positions the good turn passes through while it only gains mana (`tactics/onward.py`): the win is seen at the first decision, a line of about fifty plays. **How often this helps is not shown:** in 35 other recorded turns with a cut search it changed nothing.
+- **The seven cards to keep were chosen one by one** (`r25-ia-fresh-07-b-w1`, `s03-ia-fresh-08-a-w1`). After Necropotence the pilot kept tutors and answers and threw away Sol Ring, Ancient Tomb, Dark Ritual, Arcane Signet and every land. Now our next turn is played with the whole hand, what its best line uses is kept, and a win is checked again with seven cards (`tactics/hands.py`). Over the eleven recorded turns the chance of a win next turn, as the planner sees it, rises in four (to 1.0, 0.93, 0.22 and 0.16), stays in six, and falls in one from 0.25 to 0, where the new hand is worth as much for other reasons. This is the planner's own estimate, not yet won games.
+- **Silas Renn was cast** (same game, turn 5) for the one mana he brings by switching on Mox Opal. The deck never wants that. "Not wanted" only made his body worthless; `never_cast` now keeps him out of every search.
+
+No fault was found in `r25-ia-seen-04-a-w1` (Blue Farm): Demonic Consultation for Underworld Breach fails if it is one of the top six cards, 7 in 100, and it was; nor in RogSi's last turn of `r25-ia-fresh-07-b-w1`, where a Collector Ouphe had switched off the Moxen.
+
+Tests: `tests/pilot/test_onward.py`, `tests/pilot/test_hands.py`.
+
+## A shield before our own win
+Blue Farm won 3 of 11 handovers one turn before the old pilot's win. In `s03-ia-fresh-16-b-w1` it held Underworld Breach, Beseech the Mirror, Rain of Filth and Grand Abolisher. The planner saw a certain win and put the chance that somebody stops it at 0.57; it cast the Breach bare, and that was countered. The old pilot had played the Abolisher first and won.
+
+The cause is in the reckoning of risk, for all decks: it counted the cards in every opponent's hand and never asked whether they may be cast. With Silence resolved or the Abolisher in play the risk stayed the same, so a shield was worth nothing. Now
+- bans on casting, taxes beyond their open mana and promises that our spells cannot be countered are taken into account from the play on that brings them, for unknown cards and for those we know of (`tactics/shield.py`, `tactics/risk.py`);
+- a certain win that can be stopped is also offered with the shield we hold played first, from hand or given up from play. It costs nothing where no such card is there, and nobody shields against empty hands.
+
+At the recorded decision the pilot now plays Abolisher first: a certain win at risk 0. The mana for both comes from Rain of Filth, which was in hand. **Not yet shown in a game.** Where the mana does not suffice for both, the choice between the bare win now and the shielded one next turn stays with strategy. Spells that only bring mana, and the shield itself, no longer count as what an opponent would stop.
+
+Tests: `tests/pilot/test_shield.py`.
+
 ## Time
 Three of the longest decisions of `tr-s06`, played again on the same machine: 203 s to 22 s, 44 s to under 0.1 s, 37 s to 8 s. On the 64 recorded winning turns: median 1.4 s, longest 7.7 s. A few decisions still take 11 to 22 s; the limit is 10 s.
 

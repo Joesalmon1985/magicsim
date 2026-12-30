@@ -51,6 +51,7 @@ class Deck:
     recipes: tuple[Recipe, ...]
     style: str = "even"                                          # its row of factors in weights.toml
     not_wanted: frozenset[str] = frozenset()                     # never worth casting for itself: it is there for its colours
+    never_cast: frozenset[str] = frozenset()                     # not for anything else it brings either: no search is offered it
     keep_lands: tuple[int, int] = (1, 4)                         # of an opening hand
     keep_mana: int = 3                                           # sources of mana, lands included
 

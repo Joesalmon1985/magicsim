@@ -13,6 +13,8 @@ from ..model.rules import best_type, matches
 from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
 from ..tactics import facts, priced, small
 from ..tactics.asked import decide, played, welcome, worth_now
+from ..tactics.features import HAND_LIMIT
+from ..tactics.hands import to_keep
 from ..tactics.planner import later
 from ..tactics.search import mana_at_hand
 from ..tactics.value import on_board
@@ -195,6 +197,10 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
         return w.choose(next((o for o in p.options if o.you), p.options[0]).key)
     if p.topic is Topic.TO_BOTTOM and p.may_decline and (thing := _things(p, state)[0]) and small.kept_on_top(thing, deck, state):
         return w.NO
+    if p.topic is Topic.HAND_LIMIT:                                                       # asked card by card; the seven were chosen at once
+        kept = to_keep(state, deck, HAND_LIMIT)
+        if (gone := [t for t in _things(p, state) if t.id not in kept]):
+            return _of(p, small.least(gone, deck, state))
     if p.topic in (Topic.TO_BOTTOM, Topic.DISCARD, Topic.HAND_LIMIT):
         return _of(p, small.least(_things(p, state), deck, state))
     if p.topic is Topic.TO_TOP:                                                           # the last one named lies on top

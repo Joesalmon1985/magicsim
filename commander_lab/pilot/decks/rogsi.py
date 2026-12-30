@@ -15,5 +15,5 @@ DECK = Deck(
         Recipe("Ad Nauseam", DRAW, (("Ad Nauseam",),), weight=1.0),
         Recipe("Necropotence", DRAW, (("Necropotence",),), weight=0.8),
     ),
-    style="turbo", not_wanted=frozenset({"Silas Renn, Seeker Adept"}),
+    style="turbo", not_wanted=frozenset({"Silas Renn, Seeker Adept"}), never_cast=frozenset({"Silas Renn, Seeker Adept"}),
     keep_lands=(1, 4), keep_mana=3)

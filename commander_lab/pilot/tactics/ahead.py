@@ -27,15 +27,17 @@ class Finds(Protocol):
     def __call__(self, state: State, deck: Deck, r: Recipe | None, /) -> Plan | None: ...
 
 
-def next_turn(state: State, deck: Deck) -> State | None:
+def next_turn(state: State, deck: Deck, whole: bool = False) -> State | None:
     """Our next main phase. None if we do not see that far: something is on the stack, or the game is over by then:
-    also if we cannot pay what we owe in that upkeep."""
+    also if we cannot pay what we owe in that upkeep. ``whole``: with more cards than we may keep, to see which of them we want."""
+    if whole:
+        return _next_turn(state, deck, len(state.hand))
     if "next turn" not in state.memo:
         state.memo["next turn"] = _next_turn(state, deck)
     return state.memo["next turn"]
 
 
-def _next_turn(state: State, deck: Deck) -> State | None:
+def _next_turn(state: State, deck: Deck, most: int = features.HAND_LIMIT) -> State | None:
     me = upkeep(state)
     if me is None or state.last_turn and not safe(state):
         return None
@@ -43,7 +45,7 @@ def _next_turn(state: State, deck: Deck) -> State | None:
     draws = not any(isinstance(s, v.SkipDraw) for t in me.battlefield for s in t.card.static)
     if state.stack or state.won or state.lost or life <= 0 or draws and me.library_size == 0:
         return None
-    hand = sorted(state.hand, key=lambda t: (-in_hand(t, deck), t.card.name, t.id))[:features.HAND_LIMIT]
+    hand = sorted(state.hand, key=lambda t: (-in_hand(t, deck), t.card.name, t.id))[:most]
     given_up = tuple(t for t in state.hand if t not in hand)
     drawn = state.top[:1] if draws else ()
     hand += [Thing(f"next:{n}", find(n)) for n in drawn]

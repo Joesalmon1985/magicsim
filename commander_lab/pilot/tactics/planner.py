@@ -15,7 +15,7 @@ from ..model.chance import in_library
 from ..model.rules import spell_cost
 from ..model.state import Action, Kind, PASS, Ref, State, Thing, replace
 from ..weights import WEIGHTS
-from . import ahead, bound, combat, facts, loops, pile, riches, risk
+from . import ahead, bound, combat, facts, loops, onward, pile, riches, risk, shield
 from .defence import NOTHING, answers, survivals
 from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
@@ -51,6 +51,7 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
     """At our priority. Always holds at least HOLD. ``avoid``: what the engine has refused. ``meant``: what our spells on the stack were cast for.
     ``glance``: only to compare positions, not to be played: is there a way at all."""
     asked, state = state, in_order(state)
+    avoid |= {t.ref for t in (*state.hand, *state.me.command) if t.card.name in deck.never_cast}
     state.memo["cut"] = asked.memo["cut"] = set()
     hold = plan_of(state, deck, Aim.HOLD, "wait", Line((PASS,), state))
     assert hold is not None                                          # waiting is always allowed
@@ -75,7 +76,7 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
         found += only(_promising(of_recipe(state, deck, r, avoid, SETUPS if glance else NODES, SECOND if sure or glance else TRIES), state, deck, r, avoid))             # another win only if it is near
     found += only(at_once)
     if any(p.certain and p.after.won for p in found):
-        return (*found, hold)
+        return (*found, *(_shielded(found, state, deck, avoid) if not glance else ()), hold)
     if not glance and (freed := _unlocked(state, deck, avoid)) is not None:
         return (*found, freed, hold)
     planned, finds = frozenset(p.name for p in found), _Then(avoid)
@@ -84,9 +85,13 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
                   for p in only(plan_of(state, deck, Aim.DRAW, "all it can find", dug))]
     turn = develop(state, deck, frozenset(n for r in deck.recipes if r.name in planned for g in r.pieces for n in g), avoid,
                    riches.rich(state, engine, avoid) if engine is not None else None, finds)
+    cut = [r for r in deck.recipes if r.aim == WIN and r.name in state.memo["cut"] and not any(p.name == r.name and p.after.won for p in found)]
+    if not glance and (late := onward.won(state, turn, cut, lambda s, r: of_recipe(s, deck, r, avoid))) is not None:
+        found += only(plan_of(state, deck, Aim.WIN, late[0].name, late[1]))
+        if found[-1].certain:
+            return (*found, *_shielded(found, state, deck, avoid), hold)
     ready = [p for r in deck.recipes if r.name not in planned and (p := _prepare(state, deck, r, avoid, finds)) is not None]
-    rest = _land(state, deck, avoid, turn) or hold
-    piled = pile.best(state, deck, avoid, finds, _left) if not glance else None
+    rest, piled = _land(state, deck, avoid, turn) or hold, pile.best(state, deck, avoid, finds, _left) if not glance else None
     more = _another_turn(state, deck, avoid, finds, [Line((), state), *(Line(p.steps, p.after) for p in (*only(turn), *ready, rest) if p is not hold)])
     return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(piled, turn, _begun(state, deck, turn), _around(state, deck, turn, avoid, finds, glance)), rest))
 
@@ -103,6 +108,14 @@ def _before_ours(state: State, deck: Deck, avoid: Refused) -> tuple[Plan, ...]:
     finds = _Then(avoid)
     ready = [p for r in deck.recipes if (p := _prepare(state, deck, r, avoid, finds)) is not None]
     return tuple(_ahead(p, state, deck, finds) for p in (*ready, *only(pile.best(state, deck, avoid, finds, _left), develop(state, deck, avoid=avoid, finds=finds))))
+
+
+def _shielded(found: list[Plan], state: State, deck: Deck, avoid: Refused) -> list[Plan]:
+    """A win that somebody may stop, with what keeps them from it played first."""
+    ways, risky = {r.name: r for r in deck.recipes}, [p for p in found if p.after.won and p.features.risk][:2]
+    lines = ((p, line) for p in risky for line in shield.behind(state, Line(p.steps, p.after), avoid, lambda s, r=ways.get(p.name): r and of_recipe(s, deck, r, avoid, SETUPS, GLANCE)))
+    safer = (q for p, line in lines if (q := plan_of(state, deck, Aim.WIN, p.name, line)) is not None and q.features.risk < p.features.risk)
+    return only(min(safer, key=lambda q: (q.features.risk, q.features.spent), default=None))
 
 
 def _unlocked(state: State, deck: Deck, avoid: Refused) -> Plan | None:
