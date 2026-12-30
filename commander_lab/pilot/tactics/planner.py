@@ -21,7 +21,8 @@ from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
 from .proof import prove
 from .rewrite import before_luck, lasting_first, other_land, replayed, resolved
-from .search import NODES, TRIES, Goal, Line, colours_at_hand, mana_at_hand, search
+from .floated import in_haste, pays_its_way
+from .search import NODES, TRIES, Goal, Line, by_steps, colours_at_hand, mana_at_hand, search
 from .turns import answer_left, of_several, some_of_each, while_here
 from .value import debt, hoped, value
 from .wanted import wanted
@@ -364,28 +365,43 @@ def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(),
         nodes, tries = max(nodes, LONG), max(tries, 2 * LONG)
     if not _reachable(state, r):
         return None
-    if (plan := _of_recipe(state, deck, r, avoid, nodes, tries, frozenset())) is not None:
+    plan = _of_recipe(state, deck, r, avoid, nodes, tries, frozenset())
+    engine = r.aim == ENGINE and bool(r.loop)
+    ends = riches.prospect(plan.after, deck, r, avoid) if plan is not None and engine else float(plan is not None)
+    if ends or nodes != NODES or engine and (won := state.memo.setdefault(("won", avoid), set())):
+        if engine and ends == 1.0 and plan is not None and plan.after.chance == state.chance:
+            state.memo.setdefault(("won", avoid), set()).add(r.name)                              # another engine need not be looked for so hard
         return plan
     untap = frozenset(t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.command) if facts.untaps(t.card))
-    return _of_recipe(state, deck, r, avoid, nodes, tries, untap) if untap and nodes == NODES else None
+    if not engine:
+        return _of_recipe(state, deck, r, avoid, nodes, tries, untap) if untap else plan
+    other = _of_recipe(state, deck, in_haste(state, r), avoid, nodes, tries, untap | pays_its_way(state, r), turning=True)
+    if other is None:
+        return plan
+    won.add(r.name)
+    return other
 
 
-def _of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused, nodes: int, tries: int, more: frozenset[str]) -> Plan | None:
+def _of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused, nodes: int, tries: int, more: frozenset[str],
+               turning: bool = False) -> Plan | None:
+    """``turning``: an engine that wins or digs this turn, looked for step by step, not one that only stands."""
     pieces = frozenset(n for group in r.pieces for n in group)
     back, here = _back(state, r), {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.command, *state.lent_cards)}
     missing = frozenset(n for group in r.pieces if not _held(state, r, group) or back & set(group) and not here & set(group) for n in group)
     top = bool(missing) and (any(s.to == v.TOP and s.who == v.YOU for t in _zones(state, r) for s in facts.searches(t.card)) or bool(set(state.top)))
     useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command, *state.lent_cards)
                        if _helps(t.card, missing, top, r)} | more
-    if not bound.enough(state, r.pieces, useful):
+    if not turning and not bound.enough(state, r.pieces, useful):
         return None
     if r.aim == DRAW:
         tries = min(tries, SHORT)                                    # what is found at all is found by then
-    goal = Goal(done=lambda s: _done(s, r, state.fresh), left=lambda s: _left(s, r),
-                wishes=Wishes(wants=missing | wanted(state, deck, lands_only=True), dig=missing if r.aim == WIN else frozenset(), keep=pieces | set(r.also), only=useful, avoid=avoid),
+    goal = Goal(done=_turning(deck, r, avoid, 6 * ENDS) if turning else lambda s: _done(s, r, state.fresh), left=lambda s: _left(s, r),
+                wishes=Wishes(wants=missing | (more if turning else frozenset()) | wanted(state, deck, lands_only=True), dig=missing if r.aim == WIN else frozenset(), keep=pieces | set(r.also), only=useful, avoid=avoid),
                 pieces=r.pieces, wins=r.aim == WIN, worth=None if r.aim == WIN or nodes < NODES else lambda s: _worth(s, state, deck))
     if r.aim == ENGINE and loops.can_start(state, r) and (first := loops.run(state, r, _mana_for(r, state), avoid)) is not None:
         found = [Line(first.steps + line.steps, line.after) for line in search(first.after, goal, nodes=nodes, tries=tries)]
+    elif turning:
+        found = by_steps(state, goal)
     elif r.aim == WIN and r.loop:
         found = _loop_wins(state, r, goal, nodes, tries)
     else:
@@ -399,7 +415,7 @@ def _of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused, nodes: int, 
         if nodes == NODES and any(goal.cut):
             state.memo.setdefault("cut", set()).add(r.name)
         return None
-    if r.aim == ENGINE and r.loop and nodes == NODES and not any(riches.prospect(line.after, deck, r, avoid) for line in found):
+    if r.aim == ENGINE and r.loop and nodes == NODES and not turning and not any(riches.prospect(line.after, deck, r, avoid) for line in found):
         found += search(state, replace(goal, done=_turning(deck, r, avoid)), nodes=nodes, tries=SECOND)          # it stands, but short of its first turn
     ends = {id(line): riches.prospect(line.after, deck, r, avoid) if r.aim == ENGINE and r.loop else 0.0 for line in found}
     if r.aim == ENGINE and r.loop and nodes == NODES and max(ends.values()) < 1.0 and (kept := _last_word(state, found)):
@@ -547,12 +563,12 @@ def _done(state: State, r: Recipe, before: float = 0.0) -> bool:
     return not state.stopped and not state.stack and (all(_ready(state, r, g) for g in r.pieces) if r.aim == ENGINE else _in_play(state, last))
 
 
-def _turning(deck: Deck, r: Recipe, avoid: Refused) -> Callable[[State], bool]:
+def _turning(deck: Deck, r: Recipe, avoid: Refused, ends: int = ENDS) -> Callable[[State], bool]:
     """That the engine stands and wins or digs. To ask costs a turn of the loop: after a few ends that do not, there is hardly another."""
     asked: set[tuple[str, ...]] = set()
 
     def done(s: State) -> bool:
-        if len(asked) >= ENDS or not _done(s, r):
+        if len(asked) >= ends or not _done(s, r):
             return False
         if riches.prospect(s, deck, r, avoid) > 0:
             return True
@@ -587,8 +603,11 @@ def _left(state: State, r: Recipe) -> float:
             there = names & state.unseen or names & grave                   # what lies elsewhere does not come back
             far += 1.0 if names & in_hand else 1.5 if names & sought else 2.0 if names & set(state.top) else 3.0 if there else 9.0
             card = min(map(find, group), key=lambda c: c.value)
-            mana += card.value
-            due += [card.cost] if card.cost is not None else []
+            cost = card.cost
+            if not names & (in_hand | on_stack | sought) and (by := [c for t in state.me.battlefield if (c := facts.search_cost(t.card)) and any(facts.finds(t.card, n) for n in names & state.unseen)]):
+                cost = min(by, key=lambda c: c.value)                                                # put into play by a permanent of ours: that is what we pay
+            mana += cost.value if cost is not None else 0
+            due += [cost] if cost is not None else []
     here = mana_at_hand(state)                                      # floating or untapped alike: nothing is tapped before it is needed
     pips = [next(iter(p)) for c in due for p in c.pips if len(p) == 1]
     there = colours_at_hand(state) if pips and mana <= here else {}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -20,6 +21,7 @@ from ..model.mana import abilities_of, outside, sources
 from ..model.rules import castable
 from ..model.state import Action, Item, Kind, NOTHING, PASS, Payment, Pick, Spend, State, replace
 from . import facts
+from .floated import floats
 
 BRINGS = (Bounce, Dig, DigForLife, Draw, DrawForLife, ExileTopToPlay, ExileUntilNamed, ExileUntilRepeat, NewHands, Return, RevealUntil, Search, Unsaid)
 
@@ -48,7 +50,7 @@ def successors(state: State, w: Wishes, pieces: tuple[tuple[str, ...], ...] = ()
     """With our own play on the stack we let it resolve, give up our hand for mana if that is not the same afterwards, or answer it
     ourselves with a piece that can be played now, and the mana that is only there now: what it waits for may be just that."""
     if not state.stack:
-        return [a for a in _useful(state, w, pieces, _sparing(state, w, pieces)) if a.kind is not Kind.ACTIVATE or not _for_nothing(state, a)]
+        return [*floats(state, w), *(a for a in _useful(state, w, pieces, _sparing(state, w, pieces)) if a.kind is not Kind.ACTIVATE or not _for_nothing(state, a))]
     whole, now = _in_answer(state), _now(state, pieces)
     if not whole and not now and not any(True for _ in _last_use(state)):
         return (PASS,)
@@ -266,6 +268,11 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, 
     return found
 
 
+def _names(state: State) -> tuple:
+    """What lies where, whatever is tapped."""
+    return (*(tuple(sorted(t.card.name for t in z)) for z in (state.me.battlefield, state.hand)), tuple((i.card.name, str(i.action and i.action.picks)) for i in state.stack))
+
+
 def _after(state: State, a: Action) -> State:
     """Kept with the position: the next way to win starts from the same one, and all that was worked out there serves again."""
     known = state.memo.setdefault("after", {})
@@ -296,4 +303,48 @@ def colours_at_hand(state: State) -> dict[str, int]:
     return state.memo["colours"]
 
 
-__all__ = ["NODES", "TRIES", "Goal", "Line", "colours_at_hand", "mana_at_hand", "search", "successors"]
+RICHER = 0.1                                          # a mana more, among positions equally far
+WIDTH, DEPTH = 12, 24                                 # of a search by steps: positions kept after each play, and plays
+ALIKE = 2                                             # of these with the same cards in the same places, paid for in different ways
+PAID = 3                                              # ways to pay for each play
+STEPS = 2500                                          # plays it tries in all
+
+
+def by_steps(start: State, goal: Goal, width: int = WIDTH, depth: int = DEPTH, tries: int = STEPS) -> list[Line]:
+    """The first way there, looked for one play at a time: of all positions after so many plays only the ``width`` best go on. For long
+    chains in which many plays seem to bring nothing, one by one: ``search`` would try all of them in every order first. A play is
+    followed until there is something to choose again, so that what each tapped land sets off is no step of its own."""
+    wishes = replace(goal.wishes, payments=PAID, victims=VICTIMS)
+    now: list[tuple[State, tuple[Action, ...]]] = [(start, ())]
+    seen, n = {start.key}, count()
+    for _ in range(depth):
+        ahead: list[tuple[float, int, State, tuple[Action, ...]]] = []
+        for before, so_far in now:
+            for a in successors(before, wishes, goal.pieces, goal.in_turn):
+                state, steps, following = before, so_far, True
+                while following:
+                    tries -= 1
+                    state, steps = _after(state, a), (*steps, a)
+                    if goal.done(state):
+                        return [Line(steps, state)]
+                    if state.over or state.key in seen or state.chance < start.chance:
+                        break
+                    seen.add(state.key)
+                    a = PASS
+                    following = bool(state.stack) and list(successors(state, wishes, goal.pieces, goal.in_turn)) == [PASS]
+                else:
+                    ahead.append((goal.left(state) - RICHER * mana_at_hand(state), next(n), state, steps))
+                if tries < 0:
+                    goal.cut.append(True)
+                    return []
+        now, alike = [], Counter[tuple]()
+        for *_, s, steps in sorted(ahead, key=lambda x: x[:2]):
+            alike[board := _names(s)] += 1
+            if alike[board] <= ALIKE and len(now) < width:
+                now.append((s, steps))
+        if not now:
+            break
+    return []
+
+
+__all__ = ["NODES", "TRIES", "Goal", "Line", "by_steps", "colours_at_hand", "mana_at_hand", "search", "successors"]

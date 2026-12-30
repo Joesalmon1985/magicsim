@@ -46,9 +46,9 @@ def list_of(path: str) -> list[str]:
 
 
 def paid_at_desk(state: State, cost, action: Action, spell) -> None:
-    """By the entries the bridge would get. A card found on the way has no id of the engine yet, and ":" means something in an entry."""
-    here = tuple(replace(t, id=t.id.replace(LIB, "found ")) for t in state.me.battlefield)
-    carry_out(state.with_me(battlefield=here), cost, ",".join(entries(action.payment)).replace(LIB, "found "), spell)
+    """By the entries the bridge would get. A card found on the way has no id of the engine yet, and ":" and "," mean something in an entry."""
+    here = tuple(replace(t, id=t.id.replace(LIB, "found ").replace(",", "")) for t in state.me.battlefield)
+    carry_out(state.with_me(battlefield=here), cost, ",".join(e.replace(LIB, "found ").replace(",", "") for e in entries(action.payment)), spell)
 
 
 def carried_out(state: State, steps: tuple[Action, ...]) -> State:

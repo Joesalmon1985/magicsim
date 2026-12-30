@@ -214,7 +214,7 @@ def _alive(state: State) -> int:
     return sum(o.life > 0 and not o.lost for o in state.others)
 
 
-def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known) -> Line | None:
+def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known, led: bool = False) -> Line | None:
     """One turn. A colour that is missing comes first if the loop can afford it: the turn costs no mana, or what floats after it is
     still as much as is needed. Else the turn that leaves most."""
     lack = short(state.pool, need)
@@ -230,6 +230,22 @@ def _turn(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known
                 known.same.setdefault(recipe, with_these(recipe, turn))
             return turn
         known.vain[place] = len(state.pool) + max(1, need.value)
+    return _from_the_middle(state, recipe, avoid, need, known) if not led and recipe.loop[0].how == "tap" else None
+
+
+def awake_again(state: State, recipe: Recipe, avoid: Refused = frozenset()) -> Line | None:
+    """A loop that begins with a source whose source is tapped: the plays that wake it. None: it can begin, or they cannot be made."""
+    if recipe.loop[0].how != "tap" or once(state, recipe.loop[:1], recipe, avoid) is not None:
+        return None
+    leads = (once(state, recipe.loop[k:], recipe, avoid) for k in range(1, len(recipe.loop)))
+    return next((x for x in leads if x is not None and once(x.after, recipe.loop[:1], recipe, avoid) is not None), None)
+
+
+def _from_the_middle(state: State, recipe: Recipe, avoid: Refused, need: Cost, known: Known) -> Line | None:
+    """Its source is tapped already: the plays after that one, which untap it, and then a whole turn."""
+    for k in range(1, len(recipe.loop)):
+        if (lead := once(state, recipe.loop[k:], recipe, avoid, need)) is not None and (turn := _turn(lead.after, recipe, avoid, need, known, True)) is not None:
+            return Line(lead.steps + turn.steps, turn.after)
     return None
 
 

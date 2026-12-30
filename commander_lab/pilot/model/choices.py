@@ -120,7 +120,7 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
     if isinstance(e, (v.GainControl, v.BecomeCopy, v.Attach, v.Tap)) and not getattr(e, "each", False):
         if isinstance(e, v.BecomeCopy) and e.zone == v.GRAVEYARD:
             return _single(g.ref for g in state.me.graveyard if _fits(state, e.what, g.card, a, g))
-        fit = [r for r in _permanents(state, e.what, a) if not isinstance(e, v.GainControl) or all(r.id != t.id for t in state.me.battlefield)]
+        fit = [r for r in _permanents(state, e.what, a) if not isinstance(e, v.GainControl) or all(r.id != t.id or e.lasts == v.TURN and _untaps_for_mana(t) for t in state.me.battlefield)]
         if isinstance(e, v.Attach):                                   # all that we describe helps whoever has what it is attached to
             ours = {t.id for t in state.me.battlefield}
             fit = [r for r in fit if r.id in ours]
@@ -155,6 +155,11 @@ def aims(state: State, item: Item) -> list[Ref]:
     """What this object on the stack would be aimed at if nobody planned it: by id, what does good at ours, the first the best."""
     a = Asker(item.thing or Thing(item.id, item.card), item.action.x if item.action else 0)
     return list(dict.fromkeys(r for targets, _ in choices(state, item.effects or item.card.cast, a) for r in targets))
+
+
+def _untaps_for_mana(t: Thing) -> bool:
+    """One of ours that is worth a loan for a turn: it stands untapped afterwards, may be used at once, and makes mana again."""
+    return (t.tapped or t.sick) and bool(t.card.mana_abilities)
 
 
 def _helped(state: State, fit: list[Ref]) -> list[Ref]:

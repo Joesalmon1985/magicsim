@@ -466,6 +466,8 @@ def _new_targets(state: State, e: v.NewTargets, scene: Scene) -> State:
 def _gain_control(state: State, e: v.GainControl, scene: Scene) -> State:
     ids = {t.id for t in scene.item.targets}
     owner = next((o for o in state.others if any(t.id in ids for t in o.battlefield)), None)
+    if owner is None and e.lasts == v.TURN and not e.giving:                                      # one of ours: it stays, and what comes with it is what we want
+        return state.with_me(battlefield=tuple(replace(t, sick=t.sick and "haste" not in e.but.keywords) if t.id in ids else t for t in state.me.battlefield))
     if owner is None:
         return move(state, (scene.me.ref,), "graveyard") if e.giving and scene.me else state
     taken = next(t for t in owner.battlefield if t.id in ids)

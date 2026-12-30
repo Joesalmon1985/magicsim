@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from ..cards import TABLE, find
 from ..cards import vocabulary as v
-from ..cards.card import Card
+from ..cards.card import Card, Cost, cost_of
 from ..limits import limit
 from ..model.rules import matches
 from ..model.state import Thing
@@ -88,6 +88,42 @@ def finds_in_play(card: Card) -> tuple[v.Search, ...]:
     """The part of it that is left if it is put into play instead of cast."""
     enters = (e for t in card.triggers if t.when == v.ENTERS and t.what == v.SELF for e in words(t.effects))
     return tuple(e for e in (*enters, *(e for a in card.abilities if a.zone != v.HAND for e in words(a.effects))) if isinstance(e, v.Search))
+
+
+@lru_cache(maxsize=None)
+def searches_on(card: Card) -> bool:
+    """An ability for mana alone puts what it finds into play: as often as we can pay."""
+    return search_cost(card) is not None
+
+
+@lru_cache(maxsize=None)
+def search_cost(card: Card) -> Cost | None:
+    """What such an ability asks for each time."""
+    return next((cost_of(a.cost) for a in card.abilities if a.zone == v.BATTLEFIELD and not a.extra and a.cost
+                 and any(isinstance(e, v.Search) and e.to == v.BATTLEFIELD for e in words(a.effects))), None)
+
+
+@lru_cache(maxsize=None)
+def hastens(card: Card) -> bool:
+    """While it is there our creatures can be used the turn they come."""
+    return any(isinstance(s, v.ActsAsHasty) for s in card.static)
+
+
+@lru_cache(maxsize=None)
+def taps(card: Card) -> bool:
+    """An ability of it, for mana or not, taps it."""
+    return any(isinstance(c, v.TapSelf) for a in card.abilities for c in a.extra)
+
+
+@lru_cache(maxsize=None)
+def ready_at_once(card: Card) -> bool:
+    """Put into play it makes mana in the same turn, untaps something as it enters, or lets our creatures be used at once."""
+    if any(isinstance(e, v.EntersTapped) and e.unless is None for e in card.enters):
+        return False
+    enters = (e for t in card.triggers if t.when == v.ENTERS and t.what == v.SELF for e in words(t.effects))
+    if hastens(card):
+        return True
+    return makes(card) > 0 and bool(card.mana_abilities) and not card.is_creature or any(isinstance(e, v.Untap) for e in enters)
 
 
 def finds(card: Card, name: str) -> bool:

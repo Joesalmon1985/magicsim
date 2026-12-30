@@ -93,6 +93,10 @@ def _woken(state: State, r: Recipe, colour: str, need: Cost, avoid: Refused, kno
 def finish(state: State, r: Recipe | None, deck: Deck, avoid: Refused = frozenset()) -> Line | None:
     """The game won with what the engines that stand can make, or with the mana that is there. ``r``: the engine to begin with."""
     engines = list(dict.fromkeys((*((r,) if r is not None else ()), *_turning(deck, state, avoid))))
+    for e in engines:
+        if loops.can_start(state, e) and (woken := loops.awake_again(state, e, avoid)) is not None:            # else what floats is spent, and nothing starts it again
+            rest = finish(woken.after, r, deck, avoid)
+            return Line(woken.steps + rest.steps, rest.after) if rest is not None else None
     return _ending(state, engines, deck, avoid) or next(
         (line for e in engines if (line := _library(state, e, engines, deck, avoid)) is not None), None) or _joined(state, engines, deck, avoid)
 
