@@ -201,9 +201,14 @@ The cause is in the reckoning of risk, for all decks: it counted the cards in ev
 - bans on casting, taxes beyond their open mana and promises that our spells cannot be countered are taken into account from the play on that brings them, for unknown cards and for those we know of (`tactics/shield.py`, `tactics/risk.py`);
 - a certain win that can be stopped is also offered with the shield we hold played first, from hand or given up from play. It costs nothing where no such card is there, and nobody shields against empty hands.
 
-At the recorded decision the pilot now plays Abolisher first: a certain win at risk 0. The mana for both comes from Rain of Filth, which was in hand. **Not yet shown in a game.** Where the mana does not suffice for both, the choice between the bare win now and the shielded one next turn stays with strategy. Spells that only bring mana, and the shield itself, no longer count as what an opponent would stop.
+At the recorded decision the pilot now plays Abolisher first: a certain win at risk 0. The mana for both comes from Rain of Filth, which was in hand. Played again in XMage (tr-s12) it won in that turn. Where the mana does not suffice for both, the choice between the bare win now and the shielded one next turn stays with strategy. Spells that only bring mana, and the shield itself, no longer count as what an opponent would stop.
 
 Tests: `tests/pilot/test_shield.py`.
+
+## Played again: tr-s11 and tr-s12
+- **tr-s11**, 26 handovers of tr-s10 (Sisay, Kinnan, one Hashaton) with the repairs up to the tax rule: 17 wins against 15, three gained and one lost; 11 against 7 in the very turn in which the old pilot won. Within chance.
+- **tr-s12**, four handovers lost in tr-s10, with all repairs of 30 December: RogSi `r25-ia-seen-07-a-w1` and `r25-ia-fresh-07-b-w1` and Blue Farm `s03-ia-fresh-16-b-w1` now win in the turn in which the old pilot won. Hashaton `r25-ia-fresh-10-a-w1` pays no tax any more and goes on with its win, but still loses. These are the positions in which the faults were found, so they show that the repairs work in the engine, not that the pilots win more. That is asked of unseen deals in `../THREE-WAY.md`.
+- Left open: Kinnan `r25-ia-fresh-06-b-w1` had endless colourless mana in turn 5 and spent its coloured mana on permanents instead of digging on. A question of value, not of rules.
 
 ## Time
 Three of the longest decisions of `tr-s06`, played again on the same machine: 203 s to 22 s, 44 s to under 0.1 s, 37 s to 8 s. On the 64 recorded winning turns: median 1.4 s, longest 7.7 s. A few decisions still take 11 to 22 s; the limit is 10 s.
