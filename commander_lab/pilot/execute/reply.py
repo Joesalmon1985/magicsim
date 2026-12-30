@@ -289,7 +289,7 @@ def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     fit = [k.refs for k in a.picks if p.topic in ASKED_AS[k.what]]
     for group in (refs, due, *fit, pay.exiled, pay.discarded,
                   pay.returned, pay.price.sacrificed, pay.sacrificed, pay.tapped, *(k.refs for k in a.picks), a.targets):
-        if (o := _first(p, group)) is not None:
+        if (o := _first(p, group, state)) is not None:
             return w.choose(o.key)
     return _untapped(p, a, state)
 
@@ -299,13 +299,28 @@ def _picked(a: Action, what: str) -> tuple[Ref, ...]:
     return pick.refs if pick else ()
 
 
-def _first(p: Prompt, refs: tuple[Ref, ...]) -> Option | None:
+def _first(p: Prompt, refs: tuple[Ref, ...], state: State | None = None) -> Option | None:
     """By id; a card that was in the library when we decided is known by its name only. What is chosen already is no longer listed."""
     for r in refs:
+        if r.id.startswith("stack:"):
+            if (o := _on_stack(p, r, state)) is not None:
+                return o
+            continue
         for o in p.options:
             if o.key == r.id or r.id.startswith("lib:") and o.name == r.name or o.is_player and o.name == r.name:
                 return o
     return None
+
+
+def _on_stack(p: Prompt, r: Ref, state: State | None) -> Option | None:
+    """A spell or ability that waits has no id where it is shown, and one where it is asked for: its name tells it, and of several of one
+    name its place, for what came later has the higher number."""
+    listed = sorted((o for o in p.options if o.name == r.name and not o.is_player), key=lambda o: (len(o.key), o.key))
+    if not listed:
+        return None
+    alike = sorted((int(i.id.split(":")[1]) for i in state.stack if i.card.name == r.name and i.id.startswith("stack:")) if state is not None else ())
+    height = int(r.id.split(":")[1])
+    return listed[min(alike.index(height) if height in alike else 0, len(listed) - 1)]
 
 
 def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:

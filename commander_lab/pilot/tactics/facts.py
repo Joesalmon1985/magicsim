@@ -52,6 +52,16 @@ def makes(card: Card) -> int:
 
 
 @lru_cache(maxsize=None)
+def untaps(card: Card) -> bool:
+    """A use of it untaps other permanents, so that what made mana makes it again: cast, as it enters, or by an ability."""
+    enters = (e for t in card.triggers if t.when == v.ENTERS for e in t.effects)
+    used = (e for a in card.abilities if not a.is_mana and a.zone == v.BATTLEFIELD for e in a.effects)
+    ways = list(words((*spell_words(card), *enters, *used)))
+    ways += [e for w in ways if isinstance(w, v.Choose) for m in w.modes for e in words(m)]
+    return any(isinstance(e, v.Untap) and e.what.name != v.SELF for e in ways)
+
+
+@lru_cache(maxsize=None)
 def needs_imprint(card: Card) -> bool:
     """It makes mana of the colours of what it exiled, and none without."""
     return any(isinstance(e, v.AddMana) and e.among == "imprint" for a in card.mana_abilities for e in words(a.effects))

@@ -121,6 +121,9 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
         if isinstance(e, v.BecomeCopy) and e.zone == v.GRAVEYARD:
             return _single(g.ref for g in state.me.graveyard if _fits(state, e.what, g.card, a, g))
         fit = [r for r in _permanents(state, e.what, a) if not isinstance(e, v.GainControl) or all(r.id != t.id for t in state.me.battlefield)]
+        if isinstance(e, v.Attach):                                   # all that we describe helps whoever has what it is attached to
+            ours = {t.id for t in state.me.battlefield}
+            fit = [r for r in fit if r.id in ours]
         if isinstance(e, v.Tap):                                      # what is tapped already gains nothing by it
             down = {b.id for s, _ in _sides(state) for b in s.battlefield if b.tapped}
             fit = [r for r in fit if r.id not in down]

@@ -150,6 +150,8 @@ def test_a_plan_that_was_tampered_with_is_refused(deck: Deck) -> None:
                 got = prove(state, (*p.steps[:k], b, *p.steps[k + 1:]))
                 assert not got.legal and not got.certain and not got.won, (seed, p.name, str(b))
             used = {s.source.id for s in a.payment.steps if isinstance(s, Tap)}
+            if not used & {t.id for t in state.me.battlefield}:                        # lands that the plan fetches first: nothing to tap beforehand
+                continue
             bare = state.with_me(battlefield=tuple(replace(t, tapped=True) if t.id in used else t for t in state.me.battlefield))
             assert not prove(bare, p.steps).certain, (seed, p.name)
     assert seen

@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from ..cards import find
 from ..cards.card import cost_of
-from ..cards.vocabulary import IT, Dig, Draw, LoseGame, MakeToken, May, NextUpkeep, Search, YOU
+from ..cards.vocabulary import IT, Dig, Draw, LoseGame, MakeToken, May, NewTargets, NextUpkeep, Search, YOU
 from ..decks.recipe import Deck, WIN
 from ..model.apply import apply, settle
 from ..model.rules import best_type, matches
@@ -206,8 +206,18 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
         fit = _sought(p, state)
         return _of(p, small.dearest(fit, deck)) if fit or not p.may_decline else w.NO
     if p.topic is Topic.TARGET:
-        return w.choose(min(p.options, key=lambda o: _aim(o, state, deck)).key)
+        was = _aimed_already(state)
+        return w.choose(min(p.options, key=lambda o: (o.key in was, _aim(o, state, deck))).key)
     return _of(p, small.dearest(_things(p, state), deck))
+
+
+def _aimed_already(state: State) -> frozenset[str]:
+    """New targets for a spell: what it is aimed at as it is. To name that again changes nothing."""
+    top = state.stack[0] if state.stack else None
+    if top is None or not top.mine or not any(isinstance(e, NewTargets) for e in facts.words(top.card.cast if top.is_spell else top.effects)):
+        return frozenset()
+    names = {t.name for t in top.targets}
+    return frozenset(t.id for i in state.stack[1:] if i.card.name in names for t in i.targets)
 
 
 def _aim(o: Option, state: State, deck: Deck) -> tuple[bool, float, str]:

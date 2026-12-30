@@ -307,14 +307,22 @@ def in_order(state: State) -> State:
 
 # ---- recipes -----------------------------------------------------------------------------------------------------
 def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(), nodes: int = NODES, tries: int = TRIES) -> Plan | None:
-    """``nodes`` and ``tries``: as for ``search``; fewer to know whether there is a way than to choose the best."""
+    """``nodes`` and ``tries``: as for ``search``; fewer to know whether there is a way than to choose the best. What untaps our sources is
+    looked at only where there is no way without it: with it there are so many more ways that the search might end before it finds the short one."""
     if not _reachable(state, r):
         return None
+    if (plan := _of_recipe(state, deck, r, avoid, nodes, tries, frozenset())) is not None:
+        return plan
+    untap = frozenset(t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.command) if facts.untaps(t.card))
+    return _of_recipe(state, deck, r, avoid, nodes, tries, untap) if untap and nodes == NODES else None
+
+
+def _of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused, nodes: int, tries: int, more: frozenset[str]) -> Plan | None:
     pieces = frozenset(n for group in r.pieces for n in group)
     missing = frozenset(n for group in r.pieces if not _held(state, r, group) for n in group)
     top = bool(missing) and (any(s.to == v.TOP and s.who == v.YOU for t in _zones(state, r) for s in facts.searches(t.card)) or bool(set(state.top)))
     useful = pieces | {t.card.name for t in (*state.hand, *state.me.battlefield, *state.me.graveyard, *state.me.command, *state.lent_cards)
-                       if _helps(t.card, missing, top, r)}
+                       if _helps(t.card, missing, top, r)} | more
     if not bound.enough(state, r.pieces, useful):
         return None
     if r.aim == DRAW:

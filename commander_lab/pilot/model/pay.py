@@ -115,7 +115,7 @@ def _tap(at: _At, s: Source, makes: Iterable[str], m: _Means) -> Iterator[_At]:
     if s.ref.id in at.used or s.partner is not None and s.partner.id in at.used or at.life + s.life >= m.life \
             or m.before.get(s.ref.id, s.ref.id) not in {*at.used, s.ref.id}:
         return
-    now = _At(at.pool, at.used | {s.ref.id} | ({s.partner.id} if s.partner else set()), at.life + s.life, at.phyrexian,
+    now = _At(at.pool, at.used if s.again else at.used | {s.ref.id} | ({s.partner.id} if s.partner else set()), at.life + s.life, at.phyrexian,
               at.loss, at.steps, (*at.partners, s.partner) if s.partner else at.partners,
               (*at.gone, s.ref) if s.gone else at.gone)
     for fed in _feed(now, s, m) if s.cost.value else (now,):

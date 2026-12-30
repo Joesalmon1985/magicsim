@@ -39,6 +39,7 @@ class Source:
     only_abilities: bool = False
     later: int = 0                     # life lost by a trigger that waits on the stack
     wastes: int = 0                    # mana it could still make without being given up, if this gives it up
+    again: bool = False                # it costs mana and nothing else: one payment may use it as often as that mana lasts
 
     def allows(self, spell: Card | None, ability_of: Card | None = None) -> bool:
         """May its mana pay for this spell, or for an ability of this card?"""
@@ -173,7 +174,8 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
         limit = replace(limit, only=replace(limit.only, subtypes=(thing.of_type,)))
     return Source(thing.ref, index, makes, many, cost_of(a.cost), life, any(isinstance(c, (Sacrifice, ExileCost)) for c in a.extra),
                   not any(isinstance(s, StaysTapped) for s in thing.card.static), partner,
-                  *((limit.only, limit.only_spells, limit.only_abilities) if limit else (None, False, False)), later)
+                  *((limit.only, limit.only_spells, limit.only_abilities) if limit else (None, False, False)), later,
+                  again=not a.extra and a.per_turn is None and cost_of(a.cost).value > 0)
 
 
 def _done(state: State, thing: Thing, a: Ability) -> Iterator[Effect]:
