@@ -87,15 +87,19 @@ def words_of(action: Action, offered: Option | None) -> str:
     return offered.ability(loyalty or ability.cost, said[0] if said else "")
 
 
-def mana_words(action: Action) -> str:
-    """The engine's words for a mana ability, up to the first name in them. Several of one permanent differ in nothing else."""
+def mana_words(action: Action, state: State | None = None) -> str:
+    """The engine's words for a mana ability, up to the first name in them. Several of one permanent differ in nothing else. ``state``: who
+    may have lent it, where the ability does not say."""
     assert action.source is not None
     key, _, lender = action.ability.partition(" of ")
     card = find(lender if lender in catalogue() else action.source.name)
     ability = card.ability(key) if card.name == lender or not lender else None
     if ability is None:                                                       # given by another permanent, whose words stand around it
-        lent = [t for r in catalogue().get(lender, {}).get("rules") or () for t in re.findall(r'"([^"]*)"', re.sub(r"<[^>]+>", "", r)) if "Add " in t]
-        return lent[0].strip().lower() if lent else "{t}: add "
+        lenders = [lender] if lender in catalogue() else [t.card.name for t in state.me.battlefield] if state is not None else []
+        lent = [t for n in dict.fromkeys(lenders) for r in catalogue().get(n, {}).get("rules") or ()
+                for t in re.findall(r'"([^"]*)"', re.sub(r"<[^>]+>", "", r)) if "Add " in t]
+        meant = [t for t in lent if ("any color" if key == "any" else f"{{{key}}}") in t]
+        return (meant or lent)[0].strip().lower() if lent else "{t}: add "
     said = [t for r in catalogue().get(card.name, {}).get("rules") or () if effects_said(card, t := re.sub(r"<[^>]+>", "", r)) == ability.effects]
     tapped = [t for t in said if ("{T}" in t.partition(":")[0]) == any(isinstance(c, TapSelf) for c in ability.extra)]
     return (tapped or said or [""])[0].partition("{this}")[0].strip().lower()
@@ -185,7 +189,7 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
         return w.NO
     later = tuple(e for then, p in paid_later(state, action) for e in entries(p, then)) if state is not None else ()
     if action.kind is Kind.MANA:
-        said, plan = mana_words(action), ",".join((*entries(action.payment, state), *later))
+        said, plan = mana_words(action, state), ",".join((*entries(action.payment, state), *later))
         return {**w.float_mana(action.source.id), **({"text": said} if said else {}), **({"mana_plan": plan} if plan else {})}
     return w.play(action.source.id, (*entries(action.payment, state), *later), exact=exact, ability=words_of(action, offered))
 

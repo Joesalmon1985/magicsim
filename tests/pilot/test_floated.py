@@ -15,7 +15,7 @@ from commander_lab.pilot.execute.bind import bind
 from commander_lab.pilot.execute.reply import reply
 from commander_lab.pilot.execute.send import entries, is_offered, mana_words, start
 from commander_lab.pilot.model.apply import apply
-from commander_lab.pilot.model.mana import sources
+from commander_lab.pilot.model.mana import abilities_of, sources
 from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Ref, Side, Spend, State, Tap, Thing, replace
 from commander_lab.pilot.wire.prompts import Prompt, Topic, _option, parse
 
@@ -196,3 +196,46 @@ def test_the_same_words_asked_again_are_the_cost(cost: str, aim: int, give: int)
     a = Action(Kind.ACTIVATE, state.me.battlefield[0].ref, "untap", targets=(lands[aim].ref,), payment=Payment(**{cost: (lands[give].ref,)}))
     assert reply(p, a, state, 0) == {"choice": a.targets[0].id}
     assert reply(p, a, state, 1) == {"choice": getattr(a.payment, cost)[0].id} != {"choice": a.targets[0].id}
+
+
+LENDERS = ("Enduring Vitality", "Cryptolith Rite", "Chromatic Lantern")
+OWN = ("Avacyn's Pilgrim", "Llanowar Elves", "Elvish Mystic", "Birds of Paradise", "Selvala, Heart of the Wilds", "Bloom Tender")
+
+
+@pytest.mark.parametrize("lender", [n for n in LENDERS if n in catalogue()])
+@pytest.mark.parametrize("name", OWN)
+def test_a_lent_ability_is_named_in_its_lenders_words(lender: str, name: str) -> None:
+    """"{t}: add " fitted Avacyn's own white as well, and the engine took that: five white instead of five blue."""
+    state = table(name, "", lender)
+    thing = next(t for t in state.me.battlefield if t.card.name == name)
+    for a in abilities_of(state, thing):
+        words = mana_words(Action(Kind.MANA, thing.ref, a.key), state)
+        own = [re.sub(r"<[^>]+>", "", r).lower() for r in catalogue()[name]["rules"]]
+        if a in thing.card.mana_abilities:
+            assert sum(words in r for r in own) == 1
+        else:
+            assert words == "{t}: add one mana of any color." and (name == "Birds of Paradise" or not any(words in r for r in own))
+
+
+def test_what_is_eaten_is_not_tapped_for_it() -> None:
+    """The Cabbage Merchant taps two Foods for one mana; the one that is eaten taps itself."""
+    foods = [replace(t, id=f"p{i}") for i, t in enumerate(table("Food", "", "Food", "Food", "Food").me.battlefield)]
+    pay = Payment((Tap(Ref("m", "The Cabbage Merchant"), 0, "G", partner=foods[2].ref),), sacrificed=(foods[0].ref,), tapped=(foods[2].ref,))
+    eat = Action(Kind.ACTIVATE, foods[0].ref, "eat", payment=pay)
+    state = table("Food")
+    state = replace(state, me=replace(state.me, battlefield=tuple(foods)))
+    chosen: list[str] = []
+    for n in range(2):
+        left = [{"id": t.id, "name": "Food Token", "target_type": "permanent", "index": i} for i, t in enumerate(foods) if t.id not in chosen]
+        asked = prompt("GAME_TARGET", f"Select untapped Foods you control (selected {n} of 2, min 2)", LegalSpec("select", left))
+        assert asked.topic is Topic.TAP_COST
+        answer = reply(asked, eat, state, 0)
+        assert answer is not None
+        chosen.append(answer["choice"])
+    assert chosen[0] == "p2" and "p0" not in chosen and len(set(chosen)) == 2
+
+
+@pytest.mark.parametrize("foods, makes", [(1, False), (2, True), (3, True)])
+def test_the_merchant_needs_two(foods: int, makes: bool) -> None:
+    state = table("The Cabbage Merchant", "", *["Food"] * foods)
+    assert any(s.ref.name == "The Cabbage Merchant" for s in sources(state)) == makes

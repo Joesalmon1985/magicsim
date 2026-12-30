@@ -166,7 +166,7 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     for c in a.extra:
         if isinstance(c, TapOther):
             partner = _partner(state, thing, c.what)
-            if partner is None:
+            if partner is None or c.count > 1 and sum(not t.tapped and t.id != thing.id and matches(c.what, t.card, thing=t) for t in state.me.battlefield) < c.count:
                 return None
     if not makes or life + later >= state.me.life:
         return None

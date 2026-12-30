@@ -149,7 +149,7 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"^Put .+ into your hand\?$", Topic.TAKE_IT),
     (r"^Put Gemstone Caverns onto the battlefield\?", Topic.OPENING),
     (r"without paying its mana cost|^Cast ", Topic.CAST_IT),
-    (r"untapped creature", Topic.TAP_COST),
+    (r"untapped creature|^Select (an? )?untapped .+ you control", Topic.TAP_COST),
 )
 
 

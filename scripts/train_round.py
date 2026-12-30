@@ -1019,10 +1019,10 @@ def cell_defs_twin48(source: str) -> list[dict]:
 
 def cell_defs_late(sources: str) -> list[dict]:
     """Every game that a seat won on its own turn W with one kind of pilot, played again with that ONE seat handed to the other kind: as W begins
-    (-w0) and as its own turn before begins (-w1). All else stays as it was, so the game runs alike up to there, and what is not won from there
+    (-w0), and as its own turn one and two before that begins (-w1, -w2). All else stays as it was, so the game runs alike up to there, and what is not won from there
     is the doing of that pilot. The game ends one round after the turn that won."""
     out = []
-    for back in (0, 1):
+    for back in (0, 1, 2):
         for source in sources.split(","):
             found = next(d for d in (RUNS, *EARLIER) if (d / source / "manifest.json").exists())
             for c in json.loads((found / source / "manifest.json").read_text(encoding="utf-8"))["cells"]:
