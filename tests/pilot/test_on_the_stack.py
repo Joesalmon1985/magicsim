@@ -60,3 +60,30 @@ def redirected(to: str) -> State:
 def test_a_new_target_is_another_one(was: str, order: int) -> None:
     said = unplanned(Prompt(Ask.ONE_OF, Topic.TARGET, PLAYERS[::order]), redirected(was), DECK)
     assert said["choice"] not in {was, "p3"}
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_search_for_two_players_is_ours_first(order: int) -> None:
+    """Scheming Symmetry: two target players. Then the one who holds least."""
+    ours = Item("stack:1:Scheming Symmetry", find("Scheming Symmetry"), True, "me", is_spell=True)
+    state = at("", "Swamp")
+    first = state.others[0]
+    state = replace(state, stack=(ours,), others=(replace(first, name="caster", id="p4", hand_size=6), replace(first, name="third", id="p1", hand_size=2)))
+    assert unplanned(Prompt(Ask.ONE_OF, Topic.TARGET, PLAYERS[::order]), state, DECK)["choice"] == "p3"
+    rest = tuple(o for o in PLAYERS if not o.you)[::order]
+    assert unplanned(Prompt(Ask.ONE_OF, Topic.TARGET, rest), state, DECK)["choice"] == "p1"
+
+
+def test_harm_is_not_for_us() -> None:
+    """Brain Freeze puts cards into a graveyard: it neither draws nor searches."""
+    ours = Item("stack:1:Brain Freeze", find(FREEZE), True, "me", is_spell=True)
+    state = at("", "Island")
+    state = replace(state, stack=(ours,), others=(replace(state.others[0], name="third", id="p1"),))
+    assert unplanned(Prompt(Ask.ONE_OF, Topic.TARGET, PLAYERS[1:]), state, DECK)["choice"] == "p1"
+
+
+def test_a_hand_is_looked_at_that_is_not_ours() -> None:
+    ours = Item("stack:1:Gitaxian Probe", find("Gitaxian Probe"), True, "me", is_spell=True)
+    state = at("", "Island")
+    state = replace(state, stack=(ours,), others=(replace(state.others[0], name="third", id="p1"),))
+    assert unplanned(Prompt(Ask.ONE_OF, Topic.TARGET, PLAYERS[1:]), state, DECK)["choice"] == "p1"

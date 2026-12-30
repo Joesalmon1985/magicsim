@@ -221,10 +221,11 @@ def _aimed_already(state: State) -> frozenset[str]:
 
 
 def _aim(o: Option, state: State, deck: Deck) -> tuple[bool, float, str]:
-    """What lets us draw is for us, then for who is furthest from winning by cards. Of all else that the model does not know we expect
+    """What lets us draw or search is for us, then for who is furthest from winning by cards. A spell may draw for us beside its
+    target (Gitaxian Probe), so there only a search counts. Of all else that the model does not know we expect
     harm: to others, and there to what is worth most or to who has least life left."""
     top = state.stack[0] if state.stack else None
-    if o.is_player and top is not None and top.mine and any(isinstance(e, Draw) and e.who == YOU for e in facts.words(top.effects)):
+    if o.is_player and top is not None and top.mine and any(isinstance(e, Search if top.is_spell else (Draw, Search)) and e.who == YOU for e in facts.words(top.card.cast if top.is_spell else top.effects)):
         return not o.you, next((s.hand_size for s in state.others if s.name == o.name), 0), o.name
     for s in state.others:
         if o.is_player and o.name == s.name:
