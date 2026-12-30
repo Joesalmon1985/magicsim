@@ -12,9 +12,10 @@ from ..decks.recipe import DRAW, Deck, ENGINE, Recipe, WIN
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.chance import in_library
+from ..model.rules import spell_cost
 from ..model.state import Action, Kind, PASS, Ref, State, Thing, replace
 from ..weights import WEIGHTS
-from . import ahead, bound, combat, facts, loops, riches
+from . import ahead, bound, combat, facts, loops, pile, riches
 from .defence import NOTHING, answers, survivals
 from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
@@ -41,6 +42,7 @@ FINAL = 3                                             # good turns of which we a
 SHORT = 300                                           # plays tried for a big draw: a longer look brought nothing more
 STARTS = 60                                           # of a loop that are tried to the end
 LOCKS = (v.Forbid, v.Tax, v.NoTriggers, v.StaysOut, v.PayLessMana, v.StaysTapped)          # of an opponent: what may stand between us and a win
+LONG = 1500                                           # positions, where all is at hand but what opens the graveyard must be brought back first
 SECOND = 200                                          # plays tried for another way to win once one is certain
 
 
@@ -83,8 +85,9 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
                    riches.rich(state, engine, avoid) if engine is not None else None, finds)
     ready = [p for r in deck.recipes if r.name not in planned and (p := _prepare(state, deck, r, avoid, finds)) is not None]
     rest = _land(state, deck, avoid, turn) or hold
+    piled = pile.best(state, deck, avoid, finds, _left) if not glance else None
     more = _another_turn(state, deck, avoid, finds, [Line((), state), *(Line(p.steps, p.after) for p in (*only(turn), *ready, rest) if p is not hold)])
-    return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(turn, _begun(state, deck, turn)), rest))
+    return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(piled, turn, _begun(state, deck, turn)), rest))
 
 
 def complete(state: State, deck: Deck) -> frozenset[str]:
@@ -98,7 +101,7 @@ def _before_ours(state: State, deck: Deck, avoid: Refused) -> tuple[Plan, ...]:
     What can be played at this time is said by the model; what is worth it, as in our own turn."""
     finds = _Then(avoid)
     ready = [p for r in deck.recipes if (p := _prepare(state, deck, r, avoid, finds)) is not None]
-    return tuple(_ahead(p, state, deck, finds) for p in (*ready, *only(develop(state, deck, avoid=avoid, finds=finds))))
+    return tuple(_ahead(p, state, deck, finds) for p in (*ready, *only(pile.best(state, deck, avoid, finds, _left), develop(state, deck, avoid=avoid, finds=finds))))
 
 
 def _unlocked(state: State, deck: Deck, avoid: Refused) -> Plan | None:
@@ -357,6 +360,8 @@ def in_order(state: State) -> State:
 def of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset(), nodes: int = NODES, tries: int = TRIES) -> Plan | None:
     """``nodes`` and ``tries``: as for ``search``; fewer to know whether there is a way than to choose the best. What untaps our sources is
     looked at only where there is no way without it: with it there are so many more ways that the search might end before it finds the short one."""
+    if r.aim == WIN and r.loop and all(_held(state, r, g) for g in r.pieces) and any(facts.opens_graveyard(find(n)) and _brought_back(state, n) for n in _back(state, r)):
+        nodes, tries = max(nodes, LONG), max(tries, 2 * LONG)
     if not _reachable(state, r):
         return None
     if (plan := _of_recipe(state, deck, r, avoid, nodes, tries, frozenset())) is not None:
@@ -501,6 +506,12 @@ def _back(state: State, r: Recipe) -> frozenset[str]:
     ours = {t.card for t in (*state.hand, *state.me.battlefield, *state.me.command, *state.lent_cards)} | {
         t.card for t in state.me.graveyard if any(w.zone == v.GRAVEYARD for w in t.card.ways)}
     return frozenset(n for n in lost if any(facts.returns(c, n) for c in ours if c.name != n))
+
+
+def _brought_back(state: State, name: str) -> bool:
+    """We can pay for something that returns it from the graveyard, one source of mana played first counted in."""
+    cards = [(t, w) for t in state.hand for w in (None, *t.card.ways)] + [(t, w) for t in state.me.graveyard for w in t.card.ways if w.zone == v.GRAVEYARD]
+    return any((c := spell_cost(state, t, w, 0)) is not None and c.value <= mana_at_hand(state) + 1 for t, w in cards if facts.returns(t.card, name))
 
 
 def _reachable(state: State, r: Recipe) -> bool:

@@ -125,6 +125,16 @@ The first handovers one turn before a recorded win (`tr-s08`) show whole turns i
 - **Repaired.** A card that gives a spell new targets (Deflecting Swat) was taken for a counterspell against spells that have no target. Once one had been seen, RogSi kept Necropotence and Mystical Tutor in hand turn after turn. The same turns today: Mox Diamond, Necropotence and the draws (`fresh-07-b`, turn 4); Ancient Tomb and Mystical Tutor for Ad Nauseam (`fresh-04-b`, turn 4). Spells that only copy, and what counters abilities only, are no answers any more either. A counterspell we have seen is still respected.
 - **Open.** One counterspell is counted against the whole turn and not against one spell (`seen-08-a`, Sisay). With the first cause gone this touches about 1% of turns (6 of 721), so it waits.
 
+## Intuition and Gifts Ungiven: a pile an opponent splits
+Blue Farm holds one of the two in about a third of its games. In the games counted, the old pilots cast one in 7 of 32 and won 5 of those 7; the new ones cast one in 1 of 32. The planner stopped at "an opponent chooses". Now (`tactics/pile.py`) it builds the best pile for each win recipe, plays on from **every** split, and counts the worst. Such a plan is never called certain.
+
+| Recorded moment | Before | Now |
+|---|---|---|
+| `s03-fresh-13-a`, turn 8 | no win seen | a win this turn from every split, 0.76 with the risk of an answer (Breach, Diamond, Freeze) |
+| `s03-fresh-05-a`, turn 5 | no win seen | a win next turn from every split, 0.58 |
+
+On 16 other Blue Farm moments it chooses a pile three times and plays as before in the rest. On the 64 recorded winning turns still 35 picks with a chance to win. **Not shown yet:** a pile carried out in a real game. The slowest of these decisions takes 8 s. Two rows of the matrix stay open: the pile for a discard outlet with Reanimate, and Intuition for three outlets.
+
 ## Time
 Three of the longest decisions of `tr-s06`, played again on the same machine: 203 s to 22 s, 44 s to under 0.1 s, 37 s to 8 s. On the 64 recorded winning turns: median 1.4 s, longest 7.7 s. A few decisions still take 11 to 22 s; the limit is 10 s.
 

@@ -65,13 +65,18 @@ def chance(state: State, deck: Deck, finds: Finds) -> float:
     return state.memo["ahead", finds.avoid]
 
 
-def _best(there: State, deck: Deck, finds: Finds) -> float:
+def at_once(state: State, deck: Deck, finds: Finds) -> float:
+    """That we win this turn, engines aside."""
+    return state.chance * _best(state, deck, finds, engines=False)
+
+
+def _best(there: State, deck: Deck, finds: Finds, engines: bool = True) -> float:
     """The best win then. Engines cost most to look at: those that stand are asked first, then one by one, and only if nothing else wins."""
     def part(r: Recipe | None) -> float:
         p = finds(there, deck, r)
         return p.features.wins * _unstopped(p.features) if p is not None else 0.0
     return max((part(r) for r in deck.recipes if r.aim != ENGINE), default=0.0) or next(
-        (w for r in (None, *(r for r in deck.recipes if r.aim == ENGINE)) if (w := part(r))), 0.0)
+        (w for r in (None, *(r for r in deck.recipes if r.aim == ENGINE and engines)) if (w := part(r))), 0.0)
 
 
 def _unstopped(f: Features) -> float:
@@ -80,4 +85,4 @@ def _unstopped(f: Features) -> float:
     return max(0.0, 1.0 + (f.risk * (1.0 - f.known) * price["risk_wins"] + f.known * price["known_wins"]) / price["wins"])
 
 
-__all__ = ["chance", "next_turn"]
+__all__ = ["at_once", "chance", "next_turn"]
