@@ -113,8 +113,8 @@ def digs(card: Card) -> bool:
 
 @lru_cache(maxsize=None)
 def answers(card: Card) -> tuple[v.Counter | v.ExileObject | v.NewTargets, ...]:
-    """The ways it stops a spell. New targets for itself or its own copies stop nothing."""
-    return tuple(e for e in spell_words(card) if isinstance(e, v.Counter) or isinstance(e, v.NewTargets) and isinstance(e.what, v.Filter)
+    """The ways it stops a spell. New targets for itself or for a copy stop nothing."""
+    return tuple(e for e in spell_words(card) if isinstance(e, v.Counter) or isinstance(e, v.NewTargets) and isinstance(e.what, v.Filter) and not e.copy
                  or isinstance(e, v.ExileObject) and e.zone == v.STACK)
 
 

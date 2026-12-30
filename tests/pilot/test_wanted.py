@@ -111,7 +111,8 @@ def test_a_land_for_the_colours_of_the_hand_is_worth_the_one_it_costs() -> None:
 def test_every_answer_can_be_held_against_every_spell() -> None:
     cards = [c for c in map(find, sorted(TABLE)) if c.cost is not None]
     for a in (c for c in cards if facts.answers(c)):
-        assert any([stops(a, c) for c in cards]), a.name
+        spells = any(not f.ability for e in facts.answers(a) for f in (e.what.either or (e.what,)))
+        assert any([stops(a, c, aimed) for c in cards for aimed in (0, 1)]) is spells, a.name                 # new targets: only for what has one
     assert not facts.answers(find("Flusterstorm")) or all(isinstance(e.what, Filter) for e in facts.answers(find("Flusterstorm")))
 
 

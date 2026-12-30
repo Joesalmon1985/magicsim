@@ -1,5 +1,7 @@
 # What the old pilots knew, asked of the new pilot: Kinnan, Sisay, RogThras
 
+**Since this was measured, repaired:** gaps 1 to 4 of the list at the end. The table shows the state before.
+
 Measured with `probe_a.py` (same folder). Run from the repo root with `PYTHONHASHSEED=0`; about 3 minutes. A probe id in
 the tables (`kw.basalt_finale`) is a small made position in that file; give a part of an id to run only those.
 

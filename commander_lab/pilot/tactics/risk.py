@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from ..cards import find
+from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..model.rules import matches, spell_cost
 from ..model.state import Action, Kind, Side, State, Thing, replace
@@ -19,13 +20,20 @@ def open_mana(side: Side) -> int:
 
 
 @lru_cache(maxsize=None)
-def stops(answer: Card, spell: Card) -> bool:
-    return any(matches(e.what, spell) for e in facts.answers(answer))
+def stops(answer: Card, spell: Card, aimed: int = 0) -> bool:
+    """``aimed``: the targets the spell has. New ones do nothing to a spell without any, unless whoever chooses them takes the spell too."""
+    return any(_fits(e, spell, aimed) for e in facts.answers(answer))
 
 
-def known_answers(state: State, spell: Card) -> tuple[Card, ...]:
+def _fits(e: v.Counter | v.ExileObject | v.NewTargets, spell: Card, aimed: int) -> bool:
+    if isinstance(e, v.NewTargets) and not aimed and not e.control:
+        return False
+    return any(not f.ability and (not f.single_target or aimed == 1) and matches(f, spell) for f in e.what.either or (e.what,))
+
+
+def known_answers(state: State, spell: Card, aimed: int = 0) -> tuple[Card, ...]:
     """Cards we saw go to an opponent's hand that stop this spell and can be paid for."""
-    return tuple(c for o in state.others for c in o.known_hand if stops(c, spell) and _payable(state, o, c))
+    return tuple(c for o in state.others for c in o.known_hand if stops(c, spell, aimed) and _payable(state, o, c))
 
 
 def _payable(state: State, side: Side, answer: Card) -> bool:
@@ -48,10 +56,10 @@ def takes_part(state: State, o: Side) -> float:
 
 def of_plan(state: State, steps: tuple[Action, ...]) -> tuple[float, tuple[str, ...], bool]:
     """The chance that somebody stops it, the kinds of answer that do, and whether we know of one."""
-    spells = [t.card for a in steps if a.kind is Kind.CAST and a.source and (t := _card(state, a))]
+    spells = [(t.card, len(a.targets)) for a in steps if a.kind is Kind.CAST and a.source and (t := _card(state, a))]
     if not spells:
         return 0.0, (), False
-    known = any(known_answers(state, s) for s in spells)
+    known = any(known_answers(state, s, n) for s, n in spells)
     safe, rates = 1.0, WEIGHTS.rates
     for o in state.others:
         unknown = max(0, o.hand_size - len(o.known_hand))

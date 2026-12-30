@@ -1,5 +1,7 @@
 # Old pilot against new pilot: Blue Farm, RogSi, Hashaton
 
+**Since this was measured, repaired:** gap 1 of the list at the end, for the end step before our turn. The table shows the state before.
+
 Measured on the branch as it was around 13:00 on 30 Dec 2026 (files may have changed since). Every verdict comes from a
 made position asked of the new model and planner: `probe_b.py` beside this file (all parts, about 80 seconds).
 It asks the planner only; nothing was played on XMage.

@@ -91,6 +91,40 @@ In `s03-ia-fresh-08-a` a RogThras seat (frozen build) began the same plan of 145
 
 Mana that came out otherwise than foreseen broke 133 of 301 plans in `tr-s06`, but 115 of them lie in a single game that was won, where Deadpool had an opponent's Kinnan text. Payments themselves are carried out as asked: 9,678 of 9,838 out of the pool.
 
+## What a difference means for a plan
+A position that is not as foreseen no longer ends a plan by itself. The rest of the plan is played in the model from the real position (`execute/mend.py`): it **ends** the plan, is **repaired** and the valid rest kept, is **better** and thought over again, or is **the same**. The comparison itself is not switched off. The same plan is never begun twice from one position in a turn, and a plan that broke three times in a turn is given up.
+
+## The projection, measured against the server's own log
+An empty stack was taken for proof that no opponent had acted. It is none: in 20 of 164 such cases one had. Read from the server's log instead (`scripts/projection.py`), `tr-s06`, new seats: 7,821 plays, 544 not as foreseen, 451 of them with nobody else acting. 309 of those are the two loops described above; about 142 (2% of plays) are faults of the model or the link. Two are repaired:
+- mana from an ability that another permanent lends was asked for in words that fitted the creature's own ability too, and the engine took that (white instead of blue);
+- the Food that was to be eaten was tapped for The Cabbage Merchant.
+
+## Coverage: what the old pilots know and the new ones do not
+Two matrices, made with positions built for the purpose: [Kinnan, Sisay, RogThras](coverage/matrix_a.md) and [Blue Farm, RogSi, Hashaton](coverage/matrix_b.md). They say what the planner finds, not how often it matters, so each gap was held against recorded games before anything was done about it.
+
+| Gap | In games | State |
+|---|---|---|
+| Endless mana and an ability that draws was no win | one of the 64 recorded winning turns (RogThras) | **repaired** (`tactics/riches.py`) |
+| The spell that wins was spent as a tutor | seen on made positions | **repaired**, only if every other way has been tried |
+| A lock of an opponent was not removed before a win | seen on made positions | **repaired** |
+| A certain win was claimed under Lavinia: X was left out of the mana value | false win | **repaired** in the rules and in the proof |
+| Nothing was done in the turns of others with an empty stack, above all at the end of the turn before ours | old pilots 0.2 to 0.9 plays a game (Sisay more, in single games), new ones next to none: at that end step they were not even asked | **repaired**, see below |
+| A whole turn was thrown away for one step its own proof refused | 1 of 131 turns | **repaired** |
+| Six cards at a risk or nothing, so the pilot waited | 1 of 113 turns | **repaired**: the first play is offered by itself |
+| A shield before our own win | new pilots already use shields as often as the old | not a main cause |
+| Witness, Woodland, Chatterstorm and Magus routes of RogThras; engines without a recipe | not counted yet | open |
+
+**Expected and not found:** that useful cards stay in hand. Over 113 recorded turns a card that would have left us better off stayed in hand twice. A first count said far more; it was wrong, since it valued spells that were still on the stack.
+
+On the 64 recorded winning turns the pilot now picks a play with a real chance to win in 35 (32 before this week's last repairs, 34 before these); none was lost. Thinking takes 8% longer.
+
+These positions have now been used to find and repair faults. **They are development data.** So is the half of the missed wins that was kept closed for G1. The final evaluation needs deals nobody has looked at; that is G3.
+
+## One turn before the win: feared for nothing
+The first handovers one turn before a recorded win (`tr-s08`) show whole turns in which RogSi plays a land and passes with its best play in hand. Two causes, read from the plans it had (`scripts/ask.py`):
+- **Repaired.** A card that gives a spell new targets (Deflecting Swat) was taken for a counterspell against spells that have no target. Once one had been seen, RogSi kept Necropotence and Mystical Tutor in hand turn after turn. The same turns today: Mox Diamond, Necropotence and the draws (`fresh-07-b`, turn 4); Ancient Tomb and Mystical Tutor for Ad Nauseam (`fresh-04-b`, turn 4). Spells that only copy, and what counters abilities only, are no answers any more either. A counterspell we have seen is still respected.
+- **Open.** One counterspell is counted against the whole turn and not against one spell (`seen-08-a`, Sisay). With the first cause gone this touches about 1% of turns (6 of 721), so it waits.
+
 ## Time
 Three of the longest decisions of `tr-s06`, played again on the same machine: 203 s to 22 s, 44 s to under 0.1 s, 37 s to 8 s. On the 64 recorded winning turns: median 1.4 s, longest 7.7 s. A few decisions still take 11 to 22 s; the limit is 10 s.
 
