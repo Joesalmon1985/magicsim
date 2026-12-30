@@ -5,14 +5,17 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from ..decks.recipe import Deck
+from ..model.actions import Wishes
 from ..model.rules import spell_cost
 from ..model.state import Action, Kind, State, replace
 from ..weights import WEIGHTS
 from . import facts, risk
 from .plan import Aim, Features, Plan
 from .proof import prove
+from .rewrite import stopped
 from .search import Line, mana_at_hand
 from .value import debt, hoped, mana_next_turn, value
+from .wanted import wanted
 
 BIG_DRAW = 4.0                                        # cards that count as a draw towards a win
 
@@ -44,15 +47,26 @@ def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], 
     here = value(state, deck)
     chance = after.chance / state.chance * (1.0 if clear else rates["win_at_most"]) if after.won else by_draw(after, state)
     gain = 0.0 if after.won else (1.0 - chance) * (hoped(after, state, deck, here) - here + saved)     # what we hold after a win is worth nothing
+    one = bool(known and not chance and not saved)                         # a turn of several plays: their answer takes one of them
+    stake = _stake(state, deck, steps, here, gain) if one else 1.0
     cast = {a.source.id for a in steps if a.kind is Kind.CAST and a.source is not None}              # one thrown away is a card less already
     return Features(
         wins=chance, cards=len(after.hand) + new - len(state.hand), gain=gain + saved * after.won,
         mana=float(mana_next_turn(after) - mana_next_turn(state)), life=max(0, after.me.life) / 40.0,
-        answers=float(answers_ready(after)), risk=danger, known=float(known),
-        spent=float(_used_up(state, steps)),
+        answers=float(answers_ready(after)), risk=danger, known=float(known), stake=stake,
+        spent=float(_used_up(state, steps)) if not one else min(1.0, _used_up(state, steps)),
         danger=max((facts.threat(i.card) / 10.0 for i in state.stack if not i.mine), default=0.0), round=float(state.round),
         saves_game=saves_game, exposed=exposed, lost=(1.0 - chance) * (debt(state) > 0.0),
         answers_used=(1 - chance) * sum(1 for t in state.hand if t.id in cast and facts.answers(t.card)))
+
+
+def _stake(state: State, deck: Deck, steps: tuple[Action, ...], here: float, gain: float) -> float:
+    """What the turn loses with the spell gone that they would stop, as a part of its gain. One answer stops one spell, and no ability."""
+    if gain <= 0.0:
+        return 1.0
+    w = Wishes(wants=wanted(state, deck), payments=2)
+    left = min((hoped(stopped(state, steps, k, w), state, deck, here) - here for k in risk.exposed(state, steps)), default=0.0)
+    return min(1.0, max(0.0, (gain - left) / gain))
 
 
 def _used_up(state: State, steps: tuple[Action, ...]) -> int:

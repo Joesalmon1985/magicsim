@@ -8,7 +8,8 @@ from ..decks.recipe import Deck
 from ..model.actions import Wishes, actions
 from ..model.apply import apply
 from ..model.legal import refused
-from ..model.state import Action, Kind, PASS, State, replace
+from ..model.move import put
+from ..model.state import Action, Kind, PASS, State, Thing, replace
 from .search import Line
 from .value import value
 
@@ -99,10 +100,26 @@ def resolved(line: Line) -> Line:
     return line
 
 
+def stopped(state: State, steps: tuple[Action, ...], k: int, w: Wishes) -> State:
+    """Where these plays lead if the spell of step ``k`` is countered: it is paid for and gone, and the others go on as far as they still can."""
+    for a in steps[:k]:
+        state = apply(state, a)
+    state = apply(state, steps[k])
+    at = next((i for i, item in enumerate(state.stack) if item.mine and item.is_spell and item.action == steps[k]), None)
+    if at is not None:
+        thing, card = state.stack[at].thing, state.stack[at].card
+        state = replace(state, stack=state.stack[:at] + state.stack[at + 1:])
+        state = put(state, (thing or Thing(steps[k].source.id if steps[k].source else "", card),), "graveyard")
+    line = resolved(Line((), state))
+    for a in steps[k + 1:]:
+        line = replayed(line, (a,), w) or line
+    return line.after
+
+
 def paid_otherwise(state: State, a: Action, w: Wishes) -> list[Action]:
     """This play with each way to pay for it."""
     only = frozenset({a.source.name}) if a.source is not None else None
     return [b for b in actions(state, replace(w, only=only, reserve=(), payments=4)) if replace(b, payment=a.payment) == a]
 
 
-__all__ = ["before_luck", "lasting_first", "other_land", "replayed", "resolved"]
+__all__ = ["before_luck", "lasting_first", "other_land", "replayed", "resolved", "stopped"]

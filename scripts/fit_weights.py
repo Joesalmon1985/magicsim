@@ -94,7 +94,7 @@ def choice(p: Plan, state: State, deck: Any, now: Mapping[str, float]) -> f.Choi
     change = {k: d for k in {*now, *then} if (d := float(then.get(k, 0) - now.get(k, 0)))} if then else {}
     by_position = sum(WEIGHTS.position[k] * d for k, d in change.items())
     return f.Choice(" > ".join(map(str, p.steps[:4])), {k: n for k, n in x.terms().items() if k not in OF_GAIN and n}, change, x.gain - by_position,
-                    x.risk * (1 - x.known), x.known)
+                    x.risk * (1 - x.known), x.known * x.stake)
 
 
 def given_up(key: str, state: State, deck: Any) -> list[f.Choice]:

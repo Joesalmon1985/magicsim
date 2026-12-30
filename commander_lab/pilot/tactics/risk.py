@@ -68,8 +68,13 @@ def of_plan(state: State, steps: tuple[Action, ...]) -> tuple[float, tuple[str, 
     return (1.0 if known else 1.0 - safe), ("counterspell",), known
 
 
+def exposed(state: State, steps: tuple[Action, ...]) -> tuple[int, ...]:
+    """The steps that cast a spell which an answer we know of stops."""
+    return tuple(k for k, a in enumerate(steps) if a.kind is Kind.CAST and a.source and (t := _card(state, a)) and known_answers(state, t.card, len(a.targets)))
+
+
 def _card(state: State, a: Action) -> Thing | None:
     return state.thing(a.source.id) or Thing(a.source.id, find(a.source.name)) if a.source else None
 
 
-__all__ = ["as_them", "known_answers", "of_plan", "open_mana", "stops"]
+__all__ = ["as_them", "exposed", "known_answers", "of_plan", "open_mana", "stops"]

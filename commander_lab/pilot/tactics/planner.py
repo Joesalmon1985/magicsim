@@ -15,7 +15,7 @@ from ..model.chance import in_library
 from ..model.rules import spell_cost
 from ..model.state import Action, Kind, PASS, Ref, State, Thing, replace
 from ..weights import WEIGHTS
-from . import ahead, bound, combat, facts, loops, pile, riches
+from . import ahead, bound, combat, facts, loops, pile, riches, risk
 from .defence import NOTHING, answers, survivals
 from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
@@ -87,7 +87,7 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
     rest = _land(state, deck, avoid, turn) or hold
     piled = pile.best(state, deck, avoid, finds, _left) if not glance else None
     more = _another_turn(state, deck, avoid, finds, [Line((), state), *(Line(p.steps, p.after) for p in (*only(turn), *ready, rest) if p is not hold)])
-    return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(piled, turn, _begun(state, deck, turn)), rest))
+    return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(piled, turn, _begun(state, deck, turn), _around(state, deck, turn, avoid, finds, glance)), rest))
 
 
 def complete(state: State, deck: Deck) -> frozenset[str]:
@@ -635,6 +635,14 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
         if plan is not None:
             return plan
     return next((p for _, _, line in sorted(good, key=lambda e: e[:2], reverse=True)[FINAL:3 * FINAL] if (p := plan_of(state, deck, Aim.DEVELOP, "a good turn", line)) is not None), None)
+
+
+def _around(state: State, deck: Deck, turn: Plan | None, avoid: Refused, finds: ahead.Finds, glance: bool) -> Plan | None:
+    """A good turn without the spells that an answer we know of stops: abilities and what it does not fit go on."""
+    if glance or turn is None or turn.after.won or not turn.features.known:
+        return None
+    bare = frozenset(s for k in risk.exposed(state, turn.steps) if (s := turn.steps[k].source) is not None)
+    return develop(state, deck, avoid=avoid | bare, finds=finds) if bare else None
 
 
 def _begun(state: State, deck: Deck, turn: Plan | None) -> Plan | None:

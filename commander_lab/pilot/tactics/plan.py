@@ -40,6 +40,7 @@ class Features:
     idle: float = 0.0                  # mana of creatures that attack instead of making it
     wins_next: float = 0.0             # chance of a win next turn with what we then hold for certain, if nobody does anything
 
+    stake: float = 1.0                 # the part of the gain that goes if the answer we know of is used where it hurts most: it stops one spell
     lost: float = 0.0                  # chance that we lose by what we owe the game (``value.debt``): no win comes before it falls due
 
     def terms(self) -> dict[str, float]:
@@ -47,7 +48,7 @@ class Features:
         unknown = self.risk * (1.0 - self.known)
         return {"gain": self.gain, "wins": self.wins, "wins_next": self.wins_next, "answers": self.answers,
                 "risk_gain": unknown * self.gain, "risk_wins": unknown * self.wins, "risk_spent": unknown * self.spent,
-                "known_gain": self.known * self.gain, "known_wins": self.known * self.wins, "known_spent": self.known * self.spent,
+                "known_gain": self.known * self.stake * self.gain, "known_wins": self.known * self.wins, "known_spent": self.known * self.spent,
                 "life_short": max(0.0, 0.12 - self.life), "exposed": self.exposed, "answers_used": self.answers_used, "idle": self.idle, "lost": self.lost}
 
     def vector(self) -> tuple[float, ...]:
