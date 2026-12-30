@@ -12,14 +12,14 @@ from ..decks.recipe import DRAW, Deck, ENGINE, Recipe, WIN
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.chance import in_library
-from ..model.legal import refused
-from ..model.state import Action, Kind, PASS, State, Thing, replace
+from ..model.state import Action, Kind, PASS, Ref, State, Thing, replace
 from ..weights import WEIGHTS
 from . import ahead, bound, combat, facts, loops, riches
 from .defence import NOTHING, answers, survivals
 from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
 from .proof import prove
+from .rewrite import before_luck, lasting_first, other_land, replayed, resolved
 from .search import NODES, TRIES, Goal, Line, colours_at_hand, mana_at_hand, search
 from .turns import answer_left, of_several, some_of_each, while_here
 from .value import debt, hoped, value
@@ -40,6 +40,7 @@ TWICE = 300                                           # the same where a spell c
 FINAL = 3                                             # good turns of which we ask what they leave for the next
 SHORT = 300                                           # plays tried for a big draw: a longer look brought nothing more
 STARTS = 60                                           # of a loop that are tried to the end
+LOCKS = (v.Forbid, v.Tax, v.NoTriggers, v.StaysOut, v.PayLessMana, v.StaysTapped)          # of an opponent: what may stand between us and a win
 SECOND = 200                                          # plays tried for another way to win once one is certain
 
 
@@ -57,7 +58,7 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
     if state.stack:
         return (hold,)                                               # ours resolves first; breaking a Diamond in answer is part of a plan
     if not state.main_phase:
-        return (hold,)
+        return (*(_before_ours(state, deck, avoid) if state.ours_next and state.step == "END_TURN" else ()), hold)
     found: list[Plan] = []
     engine, at_once = riches.endless(deck, state), None                      # the board as it is wins: seen first, so that nothing more is built up for it
     if state.step == "PRECOMBAT_MAIN" and combat.strike(state):
@@ -72,6 +73,8 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
     found += only(at_once)
     if any(p.certain and p.after.won for p in found):
         return (*found, hold)
+    if not glance and (freed := _unlocked(state, deck, avoid)) is not None:
+        return (*found, freed, hold)
     planned, finds = frozenset(p.name for p in found), _Then(avoid)
     if engine is not None and (dug := _dug(state, deck, engine, [p for p in found if p.aim is Aim.DEVELOP], avoid)) is not None:
         found += [replace(p, features=replace(p.features, wins=max(p.features.wins, WEIGHTS.rates["win_by_dig"])))
@@ -81,13 +84,36 @@ def plans(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping
     ready = [p for r in deck.recipes if r.name not in planned and (p := _prepare(state, deck, r, avoid, finds)) is not None]
     rest = _land(state, deck, avoid, turn) or hold
     more = _another_turn(state, deck, avoid, finds, [Line((), state), *(Line(p.steps, p.after) for p in (*only(turn), *ready, rest) if p is not hold)])
-    return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(turn), rest))
+    return tuple(_ahead(p, state, deck, finds) for p in (*found, *ready, *more, *only(turn, _begun(state, deck, turn)), rest))
 
 
 def complete(state: State, deck: Deck) -> frozenset[str]:
     """The ways to win of which we hold every piece, and the engines that stand. When there is one more than a plan was made with, the
     rest of that plan was meant for a poorer position."""
     return frozenset(r.name for r in deck.recipes if r.aim != DRAW and all(_ready(state, r, g) if r.aim == ENGINE else _held(state, r, g) for g in r.pieces))
+
+
+def _before_ours(state: State, deck: Deck, avoid: Refused) -> tuple[Plan, ...]:
+    """The end of the turn before ours: what we spend now is there again in our turn, and what a search puts on top is drawn at once.
+    What can be played at this time is said by the model; what is worth it, as in our own turn."""
+    finds = _Then(avoid)
+    ready = [p for r in deck.recipes if (p := _prepare(state, deck, r, avoid, finds)) is not None]
+    return tuple(_ahead(p, state, deck, finds) for p in (*ready, *only(develop(state, deck, avoid=avoid, finds=finds))))
+
+
+def _unlocked(state: State, deck: Deck, avoid: Refused) -> Plan | None:
+    """A certain win that a lock of an opponent stands in the way of: what we hold takes the lock away first."""
+    locks = frozenset(t.id for o in state.others for t in o.battlefield if any(isinstance(s, LOCKS) for s in t.card.static))
+    aimed = [a for a in actions(state, Wishes(payments=2, avoid=avoid, keep=needed(deck))) if any(r.id in locks for r in a.targets)] if locks else []
+    for a in aimed:
+        line = loops.settled(apply(state, a), (a,))
+        gone = {r.id for r in a.targets} & locks - {t.id for o in line.after.others for t in o.battlefield}
+        if not gone or line.after.over:
+            continue
+        for p in plans(line.after, deck, avoid, glance=True):
+            if p.certain and p.after.won:
+                return plan_of(state, deck, Aim.WIN, p.name, Line(line.steps + p.steps, p.after))
+    return None
 
 
 def _dug(state: State, deck: Deck, engine: Recipe, engines: list[Plan], avoid: Refused) -> Line | None:
@@ -277,13 +303,13 @@ def _with_free(state: State, line: Line, deck: Deck, w: Wishes, done: Callable[[
         for a in actions(before.after, free):
             if a.source is None or a.kind not in (Kind.LAND, Kind.CAST) or a.source.id not in {t.id for t in before.after.hand}:
                 continue
-            first = _resolved(Line((*before.steps, a), apply(before.after, a)))
+            first = resolved(Line((*before.steps, a), apply(before.after, a)))
             if first.after.over or mana_at_hand(first.after) < here:
                 continue
             rest = tuple(b for b in line.steps[len(before.steps):] if b.source is None or b.source.id != a.source.id or b.kind not in (Kind.LAND, Kind.CAST))
             if a.kind is Kind.LAND and any(b.kind is Kind.LAND for b in rest):
                 continue
-            other = _replayed(first, rest, w)
+            other = replayed(first, rest, w)
             if other is None or not done(other.after) or (now := hoped(other.after, state, deck, start)) <= worth + 0.01:
                 continue
             if ahead.chance(other.after, deck, finds) >= chance:
@@ -371,73 +397,26 @@ def _of_recipe(state: State, deck: Deck, r: Recipe, avoid: Refused, nodes: int, 
     if r.aim == ENGINE and r.loop and nodes == NODES and not any(riches.prospect(line.after, deck, r, avoid) for line in found):
         found += search(state, replace(goal, done=_turning(deck, r, avoid)), nodes=nodes, tries=SECOND)          # it stands, but short of its first turn
     ends = {id(line): riches.prospect(line.after, deck, r, avoid) if r.aim == ENGINE and r.loop else 0.0 for line in found}
+    if r.aim == ENGINE and r.loop and nodes == NODES and max(ends.values()) < 1.0 and (kept := _last_word(state, found)):
+        others = search(state, replace(goal, wishes=replace(goal.wishes, avoid=avoid | kept)), nodes=nodes, tries=SECOND)          # what wins with the engine is no tutor for it
+        found += others
+        ends |= {id(line): riches.prospect(line.after, deck, r, avoid) for line in others}
     best = max(found, key=lambda line: (ends[id(line)], _worth(line.after, state, deck), -len(line.steps)))
-    best = _before_luck(state, best, goal.wishes, goal.done)
+    best = before_luck(state, best, goal.wishes, goal.done)
     if nodes == NODES:
-        best = _other_land(state, best, deck, goal.wishes, goal.done)
-    return plan_of(state, deck, AIMS[r.aim], r.name, _lasting_first(state, best, deck, goal.wishes))
+        best = other_land(state, best, deck, goal.wishes, goal.done)
+    return plan_of(state, deck, AIMS[r.aim], r.name, lasting_first(state, best, deck, goal.wishes))
+
+
+def _last_word(state: State, found: list[Line]) -> frozenset[Ref]:
+    """Spells in our hand that end the game with endless mana, if each of these lines uses one of them up on the way."""
+    ends = frozenset(t.ref for t in state.hand if combat.grows(t.card))
+    return ends if ends and all(any(a.source in ends for a in line.steps) for line in found) else frozenset()
 
 
 def _worth(after: State, before: State, deck: Deck) -> float:
     """Of an end, as strategy will see it: two that differ only in the card given up differ in the answers we can still pay for."""
     return hoped(after, before, deck, value(before, deck)) + (0.0 if after.won else WEIGHTS.plan["answers"] * answers_ready(after))
-
-
-def _other_land(state: State, line: Line, deck: Deck, w: Wishes, done: Callable[[State], bool] = lambda s: True) -> Line:
-    """The same plays with another land from our hand, if that reaches the goal too and leaves us better off. A search ends with its
-    first few lines, and the shortest use the land that gives its mana at once, though a fetch land would do."""
-    first = next((k for k, a in enumerate(line.steps) if a.kind is Kind.LAND), None)
-    if first is None or line.after.stopped or line.after.stack:
-        return line
-    before, best = state, line
-    for a in line.steps[:first]:
-        before = apply(before, a)
-    names = frozenset(t.card.name for t in before.hand if t.card.is_land) - {line.steps[first].source.name}           # type: ignore[union-attr]
-    for b in actions(before, replace(w, only=names)):
-        if b.kind is not Kind.LAND or b.source is None:
-            continue
-        there = Line((*line.steps[:first], b), apply(before, b))
-        used = [_resolved(Line((*there.steps, a), apply(there.after, a))) for a in actions(there.after, replace(w, only=frozenset({b.source.name})))
-                if a.kind is Kind.ACTIVATE and a.source is not None and a.source.id == b.source.id and a.payment.sacrificed]
-        for start in (there, *used):
-            other = _replayed(start, line.steps[first + 1:], w)
-            if other is not None and done(other.after) and other.after.won == line.after.won and value(other.after, deck) > value(best.after, deck) + 0.01:
-                best = other
-    return best
-
-
-def _replayed(line: Line, rest: tuple[Action, ...], w: Wishes) -> Line | None:
-    """The line with these plays after it, paid for with what is there now; None if one of them cannot be done."""
-    for a in rest:
-        if a.kind is Kind.PASS:
-            continue                                                  # another source may set off a trigger: we pass as often as it takes
-        again = next(iter(_paid_otherwise(line.after, a, w)), None) if a.payment.steps else a
-        if again is None or refused(line.after, again):
-            return None
-        line = _resolved(Line((*line.steps, again), apply(line.after, again)))
-    return None if line.after.stopped else line
-
-
-def _before_luck(state: State, line: Line, w: Wishes, done: Callable[[State], bool]) -> Line:
-    """What we hold is played before cards are given up at random, if the same plays can be paid in that order: then it cannot be lost."""
-    if line.after.chance >= state.chance:
-        return line
-    before = state
-    for k, a in enumerate(line.steps):
-        after = _resolved(Line((), apply(before, a))).after if a.kind is Kind.CAST else before
-        if len(after.lots) > len(before.lots):
-            break
-        before = apply(before, a)
-    else:
-        return line
-    held, start = {t.id for t in before.hand} - {a.source.id if a.source else ""}, Line(line.steps[:k], before)
-    for b in [b for b in line.steps[k + 1:] if b.kind is Kind.CAST and b.source is not None and b.source.id in held]:
-        rest = tuple(x for x in line.steps[k:] if x is not b)
-        first = _replayed(start, (b,), w)
-        other = _replayed(first, rest, w) if first is not None else None
-        if other is not None and done(other.after) and other.after.chance > line.after.chance:
-            return _before_luck(state, other, w, done)
-    return line
 
 
 def _at_once(state: State, r: Recipe, missing: frozenset[str]) -> frozenset[str]:
@@ -451,41 +430,6 @@ def _bare(state: State, r: Recipe, missing: frozenset[str]) -> frozenset[str]:
     """The pieces, what finds them and what gives a creature up for mana: a full hand has too many other plays to come to the end of these."""
     return frozenset(n for g in r.pieces for n in g) | {t.card.name for t in _zones(state, r) if any(_finds(t.card, n, r) for n in missing)} | {
         t.card.name for t in state.me.battlefield for a in t.card.mana_abilities for c in a.extra if isinstance(c, v.Sacrifice) and c.what != v.SELF}
-
-
-def _lasting_first(state: State, line: Line, deck: Deck, w: Wishes) -> Line:
-    """The same plays with less used up for the first of them, if the rest can still be paid and it ends no worse: stopped half way we
-    have more left."""
-    first = next((k for k, a in enumerate(line.steps) if a.payment.steps), None)
-    if first is None or not line.steps[first].payment.sacrificed or line.after.stopped or line.after.stack:
-        return line
-    before = state
-    for a in line.steps[:first]:
-        before = apply(before, a)
-    for b in _paid_otherwise(before, line.steps[first], w):
-        if len(b.payment.sacrificed) >= len(line.steps[first].payment.sacrificed):
-            continue
-        other = _resolved(Line((*line.steps[:first], b), apply(before, b)))
-        for a in line.steps[first + 1:]:
-            if a.kind is Kind.PASS or other is None:
-                continue                                              # another source may set off a trigger: we pass as often as it takes
-            again = next(iter(_paid_otherwise(other.after, a, w)), None) if a.payment.steps else a
-            other = _resolved(Line((*other.steps, again), apply(other.after, again))) if again is not None else None
-        if other is not None and value(other.after, deck) > value(line.after, deck) - 0.01 and other.after.won == line.after.won:
-            return other
-    return line
-
-
-def _resolved(line: Line) -> Line:
-    while line.after.stack and not line.after.over:
-        line = Line((*line.steps, PASS), apply(line.after, PASS))
-    return line
-
-
-def _paid_otherwise(state: State, a: Action, w: Wishes) -> list[Action]:
-    """This play with each way to pay for it."""
-    only = frozenset({a.source.name}) if a.source is not None else None
-    return [b for b in actions(state, replace(w, only=only, reserve=(), payments=4)) if replace(b, payment=a.payment) == a]
 
 
 def _loop_wins(state: State, r: Recipe, goal: Goal, nodes: int, tries: int) -> list[Line]:
@@ -507,7 +451,7 @@ def _loop_wins(state: State, r: Recipe, goal: Goal, nodes: int, tries: int) -> l
         found = [Line((), state)] if wins(state) else search(state, replace(goal, done=wins), nodes=nodes, tries=tries, lines=1)
     out = []
     for line in found:
-        line = _before_luck(state, line, goal.wishes, lambda s: loops.can_start(s, r))
+        line = before_luck(state, line, goal.wishes, lambda s: loops.can_start(s, r))
         end = ends.get(line.after.key) or _turned(line.after, r, goal)
         out += [Line(line.steps + end.steps, end.after)] if end is not None else []
     return out
@@ -673,8 +617,28 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
             break
     if not good:
         return None
-    best = max(nlargest(FINAL, good, key=lambda e: e[:2]), key=lambda e: (e[0] + _next(e[2].after, deck, finds or _Then(avoid)), e[1]))[2]
-    return plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn", best if rich else answer_left(state, _other_land(state, best, deck, wishes), deck, wishes))
+    then = sorted(((e[0] + _next(e[2].after, deck, finds or _Then(avoid)), e[1], e[2]) for e in nlargest(FINAL, good, key=lambda e: e[:2])), key=lambda e: e[:2], reverse=True)
+    for _, _, best in then:                                            # one that its own proof refuses costs that turn, not the others
+        plan = plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn",
+                       best if rich else answer_left(state, other_land(state, best, deck, wishes), deck, wishes))
+        if plan is not None:
+            return plan
+    return next((p for _, _, line in sorted(good, key=lambda e: e[:2], reverse=True)[FINAL:3 * FINAL] if (p := plan_of(state, deck, Aim.DEVELOP, "a good turn", line)) is not None), None)
+
+
+def _begun(state: State, deck: Deck, turn: Plan | None) -> Plan | None:
+    """The first play of a good turn that leaves us better off by itself. An answer takes one play, not the turn: who fears for all of it can
+    still make this one, and think again."""
+    if turn is None or turn.after.won or not turn.features.risk:
+        return None
+    here, now = value(state, deck), state
+    for k, a in enumerate(turn.steps[:-1], 1):
+        now = apply(now, a)
+        if now.over:
+            return None
+        if not now.stack and a.kind is not Kind.LAND and value(now, deck) > here + 0.05 and any(b.payment.steps for b in turn.steps[k:]):
+            return plan_of(state, deck, Aim.DEVELOP, "the first of a good turn", Line(turn.steps[:k], now))
+    return None
 
 
 def _next(after: State, deck: Deck, finds: ahead.Finds) -> float:

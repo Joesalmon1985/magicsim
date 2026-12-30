@@ -217,8 +217,12 @@ def best_type(state: State) -> str:
     return max(sorted(at_hand | later), key=lambda t: (at_hand[t], later[t]), default="")
 
 
-def forbidden(state: State, action: str, card: Card, *, mana_ability: bool = False) -> bool:
-    """A lock in play stops us from doing this with this card, or a spell with split second on the stack."""
+def forbidden(state: State, action: str, card: Card, *, mana_ability: bool = False, x: int = 0) -> bool:
+    """A lock in play stops us from doing this with this card, or a spell with split second on the stack. ``x``: of the spell as it is
+    cast, for on the stack it is as dear as it was made."""
+    if x and card.cost is not None and card.cost.xs:
+        cost = card.cost.with_x(x)
+        card = replace(card, cost=cost, value=cost.value)                    # the value is remembered by the card: both change together
     if action in (CAST, ACTIVATE) and not mana_ability and any(i.is_spell and "split_second" in i.card.keywords for i in state.stack):
         return True
     for s, controller in state.statics:

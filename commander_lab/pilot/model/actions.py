@@ -18,7 +18,7 @@ from .legal import busy, given_from, plays, ready
 from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
-from .rules import ability_cost, holds, spell_cost
+from .rules import ability_cost, forbidden, holds, spell_cost
 from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
 
@@ -118,7 +118,7 @@ def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x
     least, seen = len(ns) > 1 and x_only_limits(t.card), set[tuple]()                    # then what a smaller X reaches needs no larger one
     for n in reversed(ns) if least else ns:
         cost = spell_cost(state, t, way, n)
-        if cost is None:
+        if cost is None or n and forbidden(state, v.CAST, t.card, x=n):
             continue
         extra = way.extra if way is not None and way.instead else (*t.card.extra, *(way.extra if way else ()))
         for given in _given(state, t, extra, w):

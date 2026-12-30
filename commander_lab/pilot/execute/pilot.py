@@ -33,6 +33,7 @@ from ..tactics.priced import price
 from ..tactics.small import on_top
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic, parse
+from ..wire.stops import AGAIN, END, Stop
 from .bind import bind
 from .cause import cause_of
 from .memory import Memory
@@ -84,6 +85,7 @@ class Counts:
     not_offered: int = 0                                           # plays the model allowed and the engine did not
     kept: int = 0                                                  # steps played without thinking again
     judged: Bag = field(default_factory=Bag)                       # what a difference meant for the plan in progress: see mend.py
+    stops: Bag = field(default_factory=Bag)                        # windows we asked for
     unknown: Bag = field(default_factory=Bag)                      # cards of our deck by names the table does not have: must stay empty
     seen: Bag = field(default_factory=Bag)                         # of our steps: as foreseen, differs, beyond the model
 
@@ -130,6 +132,15 @@ class Pilot:
         found |= {t.card.name for t in state.hand if not t.token and (not t.card.known or t.card.name not in ours and t.card.name not in self.deck.commanders)}
         self.unknown = tuple(sorted(found - set(self.counts.unknown)))
         self.counts.unknown.update(self.unknown)
+
+    def stop(self, offered: bool) -> Stop | None:
+        """How far the pass just decided goes. ``offered``: the engine lets us play something now."""
+        state = self.memory.last
+        if state is None or state.mine or not state.ours_next or not offered:
+            return None
+        if state.step == "POSTCOMBAT_MAIN" and not state.stack:
+            return END
+        return AGAIN if state.step == "END_TURN" and len(state.stack) == 1 and state.stack[0].mine else None
 
     # ---- every prompt --------------------------------------------------------------------------------------------
     def answer(self, req: Any) -> w.Answer:

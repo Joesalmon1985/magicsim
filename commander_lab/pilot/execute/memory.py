@@ -38,6 +38,8 @@ class Memory:
     foreseen: tuple[Item, ...] = ()                   # the stack our last step was to lead to
     voices: dict[str, Action] = field(default_factory=dict)       # of a trigger of ours on the stack: the play that decided for it
     said: tuple[Action, ...] = ()                     # sent since the stack was last empty: they hold the answers for what they set off
+    order: tuple[str, ...] = ()                       # whose turns came between our last two, in their order
+    since: tuple[str, ...] | None = None              # and since our last one; None before we had one
 
     @classmethod
     def new(cls, me: str, deck: Iterable[str], commanders: Iterable[str]) -> "Memory":
@@ -48,6 +50,15 @@ class Memory:
         self._use(action, True)
         if action.source is not None:
             self.said = (action, *self.said)
+
+    def _turns(self, state: State) -> bool:
+        """Is the next turn ours? Known once we had two turns: whoever of those between is still there and came last is before us."""
+        if state.mine:
+            self.order, self.since = self.since or self.order, ()
+        elif self.since is not None and state.active and state.active not in self.since:
+            self.since = (*self.since, state.active)
+        there = [n for n in self.order if any(o.name == n and o.life > 0 for o in state.others)]
+        return bool(there) and there[-1] == state.active
 
     def undo(self, action: Action) -> None:
         """The engine took this play back: it was no cast, and it is not on the stack."""
@@ -92,7 +103,7 @@ class Memory:
         self.known = replace(self.known, top=top, hit=self.known.hit | _hit(last, state))
         state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
                         commander_casts=self.known.commander_casts, grants=self.known.grants, turns=self.known.turns, owed=self.known.owed, fresh=float(self.known.coming), hit=self.known.hit,
-                        top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
+                        ours_next=self._turns(state), top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         if req.action_type == "GAME_SELECT" and not state.stack:
             self.said = self.came = ()
         self.last = state

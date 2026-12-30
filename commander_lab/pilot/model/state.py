@@ -291,6 +291,7 @@ class State:
     last_turn: bool = False                           # at the end of this turn we lose the game
     owed: tuple[str, ...] = ()                        # each to be paid in our next upkeep, or we lose; "": it cannot be paid
     nth: int = 0                                      # of the turns this player has in this round, from 0
+    ours_next: bool = False                           # the turn after this one is ours
     prices: tuple[Payment, ...] = field(default=(), compare=False)       # what we paid while something resolved, on the way here
 
     @property

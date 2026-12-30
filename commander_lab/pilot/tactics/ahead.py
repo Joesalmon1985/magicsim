@@ -50,7 +50,7 @@ def _next_turn(state: State, deck: Deck) -> State | None:
     return replace(state, me=replace(me, life=life, library_size=me.library_size - draws, graveyard=(*me.graveyard, *given_up)),
                    hand=tuple(hand), pool="", lands_played=0, casts=0, creature_casts=0, table_casts=0, other_casts=(), used=(), grants=(), lent=frozenset(), combat=(), hit=frozenset(),
                    round=state.round + (not state.turns), nth=state.nth + 1 if state.turns else 0, turns=state.turns[1:], last_turn=state.turns[:1] == (True,), owed=(),
-                   step="PRECOMBAT_MAIN", top=state.top[1:] if draws else state.top, stopped="", fresh=0.0,
+                   step="PRECOMBAT_MAIN", active=me.name, ours_next=False, top=state.top[1:] if draws else state.top, stopped="", fresh=0.0,
                    unseen=state.unseen - set(drawn))
 
 
@@ -60,7 +60,7 @@ def chance(state: State, deck: Deck, finds: Finds) -> float:
     if ("ahead", finds.avoid) not in state.memo:
         there = next_turn(state, deck)
         strikes = there is not None and bool(combat.strike(there))              # what is there now attacks then
-        left = WEIGHTS.rates["a_turn_of_theirs"] ** (0 if state.turns else sum(o.life > 0 and not o.lost for o in state.others))      # an extra turn comes first
+        left = WEIGHTS.rates["a_turn_of_theirs"] ** (0 if state.turns or state.ours_next else sum(o.life > 0 and not o.lost for o in state.others))      # an extra turn comes first
         state.memo["ahead", finds.avoid] = state.chance * left * (1.0 if strikes else _best(there, deck, finds) if there is not None else 0.0)
     return state.memo["ahead", finds.avoid]
 

@@ -57,8 +57,8 @@ def measured(state: State, deck: Deck, after: State, steps: tuple[Action, ...], 
 
 def _used_up(state: State, steps: tuple[Action, ...]) -> int:
     """Cards of ours, from hand or in play, that this casts, sacrifices or discards: each once, however often a loop plays it. What
-    comes out of the library or the graveyard on the way was not ours to lose."""
-    ours = {t.id for zone in (state.hand, state.me.battlefield, state.me.command) for t in zone}
+    comes out of the library or the graveyard on the way was not ours to lose, and a token is no card: what it was worth is in the gain."""
+    ours = {t.id for zone in (state.hand, state.me.battlefield, state.me.command) for t in zone if not t.token}
     cast = {a.source.id for a in steps if a.kind is Kind.CAST and a.source is not None}
     return len(ours & (cast | {r.id for a in steps for r in (*a.payment.sacrificed, *a.payment.discarded)}))
 

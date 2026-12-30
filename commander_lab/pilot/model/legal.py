@@ -13,7 +13,7 @@ from ..cards.vocabulary import SELF
 from .choices import Asker, targets_of
 from .mana import source, special
 from .pay import pays
-from .rules import ability_cost, all_abilities, holds, matches, rested, spell_cost, usable, ways
+from .rules import ability_cost, all_abilities, forbidden, holds, matches, rested, spell_cost, usable, ways
 from .state import Action, Kind, Payment, Ref, State, Thing, UNKNOWN
 
 Play = tuple[Kind, "v.Way | v.Ability | None"]
@@ -171,6 +171,8 @@ def _cast_refused(state: State, t: Thing, action: Action, way: v.Way | None) -> 
     cost = spell_cost(state, t, way, action.x if card.cost is not None and card.cost.xs else 0)
     if cost is None:
         return "it has no cost"
+    if action.x and forbidden(state, v.CAST, card, x=action.x):
+        return "too dear with this X for a lock in play"
     was = (parts_of(way.key) if way else frozenset()) | ({"cast from a graveyard"} if state.zone_of(t.id) == "graveyard" else frozenset())
     wrong, rest, used = _costs(state, t, extra, action)
     if wrong or not pays(state, cost, rest, spell=card, exclude=used):

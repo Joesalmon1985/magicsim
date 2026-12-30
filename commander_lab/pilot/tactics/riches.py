@@ -11,7 +11,7 @@ from functools import lru_cache
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card, Cost, FREE, cost_of
-from ..decks.recipe import Deck, Do, ENGINE, Recipe
+from ..decks.recipe import Deck, Do, ENGINE, NO_DECK, Recipe
 from ..model.actions import Refused, Wishes, casts
 from ..model.apply import apply
 from ..model.mana import sources
@@ -239,36 +239,55 @@ def _library(state: State, r: Recipe, engines: list[Recipe], deck: Deck, avoid: 
 
 
 def dug(state: State, r: Recipe, avoid: Refused = frozenset()) -> Line | None:
-    """An ability that takes a card out of the first few of the library, with mana for it again and again: what it does not take goes
-    below, so it comes to every card it may take. The first use of it; what it found is seen before the next, but all of them count."""
-    best: tuple[int, Line] | None = None
+    """An ability that goes through the library, with mana for it again and again. Either it takes a card out of the first few and puts the
+    others below: so it comes to every card it may take. Or it takes the top card whatever it is, as every draw does: so it comes to all,
+    which is worth it if a finish lies there. The first use; what it found is seen before the next, but all of them count."""
+    best: tuple[tuple[bool, int], Line] | None = None                    # what puts them into play comes before what only draws
     for t in state.me.battlefield:
         for a in t.card.abilities:
             digs = [e for e in a.effects if isinstance(e, v.Dig) and e.take and e.to in (v.BATTLEFIELD, v.HAND) and e.rest == v.BOTTOM]
-            there = sum(any(matches(e.what, find(n)) for e in digs) for n in state.unseen)
-            if not digs or a.is_mana or a.per_turn or a.cost == "" or any(isinstance(c, v.TapSelf) for c in a.extra) or not there:
+            whole = not digs and _takes_the_top(a.effects) and state.me.library_size > 0
+            there = min(state.me.library_size, len(state.unseen)) if whole else sum(any(matches(e.what, find(n)) for e in digs) for n in state.unseen)
+            if a.is_mana or a.per_turn or a.cost == "" or any(isinstance(c, v.TapSelf) for c in a.extra) or not there or best is not None and (not whole, there) <= best[0]:
                 continue
-            d, on = Do("use", t.card.name, key=a.key), loops.upkeep(state, r)
-            price = loops.cost_to(state, d)
-            if price is None:
+            d = Do("use", t.card.name, key=a.key)
+            first = _used(state, r, d, avoid)
+            if first is None or first.after.fresh <= state.fresh or _used(replace(first.after, stopped=""), r, d, avoid) is None:
+                continue                                                   # a land gives its colour once: it must be there for a second use too
+            if whole and not any(_ending(s, [r], NO_DECK, avoid) for s in (_all_drawn(state), _drawn_on_the_way(state))):
                 continue
-            need = Cost((*price.pips, *on.pips), price.generic + loops.to_start(state, r))
-            lines: list[Line] = []
-            for _ in range(2):                                         # a land gives its colour once: it must be there for a second use too
-                now = replace(lines[-1].after, stopped="") if lines else state
-                ready = _filled(now, r, need, avoid)
-                use = next(loops.fitting(ready.after, d, Wishes(only=frozenset({t.card.name}), avoid=avoid), on=on), None) if ready is not None else None
-                if ready is not None and use is not None:
-                    lines.append(loops.settled(apply(ready.after, use), (*ready.steps, use)))
-            line = lines[0] if len(lines) == 2 else None
-            if line is not None and line.after.fresh > state.fresh and (best is None or there > best[0]):
-                best = there, replace(line, after=_all_taken(state, line.after, digs, there))
+            best = (not whole, there), replace(first, after=_all_taken(state, first.after, digs, there))
     return best[1] if best else None
+
+
+def _takes_the_top(effects: tuple) -> bool:
+    """We have the top card after it, in hand or in play, whatever it is."""
+    return any(isinstance(e, v.Draw) and e.who in (v.YOU, v.EACH) or isinstance(e, v.Dig) and e.rest == v.HAND for e in effects)
+
+
+def _used(state: State, r: Recipe, d: Do, avoid: Refused) -> Line | None:
+    """Once, with the mana the loop floats, or with what it leaves on the board: creatures that tap for mana."""
+    price, on = loops.cost_to(state, d), loops.upkeep(state, r)
+    if price is None:
+        return None
+    wishes = Wishes(only=frozenset({d.cards[0]}), avoid=avoid)
+    ready = _filled(state, r, Cost((*price.pips, *on.pips), price.generic + loops.to_start(state, r)), avoid)
+    use = next(loops.fitting(ready.after, d, wishes, on=on), None) if ready is not None else None
+    for _ in range(BROODS if use is None else 0):
+        ready = Line((), state) if ready is None else ready
+        more = loops.run(ready.after, r, lambda s, at=ready.after: s is not at, avoid, by=1)                               # type: ignore[misc]
+        if more is None or more.after.over:
+            return None
+        ready = Line(ready.steps + more.steps, more.after)
+        # the loop has to go on after it: what its next turn wants stays
+        if (use := next((u for u in loops.fitting(ready.after, d, wishes, on=on) if loops.can_start(loops.settled(apply(ready.after, u), ()).after, r)), None)) is not None:
+            break
+    return loops.settled(apply(ready.after, use), (*ready.steps, use)) if ready is not None and use is not None else None
 
 
 def _all_taken(before: State, after: State, digs: list[v.Dig], n: int) -> State:
     """Every card it may take, in the end. What comes into play is known by name: it stands there next turn."""
-    if any(e.to != v.BATTLEFIELD for e in digs):
+    if not digs or any(e.to != v.BATTLEFIELD for e in digs):
         return replace(after, fresh=before.fresh + n)
     names = sorted(c for c in before.unseen if any(matches(e.what, find(c)) for e in digs))
     here = replace(before.me, library_size=max(0, before.me.library_size - n),
@@ -279,6 +298,12 @@ def _all_taken(before: State, after: State, digs: list[v.Dig], n: int) -> State:
 def _all_drawn(state: State) -> State:
     return replace(state, unseen=frozenset(), top=(), me=replace(state.me, library_size=0),
                    hand=(*state.hand, *(Thing(LIB + n, find(n)) for n in sorted(state.unseen))))
+
+
+def _drawn_on_the_way(state: State) -> State:
+    """Whatever spell lets our creatures grow comes to our hand before the library is empty: what it fetches still lies there."""
+    return replace(state, hand=(*state.hand, *(Thing(LIB + n, find(n)) for n in sorted(state.unseen) if combat.grows(find(n)))),
+                   unseen=frozenset(n for n in state.unseen if not combat.grows(find(n))))
 
 
 # ---- the finish an engine names ------------------------------------------------------------------------------------

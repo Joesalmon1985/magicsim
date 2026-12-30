@@ -10,6 +10,7 @@ from ..decisions import Decision, DecisionRequest, validate
 from ..players.base import Player, SeatInfo
 from .execute.pilot import Pilot
 from .wire.answers import NO
+from .wire.stops import Stop
 
 
 _LINE = re.compile(r"^\d+ | \(commander\)$")
@@ -45,6 +46,13 @@ class PilotPlayer(Player):
             self.pilot.counts.unplanned["refused before sending"] += 1
         return Decision(params=params, source=f"agent:{self.name}", rationale=why, plan=record.data(),
                         latency_ms=1000 * (time.perf_counter() - begun))
+
+    def skip_for(self, req: DecisionRequest) -> Stop | None:
+        return self.pilot.stop(bool(req.legal.choices)) if self.pilot is not None else None
+
+    def on_skip(self, req: DecisionRequest, skip: Stop) -> None:
+        if self.pilot is not None:
+            self.pilot.counts.stops[skip.rule] += 1
 
     def on_rejected(self, req: DecisionRequest, decision: Decision, reason: str) -> None:
         if self.pilot is not None:

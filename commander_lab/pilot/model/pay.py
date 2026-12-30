@@ -436,7 +436,7 @@ def fresh(s: Tap) -> str:
 
 def pays(state: State, cost: Cost, p: Payment, *, spell: Card | None = None, ability_of: Card | None = None,
          exclude: frozenset[str] = frozenset()) -> bool:
-    """Whether this payment, wherever it comes from, may be made now and pays exactly this cost: its sources can be used, each once,
+    """Whether this payment, wherever it comes from, may be made now and pays exactly this cost: its sources can be used, each as often as it may be,
     each makes what is said, and life, sacrifices and partners are those of the sources."""
     have = {(s.ref.id, s.index): s for s in sources(state, exclude)}
     helpers = {t.id: t.card for t in state.me.battlefield if t.card.is_creature and not t.tapped and t.id not in exclude} \
@@ -448,10 +448,11 @@ def pays(state: State, cost: Cost, p: Payment, *, spell: Card | None = None, abi
         nonlocal life
         if isinstance(s, Spend):
             return True
-        used.append(s.source.id)
+        source = have.get((s.source.id, s.ability)) if isinstance(s, Tap) else None
+        if source is None or not source.again:                       # what asks for mana alone may be used as often as that lasts
+            used.append(s.source.id)
         if isinstance(s, Convoke):
             return s.source.id in helpers and (s.pays == "1" or s.pays in helpers[s.source.id].colours)
-        source = have.get((s.source.id, s.ability))
         if source is None or s.makes not in source.makes or not source.allows(card, ability) or (s.gone, s.partner) != (source.gone, source.partner):
             return False
         life += source.life
