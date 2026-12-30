@@ -308,7 +308,7 @@ def carry_out(state: State, cost, plan: str, spell, distribute=None) -> State:
             if len(fed) > 1:
                 usable.update(fed[1:])
         makes = found[0].makes
-        if distribute and len(makes) > 1 and len(set(map(len, makes))) == 1 and len(makes[0]) > 1:
+        if distribute and len(makes) > 1 and len(set(map(len, makes))) == 1 and any(len(set(m)) > 1 for m in makes):      # two of one colour are not distributed
             return k, distribute(found[0])
         return k, makes
 

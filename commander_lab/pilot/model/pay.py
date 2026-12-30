@@ -268,7 +268,7 @@ def _payments(state: State, cost: Cost, spell: Card | None, ability_of: Card | N
     if reserve and not helpers and not _enough(state.pool, Cost(generic=cost.value + sum(c.value for c in reserve)), every, 0):
         reserve = ()                                             # there is not mana for all: nothing can be kept back
     known = state.memo.setdefault("means", {})
-    key = exclude, tuple(s in have for s in every) if len(have) < len(every) else (), bool(helpers)
+    key = exclude, tuple(s.allows(spell, ability_of) for s in every) if len(have) < len(every) else (), bool(helpers)
     if (means := known.get(key)) is None:
         means = known[key] = _Means(state, state.me.life, have, helpers, tuple(s for s in every if s.cost.value == 0), _equals(state, every, exclude))
     good: list[Payment] = []

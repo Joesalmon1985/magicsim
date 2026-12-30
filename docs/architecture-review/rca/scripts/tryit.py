@@ -20,7 +20,7 @@ def one(a):
     return o|dict(now='win' if w else 'engine' if any(e in c.name for e in('endless','all it can find')) else 'loop set-up' if c.aim.value!='hold' and c.name not in('a good turn','a land') else 'nothing',pick=c.name,steps=words(c.steps)[:300],sec=time.perf_counter()-t)
 if __name__=='__main__':
     O=[o for o in json.load(open('docs/architecture-review/rca/missed-wins-split.json')) if o['half']==ARGS[0] and (ARGS[3]=='all' or o['name'] in ARGS[3].split(','))]
-    with ProcessPoolExecutor(5) as ex: X=list(ex.map(one,[(o,ARGS[1],int(ARGS[2])) for o in O]))
+    with ProcessPoolExecutor(4) as ex: X=list(ex.map(one,[(o,ARGS[1],int(ARGS[2])) for o in O]))
     print(ARGS,len(X),'before',collections.Counter(x['before'] for x in X),'now',collections.Counter(x['now'][:40] for x in X),'sec median',round(sorted(x['sec'] for x in X)[len(X)//2],2),'max',round(max(x['sec'] for x in X),1))
     for x in X:
         if x['now']!=x['before']: print('  ',x['cell'],x['name'],x['before'],'->',x['now'],'|',x['pick'],'|',x['steps'][:260])

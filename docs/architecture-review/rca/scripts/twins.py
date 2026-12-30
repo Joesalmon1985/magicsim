@@ -12,11 +12,16 @@ def folder(r,i):
     d=[p.parent for p in (R/f'{r}-{i}').glob('20*/game.json') if json.loads(p.read_text(encoding='utf-8')).get('status')=='completed']
     return d[-1] if d else None
 LANDY=('land','Land')
-def island(c): return 'land' in str(c.get('types') or c.get('type_line') or c.get('type') or c.get('card_types') or '').lower()
-def isbeast(c): return 'creature' in str(c.get('types') or c.get('type_line') or c.get('type') or c.get('card_types') or '').lower()
+def known(c):
+    from commander_lab.pilot.cards import find
+    try: return find(str(c.get('name')).split(' // ')[0])
+    except Exception: return None
+def island(c): return bool((k:=known(c)) and k.is_land)
+def isbeast(c): return bool((k:=known(c)) and k.is_creature)
 def seat(a):
     d,s,name=a; own=0;last=None;at={};n=collections.Counter()
-    for l in open(d/'decisions'/f'seat{s}.jsonl',encoding='utf-8'):
+    f=d/'decisions'/f'seat{s}.jsonl'
+    for l in f.open(encoding='utf-8') if f.exists() else ():                      # dead before its first decision: no turns
         r=json.loads(l)
         if r['active_player']==name and r['turn']!=last:
             last=r['turn']; own+=1

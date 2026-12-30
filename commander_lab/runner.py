@@ -200,6 +200,11 @@ def parse_privileged_outcome(game_dir: Path, names: list[str]) -> dict[str, Any]
     return {"eliminated": eliminated, "turns": turns, "winner": winner, "game_over": game_over}
 
 
+def never_played(out: dict[str, Any]) -> bool:
+    """No turn began and nobody won: that is no draw but a table that never came to play."""
+    return out["turns"] is None and not out["game_over"] and out["winner"] is None and not out["eliminated"]
+
+
 class OutcomeTracker:
     """Follows the privileged event logs incrementally (only new complete lines), for the monitor loop.
 
@@ -483,7 +488,13 @@ def run_game(cfg: LabConfig, seats: list[SeatConfig], players: dict[int, Player]
         if status_final == "completed" and not out["game_over"] and winner is None:
             alive = [n for n in names if n not in out["eliminated"]]
             winner = alive[0] if len(alive) == 1 else None
-        if status_final == "completed" and winner is None:
+        if status_final == "completed" and never_played(out):
+            status_final, reason = "failed", "never_played"
+            errors.append({"ts": time.time(), "where": "engine", "message": "the game ended before its first turn"})
+            if session is not None:
+                session.broken = True                   # whatever was wrong with it, the next game gets a new one
+                session.stop()
+        elif status_final == "completed" and winner is None:
             reason = "draw_or_unknown"
         telemetry = {str(c.info.seat): c.stats.summary() for c in controllers}
         firsts = [c.first_decision_at for c in controllers if c.first_decision_at]

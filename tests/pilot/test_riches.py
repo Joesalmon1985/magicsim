@@ -14,7 +14,8 @@ from commander_lab.pilot.model.actions import Wishes
 from commander_lab.pilot.model.state import State, Thing, replace
 from commander_lab.pilot.tactics.combat import strike
 from commander_lab.pilot.tactics.plan import Aim
-from commander_lab.pilot.tactics.planner import WAYS, _some_of_each, plans
+from commander_lab.pilot.tactics.planner import plans
+from commander_lab.pilot.tactics.turns import WAYS, some_of_each
 
 ENGINE = ("Kinnan, Bonder Prodigy", "Basalt Monolith")
 LANDS = ("Forest", "Forest", "Island")
@@ -94,7 +95,7 @@ def test_a_position_takes_only_cards_of_its_deck(path: Path) -> None:
 
 def test_a_card_with_many_targets_leaves_room_for_the_others() -> None:
     state, _ = position(("Pongify", "Sol Ring"), ("Island",), walls=80)
-    ways = Counter(a.source.name for a in _some_of_each(state, Wishes(payments=1)))
+    ways = Counter(a.source.name for a in some_of_each(state, Wishes(payments=1)))
     assert ways["Sol Ring"] == 1 and 1 < ways["Pongify"] <= WAYS
 
 

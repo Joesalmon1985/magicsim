@@ -18,6 +18,12 @@
    "commit": "bdfd5d3af37e5bafe0b17be4481e924e5aae77eb",
    "played": "tr-r22",
    "note": "the baseline of brief v9 (architecture review); every check passed on it; manifest: data/training/baseline-v9-base.json"
+  },
+  {
+   "name": "v11-a",
+   "commit": "e671f2842eed249ce5a6b4808f64eb83352844d1",
+   "played": "tr-r25 (round A), tr-s01 to tr-s05",
+   "note": "the new pilots as they lost round A, before the repairs of the root cause analysis"
   }
  ]
 }

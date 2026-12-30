@@ -23,8 +23,8 @@ def wins_then(state: State, deck: Deck, certain: bool = True) -> bool:
     there = [state]
     for _ in range(TURNS):
         offered = [p for s in there for p in plans(s, deck)]
-        if any((p.certain or not certain) and p.after.won for p in offered):
-            return True
+        if any((p.certain or not certain) and p.after.won for p in offered) or not certain and any(p.name == "all it can find" for p in offered):
+            return True                                                            # a dig with endless mana is counted for the part of games it wins
         there = [p.after for p in offered if (p.certain or not certain) and p.steps[0].kind.name != "PASS" and not p.after.over and not p.after.stopped and not p.after.stack]
     return False
 

@@ -24,7 +24,7 @@ def worth(plan: Plan, weights: Mapping[str, float]) -> float:
 def choose(plans: Sequence[Plan], weights: Mapping[str, float], draw: float, aim: Aim | None = None) -> int:
     """The index of the plan to play. ``draw`` from 0 to 1, by the seed of the game. ``aim``: forced, for tests and lessons."""
     forced = [i for i, p in enumerate(plans) if p.aim is aim]
-    proven = [i for i, p in enumerate(plans) if p.certain and p.features.wins == 1.0 and not p.features.known]     # and nobody is seen to stop it
+    proven = [i for i, p in enumerate(plans) if p.certain and p.after.won and not p.features.known]     # to its end, and nobody is seen to stop it
     safe = [i for i, p in enumerate(plans) if p.features.wins >= AS_GOOD_AS_WON and p.features.risk == 0.0]
     saving = [i for i, p in enumerate(plans) if p.features.saves_game]
     for group in (forced, proven, safe, saving):                                   # the last three are never left to taste

@@ -217,7 +217,7 @@ def _aimed_already(state: State) -> frozenset[str]:
     if top is None or not top.mine or not any(isinstance(e, NewTargets) for e in facts.words(top.card.cast if top.is_spell else top.effects)):
         return frozenset()
     names = {t.name for t in top.targets}
-    return frozenset(t.id for i in state.stack[1:] if i.card.name in names for t in i.targets)
+    return frozenset(t.id for i in state.stack[1:] if i.card.name in names for t in i.targets) | frozenset(n for i in state.stack[1:] if i.card.name in names for n in i.named)
 
 
 def _aim(o: Option, state: State, deck: Deck) -> tuple[bool, float, str]:

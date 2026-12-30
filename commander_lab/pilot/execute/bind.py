@@ -55,11 +55,12 @@ def bind(a: Action, state: State, keep: frozenset[str] = frozenset()) -> Action:
             return replace(s, source=_same(s.source), feeds=tuple(map(step, s.feeds)), partner=_same(s.partner) if s.partner else None)
         return replace(s, source=_same(s.source)) if isinstance(s, Convoke) else s
 
+    source = _same(a.source) if a.source else None               # before what is given up for it: no card is exiled for itself
     p = a.payment
     steps = tuple(map(step, p.steps))
     payment = replace(p, steps=steps, sacrificed=tuple(map(_same, p.sacrificed)), discarded=refs(p.discarded), exiled=tuple(map(exiled, p.exiled)),
                       returned=refs(p.returned), tapped=tuple(map(_same, p.tapped)))
-    return replace(a, source=_same(a.source) if a.source else None, targets=refs(a.targets), payment=payment,
+    return replace(a, source=source, targets=refs(a.targets), payment=payment,
                    picks=tuple(replace(k, refs=k.refs if k.what == "search" else refs(k.refs)) for k in a.picks))
 
 

@@ -249,18 +249,21 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
     """These plays one after the other, each resolved before the next, in the way that leaves most: ``colours``, of what ``need`` lacks."""
     keep = frozenset({n for d in (*recipe.loop, *recipe.finish) for n in d.cards} | {n for group in recipe.pieces for n in group} | set(recipe.also))
     beam, on = [Line((), state)], upkeep(state, recipe)
+    comes_again = frozenset(n for d in recipe.loop if d.how == "cast" for n in d.cards) if doings == recipe.loop else frozenset()
+    at_last = {n for d in recipe.finish for n in d.cards} | set(recipe.also)         # the finish wants them: no turn may use them up
     ends = {n for d in recipe.finish if d.how == "use" for n in d.cards}         # not tapped for mana: the finish needs them standing
     spared = tuple(dict.fromkeys(t.card.name for t in state.me.battlefield if t.card.name not in ends))
     taps = frozenset(t.card.name for t in state.me.battlefield for a in all_abilities(state, t)
                      if any(d.how == "use" and t.card.name in d.cards and a.key == d.key for d in recipe.loop) and any(isinstance(c, TapSelf) for c in a.extra))
     for d in doings:
         found: dict[tuple, Line] = {}
-        wishes = Wishes(keep=keep, wants=frozenset(d.finds), only=frozenset(d.cards), avoid=avoid)
+        wishes = Wishes(keep=keep - comes_again if d.how == "use" else keep, wants=frozenset(d.finds), only=frozenset(d.cards), avoid=avoid)
         for line in beam:
             tried: set[tuple] = set()
             if d.how == "cast" and any(t.card.name in d.cards and not t.tapped for t in line.after.me.battlefield):
-                found.setdefault(_place(line.after), line)             # there already, before the first turn of the loop
-                continue
+                found.setdefault(_place(line.after), line)             # there already, before the first turn of the loop; or another one is
+                if len(d.cards) == 1:
+                    continue
             for a in fitting(line.after, d if d.cards else replace(d, card=spared), wishes, need, on):
                 if (same := _alike(line.after, a)) in tried or _only_taps(a):
                     continue
@@ -272,8 +275,16 @@ def once(state: State, doings: tuple[Do, ...], recipe: Recipe, avoid: Refused = 
                     found.setdefault(_place(then.after), then)
         if not found:
             return None
-        beam = sorted(found.values(), key=lambda line: _order(line.after, need, on, colours, taps), reverse=True)[:WIDTH]
+        last = d is doings[-1] and doings == recipe.loop
+        beam = sorted(found.values(), key=lambda line: (not last or _again_at_hand(line.after, recipe), *(o := _order(line.after, need, on, colours, taps))[:2],
+                                                        sum(t.card.name in at_last for t in line.after.hand), *o[2:]), reverse=True)[:WIDTH]
     return beam[0]
+
+
+def _again_at_hand(state: State, recipe: Recipe) -> bool:
+    """What the loop casts can be cast in the next turn of it: another thing given up instead would be the end of the loop."""
+    away = {t.card.name for t in (*state.hand, *state.me.graveyard, *state.me.command)}
+    return all(away & set(d.cards) for d in recipe.loop if d.how == "cast")
 
 
 def _alike(state: State, a: Action) -> tuple:

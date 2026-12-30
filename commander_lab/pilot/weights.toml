@@ -78,6 +78,7 @@ ends_game = 14.0                 # it wins: the same as a win among plans
 free_answer = 0.05               # an unknown card of an opponent is an answer that costs no mana
 paid_answer = 0.10               # or one that does, if they have mana open
 win_for_each_fresh_card = 0.035
+win_by_dig = 0.6                     # endless mana and an ability that digs with it: 11 of 18 games (round A, swap games and their twins)
 win_at_most = 0.85               # after a draw
 land_in_hand = 0.7               # what a card is worth whose colour only a land in our hand will make, of what it is with the land in play
 a_turn_of_theirs = 0.93          # that one opponent's turn leaves us a win we hold: nobody wins, nothing of it is taken

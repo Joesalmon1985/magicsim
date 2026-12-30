@@ -93,6 +93,14 @@ def finds(card: Card, name: str) -> bool:
     return any(matches(s.what, find(name), x=99, asker=card) for s in searches(card))
 
 
+@lru_cache(maxsize=None)
+def returns(card: Card, name: str) -> bool:
+    """It brings this card back out of our graveyard, to the hand or into play."""
+    enters = (e for t in card.triggers if t.when == v.ENTERS and t.what == v.SELF for e in words(t.effects))
+    return any(isinstance(e, v.Return) and e.zone == v.GRAVEYARD and e.what.name != v.SELF and matches(e.what, find(name), x=99, asker=card)
+               for e in (*spell_words(card), *enters, *(e for a in card.abilities for e in words(a.effects))))
+
+
 def casts_found(card: Card, name: str) -> bool:
     """What it finds may be cast for nothing, for a further cost."""
     return any(s.cast_free is not None and matches(s.what, find(name), x=99, asker=card) and matches(s.cast_free, find(name)) for s in searches(card))

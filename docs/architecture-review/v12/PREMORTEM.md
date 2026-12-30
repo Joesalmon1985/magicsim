@@ -32,7 +32,7 @@
 |---|---|---|
 | **G0** Is it the pilot? | One seat handed over as its winning turn begins: the new pilot wins clearly less often than the old one, the other way round | Finding wins is not the cause; go to preparation (handover one turn before) and valuation |
 | **G1** Discovery | Of the closed half of missed wins the new planner sees at least half as many again as before; no win is claimed that XMage refuses | Stop; look at the model of plays, not at depth |
-| **G2** In play | The same handover games: conversions rise by at least a third of the gap; none of the wins it had is lost beyond chance | Undo it. No further building on top |
+| **G2** In play | The same handover games: conversions rise by at least a third of the gap; none of the wins it had is lost beyond chance. **Set before playing:** the 50 turns on which the new pilots won 22 (44%), the old ones 69% the other way round; at least 27 of 50 are wanted | Undo it. No further building on top |
 | **G3** Table | 96 games new against old on unseen deals: at least 40% of the wins (round A: 29%) | Stop, and put the choice to the owner: old pilots, or another way |
 
 Only after G2: valuation of turns, then plans over several turns, each with its own gate. Planning over turns is begun when a test shows positions where it finds a better play; none has been shown yet.

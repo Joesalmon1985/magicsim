@@ -41,7 +41,7 @@ def cards(deck: str) -> list[str]:
 @pytest.fixture(autouse=True)
 def quick(monkeypatch) -> None:
     """Whether it thinks is asked here, not what comes of it."""
-    monkeypatch.setattr(carrying, "plans", lambda s, d, avoid=frozenset(): (Plan(Aim.HOLD, "wait", (PASS,), s),))
+    monkeypatch.setattr(carrying, "plans", lambda s, d, avoid=frozenset(), *_: (Plan(Aim.HOLD, "wait", (PASS,), s),))
 
 
 def after(state: State, name: str) -> tuple[list, State]:

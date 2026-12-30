@@ -207,7 +207,17 @@ class Memory:
                     by = replace(by, source=i.thing.ref)                            # a card with two sides has a new id once it is there: X is still its own
                 i = replace(i, trigger=True, action=by or _told(i, state), cause=i.cause or self._cause(i.card) or e and e.cause and _here(e.cause, state))
             out.insert(0, i)
-        return tuple(out)
+        return _aimed_at_the_stack(tuple(out), state)
+
+
+def _aimed_at_the_stack(stack: tuple[Item, ...], state: State) -> tuple[Item, ...]:
+    """The engine names a spell that is aimed at by the id of its card, but shows the spell itself without one: the next below of that name."""
+    known = {t.id for s in (state.me, *state.others) for t in (s, *s.battlefield, *s.graveyard)}
+
+    def meant(k: int, r: Ref) -> Ref:
+        below = next((i for i in stack[k + 1:] if i.card.name == r.name), None) if r.id not in known else None
+        return Ref(below.id, r.name) if below is not None else r
+    return tuple(replace(i, targets=tuple(meant(k, r) for r in i.targets), named=tuple(r.id for r in i.targets)) if i.targets else i for k, i in enumerate(stack))
 
 
 def _here(t: Thing, state: State) -> Thing:

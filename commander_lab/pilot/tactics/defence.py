@@ -6,8 +6,9 @@ the end of a fight is worked out below, with the blocks that are worst for whoev
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from functools import lru_cache
+from types import MappingProxyType
 
 from ..cards import vocabulary as v
 from ..cards.card import Card, cost_of
@@ -30,15 +31,17 @@ from .value import debt, on_board, value
 WIDTH = 24                                            # sets of blocks followed at once
 ONE_BY_ONE = 12                                       # attackers up to which each number of them is tried
 HOPE = 0.1                                            # that somebody who can pay does not: only if the game is lost otherwise
+NOTHING: Mapping[str, float] = MappingProxyType({})
 SHOWN = 3                                             # of blocks or attacks offered to strategy
 
 
 # ---- answers -----------------------------------------------------------------------------------------------------
-def answers(state: State, deck: Deck, avoid: Refused = frozenset()) -> Iterable[Plan]:
-    """Each way to stop the opponent's object on top of the stack, spell or ability; of each card the best."""
+def answers(state: State, deck: Deck, avoid: Refused = frozenset(), meant: Mapping[str, float] = NOTHING) -> Iterable[Plan]:
+    """Each way to stop the opponent's object on top of the stack, spell or ability; of each card the best. ``meant``: what the plan was
+    worth that a spell of ours on the stack belongs to."""
     top = state.stack[0]
     names = frozenset(t.card.name for t in (*state.hand, *state.me.battlefield) if reaches_stack(t.card))
-    stake = at_stake(state, top, deck) if names else 0.0
+    stake = at_stake(state, top, deck, meant) if names else 0.0
     yield from _silences(state, deck, avoid)
     if stake <= 0:
         return
@@ -132,14 +135,15 @@ def ends_game(item: Item) -> bool:
     return facts.ends_game(item.card) if item.is_spell else any(isinstance(e, v.WinGame) for e in facts.words(item.effects))
 
 
-def at_stake(state: State, item: Item, deck: Deck) -> float:
-    """What we save by stopping it, in the measure of ``value``: our own spell it is aimed at, or what it brings its owner and what it
-    takes from us."""
+def at_stake(state: State, item: Item, deck: Deck, meant: Mapping[str, float] = NOTHING) -> float:
+    """What we save by stopping it, in the measure of ``value``: our own spell it is aimed at, with the win or the big draw that it was
+    cast for, or what it brings its owner and what it takes from us."""
     aimed = [i for ref in item.targets for i in state.stack if i.mine and i.id == ref.id]
     if aimed:
         mine = aimed[0]
-        return total({"spell": mine.is_spell, "mana_value": mine.card.value * mine.is_spell, "draws": min(facts.draws(mine.card), 6),
-                      "ends_game": ends_game(mine)}, WEIGHTS.stake)
+        alone = total({"spell": mine.is_spell, "mana_value": mine.card.value * mine.is_spell, "draws": min(facts.draws(mine.card), 6),
+                       "ends_game": ends_game(mine)}, WEIGHTS.stake)
+        return max(alone, meant.get(mine.card.name, 0.0) * mine.is_spell)
     return threat.of(state, item) + _taken(state, item, deck)
 
 

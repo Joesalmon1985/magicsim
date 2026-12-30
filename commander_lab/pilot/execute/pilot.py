@@ -113,6 +113,7 @@ class Pilot:
         self.unknown: tuple[str, ...] = ()                         # cards of our deck without a description, or not of our list, seen first at this prompt
         self.blocked = ""                                          # what is not tried again this turn, found at this prompt
         self._refused: tuple[tuple[int, str], Refused] = ((0, ""), frozenset())
+        self._meant: tuple[tuple[int, str], dict[str, float]] = ((0, ""), {})
 
     def _strange(self, state: State) -> None:
         """A card of one of our decks that we have no description for is guessed at from its text, and one that is in our hand but not on our
@@ -304,7 +305,7 @@ class Pilot:
         reason = self.record.broken
         draw, avoid = self.random.random(), self._refused[1]
         while True:
-            offered = plans(state, self.deck, avoid)
+            offered = plans(state, self.deck, avoid, self._meant_now(now))
             k = choose(offered, self.weights, draw, self.aim)
             plan = offered[k]
             if self._offers(plan.steps[0]):
@@ -318,11 +319,24 @@ class Pilot:
                              broken=reason, chosen=k, offers=self._shown(offered), cut=tuple(sorted(state.memo.get("cut", ()))))
         if plan.aim is Aim.HOLD:
             return self._send(PASS, state, follow=False)
+        if plan.aim is Aim.PROTECT and plan.steps[0].source is not None:        # it carries what it protects: it may be answered itself
+            meant = self._meant_now(now)
+            saved = [meant.get(i.card.name, 0.0) for i in state.stack if i.mine and i.id in {r.id for r in state.stack[0].targets}]
+            meant[plan.steps[0].source.name] = max(saved, default=0.0)
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it
             return self._send(plan.steps[0], state, follow=False)
         self.counts.plans += 1
+        if plan.aim in (Aim.WIN, Aim.DRAW) or any(plan.name == r.name for r in self.deck.recipes):
+            what = max(0.0, worth(plan, self.weights))
+            self._meant_now(now).update({a.source.name: what for a in plan.steps if a.kind is Kind.CAST and a.source is not None})
         self.progress = Progress(Phase.ACTIVE, plan, at=1, had=complete(state, self.deck))
         return self._send(plan.steps[0], state)
+
+    def _meant_now(self, now: tuple[int, str]) -> dict[str, float]:
+        """What the spells of this turn's plans were for: whoever stops one stops that. It outlives the plan, which ends when they act."""
+        if self._meant[0] != now:
+            self._meant = now, {}
+        return self._meant[1]
 
     def _unlisted(self, state: State) -> set[Ref]:
         """What else the model would let us play now and the engine does not list. What forbids one card is seldom about that card alone,

@@ -217,6 +217,7 @@ def test_a_game_with_its_own_spectator_retries_too(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "start_spectator", spectator)
     monkeypatch.setattr(runner.ProcessGroup, "stop", lambda self, name, grace=5.0: stopped.append(name))
     monkeypatch.setattr(runner, "release_client_dirs", lambda d, well: released.append((d, well)))
+    monkeypatch.setattr(runner, "never_played", lambda out: False)                 # nothing is played here
     server = SimpleNamespace(engine=SimpleNamespace(version=lambda: {}), port=1, host="127.0.0.1", unreported_start_s=None,
                              alive=lambda: True)
     t0 = time.monotonic()

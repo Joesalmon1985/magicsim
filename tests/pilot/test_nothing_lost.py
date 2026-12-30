@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from desk import fixture
+from test_model import at
 
 from commander_lab.decisions import DecisionRequest, LegalSpec
 from commander_lab.pilot.cards import find
@@ -222,3 +223,12 @@ def test_of_two_with_one_name_the_one_that_was_sent(ours: str) -> None:
         state = State(me=Side("me", library_size=9, battlefield=twins), stack=(Item("stack:0:Basalt Monolith", stone, True, "me", effects, False, thing=read_as),))
         state = replace(state, stack=memory._linked(state))
         assert not any(t.tapped for t in apply(state, PASS).me.battlefield)
+
+
+def test_no_card_is_exiled_for_itself() -> None:
+    """Cast out of the graveyard for three cards of which no name is known: the least worth of them, but not the one that is cast."""
+    grave = "Mox Opal|Otawara, Soaring City|Orcish Bowmasters|Island"
+    a = Action(Kind.CAST, Ref("lib:Mox Opal", "Mox Opal"), "escape", payment=Payment(exiled=(Ref("unknown", "unknown"),) * 3))
+    bound = bind(a, at("", "Grinding Station", grave))
+    assert bound.source is not None and bound.source.id == "Mox Opal"
+    assert {r.id for r in bound.payment.exiled} == {"Otawara, Soaring City", "Orcish Bowmasters", "Island"}

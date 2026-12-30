@@ -17,11 +17,13 @@ from ..model.apply import apply
 from ..model.mana import sources
 from ..model.rules import matches
 from ..model.state import LIB, Ref, State, Thing, replace
+from ..weights import WEIGHTS
 from . import combat, facts, loops
 from .search import Line
 from .wanted import wanted
 
 MOST_X = 20                                           # what an X spell gets when nothing says how much is enough
+TURNS = 3                                              # of a loop that are tried before it is believed to go on
 FINISH = 120                                          # the turns of a finish
 LARGEST = 100                                         # the largest X tried for one
 BROODS = 12                                           # turns of a loop whose mana stands on the board, not in the pool
@@ -56,8 +58,8 @@ def _filled(state: State, r: Recipe, need: Cost, avoid: Refused, known: loops.Kn
 def _tinted(state: State, r: Recipe, need: Cost, avoid: Refused, known: loops.Known | None) -> Line | None:
     """The loop has no colours: what else can make them does, a filter paid with the mana of the loop too. None of them: the loop alone."""
     line: Line = Line((), state)
-    for _ in range(len(need.pips) + 1):
-        more = loops.run(line.after, r, lambda s: len(s.pool) >= need.value, avoid, 2 * need.value + 10, known=known)
+    for _ in range(2 * len(need.pips) + 1):                       # one colour may be spent on the way to another
+        more = loops.run(line.after, r, lambda s: len(s.pool) >= need.value, avoid, 2 * need.value + 10, need=need, known=known)
         if more is None:
             return None
         line = Line(line.steps + more.steps, more.after)
@@ -80,9 +82,9 @@ def _woken(state: State, r: Recipe, colour: str, need: Cost, avoid: Refused, kno
     for d in (d for d in r.loop if d.how == "use" and names):
         price = loops.cost_to(state, d)
         ready = loops.run(state, r, lambda s, n=2 * price.value: len(s.pool) >= need.value + n, avoid,                    # type: ignore[misc]
-                          2 * need.value + 10, known=known) if price is not None else None
+                          2 * need.value + 10, need=need, known=known) if price is not None else None
         for n in names if ready is not None else ():
-            if (line := loops.once(ready.after, (replace(d, wakes=n), Do("tap", n, colour), d), r, avoid, need)) is not None:
+            if (line := loops.once(ready.after, (replace(d, wakes=n), Do("tap", n, colour), d), r, avoid, need, colours=True)) is not None:
                 return Line(ready.steps + line.steps, line.after)
     return None
 
@@ -111,6 +113,16 @@ def promised(state: State, deck: Deck, r: Recipe | None = None, avoid: Refused =
     return bool(plain) and finish(state, None, replace(deck, recipes=plain), avoid) is not None
 
 
+def prospect(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset()) -> float:
+    """What this engine brings from here: 1 if it turns and has a finish, the part of games won with endless mana and an ability that digs
+    with it, 0 if it does not turn, or leads nowhere. An engine whose pieces all stand is no win yet: its first turn may want mana."""
+    key = "prospect", r, avoid
+    if key not in state.memo:
+        state.memo[key] = 0.0 if state.stopped or state.stack else 1.0 if promised(state, deck, r, avoid) else (
+            WEIGHTS.rates["win_by_dig"] if loops.can_start(state, r) and _digs(_Board(state, r), r, avoid, state.unseen) else 0.0)
+    return state.memo[key]
+
+
 class _Board:
     """A position as far as a turn of this loop depends on it. From one plan or decision to the next it is mostly the same, and is asked once."""
     def __init__(self, state: State, e: Recipe) -> None:
@@ -130,8 +142,23 @@ class _Board:
 
 @lru_cache(maxsize=64)
 def _leaves_more(board: _Board, e: Recipe, avoid: Refused) -> bool:
-    here = loops.measure(board.state)
-    return loops.run(board.state, e, lambda s: any(b > a for a, b in zip(here, loops.measure(s))), avoid, most=1) is not None
+    """Turn after turn: one that uses up what the next begins with is no loop."""
+    state = board.state
+    for _ in range(TURNS):
+        here = loops.measure(state)
+        turn = loops.run(state, e, lambda s, was=here: any(b > a for a, b in zip(was, loops.measure(s))), avoid, most=1)          # type: ignore[misc]
+        if turn is None:
+            return False
+        state = turn.after
+        if state.won:
+            return True
+    return True
+
+
+@lru_cache(maxsize=4096)
+def _digs(board: _Board, e: Recipe, avoid: Refused, unseen: frozenset[str]) -> bool:
+    """``unseen``: what there is to dig for, which the board does not say."""
+    return _leaves_more(board, e, avoid) and dug(board.state, e, avoid) is not None
 
 
 def _near(state: State, name: str, out: frozenset[Ref | None]) -> bool:

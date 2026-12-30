@@ -108,6 +108,7 @@ class Item:
     free: bool = False                                # no mana was spent
     cause: Thing | None = None                        # what a trigger speaks of: the card discarded, the creature that entered
     trigger: bool = False                             # read from a prompt and not a play of ours: it asks with a voice of its own
+    named: tuple[str, ...] = field(default=(), compare=False)          # the ids the engine gives its targets: a spell has another one there than here
 
     @property
     def way(self) -> str:

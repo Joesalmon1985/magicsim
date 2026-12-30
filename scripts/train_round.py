@@ -1029,6 +1029,12 @@ def cell_defs_late(sources: str) -> list[dict]:
     return out
 
 
+def with_rest(cells: list[dict], build: str) -> list[dict]:
+    """The handed over seat alone has today's new pilot; the other new ones at the table are those of ``build``, so that the game runs up to
+    the handover as it did in the source round."""
+    return [dict(c, seat_builds=[build if p == "new" else None for p in c["pilots"]]) for c in cells]
+
+
 def cell_defs_mono96(source: str) -> list[dict]:
     """The deals of the swap test ``source`` once with four new pilots and once with four old ones (-new, -old): at such a table there is
     nothing to exchange, a second game would be the same one."""
@@ -1209,7 +1215,8 @@ def config_text(cell: dict) -> str:
         kind |= {p: late(p) for p in cell["pilots"] if "@" in p}
         if "max_turns" in cell:
             lines = [re.sub(r"^max_turns\s*=\s*\d+", f"max_turns = {cell['max_turns']}", ln) for ln in lines]
-        seats = [f'[[seats]]\nname = "{n}"\ndeck = "{DECKS[d]}"\n{kind[p](d)}' for n, d, p in zip(cell["seat_names"], cell["seat_decks"], cell["pilots"])]
+        seats = [f'[[seats]]\nname = "{n}"\ndeck = "{DECKS[d]}"\n{kind[p](d)}' + (f'build = "{b}"\n' if b else "")
+                 for n, d, p, b in zip(cell["seat_names"], cell["seat_decks"], cell["pilots"], cell.get("seat_builds") or [None] * 4)]
         return "\n".join(lines).rstrip() + "\n\n" + "\n".join(seats)
     seats = [f'[[seats]]\nname = "{n}"\ntype = "competitive"\ndeck = "{DECKS[d]}"\n'
              f'agent_config = "{AGENT[(cell["mode"], d)]}"\n' + (f'build = "{b}"\n' if b else "")
@@ -1575,6 +1582,7 @@ def main() -> None:
                     help="24 = v4 layout (default); 48 = the original v3 layout (rounds 1-7)")
     ap.add_argument("--eval", dest="eval_", action="store_true",
                     help="the 48-game unseen-only evaluation (every fifth round); ignores --size")
+    ap.add_argument("--rest", metavar="BUILD", help="late: the new pilots that are not handed a seat are those of this frozen build")
     ap.add_argument("--build-root", type=Path,
                     help="run the round's sims, configs and runs/ in this checkout (e.g. a worktree detached at a tag) "
                          "instead of the one holding this script; the layout code stays this script's (accept_gate.py)")
@@ -1616,6 +1624,8 @@ def main() -> None:
               f"evaluation is --eval; this one plays layout {layout}.", file=sys.stderr)
     if (a.frozen and layout != "eval60") or (a.odd and not a.frozen):
         raise SystemExit("--frozen belongs to --layout eval60, and --odd to --frozen")
+    if a.rest and layout != "late":
+        raise SystemExit("--rest belongs to --layout late")
     if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "mono96", "twin48", "late"):
         check_seed(a.seed, layout)
     if a.eval_ and not is_eval_round(a.number):
@@ -1701,7 +1711,8 @@ def main() -> None:
         else:
             source = a.seen_from or "tr-s01"
             cells = {"twin48": cell_defs_twin48, "late": cell_defs_late}.get(layout, cell_defs_mono96)(source)
-            seen_meta = {"seen_from": [source], "old_pilots": OLD_PILOTS}
+            seen_meta = {"seen_from": [source], "old_pilots": OLD_PILOTS} | ({"rest": a.rest} if a.rest else {})
+            cells = with_rest(cells, a.rest) if a.rest else cells
     elif layout == "eval60":
         cells = cell_defs_eval60(a.seed)
         played = {c["game_seed"] for c in cells} & used_game_seeds(RUNS, a.round, but_seed=a.seed)
