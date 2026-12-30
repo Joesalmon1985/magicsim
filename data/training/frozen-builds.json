@@ -24,6 +24,12 @@
    "commit": "e671f2842eed249ce5a6b4808f64eb83352844d1",
    "played": "tr-r25 (round A), tr-s01 to tr-s05",
    "note": "the new pilots as they lost round A, before the repairs of the root cause analysis"
+  },
+  {
+   "name": "v11-c",
+   "commit": "1ee65f58bff33f03d75299115911311efc6382ac",
+   "played": "tr-f01",
+   "note": "the new pilots with all repairs of 30 December 2026"
   }
  ]
 }
