@@ -109,9 +109,11 @@ def beyond_means(message: str, observation: dict[str, Any]) -> bool:
 
 
 def _blocks(req: DecisionRequest) -> list[str]:
-    """Every block that can be named where blockers are declared, "blocker:attacker"."""
+    """Every block that can be named where blockers are declared, "blocker:attacker". A second blocker for one that has its own would undo it:
+    of several Nacatl War-Pride each wants exactly one (tr-w01r)."""
     ours = [str(c.get("id")) for c in req.legal.choices or [] if isinstance(c, dict) and c.get("choice_type") == "blocker"]
-    theirs = [str(a.get("id")) for a in req.observation.get("incoming_attackers") or [] if isinstance(a, dict)]
+    done = {str(a.get("id")) for g in req.observation.get("combat") or [] if isinstance(g, dict) and g.get("blockers") for a in g.get("attackers") or []}
+    theirs = [i for a in req.observation.get("incoming_attackers") or [] if isinstance(a, dict) and (i := str(a.get("id"))) not in done]
     return [f"{b}:{a}" for b in ours for a in theirs]
 
 
@@ -319,7 +321,7 @@ class SeatController(threading.Thread):
         blocks = _blocks(req) if params.get("choice") == "no" else []
         if legal.response_type == "select" and params.get("choice") == "no" and not blocks:
             return dec
-        state = json.dumps([req.observation.get("board"), req.observation.get("stack")], sort_keys=True, default=str)
+        state = json.dumps([req.observation.get("board"), req.observation.get("stack"), blocks], sort_keys=True, default=str)
         key = (req.action_type, req.message, req.context, legal.response_type, tuple(sorted(map(str, legal.choice_keys))),
                hashlib.sha1(state.encode("utf-8")).hexdigest(), json.dumps(params, sort_keys=True))
         n0, gains = self._repeats.get(key, (0, self._gains))

@@ -354,3 +354,34 @@ def test_loop_guard_blocks_what_has_to_be_blocked(tmp_path):
     ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, recorder(tmp_path), threading.Event(), SeatLimits(loop_guard_repeats=4))
     ctl.run()
     assert ctl.finished_reason == "game_over" and bridge.answers == ["no"] * 3 + ["p1:p7"] + ["no"] * 3 + ["p1:p8", "no"]
+
+
+class TwoMustBlock(RepeatUntilYes):
+    """Two that have to be blocked, by exactly one each, and two blockers. As XMage does it: "no" undoes what is wrong and asks for the rest."""
+    def __init__(self):
+        super().__init__()
+        self.blocks = {}
+
+    def call(self, tool, arguments=None, timeout=None):
+        if tool == "choose_action":
+            named = (arguments or {}).get("blockers")
+            self.answers.append(named or (arguments or {}).get("choice"))
+            if named:
+                self.blocks.update(x.split(":") for x in named.split(","))
+            else:
+                self.blocks = {b: a for b, a in self.blocks.items() if a in ("p8", "p9") and list(self.blocks.values()).count(a) == 1}
+                if len(self.blocks) == 2:
+                    return dict(GAME_OVER)
+        return {"action_pending": True, "action_type": "GAME_SELECT", "response_type": "select", "message": "Select blockers", "combat_phase": "declare_blockers",
+                "context": "T5 DECLARE_BLOCKERS (Bob) OPPONENT_TURN", "game_seq": 40, "board": board("Alice", []),
+                "choices": [{"index": k, "id": b, "name": b, "choice_type": "blocker"} for k, b in enumerate(("p1", "p2")) if b not in self.blocks],
+                "incoming_attackers": [{"id": a, "name": a} for a in ("p7", "p8", "p9")],
+                "combat": [{"blocked": a in self.blocks.values(), "attackers": [{"id": a}], "blockers": [{"id": b} for b, x in self.blocks.items() if x == a]} for a in ("p7", "p8", "p9")]}
+
+
+def test_loop_guard_finds_the_blocks_of_two_that_have_to_be_blocked(tmp_path):
+    bridge = TwoMustBlock()
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "no", "reason": "no block"}))
+    ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, recorder(tmp_path), threading.Event(), SeatLimits(loop_guard_repeats=4))
+    ctl.run()
+    assert ctl.finished_reason == "game_over" and len(bridge.answers) < 60
