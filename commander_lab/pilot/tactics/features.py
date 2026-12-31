@@ -52,6 +52,9 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     out["graveyard"] = min(len(me.graveyard) + state.milled + len(state.hand) - len(held), 10)       # what is given up lies there too
     for f in held:
         out.update(f)
+    if out["hand_searches"]:                                          # a search waits for the mana that casts what it finds; who has that has nothing to wait for
+        sources = sum(bool(t.card.mana_abilities) and not t.token for t in me.battlefield)
+        out["hand_searches"] *= max(0.0, min(1.0, (WEIGHTS.rates["mana_to_spare"] - sources) / (WEIGHTS.rates["mana_to_spare"] - 4)))
     pain = facts.AGAIN * sum(_sting(t.card) for t in me.battlefield)
     share = max(0.0, min(1.0, (lasts - 1) / pain)) if pain else 1.0              # of the mana that hurts, as much as our life can pay for
     for t, n_of in _alike(me.battlefield):
@@ -72,6 +75,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
         out["top_card"] = total(in_hand(Thing("top", find(state.top[0])), deck, made, coming), WEIGHTS.position)
     out["theirs"] = sum(map(_theirs, state.others))
     out["their_gift"] = sum(facts.finds_while_here(t.card) for o in state.others for t in o.battlefield if facts.passes_on(t.card))
+    out["their_hand"] = sum(min(o.hand_size, 7) for o in state.others if o.life > 0)
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
     out["ways_to_win"] = ways_left(state, deck)

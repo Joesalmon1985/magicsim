@@ -5,10 +5,11 @@ Whatever is not understood to its last word is None: a half-read noun would aim 
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from functools import lru_cache
 
 from .card import Card, make
-from .vocabulary import Ability, AddMana, Sacrifice
+from .vocabulary import CHOSEN, Ability, AddMana, Sacrifice
 from .words import (ANY, ANYONE, ARTIFACT, BATTLE, CREATURE, ENCHANTMENT, GRAVEYARD, HAND, INSTANT, LAND, OPPONENT, PLANESWALKER, SORCERY, YOU, Amount,
                     Count, Counters, Devotion, EACH, Filter, Value, of)
 
@@ -49,6 +50,12 @@ def things(text: str) -> Filter | None:
     if text == "land card with a basic land type":
         return Filter(types=(LAND,), subtypes=("Plains", "Island", "Swamp", "Mountain", "Forest"), whose=whose)
     more: dict[str, object] = {"whose": whose}
+    if text.endswith(" of the chosen type"):
+        kind = things(text.removesuffix(" of the chosen type"))
+        return None if kind is None or kind.subtypes or kind.either else replace(kind, subtypes=(CHOSEN,), whose=whose)
+    if m := re.search(r" with toughness (\d+) or less$", text):
+        text = text[:m.start()]
+        more["max_toughness"] = int(m[1])
     if m := re.search(r" with (?:mana value|power) (\d+|x) or (less|greater)$", text):
         text, n = text[:m.start()], number(m[1])
         power = "power" in m[0]
@@ -105,6 +112,8 @@ def _plain(text: str) -> dict[str, object] | None:
             out["colours"] = str(out.get("colours", "")) + _COLOURS[word]
         elif word in _SUPERS:
             supers.append(_SUPERS[word])
+        elif word == "multicolored":
+            out["many_coloured"] = True
         elif word in ("tapped", "untapped"):
             out["tapped"] = word == "tapped"
         elif word in ("another", "other"):
@@ -121,8 +130,8 @@ def _plain(text: str) -> dict[str, object] | None:
             return None
     if len(subtypes) > 1 or len(types) > 1 and not set(types) <= {ARTIFACT, CREATURE, LAND, ENCHANTMENT}:
         return None
-    if len(types) == 2:                                                                    # "artifact creature": both, which one Filter cannot say
-        return None
+    if len(types) == 2:                                                                    # "artifact creature": both
+        types, out["both"] = types[1:], (types[0],)
     for key, found in (("types", types), ("without", without), ("subtypes", subtypes), ("supers", supers)):
         if found:
             out[key] = tuple(found)
@@ -153,6 +162,8 @@ def how_many(text: str) -> Amount | None:
         return Value("power")
     if text in ("the sacrificed creature's power",):
         return Value("power", of="sacrificed")
+    if text == "spell you've cast this turn":
+        return Count(ANY, zone="cast this turn")
     for words, zone in ((" in your graveyard", GRAVEYARD), (" in your hand", HAND)):
         if text.endswith(words):
             what = things(text[:-len(words)])
@@ -163,13 +174,14 @@ def how_many(text: str) -> Amount | None:
     if what.whose == ANYONE:
         text = text.removesuffix(" on the battlefield")
         return None
-    from dataclasses import replace
     return Count(replace(what, whose=ANYONE))
 
 
 def amount_of(text: str) -> Amount | None:
     """``the number of Elves on the battlefield``, ``Goblins you control``, ``{this}'s power``, ``your devotion to green``."""
     text = text.lower().strip(" .").removeprefix("the number of ")
+    if text in ("that creature's power", "that creature's toughness", "that creature's mana value"):
+        return None                                                                         # who that is only the sentence before says
     if m := re.fullmatch(r"your devotion to (white|blue|black|red|green)", text):
         return Devotion({"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[m[1]])
     if text == "the greatest power among creatures you control":

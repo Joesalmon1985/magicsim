@@ -36,6 +36,9 @@ def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0,
         return any(matches(f, card, thing=thing, x=x, whose=whose, asker=asker) for f in what.either)
     if what.types and not card.types & set(what.types):
         return False
+    if what.both and not card.types >= set(what.both) or what.many_coloured and len(card.colours) < 2 \
+            or what.max_toughness is not None and (thing.toughness if thing is not None and thing.toughness is not None else card.toughness or 0) > what.max_toughness:
+        return False
     if what.without and (card.types | card.subtypes | card.supers | card.colours) & set(what.without):
         return False
     if what.subtypes and not card.subtypes & set(what.subtypes):
@@ -178,6 +181,8 @@ def _count(state: State, n: Count, target: Side | None) -> int:
         return len(state.hit)
     if n.zone == "library":
         return state.me.library_size
+    if n.zone == "cast this turn" and n.whose == YOU:                       # of ours only how many there were is known
+        return state.casts
     if n.zone == "cast this turn":
         return sum(matches(n.what, c) for c in state.other_casts)
     if n.zone == "hand":

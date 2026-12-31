@@ -327,6 +327,9 @@ def _search(state: State, e: v.Search, a: Asker) -> list[Chosen] | None:
     fit = [Ref(LIB + n, n) for n in sorted(a.wants & state.unseen) if matches(what, find(n), x=a.x, asker=a.thing.card)]
     if v.GRAVEYARD in e.zones:
         fit += [g.ref for g in state.me.graveyard if g.id != a.thing.id and matches(what, g.card, thing=g, x=a.x, asker=a.thing.card)]
+    if not fit and a.of:                                             # a trigger finds something all the same: the dearest, of lands the one that makes most
+        there = [c for c in state.unseen if matches(what, find(c), x=a.x, asker=a.thing.card)]
+        fit = [Ref(LIB + c, c) for c in sorted(there, key=lambda c: (-find(c).value, -len(find(c).mana_abilities), c))[:1]]
     n = amount(state, e.count, me=a.thing, x=a.x)
     if n > 1:                                                        # fewer wanted than may be found: the rest is filled up
         fill = [Ref(LIB + c, c) for c in sorted(state.unseen - a.wants, key=lambda c: (-find(c).value, c)) if matches(what, find(c), x=a.x, asker=a.thing.card)]
@@ -359,9 +362,11 @@ def _cast_at_once(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
 
 
 def _give_up(state: State, e: v.MakeSacrifice, a: Asker) -> list[Chosen] | None:
-    if e.who != YOU or e.what.name == SELF:
+    if e.who not in (YOU, v.EACH) or e.what.name == SELF:
         return None
     fit = [t for t in state.me.battlefield if t.id not in a.gone and matches(e.what, t.card, thing=t)]
+    if a.of and a.thing.card.is_permanent and all(t.id != a.thing.id for t in state.me.battlefield) and matches(e.what, a.thing.card, thing=a.thing, asker=a.thing.card):
+        fit.append(a.thing)                                          # by then it is there itself
     return [((), (Pick("sacrifice", (t.ref,), of=a.of),)) for t in sorted(fit, key=lambda t: (t.card.name in a.keep, t.card.value, t.card.name, t.id))] or None
 
 

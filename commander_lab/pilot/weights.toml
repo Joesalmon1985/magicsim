@@ -48,6 +48,7 @@ another_turn = 3.0               # an extra turn that costs us nothing: a card, 
 top_card = 0.85                  # the known card we draw next, times its worth in hand: one draw later
 an_opponent = -3.0               # each who is still there
 theirs = -0.15                   # the value of what the opponents have in play
+their_hand = -0.15              # each card in an opponent's hand, up to 7 of each; a first guess
 their_gift = -0.3                # each card that something which passes on when used can find for the opponent who has it, besides what it is worth in play; a first guess
 board_static = 1.2               # a lock, a tax, more mana
 
@@ -96,6 +97,7 @@ win_for_each_fresh_card = 0.035
 win_by_dig = 0.6                     # endless mana and an ability that digs with it: 11 of 18 games (round A, swap games and their twins)
 win_at_most = 0.85               # after a draw
 land_in_hand = 0.7               # what a card is worth whose colour only a land in our hand will make, of what it is with the land in play
+mana_to_spare = 10               # sources with which a search and what it finds can be cast in one turn: from 4 on it is held back less and less
 a_turn_of_theirs = 0.93          # that one opponent's turn leaves us a win we hold: nobody wins, nothing of it is taken
 
 # How a deck is inclined: factors on the weights of [plan]. Which style a deck has is said in decks/.

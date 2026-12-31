@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import fields, is_dataclass, replace
 from . import nouns
 from .manatext import mana
 from .nouns import NUMBER, amount_of, how_many, number, things
 from .vocabulary import (Boost, Bounce, But, CastFromGraveyard, Choose, Counter, Damage, Destroy, Dig, Discard, DiscardCost, Draw, Effect, ExileObject, ExileTopToPlay,
-                         ExtraTurn, Filter, GainControl, GainLife, Grant, LoseGame, LoseLife, MakeSacrifice, MakeToken, May, Mill, MoreLandDrops, NewHands,
+                         ExtraTurn, Filter, GainControl, If, GainLife, Grant, LoseGame, LoseLife, MakeSacrifice, MakeToken, May, Mill, MoreLandDrops, NewHands,
                          NextUpkeep, NewTargets, Protection, PutCounters, PutFromHand, Return, Sacrifice, Scry, Search, Tap, THAT_MUCH, Unsaid, Untap, Value)
-from .words import ANY, Amount, BASIC, BATTLEFIELD, CREATURE, Count, EACH, FOREVER, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TOP, TURN, YOU, either, of
+from .words import ANY, Amount, AtLeast, BASIC, BATTLEFIELD, CREATURE, Count, EACH, FOREVER, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TOP, TURN, YOU, either, of
 
 E = tuple[Effect, ...]
 COUNT = f"({NUMBER})"
@@ -106,7 +106,7 @@ def _back(m: re.Match[str]) -> E | None:
     some = _several(m[1]) or ((what, count_of(own[1]), False) if (own := re.fullmatch(rf"({NUMBER}) (.+)", m[1])) and (what := things(own[2])) is not None else None)
     if some is None:
         return None
-    to = {"your hand": HAND, "the battlefield": BATTLEFIELD, "the battlefield under your control": BATTLEFIELD, "the battlefield tapped": BATTLEFIELD, "the top of your library": TOP}[m[2]]
+    to = {"your hand": HAND, "the battlefield": BATTLEFIELD, "the battlefield under your control": BATTLEFIELD, "the battlefield tapped": BATTLEFIELD, "the top of your library": TOP, "top of your library": TOP}[m[2]]
     return (Return(some[0], to=to, count=some[1], but=But(tapped="tapped" in m[2])),)
 
 
@@ -123,7 +123,7 @@ def _copy_token(m: re.Match[str]) -> E | None:
     if to in ("it", "that creature", "that token", "that card"):
         return (MakeToken(copy_of=IT),)
     what = _aim(to)
-    return (MakeToken(copy_of=what),) if what is not None and what not in (SELF,) else None
+    return (MakeToken(copy_of=what),) if what is not None else None
 
 
 def _counters(m: re.Match[str]) -> E | None:
@@ -164,9 +164,14 @@ def abilities_in(text: str) -> tuple[str, ...] | None:
 
 
 def _search(m: re.Match[str]) -> E | None:
-    what = things(m[2])
+    sought = m[2].removesuffix(" that share a land type")
+    given_up = re.search(r" with mana value (equal to|less than or equal to) (?:(\d+) plus )?the sacrificed creature's mana value(?: plus (\d+))?$", sought)
+    what = things(sought[:given_up.start()] if given_up else sought)
     if what is None:
         return None
+    if given_up:
+        most = Value("mana value", of="sacrificed", plus=int(given_up[2] or given_up[3] or 0))
+        what = replace(what, max_value=most, min_value=most if given_up[1] == "equal to" else None)
     rest = m[3]
     to = HAND if "into your hand" in rest else BATTLEFIELD if "onto the battlefield" in rest else GRAVEYARD if "into your graveyard" in rest else TOP if "on top" in rest else ""
     if not to or re.search(r"\b(?:if|and the other|unless|attach|counter|equal|where|with|then put|one of)\b", rest):
@@ -199,6 +204,24 @@ def _give_up(m: re.Match[str]) -> E | None:
 def _discard(m: re.Match[str]) -> E | None:
     who = {None: YOU, "you": YOU, "each opponent": OPPONENTS, "each player": EACH, "target opponent": OPPONENT, "target player": OPPONENT, "that player": OPPONENT}.get(m[1])
     return None if who is None else (Discard(count_of(m[2]), who=who, random=bool(m[3])),)
+
+
+def _less_for_each(m: re.Match[str]) -> E | None:
+    n, every = how_many(m[4]), m[1] == "all creatures"
+    if not isinstance(n, Count):
+        return None
+    p, t = replace(n, times=-int(m[2])), replace(n, times=-int(m[3]))
+    return (Boost(p, t, what=of(CREATURE), target=not every),)
+
+
+def _life_for(m: re.Match[str]) -> E | None:
+    n = how_many(m[2])
+    return (GainLife(replace(n, times=int(m[1]))),) if isinstance(n, Count) else None
+
+
+def _tokens_for(m: re.Match[str]) -> E | None:
+    name, n = nouns.token(m[2]), how_many(m[1])
+    return None if name is None or n is None else (MakeToken(name, n),)
 
 
 def _untap(m: re.Match[str]) -> E | None:
@@ -308,6 +331,26 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
      lambda m: (Grant(Protection(who=YOU if m[1] else EACH)),)),
     (r"(?i)create an? (food|treasure|clue) token or an? (food|treasure|clue) token", lambda m: (Choose(((MakeToken(m[1].capitalize()),), (MakeToken(m[2].capitalize()),))),)),
     (r"(you may return .+?)\. if you do, (?:\{this\}|it) gains indestructible until end of turn", lambda m: _keeping(m)),
+    (r"(all creatures|target creature) gets? -(\d+)/-(\d+) until end of turn for each (.+)", lambda m: _less_for_each(m)),
+    (r"\{this\} deals x damage to each creature, where x is the number of creatures on the battlefield",
+     lambda m: (Boost(0, Count(of(CREATURE), whose=EACH, times=-1), what=of(CREATURE)), Unsaid("damage", trifle=True))),
+    (r"create a 0/0 colorless Construct artifact creature token with [\"']This (?:token|creature) gets \+1/\+1 for each artifact you control\.?[\"']", lambda m: (MakeToken("Construct"),)),
+    (r"draw a card, then you may put a land card from your hand onto the battlefield\. if you put a cave onto the battlefield this way, you gain \d+ life",
+     lambda m: (Draw(), May((PutFromHand(of(LAND)),)))),
+    (r"each other player (discards|sacrifices) (.+)", lambda m: effects(f"each opponent {m[1]} {m[2]}")),
+    (r"(?:you )?draw a card for each card discarded this way", lambda m: (Draw(Count(zone="players", whose=OPPONENT)),)),
+    (r"you gain (\d+) life for each (.+)", lambda m: _life_for(m)),
+    (r"for each (.+), create an? (.+? token)", lambda m: _tokens_for(m)),
+    (r"draw (\w+) cards(?:, then|\. then) put (\w+) cards from your hand on top of your library in any order", lambda m: (Draw(count_of(m[1])), PutFromHand(ANY, to=TOP, count=count_of(m[2])))),
+    (r"(discard \w+ cards) unless you discard an? \w+ card", lambda m: effects(m[1])),
+    (r"reveal the top card of your library\. if it's a land card, put it onto the battlefield\. otherwise, put that card into your hand", lambda m: (Draw(), Unsaid("a land goes into play", trifle=True))),
+    (r"goad all creatures (?:your opponents|you don't) control(?:\. until your next turn, those creatures can't block)?|"
+     r"until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able",
+     lambda m: (If(AtLeast(Count(zone="players", whose=OPPONENT), 2), (Grant(Protection(), lasts="our next turn"),)),)),       # with one opponent left it is us they attack
+    (r"if this is the second time this ability has resolved this turn, .+", _nothing("only the second time")),
+    (r"put an? (\+1/\+1) counter on each of up to two target (creatures|creatures you control)", lambda m: (PutCounters(m[1], on=things(m[2]) or ANY), Unsaid("and on a second one", trifle=True))),
+    (r"each player gets a poison counter|each (?:player|opponent) who can't discards a card|you gain \d+ life for each \w+ destroyed this way|if you control [^,.]+, untap that land", _nothing("not weighed")),
+    (r"put target (.+ card) from a graveyard onto the battlefield under your control", lambda m: None if things(m[1]) is None else (Return(things(m[1]), to=BATTLEFIELD, theirs=True),)),
     (r"look at the top (?:three|two|x) cards of your library, then put them back in any order", _nothing("the order of what lies on top")),
     (r"look at (?:the top card of target player's library|a card at random in target player's hand)\. (?:you )?draw a card at the beginning of the next turn's upkeep",
      lambda m: (NextUpkeep((Draw(),)),)),
@@ -335,9 +378,9 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"return (.+) to (?:its owner's|their owners'|their owner's|your) hands?", _bounce),
     (r"change the target of target spell or ability with a single target",
      lambda m: (NewTargets(either(Filter(single_target=True), Filter(ability=True, single_target=True))),)),
-    (r"each opponent gets a poison counter|goad all creatures your opponents control", _nothing("not weighed")),
+    (r"each opponent gets a poison counter", _nothing("not weighed")),
     (r"return (.+) from your graveyard to (your hand|the battlefield under your control|the battlefield tapped|the battlefield)", _back),
-    (r"put (.+) from your graveyard (?:onto|on) (the battlefield under your control|the battlefield tapped|the battlefield|the top of your library)", _back),
+    (r"put (.+) from your graveyard (?:onto|on) (the battlefield under your control|the battlefield tapped|the battlefield|(?:the )?top of your library)", _back),
     (rf"create {COUNT} (.+? tokens?(?: with (?:[a-z, ]+?|\"[^\"]+\"|'[^']+'))?)(?: for each (.+))?", _token),
     (r"create a token that's a copy of (.+)", _copy_token),
     (rf"put {COUNT} ([+-]\d/[+-]\d|\w+) counters? on (.+)", _counters),
@@ -370,15 +413,15 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"target creature can't block this turn|target creature (?:you control )?can't be blocked this turn|a creature destroyed this way can't be regenerated|you gain life equal to the life lost this way", _nothing("not weighed")),
     (r"if this (?:spell|creature|permanent) was (?:kicked|overloaded|bargained).*", _nothing("only for its further price")),
     (r"you may play an additional land this turn", lambda m: (Grant(MoreLandDrops(1)),)),
-    (rf"target player draws {COUNT} cards?(?: and loses (\\d+) life)?", lambda m: (Draw(count_of(m[1])), *((LoseLife(int(m[2])),) if m[2] else ()))),
+    (rf"target player draws {COUNT} cards?(?: and loses (\d+) life)?", lambda m: (Draw(count_of(m[1])), *((LoseLife(int(m[2])),) if m[2] else ()))),
     (r"target player takes an extra turn after this one", lambda m: (ExtraTurn(),)),
     (r"take an extra turn after this one\. at the beginning of that turn's end step, you lose the game", lambda m: (ExtraTurn(lose_after=True),)),
     (r"at the beginning of your next upkeep, pay ((?:\{\w\})+)\. if you don't, you lose the game", lambda m: (NextUpkeep((LoseGame(unless_paid=m[1]),)),)),
-    (rf"each player shuffles (?:their|his or her) hand and graveyard into (?:their|his or her) library, then draws (\\w+) cards", lambda m: (NewHands(count_of(m[1]), shuffle=True),)),
+    (rf"each player shuffles (?:their|his or her) hand and graveyard into (?:their|his or her) library, then draws (\w+) cards", lambda m: (NewHands(count_of(m[1]), shuffle=True),)),
     (rf"search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle",
      lambda m: (Search(of(LAND, supers=(BASIC,)), to=BATTLEFIELD, tapped=True), Search(of(LAND, supers=(BASIC,))))),
-    (rf"\\{{this\\}} deals {COUNT} damage divided as you choose among (?:any number of|up to \\w+|one or two|one, two, or three) targets?", lambda m: (Damage(count_of(m[1])), Unsaid("divided", trifle=True))),
-    (rf"\\{{this\\}} deals {COUNT} damage divided as you choose among (?:any number of|up to \\w+|one or two|one, two, or three) (?:target )(.+)", _divided),
+    (rf"\{{this\}} deals {COUNT} damage divided as you choose among (?:any number of|up to \w+|one or two|one, two, or three) targets?", lambda m: (Damage(count_of(m[1])), Unsaid("divided", trifle=True))),
+    (rf"\{{this\}} deals {COUNT} damage divided as you choose among (?:any number of|up to \w+|one or two|one, two, or three) (?:target )(.+)", _divided),
     (r"create a token that's a copy of (.+?), except it has haste and .+(?:sacrifice|exile) .+", _short_copy),
     (r"draw cards equal to the greatest (power|mana value) among (.+)", _draw_by_size),
     (r"put (.+) on (?:the )?top of (?:its owner's|their owners') library", _on_top),
@@ -451,6 +494,26 @@ def lower(text: str) -> str:
     return re.sub(r"\{([^}]+)\}", lambda m: "{" + (m[1] if m[1] == "this" else m[1].upper()) + "}", text.lower())
 
 
+def _with_x(said: E, n: Amount) -> E | None:
+    """The effects with this number wherever they speak of X. None if less than it was meant and we cannot say so."""
+    def put(x: object) -> object:
+        if x == "X":
+            return n
+        if isinstance(x, Value) and x.what == "X":
+            if not isinstance(n, (Count, Value)) or x.half or x.plus:
+                raise ValueError(x)
+            return replace(n, times=n.times * x.times)
+        if isinstance(x, tuple):
+            return tuple(put(y) for y in x)
+        if is_dataclass(x) and not isinstance(x, type):
+            return replace(x, **{f.name: put(getattr(x, f.name)) for f in fields(x) if f.init})              # type: ignore[type-var]
+        return x
+    try:
+        return put(said)                                                                               # type: ignore[return-value]
+    except ValueError:
+        return None
+
+
 def effects(text: str) -> E | None:
     """All of a text of effects, or None."""
     text = text.strip(" .")
@@ -464,18 +527,26 @@ def effects(text: str) -> E | None:
         inner = effects(m[2])
         return None if inner is None else (May(inner, cost=m[1]),)
     if m := re.fullmatch(r"[Yy]ou may (sacrifice|discard) (an?|another|two) (.+?)\. (?:If|When) you do, (.+)", text):
-        inner, what = effects(m[4]), ANY if m[3] == "card" else things(m[3])
+        then = re.sub(r"that creature's (power|mana value)", r"the sacrificed creature's \1", m[4]) if m[1] == "sacrifice" else m[4]
+        inner, what = effects(then), ANY if m[3] == "card" else things(m[3])
         if inner is None or what is None:
             return None
         what = replace(what, other=m[2] == "another", whose="anyone")
         n = 2 if m[2] == "two" else 1
         return (May(inner, giving=(Sacrifice(what, n) if m[1] == "sacrifice" else DiscardCost(what, n),)),)
+    if m := re.fullmatch(r"(.+?)\. [Ii]f ([^,.]+), ([^.]+) instead", text):
+        from .phrases import condition                                                     # it reads its words with ours
+        asked, more, else_ = condition(m[2]), effects(m[3]), effects(m[1])
+        return None if asked is None or more is None or else_ is None else (If(asked, more, else_),)
     if m := re.fullmatch(r"[Yy]ou may (.+)", text):
         if (inner := effects(m[1])) is not None:
             return (May(inner),)
+    if m := re.fullmatch(r"(.+?),? where [xX] is ([^.]+)", text):                                  # whatever comes before it speaks of that number
+        n, inner = amount_of(m[2]), effects(m[1])
+        return None if n is None or inner is None else _with_x(inner, n)
     for sign in (r"\. (?:Then )?", r", then ", r" and (?=\w+ )", r", and ", r", (?=\w+ )"):
         for cut in re.finditer(sign, text):
-            head = _clause(text[:cut.start()])
+            head = (effects if re.search(r" where [xX] is [^.]+$", text[:cut.start()]) else _clause)(text[:cut.start()])
             tail = effects(text[cut.end():]) if head is not None else None
             if head is not None and tail is not None:
                 return (*head, *tail)

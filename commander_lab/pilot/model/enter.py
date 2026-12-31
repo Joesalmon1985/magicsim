@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from dataclasses import replace as fresh_copy          # a Card keeps what it worked out once: that must not be handed on
 from functools import lru_cache
 
@@ -53,6 +53,19 @@ def differing(card: Card, but: v.But) -> Card:
     size = tuple(int(n) for n in but.pt.split("/")) if but.pt else (card.power, card.toughness)
     return fresh_copy(card, types=new.types, subtypes=new.subtypes, power=size[0], toughness=size[1],
                          keywords=card.keywords | set(but.keywords), extra_colours=card.extra_colours + but.colours)
+
+
+@lru_cache(maxsize=512)
+def of_kind(card: Card, kind: str) -> Card:
+    """The card once a creature type is named for it: its statics and triggers speak of that type. Its mana does so by itself (mana.py)."""
+    def said(x: object) -> object:
+        if isinstance(x, tuple):
+            return tuple(kind if y == v.CHOSEN else said(y) for y in x)
+        if is_dataclass(x) and not isinstance(x, type):
+            return fresh_copy(x, **{f.name: said(getattr(x, f.name)) for f in fields(x) if f.init})                # type: ignore[type-var]
+        return x
+    static, triggers = said(card.static), said(card.triggers)
+    return card if (static, triggers) == (card.static, card.triggers) else fresh_copy(card, static=static, triggers=triggers)
 
 
 def discarded(state: State, refs: tuple[Ref, ...], action: Action | None) -> State:
@@ -118,7 +131,9 @@ def trigger(state: State, thing: Thing, trig: v.Trigger, action: Action | None =
             return state
         pick = action.pick("target", thing.card.name)
         targets = pick.refs if pick else ()
-    twice = 1 + sum(isinstance(s, v.ExtraTrigger) and who == state.me.name and matches(s.what, thing.card, thing=thing) for s, who in state.statics)
+    by = cause if cause is not None else thing
+    twice = 1 + sum(isinstance(s, v.ExtraTrigger) and who == state.me.name and matches(s.what, thing.card, thing=thing)
+                    and s.when in ("", trig.when) and matches(s.cause, by.card, thing=by) for s, who in state.statics)
     for _ in range(twice):
         item = Item(f"trigger:{thing.id}:{len(state.stack)}", thing.card, True, state.me.name, trig.effects, False, action, targets,
                     source=thing.id, thing=thing, cause=cause if cause is not None else thing)
@@ -193,7 +208,7 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
             state = move(state, paying.refs, "graveyard") if isinstance(e.cost, v.Sacrifice) else discarded(state, paying.refs, action)
     is_tapped = is_tapped or any(isinstance(s, v.EnterTapped) and who != state.me.name and matches(s.what, thing.card) for s, who in state.statics)
     named = best_type(state) if any(isinstance(e, v.ChoosesType) for e in thing.card.enters) else ""
-    new = replace(thing, tapped=is_tapped, counters=counters, of_type=named)
+    new = replace(thing, card=of_kind(thing.card, named) if named else thing.card, tapped=is_tapped, counters=counters, of_type=named)
     state = put(state, (new,), "battlefield")
     if "haste" in but.keywords:
         state = changed(state, new.id, sick=False)

@@ -36,7 +36,7 @@ def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
         card = find(e.token)
     else:
         host = next((t for t in state.me.battlefield if scene.me and t.id == scene.me.attached), None)
-        of = scene.item.cause if e.copy_of == IT else host if e.copy_of == "attached" else scene.aim
+        of = scene.me if e.copy_of == v.SELF else scene.item.cause if e.copy_of == IT else host if e.copy_of == "attached" else scene.aim
         if of is None:
             return stop(state, "what is copied")
         card = of.card
@@ -45,6 +45,19 @@ def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
         if sum(t.token for t in state.me.battlefield) >= MOST_TOKENS:
             break
         state = enter(state, Thing(_name(state, card.name), card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None, but=v.But(until=e.but.until))
+    return _with_company(state, card.name, number(state, e.count, scene))
+
+
+def _with_company(state: State, name: str, n: int) -> State:
+    """What else is created with them. The doublers of the first are taken to come after these: that is ours to choose."""
+    for s, who in state.statics:
+        if isinstance(s, v.MoreTokens) and s.also and who == state.me.name and n > 0 and (not s.only or name in s.only):
+            for other in s.also:
+                if other != name:
+                    card = find(other)
+                    for _ in range((n if s.each or s.only else 1) * _times(state)):
+                        if sum(t.token for t in state.me.battlefield) < MOST_TOKENS:
+                            state = enter(state, Thing(_name(state, card.name), card, token=True), None)
     return state
 
 

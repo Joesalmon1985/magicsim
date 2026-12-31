@@ -11,7 +11,7 @@ from functools import cached_property
 from typing import Union
 
 from .words import *  # noqa: F403 - one language, two files
-from .words import (ANY, AddCounters, BATTLEFIELD, BOTTOM, COLOURS, CREATURE, EACH, EXILE, GRAVEYARD,  # noqa: F401
+from .words import (ANY, AddCounters, BATTLEFIELD, BOTTOM, COLOURS, CREATURE, EACH, EXILE, EntersOnlyIf, EntersTapped, EntersWith, GRAVEYARD,  # noqa: F401
                     HAND, LAND, LIBRARY, NONLAND, OPPONENTS, RemoveCounters, SELF, TURN, YOU, Amount, Condition, CostPart, Filter, of)
 
 
@@ -459,8 +459,12 @@ class WinsOnEmptyDraw:
 
 @dataclass(frozen=True)
 class MoreTokens:
-    """So many times as many tokens are created under our control."""
+    """So many times as many tokens are created under our control; ``also``: one of each of these comes with them, or with ``each``
+    one for every token. ``only``: tokens of these names, which are then among those that come instead."""
     times: int = 2
+    also: tuple[str, ...] = ()
+    each: bool = False
+    only: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -542,8 +546,11 @@ class EnterTapped:
 
 @dataclass(frozen=True)
 class ExtraTrigger:
-    """Triggered abilities of our permanents that match trigger once more."""
-    what: Filter
+    """Triggered abilities of our permanents that match trigger once more; with ``when`` only those set off by that, happening to
+    a permanent (or spell) that matches ``cause``."""
+    what: Filter = ANY
+    when: str = ""
+    cause: Filter = ANY
 
 
 @dataclass(frozen=True)
@@ -585,35 +592,9 @@ Static = Union[Forbid, Tax, PayLessMana, MoreMana, TakesSearches, CastFromGravey
 
 # ---- entering ----------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
-class EntersTapped:
-    """``unless``: a cost we may pay (shock land) or a condition that spares us."""
-    unless: Union[CostPart, Condition, None] = None
-
-
-@dataclass(frozen=True)
-class EntersWith:
-    kind: str
-    n: Amount = 1
-
-
-@dataclass(frozen=True)
 class Imprint:
     """On entering we may exile a card that matches from our hand; its colours are the permanent's."""
     what: Filter
-
-
-@dataclass(frozen=True)
-class ChoosesType:
-    """On entering we name a creature type; ``Filter(subtypes=(CHOSEN,))`` speaks of it."""
-
-
-CHOSEN = "the chosen type"
-
-
-@dataclass(frozen=True)
-class EntersOnlyIf:
-    """Without this payment it goes to the graveyard instead (Mox Diamond, Lotus Vale)."""
-    cost: CostPart
 
 
 @dataclass(frozen=True)

@@ -240,8 +240,11 @@ def _new_hands(state: State, e: v.NewHands, scene: Scene) -> State:
 
 
 def _discard(state: State, e: v.Discard, scene: Scene) -> State:
-    if e.who != YOU:
-        return state                                                          # others discard: their hands are not foreseen
+    if e.who != YOU:                                                          # which cards is not foreseen, but how many are left
+        n = number(state, e.n, scene)
+        state = replace(state, others=tuple(replace(o, hand_size=max(0, o.hand_size - n)) if o in _hit(state, e.who, scene) else o for o in state.others))
+        if e.who != v.EACH:
+            return state
     if e.random:
         return at_random(state, number(state, e.n, scene))
     pick = scene.pick("discard")
@@ -458,10 +461,28 @@ def _counter(state: State, e: v.Counter, scene: Scene) -> State:
 def _sacrifice(state: State, e: v.MakeSacrifice, scene: Scene) -> State:
     if e.who == YOU and e.what.name == SELF and scene.me:
         return buried(state, (scene.me.ref,), scene.item.action)
-    if e.who != YOU or not any(matches(e.what, t.card, thing=t) for t in state.me.battlefield):
+    if e.who != YOU:
+        n = number(state, e.count, scene)
+        state = replace(state, others=tuple(_without_worst(o, e.what, n) if o in _hit(state, e.who, scene) else o for o in state.others))
+    if e.who not in (YOU, v.EACH) or not any(matches(e.what, t.card, thing=t) for t in state.me.battlefield):
         return state
     pick = scene.pick("sacrifice")
     return buried(state, pick.refs, scene.item.action) if pick else stop(state, "what is sacrificed")
+
+
+def _hit(state: State, who: str, scene: Scene) -> tuple[Side, ...]:
+    """The opponents it speaks of: all, the one it was aimed at, or else the one with most cards in hand."""
+    if who in (v.OPPONENTS, v.EACH):
+        return state.others
+    aimed = {x for t in scene.item.targets for x in (t.id, t.name)}
+    return tuple(o for o in state.others if o.id in aimed or o.name in aimed)[:1] or tuple(sorted(state.others, key=lambda o: -o.hand_size)[:1])
+
+
+def _without_worst(o: Side, what: v.Filter, n: int) -> Side:
+    """They give up what they miss least."""
+    fit = sorted((t for t in o.battlefield if matches(replace(what, whose="anyone"), t.card, thing=t)), key=lambda t: (not t.token, t.commander, t.card.value, t.card.name, t.id))
+    gone = {t.id for t in fit[:n]}
+    return replace(o, battlefield=tuple(t for t in o.battlefield if t.id not in gone), graveyard=(*o.graveyard, *(t for t in fit[:n] if not t.token))) if gone else o
 
 
 def _new_targets(state: State, e: v.NewTargets, scene: Scene) -> State:

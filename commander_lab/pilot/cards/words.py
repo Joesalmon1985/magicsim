@@ -56,6 +56,9 @@ class Filter:
     counter: str = ""                      # has a counter of this kind
     either: tuple["Filter", ...] = ()      # or any one of these
     min_power: int | None = None
+    both: tuple[str, ...] = ()             # and each of these types too: an artifact creature
+    many_coloured: bool = False
+    max_toughness: int | None = None
 
 
 ANY = Filter()
@@ -222,3 +225,30 @@ class AddCounters:
 
 CostPart = Union[TapSelf, UntapSelf, TapOther, Sacrifice, PayLife, DiscardCost, ExileCost, ReturnCost, RemoveCounters, AddCounters]
 TAP, UNTAP = TapSelf(), UntapSelf()
+
+
+# ---- how a permanent enters ---------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class EntersTapped:
+    """``unless``: a cost we may pay (shock land) or a condition that spares us."""
+    unless: Union[CostPart, Condition, None] = None
+
+
+@dataclass(frozen=True)
+class EntersWith:
+    kind: str
+    n: Amount = 1
+
+
+@dataclass(frozen=True)
+class ChoosesType:
+    """On entering we name a creature type; ``Filter(subtypes=(CHOSEN,))`` speaks of it."""
+
+
+CHOSEN = "the chosen type"
+
+
+@dataclass(frozen=True)
+class EntersOnlyIf:
+    """Without this payment it goes to the graveyard instead (Mox Diamond, Lotus Vale)."""
+    cost: CostPart
