@@ -1,4 +1,4 @@
-"""Combinations that the pilot's model has proven, played by the pilot in XMage: python scripts/combo_engine.py --label c1 [--deck ID ...] [--most N] [--summary-only]
+"""Combinations that the pilot's model has proven, played by the pilot in XMage: python scripts/combo_engine.py --label c1 [--deck ID ...] [--most N] [--again] [--summary-only]
 
 For each proven combination of data/combos/recipes.json one deck that holds it begins with the permanents of it and twelve of its own lands in
 play and the rest in hand, with a card of its own that ends the game with the loop, against three seats that do nothing. The result goes into data/combos/verified.json under "engine":
@@ -44,7 +44,14 @@ def _lies(name: str, pieces: tuple[str, ...]) -> bool:
     return c.is_permanent and not (any(t.when == ENTERS for t in c.triggers) and any(not card(p).is_permanent for p in pieces))
 
 
-def scenarios(decks: list[str], most: int) -> list[dict]:
+def company(names: list[str], pieces: tuple[str, ...], before: list[str]) -> list[str]:
+    """What the description asks for besides the pieces ("another Zombie"): the cheapest of that kind in the deck."""
+    kinds = [m[1] for b in before if (m := re.search(r"\banother (\w+)", b, re.I))]
+    fit = [[n for n in names if n not in pieces and card(n).cost is not None and k.capitalize() in {*card(n).subtypes, *card(n).types}] for k in kinds]
+    return [min(f, key=lambda n: (card(n).value, n)) for f in fit if f]
+
+
+def scenarios(decks: list[str], most: int, won: frozenset[str] = frozenset()) -> list[dict]:
     """One deck for each proven combination: one where the model carries it out and ends the game with it if there is any, and as few decks as
     will do. A card of that deck that ends the game with the loop is in hand (``outlet``); without one there is nothing to win with."""
     every = lists()
@@ -60,17 +67,19 @@ def scenarios(decks: list[str], most: int) -> list[dict]:
             continue
         for x in d:
             if x["id"] in rows:
-                finish = [n for n in x.get("outlets") or () if card(n).cost is not None]
+                finish = [n for n in x.get("outlets") or () if n in every[i]["names"].values() and card(n).cost is not None]
                 outlet[i, x["id"]] = finish[0] if finish else ""
                 worth.setdefault(x["id"], {})[i] = (2 if x.get("outlets") or x["id"] in ends else 0) + bool(x.get("executed"))
+    before = {c["id"]: c.get("before") or [] for c in json.loads((COMBOS / "base.json").read_text(encoding="utf-8"))["combinations"]}
     out: list[dict] = []
     used: set[str] = set()
-    for k in sorted(worth, key=lambda k: (-max(worth[k].values()), k)):
+    for k in sorted(worth.keys() - won, key=lambda k: (-max(worth[k].values()), k)):
         best = max(worth[k], key=lambda i: (worth[k][i], i in used, i))
         used.add(best)
         pieces, more = rows[k], outlet[best, k]
+        beside = company([*every[best]["names"].values()], pieces, before.get(k, []))
         out.append({"id": k, "deck": best, "pieces": pieces, "outlet": more, "ends": worth[k][best] >= 2,
-                    "battlefield": [p for p in pieces if _lies(p, pieces)] + lands_of([n for n in every[best]["names"].values() if n not in pieces]),
+                    "battlefield": [p for p in pieces if _lies(p, pieces)] + beside + lands_of([n for n in every[best]["names"].values() if n not in pieces]),
                     "hand": [p for p in pieces if not _lies(p, pieces)] + ([more] if more else [])})
     return out[:most]
 
@@ -115,13 +124,16 @@ def main() -> int:
     ap.add_argument("--label", required=True)
     ap.add_argument("--deck", action="append", default=[])
     ap.add_argument("--most", type=int, default=200)
+    ap.add_argument("--again", action="store_true", help="only those that have not won yet")
     ap.add_argument("--summary-only", action="store_true")
     a = ap.parse_args()
     out = ROOT / "runs" / f"combo-{a.label}"
     out.mkdir(parents=True, exist_ok=True)
     plan = out / "scenarios.json"
+    seen = json.loads((COMBOS / "verified.json").read_text(encoding="utf-8"))["combinations"]
+    won = frozenset(k for k, r in seen.items() if a.again and r.get("engine", {}).get("result") == "won")
     if not a.summary_only:
-        plan.write_text(json.dumps(scenarios(a.deck, a.most), indent=1), encoding="utf-8")
+        plan.write_text(json.dumps(scenarios(a.deck, a.most, won), indent=1), encoding="utf-8")
     scs = json.loads(plan.read_text(encoding="utf-8"))
     decks = list(dict.fromkeys(s["deck"] for s in scs))
     verified = json.loads((COMBOS / "verified.json").read_text(encoding="utf-8"))

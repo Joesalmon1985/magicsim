@@ -53,7 +53,14 @@
 "turn": [
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-g-sheoldred",
+"commit": "6c7c64a0"
+}
 },
 "lab-gravecrawler-altar": {
 "model": "loops",
@@ -70,7 +77,16 @@
 "pass",
 "cast Gravecrawler graveyard",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-g-sephiroth",
+"commit": "6c7c64a0"
+}
 },
 "lab-magda-clock": {
 "model": "no"
@@ -241,7 +257,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Marionette Apprentice",
+"deck": "B4-g-breya",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-1976-2866-4659": {
 "model": "loops",
@@ -261,7 +284,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Marionette Apprentice",
+"deck": "B4-g-breya",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2034-2146-2866": {
 "model": "unread"
@@ -286,7 +316,14 @@
 "pass",
 "pass",
 "activate Mishra's Bauble ability 1"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2034-2510-2866": {
 "model": "unread"
@@ -309,7 +346,16 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "turned",
+"times": 10,
+"ended": "max_turns",
+"ends": true,
+"outlet": "Glaring Fleshraker",
+"deck": "B3-ultron",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2034-2866-4908": {
 "model": "loops",
@@ -329,7 +375,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Marionette Apprentice",
+"deck": "B4-g-breya",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2034-2866-4947": {
 "model": "loops",
@@ -432,7 +485,16 @@
 "activate Grinding Station mill on a",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 6,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2478-4659-4986": {
 "model": "loops",
@@ -451,7 +513,14 @@
 "pass",
 "pass",
 "mana Krark-Clan Ironworks ability 1"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2478-4986-5256": {
 "model": "loops",
@@ -474,7 +543,16 @@
 "pass",
 "pass",
 "activate Mishra's Bauble ability 1"
-]
+],
+"engine": {
+"result": "turned",
+"times": 10,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2510-2866-4659": {
 "model": "unread"
@@ -497,7 +575,16 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 4,
+"ended": "max_turns",
+"ends": true,
+"outlet": "Glaring Fleshraker",
+"deck": "B3-ultron",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2866-4659-4814": {
 "model": "unread"
@@ -520,7 +607,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Marionette Apprentice",
+"deck": "B4-g-breya",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2866-4659-4947": {
 "model": "loops",
@@ -564,7 +658,16 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "turned",
+"times": 11,
+"ended": "max_turns",
+"ends": true,
+"outlet": "Glaring Fleshraker",
+"deck": "B3-ultron",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-2866-4659-5202": {
 "model": "loops",
@@ -641,7 +744,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Reckless Fireweaver",
+"deck": "B3-g-ragost",
+"commit": "6c7c64a0"
+}
 },
 "sb-1020-3689-4659-5705": {
 "model": "no"
@@ -841,7 +951,16 @@
 "activate Basalt Monolith untap",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 0,
+"ended": "max_runtime",
+"ends": true,
+"outlet": "the pieces",
+"deck": "cEDH-kinnan",
+"commit": "6c7c64a0"
+}
 },
 "sb-1290-7848": {
 "model": "unread"
@@ -860,7 +979,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "cEDH-yuriko",
+"commit": "6c7c64a0"
+}
 },
 "sb-1295-3189": {
 "model": "unread"
@@ -1137,7 +1263,16 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 3,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B3-emry",
+"commit": "6c7c64a0"
+}
 },
 "sb-1329-3338-4211": {
 "model": "loops",
@@ -1237,7 +1372,16 @@
 "cast Burning Inquiry escape",
 "pass",
 "cast Burning Inquiry escape"
-]
+],
+"engine": {
+"result": "no",
+"times": 2,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "cEDH-ral",
+"commit": "6c7c64a0"
+}
 },
 "sb-1368-2172-5195": {
 "model": "loops",
@@ -1259,7 +1403,16 @@
 "pass",
 "pass",
 "cast Burning Inquiry escape"
-]
+],
+"engine": {
+"result": "turned",
+"times": 28,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "cEDH-ral",
+"commit": "6c7c64a0"
+}
 },
 "sb-1368-2196-2492": {
 "model": "unread"
@@ -1370,7 +1523,14 @@
 "pass",
 "pass",
 "cast Gravecrawler graveyard"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-g-sephiroth",
+"commit": "6c7c64a0"
+}
 },
 "sb-1385-3000-5670": {
 "model": "loops",
@@ -1498,7 +1658,14 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-1414-2866-4050-4986": {
 "model": "loops",
@@ -1532,7 +1699,14 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-1414-2866-4986-5256": {
 "model": "loops",
@@ -2469,7 +2643,14 @@
 "mana Ashnod's Altar ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2034-2558-4139": {
 "model": "unread"
@@ -2528,7 +2709,14 @@
 "mana Ashnod's Altar ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2034-2866-3518-4986": {
 "model": "loops",
@@ -2563,7 +2751,14 @@
 "mana Ashnod's Altar ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2034-2876-5003": {
 "model": "unread"
@@ -3113,7 +3308,14 @@
 "cast Mishra's Bauble",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2478-2866-4050-4986": {
 "model": "loops",
@@ -3150,7 +3352,14 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2478-2866-4986-5256": {
 "model": "loops",
@@ -3171,7 +3380,16 @@
 "activate Altar of Dementia ability 1 on a",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "turned",
+"times": 9,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2484-4083": {
 "model": "unread"
@@ -3307,7 +3525,14 @@
 "pass",
 "pass",
 "cast Gravecrawler graveyard"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-frodo-and-sam",
+"commit": "6c7c64a0"
+}
 },
 "sb-2577-2842-5670": {
 "model": "loops",
@@ -3333,7 +3558,14 @@
 "pass",
 "pass",
 "cast Gravecrawler graveyard"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-g-sephiroth",
+"commit": "6c7c64a0"
+}
 },
 "sb-2577-3025-5670": {
 "model": "loops",
@@ -3360,7 +3592,14 @@
 "pass",
 "cast Gravecrawler graveyard"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-g-sephiroth",
+"commit": "6c7c64a0"
+}
 },
 "sb-2577-4050": {
 "model": "loops",
@@ -3406,7 +3645,14 @@
 "pass",
 "pass",
 "cast Gravecrawler graveyard"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-frodo-and-sam",
+"commit": "6c7c64a0"
+}
 },
 "sb-2577-5670-6578": {
 "model": "unread"
@@ -3853,7 +4099,14 @@
 "cast Urza's Bauble",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3200-4050-4986": {
 "model": "loops",
@@ -3890,7 +4143,14 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3200-4986-5256": {
 "model": "loops",
@@ -3911,7 +4171,16 @@
 "activate Altar of Dementia ability 1 on a",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "turned",
+"times": 8,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3518-3698-4986": {
 "model": "loops",
@@ -3966,7 +4235,14 @@
 "mana Lion's Eye Diamond any",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3518-4986-5256": {
 "model": "loops",
@@ -4010,7 +4286,16 @@
 "cast Mox Amber",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 3,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3682-4659-4986": {
 "model": "loops",
@@ -4027,7 +4312,14 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3698-4009-4986": {
 "model": "loops",
@@ -4052,7 +4344,16 @@
 "cast Mox Opal",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3698-4211-4986": {
 "model": "loops",
@@ -4073,7 +4374,14 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-3698-4986-5034": {
 "model": "loops",
@@ -4117,7 +4425,14 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-4050-4211-4986": {
 "model": "loops",
@@ -4152,7 +4467,14 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-4211-4986-5256": {
 "model": "loops",
@@ -4171,7 +4493,14 @@
 "activate Altar of Dementia ability 1 on a",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-2866-4659-4986-5034": {
 "model": "loops",
@@ -4288,7 +4617,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "cEDH-glarb",
+"commit": "6c7c64a0"
+}
 },
 "sb-3101-3368-4036-4833": {
 "model": "unread"
@@ -4308,7 +4644,14 @@
 "turn": [
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-g-sheoldred",
+"commit": "6c7c64a0"
+}
 },
 "sb-314-6191": {
 "model": "loops",
@@ -4325,7 +4668,14 @@
 "turn": [
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-g-sheoldred",
+"commit": "6c7c64a0"
+}
 },
 "sb-3149-3981": {
 "model": "unread"
@@ -4665,7 +5015,16 @@
 "pass",
 "pass",
 "cast Burning Inquiry escape"
-]
+],
+"engine": {
+"result": "turned",
+"times": 28,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "cEDH-ral",
+"commit": "6c7c64a0"
+}
 },
 "sb-392-1395-5078": {
 "model": "unread"
@@ -4840,7 +5199,14 @@
 "pass",
 "pass",
 "activate Mishra's Bauble ability 1"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-1020-3200-4986": {
 "model": "loops",
@@ -4864,7 +5230,14 @@
 "pass",
 "pass",
 "activate Urza's Bauble ability 1"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-1020-4986--2": {
 "model": "no"
@@ -4891,7 +5264,14 @@
 "pass",
 "pass",
 "activate Mishra's Bauble ability 1"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-1400-4619": {
 "model": "unread"
@@ -4950,7 +5330,14 @@
 "cast Mishra's Bauble",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-2478-3689-4986": {
 "model": "loops",
@@ -4974,7 +5361,14 @@
 "pass",
 "pass",
 "activate Mishra's Bauble ability 1"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-2626-3652-4986": {
 "model": "unread"
@@ -5003,7 +5397,14 @@
 "cast Urza's Bauble",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-2866-3518-4986": {
 "model": "loops",
@@ -5027,7 +5428,14 @@
 "cast Lion's Eye Diamond",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-2866-4211-4986": {
 "model": "loops",
@@ -5051,7 +5459,14 @@
 "cast Tormod's Crypt",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6c7c64a0"
+}
 },
 "sb-413-4986-5463--44": {
 "model": "unread"
@@ -5632,7 +6047,14 @@
 "activate Kiki-Jiki, Mirror Breaker ability 1 on Village Bell-Ringer",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Goblin Bombardment",
+"deck": "cEDH-tana-and-tymna",
+"commit": "6c7c64a0"
+}
 },
 "sb-618-2178-5147": {
 "model": "unread"
@@ -5660,7 +6082,14 @@
 "activate Kiki-Jiki, Mirror Breaker ability 1 on Corridor Monitor",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Reckless Fireweaver",
+"deck": "B5-malcolm-and-tana",
+"commit": "6c7c64a0"
+}
 },
 "sb-618-4681-5147": {
 "model": "no"
@@ -5743,8 +6172,10 @@
 ],
 "engine": {
 "result": "won",
+"ends": true,
+"outlet": "Bastion of Remembrance",
 "deck": "B4-teysa",
-"commit": "a89fbe59"
+"commit": "6c7c64a0"
 },
 "recipe": true
 },
@@ -5843,11 +6274,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 0,
-"ended": "max_turns",
+"result": "won",
+"ends": true,
+"outlet": "Bastion of Remembrance",
 "deck": "B4-teysa",
-"commit": "a89fbe59"
+"commit": "6c7c64a0"
 },
 "recipe": true
 },
@@ -5870,7 +6301,14 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-teysa",
+"commit": "6c7c64a0"
+}
 },
 "sb-67-4681-5147": {
 "model": "loops",
@@ -5886,7 +6324,14 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B2-alesha",
+"commit": "6c7c64a0"
+}
 },
 "sb-67-4681-5256": {
 "model": "loops",
@@ -5902,7 +6347,14 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-teysa",
+"commit": "6c7c64a0"
+}
 },
 "sb-67-4881-5256": {
 "model": "unread"
@@ -5931,7 +6383,14 @@
 "turn": [
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-g-sheoldred",
+"commit": "6c7c64a0"
+}
 },
 "sb-690-6191": {
 "model": "loops",
@@ -5948,7 +6407,14 @@
 "turn": [
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-g-sheoldred",
+"commit": "6c7c64a0"
+}
 },
 "sb-703-5291": {
 "model": "unread"
@@ -5970,7 +6436,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "cEDH-yuriko",
+"commit": "6c7c64a0"
+}
 },
 "sb-742-2836": {
 "model": "no"
@@ -5988,7 +6461,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "cEDH-glarb",
+"commit": "6c7c64a0"
+}
 },
 "sb-751-1063-4067": {
 "model": "unread"
@@ -6047,7 +6527,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Marionette Apprentice",
+"deck": "B4-g-breya",
+"commit": "6c7c64a0"
+}
 },
 "sb-777-1020-2866-4659": {
 "model": "loops",
@@ -6067,7 +6554,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Glaring Fleshraker",
+"deck": "B3-ultron",
+"commit": "6c7c64a0"
+}
 },
 "sb-777-1329-3338-6504": {
 "model": "unread"
@@ -6344,7 +6838,14 @@
 "pass",
 "pass",
 "cast Gravecrawler graveyard"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-g-sephiroth",
+"commit": "6c7c64a0"
+}
 },
 "sb-900-3750": {
 "model": "unread"

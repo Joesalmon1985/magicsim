@@ -172,7 +172,7 @@ def main() -> int:
     rows = [r for v in found.values() if (r := v.pop("recipe", None)) is not None and v["model"] in PROVEN]
     for r in rows:
         found[r["id"]]["recipe"] = True
-    loops = [{"id": c["id"], "pieces": [g[0] for g in c["groups"]], "ends": v["model"] == "wins" or bool({"damage", "mill"} & set(v["gives"]))}
+    loops = [{"id": c["id"], "pieces": [g[0] for g in c["groups"]], "ends": v["model"] == "wins" or "damage" in v["gives"] or "mill" in v["gives"] and "library" not in v["eats"]}
              for c in base if not c.get("any") and (v := found[c["id"]])["model"] in PROVEN and "life" not in v["eats"]
              and {"damage", "mill", "mana", "tokens", "win"} & set(v["gives"])]
     made.DATA.write_text(json.dumps({"schema": 1, "recipes": rows, "loops": loops}, indent=0, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")

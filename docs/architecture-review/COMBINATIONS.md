@@ -28,3 +28,13 @@ changed; combinations above a deck's bracket are flagged in `docs/pool/COMBOS.md
 
 After a change of the card reader or the model: `scripts/combo_proof.py --jobs 4`, then `scripts/combo_competence.py --md`. The proof names
 what was proven before and is no longer.
+
+## What XMage confirmed (run e9, 31 December, pilot 6c7c64a0)
+
+69 proven combinations were played by the pilot in the real engine: **54 won**, 7 were turned at least eight times without a win, 8 did neither.
+What is known of the 15:
+
+- Kinnan with Basalt Monolith and Gravecrawler with Phyrexian Altar were set up wrongly (a card named "the pieces" in hand; no other Zombie in play). Mended in the script.
+- Underworld Breach with Burning Inquiry takes three cards of our own library for three of theirs: it goes round but wins nothing by itself. Such a loop no longer
+  counts as one that ends the game (`scripts/combo_proof.py`).
+- The others (Altar of Dementia and Grinding Station with Teshar, Ultron's with Glaring Fleshraker, Mirran Spy with Emry) are played again with the present pilot: `scripts/combo_engine.py --label e10 --again`.
