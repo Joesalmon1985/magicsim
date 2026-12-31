@@ -54,3 +54,14 @@ def test_the_seed_is_registered() -> None:
 def test_the_layout_is_known() -> None:
     """Left out of the list, a layout is taken for the default one without a word."""
     assert t.layout_of(24, False, "focal") == "focal"
+
+
+def test_a_later_version_plays_the_same_deals() -> None:
+    three, four = t.cell_defs_focal(1765, set()), t.cell_defs_focal(1765, set(), "ABCD")
+    assert len(four) * 3 == len(three) * 4
+    old = {c["id"]: c for c in three}
+    assert all(old[c["id"]] == c for c in four if c["version"] != "D")
+    for d in (c for c in four if c["version"] == "D"):
+        c = old[d["id"][:-1] + "C"]
+        assert (d["seeds"], d["seat_decks"], d["focal"], d["pilots"]) == (c["seeds"], c["seat_decks"], c["focal"], c["pilots"])
+        assert [b for s, b in enumerate(d["seat_builds"]) if s != d["focal"]] == [b for s, b in enumerate(c["seat_builds"]) if s != d["focal"]]

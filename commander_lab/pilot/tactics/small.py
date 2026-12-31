@@ -16,6 +16,8 @@ from .value import in_hand, on_board, value
 
 Later = Callable[[State], float]                     # what the win a position holds for next turn is worth
 
+ENOUGH_MANA = 4                                       # sources in play
+THE_GAME = 100.0                                      # what a question is worth that loses the game if we decline
 SMALLEST_HAND = 5                                     # below this every hand is kept
 
 
@@ -43,12 +45,18 @@ def kept_on_top(t: Thing, deck: Deck, state: State) -> bool:
 
 
 def _need(things: list[Thing], deck: Deck, state: State) -> dict[str, float]:
-    """How much we need each. Lands beyond the third count for little."""
+    """How much we need each. Lands beyond the third count for little, and cheap mana for much until there is enough."""
     lands = [t for t in things if t.card.is_land]
     spare = {t.id for t in lands[max(0, 3 - sum(t.card.is_land for t in state.me.battlefield)):]}
-    pieces = {n for r in deck.recipes for g in r.pieces for n in g}
+    pieces = {n for r in deck.recipes for g in (*r.pieces, r.also) for n in g}
+    early = sum(facts.makes(t.card) > 0 for t in state.me.battlefield) < ENOUGH_MANA
     return {t.id: (0.2 if t.id in spare else 2.5 if t.card.is_land else in_hand(t, deck)) + 1.0 * (t.card.name in pieces) - 0.1 * t.card.value
-            for t in things}
+            + 1.5 * (early and _makes_for_good(t)) for t in things}
+
+
+def _makes_for_good(t: Thing) -> bool:
+    """A cheap permanent that makes mana from now on: early it is what the other cards wait for."""
+    return not t.card.is_land and not t.card.types & {"Instant", "Sorcery"} and t.card.value <= 2 and facts.makes(t.card) > 0
 
 
 def dearest(things: Iterable[Thing], deck: Deck) -> list[Thing]:
@@ -112,8 +120,20 @@ def look_again(state: State, deck: Deck, seen: tuple[str, ...], price: int, late
 
 
 def pays(cost: int, state: State, saves: float) -> bool:
-    """A tax or upkeep somebody asks for, when we can pay it."""
-    return mana_at_hand(state) >= cost and saves > 0.6 * cost
+    """A tax or upkeep somebody asks for, when we can pay it. What only spares an opponent a gain is paid with mana we have no other use for
+    before our next turn: Smothering Tithe was paid in every draw step for eight turns, with a Wheel of Fortune in hand and three lands."""
+    there = mana_at_hand(state)
+    return there >= cost and saves > 0.6 * cost and (saves >= THE_GAME or _use_of(there - cost, state) >= _use_of(there, state))
+
+
+def _use_of(mana: int, state: State) -> int:
+    """The most of this much mana that our cards can use this turn: in the turn of another only what may be cast then."""
+    at_leisure = state.mine and state.step not in ("END_TURN", "CLEANUP")
+    costs = [t.card.value for t in (*state.hand, *state.me.command) if not t.card.is_land and t.card.cost is not None and (at_leisure or "Instant" in t.card.types or "flash" in t.card.keywords)]
+    sums = {0}
+    for c in costs:
+        sums |= {n + c for n in sums if n + c <= mana}
+    return max(sums)
 
 
 def spent_later(steps: Iterable[Action], state: State) -> bool:

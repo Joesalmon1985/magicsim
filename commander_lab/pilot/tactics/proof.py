@@ -7,6 +7,7 @@ have a name at the end. Where chance decided (``model/chance.py``) nothing after
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from ..cards import vocabulary as v
@@ -106,11 +107,15 @@ def _elsewhere(start: State, before: State, a: Action) -> str:
 
 def _unread(state: State) -> bool:
     """An opponent has something in play whose words we could not read: it may forbid or tax an attack."""
-    return any(_silent(t.card) for o in state.others for t in o.battlefield)
+    return any(isinstance(s, v.Unsaid) and not s.trifle and _FIGHT.search(s.text) for o in state.others for t in o.battlefield for s in t.card.static)
+
+
+_FIGHT = re.compile(r"attack|block|damage|combat|can't|prevent|life total|lose the game|win the game|protection|instead|destroy|exile|sacrifice|return|tap|creatures? .*gets?|-\d", re.I)
 
 
 def _silent(card: Card) -> bool:
-    return any(isinstance(s, v.Unsaid) and not s.trifle for s in card.static)
+    """A card of ours that says something we could not read and that may be to our harm."""
+    return any(isinstance(s, v.Unsaid) and not s.trifle and not s.helps for s in card.static)
 
 
 def _in_part(state: State, a: Action) -> str:

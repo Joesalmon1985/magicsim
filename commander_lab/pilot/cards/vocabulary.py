@@ -389,6 +389,7 @@ class Unsaid:
     can be foreseen. ``trifle``: it does not matter for our plays, and the model goes on."""
     text: str
     trifle: bool = False
+    helps: bool = False                    # it can only help whoever controls it: ours may be used without it, theirs is not known
 
 
 # ---- statics -----------------------------------------------------------------------------------------------------

@@ -15,7 +15,7 @@ from pathlib import Path
 LADDER = ("B2", "B3", "B4", "B5", "cEDH")
 SIX = {"cEDH-kinnan": "Kinnan", "cEDH-rogthras": "RogThras", "cEDH-sisay": "Sisay", "cEDH-blue-farm": "BlueFarm", "cEDH-rogsi": "RogSi", "cEDH-hashaton": "Hashaton"}
 GENERAL = "configs/agents/generalist-v1-pool.toml"
-BUILDS = {"A": None, "B": "v11-a", "C": "v11-c"}                     # A: the pilots before the new ones, from this work tree, where they never change
+BUILDS = {"A": None, "B": "v11-a", "C": "v11-c", "D": "d-1"}                     # A: the pilots before the new ones, from this work tree, where they never change
 WIDE_BASE = 60
 TURNS = {"B2": 120, "B3": 120, "B4": 100}                            # of all players together; the rest keep the 60 of the base config
 

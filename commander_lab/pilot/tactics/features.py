@@ -35,6 +35,10 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
                    mana_for_fresh_cards=_for_fresh(state))
     here = {(t.again or t.card).name for t in me.battlefield if not t.until}
     out["engine_stands"] = max((r.weight for r in deck.recipes if r.aim == ENGINE and all(here & set(g) for g in r.pieces)), default=0.0)     # to have two is not twice as good
+    if deck.together:
+        near = frozenset(here) | {t.card.name for z in (state.hand, me.command) for t in z}
+        out["pieces_together"] = deck.on(near)
+        out["pieces_in_play"] = deck.on(frozenset(here))
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
     coming = made | {c for t in state.hand if t.card.is_land for c in facts.colours(t.card)}
     held = [in_hand(t, deck, made, coming) if usable(t.card, life) else {"hand_card": 1} for t in state.hand]

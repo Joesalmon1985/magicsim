@@ -45,19 +45,37 @@ class Recipe:
 
 
 @dataclass(frozen=True)
+class Together:
+    """One card of each group, all in play or used at once, do more than each alone."""
+    name: str
+    groups: tuple[frozenset[str], ...]
+    weight: float = 1.0
+
+    def part(self, here: frozenset[str]) -> float:
+        """How far on it is: 0 with one piece or none, 1 with all."""
+        return max(0, sum(bool(g & here) for g in self.groups) - 1) / (len(self.groups) - 1)
+
+
+@dataclass(frozen=True)
 class Deck:
     name: str
     commanders: frozenset[str]
     recipes: tuple[Recipe, ...]
+    together: tuple[Together, ...] = ()                          # of a deck without recipes of its own
     style: str = "even"                                          # its row of factors in weights.toml
     not_wanted: frozenset[str] = frozenset()                     # never worth casting for itself: it is there for its colours
     never_cast: frozenset[str] = frozenset()                     # not for anything else it brings either: no search is offered it
     keep_lands: tuple[int, int] = (1, 4)                         # of an opening hand
     keep_mana: int = 3                                           # sources of mana, lands included
 
+    def on(self, here: frozenset[str]) -> float:
+        """How far on the furthest of its combinations is with these cards, times its weight."""
+        return max((c.weight * c.part(here) for c in self.together), default=0.0)
+
     def weight_of(self, name: str) -> float:
-        """Of the best recipe this card is a piece of."""
-        return max((r.weight for r in self.recipes for g in r.pieces if name in g), default=0.0)
+        """Of the best recipe this card is a piece of. One that is only used at the end wherever it lies counts for half: it brings the plan no
+        nearer, but without it there is none (Mount Doom, discarded, left Sisay with endless mana and nothing to do with it)."""
+        return max((r.weight if any(name in g for g in r.pieces) else 0.5 * r.weight * (name in r.also) for r in self.recipes), default=0.0)
 
 
 NO_DECK = Deck("unknown", frozenset(), ())

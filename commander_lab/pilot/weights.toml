@@ -8,6 +8,8 @@ life_short_of_9 = -0.35          # each point below 9
 fresh_cards = 1.0                # cards drawn that we cannot name yet
 mana_for_fresh_cards = 0.3       # floating or untapped mana while such cards are there
 engine_stands = 12.0             # a recipe for endless mana is complete
+pieces_together = 2.5            # the furthest of the combinations of a deck without recipes: how much of it is in hand, in play or in the command zone; a first guess
+pieces_in_play = 3.0             # the same, of what is in play; a first guess
 ways_to_win = 6.0                # ways to win whose cards are still in reach: the first counts 1, each further one a third of the one before
 runs_out = -9.0                  # the part of the turns we still need for which there is no card left to draw
 graveyard = 0.15                 # each card, up to 10
@@ -79,6 +81,11 @@ ends_game = 14.0                 # it wins: the same as a win among plans
 [rates]                          # estimates of facts, to be measured on records rather than fitted
 free_answer = 0.05               # an unknown card of an opponent is an answer that costs no mana
 paid_answer = 0.10               # or one that does, if they have mana open
+# Whether they use it on this spell, if they could: measured on 7,072 spells of 183 games (scripts/countered.py tr-f01), where an answer was possible about four times in five
+used_on_a_win = 0.32             # 26 of 100 were stopped: Ad Nauseam, Demonic Consultation, Underworld Breach, Thassa's Oracle
+used_on_a_search = 0.08          # 6.4
+used_on_cards = 0.06             # 4.4 of those that draw, 4.8 of other threats
+used_on_the_rest = 0.025         # 1.1 of creatures, 2.1 of what makes mana, 2.5 of all else
 win_for_each_fresh_card = 0.035
 win_by_dig = 0.6                     # endless mana and an ability that digs with it: 11 of 18 games (round A, swap games and their twins)
 win_at_most = 0.85               # after a draw

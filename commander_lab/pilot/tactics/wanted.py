@@ -8,6 +8,7 @@ from ..cards.card import Card
 from ..decks.recipe import Deck
 from ..model.rules import matches
 from ..model.state import State, Thing, replace
+from ..weights import WEIGHTS
 from . import facts
 from .features import life_to_come, usable
 from .value import in_hand, value
@@ -39,8 +40,11 @@ def _leads_to(c: Card, state: State, deck: Deck, to: str) -> tuple[float, str]:
     where it goes; put into play it is not cast, and what it does from the hand is lost."""
     life = life_to_come(state)
 
+    ours = frozenset(t.card.name for z in (state.hand, state.me.battlefield, state.me.command) for t in z) if deck.together else frozenset()
+
     def worth(card: Card) -> float:
-        return in_hand(Thing("", card), deck) if usable(card, life) else 1.0
+        nearer = WEIGHTS.position["pieces_together"] * (deck.on(ours | {card.name}) - deck.on(ours)) if deck.together else 0.0
+        return (in_hand(Thing("", card), deck) if usable(card, life) else 1.0) + nearer
     here = worth(c)
     further = [] if c.is_land else [s for s in facts.searches(c) if to != v.BATTLEFIELD or s in facts.finds_in_play(c)]
     there = [(worth(card), n) for n in sorted(state.unseen) if n != c.name and any(matches(s.what, card := find(n), x=99, asker=c) for s in further)]

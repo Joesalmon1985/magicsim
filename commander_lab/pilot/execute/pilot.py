@@ -21,7 +21,7 @@ from ..cards import called, find
 from ..cards.card import cost_of
 from ..cards.text import effects_said
 from ..cards.vocabulary import Counter
-from ..decks import NO_DECK, deck_of
+from ..decks import DECKS, deck_from
 from ..learn.record import Offer, Record, Seen
 from ..model.actions import Refused, actions
 from ..model.apply import apply
@@ -104,7 +104,8 @@ class Pilot:
     def __init__(self, me: str, deck: Iterable[str], commanders: Iterable[str], seed: str = "",
                  aim: Aim | None = None) -> None:
         self.memory = Memory.new(me, deck, commanders)
-        self.deck = deck_of(self.memory.known.commanders)
+        ours = self.memory.known.deck
+        self.deck = deck_from(self.memory.known.commanders, ours, sum(k for n, k in ours.items() if find(n).is_land))
         self.weights = inclined(self.deck.style)
         self.aim = aim
         self.random = Random(f"{seed}:{me}")
@@ -134,7 +135,7 @@ class Pilot:
     def _strange(self, state: State) -> None:
         """A card of one of our decks that we have no description for is guessed at from its text, and one that is in our hand but not on our
         list goes by another name: either is a fault of ours, said once in the game's record."""
-        if self.deck is NO_DECK:
+        if self.deck not in DECKS:
             return
         ours = self.memory.known.deck
         found = {n for n in ours if not find(n).known} if self.counts.prompts == 1 else set()

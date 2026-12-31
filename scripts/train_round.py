@@ -1012,9 +1012,10 @@ FOCAL_BLOCKS = 6                                           # three were asked fo
 FOCAL_TABLES = ("old", "new", "mix")
 FOCAL_BEFORE, FOCAL_AFTER = "v11-a", "v11-c"               # the new pilot before and after the repairs of 30 December
 FOCAL_VERSIONS = {"A": ("old", None), "B": ("new", FOCAL_BEFORE), "C": ("new", FOCAL_AFTER)}
+FOCAL_LATER = {"D": ("new", "d-1")}                        # generations of the continuous programme, asked for with --versions
 
 
-def cell_defs_focal(seed: int, used: set[int]) -> list[dict]:
+def cell_defs_focal(seed: int, used: set[int], versions: str = "ABC") -> list[dict]:
     """One seat in three versions (docs/architecture-review/THREE-WAY.md): each unseen deal is played three times, and only the pilot of
     the ``focal`` seat differs. A block has every deck once at each kind of table: the three others old, new (the frozen build from before
     the repairs), or mixed. Played block by block, so that what is finished when time runs out is as even as it can be."""
@@ -1037,9 +1038,10 @@ def cell_defs_focal(seed: int, used: set[int]) -> list[dict]:
             decks = [*pod[:seat], deck, *pod[seat:]]
             olds = {"old": 3, "new": 0, "mix": 1 + (d + block) % 2}[table]
             kinds = rng.sample(["old"] * olds + ["new"] * (3 - olds), 3)
-            name, order = f"b{block + 1}-{n + 1:02d}-{deck}-{table}", "ABC"[n % 3:] + "ABC"[:n % 3]
+            name, turn = f"b{block + 1}-{n + 1:02d}-{deck}-{table}", n % len(versions)
+            order = versions[turn:] + versions[:turn]
             for v in order:
-                kind, build = FOCAL_VERSIONS[v]
+                kind, build = (FOCAL_VERSIONS | FOCAL_LATER)[v]
                 pilots = [*kinds[:seat], kind, *kinds[seat:]]
                 builds = [build if s == seat else FOCAL_BEFORE if x == "new" else None for s, x in enumerate(pilots)]
                 cell = _deal_cell(f"{name}-{v}", f"block{block + 1}", "ia", "fresh", list(decks), list(decks), seeds[n], {"seed": base, "draw": n})
@@ -1627,7 +1629,7 @@ def main() -> None:
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
                          "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament; duel96 = new pilots against old ones on 48 deals, each played twice")
     ap.add_argument("--passes", type=int, default=1, help="wide: how often every deck is the focal one")
-    ap.add_argument("--versions", default="ABC", help="wide: which versions of the focal pilot play each deal")
+    ap.add_argument("--versions", default="ABC", help="wide and focal: which versions of the focal pilot play each deal")
     ap.add_argument("--earlier", type=Path, action="append", help="duel96: a runs/ folder with earlier rounds (default: those of all CommanderAILab* checkouts beside this one)")
     ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
     ap.add_argument("--frozen", metavar="BUILD", help="eval60: this frozen build in all four seats (data/training/frozen-builds.json)")
@@ -1771,9 +1773,9 @@ def main() -> None:
             cells = cell_defs_swap96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
             seen_meta = {"seen_from": [SWAP_FROM], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS, "swap_at": SWAP_AT}
         elif layout == "focal":
-            cells = cell_defs_focal(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
+            cells = cell_defs_focal(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))), a.versions)
             seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
-                         "versions": {v: {"pilot": k, "build": frozen_build(b) if b else OLD_PILOTS} for v, (k, b) in FOCAL_VERSIONS.items()}}
+                         "versions": {v: {"pilot": k, "build": frozen_build(b) if b else OLD_PILOTS} for v, (k, b) in (FOCAL_VERSIONS | FOCAL_LATER).items() if v in a.versions}}
         elif layout == "wide":
             for name, d in wide_layout.pool(ROOT).items():
                 DECKS[name] = d["file"]

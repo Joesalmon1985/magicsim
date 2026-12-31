@@ -59,14 +59,30 @@ def takes_part(state: State, o: Side) -> float:
     return min(1.0, (1 + shown) / max(1, state.round))
 
 
+A_WIN, A_THREAT = 6.0, 3.0                             # facts.threat: what ends the game or nearly; what they notice
+
+
+@lru_cache(maxsize=None)
+def used_on(spell: Card) -> float:
+    """How often somebody who could stop this spell does. Not one creature in ninety is countered: whoever fears for each as for a win develops too late."""
+    rates, threat = WEIGHTS.rates, facts.threat(spell)
+    if threat >= A_WIN:
+        return rates["used_on_a_win"]
+    if facts.makes(spell):
+        return rates["used_on_the_rest"]
+    if threat >= A_THREAT or facts.draws(spell) and not spell.is_creature:
+        return rates["used_on_cards"]
+    return rates["used_on_a_search"] if facts.searches(spell) else rates["used_on_the_rest"]
+
+
 def of_plan(state: State, steps: tuple[Action, ...]) -> tuple[float, tuple[str, ...], bool]:
-    """The chance that somebody stops it, the kinds of answer that do, and whether we know of one. A spell that only brings mana costs
+    """The chance that somebody stops it, the kinds of answer that do, and whether we know of one that is worth its use. A spell that only brings mana costs
     that mana when it is stopped, and a shield draws the answer: they count only where there is nothing else to stop."""
     cast = list(shield.spells(state, steps))
     if not cast:
         return 0.0, (), False
     spells = [c for c in cast if not facts.makes(c[1]) and not shield.is_one(c[1])] or cast
-    known = any(known_answers(there, s, n) for _, s, n, there in spells)
+    known = any(used_on(s) > WEIGHTS.rates["used_on_the_rest"] and known_answers(there, s, n) for _, s, n, there in spells)
     safe, rates = 1.0, WEIGHTS.rates
     for o in state.others:
         if all(shield.uncounterable(there, there.me, s) or shield.silent(there, o, open_mana(o)) for _, s, _, there in spells):
@@ -74,7 +90,10 @@ def of_plan(state: State, steps: tuple[Action, ...]) -> tuple[float, tuple[str, 
         unknown = max(0, o.hand_size - len(o.known_hand))
         chance = rates["free_answer"] + (rates["paid_answer"] if open_mana(o) else 0.0)
         safe *= (1.0 - chance * takes_part(state, o)) ** unknown
-    return (1.0 if known else 1.0 - safe), ("counterspell",), known
+    passes = 1.0
+    for s in {s.name: s for _, s, _, _ in spells}.values():
+        passes *= 1.0 - used_on(s)
+    return (1.0 if known else (1.0 - safe) * (1.0 - passes)), ("counterspell",), known
 
 
 def exposed(state: State, steps: tuple[Action, ...]) -> tuple[int, ...]:
@@ -82,4 +101,4 @@ def exposed(state: State, steps: tuple[Action, ...]) -> tuple[int, ...]:
     return tuple(k for k, s, n, there in shield.spells(state, steps) if known_answers(there, s, n))
 
 
-__all__ = ["as_them", "exposed", "known_answers", "of_plan", "open_mana", "stops"]
+__all__ = ["as_them", "exposed", "known_answers", "of_plan", "open_mana", "stops", "used_on"]

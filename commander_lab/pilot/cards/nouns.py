@@ -1,0 +1,191 @@
+"""The nouns of the engine's rules text as our words: which cards or permanents (a Filter), how many (an Amount), which token.
+
+Whatever is not understood to its last word is None: a half-read noun would aim at the wrong things."""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+from .card import Card, make
+from .words import (ANY, ANYONE, ARTIFACT, BATTLE, CREATURE, ENCHANTMENT, GRAVEYARD, HAND, INSTANT, LAND, OPPONENT, PLANESWALKER, SORCERY, YOU, Amount,
+                    Count, Filter, Value)
+
+NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "thirteen": 13,
+           "another": 1, "that": 1, "the": 1}
+NUMBER = r"(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|thirteen|x|\d+)"
+_TYPES = {"creature": CREATURE, "artifact": ARTIFACT, "enchantment": ENCHANTMENT, "land": LAND, "planeswalker": PLANESWALKER, "instant": INSTANT,
+          "sorcery": SORCERY, "battle": BATTLE}
+_COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G", "colorless": "C"}
+_SUPERS = {"legendary": "Legendary", "basic": "Basic", "snow": "Snow"}
+_BLANK = {"card", "cards", "permanent", "permanents", "spell", "spells", "token", "tokens"}
+_NO_KIND = {"player", "opponent", "source", "ability", "graveyard", "library", "hand", "life", "mana", "counter", "turn", "damage", "color", "name", "it", "them", "you",
+            "each", "all", "any", "with", "without", "that", "this", "its", "their", "your", "from", "among", "attacking", "blocking", "enchanted", "equipped", "exiled",
+            "target", "chosen", "other", "power", "toughness", "less", "greater", "more", "for", "of", "on", "to", "in", "and", "not", "monocolored", "multicolored",
+            "historic", "modified", "commander", "party", "face-down", "face", "suspected", "goaded", "type", "same", "different", "named", "top", "bottom", "modal", "outlaw"}
+
+
+def number(word: str) -> int | str | None:
+    word = word.lower()
+    return "X" if word == "x" else int(word) if word.isdecimal() else NUMBERS.get(word)
+
+
+def _whose(text: str) -> tuple[str, str]:
+    for words, whose in ((" you control", YOU), (" an opponent controls", OPPONENT), (" you don't control", OPPONENT), (" your opponents control", OPPONENT), (" opponents control", OPPONENT)):
+        if words in text + " ":
+            return text.replace(words, "", 1), whose
+    return text, ANYONE
+
+
+@lru_cache(maxsize=8192)
+def things(text: str) -> Filter | None:
+    """``things("nontoken creature you control with mana value 3 or less")``."""
+    text = re.sub(r"\s+", " ", text.lower()).strip(" .,")
+    text = re.sub(r"^(?:a|an|the|all|each|any|other target|target) ", lambda m: "other " if m[0].startswith("other") else "", text)
+    text, whose = _whose(text)
+    more: dict[str, object] = {"whose": whose}
+    if m := re.search(r" with (?:mana value|power) (\d+|x) or (less|greater)$", text):
+        text, n = text[:m.start()], number(m[1])
+        power = "power" in m[0]
+        if power and (m[2] == "greater" or not isinstance(n, int)):
+            return None
+        more["max_power" if power else "max_value" if m[2] == "less" else "min_value"] = n
+    if m := re.search(r" with a \+1/\+1 counter on it$", text):
+        text = text[:m.start()]
+        more["counter"] = "+1/+1"
+    if " with " in text or " that " in text or " of " in text:
+        return None
+    if ", " in text or " or " in text or " and/or " in text or re.search(r"\bs?\w+s and \w+s$", text):
+        parts = [p for p in re.split(r",? (?:and/or|or|and) |, ", text) if p]
+        read = [_plain(p) for p in parts]
+        if any(r is None for r in read):
+            return None
+        first = dict(read[0] or {})                                                       # "nontoken artifact or creature": the first word is about both
+        if all(set(r or {}) <= {"types"} for r in read[1:]) and "types" in first:
+            first["types"] = tuple(dict.fromkeys(t for r in read for t in (r or {})["types"]))    # type: ignore[index,union-attr]
+            return Filter(**{**first, **more})                                                    # type: ignore[arg-type]
+        if all(set(r or {}) == {"subtypes"} for r in read):
+            return Filter(subtypes=tuple(t for r in read for t in (r or {})["subtypes"]), **more)        # type: ignore[arg-type,union-attr,attr-defined]
+        return Filter(either=tuple(Filter(**r) for r in read if r is not None), **more)            # type: ignore[arg-type]
+    one = _plain(text)
+    return None if one is None else Filter(**{**one, **more})                               # type: ignore[arg-type]
+
+
+def _plain(text: str) -> dict[str, object] | None:
+    types: list[str] = []
+    without: list[str] = []
+    subtypes: list[str] = []
+    supers: list[str] = []
+    out: dict[str, object] = {}
+    words = text.split()
+    if not words:
+        return None
+    for word in words:
+        one = word[:-1] if word.endswith("s") and word[:-1] in _TYPES or word == "sorceries" else word
+        one = "sorcery" if word == "sorceries" else one
+        if one in _TYPES:
+            types.append(_TYPES[one])
+        elif word.startswith("non") and (rest := word[3:].lstrip("-")):
+            if rest in _TYPES:
+                without.append(_TYPES[rest])
+            elif rest in _COLOURS:
+                without.append(_COLOURS[rest])
+            elif rest in _SUPERS:
+                without.append(_SUPERS[rest])
+            elif rest == "token":
+                out["token"] = False
+            elif rest not in _NO_KIND:
+                without.append(rest.capitalize())
+        elif word in _COLOURS:
+            out["colours"] = str(out.get("colours", "")) + _COLOURS[word]
+        elif word in _SUPERS:
+            supers.append(_SUPERS[word])
+        elif word in ("tapped", "untapped"):
+            out["tapped"] = word == "tapped"
+        elif word in ("another", "other"):
+            out["other"] = True
+        elif word in ("token", "tokens") and not out.get("token", True):
+            return None
+        elif word in ("token", "tokens"):
+            out["token"] = True
+        elif word in _BLANK:
+            pass
+        elif re.fullmatch(r"[a-z][a-z'-]+", word) and word not in _NO_KIND and (s := _kind(word)):
+            subtypes.append(s)
+        else:
+            return None
+    if len(subtypes) > 1 or len(types) > 1 and not set(types) <= {ARTIFACT, CREATURE, LAND, ENCHANTMENT}:
+        return None
+    if len(types) == 2:                                                                    # "artifact creature": both, which one Filter cannot say
+        return None
+    for key, found in (("types", types), ("without", without), ("subtypes", subtypes), ("supers", supers)):
+        if found:
+            out[key] = tuple(found)
+    return out
+
+
+_ODD = {"elves": "Elf", "dwarves": "Dwarf", "wolves": "Wolf", "werewolves": "Werewolf", "faeries": "Faerie", "zombies": "Zombie", "allies": "Ally", "mercenaries": "Mercenary",
+        "plains": "Plains", "pegasus": "Pegasus", "sphinxes": "Sphinx", "foxes": "Fox", "octopuses": "Octopus", "fungus": "Fungus", "cyclops": "Cyclops", "treefolk": "Treefolk",
+        "merfolk": "Merfolk", "homunculus": "Homunculus", "locus": "Locus", "eldrazi": "Eldrazi", "samurai": "Samurai", "auras": "Aura"}
+
+
+@lru_cache(maxsize=1)
+def kinds() -> frozenset[str]:
+    """Every subtype a card of the engine's catalogue has: no other word may pass for one."""
+    from .generic import catalogue
+    return frozenset(s for c in catalogue().values() for s in c.get("subtypes") or ()) | set(_ODD.values()) | {"Treasure", "Clue", "Food", "Blood", "Soldier", "Spirit", "Saproling"}
+
+
+def _kind(word: str) -> str:
+    whole = _ODD.get(word) or word.capitalize()
+    return whole if whole in kinds() else whole[:-1] if whole.endswith("s") and whole[:-1] in kinds() else ""
+
+
+def how_many(text: str) -> Amount | None:
+    """``how_many("creatures you control")``, ``"creature card in your graveyard"``, ``"card in your hand"``."""
+    text = text.lower().strip(" .")
+    if text in ("its power", "{this}'s power"):
+        return Value("power")
+    if text in ("the sacrificed creature's power",):
+        return Value("power", of="sacrificed")
+    for words, zone in ((" in your graveyard", GRAVEYARD), (" in your hand", HAND)):
+        if text.endswith(words):
+            what = things(text[:-len(words)])
+            return Count(what, zone=zone) if what is not None else None
+    what = things(text)
+    if what is None or what.whose not in (YOU, ANYONE) or what.either:
+        return None
+    if what.whose == ANYONE:
+        text = text.removesuffix(" on the battlefield")
+        return None
+    from dataclasses import replace
+    return Count(replace(what, whose=ANYONE))
+
+
+_TOKEN = re.compile(rf"(?:tapped )?(?:(?P<name>[A-Z][\w', -]*?), a )?(?:legendary )?(?P<pt>\d+/\d+|X/X) (?P<colours>(?:(?:white|blue|black|red|green|colorless)(?:,? and |, )?)+) (?P<kinds>[A-Z][\w -]*?) "
+                    r"(?P<types>(?:artifact |enchantment )?creature) tokens?(?: with (?P<with>[a-z, ]+))?$")
+PLAIN_TOKENS = {"treasure": "Treasure", "clue": "Clue", "food": "Food"}
+_ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lifelink", "reach", "defender", "indestructible", "hexproof", "first strike", "double strike"}
+
+
+def token(text: str) -> str | None:
+    """The name under which ``token_card`` makes it: "1/1 white Soldier creature token with flying"."""
+    if m := re.fullmatch(r"(?:tapped )?(\w+) tokens?", text):
+        return PLAIN_TOKENS.get(m[1].lower())
+    m = _TOKEN.fullmatch(text)
+    if m is None or m["pt"] == "X/X":
+        return None
+    able = [w for w in re.split(r", and | and |, ", m["with"] or "") if w]
+    if not set(able) <= _ABLE:
+        return None
+    colours = "".join(_COLOURS[c] for c in re.findall(r"white|blue|black|red|green", m["colours"]))
+    return "|".join(("token", m["name"] or m["kinds"], m["pt"], colours, m["kinds"], m["types"], ",".join(able)))
+
+
+@lru_cache(maxsize=2048)
+def token_card(name: str) -> Card:
+    _, called, pt, colours, subtypes, types, able = name.split("|")
+    return make(called, "", f"{types.title()} - {subtypes}", pt=pt, keywords=" ".join(w.replace(" ", "_") for w in able.split(",") if w), extra_colours=colours, known=False)
+
+
+__all__ = ["ANY", "NUMBER", "how_many", "number", "things", "token", "token_card"]

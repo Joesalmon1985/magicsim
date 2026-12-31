@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from ..cards import find
@@ -222,6 +223,8 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
         return w.choose(max(p.options, key=lambda o: order.index(o.name)).key)
     if p.topic is Topic.SACRIFICE:
         return _of(p, small.to_lose(_things(p, state), deck))
+    if p.topic is Topic.FIND and _gives_up(p, state):
+        return _of(p, small.least(_things(p, state), deck, state))
     if p.topic is Topic.FIND:
         fit = _sought(p, state)
         return _of(p, small.dearest(fit, deck)) if fit or not p.may_decline else w.NO
@@ -229,6 +232,13 @@ def _pick(p: Prompt, state: State, deck: Deck) -> w.Answer:
         was = _aimed_already(state)
         return w.choose(min(p.options, key=lambda o: (o.key in was, _aim(o, state, deck))).key)
     return _of(p, small.dearest(_things(p, state), deck))
+
+
+def _gives_up(p: Prompt, state: State) -> bool:
+    """Only "Select a card", and all of them lie in our hand: nothing is found there, something is given up. Gemstone Caverns before the
+    game was answered with the best card, a Thassa's Oracle in one game and the only tutor in another (tr-f01)."""
+    held = {t.id for t in state.hand}
+    return bool(held) and all(o.key in held for o in p.options) and not re.search(r"\b(?:onto|cast|play|reveal|battlefield|top)\b", p.text, re.I)
 
 
 def _aimed_already(state: State) -> frozenset[str]:

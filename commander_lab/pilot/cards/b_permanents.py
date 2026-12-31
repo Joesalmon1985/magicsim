@@ -70,6 +70,7 @@ card("Tyvar, Jubilant Brawler", "{1}{B}{G}", "Legendary Planeswalker - Tyvar", e
 card("Ape", "", "Creature - Ape", pt="3/3", extra_colours="G")
 card("Bird", "", "Creature - Bird", pt="2/2", extra_colours="U", keywords="flying")
 card("Construct", "", "Artifact Creature - Construct", pt="0/0", static=[Boost(Count(of(ARTIFACT)), Count(of(ARTIFACT)))])
+card("Clue", "", "Artifact - Clue", abilities=[Ability("clue", "{2}", extra=(Sacrifice(),), effects=(Draw(),))])
 card("Food", "", "Artifact - Food", abilities=[Ability("eat", "{2}", extra=(TAP, Sacrifice()), effects=(GainLife(3),))])
 card("Human Soldier", "", "Creature - Human Soldier", pt="1/1", extra_colours="W")
 card("Insect", "", "Creature - Insect", pt="1/1", extra_colours="G")
