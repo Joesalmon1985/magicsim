@@ -37,6 +37,7 @@ class Memory:
     came: tuple[Thing, ...] = ()                      # entered or were discarded since the stack was last empty: what triggers speak of
     foreseen: tuple[Item, ...] = ()                   # the stack our last step was to lead to
     voices: dict[str, Action] = field(default_factory=dict)       # of a trigger of ours on the stack: the play that decided for it
+    begun: Action | None = None                       # sent, and nobody has had priority since: what is asked now is asked to announce it
     said: tuple[Action, ...] = ()                     # sent since the stack was last empty: they hold the answers for what they set off
     order: tuple[str, ...] = ()                       # whose turns came between our last two, in their order
     since: tuple[str, ...] | None = None              # and since our last one; None before we had one
@@ -46,7 +47,7 @@ class Memory:
         return cls(me, Knowledge(deck=Bag(map(called, deck)), commanders=tuple(map(called, commanders))))
 
     def send(self, action: Action) -> None:
-        self.sent = action
+        self.sent = self.begun = action
         self._use(action, True)
         if action.source is not None:
             self.said = (action, *self.said)
@@ -62,7 +63,7 @@ class Memory:
 
     def undo(self, action: Action) -> None:
         """The engine took this play back: it was no cast, and it is not on the stack."""
-        self.sent = None
+        self.sent = self.begun = None
         self._use(action, False)
         self.said = tuple(a for a in self.said if a != action)
         f = next((f for f in self.flying if f.item.action == action), None)
@@ -128,7 +129,7 @@ class Memory:
         """Our sent action is on the stack now, or has happened already; objects that left the stack have resolved."""
         action = self.sent
         if priority:                                                              # until then it may still be asking for its costs
-            self.sent = None
+            self.sent = self.begun = None
         there = [i for i in reversed(now.stack) if i.mine]                         # what flies already is taken out, the oldest first
 
         def taken(f: Flying) -> bool:

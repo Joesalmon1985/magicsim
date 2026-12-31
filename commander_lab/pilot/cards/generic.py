@@ -120,7 +120,11 @@ def _int(v: object) -> int:
 
 
 def _plain(rule: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"<i>.*?</i>|<[^>]+>|\((?:[^()]*)\)", " ", rule).replace("&mdash;", "-")).strip()
+    """Without tags and remarks. In a game the engine shows a line break as ": ", after a full stop or the dash of "choose one -"; and it adds
+    what it has counted ("Creatures you control: 3")."""
+    line = re.sub(r"\s+", " ", re.sub(r"<i>.*?</i>|<[^>]+>|\((?:[^()]*)\)", " ", rule).replace("&mdash;", "-")).strip()
+    line = re.sub(r"(?<=[.\"\u201d-]) ?:(?= |$)", "", line)
+    return "" if line == ":" or re.fullmatch(r"[A-Z][^{}.]*: \d+", line) else line
 
 
 def _line(line: str, parts: dict[str, list], spell: bool) -> bool:

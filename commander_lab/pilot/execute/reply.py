@@ -9,6 +9,7 @@ from ..cards.card import parts_of
 from ..cards.vocabulary import Choose, DiscardCost, ExileCost, HAND, PayLife, ReturnCost, Sacrifice, Tap as TapIt, Untap
 from ..cards.words import TapSelf
 from ..model.effects import worth_untapping
+from ..model.guard import names_a_colour, safest
 from ..model.mana import abilities_of, of_itself
 from ..model.rules import all_abilities
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Tap, Thing, meant, replace
@@ -214,6 +215,8 @@ def _colour(p: Prompt, a: Action, asked: int, state: State, before: State) -> w.
     else:                                                                   # one that makes several colours at once asks for each
         due = [(s, c) for s, (own, _) in taps if _asks(s, before) for c in (own if len(set(own)) > 1 else own[:1])]
         word, rest = pick.word if pick else "", [s.makes[0] for s, _ in taps]
+    if len(p.options) == len(COLOURS) and asked >= len(due) and pick is None and a.source is not None and names_a_colour(find(a.source.name)):
+        return w.choose(by_name[w.COLOUR_NAMES[safest(state)]].key)
     asked = _at(asked, [s for s, _ in due], state, before)
     at, own = asked - len(due), [c for _, c in due]
     wanted = [*own[asked:], *(word[at:] + word[:at] if at > 0 else word), *own[:asked], *rest]

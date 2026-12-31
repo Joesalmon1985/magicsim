@@ -14,6 +14,7 @@ from ..cards.card import Card
 from ..cards.text import effects_said
 from ..cards.vocabulary import BecomeCopy, Effect, EntersAsCopy, Grant, Unsaid
 from .enter import differing
+from .guard import shown
 from .rules import still_in
 from .state import Assault, Item, Ref, Side, State, Thing, replace
 
@@ -168,7 +169,8 @@ def _thing(c: dict, commanders: tuple[str, ...], in_play: bool = False) -> Thing
     return Thing(str(c.get("id")), card, of_type=named, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
                  counters=tuple(sorted((str(k), int(n)) for k, n in (c.get("counters") or {}).items())),
                  imprint="".join(sorted(find(imprint).colours)) if imprint else "", token=bool(c.get("token")),
-                 commander=card.name in commanders and not c.get("copy"), power=_int(c.get("power")), toughness=_int(c.get("toughness")))
+                 commander=card.name in commanders and not c.get("copy"), power=_int(c.get("power")), toughness=_int(c.get("toughness")),
+                 shield=shown(rules) if in_play else frozenset())
 
 
 def _card(c: dict, rules: tuple[str, ...]) -> Card:

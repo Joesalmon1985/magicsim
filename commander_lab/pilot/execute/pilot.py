@@ -44,7 +44,7 @@ from .mend import Verdict, judged
 from .reply import asked_by, meant_for, reply
 from .send import floated_first, is_offered, made_first, start
 from .rounds import Rounds
-from .unplanned import EXPECTED, REPEATED, decided, plain, unplanned, weighed
+from .unplanned import CHOSEN_AT_ONCE, EXPECTED, REPEATED, decided, plain, unplanned, weighed
 
 
 # where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
@@ -247,7 +247,8 @@ class Pilot:
         counted = p.topic not in EXPECTED | REPEATED
         lost = next((str(k) for k in (a.picks if a is not None else ()) if meant_for(k, p)), "")
         self.counts.lost += bool(lost)
-        if counted and (said := self._in_time(state, lambda: weighed(p, state, self.deck, self.asked[p.topic]))) is not None:
+        said = self._in_time(state, lambda: weighed(p, state, self.deck, self.asked[p.topic])) if counted else None
+        if said is not None and not (said == w.NO and self._cancels(p)):
             self.asked[p.topic] += 1
             self.rounds.agreed(state, said == w.YES)
             self.record = Record(kind="weighed", topic=p.topic.value, lost=lost)
@@ -258,6 +259,13 @@ class Pilot:
         said = self._in_time(state, lambda: unplanned(p, state, self.deck)) or plain(p, state)
         self.rounds.agreed(state, said == w.YES)
         return said
+
+    def _cancels(self, p: Prompt) -> bool:
+        """A play of ours is being announced, so "no" takes the whole of it back: the card was read without the target or the price it asks
+        for. Only a further target may be left out."""
+        sent = self.memory.begun
+        return sent is not None and sent.kind in (Kind.CAST, Kind.ACTIVATE) and p.ask is Ask.ONE_OF and p.topic in CHOSEN_AT_ONCE \
+            and not (p.topic is Topic.TARGET and self.asked[p.topic])
 
     def _foreseen_done(self, p: Prompt, state: State) -> bool | None:
         """"You may", asked by a trigger of ours in the middle of a plan: whether the position the plan goes on from has it done."""

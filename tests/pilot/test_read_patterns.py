@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards.card import TABLE
+from commander_lab.pilot.cards.generic import catalogue
 from commander_lab.pilot.cards import vocabulary as v
 from commander_lab.pilot.cards.nouns import things, token, token_card
 from commander_lab.pilot.cards.phrases import ability, effects, read, trigger
@@ -230,3 +234,31 @@ def test_a_card_to_be_cast_once_from_the_graveyard() -> None:
 def test_an_ability_that_keeps_its_timing() -> None:
     a = ability("{1}{B}: Return this card from your graveyard to your hand. Activate only as a sorcery.", 1)
     assert a is not None and a.sorcery_speed and a.zone == "graveyard"
+
+
+PARTS = ("extra", "cast", "abilities", "triggers", "enters", "ways", "modes", "choose", "optional")
+
+
+def said(name: str, rules: tuple[str, ...] = ()) -> list:
+    return [s for s in find(name, rules).static if not isinstance(s, v.Unsaid)]
+
+
+def test_a_card_reads_the_same_in_a_game() -> None:
+    """The engine shows a line break as ": ". So no additional cost and no list of modes was ever read in a game, and every test passed: the
+    pilot cast Deadly Dispute thirteen times in one game and said "no" when asked for the sacrifice (tr-w01d, deal 43)."""
+    broken = {n: tuple(re.sub(r"<br ?/?>", ": ", r) for r in row["rules"]) for n, row in catalogue().items() if "<br" in "".join(row.get("rules") or ()) and n not in TABLE}
+    assert len(broken) > 100
+    other = [n for n, rules in broken.items() if any(getattr(find(n, rules), k) != getattr(find(n), k) for k in PARTS) or said(n, rules) != said(n)]
+    assert other == []
+
+
+@pytest.mark.parametrize("name, line, cost", [
+    ("Deadly Dispute", "As an additional cost to cast this spell, sacrifice an artifact or creature.: ", v.Sacrifice),
+    ("Big Score", "As an additional cost to cast this spell, discard a card.: ", v.DiscardCost)])
+def test_the_added_cost_as_the_prompt_shows_it(name: str, line: str, cost: type) -> None:
+    assert [type(c) for c in find(name, (line, "Draw two cards.")).extra] == [cost]
+
+
+def test_what_the_engine_counted_is_no_rule() -> None:
+    rules = catalogue()["Return of the Wildspeaker"]["rules"]
+    assert find("Return of the Wildspeaker", (*rules, ":", "Greatest power among non-Human creatures you control: 5")).static == find("Return of the Wildspeaker").static

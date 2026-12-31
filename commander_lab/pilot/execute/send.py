@@ -9,12 +9,12 @@ from ..cards import find
 from ..cards.card import parts_of
 from ..cards.generic import catalogue
 from ..cards.text import effects_said
-from ..cards.vocabulary import HAND, AddCounters, AddMana, PayLife, RemoveCounters, TapSelf
+from ..cards.vocabulary import HAND, AddCounters, AddMana, Effect, PayLife, RemoveCounters, TapSelf
 from ..model.apply import apply, paid_later
 from ..model.legal import refused
 from ..model.mana import abilities_of, outputs, source
 from ..model.pay import fresh
-from ..model.state import Action, Kind, Payment, Pick, Spend, State, Tap, replace
+from ..model.state import Action, Kind, Payment, Pick, Spend, State, Tap, Thing, replace
 from ..wire import answers as w
 from ..wire.prompts import Option
 
@@ -135,6 +135,8 @@ def made_first(p: Payment, state: State) -> tuple[tuple[Action, ...], Payment, S
         thing = now.thing(s.source.id)
         if thing is None:
             return False
+        if s.ability >= len(abilities_of(now, thing)):
+            return False
         ability = abilities_of(now, thing)[s.ability]
         made = source(now, thing, ability, s.ability, s.many)
         if made is None or made.gone and not (s.feeds or s in inside):
@@ -170,15 +172,21 @@ def _within(s: Tap) -> list[Tap]:
     return [t for f in s.feeds if isinstance(f, Tap) for t in (f, *_within(f))]
 
 
+def _made_by(s: Tap, state: State, thing: Thing) -> tuple[Effect, ...]:
+    """Nothing if it has lost that ability since the plan was made, as with the Mantle that gave it."""
+    abilities = abilities_of(state, thing)
+    return abilities[s.ability].effects if s.ability < len(abilities) else ()
+
+
 def _varies(s: Tap, state: State) -> bool:
     """What it makes hangs on what else is there."""
     thing = state.thing(s.source.id)
-    return thing is not None and any(isinstance(e, AddMana) and not (isinstance(e.times, int) and isinstance(e.any, int)) for e in abilities_of(state, thing)[s.ability].effects)
+    return thing is not None and any(isinstance(e, AddMana) and not (isinstance(e.times, int) and isinstance(e.any, int)) for e in _made_by(s, state, thing))
 
 
 def _more_than_said(s: Tap, state: State) -> bool:
     thing = state.thing(s.source.id)
-    said = [len(o) for e in abilities_of(state, thing)[s.ability].effects if isinstance(e, AddMana) for o in outputs(state, thing, e)] if thing else []
+    said = [len(o) for e in _made_by(s, state, thing) if isinstance(e, AddMana) for o in outputs(state, thing, e)] if thing else []
     return bool(said) and len(s.makes) > max(said)
 
 

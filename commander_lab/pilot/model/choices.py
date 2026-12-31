@@ -16,6 +16,7 @@ from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..cards.vocabulary import IT, SELF, YOU
+from .guard import out_of_reach
 from .rules import all_abilities, amount, exact, free_at_once, holds, matches, sees_death
 from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN, replace
 
@@ -233,8 +234,11 @@ def _objects(state: State, what: v.Filter, a: Asker, ours: bool = False) -> list
 
 def _permanents(state: State, what: v.Filter, a: Asker) -> list[Ref]:
     """What may be a target on the battlefield; what is given up for the play has gone by then."""
+    itself = what.name == SELF
     what = exact(state, what, me=a.thing, x=a.x, it=a.it)
+    spell = all(b.id != a.thing.id for b in state.me.battlefield)
     return [b.ref for s, whose in _sides(state) for b in s.battlefield if b.id not in a.gone and not (what.other and b.id == a.thing.id)
+            and (not b.shield or itself or not out_of_reach(b, s is state.me, a.thing.card, spell))
             and matches(what, b.card, thing=b, x=a.x, whose=whose, asker=a.thing.card)]
 
 

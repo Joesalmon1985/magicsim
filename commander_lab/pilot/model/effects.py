@@ -17,6 +17,7 @@ from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave
 from .pay import pay
 from .scene import Scene, number
+from .guard import attached
 from .making import _amass, _counters, _token
 from .rules import PLUS, Unreadable, all_abilities, amount, exact, free_at_once, holds, matches
 from .state import Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, meant, replace
@@ -502,7 +503,8 @@ def _become_copy(state: State, e: v.BecomeCopy, scene: Scene) -> State:
 def _attach(state: State, e: v.Attach, scene: Scene) -> State:
     if scene.me is None or not scene.item.targets:
         return stop(state, "what it is attached to")
-    return changed(state, scene.me.id, attached=scene.item.targets[0].id)
+    to = scene.item.targets[0].id
+    return changed(attached(state, scene.me, to), scene.me.id, attached=to)
 
 
 def _tap(state: State, e: v.Tap, scene: Scene) -> State:

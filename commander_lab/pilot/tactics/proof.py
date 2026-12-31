@@ -133,7 +133,7 @@ def _in_part(state: State, a: Action) -> str:
         return f"{t.card.name} is not read whole"
     for s in steps_of(a.payment):
         if isinstance(s, Tap) and (t := state.thing(s.source.id)) is not None and _silent(t.card):
-            if any(isinstance(e, v.AddMana) and (e.only or e.only_spells) for e in abilities_of(state, t)[s.ability].effects):
+            if any(isinstance(e, v.AddMana) and (e.only or e.only_spells) for made in abilities_of(state, t)[s.ability:s.ability + 1] for e in made.effects):
                 return f"{t.card.name} is not read whole"
     return ""
 

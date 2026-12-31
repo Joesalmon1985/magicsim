@@ -29,6 +29,9 @@ EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, To
 # asked again and again while one of ours resolves; the answer hangs on what the last card was, so it cannot stand in the plan
 REPEATED = frozenset({Topic.AGAIN, Topic.LOOK_AGAIN, Topic.TO_TOP})
 
+# what is chosen while a play is announced: who names nothing takes the play back
+CHOSEN_AT_ONCE = frozenset({Topic.TARGET, Topic.SACRIFICE, Topic.DISCARD, Topic.EXILE_COST, Topic.TAP_COST, Topic.FIND})
+
 
 def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
     """The answer of an object of ours on the stack that nobody planned: what leaves the best position. None: the model does not know
@@ -285,4 +288,4 @@ def _of(p: Prompt, best: list[Thing]) -> w.Answer:
     return w.choose(next((keys[t.id] for t in best if t.id in keys), p.options[0]).key)
 
 
-__all__ = ["EXPECTED", "REPEATED", "decided", "plain", "unplanned", "weighed"]
+__all__ = ["CHOSEN_AT_ONCE", "EXPECTED", "REPEATED", "decided", "plain", "unplanned", "weighed"]
