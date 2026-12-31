@@ -54,6 +54,18 @@
    "commit": "92731b714ea67e6f8ec98829ca504bcf1b53632d",
    "played": "tr-w01d4 and tr-w02, version D",
    "note": "fourth generation of D: protection, restricted mana, spells that are lands, modes, many more spells read; no play taken back by accident"
+  },
+  {
+   "name": "d-5",
+   "commit": "3584ff4572250840bd0770242e5b460b795b9e2a",
+   "played": "tr-w01d5, version E",
+   "note": "fifth generation of D: shields, attacks with grown creatures, mana for one use is spent, some 110 more cards, what opponents lose, offers and prices of the engine answered"
+  },
+  {
+   "name": "d-5h",
+   "commit": "a1c38f17fa8fdede3287d673041349cb0541d7e6",
+   "played": "tr-w01d5, version H",
+   "note": "the same with horizon.toml turns = 2, under the same thinking allowance: whether looking two turns ahead wins more"
   }
  ]
 }
