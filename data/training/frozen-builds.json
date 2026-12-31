@@ -30,6 +30,12 @@
    "commit": "1ee65f58bff33f03d75299115911311efc6382ac",
    "played": "tr-f01",
    "note": "the new pilots with all repairs of 30 December 2026"
+  },
+  {
+    "name": "d-1",
+    "commit": "14d85449137a6d075b244c031d5cb7d53585d4df",
+    "played": "tr-f01 and tr-w01, version D",
+    "note": "first generation of D, continuous programme: measured counterspell risk, more cards read, combinations for decks without recipes"
   }
  ]
 }

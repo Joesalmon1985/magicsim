@@ -9,7 +9,7 @@ permission, no training of networks, no decks beyond the 162. Nobody runs `scrip
 | A | the old pilots; for the 156 other decks the general pilot GCA-001 | this work tree, never changed |
 | B | new pilots before the repairs | `v11-a` |
 | C | with the repairs of 30 December | `v11-c` |
-| D | in development here; its first generation will be frozen as `d-1` in `data/training/frozen-builds.json` | not frozen yet |
+| D | in development here; first generation frozen 31 December | `d-1` (14d85449) |
 
 ## Where we are
 - **The 162 decks**: `docs/pool/DECKS.md`; three cannot be played by the lab's engine. Metadata `data/pool/decks.json`, combinations `data/pool/combos.toml`.
@@ -19,7 +19,7 @@ permission, no training of networks, no decks beyond the 162. Nobody runs `scrip
   Causes of the losses: `docs/pool/LOSSES.md`.
 
 ## Next
-1. All pilot tests pass, commit, freeze `d-1`.
+1. (done) `d-1` is frozen: all 5,631 pilot tests passed.
 2. After tr-w01: its report, then D on the same deals of tr-w01 and tr-f01 (`--versions D`; the layouts know `d-1`).
 3. Group the matched losses by cause (`scripts/loss_points.py`), repair, freeze `d-2`.
 4. Judge on held-out deals: seed 1767, tr-w02. Not to be looked at before.
