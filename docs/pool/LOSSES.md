@@ -52,3 +52,17 @@ by A, B and C alike; `scripts/wide_report.py tr-w01 tr-w01r` puts them in the pl
 board as new after every play. 60 of the 69 positions win; the others have nothing on the board that starts the loop.
 
 What A against C shows is therefore C with that first fault in it.
+
+## Turns on which D waited with something useful to do (tr-w01d)
+
+Found by listing what D could have played when it passed in its own main phase, over all 159 games, and by asking the model what each play was worth.
+
+| What | Why it waited | Now |
+|---|---|---|
+| Rampant Growth, Cultivate, Nature's Lore left in hand | any card that searches was worth 0.8 more in hand, so a land from the library looked like a loss | a search for basic lands only is worth its land; copies of a basic are counted (`State.more`) |
+| Equipment beside creatures: usable in 29 games, worn in 3 apart from Paradise Mantle | being worn had no worth | `board_worn`, `board_worn_power`, `board_worn_triggers`, `board_bearer` |
+| A commander returned to hand and not cast | it counted as a card in hand but not in play | it counts in neither |
+| Artifacts used for mana under Karn; Linvala, Clarion Conqueror unread | the sentence was read for one wording only | read for any kinds of permanent, for either side |
+| Walking Ballista cast for X = 0; Lake of the Dead without a Swamp | the model did not see them die | pushed before (74c81fcb) |
+
+Eleven of these turns were answered again with the new code: ten play something now, one (Blue Farm) waits, rightly. That is not yet a game won.

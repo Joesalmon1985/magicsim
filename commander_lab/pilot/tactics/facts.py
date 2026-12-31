@@ -8,6 +8,7 @@ from functools import lru_cache
 from ..cards import TABLE, find
 from ..cards import vocabulary as v
 from ..cards.card import Card, Cost, cost_of
+from ..cards.words import BASICS
 from ..limits import limit
 from ..model.rules import matches
 from ..model.state import Thing
@@ -81,6 +82,13 @@ def searches(card: Card) -> tuple[v.Search, ...]:
     from_hand = (e for a in card.abilities if a.zone == v.HAND for e in words(a.effects))
     looks = (v.Search(to=v.TOP) if isinstance(e, v.DigForLife) else e for e in (*spell_words(card), *from_hand))
     return tuple(e for e in looks if isinstance(e, v.Search)) + finds_in_play(card)
+
+
+@lru_cache(maxsize=None)
+def finds_only_basics(card: Card) -> bool:
+    """All it looks for is a land of a basic kind: that is worth the land, not what a search for the card we need is."""
+    looks = searches(card)
+    return bool(looks) and all((e.what.types == (v.LAND,) and "Basic" in e.what.supers) or bool(e.what.subtypes) and set(e.what.subtypes) <= BASICS for e in looks)
 
 
 @lru_cache(maxsize=None)

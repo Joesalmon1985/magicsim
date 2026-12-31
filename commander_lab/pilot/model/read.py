@@ -115,7 +115,8 @@ def read(req: Any, known: Knowledge) -> State:
     seen.update(printed[str(c.get("id"))] for p in board if not p.get("is_you") for zone in ("battlefield", "graveyard", "exile", "hand") for c in p.get(zone) or []
                 if isinstance(c, dict) and str(c.get("id")) in printed and not str(c.get("name")).startswith("Face Down"))
     seen.update(i.card.name for i in stack if i.mine and i.is_spell)
-    unseen = frozenset((known.deck - seen).keys())
+    left_over = known.deck - seen
+    unseen = frozenset(left_over)
     pool = "".join(c * int(n) for c, n in (mine.get("mana_pool") or {}).items() if c in "WUBRGC")
     bound = "".join(sorted((Bag(known.bound) & Bag(pool)).elements()))
     pool = "".join((Bag(pool) - Bag(bound)).elements())
@@ -130,7 +131,7 @@ def read(req: Any, known: Knowledge) -> State:
     state = State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), bound=bound, round=req.turn or 0,
                  active=req.active_player or "", step=req.step or "", lands_played=int(obs.get("land_drops_used") or 0),
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
-                 commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
+                 commander_casts=tuple(sorted(casts.items())), unseen=unseen, more=tuple(sorted((n, k - 1) for n, k in left_over.items() if k > 1)), top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
                  convokes=known.convokes, lent=known.lent, used=tuple(sorted(known.used)), lost=me.life <= 0,
                  turns=known.turns, last_turn=known.last_turn, owed=known.owed, promised=known.promised, nth=known.nth, combat=_combat(obs.get("combat") or []))

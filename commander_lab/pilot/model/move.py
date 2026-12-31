@@ -67,9 +67,12 @@ def move(state: State, refs: tuple[Ref, ...], zone: str) -> State:
 
 def from_library(state: State, name: str) -> tuple[State, Thing]:
     """A card of ours out of the library, by name: its id is not known before the engine shows it."""
-    thing = Thing(LIB + name, find(name))
+    copies = dict(state.more).get(name, 0) if name in state.unseen else 0          # another one is left behind: Forest after Forest
+    places = state.places if copies or state.more else {}
+    thing = Thing(LIB + name if LIB + name not in places else f"{LIB}{name}#{copies}", find(name))
     top = tuple(n for n in state.top if n != name)
-    return replace(state, unseen=state.unseen - {name}, top=top,
+    return replace(state, unseen=state.unseen if copies else state.unseen - {name}, top=top,
+                   more=tuple((n, k - (n == name)) for n, k in state.more if n != name or k > 1) if copies else state.more,
                    me=replace(state.me, library_size=max(0, state.me.library_size - 1))), thing
 
 

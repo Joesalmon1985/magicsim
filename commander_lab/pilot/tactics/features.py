@@ -18,6 +18,7 @@ from . import facts
 from .ends import runs_out, ways_left
 from .search import mana_at_hand
 
+SOME_POWER = 2                                        # what an Equipment that counts something gives
 LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
 
@@ -41,7 +42,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
         out["pieces_in_play"] = deck.on(frozenset(here))
     made = frozenset(c for t in me.battlefield for c in facts.colours(t.card))
     coming = made | {c for t in state.hand if t.card.is_land for c in facts.colours(t.card)}
-    held = [in_hand(t, deck, made, coming) if usable(t.card, life) else {"hand_card": 1} for t in state.hand]
+    held = [in_hand(t, deck, made, coming) if usable(t.card, life) else {"hand_card": not t.commander} for t in state.hand]
     if state.lots:                                                    # one that may be gone counts by the chance that it is here
         held = [{k: n * prod(lot.stays(t.id) for lot in state.lots) for k, n in f.items()} for t, f in zip(state.hand, held)]
     if ends and len(held) > HAND_LIMIT:
@@ -162,19 +163,19 @@ def _kept(held: int, fresh: float) -> float:
 
 def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None, coming: frozenset[str] = frozenset()) -> dict[str, float]:
     """``made``: the colours our permanents make. What is special about a card counts once they can pay its colours, and a part
-    of it if a land in hand will (``coming``); until then it is one card like another."""
+    of it if a land in hand will (``coming``); until then it is one card like another. Our commander is no card here, as in play: it comes back."""
     c = t.card
     part = 1.0
     if made is not None and c.cost is not None and not c.ways:
         missing = [p for p in c.cost.pips if not p & made and "P" not in p]
         if any(not p & coming for p in missing):
-            return {"hand_card": 1}
+            return {"hand_card": not t.commander}
         part = WEIGHTS.rates["land_in_hand"] if missing else 1.0
     piece = {"hand_piece": deck.weight_of(c.name)}
     if c.is_land:
         return {"hand_land": 1, "hand_land_use": any(a.zone == v.HAND for a in c.abilities) and not facts.answers_from_hand(c),
                 "hand_land_answers": facts.answers_from_hand(c), **piece}
-    return {"hand_card": 1, "hand_searches": part * bool(facts.searches(c)), "hand_answers": part * bool(facts.answers(c)),
+    return {"hand_card": not t.commander, "hand_searches": part * (bool(facts.searches(c)) and not facts.finds_only_basics(c)), "hand_answers": part * bool(facts.answers(c)),
             "hand_draws": part * min(facts.draws(c), 5), "hand_piece": part * piece["hand_piece"]}
 
 
@@ -233,6 +234,16 @@ def _treasures(card: Card, state: State | None) -> float:
     return n - (theirs * (1.0 - pace(state)) if state is not None else 0.0)
 
 
+def _worn(t: Thing, state: State) -> dict[str, float]:
+    """An Equipment or an Aura of ours on a creature of ours: what it gives counts only there. More on one that hits hard anyway."""
+    on = next((b for b in state.me.battlefield if b.id == t.attached and b.card.is_creature), None)
+    if on is None:
+        return {}
+    gives = sum(s.power if isinstance(s.power, int) else SOME_POWER for s in t.card.static if isinstance(s, v.Boost) and s.what == "attached")
+    return {"board_worn": 1, "board_worn_power": min(gives, 6), "board_bearer": min(on.card.power or 0, 5),
+            "board_worn_triggers": sum(trig.what == "attached" for trig in t.card.triggers)}
+
+
 def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, float]:
     c = t.card
     if c.is_land and _fetches(c):
@@ -261,6 +272,8 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
     else:
         out["board_mana_spent" if t.tapped and stays_tapped(t) else "board_mana"] = here + lent
         out["board_mana_to_come"] = to_come
+    if t.attached and state is not None:
+        out.update(_worn(t, state))
     return out
 
 

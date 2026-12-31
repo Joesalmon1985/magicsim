@@ -271,6 +271,7 @@ class State:
     other_casts: tuple[Card, ...] = ()                # the spells opponents cast this turn
     commander_casts: tuple[tuple[str, int], ...] = ()
     unseen: frozenset[str] = frozenset()              # our cards that are in the library, or face down somewhere
+    more: tuple[tuple[str, int], ...] = ()            # of those, how many there are besides the first: basic lands
     top: tuple[str, ...] = ()                         # known cards on top of the library
     used: tuple[str, ...] = ()                        # permanents whose ability "once each turn" was used
     milled: int = 0                                   # cards in our graveyard whose names we cannot know yet

@@ -15,10 +15,11 @@ from . import phrases
 from .card import Card, TABLE, make
 from .manatext import mana
 from .nouns import token_card
-from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage,
-                         EntersOnlyIf, EntersTapped, Filter, Forbid, If, NONCREATURE, PayLife, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
+from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage, EACH, ENCHANTMENT,
+                         EntersOnlyIf, EntersTapped, Filter, Forbid, If, LAND, NONCREATURE, OPPONENTS, PLANESWALKER, PayLife, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
 
 _CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "catalogue"
+KINDS = {"artifacts": ARTIFACT, "creatures": CREATURE, "enchantments": ENCHANTMENT, "lands": LAND, "planeswalkers": PLANESWALKER}
 _KEYWORDS = {"flash", "haste", "flying", "reach", "defender", "vigilance", "trample", "menace", "deathtouch", "lifelink",
              "indestructible", "hexproof", "shroud", "convoke", "delve", "storm", "first strike", "double strike"}
 
@@ -157,8 +158,11 @@ def _line(line: str, parts: dict[str, list], spell: bool) -> bool:
     elif "can't cast more than one" in low:
         what = NONCREATURE if "noncreature" in low else Filter(without=(ARTIFACT,)) if "nonartifact" in low else ANY
         parts["static"].append(Forbid(CAST, per_turn=1, what=what))
-    elif "abilities of artifacts can't be activated" in low:
-        parts["static"].append(Forbid(ACTIVATE, what=of(ARTIFACT), mana_abilities_too="unless" not in low))
+    elif m := re.fullmatch(r"activated abilities of ([a-z, ]+?)( your opponents control)? can't be activated( unless they're mana abilities)?\.?", low):
+        kinds = [KINDS.get(w) for w in re.split(r",? and |, ", m[1])]
+        if None in kinds:
+            return False
+        parts["static"].append(Forbid(ACTIVATE, who=OPPONENTS if m[2] else EACH, what=of(*kinds), mana_abilities_too=not m[3]))
     elif m := re.match(r"(noncreature |creature )?spells cost \{(\d)\} more to cast\.?$", low):
         what = NONCREATURE if m.group(1) == "noncreature " else of(CREATURE) if m.group(1) else ANY
         parts["static"].append(Tax(int(m.group(2)), what=what))

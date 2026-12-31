@@ -19,6 +19,7 @@ PERMANENT_TYPES = frozenset({LAND, CREATURE, ARTIFACT, ENCHANTMENT, PLANESWALKER
 HAND, LIBRARY, TOP, BOTTOM = "hand", "library", "top", "bottom"
 BATTLEFIELD, GRAVEYARD, EXILE, COMMAND, STACK = "battlefield", "graveyard", "exile", "command", "stack"
 
+BASICS = frozenset({"Plains", "Island", "Swamp", "Mountain", "Forest"})               # the kinds of land every deck may have
 YOU, OPPONENT, OPPONENTS, EACH, ANYONE, CONTROLLER, OWNER = (
     "you", "opponent", "opponents", "each", "anyone", "controller", "owner")
 

@@ -133,3 +133,17 @@ def test_with_nothing_to_cast_there_is_one_colour_and_not_five() -> None:
     s = replace(board(thing("Lotus Cobra", 1), colours="BG"), hand=(thing("Maze of Ith", 2),))
     (after,) = [settle(apply(s, a)) for a in actions(s) if a.kind is Kind.LAND]
     assert after.pool in ("B", "G")
+
+
+@pytest.mark.parametrize("lock, ours, theirs", [
+    ("Karn, the Great Creator", {"Llanowar Elves", "Island", "Sol Ring"}, {"Llanowar Elves", "Island"}),
+    ("Linvala, Keeper of Silence", {"Llanowar Elves", "Island", "Sol Ring"}, {"Sol Ring", "Island"}),
+    ("Clarion Conqueror", {"Island"}, {"Island"})])
+def test_a_lock_on_abilities_stops_mana_of_those_it_names(lock: str, ours: set[str], theirs: set[str]) -> None:
+    """In our hands it binds the others; in theirs it binds us. Lands go on making mana, but not a land that is an artifact."""
+    mine = [thing(n, k) for k, n in enumerate(("Llanowar Elves", "Island", "Sol Ring"))]
+    def left(s: State) -> set[str]:
+        return {x.ref.name for x in sources(s)}
+    assert left(board(*mine, thing(lock, 9))) == ours
+    assert left(board(*mine, others=(Side("you", battlefield=(thing(lock, 9),)),))) == theirs
+    assert left(board(thing("Seat of the Synod", 1), others=(Side("you", battlefield=(thing(lock, 9),)),))) == (set() if "Sol Ring" not in theirs else {"Seat of the Synod"})
