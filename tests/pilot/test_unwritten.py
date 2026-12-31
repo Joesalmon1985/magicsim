@@ -9,9 +9,11 @@ from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_from
 from commander_lab.pilot.decks.outlets import is_outlet
 from commander_lab.pilot.decks.recipe import Deck
-from commander_lab.pilot.model.state import Side, State, Thing, replace
+from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.state import PASS, Side, State, Thing, replace
 from commander_lab.pilot.strategy import choose
 from commander_lab.pilot.tactics import plans, unwritten
+from commander_lab.pilot.tactics.proof import emptied, prove
 from commander_lab.pilot.weights import WEIGHTS
 
 DRAIN = ("Gravecrawler", "Phyrexian Altar", "Blood Artist")
@@ -106,3 +108,62 @@ def test_an_outlet_is_told_by_what_it_does(name: str, does: bool) -> None:
 def test_loop_and_outlet_together_are_worth_more_than_the_loop() -> None:
     deck = deck_from(("Gisa, the Hellraiser",), [*LOOP, "Blood Artist", "Swamp"])
     assert deck.on(frozenset((*LOOP, "Blood Artist"))) > deck.on(frozenset(LOOP)) > 0
+
+
+# ---- a whole board, and libraries ---------------------------------------------------------------------------------
+LANDS = "|".join(("City of Brass", "Command Tower", "Swamp", "Island", "Mountain", "Plains", "Forest", "Watery Grave", "Badlands", "Taiga"))
+
+
+def test_the_lands_of_the_deck_do_not_hide_the_loop() -> None:
+    got = look(at("|".join(LOOP) + "|Cemetery Reaper|" + LANDS, hand="Blood Artist"), with_outlets("Blood Artist"))
+    assert got is not None and got.after.won
+
+
+MILL = ("Gravecrawler", "Pitiless Plunderer", "Altar of Dementia")
+
+
+def test_who_has_no_library_left_has_lost() -> None:
+    s = at("|".join(MILL) + "|Cemetery Reaper")
+    s = replace(s, others=tuple(replace(o, library_size=n) for o, n in zip(s.others, (5, 9, 2))))
+    got = look(s, one(*MILL))
+    assert got is not None and got.after.won and prove(s, got.steps).won
+
+
+@pytest.mark.parametrize("sizes", [(0, 0, 0), (0, 3, 0)])
+def test_a_library_that_was_never_there_proves_nothing(sizes: tuple[int, ...]) -> None:
+    s = at("Swamp")
+    s = replace(s, others=tuple(replace(o, library_size=n) for o, n in zip(s.others, sizes)))
+    assert not emptied(s, s) and not prove(s, ()).won
+
+
+@pytest.mark.parametrize("life", [1, 6, 11])
+@pytest.mark.parametrize("field,hand,names,outlets", [
+    ("|".join(LOOP) + "|Cemetery Reaper|" + LANDS, "Blood Artist", LOOP, ("Blood Artist",)),
+    ("|".join(LOOP) + "|Cemetery Reaper", "Zulaport Cutthroat", LOOP, ("Zulaport Cutthroat",)),
+    ("Scrap Trawler|Myr Retriever|Etherium Sculptor|Ashnod's Altar|" + LANDS, "Marionette Apprentice",
+     ("Scrap Trawler", "Myr Retriever", "Etherium Sculptor", "Ashnod's Altar"), ("Marionette Apprentice",)),
+    ("Gravecrawler|Phyrexian Altar|Blood Artist|Cemetery Reaper", "", DRAIN, ())])
+def test_it_ends_when_the_plan_is_made_anew_at_every_step(field: str, hand: str, names: tuple[str, ...], outlets: tuple[str, ...], life: int) -> None:
+    """XMage, combo-e3: the loop was turned 250 times, each time with "one more, then the outlet"."""
+    s, deck = at(field, hand=hand, life=life), replace(one(*names), outlets=frozenset(outlets))
+    for _ in range(260):
+        if s.over:
+            break
+        got = look(s, deck) if not s.stack else None
+        assert s.stack or got is not None and got.after.won
+        s = apply(s, got.steps[0] if got is not None else PASS)
+    assert s.won
+
+
+@pytest.mark.parametrize("field,names,outlets", [
+    ("Kiki-Jiki, Mirror Breaker|Village Bell-Ringer|Goblin Bombardment", ("Kiki-Jiki, Mirror Breaker", "Village Bell-Ringer"), ("Goblin Bombardment",)),
+    ("Karmic Guide|Reveillark|Altar of Dementia", ("Karmic Guide", "Reveillark", "Altar of Dementia"), ())])
+def test_each_new_plan_leaves_less_to_do(field: str, names: tuple[str, ...], outlets: tuple[str, ...]) -> None:
+    s, deck = at(field), replace(one(*names), outlets=frozenset(outlets))
+    left = [sum(o.life + o.library_size for o in s.others)]
+    for _ in range(24):
+        got = look(s, deck) if not s.stack else None
+        assert s.stack or got is not None and got.after.won
+        s = apply(s, got.steps[0] if got is not None else PASS)
+        left.append(sum(o.life + o.library_size for o in s.others))
+    assert len(set(left)) > 4

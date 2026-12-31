@@ -1,10 +1,10 @@
 """Combinations that the pilot's model has proven, played by the pilot in XMage: python scripts/combo_engine.py --label c1 [--deck ID ...] [--most N] [--summary-only]
 
-For each recipe of data/combos/recipes.json one deck that holds it begins with the permanents of it and twelve of its own lands in play and
-the rest in hand, against three seats that do nothing. The result goes into data/combos/verified.json under "engine":
+For each proven combination of data/combos/recipes.json one deck that holds it begins with the permanents of it and twelve of its own lands in
+play and the rest in hand, with a card of its own that ends the game with the loop, against three seats that do nothing. The result goes into data/combos/verified.json under "engine":
   "won"     the game was won within two own turns
-  "turned"  the loop was turned at least five times in one turn, and the game not won
-  "no"      neither: a case to look at, never a proof that the combination does not work
+  "turned"  the same play was made at least eight times in one turn, and the game not won
+  "no"      neither: a case to look at, never a proof that the combination does not work; without "ends" there was nothing to win with
 One game at a time, a server of its own; nothing here builds or changes the engine."""
 
 from __future__ import annotations
@@ -23,10 +23,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from combo_base import COMBOS, POOL, lists  # noqa: E402
 from commander_lab.pilot.cards import find as card  # noqa: E402
+from commander_lab.pilot.cards.vocabulary import ENTERS  # noqa: E402
 from commander_lab.pilot.decks import made  # noqa: E402
 
 PORT = 19400
 LANDS = 12
+OFTEN = 8
 DULL = {"FillerA": "bluefarm", "FillerB": "sisay", "FillerC": "rogthras"}
 
 
@@ -36,20 +38,40 @@ def lands_of(names: list[str]) -> list[str]:
     return sorted(able, key=lambda n: (-len({c for a in card(n).abilities if a.is_mana for e in a.effects for c in f"{getattr(e, 'mana', '')}{getattr(e, 'among', '') if getattr(e, 'any', 0) else ''}"}), n))[:LANDS]
 
 
+def _lies(name: str, pieces: tuple[str, ...]) -> bool:
+    """In play from the start. What does its work as it enters is cast, if a spell belongs to the combination."""
+    c = card(name)
+    return c.is_permanent and not (any(t.when == ENTERS for t in c.triggers) and any(not card(p).is_permanent for p in pieces))
+
+
 def scenarios(decks: list[str], most: int) -> list[dict]:
-    """One deck for each recipe, as few decks as will do."""
+    """One deck for each proven combination: one where the model carries it out and ends the game with it if there is any, and as few decks as
+    will do. A card of that deck that ends the game with the loop is in hand (``outlet``); without one there is nothing to win with."""
     every = lists()
     unplayable = {i for f in ("notes.toml", "notes-generic.toml") for i in tomllib.loads((POOL / f).read_text(encoding="utf-8")).get("unsupported", {})}
-    rows = {r["id"]: r for r in json.loads(made.DATA.read_text(encoding="utf-8"))["recipes"]}
-    present = json.loads((COMBOS / "present.json").read_text(encoding="utf-8"))["decks"]
-    holds = {i: [r["id"] for r in d["combinations"] if r["id"] in rows] for i, d in present.items() if i not in unplayable and (not decks or i in decks)}
-    left, out = set(rows), []
-    while left and (best := max(holds, key=lambda i: len(left & set(holds[i])), default=None)) and left & set(holds[best]) and len(out) < most:
-        for k in sorted(left & set(holds[best])):
-            left.discard(k)
-            pieces = rows[k]["pieces"]
-            out.append({"id": k, "deck": best, "pieces": pieces, "battlefield": [p for p in pieces if card(p).is_permanent] + lands_of([n for n in every[best]["names"].values() if n not in pieces]),
-                        "hand": [p for p in pieces if not card(p).is_permanent], "turned": [d["card"] for d in rows[k]["loop"]]})
+    said = json.loads(made.DATA.read_text(encoding="utf-8"))
+    ends = {r["id"] for r in said["loops"] if r["ends"]} | {r["id"] for r in said["recipes"] if r["aim"] == "win"}
+    rows = {r["id"]: tuple(r["pieces"]) for r in (*said["loops"], *said["recipes"])}
+    can = json.loads((COMBOS / "competence.json").read_text(encoding="utf-8"))["decks"]
+    worth: dict[str, dict[str, int]] = {}
+    outlet: dict[tuple[str, str], str] = {}
+    for i, d in can.items():
+        if i in unplayable or decks and i not in decks:
+            continue
+        for x in d:
+            if x["id"] in rows:
+                finish = [n for n in x.get("outlets") or () if card(n).cost is not None]
+                outlet[i, x["id"]] = finish[0] if finish else ""
+                worth.setdefault(x["id"], {})[i] = (2 if x.get("outlets") or x["id"] in ends else 0) + bool(x.get("executed"))
+    out: list[dict] = []
+    used: set[str] = set()
+    for k in sorted(worth, key=lambda k: (-max(worth[k].values()), k)):
+        best = max(worth[k], key=lambda i: (worth[k][i], i in used, i))
+        used.add(best)
+        pieces, more = rows[k], outlet[best, k]
+        out.append({"id": k, "deck": best, "pieces": pieces, "outlet": more, "ends": worth[k][best] >= 2,
+                    "battlefield": [p for p in pieces if _lies(p, pieces)] + lands_of([n for n in every[best]["names"].values() if n not in pieces]),
+                    "hand": [p for p in pieces if not _lies(p, pieces)] + ([more] if more else [])})
     return out[:most]
 
 
@@ -62,7 +84,7 @@ def config(deck: str, scs: list[dict], out: Path) -> Path:
         files.append(p.as_posix())
     head = (ROOT / "configs" / "cedh" / "goldfish-kinnan.toml").read_text(encoding="utf-8").split("[[seats]]")[0]
     head = re.sub(r"^stall_minutes = .*$", "", head, flags=re.M).replace("rotate_seats = true", "rotate_seats = false").replace('recording = "benchmark"', 'recording = "training"')
-    head = re.sub(r"^\[game\]\n", f"[game]\nmax_turns = 8\nmax_decisions_per_seat = 1500\nbridge_max_interactions_per_turn = 1500\nstall_minutes = 5\nscenario_files = {json.dumps(files)}\n", head, count=1, flags=re.M)
+    head = re.sub(r"^\[game\]\n", f"[game]\nmax_turns = 8\nmax_decisions_per_seat = 2500\nbridge_max_interactions_per_turn = 2500\nstall_minutes = 5\nscenario_files = {json.dumps(files)}\n", head, count=1, flags=re.M)
     head = re.sub(r"^games = \d+", f"games = {len(scs)}", re.sub(r"^concurrency = \d+", "concurrency = 1", head, flags=re.M), flags=re.M)
     file = next(d["file"] for f in ("decks.json", "generic.json") for d in json.loads((POOL / f).read_text(encoding="utf-8"))["decks"] if d["id"] == deck)
     seats = f'[[seats]]\nname = "Pilot"\ntype = "competitive"\ndeck = "{file}"\nagent_config = "configs/agents/pilot-v11.toml"\n\n'
@@ -81,17 +103,18 @@ def result(game: Path, sc: dict) -> dict:
     rows = game / "decisions" / f"seat{seat}.jsonl"
     for line in rows.read_text(encoding="utf-8").splitlines() if rows.exists() else []:
         r = json.loads(line)
-        said = json.dumps(r.get("chosen") or r.get("action") or r.get("plan") or "")
-        turns.update((r.get("turn"), n) for n in set(sc["turned"]) if n in said)
+        said = str((r.get("decision") or {}).get("choice", ""))
+        if r.get("decision_type") == "GAME_SELECT" and said not in ("", "no", "yes"):
+            turns[r.get("turn"), said] += 1
     best = max(turns.values(), default=0)
-    return {"result": "turned" if best >= 5 else "no", "times": best, "ended": meta.get("termination_reason")}
+    return {"result": "turned" if best >= OFTEN else "no", "times": best, "ended": meta.get("termination_reason")}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--label", required=True)
     ap.add_argument("--deck", action="append", default=[])
-    ap.add_argument("--most", type=int, default=40)
+    ap.add_argument("--most", type=int, default=200)
     ap.add_argument("--summary-only", action="store_true")
     a = ap.parse_args()
     out = ROOT / "runs" / f"combo-{a.label}"
@@ -112,7 +135,7 @@ def main() -> int:
         for g in (ROOT / "runs" / run).glob("20[0-9]*"):
             if (m := re.search(r"-g(\d+)-", g.name)) and (g / "game.json").exists():
                 sc = mine[int(m[1]) - 1]
-                r = result(g, sc) | {"deck": d, "commit": commit}
+                r = result(g, sc) | {"ends": sc["ends"], "outlet": sc["outlet"], "deck": d, "commit": commit}
                 verified["combinations"].setdefault(sc["id"], {})["engine"] = r
                 print(d, " + ".join(sc["pieces"]), r, flush=True)
     (COMBOS / "verified.json").write_text(json.dumps(verified, indent=0, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")

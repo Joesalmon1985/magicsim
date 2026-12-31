@@ -1032,15 +1032,12 @@
 "mana": 1
 },
 "eats": {},
-"start": [
+"start": [],
+"turn": [
 "mana a rich elf GGGG",
 "mana Sanctum Weaver ability 1",
-"activate Aggravated Assault ability 1"
-],
-"turn": [
-"pass",
-"mana a rich elf GGGG",
-"activate Aggravated Assault ability 1"
+"activate Aggravated Assault ability 1",
+"pass"
 ]
 },
 "sb-1368-1414-2706-3581": {
@@ -1705,13 +1702,15 @@
 "eats": {},
 "start": [
 "activate Reassembling Skeleton ability 1",
-"activate Reassembling Skeleton ability 1"
+"activate Reassembling Skeleton ability 1",
+"pass",
+"mana Phyrexian Altar ability 1"
 ],
 "turn": [
 "pass",
-"mana Phyrexian Altar ability 1",
+"activate Reassembling Skeleton ability 1",
 "pass",
-"activate Reassembling Skeleton ability 1"
+"mana Phyrexian Altar ability 1"
 ]
 },
 "sb-1580-4647-4871-5256": {
@@ -5359,6 +5358,11 @@
 "pass",
 "pass"
 ],
+"engine": {
+"result": "won",
+"deck": "B4-teysa",
+"commit": "a89fbe59"
+},
 "recipe": true
 },
 "sb-67-2034-4881": {
@@ -5455,6 +5459,13 @@
 "pass",
 "pass"
 ],
+"engine": {
+"result": "no",
+"times": 0,
+"ended": "max_turns",
+"deck": "B4-teysa",
+"commit": "a89fbe59"
+},
 "recipe": true
 },
 "sb-67-4050-4881": {

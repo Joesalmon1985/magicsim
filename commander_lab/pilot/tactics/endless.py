@@ -14,7 +14,7 @@ from ..budget import part
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.mana import abilities_of, sources
-from ..model.state import Action, Kind, PASS, Payment, Pick, State, Thing
+from ..model.state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, replace
 from . import facts
 from .search import Line, mana_at_hand
 
@@ -107,10 +107,13 @@ def gained(after: State, before: State) -> tuple[tuple[tuple[str, int], ...], tu
     return tuple((k, n) for k, n in more.items() if n > 0 and k != "library"), eats
 
 
-def _sign(a: Action, paid: bool = True) -> tuple:
-    """The same play the next time: what it is and what it does to whom, by name. ``paid``: and what was given up for it."""
-    return (a.kind, a.source.name if a.source else "", a.ability, a.x, tuple(t.name for t in a.targets), tuple(r.name for r in a.payment.sacrificed) if paid else (),
-            tuple((p.what, tuple(r.name for r in p.refs)) for p in a.picks if p.what != "colour"))
+def _sign(a: Action, foes: frozenset[str], paid: bool = True) -> tuple:
+    """The same play the next time: what it is and what it does to whom, by name; ``foes`` are one like the other, so that it goes on with the
+    next when one is dead. ``paid``: and what was given up for it."""
+    def named(refs: tuple[Ref, ...]) -> tuple[str, ...]:
+        return tuple("an opponent" if r.name in foes else r.name for r in refs)
+    return (a.kind, a.source.name if a.source else "", a.ability, a.x, named(a.targets), tuple(r.name for r in a.payment.sacrificed) if paid else (),
+            tuple((p.what, named(p.refs)) for p in a.picks if p.what != "colour"))
 
 
 def _strays(state: State, a: Action, only: frozenset[str]) -> bool:
@@ -125,9 +128,14 @@ def plays(state: State, w: Wishes) -> Iterator[Action]:
     if state.stack:
         yield PASS
     made: Bag[tuple] = Bag()
-    later = {o.name for o in [o for o in state.others if o.life > 0 and not o.lost][1:]}                  # aimed at one after the other
+    foes = frozenset(o.name for o in state.others)
+    alive = sorted((o for o in state.others if o.life > 0 and not o.lost), key=lambda o: o.library_size <= 0)
+    later = {o.name for o in alive[1:]}                  # aimed at one after the other
     lands = {t.card.name for t in state.me.battlefield if t.card.is_land and (w.only is None or t.card.name not in w.only)}
-    for a in sorted(actions(state, w), key=lambda a: state.pool.count(p.word[:1]) if a.kind is Kind.MANA and (p := a.pick("colour")) is not None else 0):
+    asked = _asked_for(state, w.only)
+    def scarce(colour: str) -> tuple[bool, int]:                  # first what the loop pays with and we have none of, then what we have least of
+        return colour not in asked or colour in state.pool, state.pool.count(colour)
+    for a in sorted(actions(state, w), key=lambda a: scarce(p.word[:1]) if a.kind is Kind.MANA and (p := a.pick("colour")) is not None else (False, 0)):
         if a.kind in (Kind.PASS, Kind.ATTACK, Kind.BLOCK) or w.only is not None and _strays(state, a, w.only):
             continue
         if any(x.name in later for x in (*a.targets, *(x for p in a.picks for x in p.refs))):
@@ -138,8 +146,8 @@ def plays(state: State, w: Wishes) -> Iterator[Action]:
             if made[alike] > 1:
                 continue
         if a.kind is Kind.MANA:
-            made[_sign(a)] += 1
-            if made[_sign(a)] > COLOURS:                              # the colours we have least of
+            made[_sign(a, foes)] += 1
+            if made[_sign(a, foes)] > COLOURS:
                 continue
         yield a
     others = False
@@ -151,8 +159,16 @@ def plays(state: State, w: Wishes) -> Iterator[Action]:
             if others:
                 continue
             others = True
-        for made in sorted(dict.fromkeys(s.makes), key=lambda m: min((state.pool.count(c) for c in m), default=0))[:COLOURS]:
+        for made in sorted(dict.fromkeys(s.makes), key=lambda m: min((scarce(c) for c in m), default=(True, 0)))[:COLOURS]:
             yield Action(Kind.MANA, s.ref, abilities_of(state, thing)[s.index].key, payment=Payment(life=s.life), picks=(Pick("colour", word=made),))
+
+
+def _asked_for(state: State, only: frozenset[str] | None) -> frozenset[str]:
+    """The colours that the loop's own cards cost."""
+    if only is None:
+        return frozenset()
+    cards = (t.card for z in (state.hand, state.me.battlefield, state.me.graveyard, state.me.command) for t in z if t.card.name in only and t.card.cost is not None)
+    return frozenset(c for card in cards for pip in card.cost.pips for c in pip)
 
 
 def goes_on(state: State, turn: tuple[Action, ...], w: Wishes, gives: tuple[tuple[str, int], ...]) -> bool:
@@ -161,6 +177,8 @@ def goes_on(state: State, turn: tuple[Action, ...], w: Wishes, gives: tuple[tupl
     want = {k for k, _ in gives}
     for n in range(MORE):
         then = again(state, turn, w)
+        if then is not None and then.won:                             # it need not go on any longer
+            return True
         if then is None or not no_worse(then, state, w.only) or not want <= {k for k, _ in gained(then, state)[0]}:
             return False
         if n >= TWICE and not Bag(state.pool) - Bag(then.pool):
@@ -176,7 +194,7 @@ def again(state: State, turn: tuple[Action, ...], w: Wishes) -> State | None:
 
 def walked(state: State, turn: tuple[Action, ...], w: Wishes) -> Line | None:
     """The same plays from here, or None. Of two ways to pay or to make mana the one that keeps the colours we began with."""
-    began, steps = state.pool, list[Action]()
+    began, steps, foes = state.pool, list[Action](), frozenset(o.name for o in state.others)
     for a in turn:
         if a.kind is Kind.PASS:
             if not state.stack:
@@ -187,7 +205,7 @@ def walked(state: State, turn: tuple[Action, ...], w: Wishes) -> Line | None:
                 break
             continue
         now = list(plays(state, w))
-        same = [b for b in now if _sign(b) == _sign(a)] or [b for b in now if a.kind is Kind.CAST and _sign(b, False) == _sign(a, False)]     # paid otherwise
+        same = [b for b in now if _sign(b, foes) == _sign(a, foes)] or [b for b in now if a.kind is Kind.CAST and _sign(b, foes, False) == _sign(a, foes, False)]     # paid otherwise
         if not same:
             return None
         step, state = max(((b, apply(state, b)) for b in same[:10]), key=lambda x: _kept(x[1], began))
@@ -215,7 +233,29 @@ def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, w
          avoid: Refused = frozenset()) -> Endless | None:
     """The first way to win, or loop that gives something; else a loop that only runs. ``only``: the cards it may play. ``wanted``: what is looked
     for among those. What a loop pays in life ends it soon: it is none."""
-    w, n = wishes(state, only, avoid), count()
+    w = wishes(state, only, avoid)
+    if only is None or not any(_rests(t, only) for t in state.me.battlefield):
+        return _search(state, w, nodes, wanted)
+    asleep = state.with_me(battlefield=tuple(replace(t, tapped=True) if _rests(t, only) else t for t in state.me.battlefield))
+    alone = _search(asleep, w, nodes, wanted)                       # one that needs no other mana is found much sooner, and pays for itself
+    if alone is None or not alone.wins and not _brings(alone.gives):
+        return _search(state, w, nodes, wanted) or alone
+    after = state
+    for a in (*alone.start, *alone.turn):
+        after = apply(after, a)
+    return replace(alone, after=after)
+
+
+def _rests(t: Thing, only: frozenset[str]) -> bool:
+    return t.card.is_land and not t.tapped and t.card.name not in only
+
+
+def _brings(gives: tuple[tuple[str, int], ...]) -> bool:
+    return any(k not in ("casts", "graveyard") for k, _ in gives)
+
+
+def _search(state: State, w: Wishes, nodes: int, wanted: Callable[[Endless], bool]) -> Endless | None:
+    only, n = w.only, count()
     todo: list[tuple[float, int, tuple[State, ...], tuple[Action, ...]]] = [(0.0, next(n), (state,), ())]
     seen: set[tuple] = set()
     idle: Endless | None = None
@@ -246,7 +286,7 @@ def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, w
                     found = Endless(line[:k], turn, gives, eats, after)
                     if not wanted(found):
                         break
-                    if [k for k, _ in gives if k not in ("casts", "graveyard")]:
+                    if _brings(gives):
                         return found
                     idle = idle or found
                     break
@@ -259,4 +299,4 @@ def line_of(e: Endless) -> Line:
     return Line((*e.start, *e.turn), e.after)
 
 
-__all__ = ["Endless", "again", "find", "gained", "line_of", "no_worse", "plays", "walked", "wishes"]
+__all__ = ["Endless", "again", "find", "gained", "goes_on", "line_of", "no_worse", "plays", "walked", "wishes"]

@@ -26,7 +26,7 @@ from .combat import growth, strike
 class Proof:
     """``legal``: each step may be done where it stands, as far as the walk could see. ``clear``: that was to the end, and nothing
     was unknown on the way but what ``after.chance`` counts. ``certain``: clear, and chance decided nothing. ``won``: the end is won by
-    the rules, by an effect or by an attack that nobody can survive."""
+    the rules, by an effect, by an attack that nobody can survive, or because no opponent has a library left."""
     after: State
     legal: bool = True
     clear: bool = False
@@ -76,8 +76,17 @@ def _end(start: State, state: State, last: bool) -> Proof:
         return Proof(state, why=state.stopped)
     if state.won:
         return Proof(state, clear=True, won=True, why=", ".join(state.luck))
+    if emptied(start, state) and not state.stack:
+        return Proof(state, clear=True, won=True, why="no library left to draw from")
     attack = not state.stack and state.mine and state.step == "PRECOMBAT_MAIN" and bool(strike(state))
     return Proof(state, clear=not (attack and _unread(start)), won=attack, why=", ".join(state.luck))
+
+
+def emptied(start: State, state: State) -> bool:
+    """Every opponent who lives had a library and has none now: each loses in the draw step to come."""
+    had = {o.name: o.library_size for o in start.others}
+    alive = [o for o in state.others if o.life > 0 and not o.lost]
+    return bool(alive) and all(o.library_size <= 0 < had.get(o.name, 0) for o in alive)
 
 
 def _nameless(state: State, a: Action) -> str:
