@@ -7,10 +7,12 @@ from commander_lab.pilot.cards.card import cost_of
 from commander_lab.pilot.cards.manatext import mana
 from commander_lab.pilot.cards.vocabulary import CHOSEN, AddMana, MoreMana
 from commander_lab.pilot.cards.words import Count, Counters, Devotion, Filter
+from commander_lab.pilot.model.actions import actions
+from commander_lab.pilot.model.apply import apply, settle
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.move import paid
 from commander_lab.pilot.model.pay import payments
-from commander_lab.pilot.model.state import Side, State, Thing, replace
+from commander_lab.pilot.model.state import Kind, Side, State, Thing, replace
 
 
 def thing(name: str, k: int = 0, **more: object) -> Thing:
@@ -116,3 +118,18 @@ def test_a_swamp_gives_a_black_more_with_crypt_ghast_and_a_forest_does_not() -> 
     assert any(isinstance(x, MoreMana) and x.what.subtypes == ("Swamp",) and x.mana == "B" for x in find("Crypt Ghast").static)
     for land, made in (("Swamp", {"BB"}), ("Forest", {"G"})):
         assert makes(board(thing(land, 1), thing("Crypt Ghast", 2)), land) == made
+
+
+@pytest.mark.parametrize("spell, colour", [("Llanowar Elves", "G"), ("Dark Ritual", "B"), ("Ponder", "U")])
+def test_mana_from_a_trigger_comes_in_the_colour_that_is_needed(spell: str, colour: str) -> None:
+    """Lotus Cobra and a land that makes nothing: the spell in hand can be paid by the trigger alone, and only in its colour."""
+    s = replace(board(thing("Lotus Cobra", 1)), hand=(thing("Maze of Ith", 2), thing(spell, 3)))
+    after = [settle(apply(s, a)) for a in actions(s) if a.kind is Kind.LAND]
+    assert [z.pool for z in after] == [colour]
+    assert all(any(a.kind is Kind.CAST and a.source.name == spell for a in actions(z)) for z in after)
+
+
+def test_with_nothing_to_cast_there_is_one_colour_and_not_five() -> None:
+    s = replace(board(thing("Lotus Cobra", 1), colours="BG"), hand=(thing("Maze of Ith", 2),))
+    (after,) = [settle(apply(s, a)) for a in actions(s) if a.kind is Kind.LAND]
+    assert after.pool in ("B", "G")

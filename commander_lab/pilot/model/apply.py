@@ -9,9 +9,10 @@ from ..cards.card import parts_of
 from .effects import Scene, resolve
 from .chance import all_goes, spared
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
-from .events import died
+from .events import buried, died
+from .making import grow
 from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps, worth_in_grave
-from .rules import all_abilities, countered_if_free, escapes, still_in
+from .rules import PLUS, all_abilities, countered_if_free, escapes, matches, still_in
 from .state import Action, Item, Kind, LIB, PASS, Payment, State, Thing, UNKNOWN, UNNAMED, replace
 
 
@@ -35,9 +36,19 @@ def _one_of_each(state: State) -> State:
     return state
 
 
+def _nothing_left(state: State) -> State:
+    """A creature that lives by its counters dies without them: cast for X = 0, or with the last one taken off. Only of those do we know it
+    for certain: a size that is counted ("*") is printed as nothing too."""
+    small = [t for t in state.me.battlefield if t.card.is_creature and not t.card.toughness and any(isinstance(e, v.EntersWith) and e.kind == PLUS for e in t.card.enters)
+             and (t.toughness if t.toughness is not None else t.counter(PLUS)) <= 0]
+    grown = [s.what for s, who in state.statics if isinstance(s, v.Boost) and isinstance(s.toughness, int) and s.toughness > 0 and isinstance(s.what, v.Filter)] if small else []
+    refs = tuple(t.ref for t in small if not any(matches(w, t.card, thing=t) for w in grown))
+    return buried(state, refs, None) if refs else state
+
+
 def _judged(state: State) -> State:
     """Who has no life left, or had to draw from an empty library, has lost, whatever did it; with no opponent left we have won."""
-    state = _one_of_each(state)
+    state = _one_of_each(_nothing_left(state))
     if state.won or state.lost or state.stopped and state.stopped is not UNNAMED or (left := still_in(state)) == state.others:
         return state
     if not left:
@@ -136,7 +147,7 @@ def _activate(state: State, thing: Thing, action: Action) -> State:
         if isinstance(c, (v.RemoveCounters, v.AddCounters)):
             n = (action.x if c.count == "X" else c.count) * (-1 if isinstance(c, v.RemoveCounters) else 1)      # type: ignore[operator]
             left = dict(thing.counters).get(c.kind, 0) + n
-            state = changed(state, thing.id, counters=tuple(sorted({**dict(thing.counters), c.kind: left}.items())))
+            state = grow(state, thing, c.kind, n)
             if v.PLANESWALKER in thing.card.types and left <= 0:
                 state = move(state, (thing.ref,), "graveyard")
     item = Item(f"ability:{thing.id}:{len(state.stack)}", thing.card, True, state.me.name, ability.effects, False, action,

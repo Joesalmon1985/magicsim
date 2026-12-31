@@ -26,6 +26,9 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
    (`--round tr-w01d4 --seen-from tr-w01 --versions D`); then the held-out deals, **tr-w02**: `--round tr-w02 --seed 1767 --versions ACD`.
 2. XMage run of the combinations: `scripts/combo_engine.py --label e9 --most 69`, when no round plays; its results go into `data/combos/verified.json` ("engine").
 3. The generic decks: tr-w03 (`--pool all --seed 1768`, versions A, C, D).
+   **Turns ahead** (`tactics/horizon.py`, `horizon.toml`) is in the code and switched off (`turns = 0`). `scripts/horizon_compare.py` shows what it would
+   change in recorded games: on 18 of them 0 to 13 answers a game for 2 to 9 times the work, some better (order of lands), some doubtful. To be judged
+   only by matched games with the same amount of thinking for both.
 4. Group the matched losses by cause (`scripts/loss_points.py`), repair, freeze `d-5`.
 5. Judge on held-out deals: seeds 1767 (tr-w02) and 1769 (tr-w04). Not to be looked at before.
 6. Planning over several turns behind a switch of its own, compared under equal time. Then rounds of play and repair until the owner says stop.

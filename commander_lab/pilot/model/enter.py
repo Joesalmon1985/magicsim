@@ -190,7 +190,7 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
         elif isinstance(e, v.EntersOnlyIf):
             if paying is None or not paying.refs:
                 return put(state, (thing,), "graveyard")
-            state = discarded(state, paying.refs, action)
+            state = move(state, paying.refs, "graveyard") if isinstance(e.cost, v.Sacrifice) else discarded(state, paying.refs, action)
     is_tapped = is_tapped or any(isinstance(s, v.EnterTapped) and who != state.me.name and matches(s.what, thing.card) for s, who in state.statics)
     named = best_type(state) if any(isinstance(e, v.ChoosesType) for e in thing.card.enters) else ""
     new = replace(thing, tapped=is_tapped, counters=counters, of_type=named)

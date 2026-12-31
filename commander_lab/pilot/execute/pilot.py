@@ -403,7 +403,7 @@ class Pilot:
             self.counts.not_offered += 1                                        # the model allows what the engine does not: a fault to repair
             avoid |= {plan.steps[0].source, *self._unlisted(state)}             # type: ignore[arg-type]
         self.record = Record(kind="plan", plan=plan.name, aim=plan.aim.value, action=str(plan.steps[0]), steps=len(plan.steps), step=1,
-                             broken=reason, chosen=k, offers=self._shown(offered), cut=tuple(sorted(state.memo.get("cut", ()))))
+                             broken=reason, chosen=k, offers=self._shown(offered), later=tuple("; ".join(map(str, turn)) or "nothing" for turn in plan.later), cut=tuple(sorted(state.memo.get("cut", ()))))
         if plan.aim is Aim.HOLD:
             return self._send(PASS, state, follow=False)
         if plan.aim is Aim.PROTECT and plan.steps[0].source is not None:        # it carries what it protects: it may be answered itself

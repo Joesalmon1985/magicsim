@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from heapq import nlargest
 
 from ..budget import part
@@ -11,6 +12,7 @@ from ..model.apply import apply
 from ..model.state import Kind, State
 from ..weights import WEIGHTS
 from . import ahead, loops, risk
+from .horizon import HORIZON, Horizon, Later, follow
 from .numbers import by_draw, needed, plan_of
 from .plan import Aim, Plan
 from .rewrite import other_land
@@ -26,8 +28,10 @@ FINAL = 3                                             # good turns of which we a
 
 
 def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
-            avoid: Refused = frozenset(), rich: Line | None = None, finds: ahead.Finds | None = None) -> Plan | None:
-    """Plays that leave us better off, found step by step with a narrow beam. ``rich``: the mana of an endless loop, made first."""
+            avoid: Refused = frozenset(), rich: Line | None = None, finds: ahead.Finds | None = None,
+            horizon: Horizon = HORIZON, work: int = WORK) -> Plan | None:
+    """Plays that leave us better off, found step by step with a narrow beam. ``rich``: the mana of an endless loop, made first.
+    ``horizon``: how far the best of them are followed into the turns after this one, ``work``: how many plays are tried."""
     if finds is None:
         from .planner import _Then
         finds = _Then(avoid)
@@ -44,7 +48,7 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
                 beam = [line for line in beam if while_here(line.after, deck) > 0][:1]
             layer: list[tuple[float, int, Line]] = []
             for line in beam:
-                if tried > WORK:
+                if tried > work:
                     break
                 for a in some_of_each(line.after, wishes):
                     tried += 1
@@ -62,13 +66,33 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
                 break
     if not good:
         return None
-    then = sorted(((e[0] + _next(e[2].after, deck, finds), e[1], e[2]) for e in nlargest(FINAL, good, key=lambda e: e[:2])), key=lambda e: e[:2], reverse=True)
-    for _, _, best in then:                                            # one that its own proof refuses costs that turn, not the others
+    first = _unlike(good, horizon.width) if horizon.turns else nlargest(FINAL, good, key=lambda e: e[:2])
+    later = _later([e[2].after for e in first], deck, finds, horizon)
+    then = sorted(((e[0] + _next(e[2].after, deck, finds) + seen_on.worth, e[1], e[2], seen_on.turns) for e, seen_on in zip(first, later)), key=lambda e: e[:2], reverse=True)
+    for _, _, best, turns in then:                                            # one that its own proof refuses costs that turn, not the others
         plan = plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn",
                        best if rich else answer_left(state, other_land(state, best, deck, wishes), deck, wishes))
         if plan is not None:
-            return plan
+            return replace(plan, later=turns)
     return next((p for _, _, line in sorted(good, key=lambda e: e[:2], reverse=True)[FINAL:3 * FINAL] if (p := plan_of(state, deck, Aim.DEVELOP, "a good turn", line)) is not None), None)
+
+
+def _unlike(good: list[tuple[float, int, Line]], n: int) -> list[tuple[float, int, Line]]:
+    """The best turns that play different cards: the same ones in another order lead to the same next turn."""
+    out: dict[frozenset[tuple[str, str]], tuple[float, int, Line]] = {}
+    for e in sorted(good, key=lambda e: e[:2], reverse=True):
+        out.setdefault(frozenset((a.source.name, a.ability) for a in e[2].steps if a.source is not None and a.kind is not Kind.MANA), e)
+        if len(out) == n:
+            break
+    return list(out.values())
+
+
+def _later(ends: list[State], deck: Deck, finds: ahead.Finds, h: Horizon) -> list[Later]:
+    """All of them are followed, or none counts: one that there was no time for would seem the worse for it."""
+    if h.turns:
+        with part(h.share):
+            return [follow(s, deck, h, lambda there, work: develop(there, deck, finds=finds, horizon=Horizon(), work=work), finds) if not s.over else Later() for s in ends]
+    return [Later()] * len(ends)
 
 
 def around(state: State, deck: Deck, turn: Plan | None, avoid: Refused, finds: ahead.Finds, glance: bool) -> Plan | None:

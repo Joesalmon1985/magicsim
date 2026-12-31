@@ -612,7 +612,7 @@ CHOSEN = "the chosen type"
 
 @dataclass(frozen=True)
 class EntersOnlyIf:
-    """Without this payment it goes to the graveyard instead (Mox Diamond)."""
+    """Without this payment it goes to the graveyard instead (Mox Diamond, Lotus Vale)."""
     cost: CostPart
 
 

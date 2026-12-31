@@ -17,6 +17,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card, unread
 from ..cards.vocabulary import IT, SELF, YOU
 from .guard import out_of_reach
+from .mana import outputs
 from .rules import all_abilities, amount, exact, free_at_once, holds, matches, sees_death
 from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN, replace
 
@@ -432,10 +433,23 @@ def _imprint(state: State, e: v.Imprint, a: Asker) -> list[Chosen]:
     return [((), p) for p in _imprints([h for h in state.hand if h.id != a.thing.id and h.id not in a.gone], e, a.thing, a)]
 
 
+def _colour(state: State, e: v.AddMana, a: Asker) -> list[Chosen] | None:
+    """Mana of a colour we choose, from a trigger or a spell (Lotus Cobra): each colour that something in our hand still asks for. An ability
+    that makes mana says so by itself."""
+    if not a.of and any(b.id == a.thing.id for b in state.me.battlefield):
+        return None
+    made = outputs(state, a.thing, e)
+    if len(made) < 2:
+        return None
+    asked = {c for t in (*state.hand, *state.me.command) if t.id != a.thing.id and t.card.cost is not None for pip in t.card.cost.pips for c in pip}
+    fit = [m for m in made if set(m) <= asked] or [next((m for m in made if set(m) <= set(state.colours)), made[0])]
+    return [((), (Pick("colour", word=m, of=a.of),)) for m in fit]
+
+
 _ASK: dict[type, Callable[..., list[Chosen] | None]] = {
     v.If: _if, v.May: _may, v.Choose: _choose, v.Search: _search, v.MakeSacrifice: _give_up, v.MakeToken: _copy_token,
     v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.ExileUntilRepeat: _on_the_way, v.NewTargets: _again, v.PutFromHand: _put,
-    v.Return: _returns, v.Discard: _discards, v.Imprint: _imprint}
+    v.Return: _returns, v.Discard: _discards, v.Imprint: _imprint, v.AddMana: _colour}
 
 
 # ---- entering, and what it sets off -------------------------------------------------------------------------------
@@ -452,6 +466,12 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
                 return []
             each = {h.card.name: h for h in _least(fit, a)}.values()                          # any of them may be the one we can spare
             out = [(*p, Pick("enter paying", (h.ref,), "yes")) for h in each for p in out]
+        elif isinstance(e, v.EntersOnlyIf) and isinstance(e.cost, v.Sacrifice):
+            fit = [b for b in state.me.battlefield if b.id != t.id and b.id not in a.gone and matches(e.cost.what, b.card, thing=b)]
+            sets = {tuple(sorted((b.card.name, b.tapped) for b in some)): some for some in combinations(fit, e.cost.count)}      # one of a kind is like the other
+            if not sets:
+                return []
+            out = [(*p, Pick("enter paying", tuple(b.ref for b in some), "yes")) for some in sets.values() for p in out]
         elif isinstance(e, v.Imprint):
             out = [(*p, *one) for one in _imprints(hand, e, t, a) for p in out]
         elif isinstance(e, v.EntersAsCopy) and a.depth < 2:

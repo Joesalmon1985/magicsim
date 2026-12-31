@@ -114,7 +114,7 @@ def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None =
 # which question each answer of a plan belongs to. "none" says that nothing will be asked
 ASKED_AS: dict[str, frozenset[Topic]] = {
     "search": frozenset({Topic.FIND, Topic.TAKE_IT}), "cast it": frozenset({Topic.CAST_IT}), "imprint": frozenset({Topic.ENTER_CHOICE, Topic.FIND}),
-    "enter paying": frozenset({Topic.PAY_TO_ENTER, Topic.ENTER_CHOICE, Topic.DISCARD}), "colour": frozenset({Topic.COLOUR, Topic.MANA_TYPE}),
+    "enter paying": frozenset({Topic.PAY_TO_ENTER, Topic.ENTER_CHOICE, Topic.DISCARD, Topic.SACRIFICE}), "colour": frozenset({Topic.COLOUR, Topic.MANA_TYPE}),
     "copy": frozenset({Topic.TARGET, Topic.FIND}), "discard": frozenset({Topic.DISCARD}), "may": frozenset({Topic.MAY, Topic.PAY_TAX}), "mode": frozenset({Topic.MODE}),
     "name": frozenset({Topic.CARD_NAME}), "none": frozenset(), "order": frozenset({Topic.TRIGGER_ORDER}), "put": frozenset({Topic.FIND, Topic.TARGET}),
     "sacrifice": frozenset({Topic.SACRIFICE, Topic.TARGET}), "target": frozenset({Topic.TARGET, Topic.FIND}), "untap": frozenset({Topic.TARGET})}

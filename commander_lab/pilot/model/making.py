@@ -53,10 +53,11 @@ def _amass(state: State, e: v.Amass, scene: Scene) -> State:
     army = next((t for t in state.me.battlefield if "Army" in t.card.subtypes), None)
     if army is None:
         return enter(state, Thing(_name(state, e.token), find(e.token), token=True, counters=((PLUS, n),)), None)
-    return _grow(state, army, PLUS, n)
+    return grow(state, army, PLUS, n)
 
 
-def _grow(state: State, t: Thing, kind: str, n: int) -> State:
+def grow(state: State, t: Thing, kind: str, n: int) -> State:
+    """So many counters more, or fewer; what the board says of its size goes with them."""
     size = {"power": t.power + n, "toughness": (t.toughness or 0) + n} if kind == PLUS and t.power is not None else {}
     return changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
 
@@ -68,7 +69,7 @@ def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
         return stop(state, "where the counters go")
     for t in state.me.battlefield:
         if t.id in ids:
-            state = _grow(state, t, e.kind, amount(state, e.n, me=t, x=scene.x))
+            state = grow(state, t, e.kind, amount(state, e.n, me=t, x=scene.x))
     return state
 
 

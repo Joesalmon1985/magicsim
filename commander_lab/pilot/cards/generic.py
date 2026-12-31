@@ -16,7 +16,7 @@ from .card import Card, TABLE, make
 from .manatext import mana
 from .nouns import token_card
 from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage,
-                         EntersTapped, Filter, Forbid, If, NONCREATURE, PayLife, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
+                         EntersOnlyIf, EntersTapped, Filter, Forbid, If, NONCREATURE, PayLife, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
 
 _CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "catalogue"
 _KEYWORDS = {"flash", "haste", "flying", "reach", "defender", "vigilance", "trample", "menace", "deathtouch", "lifelink",
@@ -145,6 +145,11 @@ def _line(line: str, parts: dict[str, list], spell: bool) -> bool:
     low = line.lower()
     if m := re.fullmatch(r"as \{this\} enters, you may pay (\d+) life\. if you don't, it enters tapped\.?", low):
         parts["enters"].append(EntersTapped(unless=PayLife(int(m[1]))))
+        return True
+    if m := re.fullmatch(r"if \{this\} would enter(?: the battlefield)?, sacrifice (a|two untapped) (lands?|swamp|plains|island|mountain|forest) instead\. if you do, put \{this\} onto the battlefield\. "
+                         r"if you don't, put it into its owner's graveyard\.?", low):
+        what = Filter(types=("Land",), subtypes=() if m[2].startswith("land") else (m[2].capitalize(),), tapped=None if m[1] == "a" else False)
+        parts["enters"].append(EntersOnlyIf(Sacrifice(what, 1 if m[1] == "a" else 2)))
     elif re.search(r"enters tapped\.?$", low):
         parts["enters"].append(EntersTapped())
     elif "doesn't untap during your untap step" in low:

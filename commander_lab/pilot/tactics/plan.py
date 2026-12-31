@@ -66,3 +66,4 @@ class Plan:
     beaten_by: tuple[str, ...] = ()                    # kinds of answer that stop it
     keep: frozenset[str] = field(default=frozenset())  # names later steps need: never given up on the way
     features: Features = Features()
+    later: tuple[tuple[Action, ...], ...] = ()         # what our next turns would bring, as far as it is known now: to be read, not followed
