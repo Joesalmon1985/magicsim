@@ -61,3 +61,16 @@ def test_the_generic_decks_join_without_moving_a_deal_of_the_first_set() -> None
     for c in made:
         b = {wl.LADDER.index(every[x]["bracket"]) for x in c["seat_names"]}
         assert max(b) - min(b) <= 1 and {"B4", "cEDH"} - {every[x]["bracket"] for x in c["seat_names"]}
+
+
+def test_deals_are_played_again_only_when_that_is_said(tmp_path, monkeypatch) -> None:
+    import json
+
+    import pytest
+    import train_round
+    monkeypatch.setattr(train_round, "RUNS", tmp_path)
+    (tmp_path / "tr-x").mkdir()
+    (tmp_path / "tr-x" / "manifest.json").write_text(json.dumps({"layout": "wide", "seed": 1766, "games": [{"game_seed": 5}, {"game_seed": 7}]}))
+    assert train_round.declared_again(None, 1766) == set() and train_round.declared_again("tr-x", 1766) == {5, 7}
+    with pytest.raises(SystemExit):
+        train_round.declared_again("tr-x", 1767)

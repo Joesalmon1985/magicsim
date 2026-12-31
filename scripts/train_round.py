@@ -1233,6 +1233,16 @@ def _deal_cell(cid: str, group: str, mode: str, seeds: str, decks: list[str], na
             "seat_decks": decks, "seat_names": names, "origin": origin}
 
 
+def declared_again(source: str | None, seed: int) -> set[int]:
+    """wide: the deals of an earlier round that a new one says it plays again (games spoiled by the harness, or another version on them)."""
+    if not source:
+        return set()
+    m = json.loads((RUNS / source / "manifest.json").read_text(encoding="utf-8"))
+    if (m.get("layout"), m.get("seed")) != ("wide", seed):
+        raise SystemExit(f"{source} is a round of layout {m.get('layout')}, seed {m.get('seed')}: its deals are not those of seed {seed}")
+    return {g["game_seed"] for g in m["games"]}
+
+
 def cell_defs_replay(source_id: str) -> list[dict]:
     """One 1-game cell per game of the source round: its exact game seed and seating."""
     out = []
@@ -1632,7 +1642,7 @@ def main() -> None:
     ap.add_argument("--pool", choices=("box", "all"), default="box", help="wide: the Battle Box alone, or the generic decks in the focal seat against all")
     ap.add_argument("--versions", default="ABC", help="wide and focal: which versions of the focal pilot play each deal")
     ap.add_argument("--earlier", type=Path, action="append", help="duel96: a runs/ folder with earlier rounds (default: those of all CommanderAILab* checkouts beside this one)")
-    ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
+    ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first; wide: the round whose deals are played again")
     ap.add_argument("--frozen", metavar="BUILD", help="eval60: this frozen build in all four seats (data/training/frozen-builds.json)")
     ap.add_argument("--odd", choices=("new", "old"), help="with --frozen: 30 mixed tables with one new pilot, or one old one")
     ap.add_argument("--replay-of", help="replay this round's exact deals and seats under the new --round id")
@@ -1781,8 +1791,9 @@ def main() -> None:
             for name, d in wide_layout.pool(ROOT, a.pool).items():
                 DECKS[name] = d["file"]
                 AGENT["ia", name] = AGENT["ia", wide_layout.SIX[d["id"]]] if d["id"] in wide_layout.SIX else wide_layout.GENERAL[a.pool]
-            cells = wide_layout.cells(ROOT, a.seed, a.passes, a.versions, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))), _deal_cell, a.pool)
-            seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + wide_layout.WIDE_BASE, "old_pilots": OLD_PILOTS, "passes": a.passes,
+            again = declared_again(a.seen_from, a.seed)
+            cells = wide_layout.cells(ROOT, a.seed, a.passes, a.versions, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))) - again, _deal_cell, a.pool)
+            seen_meta = {"seen_from": [a.seen_from] if a.seen_from else [], "fresh_seed": a.seed * 100 + wide_layout.WIDE_BASE, "old_pilots": OLD_PILOTS, "passes": a.passes,
                          "versions": {v: {"build": frozen_build(b) if (b := wide_layout.BUILDS.get(v, v)) else OLD_PILOTS} for v in a.versions}}
         elif layout == "table96":
             cells = cell_defs_table96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
