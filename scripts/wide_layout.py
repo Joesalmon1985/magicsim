@@ -28,7 +28,7 @@ def pool(root: Path) -> dict[str, dict]:
 
 def seat_name(deck: str) -> str:
     bracket, slug = deck.split("-", 1)
-    return bracket + "".join(w.capitalize() for w in slug.split("-"))
+    return (bracket + "".join(w.capitalize() for w in slug.split("-") if w != "and"))[:14]          # as long as XMage allows
 
 
 def old_kind(d: dict) -> str:

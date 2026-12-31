@@ -149,6 +149,37 @@ def test_loop_guard_breaks_a_reasking_question(tmp_path):
     assert srcs[-1] == "loop_guard"
 
 
+class RepeatUntilAMode(RepeatUntilYes):
+    """Black Market Connections: "choose one or more", with a Cancel in the list that only makes the engine ask again (tr-w01, B3 Nicol Bolas)."""
+    ASK = {"action_pending": True, "action_type": "GAME_CHOOSE_ABILITY", "response_type": "index", "message": "Choose mode (selected 0 of 3, min 1)",
+           "context": "T5 PRECOMBAT_MAIN (Alice) YOUR_MAIN", "game_seq": 40,
+           "choices": [{"index": 0, "description": "A Treasure"}, {"index": 1, "description": "A card"}, {"index": 2, "description": "Cancel"}]}
+    ends = "1"
+
+    def call(self, tool, arguments=None, timeout=None):
+        if tool == "choose_action":
+            self.answers.append(str((arguments or {}).get("choice", (arguments or {}).get("index"))))
+            return dict(GAME_OVER) if self.answers[-1] == self.ends else dict(self.ASK, board_unchanged=True)
+        return super().call(tool, arguments, timeout)
+
+
+def test_loop_guard_leaves_a_cancel_that_is_not_accepted(tmp_path):
+    bridge = RepeatUntilAMode()
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "2", "reason": "cancel"}))
+    ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, recorder(tmp_path), threading.Event(), SeatLimits(loop_guard_repeats=4))
+    ctl.run()
+    assert ctl.finished_reason == "game_over" and bridge.answers == ["2"] * 3 + ["0"] + ["2"] * 3 + ["1"]
+
+
+def test_loop_guard_lets_a_choice_repeat_when_something_was_done_between(tmp_path):
+    ask = dict(RepeatUntilAMode.ASK, board=board("Alice", []))
+    act = {"action_pending": True, "action_type": "GAME_ASK", "response_type": "boolean", "context": ask["context"], "game_seq": 41, "board": board("Alice", [])}
+    script = [q for i in range(12) for q in (ask, dict(act, message=f"Again? {i}"))] + [GAME_OVER]
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "1" if "A card" in p else "yes", "reason": "blue"}))
+    run_seat(tmp_path, player, script, limits=SeatLimits(loop_guard_repeats=4))
+    assert "loop_guard" not in {r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")}
+
+
 def test_loop_guard_never_touches_priority_passes(tmp_path):
     script = [select(CHOICES, board_=board("Alice", []))] + [select(CHOICES, board_unchanged=True)] * 20 + [GAME_OVER]
     player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "no", "reason": "pass"}))

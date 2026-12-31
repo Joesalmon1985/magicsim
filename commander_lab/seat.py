@@ -122,6 +122,8 @@ class SeatController(threading.Thread):
         self._lost_since: float | None = None
         self._repeat_turn: Any = None
         self._repeats: dict[tuple, tuple[int, int]] = {}
+        self._in_a_row: tuple[tuple, int] = ((), 0)          # the last question with its answer, and how often it came with nothing between
+        self._refused: dict[tuple, list[str]] = {}           # the answers that did not end a question this turn
         self._gains = 0                               # priority decisions of a committed plan that got somewhere
         # P2 profiling: cumulative seconds per stage of the decision loop (mutually exclusive stages)
         self.timing: dict[str, float] = {"wait_engine_s": 0.0, "build_request_s": 0.0, "deterministic_s": 0.0,
@@ -274,7 +276,7 @@ class SeatController(threading.Thread):
         if not n:
             return dec
         if req.turn != self._repeat_turn:
-            self._repeat_turn, self._repeats = req.turn, {}
+            self._repeat_turn, self._repeats, self._refused = req.turn, {}, {}
         legal = req.legal
         params = dec.params
         if req.action_type in SELECT_TYPES and _plan_gains(dec):
@@ -286,6 +288,7 @@ class SeatController(threading.Thread):
                hashlib.sha1(state.encode("utf-8")).hexdigest(), json.dumps(params, sort_keys=True))
         n0, gains = self._repeats.get(key, (0, self._gains))
         self._repeats[key] = (n0 + 1 if gains == self._gains else 1, self._gains)
+        self._in_a_row = (key, self._in_a_row[1] + 1 if self._in_a_row[0] == key else 1)
         if self._repeats[key][0] < n:
             return dec
         alt = None
@@ -293,6 +296,11 @@ class SeatController(threading.Thread):
             alt = {"choice": "no" if str(params.get("choice")).lower() == "yes" else "yes"}
         elif legal.can_pass and params.get("choice") not in (None, "no"):
             alt = {"choice": "no"}
+        elif "choice" in params and self._in_a_row[1] >= n:     # one of several, with nothing asked between: "Cancel" of a "choose one or more" (tr-w01)
+            tried = self._refused.setdefault(key[:-1], [])
+            tried.append(str(params["choice"]))
+            alt = next(({"choice": k} for k in sorted(map(str, legal.choice_keys)) if k not in tried), None)
+            tried[:] = [*tried, alt["choice"]] if alt else []
         if alt is None or validate(alt, legal) is not None:
             return dec
         self._repeats[key] = (0, self._gains)
