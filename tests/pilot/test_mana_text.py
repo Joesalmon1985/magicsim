@@ -1,6 +1,7 @@
 """What a card says about mana, read to its last word: how much, which colours, and what it may be spent on."""
 
 import pytest
+from test_model import at
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import cost_of
@@ -147,3 +148,18 @@ def test_a_lock_on_abilities_stops_mana_of_those_it_names(lock: str, ours: set[s
     assert left(board(*mine, thing(lock, 9))) == ours
     assert left(board(*mine, others=(Side("you", battlefield=(thing(lock, 9),)),))) == theirs
     assert left(board(thing("Seat of the Synod", 1), others=(Side("you", battlefield=(thing(lock, 9),)),))) == (set() if "Sol Ring" not in theirs else {"Seat of the Synod"})
+
+
+def test_a_creature_becomes_mana() -> None:
+    """How much is known once we know which creature; that it is black is known before."""
+    s = replace(at("Sacrifice", "Swamp|Leveler"), lands_played=1)
+    a = next(a for a in actions(s) if a.source is not None and a.source.name == "Sacrifice")
+    assert settle(apply(s, a)).pool.count("B") == find("Leveler").value
+
+
+def test_high_tide_doubles_our_islands() -> None:
+    s = replace(at("High Tide", "Island|Tundra|Forest"), lands_played=1)
+    a = next(a for a in actions(s) if a.source is not None and a.source.name == "High Tide")
+    after = settle(apply(s, a))
+    makes = {m for x in sources(after) for m in x.makes}
+    assert {"UU"} <= makes and "GU" not in makes and "UG" not in makes                 # the counterexample: a Forest makes no more

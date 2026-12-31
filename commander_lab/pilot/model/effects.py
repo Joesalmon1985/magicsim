@@ -43,6 +43,8 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
     thing = scene.me or Thing(scene.item.id, scene.item.card)
     if isinstance(e.times, v.Count) and e.times.whose == "target":
         made = (e.mana * amount(state, e.times, target=target),)
+    elif isinstance(e.times, v.Value) and e.mana:                             # of what was given up for it
+        made = (e.mana * number(state, e.times, scene),)
     else:
         made = outputs(state, thing, e)
     if scene.item.action is not None and scene.item.action.kind is Kind.MANA and any(
@@ -525,10 +527,10 @@ def _tap(state: State, e: v.Tap, scene: Scene) -> State:
 
 
 def _boost(state: State, e: v.Boost, scene: Scene) -> State:
-    """What shrinks a creature to nothing kills it. Growing matters for combat only, which is not foreseen."""
+    """What shrinks a creature to nothing kills it. Ours that are there then grow until the end of the turn: for the attack to come."""
     less = number(state, e.toughness, scene)
     if less >= 0 or isinstance(e.what, str):
-        return state
+        return state if isinstance(e.what, str) else _swell(state, e, scene)
     ids = {t.id for t in scene.item.targets}
     what = exact(state, e.what, me=scene.me, x=scene.x)
 
@@ -539,6 +541,17 @@ def _boost(state: State, e: v.Boost, scene: Scene) -> State:
     return _die(state, lambda t: t.id in fit and _size(t) + less <= 0, scene)
 
 
+
+
+def _swell(state: State, e: v.Boost, scene: Scene) -> State:
+    more, quick = number(state, e.power, scene), "haste" in e.keywords
+    what, aimed = exact(state, e.what, me=scene.me, x=scene.x), {t.id for t in scene.item.targets}                   # type: ignore[arg-type]
+    fit = {t.id for t in state.me.battlefield if t.card.is_creature and (t.id in aimed if e.target else matches(what, t.card, thing=t, whose=YOU))}
+    if not fit or more <= 0 and not quick:
+        return state
+    if quick:
+        state = state.with_me(battlefield=tuple(replace(t, sick=False) if t.id in fit else t for t in state.me.battlefield))
+    return replace(state, swollen=(*state.swollen, *((i, more) for i in sorted(fit)))) if more > 0 else state
 
 
 def _if(state: State, e: v.If, scene: Scene) -> State:

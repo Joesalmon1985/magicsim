@@ -436,7 +436,7 @@ def _imprint(state: State, e: v.Imprint, a: Asker) -> list[Chosen]:
 def _colour(state: State, e: v.AddMana, a: Asker) -> list[Chosen] | None:
     """Mana of a colour we choose, from a trigger or a spell (Lotus Cobra): each colour that something in our hand still asks for. An ability
     that makes mana says so by itself."""
-    if not a.of and any(b.id == a.thing.id for b in state.me.battlefield):
+    if not e.any or not a.of and any(b.id == a.thing.id for b in state.me.battlefield):
         return None
     made = outputs(state, a.thing, e)
     if len(made) < 2:

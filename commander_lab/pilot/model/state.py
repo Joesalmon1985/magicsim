@@ -287,6 +287,7 @@ class State:
     stopped: str = ""                                 # why the model cannot see further: a draw, an unknown effect
     fresh: float = 0.0                                # cards we expect to have drawn at that point
     combat: tuple[Assault, ...] = ()                  # who attacks whom now
+    swollen: tuple[tuple[str, int], ...] = ()         # creatures of ours that grew until the end of this turn, by id, and by how much
     hit: frozenset[str] = frozenset()                 # opponents our creatures dealt combat damage to this turn
     chance: float = 1.0                               # that all went as we want it where chance decided: model/chance.py
     luck: tuple[str, ...] = ()                        # what it decided; with any of it nothing is certain

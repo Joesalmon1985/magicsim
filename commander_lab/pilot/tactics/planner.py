@@ -16,7 +16,7 @@ from ..model.chance import in_library
 from ..model.rules import spell_cost
 from ..model.state import Action, Kind, PASS, Ref, State, Thing, replace
 from ..weights import WEIGHTS
-from . import ahead, bound, combat, facts, loops, onward, pile, riches, risk, shield, unwritten
+from . import ahead, bound, combat, facts, loops, onward, pile, riches, risk, shield, stampede, unwritten
 from .defence import NOTHING, answers, survivals
 from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
@@ -82,6 +82,10 @@ def _plans(state: State, deck: Deck, avoid: Refused, meant: Mapping[str, float],
         with part(0.75):                                              # a win on the board is worth more than all that follows
             if (end := riches.finish(state, engine, deck, avoid)) is not None:
                 at_once = plan_of(state, deck, Aim.WIN, "grow and attack", end)
+        if at_once is None:
+            with part(0.3):
+                if (end := stampede.pumped(state, avoid)) is not None:
+                    at_once = plan_of(state, deck, Aim.WIN, "grow and attack", end)
     found += only(at_once)
     if at_once is None and deck.loops:
         with least(0.3, unwritten.ENOUGH):

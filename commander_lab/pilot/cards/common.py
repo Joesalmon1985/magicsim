@@ -58,3 +58,25 @@ card("Dusk // Dawn", "{2}{W}{W}", "Sorcery", cast=[
     Destroy(of(CREATURE, min_power=3), each=True), Unsaid("the other half, cast from the graveyard, brings small creatures back", trifle=True)])
 card("Genesis Wave", "{X}{G}{G}{G}", "Sorcery", cast=[Dig("X", Filter(without=(INSTANT, SORCERY)), to=BATTLEFIELD, take="X", rest=GRAVEYARD)])
 card("Animist's Awakening", "{X}{G}", "Sorcery", cast=[Dig("X", of(LAND), to=BATTLEFIELD, take="X", tapped=True)])
+card("Teferi's Protection", "{2}{W}", "Instant", cast=[
+    Grant(Protection(), lasts="our next turn"), Unsaid("all we have phases out until then", trifle=True)])
+card("Inkshield", "{3}{W}{B}", "Instant", cast=[Grant(Protection()), Unsaid("an Inkling for each damage prevented", trifle=True)])
+card("Comeuppance", "{3}{W}", "Instant", cast=[Grant(Protection()), Unsaid("it goes back to where it came from", trifle=True)])
+card("Riot Control", "{2}{W}", "Instant", cast=[GainLife(Count(of(CREATURE), whose=OPPONENT)), Grant(Protection())])
+card("Moonmist", "{1}{G}", "Instant", cast=[Grant(Protection(who=EACH)), Unsaid("Wolves and Werewolves still deal it", trifle=True)])
+
+# ---- mana, copies, answers whose sentence is read by nobody else ---------------------------------------------------
+card("High Tide", "{U}", "Instant", cast=[Grant(MoreMana(Filter(subtypes=("Island",), whose=YOU), "U")), Unsaid("for the opponents too", trifle=True)])
+card("Sacrifice", "{B}", "Instant", extra=[Sacrifice(of(CREATURE))], cast=[AddMana("B", times=Value("mana value", of="sacrificed"))])
+card("Harvest Season", "{2}{G}", "Sorcery", cast=[
+    Search(of(LAND, supers=(BASIC,)), to=BATTLEFIELD, count=Count(of(CREATURE, tapped=True)), tapped=True)])
+card("Rishkar's Expertise", "{4}{G}{G}", "Sorcery", cast=[
+    Draw(Value("power", of=of(CREATURE, whose=YOU))), Unsaid("a spell of value five or less for nothing", trifle=True)])
+card("Grisly Salvage", "{B}{G}", "Instant", cast=[Dig(5, either(of(CREATURE), of(LAND)), rest=GRAVEYARD)])
+for _name, _what in (("Molten Duplication", of(ARTIFACT, CREATURE, whose=YOU)), ("Twinflame", of(CREATURE, whose=YOU))):
+    card(_name, "{1}{R}", "Sorcery", cast=[MakeToken(copy_of=_what, but=But(keywords=("haste",), until="end step"))])
+card("Soul Partition", "{1}{W}", "Instant", cast=[ExileObject(Filter(without=(LAND,))), Unsaid("its owner may still play it, for two more", trifle=True)])
+card("Vraska's Fall", "{2}{B}", "Instant", cast=[
+    MakeSacrifice(of(CREATURE, PLANESWALKER), OPPONENTS), Unsaid("and a poison counter", trifle=True)])
+card("Aetherize", "{3}{U}", "Instant", cast=[Grant(Protection()), Unsaid("the attackers go back to their owners' hands", trifle=True)])
+card("Artifact Mutation", "{R}{G}", "Instant", cast=[Destroy(of(ARTIFACT)), Unsaid("Saprolings, as many as it cost", trifle=True)])

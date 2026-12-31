@@ -17,9 +17,8 @@ from ..model.apply import apply
 from ..model.legal import refused
 from ..model.mana import abilities_of
 from ..model.move import steps_of
-from ..model.rules import power
-from ..model.state import Action, Item, Kind, LIB, State, Tap, Thing, UNNAMED, replace
-from .combat import growth, strike
+from ..model.state import Action, Kind, LIB, State, Tap, UNNAMED, replace
+from .combat import strike
 
 
 @dataclass(frozen=True)
@@ -60,7 +59,7 @@ def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str, str, set
             return Proof(state, won=state.won, clear=state.won, why=state.stopped), doubt, elsewhere, supposed
         if why := _nameless(state, a) or refused(state, a):
             return Proof(state, legal=False, why=f"{a}: {why}"), doubt, elsewhere, supposed
-        after = _grown(state, apply(state, a), a)
+        after = apply(state, a)
         doubt = doubt or _in_part(state, a)
         if supposed is not None:
             supposed |= _from_grave(state, a)
@@ -136,21 +135,6 @@ def _in_part(state: State, a: Action) -> str:
             if any(isinstance(e, v.AddMana) and (e.only or e.only_spells) for made in abilities_of(state, t)[s.ability:s.ability + 1] for e in made.effects):
                 return f"{t.card.name} is not read whole"
     return ""
-
-
-def _grown(before: State, after: State, a: Action) -> State:
-    """A spell of ours that lets creatures grow has resolved: those that are there then have grown until the end of the turn."""
-    if a.kind is not Kind.PASS or after.over or not (top := before.stack[0]).mine or not top.is_spell or top.action is None:
-        return after
-    more = growth(before, _as_thing(top), top.action.x)
-    if not more.power and not more.haste:
-        return after
-    return after.with_me(battlefield=tuple(
-        replace(t, power=power(after, t) + more.power, sick=t.sick and not more.haste) if t.card.is_creature else t for t in after.me.battlefield))
-
-
-def _as_thing(i: Item) -> Thing:
-    return i.thing or Thing(i.id, i.card)
 
 
 __all__ = ["Proof", "prove"]

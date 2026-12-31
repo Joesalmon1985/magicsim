@@ -95,11 +95,12 @@ def exact(state: State, what: Filter, **seen: object) -> Filter:
 def power(state: State, t: Thing) -> int:
     """Its power now. What the board showed is kept, but for a creature whose size counts something: that changes under way."""
     own = [s for s in t.card.static if isinstance(s, Boost) and s.what == SELF and not isinstance(s.power, int)]
+    grew = sum(n for i, n in state.swollen if i == t.id) if state.swollen else 0
     if t.power is not None and not own:
-        return t.power
+        return t.power + grew
     boosts = sum(amount(state, s.power, me=t) for s, who in state.statics
                  if isinstance(s, Boost) and who == state.me.name and not isinstance(s.what, str) and matches(s.what, t.card, thing=t))
-    return (t.card.power or 0) + t.counter(PLUS) + boosts + sum(amount(state, s.power, me=t) for s in own)
+    return (t.card.power or 0) + grew + t.counter(PLUS) + boosts + sum(amount(state, s.power, me=t) for s in own)
 
 
 def still_in(state: State) -> tuple[Side, ...]:

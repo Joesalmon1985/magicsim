@@ -39,6 +39,7 @@ class Wishes:
     dig: frozenset[str] = frozenset()                 # names worth all of the library above them: what a win still lacks
     only: frozenset[str] | None = None                # look at these cards only
     avoid: Refused = frozenset()
+    spare: frozenset[str] = frozenset()               # ids of what is not tapped for mana: it has to attack
     foes: frozenset[str] = frozenset()                # whoever was against us when we began: some may be dead by now
 
 
@@ -130,7 +131,7 @@ def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x
             asked = None
             if any(isinstance(c, v.PayLife) and c.n == "X" for c in extra):
                 n = given.life
-            for p in payments(state, cost, spell=t.card, exclude=busy(state, given), reserve=w.reserve, limit=w.payments):
+            for p in payments(state, cost, spell=t.card, exclude=busy(state, given) | w.spare, reserve=w.reserve, limit=w.payments):
                 action = Action(Kind.CAST, t.ref, way.key if way else "", x=n, payment=_joined(p, given))
                 if asked is None:
                     asked = _asked(state, t, way, given, n, w)
@@ -188,7 +189,7 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
     for x in _ability_xs(state, t, a, own):
         for given in _given(state, t, a.extra, w, x):
             asked = None
-            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own, reserve=w.reserve,
+            for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own | w.spare, reserve=w.reserve,
                               limit=w.payments):
                 if asked is None:
                     more = by_costs(state, t, given, w)

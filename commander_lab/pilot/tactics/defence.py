@@ -22,7 +22,7 @@ from ..model.state import Action, Assault, Item, Kind, Ref, Side, State, Thing, 
 from ..weights import WEIGHTS, total
 from . import facts, risk, threat
 from .asked import decide
-from .combat import strike
+from .combat import strike, unhurt
 from .numbers import measured, only, plan_of, undominated
 from .plan import Aim, Plan
 from .search import Line
@@ -213,6 +213,8 @@ def fought(state: State, fight: tuple[Assault, ...], blocks: Pairs = ()) -> Stat
     lost: dict[str, int] = {}
     dead: set[str] = set()
     hit = set(state.hit)
+    if unhurt(state, "")[1]:
+        fight = ()
     for f in fight:
         a = there.get(f.attacker.id)
         if a is None:
@@ -220,6 +222,8 @@ def fought(state: State, fight: tuple[Assault, ...], blocks: Pairs = ()) -> Stat
         by = tuple(there[i] for i in dict.fromkeys([*(r.id for r in f.blockers), *(b for b, at in blocks if at == a.id)]) if i in there)
         through, died = _exchange(state, a, by)
         dead |= died
+        if unhurt(state, f.whom)[0]:
+            continue
         lost[f.whom] = lost.get(f.whom, 0) + through
         if through and f.whom != state.me.name:
             hit.add(f.whom)
@@ -376,6 +380,8 @@ def _set_off(after: State, sent: State, fight: tuple[Assault, ...], blocked: Pai
 def _deadly(state: State) -> bool:
     """Could the creatures we see kill us before our next turn, with ours that stand in their way? Each of ours stops one attacker of
     each opponent, the strongest it can."""
+    if unhurt(state, state.me.name)[0]:
+        return False
     through = 0
     for o in state.others:
         come = sorted((t for t in o.battlefield if t.card.is_creature and _theirs(state, o, t) > 0 and "defender" not in t.card.keywords),

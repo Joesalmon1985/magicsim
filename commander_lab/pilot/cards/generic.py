@@ -16,7 +16,7 @@ from .card import Card, TABLE, make
 from .manatext import mana
 from .nouns import token_card
 from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage, EACH, ENCHANTMENT,
-                         EntersOnlyIf, EntersTapped, Filter, Forbid, If, LAND, NONCREATURE, OPPONENTS, PLANESWALKER, PayLife, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
+                         EntersOnlyIf, EntersTapped, Filter, Forbid, If, LAND, NONCREATURE, OPPONENTS, PLANESWALKER, PayLife, Protection, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
 
 _CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "catalogue"
 KINDS = {"artifacts": ARTIFACT, "creatures": CREATURE, "enchantments": ENCHANTMENT, "lands": LAND, "planeswalkers": PLANESWALKER}
@@ -155,6 +155,8 @@ def _line(line: str, parts: dict[str, list], spell: bool) -> bool:
         parts["enters"].append(EntersTapped())
     elif "doesn't untap during your untap step" in low:
         parts["static"].append(StaysTapped())
+    elif re.fullmatch(r"prevent all (?:combat )?damage that would be dealt to you\.?|creatures can't attack you\.?", low):
+        parts["static"].append(Protection())
     elif "can't cast more than one" in low:
         what = NONCREATURE if "noncreature" in low else Filter(without=(ARTIFACT,)) if "nonartifact" in low else ANY
         parts["static"].append(Forbid(CAST, per_turn=1, what=what))

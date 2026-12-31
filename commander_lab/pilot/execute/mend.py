@@ -57,7 +57,7 @@ def _more(foreseen: State, real: State) -> bool:
 
 def _played(plan: Plan, at: int, state: State, differ: frozenset[str]) -> Plan | None:
     """The plan with its rest as it is played from here: a step that cannot be paid as planned is paid with what there is."""
-    now, steps, last = state, list(plan.steps[:at]), None
+    now, steps = state, list(plan.steps[:at])
     for step in plan.steps[at:]:
         if step.kind is not Kind.PASS:
             step = bind(step, now, plan.keep)
@@ -66,19 +66,10 @@ def _played(plan: Plan, at: int, state: State, differ: frozenset[str]) -> Plan |
                 if again is None:
                     return None
                 step = again
-            last = now, step
         now = apply(now, step)
         steps.append(step)
-    there = now.won or _kills(now, last) if plan.after.won else _kinds(plan.after, now) <= differ | MANA             # what differs now may differ then
+    there = now.won or bool(combat.strike(now)) if plan.after.won else _kinds(plan.after, now) <= differ | MANA             # what differs now may differ then
     return replace(plan, steps=tuple(steps)) if there else None
-
-
-def _kills(now: State, last: tuple[State, Action] | None) -> bool:
-    """The attack at the end of the plan, with what its last play adds to our creatures."""
-    before, play = last if last is not None else (now, PASS)
-    card = before.thing(play.source.id) if play.source is not None else None
-    grown = combat.growth(before, card, play.x) if card is not None and play.kind is Kind.CAST and combat.grows(card.card) else None
-    return bool(combat.strike(now, grown) if grown is not None else combat.strike(now))
 
 
 def _paid_anew(step: Action, state: State) -> Action | None:

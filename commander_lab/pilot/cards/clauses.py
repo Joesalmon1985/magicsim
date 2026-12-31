@@ -10,7 +10,7 @@ from .manatext import mana
 from .nouns import NUMBER, amount_of, how_many, number, things
 from .vocabulary import (Boost, Bounce, But, CastFromGraveyard, Choose, Counter, Damage, Destroy, Dig, Discard, DiscardCost, Draw, Effect, ExileObject, ExileTopToPlay,
                          ExtraTurn, Filter, GainControl, GainLife, Grant, LoseGame, LoseLife, MakeSacrifice, MakeToken, May, Mill, MoreLandDrops, NewHands,
-                         NextUpkeep, NewTargets, PutCounters, PutFromHand, Return, Sacrifice, Scry, Search, Tap, THAT_MUCH, Unsaid, Untap, Value)
+                         NextUpkeep, NewTargets, Protection, PutCounters, PutFromHand, Return, Sacrifice, Scry, Search, Tap, THAT_MUCH, Unsaid, Untap, Value)
 from .words import ANY, Amount, BASIC, BATTLEFIELD, CREATURE, Count, EACH, FOREVER, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TOP, TURN, YOU, either, of
 
 E = tuple[Effect, ...]
@@ -304,6 +304,8 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"return (\{this\}|this card) from your graveyard to (your hand|the battlefield tapped|the battlefield)", _bring_back),
     (r"return (it|that card) to (the battlefield tapped|the battlefield|its owner's hand|your hand)(?: under (?:its owner's|your) control)?", _bring_back),
     (r"return another (.+? you control) to its owner's hand", _another),
+    (r"prevent all (?:combat )?damage that would be dealt (to you (?:and planeswalkers you control )?)?this turn(?: by sources you don't control)?",
+     lambda m: (Grant(Protection(who=YOU if m[1] else EACH)),)),
     (r"(?i)create an? (food|treasure|clue) token or an? (food|treasure|clue) token", lambda m: (Choose(((MakeToken(m[1].capitalize()),), (MakeToken(m[2].capitalize()),))),)),
     (r"(you may return .+?)\. if you do, (?:\{this\}|it) gains indestructible until end of turn", lambda m: _keeping(m)),
     (r"look at the top (?:three|two|x) cards of your library, then put them back in any order", _nothing("the order of what lies on top")),
@@ -340,6 +342,8 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"create a token that's a copy of (.+)", _copy_token),
     (rf"put {COUNT} ([+-]\d/[+-]\d|\w+) counters? on (.+)", _counters),
     (r"(.+?) gets? ([+-](?:\d+|x))/([+-](?:\d+|x))(?: and gains? (.+?))? until end of turn", _boost),
+    (r"(?:until end of turn, )?((?:other )?creatures you control) (?:gain (.+?) and get|get) \+x/\+([x0])(?: until end of turn)?, where x is (.+)", lambda m: _boost_by(m)),
+    (r"until end of turn, ((?:other )?creatures you control) get \+(\d+)/\+(\d+)(?: and gain (.+?))?", lambda m: _boost_all(m)),
     (r"(.+?) gains?()() (.+?) until end of turn", lambda m: _boost_words(m)),
     (rf"search your library for (?:up to )?{COUNT} (.+?),? (?:and )?((?:reveal|put|exile) .+)", _search),
     (rf"look at the top {COUNT} cards of your library(?:, then|\.) (you may )?(?:reveal |put )(.+?)(?: into your hand| and put (?:it|them) into your hand|(?= onto the battlefield))(.*)", _dig),
@@ -385,6 +389,17 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"you have no maximum hand size for the rest of the game", _nothing("hand size")),
     (r"exile \{this\}", _nothing("exiled afterwards")),
 ))
+
+
+def _boost_by(m: re.Match[str]) -> E | None:
+    n, words, what = amount_of(m[4]), abilities_in(m[2]) if m[2] else (), things(m[1])
+    return None if n is None or words is None or what is None else (Boost(n, 0 if m[3] == "0" else n, what=what, keywords=words),)
+
+
+def _boost_all(m: re.Match[str]) -> E | None:
+    """Infect besides kills sooner still: it is no word for us, and what is left counts as damage."""
+    words, what = abilities_in(re.sub(r" and infect$", "", m[4])) if m[4] else (), things(m[1])
+    return None if words is None or what is None else (Boost(int(m[2]), int(m[3]), what=what, keywords=words),)
 
 
 def _boost_words(m: re.Match[str]) -> E | None:

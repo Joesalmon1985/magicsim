@@ -57,6 +57,13 @@ def strike(state: State, more: Growth = Growth()) -> tuple[Attack, ...]:
     return tuple(out)
 
 
+def unhurt(state: State, name: str) -> tuple[bool, bool]:
+    """Nothing deals damage to this player now; and nothing deals any at all in combat."""
+    shields = [(s, whose) for s, whose in state.statics if isinstance(s, v.Protection) and s.what is None and not s.colours]
+    nobody = any(s.who == v.EACH for s, _ in shields)
+    return nobody or any(s.who == v.YOU and whose == name for s, whose in shields), nobody
+
+
 def _sheltered(o: Side) -> bool:
     """Something of theirs may keep all damage from them until their next turn: whether it still does is not shown."""
     def whole(s: object) -> bool:
@@ -78,4 +85,4 @@ def _enough(able: list[tuple[int, str]], o: Side) -> list[tuple[int, str]]:
     return []
 
 
-__all__ = ["Attack", "Growth", "grows", "growth", "strike"]
+__all__ = ["Attack", "Growth", "grows", "growth", "strike", "unhurt"]

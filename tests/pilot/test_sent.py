@@ -27,7 +27,7 @@ from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.state import Action, Kind, PASS, Side, State, Thing
 from commander_lab.pilot.tactics import plans
-from commander_lab.pilot.tactics.combat import growth, strike
+from commander_lab.pilot.tactics.combat import strike
 
 
 ROGSI = next(d for d in DECKS if d.name == "RogSi")
@@ -46,9 +46,8 @@ def rogsi(hand: str, field: str, grave: str = "") -> State:
 
 
 def won(start: State, steps: tuple[Action, ...], after: State) -> bool:
-    """At once, or by the attack that follows, with what the last spell lets the creatures grow."""
-    grown = next(((Thing(a.source.id, find(a.source.name)), a.x) for a in reversed(steps) if a.kind is Kind.CAST and a.x and a.source), None)      # it may have been drawn on the way
-    return after.won or bool(strike(after)) or grown is not None and bool(strike(after, growth(after, *grown)))
+    """At once, or by the attack that follows: what lets creatures grow has resolved by then."""
+    return after.won or bool(strike(after))
 
 
 FOUND_THEN_DISCARDED = {                                 # the card that is fetched is the one the trigger speaks of

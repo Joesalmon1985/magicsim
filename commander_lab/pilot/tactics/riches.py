@@ -102,7 +102,7 @@ class _Place:
     def __init__(self, state: State) -> None:
         self.state = state
         self.key = (state.key, state.turn, state.step, state.unseen, state.casts, state.creature_casts, state.table_casts, state.commander_casts, state.lent,
-                    tuple(sorted(t.id for t in state.me.battlefield if t.sick)), tuple(sorted((t.id, t.power, t.toughness) for t in state.me.battlefield)),
+                    tuple(sorted(t.id for t in state.me.battlefield if t.sick)), tuple(sorted((t.id, t.power, t.toughness) for t in state.me.battlefield)), state.swollen,
                     tuple((o.name, tuple(sorted((t.id, t.card.name, t.tapped) for t in o.battlefield))) for o in state.others))
 
     def __hash__(self) -> int:
@@ -488,11 +488,12 @@ def _cast(before: Line, t: Thing, x: int, r: Recipe | None, against: Callable[[S
         if ready is None:
             continue
         steps = before.steps + ready.steps
-        for a in casts(ready.after, t, None, Wishes(wants=wanted(ready.after, deck), payments=2, avoid=avoid), x=x):
+        w = Wishes(wants=wanted(ready.after, deck), payments=2, avoid=avoid)
+        for a in (*casts(ready.after, t, None, replace(w, spare=frozenset(b.id for b in bodies)), x=x), *casts(ready.after, t, None, w, x=x)):
             if a in avoid or a.source in avoid:
                 continue
             line = loops.settled(apply(ready.after, a), (*steps, a))
-            if not line.after.stopped and combat.strike(against(line.after), combat.growth(ready.after, t, x)):
+            if not line.after.stopped and combat.strike(against(line.after)):
                 return Line(line.steps, replace(line.after, won=True))               # but for the attack, which the prompts of combat carry out
     return None
 

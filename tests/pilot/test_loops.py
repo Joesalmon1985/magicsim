@@ -13,7 +13,7 @@ from commander_lab.pilot.model.legal import refused
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.state import Action, Kind, Pick, State, Thing, replace
 from commander_lab.pilot.tactics import loops, riches
-from commander_lab.pilot.tactics.combat import growth, strike
+from commander_lab.pilot.tactics.combat import Growth, strike
 from commander_lab.pilot.tactics.proof import prove
 
 KINNAN, MONOLITH, FINALE = "Kinnan, Bonder Prodigy", "Basalt Monolith", "Finale of Devastation"
@@ -79,7 +79,7 @@ def after(state: State, steps: tuple) -> tuple[State, object]:
     now, more = state, None
     for a in steps:
         if a.source is not None and a.source.name == FINALE:
-            more = growth(now, now.thing(a.source.id), a.x)                    # type: ignore[arg-type]
+            more = Growth()                                                    # the model lets them grow as it resolves
         now = apply(now, a)
     return now, more
 
