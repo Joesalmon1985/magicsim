@@ -43,7 +43,7 @@ def test_we_answer_in_the_engines_letters() -> None:
 
 
 def test_what_is_no_card_keeps_its_name() -> None:
-    assert [called(n) for n in ("Done", "Kinnan", "Squirrel Token", "Blue", "Shapeshifter")] == ["Done", "Kinnan", "Squirrel Token", "Blue", "Shapeshifter"]
+    assert [called(n) for n in ("Done", "Kinnan", "Squirrel Token", "Blue", "Shapeshifter")] == ["Done", "Kinnan", "Squirrel", "Blue", "Shapeshifter"]
     assert not find("No Such Card").known
 
 

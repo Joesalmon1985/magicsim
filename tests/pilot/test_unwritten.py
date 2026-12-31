@@ -10,7 +10,7 @@ from commander_lab.pilot.decks import deck_from
 from commander_lab.pilot.decks.outlets import is_outlet
 from commander_lab.pilot.decks.recipe import Deck
 from commander_lab.pilot.model.apply import apply
-from commander_lab.pilot.model.state import PASS, Side, State, Thing, replace
+from commander_lab.pilot.model.state import PASS, Kind, Side, State, Thing, replace
 from commander_lab.pilot.strategy import choose
 from commander_lab.pilot.tactics import plans, unwritten
 from commander_lab.pilot.tactics.proof import emptied, prove
@@ -194,3 +194,32 @@ def test_the_loop_goes_on_when_whom_it_hits_first_dies_of_it(life: int) -> None:
     deck = replace(one("Kiki-Jiki, Mirror Breaker", "Village Bell-Ringer"), outlets=frozenset({"Goblin Bombardment"}))
     got = look(s, deck)
     assert got is not None and got.after.won
+
+
+BAUBLES = ("Teshar, Ancestor's Apostle", "Scrap Trawler", "Mishra's Bauble")
+
+
+def test_cards_promised_for_the_next_upkeep_do_not_lose_us_the_game() -> None:
+    """XMage, combo-e8: every library was emptied by using Mishra's Bauble 65 times, and in the next upkeep we drew more than we had left."""
+    s = at("|".join((*BAUBLES, "Grinding Station")) + "|Plains")
+    got = look(s, one(*BAUBLES, "Grinding Station"))
+    assert got is not None and got.after.won and got.after.promised <= got.after.me.library_size
+    assert not any(a.source and a.source.name == "Mishra's Bauble" and a.kind is Kind.ACTIVATE for a in got.steps[len(got.steps) // 2:])     # the Station takes it
+
+
+@pytest.mark.parametrize("ours,won", [(400, True), (30, False)])
+def test_a_library_too_small_for_what_we_must_draw_is_no_win(ours: int, won: bool) -> None:
+    s = at("|".join((*BAUBLES, "Altar of Dementia")) + "|Plains")                              # the Altar takes creatures only
+    s = replace(s, me=replace(s.me, library_size=ours))
+    got = look(s, one(*BAUBLES, "Altar of Dementia"))
+    assert (got is not None and got.after.won and prove(s, got.steps).won) is won
+
+
+@pytest.mark.parametrize("piece, begins", [("Lotus Petal", True), ("Mox Opal", False)])
+def test_a_piece_that_lies_there_is_spent_to_begin_the_loop(piece: str, begins: bool) -> None:
+    """XMage, combo-e8: with every piece on the board the pilot only waited. The Petal is spent for mana, and the Trawler brings it back; a
+    Mox can only be given to the Station, which then stays tapped."""
+    names = ("Teshar, Ancestor's Apostle", "Scrap Trawler", "Grinding Station", piece)
+    s = at("|".join(names))
+    got = look(s, one(*names))
+    assert (got is not None and got.after.won and prove(s, got.steps).won) == begins

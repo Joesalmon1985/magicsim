@@ -23,7 +23,7 @@ The same guard did not end a second loop: attackers were named, the tax to attac
 1,416 times in B4 Tuvasa's game with A, which was lost by it as an error. After eight times the attack now goes on without them. Games of tr-w01
 with this fault are played again when the comparison is through, all versions of the deal alike.
 Two more of the kind were found in tr-w01 and end by the same guard: "Pay n times Multikicker?" beyond all mana (16 games, 7 deals), and "Select
-blockers" when Nacatl War-Pride has to be blocked (both games of B3 Animar that ran on). The 21 spoiled deals are played again as **tr-w01r**,
+blockers" when Nacatl War-Pride has to be blocked (both games of B3 Animar that ran on; with two such attackers a third, mended later). The 21 spoiled deals are played again as **tr-w01r**,
 by A, B and C alike; `scripts/wide_report.py tr-w01 tr-w01r` puts them in the place of the first ones.
 
 ## Found by playing the combinations in XMage (31 December)
@@ -34,8 +34,11 @@ by A, B and C alike; `scripts/wide_report.py tr-w01 tr-w01r` puts them in the pl
 | An endless loop was given up when an opponent died late in a long turn: the new plan had the least thinking allowance. | Tactical planning | - (no such loops) | `budget.least` |
 | The same when the opponent who is hit first has so little life that the trial turns of the loop kill them: the loop passed for none. | Tactical planning | - | `tactics/endless.py`, `Wishes.foes` |
 | No milling loop went on after it had emptied the first library: a plan counted as a win only if every opponent had cards when it began; and a small last library ended the trial turns too soon. | Tactical planning | - | `proof.emptied`, `endless.goes_on` |
+| Mishra's and Urza's Bauble were used some 65 times for their own ability in a milling loop: each owes us a card at the next upkeep, more than our library held, and we lost first (5 games of B5 Teshar). | Tactical planning | - | `State.promised` counts what we still owe ourselves; `proof.emptied` and `endless.py` keep the library for it |
+| A token had another name on the board ("Eldrazi Spawn Token") than in the plan ("Eldrazi Spawn"). The plan broke, and its next play was barred for the turn as one that had gone wrong (B3 Ultron). 66 of the 79 kinds of token that cards of the pool make were named so. | Interface | yes, and it stays | `cards/generic.py` |
+| Mana from what is given up for it (Lotus Petal) left the card on the battlefield in the trial turns, so what such a card starts was not found. | Rules knowledge | - | `endless.plays`; the choices it sets off are those of any other play |
 
 `scripts/combo_forward.py` finds such faults in minutes: it plays each combination to its end against opponents with little left, and looks at the
-board as new after every play. 59 of the 69 positions win; the other ten have nothing on the board that starts the loop.
+board as new after every play. 60 of the 69 positions win; the others have nothing on the board that starts the loop.
 
 What A against C shows is therefore C with that first fault in it.

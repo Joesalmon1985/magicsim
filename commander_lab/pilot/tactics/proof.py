@@ -84,9 +84,9 @@ def _end(start: State, state: State, last: bool) -> Proof:
 
 def emptied(start: State, state: State) -> bool:
     """No opponent who lives has a library any more: each loses in the draw step to come. Some had one when we began, or the number was
-    never told us; not all: with one of them emptied the plan is made anew for the rest."""
+    never told us; not all: with one of them emptied the plan is made anew for the rest. We must have the cards that we draw before them."""
     alive = [o for o in state.others if o.life > 0 and not o.lost]
-    return bool(alive) and all(o.library_size <= 0 for o in alive) and any(o.library_size > 0 for o in start.others)
+    return bool(alive) and all(o.library_size <= 0 for o in alive) and any(o.library_size > 0 for o in start.others) and state.promised <= state.me.library_size
 
 
 def _nameless(state: State, a: Action) -> str:

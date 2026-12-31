@@ -291,6 +291,7 @@ class State:
     turns: tuple[bool, ...] = ()                      # extra turns that come to us, the next first; True: at its end we lose the game
     last_turn: bool = False                           # at the end of this turn we lose the game
     owed: tuple[str, ...] = ()                        # each to be paid in our next upkeep, or we lose; "": it cannot be paid
+    promised: int = 0                                 # cards we must draw in the upkeep of the next turn, whoever's it is
     nth: int = 0                                      # of the turns this player has in this round, from 0
     ours_next: bool = False                           # the turn after this one is ours
     prices: tuple[Payment, ...] = field(default=(), compare=False)       # what we paid while something resolved, on the way here
@@ -376,7 +377,7 @@ class State:
                 tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given), t.until) for t in me.battlefield)), self.used,
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
                 me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.lands_played, self.casts, self.grants,
-                tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots, self.turns, self.last_turn, self.owed,
+                tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots, self.turns, self.last_turn, self.owed, self.promised,
                 tuple((o.life, o.lost, o.library_size, len(o.battlefield)) for o in self.others))
 
 

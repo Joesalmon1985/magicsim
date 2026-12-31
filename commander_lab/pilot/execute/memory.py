@@ -103,7 +103,7 @@ class Memory:
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top, hit=self.known.hit | _hit(last, state))
         state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
-                        commander_casts=self.known.commander_casts, grants=self.known.grants, turns=self.known.turns, owed=self.known.owed, fresh=float(self.known.coming), hit=self.known.hit,
+                        commander_casts=self.known.commander_casts, grants=self.known.grants, turns=self.known.turns, owed=self.known.owed, promised=self.known.promised, fresh=float(self.known.coming), hit=self.known.hit,
                         ours_next=self._turns(state), top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         if req.action_type == "GAME_SELECT" and not state.stack:
             self.said = self.came = ()
@@ -155,7 +155,8 @@ class Memory:
                 self._resolved(f.item)
             elif not f.is_spell and last is not None and now.step != "CLEANUP":
                 aside = sum(e.n for e in f.item.effects if isinstance(e, v.ExileThenHand) and isinstance(e.n, int))
-                self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)))
+                self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)),
+                                     promised=self.known.promised + v.promised(f.item.effects))
         self.flying = tuple(f for f, flies in reversed(still) if flies)
 
     def _bans(self, last: State | None, now: State, req: Any) -> None:
@@ -195,7 +196,7 @@ class Memory:
             elif isinstance(e, v.ExtraTurn):
                 self.known = replace(self.known, turns=(e.lose_after, *self.known.turns))
             elif isinstance(e, v.NextUpkeep):
-                self.known = replace(self.known, owed=(*self.known.owed, *(x.unless_paid for x in e.effects if isinstance(x, v.LoseGame))))
+                self.known = replace(self.known, owed=(*self.known.owed, *(x.unless_paid for x in e.effects if isinstance(x, v.LoseGame))), promised=self.known.promised + v.promised((e,)))
             elif isinstance(e, v.Search) and e.to == v.TOP and item.action and (p := item.action.pick("search")):
                 self.known = replace(self.known, top=tuple(r.name for r in p.refs))
 

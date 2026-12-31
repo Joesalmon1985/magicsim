@@ -76,7 +76,7 @@ def _all(state: State, w: Wishes) -> Iterator[Action]:
         yield from _activations(state, t, a, w)
     for t, a, s in outside(state):
         for given in _given(state, t, a.extra, w):
-            for more in _by_costs(state, t, given, w):
+            for more in by_costs(state, t, given, w):
                 for made in dict.fromkeys(m[0] for m in s.makes):
                     yield Action(Kind.MANA, t.ref, a.key, payment=given, picks=(Pick("colour", word=made), *more))
 
@@ -106,7 +106,7 @@ def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: fro
     return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep, dig=w.dig, victims=w.victims)
 
 
-def _by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
+def by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
     """What is asked because of what we give up for the play."""
     lost = [h for r in given.discarded if (h := state.thing(r.id)) is not None]
     dead = [h for r in given.sacrificed if (h := state.thing(r.id)) is not None]
@@ -174,7 +174,7 @@ def _asked(state: State, t: Thing, way: v.Way | None, given: Payment, x: int, w:
     if way is not None and isinstance(way.condition, v.Was):
         ours = {b.id for b in state.me.battlefield}
         found = [f for f in found if way.condition.word == "a target is ours" and any(r.id in ours for r in f[1])]
-    others = _joint(set_off(state, v.SPELL_CAST, [t], a), _by_costs(state, t, given, w), _own_casts(state, t, a))
+    others = _joint(set_off(state, v.SPELL_CAST, [t], a), by_costs(state, t, given, w), _own_casts(state, t, a))
     return [(m, targets, (*picks, *more)) for m, targets, picks in found for more in others]
 
 
@@ -193,7 +193,7 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
             for p in payments(state, ability_cost(state, t, a, x), ability_of=t.card, exclude=busy(state, given) | own, reserve=w.reserve,
                               limit=w.payments):
                 if asked is None:
-                    more = _by_costs(state, t, given, w)
+                    more = by_costs(state, t, given, w)
                     asked = [(targets, (*picks, *q)) for targets, picks in choices(state, a.effects, _asker(t, w, given, x, leaves=False)) for q in more]
                 for targets, picks in asked:
                     if set(targets) & set(p.sacrificed):
@@ -306,4 +306,4 @@ def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payme
     return [Payment(exiled=refs)] if len(refs) >= n else []
 
 
-__all__ = ["NO_WISHES", "Refused", "Wishes", "actions", "casts", "worth"]
+__all__ = ["NO_WISHES", "Refused", "Wishes", "actions", "by_costs", "casts", "worth"]

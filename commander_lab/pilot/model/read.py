@@ -36,6 +36,7 @@ class Knowledge:
     turns: tuple[bool, ...] = ()                       # extra turns that come to us, as in State
     last_turn: bool = False
     owed: tuple[str, ...] = ()
+    promised: int = 0                                  # cards to draw in the upkeep of the turn to come
     casts: int = 0
     creature_casts: int = 0
     table_casts: int = 0
@@ -58,7 +59,7 @@ class Knowledge:
             return self if step in ("", self.step) else replace(self, step=step)
         ours = active == me                            # what was owed is paid by now, or the game is lost
         return replace(self, step=step, nth=self.nth + 1 if same else 0, turns=self.turns[1:] if ours else self.turns, last_turn=ours and self.turns[:1] == (True,),
-                       owed=() if ours else self.owed, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
+                       owed=() if ours else self.owed, promised=0, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
 
 
 def remember(req: Any, known: Knowledge) -> Knowledge:
@@ -122,7 +123,7 @@ def read(req: Any, known: Knowledge) -> State:
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
                  grants=known.grants, colours="".join(c for c in "WUBRG" if any(c in find(n).identity for n in known.commanders)),
                  convokes=known.convokes, lent=known.lent, used=tuple(sorted(known.used)), lost=me.life <= 0,
-                 turns=known.turns, last_turn=known.last_turn, owed=known.owed, nth=known.nth, combat=_combat(obs.get("combat") or []))
+                 turns=known.turns, last_turn=known.last_turn, owed=known.owed, promised=known.promised, nth=known.nth, combat=_combat(obs.get("combat") or []))
     left = still_in(state)                                                   # the engine goes on showing who has lost; the model does not
     return state if left == others else replace(state, others=left)
 

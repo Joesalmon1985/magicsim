@@ -595,8 +595,11 @@ def _exile_and_hold(state: State, e: v.ExileObject, scene: Scene) -> State:
 
 
 def _owed(state: State, e: v.NextUpkeep, scene: Scene) -> State:
-    """What loses us the game then unless we pay; all else that waits for the upkeep has no weight for this turn's planning."""
-    return replace(state, owed=(*state.owed, *(x.unless_paid for x in e.effects if isinstance(x, v.LoseGame)))) if scene.item.mine else state
+    """What loses us the game then unless we pay, and the cards we must draw: a library may be too small for them. All else that waits for
+    the upkeep has no weight for this turn's planning."""
+    if not scene.item.mine:
+        return state
+    return replace(state, owed=(*state.owed, *(x.unless_paid for x in e.effects if isinstance(x, v.LoseGame))), promised=state.promised + v.promised((e,)))
 
 
 def _nothing(state: State, e: object, scene: Scene) -> State:

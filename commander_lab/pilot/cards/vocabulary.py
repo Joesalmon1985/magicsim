@@ -346,6 +346,11 @@ class NextUpkeep:
     effects: tuple["Effect", ...]
 
 
+def promised(effects: tuple[object, ...]) -> int:
+    """The cards that these make us draw in the next upkeep."""
+    return sum(d.n for e in effects if isinstance(e, NextUpkeep) for d in e.effects if isinstance(d, Draw) and d.who == YOU and isinstance(d.n, int))
+
+
 @dataclass(frozen=True)
 class If:
     condition: Condition

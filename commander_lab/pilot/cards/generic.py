@@ -40,13 +40,15 @@ def find(name: str, rules: tuple[str, ...] = (), cost: str = "", power: str | No
     """The card of this name: from the table, else read from its text (what the prompt shows, else the catalogue)."""
     if name.startswith("token|"):
         return token_card(name)
+    name = name.removesuffix(" Token")                                        # the engine's word for it: "Goblin Token" is the Goblin we made
     return _described(name) or _read(name, tuple(rules), cost or "", power, toughness, land)
 
 
 def called(name: str) -> str:
     """A card's name as we write it, whichever way the engine or a list does; any other word stays as it is."""
+    name = name.removesuffix(" Token")
     card = None if name in TABLE else _described(name)
-    return name if card is None or name.endswith(" Token") else card.name
+    return name if card is None else card.name
 
 
 def in_plain_letters(name: str) -> str:
@@ -57,7 +59,7 @@ def in_plain_letters(name: str) -> str:
 @lru_cache(maxsize=None)
 def _described(name: str) -> Card | None:
     """The card in the table: by its name, or that without accents and capitals, or by the first half of "one // other"."""
-    whole = _key(name.removesuffix(" Token"))
+    whole = _key(name)
     return TABLE.get(name) or _keys().get(whole) or _keys().get(whole.split("/")[0].strip())
 
 

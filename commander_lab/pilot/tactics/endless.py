@@ -11,7 +11,8 @@ from heapq import heappop, heappush
 from itertools import count
 
 from ..budget import part
-from ..model.actions import Refused, Wishes, actions
+from ..cards.vocabulary import SELF, Sacrifice
+from ..model.actions import Refused, Wishes, actions, by_costs
 from ..model.apply import apply
 from ..model.mana import abilities_of, sources
 from ..model.state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, replace
@@ -97,7 +98,7 @@ def _sums(s: State) -> dict[str, int]:
     return {"mana": mana_at_hand(s), "tokens": sum(t.token for t in s.me.battlefield), "permanents": sum(not t.token for t in s.me.battlefield), "life": s.me.life,
             "damage": -sum(o.life for o in s.others), "mill": -sum(o.library_size for o in s.others), "cards": len(s.hand) + int(s.fresh), "casts": s.casts,
             "counters": sum(n for t in s.me.battlefield for k, n in t.counters if k in GROWS), "turns": len(s.turns), "graveyard": len(s.me.graveyard) + s.milled,
-            "library": s.me.library_size}
+            "library": s.me.library_size - s.promised}
 
 
 def gained(after: State, before: State) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
@@ -160,8 +161,12 @@ def plays(state: State, w: Wishes) -> Iterator[Action]:
             if others:
                 continue
             others = True
-        for made in sorted(dict.fromkeys(s.makes), key=lambda m: min((scarce(c) for c in m), default=(True, 0)))[:COLOURS]:
-            yield Action(Kind.MANA, s.ref, abilities_of(state, thing)[s.index].key, payment=Payment(life=s.life), picks=(Pick("colour", word=made),))
+        if s.gone and not any(isinstance(c, Sacrifice) and c.what == SELF for c in abilities_of(state, thing)[s.index].extra):
+            continue
+        paid = Payment(life=s.life, sacrificed=(s.ref,) if s.gone else ())
+        for more in by_costs(state, thing, paid, w):                  # a Petal given up for its mana may bring something back
+            for made in sorted(dict.fromkeys(s.makes), key=lambda m: min((scarce(c) for c in m), default=(True, 0)))[:COLOURS]:
+                yield Action(Kind.MANA, s.ref, abilities_of(state, thing)[s.index].key, payment=paid, picks=(Pick("colour", word=made), *more))
 
 
 def _asked_for(state: State, only: frozenset[str] | None) -> frozenset[str]:
@@ -235,7 +240,8 @@ def _any(e: Endless) -> bool:
 def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, wanted: Callable[[Endless], bool] = _any,
          avoid: Refused = frozenset()) -> Endless | None:
     """The first way to win, or loop that gives something; else a loop that only runs. ``only``: the cards it may play. ``wanted``: what is looked
-    for among those. What a loop pays in life ends it soon: it is none."""
+    for among those. What a loop pays in life ends it soon: it is none. One that uses up our library, or has us draw it in the
+    next upkeep, is the last choice."""
     w = wishes(state, only, avoid)
     if only is None or not any(_rests(t, only) for t in state.me.battlefield):
         return _search(state, w, nodes, wanted)
@@ -262,6 +268,7 @@ def _search(state: State, w: Wishes, nodes: int, wanted: Callable[[Endless], boo
     todo: list[tuple[float, int, tuple[State, ...], tuple[Action, ...]]] = [(0.0, next(n), (state,), ())]
     seen: set[tuple] = set()
     idle: Endless | None = None
+    dear: Endless | None = None
     with part(0.9):
         while todo and nodes > 0:
             _, _, way, steps = heappop(todo)
@@ -289,13 +296,16 @@ def _search(state: State, w: Wishes, nodes: int, wanted: Callable[[Endless], boo
                     found = Endless(line[:k], turn, gives, eats, after)
                     if not wanted(found):
                         break
-                    if _brings(gives):
+                    if _brings(gives) and (not any(x == "library" for x, _ in eats) or any(x == "cards" for x, _ in gives)):
                         return found
+                    if _brings(gives):
+                        dear = dear or found
+                        break
                     idle = idle or found
                     break
                 if len(line) < LONGEST and after.key not in seen:
                     heappush(todo, (len(line) - 0.3 * len(after.pool) - 0.2 * sum(not t.tapped for t in after.me.battlefield), next(n), (*way, after), line))
-    return idle
+    return dear or idle
 
 
 def line_of(e: Endless) -> Line:
