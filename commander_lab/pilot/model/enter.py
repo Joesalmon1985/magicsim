@@ -108,6 +108,11 @@ def was_of(state: State, item: Item) -> frozenset[str]:
 def trigger(state: State, thing: Thing, trig: v.Trigger, action: Action | None = None, cause: Thing | None = None) -> State:
     """On the stack, with the targets the action holds for it; without a legal target it never gets there."""
     targets: tuple[Ref, ...] = ()
+    if trig.once:
+        mark = f"once:{thing.id}:{trig.when}"
+        if mark in state.used:
+            return state
+        state = replace(state, used=(*state.used, mark))
     if action is not None:
         if action.pick("none", thing.card.name) is not None:
             return state

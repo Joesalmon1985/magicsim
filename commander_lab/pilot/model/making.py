@@ -1,0 +1,75 @@
+"""Making tokens, growing armies, putting counters."""
+
+from __future__ import annotations
+
+from ..cards import find
+from ..cards import vocabulary as v
+from ..cards.vocabulary import IT, SELF, YOU
+from .enter import differing, enter, stop, with_counters
+from .move import changed
+from .rules import PLUS, amount
+from .scene import Scene, number
+from .state import State, Thing
+
+
+MOST_TOKENS = 500                                                             # the engine makes no more for one player
+
+
+def _times(state: State) -> int:
+    """Each doubler doubles what the others made."""
+    out = 1
+    for s, who in state.statics:
+        if isinstance(s, v.MoreTokens) and who == state.me.name:
+            out *= s.times
+    return out
+
+
+def _name(state: State, kind: str) -> str:
+    """An id that no permanent has: an earlier token may be gone while a later one is still here."""
+    return f"token:{kind}:{1 + max((int(n) for t in state.me.battlefield if t.token and (n := t.id.rpartition(':')[2]).isdecimal()), default=0)}"
+
+
+def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
+    if e.who != YOU:
+        return state
+    if e.copy_of is None:
+        card = find(e.token)
+    else:
+        host = next((t for t in state.me.battlefield if scene.me and t.id == scene.me.attached), None)
+        of = scene.item.cause if e.copy_of == IT else host if e.copy_of == "attached" else scene.aim
+        if of is None:
+            return stop(state, "what is copied")
+        card = of.card
+    card = differing(card, e.but)
+    for _ in range(number(state, e.count, scene) * _times(state)):
+        if sum(t.token for t in state.me.battlefield) >= MOST_TOKENS:
+            break
+        state = enter(state, Thing(_name(state, card.name), card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None, but=v.But(until=e.but.until))
+    return state
+
+
+def _amass(state: State, e: v.Amass, scene: Scene) -> State:
+    n = number(state, e.n, scene)
+    army = next((t for t in state.me.battlefield if "Army" in t.card.subtypes), None)
+    if army is None:
+        return enter(state, Thing(_name(state, e.token), find(e.token), token=True, counters=((PLUS, n),)), None)
+    return _grow(state, army, PLUS, n)
+
+
+def _grow(state: State, t: Thing, kind: str, n: int) -> State:
+    size = {"power": t.power + n, "toughness": (t.toughness or 0) + n} if kind == PLUS and t.power is not None else {}
+    return changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
+
+
+def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
+    ids = {scene.me.id} if e.on == SELF and scene.me else {scene.item.cause.id} if e.on == IT and scene.item.cause else {
+        t.id for t in scene.item.targets} if isinstance(e.on, v.Filter) else set()
+    if not ids:
+        return stop(state, "where the counters go")
+    for t in state.me.battlefield:
+        if t.id in ids:
+            state = _grow(state, t, e.kind, amount(state, e.n, me=t, x=scene.x))
+    return state
+
+
+__all__ = ["MOST_TOKENS"]

@@ -9,6 +9,7 @@ from ..cards.card import parts_of
 from .effects import Scene, resolve
 from .chance import all_goes, spared
 from .enter import cast_happens, enter, happened, stop, tapped, was_of
+from .events import died
 from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps, worth_in_grave
 from .rules import all_abilities, countered_if_free, escapes, still_in
 from .state import Action, Item, Kind, LIB, PASS, Payment, State, Thing, UNKNOWN, UNNAMED, replace
@@ -71,6 +72,9 @@ def _cast(state: State, thing: Thing, action: Action) -> State:
     zone, before = state.zone_of(thing.id), state
     if any(thing.id in lot.ids for lot in state.lots) and parts_of(action.ability) <= {price.key for price in thing.card.optional}:
         state = _wherever_it_lies(state, thing)
+    if zone == "graveyard":                                                # a leave to cast that card once is used up
+        state = replace(state, grants=tuple(g for g in state.grants if not (isinstance(g.gives, v.CastFromGraveyard) and g.gives.per_turn == 1
+                                                                            and not g.gives.exiled_after and g.gives.what.name == thing.card.name)))
     state, _ = leave(state, {thing.id})                                    # on the stack before costs are paid
     state = _paid(state, action, _extra(thing, action))
     if zone == "command":
@@ -113,7 +117,8 @@ def _by_costs(state: State, action: Action, before: State, extra: tuple[v.CostPa
     if p.discarded:
         state = happened(state, v.DISCARDED, [t for r in p.discarded if (t := before.thing(r.id)) is not None], action)
     if p.sacrificed:
-        state = happened(state, v.SACRIFICED, [t for r in p.sacrificed if (t := before.thing(r.id)) is not None], action)
+        lost = [t for r in p.sacrificed if (t := before.thing(r.id)) is not None]
+        state = died(happened(state, v.SACRIFICED, lost, action), lost, action)
     return state
 
 

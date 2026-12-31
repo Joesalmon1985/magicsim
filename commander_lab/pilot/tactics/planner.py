@@ -16,7 +16,7 @@ from ..model.chance import in_library
 from ..model.rules import spell_cost
 from ..model.state import Action, Kind, PASS, Ref, State, Thing, replace
 from ..weights import WEIGHTS
-from . import ahead, bound, combat, facts, loops, onward, pile, riches, risk, shield
+from . import ahead, bound, combat, facts, loops, onward, pile, riches, risk, shield, unwritten
 from .defence import NOTHING, answers, survivals
 from .numbers import BIG_DRAW, answers_ready, by_draw, needed, only, plan_of
 from .plan import Aim, Plan
@@ -83,6 +83,10 @@ def _plans(state: State, deck: Deck, avoid: Refused, meant: Mapping[str, float],
             if (end := riches.finish(state, engine, deck, avoid)) is not None:
                 at_once = plan_of(state, deck, Aim.WIN, "grow and attack", end)
     found += only(at_once)
+    if at_once is None and deck.loops:
+        with part(0.3):
+            if (loop := unwritten.line(state, deck, avoid)) is not None:
+                found += only(plan_of(state, deck, Aim.WIN if loop.after.won else Aim.DEVELOP, "an endless loop", loop))
     for k, r in enumerate(ways := sorted(deck.recipes, key=lambda r: r.aim != WIN)):
         sure = any(p.certain and p.after.won for p in found)
         if sure and r.aim != WIN:                                                                    # nobody draws cards instead of winning

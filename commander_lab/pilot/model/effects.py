@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from math import comb
 
 from ..cards import find
@@ -12,53 +11,15 @@ from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
 from . import chance
 from .digs import at_random, dig_for_life, exile_until_named, exile_until_repeat, no_library
-from .enter import MakeCopies, cast_happens, differing, discarded, enter, hurt, imprinted, safe, stop, tapped, with_counters
+from .enter import MakeCopies, cast_happens, discarded, enter, hurt, imprinted, safe, stop, tapped
+from .events import buried, life_changed
 from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave
 from .pay import pay
+from .scene import Scene, number
+from .making import _amass, _counters, _token
 from .rules import PLUS, Unreadable, all_abilities, amount, exact, free_at_once, holds, matches
-from .state import Action, Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, meant, replace
-
-
-@dataclass(frozen=True)
-class Scene:
-    """Who asks and with what: the item that resolves."""
-    item: Item
-    was: frozenset[str] = frozenset()
-    aim: Thing | None = None                          # the permanent or card it was aimed at, as it was then
-
-    @property
-    def x(self) -> int:
-        """X belongs to the object that announced it: this spell, its copy, this ability, or the spell this permanent was."""
-        a = self.item.action
-        if a is None or self.asks == "":
-            return a.x if a is not None else 0
-        return a.x_of(self.item.thing.id) if self.item.thing is not None and a.kind is Kind.CAST else 0
-
-    @property
-    def me(self) -> Thing | None:
-        return self.item.thing
-
-    @property
-    def asks(self) -> str:
-        """Whose answers these are: a trigger looks for its own, under its card's name."""
-        i, played = self.item, self.item.action.source if self.item.action is not None else None
-        own = played is None or i.is_spell and played.name == i.card.name or not i.is_spell and i.cause is None and bool(played.id) and played.id in (i.id, i.source)
-        return "" if own else i.card.name
-
-    def pick(self, what: str) -> Pick | None:
-        return self.item.action.pick(what, self.asks) if self.item.action else None
-
-    @property
-    def gone(self) -> Ref | None:
-        """What was sacrificed for it."""
-        a = self.item.action
-        refs = ((p.refs if (p := self.pick("sacrifice")) else ()) or a.payment.price.sacrificed) if a else ()
-        return refs[0] if refs else None
-
-
-def number(state: State, n: object, scene: Scene) -> int:
-    return amount(state, n, me=scene.me, x=scene.x, aim=scene.aim, it=scene.item.cause, gone=scene.gone if isinstance(n, v.Value) else None)
+from .state import Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, meant, replace
 
 
 def resolve(state: State, effects: tuple[v.Effect, ...], scene: Scene) -> State:
@@ -153,6 +114,8 @@ def _draw(state: State, e: v.Draw, scene: Scene) -> State:
         return state
     for _ in range(n):
         if state.me.library_size == 0:
+            if any(isinstance(s, v.WinsOnEmptyDraw) and who == state.me.name for s, who in state.statics):
+                return replace(state, won=True)
             return state if safe(state) else replace(state, lost=True)
         if state.top:
             state, thing = from_library(state, state.top[0])
@@ -282,8 +245,13 @@ def _discard(state: State, e: v.Discard, scene: Scene) -> State:
 
 
 def _mill(state: State, e: v.Mill, scene: Scene) -> State:
-    n = amount(state, e.n, x=scene.x)
+    n = number(state, e.n, scene)
     whom = scene.item.targets[0] if scene.item.targets else None
+    if e.half:
+        side = next((s for s in (state.me, *state.others) if whom is not None and (whom.id == s.id or whom.name == s.name)), None)
+        if side is None:
+            return stop(state, "whose library is halved")
+        n = (side.library_size + (e.half == "up")) // 2
     if whom is None or whom.name == state.me.name:
         if state.unsure:
             return stop(state, chance.HOW_MANY)
@@ -311,15 +279,34 @@ def _side(state: State, whom: Ref, change: Callable[[Side], Side]) -> State:
 
 def _lose_life(state: State, e: v.LoseLife, scene: Scene) -> State:
     n = number(state, e.n, scene)
-    if e.who != YOU:
-        return replace(state, others=tuple(replace(o, life=o.life - n) for o in state.others)) if e.who == v.OPPONENTS else state
-    return hurt(state, n)
+    if e.who == v.OPPONENTS:
+        return _all_lose(state, n, scene)
+    if e.who == v.OPPONENT and not scene.item.card.known and (still := [o for o in state.others if o.life > 0 and not o.lost]):
+        low = min(still, key=lambda o: o.life)                                  # the one we can finish soonest
+        return life_changed(_side(state, Ref(low.id, low.name), lambda s: replace(s, life=s.life - n)), v.LIFE_LOST, n, scene.item.action)
+    return state if e.who != YOU else hurt(state, n)
+
+
+def _all_lose(state: State, n: int, scene: Scene) -> State:
+    hit = sum(o.life > 0 and not o.lost for o in state.others)
+    state = replace(state, others=tuple(replace(o, life=o.life - n) for o in state.others))
+    for _ in range(hit):
+        state = life_changed(state, v.LIFE_LOST, n, scene.item.action)
+    return state
 
 
 def _return(state: State, e: v.Return, scene: Scene) -> State:
     """From our graveyard, or this very card from where it is."""
-    if e.what.name == SELF and scene.me:
-        refs: tuple[Ref, ...] = (scene.me.ref,)
+    if e.each:
+        if state.milled:
+            return stop(state, "which cards without a name return")
+        refs: tuple[Ref, ...] = tuple(t.ref for t in state.me.graveyard if matches(e.what, t.card))
+        if not refs:
+            return state
+    elif e.what.name == IT and scene.item.cause is not None:
+        refs = (scene.item.cause.ref,)
+    elif e.what.name == SELF and scene.me:
+        refs = (scene.me.ref,)
     elif e.top:
         fit = [t.ref for t in state.me.graveyard if matches(e.what, t.card)]
         if state.milled:
@@ -343,7 +330,10 @@ def _return(state: State, e: v.Return, scene: Scene) -> State:
 
 
 def _gain_life(state: State, e: v.GainLife, scene: Scene) -> State:
-    return state.with_me(life=state.me.life + number(state, e.n, scene)) if e.who == YOU else state
+    if e.who != YOU:
+        return state
+    n = number(state, e.n, scene)
+    return life_changed(state.with_me(life=state.me.life + n), v.LIFE_GAINED, n, scene.item.action)
 
 
 def _damage(state: State, e: v.Damage, scene: Scene) -> State:
@@ -351,27 +341,27 @@ def _damage(state: State, e: v.Damage, scene: Scene) -> State:
     if e.to == YOU:
         return hurt(state, n, damage=True)
     if e.to == "each opponent":
-        return replace(state, others=tuple(replace(o, life=o.life - n) for o in state.others))
+        return _all_lose(state, n, scene)
     if not scene.item.targets:
         return stop(state, "where the damage goes")
     whom = scene.item.targets[0]
     if whom.id == state.me.id or whom.name == state.me.name:
         return hurt(state, n, damage=True)
     if any(whom.id == o.id or whom.name == o.name for o in state.others):
-        return _side(state, whom, lambda s: replace(s, life=s.life - n))
-    return _die(state, lambda t: t.id == whom.id and _size(t) <= n)
+        return life_changed(_side(state, whom, lambda s: replace(s, life=s.life - n)), v.LIFE_LOST, n, scene.item.action)
+    return _die(state, lambda t: t.id == whom.id and _size(t) <= n, scene)
 
 
 def _size(t: Thing) -> int:
     return t.toughness if t.toughness is not None else (t.card.toughness or 0) + t.counter(PLUS)
 
 
-def _die(state: State, dies: Callable[[Thing], bool]) -> State:
+def _die(state: State, dies: Callable[[Thing], bool], scene: Scene) -> State:
     """These creatures die, whoever controls them."""
     def goes(t: Thing) -> bool:
         return t.card.is_creature and dies(t)
     state = replace(state, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if not goes(t))) for o in state.others))
-    return move(state, tuple(t.ref for t in state.me.battlefield if goes(t)), "graveyard")
+    return buried(state, tuple(t.ref for t in state.me.battlefield if goes(t)), scene.item.action)
 
 
 # ---- permanents and the stack ------------------------------------------------------------------------------------
@@ -388,6 +378,8 @@ def _untap(state: State, e: v.Untap, scene: Scene) -> State:
     picked |= {r.id for r in (scene.pick("untap") or Pick("untap")).refs}
     if e.what.name == SELF and scene.me:
         picked = {scene.me.id}
+    elif e.what.name in (IT, "attached"):
+        picked = _meant(e.what.name, scene)
     elif e.each:
         picked = set()
     elif not e.each and not picked:                                      # up to so many: those that make most
@@ -395,6 +387,13 @@ def _untap(state: State, e: v.Untap, scene: Scene) -> State:
     return state.with_me(battlefield=tuple(
         replace(t, tapped=False) if t.tapped and (e.each and matches(e.what, t.card, thing=t) or t.id in picked) else t
         for t in state.me.battlefield))
+
+
+def _meant(word: str, scene: Scene) -> set[str]:
+    """"it": what was aimed at, else what the trigger speaks of. "attached": what this is attached to."""
+    if word == "attached":
+        return {scene.me.attached} if scene.me and scene.me.attached else set()
+    return {t.id for t in scene.item.targets} or ({scene.item.cause.id} if scene.item.cause else set())
 
 
 def _remove(to: str) -> Callable[[State, object, Scene], State]:
@@ -423,8 +422,20 @@ def _remove(to: str) -> Callable[[State, object, Scene], State]:
                                                     graveyard=tuple(t for t in o.graveyard if t.id not in ids)) for o in state.others),
                         stack=tuple(i for i in state.stack if i.id not in ids))
         state = put(state, tuple(back), to) if back else state                # our own spell taken off the stack
-        return move(state, tuple(t.ref for t in (*state.me.battlefield, *state.me.graveyard) if t.id in ids), getattr(e, "to", to))
+        refs, end = tuple(t.ref for t in (*state.me.battlefield, *state.me.graveyard) if t.id in ids), getattr(e, "to", to)
+        if end == v.TOP and e.what.name == SELF and not scene.item.card.known:          # type: ignore[attr-defined]
+            return _on_top_of_library(state, refs)
+        return buried(state, refs, scene.item.action) if end == v.GRAVEYARD else move(state, refs, end)
     return do
+
+
+def _on_top_of_library(state: State, refs: tuple[Ref, ...]) -> State:
+    state, things = leave(state, {r.id for r in refs})
+    for t in things:
+        if not t.token:
+            state = replace(state, top=(t.card.name, *state.top), unseen=state.unseen | {t.card.name},
+                            me=replace(state.me, library_size=state.me.library_size + 1))
+    return state
 
 
 def _counter(state: State, e: v.Counter, scene: Scene) -> State:
@@ -435,11 +446,11 @@ def _counter(state: State, e: v.Counter, scene: Scene) -> State:
 
 def _sacrifice(state: State, e: v.MakeSacrifice, scene: Scene) -> State:
     if e.who == YOU and e.what.name == SELF and scene.me:
-        return move(state, (scene.me.ref,), "graveyard")
+        return buried(state, (scene.me.ref,), scene.item.action)
     if e.who != YOU or not any(matches(e.what, t.card, thing=t) for t in state.me.battlefield):
         return state
     pick = scene.pick("sacrifice")
-    return move(state, pick.refs, "graveyard") if pick else stop(state, "what is sacrificed")
+    return buried(state, pick.refs, scene.item.action) if pick else stop(state, "what is sacrificed")
 
 
 def _new_targets(state: State, e: v.NewTargets, scene: Scene) -> State:
@@ -495,7 +506,7 @@ def _attach(state: State, e: v.Attach, scene: Scene) -> State:
 
 
 def _tap(state: State, e: v.Tap, scene: Scene) -> State:
-    ids = {t.id for t in scene.item.targets}
+    ids = {t.id for t in scene.item.targets} | (_meant("attached", scene) if e.what.name == "attached" else set())
     for t in state.me.battlefield:
         if (t.id in ids or e.each and matches(e.what, t.card, thing=t)) and not t.tapped:
             state = tapped(changed(state, t.id, tapped=True), (t,), scene.item.action)
@@ -512,63 +523,12 @@ def _boost(state: State, e: v.Boost, scene: Scene) -> State:
     what = exact(state, e.what, me=scene.me, x=scene.x)
 
     if e.target:
-        return _die(state, lambda t: t.id in ids and _size(t) + less <= 0)
+        return _die(state, lambda t: t.id in ids and _size(t) + less <= 0, scene)
     fit = {t.id for s, whose in ((state.me, YOU), *((o, v.OPPONENT) for o in state.others)) for t in s.battlefield
            if matches(what, t.card, thing=t, whose=whose)}
-    return _die(state, lambda t: t.id in fit and _size(t) + less <= 0)
+    return _die(state, lambda t: t.id in fit and _size(t) + less <= 0, scene)
 
 
-
-
-MOST_TOKENS = 500                                                             # the engine makes no more for one player
-
-
-def _name(state: State, kind: str) -> str:
-    """An id that no permanent has: an earlier token may be gone while a later one is still here."""
-    return f"token:{kind}:{1 + max((int(n) for t in state.me.battlefield if t.token and (n := t.id.rpartition(':')[2]).isdecimal()), default=0)}"
-
-
-def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
-    if e.who != YOU:
-        return state
-    if e.copy_of is None:
-        card = find(e.token)
-    else:
-        host = next((t for t in state.me.battlefield if scene.me and t.id == scene.me.attached), None)
-        of = scene.item.cause if e.copy_of == IT else host if e.copy_of == "attached" else scene.aim
-        if of is None:
-            return stop(state, "what is copied")
-        card = of.card
-    card = differing(card, e.but)
-    for _ in range(number(state, e.count, scene)):
-        if sum(t.token for t in state.me.battlefield) >= MOST_TOKENS:
-            break
-        state = enter(state, Thing(_name(state, card.name), card, token=True, tapped=e.but.tapped), scene.item.action if e.copy_of else None, but=v.But(until=e.but.until))
-    return state
-
-
-def _amass(state: State, e: v.Amass, scene: Scene) -> State:
-    n = number(state, e.n, scene)
-    army = next((t for t in state.me.battlefield if "Army" in t.card.subtypes), None)
-    if army is None:
-        return enter(state, Thing(_name(state, e.token), find(e.token), token=True, counters=((PLUS, n),)), None)
-    return _grow(state, army, PLUS, n)
-
-
-def _grow(state: State, t: Thing, kind: str, n: int) -> State:
-    size = {"power": t.power + n, "toughness": (t.toughness or 0) + n} if kind == PLUS and t.power is not None else {}
-    return changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
-
-
-def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
-    ids = {scene.me.id} if e.on == SELF and scene.me else {scene.item.cause.id} if e.on == IT and scene.item.cause else {
-        t.id for t in scene.item.targets} if isinstance(e.on, v.Filter) else set()
-    if not ids:
-        return stop(state, "where the counters go")
-    for t in state.me.battlefield:
-        if t.id in ids:
-            state = _grow(state, t, e.kind, amount(state, e.n, me=t, x=scene.x))
-    return state
 
 
 def _if(state: State, e: v.If, scene: Scene) -> State:

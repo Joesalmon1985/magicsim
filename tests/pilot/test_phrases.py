@@ -66,7 +66,7 @@ def test_triggers() -> None:
 
 
 @pytest.mark.parametrize("line", ["Whenever a creature an opponent controls enters, draw a card.", "At the beginning of your upkeep, if no spells were cast last turn, draw a card.",
-                                  "Whenever you gain life, draw a card."])
+                                  "Whenever you scry, draw a card."])
 def test_a_trigger_with_an_unknown_occasion_is_refused(line: str) -> None:
     assert trigger(line) is None
 

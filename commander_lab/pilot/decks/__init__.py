@@ -3,8 +3,8 @@
 from collections.abc import Iterable
 from dataclasses import replace
 
-from . import bluefarm, hashaton, kinnan, rogsi, rogthras, sisay
-from . import together
+from . import bluefarm, hashaton, kinnan, made, rogsi, rogthras, sisay
+from . import outlets, together
 from .recipe import DRAW, Deck, Do, ENGINE, NO_DECK, Recipe, WIN
 
 DECKS = (rogsi.DECK, kinnan.DECK, hashaton.DECK, sisay.DECK, rogthras.DECK, bluefarm.DECK)
@@ -24,7 +24,9 @@ def deck_from(commanders: tuple[str, ...], names: Iterable[str], lands: int = 0)
     for r in (r for d in DECKS for r in d.recipes):
         if (fit := _narrowed(r, own)) is not None:
             found.setdefault((fit.aim, fit.pieces), fit)
-    return Deck("put together", frozenset(commanders), tuple(found.values()), together.of_list(own), keep_lands=(2, 5) if lands >= 32 else (1, 5))
+    loops, ends = made.loops_of(own), outlets.of_list(own)
+    return Deck("put together", frozenset(commanders), (*found.values(), *made.of_list(own, found.values())), (*together.of_list(own), *(t for t in loops if len(t.groups) > 1), *made.ending(loops, ends)),
+                loops=tuple(frozenset().union(*t.groups) for t in loops), outlets=ends if loops else frozenset(), keep_lands=(2, 5) if lands >= 32 else (1, 5))
 
 
 def _narrowed(r: Recipe, own: frozenset[str]) -> Recipe | None:

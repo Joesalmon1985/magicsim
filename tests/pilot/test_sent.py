@@ -129,3 +129,13 @@ def test_prices_are_among_them() -> None:
     state = made(CARDS, hand=(DACK,), field=(HASHATON, "The Underworld Cookbook", *LANDS[:3]))
     plan = next(p for p in plans(state, HASHATON_DECK) if p.certain and p.after.won)
     assert as_sent(state, plan.steps)[1] == 1
+
+
+@pytest.mark.parametrize("whom", ["o1", "o2"])
+def test_what_a_mana_ability_sets_off_is_aimed_as_planned(whom: str) -> None:
+    """Lion's Eye Diamond given up for mana, and Mayhem Devil that hurts whom the plan says, not whom a guess would."""
+    others = tuple(Side(o, 40, 0, 60, id=o) for o in ("o1", "o2"))
+    state = State(Side("me", 40, 0, 60, (Thing("d", find("Mayhem Devil")), Thing("l", find("Lion's Eye Diamond"))), id="me"), (), others, round=5, active="me", step="PRECOMBAT_MAIN")
+    a = next(a for a in actions(state) if a.kind is Kind.MANA and (t := a.pick("target")) is not None and t.refs[0].id == whom)
+    after, _ = as_sent(state, (a, PASS))
+    assert {o.name: o.life for o in after.others} == {"o1": 40, "o2": 40} | {whom: 39}

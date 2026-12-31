@@ -150,6 +150,7 @@ class Discard:
 class Mill:
     n: Amount
     who: str = "target"
+    half: str = ""                         # "up" or "down": half that player's library instead of ``n``
 
 
 @dataclass(frozen=True)
@@ -273,6 +274,7 @@ class Return:
     count: Amount = 1
     top: bool = False
     but: But = But()
+    each: bool = False                     # every one that matches, without targets
 
 
 @dataclass(frozen=True)
@@ -440,6 +442,22 @@ class TakesSearches:
 
 
 @dataclass(frozen=True)
+class LandsFromGraveyard:
+    """We may play lands from our graveyard."""
+
+
+@dataclass(frozen=True)
+class WinsOnEmptyDraw:
+    """Drawing from an empty library wins instead."""
+
+
+@dataclass(frozen=True)
+class MoreTokens:
+    """So many times as many tokens are created under our control."""
+    times: int = 2
+
+
+@dataclass(frozen=True)
 class CastFromGraveyard:
     """Cards in our graveyard may be cast; ``exile``: with so many others exiled as a further cost (escape)."""
     what: Filter = NONLAND
@@ -556,7 +574,7 @@ class CountersFree:
 
 Static = Union[Forbid, Tax, PayLessMana, MoreMana, TakesSearches, CastFromGraveyard, AsFlash, NoCounter, SkipDraw, StaysTapped,
                MoreLandDrops, Protection, HasAbility, AbilitiesOf, ActsAsHasty, AnyColour, EnterTapped, ExtraTrigger, CannotLose,
-               CountersFree, NoTriggers, StaysOut, ExiledInstead, Boost, Unsaid]
+               CountersFree, NoTriggers, StaysOut, ExiledInstead, LandsFromGraveyard, WinsOnEmptyDraw, MoreTokens, Boost, Unsaid]
 
 
 # ---- entering ----------------------------------------------------------------------------------------------------
@@ -607,6 +625,8 @@ ENTERS, LEAVES, DIES, UPKEEP, DRAW_STEP, END_STEP, ATTACKS, HITS_PLAYER = (
     "enters", "leaves", "dies", "upkeep", "draw step", "end step", "attacks", "hits a player")
 SPELL_CAST, CARD_DRAWN, LAND_PLAYED, TAPPED, SEARCHED = "spell cast", "card drawn", "land played", "tapped", "searched"
 DISCARDED, SACRIFICED = "discarded", "sacrificed"
+LIFE_GAINED, LIFE_LOST = "life gained", "life lost"    # we gain; an opponent loses. In the effects ``Value(THAT_MUCH, of=IT)`` is how much
+THAT_MUCH = "that much"
 
 
 @dataclass(frozen=True)
@@ -620,6 +640,7 @@ class Trigger:
     condition: Condition | None = None
     may: bool = False
     first_only: bool = False
+    once: bool = False                     # it triggers only once each turn
     is_mana: bool = False                  # resolves at once, without the stack
 
 

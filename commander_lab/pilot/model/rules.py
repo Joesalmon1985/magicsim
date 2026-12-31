@@ -12,7 +12,7 @@ from ..cards.card import Card, Cost, cost_of, on_top
 from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
                                 CAST_FROM_ELSEWHERE, CAST_FROM_GRAVE, BATTLEFIELD, CREATURE, CannotLose, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
-                                Tax, TurnIs, Value, Was, Way, YOU)
+                                THAT_MUCH, Tax, Trigger, TurnIs, Value, Was, Way, YOU)
 from .state import Item, Ref, Side, State, Thing, replace
 
 COMMANDER_TAX = 2
@@ -67,6 +67,14 @@ def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0,
     if what.tapped is not None and what.tapped != bool(thing and thing.tapped):
         return False
     return what.makes_mana is None or what.makes_mana == bool(card.mana_abilities)
+
+
+def sees_death(trig: Trigger, watcher: Thing, it: Thing) -> bool:
+    """Does this trigger of the watcher speak of ``it`` going from the battlefield to the graveyard?"""
+    if trig.what == SELF:
+        return watcher.id == it.id
+    return not isinstance(trig.what, str) and not (trig.what.other and watcher.id == it.id) \
+        and matches(trig.what, it.card, thing=it, asker=watcher.card)
 
 
 def _bound(n: object, x: int) -> int | None:
@@ -147,6 +155,10 @@ def amount(state: State, n: object, *, me: Thing | None = None, x: int = 0, targ
 def _value(state: State, n: Value, me: Thing | None, x: int, aim: Thing | None, it: Thing | None, gone: Ref | None) -> int:
     if n.what == "X":
         return x
+    if n.what == THAT_MUCH:
+        if it is None:
+            raise Unreadable("how much it was")
+        return it.counter(THAT_MUCH)
     if isinstance(n.of, Filter):
         but = it if it is not None else me
         there = [t for s in (state.me, *state.others) for t in s.battlefield if not (n.of.other and but is not None and t.id == but.id)
@@ -423,4 +435,4 @@ def countered_if_free(state: State, item: Item) -> bool:
 
 
 __all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "escapes", "exact", "forbidden", "free_at_once", "hasty", "holds",
-           "matches", "power", "rested", "spell_cost", "surroundings", "usable", "ways"]
+           "matches", "power", "rested", "sees_death", "spell_cost", "surroundings", "usable", "ways"]

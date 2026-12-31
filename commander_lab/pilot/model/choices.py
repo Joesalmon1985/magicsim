@@ -16,13 +16,14 @@ from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..cards.vocabulary import IT, SELF, YOU
-from .rules import all_abilities, amount, exact, free_at_once, holds, matches
-from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN
+from .rules import all_abilities, amount, exact, free_at_once, holds, matches, sees_death
+from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN, replace
 
 T = TypeVar("T")
 MOST = 60                                             # sets of choices told apart for one play
 TWOS = 10                                             # permanents tried in pairs, where there may be two targets
 VICTIMS = 2
+MANY = 5                                              # cards of a graveyard, the last to come there, looked at for two at once
 
 Chosen = tuple[tuple[Ref, ...], tuple[Pick, ...]]     # targets, picks
 NOTHING: Chosen = ((), ())
@@ -42,6 +43,7 @@ class Asker:
     dig: frozenset[str] = frozenset()
     depth: int = 0                                    # triggers within triggers
     victims: int = VICTIMS                            # cards looked at for one that is given up
+    coming: tuple[Thing, ...] = ()                    # what lies in the graveyard before a trigger resolves: the spell that set it off, what died with it
 
     def x_of(self, t: Thing) -> int:
         """X belongs to the card that is played, not to one that comes along with it."""
@@ -114,10 +116,13 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
             fit = [Ref(i.id, i.card.name) for i in state.stack if i.is_spell and _fits(state, e.what, i.card, a, whose=YOU if i.mine else v.OPPONENT)] + fit
         none: list[tuple[Ref, ...]] = [()] if getattr(e, "up_to", False) else []
         pairs = list(combinations(_telling(state, fit), 2)) if e.count == 2 else []
-        return [*_single(fit), *pairs, *none]
-    if isinstance(e, v.Return) and e.zone == v.GRAVEYARD and not e.top and e.what.name != SELF:
-        return _single(g.ref for g in state.me.graveyard if g.id != a.thing.id and _fits(state, e.what, g.card, a, g))
-    if isinstance(e, (v.GainControl, v.BecomeCopy, v.Attach, v.Tap)) and not getattr(e, "each", False):
+        needs_two = e.count == 2 and not none and not a.thing.card.known           # "two target creatures": one is not enough
+        return [*([] if needs_two else _single(fit)), *pairs, *none]
+    if isinstance(e, v.Return) and e.zone == v.GRAVEYARD and not e.top and not e.each and e.what.name not in (SELF, IT):
+        fit = [g.ref for g in state.me.graveyard if g.id != a.thing.id and _fits(state, e.what, g.card, a, g)]
+        fit += [t.ref for t in a.coming if not a.thing.card.known and t.id != a.thing.id and not t.token and _fits(state, e.what, t.card, a, t)]
+        return [*_single(fit), *(combinations(fit[-MANY:], 2) if e.count == 2 and not a.thing.card.known else ())]
+    if isinstance(e, (v.GainControl, v.BecomeCopy, v.Attach, v.Tap)) and not getattr(e, "each", False) and getattr(e.what, "name", "") != "attached":
         if isinstance(e, v.BecomeCopy) and e.zone == v.GRAVEYARD:
             return _single(g.ref for g in state.me.graveyard if _fits(state, e.what, g.card, a, g))
         fit = [r for r in _permanents(state, e.what, a) if not isinstance(e, v.GainControl) or all(r.id != t.id or e.lasts == v.TURN and _untaps_for_mana(t) for t in state.me.battlefield)]
@@ -450,16 +455,28 @@ def entering(state: State, t: Thing, a: Asker) -> list[tuple[Pick, ...]]:
 def asked_by(state: State, trig: v.Trigger, source: Thing, it: Thing | None, a: Asker) -> list[tuple[Pick, ...]]:
     """The picks for one trigger. "none": it finds no target, and so never comes on the stack."""
     name = source.card.name
-    found = choices(state, trig.effects, Asker(source, a.x_of(source), a.was, name, it, a.gone, a.wants, a.keep, a.dig, a.depth + 1))
+    found = choices(state, trig.effects, Asker(source, a.x_of(source), a.was, name, it, a.gone, a.wants, a.keep, a.dig, a.depth + 1,
+                                                 coming=a.coming or (() if a.thing.card.is_permanent else (a.thing,))))
     return [(*((Pick("target", t, of=name),) if t else ()), *p) for t, p in found] or [(Pick("none", of=name),)]
 
 
 def _deeper(a: Asker) -> Asker:
-    return Asker(a.thing, a.x, a.was, a.of, a.it, a.gone, a.wants, a.keep, a.dig, a.depth + 1)
+    return Asker(a.thing, a.x, a.was, a.of, a.it, a.gone, a.wants, a.keep, a.dig, a.depth + 1, coming=a.coming)
 
 
 def replace_card(t: Thing, card: Card) -> Thing:
     return Thing(t.id, card, commander=t.commander, token=t.token)
+
+
+def death_set_off(state: State, lost: Iterable[Thing], a: Asker) -> list[tuple[Pick, ...]]:
+    """What is asked when these die by the play; only the reader's cards watch that."""
+    lost = list(lost)
+    a = replace(a, coming=(*a.coming, *lost))
+    gone = {t.id for t in lost}
+    watchers = [*(t for t in state.me.battlefield if t.id not in gone), *lost]
+    parts = [asked_by(state, trig, t, it, a) for t in watchers if not t.card.known for trig in t.card.triggers if trig.when == v.DIES or trig.when == v.LEAVES and t.id in gone
+             for it in lost if sees_death(trig, t, it) and (trig.when == v.DIES or it.id == t.id)]
+    return [tuple(p for ps in one for p in ps) for one in together(parts)] if parts else [()]
 
 
 def set_off(state: State, when: str, things: Iterable[Thing], a: Asker) -> list[tuple[Pick, ...]]:
@@ -471,4 +488,4 @@ def set_off(state: State, when: str, things: Iterable[Thing], a: Asker) -> list[
     return [tuple(p for ps in one for p in ps) for one in together(parts)] if parts else [()]
 
 
-__all__ = ["Asker", "aims", "choices", "entering", "given_up", "set_off", "targets_of", "together"]
+__all__ = ["Asker", "aims", "choices", "death_set_off", "entering", "given_up", "set_off", "targets_of", "together"]

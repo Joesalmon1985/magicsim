@@ -8,6 +8,7 @@ import re
 from functools import lru_cache
 
 from .card import Card, make
+from .vocabulary import Ability, AddMana, Sacrifice
 from .words import (ANY, ANYONE, ARTIFACT, BATTLE, CREATURE, ENCHANTMENT, GRAVEYARD, HAND, INSTANT, LAND, OPPONENT, PLANESWALKER, SORCERY, YOU, Amount,
                     Count, Filter, Value)
 
@@ -43,6 +44,10 @@ def things(text: str) -> Filter | None:
     text = re.sub(r"\s+", " ", text.lower()).strip(" .,")
     text = re.sub(r"^(?:a|an|the|all|each|any|other target|target) ", lambda m: "other " if m[0].startswith("other") else "", text)
     text, whose = _whose(text)
+    if re.fullmatch(r"historic(?: (?:spell|card|permanent)s?)?", text):                  # an artifact, something legendary, or a Saga
+        return Filter(either=(Filter(types=(ARTIFACT,)), Filter(supers=("Legendary",)), Filter(subtypes=("Saga",))), whose=whose)
+    if text == "land card with a basic land type":
+        return Filter(types=(LAND,), subtypes=("Plains", "Island", "Swamp", "Mountain", "Forest"), whose=whose)
     more: dict[str, object] = {"whose": whose}
     if m := re.search(r" with (?:mana value|power) (\d+|x) or (less|greater)$", text):
         text, n = text[:m.start()], number(m[1])
@@ -170,6 +175,9 @@ _ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lif
 
 def token(text: str) -> str | None:
     """The name under which ``token_card`` makes it: "1/1 white Soldier creature token with flying"."""
+    if m := re.fullmatch(r"(.+?) with [\"'](?i:sacrifice this (?:token|creature|artifact): add) \{([WUBRGC])\}\.?[\"']", text):
+        plain = token(m[1])
+        return None if plain is None or plain.count("|") != 6 else f"{plain}|{m[2]}"       # it gives itself up for this mana
     if m := re.fullmatch(r"(?:tapped )?(\w+) tokens?", text):
         return PLAIN_TOKENS.get(m[1].lower())
     m = _TOKEN.fullmatch(text)
@@ -184,8 +192,10 @@ def token(text: str) -> str | None:
 
 @lru_cache(maxsize=2048)
 def token_card(name: str) -> Card:
-    _, called, pt, colours, subtypes, types, able = name.split("|")
-    return make(called, "", f"{types.title()} - {subtypes}", pt=pt, keywords=" ".join(w.replace(" ", "_") for w in able.split(",") if w), extra_colours=colours, known=False)
+    _, called, pt, colours, subtypes, types, able, *mana = name.split("|")
+    given = [Ability(m, extra=(Sacrifice(),), effects=(AddMana(m),)) for m in mana]
+    return make(called, "", f"{types.title()} - {subtypes}", pt=pt, keywords=" ".join(w.replace(" ", "_") for w in able.split(",") if w), extra_colours=colours,
+                abilities=given, known=False)
 
 
 __all__ = ["ANY", "NUMBER", "how_many", "number", "things", "token", "token_card"]

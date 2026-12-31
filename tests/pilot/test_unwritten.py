@@ -1,0 +1,108 @@
+"""Loops that no recipe describes, played from the board as it is; and boards where none may be claimed."""
+
+from __future__ import annotations
+
+import pytest
+
+from commander_lab.pilot.budget import purse
+from commander_lab.pilot.cards import find
+from commander_lab.pilot.decks import deck_from
+from commander_lab.pilot.decks.outlets import is_outlet
+from commander_lab.pilot.decks.recipe import Deck
+from commander_lab.pilot.model.state import Side, State, Thing, replace
+from commander_lab.pilot.strategy import choose
+from commander_lab.pilot.tactics import plans, unwritten
+from commander_lab.pilot.weights import WEIGHTS
+
+DRAIN = ("Gravecrawler", "Phyrexian Altar", "Blood Artist")
+
+
+def at(field: str, hand: str = "", grave: str = "", life: int = 40) -> State:
+    def zone(text: str, p: str) -> tuple[Thing, ...]:
+        return tuple(Thing(f"{p}{k}", find(n)) for k, n in enumerate(text.split("|")) if n)
+    others = tuple(Side(n, life, 4, 80, id=n) for n in "abc")
+    return State(Side("me", 40, 0, 60, zone(field, "f"), zone(grave, "g"), id="me"), zone(hand, "h"), others, round=6, active="me",
+                 step="PRECOMBAT_MAIN", colours="B")
+
+
+def one(*names: str) -> Deck:
+    return Deck("one", frozenset(), (), loops=(frozenset(names),))
+
+
+def look(s: State, d: Deck) -> object:
+    with purse(80_000):
+        return unwritten.line(s, d)
+
+
+@pytest.mark.parametrize("life", [3, 40])
+def test_the_drain_is_played_until_all_are_dead(life: int) -> None:
+    got = look(at("Gravecrawler|Phyrexian Altar|Blood Artist|Cemetery Reaper|Swamp|Swamp", life=life), one(*DRAIN))
+    assert got is not None and got.after.won and len(got.steps) >= 3 * life
+
+
+@pytest.mark.parametrize("field,why", [("Gravecrawler|Phyrexian Altar|Blood Artist|Swamp", "no other Zombie"), ("Gravecrawler|Phyrexian Altar|Cemetery Reaper|Swamp", "nothing drains"),
+                                       ("Gravecrawler|Blood Artist|Cemetery Reaper|Swamp|Swamp", "nothing to give it up for")])
+def test_none_is_claimed_with_a_piece_missing(field: str, why: str) -> None:
+    got = look(at(field), one(*DRAIN))
+    assert got is None or not got.after.won, why
+
+
+def test_not_while_something_is_on_the_stack_and_not_what_was_refused() -> None:
+    s = at("Gravecrawler|Phyrexian Altar|Blood Artist|Cemetery Reaper|Swamp|Swamp")
+    refused = frozenset(t.ref for t in s.me.battlefield if t.card.name == "Phyrexian Altar")
+    with purse(80_000):
+        got = unwritten.line(s, one(*DRAIN), refused)
+    assert got is None or not got.after.won
+
+
+def test_the_planner_takes_the_win() -> None:
+    deck = deck_from(("Gisa, the Hellraiser",), [*DRAIN, "Cemetery Reaper", "Swamp"])
+    assert any(frozenset(DRAIN) == x for x in deck.loops)
+    s = at("Gravecrawler|Phyrexian Altar|Blood Artist|Cemetery Reaper|Swamp|Swamp")
+    with purse(200_000):
+        offered = plans(s, deck)
+    assert offered[choose(offered, WEIGHTS.plan, 0.5)].after.won
+
+
+def test_a_deck_without_the_cards_is_never_asked() -> None:
+    assert not deck_from(("Kinnan, Bonder Prodigy",), []).loops
+    s = at("Swamp")
+    assert not list(unwritten.at_hand(replace(s, hand=()), one(*DRAIN)))
+
+
+# ---- a loop that ends nothing by itself, and a card that does it --------------------------------------------------
+LOOP = ("Gravecrawler", "Pitiless Plunderer", "Phyrexian Altar")
+
+
+def with_outlets(*names: str) -> Deck:
+    return replace(one(*LOOP), outlets=frozenset(names))
+
+
+@pytest.mark.parametrize("outlet", ["Blood Artist", "Zulaport Cutthroat", "Mayhem Devil"])
+def test_the_outlet_in_hand_is_paid_by_the_loop_and_ends_the_game(outlet: str) -> None:
+    s = at("|".join(LOOP) + "|Cemetery Reaper", hand=outlet)
+    got = look(s, with_outlets(outlet))
+    assert got is not None and got.after.won
+    assert outlet in [a.source.name for a in got.steps if a.source is not None]
+
+
+@pytest.mark.parametrize("hand", ["Viscera Seer", "Sol Ring"])
+def test_what_hurts_nobody_ends_nothing(hand: str) -> None:
+    got = look(at("|".join(LOOP) + "|Cemetery Reaper", hand=hand), with_outlets("Blood Artist"))
+    assert got is None or not got.after.won
+
+
+def test_an_outlet_without_the_loop_ends_nothing() -> None:
+    got = look(at("Gravecrawler|Phyrexian Altar|Cemetery Reaper|Blood Artist"), with_outlets("Blood Artist"))
+    assert got is None
+
+
+@pytest.mark.parametrize("name,does", [("Blood Artist", True), ("Goblin Bombardment", True), ("Reckless Fireweaver", True), ("City of Brass", False),
+                                       ("Sol Ring", False), ("Stitcher's Supplier", False), ("Viscera Seer", False)])
+def test_an_outlet_is_told_by_what_it_does(name: str, does: bool) -> None:
+    assert is_outlet(find(name)) is does
+
+
+def test_loop_and_outlet_together_are_worth_more_than_the_loop() -> None:
+    deck = deck_from(("Gisa, the Hellraiser",), [*LOOP, "Blood Artist", "Swamp"])
+    assert deck.on(frozenset((*LOOP, "Blood Artist"))) > deck.on(frozenset(LOOP)) > 0

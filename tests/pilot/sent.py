@@ -135,7 +135,7 @@ class Questions:
         for r in refs:
             t = self.state.thing(r.id)
             lies = self.state.zone_of(r.id)
-            self.pick("Select a player" if t is None and lies is None and any(r.name == o.name for o in (self.state.me, *self.state.others)) else
+            self.pick("Select a player" if t is None and not lies and any(r.name == o.name for o in (self.state.me, *self.state.others)) else
                       "Select a spell" if t is None else "Select a card from your graveyard" if lies == "graveyard" else _kind(t), (r,))
 
     def modes(self, name: str, wanted: tuple[int, ...], n: int, most: int, least: int) -> None:

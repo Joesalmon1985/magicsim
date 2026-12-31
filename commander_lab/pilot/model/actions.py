@@ -13,7 +13,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card, Cost, cost_of, parts_of
 from ..cards.vocabulary import SELF
 from ..limits import limit
-from .choices import VICTIMS, Asker, asked_by, choices, entering, given_up, set_off
+from .choices import VICTIMS, Asker, asked_by, choices, death_set_off, entering, given_up, set_off
 from .legal import busy, given_from, plays, ready
 from .mana import outside
 from .move import worth_in_grave
@@ -67,11 +67,11 @@ def _all(state: State, w: Wishes) -> Iterator[Action]:
     def may(kind: Kind, *zones: tuple[Thing, ...]) -> Iterator[tuple[Thing, Any]]:
         return ((t, how) for zone in zones for t in zone if (w.only is None or t.card.name in w.only) and t.ref not in w.avoid
                 for k, how in plays(state, t) if k is kind)
-    for t, _ in may(Kind.LAND, state.hand, state.lent_cards):
+    for t, _ in may(Kind.LAND, state.hand, state.lent_cards, state.me.graveyard):
         yield from lands(state, t, w)
     for t, way in may(Kind.CAST, state.hand, state.me.command, state.me.graveyard, state.lent_cards):
         yield from casts(state, t, way, w)
-    for t, a in may(Kind.ACTIVATE, state.me.battlefield, state.hand, state.me.command):
+    for t, a in may(Kind.ACTIVATE, state.me.battlefield, state.hand, state.me.command, state.me.graveyard):
         yield from _activations(state, t, a, w)
     for t, a, s in outside(state):
         for given in _given(state, t, a.extra, w):
@@ -108,7 +108,11 @@ def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: fro
 def _by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
     """What is asked because of what we give up for the play."""
     lost = [h for r in given.discarded if (h := state.thing(r.id)) is not None]
-    return set_off(state, v.DISCARDED, lost, _asker(t, w, given, leaves=state.zone_of(t.id) != "battlefield")) if lost else [()]
+    dead = [h for r in given.sacrificed if (h := state.thing(r.id)) is not None]
+    if not lost and not dead:
+        return [()]
+    a = _asker(t, w, given, leaves=state.zone_of(t.id) != "battlefield")
+    return _joint(_joint(set_off(state, v.DISCARDED, lost, a) if lost else [()], set_off(state, v.SACRIFICED, dead, a) if dead else [()]), death_set_off(state, dead, a))
 
 
 def casts(state: State, t: Thing, way: v.Way | None, w: Wishes = NO_WISHES, *, x: int | None = None) -> Iterator[Action]:

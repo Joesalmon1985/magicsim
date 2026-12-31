@@ -62,6 +62,8 @@ class Deck:
     commanders: frozenset[str]
     recipes: tuple[Recipe, ...]
     together: tuple[Together, ...] = ()                          # of a deck without recipes of its own
+    loops: tuple[frozenset[str], ...] = ()                       # cards that the model has turned into an endless loop, without a recipe for it
+    outlets: frozenset[str] = frozenset()                        # its cards that turn such a loop into a win
     style: str = "even"                                          # its row of factors in weights.toml
     not_wanted: frozenset[str] = frozenset()                     # never worth casting for itself: it is there for its colours
     never_cast: frozenset[str] = frozenset()                     # not for anything else it brings either: no search is offered it

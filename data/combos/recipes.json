@@ -1,0 +1,2011 @@
+{
+"schema": 1,
+"recipes": [
+{
+"id": "sb-1020-1117-4659-5346",
+"name": "Crime Novelist + Krark-Clan Ironworks + Myr Retriever + Junk Diver",
+"aim": "engine",
+"pieces": [
+"Crime Novelist",
+"Krark-Clan Ironworks",
+"Myr Retriever",
+"Junk Diver"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Junk Diver"
+}
+],
+"needs": [
+"Crime Novelist",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1976-2034-2866",
+"name": "Scrap Trawler + Myr Retriever + Etherium Sculptor + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Etherium Sculptor",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Etherium Sculptor",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1976-2866-4659",
+"name": "Scrap Trawler + Myr Retriever + Etherium Sculptor + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Etherium Sculptor",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Etherium Sculptor",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2034-2604-2866",
+"name": "Scrap Trawler + Myr Retriever + Ugin, the Ineffable + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Ugin, the Ineffable",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Ugin, the Ineffable",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2034-2866-4908",
+"name": "Scrap Trawler + Myr Retriever + Enthusiastic Mechanaut + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Enthusiastic Mechanaut",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Enthusiastic Mechanaut",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2034-2866-4985",
+"name": "Scrap Trawler + Myr Retriever + Jhoira's Familiar + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Jhoira's Familiar",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Jhoira's Familiar",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2034-2866-5202",
+"name": "Efficient Construction + Myr Retriever + Scrap Trawler + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Efficient Construction",
+"Myr Retriever",
+"Scrap Trawler",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+}
+],
+"needs": [
+"Efficient Construction",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2604-2866-4659",
+"name": "Scrap Trawler + Myr Retriever + Ugin, the Ineffable + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Ugin, the Ineffable",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Ugin, the Ineffable",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2866-4659-4908",
+"name": "Scrap Trawler + Myr Retriever + Enthusiastic Mechanaut + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Enthusiastic Mechanaut",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Enthusiastic Mechanaut",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2866-4659-4947",
+"name": "Myr Retriever + Scrap Trawler + Krark-Clan Ironworks + Sai, Master Thopterist",
+"aim": "engine",
+"pieces": [
+"Myr Retriever",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Sai, Master Thopterist"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+}
+],
+"needs": [
+"Krark-Clan Ironworks",
+"Sai, Master Thopterist"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2866-4659-4985",
+"name": "Scrap Trawler + Myr Retriever + Jhoira's Familiar + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Jhoira's Familiar",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Jhoira's Familiar",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2866-4659-5202",
+"name": "Myr Retriever + Scrap Trawler + Krark-Clan Ironworks + Efficient Construction",
+"aim": "engine",
+"pieces": [
+"Myr Retriever",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Efficient Construction"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+}
+],
+"needs": [
+"Krark-Clan Ironworks",
+"Efficient Construction"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2866-4659-5346",
+"name": "Crime Novelist + Krark-Clan Ironworks + Myr Retriever + Scrap Trawler",
+"aim": "engine",
+"pieces": [
+"Crime Novelist",
+"Krark-Clan Ironworks",
+"Myr Retriever",
+"Scrap Trawler"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+}
+],
+"needs": [
+"Crime Novelist",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-2866-4659-6747",
+"name": "Scrap Trawler + Myr Retriever + Sami, Wildcat Captain + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Sami, Wildcat Captain",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Sami, Wildcat Captain",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-129-4131",
+"name": "Kinnan, Bonder Prodigy + Basalt Monolith",
+"aim": "engine",
+"pieces": [
+"Kinnan, Bonder Prodigy",
+"Basalt Monolith"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Basalt Monolith"
+},
+{
+"how": "use",
+"card": "Basalt Monolith",
+"key": "untap"
+}
+],
+"needs": [
+"Kinnan, Bonder Prodigy",
+"Basalt Monolith"
+],
+"weight": 0.8
+},
+{
+"id": "sb-1295-3093",
+"name": "Tainted Pact + Thassa's Oracle",
+"aim": "win",
+"pieces": [
+"Tainted Pact",
+"Thassa's Oracle"
+],
+"loop": [],
+"needs": [
+"Thassa's Oracle"
+],
+"weight": 0.8
+},
+{
+"id": "sb-1329-3338-4659--31",
+"name": "Emry, Lurker of the Loch + Mirran Spy + Krark-Clan Ironworks + Aether Spellbomb",
+"aim": "engine",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Mirran Spy",
+"Krark-Clan Ironworks",
+"Aether Spellbomb"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "use",
+"card": "Emry, Lurker of the Loch",
+"key": "ability 1",
+"at": "Aether Spellbomb"
+},
+{
+"how": "cast",
+"card": "Aether Spellbomb"
+}
+],
+"needs": [
+"Emry, Lurker of the Loch",
+"Mirran Spy",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1376-5200",
+"name": "Priest of Titania + Sword of the Paruns",
+"aim": "engine",
+"pieces": [
+"Priest of Titania",
+"Sword of the Paruns"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Priest of Titania"
+},
+{
+"how": "use",
+"card": "Sword of the Paruns",
+"key": "ability 1"
+}
+],
+"needs": [
+"Priest of Titania",
+"Sword of the Paruns"
+],
+"weight": 0.8
+},
+{
+"id": "sb-1512-1636-4474",
+"name": "Stonybrook Schoolmaster + Intruder Alarm + Paradise Mantle",
+"aim": "engine",
+"pieces": [
+"Stonybrook Schoolmaster",
+"Intruder Alarm",
+"Paradise Mantle"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Stonybrook Schoolmaster"
+}
+],
+"needs": [
+"Stonybrook Schoolmaster",
+"Intruder Alarm",
+"Paradise Mantle"
+],
+"weight": 0.6
+},
+{
+"id": "sb-1902-5200",
+"name": "Wirewood Channeler + Sword of the Paruns",
+"aim": "engine",
+"pieces": [
+"Wirewood Channeler",
+"Sword of the Paruns"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Wirewood Channeler"
+},
+{
+"how": "use",
+"card": "Sword of the Paruns",
+"key": "ability 1"
+}
+],
+"needs": [
+"Wirewood Channeler",
+"Sword of the Paruns"
+],
+"weight": 0.8
+},
+{
+"id": "sb-2577-3025-5670",
+"name": "Warren Soultrader + Gravecrawler + Bastion of Remembrance",
+"aim": "win",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Bastion of Remembrance"
+],
+"loop": [
+{
+"how": "use",
+"card": "Warren Soultrader",
+"key": "ability 1"
+},
+{
+"how": "cast",
+"card": "Gravecrawler"
+}
+],
+"needs": [
+"Warren Soultrader",
+"Bastion of Remembrance"
+],
+"weight": 0.6
+},
+{
+"id": "sb-2585-3430",
+"name": "Grim Monolith + Nyxbloom Ancient",
+"aim": "engine",
+"pieces": [
+"Grim Monolith",
+"Nyxbloom Ancient"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Grim Monolith"
+},
+{
+"how": "use",
+"card": "Grim Monolith",
+"key": "untap"
+}
+],
+"needs": [
+"Grim Monolith",
+"Nyxbloom Ancient"
+],
+"weight": 0.8
+},
+{
+"id": "sb-3093-3096",
+"name": "Tainted Pact + Jace, Wielder of Mysteries",
+"aim": "win",
+"pieces": [
+"Tainted Pact",
+"Jace, Wielder of Mysteries"
+],
+"loop": [],
+"needs": [
+"Jace, Wielder of Mysteries"
+],
+"weight": 0.8
+},
+{
+"id": "sb-3430-4131",
+"name": "Basalt Monolith + Nyxbloom Ancient",
+"aim": "engine",
+"pieces": [
+"Basalt Monolith",
+"Nyxbloom Ancient"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Basalt Monolith"
+},
+{
+"how": "use",
+"card": "Basalt Monolith",
+"key": "untap"
+}
+],
+"needs": [
+"Basalt Monolith",
+"Nyxbloom Ancient"
+],
+"weight": 0.8
+},
+{
+"id": "sb-3462-3518-4986",
+"name": "Teshar, Ancestor's Apostle + Lion's Eye Diamond + Salvage Scout",
+"aim": "engine",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Lion's Eye Diamond",
+"Salvage Scout"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Lion's Eye Diamond"
+},
+{
+"how": "use",
+"card": "Salvage Scout",
+"key": "ability 1",
+"at": "Lion's Eye Diamond"
+},
+{
+"how": "cast",
+"card": "Lion's Eye Diamond"
+}
+],
+"needs": [
+"Teshar, Ancestor's Apostle",
+"Salvage Scout"
+],
+"weight": 0.6
+},
+{
+"id": "sb-4131-5390",
+"name": "Basalt Monolith + Forensic Gadgeteer",
+"aim": "engine",
+"pieces": [
+"Basalt Monolith",
+"Forensic Gadgeteer"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Basalt Monolith"
+},
+{
+"how": "use",
+"card": "Basalt Monolith",
+"key": "untap"
+}
+],
+"needs": [
+"Basalt Monolith",
+"Forensic Gadgeteer"
+],
+"weight": 0.8
+},
+{
+"id": "sb-67-2034-4681",
+"name": "Karmic Guide + Reveillark + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+}
+],
+"needs": [
+"Karmic Guide",
+"Reveillark",
+"Ashnod's Altar"
+],
+"weight": 0.6
+},
+{
+"id": "sb-67-4050-4681",
+"name": "Karmic Guide + Reveillark + Phyrexian Altar",
+"aim": "engine",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Phyrexian Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Phyrexian Altar"
+},
+{
+"how": "tap",
+"card": "Phyrexian Altar"
+}
+],
+"needs": [
+"Karmic Guide",
+"Reveillark",
+"Phyrexian Altar"
+],
+"weight": 0.6
+},
+{
+"id": "sb-742-1295",
+"name": "Demonic Consultation + Thassa's Oracle",
+"aim": "win",
+"pieces": [
+"Demonic Consultation",
+"Thassa's Oracle"
+],
+"loop": [],
+"needs": [
+"Thassa's Oracle"
+],
+"weight": 0.8
+},
+{
+"id": "sb-742-3096",
+"name": "Demonic Consultation + Jace, Wielder of Mysteries",
+"aim": "win",
+"pieces": [
+"Demonic Consultation",
+"Jace, Wielder of Mysteries"
+],
+"loop": [],
+"needs": [
+"Jace, Wielder of Mysteries"
+],
+"weight": 0.8
+},
+{
+"id": "sb-777-1020-2034-2866",
+"name": "Scrap Trawler + Myr Retriever + Foundry Inspector + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Foundry Inspector",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Foundry Inspector",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-777-1020-2866-4659",
+"name": "Scrap Trawler + Myr Retriever + Foundry Inspector + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Foundry Inspector",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Foundry Inspector",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+}
+],
+"loops": [
+{
+"id": "lab-exquisite-sanguine",
+"pieces": [
+"Exquisite Blood",
+"Sanguine Bond"
+],
+"ends": true
+},
+{
+"id": "lab-gravecrawler-altar",
+"pieces": [
+"Gravecrawler",
+"Phyrexian Altar",
+"Blood Artist"
+],
+"ends": true
+},
+{
+"id": "sb-1020-1117-4659-5346",
+"pieces": [
+"Crime Novelist",
+"Krark-Clan Ironworks",
+"Myr Retriever",
+"Junk Diver"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1976-2034-2866",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Etherium Sculptor",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1976-2866-4659",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Etherium Sculptor",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2034-2478-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Myr Retriever",
+"Ashnod's Altar",
+"Mishra's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2034-2604-2866",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Ugin, the Ineffable",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2034-2866-4908",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Enthusiastic Mechanaut",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2034-2866-4947",
+"pieces": [
+"Sai, Master Thopterist",
+"Myr Retriever",
+"Scrap Trawler",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2034-2866-4985",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Jhoira's Familiar",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2034-2866-5202",
+"pieces": [
+"Efficient Construction",
+"Myr Retriever",
+"Scrap Trawler",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2478-3698-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Myr Retriever",
+"Grinding Station",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-1020-2478-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Myr Retriever",
+"Krark-Clan Ironworks",
+"Mishra's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2478-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Myr Retriever",
+"Altar of Dementia",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-1020-2604-2866-4659",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Ugin, the Ineffable",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2866-4659-4908",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Enthusiastic Mechanaut",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2866-4659-4947",
+"pieces": [
+"Myr Retriever",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Sai, Master Thopterist"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2866-4659-4985",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Jhoira's Familiar",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2866-4659-5202",
+"pieces": [
+"Myr Retriever",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Efficient Construction"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2866-4659-5346",
+"pieces": [
+"Crime Novelist",
+"Krark-Clan Ironworks",
+"Myr Retriever",
+"Scrap Trawler"
+],
+"ends": false
+},
+{
+"id": "sb-1020-2866-4659-6747",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Sami, Wildcat Captain",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
+"id": "sb-129-4131",
+"pieces": [
+"Kinnan, Bonder Prodigy",
+"Basalt Monolith"
+],
+"ends": false
+},
+{
+"id": "sb-1295-3093",
+"pieces": [
+"Tainted Pact",
+"Thassa's Oracle"
+],
+"ends": true
+},
+{
+"id": "sb-1329-3338-3652-3698",
+"pieces": [
+"Mirran Spy",
+"Emry, Lurker of the Loch",
+"Ornithopter",
+"Grinding Station"
+],
+"ends": true
+},
+{
+"id": "sb-1355-3750",
+"pieces": [
+"Sanctum Weaver",
+"Aggravated Assault"
+],
+"ends": false
+},
+{
+"id": "sb-1368-2172-3101",
+"pieces": [
+"Underworld Breach",
+"Burning Inquiry",
+"Runaway Steam-Kin"
+],
+"ends": true
+},
+{
+"id": "sb-1368-2172-5195",
+"pieces": [
+"Underworld Breach",
+"Burning Inquiry",
+"Storm-Kiln Artist"
+],
+"ends": true
+},
+{
+"id": "sb-1376-5200",
+"pieces": [
+"Priest of Titania",
+"Sword of the Paruns"
+],
+"ends": false
+},
+{
+"id": "sb-1385-2577-5670",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Zulaport Cutthroat"
+],
+"ends": true
+},
+{
+"id": "sb-1414-2866-3698-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Lotus Petal"
+],
+"ends": true
+},
+{
+"id": "sb-1414-2866-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Lotus Petal"
+],
+"ends": false
+},
+{
+"id": "sb-1424-2617",
+"pieces": [
+"Midnight Guard",
+"Presence of Gond"
+],
+"ends": false
+},
+{
+"id": "sb-1512-1636-4474",
+"pieces": [
+"Stonybrook Schoolmaster",
+"Intruder Alarm",
+"Paradise Mantle"
+],
+"ends": false
+},
+{
+"id": "sb-1526-2645",
+"pieces": [
+"Circle of Dreams Druid",
+"Staff of Domination"
+],
+"ends": false
+},
+{
+"id": "sb-1580-2034-4871",
+"pieces": [
+"Pitiless Plunderer",
+"Ashnod's Altar",
+"Reassembling Skeleton"
+],
+"ends": false
+},
+{
+"id": "sb-1741-4499-4893",
+"pieces": [
+"Cloud of Faeries",
+"Emiel the Blessed",
+"Training Grounds"
+],
+"ends": false
+},
+{
+"id": "sb-1902-5200",
+"pieces": [
+"Wirewood Channeler",
+"Sword of the Paruns"
+],
+"ends": false
+},
+{
+"id": "sb-1987-2493-3542",
+"pieces": [
+"Ghostly Flicker",
+"Palinchron",
+"Archaeomancer"
+],
+"ends": false
+},
+{
+"id": "sb-1987-2493-3821",
+"pieces": [
+"Ghostly Flicker",
+"Peregrine Drake",
+"Archaeomancer"
+],
+"ends": false
+},
+{
+"id": "sb-1987-2556-3542",
+"pieces": [
+"Ghostly Flicker",
+"Palinchron",
+"Mnemonic Wall"
+],
+"ends": false
+},
+{
+"id": "sb-1987-2556-3821",
+"pieces": [
+"Ghostly Flicker",
+"Peregrine Drake",
+"Mnemonic Wall"
+],
+"ends": false
+},
+{
+"id": "sb-1987-3821-4125",
+"pieces": [
+"Ghostly Flicker",
+"Peregrine Drake",
+"Shipwreck Dowser"
+],
+"ends": false
+},
+{
+"id": "sb-1987-3821-4823",
+"pieces": [
+"Ghostly Flicker",
+"Peregrine Drake",
+"Timeless Witness"
+],
+"ends": false
+},
+{
+"id": "sb-2034-2478-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Ashnod's Altar",
+"Mishra's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-2034-2577-4871",
+"pieces": [
+"Gravecrawler",
+"Pitiless Plunderer",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-2034-2866-3200-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Ashnod's Altar",
+"Urza's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-2034-2866-3518-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Ashnod's Altar",
+"Lion's Eye Diamond"
+],
+"ends": false
+},
+{
+"id": "sb-2034-2866-4211-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Ashnod's Altar",
+"Tormod's Crypt"
+],
+"ends": false
+},
+{
+"id": "sb-2059-4499",
+"pieces": [
+"Village Bell-Ringer",
+"Emiel the Blessed"
+],
+"ends": false
+},
+{
+"id": "sb-2364-2829-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Mana Vault"
+],
+"ends": false
+},
+{
+"id": "sb-2364-2866-3698-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Mana Vault"
+],
+"ends": false
+},
+{
+"id": "sb-2364-2866-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Mana Vault"
+],
+"ends": false
+},
+{
+"id": "sb-2478-2866-3698-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-2478-2866-4050-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Phyrexian Altar",
+"Mishra's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-2478-2866-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Mishra's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-2478-2866-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Altar of Dementia",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-2577-2811-5670",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Elas il-Kor, Sadistic Pilgrim"
+],
+"ends": true
+},
+{
+"id": "sb-2577-2842-5670",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Blood Artist"
+],
+"ends": true
+},
+{
+"id": "sb-2577-3025-5670",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Bastion of Remembrance"
+],
+"ends": true
+},
+{
+"id": "sb-2577-5468-5670",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Kambal, Profiteering Mayor"
+],
+"ends": true
+},
+{
+"id": "sb-2585-2829-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Grim Monolith"
+],
+"ends": false
+},
+{
+"id": "sb-2585-2866-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Grim Monolith"
+],
+"ends": false
+},
+{
+"id": "sb-2585-3430",
+"pieces": [
+"Grim Monolith",
+"Nyxbloom Ancient"
+],
+"ends": false
+},
+{
+"id": "sb-2645-5168",
+"pieces": [
+"Bloom Tender",
+"Staff of Domination"
+],
+"ends": false
+},
+{
+"id": "sb-2829-2866-3518-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Lion's Eye Diamond"
+],
+"ends": false
+},
+{
+"id": "sb-2829-2866-4986-5034",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Sol Ring"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3200-3698-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Urza's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-2866-3200-4050-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Phyrexian Altar",
+"Urza's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3200-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Urza's Bauble"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3200-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Altar of Dementia",
+"Urza's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-2866-3518-3698-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Lion's Eye Diamond"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3518-4050-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Phyrexian Altar",
+"Lion's Eye Diamond"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3518-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Lion's Eye Diamond"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3518-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Altar of Dementia",
+"Lion's Eye Diamond"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3682-3698-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Mox Amber"
+],
+"ends": true
+},
+{
+"id": "sb-2866-3682-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Mox Amber"
+],
+"ends": false
+},
+{
+"id": "sb-2866-3698-4009-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Mox Opal"
+],
+"ends": true
+},
+{
+"id": "sb-2866-3698-4211-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Tormod's Crypt"
+],
+"ends": true
+},
+{
+"id": "sb-2866-3698-4986-5034",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Grinding Station",
+"Sol Ring"
+],
+"ends": false
+},
+{
+"id": "sb-2866-4009-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Mox Opal"
+],
+"ends": false
+},
+{
+"id": "sb-2866-4050-4211-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Phyrexian Altar",
+"Tormod's Crypt"
+],
+"ends": false
+},
+{
+"id": "sb-2866-4211-4659-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Tormod's Crypt"
+],
+"ends": false
+},
+{
+"id": "sb-2866-4211-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Altar of Dementia",
+"Tormod's Crypt"
+],
+"ends": true
+},
+{
+"id": "sb-2866-4659-4986-5034",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Krark-Clan Ironworks",
+"Sol Ring"
+],
+"ends": false
+},
+{
+"id": "sb-3093-3096",
+"pieces": [
+"Tainted Pact",
+"Jace, Wielder of Mysteries"
+],
+"ends": true
+},
+{
+"id": "sb-314-3966",
+"pieces": [
+"Exquisite Blood",
+"Vito, Thorn of the Dusk Rose"
+],
+"ends": true
+},
+{
+"id": "sb-314-6191",
+"pieces": [
+"Bloodthirsty Conqueror",
+"Vito, Thorn of the Dusk Rose"
+],
+"ends": true
+},
+{
+"id": "sb-3430-4131",
+"pieces": [
+"Basalt Monolith",
+"Nyxbloom Ancient"
+],
+"ends": false
+},
+{
+"id": "sb-3462-3518-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Lion's Eye Diamond",
+"Salvage Scout"
+],
+"ends": false
+},
+{
+"id": "sb-358-1368-2081",
+"pieces": [
+"Underworld Breach",
+"Culling the Weak",
+"Stitcher's Supplier"
+],
+"ends": false
+},
+{
+"id": "sb-392-1368-2172",
+"pieces": [
+"Birgi, God of Storytelling",
+"Underworld Breach",
+"Burning Inquiry"
+],
+"ends": true
+},
+{
+"id": "sb-413-1020-2478-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Myr Retriever",
+"Blasting Station",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-1020-3200-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Myr Retriever",
+"Blasting Station",
+"Urza's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-1117-2478-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Junk Diver",
+"Blasting Station",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-2478-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Blasting Station",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-2478-3689-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Workshop Assistant",
+"Blasting Station",
+"Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-2866-3200-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Blasting Station",
+"Urza's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-2866-3518-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Blasting Station",
+"Lion's Eye Diamond"
+],
+"ends": true
+},
+{
+"id": "sb-413-2866-4211-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Blasting Station",
+"Tormod's Crypt"
+],
+"ends": true
+},
+{
+"id": "sb-4131-5390",
+"pieces": [
+"Basalt Monolith",
+"Forensic Gadgeteer"
+],
+"ends": false
+},
+{
+"id": "sb-6006-7686-7730",
+"pieces": [
+"The Unbeatable Squirrel Girl",
+"Enduring Vitality",
+"Shang-Chi, Master of Kung Fu"
+],
+"ends": false
+},
+{
+"id": "sb-618-2059",
+"pieces": [
+"Kiki-Jiki, Mirror Breaker",
+"Village Bell-Ringer"
+],
+"ends": false
+},
+{
+"id": "sb-618-4404",
+"pieces": [
+"Kiki-Jiki, Mirror Breaker",
+"Corridor Monitor"
+],
+"ends": false
+},
+{
+"id": "sb-67-2034-4681",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-67-4050-4681",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Phyrexian Altar"
+],
+"ends": false
+},
+{
+"id": "sb-67-413-4681",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Blasting Station"
+],
+"ends": true
+},
+{
+"id": "sb-67-4681-5147",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Goblin Bombardment"
+],
+"ends": true
+},
+{
+"id": "sb-67-4681-5256",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Altar of Dementia"
+],
+"ends": true
+},
+{
+"id": "sb-690-3966",
+"pieces": [
+"Exquisite Blood",
+"Sanguine Bond"
+],
+"ends": true
+},
+{
+"id": "sb-690-6191",
+"pieces": [
+"Bloodthirsty Conqueror",
+"Sanguine Bond"
+],
+"ends": true
+},
+{
+"id": "sb-742-1295",
+"pieces": [
+"Demonic Consultation",
+"Thassa's Oracle"
+],
+"ends": true
+},
+{
+"id": "sb-742-3096",
+"pieces": [
+"Demonic Consultation",
+"Jace, Wielder of Mysteries"
+],
+"ends": true
+},
+{
+"id": "sb-777-1020-2034-2866",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Foundry Inspector",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-777-1020-2866-4659",
+"pieces": [
+"Scrap Trawler",
+"Myr Retriever",
+"Foundry Inspector",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
+"id": "sb-884-2577-5670",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Ayara, First of Locthwain"
+],
+"ends": true
+}
+]
+}

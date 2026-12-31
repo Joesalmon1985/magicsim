@@ -32,12 +32,13 @@ def plays(state: State, t: Thing) -> tuple[Play, ...]:
 def _plays(state: State, t: Thing) -> Iterator[Play]:
     zone = state.zone_of(t.id)
     lent = zone == "exile" and t.id in state.lent
-    if (zone == "hand" or lent) and (t.card.is_land or t.card.back and find(t.card.back).is_land) and _land_drop(state):
+    from_grave = zone == "graveyard" and any(isinstance(s, v.LandsFromGraveyard) and who == state.me.name for s, who in state.statics)
+    if (zone == "hand" or lent or from_grave) and (t.card.is_land or t.card.back and find(t.card.back).is_land) and _land_drop(state):
         yield Kind.LAND, None
     if zone in ("hand", "command", "graveyard") or lent:
         for w in ways(state, t):
             yield Kind.CAST, w
-    if zone in ("battlefield", "hand", "command"):
+    if zone in ("battlefield", "hand", "command") or zone == "graveyard" and not t.card.known:
         for a in all_abilities(state, t):
             if a.is_mana and not special(a) or not usable(state, t, a):
                 continue                                             # plain mana is made inside a payment only

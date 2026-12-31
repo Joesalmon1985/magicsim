@@ -24,10 +24,10 @@ ENTERING = ("imprint", "enter paying")                 # said for the play, aske
 
 def asked_by(state: State, current: Action | None, announced: bool) -> Action | None:
     """What was decided for the object that asks, and nothing else. The engine shows it on top of the stack, from the moment it is
-    announced; only a mana ability, a land and a play that is not there yet ask from outside. ``announced``: it has been seen there.
+    announced; only a mana ability, a land and a play that is not there yet ask from outside. What a mana ability has set off asks for itself. ``announced``: it has been seen there.
     None: nobody decided anything for it."""
     top = state.stack[0] if state.stack else None
-    if top is None or current is not None and (current.kind is Kind.MANA or not announced and current.kind is not Kind.LAND and not _shown(current, top)):
+    if top is None or current is not None and (current.kind is Kind.MANA and not (announced and top.mine and top.trigger) or not announced and current.kind is not Kind.LAND and not _shown(current, top)):
         return current and _own(current)
     if not top.mine:
         return None
