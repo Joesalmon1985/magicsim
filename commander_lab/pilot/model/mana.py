@@ -9,13 +9,13 @@ from itertools import combinations_with_replacement
 
 from ..budget import tick
 from ..cards.card import Card, Cost, FREE, cost_of
-from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, DiscardCost, Effect, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
+from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, Devotion, DiscardCost, Effect, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
 from .rules import all_abilities, amount, borrows, forbidden, holds, matches, rested, surroundings, usable
-from .state import Ref, State, Thing, replace
+from .state import Ref, Side, State, Thing, replace
 
 ANY_COLOUR = "WUBRG"
-COUNTED = ("legends", "own permanents", "opponents' lands")       # AddMana.among: whose colours it takes
+COUNTED = ("legends", "own permanents", "own lands", "opponents' lands")       # AddMana.among: whose colours it takes
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ class Source:
             return False
         if self.only is None:
             return True
-        paid_for = ability_of if self.only_abilities else spell
+        paid_for = ability_of if self.only_abilities else spell if self.only_spells else spell or ability_of
         return paid_for is not None and matches(self.only, paid_for)
 
 
@@ -126,7 +126,7 @@ def _of(state: State, thing: Thing) -> list[Source]:
 @lru_cache(maxsize=None)
 def _fixed(a: Ability) -> bool:
     """What it makes hangs on nothing but the permanent and its surroundings."""
-    return a.condition is None and not any(isinstance(c, TapOther) for c in a.extra) and all(
+    return a.condition is None and a.per_turn is None and not any(isinstance(c, TapOther) for c in a.extra) and all(
         isinstance(e.times, int) and isinstance(e.any, int) and e.among not in COUNTED if isinstance(e, AddMana) else
         isinstance(e, (Damage, LoseLife)) and isinstance(e.n, int) for e in a.effects)
 
@@ -149,7 +149,7 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     taps = any(isinstance(c, TapSelf) for c in a.extra)
     if taps and (thing.tapped or not rested(state, thing)) or forbidden(state, "activate", thing.card, mana_ability=True):
         return None
-    if state.zone_of(thing.id) != a.zone or not holds(state, a.condition, me=thing):
+    if state.zone_of(thing.id) != a.zone or a.per_turn and thing.id in state.used or not holds(state, a.condition, me=thing):
         return None
     life = sum(c.n for c in a.extra if isinstance(c, PayLife) and isinstance(c.n, int))
     makes: tuple[str, ...] = ()
@@ -196,7 +196,10 @@ def outputs(state: State, thing: Thing, e: AddMana) -> tuple[str, ...]:
     times = amount(state, e.times, me=thing)
     if e.mana:
         return (e.mana * times,) if times else ()
-    n, colours = amount(state, e.any, me=thing) * times, _among(state, thing, e.among)
+    colours = _among(state, thing, e.among)
+    if e.any == Devotion(""):                                              # to the colour we choose
+        return tuple(c * n for c in colours if (n := times * amount(state, Devotion(c))))
+    n = amount(state, e.any, me=thing) * times
     if e.each:
         return (colours * n,) if n and colours else ()
     if e.split and n > 1:
@@ -225,10 +228,28 @@ def _among(state: State, thing: Thing, among: str) -> str:
     if among == "own permanents":
         return "".join(c for c in ANY_COLOUR if any(c in t.card.colours for t in state.me.battlefield))
     if among == "opponents' lands":
-        found = {c for o in state.others for t in o.battlefield if t.card.is_land for a in t.card.mana_abilities
-                 for e in a.effects if isinstance(e, AddMana) for c in (e.mana or (ANY_COLOUR if e.any else ""))}
+        found = {c for o in state.others for t in o.battlefield if t.card.is_land for c in _land_makes(state, t, o)}
         return "".join(c for c in ANY_COLOUR if c in found)
+    if among == "own lands":                                               # of any type: colourless too
+        found = {c for t in state.me.battlefield if t.card.is_land for c in _land_makes(state, t, state.me)}
+        return "".join(c for c in "WUBRGC" if c in found)
     return among
+
+
+def _land_makes(state: State, land: Thing, whose: Side) -> set[str]:
+    """The colours it can make for whoever has it. A land that itself looks at other lands adds nothing we can be sure of, and of "a colour of
+    your commander" we know those of the commanders."""
+    out: set[str] = set()
+    for e in (e for a in land.card.mana_abilities for e in _done(state, land, a) if isinstance(e, AddMana)):
+        if e.mana:
+            out |= set(e.mana)
+        elif e.among == "identity":
+            out |= set(state.colours) if whose is state.me else {c for t in (*whose.command, *whose.battlefield) if t.commander for c in t.card.colours}
+        elif e.among == "imprint":
+            out |= set(land.imprint)
+        elif e.among not in COUNTED:
+            out |= set(e.among)
+    return out
 
 
 def _more(state: State, thing: Thing, made: str) -> list[str]:
@@ -242,10 +263,16 @@ def _more(state: State, thing: Thing, made: str) -> list[str]:
         if matches(s.what, thing.card, thing=thing) and len(made) > s.only_if_more_than:
             out = [s.mana]
     for s, controller in more:                                             # "three times as much" first: what is added comes after it
-        near = any(t.attached == thing.id and any(x is s for x in t.card.static) for t in state.me.battlefield) if isinstance(s.what, str) \
-            else matches(s.what, thing.card, thing=thing)
-        if controller == state.me.name and near:
-            out = [m * s.times if s.times > 1 else m + extra for m in out for extra in (s.mana or "".join(dict.fromkeys(m)))]
+        by = next((t for t in state.me.battlefield if t.attached == thing.id and any(x is s for x in t.card.static)), None) if isinstance(s.what, str) else None
+        if controller != state.me.name or by is None and (isinstance(s.what, str) or not matches(s.what, thing.card, thing=thing)):
+            continue
+        if s.times > 1:
+            out = [m * s.times for m in out]
+        elif s.mana in ("any", "imprint"):
+            kinds = ANY_COLOUR if s.mana == "any" else by.imprint if by is not None else ""
+            out = [m + c for m in out for c in kinds] or out
+        else:
+            out = [m + extra for m in out for extra in ((s.mana,) if s.mana else dict.fromkeys(m))]
     return out
 
 

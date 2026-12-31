@@ -53,7 +53,11 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
         if not fit:
             return stop(state, f"{thing.card.name} does not make {colour.word}")
         made = (fit[0],)
-    return replace(state, pool=added(state.pool, made[0])) if made and made[0] else state
+    if not made or not made[0]:
+        return state
+    if e.only is not None or e.only_spells or e.only_abilities:
+        return replace(state, bound=added(state.bound, made[0]))
+    return replace(state, pool=added(state.pool, made[0]))
 
 
 def _search(state: State, e: v.Search, scene: Scene) -> State:
@@ -321,6 +325,9 @@ def _return(state: State, e: v.Return, scene: Scene) -> State:
         return _unnamed(state)
     for ref in refs:
         thing = next((t for t in (state.me.command if e.zone == v.COMMAND else state.me.graveyard) if t.id == ref.id), None)
+        if thing is None and e.theirs:
+            thing = next((t for o in state.others for t in o.graveyard if t.id == ref.id), None)
+            state = replace(state, others=tuple(replace(o, graveyard=tuple(t for t in o.graveyard if t.id != ref.id)) for o in state.others))
         if thing is None:
             return stop(state, "a card that is not in our graveyard")
         if e.to == v.BATTLEFIELD:

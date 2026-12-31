@@ -44,7 +44,7 @@ def test_card_agrees_with_the_engine(name: str) -> None:
 def test_both_faces_are_described() -> None:
     """The other side is a card of the table; the engine shows it as a card of its own."""
     for card in TABLE.values():
-        assert not card.back or card.back in TABLE, card.name
+        assert not card.back or card.back in TABLE or find(card.back).is_land, card.name
 
 
 @pytest.mark.parametrize("name", [n for n in KNOWN if "Planeswalker" in TABLE[n].types])

@@ -19,7 +19,7 @@ card("Valley Floodcaller", "{2}{U}", "Creature - Otter Wizard", pt="2/2", keywor
 card("Birgi, God of Storytelling", "{2}{R}", "Legendary Creature - God", pt="3/3",
      triggers=[Trigger(SPELL_CAST, (AddMana("R"),), what=ANY)])
 card("Harnfel, Horn of Bounty", "{4}{R}", "Legendary Artifact",                  # the other side of the one before
-     static=[Unsaid("discard a card: exile the top two cards of our library, we may play them this turn")])
+     abilities=[Ability("horn", extra=(DiscardCost(ANY),), effects=(ExileTopToPlay(2),))])
 card("Rograkh, Son of Rohgahh", "{0}", "Legendary Creature - Kobold Warrior", pt="0/1", extra_colours="R",
      keywords="first_strike menace trample")
 card("Silas Renn, Seeker Adept", "{1}{U}{B}", "Legendary Artifact Creature - Human", pt="2/2", keywords="deathtouch",

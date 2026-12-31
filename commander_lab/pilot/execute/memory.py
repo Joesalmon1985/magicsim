@@ -13,6 +13,7 @@ from typing import Any
 from ..cards import called, vocabulary as v
 from ..cards.card import Card
 from ..model.effects import MakeCopies
+from ..model.move import paid
 from ..model.read import Knowledge, bind_commanders, lent_by, read, remember
 from ..model.rules import all_abilities, matches
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
@@ -38,6 +39,7 @@ class Memory:
     foreseen: tuple[Item, ...] = ()                   # the stack our last step was to lead to
     voices: dict[str, Action] = field(default_factory=dict)       # of a trigger of ours on the stack: the play that decided for it
     begun: Action | None = None                       # sent, and nobody has had priority since: what is asked now is asked to announce it
+    before: Knowledge | None = None                   # what we knew when it was sent
     said: tuple[Action, ...] = ()                     # sent since the stack was last empty: they hold the answers for what they set off
     order: tuple[str, ...] = ()                       # whose turns came between our last two, in their order
     since: tuple[str, ...] | None = None              # and since our last one; None before we had one
@@ -49,6 +51,10 @@ class Memory:
     def send(self, action: Action) -> None:
         self.sent = self.begun = action
         self._use(action, True)
+        self.before = self.known
+        if self.last is not None and action.payment.steps:
+            after = paid(self.last, action.payment)
+            self.known = replace(self.known, bound=after.bound, used=self.known.used | set(after.used))
         if action.source is not None:
             self.said = (action, *self.said)
 
@@ -64,6 +70,8 @@ class Memory:
     def undo(self, action: Action) -> None:
         """The engine took this play back: it was no cast, and it is not on the stack."""
         self.sent = self.begun = None
+        if self.before is not None:                            # the mana is back where it was
+            self.known, self.before = replace(self.known, bound=self.before.bound, used=self.before.used), None
         self._use(action, False)
         self.said = tuple(a for a in self.said if a != action)
         f = next((f for f in self.flying if f.item.action == action), None)
@@ -81,7 +89,7 @@ class Memory:
     def _use(self, action: Action, now: bool) -> None:
         """An ability for once a turn is used up when it is sent, and is there again if the engine takes it back."""
         thing = self.last.thing(action.source.id) if self.last is not None and action.source is not None else None
-        if thing is None or action.kind is not Kind.ACTIVATE or not any(a.key == action.ability and a.per_turn for a in all_abilities(self.last, thing)):     # type: ignore[arg-type]
+        if thing is None or action.kind not in (Kind.ACTIVATE, Kind.MANA) or not any(a.key == action.ability and a.per_turn for a in all_abilities(self.last, thing)):     # type: ignore[arg-type]
             return
         k = self.known
         self.known = replace(k, used=k.used | {thing.id} if now else k.used - {thing.id})
@@ -94,7 +102,13 @@ class Memory:
         state = bind_commanders(read(req, self.known), req.legal.choices)
         last = self.last if self.last is not None and self.last.turn == state.turn else None
         self._count_casts(last, state)
+        worn = self.known.hosts
         self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
+        there = {t.id for t in state.me.battlefield}
+        self.known = replace(self.known, hosts=tuple((a, b) for a, b in self.known.hosts if a in there and b in there))
+        if self.known.hosts != worn:
+            hosts = dict(self.known.hosts)
+            state = state.with_me(battlefield=tuple(replace(t, attached=hosts.get(t.id, "")) for t in state.me.battlefield))
         self._bans(last, state, req)
         self.came = (*_new(last, state), *self.came)
         if new := _guests(last, state):
@@ -154,8 +168,10 @@ class Memory:
                 continue
             if f.is_spell and f.item.id not in failed and now.zone_of(f.item.id) in ("graveyard", "battlefield", "exile"):
                 self._resolved(f.item)
+                self._worn(f.item)
             elif not f.is_spell and last is not None and now.step != "CLEANUP":
                 aside = sum(e.n for e in f.item.effects if isinstance(e, v.ExileThenHand) and isinstance(e.n, int))
+                self._worn(f.item)
                 self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)),
                                      promised=self.known.promised + v.promised(f.item.effects))
         self.flying = tuple(f for f, flies in reversed(still) if flies)
@@ -200,6 +216,13 @@ class Memory:
                 self.known = replace(self.known, owed=(*self.known.owed, *(x.unless_paid for x in e.effects if isinstance(x, v.LoseGame))), promised=self.known.promised + v.promised((e,)))
             elif isinstance(e, v.Search) and e.to == v.TOP and item.action and (p := item.action.pick("search")):
                 self.known = replace(self.known, top=tuple(r.name for r in p.refs))
+
+    def _worn(self, item: Item) -> None:
+        """An Aura that came, or an ability that attaches: what it was put on is there for as long as both are."""
+        what = item.card.cast if item.is_spell else item.effects
+        if item.targets and any(isinstance(e, v.Attach) for e in what):
+            hosts = {a: b for a, b in self.known.hosts if a != item.id}
+            self.known = replace(self.known, hosts=(*hosts.items(), (item.id, item.targets[0].id)))
 
     def _cause(self, card: Card) -> Thing | None:
         """What a trigger of this card speaks of, if only one thing that came fits."""

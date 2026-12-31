@@ -53,7 +53,7 @@ card("Veil of Summer", "{G}", "Instant", cast=[
 
 # ---- graveyards, copies and the rest -----------------------------------------------------------------------------
 card("Reanimate", "{B}", "Sorcery", cast=[
-    Return(of(CREATURE), to=BATTLEFIELD), LoseLife(Value("mana value", of="target"))])
+    Return(of(CREATURE), to=BATTLEFIELD, theirs=True), LoseLife(Value("mana value", of="target"))])
 card("Shallow Grave", "{1}{B}", "Instant", cast=[
     Return(of(CREATURE), to=BATTLEFIELD, top=True, but=But(keywords=("haste",), until="end step"))])
 card("Sevinne's Reclamation", "{2}{W}", "Sorcery", ways=[Way("flashback", "{4}{W}", zone=GRAVEYARD)], cast=[

@@ -13,14 +13,14 @@ from pathlib import Path
 
 from . import phrases
 from .card import Card, TABLE, make
+from .manatext import mana
 from .nouns import token_card
-from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, AddMana, CAST, COLOURS, CREATURE, CostPart, Counter, Damage,
-                         EntersTapped, Filter, Forbid, NONCREATURE, PayLife, Sacrifice, StaysTapped, TAP, Tax, Unsaid, YOU, of)
+from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage,
+                         EntersTapped, Filter, Forbid, If, NONCREATURE, PayLife, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
 
 _CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "catalogue"
 _KEYWORDS = {"flash", "haste", "flying", "reach", "defender", "vigilance", "trample", "menace", "deathtouch", "lifelink",
              "indestructible", "hexproof", "shroud", "convoke", "delve", "storm", "first strike", "double strike"}
-_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
 
 
 @lru_cache(maxsize=1)
@@ -32,7 +32,16 @@ def catalogue() -> dict[str, dict]:
         if path.exists():
             cards = json.loads(path.read_text(encoding="utf-8"))["cards"]
             out.update({c["name"]: c for c in (cards if isinstance(cards, list) else cards.values())})
+    for side in other_sides().values():
+        out.setdefault(side["name"], side)
     return out
+
+
+@lru_cache(maxsize=1)
+def other_sides() -> dict[str, dict]:
+    """By the name of a double-faced card, the side it can also be played as."""
+    path = _CATALOGUE / "other-sides.json"
+    return json.loads(path.read_text(encoding="utf-8"))["sides"] if path.exists() else {}
 
 
 def find(name: str, rules: tuple[str, ...] = (), cost: str = "", power: str | None = None, toughness: str | None = None,
@@ -93,8 +102,9 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
         types += " Creature"                                 # an animated land or artifact
     pt = f"{_int(power or row.get('power'))}/{_int(toughness or row.get('toughness'))}" if "Creature" in types else None
     subtypes = " ".join(row.get("subtypes") or ())
+    back = other_sides().get(name) or {}
     return make(name, cost or row.get("mana_cost") or "", f"{types} - {subtypes}", pt=pt, keywords=" ".join(keywords),
-                known=False, choose=chosen[0] if chosen else 1, **parts)
+                known=False, choose=chosen[0] if chosen else 1, back=back["name"] if "Land" in back.get("types", ()) else "", **parts)
 
 
 _HARM = re.compile(r"you lose|you discard|sacrifice|skip|can't|each player|all players|damage to you|unless|if you don't|(?:exile|return|tap) (?:\{this\}|it)|doesn't untap|"
@@ -130,22 +140,12 @@ def _plain(rule: str) -> str:
 def _line(line: str, parts: dict[str, list], spell: bool) -> bool:
     """Read one line of text; False if it says something the reader does not know."""
     cost, colon, effect = line.partition(": ")
-    if colon and "Add " in effect:
-        asked = None
-        if m := re.search(r"Activate only if ([^.]+)\.?$", effect):
-            if (asked := phrases.condition(m[1])) is None:
-                return False
-        mana = _mana(effect)
-        extra = _extra(cost)
-        if mana and extra is not None:
-            hurt = re.search(r"deals (\d+) damage to you", effect)
-            effects = (mana, *((Damage(int(hurt.group(1)), to=YOU),) if hurt else ()))
-            pips = "".join(re.findall(r"\{[0-9WUBRGC/]+\}", cost))
-            parts["abilities"].append(Ability(mana.mana or "any", pips, extra, effects, condition=asked))
-            return True
-        return False
+    if colon and "Add " in effect or "add one mana of that color" in effect:
+        return _source(cost, effect, parts)
     low = line.lower()
-    if re.search(r"enters tapped\.?$", low):
+    if m := re.fullmatch(r"as \{this\} enters, you may pay (\d+) life\. if you don't, it enters tapped\.?", low):
+        parts["enters"].append(EntersTapped(unless=PayLife(int(m[1]))))
+    elif re.search(r"enters tapped\.?$", low):
         parts["enters"].append(EntersTapped())
     elif "doesn't untap during your untap step" in low:
         parts["static"].append(StaysTapped())
@@ -165,25 +165,29 @@ def _line(line: str, parts: dict[str, list], spell: bool) -> bool:
     return True
 
 
-def _mana(effect: str) -> AddMana | None:
-    if m := re.search(r"Add ((?:\{[WUBRGC]\})+)(?:\.|$)", effect):
-        return AddMana("".join(re.findall(r"[WUBRGC]", m.group(1))))
-    if m := re.search(r"Add (one|two|three) mana (?:of|in) any (?:one )?(?:color|combination)", effect):
-        among = "identity" if "color identity" in effect else COLOURS
-        return AddMana(any=_WORDS[m.group(1)], among=among, split="combination" in effect) if "among" not in effect else None
-    return None
-
-
-def _extra(cost: str) -> tuple[CostPart, ...] | None:
-    """The part of a cost that is not mana, or None if it holds something unread."""
-    out: list[CostPart] = []
-    for part in (p.strip() for p in cost.split(",")):
-        if part == "{T}":
-            out.append(TAP)
-        elif m := re.fullmatch(r"Pay (\d+) life", part):
-            out.append(PayLife(int(m.group(1))))
-        elif part.lower() in ("sacrifice {this}", "sacrifice this artifact", "sacrifice this land"):
-            out.append(Sacrifice())
-        elif not re.fullmatch(r"(\{[0-9WUBRGC/]+\})+", part):
-            return None
-    return tuple(out)
+def _source(cost: str, effect: str, parts: dict[str, list]) -> bool:
+    """An ability that makes mana."""
+    asked, once, cost = None, "nly once each turn" in effect, cost.removeprefix("- ")
+    effect = re.sub(r"\.? ?Activate only (?:during your turn and only )?once each turn\.?$", "", effect)
+    if m := re.search(r"\.? ?Activate only if ([^.]+)\.?$", effect):
+        if (asked := phrases.condition(m[1])) is None:
+            return False
+        effect = effect[:m.start()]
+    more = None
+    if m := re.search(r"\. If ([^.]+), add ([^.]+) instead\.?$", effect):           # unread, it is the less of the two
+        when, much = phrases.condition(m[1]), mana(f"Add {m[2]}")
+        effect = effect[:m.start()] + "."
+        more = (when, much) if when is not None and much is not None else None
+    made, paid = mana(effect), phrases.extra_cost(cost)
+    if made is None or paid is None or re.match(r"[+-]|0$", cost):                    # a planeswalker's: phrases reads its rules
+        return False
+    plain = all(isinstance(c, (TapSelf, PayLife)) or c == Sacrifice() for c in paid[1])
+    if not plain and (made.only is not None or made.only_spells or made.only_abilities):
+        return False                                                                  # a decision of its own whose mana would float: we could not use it
+    key = made.mana or "any" if plain else f"ability {len(parts['abilities']) + 1}"
+    if any(a.key == key for a in parts["abilities"]):
+        key = f"ability {len(parts['abilities']) + 1}"
+    hurt = re.search(r"deals (\d+) damage to you", effect)
+    parts["abilities"].append(Ability(key, paid[0], paid[1], (If(more[0], (more[1],), (made,)) if more else made, *((Damage(int(hurt.group(1)), to=YOU),) if hurt else ())), condition=asked,
+                                      per_turn=1 if once else None))
+    return True

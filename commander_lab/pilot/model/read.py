@@ -21,6 +21,8 @@ from .state import Assault, Item, Ref, Side, State, Thing, replace
 _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
 _COMES_AS = re.compile(r"Use effect of (.+?)\?")          # asked while a card of ours enters that may be a copy
 _TYPE = "Chosen type: "
+_COLOUR = "Chosen color: "
+_LETTERS = {"White": "W", "Blue": "U", "Black": "B", "Red": "R", "Green": "G"}
 HIDDEN = "Face Down"                                       # how the engine lists a card that lies turned over: that is not its name
 EARLY = ("UNTAP", "UPKEEP", "DRAW", "PRECOMBAT_MAIN")        # in this order; after any later step they belong to another turn
 _PLAYED = re.compile(r"Commander (\d+) times? played")
@@ -38,6 +40,7 @@ class Knowledge:
     last_turn: bool = False
     owed: tuple[str, ...] = ()
     promised: int = 0                                  # cards to draw in the upkeep of the turn to come
+    bound: str = ""                                    # floating mana that may be spent on some things only: the engine does not show which
     casts: int = 0
     creature_casts: int = 0
     table_casts: int = 0
@@ -52,15 +55,16 @@ class Knowledge:
     comes: str = ""                                    # the card of ours that was asked whether it comes as a copy
     lent: frozenset[str] = frozenset()                 # cards in exile that the engine let us play this turn
     used: frozenset[str] = frozenset()                 # permanents whose ability for once a turn was used
+    hosts: tuple[tuple[str, str], ...] = ()            # an Aura or Equipment of ours, and what it was put on: the board does not show it
     guests: tuple[tuple[str, str], ...] = ()           # id of what is ours for this turn only, and where it goes then
 
     def at(self, round: int, active: str, step: str = "", me: str = "") -> "Knowledge":
         same = self.turn == (round, active)
         if same and not (self.step and step in EARLY and self.step not in EARLY[:EARLY.index(step) + 1]):
-            return self if step in ("", self.step) else replace(self, step=step)
+            return self if step in ("", self.step) else replace(self, step=step, bound="")
         ours = active == me                            # what was owed is paid by now, or the game is lost
         return replace(self, step=step, nth=self.nth + 1 if same else 0, turns=self.turns[1:] if ours else self.turns, last_turn=ours and self.turns[:1] == (True,),
-                       owed=() if ours else self.owed, promised=0, turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
+                       owed=() if ours else self.owed, promised=0, bound="", turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
 
 
 def remember(req: Any, known: Knowledge) -> Knowledge:
@@ -101,6 +105,9 @@ def read(req: Any, known: Knowledge) -> State:
     stack = tuple(replace(i, thing=here.get(i.card.name)) if i.mine and not i.is_spell else i for i in stack)
     printed = dict(known.cards)
     me = replace(me, battlefield=_for_now(me.battlefield, {str(c.get("id")) for c in mine.get("battlefield") or [] if c.get("copy")}, printed, dict(known.guests)))
+    if known.hosts:
+        there, hosts = {t.id for t in me.battlefield}, dict(known.hosts)
+        me = replace(me, battlefield=tuple(replace(t, attached=hosts[t.id]) if hosts.get(t.id) in there else t for t in me.battlefield))
     copies = {str(c.get("id")) for c in mine.get("battlefield") or [] if c.get("copy")} - set(printed)     # which card of ours it is, is not shown
     seen = Bag(printed.get(t.id, t.card.name) for zone in (hand, me.battlefield, me.graveyard, me.command, me.exile) for t in zone
                if not t.token and t.id not in copies)
@@ -110,6 +117,8 @@ def read(req: Any, known: Knowledge) -> State:
     seen.update(i.card.name for i in stack if i.mine and i.is_spell)
     unseen = frozenset((known.deck - seen).keys())
     pool = "".join(c * int(n) for c, n in (mine.get("mana_pool") or {}).items() if c in "WUBRGC")
+    bound = "".join(sorted((Bag(known.bound) & Bag(pool)).elements()))
+    pool = "".join((Bag(pool) - Bag(bound)).elements())
     shown = obs.get("shown_hands") or {}
     others = tuple(replace(s, known_hand=tuple(find(str(n)) for n in shown.get(s.name, ())))
                    for s in (_side(p, ()) for p in board if not p.get("is_you")))
@@ -118,7 +127,7 @@ def read(req: Any, known: Knowledge) -> State:
         for m in (_PLAYED.search(str(r)) for r in p.get("rules") or []):
             if m:
                 casts[called(p["name"])] = max(casts.get(called(p["name"]), 0), int(m.group(1)))
-    state = State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), round=req.turn or 0,
+    state = State(me=me, hand=hand, others=others, stack=stack, pool="".join(sorted(pool)), bound=bound, round=req.turn or 0,
                  active=req.active_player or "", step=req.step or "", lands_played=int(obs.get("land_drops_used") or 0),
                  casts=known.casts, creature_casts=known.creature_casts, table_casts=known.table_casts, other_casts=known.other_casts,
                  commander_casts=tuple(sorted(casts.items())), unseen=unseen, top=tuple(n for n in known.top if n in unseen),
@@ -166,15 +175,16 @@ def _thing(c: dict, commanders: tuple[str, ...], in_play: bool = False) -> Thing
         card = _no_creature(card)
     imprint = next((m.group(1) for r in rules for m in [_IMPRINT.search(r)] if m), "")
     named = next((r.removeprefix(_TYPE) for r in rules if r.startswith(_TYPE)), "")
+    chosen = next((_LETTERS.get(r.removeprefix(_COLOUR), "") for r in rules if r.startswith(_COLOUR)), "")
     return Thing(str(c.get("id")), card, of_type=named, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
                  counters=tuple(sorted((str(k), int(n)) for k, n in (c.get("counters") or {}).items())),
-                 imprint="".join(sorted(find(imprint).colours)) if imprint else "", token=bool(c.get("token")),
+                 imprint="".join(sorted(find(imprint).colours)) if imprint else chosen, token=bool(c.get("token")),
                  commander=card.name in commanders and not c.get("copy"), power=_int(c.get("power")), toughness=_int(c.get("toughness")),
                  shield=shown(rules) if in_play else frozenset())
 
 
 def _card(c: dict, rules: tuple[str, ...]) -> Card:
-    plain = tuple(r for r in rules if not r.startswith(("Commander ", "[", _TYPE)))
+    plain = tuple(r for r in rules if not r.startswith(("Commander ", "[", _TYPE, _COLOUR)))
     return find(str(c["name"]), plain, str(c.get("mana_cost") or ""), c.get("power"), c.get("toughness"), land=bool(c.get("is_land")))
 
 

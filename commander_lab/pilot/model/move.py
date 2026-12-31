@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter as Bag
 from functools import lru_cache
 
 from ..cards import find
@@ -114,17 +115,32 @@ def taps(state: State, s: Spend | Tap | Convoke) -> bool:
     return s.ability >= len(made) or any(isinstance(c, v.TapSelf) for c in made[s.ability].extra)
 
 
+def _used(state: State, s: Tap) -> v.Ability | None:
+    if (thing := state.thing(s.source.id)) is None:
+        return None
+    made = [a for a in all_abilities(state, thing) if a.is_mana]
+    return made[s.ability] if s.ability < len(made) else None
+
+
 def paid(state: State, p: Payment) -> State:
     """The position after a payment: mana spent, sources tapped or gone, life lost, cards given up."""
-    pool, tapped, flat = state.pool, {r.id for r in p.tapped}, steps_of(p)
+    pool, tapped, flat, tied, once = state.pool, {r.id for r in p.tapped}, steps_of(p), "", set[str]()
     for s in flat:
         if isinstance(s, Tap):
             pool = added(pool, s.makes)
+            if (a := _used(state, s)) is not None:
+                tied += s.makes if a.bound else ""
+                once |= {s.source.id} if a.per_turn else set()
         if taps(state, s):
             tapped.add(s.source.id)
     for s in flat:
         if isinstance(s, Spend):
             pool = spent(pool, s.colour)
+    if tied:                                                             # what is over of it can be spent on little
+        over = "".join(((Bag(pool) - Bag(state.pool)) & Bag(tied)).elements())
+        pool, state = "".join(sorted((Bag(pool) - Bag(over)).elements())), replace(state, bound=added(state.bound, over))
+    if once:
+        state = replace(state, used=tuple(sorted({*state.used, *once})))
     me = state.me
     field = tuple(replace(t, tapped=True) if t.id in tapped else t for t in me.battlefield) if tapped else me.battlefield
     state = replace(state, pool=pool, me=replace(me, battlefield=field, life=me.life - p.life))

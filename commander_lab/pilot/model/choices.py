@@ -87,7 +87,7 @@ def _of(state: State, e: v.Effect, a: Asker) -> list[Chosen] | None:
     """The choices of one effect; None: it asks nothing."""
     if (targets := targets_of(state, e, a)) is not None:
         if isinstance(e, v.ExileObject) and e.returns == "at once" or isinstance(e, v.Return) and e.to == v.BATTLEFIELD:
-            return [(t, p) for t in targets for p in _comes(state, [state.thing(r.id) for r in t], a)]
+            return [(t, p) for t in targets for p in _comes(state, [state.thing(r.id) or _theirs(state, r.id) for r in t], a)]
         return [(t, ()) for t in targets]
     ask = _ASK.get(type(e))
     return ask(state, e, a) if ask else None
@@ -122,7 +122,11 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
     if isinstance(e, v.Return) and e.zone == v.GRAVEYARD and not e.top and not e.each and e.what.name not in (SELF, IT):
         fit = [g.ref for g in state.me.graveyard if g.id != a.thing.id and _fits(state, e.what, g.card, a, g)]
         fit += [t.ref for t in a.coming if not a.thing.card.known and t.id != a.thing.id and not t.token and _fits(state, e.what, t.card, a, t)]
-        return [*_single(fit), *(combinations(fit[-MANY:], 2) if e.count == 2 and not a.thing.card.known else ())]
+        if e.theirs:                                                      # the dearest of the others': there may be many
+            fit += [g.ref for g in sorted((g for o in state.others for g in o.graveyard if _fits(state, e.what, g.card, a, g)), key=lambda g: -g.card.value)[:VICTIMS]]
+        if e.count == 2:                                                  # two targets it must have, unless "up to" says otherwise
+            return list(combinations(fit[-MANY:], 2)) if a.thing.card.known else [*_single(fit), *combinations(fit[-MANY:], 2)]
+        return _single(fit)
     if isinstance(e, (v.GainControl, v.BecomeCopy, v.Attach, v.Tap)) and not getattr(e, "each", False) and getattr(e.what, "name", "") != "attached":
         if isinstance(e, v.BecomeCopy) and e.zone == v.GRAVEYARD:
             return _single(g.ref for g in state.me.graveyard if _fits(state, e.what, g.card, a, g))
@@ -211,6 +215,15 @@ def _players(state: State) -> list[Ref]:
     """One of several opponents who differ in nothing but their names."""
     return list({(o.life, o.hand_size, o.library_size, o.lost, tuple(sorted(t.card.name for t in o.battlefield)), len(o.graveyard)): Ref(o.id, o.name)
                  for o in reversed(state.others)}.values())[::-1]
+
+
+def _theirs(state: State, id: str) -> Thing | None:
+    return next((g for o in state.others for g in o.graveyard if g.id == id), None)
+
+
+def _lost(state: State, a: Asker) -> Ref | None:
+    """The permanent given up for the play."""
+    return next((t.ref for t in state.me.battlefield if t.id in a.gone and t.id != a.thing.id), None)
 
 
 def _single(refs: Iterable[Ref]) -> list[tuple[Ref, ...]]:
@@ -309,7 +322,7 @@ def _choose(state: State, e: v.Choose, a: Asker) -> list[Chosen]:
 def _search(state: State, e: v.Search, a: Asker) -> list[Chosen] | None:
     if e.who != YOU:
         return None
-    what = exact(state, e.what, me=a.thing, x=a.x, it=a.it) if e.pay_above is None else e.what
+    what = exact(state, e.what, me=a.thing, x=a.x, it=a.it, gone=_lost(state, a)) if e.pay_above is None else e.what
     fit = [Ref(LIB + n, n) for n in sorted(a.wants & state.unseen) if matches(what, find(n), x=a.x, asker=a.thing.card)]
     if v.GRAVEYARD in e.zones:
         fit += [g.ref for g in state.me.graveyard if g.id != a.thing.id and matches(what, g.card, thing=g, x=a.x, asker=a.thing.card)]

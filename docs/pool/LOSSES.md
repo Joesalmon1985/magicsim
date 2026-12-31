@@ -39,7 +39,13 @@ by A, B and C alike; `scripts/wide_report.py tr-w01 tr-w01r` puts them in the pl
 | Mana from what is given up for it (Lotus Petal) left the card on the battlefield in the trial turns, so what such a card starts was not found. | Rules knowledge | - | `endless.plays`; the choices it sets off are those of any other play |
 | Hexproof, shroud, ward and protection were not reckoned with when a target was chosen: plays were aimed at what cannot be aimed at. | Rules knowledge | yes, and it stays | `model/guard.py`, `Thing.shield`; `tests/pilot/test_guarded.py` |
 | The engine separates the lines of a card's text in its own way, and the reader took them for one line: additional costs and modes of cards read from their text were never seen in games. | Interface | yes, and it stays | `generic._plain`; `tests/pilot/test_read_patterns.py` |
-| A question nobody had planned was answered "no" while a play was being announced, which takes the play back; it was then barred for the turn. | Interface | not measured | `execute/send.py`, `_cancels`. No unit test of its own yet |
+| A question nobody had planned was answered "no" while a play was being announced, which takes the play back; it was then barred for the turn. | Interface | not measured | `Pilot._cancels`; its test comes with the next batch |
+| Mana that may be spent on some things only (Delighted Halfling, Mishra's Workshop) was taken for free mana, so a play was announced that could not be paid and was taken back. | Rules knowledge | not measured | `cards/manatext.py`, `State.bound`; `tests/pilot/test_mana_text.py` |
+| Fellwar Stone and Exotic Orchard were thought to make every colour if an opponent had Command Tower. | Rules knowledge | not measured | `model/mana.py` |
+| Spells that are lands on their other side could not be played as lands: 38 cards, 82 decks. | Rules knowledge | not measured | `data/catalogue/other-sides.json`, `scripts/make_other_sides.py`; `tests/pilot/test_other_sides.py` |
+| Lands that ask for life or else come tapped were read as always tapped. | Rules knowledge | not measured | `generic._line` |
+| An Aura that asks for its target as it is cast got no answer from the plan (Animate Dead). | Interface | not measured | `execute/reply.py`, `_own` |
+| What an Aura or Equipment is attached to is not on the engine's board. | Interface | not measured | `Memory._worn`, `Knowledge.hosts` |
 
 `scripts/combo_forward.py` finds such faults in minutes: it plays each combination to its end against opponents with little left, and looks at the
 board as new after every play. 60 of the 69 positions win; the others have nothing on the board that starts the loop.

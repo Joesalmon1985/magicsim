@@ -54,6 +54,7 @@ class Filter:
     other: bool = False                    # not the object that asks
     counter: str = ""                      # has a counter of this kind
     either: tuple["Filter", ...] = ()      # or any one of these
+    min_power: int | None = None
 
 
 ANY = Filter()
@@ -148,7 +149,13 @@ class IsA:
     of: str = IT
 
 
-Condition = Union[AtLeast, Was, TurnIs, IsA]
+@dataclass(frozen=True)
+class All:
+    """Each of these holds."""
+    of: tuple["Condition", ...]
+
+
+Condition = Union[AtLeast, Was, TurnIs, IsA, All]
 
 
 # ---- costs -------------------------------------------------------------------------------------------------------

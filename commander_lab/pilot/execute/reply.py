@@ -43,7 +43,9 @@ def _shown(a: Action, top: Item) -> bool:
 
 
 def _own(a: Action) -> Action:
-    return replace(a, picks=tuple(k for k in a.picks if not k.of))
+    """An Aura asks what it is for as it is cast, though the model lets it choose as it enters (Animate Dead)."""
+    aura = a.source.name if a.source is not None and "Aura" in find(a.source.name).subtypes else ""
+    return replace(a, picks=tuple(k for k in a.picks if not k.of or k.of == aura and k.what == "target"))
 
 
 def _of_trigger(a: Action, name: str, about: Thing | None) -> Action:

@@ -11,8 +11,8 @@ from functools import cached_property
 from typing import Union
 
 from .words import *  # noqa: F403 - one language, two files
-from .words import (ANY, BATTLEFIELD, BOTTOM, COLOURS, CREATURE, EACH, EXILE, GRAVEYARD,  # noqa: F401
-                    HAND, LAND, LIBRARY, NONLAND, OPPONENTS, SELF, TURN, YOU, Amount, Condition, CostPart, Filter, of)
+from .words import (ANY, AddCounters, BATTLEFIELD, BOTTOM, COLOURS, CREATURE, EACH, EXILE, GRAVEYARD,  # noqa: F401
+                    HAND, LAND, LIBRARY, NONLAND, OPPONENTS, RemoveCounters, SELF, TURN, YOU, Amount, Condition, CostPart, Filter, of)
 
 
 # ---- effects -----------------------------------------------------------------------------------------------------
@@ -275,6 +275,7 @@ class Return:
     top: bool = False
     but: But = But()
     each: bool = False                     # every one that matches, without targets
+    theirs: bool = False                   # "from a graveyard": those of the opponents too
 
 
 @dataclass(frozen=True)
@@ -435,7 +436,7 @@ class PayLessMana:
 @dataclass(frozen=True)
 class MoreMana:
     """A permanent that matches (or what this is "attached" to) makes extra mana when tapped for mana: ``mana=""``: one of a type it
-    made."""
+    made; "any": one of any colour, "imprint": of the colour chosen for it."""
     what: Union[Filter, str]
     mana: str = ""
     times: int = 1                         # 3: three times as much instead
@@ -672,9 +673,18 @@ class Ability:
 
     @cached_property
     def is_mana(self) -> bool:
-        """It makes mana, and at most hurts us besides: then it never uses the stack."""
-        flat = [x for e in self.effects for x in ((*e.then, *e.otherwise) if isinstance(e, If) else (e,))]
-        return any(isinstance(e, AddMana) for e in flat) and all(isinstance(e, (AddMana, Damage, LoseLife)) for e in flat)
+        """It makes mana, and at most hurts us besides: then it never uses the stack, unless a planeswalker does it."""
+        flat = self._flat
+        return not any(isinstance(c, (AddCounters, RemoveCounters)) and c.kind == "loyalty" for c in self.extra) and any(isinstance(e, AddMana) for e in flat) and all(isinstance(e, (AddMana, Damage, LoseLife)) for e in flat)
+
+    @property
+    def _flat(self) -> list[Effect]:
+        return [x for e in self.effects for x in ((*e.then, *e.otherwise) if isinstance(e, If) else (e,))]
+
+    @cached_property
+    def bound(self) -> bool:
+        """What its mana may be spent on is limited."""
+        return any(isinstance(e, AddMana) and (e.only is not None or e.only_spells or e.only_abilities) for e in self._flat)
 
 
 @dataclass(frozen=True)

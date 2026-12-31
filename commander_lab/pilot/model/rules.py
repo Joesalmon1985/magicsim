@@ -9,7 +9,7 @@ from collections import Counter
 
 from ..cards import find
 from ..cards.card import Card, Cost, cost_of, on_top
-from ..cards.vocabulary import (ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
+from ..cards.vocabulary import (All, ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
                                 CAST_FROM_ELSEWHERE, CAST_FROM_GRAVE, BATTLEFIELD, CREATURE, CannotLose, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
                                 THAT_MUCH, Tax, Trigger, TurnIs, Value, Was, Way, YOU)
@@ -58,7 +58,7 @@ def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0,
         return False
     if what.counter and not (thing is not None and thing.counter(what.counter)):
         return False
-    if what.max_power is not None and _power(card, thing) > what.max_power:
+    if what.max_power is not None and _power(card, thing) > what.max_power or what.min_power is not None and _power(card, thing) < what.min_power:
         return False
     if what.whose != "anyone" and what.whose != whose:
         return False
@@ -194,6 +194,8 @@ def holds(state: State, condition: Condition | None, *, me: Thing | None = None,
         return True
     if isinstance(condition, AtLeast):
         return amount(state, condition.amount, me=me, x=x, it=it) >= amount(state, condition.n, me=me, x=x, it=it)
+    if isinstance(condition, All):
+        return all(holds(state, c, me=me, x=x, was=was, it=it, aim=aim) for c in condition.of)
     if isinstance(condition, Was):
         return condition.word in was or condition.word == "attached" and me is not None and any(t.id == me.attached for t in state.me.battlefield)
     if isinstance(condition, IsA):

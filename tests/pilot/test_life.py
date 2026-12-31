@@ -6,6 +6,7 @@ from test_model import at
 
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import TABLE
+from commander_lab.pilot.cards.vocabulary import Unsaid
 from commander_lab.pilot.decks import DECKS
 from commander_lab.pilot.model.state import State, Thing, replace
 from commander_lab.pilot.tactics.features import _sting, _toll, life_that_lasts
@@ -48,7 +49,9 @@ def test_what_we_can_no_longer_pay_for_is_a_card_like_any_other(name: str) -> No
     def held(life: int) -> float:
         return value(with_life(at(name, "Swamp|Island|Mountain"), life), DECK) - value(with_life(at("", "Swamp|Island|Mountain"), life), DECK)
     if not find(name).is_land:
-        assert held(price) < held(price + 1) == pytest.approx(held(40))
+        assert held(price) <= held(price + 1) == pytest.approx(held(40))
+        if not any(isinstance(e, Unsaid) and not e.trifle for e in find(name).cast):       # half read, it is worth no more than any card to begin with
+            assert held(price) < held(price + 1)
 
 
 @pytest.mark.parametrize("life", [4, 6, 9])

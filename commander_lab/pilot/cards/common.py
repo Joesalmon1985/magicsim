@@ -1,0 +1,47 @@
+"""Cards that many decks of the pool hold and whose text the reader does not take: described by hand."""
+
+from .card import card
+from .vocabulary import *  # noqa: F403
+
+# ---- answers -----------------------------------------------------------------------------------------------------
+card("Chaos Warp", "{2}{R}", "Instant", cast=[ExileObject(Filter()), Unsaid("its owner may get a permanent for it", trifle=True)])
+card("Feed the Swarm", "{1}{B}", "Sorcery", cast=[
+    Destroy(either(of(CREATURE, whose=OPPONENT), of(ENCHANTMENT, whose=OPPONENT))), LoseLife(Value("mana value", of="target"))])
+card("Dispatch", "{W}", "Instant", cast=[If(AtLeast(Count(of(ARTIFACT)), 3), (ExileObject(of(CREATURE)),), (Unsaid("only taps it", trifle=True),))])
+card("Return to Dust", "{2}{W}{W}", "Instant", cast=[
+    ExileObject(of(ARTIFACT, ENCHANTMENT)), Unsaid("in our main phase a second one", trifle=True)])
+card("Culling Ritual", "{2}{B}{G}", "Sorcery", cast=[
+    Destroy(Filter(without=(LAND,), max_value=2), each=True), Unsaid("a mana for each that was destroyed", trifle=True)])
+card("All Is Dust", "{7}", "Kindred Sorcery - Eldrazi", cast=[Destroy(Filter(colours="WUBRG"), each=True)])
+
+# ---- out of the graveyard ----------------------------------------------------------------------------------------
+card("Victimize", "{2}{B}", "Sorcery", extra=[Sacrifice(of(CREATURE))], cast=[                # in truth given up as it resolves
+    Return(of(CREATURE, whose=YOU), to=BATTLEFIELD, count=2, but=But(tapped=True))])
+card("Persist", "{1}{B}", "Sorcery", cast=[
+    Return(of(CREATURE, without=("Legendary",), whose=YOU), to=BATTLEFIELD), Unsaid("with a -1/-1 counter", trifle=True)])
+card("Stitch Together", "{B}{B}", "Sorcery", cast=[If(AtLeast(Count(ANY, zone=GRAVEYARD), 7), (
+    Return(of(CREATURE, whose=YOU), to=BATTLEFIELD),), (Return(of(CREATURE, whose=YOU)),))])
+card("Beacon of Unrest", "{3}{B}{B}", "Sorcery", cast=[Return(of(ARTIFACT, CREATURE), to=BATTLEFIELD, theirs=True), ShuffleItself()])
+card("Dread Return", "{2}{B}{B}", "Sorcery", cast=[Return(of(CREATURE, whose=YOU), to=BATTLEFIELD)],
+     ways=[Way("flashback", "", extra=(Sacrifice(of(CREATURE), 3),), zone=GRAVEYARD)])
+card("Past in Flames", "{3}{R}", "Sorcery", cast=[
+    Grant(CastFromGraveyard(INSTANT_OR_SORCERY, exiled_after=True)), Unsaid("only what is there when this resolves", trifle=True)],
+     ways=[Way("flashback", "{4}{R}", zone=GRAVEYARD)])
+for _name, _cost in (("Animate Dead", "{1}{B}"), ("Necromancy", "{2}{B}"), ("Dance of the Dead", "{1}{B}")):
+    card(_name, _cost, "Enchantment - Aura", triggers=[Trigger(ENTERS, (Return(of(CREATURE), to=BATTLEFIELD, theirs=True),))],
+         static=[Unsaid("the creature goes with it, and is a little smaller or stays tapped", trifle=True)])
+
+# ---- cards and mana ----------------------------------------------------------------------------------------------
+card("Eldritch Evolution", "{1}{G}{G}", "Sorcery", extra=[Sacrifice(of(CREATURE))],
+     cast=[Search(of(CREATURE, max_value=Value("mana value", of="sacrificed", plus=2)), to=BATTLEFIELD), Unsaid("exiled afterwards", trifle=True)])
+card("Neoform", "{G}{U}", "Sorcery", extra=[Sacrifice(of(CREATURE))], cast=[
+    Search(of(CREATURE, max_value=Value("mana value", of="sacrificed", plus=1), min_value=Value("mana value", of="sacrificed", plus=1)), to=BATTLEFIELD)])
+card("Mana Geyser", "{3}{R}{R}", "Sorcery", cast=[AddMana("R", times=Count(of(LAND, tapped=True), whose=OPPONENT))])
+card("Shamanic Revelation", "{3}{G}{G}", "Sorcery", cast=[Draw(Count(of(CREATURE))), GainLife(Count(of(CREATURE, min_power=4), times=4))])
+card("Fact or Fiction", "{3}{U}", "Instant", cast=[Dig(5, take=2, rest=GRAVEYARD)])
+card("Infectious Inquiry", "{2}{B}", "Sorcery", cast=[Draw(2), LoseLife(2), Unsaid("each opponent gets a poison counter", trifle=True)])
+card("Valakut Awakening", "{2}{R}", "Instant", back="Valakut Stoneforge", cast=[
+    Unsaid("any number of cards go under the library first, and as many come", trifle=True), Draw(1)])
+card("Sea Gate Restoration", "{4}{U}{U}{U}", "Sorcery", back="Sea Gate, Reborn", cast=[Draw(Count(ANY, zone=HAND, plus=1))])
+card("Malakir Rebirth", "{B}", "Instant", back="Malakir Mire", cast=[
+    LoseLife(2), Unsaid("our creature comes back if it dies this turn")])

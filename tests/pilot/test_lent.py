@@ -8,7 +8,7 @@ from commander_lab.pilot.cards import find
 from commander_lab.pilot.execute.memory import Memory
 from commander_lab.pilot.model.actions import actions
 from commander_lab.pilot.model.apply import apply
-from commander_lab.pilot.model.state import Kind, State
+from commander_lab.pilot.model.state import Kind, State, replace
 from commander_lab.pilot.decks import DECKS
 from commander_lab.pilot.tactics import plans
 
@@ -66,3 +66,27 @@ def test_a_second_land_is_not_played_from_there() -> None:
 def test_a_plan_plays_it(name: str) -> None:
     found = plans(memory().see(request((name,), (name,))), DECK)
     assert any(a.source and a.source.name == name for p in found for a in p.steps)
+
+
+def test_what_an_aura_was_put_on_is_remembered() -> None:
+    """The board does not show it. When either is gone, so is the bond."""
+    field, m = ("Badlands", "Volcanic Island", "Swamp"), Memory.new("me", ["Wild Growth", "Badlands", "Volcanic Island", "Swamp"], [])
+
+    def at(names: tuple[str, ...], hand: tuple[str, ...] = (), stack: bool = False) -> State:
+        req = request((), (), field=names)
+        mine = req.observation["board"][0]
+        for k, c in enumerate(mine["battlefield"]):
+            c["id"] = "g" if c["name"] == "Wild Growth" else f"b{k}"
+        mine["hand"] = [{"id": "g", "name": n} for n in hand]
+        if stack:
+            req.observation["stack"] = [{"id": "g", "name": "Wild Growth", "owner": "me"}]
+        return m.see(req)
+    before = at(field, hand=("Wild Growth",))
+    cast = next((a for a in actions(replace(before, pool="G")) if a.kind is Kind.CAST and a.targets and a.targets[0].id == "b1"), None)
+    assert cast is not None
+    m.send(cast)
+    at(field, stack=True)
+    after = at((*field, "Wild Growth"))
+    assert next(t for t in after.me.battlefield if t.id == "g").attached == "b1"
+    assert next(t for t in at((*field, "Wild Growth")).me.battlefield if t.id == "g").attached == "b1"
+    assert not any(t.attached for t in at((field[0],)).me.battlefield) and not m.known.hosts

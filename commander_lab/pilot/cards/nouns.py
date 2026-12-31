@@ -10,7 +10,7 @@ from functools import lru_cache
 from .card import Card, make
 from .vocabulary import Ability, AddMana, Sacrifice
 from .words import (ANY, ANYONE, ARTIFACT, BATTLE, CREATURE, ENCHANTMENT, GRAVEYARD, HAND, INSTANT, LAND, OPPONENT, PLANESWALKER, SORCERY, YOU, Amount,
-                    Count, Filter, Value)
+                    Count, Counters, Devotion, EACH, Filter, Value, of)
 
 NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "thirteen": 13,
            "another": 1, "that": 1, "the": 1}
@@ -52,9 +52,9 @@ def things(text: str) -> Filter | None:
     if m := re.search(r" with (?:mana value|power) (\d+|x) or (less|greater)$", text):
         text, n = text[:m.start()], number(m[1])
         power = "power" in m[0]
-        if power and (m[2] == "greater" or not isinstance(n, int)):
+        if power and not isinstance(n, int):
             return None
-        more["max_power" if power else "max_value" if m[2] == "less" else "min_value"] = n
+        more[("max_power" if m[2] == "less" else "min_power") if power else "max_value" if m[2] == "less" else "min_value"] = n
     if m := re.search(r" with a \+1/\+1 counter on it$", text):
         text = text[:m.start()]
         more["counter"] = "+1/+1"
@@ -167,6 +167,22 @@ def how_many(text: str) -> Amount | None:
     return Count(replace(what, whose=ANYONE))
 
 
+def amount_of(text: str) -> Amount | None:
+    """``the number of Elves on the battlefield``, ``Goblins you control``, ``{this}'s power``, ``your devotion to green``."""
+    text = text.lower().strip(" .").removeprefix("the number of ")
+    if m := re.fullmatch(r"your devotion to (white|blue|black|red|green)", text):
+        return Devotion({"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[m[1]])
+    if text == "the greatest power among creatures you control":
+        return Value("power", of=of(CREATURE, whose=YOU))
+    if m := re.fullmatch(r"([+/\w-]+) counters? on \{this\}", text):
+        return Counters(m[1])
+    if text.endswith(" on the battlefield"):
+        what = things(text.removesuffix(" on the battlefield"))
+        return None if what is None or what.whose != "anyone" or what.other else Count(what, whose=EACH)
+    n = how_many(text)
+    return None if n is None or isinstance(n, Count) and n.what.other else n
+
+
 _TOKEN = re.compile(rf"(?:tapped )?(?:(?P<name>[A-Z][\w', -]*?), a )?(?:legendary )?(?P<pt>\d+/\d+|X/X) (?P<colours>(?:(?:white|blue|black|red|green|colorless)(?:,? and |, )?)+) (?P<kinds>[A-Z][\w -]*?) "
                     r"(?P<types>(?:artifact |enchantment )?creature) tokens?(?: with (?P<with>[a-z, ]+))?$")
 PLAIN_TOKENS = {"treasure": "Treasure", "clue": "Clue", "food": "Food"}
@@ -198,4 +214,4 @@ def token_card(name: str) -> Card:
                 abilities=given, known=False)
 
 
-__all__ = ["ANY", "NUMBER", "how_many", "number", "things", "token", "token_card"]
+__all__ = ["ANY", "NUMBER", "amount_of", "how_many", "number", "things", "token", "token_card"]

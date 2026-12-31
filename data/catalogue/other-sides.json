@@ -1,0 +1,880 @@
+{
+ "from": "the engine's card source",
+ "sides": {
+  "Agadeem's Awakening": {
+   "name": "Agadeem, the Undercrypt",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {B}."
+   ]
+  },
+  "Bala Ged Recovery": {
+   "name": "Bala Ged Sanctuary",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {G}."
+   ]
+  },
+  "Barkchannel Pathway": {
+   "name": "Tidechannel Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {U}."
+   ]
+  },
+  "Birgi, God of Storytelling": {
+   "name": "Harnfel, Horn of Bounty",
+   "mana_cost": "{4}{R}",
+   "mana_value": 5,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Discard a card: Exile the top two cards of your library. You may play those cards this turn."
+   ]
+  },
+  "Blex, Vexing Pest": {
+   "name": "Search for Blex",
+   "mana_cost": "{2}{B}{B}",
+   "mana_value": 4,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Look at the top five cards of your library.",
+    "You may put any number of them into your hand and the rest into your graveyard.",
+    "You lose 3 life for each card put into your hand this way."
+   ]
+  },
+  "Blightstep Pathway": {
+   "name": "Searstep Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {R}."
+   ]
+  },
+  "Boggart Trawler": {
+   "name": "Boggart Bog",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {B}."
+   ]
+  },
+  "Branchloft Pathway": {
+   "name": "Boulderloft Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {W}."
+   ]
+  },
+  "Bridgeworks Battle": {
+   "name": "Tanglespan Bridgeworks",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {G}."
+   ]
+  },
+  "Brightclimb Pathway": {
+   "name": "Grimclimb Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {B}."
+   ]
+  },
+  "Clearwater Pathway": {
+   "name": "Murkwater Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {B}."
+   ]
+  },
+  "Cosima, God of the Voyage": {
+   "name": "The Omenkeel",
+   "mana_cost": "{1}{U}",
+   "mana_value": 2,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [
+    "Vehicle"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Whenever a Vehicle you control deals combat damage to a player, that player exiles that many cards from the top of their library. You may play lands from among those cards for as long as they remain exiled.",
+    "Crew 1",
+    "AI hint to return card on 2+ counters",
+    "return to battle",
+    "draw and boost"
+   ]
+  },
+  "Cragcrown Pathway": {
+   "name": "Timbercrown Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {G}."
+   ]
+  },
+  "Darkbore Pathway": {
+   "name": "Slitherbore Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {G}."
+   ]
+  },
+  "Disciple of Freyalise": {
+   "name": "Garden of Freyalise",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {G}."
+   ]
+  },
+  "Eddie Brock": {
+   "name": "Venom, Lethal Protector",
+   "mana_cost": "{3}{B}{R}{G}",
+   "mana_value": 6,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Symbiote",
+    "Hero",
+    "Villain"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": []
+  },
+  "Emeria's Call": {
+   "name": "Emeria, Shattered Skyclave",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {W}."
+   ]
+  },
+  "Esika, God of the Tree": {
+   "name": "The Prismatic Bridge",
+   "mana_cost": "{W}{U}{B}{R}{G}",
+   "mana_value": 5,
+   "types": [
+    "Enchantment"
+   ],
+   "subtypes": [],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "At the beginning of your upkeep, reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto the battlefield and the rest on the bottom of your library in a random order."
+   ]
+  },
+  "Fell the Profane": {
+   "name": "Fell Mire",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {B}."
+   ]
+  },
+  "Flamescroll Celebrant": {
+   "name": "Revel in Silence",
+   "mana_cost": "{W}{W}",
+   "mana_value": 2,
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Your opponents can't cast spells or activate planeswalkers' loyalty abilities this turn.",
+    "Exile {this}."
+   ]
+  },
+  "Glasspool Mimic": {
+   "name": "Glasspool Shore",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {U}."
+   ]
+  },
+  "Halvar, God of Battle": {
+   "name": "Sword of the Realms",
+   "mana_cost": "{1}{W}",
+   "mana_value": 2,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [
+    "Equipment"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Equipped creature gets +2/+0 and has vigilance",
+    "Whenever equipped creature dies, return it to its owners hand",
+    "Equip {1}{W}"
+   ]
+  },
+  "Hengegate Pathway": {
+   "name": "Mistgate Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {U}."
+   ]
+  },
+  "Hydroelectric Specimen": {
+   "name": "Hydroelectric Laboratory",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {U}."
+   ]
+  },
+  "Jennifer Walters": {
+   "name": "The Sensational She-Hulk",
+   "mana_cost": "{3}{G}{W}{W}",
+   "mana_value": 6,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Gamma",
+    "Hero"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Reach",
+    "Trample",
+    "Your opponents can't cast spells during your turn.",
+    "Whenever a creature you control is dealt damage, you may have {this} deal that much damage to any target. Do this only once each turn."
+   ]
+  },
+  "Kazuul's Fury": {
+   "name": "Kazuul's Cliffs",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {R}."
+   ]
+  },
+  "King T'Challa": {
+   "name": "Black Panther, Hope Enduring",
+   "mana_cost": "{4}{W}{U}",
+   "mana_value": 6,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Warrior",
+    "Hero"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Flash",
+    "Double strike",
+    "Prevent all damage that would be dealt to {this}.",
+    "Whenever {this} deals combat damage to a player, draw a card."
+   ]
+  },
+  "Legion Leadership": {
+   "name": "Legion Stronghold",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {R} or {W}."
+   ]
+  },
+  "Malakir Rebirth": {
+   "name": "Malakir Mire",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {B}."
+   ]
+  },
+  "Needleverge Pathway": {
+   "name": "Pillarverge Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {W}."
+   ]
+  },
+  "Norman Osborn": {
+   "name": "Green Goblin",
+   "mana_cost": "{1}{U}{B}{R}",
+   "mana_value": 4,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Goblin",
+    "Human",
+    "Villain"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": []
+  },
+  "Pinnacle Monk": {
+   "name": "Mystic Peak",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {R}."
+   ]
+  },
+  "Razorgrass Ambush": {
+   "name": "Razorgrass Field",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {W}."
+   ]
+  },
+  "Revitalizing Repast": {
+   "name": "Old-Growth Grove",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {B} or {G}."
+   ]
+  },
+  "Riverglide Pathway": {
+   "name": "Lavaglide Pathway",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Add {R}."
+   ]
+  },
+  "Sea Gate Restoration": {
+   "name": "Sea Gate, Reborn",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {U}."
+   ]
+  },
+  "Sejiri Shelter": {
+   "name": "Sejiri Glacier",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {W}."
+   ]
+  },
+  "Shatterskull Smashing": {
+   "name": "Shatterskull, the Hammer Pass",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {R}."
+   ]
+  },
+  "Silundi Vision": {
+   "name": "Silundi Isle",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {U}."
+   ]
+  },
+  "Sink into Stupor": {
+   "name": "Soporific Springs",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {U}."
+   ]
+  },
+  "Spikefield Hazard": {
+   "name": "Spikefield Cave",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {R}."
+   ]
+  },
+  "Strength of the Harvest": {
+   "name": "Haven of the Harvest",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {G} or {W}."
+   ]
+  },
+  "Sundering Eruption": {
+   "name": "Volcanic Fissure",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {R}."
+   ]
+  },
+  "Tergrid, God of Fright": {
+   "name": "Tergrid's Lantern",
+   "mana_cost": "{3}{B}",
+   "mana_value": 4,
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{T}: Target player loses 3 life unless they sacrifice a nonland permanent or discard a card.",
+    "{3}{B}: Untap {this}.",
+    "it must be in the graveyard IE: Rest in Peace effect",
+    "controller gets to choose the order in which the cards enter the battlefield"
+   ]
+  },
+  "Turntimber Symbiosis": {
+   "name": "Turntimber, Serpentine Wood",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {G}."
+   ]
+  },
+  "Valakut Awakening": {
+   "name": "Valakut Stoneforge",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {R}."
+   ]
+  },
+  "Valentin, Dean of the Vein": {
+   "name": "Lisette, Dean of the Root",
+   "mana_cost": "{2}{G}{G}",
+   "mana_value": 4,
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Druid"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Whenever you gain life, you may pay {1}. If you do, put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn."
+   ]
+  },
+  "Valki, God of Lies": {
+   "name": "Tibalt, Cosmic Impostor",
+   "mana_cost": "{5}{B}{R}",
+   "mana_value": 7,
+   "types": [
+    "Planeswalker"
+   ],
+   "subtypes": [
+    "Tibalt"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you get an emblem with “You may play cards exiled with {this}, and you may spend mana as though it were mana of any color to cast those spells.”",
+    "+2: Exile the top card of each player's library.",
+    "−3: Exile target artifact or creature.",
+    "−8: Exile all cards from all graveyards. Add {R}{R}{R}.",
+    "exile all cards at one time",
+    "exile all cards at one time",
+    "exile all cards at one time",
+    "add {R}{R}{R}"
+   ]
+  },
+  "Vastwood Fortification": {
+   "name": "Vastwood Thicket",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {G}."
+   ]
+  },
+  "Wandering Archaic": {
+   "name": "Explore the Vastlands",
+   "mana_cost": "{3}",
+   "mana_value": 3,
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "Each player looks at the top five cards of their library, reveals a land card and/or an instant or sorcery card from among them, then puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains 3 life."
+   ]
+  },
+  "Waterlogged Teachings": {
+   "name": "Inundated Archive",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "{this} enters tapped.",
+    "{T}: Add {U} or {B}."
+   ]
+  },
+  "Witch Enchanter": {
+   "name": "Witch-Blessed Meadow",
+   "mana_cost": "",
+   "mana_value": 0,
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "rules": [
+    "As {this} enters, you may pay 3 life. If you don't, it enters tapped.",
+    "{T}: Add {W}."
+   ]
+  }
+ }
+}

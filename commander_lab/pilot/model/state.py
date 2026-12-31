@@ -260,6 +260,7 @@ class State:
     others: tuple[Side, ...] = ()
     stack: tuple[Item, ...] = ()                      # the top first
     pool: str = ""                                    # floating mana, one letter each, sorted
+    bound: str = ""                                   # floats too, but may be spent on some things only: we do not count on it
     round: int = 1
     active: str = ""                                  # whose turn
     step: str = "PRECOMBAT_MAIN"
@@ -377,7 +378,7 @@ class State:
         return (tuple(sorted(t.id for t in self.hand)),
                 tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given), t.until) for t in me.battlefield)), self.used,
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
-                me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.lands_played, self.casts, self.grants,
+                me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.bound, self.lands_played, self.casts, self.grants,
                 tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots, self.turns, self.last_turn, self.owed, self.promised,
                 tuple((o.life, o.lost, o.library_size, len(o.battlefield)) for o in self.others))
 

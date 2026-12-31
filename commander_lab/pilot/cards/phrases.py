@@ -13,7 +13,7 @@ from .vocabulary import (ATTACKS, Ability, ActsAsHasty, HasAbility, AddCounters,
                          END_STEP, ENTERS, EnterTapped, EntersAsCopy, EntersTapped, EntersWith, ExileCost, Filter, GainLife, HITS_PLAYER, If, LEAVES, LIFE_GAINED,
                          LIFE_LOST, LandsFromGraveyard, LoseLife, MakeSacrifice, May, MoreLandDrops, MoreMana, MoreTokens, NoCounter, PayLife, RemoveCounters, Return, ReturnCost,
                          SACRIFICED, SEARCHED, SPELL_CAST, Sacrifice, Search, TAP, TAPPED, THAT_MUCH, TapOther, Tax, Trigger, UPKEEP, Unsaid, Value, Way, WinsOnEmptyDraw)
-from .words import (ANY, ARTIFACT, AtLeast, BASIC, BATTLEFIELD, CREATURE, Condition, Count, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, YOU,
+from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, YOU,
                     of)
 from .clauses import COUNT, abilities_in, count_of, effects, lower
 
@@ -23,6 +23,8 @@ def condition(text: str) -> Condition | None:
     text = text.lower().strip(" .,")
     if text == "you have two or more opponents":
         return AtLeast(Count(zone="players", whose=OPPONENT), 2)
+    if m := re.fullmatch(r"you control an (urza's [\w-]+) and an (urza's [\w-]+)", text):
+        return All(tuple(AtLeast(Count(Filter(name=m[k].title().replace("'S", "'s").replace("-", " "))), 1) for k in (1, 2)))
     if m := re.fullmatch(rf"you control ({NUMBER}) or more (other )?(.+)", text):
         what, n = things(m[3]), count_of(m[1])
     elif m := re.fullmatch(r"you control (?:an?|another) (.+)", text):
@@ -38,6 +40,8 @@ def condition(text: str) -> Condition | None:
     elif m := re.fullmatch(rf"there are ({NUMBER}) or more (.+) in your graveyard", text):
         what = things(m[2])
         return None if what is None else AtLeast(Count(what, zone=GRAVEYARD), count_of(m[1]))
+    elif m := re.fullmatch(r"\{this\} has an? ([+/\w]+) counter on it", text):
+        return AtLeast(Counters(m[1]), 1)
     else:
         return None
     return None if what is None else AtLeast(Count(what), n)
@@ -292,6 +296,8 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
         if (what := things(m[1])) is None:
             return False
         parts["static"].append(Tax(-int(m[2]), who=YOU, what=what, minimum=1, abilities=True))
+    elif m := re.fullmatch(r"whenever enchanted (?:land|forest) is tapped for mana, its controller adds an additional (?:(one mana of any color)|(one mana of the chosen color)|((?:\{[WUBRGC]\})+))", text):
+        parts["static"].append(MoreMana("attached", "any" if m[1] else "imprint" if m[2] else "".join(re.findall(r"[WUBRGC]", m[3]))))
     elif re.fullmatch(r"whenever (?:a player taps|you tap) a land for mana, (?:that player adds|add) one mana of any type that land produced", text):
         parts["static"].append(MoreMana(of(LAND)))
     elif m := re.fullmatch(r"whenever you tap a (creature|land) for mana, add (?:an additional )?\{([WUBRGC])\}", text):

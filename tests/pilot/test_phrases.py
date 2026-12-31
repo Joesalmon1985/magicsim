@@ -22,7 +22,7 @@ def test_nouns(text: str, what: Filter) -> None:
     assert things(text) == what
 
 
-@pytest.mark.parametrize("text", ["creature that dealt damage this turn", "creature with flying", "attacking creature", "artifact creature", "creature with power 4 or greater",
+@pytest.mark.parametrize("text", ["creature that dealt damage this turn", "creature with flying", "attacking creature", "artifact creature", "creature with power four or so",
                                   "wibble", "creature of your choice", "player", "face-down creature", ""])
 def test_a_noun_that_is_not_understood_is_no_noun(text: str) -> None:
     assert things(text) is None
@@ -92,7 +92,7 @@ def test_a_land_that_needs_a_swamp_says_so() -> None:
 
 
 def test_a_line_that_is_not_understood_is_said() -> None:
-    assert any(isinstance(s, Unsaid) and not s.trifle and "opponent separates" in s.text for s in find("Fact or Fiction").static)
+    assert any(isinstance(s, Unsaid) and not s.trifle and "following process" in s.text for s in find("Torment of Hailfire").static)
 
 
 def test_what_does_not_change_what_we_can_do_is_a_trifle() -> None:

@@ -6,11 +6,12 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 from . import nouns
-from .nouns import NUMBER, how_many, number, things
-from .vocabulary import (AddMana, Boost, Bounce, But, CastFromGraveyard, Choose, Counter, Damage, Destroy, Dig, Discard, DiscardCost, Draw, Effect, ExileObject, ExileTopToPlay,
+from .manatext import mana
+from .nouns import NUMBER, amount_of, how_many, number, things
+from .vocabulary import (Boost, Bounce, But, CastFromGraveyard, Choose, Counter, Damage, Destroy, Dig, Discard, DiscardCost, Draw, Effect, ExileObject, ExileTopToPlay,
                          ExtraTurn, Filter, GainControl, GainLife, Grant, LoseGame, LoseLife, MakeSacrifice, MakeToken, May, Mill, MoreLandDrops, NewHands,
                          NextUpkeep, NewTargets, PutCounters, PutFromHand, Return, Sacrifice, Scry, Search, Tap, THAT_MUCH, Unsaid, Untap, Value)
-from .words import ANY, Amount, BASIC, BATTLEFIELD, CREATURE, Count, Devotion, EACH, FOREVER, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TOP, TURN, YOU, of
+from .words import ANY, Amount, BASIC, BATTLEFIELD, CREATURE, Count, EACH, FOREVER, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TOP, TURN, YOU, of
 
 E = tuple[Effect, ...]
 COUNT = f"({NUMBER})"
@@ -249,32 +250,14 @@ def _nothing(text: str) -> Callable[[re.Match[str]], E]:
     return lambda m: (Unsaid(text, trifle=True),)
 
 
-def _amount(text: str) -> Amount | None:
-    """``the number of Elves on the battlefield``, ``Goblins you control``, ``{this}'s power``, ``your devotion to green``."""
-    text = text.lower().strip(" .").removeprefix("the number of ")
-    if m := re.fullmatch(r"your devotion to (white|blue|black|red|green)", text):
-        return Devotion({"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[m[1]])
-    if text == "the greatest power among creatures you control":
-        return Value("power", of=of(CREATURE, whose=YOU))
-    if text.endswith(" on the battlefield"):
-        what = things(text.removesuffix(" on the battlefield"))
-        return None if what is None or what.whose != "anyone" or what.other else Count(what, whose=EACH)
-    n = how_many(text)
-    return None if n is None or isinstance(n, Count) and n.what.other else n
-
-
-def _mana_each(m: re.Match[str]) -> E | None:
-    n = _amount(m[2])
-    return None if n is None else (AddMana("".join(re.findall(r"[WUBRGC]", m[1])), times=n),)
-
-
-def _mana_x(m: re.Match[str]) -> E | None:
-    n = _amount(m[2])
-    return None if n is None else (AddMana(any=n, split=m[1] is None),)
+def _mana(m: re.Match[str]) -> E | None:
+    """Mana a spell or a trigger makes stays in the pool, and the pool does not say what it may be spent on: such mana is unread."""
+    made = mana(m[0])
+    return None if made is None or made.only is not None or made.only_spells or made.only_abilities else (made,)
 
 
 def _tokens_x(m: re.Match[str]) -> E | None:
-    name, n = nouns.token(m[1]), _amount(m[2])
+    name, n = nouns.token(m[1]), amount_of(m[2])
     return None if name is None or n is None else (MakeToken(name, n, but=But(tapped=m[1].startswith("tapped"))),)
 
 
@@ -313,9 +296,6 @@ def _another(m: re.Match[str]) -> E | None:
 
 _WHO = r"(?:(you|each opponent|each player|target opponent|target player|that player|defending player) )?"
 _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...] = tuple((re.compile(p), f) for p, f in (
-    (r"add (\{[wubrgcWUBRGC]\}) for each (.+)", _mana_each),
-    (r"add an amount of (\{[wubrgcWUBRGC]\}) equal to (.+)", _mana_each),
-    (r"add x mana (?:(of any one color)|in any combination of colors), where x is (.+)", _mana_x),
     (r"create [xX] (.+? tokens?(?: with [a-z, ]+?)?), [wW]here [xX] is (.+)", _tokens_x),
     (r"copy target (instant or sorcery|instant|sorcery) spell( you control)?(?:\. you may choose new targets for the copy)?", _copy_spell),
     (r"exile (.+?), then return (?:it|that card|those cards|them|that permanent) to the battlefield under (?:its owner's|their owner's|their owners'|your) control", _blink),
@@ -369,6 +349,7 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (rf"(?:scry|surveil) {COUNT}", lambda m: (Scry(count_of(m[1])),)),
     (rf"(?:you )?mill {COUNT} cards?", lambda m: (Mill(count_of(m[1]), who=YOU),)),
     (rf"(?:each player|each opponent|target player|target opponent|that player) mills {COUNT} cards?", lambda m: (Mill(count_of(m[1])),)),
+    (r"(?:choose a color\. )?add .+|for each color among .+", _mana),
     (r"take an extra turn after this one", lambda m: (ExtraTurn(),)),
     (rf"exile the top (?:{COUNT} )?cards? of your library\. (?:until (?:the )?end of (?:your next )?turn, )?you may play (?:it|them|that card|those cards|cards exiled this way)(?: this turn| until (?:the )?end of (?:your next )?turn)?",
      lambda m: (ExileTopToPlay(count_of(m[1] or "one")),)),
@@ -376,9 +357,6 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"(?:put|return) (?:it|that card|\{this\}) (?:onto|to) the battlefield tapped", lambda m: None),
     (rf"\{{this\}} deals {COUNT} damage to each creature(?: and each player)?", lambda m: (Boost(0, Value("X", times=-1) if m[1] == "x" else -int(count_of(m[1])), what=of(CREATURE)), Unsaid("damage", trifle=True))),   # type: ignore[arg-type]
     (r"all creatures get (-\d+)/(-\d+) until end of turn", lambda m: (Boost(int(m[1]), int(m[2]), what=of(CREATURE)),)),
-    (r"add ((?:\{[WUBRGC]\})+)", lambda m: (AddMana("".join(re.findall(r"[WUBRGC]", m[1]))),)),
-    (rf"add {COUNT} mana of any (?:one )?color", lambda m: (AddMana(any=count_of(m[1])),)),
-    (rf"add {COUNT} mana in any combination of (?:colors|\\{{\\w\\}}.*)", lambda m: (AddMana(any=count_of(m[1]), split=True),)),
     # what an opponent gets for it, what only helps, and what cannot be said here
     (r"(?:its|that creature's|that permanent's|that land's|that spell's) (?:controller|owner) (?:may |creates|gains|manifests|reveals|draws|loses).+", _nothing("its controller's share")),
     (r"exile (?:target player's graveyard|all graveyards|all cards from target player's graveyard|target opponent's graveyard)|proliferate|populate", _nothing("not weighed")),
@@ -441,6 +419,7 @@ def _life_much(m: re.Match[str]) -> E | None:
 
 
 def _clause(text: str) -> E | None:
+    text = re.sub(r"^([Cc])reate X ", r"\1reate x ", text)
     text = re.sub(r"(tokens?)\. (?:It has|They have) (?=[\"'])", r"\1 with ", text.strip(" .,"))             # what the token can do, said after it
     low = lower(text)
     for pattern, build in _CLAUSES:
@@ -474,8 +453,8 @@ def effects(text: str) -> E | None:
         n = 2 if m[2] == "two" else 1
         return (May(inner, giving=(Sacrifice(what, n) if m[1] == "sacrifice" else DiscardCost(what, n),)),)
     if m := re.fullmatch(r"[Yy]ou may (.+)", text):
-        inner = effects(m[1])
-        return None if inner is None else (May(inner),)
+        if (inner := effects(m[1])) is not None:
+            return (May(inner),)
     for sign in (r"\. (?:Then )?", r", then ", r" and (?=\w+ )", r", and ", r", (?=\w+ )"):
         for cut in re.finditer(sign, text):
             head = _clause(text[:cut.start()])
