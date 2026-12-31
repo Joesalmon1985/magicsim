@@ -14,7 +14,7 @@ from typing import TypeVar
 
 from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
-from ..cards.card import Card
+from ..cards.card import Card, unread
 from ..cards.vocabulary import IT, SELF, YOU
 from .guard import out_of_reach
 from .rules import all_abilities, amount, exact, free_at_once, holds, matches, sees_death
@@ -313,7 +313,7 @@ def _least(things: list[Thing], a: Asker) -> list[Thing]:
 def _choose(state: State, e: v.Choose, a: Asker) -> list[Chosen]:
     out: list[Chosen] = []
     for n in range(e.most, e.least - 1, -1):
-        for ks in combinations(range(len(e.modes)), n):
+        for ks in combinations([k for k, m in enumerate(e.modes) if not unread(m)], n):
             named = Pick("mode", word=",".join(map(str, ks)), of=a.of)
             out += [(t, (named, *p)) for t, p in choices(state, tuple(x for k in ks for x in e.modes[k]), a)]
     return out

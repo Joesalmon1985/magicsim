@@ -14,7 +14,7 @@ from ..cards.card import Card, Cost, cost_of, parts_of
 from ..cards.vocabulary import SELF
 from ..limits import limit
 from .choices import VICTIMS, Asker, asked_by, choices, death_set_off, entering, given_up, set_off
-from .legal import busy, given_from, plays, ready
+from .legal import busy, given_from, mode_sets, plays, ready
 from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
@@ -166,9 +166,7 @@ def _asked(state: State, t: Thing, way: v.Way | None, given: Payment, x: int, w:
         aura = choices(state, (*then, *card.cast), a)
         found = [((), targets, (*o, *p, *q)) for targets, o in aura for p in entering(state, t, a) for q in set_off(state, v.ENTERS, [t], a)]
     elif card.modes:
-        every = card.choose_all_if is not None and holds(state, card.choose_all_if, me=t)     # type: ignore[arg-type]
-        chosen = [tuple(range(len(card.modes)))] if every else [(k,) for k in range(len(card.modes))]
-        found = [(m, *c) for m in chosen for c in choices(state, tuple(e for k in m for e in card.modes[k]), a)]
+        found = [(m, *c) for m in mode_sets(state, t) for c in choices(state, tuple(e for k in m for e in card.modes[k]), a)]
     else:
         found = [((), *c) for c in choices(state, (*then, *card.cast), a)]
     if way is not None and isinstance(way.condition, v.Was):

@@ -87,7 +87,7 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
     row = catalogue().get(name) or {}
     lines = [_plain(r) for r in (rules or tuple(row.get("rules") or ()))]
     types = " ".join([*row.get("supertypes", ()), *row.get("types", ())]) or _guess_types(lines, power, land)
-    parts: dict[str, list] = {k: [] for k in ("abilities", "static", "enters", "cast", "triggers", "ways", "extra", "modes", "choose", "keywords")}
+    parts: dict[str, list] = {k: [] for k in ("abilities", "static", "enters", "cast", "triggers", "ways", "extra", "modes", "choose", "all_if", "keywords")}
     keywords: set[str] = set()
     spell = types in ("Instant", "Sorcery")
     for line in lines:
@@ -97,14 +97,14 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
         elif line and not _line(line, parts, spell) and not phrases.read(line, parts, spell):
             parts["static"].append(Unsaid(line[:120], helps=not spell and _only_helps(line)))
     keywords |= set(parts.pop("keywords"))
-    chosen = parts.pop("choose")
+    chosen, all_if = parts.pop("choose"), parts.pop("all_if")
     if "Creature" not in types and power is not None and row:
         types += " Creature"                                 # an animated land or artifact
     pt = f"{_int(power or row.get('power'))}/{_int(toughness or row.get('toughness'))}" if "Creature" in types else None
     subtypes = " ".join(row.get("subtypes") or ())
     back = other_sides().get(name) or {}
     return make(name, cost or row.get("mana_cost") or "", f"{types} - {subtypes}", pt=pt, keywords=" ".join(keywords),
-                known=False, choose=chosen[0] if chosen else 1, back=back["name"] if "Land" in back.get("types", ()) else "", **parts)
+                known=False, choose=chosen[0][1] if chosen else 1, choose_least=max(chosen[0][0], 1) if chosen else 1, choose_all_if=all_if[0] if all_if else None, back=back["name"] if "Land" in back.get("types", ()) else "", **parts)
 
 
 _HARM = re.compile(r"you lose|you discard|sacrifice|skip|can't|each player|all players|damage to you|unless|if you don't|(?:exile|return|tap) (?:\{this\}|it)|doesn't untap|"

@@ -195,7 +195,9 @@ def test_all_have_haste(name: str) -> None:
 @pytest.mark.parametrize("name", ["Heartbeat of Spring", "Mana Flare", "Mirari's Wake", "Mana Reflection"])
 def test_more_mana(name: str) -> None:
     assert has(name, v.MoreMana)
-    assert line("Whenever you tap a Swamp for mana, add an additional {B}.") is None
+    (swamps,) = line("Whenever you tap a Swamp for mana, add an additional {B}.")["static"]
+    assert swamps == v.MoreMana(v.Filter(subtypes=("Swamp",), whose=v.YOU), "B"), "for Swamps, not for every land"
+    assert line("Whenever an opponent taps a Swamp for mana, add an additional {B}.") is None
 
 
 def test_taxes_that_fall() -> None:

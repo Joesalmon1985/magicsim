@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 
-from ..cards.vocabulary import Unsaid
+from ..cards.card import unread
 from ..decks.recipe import Deck
 from ..model.actions import Wishes, actions
 from ..model.apply import apply, resolve_top, settle
@@ -92,7 +92,7 @@ def _resolved(state: State, item: Item, a: Action | None) -> State:
 
 def _read(item: Item) -> bool:
     """Half of what it does is no ground to choose by."""
-    return not any(isinstance(e, Unsaid) and not e.trifle for e in item.effects)
+    return not unread(item.effects)
 
 
 def _ways(state: State, item: Item, w: Wishes) -> Iterator[Action]:
@@ -110,7 +110,8 @@ def _ways(state: State, item: Item, w: Wishes) -> Iterator[Action]:
         yield from of([((), p) for p in entering(state, thing, a)])
     elif card.modes:
         for k, effects in enumerate(card.modes):
-            yield from of(choices(state, effects, a), (k,))
+            if not unread(effects):
+                yield from of(choices(state, effects, a), (k,))
     else:
         yield from of(choices(state, card.cast, a))
 

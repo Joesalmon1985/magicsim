@@ -45,3 +45,14 @@ card("Valakut Awakening", "{2}{R}", "Instant", back="Valakut Stoneforge", cast=[
 card("Sea Gate Restoration", "{4}{U}{U}{U}", "Sorcery", back="Sea Gate, Reborn", cast=[Draw(Count(ANY, zone=HAND, plus=1))])
 card("Malakir Rebirth", "{B}", "Instant", back="Malakir Mire", cast=[
     LoseLife(2), Unsaid("our creature comes back if it dies this turn")])
+card("Yawgmoth's Will", "{2}{B}", "Sorcery", cast=[
+    Grant(CastFromGraveyard(exiled_after=True)), Grant(LandsFromGraveyard()), Grant(ExiledInstead(who=EACH))])
+card("Inspiring Call", "{2}{G}", "Instant", cast=[
+    Draw(Count(of(CREATURE, counter="+1/+1"))), Boost(0, 0, of(CREATURE, counter="+1/+1", whose=YOU), keywords=("indestructible",))])
+card("Entish Restoration", "{2}{G}", "Instant", extra=[Sacrifice(of(LAND))], cast=[                # in truth given up as it resolves
+    Search(of(LAND, supers=(BASIC,)), to=BATTLEFIELD, count=2, tapped=True), Unsaid("three with a creature of power four", trifle=True)])
+card("Finale of Revelation", "{X}{U}{U}", "Sorcery", cast=[Draw("X"), Unsaid("more from X = 10 on", trifle=True)])
+card("Tempt with Discovery", "{3}{G}", "Sorcery", cast=[Search(of(LAND), to=BATTLEFIELD), Unsaid("another for every opponent who takes one", trifle=True)])
+card("Noxious Revival", "{G/P}", "Instant", cast=[Return(Filter(whose=YOU), to=TOP)])
+card("Dusk // Dawn", "{2}{W}{W}", "Sorcery", cast=[
+    Destroy(of(CREATURE, min_power=3), each=True), Unsaid("the other half, cast from the graveyard, brings small creatures back", trifle=True)])

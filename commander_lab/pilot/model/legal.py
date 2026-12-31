@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from collections import Counter as Bag
 from collections.abc import Iterator
+from itertools import combinations
 
 from ..cards import find
 from ..cards import vocabulary as v
-from ..cards.card import cost_of, parts_of
+from ..cards.card import cost_of, parts_of, unread
 from ..cards.vocabulary import SELF
 from .choices import Asker, targets_of
 from .mana import source, special
@@ -159,12 +160,22 @@ def refused(state: State, action: Action) -> str:
     return _cast_refused(state, t, action, how) if action.kind is Kind.CAST else _ability_refused(state, t, action, how)   # type: ignore[arg-type]
 
 
+def mode_sets(state: State, t: Thing) -> list[tuple[int, ...]]:
+    """What may be chosen of a card with modes, in the printed order: "one", "two", "one or more", and all if its condition holds. A mode
+    we cannot read is never chosen; all of them are taken if all may be and all are read."""
+    card, n = t.card, len(t.card.modes)
+    readable = [k for k in range(n) if not unread(card.modes[k])]
+    every = card.choose_all_if is not None and holds(state, card.choose_all_if, me=t)                     # type: ignore[arg-type]
+    if every and len(readable) == n:
+        return [tuple(range(n))]
+    return [ks for size in range(n if every else card.choose, card.choose_least - 1, -1) for ks in combinations(readable, size)]
+
+
 def _cast_refused(state: State, t: Thing, action: Action, way: v.Way | None) -> str:
     card = t.card
     extra = way.extra if way is not None and way.instead else (*card.extra, *(way.extra if way else ()))
     if card.modes:
-        every = card.choose_all_if is not None and holds(state, card.choose_all_if, me=t)                 # type: ignore[arg-type]
-        if len(action.mode) != (len(card.modes) if every else 1):
+        if action.mode not in mode_sets(state, t):
             return "its modes"
     effects = (*(way.then if way else ()), *card.cast, *(e for k in action.mode for e in card.modes[k]))
     if way is not None and isinstance(way.condition, v.Was) and not {r.id for r in action.targets} & {b.id for b in state.me.battlefield}:

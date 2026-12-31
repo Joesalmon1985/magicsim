@@ -48,3 +48,47 @@ by all three alike. One seat in four wins a quarter of the games if all four pla
 **No version is shown to be better.** The pairs that only one of the two won are too few and too evenly spread. The new pilots have no recipes for
 153 of these decks, and B and C hold the opponent-identity fault described in LOSSES.md, so this says what the frozen programs do and not what
 the design can do. D (`d-3`) plays the same deals next; what counts is its result on the held-out deals of seed 1767.
+
+## D on the same deals (d-3, 31 December)
+
+`python scripts/wide_report.py tr-w01 tr-w01r tr-w01d --versions ABCD`
+
+**D wins 48 of 159, A 28, B 20, C 25.** Where only one of A and D won, D did 34 times and A 14 times. The gain is in B2, B3 and cEDH; in B4 and B5
+nothing is shown. **This is no proof yet:** these are development deals, and D was repaired by what was found in games of these deals. Whether it holds is
+for the held-out deals (seed 1767) to say. Two of D's games ended by a crash of its own, repaired since (867ea68f); both count as lost.
+
+159 of 159 deals finished by all of A, B, C, D. One seat in four wins a quarter of the games if all play alike.
+
+| bracket of the focal deck | deals | A wins | B wins | C wins | D wins |
+| --- | --- | --- | --- | --- | --- |
+| B2 | 31 | 3 of 31 (10 %), likely 3 to 25 % | 2 of 31 (6 %), likely 2 to 21 % | 2 of 31 (6 %), likely 2 to 21 % | 8 of 31 (26 %), likely 14 to 43 % |
+| B3 | 35 | 6 of 35 (17 %), likely 8 to 33 % | 3 of 35 (9 %), likely 3 to 22 % | 5 of 35 (14 %), likely 6 to 29 % | 11 of 35 (31 %), likely 19 to 48 % |
+| B4 | 34 | 7 of 34 (21 %), likely 10 to 37 % | 3 of 34 (9 %), likely 3 to 23 % | 5 of 34 (15 %), likely 6 to 30 % | 7 of 34 (21 %), likely 10 to 37 % |
+| B5 | 27 | 5 of 27 (19 %), likely 8 to 37 % | 7 of 27 (26 %), likely 13 to 45 % | 5 of 27 (19 %), likely 8 to 37 % | 6 of 27 (22 %), likely 11 to 41 % |
+| cEDH | 32 | 7 of 32 (22 %), likely 11 to 39 % | 5 of 32 (16 %), likely 7 to 32 % | 8 of 32 (25 %), likely 13 to 42 % | 16 of 32 (50 %), likely 34 to 66 % |
+| all | 159 | 28 of 159 (18 %), likely 12 to 24 % | 20 of 159 (13 %), likely 8 to 19 % | 25 of 159 (16 %), likely 11 to 22 % | 48 of 159 (30 %), likely 24 to 38 % |
+
+| pair | only the first won | only the second won | chance of so much between equals |
+| --- | --- | --- | --- |
+| A and B | 21 | 13 | 0.23 |
+| A and C | 17 | 14 | 0.72 |
+| A and D | 14 | 34 | 0.01 |
+| B and C | 8 | 13 | 0.38 |
+| B and D | 8 | 36 | 0.00 |
+| C and D | 9 | 32 | 0.00 |
+
+| how the games ended | A | B | C | D |
+| --- | --- | --- | --- | --- |
+| draw_or_unknown | 3 | 3 | 3 | 1 |
+| game_over | 150 | 153 | 149 | 155 |
+| max_runtime | 1 | 0 | 4 | 0 |
+| max_turns | 5 | 2 | 3 | 1 |
+| seat_error | 0 | 1 | 0 | 2 |
+
+| winner's seat, counted from the focal one | A | B | C | D |
+| --- | --- | --- | --- | --- |
+| the focal seat | 28 | 20 | 25 | 48 |
+| next to play | 47 | 49 | 44 | 39 |
+| opposite | 30 | 42 | 46 | 35 |
+| played before it | 45 | 42 | 34 | 33 |
+| no winner | 9 | 6 | 10 | 4 |

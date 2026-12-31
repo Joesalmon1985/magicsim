@@ -166,15 +166,16 @@ def trigger(line: str) -> list[Trigger] | None:
 
 
 def _modes(text: str) -> Choose | None:
+    """A mode we cannot read is said to be so, and the others can still be chosen."""
     m = re.match(r"[Cc]hoose (one|two|one or both|one or more|up to one) - (?:&bull|\u2022)", text)
     if m is None:
         return None
     parts = [p.strip(" ;-") for p in re.split(r"&bull;?|\u2022", text)[1:]]
     found = [effects(p) for p in parts if p]
-    if any(f is None for f in found):
-        return None
     least, most = {"one": (1, 1), "two": (2, 2), "up to one": (0, 1)}.get(m[1], (1, len(found)))
-    return Choose(tuple(f for f in found if f is not None), least, most)
+    if sum(f is not None for f in found) < max(least, 1):
+        return None
+    return Choose(tuple((Unsaid(p[:120]),) if f is None else f for p, f in zip(filter(None, parts), found)), least, most)
 
 
 _COST = r"(?:\{[0-9WUBRGCXP/]+\})+"
@@ -306,6 +307,10 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
         parts["static"].append(MoreMana(Filter(whose=YOU), times=2 if m[1] == "twice" else 3))
     elif re.fullmatch(r"protection from (?:white|blue|black|red|green)(?: and from (?:white|blue|black|red|green))?", text):
         parts["static"].append(Unsaid("protection from a colour", trifle=True))
+    elif m := re.fullmatch(r"whenever you tap an? (plains|island|swamp|mountain|forest) for mana, add an additional \{([WUBRGC])\}", text):
+        parts["static"].append(MoreMana(Filter(subtypes=(m[1].capitalize(),), whose=YOU), m[2]))
+    elif text == "extort":
+        parts["static"].append(Unsaid(text, trifle=True))
     elif re.fullmatch(r"echo (?:\{\w\})+", text):
         parts["static"].append(Unsaid("echo, due at a later upkeep", trifle=True))
     else:
@@ -439,11 +444,14 @@ def read(line: str, parts: dict[str, list], spell: bool) -> bool:
         parts["abilities"].append(a)
         return True
     if spell:
-        if (modes := _modes(line)) is not None:
+        both = re.sub(r"(Choose one)\. If you control a commander as you cast this spell, you may choose both(?: instead)?\.", r"\1 -", line)
+        if (modes := _modes(both)) is not None:
+            if both != line:
+                parts["all_if"].append(COMMANDER)
             if parts["cast"] or parts["modes"]:
                 return False
             parts["modes"].extend(modes.modes)
-            parts["choose"].append(modes.most)
+            parts["choose"].append((modes.least, modes.most))
             return True
         if (found := effects(line)) is None or not _fits(found, "spell"):
             return False

@@ -5,7 +5,7 @@ import pytest
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.card import cost_of
 from commander_lab.pilot.cards.manatext import mana
-from commander_lab.pilot.cards.vocabulary import CHOSEN, AddMana
+from commander_lab.pilot.cards.vocabulary import CHOSEN, AddMana, MoreMana
 from commander_lab.pilot.cards.words import Count, Counters, Devotion, Filter
 from commander_lab.pilot.model.mana import sources
 from commander_lab.pilot.model.move import paid
@@ -110,3 +110,9 @@ def test_a_planeswalkers_mana_uses_the_stack() -> None:
 @pytest.mark.parametrize("name", ["Chromatic Sphere", "The Great Henge", "Grove of the Burnwillows"])
 def test_what_comes_with_the_mana_is_not_forgotten(name: str) -> None:
     assert any(len(a.effects) > 1 for a in find(name).abilities)
+
+
+def test_a_swamp_gives_a_black_more_with_crypt_ghast_and_a_forest_does_not() -> None:
+    assert any(isinstance(x, MoreMana) and x.what.subtypes == ("Swamp",) and x.mana == "B" for x in find("Crypt Ghast").static)
+    for land, made in (("Swamp", {"BB"}), ("Forest", {"G"})):
+        assert makes(board(thing(land, 1), thing("Crypt Ghast", 2)), land) == made

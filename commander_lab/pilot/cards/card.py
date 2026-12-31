@@ -7,11 +7,16 @@ from dataclasses import dataclass, fields, is_dataclass
 from functools import cached_property
 
 from .vocabulary import (Ability, AddMana, COLOURS, CREATURE, CostPart, Effect, Entering, INSTANT, LAND, PERMANENT_TYPES, Static,
-                         Trigger, Way)
+                         Trigger, Unsaid, Way)
 
 _SYMBOL = re.compile(r"\{([^}]+)\}")
 _SUPERS = {"Legendary", "Basic", "Snow", "World"}
 _TYPES = PERMANENT_TYPES | {"Instant", "Sorcery", "Kindred"}
+
+
+def unread(effects: object) -> bool:
+    """A part of this that matters is not read: a mode of which that is true is never chosen, though the others may be."""
+    return any(isinstance(e, Unsaid) and not e.trifle for e in effects)        # type: ignore[attr-defined]
 
 
 @dataclass(frozen=True)
@@ -65,7 +70,8 @@ class Card:
     toughness: int | None = None
     cast: tuple[Effect, ...] = ()                    # an instant or sorcery resolving
     modes: tuple[tuple[Effect, ...], ...] = ()       # instead of ``cast``: choose ``choose`` of these
-    choose: int = 1
+    choose: int = 1                                  # at most
+    choose_least: int = 1
     choose_all_if: object = None                     # a Condition: then all may be chosen
     extra: tuple[CostPart, ...] = ()                 # additional costs of casting
     optional: tuple[Way, ...] = ()                   # additional costs we may add: bargain, kicker

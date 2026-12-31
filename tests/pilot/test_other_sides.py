@@ -6,7 +6,7 @@ from commander_lab.pilot.cards import find
 from commander_lab.pilot.cards.generic import other_sides
 from commander_lab.pilot.cards.vocabulary import EntersTapped, PayLife
 from commander_lab.pilot.model.actions import actions
-from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.apply import apply, settle
 from commander_lab.pilot.model.state import Kind, Side, State, Thing
 
 LANDS = sorted(n for n, s in other_sides().items() if "Land" in s["types"] and not find(n).is_land)
@@ -35,3 +35,17 @@ def test_a_graveyard_is_any_graveyard() -> None:
         return {r.name for a in actions(state) if a.kind is Kind.CAST for r in (*a.targets, *(q for p in a.picks if p.what == "target" for q in p.refs))}
     assert "Craterhoof Behemoth" in names("Animate Dead") and "Craterhoof Behemoth" in names("Reanimate")
     assert names("Persist") == names("Victimize") == {"Solemn Simulacrum", "Wood Elves"}
+
+
+@pytest.mark.parametrize("name", ["Noxious Revival"])
+def test_a_card_goes_from_the_graveyard_to_the_top_and_is_drawn_next(name: str) -> None:
+    state = State(me=Side("me", graveyard=(Thing("p5", find("Dark Ritual")),), library_size=50), pool="G", hand=(Thing("p1", find(name)),), active="me", colours="G")
+    (after, *_) = [settle(apply(state, a)) for a in actions(state) if a.kind is Kind.CAST]
+    assert after.top == ("Dark Ritual",) and after.me.library_size == 51 and "Dark Ritual" not in {t.card.name for t in after.me.graveyard}
+
+
+def test_what_yawgmoths_will_lets_us_cast_is_gone_afterwards() -> None:
+    state = State(me=Side("me", graveyard=(Thing("p5", find("Dark Ritual")),), library_size=50), pool="BBBB", hand=(Thing("p1", find("Yawgmoth's Will")),), active="me", colours="B")
+    (after, *_) = [settle(apply(state, a)) for a in actions(state) if a.kind is Kind.CAST]
+    (again, *_) = [settle(apply(after, a)) for a in actions(after) if a.kind is Kind.CAST]
+    assert again.pool == "BBB" and not again.me.graveyard and not [a for a in actions(again) if a.kind is Kind.CAST]

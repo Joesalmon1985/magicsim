@@ -333,7 +333,7 @@ def _return(state: State, e: v.Return, scene: Scene) -> State:
         if e.to == v.BATTLEFIELD:
             state = enter(leave(state, {ref.id})[0], thing, scene.item.action, but=e.but, zone=e.zone)
         else:
-            state = move(state, (ref,), e.to)
+            state = _on_top_of_library(state, (ref,)) if e.to == v.TOP else move(state, (ref,), e.to)
     return state if refs else stop(state, "which card returns")
 
 

@@ -11,7 +11,7 @@ from .nouns import NUMBER, amount_of, how_many, number, things
 from .vocabulary import (Boost, Bounce, But, CastFromGraveyard, Choose, Counter, Damage, Destroy, Dig, Discard, DiscardCost, Draw, Effect, ExileObject, ExileTopToPlay,
                          ExtraTurn, Filter, GainControl, GainLife, Grant, LoseGame, LoseLife, MakeSacrifice, MakeToken, May, Mill, MoreLandDrops, NewHands,
                          NextUpkeep, NewTargets, PutCounters, PutFromHand, Return, Sacrifice, Scry, Search, Tap, THAT_MUCH, Unsaid, Untap, Value)
-from .words import ANY, Amount, BASIC, BATTLEFIELD, CREATURE, Count, EACH, FOREVER, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TOP, TURN, YOU, of
+from .words import ANY, Amount, BASIC, BATTLEFIELD, CREATURE, Count, EACH, FOREVER, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TOP, TURN, YOU, either, of
 
 E = tuple[Effect, ...]
 COUNT = f"({NUMBER})"
@@ -331,6 +331,9 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (rf"(?:\{{this\}}|it) deals {COUNT} damage to (.+)", _hurt),
     (r"(destroy|exile) (.+)", _destroy),
     (r"return (.+) to (?:its owner's|their owners'|their owner's|your) hands?", _bounce),
+    (r"change the target of target spell or ability with a single target",
+     lambda m: (NewTargets(either(Filter(single_target=True), Filter(ability=True, single_target=True))),)),
+    (r"each opponent gets a poison counter|goad all creatures your opponents control", _nothing("not weighed")),
     (r"return (.+) from your graveyard to (your hand|the battlefield under your control|the battlefield tapped|the battlefield)", _back),
     (r"put (.+) from your graveyard (?:onto|on) (the battlefield under your control|the battlefield tapped|the battlefield|the top of your library)", _back),
     (rf"create {COUNT} (.+? tokens?(?: with (?:[a-z, ]+?|\"[^\"]+\"|'[^']+'))?)(?: for each (.+))?", _token),
