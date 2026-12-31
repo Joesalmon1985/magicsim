@@ -1629,6 +1629,7 @@ def main() -> None:
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
                          "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament; duel96 = new pilots against old ones on 48 deals, each played twice")
     ap.add_argument("--passes", type=int, default=1, help="wide: how often every deck is the focal one")
+    ap.add_argument("--pool", choices=("box", "all"), default="box", help="wide: the Battle Box alone, or the generic decks in the focal seat against all")
     ap.add_argument("--versions", default="ABC", help="wide and focal: which versions of the focal pilot play each deal")
     ap.add_argument("--earlier", type=Path, action="append", help="duel96: a runs/ folder with earlier rounds (default: those of all CommanderAILab* checkouts beside this one)")
     ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
@@ -1777,10 +1778,10 @@ def main() -> None:
             seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
                          "versions": {v: {"pilot": k, "build": frozen_build(b) if b else OLD_PILOTS} for v, (k, b) in (FOCAL_VERSIONS | FOCAL_LATER).items() if v in a.versions}}
         elif layout == "wide":
-            for name, d in wide_layout.pool(ROOT).items():
+            for name, d in wide_layout.pool(ROOT, a.pool).items():
                 DECKS[name] = d["file"]
-                AGENT["ia", name] = AGENT["ia", wide_layout.SIX[d["id"]]] if d["id"] in wide_layout.SIX else wide_layout.GENERAL
-            cells = wide_layout.cells(ROOT, a.seed, a.passes, a.versions, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))), _deal_cell)
+                AGENT["ia", name] = AGENT["ia", wide_layout.SIX[d["id"]]] if d["id"] in wide_layout.SIX else wide_layout.GENERAL[a.pool]
+            cells = wide_layout.cells(ROOT, a.seed, a.passes, a.versions, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))), _deal_cell, a.pool)
             seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + wide_layout.WIDE_BASE, "old_pilots": OLD_PILOTS, "passes": a.passes,
                          "versions": {v: {"build": frozen_build(b) if (b := wide_layout.BUILDS.get(v, v)) else OLD_PILOTS} for v in a.versions}}
         elif layout == "table96":

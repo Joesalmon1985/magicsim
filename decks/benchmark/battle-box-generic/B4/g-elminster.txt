@@ -1,0 +1,86 @@
+# B4.0 Generic White-blue Elminster
+Commander
+1 Elminster
+
+Deck
+1 Adarkar Wastes
+1 Aminatou's Augury
+1 An Offer You Can't Refuse
+1 Approach of the Second Sun
+1 Arcane Denial
+1 Arcane Signet
+1 Augury Owl
+1 Azorius Chancery
+1 Azorius Signet
+1 Behold the Multiverse
+1 Brainstorm
+1 Brainsurge
+1 Castle Vantress
+1 Clone Legion
+1 Command Tower
+1 Counterspell
+1 Cryptic Annelid
+1 Crystal Ball
+1 Deification
+1 Deliberate
+1 Denzilore Fatehold
+1 Deserted Beach
+1 Dig Through Time
+1 Displacer Kitten
+1 Dovin's Veto
+1 Elminster's Simulacrum
+1 Elvish Mariner
+1 Faerie Seer
+1 Fellwar Stone
+1 Foresee
+1 Gandalf, White Rider
+1 Generous Gift
+1 Glacial Fortress
+1 Hallowed Fountain
+1 Hour of Reckoning
+1 Intangible Virtue
+1 Interpret the Signs
+12 Island
+1 Jace's Sanctum
+1 Jace, Mirror Mage
+1 Lost Isle Calling
+1 Matoya, Archon Elder
+1 Mnemonic Deluge
+1 Mystic Sanctuary
+1 Mystic Speculation
+1 Mystical Tutor
+1 Negate
+1 Netherese Puzzle-Ward
+1 Oath of Teferi
+1 Opt
+1 Path to Exile
+8 Plains
+1 Planetarium of Wan Shi Tong
+1 Port Town
+1 Prairie Stream
+1 Preordain
+1 Propaganda
+1 Reliquary Tower
+1 Sea of Clouds
+1 Sephara, Sky's Blade
+1 Serum Visions
+1 Siani, Eye of the Storm
+1 Sigiled Starfish
+1 Skycloud Expanse
+1 Sol Ring
+1 Spark Double
+1 Storm Herd
+1 Supreme Verdict
+1 Swords to Plowshares
+1 Talisman of Progress
+1 Talrand, Sky Summoner
+1 Tamiyo's Epiphany
+1 Teferi, Time Raveler
+1 Temple of Enlightenment
+1 Temporal Mastery
+1 Terminus
+1 The Temporal Anchor
+1 Thought Vessel
+1 Treasure Cruise
+1 Ugin's Insight
+1 Zhalfirin Void

@@ -1,4 +1,5 @@
-"""The 162 decks as data: python scripts/pool_catalogue.py [--md]   writes data/pool/decks.json (and docs/pool/DECKS.md)
+"""The decks as data: python scripts/pool_catalogue.py [--generic] [--md]   writes data/pool/decks.json (and docs/pool/DECKS.md);
+--generic: the second set, data/pool/generic.json and docs/pool/GENERIC.md
 
 Bracket and colours come from the file's name; archetype, strategies, needs and roads to a win from counts over the engine's own texts of the
 cards, the list of combinations (data/pool/combos.toml) and the owner's notes (data/pool/notes.toml). Worked out, not judged: play decides."""
@@ -41,8 +42,8 @@ SAYS = {
 }
 
 
-def rows() -> dict[str, dict]:
-    cards = json.loads((ROOT / "data" / "catalogue" / "battle-box-162.json").read_text(encoding="utf-8"))["cards"]
+def rows(name: str) -> dict[str, dict]:
+    cards = json.loads((ROOT / "data" / "catalogue" / f"{name}.json").read_text(encoding="utf-8"))["cards"]
     return {c["name"]: c for c in (cards if isinstance(cards, list) else cards.values())}
 
 
@@ -117,23 +118,25 @@ def describe(d: dict, cat: dict[str, dict], combos: list[dict], notes: dict) -> 
 
 
 def main() -> int:
-    index = json.loads((ROOT / "decks" / "benchmark" / "battle-box-162" / "index.json").read_text(encoding="utf-8"))["decks"]
-    combos, notes = (tomllib.loads((POOL / f).read_text(encoding="utf-8")) for f in ("combos.toml", "notes.toml"))
+    generic = "--generic" in sys.argv
+    name, data, page = ("battle-box-generic", "generic.json", "GENERIC.md") if generic else ("battle-box-162", "decks.json", "DECKS.md")
+    index = json.loads((ROOT / "decks" / "benchmark" / name / "index.json").read_text(encoding="utf-8"))["decks"]
+    combos, notes = (tomllib.loads((POOL / f).read_text(encoding="utf-8")) for f in ("combos.toml", "notes-generic.toml" if generic else "notes.toml"))
     if strange := {k for part in ("plan", "unsupported") for k in notes[part]} - {d["id"] for d in index}:
         print("notes about no deck:", strange, file=sys.stderr)
         return 1
-    cat = rows()
+    cat = rows(name)
     if lost := sorted({n for c in combos["combos"] for g in c["pieces"] for n in g.split("|")} - set(cat)):
         print(len(lost), "names in the combinations are in no deck")
     out = [describe(d, cat, combos["combos"], notes) for d in index]
-    (POOL / "decks.json").write_text(json.dumps({"schema": 1, "version": VERSION, "decks": out}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    (POOL / data).write_text(json.dumps({"schema": 1, "version": VERSION, "decks": out}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(len(out), "decks;", Counter(r["kind"] for r in out), Counter(r["primary"] for r in out).most_common(), sum(bool(r["combinations"]) for r in out), "with a known combination")
     if "--md" in sys.argv:
-        lines = ["# The deck pool", "", "Made by `scripts/pool_catalogue.py` from the lists; the data are in `data/pool/decks.json`.", "",
+        lines = ["# The generic decks" if generic else "# The deck pool", "", f"Made by `scripts/pool_catalogue.py` from the lists; the data are in `data/pool/{data}`.", "",
                  "| Deck | Colours | Kind | First | Then | Lands / ramp / draw / tutors | Known combinations | Not playable |", "|---|---|---|---|---|---|---|---|"]
         lines += [f"| {r['id']} | {r['colours']} | {r['kind']} | {r['primary']} | {', '.join(r['secondary'])} | {r['needs']['lands']} / {r['needs']['ramp']} / {r['needs']['draw']} / {r['needs']['tutors']} | "
                   f"{', '.join(c['id'] for c in r['combinations'])} | {r.get('unsupported', '')} |" for r in out]
-        path = ROOT / "docs" / "pool" / "DECKS.md"
+        path = ROOT / "docs" / "pool" / page
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return 0

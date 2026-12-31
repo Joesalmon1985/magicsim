@@ -27,7 +27,7 @@ _WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
 def catalogue() -> dict[str, dict]:
     """The engine's own data of the cards it was asked about, by name."""
     out: dict[str, dict] = {}
-    for f in ("battle-box-162.json", "staple-v1.json", "lab-decks-v1.json"):
+    for f in ("battle-box-generic.json", "battle-box-162.json", "staple-v1.json", "lab-decks-v1.json"):
         path = _CATALOGUE / f
         if path.exists():
             cards = json.loads(path.read_text(encoding="utf-8"))["cards"]

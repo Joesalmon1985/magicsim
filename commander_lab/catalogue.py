@@ -462,7 +462,7 @@ def learn(names: list[str], path: Path, known: Path, engine_root: Path | None = 
     return sorted(n for k, n in want.items() if k not in dumped)
 
 
-def build(name: str, deck_files: list[Path], out_dir: Path | None = None, engine_root: Path | None = None) -> Path:
+def build(name: str, deck_files: list[Path], out_dir: Path | None = None, engine_root: Path | None = None, also: tuple[str, ...] = ()) -> Path:
     from .decks import parse_deck_file
 
     decks = []
@@ -494,6 +494,7 @@ def build(name: str, deck_files: list[Path], out_dir: Path | None = None, engine
         "source": "XMage card database (mage-bench), rules text as XMage prints it",
         "decks": decks,
         "unsupported": unsupported,
+        **({"also": list(also)} if also else {}),
         "cards": cards,
     }
     path = out_dir / f"{name}.json"
@@ -515,6 +516,10 @@ class Catalogue:
         cards = dict(doc.get("cards", {}))
         for e in list(cards.values()):  # also index by the engine's own spelling
             cards.setdefault(fold(e.get("engine_name") or e["name"]), e)
+        for name in doc.get("also", ()):           # files beside it, for tables whose decks are spread over two
+            for k, e in json.loads((Path(path).parent / name).read_text(encoding="utf-8"))["cards"].items():
+                cards.setdefault(k, e)
+                cards.setdefault(fold(e.get("engine_name") or e["name"]), e)
         more = os.environ.get(MORE_CARDS)
         if more and Path(more).exists():           # never in place of an entry the catalogue has
             for k, e in json.loads(Path(more).read_text(encoding="utf-8"))["cards"].items():
@@ -540,10 +545,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
     b.add_argument("--name", required=True)
+    b.add_argument("--also", nargs="*", default=[], help="files beside it that belong to the same tables")
     b.add_argument("decks", nargs="+")
     args = ap.parse_args(argv)
     if args.cmd == "build":
-        p = build(args.name, [Path(x) for x in args.decks])
+        p = build(args.name, [Path(x) for x in args.decks], also=tuple(args.also))
         doc = json.loads(p.read_text(encoding="utf-8"))
         print(f"wrote {p} with {len(doc['cards'])} cards; unsupported: {doc['unsupported'] or 'none'}")
     return 0

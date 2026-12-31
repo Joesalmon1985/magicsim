@@ -1,0 +1,98 @@
+# B5.0 Generic White-red-green Hazezon
+Commander
+1 Hazezon, Shaper of Sand
+
+Deck
+1 Abraded Bluffs
+1 Ancient Greenwarden
+1 Annie Joins Up
+1 Arcane Signet
+1 Arid Archway
+1 Armageddon
+1 Aura Shards
+1 Azusa, Lost but Seeking
+1 Beast Within
+1 Boom // Bust
+1 Bristling Backwoods
+1 Cactus Preserve
+1 Cataclysmic Prospecting
+1 Catastrophe
+1 Chani, Blade of Sietch Tabr
+1 Chromatic Lantern
+1 Colossal Rattlewurm
+1 Command Tower
+1 Conduit of Worlds
+1 Conduit Pylons
+1 Constant Mists
+1 Cradle of the Accursed
+1 Creosote Heath
+1 Crop Rotation
+1 Crucible of Worlds
+1 Dance of the Tumbleweeds
+1 Desert
+1 Desert of the Fervent
+1 Desert of the Indomitable
+1 Desert of the True
+1 Desert Warfare
+1 Dryad of the Ilysian Grove
+1 Dune Chanter
+1 Dunes of the Dead
+1 Elvish Reclaimer
+1 Endless Sands
+1 Exploration
+1 Explore
+1 Fall of the Thran
+1 Felidar Retreat
+1 Field of the Dead
+5 Forest
+1 Grasping Dunes
+1 Harrow
+1 Hashep Oasis
+1 Heroic Intervention
+1 Hostile Desert
+1 Hour of Promise
+1 Icetill Explorer
+1 Impact Tremors
+1 Jetmir's Garden
+1 Jetmir, Nexus of Revels
+1 Knight of New Alara
+1 Lazotep Quarry
+1 Lotus Cobra
+1 Magmatic Insight
+1 Map the Frontier
+1 Mina and Denn, Wildborn
+1 Mirage Mesa
+2 Mountain
+1 Nahiri's Lithoforming
+1 Oracle of Mul Daya
+1 Outcaster Greenblade
+1 Painted Bluffs
+1 Parallel Lives
+1 Path to Exile
+2 Plains
+1 Purphoros, God of the Forge
+1 Ramunap Excavator
+1 Ramunap Ruins
+1 Realms Uncharted
+1 Sand Scout
+1 Sandstorm Verge
+1 Scapeshift
+1 Scavenger Grounds
+1 Scute Swarm
+1 Shefet Dunes
+1 Skullclamp
+1 Sol Ring
+1 Spelunking
+1 Splendid Reclamation
+1 Stomping Ground
+1 Sunscorched Desert
+1 Survivors' Encampment
+1 Swords to Plowshares
+1 Sylvan Safekeeper
+1 Temple Garden
+1 Tireless Provisioner
+1 Titania, Protector of Argoth
+1 Warleader's Call
+1 World Shaper
+1 Yuma, Proud Protector
+1 Zuran Orb

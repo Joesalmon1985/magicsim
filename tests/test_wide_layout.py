@@ -46,3 +46,18 @@ def test_only_the_focal_pilot_changes() -> None:
         assert len({(c["game_seed"], tuple(c["seat_names"]), c["focal"]) for c in same}) == 1
         assert len({tuple(p for s, p in enumerate(c["pilots"]) if s != c["focal"]) for c in same}) == 1
         assert all(b is None for c in same for s, b in enumerate(c["seat_builds"]) if s != c["focal"])
+
+
+def test_the_generic_decks_join_without_moving_a_deal_of_the_first_set() -> None:
+    box, every = wl.pool(ROOT), wl.pool(ROOT, "all")
+    generic = {n: d for n, d in every.items() if wl.is_generic(d)}
+    assert {n: every[n] for n in box} == box and set(every) == set(box) | set(generic) and not any(map(wl.is_generic, box.values()))
+    assert all(len(n) <= 14 for n in every)
+    def cell(cid: str, group: str, mode: str, seeds: str, decks: list, names: list, game_seed: int, origin: dict) -> dict:
+        return {"id": cid, "seat_names": names, "game_seed": game_seed}
+    made = wl.cells(ROOT, 1768, 1, "AD", set(), cell, "all")
+    assert sorted(c["seat_names"][c["focal"]] for c in made if c["version"] == "D") == sorted(generic)
+    assert {n for c in made for n in c["seat_names"]} & set(box)              # they meet the first set as well
+    for c in made:
+        b = {wl.LADDER.index(every[x]["bracket"]) for x in c["seat_names"]}
+        assert max(b) - min(b) <= 1 and {"B4", "cEDH"} - {every[x]["bracket"] for x in c["seat_names"]}

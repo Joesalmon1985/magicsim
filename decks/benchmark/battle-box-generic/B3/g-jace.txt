@@ -1,0 +1,99 @@
+# B3.0 Generic White-blue-black-red Jace
+Commander
+1 Jace, Multiverse Architect
+
+Deck
+1 Ajani Unrelenting
+1 Aminatou, the Fateshifter
+1 Arcane Signet
+1 Archfiend of Despair
+1 Archon of Cruelty
+1 Avacyn, Angel of Hope
+1 Avacyn, Angel of Horror
+1 Azorius Signet
+1 Battlefield Forge
+1 Bitterblossom
+1 Brainstorm
+1 Brainsurge
+1 Caves of Koilos
+1 Chromatic Lantern
+1 Clifftop Retreat
+1 Command Tower
+1 Counterspell
+1 Darksteel Angel
+1 Despark
+1 Dimir Signet
+1 Displacer Kitten
+1 Dreadhorde Invasion
+1 Drowned Catacomb
+1 Elspeth, Sun's Champion
+1 Exotic Orchard
+1 Fabled Passage
+1 Fatehold Charm
+1 Fellwar Stone
+1 Fetid Heath
+1 Flawless Maneuver
+1 Glacial Fortress
+1 Grand Crescendo
+1 Hallowed Fountain
+1 Hullbreaker Horror
+1 Identity Echo
+3 Island
+1 Isolated Chapel
+1 Izzet Signet
+1 Jace's Machinations
+1 Jace, Reality Sculptor
+1 Jace, the Mind Sculptor
+1 Kher Keep
+1 Lingering Souls
+1 Martial Coup
+1 Mass Polymorph
+1 Memnarch, the Warden
+1 Mountain
+1 Mystic Gate
+1 Nicol Bolas, Dragon-God
+1 Nissa, Leyline Tamer
+1 Oath of Teferi
+1 Ob Nixilis, the Ascended
+1 Overlord of the Mistmoors
+1 Overwrite the Multiverse
+1 Path of Ancestry
+1 Path to Exile
+3 Plains
+1 Polymorph
+1 Prairie Stream
+1 Proteus Staff
+1 Radiant Summit
+1 Rakdos Signet
+1 Reflecting Pool
+1 Sanctum Lurker
+1 Secure the Wastes
+1 Serra's Emissary
+1 Shark Typhoon
+1 Shivan Reef
+1 Skrelv's Hive
+1 Sol Ring
+1 Spark Double
+1 Steam Vents
+1 Stroke of Midnight
+1 Sulfur Falls
+1 Sulfurous Springs
+1 Sunfall
+1 Sunken Ruins
+2 Swamp
+1 Swords to Plowshares
+1 Synthetic Destiny
+1 Talisman of Creativity
+1 Talisman of Dominance
+1 Talisman of Indulgence
+1 Talisman of Progress
+1 The Theorist, Jace Beleren
+1 Turbulent Crater
+1 Turbulent Shore
+1 Turbulent Wetlands
+1 Underground River
+1 Vraska, Betrayal's Sting
+1 Watery Grave
+1 Whirlwind of Thought
+1 White Sun's Twilight
+1 Windcrag Siege

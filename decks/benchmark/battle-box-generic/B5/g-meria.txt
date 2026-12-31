@@ -1,0 +1,92 @@
+# B5.0 Generic Red-green Meria
+Commander
+1 Meria, Scholar of Antiquity
+
+Deck
+1 Aetherflux Reservoir
+1 Arcane Signet
+1 Battered Golem
+1 Beast Within
+1 Birds of Paradise
+1 Birgi, God of Storytelling
+1 Blasphemous Act
+1 Blood Moon
+1 Boseiju, Who Endures
+1 Buried Ruin
+1 Chrome Mox
+1 Cinder Glade
+1 Cloud Key
+1 Command Tower
+1 Darksteel Citadel
+1 Darksteel Relic
+1 Deflecting Swat
+1 Everflowing Chalice
+7 Forest
+1 Foundry Inspector
+1 Gamble
+1 Glaring Fleshraker
+1 Goblin Engineer
+1 Goblin Welder
+1 Grafdigger's Cage
+1 Great Furnace
+1 Grinding Station
+1 Haywire Mite
+1 Herbal Poultice
+1 Heroic Intervention
+1 Howling Mine
+1 Ichor Wellspring
+1 Inventors' Fair
+1 Jeska's Will
+1 Jeweled Amulet
+1 Jhoira's Familiar
+1 Karplusan Forest
+1 Liberator, Urza's Battlethopter
+1 Lightning Greaves
+1 Lotus Petal
+1 Memnite
+1 Mishra's Bauble
+7 Mountain
+1 Mox Amber
+1 Mox Opal
+1 Myr Retriever
+1 Mystic Forge
+1 Ornithopter
+1 Paradise Mantle
+1 Phyrexian Walker
+1 Pithing Needle
+1 Pyroblast
+1 Reckless Fireweaver
+1 Reckless Handling
+1 Rootbound Crag
+1 Sarinth Steelseeker
+1 Scrap Trawler
+1 Seedborn Muse
+1 Sensei's Divining Top
+1 Shimmer Myr
+1 Slagwoods Bridge
+1 Sol Ring
+1 Spellbook
+1 Spire Garden
+1 Static Orb
+1 Stomping Ground
+1 Stone of Erech
+1 Storage Matrix
+1 Swiftfoot Boots
+1 Sylvan Library
+1 Taiga
+1 Tezzeret, Cruel Captain
+1 Tormod's Crypt
+1 Traxos, Scourge Eternal
+1 Traxos, Scourge of Kroog
+1 Tree of Tales
+1 Trinisphere
+1 Underworld Breach
+1 Unwinding Clock
+1 Urza's Bauble
+1 Urza's Saga
+1 Vandalblast
+1 Veil of Summer
+1 Welding Jar
+1 Winter Orb
+1 Wooded Foothills
+1 Worldly Tutor

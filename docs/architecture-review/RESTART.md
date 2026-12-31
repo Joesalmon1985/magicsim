@@ -2,7 +2,7 @@
 
 **In force:** `docs/briefs/continuous-programme-31dec.md`: cycles until the owner says stop. One branch, `arch-review`, checkout `CommanderAILab-v11`; games are
 played from `CommanderAILab-rounds`, moved forward to `arch-review` by fast-forward only and never while games run. No merge into `main` without the owner's
-permission, no training of networks, no decks beyond the 162. Nobody runs `scripts/setup.ps1`.
+permission, no training of networks, no decks beyond the 288 of the two Battle Box folders. At 97 % of the weekly limit work slows down; it never stops by itself. Nobody runs `scripts/setup.ps1`.
 
 | Version | What | Build |
 |---|---|---|
@@ -13,6 +13,8 @@ permission, no training of networks, no decks beyond the 162. Nobody runs `scrip
 
 ## Where we are
 - **The 162 decks**: `docs/pool/DECKS.md`; three cannot be played by the lab's engine. Metadata `data/pool/decks.json`, combinations `data/pool/combos.toml`.
+- **Generic decks**: 126 more lists (`docs/pool/GENERIC.md`, `--pool all`), 93 of them playable; one file (Whtz, 254 cards) is left out. Seeds 1768 and 1769.
+- **Combinations**: one base, `data/combos/base.json` and `present.json`, made by `scripts/combo_base.py` (`--check` after any change of a list); brief `docs/briefs/combination-knowledge-31dec.md`.
 - **tr-w01** (seed 1766, `--layout wide`): 159 deals, each with A, B and C, started 31 December 09:43, about 85 games an hour. It is resumed by the same command.
   The six cells p1-003-B5Tatyova and p1-005-cEDHRogsi failed in the trial and must be played with `--force --only` at the end.
 - **D so far**: many more cards read, recipes and combinations for decks nobody described, measured counterspell rates, cards to give up, optional taxes.

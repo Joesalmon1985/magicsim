@@ -14,15 +14,16 @@ from pathlib import Path
 
 LADDER = ("B2", "B3", "B4", "B5", "cEDH")
 SIX = {"cEDH-kinnan": "Kinnan", "cEDH-rogthras": "RogThras", "cEDH-sisay": "Sisay", "cEDH-blue-farm": "BlueFarm", "cEDH-rogsi": "RogSi", "cEDH-hashaton": "Hashaton"}
-GENERAL = "configs/agents/generalist-v1-pool.toml"
+GENERAL = {"box": "configs/agents/generalist-v1-pool.toml", "all": "configs/agents/generalist-v1-all.toml"}     # the same pilot; the second knows the cards of both sets
+SETS = {"box": ("decks.json",), "all": ("decks.json", "generic.json")}               # data/pool: the first set alone, or with the 126 generic decks
 BUILDS = {"A": None, "B": "v11-a", "C": "v11-c", "D": "d-1"}                     # A: the pilots before the new ones, from this work tree, where they never change
 WIDE_BASE = 60
 TURNS = {"B2": 120, "B3": 120, "B4": 100}                            # of all players together; the rest keep the 60 of the base config
 
 
-def pool(root: Path) -> dict[str, dict]:
+def pool(root: Path, which: str = "box") -> dict[str, dict]:
     """The decks by seat name, those that the engine refuses left out."""
-    decks = json.loads((root / "data" / "pool" / "decks.json").read_text(encoding="utf-8"))["decks"]
+    decks = [d for f in SETS[which] for d in json.loads((root / "data" / "pool" / f).read_text(encoding="utf-8"))["decks"]]
     return {seat_name(d["id"]): d for d in decks if "unsupported" not in d}
 
 
@@ -35,13 +36,18 @@ def old_kind(d: dict) -> str:
     return "old" if d["id"] in SIX else "general"
 
 
-def pods(decks: dict[str, dict], passes: int, rng: random.Random) -> list[tuple[str, list[str], int]]:
-    """(focal deck, the three others, the focal seat), pass by pass, brackets mixed, everybody met as evenly as can be."""
+def is_generic(d: dict) -> bool:
+    return d["id"].split("-")[1] == "g"
+
+
+def pods(decks: dict[str, dict], passes: int, rng: random.Random, focal: frozenset[str] | None = None) -> list[tuple[str, list[str], int]]:
+    """(focal deck, the three others, the focal seat), pass by pass, brackets mixed, everybody met as evenly as can be.
+    ``focal``: the decks that take the focal seat; all, if none are named."""
     met, seen, out = Counter(), Counter(), []
     for k in range(passes):
         order = []
         for b in LADDER:
-            names = [n for n, d in decks.items() if d["bracket"] == b]
+            names = [n for n, d in decks.items() if d["bracket"] == b and (focal is None or n in focal)]
             rng.shuffle(names)
             order += [((i + rng.random()) / len(names), n) for i, n in enumerate(names)]
         for i, (_, name) in enumerate(sorted(order)):
@@ -63,10 +69,12 @@ def pods(decks: dict[str, dict], passes: int, rng: random.Random) -> list[tuple[
     return out
 
 
-def cells(root: Path, seed: int, passes: int, versions: str, used: set[int], cell) -> list[dict]:
-    decks, base = pool(root), seed * 100 + WIDE_BASE
+def cells(root: Path, seed: int, passes: int, versions: str, used: set[int], cell, which: str = "box") -> list[dict]:
+    """``which``: "all" gives the generic decks the focal seat, against the whole pool; "box" is the first set among itself."""
+    decks, base = pool(root, which), seed * 100 + WIDE_BASE
+    focal = frozenset(n for n, d in decks.items() if is_generic(d)) if which == "all" else frozenset(decks)
     from commander_lab.held_out import draws
-    plan = pods(decks, passes, random.Random(base))
+    plan = pods(decks, passes, random.Random(base), focal)
     seeds = draws(base, len(plan))
     if len(set(seeds)) != len(seeds) or set(seeds) & used:
         raise SystemExit("some of these deals have been played; register another seed")
@@ -79,8 +87,8 @@ def cells(root: Path, seed: int, passes: int, versions: str, used: set[int], cel
             pilots = [old_kind(decks[x]) for x in names]
             pilots[seat] = old_kind(decks[name]) if v == "A" else "new"
             builds = [BUILDS.get(v, v) if s == seat and v != "A" else None for s in range(4)]
-            deal = f"p{n // len(decks) + 1}-{n + 1:03d}-{name}"
-            c = cell(f"{deal}-{v}", f"pass{n // len(decks) + 1}", "ia", "fresh", list(names), list(names), seeds[n], {"seed": base, "draw": n})
+            deal = f"p{n // len(focal) + 1}-{n + 1:03d}-{name}"
+            c = cell(f"{deal}-{v}", f"pass{n // len(focal) + 1}", "ia", "fresh", list(names), list(names), seeds[n], {"seed": base, "draw": n})
             c |= {"deal": deal, "pilots": pilots, "seat_builds": builds, "focal": seat, "version": v, "tables": "+".join(sorted({decks[x]["bracket"] for x in names}))}
             out.append(c | ({"max_turns": TURNS[b]} if b in TURNS else {}))
     return out

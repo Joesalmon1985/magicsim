@@ -1,0 +1,75 @@
+# B2.0 Generic Blue Vnwxt
+Commander
+1 Vnwxt, Verbose Host
+
+Deck
+1 Aether Syphon
+1 Aetherize
+1 Alandra, Sky Dreamer
+1 Amonkhet Raceway
+1 An Offer You Can't Refuse
+1 Arcane Denial
+1 Arcane Signet
+1 Avishkar Raceway
+1 Bident of Thassa
+1 Body of Knowledge
+1 Brainstorm
+1 Brainsurge
+1 Chasm Skulker
+1 Clinquant Skymage
+1 Coastal Piracy
+1 Consider
+1 Counterspell
+1 Emrakul's Messenger
+1 Enduring Curiosity
+1 Faerie Seer
+1 Fblthp, Impossibly Lost
+1 Flitterwing Nuisance
+1 Frantic Search
+1 Gitaxian Probe
+1 Gudul Lurker
+1 Harrier Strix
+1 High Tide
+1 Homunculus Horde
+1 Illvoi Galeblade
+30 Island
+1 Jace, Wielder of Mysteries
+1 Laboratory Maniac
+1 Lonely Sandbar
+1 Mind Stone
+1 Mischievous Mystic
+1 Mist-Cloaked Herald
+1 Muraganda Raceway
+1 Mystic Sanctuary
+1 Negate
+1 Ominous Seas
+1 Oneirophage
+1 Opt
+1 Ponder
+1 Pongify
+1 Preordain
+1 Proft's Eidetic Memory
+1 Propaganda
+1 Psychosis Crawler
+1 Racers' Scoreboard
+1 Rapid Hybridization
+1 Reality Shift
+1 Reconnaissance Mission
+1 Reliquary Tower
+1 Sapphire Medallion
+1 Shoreline Looter
+1 Silent Hallcreeper
+1 Siren Stormtamer
+1 Slither Blade
+1 Sol Ring
+1 Spectral Sailor
+1 Teferi's Ageless Insight
+1 Thirst for Discovery
+1 Thopter Fabricator
+1 Thought Vessel
+1 Tolarian Winds
+1 Treasure Cruise
+1 Triton Shorestalker
+1 Twenty-Toed Toad
+1 Windfall
+1 Wizard Class

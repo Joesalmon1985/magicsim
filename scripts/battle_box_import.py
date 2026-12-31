@@ -1,6 +1,6 @@
-"""The Battle Box lists (XMage .dck files, one folder) as deck lists of the lab: python scripts/battle_box_import.py <folder>
+"""The Battle Box lists (XMage .dck files, one folder) as deck lists of the lab: python scripts/battle_box_import.py <folder> [set]
 
-Writes decks/benchmark/battle-box-162/<bracket>/<name>.txt and index.json (bracket, colours, commanders, cards). No card is changed. A deck
+Writes decks/benchmark/<set>/<bracket>/<name>.txt (set: battle-box-162 if none is named) and index.json (bracket, colours, commanders, cards). No card is changed. A deck
 that has the same 100 cards as a list the lab has already is named with that list, which stays the one in use."""
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "decks" / "benchmark" / "battle-box-162"
 LINE = re.compile(r"(SB: )?(\d+) \[[^\]]*\] (.+)")
 OWN = {p.stem: p for d in ("cedh-pod-v1", "cedh-six-v1") for p in (ROOT / "decks" / "benchmark" / d).glob("*.txt")}
 
@@ -32,13 +31,16 @@ def of_list(path: Path) -> Counter[str]:
 
 
 def main() -> int:
-    source, index = Path(sys.argv[1]), []
+    source, index, left_out = Path(sys.argv[1]), [], []
+    out = ROOT / "decks" / "benchmark" / (sys.argv[2] if len(sys.argv) > 2 else "battle-box-162")
     ours = {k: of_list(p) for k, p in OWN.items()}
     for f in sorted(source.glob("*.dck")):
         bracket, rest = f.stem.split(" ", 1)
         bracket = bracket.removesuffix(".0")
+        generic, rest = rest.startswith("Generic "), rest.removeprefix("Generic ")
         colours, name = rest.split(" ", 1)
-        slug = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("'", "")).strip("-")
+        slug = re.sub(r"[^a-z0-9]+", "-", (plain(name) if generic else name).lower().replace("'", "")).strip("-")
+        slug = f"g-{slug}" if generic else slug                                # a second deck of the same commander is another deck
         main_, heads = Counter[str](), []
         for line in f.read_text(encoding="utf-8-sig").splitlines():
             if m := LINE.fullmatch(line.strip()):
@@ -47,9 +49,10 @@ def main() -> int:
                 else:
                     main_[m[3]] += int(m[2])
         if sum(main_.values()) + len(heads) != 100 or not heads:
-            print(f"{f.name}: {sum(main_.values())} cards and {len(heads)} commanders", file=sys.stderr)
-            return 1
-        path = OUT / bracket / f"{slug}.txt"
+            print(f"{f.name}: {sum(main_.values())} cards and {len(heads)} commanders: left out", file=sys.stderr)
+            left_out.append(f.name)
+            continue
+        path = out / bracket / f"{slug}.txt"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"# {f.stem}\nCommander\n" + "".join(f"1 {n}\n" for n in heads) + "\nDeck\n" + "".join(f"{k} {n}\n" for n, k in main_.items()),
                         encoding="utf-8", newline="\n")
@@ -57,7 +60,7 @@ def main() -> int:
         same = next((k for k, c in ours.items() if c == whole), "")
         index.append({"id": f"{bracket}-{slug}", "bracket": bracket, "colours": colours, "commanders": heads, "file": str(path.relative_to(ROOT)).replace("\\", "/"),
                       "same_as": str(OWN[same].relative_to(ROOT)).replace("\\", "/") if same else ""})
-    (OUT / "index.json").write_text(json.dumps({"decks": index}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    (out / "index.json").write_text(json.dumps({"decks": index} | ({"left out": left_out} if left_out else {}), indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(len(index), "decks;", Counter(d["bracket"] for d in index), "; known lists:", [d["id"] for d in index if d["same_as"]])
     return 0
 
