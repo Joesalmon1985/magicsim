@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 import time
 import traceback
@@ -82,6 +83,36 @@ class SeatStats:
 
 LOST_GAME_S = 30.0         # a bridge that says only "game over", with no result, for this long has lost its game
 LOST_GAME_POLL_S = 0.5
+
+
+_KICKS = re.compile(r"pay (\d+) times? multikicker ((?:\{[^}]+\})+)", re.I)
+_ADDS = re.compile(r"add ((?:\{[^}]+\})+)", re.I)
+
+
+def _mana(text: str) -> int:
+    return sum(int(x) if x.isdigit() else x.upper() != "X" for x in re.findall(r"\{([^}]+)\}", text))
+
+
+def beyond_means(message: str, observation: dict[str, Any]) -> bool:
+    """One more kick than everything untapped can pay for. The engine asks "Pay 1 time ...?", "Pay 2 times ...?" for as long as the answer is
+    yes and only then has it paid (tr-w01: 1,900 times in 16 games). The count changes each time, so no question is asked twice."""
+    m = _KICKS.search(message or "")
+    if m is None:
+        return False
+    mine = next((p for p in observation.get("board") or [] if p.get("is_you")), {})
+    has = sum((mine.get("mana_pool") or {}).values())
+    for t in mine.get("battlefield") or []:
+        if not t.get("tapped") and not t.get("summoning_sick"):
+            text = " ".join(map(str, t.get("rules") or []))
+            has += 99 if "for each" in text and "add " in text.lower() else max((_mana(a) for a in _ADDS.findall(text)), default=int("add " in text.lower()))
+    return int(m[1]) * _mana(m[2]) > has
+
+
+def _blocks(req: DecisionRequest) -> list[str]:
+    """Every block that can be named where blockers are declared, "blocker:attacker"."""
+    ours = [str(c.get("id")) for c in req.legal.choices or [] if isinstance(c, dict) and c.get("choice_type") == "blocker"]
+    theirs = [str(a.get("id")) for a in req.observation.get("incoming_attackers") or [] if isinstance(a, dict)]
+    return [f"{b}:{a}" for b in ours for a in theirs]
 
 
 def _plan_gains(dec: Decision) -> bool:
@@ -275,13 +306,18 @@ class SeatController(threading.Thread):
         n = self.limits.loop_guard_repeats
         if not n:
             return dec
+        if str(dec.params.get("choice")).lower() == "yes" and beyond_means(req.message, req.observation):
+            self.rec.event("loop_guard", seat=self.info.seat, message=req.message[:200], was=dec.params, now={"choice": "no"})
+            return Decision(params={"choice": "no"}, source="loop_guard", model=dec.model, usage=dec.usage, latency_ms=dec.latency_ms,
+                            rationale="no mana for one more", invalid_attempts=dec.invalid_attempts)
         if req.turn != self._repeat_turn:
             self._repeat_turn, self._repeats, self._refused = req.turn, {}, {}
         legal = req.legal
         params = dec.params
         if req.action_type in SELECT_TYPES and _plan_gains(dec):
             self._gains += 1
-        if legal.response_type == "select" and params.get("choice") == "no":
+        blocks = _blocks(req) if params.get("choice") == "no" else []
+        if legal.response_type == "select" and params.get("choice") == "no" and not blocks:
             return dec
         state = json.dumps([req.observation.get("board"), req.observation.get("stack")], sort_keys=True, default=str)
         key = (req.action_type, req.message, req.context, legal.response_type, tuple(sorted(map(str, legal.choice_keys))),
@@ -292,7 +328,11 @@ class SeatController(threading.Thread):
         if self._repeats[key][0] < n:
             return dec
         alt = None
-        if legal.response_type == "boolean":
+        if blocks:                                             # one of them has to be blocked if it can be (Nacatl War-Pride, tr-w01: asked without end): each in turn
+            tried = self._refused.setdefault(key[:-1], [])
+            alt = next(({"blockers": b} for b in blocks if b not in tried), None)
+            tried += [alt["blockers"]] if alt else []
+        elif legal.response_type == "boolean":
             alt = {"choice": "no" if str(params.get("choice")).lower() == "yes" else "yes"}
         elif "attackers" in params:                            # one of them asks for a tax we refuse, and is named again (tr-w01, Tuvasa): "no" ends it and keeps those that go
             alt = {"choice": "no"}

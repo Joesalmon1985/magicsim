@@ -14,7 +14,7 @@ from commander_lab.players.base import SeatInfo
 from commander_lab.players.llm import LLMPlayer
 from commander_lab.players.random_legal import RandomLegalPlayer
 from commander_lab.recorder import GameRecorder, read_jsonl
-from commander_lab.seat import SeatController, SeatLimits
+from commander_lab.seat import SeatController, SeatLimits, beyond_means
 from tests.fakes import GAME_OVER, ScriptedBridge, board, select
 
 CHOICES = [{"index": 0, "id": "p3", "name": "Lightning Bolt", "action": "cast", "mana_cost": "{R}"},
@@ -304,3 +304,53 @@ def test_a_pilot_that_asks_gets_the_cards_the_table_saw_go_to_a_hand(tmp_path):
             ctl._attach_shown_hands(req)
             assert req.observation == ({"shown_hands": {"Bob": ["Mana Vault"]}} if wants and engine else {})
     assert asked == [{"table_from": 0}, {"table_from": 7}]
+
+
+class Kicked(RepeatUntilYes):
+    """Asks for one kick more as long as the answer is yes (tr-w01, B2 Hanna: 1,900 times)."""
+    def call(self, tool, arguments=None, timeout=None):
+        n = len(self.answers) + (tool == "choose_action")
+        if tool == "choose_action":
+            self.answers.append((arguments or {}).get("choice"))
+            if self.answers[-1] == "no":
+                return dict(GAME_OVER)
+        land = {"id": "p1", "name": "Forest", "tapped": False, "rules": ["{T}: Add {G}."]}
+        me = {"name": "Alice", "is_you": True, "life": 40, "battlefield": [dict(land, id=f"p{k}", tapped=k > 4) for k in range(9)]}
+        return {"action_pending": True, "action_type": "GAME_ASK", "response_type": "boolean", "message": f"Pay {n + 1} times Multikicker {{1}}{{G}} ?",
+                "context": "T5 PRECOMBAT_MAIN (Alice) YOUR_MAIN", "game_seq": 40, "board": [me]}
+
+
+def test_no_more_kicks_than_the_mana_pays_for(tmp_path):
+    bridge = Kicked()
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "yes", "reason": "more"}))
+    ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, recorder(tmp_path), threading.Event(), SeatLimits())
+    ctl.run()
+    assert ctl.finished_reason == "game_over" and bridge.answers == ["yes", "yes", "no"]          # five lands
+
+
+@pytest.mark.parametrize("message,rules,beyond", [("Pay 1 time Multikicker {2} ?", "{T}: Add {C}{C}.", False), ("Pay 2 times Multikicker {2} ?", "{T}: Add {C}{C}.", True),
+                                                  ("Pay 9 times Multikicker {2} ?", "{T}: Add {G} for each creature you control.", False), ("Pay {2} to attack?", "", False)])
+def test_what_is_beyond_our_means(message, rules, beyond):
+    assert beyond_means(message, {"board": [{"is_you": True, "battlefield": [{"name": "it", "rules": [rules]}]}]}) == beyond
+
+
+class MustBlock(RepeatUntilYes):
+    """Nacatl War-Pride has to be blocked if it can be: "no" is asked again without end (tr-w01, B3 Animar), and so is a block of another."""
+    ASK = {"action_pending": True, "action_type": "GAME_SELECT", "response_type": "select", "message": "Select blockers", "combat_phase": "declare_blockers",
+           "context": "T5 DECLARE_BLOCKERS (Bob) OPPONENT_TURN", "game_seq": 40, "choices": [{"index": 0, "id": "p1", "name": "Bear", "choice_type": "blocker"}],
+           "incoming_attackers": [{"id": "p7", "name": "Ox"}, {"id": "p8", "name": "Nacatl War-Pride"}]}
+
+    def call(self, tool, arguments=None, timeout=None):
+        if tool == "choose_action":
+            self.answers.append((arguments or {}).get("blockers") or (arguments or {}).get("choice"))
+            if self.answers[-1] == "no" and "p1:p8" in self.answers:
+                return dict(GAME_OVER)
+        return dict(self.ASK, board=board("Alice", []))
+
+
+def test_loop_guard_blocks_what_has_to_be_blocked(tmp_path):
+    bridge = MustBlock()
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"choice": "no", "reason": "no block"}))
+    ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, recorder(tmp_path), threading.Event(), SeatLimits(loop_guard_repeats=4))
+    ctl.run()
+    assert ctl.finished_reason == "game_over" and bridge.answers == ["no"] * 3 + ["p1:p7"] + ["no"] * 3 + ["p1:p8", "no"]
