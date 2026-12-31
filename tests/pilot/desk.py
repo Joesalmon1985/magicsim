@@ -269,7 +269,7 @@ def _side(side: Side, s: State, me: bool) -> dict:
     def played(c: dict) -> dict:
         n = dict(s.commander_casts).get(c["name"], 0) if me else 0
         return {**c, "rules": [f"Commander {n} times played from the command zone."]} if n else c
-    out = {"name": side.name, "id": side.id, "is_you": me, "life": side.life, "library_size": side.library_size, "hand_size": side.hand_size,
+    out = {"name": side.name, "is_you": me, "life": side.life, "library_size": side.library_size, "hand_size": side.hand_size,
            "battlefield": [*map(played, cards(side.battlefield))], "graveyard": cards(side.graveyard), "exile": cards(side.exile),
            "commanders": [t.card.name for t in side.command]}
     if me:

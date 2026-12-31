@@ -20,6 +20,7 @@ from .value import hoped, value
 from .wanted import wanted
 
 DEPTH = 6                                             # of the search for a good turn
+BEYOND = 4                                            # and for what is ours for this turn only, and would be left unused
 WORK = 500                                            # plays tried in it at most; what a full hand leaves out comes after the next replan
 FINAL = 3                                             # good turns of which we ask what they leave for the next
 
@@ -38,7 +39,9 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
     good: list[tuple[float, int, Line]] = []
     tried = 0
     with part(0.6):                                                    # what was found by then is good all the same
-        for _ in range(DEPTH):
+        for depth in range(DEPTH + BEYOND):
+            if depth >= DEPTH:
+                beam = [line for line in beam if while_here(line.after, deck) > 0][:1]
             layer: list[tuple[float, int, Line]] = []
             for line in beam:
                 if tried > WORK:

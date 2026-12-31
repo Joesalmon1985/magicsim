@@ -150,7 +150,7 @@ def _side(p: dict, commanders: tuple[str, ...]) -> Side:
     command = tuple(Thing(f"command:{n}", find(n), commander=True) for n in p.get("commanders") or [])
     return Side(name=str(p.get("name")), life=int(p.get("life") or 0), hand_size=int(p.get("hand_size") or 0),
                 library_size=int(p.get("library_size") or 0), battlefield=zone("battlefield"), graveyard=zone("graveyard"),
-                exile=zone("exile"), command=command, id=str(p.get("id") or ""))
+                exile=zone("exile"), command=command, id=str(p.get("name")))              # the engine shows no id of a player
 
 
 def _thing(c: dict, commanders: tuple[str, ...], in_play: bool = False) -> Thing:

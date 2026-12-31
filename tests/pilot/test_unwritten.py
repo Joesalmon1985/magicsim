@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from commander_lab.pilot.budget import purse
+from commander_lab.pilot.budget import Bank, purse
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_from
 from commander_lab.pilot.decks.outlets import is_outlet
@@ -167,3 +167,19 @@ def test_each_new_plan_leaves_less_to_do(field: str, names: tuple[str, ...], out
         s = apply(s, got.steps[0] if got is not None else PASS)
         left.append(sum(o.life + o.library_size for o in s.others))
     assert len(set(left)) > 4
+
+
+def test_a_win_is_found_with_the_little_that_a_long_turn_leaves() -> None:
+    """XMage, combo-e5: 480 steps into the turn an opponent died, and the plan for the next one was not found any more."""
+    s = at("Scrap Trawler|Myr Retriever|Etherium Sculptor|Ashnod's Altar|Marionette Apprentice|" + LANDS)
+    deck = replace(one("Scrap Trawler", "Myr Retriever", "Etherium Sculptor", "Ashnod's Altar"), outlets=frozenset({"Marionette Apprentice"}))
+    with purse(Bank().least):
+        assert any(p.after.won for p in plans(s, deck))
+
+
+def test_the_commander_is_not_what_is_given_up_to_hurt_at_once() -> None:
+    s, deck = at("Kiki-Jiki, Mirror Breaker|Village Bell-Ringer|Goblin Bombardment|Krenko, Mob Boss"), one("Kiki-Jiki, Mirror Breaker", "Village Bell-Ringer")
+    s = s.with_me(battlefield=tuple(replace(t, commander=t.card.name.startswith("Kiki")) for t in s.me.battlefield))
+    got = look(s, replace(deck, outlets=frozenset({"Goblin Bombardment"})))
+    assert got is not None and got.after.won
+    assert not {r.name for r in got.steps[0].payment.sacrificed} & {"Kiki-Jiki, Mirror Breaker"}

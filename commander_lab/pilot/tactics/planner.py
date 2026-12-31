@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from heapq import nlargest
 
-from ..budget import Spent, part
+from ..budget import Spent, least, part
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
@@ -84,7 +84,7 @@ def _plans(state: State, deck: Deck, avoid: Refused, meant: Mapping[str, float],
                 at_once = plan_of(state, deck, Aim.WIN, "grow and attack", end)
     found += only(at_once)
     if at_once is None and deck.loops:
-        with part(0.3):
+        with least(0.3, unwritten.ENOUGH):
             if (loop := unwritten.line(state, deck, avoid)) is not None:
                 found += only(plan_of(state, deck, Aim.WIN if loop.after.won else Aim.DEVELOP, "an endless loop", loop))
     for k, r in enumerate(ways := sorted(deck.recipes, key=lambda r: r.aim != WIN)):

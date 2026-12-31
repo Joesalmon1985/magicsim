@@ -90,6 +90,11 @@ class part:
         return self.spent and not stopped and _now.used <= self.whole
 
 
+def least(share: float, units: float) -> part:
+    """That share of what is left, but so many units if there are: late in a long turn a share of little finds nothing any more."""
+    return part(min(0.9, max(share, units / max(1.0, left()))))
+
+
 class Bank:
     """What a turn may cost. A decision gets at most ``most``; the more a turn has used, the less, but never under ``least``."""
 
@@ -104,4 +109,4 @@ class Bank:
         return purse(min(self.most, max(self.least, (self.turn - self.used) / 3)), self)
 
 
-__all__ = ["Bank", "SECOND", "Spent", "left", "part", "purse", "tick"]
+__all__ = ["Bank", "SECOND", "Spent", "least", "left", "part", "purse", "tick"]

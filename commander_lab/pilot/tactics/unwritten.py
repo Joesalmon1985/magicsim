@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from itertools import islice
 
-from ..budget import part
+from ..budget import least, part
 from ..decks.recipe import Deck
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
@@ -23,6 +23,7 @@ CROWD = 20                                            # creatures that end a gam
 OUTLETS = 3                                           # tried with one loop
 SPARE = 6                                             # mana left when the outlet is paid: the loop has to go on
 FIRST = 2                                             # plays that hurt at once looked at
+ENOUGH = 8_000                                        # units that one search for a loop with its outlet may need
 LOOKS = 2                                             # combinations looked at in one decision
 
 
@@ -37,8 +38,9 @@ def line(state: State, deck: Deck, avoid: Refused = frozenset()) -> Line | None:
     got = _line(state, deck, avoid)
     if got is None or not got.after.won or _hurt(_settled((), apply(state, got.steps[0]))[1]) > _hurt(state):
         return got
+    chief = {t.id for t in state.me.battlefield if t.commander}                   # each new cast of it is dearer
     names = next(at_hand(state, deck)) | (deck.outlets & {t.card.name for t in state.me.battlefield})
-    ways = (_settled((a,), apply(state, a)) for a in endless.plays(state, endless.wishes(state, names, avoid)) if a.kind is Kind.ACTIVATE)
+    ways = (_settled((a,), apply(state, a)) for a in endless.plays(state, endless.wishes(state, names, avoid)) if a.kind is Kind.ACTIVATE and not {r.id for r in a.payment.sacrificed} & chief)
     hurting = (w for w in ways if not w[1].stopped and not w[1].over and _hurt(w[1]) > _hurt(state))
     for steps, after in islice(hurting, FIRST):
         with part(0.5):
@@ -55,7 +57,7 @@ def _line(state: State, deck: Deck, avoid: Refused) -> Line | None:
     for k, names in enumerate(at_hand(state, deck)):
         if k >= LOOKS:
             break
-        with part(0.5):
+        with least(0.5, ENOUGH / 2):
             found = endless.find(state, names, avoid=avoid)
             if found is None:
                 continue
