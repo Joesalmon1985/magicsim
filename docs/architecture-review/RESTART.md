@@ -9,7 +9,7 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
 | A | the old pilots; for the 156 other decks the general pilot GCA-001 | this work tree, never changed |
 | B | new pilots before the repairs | `v11-a` |
 | C | with the repairs of 30 December | `v11-c` |
-| D | in development here; first generation frozen 31 December | `d-1` (14d85449) |
+| D | in development here; second generation frozen 31 December | `d-2` (807b45f9); `d-1` (14d85449) played nothing |
 
 ## Where we are
 - **The 162 decks**: `docs/pool/DECKS.md`; three cannot be played by the lab's engine. Metadata `data/pool/decks.json`, combinations `data/pool/combos.toml`.

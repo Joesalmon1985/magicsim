@@ -32,10 +32,16 @@
    "note": "the new pilots with all repairs of 30 December 2026"
   },
   {
-    "name": "d-1",
-    "commit": "14d85449137a6d075b244c031d5cb7d53585d4df",
-    "played": "tr-f01 and tr-w01, version D",
-    "note": "first generation of D, continuous programme: measured counterspell risk, more cards read, combinations for decks without recipes"
+   "name": "d-1",
+   "commit": "14d85449137a6d075b244c031d5cb7d53585d4df",
+   "played": "nothing: d-2 took its place before a game was played",
+   "note": "first generation of D, continuous programme: measured counterspell risk, more cards read, combinations for decks without recipes"
+  },
+  {
+   "name": "d-2",
+   "commit": "807b45f94d7c2a9301eb865359f264122e1907ab",
+   "played": "tr-f01 and tr-w01, version D",
+   "note": "second generation of D: triggers and many more cards read, proven combinations known to the planner, loops connected to outlets"
   }
  ]
 }
