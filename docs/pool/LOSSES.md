@@ -19,3 +19,6 @@ records. A lost game is not taken as proof of an error, nor the winner's play as
 
 A fault of the opponents' pilot and not of ours: a "choose one or more" was cancelled 6,000 times a turn (Black Market Connections), so
 three trial games ran out of time; the seat's loop guard now ends it (`tests/test_seat.py`).
+The same guard did not end a second loop: attackers were named, the tax to attack ({2}) was refused, and the engine asked for attackers again,
+1,416 times in B4 Tuvasa's game with A, which was lost by it as an error. After eight times the attack now goes on without them. Games of tr-w01
+with this fault are played again when the comparison is through, all versions of the deal alike.

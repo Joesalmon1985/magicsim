@@ -171,6 +171,38 @@ def test_loop_guard_leaves_a_cancel_that_is_not_accepted(tmp_path):
     assert ctl.finished_reason == "game_over" and bridge.answers == ["2"] * 3 + ["0"] + ["2"] * 3 + ["1"]
 
 
+class TaxedAttack(RepeatUntilYes):
+    """Each attack asks for a tax; refused, the engine asks for attackers again (tr-w01, B4 Tuvasa: 1,416 times, then the game was lost)."""
+    ATTACK = {"action_pending": True, "action_type": "GAME_SELECT", "response_type": "select", "message": "Select attackers", "combat_phase": "declare_attackers",
+              "context": "T5 DECLARE_ATTACKERS (Alice) YOUR_MAIN", "game_seq": 40, "choices": [{"index": 0, "id": "p1", "name": "Bear"}, {"index": 1, "id": "p2", "name": "Ox"}]}
+    TAX = {"action_pending": True, "action_type": "GAME_ASK", "response_type": "boolean", "message": "Pay {2} to attack?", "context": ATTACK["context"], "game_seq": 40}
+
+    def call(self, tool, arguments=None, timeout=None):
+        if tool == "pass_priority":
+            return dict(self.ATTACK, board=board("Alice", []))
+        if tool == "choose_action":
+            self.answers.append((arguments or {}).get("attackers") or (arguments or {}).get("choice"))
+            named = "attackers" in (arguments or {})
+            return dict(GAME_OVER) if self.answers[-1] == "yes" else dict(self.TAX if named else self.ATTACK, board_unchanged=True)
+        return {}
+
+
+def test_loop_guard_attacks_without_those_whose_tax_is_refused(tmp_path):
+    bridge = TaxedAttack()
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"attackers": "p1", "reason": "attack"} if "Select attackers" in p else {"choice": "no", "reason": "too dear"}))
+    ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, recorder(tmp_path), threading.Event(), SeatLimits(loop_guard_repeats=4))
+    ctl.run()
+    assert ctl.finished_reason == "game_over" and bridge.answers == ["p1", "no"] * 3 + ["yes"]
+
+
+def test_loop_guard_leaves_attackers_named_one_after_another(tmp_path):
+    ask = dict(TaxedAttack.ATTACK, board=board("Alice", []), choices=[{"index": i, "id": f"p{i}", "name": "Bear"} for i in range(12)])
+    named = iter(range(12))
+    player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"attackers": f"p{next(named)}", "reason": "the next"}))
+    run_seat(tmp_path, player, [ask] * 12 + [GAME_OVER], limits=SeatLimits(loop_guard_repeats=4))
+    assert "loop_guard" not in {r["source"] for r in read_jsonl(tmp_path / "g" / "decisions" / "seat0.jsonl")}
+
+
 def test_loop_guard_lets_a_choice_repeat_when_something_was_done_between(tmp_path):
     ask = dict(RepeatUntilAMode.ASK, board=board("Alice", []))
     act = {"action_pending": True, "action_type": "GAME_ASK", "response_type": "boolean", "context": ask["context"], "game_seq": 41, "board": board("Alice", [])}

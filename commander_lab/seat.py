@@ -294,6 +294,8 @@ class SeatController(threading.Thread):
         alt = None
         if legal.response_type == "boolean":
             alt = {"choice": "no" if str(params.get("choice")).lower() == "yes" else "yes"}
+        elif "attackers" in params:                            # one of them asks for a tax we refuse, and is named again (tr-w01, Tuvasa): attack with those that go
+            alt = {"choice": "yes"}
         elif legal.can_pass and params.get("choice") not in (None, "no"):
             alt = {"choice": "no"}
         elif "choice" in params and self._in_a_row[1] >= n:     # one of several, with nothing asked between: "Cancel" of a "choose one or more" (tr-w01)
