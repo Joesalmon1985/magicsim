@@ -22,3 +22,16 @@ three trial games ran out of time; the seat's loop guard now ends it (`tests/tes
 The same guard did not end a second loop: attackers were named, the tax to attack ({2}) was refused, and the engine asked for attackers again,
 1,416 times in B4 Tuvasa's game with A, which was lost by it as an error. After eight times the attack now goes on without them. Games of tr-w01
 with this fault are played again when the comparison is through, all versions of the deal alike.
+Two more of the kind were found in tr-w01 and end by the same guard: "Pay n times Multikicker?" beyond all mana (16 games, 7 deals), and "Select
+blockers" when Nacatl War-Pride has to be blocked (both games of B3 Animar that ran on). The 21 spoiled deals are played again as **tr-w01r**,
+by A, B and C alike; `scripts/wide_report.py tr-w01 tr-w01r` puts them in the place of the first ones.
+
+## Found by playing the combinations in XMage (31 December)
+
+| cause | class | in B and C | in D |
+|---|---|---|---|
+| The engine's board shows no player ids, so all players were read with the same empty id. In the model what was aimed at one opponent could land on another, and an attack or a drain was reckoned for the wrong one. | Interface | yes, and it stays: they are frozen | `model/read.py`: by name; `tests/pilot/test_players.py` |
+| An endless loop was given up when an opponent died late in a long turn: the new plan had the least thinking allowance. | Tactical planning | - (no such loops) | `budget.least` |
+| The same when the opponent who is hit first has so little life that the trial turns of the loop kill them: the loop passed for none. | Tactical planning | - | `tactics/endless.py`, `Wishes.foes` |
+
+What A against C shows is therefore C with that first fault in it.
