@@ -92,3 +92,20 @@ for the held-out deals (seed 1767) to say. Two of D's games ended by a crash of 
 | opposite | 30 | 42 | 46 | 35 |
 | played before it | 45 | 42 | 34 | 33 |
 | no winner | 9 | 6 | 10 | 4 |
+
+## The same deals once more with D as of build d-4 (tr-w01d4, 31 December, evening)
+
+d-4 (92731b71) wins **52 of 159**; d-3 won 48. It won 11 deals that d-3 lost and lost 7 that d-3 won: no difference is shown between the two. Against the older
+versions it stays far ahead (only D won 38, only A won 14). No game ended by a crash of its own.
+
+| bracket | deals | A | B | C | D (d-4) | D (d-3) |
+| --- | --- | --- | --- | --- | --- | --- |
+| B2 | 31 | 3 | 2 | 2 | 9 | 8 |
+| B3 | 35 | 6 | 3 | 5 | 8 | 11 |
+| B4 | 34 | 7 | 3 | 5 | 8 | 7 |
+| B5 | 27 | 5 | 7 | 5 | 11 | 6 |
+| cEDH | 32 | 7 | 5 | 8 | 16 | 16 |
+| all | 159 | 28 | 20 | 25 | 52 | 48 |
+
+These are still development deals. The held-out deals (tr-w02, seed 1767, first pass of 159) are played since 21:28 by A, C and D = d-4, chosen before the first of
+them was played. B is left out to save time. The second pass stays unplayed, for a later build.

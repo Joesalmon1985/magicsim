@@ -188,7 +188,7 @@ def _dug(state: State, deck: Deck, engine: Recipe, engines: list[Plan], avoid: R
 
 def _ahead(plan: Plan, state: State, deck: Deck, finds: ahead.Finds) -> Plan:
     """The plan with what it leaves us for next turn."""
-    if plan.after.won or plan.after.stopped:
+    if plan.after.won or ahead.hidden(plan.after):
         return plan
     wins = ahead.chance(plan.after, deck, finds)
     if not debt(plan.after):

@@ -18,6 +18,7 @@ from . import facts
 from .ends import runs_out, ways_left
 from .search import mana_at_hand
 
+SOME_MANA = 2                                         # tokens for mana that count in full
 SOME_POWER = 2                                        # what an Equipment that counts something gives
 LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
@@ -59,6 +60,8 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
             f = {k: n * n_of for k, n in f.items()}
         part = (0.0 if _toll(t.card) >= life else 1.0) if _fetches(t.card) else share if _sting(t.card) else 1.0
         out.update({k: n * part if k in MANA else n for k, n in f.items()} if part < 1.0 else f)
+    if (n := out["board_token_mana"]) > SOME_MANA:                                                   # the tenth Treasure is worth less than the first: they are for spending
+        out.update(board_token_mana=SOME_MANA - n, board_token_mana_more=n - SOME_MANA)
     if any(isinstance(s, v.TakesSearches) and who != me.name for s, who in state.statics):
         out["board_finds"] = 0                                                                       # what it looks for now would be theirs; a card in hand can wait
     # the next land we play brings its mana as it brings its colours: which of two comes first is told by what we can do before that
@@ -175,7 +178,7 @@ def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None, coming: fr
     if c.is_land:
         return {"hand_land": 1, "hand_land_use": any(a.zone == v.HAND for a in c.abilities) and not facts.answers_from_hand(c),
                 "hand_land_answers": facts.answers_from_hand(c), **piece}
-    return {"hand_card": not t.commander, "hand_searches": part * (bool(facts.searches(c)) and not facts.finds_only_basics(c)), "hand_answers": part * bool(facts.answers(c)),
+    return {"hand_card": not t.commander, "hand_searches": part * (bool(deck.recipes and facts.searches(c)) and not facts.finds_only_basics(c)), "hand_answers": part * bool(facts.answers(c)),
             "hand_draws": part * min(facts.draws(c), 5), "hand_piece": part * piece["hand_piece"]}
 
 
@@ -215,7 +218,7 @@ def on_board(t: Thing, deck: Deck, life: int = 40, state: State | None = None) -
     t = replace(t, card=t.again, again=None) if t.again is not None else t
     if t.card.name in deck.not_wanted or t.until:
         return {}
-    return {**_board(t, life, state), "board_piece": 0 if _locked(state, t.card) or t.token or t.commander or not t.card.is_land and used_by_playing(t.card) else deck.weight_of(t.card.name)}
+    return {**_board(t, life, state), "board_piece": 0 if _locked(state, t.card) or t.token or not t.card.is_land and used_by_playing(t.card) else deck.weight_of(t.card.name)}
 
 
 def _locked(state: State | None, card: Card) -> bool:
@@ -265,6 +268,8 @@ def _board(t: Thing, life: int = 40, state: State | None = None) -> dict[str, fl
                              "board_draws": stays * min(facts.draws_while_here(c, life) - others, 10), "board_finds": facts.finds_while_here(c),
                              "board_treasures": stays * _treasures(c, state), "board_paid": min(c.value, 4) * (not (t.token or t.commander or locked or used_by_playing(c))),
                              "board_static": any(isinstance(s, LOCKS) for s in c.static)}
+    if t.commander:
+        out["board_commander"] = min(c.value, 4)
     if c.is_creature:
         out.update(board_body=1, board_power=c.power or 0)
     if any(a.is_mana and any(isinstance(x, v.Sacrifice) for x in a.extra) for a in c.abilities):

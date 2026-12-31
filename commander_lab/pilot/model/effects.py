@@ -185,8 +185,9 @@ def _dig(state: State, e: v.Dig, scene: Scene) -> State:
 
 def _expected(state: State, what: v.Filter, look: int, take: int) -> float:
     """How many of the cards wanted we may take from so many looked at, on average, to hand or straight onto the battlefield."""
-    size = max(state.me.library_size, len(state.unseen))
-    fit = sum(matches(what, find(n)) for n in state.unseen)
+    more = dict(state.more)
+    size = max(state.me.library_size, len(state.unseen) + sum(more.values()))
+    fit = sum(1 + more.get(n, 0) for n in state.unseen if matches(what, find(n)))
     return sum(min(k, take) * comb(fit, k) * comb(size - fit, look - k) for k in range(1, min(look, fit) + 1)) / comb(size, look)
 
 

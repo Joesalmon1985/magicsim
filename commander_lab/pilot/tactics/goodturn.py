@@ -120,7 +120,7 @@ def begun(state: State, deck: Deck, turn: Plan | None) -> Plan | None:
 
 def _next(after: State, deck: Deck, finds: ahead.Finds) -> float:
     """What a chance to win next turn is worth, in the measure of ``value``."""
-    if after.won or after.stopped:
+    if after.won or ahead.hidden(after):
         return 0.0
     with part(0.3):
         return WEIGHTS.plan["wins_next"] * ahead.chance(after, deck, finds)

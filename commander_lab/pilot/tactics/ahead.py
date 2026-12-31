@@ -13,7 +13,7 @@ from ..cards import vocabulary as v
 from ..decks.recipe import Deck, ENGINE, Recipe
 from ..model.actions import Refused
 from ..model.enter import safe
-from ..model.state import State, Thing, replace
+from ..model.state import State, Thing, UNNAMED, replace
 from ..weights import WEIGHTS
 from . import combat, features
 from .plan import Features, Plan
@@ -56,6 +56,11 @@ def _next_turn(state: State, deck: Deck, most: int = features.HAND_LIMIT) -> Sta
                    unseen=state.unseen - set(drawn))
 
 
+def hidden(after: State) -> bool:
+    """We do not see what a plan leaves us. Cards drawn without a name hide nothing of the rest: the win we hold besides is still there."""
+    return bool(after.stopped) and not (after.stopped is UNNAMED and not after.stack)
+
+
 def chance(state: State, deck: Deck, finds: Finds) -> float:
     """That we win next turn with what is known now: never certain. What the draw brings is not counted; an answer is feared as for a win
     now, and each opponent has a turn before, to win or to take apart what we hold."""
@@ -87,4 +92,4 @@ def _unstopped(f: Features) -> float:
     return max(0.0, 1.0 + (f.risk * (1.0 - f.known) * price["risk_wins"] + f.known * price["known_wins"]) / price["wins"])
 
 
-__all__ = ["at_once", "chance", "next_turn"]
+__all__ = ["at_once", "chance", "hidden", "next_turn"]

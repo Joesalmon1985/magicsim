@@ -296,9 +296,11 @@ def carry_out(state: State, cost, plan: str, spell, distribute=None) -> State:
             floating[WORDS[e]] -= 1
             return k + 1, WORDS[e]
         id, _, index = e.partition(":")
-        if id in tapped or id not in here or here[id].tapped:
+        if id in tapped or id not in here:
             raise Undone
-        found = [s for s in sources(state) if s.ref.id == id and s.index == int(index or 0)]
+        usable_now = [s for s in sources(state) if s.ref.id == id]                          # a tapped land that may be given up for mana is one too
+        places = sorted({s.index for s in usable_now})                                      # the bridge numbers what can be used now, and nothing else
+        found = [s for s in usable_now if s.index == dict(enumerate(places)).get(int(index or 0))]
         if not found or not found[0].allows(spell, None if spell else here[id].card):
             raise Undone
         tapped.add(id)

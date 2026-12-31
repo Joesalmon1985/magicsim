@@ -56,3 +56,5 @@ card("Tempt with Discovery", "{3}{G}", "Sorcery", cast=[Search(of(LAND), to=BATT
 card("Noxious Revival", "{G/P}", "Instant", cast=[Return(Filter(whose=YOU), to=TOP)])
 card("Dusk // Dawn", "{2}{W}{W}", "Sorcery", cast=[
     Destroy(of(CREATURE, min_power=3), each=True), Unsaid("the other half, cast from the graveyard, brings small creatures back", trifle=True)])
+card("Genesis Wave", "{X}{G}{G}{G}", "Sorcery", cast=[Dig("X", Filter(without=(INSTANT, SORCERY)), to=BATTLEFIELD, take="X", rest=GRAVEYARD)])
+card("Animist's Awakening", "{X}{G}", "Sorcery", cast=[Dig("X", of(LAND), to=BATTLEFIELD, take="X", tapped=True)])
