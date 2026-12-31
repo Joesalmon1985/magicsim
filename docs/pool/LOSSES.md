@@ -95,3 +95,6 @@ All of them listed by wording and answer: 469 kinds. Most answers are right (a t
 
 How much D attacks was looked at too: from the third to the ninth own turn it takes as much life for the power it has as the other seats do. The attack is not where
 these games are lost.
+
+Nor are they lost by sitting on answers: in 10 of the 107 games that d-4 did not win did it hold a counterspell or the like in the last turn while an opponent's spell or
+ability lay on the stack, and in most of those the last thing on the stack was no win. What is left is what a deck gets done by the sixth turn.
