@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..budget import tick
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import parts_of
@@ -17,6 +18,7 @@ def apply(state: State, action: Action) -> State:
     """The position after it, with whoever has lost by then out of the game. Kept with the position: several searches start from the same one."""
     known = state.memo.setdefault("after", {})
     if action not in known:
+        tick(1)
         known[action] = _judged(_applied(state, action))
     return known[action]
 

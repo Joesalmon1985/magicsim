@@ -153,6 +153,20 @@ def unplanned(p: Prompt, state: State, deck: Deck) -> w.Answer:
     return _pick(p, state, deck)
 
 
+def plain(p: Prompt, state: State) -> w.Answer:
+    """When there is no time to weigh it: what a question of this kind takes, and nothing that costs us. A tax is paid by the short rule: a pact
+    that is not paid loses the game."""
+    if p.topic is Topic.PAY_TAX:
+        return w.YES if small.pays(cost_of(p.cost).value, state, _at_stake(p, state)) else w.NO
+    if p.ask is Ask.AMOUNT:
+        return w.amount(p.low)
+    if p.ask is Ask.AMOUNTS:
+        return w.amounts([p.total_low if i == 0 else 0 for i in range(p.items)])
+    if p.ask is Ask.PILE:
+        return {"pile": 1}
+    return w.choose(p.options[0].key) if p.options and not p.may_decline else w.NO
+
+
 def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
     """What we do not know is agreed to only if it is free, and no question is worth our last life, however often it is asked."""
     if p.life >= state.me.life:
@@ -261,4 +275,4 @@ def _of(p: Prompt, best: list[Thing]) -> w.Answer:
     return w.choose(next((keys[t.id] for t in best if t.id in keys), p.options[0]).key)
 
 
-__all__ = ["EXPECTED", "REPEATED", "decided", "unplanned", "weighed"]
+__all__ = ["EXPECTED", "REPEATED", "decided", "plain", "unplanned", "weighed"]

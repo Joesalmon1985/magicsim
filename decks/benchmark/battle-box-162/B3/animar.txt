@@ -1,0 +1,100 @@
+# B3.0 Blue-red-green Animar
+Commander
+1 Animar, Soul of Elements
+
+Deck
+1 Ainok Survivalist
+1 An Offer You Can't Refuse
+1 Arbor Elf
+1 Arcane Signet
+1 Arid Mesa
+1 Artisan of Kozilek
+1 Beast Whisperer
+1 Beast Within
+1 Birds of Paradise
+1 Bloodstained Mire
+1 Bloom Tender
+1 Boseiju, Who Endures
+1 Breeding Pool
+1 Chord of Calling
+1 City of Brass
+1 Cloud of Faeries
+1 Coiling Oracle
+1 Command Tower
+1 Deflecting Swat
+1 Delighted Halfling
+1 Den Protector
+1 Dream Stalker
+1 Eldritch Evolution
+1 Elvish Mystic
+1 Elvish Visionary
+1 Etali, Primal Storm
+1 Eternal Witness
+1 Exotic Orchard
+1 Fathom Mage
+1 Fauna Shaman
+1 Finale of Devastation
+1 Flooded Strand
+1 Force of Negation
+3 Forest
+1 Glimpse of Nature
+1 Green Sun's Zenith
+1 Guardian Project
+1 Icefeather Aven
+1 Impact Tremors
+1 Imperial Recruiter
+2 Island
+1 Keranos, God of Storms
+1 Ketria Triome
+1 Kiri-Onna
+1 Kozilek, Butcher of Truth
+1 Llanowar Elves
+1 Maelstrom Wanderer
+1 Man-o'-War
+1 Mana Confluence
+1 Misty Rainforest
+2 Mountain
+1 Mulldrifter
+1 Nature's Claim
+1 Nature's Lore
+1 Otawara, Soaring City
+1 Polluted Delta
+1 Primordial Sage
+1 Purphoros, God of the Forge
+1 Reclamation Sage
+1 Rejuvenating Springs
+1 Rhystic Study
+1 Risen Reef
+1 Sakura-Tribe Elder
+1 Scalding Tarn
+1 Shivan Reef
+1 Shorecrasher Elemental
+1 Shrieking Drake
+1 Sol Ring
+1 Solemn Simulacrum
+1 Soul of the Harvest
+1 Spire Garden
+1 Steam Vents
+1 Stomping Ground
+1 Stratus Dancer
+1 Surrak Dragonclaw
+1 Survival of the Fittest
+1 Swan Song
+1 Taiga
+1 Temur Ascendancy
+1 Temur Sabertooth
+1 Tireless Provisioner
+1 Training Center
+1 Tropical Island
+1 Vandalblast
+1 Veil of Summer
+1 Verdant Catacombs
+1 Vesuvan Shapeshifter
+1 Volcanic Island
+1 Walking Ballista
+1 Wall of Blossoms
+1 Willbender
+1 Windswept Heath
+1 Wooded Foothills
+1 Worldly Tutor
+1 Yavimaya Coast

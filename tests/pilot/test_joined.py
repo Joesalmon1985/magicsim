@@ -15,7 +15,7 @@ from commander_lab.pilot.model.legal import refused
 from commander_lab.pilot.model.pay import pays
 from commander_lab.pilot.model.rules import forbidden
 from commander_lab.pilot.model.state import Kind, Payment, Side, Spend, State, Tap, Thing, replace
-from commander_lab.pilot.tactics import planner, plans, riches
+from commander_lab.pilot.tactics import goodturn, planner, plans, riches
 from commander_lab.pilot.tactics.plan import Plan
 
 FINALE = "Finale of Devastation"
@@ -146,12 +146,12 @@ def test_the_first_play_of_a_turn_is_offered() -> None:
 
 def test_a_turn_that_is_refused_costs_no_other(monkeypatch: pytest.MonkeyPatch) -> None:
     state = at("kinnan", hand="Simic Signet|Rhystic Study", field=f"Birds of Paradise|{KLANDS}")
-    was, asked = planner.plan_of, []
+    was, asked = goodturn.plan_of, []
 
     def once(*a: object, **k: object) -> Plan | None:
         if a[3] == "a good turn" and not asked:
             asked.append(a)
             return None
         return was(*a, **k)                                                                                    # type: ignore[arg-type]
-    monkeypatch.setattr(planner, "plan_of", once)
+    monkeypatch.setattr(goodturn, "plan_of", once)
     assert planner.develop(state, kinnan.DECK) is not None and asked

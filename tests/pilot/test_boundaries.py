@@ -17,15 +17,16 @@ FILES = sorted(ROOT.rglob("*.py"))
 MAY = {
     "wire": set(),
     "cards": set(),
-    "model": {"cards", "limits"},
+    "model": {"cards", "limits", "budget"},
     "decks": {"cards"},
-    "tactics": {"cards", "model", "decks", "weights", "limits"},
+    "tactics": {"cards", "model", "decks", "weights", "limits", "budget"},
     "strategy": {"tactics.plan", "weights"},
     "learn": set(),
-    "execute": {"cards", "wire", "model", "tactics", "strategy", "decks", "learn"},
+    "execute": {"cards", "wire", "model", "tactics", "strategy", "decks", "learn", "budget"},
     "player.py": {"execute", "wire"},
     "weights.py": set(),
     "limits.py": set(),
+    "budget.py": set(),
     "__init__.py": set(),
 }
 CACHES = {"TABLE", "_ROWS"}                            # filled once, by the card files and the generic reader

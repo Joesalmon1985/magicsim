@@ -9,13 +9,14 @@ At each priority the position is compared with the one foreseen. While they agre
 from __future__ import annotations
 
 from collections import Counter as Bag
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, fields
 from dataclasses import replace as fresh_copy
 from enum import Enum
 from random import Random
-from typing import Any
+from typing import Any, TypeVar
 
+from ..budget import Bank, Spent
 from ..cards import called, find
 from ..cards.card import cost_of
 from ..cards.text import effects_said
@@ -42,10 +43,12 @@ from .memory import Memory
 from .mend import Verdict, judged
 from .reply import asked_by, meant_for, reply
 from .send import floated_first, is_offered, made_first, start
-from .unplanned import EXPECTED, REPEATED, decided, unplanned, weighed
+from .rounds import Rounds
+from .unplanned import EXPECTED, REPEATED, decided, plain, unplanned, weighed
 
 
 # where a play shows what it did; tapped or untapped permanents, mana and life only tell how it was paid
+T = TypeVar("T")
 PATIENCE = 3                                                       # times the same plan may break in one turn
 OUTCOME = frozenset({"stack", "hand", "graveyard", "library", "command zone"})
 
@@ -124,6 +127,9 @@ class Pilot:
         self._begun: tuple[tuple[int, str, int], set[tuple[str, tuple]]] = (0, "", 0), set()       # plans begun this turn, and from where
         self._breaks: tuple[tuple[int, str, int], Bag] = (0, "", 0), Bag()                 # how often a plan broke this turn
         self._meant: tuple[tuple[int, str], dict[str, float]] = ((0, ""), {})
+        self.bank = Bank()                                         # of thinking, for a turn
+        self.rounds = Rounds()
+        self.spent = False                                         # the thinking for this prompt had to stop
 
     def _strange(self, state: State) -> None:
         """A card of one of our decks that we have no description for is guessed at from its text, and one that is in our hand but not on our
@@ -148,9 +154,11 @@ class Pilot:
     # ---- every prompt --------------------------------------------------------------------------------------------
     def answer(self, req: Any) -> w.Answer:
         self.counts.prompts += 1
-        self.record, self.seen, self.blocked, self.unknown = Record(), None, "", ()
+        self.record, self.seen, self.blocked, self.unknown, self.spent = Record(), None, "", (), False
+        before = self.bank.used, self.bank.now
         said = self._answer(req)
-        self.record = replace(self.record, seen=self.seen, blocked=self.blocked, unknown=self.unknown)
+        work = int(self.bank.used - (before[0] if before[1] == self.bank.now else 0.0))
+        self.record = replace(self.record, work=work, out_of_time=self.spent, seen=self.seen, blocked=self.blocked, unknown=self.unknown)
         return said
 
     def _answer(self, req: Any) -> w.Answer:
@@ -172,7 +180,10 @@ class Pilot:
             return self._priority(state)
         if prompt.ask is Ask.ATTACKERS:
             if self.attacks is None:                                                    # decided once for all; with several to attack it asks again after each
-                plan = self._fight("attack", attacks(state, self.deck, frozenset(o.key for o in prompt.options)))
+                offers = self._in_time(state, lambda: attacks(state, self.deck, frozenset(o.key for o in prompt.options)))
+                if offers is None:
+                    return w.NO
+                plan = self._fight("attack", offers)
                 self.attacks = tuple((a.id, whom.name) for a, whom in zip(plan.steps[0].targets[::2], plan.steps[0].targets[1::2]))
             able = [(i, name) for i, name in self.attacks if prompt.option(i)]
             self.attacked = able[0][1] if able else ""
@@ -181,10 +192,22 @@ class Pilot:
             # All still to come: the bridge names one after the other and then ends the attack, unless it is asked whom one attacks.
             return {"attackers": ",".join(i for i, _ in able)} if able else w.NO
         if prompt.ask is Ask.BLOCKERS:
-            plan = self._fight("block", blocks(state, self.deck, frozenset(o.key for o in prompt.options)))
+            offers = self._in_time(state, lambda: blocks(state, self.deck, frozenset(o.key for o in prompt.options)))
+            if offers is None:
+                return w.NO
+            plan = self._fight("block", offers)
             to = plan.steps[0].targets
             return w.block([(b.id, a.id) for b, a in zip(to[::2], to[1::2])]) if to else w.NO
         return self._question(prompt, state)
+
+    def _in_time(self, state: State, think: Callable[[], T]) -> T | None:
+        """Within what this turn has left for it. None: it did not come to an end."""
+        try:
+            with self.bank.purse(state.turn):
+                return think()
+        except Spent:
+            self.spent = True
+            return None
 
     def _fight(self, kind: str, offered: tuple[Plan, ...]) -> Plan:
         """Attacks and blocks are plans like all others."""
@@ -207,6 +230,12 @@ class Pilot:
         if (done := self._foreseen_done(p, state)) is not None:
             self.record = Record(kind="answer", action="as foreseen", topic=p.topic.value)
             return w.YES if done else w.NO
+        if p.topic is Topic.DRAWN_GAME:
+            self.record = Record(kind="answer", action="no draw", topic=p.topic.value)
+            return w.YES if self.rounds.drawn(state) else w.NO
+        if p.ask is Ask.YES_NO and self.rounds.enough(state):
+            self.record = Record(kind="answer", action="it has gone round often enough", topic=p.topic.value)
+            return w.NO
         if p.topic is Topic.PAY_TAX and self._wins_without(state):
             self.record = Record(kind="answer", action="the mana is for the win", topic=p.topic.value)
             return w.NO
@@ -217,14 +246,17 @@ class Pilot:
         counted = p.topic not in EXPECTED | REPEATED
         lost = next((str(k) for k in (a.picks if a is not None else ()) if meant_for(k, p)), "")
         self.counts.lost += bool(lost)
-        if counted and (said := weighed(p, state, self.deck, self.asked[p.topic])) is not None:
+        if counted and (said := self._in_time(state, lambda: weighed(p, state, self.deck, self.asked[p.topic]))) is not None:
             self.asked[p.topic] += 1
+            self.rounds.agreed(state, said == w.YES)
             self.record = Record(kind="weighed", topic=p.topic.value, lost=lost)
             return said
         if counted:
             self.counts.unplanned[p.topic.value] += 1
         self.record = Record(kind="unplanned", topic=p.topic.value, counted=counted, lost=lost)
-        return unplanned(p, state, self.deck)
+        said = self._in_time(state, lambda: unplanned(p, state, self.deck)) or plain(p, state)
+        self.rounds.agreed(state, said == w.YES)
+        return said
 
     def _foreseen_done(self, p: Prompt, state: State) -> bool | None:
         """"You may", asked by a trigger of ours in the middle of a plan: whether the position the plan goes on from has it done."""
@@ -344,9 +376,11 @@ class Pilot:
         if self._refused[0] != now:
             self._refused = now, frozenset()
         reason = self.record.broken
-        draw, avoid = self.random.random(), self._refused[1] | self._in_vain(state)
+        draw, avoid = self.random.random(), self._refused[1] | self._in_vain(state) | self.rounds.in_vain(state)
         while True:
-            offered = plans(state, self.deck, avoid, self._meant_now(now))
+            with self.bank.purse(now) as purse:
+                offered = plans(state, self.deck, avoid, self._meant_now(now))
+            self.spent |= purse.empty
             k = choose(offered, self.weights, draw, self.aim)
             plan = offered[k]
             if plan.steps[0].source is not None and (plan.name, state.key) in self._begun[1]:         # it was begun from this very position, and led back to it
@@ -371,6 +405,7 @@ class Pilot:
             self._tried.clear()
         elif not state.stack[0].mine and plan.steps[0].source is not None and plan.steps[0].kind is not Kind.MANA:
             self._tried.add((now, state.stack[0].id, state.stack[0].owner, plan.steps[0].source))
+            self.rounds.answered(state, plan.steps[0].source)
         if plan.aim in (Aim.ANSWER, Aim.PROTECT):                               # beside the plan in progress, which goes on after it
             return self._send(plan.steps[0], state, follow=False)
         self.counts.plans += 1
@@ -430,7 +465,7 @@ class Pilot:
     def _made_up(self, state: State) -> State | None:
         """What our trigger on top will ask is decided now, by the same value as when it asks: then we know what comes of it."""
         top = state.stack[0]
-        if not top.trigger or top.action is not None or (said := decided(state, top, self.deck)) is None:
+        if not top.trigger or top.action is not None or self.rounds.enough(state) or (said := self._in_time(state, lambda: decided(state, top, self.deck))) is None:
             return None
         self.decided = top.id, said
         self.memory.voices[top.id] = said                              # not that of the mana we make for it

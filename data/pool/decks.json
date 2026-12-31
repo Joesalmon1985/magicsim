@@ -1,0 +1,7881 @@
+{
+ "schema": 1,
+ "version": 1,
+ "decks": [
+  {
+   "id": "B2-chainer",
+   "bracket": "B2",
+   "colours": "Black",
+   "commanders": [
+    "Chainer, Dementia Master"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/chainer.txt",
+   "kind": "engine",
+   "primary": "graveyard",
+   "secondary": [
+    "control",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 39,
+    "ramp": 9,
+    "fast mana": 0,
+    "draw": 11,
+    "tutors": 4,
+    "counterspells": 0,
+    "removal": 10,
+    "creatures": 33,
+    "mean cost": 4.07
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-tinybones",
+   "bracket": "B2",
+   "colours": "Black",
+   "commanders": [
+    "Tinybones, Trinket Thief"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/tinybones.txt",
+   "kind": "engine",
+   "primary": "wheels",
+   "secondary": [
+    "enchantments",
+    "control"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 6,
+    "fast mana": 1,
+    "draw": 13,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 18,
+    "mean cost": 2.69
+   },
+   "roads to a win": [
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-dina",
+   "bracket": "B2",
+   "colours": "Black-green",
+   "commanders": [
+    "Dina, Soul Steeper"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/dina.txt",
+   "kind": "engine",
+   "primary": "life gain",
+   "secondary": [
+    "sacrifice",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 32,
+    "ramp": 8,
+    "fast mana": 1,
+    "draw": 10,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 31,
+    "mean cost": 2.4
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-greven",
+   "bracket": "B2",
+   "colours": "Black-red",
+   "commanders": [
+    "Greven, Predator Captain"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/greven.txt",
+   "kind": "engine",
+   "primary": "sacrifice",
+   "secondary": [
+    "life gain",
+    "attack"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 10,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 23,
+    "mean cost": 2.86
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-gyrus",
+   "bracket": "B2",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Gyrus, Waker of Corpses"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/gyrus.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "tokens",
+    "counters"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 15,
+    "fast mana": 0,
+    "draw": 12,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 54,
+    "mean cost": 3.5
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-mindskinner",
+   "bracket": "B2",
+   "colours": "Blue",
+   "commanders": [
+    "The Mindskinner"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/mindskinner.txt",
+   "kind": "engine",
+   "primary": "mill",
+   "secondary": [
+    "control",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 6,
+    "fast mana": 1,
+    "draw": 22,
+    "tutors": 0,
+    "counterspells": 3,
+    "removal": 5,
+    "creatures": 19,
+    "mean cost": 2.86
+   },
+   "roads to a win": [
+    "mill"
+   ],
+   "combinations": [
+    {
+     "id": "bruvac-half",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Bruvac the Grandiloquent"
+      ],
+      [
+       "Fleet Swallower",
+       "Maddening Cacophony"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B2-muzzio",
+   "bracket": "B2",
+   "colours": "Blue",
+   "commanders": [
+    "Muzzio, Visionary Architect"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/muzzio.txt",
+   "kind": "engine",
+   "primary": "artifacts",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 38,
+    "ramp": 12,
+    "fast mana": 0,
+    "draw": 22,
+    "tutors": 2,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 29,
+    "mean cost": 4.02
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-oskar",
+   "bracket": "B2",
+   "colours": "Blue-black",
+   "commanders": [
+    "Oskar, Rubbish Reclaimer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/oskar.txt",
+   "kind": "engine",
+   "primary": "graveyard",
+   "secondary": [
+    "artifacts",
+    "attack"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 15,
+    "fast mana": 3,
+    "draw": 16,
+    "tutors": 0,
+    "counterspells": 1,
+    "removal": 9,
+    "creatures": 30,
+    "mean cost": 3.27
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-mimeoplasm",
+   "bracket": "B2",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "The Mimeoplasm"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/mimeoplasm.txt",
+   "kind": "aggression",
+   "primary": "Ooze tribe",
+   "secondary": [
+    "counters",
+    "control"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 11,
+    "fast mana": 1,
+    "draw": 7,
+    "tutors": 1,
+    "counterspells": 3,
+    "removal": 7,
+    "creatures": 33,
+    "mean cost": 3.31
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "mechanized",
+     "gives": "win",
+     "pieces": [
+      [
+       "Simic Ascendancy"
+      ]
+     ],
+     "needs": "its count"
+    }
+   ]
+  },
+  {
+   "id": "B2-marchesa",
+   "bracket": "B2",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Marchesa, the Black Rose"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/marchesa.txt",
+   "kind": "engine",
+   "primary": "counters",
+   "secondary": [
+    "sacrifice",
+    "theft"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 0,
+    "counterspells": 1,
+    "removal": 16,
+    "creatures": 27,
+    "mean cost": 3.27
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": [],
+   "plan": "steal creatures, put a +1/+1 counter on them, sacrifice them: Marchesa returns them under our control"
+  },
+  {
+   "id": "B2-pir-and-toothy",
+   "bracket": "B2",
+   "colours": "Blue-green",
+   "commanders": [
+    "Pir, Imaginative Rascal",
+    "Toothy, Imaginary Friend"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/pir-and-toothy.txt",
+   "kind": "engine",
+   "primary": "counters",
+   "secondary": [
+    "spells",
+    "attack"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 11,
+    "fast mana": 0,
+    "draw": 15,
+    "tutors": 1,
+    "counterspells": 1,
+    "removal": 4,
+    "creatures": 26,
+    "mean cost": 3.02
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "mechanized",
+     "gives": "win",
+     "pieces": [
+      [
+       "Darksteel Reactor",
+       "Simic Ascendancy"
+      ]
+     ],
+     "needs": "its count"
+    }
+   ]
+  },
+  {
+   "id": "B2-zndrsplt-and-okaun",
+   "bracket": "B2",
+   "colours": "Blue-red",
+   "commanders": [
+    "Zndrsplt, Eye of Wisdom",
+    "Okaun, Eye of Chaos"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/zndrsplt-and-okaun.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "spells",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 8,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 4,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 19,
+    "mean cost": 2.98
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B2-riku",
+   "bracket": "B2",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Riku of Two Reflections"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/riku.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 20,
+    "fast mana": 1,
+    "draw": 10,
+    "tutors": 0,
+    "counterspells": 1,
+    "removal": 4,
+    "creatures": 24,
+    "mean cost": 3.25
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-kozilek",
+   "bracket": "B2",
+   "colours": "Colourless",
+   "commanders": [
+    "Kozilek, the Great Distortion"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/kozilek.txt",
+   "kind": "aggression",
+   "primary": "Eldrazi tribe",
+   "secondary": [
+    "control",
+    "artifacts"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 26,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 1,
+    "counterspells": 2,
+    "removal": 9,
+    "creatures": 24,
+    "mean cost": 4.33
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-nissa",
+   "bracket": "B2",
+   "colours": "Green",
+   "commanders": [
+    "Nissa, Resurgent Animist"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/nissa.txt",
+   "kind": "engine",
+   "primary": "lands",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 39,
+    "ramp": 24,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 4,
+    "creatures": 35,
+    "mean cost": 3.62
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "End-Raze Forerunners",
+       "Overwhelming Stampede"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B2-renata",
+   "bracket": "B2",
+   "colours": "Green",
+   "commanders": [
+    "Renata, Called to the Hunt"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/renata.txt",
+   "kind": "engine",
+   "primary": "counters",
+   "secondary": [
+    "attack",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 39,
+    "ramp": 12,
+    "fast mana": 0,
+    "draw": 7,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 36,
+    "mean cost": 2.62
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-etali",
+   "bracket": "B2",
+   "colours": "Red",
+   "commanders": [
+    "Etali, Primal Storm"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/etali.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "theft",
+    "spells"
+   ],
+   "needs": {
+    "lands": 38,
+    "ramp": 11,
+    "fast mana": 0,
+    "draw": 11,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 10,
+    "creatures": 22,
+    "mean cost": 3.52
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-imodane",
+   "bracket": "B2",
+   "colours": "Red",
+   "commanders": [
+    "Imodane, the Pyrohammer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/imodane.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "tokens",
+    "theft"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 8,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 20,
+    "creatures": 15,
+    "mean cost": 2.83
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B2-tovolar",
+   "bracket": "B2",
+   "colours": "Red-green",
+   "commanders": [
+    "Tovolar, Dire Overlord"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/tovolar.txt",
+   "kind": "aggression",
+   "primary": "Werewolf tribe",
+   "secondary": [
+    "attack",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 11,
+    "fast mana": 1,
+    "draw": 7,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 3,
+    "creatures": 37,
+    "mean cost": 3.36
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Overwhelming Stampede"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B2-danitha",
+   "bracket": "B2",
+   "colours": "White",
+   "commanders": [
+    "Danitha, Benalia's Hope"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/danitha.txt",
+   "kind": "aggression",
+   "primary": "equipment",
+   "secondary": [
+    "attack",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 7,
+    "fast mana": 0,
+    "draw": 13,
+    "tutors": 3,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 24,
+    "mean cost": 2.73
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-giada",
+   "bracket": "B2",
+   "colours": "White",
+   "commanders": [
+    "Giada, Font of Hope"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/giada.txt",
+   "kind": "aggression",
+   "primary": "Angel tribe",
+   "secondary": [
+    "life gain",
+    "counters"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 7,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 8,
+    "creatures": 36,
+    "mean cost": 3.78
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-elenda",
+   "bracket": "B2",
+   "colours": "White-black",
+   "commanders": [
+    "Elenda, the Dusk Rose"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/elenda.txt",
+   "kind": "aggression",
+   "primary": "Vampire tribe",
+   "secondary": [
+    "sacrifice",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 7,
+    "fast mana": 1,
+    "draw": 12,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 8,
+    "creatures": 31,
+    "mean cost": 2.73
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-doran",
+   "bracket": "B2",
+   "colours": "White-black-green",
+   "commanders": [
+    "Doran, the Siege Tower"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/doran.txt",
+   "kind": "aggression",
+   "primary": "Treefolk tribe",
+   "secondary": [
+    "attack",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 6,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 32,
+    "mean cost": 3.66
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-alesha",
+   "bracket": "B2",
+   "colours": "White-black-red",
+   "commanders": [
+    "Alesha, Who Smiles at Death"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/alesha.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "attack",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 7,
+    "fast mana": 1,
+    "draw": 16,
+    "tutors": 3,
+    "counterspells": 0,
+    "removal": 9,
+    "creatures": 35,
+    "mean cost": 2.78
+   },
+   "roads to a win": [
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "persist-counter-outlet",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Murderous Redcap"
+      ],
+      [
+       "Anafenza, Kin-Tree Spirit"
+      ],
+      [
+       "Carrion Feeder",
+       "Goblin Bombardment",
+       "Viscera Seer"
+      ]
+     ]
+    },
+    {
+     "id": "karmic-reveillark",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Karmic Guide"
+      ],
+      [
+       "Reveillark"
+      ],
+      [
+       "Carrion Feeder",
+       "Goblin Bombardment",
+       "Viscera Seer"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B2-hanna",
+   "bracket": "B2",
+   "colours": "White-blue",
+   "commanders": [
+    "Hanna, Ship's Navigator"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/hanna.txt",
+   "kind": "engine",
+   "primary": "enchantments",
+   "secondary": [
+    "artifacts",
+    "control"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 14,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 2,
+    "counterspells": 1,
+    "removal": 10,
+    "creatures": 22,
+    "mean cost": 2.81
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-kamiz",
+   "bracket": "B2",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Kamiz, Obscura Oculus"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/kamiz.txt",
+   "kind": "aggression",
+   "primary": "poison",
+   "secondary": [
+    "Phyrexian tribe",
+    "counters"
+   ],
+   "needs": {
+    "lands": 38,
+    "ramp": 9,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 0,
+    "counterspells": 1,
+    "removal": 6,
+    "creatures": 20,
+    "mean cost": 2.63
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-arcades",
+   "bracket": "B2",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Arcades, the Strategist"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/arcades.txt",
+   "kind": "aggression",
+   "primary": "Wall tribe",
+   "secondary": [
+    "attack",
+    "control"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 7,
+    "tutors": 1,
+    "counterspells": 1,
+    "removal": 4,
+    "creatures": 36,
+    "mean cost": 2.78
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-zedruu",
+   "bracket": "B2",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Zedruu the Greathearted"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/zedruu.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "life gain",
+    "artifacts"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 11,
+    "fast mana": 1,
+    "draw": 14,
+    "tutors": 0,
+    "counterspells": 2,
+    "removal": 4,
+    "creatures": 22,
+    "mean cost": 3.02
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "approach",
+     "gives": "win",
+     "pieces": [
+      [
+       "Approach of the Second Sun"
+      ]
+     ],
+     "needs": "cast twice"
+    }
+   ]
+  },
+  {
+   "id": "B2-karametra",
+   "bracket": "B2",
+   "colours": "White-green",
+   "commanders": [
+    "Karametra, God of Harvests"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/karametra.txt",
+   "kind": "engine",
+   "primary": "lands",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 19,
+    "fast mana": 1,
+    "draw": 14,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 40,
+    "mean cost": 3.62
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B2-aurelia",
+   "bracket": "B2",
+   "colours": "White-red",
+   "commanders": [
+    "Aurelia, the Warleader"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/aurelia.txt",
+   "kind": "aggression",
+   "primary": "Angel tribe",
+   "secondary": [
+    "attack",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 11,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 11,
+    "creatures": 28,
+    "mean cost": 3.44
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B2-mayael",
+   "bracket": "B2",
+   "colours": "White-red-green",
+   "commanders": [
+    "Mayael the Anima"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/mayael.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "tokens",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 17,
+    "fast mana": 1,
+    "draw": 5,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 10,
+    "creatures": 36,
+    "mean cost": 4.71
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-syr-konrad",
+   "bracket": "B3",
+   "colours": "Black",
+   "commanders": [
+    "Syr Konrad, the Grim"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/syr-konrad.txt",
+   "kind": "engine",
+   "primary": "sacrifice",
+   "secondary": [
+    "graveyard",
+    "mill"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 8,
+    "fast mana": 2,
+    "draw": 15,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 3,
+    "creatures": 31,
+    "mean cost": 2.74
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-glissa",
+   "bracket": "B3",
+   "colours": "Black-green",
+   "commanders": [
+    "Glissa Sunslayer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/glissa.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "enchantments",
+    "control"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 18,
+    "fast mana": 1,
+    "draw": 11,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 12,
+    "creatures": 28,
+    "mean cost": 2.92
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-morcant",
+   "bracket": "B3",
+   "colours": "Black-green",
+   "commanders": [
+    "High Perfect Morcant"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/morcant.txt",
+   "kind": "aggression",
+   "primary": "Elf tribe",
+   "secondary": [
+    "counters",
+    "attack"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 14,
+    "fast mana": 1,
+    "draw": 11,
+    "tutors": 5,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 40,
+    "mean cost": 2.49
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B3-blim",
+   "bracket": "B3",
+   "colours": "Black-red",
+   "commanders": [
+    "Blim, Comedic Genius"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/blim.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "attack",
+    "artifacts"
+   ],
+   "needs": {
+    "lands": 30,
+    "ramp": 9,
+    "fast mana": 1,
+    "draw": 18,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 23,
+    "mean cost": 2.81
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-prosper",
+   "bracket": "B3",
+   "colours": "Black-red",
+   "commanders": [
+    "Prosper, Tome-Bound"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/prosper.txt",
+   "kind": "aggression",
+   "primary": "tokens",
+   "secondary": [
+    "attack",
+    "spells"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 8,
+    "fast mana": 1,
+    "draw": 6,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 12,
+    "creatures": 29,
+    "mean cost": 3.14
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-henzie",
+   "bracket": "B3",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Henzie \"Toolbox\" Torre"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/henzie.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "sacrifice",
+    "graveyard"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 15,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 5,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 42,
+    "mean cost": 3.92
+   },
+   "roads to a win": [
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "protean-hulk",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Protean Hulk"
+      ],
+      [
+       "Birthing Pod"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B3-emry",
+   "bracket": "B3",
+   "colours": "Blue",
+   "commanders": [
+    "Emry, Lurker of the Loch"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/emry.txt",
+   "kind": "combination",
+   "primary": "artifacts",
+   "secondary": [
+    "combination",
+    "graveyard"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 10,
+    "fast mana": 2,
+    "draw": 22,
+    "tutors": 8,
+    "counterspells": 1,
+    "removal": 4,
+    "creatures": 23,
+    "mean cost": 2.49
+   },
+   "roads to a win": [
+    "casts",
+    "mana",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "reservoir-storm",
+     "gives": "casts",
+     "pieces": [
+      [
+       "Aetherflux Reservoir"
+      ],
+      [
+       "Sensei's Divining Top"
+      ],
+      [
+       "Mystic Forge",
+       "The Reality Chip"
+      ]
+     ],
+     "needs": "the Top costs less or nothing"
+    },
+    {
+     "id": "urza-top",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Urza, Lord High Artificer"
+      ],
+      [
+       "Sensei's Divining Top"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B3-gisa-and-geralf",
+   "bracket": "B3",
+   "colours": "Blue-black",
+   "commanders": [
+    "Gisa and Geralf"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/gisa-and-geralf.txt",
+   "kind": "aggression",
+   "primary": "Zombie tribe",
+   "secondary": [
+    "tokens",
+    "graveyard"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 7,
+    "fast mana": 2,
+    "draw": 9,
+    "tutors": 4,
+    "counterspells": 2,
+    "removal": 3,
+    "creatures": 33,
+    "mean cost": 3.17
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-venser",
+   "bracket": "B3",
+   "colours": "Blue-black",
+   "commanders": [
+    "Venser, Corpse Puppet"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/venser.txt",
+   "kind": "engine",
+   "primary": "counters",
+   "secondary": [
+    "poison",
+    "artifacts"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 15,
+    "fast mana": 1,
+    "draw": 13,
+    "tutors": 3,
+    "counterspells": 3,
+    "removal": 6,
+    "creatures": 14,
+    "mean cost": 2.59
+   },
+   "roads to a win": [
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "mechanized",
+     "gives": "win",
+     "pieces": [
+      [
+       "Darksteel Reactor"
+      ]
+     ],
+     "needs": "its count"
+    }
+   ]
+  },
+  {
+   "id": "B3-volrath",
+   "bracket": "B3",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Volrath, the Shapestealer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/volrath.txt",
+   "kind": "engine",
+   "primary": "counters",
+   "secondary": [
+    "attack",
+    "control"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 14,
+    "fast mana": 1,
+    "draw": 12,
+    "tutors": 1,
+    "counterspells": 2,
+    "removal": 6,
+    "creatures": 33,
+    "mean cost": 2.95
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-nicol-bolas",
+   "bracket": "B3",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Nicol Bolas, the Ravager"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/nicol-bolas.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "counters",
+    "spells"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 17,
+    "fast mana": 2,
+    "draw": 15,
+    "tutors": 0,
+    "counterspells": 3,
+    "removal": 7,
+    "creatures": 16,
+    "mean cost": 3.68
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B3-aesi",
+   "bracket": "B3",
+   "colours": "Blue-green",
+   "commanders": [
+    "Aesi, Tyrant of Gyre Strait"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/aesi.txt",
+   "kind": "engine",
+   "primary": "lands",
+   "secondary": [
+    "tokens",
+    "control"
+   ],
+   "needs": {
+    "lands": 41,
+    "ramp": 29,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 0,
+    "counterspells": 2,
+    "removal": 4,
+    "creatures": 27,
+    "mean cost": 3.36
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B3-kraj",
+   "bracket": "B3",
+   "colours": "Blue-green",
+   "commanders": [
+    "Experiment Kraj"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/kraj.txt",
+   "kind": "engine",
+   "primary": "counters",
+   "secondary": [
+    "attack",
+    "lands"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 18,
+    "fast mana": 0,
+    "draw": 11,
+    "tutors": 3,
+    "counterspells": 1,
+    "removal": 5,
+    "creatures": 34,
+    "mean cost": 2.79
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    },
+    {
+     "id": "mechanized",
+     "gives": "win",
+     "pieces": [
+      [
+       "Simic Ascendancy"
+      ]
+     ],
+     "needs": "its count"
+    }
+   ]
+  },
+  {
+   "id": "B3-brudiclad",
+   "bracket": "B3",
+   "colours": "Blue-red",
+   "commanders": [
+    "Brudiclad, Telchor Engineer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/brudiclad.txt",
+   "kind": "aggression",
+   "primary": "tokens",
+   "secondary": [
+    "artifacts",
+    "attack"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 11,
+    "tutors": 0,
+    "counterspells": 1,
+    "removal": 5,
+    "creatures": 27,
+    "mean cost": 3.36
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "mechanized",
+     "gives": "win",
+     "pieces": [
+      [
+       "Mechanized Production"
+      ]
+     ],
+     "needs": "its count"
+    }
+   ]
+  },
+  {
+   "id": "B3-veyran",
+   "bracket": "B3",
+   "colours": "Blue-red",
+   "commanders": [
+    "Veyran, Voice of Duality"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/veyran.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "tokens",
+    "control"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 17,
+    "tutors": 0,
+    "counterspells": 2,
+    "removal": 10,
+    "creatures": 22,
+    "mean cost": 2.97
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-animar",
+   "bracket": "B3",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Animar, Soul of Elements"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/animar.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "counters",
+    "spells"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 16,
+    "tutors": 7,
+    "counterspells": 0,
+    "removal": 10,
+    "creatures": 44,
+    "mean cost": 2.88
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B3-ultron",
+   "bracket": "B3",
+   "colours": "Colourless",
+   "commanders": [
+    "Ultron, Artificial Malevolence"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/ultron.txt",
+   "kind": "engine",
+   "primary": "artifacts",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 18,
+    "fast mana": 1,
+    "draw": 11,
+    "tutors": 3,
+    "counterspells": 0,
+    "removal": 4,
+    "creatures": 25,
+    "mean cost": 3.88
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-azusa",
+   "bracket": "B3",
+   "colours": "Green",
+   "commanders": [
+    "Azusa, Lost but Seeking"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/azusa.txt",
+   "kind": "engine",
+   "primary": "lands",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 45,
+    "ramp": 13,
+    "fast mana": 1,
+    "draw": 10,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 2,
+    "creatures": 28,
+    "mean cost": 3.38
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B3-krenko",
+   "bracket": "B3",
+   "colours": "Red",
+   "commanders": [
+    "Krenko, Mob Boss"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/krenko.txt",
+   "kind": "aggression",
+   "primary": "Goblin tribe",
+   "secondary": [
+    "tokens",
+    "combination"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 8,
+    "fast mana": 1,
+    "draw": 5,
+    "tutors": 3,
+    "counterspells": 0,
+    "removal": 8,
+    "creatures": 32,
+    "mean cost": 2.63
+   },
+   "roads to a win": [
+    "tokens",
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "krenko-untap",
+     "gives": "tokens",
+     "pieces": [
+      [
+       "Krenko, Mob Boss"
+      ],
+      [
+       "Skirk Prospector"
+      ],
+      [
+       "Thornbite Staff"
+      ]
+     ]
+    },
+    {
+     "id": "staff-krenko",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Thornbite Staff"
+      ],
+      [
+       "Krenko, Mob Boss"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B3-omnath",
+   "bracket": "B3",
+   "colours": "Red-green",
+   "commanders": [
+    "Omnath, Locus of Rage"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/omnath.txt",
+   "kind": "engine",
+   "primary": "lands",
+   "secondary": [
+    "tokens",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 42,
+    "ramp": 22,
+    "fast mana": 0,
+    "draw": 3,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 4,
+    "creatures": 27,
+    "mean cost": 3.36
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Triumph of the Hordes"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B3-wort",
+   "bracket": "B3",
+   "colours": "Red-green",
+   "commanders": [
+    "Wort, the Raidmother"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/wort.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "tokens",
+    "lands"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 26,
+    "fast mana": 1,
+    "draw": 16,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 4,
+    "creatures": 14,
+    "mean cost": 2.94
+   },
+   "roads to a win": [
+    "damage"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B3-adeline",
+   "bracket": "B3",
+   "colours": "White",
+   "commanders": [
+    "Adeline, Resplendent Cathar"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/adeline.txt",
+   "kind": "aggression",
+   "primary": "Human tribe",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 12,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 8,
+    "creatures": 30,
+    "mean cost": 2.83
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-karlov",
+   "bracket": "B3",
+   "colours": "White-black",
+   "commanders": [
+    "Karlov of the Ghost Council"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/karlov.txt",
+   "kind": "engine",
+   "primary": "life gain",
+   "secondary": [
+    "counters",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 4,
+    "fast mana": 1,
+    "draw": 9,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 29,
+    "mean cost": 2.48
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-regna-and-krav",
+   "bracket": "B3",
+   "colours": "White-black",
+   "commanders": [
+    "Regna, the Redeemer",
+    "Krav, the Unredeemed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/regna-and-krav.txt",
+   "kind": "aggression",
+   "primary": "tokens",
+   "secondary": [
+    "life gain",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 10,
+    "fast mana": 2,
+    "draw": 7,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 9,
+    "creatures": 30,
+    "mean cost": 2.98
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-karador",
+   "bracket": "B3",
+   "colours": "White-black-green",
+   "commanders": [
+    "Karador, Ghost Chieftain"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/karador.txt",
+   "kind": "engine",
+   "primary": "graveyard",
+   "secondary": [
+    "sacrifice",
+    "attack"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 5,
+    "tutors": 6,
+    "counterspells": 0,
+    "removal": 8,
+    "creatures": 42,
+    "mean cost": 2.73
+   },
+   "roads to a win": [
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "karmic-reveillark",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Karmic Guide"
+      ],
+      [
+       "Reveillark"
+      ],
+      [
+       "Altar of Dementia",
+       "Carrion Feeder",
+       "Viscera Seer"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B3-queen-marchesa",
+   "bracket": "B3",
+   "colours": "White-black-red",
+   "commanders": [
+    "Queen Marchesa"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/queen-marchesa.txt",
+   "kind": "aggression",
+   "primary": "tokens",
+   "secondary": [
+    "control",
+    "attack"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 9,
+    "fast mana": 1,
+    "draw": 16,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 11,
+    "creatures": 22,
+    "mean cost": 3.45
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-hope-estheim",
+   "bracket": "B3",
+   "colours": "White-blue",
+   "commanders": [
+    "Hope Estheim"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/hope-estheim.txt",
+   "kind": "engine",
+   "primary": "life gain",
+   "secondary": [
+    "control",
+    "mill"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 11,
+    "tutors": 0,
+    "counterspells": 2,
+    "removal": 3,
+    "creatures": 24,
+    "mean cost": 2.95
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "coat-felidar",
+     "gives": "win",
+     "pieces": [
+      [
+       "Felidar Sovereign"
+      ]
+     ],
+     "needs": "40 or 50 life"
+    }
+   ]
+  },
+  {
+   "id": "B3-shorikai",
+   "bracket": "B3",
+   "colours": "White-blue",
+   "commanders": [
+    "Shorikai, Genesis Engine"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/shorikai.txt",
+   "kind": "engine",
+   "primary": "artifacts",
+   "secondary": [
+    "tokens",
+    "control"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 13,
+    "fast mana": 1,
+    "draw": 13,
+    "tutors": 1,
+    "counterspells": 2,
+    "removal": 8,
+    "creatures": 18,
+    "mean cost": 2.95
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B3-yshtola",
+   "bracket": "B3",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Y'shtola, Night's Blessed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/yshtola.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 16,
+    "fast mana": 1,
+    "draw": 12,
+    "tutors": 1,
+    "counterspells": 2,
+    "removal": 7,
+    "creatures": 9,
+    "mean cost": 2.99
+   },
+   "roads to a win": [
+    "commander damage"
+   ],
+   "combinations": [],
+   "unsupported": "Decorum Dissertation is not in the lab's engine"
+  },
+  {
+   "id": "B3-rafiq",
+   "bracket": "B3",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Rafiq of the Many"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/rafiq.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "enchantments",
+    "equipment"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 3,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 24,
+    "mean cost": 2.48
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-narset",
+   "bracket": "B3",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Narset, Enlightened Exile"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/narset.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 9,
+    "fast mana": 1,
+    "draw": 21,
+    "tutors": 1,
+    "counterspells": 2,
+    "removal": 7,
+    "creatures": 17,
+    "mean cost": 2.28
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B3-sythis",
+   "bracket": "B3",
+   "colours": "White-green",
+   "commanders": [
+    "Sythis, Harvest's Hand"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/sythis.txt",
+   "kind": "engine",
+   "primary": "enchantments",
+   "secondary": [
+    "life gain",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 11,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 10,
+    "creatures": 22,
+    "mean cost": 2.72
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-trostani",
+   "bracket": "B3",
+   "colours": "White-green",
+   "commanders": [
+    "Trostani, Selesnya's Voice"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/trostani.txt",
+   "kind": "aggression",
+   "primary": "tokens",
+   "secondary": [
+    "life gain",
+    "attack"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 10,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 0,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 27,
+    "mean cost": 3.41
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Overwhelming Stampede"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B3-feather",
+   "bracket": "B3",
+   "colours": "White-red",
+   "commanders": [
+    "Feather, the Redeemed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/feather.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "attack",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 11,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 22,
+    "mean cost": 2.28
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-wyleth",
+   "bracket": "B3",
+   "colours": "White-red",
+   "commanders": [
+    "Wyleth, Soul of Steel"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/wyleth.txt",
+   "kind": "aggression",
+   "primary": "equipment",
+   "secondary": [
+    "attack",
+    "enchantments"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 5,
+    "counterspells": 0,
+    "removal": 9,
+    "creatures": 15,
+    "mean cost": 2.56
+   },
+   "roads to a win": [
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B3-atla-palani",
+   "bracket": "B3",
+   "colours": "White-red-green",
+   "commanders": [
+    "Atla Palani, Nest Tender"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/atla-palani.txt",
+   "kind": "aggression",
+   "primary": "Dinosaur tribe",
+   "secondary": [
+    "tokens",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 11,
+    "fast mana": 1,
+    "draw": 6,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 10,
+    "creatures": 26,
+    "mean cost": 4.33
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-tergrid",
+   "bracket": "B4",
+   "colours": "Black",
+   "commanders": [
+    "Tergrid, God of Fright"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/tergrid.txt",
+   "kind": "engine",
+   "primary": "wheels",
+   "secondary": [
+    "graveyard",
+    "attack"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 7,
+    "fast mana": 3,
+    "draw": 10,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 1,
+    "creatures": 23,
+    "mean cost": 2.91
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Torment of Hailfire"
+      ],
+      [
+       "Cabal Coffers",
+       "Crypt Ghast"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    }
+   ]
+  },
+  {
+   "id": "B4-meren",
+   "bracket": "B4",
+   "colours": "Black-green",
+   "commanders": [
+    "Meren of Clan Nel Toth"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/meren.txt",
+   "kind": "engine",
+   "primary": "sacrifice",
+   "secondary": [
+    "attack",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 14,
+    "fast mana": 2,
+    "draw": 4,
+    "tutors": 9,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 35,
+    "mean cost": 2.73
+   },
+   "roads to a win": [
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "protean-hulk",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Protean Hulk"
+      ],
+      [
+       "Altar of Dementia",
+       "Ashnod's Altar",
+       "Birthing Pod",
+       "Carrion Feeder",
+       "Phyrexian Altar",
+       "Viscera Seer"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4-rakdos",
+   "bracket": "B4",
+   "colours": "Black-red",
+   "commanders": [
+    "Rakdos, the Muscle"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/rakdos.txt",
+   "kind": "engine",
+   "primary": "sacrifice",
+   "secondary": [
+    "spells",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 21,
+    "fast mana": 6,
+    "draw": 1,
+    "tutors": 5,
+    "counterspells": 1,
+    "removal": 9,
+    "creatures": 34,
+    "mean cost": 2.63
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Molten Duplication",
+       "Saw in Half"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4-lord-windgrace",
+   "bracket": "B4",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Lord Windgrace"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/lord-windgrace.txt",
+   "kind": "combination",
+   "primary": "lands",
+   "secondary": [
+    "combination",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 39,
+    "ramp": 20,
+    "fast mana": 2,
+    "draw": 7,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 23,
+    "mean cost": 3.07
+   },
+   "roads to a win": [
+    "draw",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "gitrog-dredge",
+     "gives": "draw",
+     "pieces": [
+      [
+       "The Gitrog Monster"
+      ],
+      [
+       "Dakmor Salvage"
+      ],
+      [
+       "Noose Constrictor",
+       "Putrid Imp"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Exsanguinate",
+       "Torment of Hailfire"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    }
+   ]
+  },
+  {
+   "id": "B4-prossh",
+   "bracket": "B4",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Prossh, Skyraider of Kher"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/prossh.txt",
+   "kind": "combination",
+   "primary": "sacrifice",
+   "secondary": [
+    "combination",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 22,
+    "fast mana": 4,
+    "draw": 8,
+    "tutors": 5,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 29,
+    "mean cost": 2.45
+   },
+   "roads to a win": [
+    "mana",
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "chatterfang-pitiless",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Chatterfang, Squirrel General"
+      ],
+      [
+       "Pitiless Plunderer",
+       "Warren Soultrader"
+      ]
+     ]
+    },
+    {
+     "id": "prossh-altar",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Prossh, Skyraider of Kher"
+      ],
+      [
+       "Ashnod's Altar",
+       "Food Chain",
+       "Phyrexian Altar"
+      ]
+     ]
+    },
+    {
+     "id": "foodchain-exile",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Food Chain"
+      ],
+      [
+       "Squee, the Immortal"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4-baral",
+   "bracket": "B4",
+   "colours": "Blue",
+   "commanders": [
+    "Baral, Chief of Compliance"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/baral.txt",
+   "kind": "combination",
+   "primary": "spells",
+   "secondary": [
+    "combination",
+    "control"
+   ],
+   "needs": {
+    "lands": 38,
+    "ramp": 5,
+    "fast mana": 3,
+    "draw": 20,
+    "tutors": 4,
+    "counterspells": 6,
+    "removal": 5,
+    "creatures": 8,
+    "mean cost": 2.9
+   },
+   "roads to a win": [
+    "draw",
+    "mana"
+   ],
+   "combinations": [
+    {
+     "id": "deadeye-drake",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Deadeye Navigator"
+      ],
+      [
+       "Palinchron",
+       "Peregrine Drake"
+      ]
+     ]
+    },
+    {
+     "id": "palinchron-double",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Palinchron"
+      ],
+      [
+       "High Tide"
+      ]
+     ]
+    },
+    {
+     "id": "narset-wheel",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Narset, Parter of Veils"
+      ],
+      [
+       "Timetwister",
+       "Windfall"
+      ]
+     ]
+    }
+   ],
+   "plan": "much mana (Palinchron, High Tide, Deadeye Navigator, Peregrine Drake), then Blue Sun's Zenith, Laboratory Maniac or Aetherflux Reservoir"
+  },
+  {
+   "id": "B4-araumi",
+   "bracket": "B4",
+   "colours": "Blue-black",
+   "commanders": [
+    "Araumi of the Dead Tide"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/araumi.txt",
+   "kind": "engine",
+   "primary": "graveyard",
+   "secondary": [
+    "spells",
+    "control"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 11,
+    "fast mana": 3,
+    "draw": 12,
+    "tutors": 6,
+    "counterspells": 2,
+    "removal": 1,
+    "creatures": 30,
+    "mean cost": 2.78
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-muldrotha",
+   "bracket": "B4",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Muldrotha, the Gravetide"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/muldrotha.txt",
+   "kind": "engine",
+   "primary": "graveyard",
+   "secondary": [
+    "control",
+    "enchantments"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 17,
+    "fast mana": 5,
+    "draw": 10,
+    "tutors": 4,
+    "counterspells": 1,
+    "removal": 5,
+    "creatures": 31,
+    "mean cost": 2.39
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-yarok",
+   "bracket": "B4",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Yarok, the Desecrated"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/yarok.txt",
+   "kind": "engine",
+   "primary": "life gain",
+   "secondary": [
+    "attack",
+    "spells"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 13,
+    "fast mana": 2,
+    "draw": 8,
+    "tutors": 4,
+    "counterspells": 1,
+    "removal": 10,
+    "creatures": 39,
+    "mean cost": 3.4
+   },
+   "roads to a win": [
+    "mana",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "deadeye-drake",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Deadeye Navigator"
+      ],
+      [
+       "Palinchron",
+       "Peregrine Drake"
+      ]
+     ]
+    }
+   ],
+   "unsupported": "Sylvan Primordial is on the engine's list of banned cards"
+  },
+  {
+   "id": "B4-mishra",
+   "bracket": "B4",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Mishra, Artificer Prodigy"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/mishra.txt",
+   "kind": "combination",
+   "primary": "artifacts",
+   "secondary": [
+    "combination",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 32,
+    "ramp": 14,
+    "fast mana": 3,
+    "draw": 12,
+    "tutors": 8,
+    "counterspells": 0,
+    "removal": 1,
+    "creatures": 21,
+    "mean cost": 3.07
+   },
+   "roads to a win": [
+    "casts",
+    "lock",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "possibility-bauble",
+     "gives": "lock",
+     "pieces": [
+      [
+       "Possibility Storm"
+      ],
+      [
+       "Vexing Bauble"
+      ]
+     ]
+    },
+    {
+     "id": "bolas-top",
+     "gives": "win",
+     "pieces": [
+      [
+       "Bolas's Citadel"
+      ],
+      [
+       "Sensei's Divining Top"
+      ],
+      [
+       "Aetherflux Reservoir"
+      ]
+     ]
+    },
+    {
+     "id": "reservoir-storm",
+     "gives": "casts",
+     "pieces": [
+      [
+       "Aetherflux Reservoir"
+      ],
+      [
+       "Sensei's Divining Top"
+      ],
+      [
+       "Bolas's Citadel",
+       "Mystic Forge"
+      ]
+     ],
+     "needs": "the Top costs less or nothing"
+    },
+    {
+     "id": "urza-top",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Urza, Lord High Artificer"
+      ],
+      [
+       "Sensei's Divining Top"
+      ]
+     ]
+    }
+   ],
+   "plan": "a countered artifact goes to the graveyard and Mishra puts it onto the battlefield; Possibility Storm with Vexing Bauble locks hands, Mishra still finds the artifact"
+  },
+  {
+   "id": "B4-nekusar",
+   "bracket": "B4",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Nekusar, the Mindrazer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/nekusar.txt",
+   "kind": "combination",
+   "primary": "wheels",
+   "secondary": [
+    "combination",
+    "spells"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 11,
+    "fast mana": 2,
+    "draw": 33,
+    "tutors": 1,
+    "counterspells": 1,
+    "removal": 11,
+    "creatures": 13,
+    "mean cost": 3.12
+   },
+   "roads to a win": [
+    "draw",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "bloodchief-mindcrank",
+     "gives": "win",
+     "pieces": [
+      [
+       "Mindcrank"
+      ],
+      [
+       "Bloodchief Ascension"
+      ]
+     ]
+    },
+    {
+     "id": "narset-wheel",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Orcish Bowmasters"
+      ],
+      [
+       "Echo of Eons",
+       "Reforge the Soul",
+       "Teferi's Puzzle Box",
+       "Timetwister",
+       "Wheel of Fortune",
+       "Wheel of Misfortune",
+       "Windfall"
+      ]
+     ]
+    },
+    {
+     "id": "curiosity-ping",
+     "gives": "win",
+     "pieces": [
+      [
+       "Curiosity",
+       "Ophidian Eye"
+      ],
+      [
+       "Niv-Mizzet, Parun",
+       "Niv-Mizzet, the Firemind"
+      ]
+     ]
+    }
+   ],
+   "plan": "Tergrid or Cyclonic Rift before a wheel that discards (Timetwister does not)"
+  },
+  {
+   "id": "B4-hakbal",
+   "bracket": "B4",
+   "colours": "Blue-green",
+   "commanders": [
+    "Hakbal of the Surging Soul"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/hakbal.txt",
+   "kind": "aggression",
+   "primary": "Merfolk tribe",
+   "secondary": [
+    "counters",
+    "attack"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 9,
+    "fast mana": 2,
+    "draw": 13,
+    "tutors": 1,
+    "counterspells": 4,
+    "removal": 4,
+    "creatures": 34,
+    "mean cost": 2.88
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "mechanized",
+     "gives": "win",
+     "pieces": [
+      [
+       "Simic Ascendancy"
+      ]
+     ],
+     "needs": "its count"
+    }
+   ]
+  },
+  {
+   "id": "B4-stella-lee",
+   "bracket": "B4",
+   "colours": "Blue-red",
+   "commanders": [
+    "Stella Lee, Wild Card"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/stella-lee.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 10,
+    "fast mana": 4,
+    "draw": 21,
+    "tutors": 7,
+    "counterspells": 2,
+    "removal": 5,
+    "creatures": 12,
+    "mean cost": 1.91
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B4-maelstrom-wanderer",
+   "bracket": "B4",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Maelstrom Wanderer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/maelstrom-wanderer.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "tokens",
+    "spells"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 14,
+    "fast mana": 3,
+    "draw": 6,
+    "tutors": 1,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 33,
+    "mean cost": 4.17
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "foodchain-exile",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Food Chain"
+      ],
+      [
+       "Eternal Scourge",
+       "Misthollow Griffin",
+       "Squee, the Immortal"
+      ]
+     ]
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ],
+   "unsupported": "Sylvan Primordial is on the engine's list of banned cards"
+  },
+  {
+   "id": "B4-storm",
+   "bracket": "B4",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Storm, Force of Nature"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/storm.txt",
+   "kind": "aggression",
+   "primary": "Dragon tribe",
+   "secondary": [
+    "spells",
+    "attack"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 24,
+    "fast mana": 3,
+    "draw": 19,
+    "tutors": 1,
+    "counterspells": 1,
+    "removal": 4,
+    "creatures": 22,
+    "mean cost": 3.52
+   },
+   "roads to a win": [
+    "turns",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "aggravated-mana",
+     "gives": "turns",
+     "pieces": [
+      [
+       "Aggravated Assault"
+      ],
+      [
+       "Nature's Will",
+       "Savage Ventmaw"
+      ]
+     ],
+     "needs": "an attack that connects"
+    }
+   ]
+  },
+  {
+   "id": "B4-karn",
+   "bracket": "B4",
+   "colours": "Colourless",
+   "commanders": [
+    "Karn, Legacy Reforged"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/karn.txt",
+   "kind": "engine",
+   "primary": "artifacts",
+   "secondary": [
+    "big mana",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 15,
+    "fast mana": 4,
+    "draw": 9,
+    "tutors": 3,
+    "counterspells": 0,
+    "removal": 9,
+    "creatures": 23,
+    "mean cost": 4.39
+   },
+   "roads to a win": [
+    "mana",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "basalt-kinnan",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Basalt Monolith"
+      ],
+      [
+       "Forsaken Monument",
+       "Rings of Brighthearth"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4-marwyn",
+   "bracket": "B4",
+   "colours": "Green",
+   "commanders": [
+    "Marwyn, the Nurturer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/marwyn.txt",
+   "kind": "combination",
+   "primary": "Elf tribe",
+   "secondary": [
+    "combination",
+    "attack"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 15,
+    "fast mana": 3,
+    "draw": 12,
+    "tutors": 10,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 37,
+    "mean cost": 2.73
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "staff-mana",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Staff of Domination",
+       "Sword of the Paruns",
+       "Umbral Mantle"
+      ],
+      [
+       "Circle of Dreams Druid",
+       "Elvish Archdruid",
+       "Marwyn, the Nurturer",
+       "Priest of Titania",
+       "Selvala, Heart of the Wilds",
+       "Wirewood Channeler"
+      ]
+     ],
+     "needs": "it makes enough mana"
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B4-neheb",
+   "bracket": "B4",
+   "colours": "Red",
+   "commanders": [
+    "Neheb, the Eternal"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/neheb.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "spells",
+    "big mana"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 15,
+    "fast mana": 3,
+    "draw": 10,
+    "tutors": 1,
+    "counterspells": 1,
+    "removal": 6,
+    "creatures": 18,
+    "mean cost": 3.16
+   },
+   "roads to a win": [
+    "damage",
+    "turns"
+   ],
+   "combinations": [
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Twinflame"
+      ]
+     ]
+    },
+    {
+     "id": "aggravated-mana",
+     "gives": "turns",
+     "pieces": [
+      [
+       "Aggravated Assault"
+      ],
+      [
+       "Neheb, the Eternal"
+      ]
+     ],
+     "needs": "an attack that connects"
+    },
+    {
+     "id": "repercussion-act",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Repercussion"
+      ],
+      [
+       "Blasphemous Act"
+      ]
+     ]
+    },
+    {
+     "id": "repercussion-incinerator",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Repercussion"
+      ],
+      [
+       "Chandra's Incinerator"
+      ]
+     ]
+    }
+   ],
+   "plan": "Repercussion with Blasphemous Act (own board small) or with Chandra's Incinerator"
+  },
+  {
+   "id": "B4-ruric-thar",
+   "bracket": "B4",
+   "colours": "Red-green",
+   "commanders": [
+    "Ruric Thar, the Unbowed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/ruric-thar.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "spells",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 20,
+    "fast mana": 4,
+    "draw": 9,
+    "tutors": 4,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 43,
+    "mean cost": 3.11
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B4-sram",
+   "bracket": "B4",
+   "colours": "White",
+   "commanders": [
+    "Sram, Senior Edificer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/sram.txt",
+   "kind": "aggression",
+   "primary": "equipment",
+   "secondary": [
+    "artifacts",
+    "enchantments"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 10,
+    "fast mana": 5,
+    "draw": 5,
+    "tutors": 6,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 15,
+    "mean cost": 1.75
+   },
+   "roads to a win": [
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-teysa",
+   "bracket": "B4",
+   "colours": "White-black",
+   "commanders": [
+    "Teysa, Orzhov Scion"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/teysa.txt",
+   "kind": "combination",
+   "primary": "sacrifice",
+   "secondary": [
+    "combination",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 8,
+    "fast mana": 3,
+    "draw": 8,
+    "tutors": 6,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 31,
+    "mean cost": 2.3
+   },
+   "roads to a win": [
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "karmic-reveillark",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Karmic Guide"
+      ],
+      [
+       "Reveillark"
+      ],
+      [
+       "Altar of Dementia",
+       "Ashnod's Altar",
+       "Blasting Station",
+       "Carrion Feeder",
+       "Phyrexian Altar",
+       "Viscera Seer"
+      ]
+     ]
+    },
+    {
+     "id": "deathmantle-altar",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Nim Deathmantle"
+      ],
+      [
+       "Ashnod's Altar"
+      ],
+      [
+       "Marionette Apprentice",
+       "Ophiomancer"
+      ]
+     ]
+    },
+    {
+     "id": "teysa-darkest",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Teysa, Orzhov Scion"
+      ],
+      [
+       "Darkest Hour",
+       "Painter's Servant"
+      ],
+      [
+       "Altar of Dementia",
+       "Ashnod's Altar",
+       "Blasting Station",
+       "Carrion Feeder",
+       "Phyrexian Altar",
+       "Viscera Seer"
+      ]
+     ]
+    }
+   ],
+   "plan": "Teysa with Darkest Hour or Painter's Servant and an outlet; Karmic Guide with Reveillark and an outlet; Nim Deathmantle with Ashnod's Altar and Marionette Apprentice"
+  },
+  {
+   "id": "B4-kathril",
+   "bracket": "B4",
+   "colours": "White-black-green",
+   "commanders": [
+    "Kathril, Aspect Warper"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/kathril.txt",
+   "kind": "engine",
+   "primary": "life gain",
+   "secondary": [
+    "attack",
+    "graveyard"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 12,
+    "fast mana": 1,
+    "draw": 3,
+    "tutors": 8,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 32,
+    "mean cost": 3.2
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-teneb",
+   "bracket": "B4",
+   "colours": "White-black-green",
+   "commanders": [
+    "Teneb, the Harvester"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/teneb.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "sacrifice",
+    "control"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 12,
+    "fast mana": 4,
+    "draw": 7,
+    "tutors": 15,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 26,
+    "mean cost": 2.58
+   },
+   "roads to a win": [
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "karmic-reveillark",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Karmic Guide"
+      ],
+      [
+       "Reveillark"
+      ],
+      [
+       "Altar of Dementia",
+       "Ashnod's Altar",
+       "Carrion Feeder",
+       "Phyrexian Altar",
+       "Viscera Seer"
+      ]
+     ]
+    },
+    {
+     "id": "protean-hulk",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Protean Hulk"
+      ],
+      [
+       "Altar of Dementia",
+       "Ashnod's Altar",
+       "Birthing Pod",
+       "Carrion Feeder",
+       "Phyrexian Altar",
+       "Viscera Seer"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4-edgar-markov",
+   "bracket": "B4",
+   "colours": "White-black-red",
+   "commanders": [
+    "Edgar Markov"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/edgar-markov.txt",
+   "kind": "aggression",
+   "primary": "Vampire tribe",
+   "secondary": [
+    "life gain",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 7,
+    "fast mana": 2,
+    "draw": 8,
+    "tutors": 5,
+    "counterspells": 0,
+    "removal": 8,
+    "creatures": 33,
+    "mean cost": 2.83
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "exquisite-sanguine",
+     "gives": "win",
+     "pieces": [
+      [
+       "Exquisite Blood"
+      ],
+      [
+       "Bloodthirsty Conqueror",
+       "Marauding Blight-Priest",
+       "Sanguine Bond",
+       "Vito, Thorn of the Dusk Rose"
+      ]
+     ],
+     "needs": "any life gained or lost"
+    }
+   ]
+  },
+  {
+   "id": "B4-isshin",
+   "bracket": "B4",
+   "colours": "White-black-red",
+   "commanders": [
+    "Isshin, Two Heavens as One"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/isshin.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "tokens",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 9,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 31,
+    "mean cost": 3.17
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-sygg",
+   "bracket": "B4",
+   "colours": "White-blue",
+   "commanders": [
+    "Sygg, River Guide"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/sygg.txt",
+   "kind": "aggression",
+   "primary": "Merfolk tribe",
+   "secondary": [
+    "attack",
+    "control"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 5,
+    "fast mana": 1,
+    "draw": 15,
+    "tutors": 3,
+    "counterspells": 3,
+    "removal": 6,
+    "creatures": 32,
+    "mean cost": 2.61
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-oloro",
+   "bracket": "B4",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Oloro, Ageless Ascetic"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/oloro.txt",
+   "kind": "combination",
+   "primary": "life gain",
+   "secondary": [
+    "combination",
+    "control"
+   ],
+   "needs": {
+    "lands": 38,
+    "ramp": 7,
+    "fast mana": 2,
+    "draw": 12,
+    "tutors": 1,
+    "counterspells": 0,
+    "removal": 9,
+    "creatures": 19,
+    "mean cost": 2.92
+   },
+   "roads to a win": [
+    "win",
+    "commander damage"
+   ],
+   "combinations": [
+    {
+     "id": "bloodchief-mindcrank",
+     "gives": "win",
+     "pieces": [
+      [
+       "Mindcrank"
+      ],
+      [
+       "Bloodchief Ascension"
+      ]
+     ]
+    },
+    {
+     "id": "exquisite-sanguine",
+     "gives": "win",
+     "pieces": [
+      [
+       "Exquisite Blood"
+      ],
+      [
+       "Sanguine Bond",
+       "Vito, Thorn of the Dusk Rose"
+      ]
+     ],
+     "needs": "any life gained or lost"
+    },
+    {
+     "id": "heliod-ballista",
+     "gives": "win",
+     "pieces": [
+      [
+       "Heliod, Sun-Crowned"
+      ],
+      [
+       "Walking Ballista"
+      ]
+     ]
+    },
+    {
+     "id": "approach",
+     "gives": "win",
+     "pieces": [
+      [
+       "Approach of the Second Sun"
+      ]
+     ],
+     "needs": "cast twice"
+    },
+    {
+     "id": "coat-felidar",
+     "gives": "win",
+     "pieces": [
+      [
+       "Felidar Sovereign",
+       "Test of Endurance"
+      ]
+     ],
+     "needs": "40 or 50 life"
+    }
+   ]
+  },
+  {
+   "id": "B4-raffine",
+   "bracket": "B4",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Raffine, Scheming Seer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/raffine.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "attack"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 6,
+    "fast mana": 1,
+    "draw": 16,
+    "tutors": 3,
+    "counterspells": 2,
+    "removal": 6,
+    "creatures": 29,
+    "mean cost": 2.82
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-chulane",
+   "bracket": "B4",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Chulane, Teller of Tales"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/chulane.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "attack",
+    "spells"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 12,
+    "fast mana": 3,
+    "draw": 12,
+    "tutors": 10,
+    "counterspells": 0,
+    "removal": 9,
+    "creatures": 40,
+    "mean cost": 2.18
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "foodchain-exile",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Food Chain"
+      ],
+      [
+       "Eternal Scourge",
+       "Misthollow Griffin"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B4-tuvasa",
+   "bracket": "B4",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Tuvasa the Sunlit"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/tuvasa.txt",
+   "kind": "engine",
+   "primary": "enchantments",
+   "secondary": [
+    "control",
+    "attack"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 11,
+    "fast mana": 1,
+    "draw": 13,
+    "tutors": 3,
+    "counterspells": 1,
+    "removal": 4,
+    "creatures": 20,
+    "mean cost": 2.68
+   },
+   "roads to a win": [
+    "combat",
+    "commander damage"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-brallin-and-shabraz",
+   "bracket": "B4",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Brallin, Skyshark Rider",
+    "Shabraz, the Skyshark"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/brallin-and-shabraz.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "counters",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 6,
+    "fast mana": 2,
+    "draw": 43,
+    "tutors": 3,
+    "counterspells": 6,
+    "removal": 7,
+    "creatures": 23,
+    "mean cost": 3.15
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "curiosity-ping",
+     "gives": "win",
+     "pieces": [
+      [
+       "Curiosity",
+       "Ophidian Eye",
+       "Tandem Lookout"
+      ],
+      [
+       "Glint-Horn Buccaneer",
+       "Niv-Mizzet, the Firemind"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4-sevinne",
+   "bracket": "B4",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Sevinne, the Chronoclasm"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/sevinne.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "graveyard",
+    "control"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 11,
+    "fast mana": 1,
+    "draw": 15,
+    "tutors": 2,
+    "counterspells": 2,
+    "removal": 6,
+    "creatures": 16,
+    "mean cost": 3.06
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B4-yasharn",
+   "bracket": "B4",
+   "colours": "White-green",
+   "commanders": [
+    "Yasharn, Implacable Earth"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/yasharn.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "attack",
+    "spells"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 12,
+    "fast mana": 2,
+    "draw": 5,
+    "tutors": 6,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 36,
+    "mean cost": 2.39
+   },
+   "roads to a win": [
+    "damage",
+    "combat",
+    "commander damage"
+   ],
+   "combinations": [
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B4-aurelia",
+   "bracket": "B4",
+   "colours": "White-red",
+   "commanders": [
+    "Aurelia, the Law Above"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/aurelia.txt",
+   "kind": "aggression",
+   "primary": "Angel tribe",
+   "secondary": [
+    "attack",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 9,
+    "fast mana": 1,
+    "draw": 8,
+    "tutors": 1,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 29,
+    "mean cost": 3.31
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B4-gahiji",
+   "bracket": "B4",
+   "colours": "White-red-green",
+   "commanders": [
+    "Gahiji, Honored One"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/gahiji.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "tokens",
+    "control"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 13,
+    "fast mana": 1,
+    "draw": 6,
+    "tutors": 3,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 27,
+    "mean cost": 3.35
+   },
+   "roads to a win": [
+    "damage",
+    "turns",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "aggravated-mana",
+     "gives": "turns",
+     "pieces": [
+      [
+       "Aggravated Assault"
+      ],
+      [
+       "Neheb, the Eternal",
+       "Savage Ventmaw"
+      ]
+     ],
+     "needs": "an attack that connects"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B4-jetmir",
+   "bracket": "B4",
+   "colours": "White-red-green",
+   "commanders": [
+    "Jetmir, Nexus of Revels"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/jetmir.txt",
+   "kind": "aggression",
+   "primary": "tokens",
+   "secondary": [
+    "attack",
+    "spells"
+   ],
+   "needs": {
+    "lands": 35,
+    "ramp": 8,
+    "fast mana": 2,
+    "draw": 6,
+    "tutors": 2,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 26,
+    "mean cost": 3.09
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Heat Shimmer",
+       "Twinflame"
+      ]
+     ]
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Overwhelming Stampede"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-king-macar",
+   "bracket": "B5",
+   "colours": "Black",
+   "commanders": [
+    "King Macar, the Gold-Cursed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/king-macar.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "artifacts",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 37,
+    "ramp": 13,
+    "fast mana": 6,
+    "draw": 13,
+    "tutors": 8,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 13,
+    "mean cost": 2.98
+   },
+   "roads to a win": [
+    "casts",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "bolas-top",
+     "gives": "win",
+     "pieces": [
+      [
+       "Bolas's Citadel"
+      ],
+      [
+       "Sensei's Divining Top"
+      ],
+      [
+       "Aetherflux Reservoir"
+      ]
+     ]
+    },
+    {
+     "id": "reservoir-storm",
+     "gives": "casts",
+     "pieces": [
+      [
+       "Aetherflux Reservoir"
+      ],
+      [
+       "Sensei's Divining Top"
+      ],
+      [
+       "Bolas's Citadel"
+      ]
+     ],
+     "needs": "the Top costs less or nothing"
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Exsanguinate",
+       "Torment of Hailfire"
+      ],
+      [
+       "Cabal Coffers",
+       "Crypt Ghast"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    }
+   ]
+  },
+  {
+   "id": "B5-chatterfang",
+   "bracket": "B5",
+   "colours": "Black-green",
+   "commanders": [
+    "Chatterfang, Squirrel General"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/chatterfang.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "sacrifice",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 22,
+    "fast mana": 11,
+    "draw": 6,
+    "tutors": 12,
+    "counterspells": 0,
+    "removal": 4,
+    "creatures": 36,
+    "mean cost": 2.04
+   },
+   "roads to a win": [
+    "damage",
+    "triggers",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "chatterfang-pitiless",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Chatterfang, Squirrel General"
+      ],
+      [
+       "Pitiless Plunderer",
+       "Warren Soultrader"
+      ]
+     ]
+    },
+    {
+     "id": "smog-magecraft",
+     "gives": "win",
+     "pieces": [
+      [
+       "Chain of Smog"
+      ],
+      [
+       "Witherbloom Apprentice"
+      ]
+     ]
+    },
+    {
+     "id": "protean-hulk",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Protean Hulk"
+      ],
+      [
+       "Ashnod's Altar",
+       "Viscera Seer"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-ob-nixilis",
+   "bracket": "B5",
+   "colours": "Black-red",
+   "commanders": [
+    "Ob Nixilis, Captive Kingpin"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/ob-nixilis.txt",
+   "kind": "combination",
+   "primary": "spells",
+   "secondary": [
+    "combination",
+    "counters"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 19,
+    "fast mana": 14,
+    "draw": 7,
+    "tutors": 8,
+    "counterspells": 2,
+    "removal": 9,
+    "creatures": 20,
+    "mean cost": 1.87
+   },
+   "roads to a win": [
+    "draw",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "narset-wheel",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Orcish Bowmasters"
+      ],
+      [
+       "Wheel of Fortune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-korvold",
+   "bracket": "B5",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Korvold, Fae-Cursed King"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/korvold.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "sacrifice",
+    "spells"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 29,
+    "fast mana": 17,
+    "draw": 5,
+    "tutors": 14,
+    "counterspells": 1,
+    "removal": 4,
+    "creatures": 23,
+    "mean cost": 1.81
+   },
+   "roads to a win": [
+    "draw",
+    "mana",
+    "mill",
+    "triggers",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Grinding Station"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Amber",
+       "Mox Opal"
+      ]
+     ]
+    },
+    {
+     "id": "chatterfang-pitiless",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Chatterfang, Squirrel General"
+      ],
+      [
+       "Warren Soultrader"
+      ]
+     ]
+    },
+    {
+     "id": "foodchain-exile",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Food Chain"
+      ],
+      [
+       "Squee, the Immortal"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Final Fortune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-arcum",
+   "bracket": "B5",
+   "colours": "Blue",
+   "commanders": [
+    "Arcum Dagsson"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/arcum.txt",
+   "kind": "engine",
+   "primary": "artifacts",
+   "secondary": [
+    "control",
+    "spells"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 15,
+    "fast mana": 8,
+    "draw": 10,
+    "tutors": 4,
+    "counterspells": 3,
+    "removal": 2,
+    "creatures": 21,
+    "mean cost": 2.54
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B5-oona",
+   "bracket": "B5",
+   "colours": "Blue-black",
+   "commanders": [
+    "Oona, Queen of the Fae"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/oona.txt",
+   "kind": "combination",
+   "primary": "control",
+   "secondary": [
+    "combination",
+    "spells"
+   ],
+   "needs": {
+    "lands": 28,
+    "ramp": 14,
+    "fast mana": 10,
+    "draw": 9,
+    "tutors": 6,
+    "counterspells": 7,
+    "removal": 6,
+    "creatures": 12,
+    "mean cost": 2.25
+   },
+   "roads to a win": [
+    "mill",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Laboratory Maniac",
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    },
+    {
+     "id": "bloodchief-mindcrank",
+     "gives": "win",
+     "pieces": [
+      [
+       "Mindcrank"
+      ],
+      [
+       "Duskmantle Guildmage"
+      ]
+     ]
+    },
+    {
+     "id": "painter-grindstone",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Painter's Servant"
+      ],
+      [
+       "Grindstone"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-tasigur",
+   "bracket": "B5",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Tasigur, the Golden Fang"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tasigur.txt",
+   "kind": "combination",
+   "primary": "spells",
+   "secondary": [
+    "combination",
+    "control"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 18,
+    "fast mana": 10,
+    "draw": 11,
+    "tutors": 7,
+    "counterspells": 4,
+    "removal": 7,
+    "creatures": 25,
+    "mean cost": 2.57
+   },
+   "roads to a win": [
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Tainted Pact"
+      ]
+     ]
+    },
+    {
+     "id": "devoted-vizier",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Devoted Druid"
+      ],
+      [
+       "Machine God's Effigy"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-kess",
+   "bracket": "B5",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Kess, Dissident Mage"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/kess.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "graveyard"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 11,
+    "fast mana": 3,
+    "draw": 15,
+    "tutors": 6,
+    "counterspells": 7,
+    "removal": 6,
+    "creatures": 5,
+    "mean cost": 2.84
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "B5-tatyova",
+   "bracket": "B5",
+   "colours": "Blue-green",
+   "commanders": [
+    "Tatyova, Benthic Druid"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tatyova.txt",
+   "kind": "combination",
+   "primary": "spells",
+   "secondary": [
+    "combination",
+    "lands"
+   ],
+   "needs": {
+    "lands": 31,
+    "ramp": 20,
+    "fast mana": 6,
+    "draw": 8,
+    "tutors": 5,
+    "counterspells": 4,
+    "removal": 8,
+    "creatures": 25,
+    "mean cost": 2.65
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-vivi",
+   "bracket": "B5",
+   "colours": "Blue-red",
+   "commanders": [
+    "Vivi Ornitier"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/vivi.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "combination"
+   ],
+   "needs": {
+    "lands": 21,
+    "ramp": 16,
+    "fast mana": 11,
+    "draw": 15,
+    "tutors": 9,
+    "counterspells": 6,
+    "removal": 13,
+    "creatures": 11,
+    "mean cost": 2.22
+   },
+   "roads to a win": [
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "curiosity-ping",
+     "gives": "win",
+     "pieces": [
+      [
+       "Curiosity",
+       "Ophidian Eye",
+       "Tandem Lookout"
+      ],
+      [
+       "Vivi Ornitier"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-malcolm-and-tana",
+   "bracket": "B5",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Malcolm, Keen-Eyed Navigator",
+    "Tana, the Bloodsower"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/malcolm-and-tana.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "tokens",
+    "spells"
+   ],
+   "needs": {
+    "lands": 28,
+    "ramp": 17,
+    "fast mana": 9,
+    "draw": 6,
+    "tutors": 14,
+    "counterspells": 4,
+    "removal": 3,
+    "creatures": 29,
+    "mean cost": 2.01
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "kiki-untapper",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Kiki-Jiki, Mirror Breaker"
+      ],
+      [
+       "Corridor Monitor"
+      ]
+     ]
+    },
+    {
+     "id": "malcolm-glint",
+     "gives": "win",
+     "pieces": [
+      [
+       "Malcolm, Keen-Eyed Navigator"
+      ],
+      [
+       "Glint-Horn Buccaneer"
+      ]
+     ]
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-ultima",
+   "bracket": "B5",
+   "colours": "Colourless",
+   "commanders": [
+    "Ultima, Origin of Oblivion"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/ultima.txt",
+   "kind": "combination",
+   "primary": "artifacts",
+   "secondary": [
+    "combination",
+    "big mana"
+   ],
+   "needs": {
+    "lands": 32,
+    "ramp": 16,
+    "fast mana": 6,
+    "draw": 15,
+    "tutors": 4,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 16,
+    "mean cost": 4.28
+   },
+   "roads to a win": [
+    "mana"
+   ],
+   "combinations": [
+    {
+     "id": "basalt-kinnan",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Basalt Monolith"
+      ],
+      [
+       "Forsaken Monument",
+       "Rings of Brighthearth"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-scion-of-the-ur-dragon",
+   "bracket": "B5",
+   "colours": "Five-colour",
+   "commanders": [
+    "Scion of the Ur-Dragon"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/scion-of-the-ur-dragon.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "spells",
+    "control"
+   ],
+   "needs": {
+    "lands": 28,
+    "ramp": 22,
+    "fast mana": 12,
+    "draw": 11,
+    "tutors": 9,
+    "counterspells": 3,
+    "removal": 5,
+    "creatures": 20,
+    "mean cost": 2.03
+   },
+   "roads to a win": [
+    "draw",
+    "mill",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lion-freeze",
+     "gives": "win",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Lion's Eye Diamond"
+      ],
+      [
+       "Brain Freeze"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Borne Upon a Wind",
+       "Final Fortune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-yisan",
+   "bracket": "B5",
+   "colours": "Green",
+   "commanders": [
+    "Yisan, the Wanderer Bard"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/yisan.txt",
+   "kind": "combination",
+   "primary": "Elf tribe",
+   "secondary": [
+    "combination",
+    "attack"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 21,
+    "fast mana": 7,
+    "draw": 2,
+    "tutors": 9,
+    "counterspells": 0,
+    "removal": 12,
+    "creatures": 51,
+    "mean cost": 2.47
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-godo",
+   "bracket": "B5",
+   "colours": "Red",
+   "commanders": [
+    "Godo, Bandit Warlord"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/godo.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "artifacts",
+    "equipment"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 26,
+    "fast mana": 11,
+    "draw": 9,
+    "tutors": 5,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 15,
+    "mean cost": 2.31
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "commander damage"
+   ],
+   "combinations": [
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Heat Shimmer",
+       "Molten Duplication",
+       "Twinflame"
+      ]
+     ]
+    },
+    {
+     "id": "godo-helm",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Godo, Bandit Warlord"
+      ],
+      [
+       "Helm of the Host"
+      ]
+     ]
+    },
+    {
+     "id": "basalt-kinnan",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Basalt Monolith"
+      ],
+      [
+       "Rings of Brighthearth"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-raph-and-mikey",
+   "bracket": "B5",
+   "colours": "Red-green",
+   "commanders": [
+    "Raph & Mikey, Troublemakers"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/raph-and-mikey.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "spells",
+    "extra combat"
+   ],
+   "needs": {
+    "lands": 29,
+    "ramp": 18,
+    "fast mana": 9,
+    "draw": 2,
+    "tutors": 3,
+    "counterspells": 1,
+    "removal": 2,
+    "creatures": 7,
+    "mean cost": 2.49
+   },
+   "roads to a win": [
+    "damage",
+    "turns",
+    "commander damage"
+   ],
+   "combinations": [
+    {
+     "id": "aggravated-mana",
+     "gives": "turns",
+     "pieces": [
+      [
+       "Aggravated Assault"
+      ],
+      [
+       "Old Gnawbone"
+      ]
+     ],
+     "needs": "an attack that connects"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-teshar",
+   "bracket": "B5",
+   "colours": "White",
+   "commanders": [
+    "Teshar, Ancestor's Apostle"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/teshar.txt",
+   "kind": "engine",
+   "primary": "artifacts",
+   "secondary": [
+    "graveyard",
+    "sacrifice"
+   ],
+   "needs": {
+    "lands": 23,
+    "ramp": 23,
+    "fast mana": 10,
+    "draw": 15,
+    "tutors": 6,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 32,
+    "mean cost": 1.7
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B5-liesa",
+   "bracket": "B5",
+   "colours": "White-black",
+   "commanders": [
+    "Liesa, Shroud of Dusk"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/liesa.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "life gain",
+    "control"
+   ],
+   "needs": {
+    "lands": 30,
+    "ramp": 15,
+    "fast mana": 11,
+    "draw": 13,
+    "tutors": 7,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 25,
+    "mean cost": 2.04
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "bloodchief-mindcrank",
+     "gives": "win",
+     "pieces": [
+      [
+       "Mindcrank"
+      ],
+      [
+       "Bloodchief Ascension"
+      ]
+     ]
+    },
+    {
+     "id": "heliod-ballista",
+     "gives": "win",
+     "pieces": [
+      [
+       "Heliod, Sun-Crowned"
+      ],
+      [
+       "Walking Ballista"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-frodo-and-sam",
+   "bracket": "B5",
+   "colours": "White-black-green",
+   "commanders": [
+    "Frodo, Adventurous Hobbit",
+    "Sam, Loyal Attendant"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/frodo-and-sam.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 18,
+    "fast mana": 12,
+    "draw": 9,
+    "tutors": 18,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 35,
+    "mean cost": 2.01
+   },
+   "roads to a win": [
+    "damage",
+    "triggers",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "chatterfang-pitiless",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Chatterfang, Squirrel General"
+      ],
+      [
+       "Warren Soultrader"
+      ]
+     ]
+    },
+    {
+     "id": "smog-magecraft",
+     "gives": "win",
+     "pieces": [
+      [
+       "Chain of Smog"
+      ],
+      [
+       "Witherbloom Apprentice"
+      ]
+     ]
+    },
+    {
+     "id": "protean-hulk",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Protean Hulk"
+      ],
+      [
+       "Carrion Feeder",
+       "Viscera Seer"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-dihada",
+   "bracket": "B5",
+   "colours": "White-black-red",
+   "commanders": [
+    "Dihada, Binder of Wills"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/dihada.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "tokens",
+    "spells"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 18,
+    "fast mana": 14,
+    "draw": 7,
+    "tutors": 13,
+    "counterspells": 2,
+    "removal": 10,
+    "creatures": 20,
+    "mean cost": 1.83
+   },
+   "roads to a win": [
+    "damage",
+    "draw",
+    "mill",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Grinding Station"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Amber",
+       "Mox Opal"
+      ]
+     ]
+    },
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Molten Duplication"
+      ]
+     ]
+    },
+    {
+     "id": "narset-wheel",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Orcish Bowmasters"
+      ],
+      [
+       "Wheel of Fortune"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Final Fortune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-brago",
+   "bracket": "B5",
+   "colours": "White-blue",
+   "commanders": [
+    "Brago, King Eternal"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/brago.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "artifacts"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 11,
+    "fast mana": 8,
+    "draw": 13,
+    "tutors": 12,
+    "counterspells": 3,
+    "removal": 10,
+    "creatures": 24,
+    "mean cost": 2.46
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "B5-tivit",
+   "bracket": "B5",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Tivit, Seller of Secrets"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tivit.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "spells",
+    "combination"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 12,
+    "fast mana": 9,
+    "draw": 11,
+    "tutors": 12,
+    "counterspells": 3,
+    "removal": 8,
+    "creatures": 18,
+    "mean cost": 2.21
+   },
+   "roads to a win": [
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-tidus",
+   "bracket": "B5",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Tidus, Yuna's Guardian"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tidus.txt",
+   "kind": "combination",
+   "primary": "counters",
+   "secondary": [
+    "combination",
+    "artifacts"
+   ],
+   "needs": {
+    "lands": 33,
+    "ramp": 18,
+    "fast mana": 5,
+    "draw": 9,
+    "tutors": 6,
+    "counterspells": 1,
+    "removal": 6,
+    "creatures": 19,
+    "mean cost": 2.36
+   },
+   "roads to a win": [
+    "turns",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "scepter-turns",
+     "gives": "turns",
+     "pieces": [
+      [
+       "Magistrate's Scepter"
+      ],
+      [
+       "Contagion Engine",
+       "Flux Channeler",
+       "Inexorable Tide",
+       "Karn's Bastion",
+       "Tekuthal, Inquiry Dominus",
+       "Tidus, Yuna's Guardian"
+      ]
+     ]
+    },
+    {
+     "id": "mechanized",
+     "gives": "win",
+     "pieces": [
+      [
+       "Darksteel Reactor"
+      ]
+     ],
+     "needs": "its count"
+    }
+   ],
+   "plan": "Magistrate's Scepter: four charge counters, then proliferate three times or more a turn (Tekuthal doubles it) for turn after turn; Darksteel Reactor or combat ends it"
+  },
+  {
+   "id": "B5-hinata",
+   "bracket": "B5",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Hinata, Dawn-Crowned"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/hinata.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "spells",
+    "combination"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 12,
+    "fast mana": 8,
+    "draw": 14,
+    "tutors": 9,
+    "counterspells": 4,
+    "removal": 9,
+    "creatures": 17,
+    "mean cost": 2.18
+   },
+   "roads to a win": [
+    "damage",
+    "mill"
+   ],
+   "combinations": [
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze"
+      ],
+      [
+       "Lotus Petal",
+       "Mox Opal"
+      ]
+     ]
+    },
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Molten Duplication"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-selvala",
+   "bracket": "B5",
+   "colours": "White-green",
+   "commanders": [
+    "Selvala, Explorer Returned"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/selvala.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "attack",
+    "spells"
+   ],
+   "needs": {
+    "lands": 20,
+    "ramp": 17,
+    "fast mana": 7,
+    "draw": 6,
+    "tutors": 18,
+    "counterspells": 0,
+    "removal": 11,
+    "creatures": 34,
+    "mean cost": 2.16
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "staff-mana",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Umbral Mantle"
+      ],
+      [
+       "Circle of Dreams Druid",
+       "Priest of Titania"
+      ]
+     ],
+     "needs": "it makes enough mana"
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "B5-koll",
+   "bracket": "B5",
+   "colours": "White-red",
+   "commanders": [
+    "Koll, the Forgemaster"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/koll.txt",
+   "kind": "combination",
+   "primary": "equipment",
+   "secondary": [
+    "combination",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 25,
+    "ramp": 19,
+    "fast mana": 11,
+    "draw": 8,
+    "tutors": 13,
+    "counterspells": 1,
+    "removal": 7,
+    "creatures": 30,
+    "mean cost": 1.69
+   },
+   "roads to a win": [
+    "mill",
+    "combat",
+    "commander damage"
+   ],
+   "combinations": [
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Grinding Station"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Amber",
+       "Mox Opal"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5-rocco",
+   "bracket": "B5",
+   "colours": "White-red-green",
+   "commanders": [
+    "Rocco, Cabaretti Caterer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/rocco.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "attack",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 32,
+    "fast mana": 13,
+    "draw": 1,
+    "tutors": 13,
+    "counterspells": 0,
+    "removal": 6,
+    "creatures": 40,
+    "mean cost": 1.96
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "kiki-untapper",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Kiki-Jiki, Mirror Breaker"
+      ],
+      [
+       "Felidar Guardian",
+       "Village Bell-Ringer"
+      ]
+     ]
+    },
+    {
+     "id": "foodchain-exile",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Food Chain"
+      ],
+      [
+       "Squee, the Immortal"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-krrik",
+   "bracket": "cEDH",
+   "colours": "Black",
+   "commanders": [
+    "K'rrik, Son of Yawgmoth"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/krrik.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "counters",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 34,
+    "ramp": 20,
+    "fast mana": 12,
+    "draw": 10,
+    "tutors": 15,
+    "counterspells": 0,
+    "removal": 8,
+    "creatures": 17,
+    "mean cost": 2.68
+   },
+   "roads to a win": [
+    "draw"
+   ],
+   "combinations": [
+    {
+     "id": "razaketh-reanimate",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Razaketh, the Foulblooded"
+      ],
+      [
+       "Animate Dead",
+       "Dance of the Dead",
+       "Entomb",
+       "Necromancy",
+       "Reanimate"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-gitrog",
+   "bracket": "cEDH",
+   "colours": "Black-green",
+   "commanders": [
+    "The Gitrog Monster"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/gitrog.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "sacrifice",
+    "lands"
+   ],
+   "needs": {
+    "lands": 36,
+    "ramp": 26,
+    "fast mana": 12,
+    "draw": 8,
+    "tutors": 10,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 23,
+    "mean cost": 2.06
+   },
+   "roads to a win": [
+    "damage",
+    "draw",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "gitrog-dredge",
+     "gives": "draw",
+     "pieces": [
+      [
+       "The Gitrog Monster"
+      ],
+      [
+       "Dakmor Salvage"
+      ],
+      [
+       "Noose Constrictor",
+       "Oblivion Crown",
+       "Putrid Imp"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-rograkh-and-tevesh",
+   "bracket": "cEDH",
+   "colours": "Black-red",
+   "commanders": [
+    "Rograkh, Son of Rohgahh",
+    "Tevesh Szat, Doom of Fools"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/rograkh-and-tevesh.txt",
+   "kind": "control",
+   "primary": "control",
+   "secondary": [
+    "sacrifice",
+    "spells"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 21,
+    "fast mana": 14,
+    "draw": 5,
+    "tutors": 6,
+    "counterspells": 1,
+    "removal": 7,
+    "creatures": 3,
+    "mean cost": 2.63
+   },
+   "roads to a win": [],
+   "combinations": []
+  },
+  {
+   "id": "cEDH-yurlok",
+   "bracket": "cEDH",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Yurlok of Scorch Thrash"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/yurlok.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "big mana",
+    "attack"
+   ],
+   "needs": {
+    "lands": 30,
+    "ramp": 21,
+    "fast mana": 11,
+    "draw": 4,
+    "tutors": 10,
+    "counterspells": 1,
+    "removal": 3,
+    "creatures": 22,
+    "mean cost": 2.24
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "staff-mana",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Staff of Domination",
+       "Sword of the Paruns",
+       "Umbral Mantle"
+      ],
+      [
+       "Bloom Tender"
+      ]
+     ],
+     "needs": "it makes enough mana"
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Exsanguinate",
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle",
+       "Mana Reflection"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-urza",
+   "bracket": "cEDH",
+   "colours": "Blue",
+   "commanders": [
+    "Urza, Lord High Artificer"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/urza.txt",
+   "kind": "combination",
+   "primary": "artifacts",
+   "secondary": [
+    "combination",
+    "spells"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 18,
+    "fast mana": 9,
+    "draw": 14,
+    "tutors": 5,
+    "counterspells": 4,
+    "removal": 8,
+    "creatures": 9,
+    "mean cost": 2.22
+   },
+   "roads to a win": [
+    "mana"
+   ],
+   "combinations": [
+    {
+     "id": "grim-powerartifact",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Power Artifact"
+      ],
+      [
+       "Basalt Monolith",
+       "Grim Monolith"
+      ]
+     ]
+    },
+    {
+     "id": "urza-top",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Urza, Lord High Artificer"
+      ],
+      [
+       "Sensei's Divining Top"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-yuriko",
+   "bracket": "cEDH",
+   "colours": "Blue-black",
+   "commanders": [
+    "Yuriko, the Tiger's Shadow"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/yuriko.txt",
+   "kind": "aggression",
+   "primary": "Ninja tribe",
+   "secondary": [
+    "spells",
+    "control"
+   ],
+   "needs": {
+    "lands": 21,
+    "ramp": 6,
+    "fast mana": 6,
+    "draw": 11,
+    "tutors": 5,
+    "counterspells": 4,
+    "removal": 9,
+    "creatures": 33,
+    "mean cost": 2.97
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-glarb",
+   "bracket": "cEDH",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Glarb, Calamity's Augur"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/glarb.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "combination"
+   ],
+   "needs": {
+    "lands": 28,
+    "ramp": 19,
+    "fast mana": 9,
+    "draw": 8,
+    "tutors": 7,
+    "counterspells": 3,
+    "removal": 10,
+    "creatures": 19,
+    "mean cost": 2.71
+   },
+   "roads to a win": [
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Jace, Wielder of Mysteries",
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-rogsi",
+   "bracket": "cEDH",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Rograkh, Son of Rohgahh",
+    "Silas Renn, Seeker Adept"
+   ],
+   "file": "decks/benchmark/cedh-six-v1/rogsi.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "spells",
+    "control"
+   ],
+   "needs": {
+    "lands": 23,
+    "ramp": 21,
+    "fast mana": 15,
+    "draw": 11,
+    "tutors": 9,
+    "counterspells": 5,
+    "removal": 6,
+    "creatures": 9,
+    "mean cost": 1.94
+   },
+   "roads to a win": [
+    "draw",
+    "mill",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lion-freeze",
+     "gives": "win",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Lion's Eye Diamond"
+      ],
+      [
+       "Brain Freeze"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Amber",
+       "Mox Opal"
+      ]
+     ]
+    },
+    {
+     "id": "narset-wheel",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Orcish Bowmasters"
+      ],
+      [
+       "Timetwister",
+       "Wheel of Fortune",
+       "Windfall"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Borne Upon a Wind",
+       "Final Fortune"
+      ]
+     ]
+    }
+   ],
+   "plan": "turbo: act on turns 1 to 3; Silas Renn is never cast"
+  },
+  {
+   "id": "cEDH-yidris",
+   "bracket": "cEDH",
+   "colours": "Blue-black-red-green",
+   "commanders": [
+    "Yidris, Maelstrom Wielder"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/yidris.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "spells",
+    "control"
+   ],
+   "needs": {
+    "lands": 25,
+    "ramp": 27,
+    "fast mana": 14,
+    "draw": 8,
+    "tutors": 9,
+    "counterspells": 4,
+    "removal": 4,
+    "creatures": 16,
+    "mean cost": 1.73
+   },
+   "roads to a win": [
+    "draw",
+    "mill",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lion-freeze",
+     "gives": "win",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Lion's Eye Diamond"
+      ],
+      [
+       "Brain Freeze"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Opal"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Borne Upon a Wind",
+       "Final Fortune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-kinnan",
+   "bracket": "cEDH",
+   "colours": "Blue-green",
+   "commanders": [
+    "Kinnan, Bonder Prodigy"
+   ],
+   "file": "decks/benchmark/cedh-pod-v1/kinnan.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "control",
+    "spells"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 24,
+    "fast mana": 11,
+    "draw": 8,
+    "tutors": 9,
+    "counterspells": 3,
+    "removal": 6,
+    "creatures": 28,
+    "mean cost": 2.41
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "basalt-kinnan",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Basalt Monolith"
+      ],
+      [
+       "Kinnan, Bonder Prodigy"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle",
+       "Nyxbloom Ancient"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-ral",
+   "bracket": "cEDH",
+   "colours": "Blue-red",
+   "commanders": [
+    "Ral, Monsoon Mage"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/ral.txt",
+   "kind": "combination",
+   "primary": "spells",
+   "secondary": [
+    "combination",
+    "control"
+   ],
+   "needs": {
+    "lands": 14,
+    "ramp": 21,
+    "fast mana": 11,
+    "draw": 18,
+    "tutors": 4,
+    "counterspells": 5,
+    "removal": 9,
+    "creatures": 10,
+    "mean cost": 2.05
+   },
+   "roads to a win": [
+    "mill",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "breach-lion-freeze",
+     "gives": "win",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Lion's Eye Diamond"
+      ],
+      [
+       "Brain Freeze"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Amber",
+       "Mox Opal"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-rogthras",
+   "bracket": "cEDH",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Rograkh, Son of Rohgahh",
+    "Thrasios, Triton Hero"
+   ],
+   "file": "decks/benchmark/cedh-pod-v1/rogthras.txt",
+   "kind": "combination",
+   "primary": "spells",
+   "secondary": [
+    "combination",
+    "control"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 15,
+    "fast mana": 8,
+    "draw": 8,
+    "tutors": 7,
+    "counterspells": 5,
+    "removal": 5,
+    "creatures": 34,
+    "mean cost": 2.04
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-zhulodok",
+   "bracket": "cEDH",
+   "colours": "Colourless",
+   "commanders": [
+    "Zhulodok, Void Gorger"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/zhulodok.txt",
+   "kind": "combination",
+   "primary": "artifacts",
+   "secondary": [
+    "combination",
+    "control"
+   ],
+   "needs": {
+    "lands": 30,
+    "ramp": 18,
+    "fast mana": 4,
+    "draw": 15,
+    "tutors": 2,
+    "counterspells": 2,
+    "removal": 8,
+    "creatures": 16,
+    "mean cost": 4.59
+   },
+   "roads to a win": [
+    "mana"
+   ],
+   "combinations": [
+    {
+     "id": "basalt-kinnan",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Basalt Monolith"
+      ],
+      [
+       "Forsaken Monument",
+       "Rings of Brighthearth"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-sisay",
+   "bracket": "cEDH",
+   "colours": "Five-colour",
+   "commanders": [
+    "Sisay, Weatherlight Captain"
+   ],
+   "file": "decks/benchmark/cedh-pod-v1/sisay.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 28,
+    "ramp": 21,
+    "fast mana": 8,
+    "draw": 12,
+    "tutors": 9,
+    "counterspells": 4,
+    "removal": 10,
+    "creatures": 31,
+    "mean cost": 2.04
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "cEDH-lumra",
+   "bracket": "cEDH",
+   "colours": "Green",
+   "commanders": [
+    "Lumra, Bellow of the Woods"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/lumra.txt",
+   "kind": "combination",
+   "primary": "lands",
+   "secondary": [
+    "combination",
+    "graveyard"
+   ],
+   "needs": {
+    "lands": 49,
+    "ramp": 19,
+    "fast mana": 7,
+    "draw": 2,
+    "tutors": 7,
+    "counterspells": 0,
+    "removal": 2,
+    "creatures": 21,
+    "mean cost": 2.33
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-magda",
+   "bracket": "cEDH",
+   "colours": "Red",
+   "commanders": [
+    "Magda, Brazen Outlaw"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/magda.txt",
+   "kind": "combination",
+   "primary": "artifacts",
+   "secondary": [
+    "combination",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 25,
+    "ramp": 14,
+    "fast mana": 7,
+    "draw": 3,
+    "tutors": 2,
+    "counterspells": 2,
+    "removal": 16,
+    "creatures": 27,
+    "mean cost": 2.31
+   },
+   "roads to a win": [
+    "mana",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "magda-clock",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Magda, Brazen Outlaw"
+      ],
+      [
+       "Clock of Omens"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-etali",
+   "bracket": "cEDH",
+   "colours": "Red-green",
+   "commanders": [
+    "Etali, Primal Conqueror"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/etali.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "tokens",
+    "spells"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 34,
+    "fast mana": 13,
+    "draw": 5,
+    "tutors": 5,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 27,
+    "mean cost": 2.47
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Heat Shimmer",
+       "Molten Duplication",
+       "Twinflame"
+      ]
+     ]
+    },
+    {
+     "id": "foodchain-exile",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Food Chain"
+      ],
+      [
+       "Squee, the Immortal"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-heliod",
+   "bracket": "cEDH",
+   "colours": "White",
+   "commanders": [
+    "Heliod, Sun-Crowned"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/heliod.txt",
+   "kind": "combination",
+   "primary": "control",
+   "secondary": [
+    "combination",
+    "counters"
+   ],
+   "needs": {
+    "lands": 32,
+    "ramp": 8,
+    "fast mana": 7,
+    "draw": 9,
+    "tutors": 6,
+    "counterspells": 1,
+    "removal": 9,
+    "creatures": 28,
+    "mean cost": 2.03
+   },
+   "roads to a win": [
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "heliod-ballista",
+     "gives": "win",
+     "pieces": [
+      [
+       "Heliod, Sun-Crowned"
+      ],
+      [
+       "Triskelion",
+       "Walking Ballista"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-lotho",
+   "bracket": "cEDH",
+   "colours": "White-black",
+   "commanders": [
+    "Lotho, Corrupt Shirriff"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/lotho.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "artifacts",
+    "tokens"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 20,
+    "fast mana": 13,
+    "draw": 7,
+    "tutors": 13,
+    "counterspells": 0,
+    "removal": 11,
+    "creatures": 21,
+    "mean cost": 1.68
+   },
+   "roads to a win": [
+    "casts",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "bolas-top",
+     "gives": "win",
+     "pieces": [
+      [
+       "Bolas's Citadel"
+      ],
+      [
+       "Sensei's Divining Top"
+      ],
+      [
+       "Aetherflux Reservoir"
+      ]
+     ]
+    },
+    {
+     "id": "reservoir-storm",
+     "gives": "casts",
+     "pieces": [
+      [
+       "Aetherflux Reservoir"
+      ],
+      [
+       "Sensei's Divining Top"
+      ],
+      [
+       "Bolas's Citadel"
+      ]
+     ],
+     "needs": "the Top costs less or nothing"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-tayam",
+   "bracket": "cEDH",
+   "colours": "White-black-green",
+   "commanders": [
+    "Tayam, Luminous Enigma"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/tayam.txt",
+   "kind": "engine",
+   "primary": "counters",
+   "secondary": [
+    "attack",
+    "control"
+   ],
+   "needs": {
+    "lands": 32,
+    "ramp": 19,
+    "fast mana": 2,
+    "draw": 2,
+    "tutors": 7,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 48,
+    "mean cost": 2.12
+   },
+   "roads to a win": [
+    "combat"
+   ],
+   "combinations": []
+  },
+  {
+   "id": "cEDH-kaalia",
+   "bracket": "cEDH",
+   "colours": "White-black-red",
+   "commanders": [
+    "Kaalia of the Vast"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/kaalia.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "spells",
+    "attack"
+   ],
+   "needs": {
+    "lands": 25,
+    "ramp": 19,
+    "fast mana": 13,
+    "draw": 10,
+    "tutors": 17,
+    "counterspells": 0,
+    "removal": 5,
+    "creatures": 25,
+    "mean cost": 2.17
+   },
+   "roads to a win": [
+    "damage",
+    "draw",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "twinflame-dualcaster",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Dualcaster Mage"
+      ],
+      [
+       "Saw in Half"
+      ]
+     ]
+    },
+    {
+     "id": "razaketh-reanimate",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Razaketh, the Foulblooded"
+      ],
+      [
+       "Animate Dead",
+       "Entomb",
+       "Necromancy",
+       "Reanimate"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Final Fortune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-tana-and-tymna",
+   "bracket": "cEDH",
+   "colours": "White-black-red-green",
+   "commanders": [
+    "Tana, the Bloodsower",
+    "Tymna the Weaver"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/tana-and-tymna.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "tokens",
+    "attack"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 14,
+    "fast mana": 8,
+    "draw": 10,
+    "tutors": 11,
+    "counterspells": 1,
+    "removal": 6,
+    "creatures": 38,
+    "mean cost": 2.3
+   },
+   "roads to a win": [
+    "damage",
+    "draw",
+    "triggers",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "kiki-untapper",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Kiki-Jiki, Mirror Breaker"
+      ],
+      [
+       "Felidar Guardian",
+       "Village Bell-Ringer"
+      ]
+     ]
+    },
+    {
+     "id": "chatterfang-pitiless",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Chatterfang, Squirrel General"
+      ],
+      [
+       "Warren Soultrader"
+      ]
+     ]
+    },
+    {
+     "id": "narset-wheel",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Orcish Bowmasters"
+      ],
+      [
+       "Wheel of Fortune"
+      ]
+     ]
+    },
+    {
+     "id": "protean-hulk",
+     "gives": "triggers",
+     "pieces": [
+      [
+       "Protean Hulk"
+      ],
+      [
+       "Ashnod's Altar",
+       "Birthing Pod",
+       "Carrion Feeder",
+       "Viscera Seer"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-grand-arbiter",
+   "bracket": "cEDH",
+   "colours": "White-blue",
+   "commanders": [
+    "Grand Arbiter Augustin IV"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/grand-arbiter.txt",
+   "kind": "combination",
+   "primary": "control",
+   "secondary": [
+    "combination",
+    "spells"
+   ],
+   "needs": {
+    "lands": 30,
+    "ramp": 8,
+    "fast mana": 6,
+    "draw": 13,
+    "tutors": 1,
+    "counterspells": 6,
+    "removal": 9,
+    "creatures": 20,
+    "mean cost": 2.04
+   },
+   "roads to a win": [
+    "mill",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "heliod-ballista",
+     "gives": "win",
+     "pieces": [
+      [
+       "Heliod, Sun-Crowned"
+      ],
+      [
+       "Walking Ballista"
+      ]
+     ]
+    },
+    {
+     "id": "painter-grindstone",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Painter's Servant"
+      ],
+      [
+       "Grindstone"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-hashaton",
+   "bracket": "cEDH",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Hashaton, Scarab's Fist"
+   ],
+   "file": "decks/benchmark/cedh-six-v1/hashaton.txt",
+   "kind": "combination",
+   "primary": "control",
+   "secondary": [
+    "combination",
+    "spells"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 12,
+    "fast mana": 11,
+    "draw": 7,
+    "tutors": 10,
+    "counterspells": 5,
+    "removal": 7,
+    "creatures": 5,
+    "mean cost": 1.92
+   },
+   "roads to a win": [
+    "draw",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Borne Upon a Wind"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-thrasios-and-tymna",
+   "bracket": "cEDH",
+   "colours": "White-blue-black-green",
+   "commanders": [
+    "Thrasios, Triton Hero",
+    "Tymna the Weaver"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/thrasios-and-tymna.txt",
+   "kind": "engine",
+   "primary": "spells",
+   "secondary": [
+    "control",
+    "combination"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 15,
+    "fast mana": 10,
+    "draw": 13,
+    "tutors": 11,
+    "counterspells": 3,
+    "removal": 5,
+    "creatures": 28,
+    "mean cost": 2.2
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-blue-farm",
+   "bracket": "cEDH",
+   "colours": "White-blue-black-red",
+   "commanders": [
+    "Kraum, Ludevic's Opus",
+    "Tymna the Weaver"
+   ],
+   "file": "decks/benchmark/cedh-pod-v1/bluefarm.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "control",
+    "spells"
+   ],
+   "needs": {
+    "lands": 27,
+    "ramp": 15,
+    "fast mana": 13,
+    "draw": 12,
+    "tutors": 10,
+    "counterspells": 3,
+    "removal": 6,
+    "creatures": 17,
+    "mean cost": 2.03
+   },
+   "roads to a win": [
+    "draw",
+    "mill",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "oracle-consultation",
+     "gives": "win",
+     "pieces": [
+      [
+       "Thassa's Oracle"
+      ],
+      [
+       "Demonic Consultation",
+       "Tainted Pact"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lion-freeze",
+     "gives": "win",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Lion's Eye Diamond"
+      ],
+      [
+       "Brain Freeze"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze",
+       "Grinding Station"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Opal"
+      ]
+     ]
+    },
+    {
+     "id": "narset-wheel",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Orcish Bowmasters"
+      ],
+      [
+       "Wheel of Fortune"
+      ]
+     ]
+    },
+    {
+     "id": "necro-final",
+     "gives": "draw",
+     "pieces": [
+      [
+       "Necropotence"
+      ],
+      [
+       "Borne Upon a Wind",
+       "Final Fortune"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-derevi",
+   "bracket": "cEDH",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Derevi, Empyrial Tactician"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/derevi.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "attack",
+    "spells"
+   ],
+   "needs": {
+    "lands": 29,
+    "ramp": 12,
+    "fast mana": 3,
+    "draw": 9,
+    "tutors": 13,
+    "counterspells": 2,
+    "removal": 10,
+    "creatures": 37,
+    "mean cost": 2.45
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Craterhoof Behemoth",
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-narset",
+   "bracket": "cEDH",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Narset, Enlightened Master"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/narset.txt",
+   "kind": "combination",
+   "primary": "spells",
+   "secondary": [
+    "combination",
+    "control"
+   ],
+   "needs": {
+    "lands": 24,
+    "ramp": 20,
+    "fast mana": 11,
+    "draw": 11,
+    "tutors": 6,
+    "counterspells": 4,
+    "removal": 7,
+    "creatures": 9,
+    "mean cost": 3.37
+   },
+   "roads to a win": [
+    "mill",
+    "win"
+   ],
+   "combinations": [
+    {
+     "id": "breach-lion-freeze",
+     "gives": "win",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Lion's Eye Diamond"
+      ],
+      [
+       "Brain Freeze"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Opal"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-omnath",
+   "bracket": "cEDH",
+   "colours": "White-blue-red-green",
+   "commanders": [
+    "Omnath, Locus of Creation"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/omnath.txt",
+   "kind": "combination",
+   "primary": "combination",
+   "secondary": [
+    "spells",
+    "life gain"
+   ],
+   "needs": {
+    "lands": 28,
+    "ramp": 17,
+    "fast mana": 8,
+    "draw": 12,
+    "tutors": 9,
+    "counterspells": 2,
+    "removal": 9,
+    "creatures": 30,
+    "mean cost": 2.35
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "mill",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "breach-lion-freeze",
+     "gives": "win",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Lion's Eye Diamond"
+      ],
+      [
+       "Brain Freeze"
+      ]
+     ]
+    },
+    {
+     "id": "breach-lotus-freeze",
+     "gives": "mill",
+     "pieces": [
+      [
+       "Underworld Breach"
+      ],
+      [
+       "Brain Freeze"
+      ],
+      [
+       "Lion's Eye Diamond",
+       "Lotus Petal",
+       "Mox Amber"
+      ]
+     ]
+    },
+    {
+     "id": "foodchain-exile",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Food Chain"
+      ],
+      [
+       "Squee, the Immortal"
+      ]
+     ]
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-ellivere",
+   "bracket": "cEDH",
+   "colours": "White-green",
+   "commanders": [
+    "Ellivere of the Wild Court"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/ellivere.txt",
+   "kind": "engine",
+   "primary": "enchantments",
+   "secondary": [
+    "control",
+    "combination"
+   ],
+   "needs": {
+    "lands": 26,
+    "ramp": 14,
+    "fast mana": 5,
+    "draw": 3,
+    "tutors": 6,
+    "counterspells": 0,
+    "removal": 7,
+    "creatures": 41,
+    "mean cost": 2.26
+   },
+   "roads to a win": [
+    "damage",
+    "win",
+    "combat",
+    "commander damage"
+   ],
+   "combinations": [
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  },
+  {
+   "id": "cEDH-winota",
+   "bracket": "cEDH",
+   "colours": "White-red",
+   "commanders": [
+    "Winota, Joiner of Forces"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/winota.txt",
+   "kind": "aggression",
+   "primary": "attack",
+   "secondary": [
+    "Human tribe",
+    "combination"
+   ],
+   "needs": {
+    "lands": 28,
+    "ramp": 9,
+    "fast mana": 9,
+    "draw": 5,
+    "tutors": 4,
+    "counterspells": 1,
+    "removal": 8,
+    "creatures": 53,
+    "mean cost": 2.22
+   },
+   "roads to a win": [
+    "damage",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "winota-hatebears",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Winota, Joiner of Forces"
+      ],
+      [
+       "Angrath's Marauders",
+       "Blade Historian"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cEDH-toph",
+   "bracket": "cEDH",
+   "colours": "White-red-green",
+   "commanders": [
+    "Toph, the First Metalbender"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/toph.txt",
+   "kind": "combination",
+   "primary": "artifacts",
+   "secondary": [
+    "combination",
+    "counters"
+   ],
+   "needs": {
+    "lands": 29,
+    "ramp": 24,
+    "fast mana": 11,
+    "draw": 9,
+    "tutors": 10,
+    "counterspells": 1,
+    "removal": 6,
+    "creatures": 26,
+    "mean cost": 1.61
+   },
+   "roads to a win": [
+    "damage",
+    "mana",
+    "win",
+    "combat"
+   ],
+   "combinations": [
+    {
+     "id": "staff-mana",
+     "gives": "mana",
+     "pieces": [
+      [
+       "Staff of Domination"
+      ],
+      [
+       "Bloom Tender"
+      ]
+     ],
+     "needs": "it makes enough mana"
+    },
+    {
+     "id": "torment-hoarder",
+     "gives": "win",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ],
+      [
+       "Gaea's Cradle"
+      ]
+     ],
+     "needs": "a great deal of mana"
+    },
+    {
+     "id": "craterhoof",
+     "gives": "damage",
+     "pieces": [
+      [
+       "Finale of Devastation"
+      ]
+     ],
+     "needs": "many creatures"
+    }
+   ]
+  }
+ ]
+}

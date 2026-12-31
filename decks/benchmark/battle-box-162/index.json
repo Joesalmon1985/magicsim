@@ -1,0 +1,1636 @@
+{
+ "decks": [
+  {
+   "id": "B2-chainer",
+   "bracket": "B2",
+   "colours": "Black",
+   "commanders": [
+    "Chainer, Dementia Master"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/chainer.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-tinybones",
+   "bracket": "B2",
+   "colours": "Black",
+   "commanders": [
+    "Tinybones, Trinket Thief"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/tinybones.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-dina",
+   "bracket": "B2",
+   "colours": "Black-green",
+   "commanders": [
+    "Dina, Soul Steeper"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/dina.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-greven",
+   "bracket": "B2",
+   "colours": "Black-red",
+   "commanders": [
+    "Greven, Predator Captain"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/greven.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-gyrus",
+   "bracket": "B2",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Gyrus, Waker of Corpses"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/gyrus.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-mindskinner",
+   "bracket": "B2",
+   "colours": "Blue",
+   "commanders": [
+    "The Mindskinner"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/mindskinner.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-muzzio",
+   "bracket": "B2",
+   "colours": "Blue",
+   "commanders": [
+    "Muzzio, Visionary Architect"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/muzzio.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-oskar",
+   "bracket": "B2",
+   "colours": "Blue-black",
+   "commanders": [
+    "Oskar, Rubbish Reclaimer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/oskar.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-mimeoplasm",
+   "bracket": "B2",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "The Mimeoplasm"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/mimeoplasm.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-marchesa",
+   "bracket": "B2",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Marchesa, the Black Rose"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/marchesa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-pir-and-toothy",
+   "bracket": "B2",
+   "colours": "Blue-green",
+   "commanders": [
+    "Pir, Imaginative Rascal",
+    "Toothy, Imaginary Friend"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/pir-and-toothy.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-zndrsplt-and-okaun",
+   "bracket": "B2",
+   "colours": "Blue-red",
+   "commanders": [
+    "Zndrsplt, Eye of Wisdom",
+    "Okaun, Eye of Chaos"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/zndrsplt-and-okaun.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-riku",
+   "bracket": "B2",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Riku of Two Reflections"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/riku.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-kozilek",
+   "bracket": "B2",
+   "colours": "Colourless",
+   "commanders": [
+    "Kozilek, the Great Distortion"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/kozilek.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-nissa",
+   "bracket": "B2",
+   "colours": "Green",
+   "commanders": [
+    "Nissa, Resurgent Animist"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/nissa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-renata",
+   "bracket": "B2",
+   "colours": "Green",
+   "commanders": [
+    "Renata, Called to the Hunt"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/renata.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-etali",
+   "bracket": "B2",
+   "colours": "Red",
+   "commanders": [
+    "Etali, Primal Storm"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/etali.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-imodane",
+   "bracket": "B2",
+   "colours": "Red",
+   "commanders": [
+    "Imodane, the Pyrohammer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/imodane.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-tovolar",
+   "bracket": "B2",
+   "colours": "Red-green",
+   "commanders": [
+    "Tovolar, Dire Overlord"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/tovolar.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-danitha",
+   "bracket": "B2",
+   "colours": "White",
+   "commanders": [
+    "Danitha, Benalia's Hope"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/danitha.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-giada",
+   "bracket": "B2",
+   "colours": "White",
+   "commanders": [
+    "Giada, Font of Hope"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/giada.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-elenda",
+   "bracket": "B2",
+   "colours": "White-black",
+   "commanders": [
+    "Elenda, the Dusk Rose"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/elenda.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-doran",
+   "bracket": "B2",
+   "colours": "White-black-green",
+   "commanders": [
+    "Doran, the Siege Tower"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/doran.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-alesha",
+   "bracket": "B2",
+   "colours": "White-black-red",
+   "commanders": [
+    "Alesha, Who Smiles at Death"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/alesha.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-hanna",
+   "bracket": "B2",
+   "colours": "White-blue",
+   "commanders": [
+    "Hanna, Ship's Navigator"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/hanna.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-kamiz",
+   "bracket": "B2",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Kamiz, Obscura Oculus"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/kamiz.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-arcades",
+   "bracket": "B2",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Arcades, the Strategist"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/arcades.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-zedruu",
+   "bracket": "B2",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Zedruu the Greathearted"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/zedruu.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-karametra",
+   "bracket": "B2",
+   "colours": "White-green",
+   "commanders": [
+    "Karametra, God of Harvests"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/karametra.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-aurelia",
+   "bracket": "B2",
+   "colours": "White-red",
+   "commanders": [
+    "Aurelia, the Warleader"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/aurelia.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B2-mayael",
+   "bracket": "B2",
+   "colours": "White-red-green",
+   "commanders": [
+    "Mayael the Anima"
+   ],
+   "file": "decks/benchmark/battle-box-162/B2/mayael.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-syr-konrad",
+   "bracket": "B3",
+   "colours": "Black",
+   "commanders": [
+    "Syr Konrad, the Grim"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/syr-konrad.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-glissa",
+   "bracket": "B3",
+   "colours": "Black-green",
+   "commanders": [
+    "Glissa Sunslayer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/glissa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-morcant",
+   "bracket": "B3",
+   "colours": "Black-green",
+   "commanders": [
+    "High Perfect Morcant"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/morcant.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-blim",
+   "bracket": "B3",
+   "colours": "Black-red",
+   "commanders": [
+    "Blim, Comedic Genius"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/blim.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-prosper",
+   "bracket": "B3",
+   "colours": "Black-red",
+   "commanders": [
+    "Prosper, Tome-Bound"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/prosper.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-henzie",
+   "bracket": "B3",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Henzie \"Toolbox\" Torre"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/henzie.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-emry",
+   "bracket": "B3",
+   "colours": "Blue",
+   "commanders": [
+    "Emry, Lurker of the Loch"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/emry.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-gisa-and-geralf",
+   "bracket": "B3",
+   "colours": "Blue-black",
+   "commanders": [
+    "Gisa and Geralf"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/gisa-and-geralf.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-venser",
+   "bracket": "B3",
+   "colours": "Blue-black",
+   "commanders": [
+    "Venser, Corpse Puppet"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/venser.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-volrath",
+   "bracket": "B3",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Volrath, the Shapestealer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/volrath.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-nicol-bolas",
+   "bracket": "B3",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Nicol Bolas, the Ravager"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/nicol-bolas.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-aesi",
+   "bracket": "B3",
+   "colours": "Blue-green",
+   "commanders": [
+    "Aesi, Tyrant of Gyre Strait"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/aesi.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-kraj",
+   "bracket": "B3",
+   "colours": "Blue-green",
+   "commanders": [
+    "Experiment Kraj"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/kraj.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-brudiclad",
+   "bracket": "B3",
+   "colours": "Blue-red",
+   "commanders": [
+    "Brudiclad, Telchor Engineer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/brudiclad.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-veyran",
+   "bracket": "B3",
+   "colours": "Blue-red",
+   "commanders": [
+    "Veyran, Voice of Duality"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/veyran.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-animar",
+   "bracket": "B3",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Animar, Soul of Elements"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/animar.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-ultron",
+   "bracket": "B3",
+   "colours": "Colourless",
+   "commanders": [
+    "Ultron, Artificial Malevolence"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/ultron.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-azusa",
+   "bracket": "B3",
+   "colours": "Green",
+   "commanders": [
+    "Azusa, Lost but Seeking"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/azusa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-krenko",
+   "bracket": "B3",
+   "colours": "Red",
+   "commanders": [
+    "Krenko, Mob Boss"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/krenko.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-omnath",
+   "bracket": "B3",
+   "colours": "Red-green",
+   "commanders": [
+    "Omnath, Locus of Rage"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/omnath.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-wort",
+   "bracket": "B3",
+   "colours": "Red-green",
+   "commanders": [
+    "Wort, the Raidmother"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/wort.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-adeline",
+   "bracket": "B3",
+   "colours": "White",
+   "commanders": [
+    "Adeline, Resplendent Cathar"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/adeline.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-karlov",
+   "bracket": "B3",
+   "colours": "White-black",
+   "commanders": [
+    "Karlov of the Ghost Council"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/karlov.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-regna-and-krav",
+   "bracket": "B3",
+   "colours": "White-black",
+   "commanders": [
+    "Regna, the Redeemer",
+    "Krav, the Unredeemed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/regna-and-krav.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-karador",
+   "bracket": "B3",
+   "colours": "White-black-green",
+   "commanders": [
+    "Karador, Ghost Chieftain"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/karador.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-queen-marchesa",
+   "bracket": "B3",
+   "colours": "White-black-red",
+   "commanders": [
+    "Queen Marchesa"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/queen-marchesa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-hope-estheim",
+   "bracket": "B3",
+   "colours": "White-blue",
+   "commanders": [
+    "Hope Estheim"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/hope-estheim.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-shorikai",
+   "bracket": "B3",
+   "colours": "White-blue",
+   "commanders": [
+    "Shorikai, Genesis Engine"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/shorikai.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-yshtola",
+   "bracket": "B3",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Y'shtola, Night's Blessed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/yshtola.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-rafiq",
+   "bracket": "B3",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Rafiq of the Many"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/rafiq.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-narset",
+   "bracket": "B3",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Narset, Enlightened Exile"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/narset.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-sythis",
+   "bracket": "B3",
+   "colours": "White-green",
+   "commanders": [
+    "Sythis, Harvest's Hand"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/sythis.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-trostani",
+   "bracket": "B3",
+   "colours": "White-green",
+   "commanders": [
+    "Trostani, Selesnya's Voice"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/trostani.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-feather",
+   "bracket": "B3",
+   "colours": "White-red",
+   "commanders": [
+    "Feather, the Redeemed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/feather.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-wyleth",
+   "bracket": "B3",
+   "colours": "White-red",
+   "commanders": [
+    "Wyleth, Soul of Steel"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/wyleth.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B3-atla-palani",
+   "bracket": "B3",
+   "colours": "White-red-green",
+   "commanders": [
+    "Atla Palani, Nest Tender"
+   ],
+   "file": "decks/benchmark/battle-box-162/B3/atla-palani.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-tergrid",
+   "bracket": "B4",
+   "colours": "Black",
+   "commanders": [
+    "Tergrid, God of Fright"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/tergrid.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-meren",
+   "bracket": "B4",
+   "colours": "Black-green",
+   "commanders": [
+    "Meren of Clan Nel Toth"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/meren.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-rakdos",
+   "bracket": "B4",
+   "colours": "Black-red",
+   "commanders": [
+    "Rakdos, the Muscle"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/rakdos.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-lord-windgrace",
+   "bracket": "B4",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Lord Windgrace"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/lord-windgrace.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-prossh",
+   "bracket": "B4",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Prossh, Skyraider of Kher"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/prossh.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-baral",
+   "bracket": "B4",
+   "colours": "Blue",
+   "commanders": [
+    "Baral, Chief of Compliance"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/baral.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-araumi",
+   "bracket": "B4",
+   "colours": "Blue-black",
+   "commanders": [
+    "Araumi of the Dead Tide"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/araumi.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-muldrotha",
+   "bracket": "B4",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Muldrotha, the Gravetide"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/muldrotha.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-yarok",
+   "bracket": "B4",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Yarok, the Desecrated"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/yarok.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-mishra",
+   "bracket": "B4",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Mishra, Artificer Prodigy"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/mishra.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-nekusar",
+   "bracket": "B4",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Nekusar, the Mindrazer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/nekusar.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-hakbal",
+   "bracket": "B4",
+   "colours": "Blue-green",
+   "commanders": [
+    "Hakbal of the Surging Soul"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/hakbal.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-stella-lee",
+   "bracket": "B4",
+   "colours": "Blue-red",
+   "commanders": [
+    "Stella Lee, Wild Card"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/stella-lee.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-maelstrom-wanderer",
+   "bracket": "B4",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Maelstrom Wanderer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/maelstrom-wanderer.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-storm",
+   "bracket": "B4",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Storm, Force of Nature"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/storm.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-karn",
+   "bracket": "B4",
+   "colours": "Colourless",
+   "commanders": [
+    "Karn, Legacy Reforged"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/karn.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-marwyn",
+   "bracket": "B4",
+   "colours": "Green",
+   "commanders": [
+    "Marwyn, the Nurturer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/marwyn.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-neheb",
+   "bracket": "B4",
+   "colours": "Red",
+   "commanders": [
+    "Neheb, the Eternal"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/neheb.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-ruric-thar",
+   "bracket": "B4",
+   "colours": "Red-green",
+   "commanders": [
+    "Ruric Thar, the Unbowed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/ruric-thar.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-sram",
+   "bracket": "B4",
+   "colours": "White",
+   "commanders": [
+    "Sram, Senior Edificer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/sram.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-teysa",
+   "bracket": "B4",
+   "colours": "White-black",
+   "commanders": [
+    "Teysa, Orzhov Scion"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/teysa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-kathril",
+   "bracket": "B4",
+   "colours": "White-black-green",
+   "commanders": [
+    "Kathril, Aspect Warper"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/kathril.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-teneb",
+   "bracket": "B4",
+   "colours": "White-black-green",
+   "commanders": [
+    "Teneb, the Harvester"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/teneb.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-edgar-markov",
+   "bracket": "B4",
+   "colours": "White-black-red",
+   "commanders": [
+    "Edgar Markov"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/edgar-markov.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-isshin",
+   "bracket": "B4",
+   "colours": "White-black-red",
+   "commanders": [
+    "Isshin, Two Heavens as One"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/isshin.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-sygg",
+   "bracket": "B4",
+   "colours": "White-blue",
+   "commanders": [
+    "Sygg, River Guide"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/sygg.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-oloro",
+   "bracket": "B4",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Oloro, Ageless Ascetic"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/oloro.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-raffine",
+   "bracket": "B4",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Raffine, Scheming Seer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/raffine.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-chulane",
+   "bracket": "B4",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Chulane, Teller of Tales"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/chulane.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-tuvasa",
+   "bracket": "B4",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Tuvasa the Sunlit"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/tuvasa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-brallin-and-shabraz",
+   "bracket": "B4",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Brallin, Skyshark Rider",
+    "Shabraz, the Skyshark"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/brallin-and-shabraz.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-sevinne",
+   "bracket": "B4",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Sevinne, the Chronoclasm"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/sevinne.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-yasharn",
+   "bracket": "B4",
+   "colours": "White-green",
+   "commanders": [
+    "Yasharn, Implacable Earth"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/yasharn.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-aurelia",
+   "bracket": "B4",
+   "colours": "White-red",
+   "commanders": [
+    "Aurelia, the Law Above"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/aurelia.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-gahiji",
+   "bracket": "B4",
+   "colours": "White-red-green",
+   "commanders": [
+    "Gahiji, Honored One"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/gahiji.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B4-jetmir",
+   "bracket": "B4",
+   "colours": "White-red-green",
+   "commanders": [
+    "Jetmir, Nexus of Revels"
+   ],
+   "file": "decks/benchmark/battle-box-162/B4/jetmir.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-king-macar",
+   "bracket": "B5",
+   "colours": "Black",
+   "commanders": [
+    "King Macar, the Gold-Cursed"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/king-macar.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-chatterfang",
+   "bracket": "B5",
+   "colours": "Black-green",
+   "commanders": [
+    "Chatterfang, Squirrel General"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/chatterfang.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-ob-nixilis",
+   "bracket": "B5",
+   "colours": "Black-red",
+   "commanders": [
+    "Ob Nixilis, Captive Kingpin"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/ob-nixilis.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-korvold",
+   "bracket": "B5",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Korvold, Fae-Cursed King"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/korvold.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-arcum",
+   "bracket": "B5",
+   "colours": "Blue",
+   "commanders": [
+    "Arcum Dagsson"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/arcum.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-oona",
+   "bracket": "B5",
+   "colours": "Blue-black",
+   "commanders": [
+    "Oona, Queen of the Fae"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/oona.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-tasigur",
+   "bracket": "B5",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Tasigur, the Golden Fang"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tasigur.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-kess",
+   "bracket": "B5",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Kess, Dissident Mage"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/kess.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-tatyova",
+   "bracket": "B5",
+   "colours": "Blue-green",
+   "commanders": [
+    "Tatyova, Benthic Druid"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tatyova.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-vivi",
+   "bracket": "B5",
+   "colours": "Blue-red",
+   "commanders": [
+    "Vivi Ornitier"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/vivi.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-malcolm-and-tana",
+   "bracket": "B5",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Malcolm, Keen-Eyed Navigator",
+    "Tana, the Bloodsower"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/malcolm-and-tana.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-ultima",
+   "bracket": "B5",
+   "colours": "Colourless",
+   "commanders": [
+    "Ultima, Origin of Oblivion"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/ultima.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-scion-of-the-ur-dragon",
+   "bracket": "B5",
+   "colours": "Five-colour",
+   "commanders": [
+    "Scion of the Ur-Dragon"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/scion-of-the-ur-dragon.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-yisan",
+   "bracket": "B5",
+   "colours": "Green",
+   "commanders": [
+    "Yisan, the Wanderer Bard"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/yisan.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-godo",
+   "bracket": "B5",
+   "colours": "Red",
+   "commanders": [
+    "Godo, Bandit Warlord"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/godo.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-raph-and-mikey",
+   "bracket": "B5",
+   "colours": "Red-green",
+   "commanders": [
+    "Raph & Mikey, Troublemakers"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/raph-and-mikey.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-teshar",
+   "bracket": "B5",
+   "colours": "White",
+   "commanders": [
+    "Teshar, Ancestor's Apostle"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/teshar.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-liesa",
+   "bracket": "B5",
+   "colours": "White-black",
+   "commanders": [
+    "Liesa, Shroud of Dusk"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/liesa.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-frodo-and-sam",
+   "bracket": "B5",
+   "colours": "White-black-green",
+   "commanders": [
+    "Frodo, Adventurous Hobbit",
+    "Sam, Loyal Attendant"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/frodo-and-sam.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-dihada",
+   "bracket": "B5",
+   "colours": "White-black-red",
+   "commanders": [
+    "Dihada, Binder of Wills"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/dihada.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-brago",
+   "bracket": "B5",
+   "colours": "White-blue",
+   "commanders": [
+    "Brago, King Eternal"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/brago.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-tivit",
+   "bracket": "B5",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Tivit, Seller of Secrets"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tivit.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-tidus",
+   "bracket": "B5",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Tidus, Yuna's Guardian"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/tidus.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-hinata",
+   "bracket": "B5",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Hinata, Dawn-Crowned"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/hinata.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-selvala",
+   "bracket": "B5",
+   "colours": "White-green",
+   "commanders": [
+    "Selvala, Explorer Returned"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/selvala.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-koll",
+   "bracket": "B5",
+   "colours": "White-red",
+   "commanders": [
+    "Koll, the Forgemaster"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/koll.txt",
+   "same_as": ""
+  },
+  {
+   "id": "B5-rocco",
+   "bracket": "B5",
+   "colours": "White-red-green",
+   "commanders": [
+    "Rocco, Cabaretti Caterer"
+   ],
+   "file": "decks/benchmark/battle-box-162/B5/rocco.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-krrik",
+   "bracket": "cEDH",
+   "colours": "Black",
+   "commanders": [
+    "K'rrik, Son of Yawgmoth"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/krrik.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-gitrog",
+   "bracket": "cEDH",
+   "colours": "Black-green",
+   "commanders": [
+    "The Gitrog Monster"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/gitrog.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-rograkh-and-tevesh",
+   "bracket": "cEDH",
+   "colours": "Black-red",
+   "commanders": [
+    "Rograkh, Son of Rohgahh",
+    "Tevesh Szat, Doom of Fools"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/rograkh-and-tevesh.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-yurlok",
+   "bracket": "cEDH",
+   "colours": "Black-red-green",
+   "commanders": [
+    "Yurlok of Scorch Thrash"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/yurlok.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-urza",
+   "bracket": "cEDH",
+   "colours": "Blue",
+   "commanders": [
+    "Urza, Lord High Artificer"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/urza.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-yuriko",
+   "bracket": "cEDH",
+   "colours": "Blue-black",
+   "commanders": [
+    "Yuriko, the Tiger's Shadow"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/yuriko.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-glarb",
+   "bracket": "cEDH",
+   "colours": "Blue-black-green",
+   "commanders": [
+    "Glarb, Calamity's Augur"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/glarb.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-rogsi",
+   "bracket": "cEDH",
+   "colours": "Blue-black-red",
+   "commanders": [
+    "Rograkh, Son of Rohgahh",
+    "Silas Renn, Seeker Adept"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/rogsi.txt",
+   "same_as": "decks/benchmark/cedh-six-v1/rogsi.txt"
+  },
+  {
+   "id": "cEDH-yidris",
+   "bracket": "cEDH",
+   "colours": "Blue-black-red-green",
+   "commanders": [
+    "Yidris, Maelstrom Wielder"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/yidris.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-kinnan",
+   "bracket": "cEDH",
+   "colours": "Blue-green",
+   "commanders": [
+    "Kinnan, Bonder Prodigy"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/kinnan.txt",
+   "same_as": "decks/benchmark/cedh-pod-v1/kinnan.txt"
+  },
+  {
+   "id": "cEDH-ral",
+   "bracket": "cEDH",
+   "colours": "Blue-red",
+   "commanders": [
+    "Ral, Monsoon Mage"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/ral.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-rogthras",
+   "bracket": "cEDH",
+   "colours": "Blue-red-green",
+   "commanders": [
+    "Rograkh, Son of Rohgahh",
+    "Thrasios, Triton Hero"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/rogthras.txt",
+   "same_as": "decks/benchmark/cedh-pod-v1/rogthras.txt"
+  },
+  {
+   "id": "cEDH-zhulodok",
+   "bracket": "cEDH",
+   "colours": "Colourless",
+   "commanders": [
+    "Zhulodok, Void Gorger"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/zhulodok.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-sisay",
+   "bracket": "cEDH",
+   "colours": "Five-colour",
+   "commanders": [
+    "Sisay, Weatherlight Captain"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/sisay.txt",
+   "same_as": "decks/benchmark/cedh-pod-v1/sisay.txt"
+  },
+  {
+   "id": "cEDH-lumra",
+   "bracket": "cEDH",
+   "colours": "Green",
+   "commanders": [
+    "Lumra, Bellow of the Woods"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/lumra.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-magda",
+   "bracket": "cEDH",
+   "colours": "Red",
+   "commanders": [
+    "Magda, Brazen Outlaw"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/magda.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-etali",
+   "bracket": "cEDH",
+   "colours": "Red-green",
+   "commanders": [
+    "Etali, Primal Conqueror"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/etali.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-heliod",
+   "bracket": "cEDH",
+   "colours": "White",
+   "commanders": [
+    "Heliod, Sun-Crowned"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/heliod.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-lotho",
+   "bracket": "cEDH",
+   "colours": "White-black",
+   "commanders": [
+    "Lotho, Corrupt Shirriff"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/lotho.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-tayam",
+   "bracket": "cEDH",
+   "colours": "White-black-green",
+   "commanders": [
+    "Tayam, Luminous Enigma"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/tayam.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-kaalia",
+   "bracket": "cEDH",
+   "colours": "White-black-red",
+   "commanders": [
+    "Kaalia of the Vast"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/kaalia.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-tana-and-tymna",
+   "bracket": "cEDH",
+   "colours": "White-black-red-green",
+   "commanders": [
+    "Tana, the Bloodsower",
+    "Tymna the Weaver"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/tana-and-tymna.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-grand-arbiter",
+   "bracket": "cEDH",
+   "colours": "White-blue",
+   "commanders": [
+    "Grand Arbiter Augustin IV"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/grand-arbiter.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-hashaton",
+   "bracket": "cEDH",
+   "colours": "White-blue-black",
+   "commanders": [
+    "Hashaton, Scarab's Fist"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/hashaton.txt",
+   "same_as": "decks/benchmark/cedh-six-v1/hashaton.txt"
+  },
+  {
+   "id": "cEDH-thrasios-and-tymna",
+   "bracket": "cEDH",
+   "colours": "White-blue-black-green",
+   "commanders": [
+    "Thrasios, Triton Hero",
+    "Tymna the Weaver"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/thrasios-and-tymna.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-blue-farm",
+   "bracket": "cEDH",
+   "colours": "White-blue-black-red",
+   "commanders": [
+    "Kraum, Ludevic's Opus",
+    "Tymna the Weaver"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/blue-farm.txt",
+   "same_as": "decks/benchmark/cedh-pod-v1/bluefarm.txt"
+  },
+  {
+   "id": "cEDH-derevi",
+   "bracket": "cEDH",
+   "colours": "White-blue-green",
+   "commanders": [
+    "Derevi, Empyrial Tactician"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/derevi.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-narset",
+   "bracket": "cEDH",
+   "colours": "White-blue-red",
+   "commanders": [
+    "Narset, Enlightened Master"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/narset.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-omnath",
+   "bracket": "cEDH",
+   "colours": "White-blue-red-green",
+   "commanders": [
+    "Omnath, Locus of Creation"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/omnath.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-ellivere",
+   "bracket": "cEDH",
+   "colours": "White-green",
+   "commanders": [
+    "Ellivere of the Wild Court"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/ellivere.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-winota",
+   "bracket": "cEDH",
+   "colours": "White-red",
+   "commanders": [
+    "Winota, Joiner of Forces"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/winota.txt",
+   "same_as": ""
+  },
+  {
+   "id": "cEDH-toph",
+   "bracket": "cEDH",
+   "colours": "White-red-green",
+   "commanders": [
+    "Toph, the First Metalbender"
+   ],
+   "file": "decks/benchmark/battle-box-162/cEDH/toph.txt",
+   "same_as": ""
+  }
+ ]
+}

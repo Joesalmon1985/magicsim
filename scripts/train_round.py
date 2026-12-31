@@ -125,8 +125,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "configs" / "cedh" / "pod-csi-v1.toml"
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
+import wide_layout  # noqa: E402
 from commander_lab.agents.frozen import frozen_build  # noqa: E402
 from commander_lab.held_out import (TOURNAMENT_BASE, VALIDATION_BASE, HeldOut, draws, refuse, refuse_run, register, tournament_deals,
                                      validation_deals)  # noqa: E402
@@ -149,7 +150,7 @@ PAIRINGS = [("BlueFarm", "Kinnan"), ("BlueFarm", "RogThras"), ("BlueFarm", "Sisa
 SEEN_SINGLE_SEED = {"gf": 1716, "ia": 171701}
 SEEN_DUP_BASE = {"gf": 180000, "ia": 180100}
 MODES = ("gf", "ia")
-DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal", "replay")   # every game a chosen deal in a cell of its own
+DEAL_LAYOUTS = ("gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal", "wide", "replay")   # every game a chosen deal in a cell of its own
 SEEDS = ("seen", "fresh")
 EARLIER: list[Path] = []   # other checkouts' runs/ folders: a duel96 round looks there for earlier rounds and played deals
 RUNS = ROOT / "runs"   # --runs-dir replaces it (dry runs into a scratch folder)
@@ -1266,7 +1267,7 @@ def config_text(cell: dict) -> str:
             continue
         lines.append(ln)
     if "pilots" in cell:
-        kind = {"inert": lambda d: 'type = "inert"\n', "new": lambda d: f'type = "competitive"\nagent_config = "{NEW_PILOT}"\n',
+        kind = {"inert": lambda d: 'type = "inert"\n', "general": lambda d: f'type = "generalist"\nagent_config = "{AGENT["ia", d]}"\n', "new": lambda d: f'type = "competitive"\nagent_config = "{NEW_PILOT}"\n',
                 "old": lambda d: f'type = "competitive"\nagent_config = "{AGENT[cell["mode"], d]}"\n'}
         relay = lambda first, then: lambda d: kind[first](d) + f'relay = "{NEW_PILOT if then == "new" else AGENT[cell["mode"], d]}"\nrelay_at = {SWAP_AT}\n'  # noqa: E731
         kind |= {"old>new": relay("old", "new"), "new>old": relay("new", "old")}
@@ -1622,9 +1623,11 @@ def main() -> None:
     ap.add_argument("--round", required=True, help="round id and run-id prefix, e.g. tr-r01")
     ap.add_argument("--seed", type=int, help="the round's registered seed R (required unless --replay-of)")
     ap.add_argument("--number", type=int, help="round number N, 1 for the first round (required unless --replay-of)")
-    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal"), default="default",
+    ap.add_argument("--layout", choices=("default", "gf24", "mix24", "six24", "dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal", "wide"), default="default",
                     help="default = by --size/--eval; gf24 = 24 goldfish single-pod games, 12 seen + 12 unseen (v5); mix24 = 6 of each: "
                          "goldfish/interactive x seen/unseen (v6); six24 = the same four groups over the six decks (v7); dev24 = 6 goldfish + 18 interactive over the six decks, half seen (v8); eval60 = the tournament; duel96 = new pilots against old ones on 48 deals, each played twice")
+    ap.add_argument("--passes", type=int, default=1, help="wide: how often every deck is the focal one")
+    ap.add_argument("--versions", default="ABC", help="wide: which versions of the focal pilot play each deal")
     ap.add_argument("--earlier", type=Path, action="append", help="duel96: a runs/ folder with earlier rounds (default: those of all CommanderAILab* checkouts beside this one)")
     ap.add_argument("--seen-from", help="gf24: comma-separated round ids to pick seen deals from, newest first")
     ap.add_argument("--frozen", metavar="BUILD", help="eval60: this frozen build in all four seats (data/training/frozen-builds.json)")
@@ -1685,7 +1688,7 @@ def main() -> None:
         raise SystemExit("--frozen belongs to --layout eval60, and --odd to --frozen")
     if a.rest and layout != "late":
         raise SystemExit("--rest belongs to --layout late")
-    if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal"):
+    if layout in ("dev24", "dev48", "dev96", "val192", "eval60", "duel96", "swap96", "table96", "mono96", "twin48", "late", "focal", "wide"):
         check_seed(a.seed, layout)
     if a.eval_ and not is_eval_round(a.number):
         print(f"note: round {a.number} is not a fifth round; --eval used anyway.", file=sys.stderr)
@@ -1758,7 +1761,7 @@ def main() -> None:
         cells = cell_defs_duel96(a.seed, a.number, previous, older, history, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
         seen_meta = {"seen_from": [newest], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
                      "seen_rule": f"twelve unseen deals of each mode from {newest}, chosen for equal seats"}
-    elif layout in ("swap96", "table96", "mono96", "twin48", "late", "focal"):
+    elif layout in ("swap96", "table96", "mono96", "twin48", "late", "focal", "wide"):
         if changed := old_pilots_differ():
             raise SystemExit("the old pilots have changed:\n  " + "\n  ".join(changed))
         if a.max_games > DUEL_GAMES or a.fresh_engines:
@@ -1771,6 +1774,13 @@ def main() -> None:
             cells = cell_defs_focal(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
             seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS,
                          "versions": {v: {"pilot": k, "build": frozen_build(b) if b else OLD_PILOTS} for v, (k, b) in FOCAL_VERSIONS.items()}}
+        elif layout == "wide":
+            for name, d in wide_layout.pool(ROOT).items():
+                DECKS[name] = d["file"]
+                AGENT["ia", name] = AGENT["ia", wide_layout.SIX[d["id"]]] if d["id"] in wide_layout.SIX else wide_layout.GENERAL
+            cells = wide_layout.cells(ROOT, a.seed, a.passes, a.versions, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))), _deal_cell)
+            seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + wide_layout.WIDE_BASE, "old_pilots": OLD_PILOTS, "passes": a.passes,
+                         "versions": {v: {"build": frozen_build(b) if (b := wide_layout.BUILDS.get(v, v)) else OLD_PILOTS} for v in a.versions}}
         elif layout == "table96":
             cells = cell_defs_table96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))
             seen_meta = {"seen_from": [], "fresh_seed": a.seed * 100 + DUEL_FRESH_BASE, "old_pilots": OLD_PILOTS}
@@ -1842,7 +1852,7 @@ def main() -> None:
             elif not a.manifest_only:
                 ready_for_duel(None)
                 extra["played_by"] = now["head"]
-        if layout in ("swap96", "table96", "mono96", "twin48", "late", "focal"):
+        if layout in ("swap96", "table96", "mono96", "twin48", "late", "focal", "wide"):
             extra.update(seen_meta)
             if (old or {}).get("played_by"):
                 extra["played_by"] = old["played_by"]
@@ -1867,7 +1877,7 @@ def main() -> None:
           f"{' dirty' if now['dirty'] else ''})")
     if a.manifest_only:
         return
-    if layout in ("duel96", "swap96", "table96", "mono96", "twin48", "late", "focal"):
+    if layout in ("duel96", "swap96", "table96", "mono96", "twin48", "late", "focal", "wide"):
         ready_for_duel(old)
     sel = None
     if a.only:

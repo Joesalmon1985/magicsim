@@ -1,0 +1,104 @@
+# cEDH White-blue-red-green Omnath
+Commander
+1 Omnath, Locus of Creation
+
+Deck
+1 Ancient Tomb
+1 Arcane Signet
+1 Archivist of Oghma
+1 Arid Mesa
+1 Birds of Paradise
+1 Bloodstained Mire
+1 Boseiju, Who Endures
+1 Brain Freeze
+1 Breeding Pool
+1 Bring to Light
+1 Chord of Calling
+1 Chrome Mox
+1 Clever Impersonator
+1 Cloud of Faeries
+1 Command Tower
+1 Crop Rotation
+1 Deflecting Swat
+1 Delighted Halfling
+1 Derevi, Empyrial Tactician
+1 Displacer Kitten
+1 Eldritch Evolution
+1 Emiel the Blessed
+1 Enduring Vitality
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Etali, Primal Conqueror
+1 Eternal Witness
+1 Faerie Mastermind
+1 Fierce Guardianship
+1 Finale of Devastation
+1 Flooded Strand
+1 Flusterstorm
+1 Food Chain
+1 Force of Will
+1 Formidable Speaker
+1 Gaea's Cradle
+1 Gemstone Caverns
+1 Hedge Maze
+1 Hexing Squelcher
+1 Hullbreaker Horror
+1 Into the Flood Maw
+1 Intuition
+1 Kinnan, Bonder Prodigy
+1 Lightning Bolt
+1 Lion's Eye Diamond
+1 Lotus Cobra
+1 Lotus Petal
+1 Mana Confluence
+1 Mindbreak Trap
+1 Misty Rainforest
+1 Mockingbird
+1 Mox Amber
+1 Mox Diamond
+1 Mystic Remora
+1 Nature's Rhythm
+1 Otawara, Soaring City
+1 Pact of Negation
+1 Phelia, Exuberant Shepherd
+1 Polluted Delta
+1 Professional Face-Breaker
+1 Redirect Lightning
+1 Rhystic Study
+1 Savannah
+1 Scalding Tarn
+1 Sevinne's Reclamation
+1 Shifting Woodland
+1 Silence
+1 Smothering Tithe
+1 Sol Ring
+1 Squee, the Immortal
+1 Stomping Ground
+1 Swan Song
+1 Swords to Plowshares
+1 Sylvan Library
+1 Taiga
+1 Talisman of Curiosity
+1 Talon Gates of Madara
+1 Tataru Taru
+1 Teferi, Time Raveler
+1 Temple Garden
+1 Temur Sabertooth
+1 The Cabbage Merchant
+1 The One Ring
+1 Touch the Spirit Realm
+1 Tropical Island
+1 Tundra
+1 Underworld Breach
+1 Verdant Catacombs
+1 Vibrance
+1 Village Bell-Ringer
+1 Voice of Victory
+1 Volcanic Island
+1 Wan Shi Tong, Librarian
+1 Wargate
+1 Wild Growth
+1 Windswept Heath
+1 Wooded Foothills
+1 Worldly Tutor
+1 Yavimaya, Cradle of Growth

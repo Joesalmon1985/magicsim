@@ -1,0 +1,101 @@
+# B4.0 Blue-black-green Yarok
+Commander
+1 Yarok, the Desecrated
+
+Deck
+1 Abrupt Decay
+1 Altar of the Brood
+1 Animate Dead
+1 Arcane Signet
+1 Archaeomancer
+1 Assassin's Trophy
+1 Avenger of Zendikar
+1 Baleful Strix
+1 Bayou
+1 Beast Whisperer
+1 Beast Within
+1 Birds of Paradise
+1 Bloodstained Mire
+1 Bojuka Bog
+1 Boseiju, Who Endures
+1 Breeding Pool
+1 City of Brass
+1 Coiling Oracle
+1 Command Tower
+1 Conjurer's Closet
+1 Counterspell
+1 Deadeye Navigator
+1 Demonic Tutor
+1 Diluvian Primordial
+1 Displacer Kitten
+1 Elvish Rejuvenator
+1 Eternal Witness
+1 Exotic Orchard
+1 Farhaven Elf
+1 Farseek
+1 Flooded Strand
+2 Forest
+1 Foundation Breaker
+1 Gaea's Cradle
+1 Ghostly Flicker
+1 Gonti, Lord of Luxury
+1 Gray Merchant of Asphodel
+1 Green Sun's Zenith
+1 Guardian Project
+1 Hostage Taker
+2 Island
+1 Living Death
+1 Llanowar Elves
+1 Lotus Cobra
+1 Mana Confluence
+1 Marsh Flats
+1 Massacre Wurm
+1 Misty Rainforest
+1 Mnemonic Wall
+1 Morphic Pool
+1 Mulldrifter
+1 Nature's Lore
+1 Otawara, Soaring City
+1 Overgrown Tomb
+1 Palinchron
+1 Panharmonicon
+1 Peregrine Drake
+1 Polluted Delta
+1 Prosperous Innkeeper
+1 Ravenous Chupacabra
+1 Reclamation Sage
+1 Rejuvenating Springs
+1 Rhystic Study
+1 Risen Reef
+1 Scalding Tarn
+1 Sepulchral Primordial
+1 Sol Ring
+1 Solemn Simulacrum
+1 Strionic Resonator
+2 Swamp
+1 Swan Song
+1 Sylvan Primordial
+1 Thassa, Deep-Dwelling
+1 Thragtusk
+1 Three Visits
+1 Timeless Witness
+1 Tireless Provisioner
+1 Tireless Tracker
+1 Toxic Deluge
+1 Tropical Island
+1 Underground River
+1 Underground Sea
+1 Undergrowth Stadium
+1 Veil of Summer
+1 Verdant Catacombs
+1 Victimize
+1 Virtue of Knowledge
+1 Walking Ballista
+1 Watery Grave
+1 Windswept Heath
+1 Wood Elves
+1 Wooded Foothills
+1 Woodland Bellower
+1 Worldly Tutor
+1 Yavimaya Coast
+1 Zagoth Triome

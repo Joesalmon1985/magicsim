@@ -42,7 +42,8 @@ class Record:
     counted: bool = False                              # an unplanned prompt that a plan should have foreseen
     lost: str = ""                                     # an answer the plan held for this question that did not reach it: a fault
     blocked: str = ""                                  # refused, or did something else than foreseen: not tried again this turn
-
+    work: int = 0                                      # units of thinking it took (budget.py), and whether it had to stop before its end
+    out_of_time: bool = False
     unknown: tuple[str, ...] = ()                      # a warning: cards of our deck for which we have no description under that name
 
     def data(self) -> str:

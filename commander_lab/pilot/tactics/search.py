@@ -10,6 +10,7 @@ from heapq import heappop, heappush
 from itertools import count
 from math import inf
 
+from ..budget import part
 from ..cards import find
 from ..cards.card import FREE, Card, Cost, cost_of
 from ..cards.vocabulary import (HAND, SELF, Bounce, CastFromGraveyard, Dig, DigForLife, DiscardCost, Draw, DrawForLife, ExileTopToPlay, ExileUntilNamed,
@@ -228,40 +229,41 @@ def search(start: State, goal: Goal, *, nodes: int = NODES, tries: int = TRIES, 
     found: list[Line] = []
     lucky: list[Line] = []
     best, idle = -inf, 0
-    while todo and nodes > 0 and tries > 0 and idle < lines:
-        near, _, state, steps, turn, tried = heappop(todo)
-        if not turn:
-            if seen.get(state.key, -1.0) >= state.chance:
-                continue
-            seen[state.key] = state.chance
-            nodes -= 1
-        payments, victims = rounds[turn]
-        ways = [a for a in successors(state, replace(goal.wishes, payments=payments, victims=victims), goal.pieces, goal.in_turn) if a not in tried]
-        if payments == 1:
-            once: dict[Action, Action] = {}
-            for a in ways:
-                once.setdefault(replace(a, payment=NOTHING), a)
-            ways = list(once.values())
-        if turn + 1 < len(rounds) and ways != [PASS]:
-            heappush(todo, (near + LATER, next(n), state, steps, turn + 1, tried.union(ways)))
-        for a in ways:
-            tries -= 1
-            after = _after(state, a)
-            if goal.done(after):
-                (found if after.chance == start.chance else lucky).append(Line((*steps, a), after))
-                if after.chance == start.chance:
-                    worth = goal.worth(after) if goal.worth is not None else 0.0
-                    best, idle = (worth, 0) if goal.worth is not None and worth > best else (best, idle + 1)
-            elif not after.over and seen.get(after.key, -1.0) < after.chance:
-                played, key = len(steps) + 1, after.key
-                before, chance = soonest.get(key, (played + 1, -1.0))
-                if before <= played and chance >= after.chance:
+    with part(0.6) as time:                                       # the ways found by then are kept
+        while todo and nodes > 0 and tries > 0 and idle < lines:
+            near, _, state, steps, turn, tried = heappop(todo)
+            if not turn:
+                if seen.get(state.key, -1.0) >= state.chance:
                     continue
-                soonest[key] = played, after.chance
-                if key not in far:
-                    far[key] = goal.left(after)
-                heappush(todo, (far[key] + 0.15 * played + UNLUCKY * (start.chance - after.chance), next(n), after, (*steps, a), 0, frozenset()))
-    goal.cut.append(bool(todo) and idle < lines)
+                seen[state.key] = state.chance
+                nodes -= 1
+            payments, victims = rounds[turn]
+            ways = [a for a in successors(state, replace(goal.wishes, payments=payments, victims=victims), goal.pieces, goal.in_turn) if a not in tried]
+            if payments == 1:
+                once: dict[Action, Action] = {}
+                for a in ways:
+                    once.setdefault(replace(a, payment=NOTHING), a)
+                ways = list(once.values())
+            if turn + 1 < len(rounds) and ways != [PASS]:
+                heappush(todo, (near + LATER, next(n), state, steps, turn + 1, tried.union(ways)))
+            for a in ways:
+                tries -= 1
+                after = _after(state, a)
+                if goal.done(after):
+                    (found if after.chance == start.chance else lucky).append(Line((*steps, a), after))
+                    if after.chance == start.chance:
+                        worth = goal.worth(after) if goal.worth is not None else 0.0
+                        best, idle = (worth, 0) if goal.worth is not None and worth > best else (best, idle + 1)
+                elif not after.over and seen.get(after.key, -1.0) < after.chance:
+                    played, key = len(steps) + 1, after.key
+                    before, chance = soonest.get(key, (played + 1, -1.0))
+                    if before <= played and chance >= after.chance:
+                        continue
+                    soonest[key] = played, after.chance
+                    if key not in far:
+                        far[key] = goal.left(after)
+                    heappush(todo, (far[key] + 0.15 * played + UNLUCKY * (start.chance - after.chance), next(n), after, (*steps, a), 0, frozenset()))
+    goal.cut.append(time.spent or bool(todo) and idle < lines)
     if len(found) < lines and lucky:
         first, likeliest = lucky[:lines - len(found)], max(lucky, key=lambda line: line.after.chance)
         found += first + [likeliest] * (likeliest.after.chance > max(line.after.chance for line in first))
@@ -311,6 +313,13 @@ STEPS = 2500                                          # plays it tries in all
 
 
 def by_steps(start: State, goal: Goal, width: int = WIDTH, depth: int = DEPTH, tries: int = STEPS) -> list[Line]:
+    with part(0.6):
+        return _by_steps(start, goal, width, depth, tries)
+    goal.cut.append(True)
+    return []
+
+
+def _by_steps(start: State, goal: Goal, width: int, depth: int, tries: int) -> list[Line]:
     """The first way there, looked for one play at a time: of all positions after so many plays only the ``width`` best go on. For long
     chains in which many plays seem to bring nothing, one by one: ``search`` would try all of them in every order first. A play is
     followed until there is something to choose again, so that what each tapped land sets off is no step of its own."""

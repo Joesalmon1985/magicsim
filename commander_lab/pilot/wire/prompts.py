@@ -22,6 +22,7 @@ class Ask(Enum):
 
 class Topic(Enum):
     """What the question is about, as far as its text tells."""
+    DRAWN_GAME = "drawn game"                                      # the engine sees the same thing resolve for ever
     MULLIGAN = "mulligan"
     STARTING_PLAYER = "starting player"
     X = "x"
@@ -119,6 +120,7 @@ _TAGS = re.compile(r"<[^>]+>|\s*\[[0-9a-f]{3}\]")
 # the first pattern that matches gives the topic; the order matters where one text holds two
 _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"mulligan", Topic.MULLIGAN),
+    (r"infinite looping", Topic.DRAWN_GAME),
     (r"starting player", Topic.STARTING_PLAYER),
     (r"value for \{?X", Topic.X),
     (r"^Choose mode", Topic.MODE),

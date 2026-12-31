@@ -165,3 +165,5 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1762 | 60 | tournament after round 28 (eval60 layout, interactive: draws 0-59 of Random(176290)) (registered 24 Dec before any game) | held-out |
 | 1763 | 192 | validation 1 (val192 layout: 48 goldfish + 48 interactive unseen = draws 0-95 of Random(176395); the seen half are earlier rounds' deals) (registered 26 Dec before any game) | held-out |
 | 1764 | 192 | validation 2 (val192 layout: 48 goldfish + 48 interactive unseen = draws 0-95 of Random(176495)) (registered 26 Dec before any game) | held-out |
+| 1766 | 159 | wide comparison over the deck pool, development pass (wide layout, docs/pool/BASELINE.md: one unseen deal for each playable deck = draws 0-158 of Random(176660), each played once by every version; run names tr-w00 for the trial and tr-w01) (registered 31 Dec before any game) | held-out |
+| 1767 | 318 | wide comparison over the deck pool, held-out deals for judging version D and later ones against the older pilots (wide layout, up to two passes = draws 0-317 of Random(176760); run name tr-w02) (registered 31 Dec before any game) | held-out |

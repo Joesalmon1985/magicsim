@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from commander_lab.decisions import LegalSpec, build_request, fallback_decision, parse_context, validate
+from commander_lab.decisions import LegalSpec, build_request, fallback_decision, parse_context, validate, split_amounts
 from commander_lab.deterministic import try_resolve
 from commander_lab.llm.base import AUTH, ERROR, OK, RATE_LIMITED, InferencePaused, LLMResponse
 from commander_lab.llm.claude_code import ClaudeCodeProvider, classify_failure
@@ -327,3 +327,14 @@ def test_claude_code_thinking_off_by_default(monkeypatch):
     assert p.model == "claude-haiku-4-5"
     assert env["MAX_THINKING_TOKENS"] == "0" and "ANTHROPIC_API_KEY" not in env
     assert "MAX_THINKING_TOKENS" not in ClaudeCodeProvider(exe="claude", thinking=True).child_env()
+
+
+def test_split_amounts_meets_every_minimum():
+    """Battle box, 28 Dec 2026: four counters on two targets were answered 4 and 0 until the game stalled."""
+    two = [{"min": 1, "max": 4}, {"min": 1, "max": 4}]
+    legal = LegalSpec(response_type="multi_amount", items=two, total_min=4, total_max=4)
+    assert validate({"amounts": [4, 0]}, legal) is not None
+    assert fallback_decision(legal) == {"amounts": [3, 1]}
+    assert validate(fallback_decision(legal), legal) is None
+    assert split_amounts([{}, {}], 3) == [3, 0]                              # no ranges given: as before
+    assert split_amounts([{"min": 0, "max": 2}, {"min": 0, "max": 5}], 6) == [2, 4]

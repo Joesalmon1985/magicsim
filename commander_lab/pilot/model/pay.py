@@ -13,6 +13,7 @@ from functools import cached_property
 from heapq import heappop, heappush
 from itertools import count, islice
 
+from ..budget import tick
 from ..cards import vocabulary as v
 from ..cards.card import Card, Cost
 from .mana import Source, sources
@@ -151,6 +152,7 @@ def _best_first(at: _At, pips: list[frozenset[str]], generic: int, m: _Means, hu
     cheap = m.cheapest
     work = NODES * (1 + 9 * (hurry > 0))
     while todo and next(n) < work:
+        tick(1)
         _, _, _, now, owed, rest, first, new = heappop(todo)
         fed = tuple(s.source.id for s in now.steps if isinstance(s, Tap) and s.feeds and _eaten(s))     # it may be refused in the end
         key = (now.pool, now.used, owed, rest, now.phyrexian, first, new, fed)

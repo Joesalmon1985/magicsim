@@ -1,0 +1,15 @@
+# What the owner of the lists said a deck is meant to do; it goes before anything worked out from the cards. Version 1, 31 December 2026.
+schema = 1
+[plan]
+"B5-tidus" = "Magistrate's Scepter: four charge counters, then proliferate three times or more a turn (Tekuthal doubles it) for turn after turn; Darksteel Reactor or combat ends it"
+"B2-marchesa" = "steal creatures, put a +1/+1 counter on them, sacrifice them: Marchesa returns them under our control"
+"B4-mishra" = "a countered artifact goes to the graveyard and Mishra puts it onto the battlefield; Possibility Storm with Vexing Bauble locks hands, Mishra still finds the artifact"
+"B4-nekusar" = "Tergrid or Cyclonic Rift before a wheel that discards (Timetwister does not)"
+"B4-neheb" = "Repercussion with Blasphemous Act (own board small) or with Chandra's Incinerator"
+"B4-teysa" = "Teysa with Darkest Hour or Painter's Servant and an outlet; Karmic Guide with Reveillark and an outlet; Nim Deathmantle with Ashnod's Altar and Marionette Apprentice"
+"B4-baral" = "much mana (Palinchron, High Tide, Deadeye Navigator, Peregrine Drake), then Blue Sun's Zenith, Laboratory Maniac or Aetherflux Reservoir"
+"cEDH-rogsi" = "turbo: act on turns 1 to 3; Silas Renn is never cast"
+[unsupported]
+"B4-yarok" = "Sylvan Primordial is on the engine's list of banned cards"
+"B4-maelstrom-wanderer" = "Sylvan Primordial is on the engine's list of banned cards"
+"B3-yshtola" = "Decorum Dissertation is not in the lab's engine"

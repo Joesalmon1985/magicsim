@@ -1,0 +1,104 @@
+# B5.0 White-green Selvala
+Commander
+1 Selvala, Explorer Returned
+
+Deck
+1 Allosaurus Shepherd
+1 Ancient Tomb
+1 Angel's Grace
+1 Archdruid's Charm
+1 Ashaya, Soul of the Wild
+1 Autumn's Veil
+1 Avacyn's Pilgrim
+1 Badgermole Cub
+1 Benefactor's Draught
+1 Birds of Paradise
+1 Boseiju, Who Endures
+1 Bountiful Promenade
+1 Bridgeworks Battle
+1 Brushland
+1 Cavern of Souls
+1 Chord of Calling
+1 Chrome Mox
+1 Circle of Dreams Druid
+1 Command Tower
+1 Concordant Crossroads
+1 Congregation at Dawn
+1 Crop Rotation
+1 Delighted Halfling
+1 Disciple of Freyalise
+1 Dosan the Falling Leaf
+1 Eladamri's Call
+1 Eldritch Evolution
+1 Elvish Mystic
+1 Elvish Spirit Guide
+1 Emerald Charm
+1 Emergence Zone
+1 Emiel the Blessed
+1 Endurance
+1 Enduring Vitality
+1 Enlightened Tutor
+1 Eternal Witness
+1 Finale of Devastation
+1 Force of Vigor
+1 Forest
+1 Formidable Speaker
+1 Fyndhorn Elves
+1 Gaea's Cradle
+1 Gemstone Caverns
+1 Grand Abolisher
+1 Green Sun's Zenith
+1 Horizon Canopy
+1 Invasion of Ikoria
+1 Kutzil, Malamet Exemplar
+1 Legolas's Quick Reflexes
+1 Leyline of Abundance
+1 Lightning Greaves
+1 Llanowar Elves
+1 Lotus Petal
+1 Magus of the Candelabra
+1 Mana Confluence
+1 Mana Vault
+1 Marvin, Murderous Mimic
+1 Misty Rainforest
+1 Natural Order
+1 Nature's Chosen
+1 Nature's Rhythm
+1 Noxious Revival
+1 Orim's Chant
+1 Pili-Pala
+1 Priest of Titania
+1 Quirion Ranger
+1 Ranger-Captain of Eos
+1 Razorgrass Ambush
+1 Recruiter of the Guard
+1 Savannah
+1 Scryb Ranger
+1 Sevinne's Reclamation
+1 Shared Summons
+1 Silence
+1 Sol Ring
+1 Solitude
+1 Soul Partition
+1 Steelshaper's Gift
+1 Stoneforge Mystic
+1 Summoner's Pact
+1 Survival of the Fittest
+1 Swords to Plowshares
+1 Sylvan Tutor
+1 Temple Garden
+1 Thousand-Year Elixir
+1 To Arms!
+1 Turntimber Symbiosis
+1 Umbral Mantle
+1 Veil of Summer
+1 Verdant Catacombs
+1 Village Bell-Ringer
+1 Voice of Victory
+1 Wild Growth
+1 Windswept Heath
+1 Wirewood Lodge
+1 Witch Enchanter
+1 Wooded Foothills
+1 Worldly Tutor
+1 Yavimaya, Cradle of Growth

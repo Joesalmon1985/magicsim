@@ -1,0 +1,104 @@
+# cEDH White-black Lotho
+Commander
+1 Lotho, Corrupt Shirriff
+
+Deck
+1 Ad Nauseam
+1 Aetherflux Reservoir
+1 Ancient Den
+1 Ancient Tomb
+1 Angel's Grace
+1 Arcane Signet
+1 Bennie Bracks, Zoologist
+1 Beseech the Mirror
+1 Blood Artist
+1 Bloodstained Mire
+1 Bolas's Citadel
+1 Cabal Ritual
+1 Children of Korlis
+1 Chrome Mox
+1 City of Brass
+1 City of Traitors
+1 Command Tower
+1 Cruel Tutor
+1 Culling the Weak
+1 Dark Ritual
+1 Deadly Rollick
+1 Demonic Tutor
+1 Diabolic Intent
+1 Dispatch
+1 Enlightened Tutor
+1 Entomb
+1 Erode
+1 Esper Sentinel
+1 Fatal Push
+1 Fellwar Stone
+1 Flooded Strand
+1 Forbidden Orchard
+1 Forsaken Miner
+1 Gemstone Caverns
+1 Gemstone Mine
+1 Godless Shrine
+1 Grand Abolisher
+1 Grim Monolith
+1 Grim Tutor
+1 Imperial Seal
+1 Insatiable Avarice
+1 Jeweled Amulet
+1 Lion's Eye Diamond
+1 Lotus Petal
+1 Mana Confluence
+1 Mana Vault
+1 Marsh Flats
+1 Mastermind Plum
+1 Memnite
+1 Mox Amber
+1 Mox Diamond
+1 Mox Opal
+1 Necropotence
+1 Orim's Chant
+1 Ornithopter
+1 Orzhov Signet
+1 Oswald Fiddlebender
+1 Paradise Mantle
+1 Path to Exile
+1 Peer into the Abyss
+1 Phelia, Exuberant Shepherd
+1 Phyrexian Tower
+1 Phyrexian Walker
+1 Plains
+1 Polluted Delta
+1 Praetor's Grasp
+1 Rain of Filth
+1 Ranger-Captain of Eos
+1 Reanimate
+1 Scheming Symmetry
+1 Scrubland
+1 Sensei's Divining Top
+1 Serra Ascendant
+1 Shadowy Backstreet
+1 Shield Sphere
+1 Silence
+1 Silent Clearing
+1 Slaughter Pact
+1 Sol Ring
+1 Soul Partition
+1 Springleaf Drum
+1 Starting Town
+1 Static Prison
+1 Stridehangar Automaton
+1 Swamp
+1 Swords to Plowshares
+1 Tainted Pact
+1 Talisman of Hierarchy
+1 Tataru Taru
+1 Vampiric Tutor
+1 Vanishing Verse
+1 Vault of Champions
+1 Vault of Whispers
+1 Vizkopa Guildmage
+1 Voice of Victory
+1 Warren Soultrader
+1 Windswept Heath
+1 Wishclaw Talisman
+1 Yawgmoth's Will

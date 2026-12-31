@@ -1,0 +1,94 @@
+# B4.0 White-blue-red Sevinne
+Commander
+1 Sevinne, the Chronoclasm
+
+Deck
+1 Arcane Signet
+1 Archmage Emeritus
+1 Arid Mesa
+1 Azorius Signet
+1 Backdraft Hellkite
+1 Blasphemous Act
+1 Boros Signet
+1 Brash Taunter
+1 Chain Reaction
+1 Chemister's Insight
+1 Clifftop Retreat
+1 Command Tower
+1 Counterspell
+1 Cyclonic Rift
+1 Deep Analysis
+1 Devil's Play
+1 Divine Reckoning
+1 Dualcaster Mage
+1 Dusk // Dawn
+1 Electric Revelation
+1 Enlightened Tutor
+1 Exotic Orchard
+1 Faithful Mending
+1 Faithless Looting
+1 Farm // Market
+1 Flashback
+1 Flooded Strand
+1 Frantic Search
+1 Galvanic Iteration
+1 Ghostly Prison
+1 Glacial Fortress
+1 Goblin Electromancer
+1 Guttersnipe
+1 Hallowed Fountain
+1 Ignite the Future
+1 Increasing Vengeance
+5 Island
+1 Izzet Boilerworks
+1 Izzet Signet
+1 Jace's Sanctum
+1 Jeskai Ascendancy
+1 Kykar, Wind's Fury
+1 Lier, Disciple of the Drowned
+1 Mana Drain
+1 Mana Geyser
+1 Mizzix's Mastery
+4 Mountain
+1 Myriad Landscape
+1 Mystic Monastery
+1 Mystic Retrieval
+1 Mystical Tutor
+1 Pariah
+1 Past in Flames
+1 Path to Exile
+4 Plains
+1 Prairie Stream
+1 Prismatic Strands
+1 Pull from Eternity
+1 Pursue the Past
+1 Quiet Speculation
+1 Ral, Storm Conduit
+1 Raugrin Triome
+1 Reliquary Tower
+1 Rhystic Study
+1 River Kelpie
+1 Runic Repetition
+1 Sacred Foundry
+1 Scalding Tarn
+1 Sea of Clouds
+1 Sevinne's Reclamation
+1 Shivan Reef
+1 Snapcaster Mage
+1 Sol Ring
+1 Spectator Seating
+1 Steam Vents
+1 Storm-Kiln Artist
+1 Stormcatch Mentor
+1 Sulfur Falls
+1 Swords to Plowshares
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Progress
+1 Talrand, Sky Summoner
+1 Think Twice
+1 Training Center
+1 Underworld Breach
+1 Vega, the Watcher
+1 Veyran, Voice of Duality
+1 Whirlwind of Thought

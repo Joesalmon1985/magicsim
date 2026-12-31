@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from itertools import combinations_with_replacement
 
+from ..budget import tick
 from ..cards.card import Card, Cost, FREE, cost_of
 from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, DiscardCost, Effect, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
@@ -131,6 +132,7 @@ def _fixed(a: Ability) -> bool:
 
 
 def _worked_out(state: State, thing: Thing) -> list[Source]:
+    tick(1)
     out = []
     abilities = abilities_of(state, thing)
     for k, a in enumerate(abilities):
