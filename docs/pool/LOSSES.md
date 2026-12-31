@@ -66,3 +66,32 @@ Found by listing what D could have played when it passed in its own main phase, 
 | Walking Ballista cast for X = 0; Lake of the Dead without a Swamp | the model did not see them die | pushed before (74c81fcb) |
 
 Eleven of these turns were answered again with the new code: ten play something now, one (Blue Farm) waits, rightly. That is not yet a game won.
+
+## The same for d-4 (tr-w01d4), 53 games answered again with the code after it
+
+50 of 78 late waiting turns still wait, 28 play something now. Looked at one by one, most of the waits are right: no mana, a tax, a target that cannot be hurt, or a
+card that would make us draw our whole library. What was wrong:
+
+| What | Why it waited | Now |
+|---|---|---|
+| A tutor held with twelve lands in play | a search in hand is kept for the turn that can also cast what it finds; that turn had long come | it is held back less from 5 sources on, not at all from 10 (`mana_to_spare`, a first guess) |
+| Sowing Mycospawn and others that search when they are cast | with nothing on the wish list the model had no card to find and stopped there | it takes the best there is |
+| Syphon Mind, Plaguecrafter: each other player discards or sacrifices | what opponents lose was not in the model | they lose it, and what they miss least; a card in their hand has a small worth (`their_hand`, a first guess) |
+| Treasures, a commander for them, Genesis Wave | the mana was weighed as if it were there to be kept | pushed before (86a985e8) |
+| Fogs, and one attack with all that have grown | neither was known to the model | pushed before (9c075d80) |
+
+These are positions, not games won. Whether they win games is judged by the next frozen generation on the same deals, and then on held-out deals.
+
+## Questions of the engine that no plan had foreseen (tr-w01d4, 159 games)
+
+All of them listed by wording and answer: 469 kinds. Most answers are right (a tax that cannot be paid, a scry). Wrong were:
+
+| Question | Answered | Now |
+|---|---|---|
+| "Sacrifice two untapped lands? (otherwise Scorched Ruins is put into graveyard)", the same for Lake of the Dead | no, and the land just played was lost, though the plan held the lands to give up: the wording was not known (2 games) | known as the price of entering (`wire/prompts.py`) |
+| Sylvan Library: "you may draw two additional cards" | always no (18 times in 4 games) | yes; a card is kept for four life while 10 are left and the position is better for it |
+| "Discard a card and draw two cards / search your library for ... ?" | no, as anything with a price nobody had weighed | yes with a second card in hand |
+| "Draw, then discard?" | no: the word discard passed for a price | yes |
+
+How much D attacks was looked at too: from the third to the ninth own turn it takes as much life for the power it has as the other seats do. The attack is not where
+these games are lost.

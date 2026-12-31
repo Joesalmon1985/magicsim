@@ -6,10 +6,11 @@ from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.vocabulary import IT, SELF, YOU
 from .enter import differing, enter, stop, with_counters
-from .move import changed
-from .rules import PLUS, amount
+from .move import changed, leave
+from .events import buried
+from .rules import PLUS, amount, matches
 from .scene import Scene, number
-from .state import State, Thing
+from .state import Side, State, Thing, replace
 
 
 MOST_TOKENS = 500                                                             # the engine makes no more for one player
@@ -22,6 +23,20 @@ def _times(state: State) -> int:
         if isinstance(s, v.MoreTokens) and who == state.me.name:
             out *= s.times
     return out
+
+
+def _change_places(state: State, e: v.ChangePlaces, scene: Scene) -> State:
+    """The dead are set aside first, so that who dies now stays dead."""
+    def swapped(o: Side) -> Side:
+        rises, falls = [t for t in o.graveyard if matches(e.what, t.card)], [t for t in o.battlefield if matches(e.what, t.card, thing=t)]
+        return replace(o, battlefield=(*(t for t in o.battlefield if t not in falls), *(Thing(t.id, t.card, sick=True) for t in rises)),
+                       graveyard=(*(t for t in o.graveyard if t not in rises), *(Thing(t.id, t.card) for t in falls if not t.token and not t.commander)))
+    state, rises = leave(state, {t.id for t in state.me.graveyard if matches(e.what, t.card)})
+    state = buried(state, tuple(t.ref for t in state.me.battlefield if matches(e.what, t.card, thing=t)), scene.item.action)
+    state = replace(state, others=tuple(map(swapped, state.others)))
+    for t in rises:
+        state = enter(state, Thing(t.id, t.card), scene.item.action)
+    return state
 
 
 def _name(state: State, kind: str) -> str:

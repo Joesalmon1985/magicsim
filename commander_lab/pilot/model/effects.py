@@ -18,7 +18,7 @@ from .move import changed, exiled_instead, from_library, hand_gone, leave, move,
 from .pay import pay
 from .scene import Scene, number
 from .guard import attached
-from .making import _amass, _counters, _token
+from .making import _amass, _change_places, _counters, _token
 from .rules import PLUS, Unreadable, all_abilities, amount, exact, free_at_once, holds, matches
 from .state import Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, meant, replace
 
@@ -233,9 +233,9 @@ def _put_from_hand(state: State, e: v.PutFromHand, scene: Scene) -> State:
 
 def _new_hands(state: State, e: v.NewHands, scene: Scene) -> State:
     state = chance.all_goes(state)
+    n = 7.0 if e.n == "most" else float(max(0, amount(state, e.n)))         # the hand is counted before it goes
     if not e.shuffle:
         state = hand_gone(move(state, tuple(t.ref for t in state.hand), "graveyard"))
-    n = 7.0 if e.n == "most" else float(amount(state, e.n))
     return stop(replace(state, hand=(), fresh=state.fresh + n), "new hands")
 
 
@@ -660,7 +660,7 @@ _DO: dict[type, Callable[..., State]] = {
     v.AddMana: _add_mana, v.Search: _search, v.Draw: _draw, v.DrawForLife: _draw_for_life, v.ExileThenHand: _exile_then_hand,
     v.ExileUntilNamed: exile_until_named, v.ExileUntilRepeat: exile_until_repeat, v.NewHands: _new_hands, v.Discard: _discard,
     v.Return: _return, v.Mill: _mill, v.LoseLife: _lose_life, v.GainLife: _gain_life, v.Damage: _damage, v.Untap: _untap, v.Counter: _counter,
-    v.Bounce: _remove("hand"), v.Destroy: _remove("graveyard"), v.ExileObject: _exile_and_hold, v.MakeSacrifice: _sacrifice,
+    v.ChangePlaces: _change_places, v.Bounce: _remove("hand"), v.Destroy: _remove("graveyard"), v.ExileObject: _exile_and_hold, v.MakeSacrifice: _sacrifice,
     v.NewTargets: _new_targets, v.GainControl: _gain_control, v.BecomeCopy: _become_copy, v.Attach: _attach, v.Tap: _tap,
     v.DigForLife: dig_for_life, v.RevealUntil: _reveal_until, v.ExileTopToPlay: _to_play, v.PutFromHand: _put_from_hand,
     v.Choose: _choose, v.Imprint: _imprint,

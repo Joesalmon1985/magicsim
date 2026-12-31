@@ -2,7 +2,7 @@
 "schema": 1,
 "combinations": {
 "lab-approach": {
-"model": "unread"
+"model": "no"
 },
 "lab-breach-lotus-freeze": {
 "model": "loops",
@@ -24,13 +24,13 @@
 ]
 },
 "lab-chatterfang-pitiless": {
-"model": "unread"
+"model": "no"
 },
 "lab-coat-felidar": {
 "model": "unread"
 },
 "lab-craterhoof": {
-"model": "unread"
+"model": "no"
 },
 "lab-curiosity-ping": {
 "model": "no"
@@ -118,7 +118,7 @@
 "model": "unread"
 },
 "lab-torment-hoarder": {
-"model": "unread"
+"model": "no"
 },
 "lab-urza-top": {
 "model": "unread"
@@ -133,7 +133,24 @@
 "model": "unread"
 },
 "sb-1020-1117-2034-3003": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"cast Myr Retriever",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass",
+"cast Junk Diver",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1117-2034-5705": {
 "model": "no"
@@ -142,7 +159,24 @@
 "model": "no"
 },
 "sb-1020-1117-3003-4659": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Myr Retriever",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"cast Junk Diver",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1117-4659-5346": {
 "model": "loops",
@@ -238,7 +272,9 @@
 "mana": 2,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "activate Mishra's Bauble ability 1"
 ],
@@ -377,15 +413,15 @@
 "sb-1020-2478-3698-4986": {
 "model": "loops",
 "gives": {
-"mill": 3,
+"mill": 6,
 "casts": 1
 },
 "eats": {},
 "start": [
-"activate Mishra's Bauble ability 1"
+"activate Mishra's Bauble ability 1",
+"pass"
 ],
 "turn": [
-"pass",
 "activate Grinding Station mill on a",
 "pass",
 "pass",
@@ -393,8 +429,9 @@
 "pass",
 "pass",
 "pass",
+"activate Grinding Station mill on a",
 "pass",
-"activate Mishra's Bauble ability 1"
+"pass"
 ]
 },
 "sb-1020-2478-4659-4986": {
@@ -422,7 +459,9 @@
 "mill": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "activate Mishra's Bauble ability 1"
 ],
@@ -689,7 +728,7 @@
 "model": "unread"
 },
 "sb-1110-6785": {
-"model": "unread"
+"model": "no"
 },
 "sb-1117-1913-2034-3689": {
 "model": "unread"
@@ -740,16 +779,16 @@
 "model": "no"
 },
 "sb-1174-2103-4423": {
-"model": "unread"
+"model": "no"
 },
 "sb-1174-2104-4423": {
-"model": "unread"
+"model": "no"
 },
 "sb-1174-2404-6678": {
 "model": "no"
 },
 "sb-1174-4423-4872": {
-"model": "unread"
+"model": "no"
 },
 "sb-1177-2286": {
 "model": "unread"
@@ -833,10 +872,10 @@
 "model": "unread"
 },
 "sb-1315-2653-5531-5702": {
-"model": "unread"
+"model": "no"
 },
 "sb-1315-2653-5720-5721": {
-"model": "unread"
+"model": "no"
 },
 "sb-1315-3470-5531-5702": {
 "model": "no"
@@ -854,10 +893,10 @@
 "model": "unread"
 },
 "sb-1315-5478-5531-6621": {
-"model": "unread"
+"model": "no"
 },
 "sb-1315-5478-5720-5721": {
-"model": "unread"
+"model": "no"
 },
 "sb-1315-5531-6621-6763": {
 "model": "unread"
@@ -884,16 +923,82 @@
 "model": "unread"
 },
 "sb-1329-1414-3152": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"mana Lotus Petal any"
+],
+"turn": [
+"activate Emry, Lurker of the Loch ability 1 on Lotus Petal",
+"pass",
+"cast Lotus Petal escape",
+"pass",
+"pass",
+"mana Lotus Petal any"
+]
 },
 "sb-1329-1414-3152-4947": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"mana Lotus Petal any"
+],
+"turn": [
+"activate Emry, Lurker of the Loch ability 1 on Lotus Petal",
+"pass",
+"cast Lotus Petal escape",
+"pass",
+"pass",
+"pass",
+"mana Lotus Petal any"
+]
 },
 "sb-1329-1414-3152-5202": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"mana Lotus Petal any"
+],
+"turn": [
+"activate Emry, Lurker of the Loch ability 1 on Lotus Petal",
+"pass",
+"cast Lotus Petal escape",
+"pass",
+"pass",
+"pass",
+"mana Lotus Petal any"
+]
 },
 "sb-1329-1414-3338": {
-"model": "no"
+"model": "loops",
+"gives": {
+"mana": 1,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Emry, Lurker of the Loch ability 1 on Lotus Petal",
+"pass",
+"cast Lotus Petal escape",
+"pass",
+"pass",
+"mana Lotus Petal any"
+]
 },
 "sb-1329-1492-3152": {
 "model": "unread"
@@ -905,7 +1010,7 @@
 "model": "unread"
 },
 "sb-1329-1976-3152-4970": {
-"model": "unread"
+"model": "no"
 },
 "sb-1329-1976-3338-4970": {
 "model": "no"
@@ -917,14 +1022,34 @@
 "model": "unread"
 },
 "sb-1329-2478-3152": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {
+"library": 1
+},
+"start": [
+"activate Mishra's Bauble ability 1"
+],
+"turn": [
+"pass",
+"activate Emry, Lurker of the Loch ability 1 on Mishra's Bauble",
+"pass",
+"cast Mishra's Bauble escape",
+"pass",
+"pass",
+"activate Mishra's Bauble ability 1"
+]
 },
 "sb-1329-2478-3338": {
 "model": "loops",
 "gives": {
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "activate Emry, Lurker of the Loch ability 1 on Mishra's Bauble",
@@ -937,17 +1062,53 @@
 ]
 },
 "sb-1329-3152-3200": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {
+"library": 1
+},
+"start": [
+"activate Urza's Bauble ability 1"
+],
+"turn": [
+"pass",
+"activate Emry, Lurker of the Loch ability 1 on Urza's Bauble",
+"pass",
+"cast Urza's Bauble escape",
+"pass",
+"pass",
+"activate Urza's Bauble ability 1"
+]
 },
 "sb-1329-3152-4211": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Tormod's Crypt ability 1"
+],
+"turn": [
+"pass",
+"activate Emry, Lurker of the Loch ability 1 on Tormod's Crypt",
+"pass",
+"cast Tormod's Crypt escape",
+"pass",
+"pass",
+"activate Tormod's Crypt ability 1"
+]
 },
 "sb-1329-3200-3338": {
 "model": "loops",
 "gives": {
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "activate Emry, Lurker of the Loch ability 1 on Urza's Bauble",
@@ -1035,7 +1196,7 @@
 "start": [],
 "turn": [
 "mana a rich elf GGGG",
-"mana Sanctum Weaver ability 1",
+"mana Sanctum Weaver any",
 "activate Aggravated Assault ability 1",
 "pass"
 ]
@@ -1146,12 +1307,12 @@
 "gives": {},
 "eats": {},
 "start": [
-"mana Priest of Titania ability 1"
+"mana Priest of Titania G"
 ],
 "turn": [
 "activate Staff of Domination ability 3",
 "pass",
-"mana Priest of Titania ability 1",
+"mana Priest of Titania G",
 "activate Staff of Domination ability 1",
 "pass"
 ]
@@ -1161,7 +1322,7 @@
 "gives": {},
 "eats": {},
 "start": [
-"mana Priest of Titania ability 1"
+"mana Priest of Titania G"
 ],
 "turn": [
 "activate Umbral Mantle equip on Priest of Titania",
@@ -1176,7 +1337,7 @@
 "eats": {},
 "start": [],
 "turn": [
-"mana Priest of Titania ability 1",
+"mana Priest of Titania G",
 "activate Sword of the Paruns ability 1",
 "pass"
 ],
@@ -1212,7 +1373,24 @@
 ]
 },
 "sb-1385-3000-5670": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 1,
+"tokens": 1,
+"damage": 3
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"activate Warren Soultrader ability 1"
+],
+"turn": [
+"pass",
+"pass",
+"activate Warren Soultrader ability 1"
+],
+"recipe": true
 },
 "sb-1395-3581-5078": {
 "model": "unread"
@@ -1260,7 +1438,21 @@
 "model": "unread"
 },
 "sb-1414-2034-2866-4986": {
-"model": "no"
+"model": "loops",
+"gives": {
+"mana": 3,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Lotus Petal",
+"pass",
+"pass",
+"mana Lotus Petal any",
+"mana Ashnod's Altar ability 1",
+"pass"
+]
 },
 "sb-1414-2626-4986": {
 "model": "unread"
@@ -1271,8 +1463,9 @@
 "sb-1414-2829-2866-4986": {
 "model": "loops",
 "gives": {
+"mana": 1,
 "casts": 1,
-"counters": 2
+"counters": 1
 },
 "eats": {},
 "start": [],
@@ -1280,8 +1473,7 @@
 "cast Lotus Petal",
 "pass",
 "pass",
-"activate Arcbound Ravager ability 1",
-"pass",
+"mana Lotus Petal any",
 "activate Arcbound Ravager ability 1",
 "pass",
 "pass"
@@ -1290,33 +1482,40 @@
 "sb-1414-2866-3698-4986": {
 "model": "loops",
 "gives": {
+"mana": 1,
 "mill": 3,
-"casts": 1,
-"graveyard": 3
+"casts": 1
 },
-"eats": {
-"library": 3
-},
-"start": [
+"eats": {},
+"start": [],
+"turn": [
 "cast Lotus Petal",
 "pass",
-"pass"
-],
-"turn": [
-"pass",
-"activate Grinding Station mill on me",
 "pass",
 "pass",
+"mana Lotus Petal any",
 "activate Grinding Station mill on a",
 "pass",
-"pass",
-"cast Lotus Petal",
 "pass",
 "pass"
 ]
 },
 "sb-1414-2866-4050-4986": {
-"model": "no"
+"model": "loops",
+"gives": {
+"mana": 2,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Lotus Petal",
+"pass",
+"pass",
+"mana Lotus Petal any",
+"mana Phyrexian Altar ability 1",
+"pass"
+]
 },
 "sb-1414-2866-4659-4986": {
 "model": "loops",
@@ -1336,10 +1535,41 @@
 ]
 },
 "sb-1414-2866-4986-5256": {
-"model": "no"
+"model": "loops",
+"gives": {
+"mana": 1,
+"mill": 3,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Lotus Petal",
+"pass",
+"pass",
+"mana Lotus Petal any",
+"activate Altar of Dementia ability 1 on a",
+"pass",
+"pass"
+]
 },
 "sb-1414-3462-4986": {
-"model": "no"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [
+"mana Lotus Petal any"
+],
+"turn": [
+"activate Salvage Scout ability 1 on Lotus Petal",
+"pass",
+"cast Lotus Petal",
+"pass",
+"pass",
+"mana Lotus Petal any"
+]
 },
 "sb-1424-2617": {
 "model": "loops",
@@ -1393,7 +1623,7 @@
 "model": "unread"
 },
 "sb-147-1235": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-1465-2292": {
 "model": "no"
@@ -1408,25 +1638,25 @@
 "model": "no"
 },
 "sb-147-2034-3125": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-2292-3125": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-2438-3125": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-2959": {
 "model": "no"
 },
 "sb-147-3125-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-3125-5147": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-3125-6798": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-3556": {
 "model": "no"
@@ -1441,13 +1671,13 @@
 "model": "no"
 },
 "sb-147-5487": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-6106": {
 "model": "no"
 },
 "sb-147-6785": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-7202": {
 "model": "unread"
@@ -1462,7 +1692,7 @@
 "model": "unread"
 },
 "sb-1486-1651-5334": {
-"model": "unread"
+"model": "no"
 },
 "sb-1486-1651-5795": {
 "model": "unread"
@@ -1508,12 +1738,12 @@
 },
 "eats": {},
 "start": [
-"mana Circle of Dreams Druid ability 1"
+"mana Circle of Dreams Druid G"
 ],
 "turn": [
 "activate Staff of Domination ability 3",
 "pass",
-"mana Circle of Dreams Druid ability 1",
+"mana Circle of Dreams Druid G",
 "activate Staff of Domination ability 1",
 "pass"
 ]
@@ -1577,10 +1807,22 @@
 "model": "unread"
 },
 "sb-1575-4231-4659": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 3,
+"tokens": 2
+},
+"eats": {},
+"start": [
+"activate Nuka-Cola Vending Machine ability 1"
+],
+"turn": [
+"pass",
+"mana Krark-Clan Ironworks ability 1"
+]
 },
 "sb-1575-4321": {
-"model": "unread"
+"model": "no"
 },
 "sb-1575-4659-6748": {
 "model": "unread"
@@ -1618,7 +1860,7 @@
 ]
 },
 "sb-1580-2292-4647-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2292-4871-5111": {
 "model": "unread"
@@ -1642,7 +1884,7 @@
 ]
 },
 "sb-1580-2438-4647-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2438-4871-5111": {
 "model": "unread"
@@ -1654,7 +1896,7 @@
 "model": "no"
 },
 "sb-1580-2921-4647-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2921-4871-5111": {
 "model": "unread"
@@ -1714,10 +1956,10 @@
 ]
 },
 "sb-1580-4647-4871-5256": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-4647-4871-6798": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-4871-5670-6578": {
 "model": "unread"
@@ -1753,7 +1995,7 @@
 "model": "unread"
 },
 "sb-1644-1987-2404-4423": {
-"model": "unread"
+"model": "no"
 },
 "sb-1651-2645-4131-4563": {
 "model": "unread"
@@ -1888,7 +2130,7 @@
 "model": "no"
 },
 "sb-1846-3542": {
-"model": "unread"
+"model": "no"
 },
 "sb-1848-6285": {
 "model": "unread"
@@ -1916,12 +2158,12 @@
 "gives": {},
 "eats": {},
 "start": [
-"mana Wirewood Channeler ability 1"
+"mana Wirewood Channeler any"
 ],
 "turn": [
 "activate Staff of Domination ability 3",
 "pass",
-"mana Wirewood Channeler ability 1",
+"mana Wirewood Channeler any",
 "activate Staff of Domination ability 1",
 "pass"
 ]
@@ -1931,7 +2173,7 @@
 "gives": {},
 "eats": {},
 "start": [
-"mana Wirewood Channeler ability 1"
+"mana Wirewood Channeler any"
 ],
 "turn": [
 "activate Umbral Mantle equip on Wirewood Channeler",
@@ -1946,7 +2188,7 @@
 "eats": {},
 "start": [],
 "turn": [
-"mana Wirewood Channeler ability 1",
+"mana Wirewood Channeler any",
 "activate Sword of the Paruns ability 1",
 "pass"
 ],
@@ -2025,7 +2267,7 @@
 "model": "unread"
 },
 "sb-1987-2493-4423-4872": {
-"model": "unread"
+"model": "no"
 },
 "sb-1987-2493-5116": {
 "model": "loops",
@@ -2215,7 +2457,9 @@
 "mana": 2,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "cast Mishra's Bauble",
@@ -2272,7 +2516,9 @@
 "mana": 2,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "cast Urza's Bauble",
@@ -2326,7 +2572,7 @@
 "model": "unread"
 },
 "sb-2034-3000-5009": {
-"model": "unread"
+"model": "no"
 },
 "sb-2034-3020-4170": {
 "model": "unread"
@@ -2650,12 +2896,10 @@
 "model": "loops",
 "gives": {
 "mana": 2,
-"casts": 1,
-"graveyard": 6
+"mill": 6,
+"casts": 1
 },
-"eats": {
-"library": 6
-},
+"eats": {},
 "start": [
 "cast Mana Vault",
 "pass",
@@ -2664,10 +2908,10 @@
 "turn": [
 "pass",
 "mana Mana Vault CCC",
-"activate Grinding Station mill on me",
+"activate Grinding Station mill on a",
 "pass",
 "pass",
-"activate Grinding Station mill on me",
+"activate Grinding Station mill on a",
 "pass",
 "pass",
 "cast Mana Vault",
@@ -2717,7 +2961,7 @@
 "model": "unread"
 },
 "sb-2397-3542": {
-"model": "unread"
+"model": "no"
 },
 "sb-2397-4374-5870": {
 "model": "unread"
@@ -2849,20 +3093,24 @@
 "sb-2478-2866-3698-4986": {
 "model": "loops",
 "gives": {
-"mill": 3,
+"mill": 6,
 "casts": 1
 },
 "eats": {},
-"start": [],
-"turn": [
+"start": [
 "cast Mishra's Bauble",
 "pass",
-"pass",
-"pass",
-"activate Mishra's Bauble ability 1",
+"pass"
+],
+"turn": [
 "pass",
 "activate Grinding Station mill on a",
 "pass",
+"pass",
+"activate Grinding Station mill on a",
+"pass",
+"pass",
+"cast Mishra's Bauble",
 "pass",
 "pass"
 ]
@@ -2873,7 +3121,9 @@
 "mana": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "cast Mishra's Bauble",
@@ -2908,7 +3158,9 @@
 "mill": 3,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "cast Mishra's Bauble",
@@ -2943,7 +3195,7 @@
 "model": "unread"
 },
 "sb-2493-2596-3821-5256": {
-"model": "unread"
+"model": "no"
 },
 "sb-2498-3260-4691": {
 "model": "unread"
@@ -2961,7 +3213,7 @@
 "model": "unread"
 },
 "sb-2499-3542": {
-"model": "unread"
+"model": "no"
 },
 "sb-250-2573-3946": {
 "model": "unread"
@@ -3314,13 +3566,13 @@
 "model": "unread"
 },
 "sb-2653-5702--131": {
-"model": "unread"
+"model": "no"
 },
 "sb-2653-5702--143": {
-"model": "unread"
+"model": "no"
 },
 "sb-2653-5720-5721-6620": {
-"model": "unread"
+"model": "no"
 },
 "sb-2713-4682-7890": {
 "model": "unread"
@@ -3359,7 +3611,7 @@
 "model": "unread"
 },
 "sb-2757-3000-5009": {
-"model": "unread"
+"model": "no"
 },
 "sb-2757-7686": {
 "model": "no"
@@ -3389,16 +3641,34 @@
 "model": "no"
 },
 "sb-280-4572-5478-5702": {
-"model": "unread"
+"model": "no"
 },
 "sb-280-5449-5478-5702": {
 "model": "unread"
 },
 "sb-280-5478-5702-6850": {
-"model": "unread"
+"model": "no"
 },
 "sb-2811-3000-5670": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 1,
+"tokens": 1,
+"damage": 3
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"activate Warren Soultrader ability 1"
+],
+"turn": [
+"pass",
+"pass",
+"pass",
+"activate Warren Soultrader ability 1"
+],
+"recipe": true
 },
 "sb-2816-3151": {
 "model": "runs",
@@ -3530,7 +3800,23 @@
 "model": "no"
 },
 "sb-2842-3000-5670": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 1,
+"tokens": 1,
+"damage": 1
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"activate Warren Soultrader ability 1"
+],
+"turn": [
+"pass",
+"pass",
+"activate Warren Soultrader ability 1"
+]
 },
 "sb-2842-4050-5544": {
 "model": "unread"
@@ -3547,20 +3833,24 @@
 "sb-2866-3200-3698-4986": {
 "model": "loops",
 "gives": {
-"mill": 3,
+"mill": 6,
 "casts": 1
 },
 "eats": {},
-"start": [],
-"turn": [
+"start": [
 "cast Urza's Bauble",
 "pass",
-"pass",
-"pass",
-"activate Urza's Bauble ability 1",
+"pass"
+],
+"turn": [
 "pass",
 "activate Grinding Station mill on a",
 "pass",
+"pass",
+"activate Grinding Station mill on a",
+"pass",
+"pass",
+"cast Urza's Bauble",
 "pass",
 "pass"
 ]
@@ -3571,7 +3861,9 @@
 "mana": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "cast Urza's Bauble",
@@ -3606,7 +3898,9 @@
 "mill": 3,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [],
 "turn": [
 "cast Urza's Bauble",
@@ -3623,12 +3917,10 @@
 "model": "loops",
 "gives": {
 "mana": 3,
-"casts": 1,
-"graveyard": 3
+"mill": 3,
+"casts": 1
 },
-"eats": {
-"library": 3
-},
+"eats": {},
 "start": [],
 "turn": [
 "cast Lion's Eye Diamond",
@@ -3636,7 +3928,7 @@
 "pass",
 "pass",
 "mana Lion's Eye Diamond any",
-"activate Grinding Station mill on me",
+"activate Grinding Station mill on a",
 "pass",
 "pass",
 "pass"
@@ -3680,19 +3972,17 @@
 "model": "loops",
 "gives": {
 "mana": 3,
-"casts": 1,
-"graveyard": 3
+"mill": 3,
+"casts": 1
 },
-"eats": {
-"library": 3
-},
+"eats": {},
 "start": [],
 "turn": [
 "cast Lion's Eye Diamond",
 "pass",
 "pass",
 "mana Lion's Eye Diamond any",
-"activate Altar of Dementia ability 1 on me",
+"activate Altar of Dementia ability 1 on a",
 "pass",
 "pass"
 ]
@@ -3700,13 +3990,10 @@
 "sb-2866-3682-3698-4986": {
 "model": "loops",
 "gives": {
-"mill": 3,
-"casts": 1,
-"graveyard": 3
+"mill": 6,
+"casts": 1
 },
-"eats": {
-"library": 3
-},
+"eats": {},
 "start": [
 "cast Mox Amber",
 "pass",
@@ -3714,7 +4001,7 @@
 ],
 "turn": [
 "pass",
-"activate Grinding Station mill on me",
+"activate Grinding Station mill on a",
 "pass",
 "pass",
 "activate Grinding Station mill on a",
@@ -3745,13 +4032,10 @@
 "sb-2866-3698-4009-4986": {
 "model": "loops",
 "gives": {
-"mill": 3,
-"casts": 1,
-"graveyard": 3
+"mill": 6,
+"casts": 1
 },
-"eats": {
-"library": 3
-},
+"eats": {},
 "start": [
 "cast Mox Opal",
 "pass",
@@ -3759,7 +4043,7 @@
 ],
 "turn": [
 "pass",
-"activate Grinding Station mill on me",
+"activate Grinding Station mill on a",
 "pass",
 "pass",
 "activate Grinding Station mill on a",
@@ -3795,12 +4079,10 @@
 "model": "loops",
 "gives": {
 "mana": 1,
-"casts": 1,
-"graveyard": 6
+"mill": 6,
+"casts": 1
 },
-"eats": {
-"library": 6
-},
+"eats": {},
 "start": [
 "cast Sol Ring",
 "pass",
@@ -3809,10 +4091,10 @@
 "turn": [
 "pass",
 "mana Sol Ring CC",
-"activate Grinding Station mill on me",
+"activate Grinding Station mill on a",
 "pass",
 "pass",
-"activate Grinding Station mill on me",
+"activate Grinding Station mill on a",
 "pass",
 "pass",
 "cast Sol Ring",
@@ -3930,28 +4212,62 @@
 "model": "unread"
 },
 "sb-3000-3025-5670": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 1,
+"tokens": 1,
+"damage": 3
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"activate Warren Soultrader ability 1"
+],
+"turn": [
+"pass",
+"pass",
+"activate Warren Soultrader ability 1"
+],
+"recipe": true
 },
 "sb-3000-4231-4321-5776-5777": {
 "model": "unread"
 },
 "sb-3000-4231-5670": {
-"model": "unread"
+"model": "no"
 },
 "sb-3000-4321-5670": {
-"model": "unread"
+"model": "no"
 },
 "sb-3000-4616-5670": {
-"model": "unread"
+"model": "no"
 },
 "sb-3000-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-3000-5670-6578": {
 "model": "unread"
 },
 "sb-3000-5670-7452": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 1,
+"tokens": 1,
+"damage": 3
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"activate Warren Soultrader ability 1"
+],
+"turn": [
+"pass",
+"pass",
+"activate Warren Soultrader ability 1"
+],
+"recipe": true
 },
 "sb-3011-4847": {
 "model": "unread"
@@ -4021,7 +4337,7 @@
 "model": "unread"
 },
 "sb-3175-4681-4812-5256": {
-"model": "unread"
+"model": "no"
 },
 "sb-3209-7496": {
 "model": "no"
@@ -4433,7 +4749,7 @@
 "model": "unread"
 },
 "sb-3966-4740": {
-"model": "unread"
+"model": "no"
 },
 "sb-3966-5755": {
 "model": "unread"
@@ -4481,7 +4797,26 @@
 "model": "unread"
 },
 "sb-413-1020-1414-4986": {
-"model": "no"
+"model": "loops",
+"gives": {
+"mana": 1,
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"mana Lotus Petal any"
+],
+"turn": [
+"activate Blasting Station ability 1 on a",
+"pass",
+"pass",
+"cast Lotus Petal",
+"pass",
+"pass",
+"pass",
+"mana Lotus Petal any"
+]
 },
 "sb-413-1020-2478-4986": {
 "model": "loops",
@@ -4489,7 +4824,9 @@
 "damage": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "activate Mishra's Bauble ability 1"
 ],
@@ -4511,7 +4848,9 @@
 "damage": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "activate Urza's Bauble ability 1"
 ],
@@ -4536,7 +4875,9 @@
 "damage": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "activate Mishra's Bauble ability 1"
 ],
@@ -4556,10 +4897,31 @@
 "model": "unread"
 },
 "sb-413-1414-2866-4986": {
-"model": "no"
+"model": "loops",
+"gives": {
+"mana": 1,
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"cast Lotus Petal",
+"pass",
+"pass"
+],
+"turn": [
+"pass",
+"mana Lotus Petal any",
+"activate Blasting Station ability 1 on a",
+"pass",
+"pass",
+"cast Lotus Petal",
+"pass",
+"pass"
+]
 },
 "sb-413-1580-4647-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-413-1778-2626-4986": {
 "model": "unread"
@@ -4570,7 +4932,9 @@
 "damage": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "cast Mishra's Bauble",
 "pass",
@@ -4594,7 +4958,9 @@
 "damage": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "activate Mishra's Bauble ability 1"
 ],
@@ -4619,7 +4985,9 @@
 "damage": 1,
 "casts": 1
 },
-"eats": {},
+"eats": {
+"library": 1
+},
 "start": [
 "cast Urza's Bauble",
 "pass",
@@ -4775,7 +5143,7 @@
 "model": "unread"
 },
 "sb-444-2498": {
-"model": "unread"
+"model": "no"
 },
 "sb-4499-6006--85--92": {
 "model": "no"
@@ -4832,10 +5200,10 @@
 "model": "unread"
 },
 "sb-460-539-1376": {
-"model": "unread"
+"model": "no"
 },
 "sb-460-539-1526": {
-"model": "unread"
+"model": "no"
 },
 "sb-4636-5391-5666": {
 "model": "unread"
@@ -5052,22 +5420,22 @@
 "model": "unread"
 },
 "sb-539-1376-4657": {
-"model": "unread"
+"model": "no"
 },
 "sb-539-1526-4657": {
-"model": "unread"
+"model": "no"
 },
 "sb-539-2098-5531": {
 "model": "unread"
 },
 "sb-539-2900": {
-"model": "unread"
+"model": "no"
 },
 "sb-539-3814": {
-"model": "unread"
+"model": "no"
 },
 "sb-539-6620-7008": {
-"model": "unread"
+"model": "no"
 },
 "sb-5391-5666-5870-5874": {
 "model": "unread"
@@ -5076,25 +5444,25 @@
 "model": "unread"
 },
 "sb-5478-5531-6620-6621": {
-"model": "unread"
+"model": "no"
 },
 "sb-5478-5720-5721-6620": {
-"model": "unread"
+"model": "no"
 },
 "sb-553-1271": {
 "model": "unread"
 },
 "sb-553-1891": {
-"model": "unread"
+"model": "no"
 },
 "sb-553-2856": {
-"model": "unread"
+"model": "no"
 },
 "sb-553-4105": {
-"model": "unread"
+"model": "no"
 },
 "sb-553-790": {
-"model": "unread"
+"model": "no"
 },
 "sb-5534--28": {
 "model": "unread"
@@ -5118,7 +5486,22 @@
 "model": "unread"
 },
 "sb-570-2645": {
-"model": "unread"
+"model": "loops",
+"company": 1,
+"gives": {
+"mana": 1
+},
+"eats": {},
+"start": [
+"mana Faeburrow Elder any"
+],
+"turn": [
+"activate Staff of Domination ability 3",
+"pass",
+"mana Faeburrow Elder any",
+"activate Staff of Domination ability 1",
+"pass"
+]
 },
 "sb-5755-6191": {
 "model": "unread"
@@ -5289,7 +5672,7 @@
 "model": "unread"
 },
 "sb-62-3750": {
-"model": "unread"
+"model": "no"
 },
 "sb-62-767-3398": {
 "model": "unread"
@@ -5508,15 +5891,12 @@
 "sb-67-4681-5256": {
 "model": "loops",
 "gives": {
-"mill": 4,
-"graveyard": 2
+"mill": 6
 },
-"eats": {
-"library": 2
-},
+"eats": {},
 "start": [],
 "turn": [
-"activate Altar of Dementia ability 1 on me",
+"activate Altar of Dementia ability 1 on a",
 "activate Altar of Dementia ability 1 on a",
 "pass",
 "pass",
@@ -5771,19 +6151,85 @@
 "model": "unread"
 },
 "sb-856-2034-4231-4871": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 3,
+"tokens": 2,
+"life": 1,
+"damage": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"activate Cauldron Familiar ability 1",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-856-2034-4321-4871": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 3,
+"tokens": 1,
+"life": 1,
+"damage": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"activate Cauldron Familiar ability 1",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-856-2034-5270": {
 "model": "no"
 },
 "sb-856-2292-4231-4871": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 2,
+"life": 1,
+"damage": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Viscera Seer ability 1",
+"pass",
+"activate Cauldron Familiar ability 1",
+"pass",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-856-2292-4321-4871": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 1,
+"life": 1,
+"damage": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Viscera Seer ability 1",
+"pass",
+"activate Cauldron Familiar ability 1",
+"pass",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-856-2292-5270": {
 "model": "no"
@@ -5792,16 +6238,46 @@
 "model": "no"
 },
 "sb-856-4231-4871-6798": {
-"model": "unread"
+"model": "no"
 },
 "sb-856-4231-5670": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 2,
+"damage": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Warren Soultrader ability 1",
+"pass",
+"activate Cauldron Familiar ability 1",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-856-4231-7047": {
 "model": "unread"
 },
 "sb-856-4321-5670": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 1,
+"damage": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Warren Soultrader ability 1",
+"pass",
+"activate Cauldron Familiar ability 1",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-856-5147-5270": {
 "model": "no"
@@ -5816,7 +6292,7 @@
 "model": "no"
 },
 "sb-864-2596-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-864-2730-4050": {
 "model": "unread"
@@ -5828,10 +6304,10 @@
 "model": "unread"
 },
 "sb-880-2653-4488": {
-"model": "unread"
+"model": "no"
 },
 "sb-880-2653-4862": {
-"model": "unread"
+"model": "no"
 },
 "sb-880-3470-4488": {
 "model": "no"
@@ -5874,13 +6350,13 @@
 "model": "unread"
 },
 "sb-907-4572-5478-5702": {
-"model": "unread"
+"model": "no"
 },
 "sb-907-5449-5478-5702": {
 "model": "unread"
 },
 "sb-907-5478-5702-6850": {
-"model": "unread"
+"model": "no"
 },
 "sb-92-3392-3591": {
 "model": "unread"
@@ -5889,7 +6365,7 @@
 "model": "unread"
 },
 "sb-925-1486-1651": {
-"model": "unread"
+"model": "no"
 },
 "sb-930-1486-1651": {
 "model": "no"
@@ -5961,7 +6437,7 @@
 "model": "no"
 },
 "sb-977-1329-1976-3152": {
-"model": "unread"
+"model": "no"
 },
 "sb-977-1329-1976-3338": {
 "model": "no"

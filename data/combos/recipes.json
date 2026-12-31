@@ -2,6 +2,74 @@
 "schema": 1,
 "recipes": [
 {
+"id": "sb-1020-1117-2034-3003",
+"name": "Myr Retriever + Junk Diver + Ashnod's Altar + Mycosynth Golem",
+"aim": "engine",
+"pieces": [
+"Myr Retriever",
+"Junk Diver",
+"Ashnod's Altar",
+"Mycosynth Golem"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Junk Diver"
+}
+],
+"needs": [
+"Ashnod's Altar",
+"Mycosynth Golem"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1117-3003-4659",
+"name": "Krark-Clan Ironworks + Mycosynth Golem + Junk Diver + Myr Retriever",
+"aim": "engine",
+"pieces": [
+"Krark-Clan Ironworks",
+"Mycosynth Golem",
+"Junk Diver",
+"Myr Retriever"
+],
+"loop": [
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Junk Diver"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+}
+],
+"needs": [
+"Krark-Clan Ironworks",
+"Mycosynth Golem"
+],
+"weight": 0.53
+},
+{
 "id": "sb-1020-1117-4659-5346",
 "name": "Crime Novelist + Krark-Clan Ironworks + Myr Retriever + Junk Diver",
 "aim": "engine",
@@ -587,6 +655,29 @@
 "weight": 0.8
 },
 {
+"id": "sb-1385-3000-5670",
+"name": "Warren Soultrader + Zulaport Cutthroat + Chatterfang, Squirrel General",
+"aim": "engine",
+"pieces": [
+"Warren Soultrader",
+"Zulaport Cutthroat",
+"Chatterfang, Squirrel General"
+],
+"loop": [
+{
+"how": "use",
+"card": "Warren Soultrader",
+"key": "ability 1"
+}
+],
+"needs": [
+"Warren Soultrader",
+"Zulaport Cutthroat",
+"Chatterfang, Squirrel General"
+],
+"weight": 0.6
+},
+{
 "id": "sb-1512-1636-4474",
 "name": "Stonybrook Schoolmaster + Intruder Alarm + Paradise Mantle",
 "aim": "engine",
@@ -683,6 +774,75 @@
 "Nyxbloom Ancient"
 ],
 "weight": 0.8
+},
+{
+"id": "sb-2811-3000-5670",
+"name": "Warren Soultrader + Elas il-Kor, Sadistic Pilgrim + Chatterfang, Squirrel General",
+"aim": "engine",
+"pieces": [
+"Warren Soultrader",
+"Elas il-Kor, Sadistic Pilgrim",
+"Chatterfang, Squirrel General"
+],
+"loop": [
+{
+"how": "use",
+"card": "Warren Soultrader",
+"key": "ability 1"
+}
+],
+"needs": [
+"Warren Soultrader",
+"Elas il-Kor, Sadistic Pilgrim",
+"Chatterfang, Squirrel General"
+],
+"weight": 0.6
+},
+{
+"id": "sb-3000-3025-5670",
+"name": "Warren Soultrader + Bastion of Remembrance + Chatterfang, Squirrel General",
+"aim": "engine",
+"pieces": [
+"Warren Soultrader",
+"Bastion of Remembrance",
+"Chatterfang, Squirrel General"
+],
+"loop": [
+{
+"how": "use",
+"card": "Warren Soultrader",
+"key": "ability 1"
+}
+],
+"needs": [
+"Warren Soultrader",
+"Bastion of Remembrance",
+"Chatterfang, Squirrel General"
+],
+"weight": 0.6
+},
+{
+"id": "sb-3000-5670-7452",
+"name": "Warren Soultrader + Cauldron of Essence + Chatterfang, Squirrel General",
+"aim": "engine",
+"pieces": [
+"Warren Soultrader",
+"Cauldron of Essence",
+"Chatterfang, Squirrel General"
+],
+"loop": [
+{
+"how": "use",
+"card": "Warren Soultrader",
+"key": "ability 1"
+}
+],
+"needs": [
+"Warren Soultrader",
+"Cauldron of Essence",
+"Chatterfang, Squirrel General"
+],
+"weight": 0.6
 },
 {
 "id": "sb-3093-3096",
@@ -926,6 +1086,180 @@
 "Krark-Clan Ironworks"
 ],
 "weight": 0.53
+},
+{
+"id": "sb-856-2034-4231-4871",
+"name": "Academy Manufactor + Pitiless Plunderer + Cauldron Familiar + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Academy Manufactor",
+"Pitiless Plunderer",
+"Cauldron Familiar",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "use",
+"card": "Cauldron Familiar",
+"key": "ability 1"
+}
+],
+"needs": [
+"Academy Manufactor",
+"Pitiless Plunderer",
+"Cauldron Familiar",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-856-2034-4321-4871",
+"name": "Peregrin Took + Cauldron Familiar + Pitiless Plunderer + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Peregrin Took",
+"Cauldron Familiar",
+"Pitiless Plunderer",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "use",
+"card": "Cauldron Familiar",
+"key": "ability 1"
+}
+],
+"needs": [
+"Peregrin Took",
+"Cauldron Familiar",
+"Pitiless Plunderer",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-856-2292-4231-4871",
+"name": "Academy Manufactor + Pitiless Plunderer + Cauldron Familiar + Viscera Seer",
+"aim": "engine",
+"pieces": [
+"Academy Manufactor",
+"Pitiless Plunderer",
+"Cauldron Familiar",
+"Viscera Seer"
+],
+"loop": [
+{
+"how": "use",
+"card": "Viscera Seer",
+"key": "ability 1"
+},
+{
+"how": "use",
+"card": "Cauldron Familiar",
+"key": "ability 1"
+}
+],
+"needs": [
+"Academy Manufactor",
+"Pitiless Plunderer",
+"Cauldron Familiar",
+"Viscera Seer"
+],
+"weight": 0.53
+},
+{
+"id": "sb-856-2292-4321-4871",
+"name": "Peregrin Took + Cauldron Familiar + Pitiless Plunderer + Viscera Seer",
+"aim": "engine",
+"pieces": [
+"Peregrin Took",
+"Cauldron Familiar",
+"Pitiless Plunderer",
+"Viscera Seer"
+],
+"loop": [
+{
+"how": "use",
+"card": "Viscera Seer",
+"key": "ability 1"
+},
+{
+"how": "use",
+"card": "Cauldron Familiar",
+"key": "ability 1"
+}
+],
+"needs": [
+"Peregrin Took",
+"Cauldron Familiar",
+"Pitiless Plunderer",
+"Viscera Seer"
+],
+"weight": 0.53
+},
+{
+"id": "sb-856-4231-5670",
+"name": "Warren Soultrader + Cauldron Familiar + Academy Manufactor",
+"aim": "engine",
+"pieces": [
+"Warren Soultrader",
+"Cauldron Familiar",
+"Academy Manufactor"
+],
+"loop": [
+{
+"how": "use",
+"card": "Warren Soultrader",
+"key": "ability 1"
+},
+{
+"how": "use",
+"card": "Cauldron Familiar",
+"key": "ability 1"
+}
+],
+"needs": [
+"Warren Soultrader",
+"Cauldron Familiar",
+"Academy Manufactor"
+],
+"weight": 0.6
+},
+{
+"id": "sb-856-4321-5670",
+"name": "Warren Soultrader + Cauldron Familiar + Peregrin Took",
+"aim": "engine",
+"pieces": [
+"Warren Soultrader",
+"Cauldron Familiar",
+"Peregrin Took"
+],
+"loop": [
+{
+"how": "use",
+"card": "Warren Soultrader",
+"key": "ability 1"
+},
+{
+"how": "use",
+"card": "Cauldron Familiar",
+"key": "ability 1"
+}
+],
+"needs": [
+"Warren Soultrader",
+"Cauldron Familiar",
+"Peregrin Took"
+],
+"weight": 0.6
 }
 ],
 "loops": [
@@ -945,6 +1279,26 @@
 "Blood Artist"
 ],
 "ends": true
+},
+{
+"id": "sb-1020-1117-2034-3003",
+"pieces": [
+"Myr Retriever",
+"Junk Diver",
+"Ashnod's Altar",
+"Mycosynth Golem"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1117-3003-4659",
+"pieces": [
+"Krark-Clan Ironworks",
+"Mycosynth Golem",
+"Junk Diver",
+"Myr Retriever"
+],
+"ends": false
 },
 {
 "id": "sb-1020-1117-4659-5346",
@@ -1153,6 +1507,44 @@
 "ends": true
 },
 {
+"id": "sb-1329-1414-3152",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Chakram Retriever",
+"Lotus Petal"
+],
+"ends": false
+},
+{
+"id": "sb-1329-1414-3152-4947",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Chakram Retriever",
+"Lotus Petal",
+"Sai, Master Thopterist"
+],
+"ends": false
+},
+{
+"id": "sb-1329-1414-3152-5202",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Chakram Retriever",
+"Lotus Petal",
+"Efficient Construction"
+],
+"ends": false
+},
+{
+"id": "sb-1329-1414-3338",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Mirran Spy",
+"Lotus Petal"
+],
+"ends": false
+},
+{
 "id": "sb-1329-3338-3652-3698",
 "pieces": [
 "Mirran Spy",
@@ -1206,6 +1598,35 @@
 "ends": true
 },
 {
+"id": "sb-1385-3000-5670",
+"pieces": [
+"Warren Soultrader",
+"Zulaport Cutthroat",
+"Chatterfang, Squirrel General"
+],
+"ends": true
+},
+{
+"id": "sb-1414-2034-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Ashnod's Altar",
+"Lotus Petal"
+],
+"ends": false
+},
+{
+"id": "sb-1414-2829-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Lotus Petal"
+],
+"ends": false
+},
+{
 "id": "sb-1414-2866-3698-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -1216,6 +1637,16 @@
 "ends": true
 },
 {
+"id": "sb-1414-2866-4050-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Phyrexian Altar",
+"Lotus Petal"
+],
+"ends": false
+},
+{
 "id": "sb-1414-2866-4659-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -1224,6 +1655,16 @@
 "Lotus Petal"
 ],
 "ends": false
+},
+{
+"id": "sb-1414-2866-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Altar of Dementia",
+"Lotus Petal"
+],
+"ends": true
 },
 {
 "id": "sb-1424-2617",
@@ -1247,6 +1688,15 @@
 "pieces": [
 "Circle of Dreams Druid",
 "Staff of Domination"
+],
+"ends": false
+},
+{
+"id": "sb-1575-4231-4659",
+"pieces": [
+"Nuka-Cola Vending Machine",
+"Academy Manufactor",
+"Krark-Clan Ironworks"
 ],
 "ends": false
 },
@@ -1405,7 +1855,7 @@
 "Grinding Station",
 "Mana Vault"
 ],
-"ends": false
+"ends": true
 },
 {
 "id": "sb-2364-2866-4659-4986",
@@ -1530,6 +1980,15 @@
 "ends": false
 },
 {
+"id": "sb-2811-3000-5670",
+"pieces": [
+"Warren Soultrader",
+"Elas il-Kor, Sadistic Pilgrim",
+"Chatterfang, Squirrel General"
+],
+"ends": true
+},
+{
 "id": "sb-2829-2866-3518-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -1548,6 +2007,15 @@
 "Sol Ring"
 ],
 "ends": false
+},
+{
+"id": "sb-2842-3000-5670",
+"pieces": [
+"Warren Soultrader",
+"Blood Artist",
+"Chatterfang, Squirrel General"
+],
+"ends": true
 },
 {
 "id": "sb-2866-3200-3698-4986",
@@ -1597,7 +2065,7 @@
 "Grinding Station",
 "Lion's Eye Diamond"
 ],
-"ends": false
+"ends": true
 },
 {
 "id": "sb-2866-3518-4050-4986",
@@ -1627,7 +2095,7 @@
 "Altar of Dementia",
 "Lion's Eye Diamond"
 ],
-"ends": false
+"ends": true
 },
 {
 "id": "sb-2866-3682-3698-4986",
@@ -1677,7 +2145,7 @@
 "Grinding Station",
 "Sol Ring"
 ],
-"ends": false
+"ends": true
 },
 {
 "id": "sb-2866-4009-4659-4986",
@@ -1728,6 +2196,24 @@
 "Sol Ring"
 ],
 "ends": false
+},
+{
+"id": "sb-3000-3025-5670",
+"pieces": [
+"Warren Soultrader",
+"Bastion of Remembrance",
+"Chatterfang, Squirrel General"
+],
+"ends": true
+},
+{
+"id": "sb-3000-5670-7452",
+"pieces": [
+"Warren Soultrader",
+"Cauldron of Essence",
+"Chatterfang, Squirrel General"
+],
+"ends": true
 },
 {
 "id": "sb-3093-3096",
@@ -1789,6 +2275,16 @@
 "ends": true
 },
 {
+"id": "sb-413-1020-1414-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Myr Retriever",
+"Blasting Station",
+"Lotus Petal"
+],
+"ends": true
+},
+{
 "id": "sb-413-1020-2478-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -1815,6 +2311,16 @@
 "Junk Diver",
 "Blasting Station",
 "Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-1414-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Blasting Station",
+"Lotus Petal"
 ],
 "ends": true
 },
@@ -1873,6 +2379,14 @@
 "pieces": [
 "Basalt Monolith",
 "Forensic Gadgeteer"
+],
+"ends": false
+},
+{
+"id": "sb-570-2645",
+"pieces": [
+"Faeburrow Elder",
+"Staff of Domination"
 ],
 "ends": false
 },
@@ -1997,6 +2511,64 @@
 "Krark-Clan Ironworks"
 ],
 "ends": false
+},
+{
+"id": "sb-856-2034-4231-4871",
+"pieces": [
+"Academy Manufactor",
+"Pitiless Plunderer",
+"Cauldron Familiar",
+"Ashnod's Altar"
+],
+"ends": true
+},
+{
+"id": "sb-856-2034-4321-4871",
+"pieces": [
+"Peregrin Took",
+"Cauldron Familiar",
+"Pitiless Plunderer",
+"Ashnod's Altar"
+],
+"ends": true
+},
+{
+"id": "sb-856-2292-4231-4871",
+"pieces": [
+"Academy Manufactor",
+"Pitiless Plunderer",
+"Cauldron Familiar",
+"Viscera Seer"
+],
+"ends": true
+},
+{
+"id": "sb-856-2292-4321-4871",
+"pieces": [
+"Peregrin Took",
+"Cauldron Familiar",
+"Pitiless Plunderer",
+"Viscera Seer"
+],
+"ends": true
+},
+{
+"id": "sb-856-4231-5670",
+"pieces": [
+"Warren Soultrader",
+"Cauldron Familiar",
+"Academy Manufactor"
+],
+"ends": true
+},
+{
+"id": "sb-856-4321-5670",
+"pieces": [
+"Warren Soultrader",
+"Cauldron Familiar",
+"Peregrin Took"
+],
+"ends": true
 },
 {
 "id": "sb-884-2577-5670",

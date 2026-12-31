@@ -47,6 +47,7 @@ class Topic(Enum):
     ENTER_CHOICE = "enter choice"              # imprint, discard a land
     PHYREXIAN = "phyrexian"
     PAY_TAX = "pay tax"
+    KEEP_FOR_LIFE = "keep for life"            # a card we drew stays in our hand for life, or goes back on top
     PAY_UPKEEP = "pay upkeep"
     TRIGGER_ORDER = "trigger order"
     EFFECT_ORDER = "effect order"
@@ -115,7 +116,7 @@ def _symbols(cost: str) -> list[str]:
     return sorted(re.findall(r"\{(?!(?:[TQ]|this|source)\})[^}]+\}|^[+\-\u2212][0-9X]+|^0$", cost.strip().replace("\u2212", "-")))
 
 
-_PRICE = re.compile(r"\b(pay|lose \S+ life|sacrifice|discard|exile .+ from your)\b", re.I)
+_PRICE = re.compile(r"(?<!, then )\b(pay|lose \S+ life|sacrifice|discard|exile .+ from your)\b", re.I)
 _TAGS = re.compile(r"<[^>]+>|\s*\[[0-9a-f]{3}\]")
 # the first pattern that matches gives the topic; the order matters where one text holds two
 _TOPICS: tuple[tuple[str, Topic], ...] = (
@@ -137,7 +138,8 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"ORDER to put on the top of your library", Topic.TO_TOP),
     (r"^Pay \d+ life and look at the next", Topic.LOOK_AGAIN),
     (r"\(to sacrifice\)|to sacrifice", Topic.SACRIFICE),
-    (r"pay \d+ life\? \(otherwise|goes to graveyard\)", Topic.PAY_TO_ENTER),                # "Discard land? (Otherwise Mox Diamond goes ..."
+    (r"^Pay \d+ life for .+\(otherwise .* on top of your library", Topic.KEEP_FOR_LIFE),
+    (r"pay \d+ life\? \(otherwise|(?:goes to|is put into) graveyard\)", Topic.PAY_TO_ENTER),   # "Discard land? (Otherwise Mox Diamond goes ...", "Sacrifice a Swamp? (otherwise ..."
     (r"to discard|^Discard ", Topic.DISCARD),
     (r"to exile", Topic.EXILE_COST),
     (r"triggered ability \(goes to the stack", Topic.TRIGGER_ORDER),
@@ -171,7 +173,7 @@ def parse(req: Any) -> Prompt:
             topic = Topic.HAND_LIMIT
     taken = re.findall(r"^Put (.+) into your hand\?$", text)
     played = re.findall(r"^Choose spell or ability to play: (.+)$", text)
-    names = frozenset(taken) | frozenset(played) | frozenset(re.findall(r"(?:source|Discarded card): ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$", text))
+    names = frozenset(taken) | frozenset(played) | frozenset(re.findall(r"(?:source|Discarded card): ([^()]+)\)", text)) | frozenset(m.strip() for m in re.findall(r"^Choose mode[^:]*: (.+)$|^Pay \d+ life for ([^?]+)\?", text) for m in m if m.strip())
     chosen = re.search(r"selected (\d+)", text)
     cost = re.search(r"^Pay ((?:\{[^}]+\})+)", text)
     life = re.search(r"\b(?:pay|lose) (\d+) life\b", text, re.I)

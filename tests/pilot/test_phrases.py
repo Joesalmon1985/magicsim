@@ -92,7 +92,7 @@ def test_a_land_that_needs_a_swamp_says_so() -> None:
 
 
 def test_a_line_that_is_not_understood_is_said() -> None:
-    assert any(isinstance(s, Unsaid) and not s.trifle and "following process" in s.text for s in find("Torment of Hailfire").static)
+    assert any(isinstance(s, Unsaid) and not s.trifle and "gain control of them" in s.text for s in find("Insurrection").static)
 
 
 def test_what_does_not_change_what_we_can_do_is_a_trifle() -> None:

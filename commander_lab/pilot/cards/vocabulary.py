@@ -188,6 +188,12 @@ class NewTargets:
 
 
 @dataclass(frozen=True)
+class ChangePlaces:
+    """For every player: what lies in the graveyard comes into play, and what is in play goes there."""
+    what: Filter
+
+
+@dataclass(frozen=True)
 class Bounce:
     """To its owner's hand, or ``to`` TOP. ``zones``: STACK for a spell, which is no counterspell."""
     what: Filter
@@ -633,7 +639,7 @@ class Trigger:
 
 Effect = Union[AddMana, Search, Dig, DigForLife, RevealUntil, Imprint, Draw, DrawForLife, ExileThenHand, ExileUntilNamed,
                ExileUntilRepeat, ExileTopToPlay, NewHands, Discard, Mill, LoseLife, GainLife, Damage, Counter, NewTargets,
-               GiveItself, GainControl, BecomeCopy, Attach, Bounce, Destroy, ExileObject, MakeSacrifice, Untap, Tap, Return,
+               GiveItself, GainControl, BecomeCopy, Attach, Bounce, ChangePlaces, Destroy, ExileObject, MakeSacrifice, Untap, Tap, Return,
                PutFromHand, MakeToken, Amass, PutCounters, Boost, Scry, ExtraTurn, WinGame, LoseGame, NextUpkeep, If, May, Choose,
                Grant, ShuffleItself, Unsaid]
 

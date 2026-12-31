@@ -165,6 +165,10 @@ def main() -> int:
         if "engine" in old.get(k, {}):
             v["engine"] = old[k]["engine"]
     lost = [k for k, v in old.items() if v["model"] in PROVEN and found.get(k, {}).get("model") not in PROVEN]
+    for k in lost:                                     # by itself, in a process of its own: with others before it the allowance may run out sooner
+        with ProcessPoolExecutor(1) as alone:
+            found[k] = alone.submit(judged, next(c for c in base if c["id"] == k)).result() | ({"engine": old[k]["engine"]} if "engine" in old[k] else {})
+    lost = [k for k in lost if found[k]["model"] not in PROVEN]
     rows = [r for v in found.values() if (r := v.pop("recipe", None)) is not None and v["model"] in PROVEN]
     for r in rows:
         found[r["id"]]["recipe"] = True

@@ -19,7 +19,7 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B3-syr-konrad | 2 | 0 | 0 | 0 | 0 |
 | B3-morcant | 2 | 0 | 0 | 0 | 0 |
 | B3-henzie | 1 | 0 | 0 | 0 | 0 |
-| B3-emry | 53 | 12 | 4 | 5 | 0 |
+| B3-emry | 53 | 16 | 5 | 5 | 0 |
 | B3-gisa-and-geralf | 8 | 0 | 0 | 0 | 0 |
 | B3-venser | 2 | 0 | 0 | 0 | 0 |
 | B3-volrath | 1 | 0 | 0 | 0 | 0 |
@@ -27,7 +27,7 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B3-kraj | 7 | 0 | 0 | 0 | 0 |
 | B3-brudiclad | 1 | 0 | 0 | 0 | 0 |
 | B3-animar | 1 | 0 | 0 | 0 | 0 |
-| B3-ultron | 33 | 6 | 6 | 6 | 4 |
+| B3-ultron | 33 | 8 | 8 | 8 | 5 |
 | B3-azusa | 5 | 0 | 0 | 0 | 0 |
 | B3-krenko | 12 | 4 | 0 | 0 | 0 |
 | B3-omnath | 7 | 0 | 0 | 0 | 0 |
@@ -41,7 +41,7 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B4-meren | 3 | 1 | 0 | 0 | 0 |
 | B4-rakdos | 34 | 2 | 0 | 0 | 0 |
 | B4-lord-windgrace | 5 | 2 | 0 | 0 | 0 |
-| B4-prossh | 16 | 15 | 0 | 0 | 0 |
+| B4-prossh | 16 | 15 | 1 | 1 | 0 |
 | B4-baral | 4 | 4 | 0 | 0 | 0 |
 | B4-araumi | 3 | 0 | 0 | 0 | 0 |
 | B4-muldrotha | 9 | 0 | 0 | 0 | 0 |
@@ -71,7 +71,7 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B4-gahiji | 10 | 2 | 0 | 0 | 0 |
 | B4-jetmir | 4 | 3 | 0 | 0 | 0 |
 | B5-king-macar | 6 | 2 | 0 | 0 | 0 |
-| B5-chatterfang | 21 | 9 | 0 | 0 | 0 |
+| B5-chatterfang | 21 | 15 | 6 | 6 | 6 |
 | B5-ob-nixilis | 3 | 0 | 0 | 0 | 0 |
 | B5-korvold | 5 | 3 | 0 | 0 | 0 |
 | B5-arcum | 6 | 0 | 0 | 0 | 0 |
@@ -85,9 +85,9 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B5-yisan | 20 | 0 | 0 | 0 | 0 |
 | B5-godo | 7 | 5 | 0 | 0 | 0 |
 | B5-raph-and-mikey | 6 | 1 | 0 | 0 | 0 |
-| B5-teshar | 99 | 48 | 15 | 1 | 12 |
+| B5-teshar | 99 | 54 | 17 | 1 | 17 |
 | B5-liesa | 3 | 2 | 0 | 0 | 0 |
-| B5-frodo-and-sam | 15 | 7 | 0 | 0 | 0 |
+| B5-frodo-and-sam | 15 | 9 | 2 | 2 | 2 |
 | B5-dihada | 12 | 4 | 1 | 0 | 0 |
 | B5-brago | 15 | 0 | 0 | 0 | 0 |
 | B5-tivit | 13 | 2 | 2 | 2 | 0 |
@@ -116,7 +116,7 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | cEDH-lotho | 4 | 1 | 0 | 0 | 0 |
 | cEDH-tayam | 2 | 0 | 0 | 0 | 0 |
 | cEDH-kaalia | 3 | 3 | 0 | 0 | 0 |
-| cEDH-tana-and-tymna | 26 | 5 | 1 | 0 | 1 |
+| cEDH-tana-and-tymna | 26 | 7 | 3 | 2 | 3 |
 | cEDH-grand-arbiter | 7 | 2 | 0 | 0 | 0 |
 | cEDH-hashaton | 5 | 4 | 3 | 3 | 0 |
 | cEDH-thrasios-and-tymna | 7 | 0 | 0 | 0 | 0 |
@@ -147,9 +147,9 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B3-g-jace | 5 | 0 | 0 | 0 | 0 |
 | B3-g-ms-bumbleflower | 1 | 0 | 0 | 0 | 0 |
 | B3-g-arahbo | 1 | 0 | 0 | 0 | 0 |
-| B3-g-ragost | 7 | 4 | 4 | 4 | 2 |
+| B3-g-ragost | 7 | 5 | 5 | 4 | 1 |
 | B4-g-sheoldred | 19 | 7 | 0 | 0 | 0 |
-| B4-g-ygra | 26 | 6 | 0 | 0 | 0 |
+| B4-g-ygra | 26 | 12 | 6 | 6 | 6 |
 | B4-g-auntie-ool | 7 | 0 | 0 | 0 | 0 |
 | B4-g-bruvac-the-grandiloquent | 17 | 3 | 0 | 0 | 0 |
 | B4-g-captain-nghathrod | 7 | 2 | 0 | 0 | 0 |
@@ -172,7 +172,7 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B4-g-elminster | 3 | 0 | 0 | 0 | 0 |
 | B4-g-aminatou | 2 | 0 | 0 | 0 | 0 |
 | B4-g-atraxa | 3 | 0 | 0 | 0 | 0 |
-| B4-g-breya | 25 | 12 | 7 | 8 | 5 |
+| B4-g-breya | 25 | 12 | 8 | 8 | 7 |
 | B4-g-helga | 8 | 0 | 0 | 0 | 0 |
 | B4-g-satya | 26 | 0 | 0 | 0 | 0 |
 | B4-g-kynaios-and-tiro | 3 | 0 | 0 | 0 | 0 |
@@ -200,7 +200,7 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B5-g-celes | 21 | 3 | 1 | 0 | 0 |
 | B5-g-elmar-and-wernog | 5 | 1 | 0 | 0 | 0 |
 | B5-g-zur-the-enchanter | 2 | 1 | 0 | 0 | 0 |
-| B5-g-kydele-and-tymna-the-weaver | 7 | 2 | 1 | 1 | 0 |
+| B5-g-kydele-and-tymna-the-weaver | 7 | 3 | 1 | 1 | 0 |
 | B5-g-bjorna-and-wernog | 7 | 6 | 3 | 3 | 0 |
 | B5-g-thrasios-and-yoshimaru | 13 | 3 | 2 | 2 | 0 |
 | B5-g-kykar | 9 | 1 | 0 | 0 | 0 |
@@ -208,4 +208,4 @@ Made by `scripts/combo_competence.py`; the words are explained there. In the pil
 | B5-g-brigid | 5 | 1 | 0 | 0 | 0 |
 | B5-g-lorehold | 5 | 0 | 0 | 0 | 0 |
 
-In all: {'described': 1837, 'recognised': 473, 'executed': 109, 'acquired': 85, 'exploited': 31}
+In all: {'described': 1837, 'recognised': 503, 'executed': 133, 'acquired': 104, 'exploited': 54}

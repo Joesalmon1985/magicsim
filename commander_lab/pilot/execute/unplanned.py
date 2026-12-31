@@ -24,6 +24,7 @@ from ..wire.prompts import Ask, Option, Prompt, Topic
 from .reply import reply
 
 # asked by the rules of the game rather than by one of our plays: no plan can foresee them, so they are not counted
+LIFE_TO_KEEP = 10             # a card is not worth more than this much of our life
 EXPECTED = frozenset({Topic.MULLIGAN, Topic.STARTING_PLAYER, Topic.TO_BOTTOM, Topic.COMMAND_ZONE, Topic.BACK_TO_HAND, Topic.PAY_TAX, Topic.PAY_UPKEEP,
                       Topic.TRIGGER_ORDER, Topic.EFFECT_ORDER, Topic.OPENING, Topic.HAND_LIMIT})
 # asked again and again while one of ours resolves; the answer hangs on what the last card was, so it cannot stand in the plan
@@ -193,6 +194,10 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
         return small.one_more(state, deck)
     if p.topic is Topic.PHYREXIAN:
         return state.me.life > 6
+    if p.topic is Topic.KEEP_FOR_LIFE:
+        return _kept_for_life(p, state, deck)
+    if p.topic is Topic.DISCARD and re.search(r"^Discard a card and (?:draw|search your library|exile the top)", p.text, re.I):
+        return len(state.hand) >= 2 and state.me.library_size > 3                         # the least of them for one that is new
     if p.topic is Topic.PAY_TO_ENTER:
         return state.me.life > 4
     if p.price:
@@ -201,6 +206,16 @@ def _agrees(p: Prompt, state: State, deck: Deck) -> bool:
         n = sum(e.n if isinstance(e.n, int) else 1 for e in facts.words(state.stack[0].effects) if isinstance(e, Draw) and e.who == YOU)
         return not n or n < state.me.library_size
     return True
+
+
+def _kept_for_life(p: Prompt, state: State, deck: Deck) -> bool:
+    """The card in our hand and less life, or the same card on top, to be drawn instead of another. Life enough stays for a turn of theirs."""
+    card = next((t for t in state.hand if t.card.name in p.names), None)
+    if card is None or state.me.life - p.life < LIFE_TO_KEEP:
+        return False
+    kept = state.with_me(life=state.me.life - p.life)
+    back = replace(state, hand=tuple(t for t in state.hand if t is not card), top=(card.card.name, *state.top))
+    return worth_now(kept, deck) > worth_now(back, deck)
 
 
 def _at_stake(p: Prompt, state: State) -> float:

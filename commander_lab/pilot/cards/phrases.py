@@ -8,12 +8,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from .nouns import NUMBER, how_many, things, token
+from .nouns import amount_of, NUMBER, how_many, things, token
 from .vocabulary import (ATTACKS, Ability, ActsAsHasty, AddMana, ChoosesType, HasAbility, AddCounters, AsFlash, Attach, Boost, CARD_DRAWN, Choose, CostPart, DIES, DISCARDED, DRAW_STEP, DiscardCost, Draw,
                          END_STEP, ENTERS, EnterTapped, EntersAsCopy, EntersTapped, EntersWith, ExileCost, ExtraTrigger, Filter, GainLife, HITS_PLAYER, If, LEAVES, LIFE_GAINED,
                          LIFE_LOST, LandsFromGraveyard, LoseLife, MakeSacrifice, May, MoreLandDrops, MoreMana, MoreTokens, NoCounter, PayLife, RemoveCounters, Return, ReturnCost,
                          SACRIFICED, SEARCHED, SPELL_CAST, Sacrifice, Search, TAP, TAPPED, THAT_MUCH, TapOther, Tax, Trigger, UPKEEP, Unsaid, Value, Way, WinsOnEmptyDraw)
-from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, YOU,
+from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Colours, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, YOU,
                     of)
 from .clauses import COUNT, abilities_in, count_of, effects, lower
 
@@ -425,6 +425,10 @@ def static(line: str, parts: dict[str, list]) -> bool:
         parts["static"].append(AsFlash(what))
     elif m := re.fullmatch(rf"\{{this\}} enters with {COUNT} ([+\d/]+|\w+) counters? on it", text):
         parts["enters"].append(EntersWith(m[2], count_of(m[1])))
+    elif (m := re.fullmatch(r"\{this\}'s power is equal to the number of (.+)", text)) and (n := amount_of(f"the number of {m[1]}")) is not None:
+        parts["static"].append(Boost(n, 0))
+    elif text == "{this} gets +1/+1 for each color among permanents you control":
+        parts["static"].append(Boost(Colours(), Colours()))
     elif m := re.fullmatch(r"\{this\}'s power and toughness are each equal to the number of (.+)", text):
         if (n := how_many(m[1])) is None:
             return False

@@ -78,5 +78,7 @@ for _name, _what in (("Molten Duplication", of(ARTIFACT, CREATURE, whose=YOU)), 
 card("Soul Partition", "{1}{W}", "Instant", cast=[ExileObject(Filter(without=(LAND,))), Unsaid("its owner may still play it, for two more", trifle=True)])
 card("Vraska's Fall", "{2}{B}", "Instant", cast=[
     MakeSacrifice(of(CREATURE, PLANESWALKER), OPPONENTS), Unsaid("and a poison counter", trifle=True)])
+card("Sylvan Library", "{1}{G}", "Enchantment", triggers=[Trigger(DRAW_STEP, (May((
+    Draw(), Unsaid("two cards; those we do not pay four life for go back on top", trifle=True))),))])
 card("Aetherize", "{3}{U}", "Instant", cast=[Grant(Protection()), Unsaid("the attackers go back to their owners' hands", trifle=True)])
 card("Artifact Mutation", "{R}{G}", "Instant", cast=[Destroy(of(ARTIFACT)), Unsaid("Saprolings, as many as it cost", trifle=True)])
