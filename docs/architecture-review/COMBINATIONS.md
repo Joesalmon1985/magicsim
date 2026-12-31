@@ -7,7 +7,8 @@ Four stages, kept apart on purpose. Being on one says nothing about the next.
 | Described | `data/combos/base.json` (from Commander Spellbook and our own lists), `present.json` per deck | Somebody says these cards combine. The pilot does not play by it. |
 | Proven in the model | `data/combos/verified.json`, `scripts/combo_proof.py` | `tactics/endless.py` found a turn of the loop in our own rules model which can be repeated, gives the same each time and leaves nothing worse. The same search with a card missing must not find it. |
 | Known to the planner | `data/combos/recipes.json` | Either a machine-made recipe (`decks/made.py`), which tutors, protection and `riches` use like a hand-written one, and every proven loop, which `tactics/unwritten.py` looks for on the board as it is when its cards are at hand. |
-| Confirmed by XMage | `"engine"` in `verified.json`, `scripts/combo_engine.py` | It was played in the real engine. **None so far.** |
+| Played to its end in the model | `scripts/combo_forward.py` | The planner itself wins with it, made anew after every play, as one opponent after the other dies. |
+| Confirmed by XMage | `"engine"` in `verified.json`, `scripts/combo_engine.py` | It was played in the real engine and the pilot won. |
 
 ## From an engine to a win
 

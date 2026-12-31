@@ -39,6 +39,7 @@ class Wishes:
     dig: frozenset[str] = frozenset()                 # names worth all of the library above them: what a win still lacks
     only: frozenset[str] | None = None                # look at these cards only
     avoid: Refused = frozenset()
+    foes: frozenset[str] = frozenset()                # whoever was against us when we began: some may be dead by now
 
 
 NO_WISHES = Wishes()

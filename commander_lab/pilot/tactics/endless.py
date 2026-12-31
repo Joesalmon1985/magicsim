@@ -90,7 +90,7 @@ def no_worse(after: State, before: State, own: frozenset[str] | None = None) -> 
             and after.commander_casts == before.commander_casts and not _worn(after) - _worn(before) and not _names(before.me.command) - _names(after.me.command)
             and _covers(after.me.battlefield, before.me.battlefield) and _lie(after) >= _lie(before)
             and not [n for n in _names(before.me.graveyard) - _names(after.me.graveyard) if own is None or n in own]
-            and all(not _names(b.battlefield) - _names(a.battlefield) for a, b in zip(after.others, before.others)))
+            and all(not _names(b.battlefield) - _names(a.battlefield) for b in before.others for a in after.others if a.id == b.id))      # who is dead has left
 
 
 def _sums(s: State) -> dict[str, int]:
@@ -103,6 +103,7 @@ def _sums(s: State) -> dict[str, int]:
 def gained(after: State, before: State) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
     a, b = _sums(after), _sums(before)
     more = {k: a[k] - b[k] for k in a}
+    more["mill"] -= sum(o.library_size for o in before.others if all(o.id != x.id for x in after.others))         # who died took the library along: that is no milling
     eats = tuple((k, -more[k]) for k in ("library", "life") if more[k] < 0)
     return tuple((k, n) for k, n in more.items() if n > 0 and k != "library"), eats
 
@@ -176,6 +177,8 @@ def goes_on(state: State, turn: tuple[Action, ...], w: Wishes, gives: tuple[tupl
     ``eats`` names."""
     want = {k for k, _ in gives}
     for n in range(MORE):
+        if "mill" in want and all(o.library_size <= 0 for o in state.others):       # there is nobody left to do it to
+            return True
         then = again(state, turn, w)
         if then is not None and then.won:                             # it need not go on any longer
             return True
@@ -194,7 +197,7 @@ def again(state: State, turn: tuple[Action, ...], w: Wishes) -> State | None:
 
 def walked(state: State, turn: tuple[Action, ...], w: Wishes) -> Line | None:
     """The same plays from here, or None. Of two ways to pay or to make mana the one that keeps the colours we began with."""
-    began, steps, foes = state.pool, list[Action](), frozenset(o.name for o in state.others)
+    began, steps, foes = state.pool, list[Action](), w.foes | {o.name for o in state.others}
     for a in turn:
         if a.kind is Kind.PASS:
             if not state.stack:
@@ -222,7 +225,7 @@ def _kept(s: State, began: str) -> tuple:
 def wishes(state: State, only: frozenset[str] | None, avoid: Refused = frozenset()) -> Wishes:
     """What is not of the loop is given up last."""
     others = frozenset(t.card.name for t in state.me.battlefield if only is not None and t.card.name not in only)
-    return Wishes(only=only, payments=2, victims=VICTIMS, keep=others, avoid=avoid)
+    return Wishes(only=only, payments=2, victims=VICTIMS, keep=others, avoid=avoid, foes=frozenset(o.name for o in state.others))
 
 
 def _any(e: Endless) -> bool:

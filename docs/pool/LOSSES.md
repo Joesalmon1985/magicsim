@@ -33,5 +33,9 @@ by A, B and C alike; `scripts/wide_report.py tr-w01 tr-w01r` puts them in the pl
 | The engine's board shows no player ids, so all players were read with the same empty id. In the model what was aimed at one opponent could land on another, and an attack or a drain was reckoned for the wrong one. | Interface | yes, and it stays: they are frozen | `model/read.py`: by name; `tests/pilot/test_players.py` |
 | An endless loop was given up when an opponent died late in a long turn: the new plan had the least thinking allowance. | Tactical planning | - (no such loops) | `budget.least` |
 | The same when the opponent who is hit first has so little life that the trial turns of the loop kill them: the loop passed for none. | Tactical planning | - | `tactics/endless.py`, `Wishes.foes` |
+| No milling loop went on after it had emptied the first library: a plan counted as a win only if every opponent had cards when it began; and a small last library ended the trial turns too soon. | Tactical planning | - | `proof.emptied`, `endless.goes_on` |
+
+`scripts/combo_forward.py` finds such faults in minutes: it plays each combination to its end against opponents with little left, and looks at the
+board as new after every play. 59 of the 69 positions win; the other ten have nothing on the board that starts the loop.
 
 What A against C shows is therefore C with that first fault in it.

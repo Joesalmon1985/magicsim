@@ -83,10 +83,10 @@ def _end(start: State, state: State, last: bool) -> Proof:
 
 
 def emptied(start: State, state: State) -> bool:
-    """Every opponent who lives had a library and has none now: each loses in the draw step to come."""
-    had = {o.name: o.library_size for o in start.others}
+    """No opponent who lives has a library any more: each loses in the draw step to come. Some had one when we began, or the number was
+    never told us; not all: with one of them emptied the plan is made anew for the rest."""
     alive = [o for o in state.others if o.life > 0 and not o.lost]
-    return bool(alive) and all(o.library_size <= 0 < had.get(o.name, 0) for o in alive)
+    return bool(alive) and all(o.library_size <= 0 for o in alive) and any(o.library_size > 0 for o in start.others)
 
 
 def _nameless(state: State, a: Action) -> str:

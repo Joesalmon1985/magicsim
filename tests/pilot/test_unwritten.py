@@ -122,9 +122,10 @@ def test_the_lands_of_the_deck_do_not_hide_the_loop() -> None:
 MILL = ("Gravecrawler", "Pitiless Plunderer", "Altar of Dementia")
 
 
-def test_who_has_no_library_left_has_lost() -> None:
+@pytest.mark.parametrize("sizes", [(5, 9, 2), (5, 0, 2), (0, 0, 3)])
+def test_who_has_no_library_left_has_lost(sizes: tuple[int, ...]) -> None:
     s = at("|".join(MILL) + "|Cemetery Reaper")
-    s = replace(s, others=tuple(replace(o, library_size=n) for o, n in zip(s.others, (5, 9, 2))))
+    s = replace(s, others=tuple(replace(o, library_size=n) for o, n in zip(s.others, sizes)))
     got = look(s, one(*MILL))
     assert got is not None and got.after.won and prove(s, got.steps).won
 
@@ -183,3 +184,13 @@ def test_the_commander_is_not_what_is_given_up_to_hurt_at_once() -> None:
     got = look(s, replace(deck, outlets=frozenset({"Goblin Bombardment"})))
     assert got is not None and got.after.won
     assert not {r.name for r in got.steps[0].payment.sacrificed} & {"Kiki-Jiki, Mirror Breaker"}
+
+
+@pytest.mark.parametrize("life", [1, 2, 3, 4])
+def test_the_loop_goes_on_when_whom_it_hits_first_dies_of_it(life: int) -> None:
+    """XMage, combo-e6: the opponent asked for first had 3 life, died while the loop was tried, and the loop passed for none."""
+    s = at("Kiki-Jiki, Mirror Breaker|Village Bell-Ringer|Goblin Bombardment")
+    s = replace(s, others=(replace(s.others[0], life=life), *s.others[1:]))
+    deck = replace(one("Kiki-Jiki, Mirror Breaker", "Village Bell-Ringer"), outlets=frozenset({"Goblin Bombardment"}))
+    got = look(s, deck)
+    assert got is not None and got.after.won
