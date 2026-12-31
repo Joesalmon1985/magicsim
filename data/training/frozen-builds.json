@@ -40,8 +40,14 @@
   {
    "name": "d-2",
    "commit": "807b45f94d7c2a9301eb865359f264122e1907ab",
-   "played": "tr-f01 and tr-w01, version D",
+   "played": "nothing",
    "note": "second generation of D: triggers and many more cards read, proven combinations known to the planner, loops connected to outlets"
+  },
+  {
+   "name": "d-3",
+   "commit": "3090f99ea1e13a1535360033db83fdcdc2a8518a",
+   "played": "tr-w01d, tr-f01 and tr-w03, version D",
+   "note": "third generation of D, the first to play: players told apart, endless loops carried on until all opponents are dead or without cards"
   }
  ]
 }

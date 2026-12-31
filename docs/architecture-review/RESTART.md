@@ -9,28 +9,30 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
 | A | the old pilots; for the 156 other decks the general pilot GCA-001 | this work tree, never changed |
 | B | new pilots before the repairs | `v11-a` |
 | C | with the repairs of 30 December | `v11-c` |
-| D | in development here; second generation frozen 31 December | `d-2` (807b45f9); `d-1` (14d85449) played nothing |
+| D | in development here; third generation frozen 31 December, the first to play | `d-3` (3090f99e); `d-1` and `d-2` played nothing |
 
 ## Where we are
 - **The 162 decks**: `docs/pool/DECKS.md`; three cannot be played by the lab's engine. Metadata `data/pool/decks.json`, combinations `data/pool/combos.toml`.
 - **Generic decks**: 126 more lists (`docs/pool/GENERIC.md`, `--pool all`), 93 of them playable; one file (Whtz, 254 cards) is left out. Seeds 1768 and 1769.
 - **Combinations**: one base, `data/combos/base.json` and `present.json`, made by `scripts/combo_base.py` (`--check` after any change of a list); brief `docs/briefs/combination-knowledge-31dec.md`. The four stages, and what is claimed at each: `docs/architecture-review/COMBINATIONS.md`; matrix `docs/pool/COMPETENCE.md`.
-- **tr-w01** (seed 1766, `--layout wide`): 159 deals, each with A, B and C, started 31 December 09:43, about 85 games an hour. It is resumed by the same command.
-  The six cells p1-003-B5Tatyova and p1-005-cEDHRogsi failed in the trial and must be played with `--force --only` at the end.
+- **tr-w01** (seed 1766, `--layout wide`): 159 deals, each with A, B and C, done 31 December. 21 deals that the harness spoiled are played again as **tr-w01r**
+  (`--seen-from tr-w01 --only ...`, list in `runs/tr-w01/replayed-1.txt`). Report: `scripts/wide_report.py tr-w01 tr-w01r`. D plays the same deals as **tr-w01d**.
+- **B and C cannot tell the players apart** (`docs/pool/LOSSES.md`); they stay as they are.
 - **D so far**: many more cards read, recipes and combinations for decks nobody described, measured counterspell rates, cards to give up, optional taxes.
   Causes of the losses: `docs/pool/LOSSES.md`.
 
 ## Next
-1. (done) `d-1` is frozen: all 5,631 pilot tests passed.
-2. After tr-w01: its report, then D on the same deals of tr-w01 and tr-f01 (`--versions D`; the layouts know `d-1`).
-3. Group the matched losses by cause (`scripts/loss_points.py`), repair, freeze `d-2`.
-4. Judge on held-out deals: seed 1767, tr-w02. Not to be looked at before.
-5. Planning over several turns behind a switch of its own, compared under equal time.
+1. tr-w01r, then its report; then D on the same deals: `--round tr-w01d --seen-from tr-w01 --versions D`, and tr-f01.
+2. XMage run of the combinations: `scripts/combo_engine.py --label e8 --most 69`; its results go into `data/combos/verified.json` ("engine").
+3. The generic decks: tr-w03 (`--pool all --seed 1768`, versions A, C, D).
+4. Group the matched losses by cause (`scripts/loss_points.py`), repair, freeze `d-4`.
+5. Judge on held-out deals: seeds 1767 (tr-w02) and 1769 (tr-w04). Not to be looked at before.
+6. Planning over several turns behind a switch of its own, compared under equal time. Then rounds of play and repair until the owner says stop.
 
 ## How
 ```
 export PYTHONHASHSEED=0 PYTHONIOENCODING=utf-8
-../CommanderAILab-mig/.venv/Scripts/python scripts/train_round.py --round tr-w01 --seed 1766 --number 1 --layout wide --max-games 4
+../CommanderAILab-mig/.venv/Scripts/python scripts/train_round.py --round tr-w01d --seed 1766 --number 1 --layout wide --seen-from tr-w01 --versions D --max-games 4
 ```
 Pilot tests: one pytest process per file of `tests/pilot` and `tests/laws`, best in a copy of the tree so that work can go on.
 Raw logs that stay: tr-r21 to tr-r25, tr-v9, tr-s01 to tr-s12, tr-f01, ev-1, and all games of the owner. Clean-up: `docs/pool/CLEANUP.md`.
