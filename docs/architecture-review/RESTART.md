@@ -9,7 +9,7 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
 | A | the old pilots; for the 156 other decks the general pilot GCA-001 | this work tree, never changed |
 | B | new pilots before the repairs | `v11-a` |
 | C | with the repairs of 30 December | `v11-c` |
-| D | in development here; third generation frozen 31 December, the first to play | `d-3` (3090f99e); `d-1` and `d-2` played nothing |
+| D | in development here; fourth generation frozen 31 December | `d-4` (92731b71); `d-3` (3090f99e) played tr-w01d; `d-1` and `d-2` played nothing |
 
 ## Where we are
 - **The 162 decks**: `docs/pool/DECKS.md`; three cannot be played by the lab's engine. Metadata `data/pool/decks.json`, combinations `data/pool/combos.toml`.
@@ -22,10 +22,11 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
   Causes of the losses: `docs/pool/LOSSES.md`.
 
 ## Next
-1. tr-w01r, then its report; then D on the same deals: `--round tr-w01d --seen-from tr-w01 --versions D`, and tr-f01.
-2. XMage run of the combinations: `scripts/combo_engine.py --label e8 --most 69`; its results go into `data/combos/verified.json` ("engine").
+1. tr-w01d is done: D (d-3) 48 wins of 159, A 28, B 20, C 25 (`docs/pool/BASELINE.md`), on development deals. d-4 plays the same deals as **tr-w01d4**
+   (`--round tr-w01d4 --seen-from tr-w01 --versions D`); then the held-out deals, **tr-w02**: `--round tr-w02 --seed 1767 --versions ACD`.
+2. XMage run of the combinations: `scripts/combo_engine.py --label e9 --most 69`, when no round plays; its results go into `data/combos/verified.json` ("engine").
 3. The generic decks: tr-w03 (`--pool all --seed 1768`, versions A, C, D).
-4. Group the matched losses by cause (`scripts/loss_points.py`), repair, freeze `d-4`.
+4. Group the matched losses by cause (`scripts/loss_points.py`), repair, freeze `d-5`.
 5. Judge on held-out deals: seeds 1767 (tr-w02) and 1769 (tr-w04). Not to be looked at before.
 6. Planning over several turns behind a switch of its own, compared under equal time. Then rounds of play and repair until the owner says stop.
 

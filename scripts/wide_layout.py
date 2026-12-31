@@ -16,7 +16,7 @@ LADDER = ("B2", "B3", "B4", "B5", "cEDH")
 SIX = {"cEDH-kinnan": "Kinnan", "cEDH-rogthras": "RogThras", "cEDH-sisay": "Sisay", "cEDH-blue-farm": "BlueFarm", "cEDH-rogsi": "RogSi", "cEDH-hashaton": "Hashaton"}
 GENERAL = {"box": "configs/agents/generalist-v1-pool.toml", "all": "configs/agents/generalist-v1-all.toml"}     # the same pilot; the second knows the cards of both sets
 SETS = {"box": ("decks.json",), "all": ("decks.json", "generic.json")}               # data/pool: the first set alone, or with the 126 generic decks
-BUILDS = {"A": None, "B": "v11-a", "C": "v11-c", "D": "d-3"}                     # A: the pilots before the new ones, from this work tree, where they never change
+BUILDS = {"A": None, "B": "v11-a", "C": "v11-c", "D": "d-4"}                     # A: the pilots before the new ones, from this work tree, where they never change
 WIDE_BASE = 60
 TURNS = {"B2": 120, "B3": 120, "B4": 100}                            # of all players together; the rest keep the 60 of the base config
 

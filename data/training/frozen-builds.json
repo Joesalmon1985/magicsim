@@ -48,6 +48,12 @@
    "commit": "3090f99ea1e13a1535360033db83fdcdc2a8518a",
    "played": "tr-w01d, tr-f01 and tr-w03, version D",
    "note": "third generation of D, the first to play: players told apart, endless loops carried on until all opponents are dead or without cards"
+  },
+  {
+   "name": "d-4",
+   "commit": "92731b714ea67e6f8ec98829ca504bcf1b53632d",
+   "played": "tr-w01d4 and tr-w02, version D",
+   "note": "fourth generation of D: protection, restricted mana, spells that are lands, modes, many more spells read; no play taken back by accident"
   }
  ]
 }
