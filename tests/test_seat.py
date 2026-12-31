@@ -175,6 +175,7 @@ class TaxedAttack(RepeatUntilYes):
     """Each attack asks for a tax; refused, the engine asks for attackers again (tr-w01, B4 Tuvasa: 1,416 times, then the game was lost)."""
     ATTACK = {"action_pending": True, "action_type": "GAME_SELECT", "response_type": "select", "message": "Select attackers", "combat_phase": "declare_attackers",
               "context": "T5 DECLARE_ATTACKERS (Alice) YOUR_MAIN", "game_seq": 40, "choices": [{"index": 0, "id": "p1", "name": "Bear"}, {"index": 1, "id": "p2", "name": "Ox"}]}
+    asked = "attack"
     TAX = {"action_pending": True, "action_type": "GAME_ASK", "response_type": "boolean", "message": "Pay {2} to attack?", "context": ATTACK["context"], "game_seq": 40}
 
     def call(self, tool, arguments=None, timeout=None):
@@ -182,8 +183,10 @@ class TaxedAttack(RepeatUntilYes):
             return dict(self.ATTACK, board=board("Alice", []))
         if tool == "choose_action":
             self.answers.append((arguments or {}).get("attackers") or (arguments or {}).get("choice"))
-            named = "attackers" in (arguments or {})
-            return dict(GAME_OVER) if self.answers[-1] == "yes" else dict(self.TAX if named else self.ATTACK, board_unchanged=True)
+            asked, self.asked = self.asked, "tax" if "attackers" in (arguments or {}) else "attack"
+            if asked == "attack" and self.answers[-1] == "no":
+                return dict(GAME_OVER)
+            return dict(self.TAX if self.asked == "tax" else self.ATTACK, board_unchanged=True)      # "yes" to the tax without the mana changes nothing
         return {}
 
 
@@ -192,7 +195,7 @@ def test_loop_guard_attacks_without_those_whose_tax_is_refused(tmp_path):
     player = LLMPlayer(MockProvider(responder=lambda s, p, sc: {"attackers": "p1", "reason": "attack"} if "Select attackers" in p else {"choice": "no", "reason": "too dear"}))
     ctl = SeatController(info(), {"seat": 0, "name": "Alice"}, player, bridge, recorder(tmp_path), threading.Event(), SeatLimits(loop_guard_repeats=4))
     ctl.run()
-    assert ctl.finished_reason == "game_over" and bridge.answers == ["p1", "no"] * 3 + ["yes"]
+    assert ctl.finished_reason == "game_over" and bridge.answers == ["p1", "no"] * 3 + ["no"]
 
 
 def test_loop_guard_leaves_attackers_named_one_after_another(tmp_path):
