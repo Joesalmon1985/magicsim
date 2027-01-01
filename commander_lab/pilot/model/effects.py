@@ -76,7 +76,7 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
     if pick is None:
         return stop(state, "a search without a choice")
     if e.within is not None and sum(find(r.name).value for r in pick.refs) > e.within: return stop(state, "more than it may find")
-    for ref in pick.refs[:number(state, e.count, scene) if e.within is None else None]:
+    for ref in (refs := pick.refs[:number(state, e.count, scene) if e.within is None else None]):
         known = state.thing(ref.id) if v.GRAVEYARD in e.zones and not ref.id.startswith(LIB) else None
         if known is None and ref.name not in state.unseen or not matches(what, find(ref.name), x=scene.x, asker=scene.item.card):
             return stop(state, f"{ref.name} is not to be found")
