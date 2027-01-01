@@ -99,6 +99,12 @@ def finds_in_play(card: Card) -> tuple[v.Search, ...]:
 
 
 @lru_cache(maxsize=None)
+def finds_as_it_dies(card: Card) -> tuple[v.Search, ...]:
+    """What it puts onto the battlefield from the library when it dies."""
+    return tuple(e for t in card.triggers if t.when == v.DIES and t.what == v.SELF for e in words(t.effects) if isinstance(e, v.Search) and e.to == v.BATTLEFIELD)
+
+
+@lru_cache(maxsize=None)
 def searches_on(card: Card) -> bool:
     """An ability for mana alone puts what it finds into play: as often as we can pay."""
     return search_cost(card) is not None

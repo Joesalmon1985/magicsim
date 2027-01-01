@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import replace
 
+from ..cards import find
 from . import bluefarm, hashaton, kinnan, made, rogsi, rogthras, sisay
 from . import outlets, together
 from .recipe import DRAW, Deck, Do, ENGINE, NO_DECK, Recipe, WIN
@@ -25,8 +26,10 @@ def deck_from(commanders: tuple[str, ...], names: Iterable[str], lands: int = 0)
         if (fit := _narrowed(r, own)) is not None:
             found.setdefault((fit.aim, fit.pieces), fit)
     loops, ends = made.loops_of(own), outlets.of_list(own)
-    return Deck("put together", frozenset(commanders), (*found.values(), *made.of_list(own, found.values())), (*together.of_list(own), *(t for t in loops if len(t.groups) > 1), *made.ending(loops, ends)),
-                loops=tuple(frozenset().union(*t.groups) for t in loops), outlets=ends if loops else frozenset(), keep_lands=(2, 5) if lands >= 32 else (1, 5))
+    bare = tuple(t for t in made.loops_of(own, bare=True) if any(outlets.by_itself(find(n)) for n in ends - frozenset().union(*t.groups)))
+    sets = [tuple(frozenset().union(*t.groups) for t in ts) for ts in (loops, bare)]
+    return Deck("put together", frozenset(commanders), (*found.values(), *made.of_list(own, found.values())), (*together.of_list(own), *(t for t in loops if len(t.groups) > 1), *made.ending(loops, ends), *made.ending(bare, frozenset(n for n in ends if outlets.by_itself(find(n))))),
+                loops=(*sets[0], *sets[1]), bare=frozenset(sets[1]), outlets=ends if loops or bare else frozenset(), keep_lands=(2, 5) if lands >= 32 else (1, 5))
 
 
 def _narrowed(r: Recipe, own: frozenset[str]) -> Recipe | None:

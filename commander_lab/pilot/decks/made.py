@@ -29,16 +29,16 @@ def known() -> tuple[Recipe, ...]:
 
 
 @lru_cache(maxsize=1)
-def turning() -> tuple[tuple[str, tuple[tuple[str, ...], ...], float], ...]:
+def turning() -> tuple[tuple[str, tuple[tuple[str, ...], ...], float, bool], ...]:
     """Loops that the model has turned, each piece with what may take its place: the pilot turns it again on the board before it is played."""
     said = json.loads(DATA.read_text(encoding="utf-8"))["loops"] if DATA.exists() else []
-    return tuple((r["id"], tuple(tuple(p.split("|")) for p in r["pieces"]), ENDS if r["ends"] else HELPS) for r in said)
+    return tuple((r["id"], tuple(tuple(p.split("|")) for p in r["pieces"]), ENDS if r["ends"] else HELPS, r.get("bare", False)) for r in said)
 
 
-def loops_of(names: Iterable[str]) -> tuple[Together, ...]:
-    """The shortest first, those that end the game before others."""
+def loops_of(names: Iterable[str], bare: bool = False) -> tuple[Together, ...]:
+    """The shortest first, those that end the game before others. ``bare``: instead those that are nothing without a card that hurts for each turn."""
     own = frozenset(names)
-    return tuple(Together(i, tuple(frozenset({p}) for p in pieces), w) for i, groups, w in sorted(turning(), key=lambda r: (len(r[1]), -r[2]))
+    return tuple(Together(i, tuple(frozenset({p}) for p in pieces), w) for i, groups, w, b in sorted(turning(), key=lambda r: (len(r[1]), -r[2])) if b is bare
                  for pieces in islice(product(*([p for p in g if p in own] for g in groups)), WAYS))
 
 

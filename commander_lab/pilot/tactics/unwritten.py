@@ -9,11 +9,14 @@ from collections.abc import Iterator
 from itertools import islice
 
 from ..budget import least, part
+from ..cards import find
+from ..decks.outlets import by_itself
 from ..decks.recipe import Deck
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
+from ..model.rules import matches
 from ..model.state import Action, Kind, PASS, State, Thing, replace
-from . import endless, riches
+from . import endless, facts, riches
 from .proof import emptied
 from .search import Line, mana_at_hand
 
@@ -29,17 +32,37 @@ LOOKS = 2                                             # combinations looked at i
 
 def at_hand(state: State, deck: Deck) -> Iterator[frozenset[str]]:
     here = {t.card.name for z in (state.hand, state.me.battlefield, state.me.graveyard, state.me.command, state.lent_cards) for t in z}
-    return (names for names in deck.loops if names <= here)
+    return (names for names in deck.loops if names <= here and (names not in deck.bare or any(by_itself(find(o)) for o in (deck.outlets - names) & here)))
+
+
+def within_reach(state: State, deck: Deck) -> Iterator[tuple[frozenset[str], str, frozenset[str]]]:
+    """Loops whose missing cards something of ours on the battlefield brings when it dies, with an outlet: the cards, what dies, the missing ones.
+    Those that lack least come first."""
+    here = {t.card.name for z in (state.me.battlefield, state.me.graveyard) for t in z}
+    found: dict[tuple[frozenset[str], str], frozenset[str]] = {}
+    for t in state.me.battlefield:
+        looks = facts.finds_as_it_dies(t.card)
+        if not looks or t.card.known:
+            continue
+        brings = {n for n in state.unseen if any(matches(s.what, find(n), asker=t.card) for s in looks)}
+        for names in deck.loops:
+            ends = [frozenset({o}) for o in sorted(deck.outlets - names) if (o in here or o in brings) and by_itself(find(o))] if not names & deck.outlets else [frozenset[str]()]
+            for more in sorted(ends, key=lambda o: (not o <= here, sorted(o)))[:1]:
+                lacks = (names | more) - here
+                if lacks and lacks <= brings:
+                    found.setdefault((names | more, t.card.name), lacks)
+    yield from ((names, by, lacks) for (names, by), lacks in sorted(found.items(), key=lambda x: (len(x[1]), sorted(x[0][0]))))
 
 
 def line(state: State, deck: Deck, avoid: Refused = frozenset()) -> Line | None:
     """What wins now by such a loop; else what fills the board with creatures by it. A play that hurts somebody comes first if the loop
     wins after it too: whatever stops the plan and has it made anew, there is less left to do each time."""
     got = _line(state, deck, avoid)
-    if got is None or not got.after.won or _hurt(_settled((), apply(state, got.steps[0]))[1]) > _hurt(state):
+    first = next(at_hand(state, deck), None)                                      # None: it has to be put together before anything hurts
+    if got is None or first is None or not got.after.won or _hurt(_settled((), apply(state, got.steps[0]))[1]) > _hurt(state):
         return got
     chief = {t.id for t in state.me.battlefield if t.commander}                   # each new cast of it is dearer
-    names = next(at_hand(state, deck)) | (deck.outlets & {t.card.name for t in state.me.battlefield})
+    names = first | (deck.outlets & {t.card.name for t in state.me.battlefield})
     ways = (_settled((a,), apply(state, a)) for a in endless.plays(state, endless.wishes(state, names, avoid)) if a.kind is Kind.ACTIVATE and not {r.id for r in a.payment.sacrificed} & chief)
     hurting = (w for w in ways if not w[1].stopped and not w[1].over and _hurt(w[1]) > _hurt(state))
     for steps, after in islice(hurting, FIRST):
@@ -75,7 +98,21 @@ def _line(state: State, deck: Deck, avoid: Refused) -> Line | None:
             if not _hurts(found) and (end := _ended(state, found, names, avoid, deck)) is not None:
                 return end
             crowd = crowd or got
-    return crowd
+    return _fetched(state, deck, avoid) or crowd
+
+
+def _fetched(state: State, deck: Deck, avoid: Refused) -> Line | None:
+    """A loop put together by what dies first."""
+    for names, by, lacks in islice(within_reach(state, deck), LOOKS):
+        spared = deck.outlets & names
+        with least(0.5, ENOUGH):
+            found = endless.find(state, names | {by}, wanted=_hurts, avoid=avoid, spared=spared, wants=lacks)
+            if found is None:
+                continue
+            got = Line(found.start, found.after) if found.wins else _played_on(state, found, names | {by}, avoid, dict(found.gives), deck, spared)
+        if got is not None and got.after.won:
+            return got
+    return None
 
 
 def _to_begin_with(state: State, names: frozenset[str], deck: Deck) -> str:

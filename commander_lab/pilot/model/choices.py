@@ -30,6 +30,7 @@ MOST = 60                                             # sets of choices told apa
 TWOS = 10                                             # permanents tried in pairs, where there may be two targets
 THIN = 20                                             # cards in a library from which on we ask ourselves whether to draw
 VICTIMS = 2
+SETS = 12                                             # of cards found together within one total mana value
 MANY = 5                                              # cards of a graveyard, the last to come there, looked at for two at once
 
 Chosen = tuple[tuple[Ref, ...], tuple[Pick, ...]]     # targets, picks
@@ -351,6 +352,16 @@ def _choose(state: State, e: v.Choose, a: Asker) -> list[Chosen]:
     return out
 
 
+def _within(fit: list[Ref], most: int) -> list[tuple[Ref, ...]]:
+    """The sets of these of a total mana value of ``most`` or less that leave no room for another of them, the fullest first."""
+    worth = {r: find(r.name).value for r in fit}
+    sets: list[tuple[Ref, ...]] = [()]
+    for r in sorted(fit, key=lambda r: (-worth[r], r.name)):
+        sets += [(*s, r) for s in sets if sum(worth[q] for q in s) + worth[r] <= most]
+    full = [s for s in sets if s and not any(r not in s and sum(worth[q] for q in s) + worth[r] <= most for r in fit)]
+    return sorted(full, key=lambda s: (-sum(worth[r] for r in s), len(s)))[:SETS]
+
+
 def _search(state: State, e: v.Search, a: Asker) -> list[Chosen] | None:
     if e.who != YOU:
         return None
@@ -361,6 +372,10 @@ def _search(state: State, e: v.Search, a: Asker) -> list[Chosen] | None:
     if not fit and a.of:                                             # a trigger finds something all the same: the dearest, of lands the one that makes most
         there = [c for c in state.unseen if matches(what, find(c), x=a.x, asker=a.thing.card)]
         fit = [Ref(LIB + c, c) for c in sorted(there, key=lambda c: (-find(c).value, -len(find(c).mana_abilities), c))[:1]]
+    if e.within is not None:
+        together_ = [[state.thing(r.id) or Thing(r.id, find(r.name)) for r in s] for s in _within(fit, e.within)]
+        came = [(Pick("search", tuple(t.ref for t in s), of=a.of), _comes(state, s, a) if e.to == v.BATTLEFIELD else [()]) for s in together_]
+        return [((), (pick, *p)) for pick, ways in came for p in ways] or None
     n = amount(state, e.count, me=a.thing, x=a.x)
     if n > 1:                                                        # fewer wanted than may be found: the rest is filled up
         fill = [Ref(LIB + c, c) for c in sorted(state.unseen - a.wants, key=lambda c: (-find(c).value, c)) if matches(what, find(c), x=a.x, asker=a.thing.card)]

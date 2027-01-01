@@ -15,8 +15,14 @@ OFTEN = frozenset({v.DIES, v.ENTERS, v.SACRIFICED, v.SPELL_CAST})   # what a loo
 
 
 @lru_cache(maxsize=None)
+def by_itself(card: Card) -> bool:
+    """It hurts each time, unasked and unpaid: what a loop needs that leaves nothing behind."""
+    return any(t.when in OFTEN and any(map(_hurts, _parts(t.effects))) for t in card.triggers)
+
+
+@lru_cache(maxsize=None)
 def is_outlet(card: Card) -> bool:
-    return any(t.when in OFTEN and any(map(_hurts, _parts(t.effects))) for t in card.triggers) or any(
+    return by_itself(card) or any(
         any(map(_hurts, _parts(a.effects))) and not card.is_land for a in card.abilities if not a.is_mana)
 
 
@@ -45,4 +51,4 @@ def of_list(names: Iterable[str]) -> frozenset[str]:
     return frozenset(n for n in names if is_outlet(find(n)))
 
 
-__all__ = ["is_outlet", "of_list"]
+__all__ = ["by_itself", "is_outlet", "of_list"]

@@ -1870,6 +1870,16 @@
 ],
 "loops": [
 {
+"id": "lab-breach-lotus-freeze",
+"pieces": [
+"Underworld Breach",
+"Grinding Station|Brain Freeze",
+"Mox Opal|Mox Amber|Lotus Petal|Lion's Eye Diamond"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "lab-exquisite-sanguine",
 "pieces": [
 "Exquisite Blood",
@@ -2239,6 +2249,56 @@
 "ends": false
 },
 {
+"id": "sb-1329-2478-3152",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Chakram Retriever",
+"Mishra's Bauble"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1329-2478-3338",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Mirran Spy",
+"Mishra's Bauble"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1329-3152-3200",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Chakram Retriever",
+"Urza's Bauble"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1329-3152-4211",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Chakram Retriever",
+"Tormod's Crypt"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1329-3200-3338",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Mirran Spy",
+"Urza's Bauble"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-1329-3338-3652-3698",
 "pieces": [
 "Mirran Spy",
@@ -2247,6 +2307,16 @@
 "Grinding Station"
 ],
 "ends": true
+},
+{
+"id": "sb-1329-3338-4211",
+"pieces": [
+"Emry, Lurker of the Loch",
+"Mirran Spy",
+"Tormod's Crypt"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-1355-3750",
@@ -2273,6 +2343,24 @@
 "Storm-Kiln Artist"
 ],
 "ends": false
+},
+{
+"id": "sb-1376-2645",
+"pieces": [
+"Priest of Titania",
+"Staff of Domination"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1376-2816",
+"pieces": [
+"Umbral Mantle",
+"Priest of Titania"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-1376-5200",
@@ -2370,12 +2458,31 @@
 "ends": true
 },
 {
+"id": "sb-1414-3462-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Lotus Petal",
+"Salvage Scout"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-1424-2617",
 "pieces": [
 "Midnight Guard",
 "Presence of Gond"
 ],
 "ends": false
+},
+{
+"id": "sb-1432-5963",
+"pieces": [
+"Marvin, Murderous Mimic",
+"Ioreth of the Healing House"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-147-1235",
@@ -2427,6 +2534,15 @@
 "ends": false
 },
 {
+"id": "sb-1526-2816",
+"pieces": [
+"Umbral Mantle",
+"Circle of Dreams Druid"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-1526-5200",
 "pieces": [
 "Circle of Dreams Druid",
@@ -2444,6 +2560,16 @@
 "ends": false
 },
 {
+"id": "sb-1580-2018-4050",
+"pieces": [
+"Luminous Broodmoth",
+"Phyrexian Altar",
+"Reassembling Skeleton"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-1580-2034-4871",
 "pieces": [
 "Pitiless Plunderer",
@@ -2451,6 +2577,46 @@
 "Reassembling Skeleton"
 ],
 "ends": false
+},
+{
+"id": "sb-1580-2393-4050",
+"pieces": [
+"Reassembling Skeleton",
+"Phyrexian Altar",
+"Sifter of Skulls"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1580-4050-4314",
+"pieces": [
+"Reassembling Skeleton",
+"Phyrexian Altar",
+"Pawn of Ulamog"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1580-4050-4619",
+"pieces": [
+"Teysa, Orzhov Scion",
+"Phyrexian Altar",
+"Reassembling Skeleton"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1580-4050-4871",
+"pieces": [
+"Pitiless Plunderer",
+"Phyrexian Altar",
+"Reassembling Skeleton"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-1741-4499-4893",
@@ -2469,6 +2635,16 @@
 "Ashnod's Altar"
 ],
 "ends": false
+},
+{
+"id": "sb-176-2292-4509",
+"pieces": [
+"Divine Visitation",
+"Requiem Angel",
+"Viscera Seer"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-176-4050-4509",
@@ -2510,6 +2686,24 @@
 "ends": true
 },
 {
+"id": "sb-1902-2645",
+"pieces": [
+"Wirewood Channeler",
+"Staff of Domination"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-1902-2816",
+"pieces": [
+"Umbral Mantle",
+"Wirewood Channeler"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-1902-5200",
 "pieces": [
 "Wirewood Channeler",
@@ -2534,6 +2728,16 @@
 "Archaeomancer"
 ],
 "ends": false
+},
+{
+"id": "sb-1987-2493-5116",
+"pieces": [
+"Ghostly Flicker",
+"Gilded Lotus",
+"Archaeomancer"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-1987-2556-3542",
@@ -2570,6 +2774,16 @@
 "Timeless Witness"
 ],
 "ends": false
+},
+{
+"id": "sb-1987-4125-5116",
+"pieces": [
+"Ghostly Flicker",
+"Gilded Lotus",
+"Shipwreck Dowser"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2034-2281-4681",
@@ -2649,6 +2863,16 @@
 "ends": false
 },
 {
+"id": "sb-2034-2876-5003",
+"pieces": [
+"Elenda, the Dusk Rose",
+"Nim Deathmantle",
+"Ashnod's Altar"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-2034-3862-5003",
 "pieces": [
 "Nim Deathmantle",
@@ -2685,12 +2909,62 @@
 "ends": false
 },
 {
+"id": "sb-2034-5004-7282",
+"pieces": [
+"Chrome Dome",
+"Cathodion",
+"Ashnod's Altar"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-2059-4499",
 "pieces": [
 "Village Bell-Ringer",
 "Emiel the Blessed"
 ],
 "ends": false
+},
+{
+"id": "sb-2281-2292-3175",
+"pieces": [
+"Saffi Eriksdotter",
+"Viscera Seer",
+"Sun Titan"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2281-2292-4681",
+"pieces": [
+"Saffi Eriksdotter",
+"Viscera Seer",
+"Karmic Guide"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2281-2438-3175",
+"pieces": [
+"Saffi Eriksdotter",
+"Carrion Feeder",
+"Sun Titan"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2281-2438-4681",
+"pieces": [
+"Saffi Eriksdotter",
+"Carrion Feeder",
+"Karmic Guide"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2281-3175-5256",
@@ -2718,6 +2992,26 @@
 "Karmic Guide"
 ],
 "ends": true
+},
+{
+"id": "sb-2281-4681-6798",
+"pieces": [
+"Saffi Eriksdotter",
+"Umbral Collar Zealot",
+"Karmic Guide"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2292-2577-4871",
+"pieces": [
+"Gravecrawler",
+"Pitiless Plunderer",
+"Viscera Seer"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2364-2829-2866-4986",
@@ -2748,6 +3042,56 @@
 "Mana Vault"
 ],
 "ends": false
+},
+{
+"id": "sb-2436-2816",
+"pieces": [
+"Umbral Mantle",
+"Marwyn, the Nurturer"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2438-2452-2577",
+"pieces": [
+"Gravecrawler",
+"Rooftop Storm",
+"Carrion Feeder"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2438-2577-4871",
+"pieces": [
+"Gravecrawler",
+"Pitiless Plunderer",
+"Carrion Feeder"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2478-2626-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Mishra's Bauble"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2478-2829-2866-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Mishra's Bauble"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2478-2866-3698-4986",
@@ -2790,6 +3134,17 @@
 "ends": false
 },
 {
+"id": "sb-2557-3705-4050-4871",
+"pieces": [
+"Squee, the Immortal",
+"Phyrexian Altar",
+"Parallel Lives",
+"Pitiless Plunderer"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-2577-2811-5670",
 "pieces": [
 "Warren Soultrader",
@@ -2815,6 +3170,15 @@
 "Bastion of Remembrance"
 ],
 "ends": true
+},
+{
+"id": "sb-2577-4050",
+"pieces": [
+"Gravecrawler",
+"Phyrexian Altar"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2577-5468-5670",
@@ -2863,6 +3227,16 @@
 "ends": false
 },
 {
+"id": "sb-2626-3200-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Urza's Bauble"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-2626-3518-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -2880,6 +3254,47 @@
 "Phyrexian Altar"
 ],
 "ends": false
+},
+{
+"id": "sb-2626-3652-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ornithopter",
+"Altar of Dementia"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2626-3693-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Walking Ballista"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2626-4211-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Tormod's Crypt"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2626-4986-6294",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Marketback Walker"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2645-5168",
@@ -2950,6 +3365,16 @@
 "ends": true
 },
 {
+"id": "sb-2734-4222-6788",
+"pieces": [
+"Solar Array",
+"Freed from the Real",
+"Cyberdrive Awakener"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-2811-3000-5670",
 "pieces": [
 "Warren Soultrader",
@@ -2957,6 +3382,26 @@
 "Chatterfang, Squirrel General"
 ],
 "ends": true
+},
+{
+"id": "sb-2816-3151",
+"pieces": [
+"Umbral Mantle",
+"Elvish Archdruid"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2829-2866-3200-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Urza's Bauble"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2829-2866-3518-4986",
@@ -2967,6 +3412,39 @@
 "Lion's Eye Diamond"
 ],
 "ends": false
+},
+{
+"id": "sb-2829-2866-3682-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Mox Amber"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2829-2866-4009-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Mox Opal"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-2829-2866-4211-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Scrap Trawler",
+"Arcbound Ravager",
+"Tormod's Crypt"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-2829-2866-4986-5034",
@@ -3168,6 +3646,15 @@
 "ends": false
 },
 {
+"id": "sb-2908-4191",
+"pieces": [
+"Aluren",
+"Dream Stalker"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-3000-3025-5670",
 "pieces": [
 "Warren Soultrader",
@@ -3219,6 +3706,15 @@
 "ends": true
 },
 {
+"id": "sb-3151-5200",
+"pieces": [
+"Elvish Archdruid",
+"Sword of the Paruns"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-3430-4131",
 "pieces": [
 "Basalt Monolith",
@@ -3243,6 +3739,25 @@
 "Stitcher's Supplier"
 ],
 "ends": false
+},
+{
+"id": "sb-358-1368-4050",
+"pieces": [
+"Underworld Breach",
+"Stitcher's Supplier",
+"Phyrexian Altar"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-3750-4289",
+"pieces": [
+"Aggravated Assault",
+"Cryptolith Rite"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-3910-4659-5003",
@@ -3407,6 +3922,43 @@
 "ends": false
 },
 {
+"id": "sb-4191-4415",
+"pieces": [
+"Aluren",
+"Stonecloaker"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-4191-4518",
+"pieces": [
+"Aluren",
+"Kor Skyfisher"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-4191-4770",
+"pieces": [
+"Aluren",
+"Whitemane Lion"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-457-2034-5003",
+"pieces": [
+"Nim Deathmantle",
+"Ashnod's Altar",
+"Urza, Lord High Artificer"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-4659-4840-5003",
 "pieces": [
 "Nim Deathmantle",
@@ -3425,12 +3977,31 @@
 "ends": false
 },
 {
+"id": "sb-4659-5004-7282",
+"pieces": [
+"Chrome Dome",
+"Cathodion",
+"Krark-Clan Ironworks"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-5168-5200",
 "pieces": [
 "Bloom Tender",
 "Sword of the Paruns"
 ],
 "ends": false
+},
+{
+"id": "sb-527-2816",
+"pieces": [
+"Umbral Mantle",
+"Selvala, Heart of the Wilds"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-570-2645",
@@ -3492,6 +4063,26 @@
 "ends": false
 },
 {
+"id": "sb-67-2281-2292",
+"pieces": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Viscera Seer"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-67-2281-2438",
+"pieces": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Carrion Feeder"
+],
+"ends": false,
+"bare": true
+},
+{
 "id": "sb-67-2281-4050",
 "pieces": [
 "Saffi Eriksdotter",
@@ -3508,6 +4099,46 @@
 "Altar of Dementia"
 ],
 "ends": true
+},
+{
+"id": "sb-67-2292-4681",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Viscera Seer"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-67-2438-4681",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Carrion Feeder"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-67-2921-4681",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Bartolome del Presidio"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-67-3967-4681",
+"pieces": [
+"Karmic Guide",
+"Reveillark",
+"Yahenni, Undying Partisan"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-67-4050-4681",
@@ -3576,6 +4207,25 @@
 "Jace, Wielder of Mysteries"
 ],
 "ends": true
+},
+{
+"id": "sb-751-4191",
+"pieces": [
+"Aluren",
+"Shrieking Drake"
+],
+"ends": false,
+"bare": true
+},
+{
+"id": "sb-776-1368-2196",
+"pieces": [
+"Underworld Breach",
+"Frantic Search",
+"Jeskai Ascendancy"
+],
+"ends": false,
+"bare": true
 },
 {
 "id": "sb-777-1020-2034-2866",

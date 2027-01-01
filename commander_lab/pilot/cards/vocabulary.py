@@ -54,7 +54,7 @@ class Search:
     """Look for ``count`` cards that match ``what`` in our library and put them ``to`` HAND, TOP, BATTLEFIELD, GRAVEYARD or EXILE.
 
     ``to_grave``: so many of them, chosen by an opponent, go to our graveyard instead. ``pay_above``: a card worth more than this
-    comes only if we pay the difference, else it goes to the graveyard.
+    comes only if we pay the difference, else it goes to the graveyard. ``within``: any number of them, of this total mana value or less.
     """
     what: Filter = ANY
     to: str = HAND
@@ -66,6 +66,7 @@ class Search:
     zones: tuple[str, ...] = (LIBRARY,)    # where it may be found
     to_grave: int = 0
     pay_above: Amount | None = None
+    within: int | None = None
 
 
 @dataclass(frozen=True)

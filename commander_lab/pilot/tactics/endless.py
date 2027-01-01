@@ -236,10 +236,10 @@ def _kept(s: State, began: str) -> tuple:
     return not s.stopped, len(s.pool), sum(not t.tapped for t in s.me.battlefield), -sum((Bag(began) - Bag(s.pool)).values()), len(set(s.pool))
 
 
-def wishes(state: State, only: frozenset[str] | None, avoid: Refused = frozenset()) -> Wishes:
+def wishes(state: State, only: frozenset[str] | None, avoid: Refused = frozenset(), wants: frozenset[str] = frozenset()) -> Wishes:
     """What is not of the loop is given up last."""
     others = frozenset(t.card.name for t in state.me.battlefield if only is not None and t.card.name not in only)
-    return Wishes(only=only, payments=2, victims=VICTIMS, keep=others, avoid=avoid, foes=frozenset(o.name for o in state.others))
+    return Wishes(only=only, payments=2, victims=VICTIMS, keep=others, avoid=avoid, wants=wants, foes=frozenset(o.name for o in state.others))
 
 
 def any_(e: Endless) -> bool:
@@ -247,11 +247,12 @@ def any_(e: Endless) -> bool:
 
 
 def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, wanted: Callable[[Endless], bool] = any_,
-         avoid: Refused = frozenset(), spared: frozenset[str] = frozenset()) -> Endless | None:
+         avoid: Refused = frozenset(), spared: frozenset[str] = frozenset(), wants: frozenset[str] = frozenset()) -> Endless | None:
     """The first way to win, or loop that gives something; else a loop that only runs. ``only``: the cards it may play. ``wanted``: what is looked
     for among those. What a loop pays in life ends it soon: it is none. One that uses up our library, or has us draw it in the
-    next upkeep, is the last choice. ``spared``: of those the cards that it is played for, which it may not give up."""
-    w = wishes(state, only, avoid)
+    next upkeep, is the last choice. ``spared``: of those the cards that it is played for, which it may not give up.
+    ``wants``: what a search on the way may bring from the library."""
+    w = wishes(state, only, avoid, wants)
     if only is None or not any(_rests(t, only) for t in state.me.battlefield):
         return _search(state, w, nodes, wanted, spared)
     alone: Endless | None = None

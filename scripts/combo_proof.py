@@ -141,6 +141,19 @@ def played(c: dict, row: dict, company: int) -> bool:
         return False
 
 
+def turning(base: list[dict], found: dict[str, dict]) -> list[dict]:
+    """The loops a pilot may look for. "bare": it gives nothing that ends a game or leads there, and is worth its cards only beside one that hurts for each turn of it."""
+    out = []
+    for c in base:
+        v = found[c["id"]]
+        if c.get("any") or v["model"] not in (*PROVEN, "runs") or {"life", "library"} & set(v["eats"]) and v["model"] == "runs" or "life" in v["eats"]:
+            continue
+        ends = v["model"] == "wins" or "damage" in v["gives"] or "mill" in v["gives"] and "library" not in v["eats"]
+        bare = not {"damage", "mill", "mana", "tokens", "win"} & set(v["gives"])
+        out.append({"id": c["id"], "pieces": ["|".join(g) for g in c["groups"]], "ends": ends, **({"bare": True} if bare else {})})
+    return out
+
+
 def _said(a: object) -> str:
     where = f" on {', '.join(t.name for t in a.targets)}" if a.targets else ""
     return f"{a.kind.name.lower()} {a.source.name if a.source else ''} {a.ability}".strip() + where
@@ -155,6 +168,12 @@ def main() -> int:
             if any((r.get("any") or {}).values()):
                 fits[r["id"]] = r["any"]
     base = [c | {"fit": fits.get(c["id"], {})} for c in base]
+    if "--loops" in sys.argv:                          # only the list of loops anew, from what was proved before
+        said = json.loads(made.DATA.read_text(encoding="utf-8"))
+        said["loops"] = turning(base, json.loads((COMBOS / "verified.json").read_text(encoding="utf-8"))["combinations"])
+        made.DATA.write_text(json.dumps(said, indent=0, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        print(len(said["loops"]), "loops,", sum("bare" in r for r in said["loops"]), "of them bare")
+        return 0
     if "--first" in sys.argv:                          # a quick look: writes nothing
         print(Counter(judged(c)["model"] for c in base[:int(sys.argv[sys.argv.index("--first") + 1])]))
         return 0
@@ -173,9 +192,7 @@ def main() -> int:
     rows = [r for v in found.values() if (r := v.pop("recipe", None)) is not None and v["model"] in PROVEN]
     for r in rows:
         found[r["id"]]["recipe"] = True
-    loops = [{"id": c["id"], "pieces": ["|".join(g) for g in c["groups"]], "ends": v["model"] == "wins" or "damage" in v["gives"] or "mill" in v["gives"] and "library" not in v["eats"]}
-             for c in base if not c.get("any") and (v := found[c["id"]])["model"] in PROVEN and "life" not in v["eats"]
-             and {"damage", "mill", "mana", "tokens", "win"} & set(v["gives"])]
+    loops = turning(base, found)
     made.DATA.write_text(json.dumps({"schema": 1, "recipes": rows, "loops": loops}, indent=0, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     p.write_text(json.dumps({"schema": 1, "combinations": found}, indent=0, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(Counter(v["model"] for v in found.values()), "; decks with one that loops:",

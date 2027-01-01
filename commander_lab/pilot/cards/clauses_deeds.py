@@ -127,7 +127,7 @@ def _lines() -> tuple[tuple[str, Callable[[re.Match[str]], Said]], ...]:
          _say(*_on(DIES, Return(Filter(name=SELF), to=BATTLEFIELD, but=But(no_creature=True)), condition=IsA(of(CREATURE))))),
         (r"when \{this\} dies, create a 3/3 colorless phyrexian wurm artifact creature token with deathtouch and a 3/3 colorless phyrexian wurm artifact creature token with lifelink", _wurms),
         (r"when \{this\} dies, search your library for any number of creature cards with total mana value 6 or less, put them onto the battlefield, then shuffle",
-         _say(*_on(DIES, Search(of(CREATURE, max_value=6), to=BATTLEFIELD), _less("more than one of them")))),
+         _say(*_on(DIES, Search(of(CREATURE, max_value=6), to=BATTLEFIELD, within=6)))),
         (r"when \{this\} dies, you may exile it\. when you do, return target creature card from your graveyard to your hand",
          _say(*_on(DIES, May((Return(of(CREATURE, other=True)), _less("it is exiled")))))),
         (r"when \{this\} leaves the battlefield, the exiled card's owner creates an x/x blue illusion creature token, where x is the mana value of the exiled card",
