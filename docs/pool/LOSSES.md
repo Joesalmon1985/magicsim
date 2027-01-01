@@ -137,3 +137,24 @@ The second is repaired in build d-7. The first is a build of its own (d-7w), so 
 
 What the change broke at first, both kept as tests: Murder went on a Llanowar Elves (a removal spell in hand is now worth more than any card), and with a higher price of life the pilot
 no longer paid 4 of 40 life for a card (the price of life is left as it was).
+
+## Plays that went otherwise than the model foresaw (1 January, tr-w01d7: 318 games)
+
+`scripts/model_faults.py` compares what the model expected of each play with what the engine then showed. 1,720 plays differed through the model and
+not through an opponent. What was found in them and repaired for the next build:
+
+| fault | what it did | test |
+|---|---|---|
+| two abilities with the same mana cost were told apart by the cost alone | the wrong ability was paid for: Staff of Compleation destroyed our own permanents | `test_the_ability_meant.py` |
+| a permanent was not among the choices of its own trigger | a bounce land on an empty board was not seen to return itself | `test_it_is_there_when_asked.py` |
+| "exile until this leaves the battlefield" was not read | the exiled card was taken to be gone for good, or the trigger to do nothing | `test_read_more.py` |
+| a copied spell that itself makes copies kept its old target | Dualcaster Mage with Twinflame and its like were no combination to us | `test_a_copy_that_copies.py` |
+| 261 cards of the pool had lines that were not read, or read wrongly | plays undervalued or not seen | `test_read_more.py` |
+
+Still open: Victimize, life gained from "life lost this way" (Gray Merchant), the life War Room costs, lands that sacrifice themselves for mana, the colour
+Nissa's extra mana has, Extort (mostly refused, without a plan).
+
+**Cards on top of the library.** With Oracle of Mul Daya, Mystic Forge, Bolas's Citadel and the like the engine offers the top card when it may be played,
+but our bridge gives it no name ("Unknown (...)"), so the pilot never takes it: 45 such cards in 159 games of d-7. The player is allowed to see that card. It
+needs a change in the bridge (`BridgeViewLocator.findCardViewById` does not look among the cards shown to the player), which waits for the next planned
+engine update. Most of the other unnamed choices look like the second entry of a two-faced card that is offered by name as well.
