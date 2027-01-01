@@ -32,6 +32,11 @@ The source round itself took 50 minutes (29 games/h): other work was running on 
 | P-04 | 90% of the pilots' time in the longest game is the win search; half of that is `model.pay`, and nine in ten payments are ones it had just worked out | `model.pay` keeps each payment by everything it reads; hash and order text of a mana source kept on it; faster state copies | Kinnan's first 176 prompts of that game: 18.5 to 11.5 s | `pilot_replay.py perf-base`: 40,725 of 40,725 answers the same | the key misses something `_pay_plan` reads: add it there with the read |
 | P-05 | Working out the mana a player could make was 60% of the server in combo turns: every simulated mana trigger applied all continuous effects twice to an unchanged copy | engine patch 0019, `mana_effects_once` | with P-04: play 1,973 to 1,624 s, longest game 682 to 465 s; its engine time a prompt about 92 to 45 ms | `ManaEffectsOnceTest`; `perf-all2`: 24 of 24 same winner, turn and plays | only in the playable calculation; any trigger that is not pure mana takes the old path |
 | P-06 | Eight games at once ran Windows out of memory (34 GB limit, 3.8 GB a worker): 6 of 24 games failed (`perf-w8`) | `pool.workers_that_fit`: a round and the line bench never start more workers than memory can be promised to | 5 at once: 152.4 games/h against 146.4 with 4 | `perf-w5`: 24 of 24 exact against `perf-all2` | |
+| P-07 | Mixed rounds started an engine for every game: kept sessions only served games of the same four decks | kept engines take any decks; the seats log in once (`reuse_seats`) | with P-08 to P-10: see "January 2027" | 32 seeded games: same winner and turn in all | a fault of one game could reach the next: a failed game ends its engine |
+| P-08 | Every game checked its four decks in a JVM of its own, about 7 s | answers kept in `data/cache/decks` by list, card database and checker | 70 s in the first 32 games, then nothing | a changed list is checked anew | - |
+| P-09 | Three JVMs a game: 3.8 GB each worker, the card database and compiled code three times | `LabNode`: server, spectator and seats in one JVM, still over loopback (`one_process`) | 2.1 GB a worker; 8 at once instead of 4 | `tests/test_one_process.py`; 16 games | - |
+| P-10 | Joining a table took seconds of waiting | tables polled every 100 ms; the four seats join at once | as P-07 | engine patch 0034: decks load in seat order, so who joins first decides nothing | - |
+| P-11 | A worker ran out of its 500 seat ports after 125 engine starts: 34 games of tr-w02n never began | a stopped engine gives its ports back | - | `tests/test_port_claims.py`; the 34 were played again | - |
 
 P-02 and P-03 were measured together; `COMMANDER_LAB_PERF` and `COMMANDER_LAB_PARAMS="csi_skip_offer=0"` switch them off one at a time.
 
@@ -51,6 +56,16 @@ games/h, play 2,441 to 1,384 s, 12 of 12 with the same winner, turn and acts, 35
 The target of 5x is not reached. What is left in a round is its longest game: with 5 workers the other 23 games were done after 440 s, and
 the last two minutes were one game (`fresh-03`: Sisay's blink engine, 5,728 prompts in one turn). That is also why small rounds take
 nearly as long as large ones: no round is shorter than its longest game.
+
+### January 2027: 32 seeded games of the wide round, quiet machine
+
+| Engine | games at once | seconds | games/h | peak memory |
+|---|---|---|---|---|
+| classic (`--engine classic`, classes eng26) | 4 | 982 | 117 | +12 GB |
+| fast | 4 | 701 | 164 | +8 GB |
+| fast | 8 | 442 | **260 (2.2x)** | +13 GB |
+
+The fast engine is the default of `train_round.py`; the classic one stays for reference and as a way back. All 32 games end the same on every engine.
 
 ## Recommended use
 

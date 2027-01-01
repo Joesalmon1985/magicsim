@@ -11,6 +11,16 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
 | C | with the repairs of 30 December | `v11-c` |
 | D | in development here; every generation and its letter: `data/training/frozen-builds.json` and `BUILDS` in `scripts/wide_layout.py`. Best on the development deals: d-7 (G, 59 of 159) and d-9 (L, 58) | being played: `d-11` (N, b0a67755) and `d-11h` (P, 398f2867); next free letter Q |
 
+**First of all (since 1 January, evening): `docs/briefs/specialist-parity-1jan.md`.** D must match each of the six specialists before decks or networks are added.
+- Baseline: specialists (A) against **d-13** (S), 288 deals, round **tr-p01** (seed 1770), played from `CommanderAILab-rounds`; read with `scripts/parity_report.py tr-p01 --versions AS`.
+  `train_round.py --round tr-p01 --seed 1770 --number 1 --layout parity --versions AS --max-games 8`; the same command goes on where it stopped. Next generation on the same deals: `--again tr-p01`.
+- Validation deals, never looked at before parity shows in development: seeds 1771 and 1772 (`--number 2`).
+- Every winning line of the six in XMage: `scripts/line_bench.py --deck X --agent-config configs/agents/pilot-v11.toml`, and without that option for the specialist.
+- A person's winning deal as a target: `scripts/human_targets.py` (Teneb, own turn 5).
+- Fast engine: `docs/performance/REGISTER.md`, P-07 to P-11. Held-out result of d-11: 121 of 318 against 93 (`docs/pool/BASELINE.md`).
+
+What follows is the state before that.
+
 ## Where we are
 - **The 162 decks**: `docs/pool/DECKS.md`; three cannot be played by the lab's engine. Metadata `data/pool/decks.json`, combinations `data/pool/combos.toml`.
 - **Generic decks**: 126 more lists (`docs/pool/GENERIC.md`, `--pool all`), 93 of them playable; one file (Whtz, 254 cards) is left out. Seeds 1768 and 1769.
