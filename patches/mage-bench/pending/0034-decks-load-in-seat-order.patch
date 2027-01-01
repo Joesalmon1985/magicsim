@@ -1,0 +1,21 @@
+diff --git a/Mage/src/main/java/mage/game/match/MatchImpl.java b/Mage/src/main/java/mage/game/match/MatchImpl.java
+index 918bb4f..19be545 100644
+--- a/Mage/src/main/java/mage/game/match/MatchImpl.java
++++ b/Mage/src/main/java/mage/game/match/MatchImpl.java
+@@ -195,6 +195,16 @@ public abstract class MatchImpl implements Match {
+         game.setTableId(this.tableId);
+         addGame(); // raises only the number
+         shufflePlayers();
++        // Commander AI Lab (engine patch 0034): the decks are loaded in seat order where one is given. The order set above
++        // starts from who joined first, a race between the seats, and it decides in which order the engine lists effects and
++        // triggers that apply at the same time: the one thing in a seeded game that its seed did not settle.
++        List<String> seatOrder = options.getSeatOrder();
++        if (seatOrder != null && !seatOrder.isEmpty()) {
++            this.players.sort(java.util.Comparator.comparingInt(p -> {
++                int seat = seatOrder.indexOf(p.getName());
++                return seat < 0 ? Integer.MAX_VALUE : seat;
++            }));
++        }
+         for (MatchPlayer matchPlayer : this.players) {
+             if (!matchPlayer.hasQuit() && matchPlayer.getDeck() != null) {
+                 // Commander AI Lab (engine patch 0013): players are set up here in shuffled order (before the game's

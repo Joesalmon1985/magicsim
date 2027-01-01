@@ -42,3 +42,10 @@ into a folder and name it in `COMMANDER_LAB_PATCH_CLASSES`. `tests/interface/REA
 
 `0032-seat-name-at-join.patch` (in the class folder `eng27`, made by `scripts/engine_overlay.py`): a kept bridge seat joins each table under the
 name given with `join_table`. Engine sessions can then be used again by a game of other decks (`[perf] reuse_seats`).
+
+`0033-table-poll-interval.patch`: `-Dxmage.lab.tablePollMs=100` lets seats and spectator see a new table at once instead of after up to three
+one-second polls. Unset, nothing changes.
+
+`0034-decks-load-in-seat-order.patch` (class folder `eng30`): the decks of a seeded game are loaded in seat order. Before, the order came from who
+joined first, a race between the four seats, and it decided how the engine lists effects and triggers that apply at the same time. Two runs of one
+seeded game could therefore offer the same choices in another order (9 of 32 games differed somewhere, also on the old engine).

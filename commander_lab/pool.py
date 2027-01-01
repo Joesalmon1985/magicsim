@@ -45,7 +45,7 @@ def fresh_process_state() -> None:
 
 
 WORKER_GB = 3.8        # committed at its peak by one worker: server, spectator, bridges and Python (measured, perf-w5)
-NODE_GB = 2.6          # the same for a worker whose engine is one process (perf.one_process)
+NODE_GB = 2.1          # the same for a worker whose engine is one process (perf.one_process); eight took 13 GB (perf-bn8)
 RESERVE_GB = 3.0       # left for everything else on the machine
 
 

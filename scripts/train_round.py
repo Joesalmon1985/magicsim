@@ -896,8 +896,11 @@ DUEL_FRESH_BASE = 35
 OLD_PILOTS = "v11-round24-stop"
 OLD_MAY_DIFFER = {"commander_lab/agents/opening.py"}      # the runner's hand switch, no pilot
 NEW_PILOT = "configs/agents/pilot-v11.toml"
-DUEL_CLASSES = "CommanderAILab-engine-classes/eng29"
-DUEL_GAMES = 4                                             # at once, at most
+# How a pooled round runs XMage (docs/performance/REGISTER.md, P-07 to P-11): the class folder beside the checkouts, the [perf] switches, games at once.
+# "classic" is what rounds used until 1 January 2027, kept as reference and fallback: three JVMs for each game, as the classes of that day.
+ENGINES = {"fast": ("CommanderAILab-engine-classes/eng30", "reuse_seats=true,one_process=true", 10),
+           "classic": ("CommanderAILab-engine-classes/eng26", "", 4)}
+DUEL_CLASSES, _, DUEL_GAMES = ENGINES["fast"]
 FREE_GB = 10.0                                             # no game is started with less left on the disk (a round takes about 8)
 SPLITS = ((0, 1), (0, 2), (0, 3))                          # the seats that are new in the first game of an interactive deal, in turn
 
@@ -1118,6 +1121,19 @@ def old_pilots_differ() -> list[str]:
     agents = "commander_lab/agents"
     own = sorted({c for c in AGENT.values()})
     return sorted({*git("diff", "--name-only", OLD_PILOTS, "--", agents, *own), *git("ls-files", "-o", "--exclude-standard", "--", agents)} - OLD_MAY_DIFFER)
+
+
+def use_engine(name: str) -> None:
+    """Every worker of this run gets the classes and the switches of this engine. Switches given in COMMANDER_LAB_PERF are added and win."""
+    global DUEL_CLASSES, DUEL_GAMES
+    DUEL_CLASSES, switches, DUEL_GAMES = ENGINES[name]
+    given = os.environ.get("COMMANDER_LAB_PERF", "")
+    named = {x.split("=")[0].strip() for x in given.split(",")}
+    perf = ",".join([*(x for x in switches.split(",") if x and x.split("=")[0] not in named), *([given] if given else [])])
+    if perf:
+        os.environ["COMMANDER_LAB_PERF"] = perf
+    if name == "fast":             # the one process is a class of this folder
+        os.environ.setdefault("COMMANDER_LAB_PATCH_CLASSES", str(Path(__file__).resolve().parents[2] / DUEL_CLASSES))
 
 
 def ready_for_duel(earlier: dict | None) -> None:
@@ -1662,7 +1678,9 @@ def main() -> None:
                     help="run the round's sims, configs and runs/ in this checkout (e.g. a worktree detached at a tag) "
                          "instead of the one holding this script; the layout code stays this script's (accept_gate.py)")
     ap.add_argument("--runs-dir", type=Path, help="with --manifest-only: write configs and manifest here instead of runs/")
+    ap.add_argument("--engine", choices=tuple(ENGINES), default="fast", help="how XMage runs: one kept process a worker, or the way before it")
     a = ap.parse_args()
+    use_engine("classic" if a.fresh_engines else a.engine)
     if a.max_games < 1:
         raise SystemExit("--max-games must be at least 1")
     global ROOT, BASE, RUNS
@@ -1777,9 +1795,8 @@ def main() -> None:
     elif layout in ("swap96", "table96", "mono96", "twin48", "late", "focal", "wide"):
         if changed := old_pilots_differ():
             raise SystemExit("the old pilots have changed:\n  " + "\n  ".join(changed))
-        most = MAX_WORKERS if "one_process=true" in os.environ.get("COMMANDER_LAB_PERF", "") else DUEL_GAMES
-        if a.max_games > most or a.fresh_engines:
-            raise SystemExit(f"a {layout} round is played by the pool of workers, at most {most} games at once")
+        if a.max_games > DUEL_GAMES or a.fresh_engines:
+            raise SystemExit(f"a {layout} round is played by the pool of workers, at most {DUEL_GAMES} games at once")
         EARLIER[:] = a.earlier or sorted(p for p in Path(__file__).resolve().parents[2].glob("CommanderAILab*/runs") if p != RUNS)
         if layout == "swap96":
             cells = cell_defs_swap96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))

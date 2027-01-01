@@ -1,0 +1,48 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeClient.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeClient.java
+index f8cebcc..bece4d7 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeClient.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeClient.java
+@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
+ public class BridgeClient {
+ 
+     private static final Logger logger = Logger.getLogger(BridgeClient.class);
+-    private static final int TABLE_POLL_INTERVAL_MS = 1000;
++    private static final int TABLE_POLL_INTERVAL_MS = Integer.getInteger("xmage.lab.tablePollMs", 1000); // patch 0033
+     private static final int TABLE_POLL_TIMEOUT_MS = 60000;
+     private static final int PING_INTERVAL_MS = 20000; // 20 seconds, same as normal client
+     private static final int MAX_RECONNECT_ATTEMPTS = 5;
+diff --git a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
+index 70c37a4..2d18594 100644
+--- a/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
++++ b/Mage.Client.Observer/src/main/java/mage/client/observer/ObserverMageFrame.java
+@@ -545,7 +545,7 @@ public class ObserverMageFrame extends MageFrame {
+                                 break;
+                             }
+                         }
+-                        Thread.sleep(1000);
++                        Thread.sleep(Integer.getInteger("xmage.lab.tablePollMs", 1000)); // patch 0033
+                     } catch (Exception e) {
+                         LOGGER.warn("keepAlive: error polling for ready state", e);
+                     }
+@@ -582,7 +582,7 @@ public class ObserverMageFrame extends MageFrame {
+                     }
+                 }
+                 try {
+-                    Thread.sleep(1000);
++                    Thread.sleep(Integer.getInteger("xmage.lab.tablePollMs", 1000)); // patch 0033
+                 } catch (InterruptedException ex) {
+                     Thread.currentThread().interrupt();
+                     return;
+diff --git a/Mage.Server/src/main/java/mage/server/game/GamesRoomImpl.java b/Mage.Server/src/main/java/mage/server/game/GamesRoomImpl.java
+index 363e5a4..21684c6 100644
+--- a/Mage.Server/src/main/java/mage/server/game/GamesRoomImpl.java
++++ b/Mage.Server/src/main/java/mage/server/game/GamesRoomImpl.java
+@@ -59,7 +59,7 @@ public class GamesRoomImpl extends RoomImpl implements GamesRoom, Serializable {
+                 LOGGER.fatal("Games room update error: " + e.getMessage(), e);
+             }
+ 
+-        }, 2, 2, TimeUnit.SECONDS); // TODO: is it ok for performance?
++        }, 2000, Integer.getInteger("xmage.lab.tablePollMs", 2000), TimeUnit.MILLISECONDS); // patch 0033: a lab server shows a new table at once
+     }
+ 
+     @Override
