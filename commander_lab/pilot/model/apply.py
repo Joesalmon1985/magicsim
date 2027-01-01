@@ -6,6 +6,7 @@ from ..budget import tick
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import parts_of
+from ..cards.text import exiles_itself
 from .effects import Scene, resolve
 from .chance import all_goes, spared
 from .enter import cast_happens, enter, happened, life_paid, stop, tapped, was_of
@@ -236,7 +237,7 @@ def _to_grave(state: State, item: Item, done: bool = False) -> State:
     flashed = bool(parts_of(item.way) & {"flashback", "harmonize"})
     if done and not flashed and any(isinstance(e, v.ShuffleItself) for e in item.card.cast):
         return replace(state, top=(), unseen=state.unseen | {item.card.name}, me=replace(state.me, library_size=state.me.library_size + 1))
-    return put(state, (item.thing,), "exile" if flashed else "graveyard")       # type: ignore[arg-type]
+    return put(state, (item.thing,), "exile" if flashed or done and exiles_itself(item.card.name) else "graveyard")       # type: ignore[arg-type]
 
 
 def settle(state: State) -> State:

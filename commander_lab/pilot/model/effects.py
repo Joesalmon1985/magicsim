@@ -23,6 +23,7 @@ from .pay import pay
 from .scene import Scene, number
 from .guard import attached
 from .making import _amass, _change_places, _counters, _token
+from .refill import given_up, held_back
 from .rules import MINUS, PLUS, Unreadable, all_abilities, amount, exact, free_at_once, holds, matches
 from .state import Item, Kind, LIB, Pick, Ref, Side, State, Thing, UNKNOWN, added, meant, replace
 
@@ -140,8 +141,9 @@ def _others_draw(state: State, e: v.Draw, n: int, scene: Scene) -> State:
     """Their hands are not foreseen, but who has to draw from an empty library has lost."""
     if e.may or e.unless_paid or e.who not in (v.EACH, v.OPPONENTS):
         return state
+    n, sure = (min(n, 1), False) if held_back(state) else (n, True)
     return replace(state, others=tuple(replace(o, library_size=max(0, o.library_size - n), hand_size=o.hand_size + min(n, o.library_size),
-                                               lost=o.lost or o.library_size < n) for o in state.others))
+                                               lost=o.lost or sure and o.library_size < n) for o in state.others))
 
 
 def _unnamed(state: State) -> State:
@@ -236,11 +238,8 @@ def _put_from_hand(state: State, e: v.PutFromHand, scene: Scene) -> State:
 
 
 def _new_hands(state: State, e: v.NewHands, scene: Scene) -> State:
-    state = chance.all_goes(state)
-    n = 7.0 if e.n == "most" else float(max(0, amount(state, e.n)))         # the hand is counted before it goes
-    if not e.shuffle:
-        state = hand_gone(move(state, tuple(t.ref for t in state.hand), "graveyard"))
-    return stop(replace(state, hand=(), fresh=state.fresh + n), "new hands")
+    state, n = given_up(chance.all_goes(state), e, lambda x: amount(state, x))      # type: ignore[arg-type]  # the hand is counted before it goes
+    return _draw(state, v.Draw(n, who=YOU if e.may else e.who), scene)
 
 
 def _discard(state: State, e: v.Discard, scene: Scene) -> State:

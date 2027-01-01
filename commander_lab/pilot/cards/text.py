@@ -137,4 +137,10 @@ def gives_to_its_target(card: str) -> bool:
     return re.search(r"^target player draws|[.>] ?target player draws|untap all tapped permanents of that type that player controls", text) is not None
 
 
-__all__ = ["effects_said", "gives_to_its_target"]
+@lru_cache(maxsize=None)
+def exiles_itself(card: str) -> bool:
+    """"Exile this spell" as a sentence of its own: it does not come to the graveyard, and nothing brings it back from there."""
+    return any(re.search(r"(?:^|[.)>]\s*)Exile \{this\}\.", r) for r in catalogue().get(card, {}).get("rules") or ())
+
+
+__all__ = ["effects_said", "exiles_itself", "gives_to_its_target"]
