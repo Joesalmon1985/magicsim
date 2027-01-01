@@ -11,7 +11,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..decks.recipe import Deck, ENGINE
 from ..model.mana import outputs
-from ..model.rules import all_abilities, forbidden, holds
+from ..model.rules import all_abilities, forbidden, holds, power
 from ..model.state import Side, State, Thing, replace
 from ..weights import WEIGHTS, total
 from . import facts
@@ -24,6 +24,8 @@ LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
 
 HAND_LIMIT = 7
+MOST_CLOCK = 2.0                                      # they kill us twice over: more is no worse
+MOST_POWER = 60                                       # of one opponent
 MANA = ("board_land_mana", "board_land_mana_to_come", "board_mana", "board_mana_to_come")
 MOST_MANA = 5                                         # of one source: more is seldom all spent
 
@@ -74,6 +76,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     if state.top:                                                     # the card we draw next, whatever brought it there
         out["top_card"] = total(in_hand(Thing("top", find(state.top[0])), deck, made, coming), WEIGHTS.position)
     out["theirs"] = sum(map(_theirs, state.others))
+    out["their_clock"] = min(MOST_CLOCK, sum(_arms(state, o) for o in state.others if o.life > 0) / max(1, lasts))
     out["their_gift"] = sum(facts.finds_while_here(t.card) for o in state.others for t in o.battlefield if facts.passes_on(t.card))
     out["their_hand"] = sum(min(o.hand_size, 7) for o in state.others if o.life > 0)
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
@@ -110,6 +113,13 @@ def _theirs(o: Side) -> float:
     if "board" not in o.memo:
         o.memo["board"] = sum(total(_board(t), WEIGHTS.position) for t in o.battlefield)
     return o.memo["board"]
+
+
+def _arms(state: State, o: Side) -> int:
+    """The power of their creatures: what may come at us in a round, whoever it is sent at in the end."""
+    if "arms" not in o.memo:
+        o.memo["arms"] = min(MOST_POWER, sum(max(0, power(state, t)) for t in o.battlefield if t.card.is_creature and "defender" not in t.card.keywords))
+    return o.memo["arms"]
 
 
 def life_to_come(state: State) -> int:
