@@ -215,3 +215,22 @@ L and G 14 to 15, L and W 12 to 6 (not proven, 0.24).
   as worth more cards, and the danger was seen only in the last four turns. The next version repairs this.
 - At turn 9 d-9 has more mana and power than its opponents (mana 10.0 to 5.4, power 21.7 to 7.5; first 91 deals). Lost games are behind already at turn 5 (5.5 mana and 6.0 cards in hand against
   7.1 and 4.4 in games won).
+
+## d-11 and d-11h on the development deals (tr-w01d11, 1 January)
+
+| 159 deals | wins | no winner |
+|---|---|---|
+| A (old pilots) | 25 of 157 | 20 |
+| G (d-7) | 59 of 159 | 5 |
+| L (d-9) | 58 of 159 | 5 |
+| **N (d-11: the repairs from d-9's games, 80 more cards read)** | **67 of 159** | 5 |
+| P (d-11h: the same, and the life of a strong opponent counts for more) | 62 of 159 | 4 |
+
+Matched deals, won by the one only and by the other only: N and A 50 to 9, N and C 47 to 4 (both p < 0.001); N and d-4 31 to 16 (0.04), N and W 21 to 6 (0.006), N and L 14 to 5 (0.06),
+N and G 21 to 13 (0.23); P and N 10 to 15 (0.42).
+
+- N has the highest number so far. It was repaired with the help of these deals, and it is one of several versions compared, so the single p-values say less than they seem to: held-out deals decide.
+- To attack the strongest opponent more often does not help as it was done here, though the records go with it. P stays out; the weights are set back (`their_hold = 0`), the feature stays.
+- Five games of N still end with an empty library (L 7).
+
+**Next, decided before it is played:** the held-out deals of seed 1767, N on all 318 and A on the 159 of the second pass (run tr-w02n).
