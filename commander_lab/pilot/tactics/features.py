@@ -83,6 +83,7 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     out["their_gift"] = sum(facts.finds_while_here(t.card) for o in state.others for t in o.battlefield if facts.passes_on(t.card))
     out["their_hand"] = sum(min(o.hand_size, MOST_HAND) for o in state.others if o.life > 0)
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
+    out["their_hold"] = sum(max(0, min(o.life, 40)) * (max(0.0, _theirs(o)) + min(o.hand_size, MOST_HAND)) for o in state.others)      # life is worth what it keeps in the game
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
     out["ways_to_win"] = ways_left(state, deck)
     out["another_turn"] = sum(not lose for lose in state.turns)

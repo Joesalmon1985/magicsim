@@ -131,3 +131,13 @@ def test_who_may_draw_can_say_no(library: int, held: int, said: str) -> None:
 @pytest.mark.parametrize("name, free", [("Verduran Enchantress", True), ("Enchantress's Presence", False)])
 def test_you_may_draw_stays_an_offer(name: str, free: bool) -> None:
     assert [e.may for t in find(name).triggers for e in t.effects if isinstance(e, Draw)] == [free]
+
+
+def test_the_life_of_who_is_strong_counts_for_more() -> None:
+    """Ten damage to who has five creatures or to who has none: the blockers alone decided, and the strongest was left alone."""
+    many = tuple(Thing(f"w{k}", find("Grizzly Bears")) for k in range(5))
+    def hold(strong: int, weak: int) -> float:
+        state = State(me=Side("me", library_size=50), others=(Side("a", life=strong, battlefield=many, hand_size=3), Side("b", life=weak, hand_size=3)))
+        return measure(state, position((), ())[1])["their_hold"]
+    assert hold(30, 40) < hold(40, 30) < hold(40, 40)
+    assert hold(50, 40) == hold(40, 40), "beyond forty it counts no more"

@@ -44,12 +44,14 @@ board_worn = 0.25                # an Equipment or Aura of ours on a creature of
 board_worn_power = 0.1           # each point of power it gives there, up to 6
 board_worn_triggers = 0.5        # what happens when its bearer attacks, hits or dies
 board_bearer = 0.04              # each point of power its bearer has by itself, up to 5
-their_life = -0.015              # each point of each opponent, up to 40
+their_hold = -0.004                # each point of life of each opponent, up to 40, times what that one has in play and in hand: who is strong is brought down first. Measured on 25,668 positions
+                                 # of 1,107 development games: from round 6 on a point of the strongest goes with five times as much as one of the weakest; to be tried in matched games
+their_life = -0.005              # each point of each opponent, up to 40
 another_turn = 3.0               # an extra turn that costs us nothing: a card, a land drop and our mana once more; a first guess
 top_card = 0.85                  # the known card we draw next, times its worth in hand: one draw later
 an_opponent = -3.0               # each who is still there
 their_clock = -6.0               # the power of their creatures as a part of our life, up to 2. Measured on 14,419 positions of 630 development games: 11 to 25 cards; taken low, since who is ahead has the power
-theirs = -0.33                   # the value of what the opponents have in play: a third of ours, as measured for cards, power, life and the rest alike (position_fit.py)
+theirs = -0.2                    # the value of what the opponents have in play: a third of ours, as measured for cards, power, life and the rest alike (position_fit.py)
 their_hand = -0.33              # each card in an opponent's hand, up to 10 of each: measured at 0.30 to 0.42 of a card of ours in every half of 14,419 positions; what all draw helps nobody
 their_gift = -0.3                # each card that something which passes on when used can find for the opponent who has it, besides what it is worth in play; a first guess
 board_static = 1.2               # a lock, a tax, more mana

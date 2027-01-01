@@ -168,3 +168,16 @@ Nissa's extra mana has, Extort (mostly refused, without a plan).
 but our bridge gives it no name ("Unknown (...)"), so the pilot never takes it: 45 such cards in 159 games of d-7. The player is allowed to see that card. It
 needs a change in the bridge (`BridgeViewLocator.findCardViewById` does not look among the cards shown to the player), which waits for the next planned
 engine update. Most of the other unnamed choices look like the second entry of a two-faced card that is offered by name as well.
+
+## Whom we attack (d-9, 1 January)
+
+`scripts/attack_targets.py tr-w01d9:L` reads from the records whom each seat attacked while three opponents were alive.
+
+- In rounds 6 to 8 we sent 41 % of our attackers at the opponent with the least power and 23 % at the one with the most; 69 % went at whoever had the fewest untapped creatures.
+- In games we lost, the later winner received 18 to 23 % of our attackers in every stretch of the game; one of three by chance would be 33 %.
+- At turn 7 of a lost game the later winner has more than twice our power (19.7 against 9.0), at the same mana.
+- Why: the value of a position counted each point of life of every opponent alike, so that only the blockers told one from the other.
+- What the records say (25,668 positions of 1,107 development games, `position_rows.py`): from round 6 on, a point of life of the strongest goes with about twice as much as one of the
+  second and five times as much as one of the weakest (-0.040, -0.020, -0.007). In rounds 3 to 5 there is no such difference. This tells what goes with winning, not what causes it.
+- Tried next: `their_hold`, life times what that opponent has in play and in hand. On a quarter of the recorded attacks of d-9 the strongest then receives 40 % in rounds 6 to 10 instead of
+  19 %, the later winner 30 % instead of 13 %, with as many attackers sent. Whether it wins games, matched deals must show.
