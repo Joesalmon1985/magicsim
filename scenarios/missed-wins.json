@@ -1,0 +1,16 @@
+[
+ {"id": "araumi-encore", "row": 6, "deck": "B4-araumi", "lives": 10, "hand": [],
+  "battlefield": ["Araumi of the Dead Tide", "Island", "Island", "Island", "Swamp", "Swamp", "Swamp"],
+  "graveyard": ["Kokusho, the Evening Star", "Unmarked Grave", "Buried Alive", "Cabal Ritual"]},
+ {"id": "araumi-encore-end-of-turn", "row": 6, "deck": "B4-araumi", "lives": 15, "hand": [],
+  "battlefield": ["Araumi of the Dead Tide", "Island", "Island", "Island", "Swamp", "Swamp", "Swamp"],
+  "graveyard": ["Kokusho, the Evening Star", "Unmarked Grave", "Buried Alive", "Cabal Ritual", "Dark Ritual"]},
+ {"id": "brallin-eye", "row": 5, "deck": "B4-brallin-and-shabraz", "lives": 12,
+  "hand": ["Ophidian Eye", "Forgotten Cave", "Swan Song", "Rhystic Study", "Smothering Tithe", "Cast Out", "Neutralize"],
+  "battlefield": ["Brallin, Skyshark Rider", "Island", "Island", "Mountain", "Plains", "Steam Vents"], "graveyard": []},
+ {"id": "brallin-curiosity", "row": 5, "deck": "B4-brallin-and-shabraz", "lives": 9,
+  "hand": ["Curiosity", "Lonely Sandbar", "Swan Song", "Rhystic Study", "Smothering Tithe", "Cast Out", "Neutralize", "Starstorm"],
+  "battlefield": ["Brallin, Skyshark Rider", "Island", "Island", "Mountain"], "graveyard": []},
+ {"id": "teneb-hulk", "row": 1, "deck": "B4-teneb", "lives": 40, "hand": ["Reanimate"],
+  "battlefield": ["Viscera Seer", "Swamp", "Swamp", "Plains", "Forest"], "graveyard": ["Protean Hulk"]}
+]

@@ -104,7 +104,9 @@ def config(deck: str, scs: list[dict], out: Path) -> Path:
     for sc in scs:
         p = out / f"{sc['id']}.txt"
         hand = f"hand = {' | '.join(sc['hand'])}\n" if sc["hand"] else ""
-        p.write_text(f"# {sc['id']}\n[Pilot]\nstart = yes\nskip_draw = yes\nlife = 40\n{hand}battlefield = {' | '.join(sc['battlefield'])}\n", encoding="utf-8")
+        hand += f"graveyard = {' | '.join(sc['graveyard'])}\n" if sc.get("graveyard") else ""
+        others = "".join(f"[{n}]\nlife = {sc['lives']}\n" for n in DULL) if sc.get("lives") else ""
+        p.write_text(f"# {sc['id']}\n[Pilot]\nstart = yes\nskip_draw = yes\nlife = 40\n{hand}battlefield = {' | '.join(sc['battlefield'])}\n{others}", encoding="utf-8")
         files.append(p.as_posix())
     head = (ROOT / "configs" / "cedh" / "goldfish-kinnan.toml").read_text(encoding="utf-8").split("[[seats]]")[0]
     head = re.sub(r"^stall_minutes = .*$", "", head, flags=re.M).replace("rotate_seats = true", "rotate_seats = false").replace('recording = "benchmark"', 'recording = "training"')

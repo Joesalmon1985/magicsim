@@ -81,7 +81,7 @@ def words_of(action: Action, offered: Option | None) -> str:
     card = find(lender or action.source.name)
     ability = card.ability(key)
     if ability is None:
-        return ""
+        return "encore " if key == "encore" else ""                          # given to it for the turn: the engine prints it as its own
     if ability.zone == HAND:                                                 # its words may stand in tags; unnamed, the bridge takes the cast
         return ability.cost
     loyalty = next((f"{sign}{c.count}" if c.count else "0" for c in ability.extra for kind, sign in ((AddCounters, "+"), (RemoveCounters, "-"))
