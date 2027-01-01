@@ -3,6 +3,7 @@
 import pytest
 from test_from_grave import at as placed
 
+from commander_lab.pilot.cards import find, vocabulary as v
 from commander_lab.pilot.cards.text import gives_to_its_target
 from commander_lab.pilot.execute.reply import untapping
 from commander_lab.pilot.model.actions import Wishes, actions
@@ -51,3 +52,11 @@ def test_whom_a_spell_is_for(name: str, ours: bool) -> None:
 def test_what_is_untapped() -> None:
     kinds = tuple(Option(str(k), n) for k, n in enumerate(("Artifact", "Creature", "Land")))
     assert untapping(Prompt(Ask.ONE_OF, Topic.WHICH_TO_UNTAP, kinds)) == w.choose("2") and untapping(Prompt(Ask.YES_NO, Topic.TAP_OR_UNTAP)) == w.NO
+
+
+def test_a_free_spell_behind_an_effect_does_not_hide_the_effect() -> None:
+    """Baral's Expertise: what it returns is known, and the spell for nothing can only help us."""
+    for name in ("Baral's Expertise", "Kari Zev's Expertise", "Electrodominance"):
+        said = find(name).cast
+        assert said and all(not isinstance(e, v.Unsaid) or e.trifle for e in said), name
+    assert isinstance(find("Baral's Expertise").cast[0], v.Bounce) and find("Baral's Expertise").cast[0].count == 3

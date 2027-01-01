@@ -54,6 +54,7 @@ def _big(word: str) -> int | str | None:
 STANDING: tuple[tuple[str, Callable[[re.Match[str]], E | None]], ...] = (
     (r"search your library for an instant card or a card with flash, reveal it, put it into your hand, then shuffle",
      _say(Search(either(of(INSTANT), Filter(keyword="flash")), to=HAND))),
+    (r"you may cast a spell with mana value (?:\d+|x) or less from your hand without paying its mana cost", _say(_less("a spell of ours for nothing"))),
     (r"cipher", _say(_less("no copies later"))),
     (r"search your library for a creature or land card and reveal it\. put it onto the battlefield tapped if it's a land card\. otherwise, put it into your hand\. then shuffle",
      _say(Search(of(CREATURE, LAND), to=HAND), _less("a land comes onto the battlefield instead"))),
