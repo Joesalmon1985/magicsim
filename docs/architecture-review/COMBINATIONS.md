@@ -55,3 +55,7 @@ Three more were faults of the test set-up: no other creature on the board where 
 since build d-6, among them both of Ultron's and Breya's, whose last card was in hand. Two faults that the rest showed are repaired after d-7: leave that an *ability* gives
 (Emry, Ranger-Captain of Eos, Time Sieve, Teferi) was forgotten as soon as it resolved, and a loop was known to a deck only with the first card named for each place (Blood Artist, not Syr Konrad).
 Several of those that did not win give mana or tokens without an end of their own: there a win is not to be expected.
+
+**1 January, run e13 (after those repairs, and two more: a spare creature begins a loop, many lands no longer hide one):** of 127 combinations tried **97 won** in XMage, 4 turned and 26 did
+neither. Of those that end a game by themselves one is left (Teshar + Lion's Eye Diamond, whose outlet needs something to give up). The others give mana, cards or creatures in decks where
+nothing at hand ends the game with them, or need a fuller board than the test lays out (Sanctum Weaver, Circle of Dreams Druid); an Aura used to be laid out with nothing to enchant.

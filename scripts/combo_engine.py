@@ -39,9 +39,9 @@ def lands_of(names: list[str]) -> list[str]:
 
 
 def _lies(name: str, pieces: tuple[str, ...]) -> bool:
-    """In play from the start. What does its work as it enters is cast, if a spell belongs to the combination."""
+    """In play from the start. What does its work as it enters is cast, if a spell belongs to the combination; an Aura has to be put on something."""
     c = card(name)
-    return c.is_permanent and not (any(t.when == ENTERS for t in c.triggers) and any(not card(p).is_permanent for p in pieces))
+    return c.is_permanent and "Aura" not in c.subtypes and not (any(t.when == ENTERS for t in c.triggers) and any(not card(p).is_permanent for p in pieces))
 
 
 def company(names: list[str], pieces: tuple[str, ...], before: list[str], more: int = 0) -> list[str]:
