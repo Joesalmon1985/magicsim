@@ -1518,10 +1518,10 @@ YOUNG_S = 300.0           # a worker this young has not committed its memory yet
 
 def room_for_one_more(young: int, extra_gb: float) -> bool:
     """Whether the machine can promise memory to one more worker now, with what ``young`` running ones will still take."""
-    from commander_lab.pool import RESERVE_GB, WORKER_GB, commit_gb
+    from commander_lab.pool import RESERVE_GB, commit_gb, worker_gb
 
     commit = commit_gb()
-    return commit is None or commit[1] - commit[0] - RESERVE_GB >= (young + 1) * (WORKER_GB + extra_gb)
+    return commit is None or commit[1] - commit[0] - RESERVE_GB >= (young + 1) * (worker_gb() + extra_gb)
 
 
 def run_pool(round_id: str, cells: list[dict], max_games: int, port_base: int, round_dir: Path) -> None:
@@ -1777,8 +1777,9 @@ def main() -> None:
     elif layout in ("swap96", "table96", "mono96", "twin48", "late", "focal", "wide"):
         if changed := old_pilots_differ():
             raise SystemExit("the old pilots have changed:\n  " + "\n  ".join(changed))
-        if a.max_games > DUEL_GAMES or a.fresh_engines:
-            raise SystemExit(f"a {layout} round is played by the pool of workers, at most {DUEL_GAMES} games at once")
+        most = MAX_WORKERS if "one_process=true" in os.environ.get("COMMANDER_LAB_PERF", "") else DUEL_GAMES
+        if a.max_games > most or a.fresh_engines:
+            raise SystemExit(f"a {layout} round is played by the pool of workers, at most {most} games at once")
         EARLIER[:] = a.earlier or sorted(p for p in Path(__file__).resolve().parents[2].glob("CommanderAILab*/runs") if p != RUNS)
         if layout == "swap96":
             cells = cell_defs_swap96(a.seed, set().union(*(used_game_seeds(d, a.round) for d in (RUNS, *EARLIER))))

@@ -45,7 +45,13 @@ def fresh_process_state() -> None:
 
 
 WORKER_GB = 3.8        # committed at its peak by one worker: server, spectator, bridges and Python (measured, perf-w5)
+NODE_GB = 2.6          # the same for a worker whose engine is one process (perf.one_process)
 RESERVE_GB = 3.0       # left for everything else on the machine
+
+
+def worker_gb() -> float:
+    """What one worker of this run commits. The switch is the whole run's: COMMANDER_LAB_PERF reaches every worker."""
+    return NODE_GB if "one_process=true" in os.environ.get("COMMANDER_LAB_PERF", "").replace(" ", "") else WORKER_GB
 
 
 def commit_gb() -> tuple[float, float] | None:
@@ -72,7 +78,7 @@ def workers_that_fit(wanted: int, commit: tuple[float, float] | None = None) -> 
     commit = commit or commit_gb()
     if commit is None:
         return wanted
-    return max(1, min(wanted, int((commit[1] - commit[0] - RESERVE_GB) / WORKER_GB)))
+    return max(1, min(wanted, int((commit[1] - commit[0] - RESERVE_GB) / worker_gb())))
 
 
 def session_key(cfg: Any) -> str:
