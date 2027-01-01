@@ -8,9 +8,9 @@ from commander_lab.pilot.cards.vocabulary import Draw
 from commander_lab.pilot.decks import bluefarm, kinnan, rogthras
 from commander_lab.pilot.model.state import Item, Side, State, Thing, replace
 from commander_lab.pilot.tactics.ahead import chance
-from commander_lab.pilot.tactics.asked import decide
+from commander_lab.pilot.tactics.asked import decide, welcome
 from commander_lab.pilot.tactics.combat import strike
-from commander_lab.pilot.tactics.ends import runs_out, ways_left
+from commander_lab.pilot.tactics.ends import cards_left, runs_out, ways_left
 from commander_lab.pilot.tactics.features import measure
 from commander_lab.pilot.tactics.planner import _Then
 from commander_lab.pilot.tactics.value import value
@@ -141,3 +141,27 @@ def test_the_life_of_who_is_strong_counts_for_more() -> None:
         return measure(state, position((), ())[1])["their_hold"]
     assert hold(30, 40) < hold(40, 30) < hold(40, 40)
     assert hold(50, 40) == hold(40, 40), "beyond forty it counts no more"
+
+
+def waiting(name: str, library: int, n: int = 1, mine: bool = True) -> State:
+    card = find(name)
+    items = tuple(Item(f"t{k}", card, mine, "me" if mine else "a", card.triggers[0].effects, is_spell=False, thing=Thing(f"s{k}", card)) for k in range(n))
+    return replace(army(0, library), stack=items, active="me")
+
+
+@pytest.mark.parametrize("state, left", [
+    (waiting("Tatyova, Benthic Druid", 1, 2), -1),                     # two draws wait, one card is there
+    (waiting("Tatyova, Benthic Druid", 30, 2), 28),
+    (waiting("Aesi, Tyrant of Gyre Strait", 1, 2), 1),                 # those we may decline
+    (waiting("Tatyova, Benthic Druid", 1, 2, mine=False), 1)])         # and those of another do not count
+def test_draws_that_wait_are_as_good_as_drawn(state: State, left: int) -> None:
+    """The model stopped at a choice above them, and "one card in the library" looked safe."""
+    assert cards_left(state) == left
+    assert (value(state, position((), ())[1]) <= -900) is (left <= 0)
+
+
+@pytest.mark.parametrize("library, held, said", [(40, 7, True), (2, 9, False)])
+def test_an_offer_that_is_best_declined_is_not_welcome(library: int, held: int, said: bool) -> None:
+    state = waiting("Aesi, Tyrant of Gyre Strait", library)
+    state = replace(state, hand=tuple(Thing(f"h{k}", find("Grizzly Bears")) for k in range(held)))
+    assert welcome(state, state.stack[0], position((), ())[1]) is said

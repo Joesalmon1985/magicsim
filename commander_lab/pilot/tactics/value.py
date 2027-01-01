@@ -13,6 +13,7 @@ from ..model.pay import pay
 from ..model.state import Side, State, Thing, replace
 from ..weights import WEIGHTS, total
 from . import facts, features
+from .ends import cards_left
 
 WON = 1000.0                                          # the end of the game is no judgement: more than any sum of features
 
@@ -24,7 +25,7 @@ def value(state: State, deck: Deck, *, ends: bool = True) -> float:
         return value(replace(state, turns=(), last_turn=False, owed=()), deck, ends=ends) - owing
     if state.lost:
         return -2 * WON                                                                             # worse than what loses with the next draw
-    if state.me.library_size <= 0 and not _wins_empty(state):
+    if cards_left(state) <= 0 and not _wins_empty(state):
         return -WON
     worth = total(features.measure(state, deck, ends=ends), WEIGHTS.position)
     if not ends or not features.doomed(state):

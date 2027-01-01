@@ -47,7 +47,7 @@ def ways_left(state: State, deck: Deck) -> float:
 def runs_out(state: State) -> float:
     """The part of the turns we still need for which the library has no card left: at the draw we cannot make we lose. Nothing to
     fear for who wins with an empty library and has the card for it, in hand, in play or among those still to be drawn."""
-    left, each = state.me.library_size, _each_turn(state)
+    left, each = cards_left(state), _each_turn(state)
     if state.won or left >= SEEN * each:
         return 0.0
     if any(_wins_empty(n) for n in (*(t.card.name for z in (state.hand, state.me.battlefield, state.me.command) for t in z), *state.unseen)):
@@ -55,6 +55,13 @@ def runs_out(state: State) -> float:
     turns = _turns_needed(state)
     need = each * (1 if turns == 1 else min(SEEN, SLACK * turns))
     return (max(0, need - left) / need) ** 2                                      # the first that is missing is far away, the last is the game
+
+
+def cards_left(state: State) -> int:
+    """The library once our own abilities that wait on the stack have resolved: what they make us draw is as good as drawn, though the
+    model may have stopped before it."""
+    return state.me.library_size - sum(e.n for i in state.stack if i.mine and not i.is_spell for e in facts.words(i.effects)
+                                       if isinstance(e, v.Draw) and e.who == v.YOU and not e.may and isinstance(e.n, int))
 
 
 def _each_turn(state: State) -> int:
@@ -144,4 +151,4 @@ def _fetches(helper: Card, name: str) -> bool:
     return any(matches(w, find(name), x=99, asker=helper) for w in _takes(helper) if w.name not in (v.IT, v.SELF))
 
 
-__all__ = ["runs_out", "ways_left"]
+__all__ = ["cards_left", "runs_out", "ways_left"]

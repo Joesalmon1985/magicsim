@@ -64,7 +64,10 @@ def welcome(state: State, item: Item, deck: Deck) -> bool | None:
     if not _read(item):
         return None
     try:
-        return worth_now(_resolved(state, item, decide(state, item, deck)), deck) >= worth_now(replace(state, stopped="", stack=_below(state, item)), deck)
+        said = decide(state, item, deck)
+        if said is not None and any(p.what == "may" and p.word == "no" for p in said.picks):
+            return False                                                                   # the best answer is to decline
+        return worth_now(_resolved(state, item, said), deck) >= worth_now(replace(state, stopped="", stack=_below(state, item)), deck)
     except Unreadable:
         return None
 
