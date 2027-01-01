@@ -98,3 +98,14 @@ def test_the_whole_turn_from_the_hand(hand: str, field: str, unseen: tuple[str, 
     ("Protean Hulk|Reanimate", "Survival of the Fittest")])                                              # nothing gives it up
 def test_no_whole_turn_without_each_part(hand: str, field: str) -> None:
     assert not whole_turn(hand, field)
+
+
+@pytest.mark.parametrize("grave", ["Ashnod's Altar|Altar of Dementia", "Phyrexian Altar|Survival of the Fittest|Birthing Pod", "Ashnod's Altar|Birds of Paradise"])
+def test_what_lies_in_the_graveyard_for_good_is_no_part_of_a_loop(grave: str) -> None:
+    """The pilot had Hulk, Karmic Guide and an outlet in play and waited: it counted on Altars that had been milled."""
+    field = "Protean Hulk|Karmic Guide|Viscera Seer|Cartel Aristocrat"
+    dead = tuple(grave.split("|"))
+    unseen = ("Saffi Eriksdotter", "Zulaport Cutthroat", "Reveillark")
+    s = at("", f"{LANDS}|{field}", grave=grave, unseen="|".join(unseen))
+    with purse(300_000):
+        assert any(p.after.won for p in plans(s, deck_from(("Teneb, the Harvester",), {*LOOPERS, *field.split("|"), *unseen, *dead, "Ashnod's Altar", "Phyrexian Altar", "Altar of Dementia"})))

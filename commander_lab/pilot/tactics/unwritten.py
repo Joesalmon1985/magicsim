@@ -16,7 +16,7 @@ from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.rules import matches
 from ..model.state import Action, Kind, PASS, State, Thing, replace
-from . import endless, riches
+from . import endless, facts, riches
 from .proof import emptied
 from .search import Line, mana_at_hand
 
@@ -38,7 +38,7 @@ def at_hand(state: State, deck: Deck) -> Iterator[frozenset[str]]:
 def within_reach(state: State, deck: Deck) -> Iterator[tuple[frozenset[str], str, frozenset[str]]]:
     """Loops whose missing cards something of ours on the battlefield brings when it dies, with an outlet: the cards, what dies, the missing ones.
     Those that lack least come first."""
-    here = {t.card.name for z in (state.me.battlefield, state.me.graveyard) for t in z}
+    field, grave = ({t.card.name for t in z} for z in (state.me.battlefield, state.me.graveyard))
     found: dict[tuple[frozenset[str], str], frozenset[str]] = {}
     for t in state.me.battlefield:
         looks = piled(t.card)
@@ -46,6 +46,7 @@ def within_reach(state: State, deck: Deck) -> Iterator[tuple[frozenset[str], str
             continue
         brings = {n for n in state.unseen if any(matches(s.what, find(n), asker=t.card) for s in looks)}
         for names in deck.loops:
+            here = field | {n for n in grave if any(facts.returns(find(m), n) for m in names)}              # what nothing in the loop brings back is gone
             ends = [frozenset({o}) for o in sorted(deck.outlets - names) if (o in here or o in brings) and by_itself(find(o))] if not names & deck.outlets else [frozenset[str]()]
             for more in sorted(ends, key=lambda o: (not o <= here, sorted(o)))[:1]:
                 lacks = (names | more) - here

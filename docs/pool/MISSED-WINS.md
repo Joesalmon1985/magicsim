@@ -1,0 +1,13 @@
+# Wins that were there and were not taken
+
+Seen in games, mostly by the person at the table. Each stays open until a permanent test holds it: the position, variations of it with other cards, and cases
+where it must not be claimed. What is written here is for the repair; nothing of it may be known to a pilot.
+
+| # | Deck | What was missed | Why | State |
+|---|---|---|---|---|
+| 1 | Teneb | Protean Hulk, a way to discard it, Reanimate and a sacrifice outlet: the whole turn from the hand | Hulk read as a search for one creature; loops that need a card that hurts left out; nothing planned to discard what it brings back | repaired, `tests/pilot/test_death_piles.py`; in the engine: open |
+| 2 | Teneb | Hulk, Karmic Guide and an outlet in play, and it waited | loops counted on Altars that lay in the graveyard for good | repaired, same tests, and on the recorded position |
+| 3 | Teneb | Reanimate spent on the sacrifice outlet while Protean Hulk was in hand | nothing says what a card in hand is kept for | open |
+| 4 | Teneb | with four lands a tutor took Protean Hulk; Entomb would have won next turn with Reanimate in hand | what a loop from the library lacks for next turn is not looked for | open |
+| 5 | Brallin and Shabraz | Ophidian Eye went on Shabraz. On Brallin every discard hurts three opponents and may draw three cards; a cycling card starts it, and the discard down to seven cards at the end of the turn goes on with it | damage by an ability is no hit for the enchantment; the discard at the end of the turn is not part of the model | open |
+| 6 | Araumi | the commander itself: encore given to a creature card in the graveyard | its ability is not read at all | open |

@@ -532,6 +532,15 @@ def _with_x(said: E, n: Amount) -> E | None:
         return None
 
 
+_ONE_DOES = re.compile(r"(?:^|(?<=\. )|(?<=, ))((?:each|target|that|defending) (?:other )?(?:opponent|player)) (?:loses|discards|sacrifices|mills|gains) [^.]+", re.I)
+_AND_DOES = re.compile(r"(,? and |, )(?=(?:loses|discards|sacrifices|mills|gains \w+ life)\b)")
+
+
+def _whose(text: str) -> str:
+    """Who does it, said again for everything that one does: "target opponent sacrifices a creature, discards a card, and loses 3 life"."""
+    return _ONE_DOES.sub(lambda m: _AND_DOES.sub(lambda n: f"{n[1]}{m[1].lower()} ", m[0]), text)
+
+
 def effects(text: str) -> E | None:
     """All of a text of effects, or None."""
     text = text.strip(" .")
@@ -539,6 +548,7 @@ def effects(text: str) -> E | None:
         return None
     if (one := _clause(text)) is not None:
         return one
+    text = _whose(text)
     if m := re.fullmatch(r"[Yy]ou may pay ((?:\{[^}]+\})+)\. (?:If|When) you do, (.+)", text):
         if "{X}" in m[1] or "{E}" in m[1].upper():                                 # energy is no mana
             return None
