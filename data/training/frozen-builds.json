@@ -135,9 +135,9 @@
   },
   {
    "name": "d-13",
-   "commit": "e7a942e40c0fb9c9b3ccbb08da21be2f3081b970",
+   "commit": "d400dc463fcee4934069ca1006271515e59062d2",
    "played": "tr-p01, version S: the baseline of the specialist comparison",
-   "note": "d-12 and: mana of what was sacrificed, loops that need a card that hurts, loops put together from the library by what dies (Protean Hulk); and, before it had played: encore, wins at the end of the turn, storm cards, no more fetched than planned, promises remembered (Teneb's, Araumi's and Brallin's missed wins)"
+   "note": "d-12 and: mana of what was sacrificed, loops that need a card that hurts, loops put together from the library by what dies (Protean Hulk); and, before it had played: encore, wins at the end of the turn, storm cards, no more fetched than planned, promises remembered (Teneb's, Araumi's and Brallin's missed wins); refills followed to the end"
   }
  ]
 }
