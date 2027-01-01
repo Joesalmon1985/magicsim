@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "note": "Deals a person won (scripts/human_targets.py). own_turn: the person's own turn of the win. The owner gave this deal for training on 1 January 2027; other deals above 2^31 stay the owner's.",
+ "note": "Deals a person won (scripts/human_targets.py). own_turn: the person's own turn of the win. The owner gave these deals for training on 1 January 2027; other deals above 2^31 stay the owner's.",
  "targets": [
   {
    "id": "teneb-hulk-01",
@@ -56,6 +56,62 @@
     "Scrubland",
     "Sylvan Library",
     "Vesperlark"
+   ]
+  },
+  {
+   "id": "araumi-encore-02",
+   "game_seed": 427765513632,
+   "own_turn": 10,
+   "opponents": "d-11",
+   "max_turns": 60,
+   "seats": [
+    {
+     "name": "Pilot",
+     "deck": "decks/benchmark/battle-box-162/B4/araumi.txt"
+    },
+    {
+     "name": "Hakbal",
+     "deck": "decks/benchmark/battle-box-162/B4/hakbal.txt"
+    },
+    {
+     "name": "Brallin",
+     "deck": "decks/benchmark/battle-box-162/B4/brallin-and-shabraz.txt"
+    },
+    {
+     "name": "Oloro",
+     "deck": "decks/benchmark/battle-box-162/B4/oloro.txt"
+    }
+   ],
+   "line": [
+    "own turn 3: Unmarked Grave puts a creature into the graveyard; own turn 4: Accursed Marauder makes everyone give up a creature, then Araumi",
+    "own turn 5: Buried Alive; own turn 6: Songs of the Damned pays for Persist on Archon of Cruelty and for Victimize, cast again by Vohar, on Kokusho and Sepulchral Primordial",
+    "own turn 7: encore on Accursed Marauder: three tokens, and Kokusho is the creature given up",
+    "own turn 8: encore on Kokusho with three opponents: the legend rule and the end of turn kill all three tokens, 15 life from each opponent",
+    "own turns 9 and 10: encore on Peregrine Drake and Syr Konrad, and Archon of Cruelty attacks until the last one is gone"
+   ],
+   "teaches": [
+    "encore: one token for each opponent, given to a card in our graveyard by an ability that exiles other cards from it",
+    "a legendary creature with a death trigger copied several times: the legend rule is the payoff",
+    "the graveyard filled on purpose, then the big creatures brought back instead of cast",
+    "to give up our own creature that wants to die when everyone has to"
+   ],
+   "others": [
+    1458959052,
+    92737561,
+    54291940,
+    1947524907,
+    903409770
+   ],
+   "proof": "the game was played to its end: the engine records the person as the winner on game turn 33",
+   "advice": [],
+   "hand": [
+    "Arcane Signet",
+    "Sunken Hollow",
+    "Swamp",
+    "Toxic Deluge",
+    "Underground River",
+    "Unmarked Grave",
+    "Vohar, Vodalian Desecrator"
    ]
   }
  ]
