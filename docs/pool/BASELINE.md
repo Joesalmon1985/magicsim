@@ -150,3 +150,22 @@ play. The 81 deals that both played, which are the first 81 begun and no choice 
 - Looking two turns ahead with the same thinking allowance wins no more games here either: only H 4, only E 10 (sign test about 0.18), and against d-4 8 to 17 (about 0.11). It is
   judged by the same valuation of positions, which did not know that we are being killed; it will be tried again with the new one (d-7w).
 - E against A 17 to 4, against C 15 to 1.
+
+## d-7 and d-7w on the development deals (tr-w01d7, 1 January)
+
+| | wins | no winner |
+|---|---|---|
+| A (old pilots) | 25 of 157 | 20 |
+| B (v11-a) | 18 of 157 | 17 |
+| C (v11-c) | 23 of 157 | 20 |
+| D (d-4) | 52 of 159 | 2 |
+| **G (d-7: the repairs)** | **59 of 159** | 5 |
+| W (d-7w: the repairs and the danger judgement) | 52 of 159 | 6 |
+
+Matched deals, won by the one only and by the other only: G and A 39 to 7, G and C 38 to 4, G and d-4 22 to 15 (not proven, sign test 0.3), W and d-4 19 to 19, G and W 17 to 10 (not proven, 0.25).
+A, B and C have no record for two of the deals. Eleven games had no winner: six reached the limit of 60 turns, two were draws, one the limit of an hour, and both games
+of one deal ended in an engine error.
+
+- The danger judgement does what it was made for: 81 of 128 removal spells cast against 57 of 127, 12 of 16 sweepers against 3 of 11 (the other players: 79 % and 65 %). It does not win
+  more games. So unused removal went with losing and was not what lost the games.
+- These are development deals: d-7 was repaired with the help of their lost games. Only held-out deals can tell how good it is.
