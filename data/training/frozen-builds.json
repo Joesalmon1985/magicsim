@@ -70,8 +70,20 @@
   {
    "name": "d-6",
    "commit": "2cfe8d2d50e1314b90241c3d75d24e5de7e17051",
-   "played": "tr-w01d6, version F",
+   "played": "not played: d-7 took its place",
    "note": "sixth generation of D: plans go on past triggers of ours that were not foreseen, a permanent does not pay for its own ability, loops found on a real board with the outlet spared"
+  },
+  {
+   "name": "d-7",
+   "commit": "bf376a6123e89158926a21f9f432f19eea4ec840",
+   "played": "tr-w01d7, version G",
+   "note": "d-6 and: every target of a spell is weighed, not only the first listed; loops whose last card is in hand; own triggers known on the stack; less memory"
+  },
+  {
+   "name": "d-7w",
+   "commit": "5eb15a3454a44539dc39025b5d03fc958e3d21cb",
+   "played": "tr-w01d7, version W",
+   "note": "d-7 with the danger judgement: their_clock -6, board_power 0.3, board_body 0.35"
   }
  ]
 }

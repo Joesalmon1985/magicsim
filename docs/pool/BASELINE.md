@@ -131,3 +131,22 @@ or a fault of the engine or bridge (A 3, C 8, D 4; two of C's were such faults),
 - No bracket by itself has enough deals for a statement; A's lead in B2 (14 to 10) is not one either.
 
 The second pass (159 deals) stays unplayed and is kept for a later generation. These games are not read for development.
+
+## d-5 and d-5h on the development deals (tr-w01d5, 1 January; stopped after 161 of 318 games)
+
+Stopped on purpose: a fault in every build so far (only the first listed target of a spell was weighed, `LOSSES.md`) makes the newer builds the ones to
+play. The 81 deals that both played, which are the first 81 begun and no choice of ours:
+
+| | wins | no winner |
+|---|---|---|
+| A (old pilots) | 9 of 79 | 12 |
+| B (v11-a) | 7 of 79 | 9 |
+| C (v11-c) | 8 of 79 | 13 |
+| D (d-4) | 26 of 81 | 2 |
+| E (d-5: more cards read) | 23 of 81 | 5 |
+| H (d-5h: d-5 that looks two turns ahead) | 17 of 81 | 5 |
+
+- Reading more cards did not win more games: only E 7, only d-4 10.
+- Looking two turns ahead with the same thinking allowance wins no more games here either: only H 4, only E 10 (sign test about 0.18), and against d-4 8 to 17 (about 0.11). It is
+  judged by the same valuation of positions, which did not know that we are being killed; it will be tried again with the new one (d-7w).
+- E against A 17 to 4, against C 15 to 1.
