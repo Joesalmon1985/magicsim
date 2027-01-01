@@ -42,6 +42,11 @@
     1046015141,
     465856215,
     1265451852
+   ],
+   "proof": "the person closed the game on own turn 5 with the sacrifice of Protean Hulk begun and the win declared, not played to its end: the turn is theirs, the engine has not confirmed it",
+   "advice": [
+    "a sacrifice loop with Zulaport Cutthroat in play wins, by many roads",
+    "Grand Abolisher early, before the win is tried, so that nobody can answer"
    ]
   }
  ]
