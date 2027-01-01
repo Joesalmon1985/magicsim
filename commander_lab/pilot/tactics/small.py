@@ -10,6 +10,7 @@ from ..decks.recipe import Deck
 from ..limits import Limit, limit
 from ..model.mana import sources
 from ..model.state import Action, Kind, Spend, State, Tap, Thing, replace
+from ..weights import WEIGHTS
 from . import facts
 from .search import mana_at_hand
 from .value import in_hand, on_board, value
@@ -45,12 +46,15 @@ def kept_on_top(t: Thing, deck: Deck, state: State) -> bool:
 
 
 def _need(things: list[Thing], deck: Deck, state: State) -> dict[str, float]:
-    """How much we need each. Lands beyond the third count for little, and cheap mana for much until there is enough."""
+    """How much we need each. Lands beyond the third count for little, and cheap mana for much until there is enough. A piece of a combination
+    counts for as much as we are further from it without it, whatever it costs."""
+    ours = frozenset(t.card.name for z in (state.hand, state.me.battlefield, state.me.command) for t in z) if deck.together else frozenset()
+    nearer = {n: WEIGHTS.position["pieces_together"] * (deck.on(ours | {n}) - deck.on(ours - {n})) if deck.together else 0.0 for n in {t.card.name for t in things}}
     lands = [t for t in things if t.card.is_land]
     spare = {t.id for t in lands[max(0, 3 - sum(t.card.is_land for t in state.me.battlefield)):]}
     pieces = {n for r in deck.recipes for g in (*r.pieces, r.also) for n in g}
     early = sum(facts.makes(t.card) > 0 for t in state.me.battlefield) < ENOUGH_MANA
-    return {t.id: (0.2 if t.id in spare else 2.5 if t.card.is_land else in_hand(t, deck)) + 1.0 * (t.card.name in pieces) - 0.1 * t.card.value
+    return {t.id: (0.2 if t.id in spare else 2.5 if t.card.is_land else in_hand(t, deck)) + 1.0 * (t.card.name in pieces) + nearer[t.card.name] - 0.1 * t.card.value
             + 1.5 * (early and _makes_for_good(t)) for t in things}
 
 
