@@ -66,7 +66,7 @@ def scenarios(decks: list[str], most: int, won: frozenset[str] = frozenset()) ->
     unplayable = {i for f in ("notes.toml", "notes-generic.toml") for i in tomllib.loads((POOL / f).read_text(encoding="utf-8")).get("unsupported", {})}
     said = json.loads(made.DATA.read_text(encoding="utf-8"))
     ends = {r["id"] for r in said["loops"] if r["ends"]} | {r["id"] for r in said["recipes"] if r["aim"] == "win"}
-    rows = {r["id"]: tuple(r["pieces"]) for r in (*said["loops"], *said["recipes"])}
+    rows = {r["id"]: tuple(p.split("|")[0] for p in r["pieces"]) for r in (*said["loops"], *said["recipes"])}
     can = json.loads((COMBOS / "competence.json").read_text(encoding="utf-8"))["decks"]
     worth: dict[str, dict[str, int]] = {}
     outlet: dict[tuple[str, str], str] = {}

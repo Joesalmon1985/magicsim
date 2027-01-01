@@ -62,6 +62,8 @@ def _line(state: State, deck: Deck, avoid: Refused) -> Line | None:
             found = endless.find(state, names, avoid=avoid)
             if found is None and (there := (deck.outlets - names) & {t.card.name for t in state.me.battlefield}):        # what it sets off there belongs to it
                 found, names, spared = endless.find(state, names | there, wanted=_hurts, avoid=avoid, spared=there), names | there, there
+            if found is None and (first := _to_begin_with(state, names, deck)):
+                found, names = endless.find(state, names | {first}, avoid=avoid, spared=spared, wanted=_hurts if spared else endless.any_), names | {first}
             if found is None:
                 continue
             gives = dict(found.gives)
@@ -74,6 +76,13 @@ def _line(state: State, deck: Deck, avoid: Refused) -> Line | None:
                 return end
             crowd = crowd or got
     return crowd
+
+
+def _to_begin_with(state: State, names: frozenset[str], deck: Deck) -> str:
+    """Something of ours to give up first, where a loop feeds itself only once it turns: a token or the cheapest creature, never a card of another loop."""
+    dear = names.union(deck.outlets, *deck.loops)
+    spare = [t for t in state.me.battlefield if t.card.is_creature and not t.commander and t.card.name not in dear]
+    return min(spare, key=lambda t: (not t.token, t.card.value, t.card.name)).card.name if spare else ""
 
 
 def _ended(state: State, e: endless.Endless, names: frozenset[str], avoid: Refused, deck: Deck) -> Line | None:

@@ -7,12 +7,14 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 from functools import lru_cache
+from itertools import islice, product
 from pathlib import Path
 
 from .recipe import Do, ENGINE, Recipe, Together, WIN
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "combos" / "recipes.json"
 ENDS, HELPS = 1.0, 0.5                                # as in together.py: it ends the game, or brings us on
+WAYS = 6                                              # of one loop, where several cards may take a place
 MOST = 8                                              # of one deck: each gets a share of the thinking
 
 
@@ -27,16 +29,17 @@ def known() -> tuple[Recipe, ...]:
 
 
 @lru_cache(maxsize=1)
-def turning() -> tuple[tuple[str, tuple[str, ...], float], ...]:
-    """Loops that the model has turned."""
+def turning() -> tuple[tuple[str, tuple[tuple[str, ...], ...], float], ...]:
+    """Loops that the model has turned, each piece with what may take its place: the pilot turns it again on the board before it is played."""
     said = json.loads(DATA.read_text(encoding="utf-8"))["loops"] if DATA.exists() else []
-    return tuple((r["id"], tuple(r["pieces"]), ENDS if r["ends"] else HELPS) for r in said)
+    return tuple((r["id"], tuple(tuple(p.split("|")) for p in r["pieces"]), ENDS if r["ends"] else HELPS) for r in said)
 
 
 def loops_of(names: Iterable[str]) -> tuple[Together, ...]:
     """The shortest first, those that end the game before others."""
     own = frozenset(names)
-    return tuple(Together(i, tuple(frozenset({p}) for p in pieces), w) for i, pieces, w in sorted(turning(), key=lambda r: (len(r[1]), -r[2])) if own >= set(pieces))
+    return tuple(Together(i, tuple(frozenset({p}) for p in pieces), w) for i, groups, w in sorted(turning(), key=lambda r: (len(r[1]), -r[2]))
+                 for pieces in islice(product(*([p for p in g if p in own] for g in groups)), WAYS))
 
 
 def ending(loops: Iterable[Together], outlets: frozenset[str]) -> tuple[Together, ...]:

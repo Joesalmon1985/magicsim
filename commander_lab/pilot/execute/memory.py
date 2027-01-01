@@ -172,6 +172,7 @@ class Memory:
             elif not f.is_spell and last is not None and now.step != "CLEANUP":
                 aside = sum(e.n for e in f.item.effects if isinstance(e, v.ExileThenHand) and isinstance(e.n, int))
                 self._worn(f.item)
+                self._resolved(f.item)
                 self.known = replace(self.known, coming=self.known.coming + min(aside, max(0, last.me.library_size - now.me.library_size)),
                                      promised=self.known.promised + v.promised(f.item.effects))
         self.flying = tuple(f for f, flies in reversed(still) if flies)
@@ -203,7 +204,8 @@ class Memory:
         self.known = replace(self.known, commander_casts=tuple(sorted(casts.items())))
 
     def _resolved(self, item: Item) -> None:
-        for e in item.card.cast:
+        """What holds from now on and no board shows. An ability gives leave or a turn as a spell does; what else it owes is counted where it is seen to go."""
+        for e in item.card.cast if item.is_spell else [e for e in item.effects if isinstance(e, (v.Grant, v.ExtraTurn))]:
             if isinstance(e, v.Grant):
                 if e.what == "target" and isinstance(e.gives, v.CastFromGraveyard):
                     if not item.targets:

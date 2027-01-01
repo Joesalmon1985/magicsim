@@ -1267,7 +1267,7 @@
 "id": "lab-exquisite-sanguine",
 "pieces": [
 "Exquisite Blood",
-"Sanguine Bond"
+"Sanguine Bond|Vito, Thorn of the Dusk Rose|Enduring Tenacity|Marauding Blight-Priest|Bloodthirsty Conqueror|Cliffhaven Vampire"
 ],
 "ends": true
 },
@@ -1276,7 +1276,7 @@
 "pieces": [
 "Gravecrawler",
 "Phyrexian Altar",
-"Blood Artist"
+"Blood Artist|Zulaport Cutthroat|Bastion of Remembrance|Cruel Celebrant|Diregraf Captain|Vindictive Vampire|Plague Belcher|Wayward Servant|Syr Konrad, the Grim"
 ],
 "ends": true
 },

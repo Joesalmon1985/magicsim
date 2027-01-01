@@ -62,6 +62,8 @@ _TRIGGERS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], list[tuple[str
     (r"whenever (?:a|an|another) (.+?) deals combat damage to a player", lambda m: _of(HITS_PLAYER, m)),
     (r"whenever (?:a|an) (.+?) you control enters(?: the battlefield)? tapped", lambda m: _entering_tapped(m[1])),
     (r"whenever (\{this\} or another|a|an|another|one or more|one or more other) (.+?) (enters?|dies|die|attacks?|(?:is|are) put into (?:a|your) graveyard from the battlefield)(?: the battlefield)?(?: under your control)?", lambda m: _others(m)),
+    (r"whenever another creature dies, or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard",
+     lambda m: [(DIES, of(CREATURE, whose=YOU, other=True), YOU)]),                      # the other two occasions are not watched for: it does more than we foresee
     (r"whenever (?:a|an) (.+?) enters or attacks", lambda m: _of(ENTERS, m) and [*(_of(ENTERS, m) or []), *(_of(ATTACKS, m) or [])]),
     (r"whenever you create or sacrifice a token", lambda m: [(ENTERS, Filter(token=True, whose=YOU), YOU), (SACRIFICED, Filter(token=True), YOU)]),
     (r"whenever \{this\} becomes tapped", lambda m: [(TAPPED, SELF, YOU)]),
@@ -146,6 +148,8 @@ def trigger(line: str) -> list[Trigger] | None:
     line = re.sub(r"^(?:[A-Z][\w' ]+ )?- (?=When|At )", "", line)                               # an ability word in front
     for cut in re.finditer(", ", line):
         head, tail = line[:cut.start()], line[cut.end():]
+        if re.match(r"or (?:a|an|another|when(?:ever)?) ", tail):
+            continue                                                                         # the occasion goes on
         for pattern, build in _TRIGGERS:
             if (m := pattern.fullmatch(head)) and (when := build(m)) is not None:
                 once = bool(re.search(_ONCE, tail))

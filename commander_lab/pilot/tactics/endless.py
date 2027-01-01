@@ -21,6 +21,7 @@ from .search import Line, mana_at_hand
 
 LONGEST = 16                                          # plays in one turn of a loop, with those that let the stack resolve
 NODES = 700
+FEW = 2                                               # lands awake at first
 VICTIMS = 4                                           # looked at for what is given up
 TWICE = 2                                             # walked at least so often more: the first turn may have used what lay there
 MORE = 6                                              # turns walked until one leaves the colours as they were
@@ -235,11 +236,11 @@ def wishes(state: State, only: frozenset[str] | None, avoid: Refused = frozenset
     return Wishes(only=only, payments=2, victims=VICTIMS, keep=others, avoid=avoid, foes=frozenset(o.name for o in state.others))
 
 
-def _any(e: Endless) -> bool:
+def any_(e: Endless) -> bool:
     return True
 
 
-def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, wanted: Callable[[Endless], bool] = _any,
+def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, wanted: Callable[[Endless], bool] = any_,
          avoid: Refused = frozenset(), spared: frozenset[str] = frozenset()) -> Endless | None:
     """The first way to win, or loop that gives something; else a loop that only runs. ``only``: the cards it may play. ``wanted``: what is looked
     for among those. What a loop pays in life ends it soon: it is none. One that uses up our library, or has us draw it in the
@@ -247,14 +248,30 @@ def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, w
     w = wishes(state, only, avoid)
     if only is None or not any(_rests(t, only) for t in state.me.battlefield):
         return _search(state, w, nodes, wanted, spared)
-    asleep = state.with_me(battlefield=tuple(replace(t, tapped=True) if _rests(t, only) else t for t in state.me.battlefield))
-    alone = _search(asleep, w, nodes, wanted, spared)                       # one that needs no other mana is found much sooner, and pays for itself
-    if alone is None or not alone.wins and not _brings(alone.gives):
+    alone: Endless | None = None
+    for awake in dict.fromkeys((frozenset(), _few(state, only))):           # one that needs no other mana is found much sooner, and pays for itself; then one that needs little
+        asleep = state.with_me(battlefield=tuple(replace(t, tapped=True) if _rests(t, only) and t.id not in awake else t for t in state.me.battlefield))
+        found = _search(asleep, w, nodes, wanted, spared)
+        alone = found or alone
+        if found is not None and (found.wins or _brings(found.gives)):
+            break
+    else:
         return _search(state, w, nodes, wanted, spared) or alone
     after = state
-    for a in (*alone.start, *alone.turn):
+    for a in (*found.start, *found.turn):
         after = apply(after, a)
-    return replace(alone, after=after)
+    return replace(found, after=after)
+
+
+def _few(state: State, only: frozenset[str]) -> frozenset[str]:
+    """Lands that pay for the first play: each that is there is one more thing to do at every step, and a dozen of them hide the loop."""
+    asked, had, few = _asked_for(state, only), "", list[str]()
+    for t in sorted((t for t in state.me.battlefield if _rests(t, only)), key=lambda t: (len(t.card.abilities), t.card.name)):
+        makes = {c for s in sources(state) if s.ref.id == t.id and not s.gone for m in s.makes for c in m}
+        if makes and len(few) < FEW and (not few or makes & asked - set(had)):
+            few.append(t.id)
+            had += "".join(makes)
+    return frozenset(few)
 
 
 def _rests(t: Thing, only: frozenset[str]) -> bool:

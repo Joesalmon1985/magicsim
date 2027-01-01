@@ -90,3 +90,27 @@ def test_what_an_aura_was_put_on_is_remembered() -> None:
     assert next(t for t in after.me.battlefield if t.id == "g").attached == "b1"
     assert next(t for t in at((*field, "Wild Growth")).me.battlefield if t.id == "g").attached == "b1"
     assert not any(t.attached for t in at((field[0],)).me.battlefield) and not m.known.hosts
+
+
+def test_what_an_ability_allows_holds_after_it_has_resolved() -> None:
+    """Emry: the engine offered the cast from the graveyard, and the pilot did not know that it had the leave it had asked for."""
+    from commander_lab.pilot.cards import find, vocabulary as v
+    from commander_lab.pilot.execute.memory import Memory
+    from commander_lab.pilot.model.state import Item, Ref
+
+    emry = find("Emry, Lurker of the Loch")
+    ability = next(a for a in emry.abilities if any(isinstance(e, v.Grant) for e in a.effects))
+    memory = Memory.new("me", ["Ornithopter"], [])
+    memory._resolved(Item("x", emry, True, "me", ability.effects, False, targets=(Ref("g1", "Ornithopter"),)))
+    [grant] = memory.known.grants
+    assert isinstance(grant.gives, v.CastFromGraveyard) and grant.gives.what.name == "Ornithopter"
+
+
+def test_an_ability_does_not_do_again_what_its_card_does_when_cast() -> None:
+    from commander_lab.pilot.cards import find
+    from commander_lab.pilot.execute.memory import Memory
+    from commander_lab.pilot.model.state import Item
+
+    memory = Memory.new("me", [], [])
+    memory._resolved(Item("x", find("Yawgmoth's Will"), True, "me", (), False))
+    assert not memory.known.grants
