@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "note": "Deals a person won (scripts/human_targets.py). own_turn: the person's own turn of the win. The owner gave this deal for training on 1 January 2027; other deals above 2^31 stay the owner's.",
+ "targets": [
+  {
+   "id": "teneb-hulk-01",
+   "game_seed": 800223687371,
+   "own_turn": 5,
+   "opponents": "d-11",
+   "max_turns": 60,
+   "seats": [
+    {
+     "name": "Hakbal",
+     "deck": "decks/benchmark/battle-box-162/B4/hakbal.txt"
+    },
+    {
+     "name": "Pilot",
+     "deck": "decks/benchmark/battle-box-162/B4/teneb.txt"
+    },
+    {
+     "name": "Oloro",
+     "deck": "decks/benchmark/battle-box-162/B4/oloro.txt"
+    },
+    {
+     "name": "Brallin",
+     "deck": "decks/benchmark/battle-box-162/B4/brallin-and-shabraz.txt"
+    }
+   ],
+   "line": [
+    "Survival of the Fittest finds Protean Hulk, then discards it for Grand Abolisher",
+    "Reanimate on Protean Hulk with Viscera Seer in play",
+    "sacrifice Hulk: creatures of total mana value 6 or less, from there several ways to win"
+   ],
+   "teaches": [
+    "the creatures that one search puts onto the battlefield, by total mana value (Protean Hulk): read as one creature by every version up to d-12",
+    "a discard outlet that puts the reanimation target into the graveyard",
+    "protection on the turn of the win"
+   ],
+   "others": [
+    723175655,
+    1320908134,
+    1046015141,
+    465856215,
+    1265451852
+   ]
+  }
+ ]
+}

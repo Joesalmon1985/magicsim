@@ -172,3 +172,4 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1770 | 144 | specialist parity, development (parity layout, `scripts/parity_layout.py`: the unseen half = draws 0-143 of Random(177036); the seen half are deals of earlier six-deck rounds); run names tr-p01 and later (registered 1 Jan before any game) | development |
 | 1771 | 288 | specialist parity, validation (parity layout, --number 2: draws 0-287 of Random(177136), all unseen), for the first generation of D that development shows at parity (registered 1 Jan before any game) | held-out |
 | 1772 | 288 | specialist parity, second validation (draws 0-287 of Random(177236)) (registered 1 Jan before any game) | held-out |
+| 1773 | 5 | other deals of the Teneb table of `data/training/human-targets.json` (draws 0-4 of Random(177336)), beside the one deal a person won (registered 1 Jan before any game) | development |
