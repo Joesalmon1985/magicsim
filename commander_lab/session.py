@@ -107,7 +107,8 @@ class WorkerSession:
             ports = {name: free_port(bridge_port_base(server.port)) for name in seat_names}
             self.clients = {name: BridgeClient(p, keepalive=perf.http_keepalive) for name, p in ports.items()}
             jvm, env = self._spectator_setup(server)
-            jvm += [f"-Dxmage.bridge.errorlogDir={self.dir}",
+            jvm += ["-Dxmage.lab.tablePollMs=100",        # a new table is seen at once, not after 2 s + 1 s (engine patch 0033)
+                    f"-Dxmage.bridge.errorlogDir={self.dir}",
                     f"-Dxmage.bridge.maxInteractionsPerTurn={self.cfg.game.bridge_max_interactions_per_turn}"]
             return {"jvm": jvm, "env": env, "args": ["--server", server.host, "--port", str(server.port),
                                                     *(a for name, p in ports.items() for a in ("--seat", f"{name}={p}"))]}
