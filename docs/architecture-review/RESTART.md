@@ -1,4 +1,4 @@
-# Restart here (31 December 2026)
+# Restart here (1 January 2027)
 
 **In force:** `docs/briefs/continuous-programme-31dec.md`: cycles until the owner says stop. One branch, `arch-review`, checkout `CommanderAILab-v11`; games are
 played from `CommanderAILab-rounds`, moved forward to `arch-review` by fast-forward only and never while games run. No merge into `main` without the owner's
@@ -9,7 +9,7 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
 | A | the old pilots; for the 156 other decks the general pilot GCA-001 | this work tree, never changed |
 | B | new pilots before the repairs | `v11-a` |
 | C | with the repairs of 30 December | `v11-c` |
-| D | in development here; fifth generation frozen 31 December, version letter E; H is the same looking two turns ahead | `d-5` (3584ff45), `d-5h` (a1c38f17); `d-4` (92731b71) played tr-w01d4 and plays tr-w02; `d-3` (3090f99e) played tr-w01d; `d-1` and `d-2` played nothing |
+| D | in development here; every generation and its letter: `data/training/frozen-builds.json` and `BUILDS` in `scripts/wide_layout.py`. Best on the development deals: d-7 (G, 59 of 159) and d-9 (L, 58) | being played: `d-11` (N, b0a67755) and `d-11h` (P, 398f2867); next free letter Q |
 
 ## Where we are
 - **The 162 decks**: `docs/pool/DECKS.md`; three cannot be played by the lab's engine. Metadata `data/pool/decks.json`, combinations `data/pool/combos.toml`.
@@ -22,17 +22,15 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
   Causes of the losses: `docs/pool/LOSSES.md`.
 
 ## Next
-1. d-4 played the development deals (tr-w01d4): 52 wins of 159; d-3 48, A 28, B 20, C 25. **tr-w02**, held-out deals with A, C and D (d-4), runs from
-   `CommanderAILab-rounds` since 31 December 21:28: `--round tr-w02 --seed 1767 --versions ACD`. The same command goes on where it stopped. Judge by it, never tune.
-   After it **tr-w01d5**: `--round tr-w01d5 --seed 1766 --layout wide --seen-from tr-w01 --versions EH` (first `git merge --ff-only origin/arch-review` there).
-2. XMage run of the combinations: `scripts/combo_engine.py --label e9 --most 69`, when no round plays; its results go into `data/combos/verified.json` ("engine").
-3. The generic decks: tr-w03 (`--pool all --seed 1768`, versions A, C, D).
-   **Turns ahead** (`tactics/horizon.py`, `horizon.toml`) is in the code and switched off (`turns = 0`). `scripts/horizon_compare.py` shows what it would
-   change in recorded games: on 18 of them 0 to 13 answers a game for 2 to 9 times the work, some better (order of lands), some doubtful. To be judged
-   only by matched games with the same amount of thinking for both.
-4. Group the matched losses of d-5 by cause (`scripts/loss_points.py`), repair, freeze `d-6`.
-5. Judge on held-out deals: seeds 1767 (tr-w02) and 1769 (tr-w04). Not to be looked at before.
-6. Planning over several turns behind a switch of its own, compared under equal time. Then rounds of play and repair until the owner says stop.
+1. **tr-w01d11** runs from `CommanderAILab-rounds` since 1 January, noon: d-11 (repairs) and d-11h (the same, and an opponent's life counts by how strong that one is) on the
+   159 development deals. `--round tr-w01d11 --seed 1766 --layout wide --seen-from tr-w01 --versions NP`; the same command goes on where it stopped.
+   Results so far: `docs/pool/BASELINE.md`. Since d-4 the wins stay between 52 and 59 of 159 (A 25); why games are lost: `docs/pool/LOSSES.md`.
+2. The better of the two against d-7 and A on held-out deals: second pass of tr-w02 (seed 1767). Judge by it, never tune.
+3. Generic decks tr-w03 (`--pool all --seed 1768`), held out tr-w04 (1769).
+4. Two turns ahead (`d-5h` won no more games than `d-5`) once more with the better build, and plans kept over turns against plans made anew, with equal thinking time.
+5. After a change of the card reader: `scripts/combo_proof.py --jobs 4`, `scripts/combo_competence.py --md`; new ones in XMage with `scripts/combo_engine.py --label X --again --most N`
+   from `CommanderAILab-v11`, when no round plays. Not done since the readings of 1 January, noon.
+6. Cards that play from the top of the library need the bridge to say which card lies there (about 90 deck slots); waits.
 
 ## How
 ```
