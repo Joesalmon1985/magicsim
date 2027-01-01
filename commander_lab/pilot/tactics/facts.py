@@ -251,7 +251,7 @@ def treasures_while_here(card: Card) -> tuple[float, float]:
     """Tokens for mana that a permanent goes on to bring with nothing more from us; and the part of them that waits for an opponent."""
     n, theirs = 0.0, 0.0
     for t in card.triggers:
-        if t.when in (v.ENTERS, v.HITS_PLAYER, v.TAPPED) or t.condition is not None or t.what == v.SELF and t.when not in EACH_TURN:
+        if t.when in (v.DAMAGES, v.ENTERS, v.HITS_PLAYER, v.TAPPED) or t.condition is not None or t.what == v.SELF and t.when not in EACH_TURN:
             continue
         for e in words(_each(t.effects)):
             if isinstance(e, v.MakeToken) and e.who == v.YOU and e.token and find(e.token).mana_abilities:

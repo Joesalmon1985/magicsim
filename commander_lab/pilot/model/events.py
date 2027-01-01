@@ -72,6 +72,18 @@ def life_changed(state: State, when: str, n: int, action: Action | None, whom: s
     return state
 
 
+def damaged(state: State, source: str, hit: int, action: Action | None) -> State:
+    """A permanent of ours has dealt damage to so many opponents other than by fighting: once for each of them."""
+    it = next((t for t in state.me.battlefield if t.id == source), None)
+    if it is not None:
+        for t in state.me.battlefield:
+            for trig in () if t.card.known else t.card.triggers:
+                if trig.when == v.DAMAGES and source == (t.attached if trig.what == "attached" else t.id) and holds(state, trig.condition, me=t):
+                    for _ in range(hit):
+                        state = trigger(state, t, trig, action, it)
+    return state
+
+
 def counters_put(state: State, thing: Thing, kind: str, n: int, action: Action | None, theirs: bool = False) -> State:
     """We put ``n`` counters of this kind on a permanent."""
     if n <= 0:
@@ -117,4 +129,4 @@ def their_milled(after: State, before: State, whom: str, action: Action | None) 
     return after
 
 
-__all__ = ["buried", "counters_put", "died", "left_graveyard", "life_changed", "their_milled", "theirs_died"]
+__all__ = ["buried", "counters_put", "damaged", "died", "left_graveyard", "life_changed", "their_milled", "theirs_died"]

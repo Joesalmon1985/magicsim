@@ -18,6 +18,7 @@ from ..model.legal import refused
 from ..model.mana import abilities_of
 from ..model.move import steps_of
 from ..model.state import Action, Kind, LIB, State, Tap, UNNAMED, replace
+from . import overflow
 from .combat import strike
 
 
@@ -71,6 +72,8 @@ def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str, str, set
 
 
 def _end(start: State, state: State, last: bool) -> Proof:
+    if last and overflow.wins(state):
+        return Proof(state, clear=True, won=True, why="the discard at the end of the turn")
     if state.stopped or state.lost or not last:
         return Proof(state, why=state.stopped)
     if state.won:

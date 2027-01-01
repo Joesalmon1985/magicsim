@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import replace
 from .nouns import amount_of, NUMBER, how_many, things, token
 from .vocabulary import (ATTACKS, Ability, ActsAsHasty, AddMana, ChoosesType, HasAbility, AddCounters, AsFlash, Attach, Boost, CARD_DRAWN, Choose, CostPart, DIES, DISCARDED, DRAW_STEP, DiscardCost, Draw,
-                         END_STEP, ENTERS, EnterTapped, EntersAsCopy, EntersTapped, EntersWith, ExileCost, ExtraTrigger, Filter, GainLife, HITS_PLAYER, If, LAND_PLAYED, LEAVES, LIFE_GAINED,
+                         DAMAGES, END_STEP, ENTERS, EnterTapped, EntersAsCopy, EntersTapped, EntersWith, ExileCost, ExtraTrigger, Filter, GainLife, HITS_PLAYER, If, LAND_PLAYED, LEAVES, LIFE_GAINED,
                          LIFE_LOST, LandsFromGraveyard, LoseLife, MakeSacrifice, MakeToken, NewTargets, May, MoreLandDrops, MoreMana, MoreTokens, NoCounter, PayLife, RemoveCounters, Return, ReturnCost,
                          CHOSEN, LEFT_GRAVEYARD, NONCOMBAT_DAMAGE, OWN_LIFE_LOST, SACRIFICED, SEARCHED, SPELL_CAST, Sacrifice, Search, TAP, TAPPED, THAT_MUCH, TapOther, Tax, Trigger, UPKEEP, Unsaid, Value, Way, WinsOnEmptyDraw)
 from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Colours, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, Was, YOU,
@@ -93,8 +93,9 @@ _TRIGGERS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], list[tuple[str
     (r"whenever you discard one or more cards", lambda m: [(DISCARDED, ANY, YOU)]),
     (r"whenever an opponent loses life", lambda m: [(LIFE_LOST, ANY, OPPONENT)]),
     (r"whenever (?:equipped|enchanted) creature (dies|attacks)", lambda m: [(DIES if m[1] == "dies" else ATTACKS, "attached", YOU)]),
-    (r"whenever (?:equipped|enchanted) creature deals (?:combat )?damage to (?:a player|an opponent)", lambda m: [(HITS_PLAYER, "attached", YOU)]),
-    (r"whenever \{this\} deals damage to (?:a player|an opponent)", lambda m: [(HITS_PLAYER, SELF, YOU)]),
+    (r"whenever (?:equipped|enchanted) creature deals combat damage to (?:a player|an opponent)", lambda m: [(HITS_PLAYER, "attached", YOU)]),
+    (r"whenever (?:equipped|enchanted) creature deals damage to (?:a player|an opponent)", lambda m: [(w, "attached", YOU) for w in (HITS_PLAYER, DAMAGES)]),
+    (r"whenever \{this\} deals damage to (?:a player|an opponent)", lambda m: [(w, SELF, YOU) for w in (HITS_PLAYER, DAMAGES)]),
     (r"at the beginning of combat on your turn", lambda m: [("first main phase", SELF, YOU)]),
     (r"at the beginning of each of your main phases", lambda m: [("first main phase", SELF, YOU)]),
     (r"when(?:ever)? you cast (?:this spell|\{this\})", lambda m: [(SPELL_CAST, SELF, YOU)]),
@@ -222,7 +223,7 @@ def trigger(line: str) -> list[Trigger] | None:
                 if all(w == ENTERS and what == SELF for w, what, _ in when):
                     tail = re.sub(r"\battach it to target\b", "attach {this} to target", tail)
                     tail = re.sub(r"^sacrifice it(?=\. When you do)", "sacrifice {this}", tail)            # only here is "it" surely this permanent
-                if all(w == HITS_PLAYER and who == YOU for w, _, who in when):
+                if all(w in (DAMAGES, HITS_PLAYER) and who == YOU for w, _, who in when):
                     tail = tail.replace(" that player controls", " an opponent controls")
                 tail = re.sub(r"^if it doesn't have the same name as .+?, (?=\w+ )", "", tail)                 # in a deck of single cards it never has
                 tail = re.sub(r"^if \{this\} is untapped, that player draws an additional card", "draw a card", tail) if "draw step" in head else tail

@@ -631,7 +631,7 @@ SPELL_CAST, CARD_DRAWN, LAND_PLAYED, TAPPED, SEARCHED = "spell cast", "card draw
 DISCARDED, SACRIFICED = "discarded", "sacrificed"
 LIFE_GAINED, LIFE_LOST = "life gained", "life lost"    # we gain; an opponent loses. In the effects ``Value(THAT_MUCH, of=IT)`` is how much
 THAT_MUCH = "that much"
-OWN_LIFE_LOST, NONCOMBAT_DAMAGE, LEFT_GRAVEYARD = "own life lost", "noncombat damage", "left graveyard"   # the last: of our cards
+OWN_LIFE_LOST, NONCOMBAT_DAMAGE, LEFT_GRAVEYARD, DAMAGES = "own life lost", "noncombat damage", "left graveyard", "damages outside combat"   # the last: of our cards
 
 
 @dataclass(frozen=True)

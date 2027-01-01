@@ -16,7 +16,7 @@ from .digs import at_random, dig_for_life, exile_until_named, exile_until_repeat
 from ..cards.words_more import COUNTERED, DamageOne, DoubleOwnPower, NthThisTurn, SearchToSelf
 from .enter import MakeCopies, cast_happens, copies_of, differing, discarded, enter, happened, hurt, imprinted, safe, stop, tapped
 from .more import damage_one, double_own_power, nth_this_turn, to_self
-from .events import buried, life_changed, their_milled, theirs_died
+from .events import buried, damaged, life_changed, their_milled, theirs_died
 from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave, underneath, on_top_of_library
 from .pay import pay
@@ -370,7 +370,7 @@ def _damage(state: State, e: v.Damage, scene: Scene) -> State:
         state = _all_lose(state, n, scene)
         for _ in range(hit):
             state = life_changed(state, v.NONCOMBAT_DAMAGE, n, scene.item.action)
-        return state
+        return damaged(state, scene.item.source, hit, scene.item.action) if n > 0 else state
     if not scene.item.targets:
         return stop(state, "where the damage goes")
     whom = scene.item.targets[0]
@@ -378,7 +378,7 @@ def _damage(state: State, e: v.Damage, scene: Scene) -> State:
         return hurt(state, ours, damage=True)
     if any(whom.id == o.id or whom.name == o.name for o in state.others):
         state = life_changed(_side(state, whom, lambda s: replace(s, life=s.life - n)), v.LIFE_LOST, n, scene.item.action, whom.id)
-        return life_changed(state, v.NONCOMBAT_DAMAGE, n, scene.item.action)
+        return damaged(life_changed(state, v.NONCOMBAT_DAMAGE, n, scene.item.action), scene.item.source, 1 if n > 0 else 0, scene.item.action)
     return _die(state, lambda t: t.id == whom.id and _size(t) <= n, scene)
 
 
