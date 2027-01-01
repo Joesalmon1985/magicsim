@@ -190,3 +190,28 @@ Matched deals, won by the one only and by the other only: J and G 9 to 11, K and
 - Three sets of weights in a row (W, J, K) have not moved the number of wins. Turning the weights by hand is no longer where the wins are.
 - What the plays themselves showed: about one play in some dozens goes otherwise than the model foresaw, because of unread card text or an answer given to the wrong question
   (`scripts/model_faults.py`, `docs/pool/LOSSES.md`). The next generation repairs those and reads 86 more commanders in full.
+
+## d-9 on the development deals (tr-w01d9, 1 January)
+
+All 159 deals were played; three games came to no regular end.
+
+| 159 deals | wins | no winner |
+|---|---|---|
+| A (old pilots) | 25 of 157 | 20 |
+| B (v11-a) | 18 of 157 | 17 |
+| C (v11-c) | 23 of 157 | 20 |
+| D (d-4) | 52 of 159 | 2 |
+| W (d-7w) | 52 of 159 | 6 |
+| G (d-7) | 59 of 159 | 5 |
+| **L (d-9: repairs, 86 commanders read in full)** | **58 of 159** | 5 |
+
+Matched deals, won by the one only and by the other only: L and A 43 to 11, L and B 43 to 4, L and C 39 to 5 (all p < 0.001); L and d-4 25 to 19 (not proven, 0.45),
+L and G 14 to 15, L and W 12 to 6 (not proven, 0.24).
+
+- Since d-4 the number of wins has stayed between a third and 37 %. Reading more cards and repairing single plays made the play more correct, but no gain in wins can be shown for it.
+- With about 30 deals decided differently between two versions, a round of 159 shows only a difference of some 12 deals or more. Smaller gains need more deals or several versions together.
+- How the 101 others ended: 78 with life at 0, 7 with an empty library, 5 by commander damage, 2 by poison, 9 otherwise or without a winner.
+- The empty library is new: 7 of 159 against 3 (d-7) and 4 (d-4). In all but about one of them our own plays emptied it: "you may draw" was never declined, a hand that is far too full counted
+  as worth more cards, and the danger was seen only in the last four turns. The next version repairs this.
+- At turn 9 d-9 has more mana and power than its opponents (mana 10.0 to 5.4, power 21.7 to 7.5; first 91 deals). Lost games are behind already at turn 5 (5.5 mana and 6.0 cards in hand against
+  7.1 and 4.4 in games won).
