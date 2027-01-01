@@ -49,3 +49,5 @@ one-second polls. Unset, nothing changes.
 `0034-decks-load-in-seat-order.patch` (class folder `eng30`): the decks of a seeded game are loaded in seat order. Before, the order came from who
 joined first, a race between the four seats, and it decided how the engine lists effects and triggers that apply at the same time. Two runs of one
 seeded game could therefore offer the same choices in another order (9 of 32 games differed somewhere, also on the old engine).
+
+`0035-skill-of-the-computer-players.patch` (class folder `eng31`): how strong the computer players are, from `COMMANDER_LAB_AI_SKILL`; 1 as before if it is not given. For `scripts/against_xmage_ai.py`.

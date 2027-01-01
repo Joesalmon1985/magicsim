@@ -6,6 +6,7 @@ The catalogue (cost, types, rules of the engine's cards) is a file made from the
 from __future__ import annotations
 
 import json
+import os
 import re
 import unicodedata
 from functools import lru_cache
@@ -30,8 +31,8 @@ _KEYWORDS = {"flash", "haste", "flying", "reach", "defender", "vigilance", "tram
 def catalogue() -> dict[str, dict]:
     """The engine's own data of the cards it was asked about, by name."""
     out: dict[str, dict] = {}
-    for f in ("battle-box-generic.json", "battle-box-162.json", "staple-v1.json", "lab-decks-v1.json"):
-        path = _CATALOGUE / f
+    for f in (*filter(None, [os.environ.get("COMMANDER_LAB_MORE_CARDS", "").replace("\\", "/")]), "battle-box-generic.json", "battle-box-162.json", "staple-v1.json", "lab-decks-v1.json"):
+        path = Path(f) if "/" in f else _CATALOGUE / f
         if path.exists():
             cards = json.loads(path.read_text(encoding="utf-8"))["cards"]
             out.update({c["name"]: c for c in (cards if isinstance(cards, list) else cards.values())})

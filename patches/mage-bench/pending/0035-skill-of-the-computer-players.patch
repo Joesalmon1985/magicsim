@@ -1,0 +1,39 @@
+From 64eed42185922b3afc1ae3e6372c7e1591027dfd Mon Sep 17 00:00:00 2001
+Date: Fri, 1 Jan 2027 21:52:14 +0000
+Subject: [PATCH] 0035 how strong the computer players are, from
+ COMMANDER_LAB_AI_SKILL
+
+---
+ .../src/main/java/mage/client/table/TablesPanel.java     | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/Mage.Client/src/main/java/mage/client/table/TablesPanel.java b/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
+index 0bf335d..dab8614 100644
+--- a/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
++++ b/Mage.Client/src/main/java/mage/client/table/TablesPanel.java
+@@ -64,6 +64,13 @@ import static mage.client.dialog.PreferencesDialog.*;
+  */
+ public class TablesPanel extends javax.swing.JPanel {
+ 
++    /** How strong the computer players are that join a table by themselves: COMMANDER_LAB_AI_SKILL, 1 if it is not given. */
++    private static int aiSkill() {
++        String said = System.getenv("COMMANDER_LAB_AI_SKILL");
++        return said == null || said.isEmpty() ? 1 : Integer.parseInt(said);
++    }
++
++
+     private static final Logger LOGGER = Logger.getLogger(TablesPanel.class);
+     private static final int[] DEFAULT_COLUMNS_WIDTH = {35, 150, 100, 50, 120, 180, 80, 120, 80, 60, 40, 40, 60};
+     private static final String AI_PUPPETEER_AUTO_START_PROP = "xmage.aiPuppeteer.autoStart";
+@@ -1817,7 +1824,7 @@ public class TablesPanel extends javax.swing.JPanel {
+                     // Headless players (sleepwalker, pilot, replay, bridge) join via the headless client
+                     LOGGER.info("AI Puppeteer: slot reserved for headless client: " + name);
+                 } else {
+-                    boolean joined = SessionHandler.joinTable(roomId, table.getTableId(), name, playerType, 1, deckToUse, "");
++                    boolean joined = SessionHandler.joinTable(roomId, table.getTableId(), name, playerType, aiSkill(), deckToUse, "");
+                     LOGGER.info("AI Puppeteer: joined " + name + " (" + playerType + ") -> " + joined);
+                 }
+                 if (player.isBot()) {
+-- 
+2.54.0.windows.1
+
