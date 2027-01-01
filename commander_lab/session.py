@@ -33,7 +33,7 @@ from .bridge import BridgeClient
 from .config import LabConfig, SeatConfig
 from .engine import (JVM_OPENS, MAIN_CLASSES, PORT_TRIES, REPO_ROOT, SPECTATOR_USER, USERNAME_MAX, Engine, EngineError,
                      PortError, PortWatch, ProcessGroup, bridge_port_base, client_dir, drop_seeds, free_port, health_port_base,
-                     release_client_dirs, start_bridge, start_multi_bridge, wait_for)
+                     release_client_dirs, release_ports, start_bridge, start_multi_bridge, wait_for)
 from .runner import Server, make_server, perf_jvm_flags
 
 
@@ -57,6 +57,7 @@ class WorkerSession:
         shard = (os.environ.get("COMMANDER_LAB_SHARD") or "").replace("/", "of")
         self.dir = run_dir / f"session-w{wid}{'-s' + shard if shard else ''}-{os.getpid()}-{int(time.time())}"
         self.health_port = 0
+        self._ports: list[int] = []        # claimed for the seats and the spectator; given back by stop()
         self.spectator = None
         self.clients: dict[str, BridgeClient] = {}
         self.games = 0
@@ -79,7 +80,7 @@ class WorkerSession:
             # this session. Without it a round of many decks started a new engine for every game.
             seat_names = [f"Seat{i + 1}" for i in range(len(seat_names))]
         for name in seat_names:
-            mcp_port = free_port(bridge_port_base(self.server.port))
+            mcp_port = self._claim_port(bridge_port_base(self.server.port))
             ports[name] = mcp_port
             if not perf.shared_bridge_jvm:
                 start_bridge(self.engine, self.group, self.server.port, name, deck=Path(""), mcp_port=mcp_port,
@@ -104,7 +105,7 @@ class WorkerSession:
             seat_names = [f"Seat{i + 1}" for i in range(len(seat_names))]
 
         def node(server: Server) -> dict[str, Any]:
-            ports = {name: free_port(bridge_port_base(server.port)) for name in seat_names}
+            ports = {name: self._claim_port(bridge_port_base(server.port)) for name in seat_names}
             self.clients = {name: BridgeClient(p, keepalive=perf.http_keepalive) for name, p in ports.items()}
             jvm, env = self._spectator_setup(server)
             jvm += ["-Dxmage.lab.tablePollMs=100",        # a new table is seen at once, not after 2 s + 1 s (engine patch 0033)
@@ -145,7 +146,7 @@ class WorkerSession:
     def _spectator_setup(self, server: Server) -> tuple[list[str], dict[str, str]]:
         """The system properties and the environment of the spectator at this server."""
         port = server.port
-        self.health_port = free_port(health_port_base(port))
+        self.health_port = self._claim_port(health_port_base(port))
         port_file = self.dir / "spectator-health-port.txt"
         user = f"{SPECTATOR_USER}{port % 1000}_{int(time.time()) % 10000}"[:USERNAME_MAX]
         jvm = ["-Dxmage.aiPuppeteer.autoConnect=true", "-Dxmage.aiPuppeteer.disableWhatsNew=true",
@@ -199,12 +200,18 @@ class WorkerSession:
         except Exception:  # noqa: BLE001 - psutil is optional
             return None
 
+    def _claim_port(self, start: int) -> int:
+        self._ports.append(free_port(start))
+        return self._ports[-1]
+
     def stop(self) -> None:
         # a session that ends well leaves no client folders behind; after a failure they stay for the diagnosis
         ended_well = self.start_s is not None and not self.broken and all(p.poll() is None for p in self.group.procs.values())
         self.group.stop_all()
         if self.server:
             self.server.stop()
+        while self._ports:                     # round tr-w02n: a worker had used up its 500 after 125 sessions, and 34 games never began
+            release_ports(self._ports.pop())
         if self.start_s is None:
             drop_seeds(self.dir)
         release_client_dirs(self.dir, ended_well)

@@ -2,7 +2,9 @@
 import subprocess
 import sys
 
+from commander_lab.config import LabConfig
 from commander_lab.engine import REPO_ROOT, free_port, release_ports
+from commander_lab.session import WorkerSession
 
 ASK = "import sys; from commander_lab.engine import free_port; print(free_port(int(sys.argv[1]), span=int(sys.argv[2])))"
 
@@ -36,3 +38,11 @@ def test_a_stopped_server_gives_its_ports_back():
     release_ports(first, 9)
     assert free_port(28900, span=9) == first
     release_ports(29500)                    # never claimed: nothing to do
+
+
+def test_a_stopped_session_gives_its_ports_back(tmp_path):
+    """Round tr-w02n: a worker that started an engine for every game had claimed all 500 seat ports after 125 games."""
+    for _ in range(3):
+        session = WorkerSession(LabConfig(seats=[]), None, tmp_path, 0)
+        assert [session._claim_port(29600) for _ in range(5)] == list(range(29600, 29605))
+        session.stop()
