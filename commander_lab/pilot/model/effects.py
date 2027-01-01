@@ -50,7 +50,7 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
     elif isinstance(e.times, v.Value) and e.mana:                             # of what was given up for it
         made = (e.mana * number(state, e.times, scene),)
     else:
-        made = outputs(state, thing, e)
+        made = outputs(state, thing, e, scene.gone)
     if scene.item.action is not None and scene.item.action.kind is Kind.MANA and any(
             isinstance(c, v.TapSelf) for a in all_abilities(state, thing) if a.key == scene.item.action.ability for c in a.extra):
         made = tuple(dict.fromkeys(m for one in made for m in _more(state, thing, one)))

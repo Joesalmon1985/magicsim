@@ -22,7 +22,7 @@ from ..cards.vocabulary import IT, SELF, YOU
 from ..cards.words_more import SearchToSelf
 from .guard import out_of_reach
 from .mana import outputs
-from .rules import all_abilities, amount, exact, free_at_once, holds, matches, sees_death
+from .rules import Unreadable, all_abilities, amount, exact, free_at_once, holds, matches, sees_death
 from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN, replace
 
 T = TypeVar("T")
@@ -97,7 +97,10 @@ def _of(state: State, e: v.Effect, a: Asker) -> list[Chosen] | None:
             return [(t, p) for t in targets for p in _comes(state, [state.thing(r.id) or _theirs(state, r.id) for r in t], a)]
         return [(t, ()) for t in targets]
     ask = _ASK.get(type(e))
-    return ask(state, e, a) if ask else None
+    try:
+        return ask(state, e, a) if ask else None
+    except Unreadable:                                    # nobody can say yet; the plan ends there when the effect is reckoned
+        return None
 
 
 def _comes(state: State, things: Iterable[Thing | None], a: Asker) -> list[tuple[Pick, ...]]:
@@ -473,7 +476,7 @@ def _colour(state: State, e: v.AddMana, a: Asker) -> list[Chosen] | None:
     that makes mana says so by itself."""
     if not e.any or not a.of and any(b.id == a.thing.id for b in state.me.battlefield):
         return None
-    made = outputs(state, a.thing, e)
+    made = outputs(state, a.thing, e, _lost(state, a))
     if len(made) < 2:
         return None
     asked = {c for t in (*state.hand, *state.me.command) if t.id != a.thing.id and t.card.cost is not None for pip in t.card.cost.pips for c in pip}

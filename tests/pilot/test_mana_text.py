@@ -157,6 +157,20 @@ def test_a_creature_becomes_mana() -> None:
     assert settle(apply(s, a)).pool.count("B") == find("Leveler").value
 
 
+@pytest.mark.parametrize("creature", ["Leveler", "Llanowar Elves", "Memnite"])
+def test_burnt_offering_makes_as_much_as_the_creature_cost(creature: str) -> None:
+    """Runs tr-w02n p1-153, p2-257, p2-286: the pilot fell over the amount, as it did not say which creature was given up."""
+    s = replace(at("Burnt Offering|Rakdos Cackler", f"Swamp|{creature}"), lands_played=1)
+    ways = [a for a in actions(s) if a.source is not None and a.source.name == "Burnt Offering"]
+    made = {settle(apply(s, a)).pool for a in ways}
+    assert ways and {len(m) for m in made} == {find(creature).value} and set("".join(made)) <= set("BR")
+
+
+def test_without_a_creature_burnt_offering_is_no_play() -> None:
+    s = replace(at("Burnt Offering", "Swamp|Sol Ring"), lands_played=1)
+    assert not [a for a in actions(s) if a.source is not None and a.source.name == "Burnt Offering"]
+
+
 def test_high_tide_doubles_our_islands() -> None:
     s = replace(at("High Tide", "Island|Tundra|Forest"), lands_played=1)
     a = next(a for a in actions(s) if a.source is not None and a.source.name == "High Tide")

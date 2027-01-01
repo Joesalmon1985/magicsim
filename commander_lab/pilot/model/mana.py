@@ -199,15 +199,15 @@ def of_itself(state: State, thing: Thing, a: Ability) -> tuple[str, ...]:
     return next((outputs(state, thing, e) for e in _done(state, thing, a) if isinstance(e, AddMana)), ())
 
 
-def outputs(state: State, thing: Thing, e: AddMana) -> tuple[str, ...]:
-    """The different results of "add mana": as text, sorted by colour."""
-    times = amount(state, e.times, me=thing)
+def outputs(state: State, thing: Thing, e: AddMana, gone: Ref | None = None) -> tuple[str, ...]:
+    """The different results of "add mana": as text, sorted by colour. ``gone``: what was given up for it (Burnt Offering)."""
+    times = amount(state, e.times, me=thing, gone=gone)
     if e.mana:
         return (e.mana * times,) if times else ()
     colours = _among(state, thing, e.among)
     if e.any == Devotion(""):                                              # to the colour we choose
         return tuple(c * n for c in colours if (n := times * amount(state, Devotion(c))))
-    n = amount(state, e.any, me=thing) * times
+    n = amount(state, e.any, me=thing, gone=gone) * times
     if e.each:
         return (colours * n,) if n and colours else ()
     if e.split and n > 1:
