@@ -29,6 +29,12 @@ changed; combinations above a deck's bracket are flagged in `docs/pool/COMBOS.md
 After a change of the card reader or the model: `scripts/combo_proof.py --jobs 4`, then `scripts/combo_competence.py --md`. The proof names
 what was proven before and is no longer.
 
+## As of 1 January, 15:00 (cards read for build d-12)
+
+Of 1,837 combinations described for 203 decks the model proves 228 that loop, 28 that run through and 5 that win; 409 do not close in it, 515 have a card that is not read in full. By
+deck and combination: 549 recognised, 166 executed in the model, 116 also fetched, 74 turned into a win; 53 decks carry out at least one. Nothing proven before was lost. The newly proven ones have
+not been played in XMage yet.
+
 ## What XMage confirmed (run e9, 31 December, pilot 6c7c64a0)
 
 69 proven combinations were played by the pilot in the real engine: **54 won**, 7 were turned at least eight times without a win, 8 did neither.

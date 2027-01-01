@@ -27,7 +27,7 @@
 "model": "no"
 },
 "lab-coat-felidar": {
-"model": "unread"
+"model": "no"
 },
 "lab-craterhoof": {
 "model": "no"
@@ -93,7 +93,7 @@
 "model": "unread"
 },
 "lab-mechanized": {
-"model": "unread"
+"model": "no"
 },
 "lab-narset-wheel": {
 "model": "no"
@@ -108,7 +108,7 @@
 "model": "unread"
 },
 "lab-protean-hulk": {
-"model": "unread"
+"model": "no"
 },
 "lab-razaketh-reanimate": {
 "model": "no"
@@ -117,7 +117,7 @@
 "model": "unread"
 },
 "lab-revel-mill": {
-"model": "unread"
+"model": "no"
 },
 "lab-scepter-turns": {
 "model": "no"
@@ -479,7 +479,6 @@
 },
 "sb-1020-2034-2604-2866": {
 "model": "loops",
-"in part": true,
 "gives": {
 "mana": 3,
 "casts": 2
@@ -728,7 +727,6 @@
 },
 "sb-1020-2604-2866-4659": {
 "model": "loops",
-"in part": true,
 "gives": {
 "mana": 3,
 "casts": 2
@@ -1169,10 +1167,10 @@
 "model": "unread"
 },
 "sb-1274-1495": {
-"model": "unread"
+"model": "no"
 },
 "sb-1274-3693": {
-"model": "unread"
+"model": "no"
 },
 "sb-1283-2544": {
 "model": "unread"
@@ -1205,7 +1203,7 @@
 "recipe": true
 },
 "sb-1290-7848": {
-"model": "unread"
+"model": "no"
 },
 "sb-1295-3093": {
 "model": "wins",
@@ -1267,7 +1265,7 @@
 "model": "no"
 },
 "sb-1315-5531-6621-6763": {
-"model": "unread"
+"model": "no"
 },
 "sb-1322-1563-7686": {
 "model": "no"
@@ -1650,9 +1648,7 @@
 "eats": {
 "library": 9
 },
-"start": [],
-"turn": [
-"mana Runaway Steam-Kin ability 1",
+"start": [
 "cast Burning Inquiry escape",
 "pass",
 "pass",
@@ -1660,8 +1656,15 @@
 "pass",
 "pass",
 "cast Burning Inquiry escape",
-"pass",
 "pass"
+],
+"turn": [
+"pass",
+"cast Burning Inquiry escape",
+"pass",
+"cast Burning Inquiry escape",
+"pass",
+"cast Burning Inquiry escape"
 ],
 "engine": {
 "result": "no",
@@ -1711,7 +1714,7 @@
 "model": "unread"
 },
 "sb-1368-2196-3766": {
-"model": "unread"
+"model": "no"
 },
 "sb-1368-2706-3518": {
 "model": "no"
@@ -2228,7 +2231,7 @@
 "model": "no"
 },
 "sb-147-500": {
-"model": "unread"
+"model": "no"
 },
 "sb-147-5144": {
 "model": "no"
@@ -2637,7 +2640,7 @@
 "model": "no"
 },
 "sb-1636-5329--13": {
-"model": "unread"
+"model": "no"
 },
 "sb-1640-3799": {
 "model": "unread"
@@ -2649,7 +2652,7 @@
 "model": "no"
 },
 "sb-1651-2645-4131-4563": {
-"model": "unread"
+"model": "no"
 },
 "sb-1651-3609": {
 "model": "no"
@@ -2664,10 +2667,10 @@
 "model": "unread"
 },
 "sb-1692-4251": {
-"model": "unread"
+"model": "no"
 },
 "sb-1692-4364": {
-"model": "unread"
+"model": "no"
 },
 "sb-1697-3750": {
 "model": "unread"
@@ -2841,7 +2844,7 @@
 "model": "unread"
 },
 "sb-1800-3750": {
-"model": "unread"
+"model": "no"
 },
 "sb-1802-6843": {
 "model": "unread"
@@ -3150,7 +3153,7 @@
 "model": "no"
 },
 "sb-2003-3609-4772": {
-"model": "unread"
+"model": "no"
 },
 "sb-2003-3609-4868": {
 "model": "unread"
@@ -4042,7 +4045,7 @@
 "model": "no"
 },
 "sb-2429-5211": {
-"model": "unread"
+"model": "no"
 },
 "sb-2436-2645": {
 "model": "no"
@@ -4349,7 +4352,24 @@
 "model": "unread"
 },
 "sb-2557-3705-4050-4871": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [
+"mana Phyrexian Altar ability 1",
+"pass",
+"cast Squee, the Immortal graveyard",
+"pass",
+"mana Phyrexian Altar ability 1"
+],
+"turn": [
+"pass",
+"cast Squee, the Immortal graveyard",
+"pass",
+"mana Phyrexian Altar ability 1"
+]
 },
 "sb-2558-4139-4659": {
 "model": "unread"
@@ -4979,7 +4999,21 @@
 "model": "unread"
 },
 "sb-2734-4222-6788": {
-"model": "unread"
+"model": "runs",
+"company": 3,
+"gives": {},
+"eats": {},
+"start": [
+"cast Cyberdrive Awakener",
+"pass",
+"pass",
+"cast Freed from the Real on Solar Array",
+"pass"
+],
+"turn": [
+"activate Freed from the Real ability 2",
+"pass"
+]
 },
 "sb-2744-5641": {
 "model": "unread"
@@ -5859,7 +5893,6 @@
 },
 "sb-3093-3096": {
 "model": "wins",
-"in part": true,
 "gives": {
 "win": 1
 },
@@ -6017,7 +6050,7 @@
 "recipe": true
 },
 "sb-3438-3470-5702": {
-"model": "unread"
+"model": "no"
 },
 "sb-345-1486-1651": {
 "model": "unread"
@@ -6144,13 +6177,13 @@
 "model": "no"
 },
 "sb-3609-4312": {
-"model": "unread"
+"model": "no"
 },
 "sb-3609-6995": {
 "model": "unread"
 },
 "sb-366-1864-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-3664-5478-5701-5720-5721": {
 "model": "unread"
@@ -6207,7 +6240,7 @@
 "model": "unread"
 },
 "sb-3750-5039": {
-"model": "unread"
+"model": "no"
 },
 "sb-3765-5141": {
 "model": "unread"
@@ -6255,7 +6288,7 @@
 "model": "unread"
 },
 "sb-3809-4682-7890": {
-"model": "unread"
+"model": "no"
 },
 "sb-385-1069-1778-4763": {
 "model": "unread"
@@ -6412,7 +6445,6 @@
 },
 "sb-3966-5755": {
 "model": "loops",
-"in part": true,
 "company": 1,
 "gives": {
 "life": 1,
@@ -6838,7 +6870,18 @@
 "model": "unread"
 },
 "sb-4131-4547": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Basalt Monolith CCC",
+"activate Basalt Monolith untap",
+"pass"
+],
+"recipe": true
 },
 "sb-4131-5149": {
 "model": "no"
@@ -6931,7 +6974,7 @@
 "model": "unread"
 },
 "sb-431-1636": {
-"model": "unread"
+"model": "no"
 },
 "sb-4321-4772-5777-6451": {
 "model": "unread"
@@ -7107,7 +7150,7 @@
 "model": "unread"
 },
 "sb-4682-5184-7890": {
-"model": "unread"
+"model": "no"
 },
 "sb-4740-5089": {
 "model": "unread"
@@ -7161,19 +7204,19 @@
 "model": "no"
 },
 "sb-500-1181-5913": {
-"model": "unread"
+"model": "no"
 },
 "sb-500-1777-5913": {
-"model": "unread"
+"model": "no"
 },
 "sb-500-2081-5913": {
-"model": "unread"
+"model": "no"
 },
 "sb-500-4923-5913": {
-"model": "unread"
+"model": "no"
 },
 "sb-500-864-4923": {
-"model": "unread"
+"model": "no"
 },
 "sb-5026-6790": {
 "model": "unread"
@@ -7269,7 +7312,7 @@
 "model": "unread"
 },
 "sb-5283-5660--57": {
-"model": "unread"
+"model": "no"
 },
 "sb-53-2228-4279": {
 "model": "unread"
@@ -7290,7 +7333,7 @@
 "model": "no"
 },
 "sb-539-2098-5531": {
-"model": "unread"
+"model": "no"
 },
 "sb-539-2900": {
 "model": "no"
@@ -7369,7 +7412,6 @@
 },
 "sb-5755-6191": {
 "model": "loops",
-"in part": true,
 "company": 1,
 "gives": {
 "life": 1,
@@ -7386,13 +7428,13 @@
 ]
 },
 "sb-578-2645": {
-"model": "unread"
+"model": "no"
 },
 "sb-578-617-4235": {
 "model": "unread"
 },
 "sb-578-7282": {
-"model": "unread"
+"model": "no"
 },
 "sb-579-2645-4657": {
 "model": "no"
@@ -7977,7 +8019,6 @@
 },
 "sb-742-3096": {
 "model": "wins",
-"in part": true,
 "gives": {
 "win": 1
 },
@@ -8131,7 +8172,7 @@
 "model": "unread"
 },
 "sb-778-3750": {
-"model": "unread"
+"model": "no"
 },
 "sb-781-6285": {
 "model": "unread"
@@ -8140,7 +8181,7 @@
 "model": "no"
 },
 "sb-790-2384-5042-6833": {
-"model": "unread"
+"model": "no"
 },
 "sb-801-4871-5173-5626": {
 "model": "unread"
@@ -8468,7 +8509,7 @@
 }
 },
 "sb-900-3750": {
-"model": "unread"
+"model": "no"
 },
 "sb-907-4572-5478-5702": {
 "model": "no"
@@ -8492,7 +8533,7 @@
 "model": "no"
 },
 "sb-936-1290": {
-"model": "unread"
+"model": "no"
 },
 "sb-936-5069": {
 "model": "unread"
@@ -8513,7 +8554,7 @@
 "model": "unread"
 },
 "sb-95-6746": {
-"model": "unread"
+"model": "no"
 },
 "sb-95-7268": {
 "model": "unread"
@@ -8528,7 +8569,7 @@
 "model": "unread"
 },
 "sb-957-1987-2493-4423": {
-"model": "unread"
+"model": "no"
 },
 "sb-962-2816-3099": {
 "model": "unread"

@@ -1415,6 +1415,31 @@
 "weight": 0.6
 },
 {
+"id": "sb-4131-4547",
+"name": "Basalt Monolith + Forsaken Monument",
+"aim": "engine",
+"pieces": [
+"Basalt Monolith",
+"Forsaken Monument"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Basalt Monolith"
+},
+{
+"how": "use",
+"card": "Basalt Monolith",
+"key": "untap"
+}
+],
+"needs": [
+"Basalt Monolith",
+"Forsaken Monument"
+],
+"weight": 0.8
+},
+{
 "id": "sb-4131-5390",
 "name": "Basalt Monolith + Forensic Gadgeteer",
 "aim": "engine",
@@ -3364,6 +3389,14 @@
 "Tormod's Crypt"
 ],
 "ends": true
+},
+{
+"id": "sb-4131-4547",
+"pieces": [
+"Basalt Monolith",
+"Forsaken Monument"
+],
+"ends": false
 },
 {
 "id": "sb-4131-5390",
