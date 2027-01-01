@@ -14,11 +14,12 @@ from pathlib import Path
 
 from . import from_grave, phrases
 from .card import Card, TABLE, make
+from .clauses import count_of
 from .clauses_standing import from_level
 from .manatext import mana
 from .nouns import token_card
 from .statics_more import across
-from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage, EACH, ENCHANTMENT,
+from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage, EACH, ENCHANTMENT, EntersWith,
                          EntersOnlyIf, EntersTapped, Filter, Forbid, If, LAND, NONCREATURE, OPPONENTS, PLANESWALKER, PayLife, Protection, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
 
 _CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "catalogue"
@@ -115,6 +116,8 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
         if not across(line, parts) and not phrases.read(line, parts, spell):
             parts["static"].append(Unsaid(line[:120], helps=not spell and _only_helps(line)))
     keywords |= set(parts.pop("keywords"))
+    if "Planeswalker" in types and row.get("loyalty"):
+        parts["enters"].append(EntersWith("loyalty", count_of(str(row["loyalty"]))))         # printed in the corner, not in the text
     chosen, all_if = parts.pop("choose"), parts.pop("all_if")
     if "Creature" not in types and power is not None and row:
         types += " Creature"                                 # an animated land or artifact
