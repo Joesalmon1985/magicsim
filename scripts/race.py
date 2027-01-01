@@ -48,7 +48,7 @@ def bracket_four() -> None:
     """A Bracket 4 table instead of the cEDH one: the new pilot on its best decks there, and for you any Bracket 4 list."""
     global PILOTS, LAB, CEDH, BUILD
     folder = ROOT / "decks/benchmark/battle-box-162/B4"
-    PILOTS, BUILD, CEDH = B4_PILOTS, B4_BUILD, re.compile(r"B4(\.\d+)?\b", re.I)
+    PILOTS, BUILD, CEDH = B4_PILOTS, B4_BUILD, re.compile(r"B4(\.\d+)?\b(?!.*(Yarok|Maelstrom Wanderer))", re.I)
     LAB = {p.stem: p.relative_to(ROOT).as_posix() for p in sorted(folder.glob("*.txt")) if p.stem not in NOT_YET}
 
 
