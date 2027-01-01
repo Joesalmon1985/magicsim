@@ -6,8 +6,8 @@
 The decks are drawn by the seed, never chosen. Every table is played four times with the same seed, the pilot with each of the four decks once:
 nobody has the better deck or seat, and as strong as the others means one win in four. The same command goes on where it stopped.
 
---skill: how strong XMage's AI is. 1, what the lab gives it otherwise, looks four plays ahead for three seconds at most; 6 looks six ahead for
-eighteen. It thinks against a clock: do not run this beside other heavy work. Cards the pilot has no text of: build a catalogue of the decks
+--skill: how strong XMage's AI is. 1, what the lab gives it otherwise, looks four plays ahead for three seconds at most; 10, the most its menu offers, looks ten ahead for
+thirty. It thinks against a clock: do not run this beside other heavy work. Cards the pilot has no text of: build a catalogue of the decks
 (python -m commander_lab.catalogue build --name more <lists>) and name it in COMMANDER_LAB_MORE_CARDS."""
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ US = "Pilot"
 
 
 def config(decks: list[str], mine: int, seed: int, out: Path) -> str:
-    text = (f'[game]\nmax_runtime_minutes = 60\nstall_minutes = 15\nengine_seed = true\nmax_turns = 80\nmax_decisions_per_seat = 6000\n'
+    text = (f'[game]\nmax_runtime_minutes = 180\nstall_minutes = 15\nengine_seed = true\nmax_turns = 80\nmax_decisions_per_seat = 6000\n'
             f'bridge_max_interactions_per_turn = 3000\n\n[sim]\ngames = 1\nconcurrency = 1\nseed = {seed}\nrotate_seats = false\noutput_dir = "{out.as_posix()}"\n')
     for k, d in enumerate(decks):
         text += (f'\n[[seats]]\nname = "{US}"\ntype = "competitive"\ndeck = "{d}"\nagent_config = "configs/agents/pilot-v11.toml"\n' if k == mine else
@@ -68,7 +68,7 @@ def main() -> int:
     ap.add_argument("--tables", default="B2,B3,B3,B4,B4,B5")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--port", type=int, default=53000)
-    ap.add_argument("--skill", type=int, default=6)
+    ap.add_argument("--skill", type=int, default=10)
     ap.add_argument("--plan-only", action="store_true")
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
