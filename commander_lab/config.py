@@ -122,6 +122,7 @@ class PerfConfig:
     mana_effects_once: bool = False    # server: a playable calculation applies the effects once, not per mana trigger (patch 0019)
     shared_bridge_jvm: bool = False    # P5: with persistent_session, run all four seats' bridges in one JVM
     shared_bridge_heap_mb: int = 2048
+    one_process: bool = False          # server, spectator and bridges in one JVM (LabNode; needs shared_bridge_jvm)
     reuse_seats: bool = False          # kept bridges join each table under that game's seat names (engine patch 0032)
 
 

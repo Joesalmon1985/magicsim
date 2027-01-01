@@ -80,7 +80,8 @@ class Server:
         """Address clients use: 127.0.0.1 with perf.loopback, else "localhost" (which XMage rewrites to the LAN IP)."""
         return "127.0.0.1" if self.perf.loopback else "localhost"
 
-    def start(self) -> Server:
+    def start(self, node=None) -> Server:
+        """`node(server)`, once the port is known: what else runs in this JVM (session.py, perf.one_process)."""
         t0 = time.monotonic()
         # main port and secondaryBindPort (+8). COMMANDER_LAB_PORT_BASE moves a run's servers off the default
         # range, so labs started by separate processes at the same moment do not both pick 17171 before either
@@ -91,7 +92,7 @@ class Server:
         try:
             start_server(self.engine, self.group, self.port, self.dir, heap_mb=self.perf.server_heap_mb,
                          extra_jvm=perf_jvm_flags(self.perf), bind="127.0.0.1" if self.perf.loopback else None,
-                         poll_s=self.perf.ready_poll_s)
+                         poll_s=self.perf.ready_poll_s, node=node(self) if node else None)
         except BaseException:
             self.stop()  # nobody else holds this server yet, so nobody else can stop it
             raise

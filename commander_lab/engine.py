@@ -34,6 +34,7 @@ MAIN_CLASSES = {
     "Mage.Client": "mage.client.MageFrame",
     "Mage.Client.Bridge": "mage.client.bridge.BridgeClient",
     "Mage.Client.Observer": "mage.client.observer.ObserverMain",
+    "node": "mage.client.bridge.LabNode",
 }
 
 
@@ -380,19 +381,29 @@ def write_server_config(engine: Engine, dest: Path, port: int, bind: str | None 
 
 def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, heap_mb: int = 3072,
                  timeout: float = 600, extra_jvm: list[str] | tuple[str, ...] = (), bind: str | None = None,
-                 poll_s: float = 0.5) -> subprocess.Popen:
+                 poll_s: float = 0.5, node: dict | None = None) -> subprocess.Popen:
+    """`node`: what LabNode needs to run the spectator and the seats in the same JVM: {"jvm": [...], "args": [...], "env": {}}."""
     cfg = write_server_config(engine, run_dir / "server_config.xml", port, bind=bind)
     log = run_dir / "server.log"
     # Exit on OutOfMemoryError so a starved server dies visibly (the runner fails the game and the
     # batch starts a fresh server) instead of hanging the game until the runtime limit.
     args = [str(engine.java), JVM_OPENS, f"-Xmx{heap_mb}m", "-XX:+ExitOnOutOfMemoryError", f"-Dxmage.config.path={cfg}",
-            *extra_jvm, "-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
+            *extra_jvm]
+    if node is None:
+        args += ["-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
+    else:
+        cp: dict[str, None] = dict.fromkeys(filter(None, [os.environ.get("COMMANDER_LAB_PATCH_CLASSES", ""), str(REPO_ROOT / "engine-tools" / "target" / "classes")]))
+        for m in ("Mage.Server", "Mage.Client.Bridge", "Mage.Client.Observer"):
+            cp.update(dict.fromkeys(engine.classpath(m).split(os.pathsep)))
+        arg_file = run_dir / "classpath.args"          # longer than a Windows command line may be
+        arg_file.write_text('-cp "' + os.pathsep.join(cp).replace("\\", "/") + '"\n', encoding="utf-8")
+        args += [*node["jvm"], f"@{arg_file}", MAIN_CLASSES["node"], *node["args"]]
     # Each server runs in its own folder with a private copy of the card database. XMage opens its
     # H2 databases in AUTO_SERVER mode relative to the working directory; several servers (and deck
     # checks) sharing one file corrupted it when processes were stopped. Developer builds load
     # plugins from the classpath, so the server needs nothing else from Mage.Server/.
     copy_card_db(engine, run_dir / "db")
-    proc = group.start("server", args, run_dir, log)
+    proc = group.start("server", args, run_dir, log, *([node["env"]] if node else []), stdin_pipe=node is not None)
     wait_for(lambda: port_open(port, bind if bind and bind != "0.0.0.0" else "127.0.0.1"), timeout,
              "XMage server start", proc, log, interval=poll_s)
     return proc

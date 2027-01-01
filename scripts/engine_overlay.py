@@ -23,7 +23,7 @@ def main() -> int:
     first = git("rev-list", "--max-parents=0", "HEAD")[0]
     names = sorted({*git("diff", "--name-only", first), *git("ls-files", "-o", "--exclude-standard")})
     files = [src / n for n in names if n.endswith(".java")]
-    files += sorted((Path(__file__).resolve().parents[1] / "engine-tools" / "src").rglob("MultiSeatBridge.java"))
+    files += sorted((Path(__file__).resolve().parents[1] / "engine-tools" / "src").rglob("mage/client/bridge/*.java"))
     if out.exists():
         raise SystemExit(f"{out} exists: a build of classes is never changed, name a new folder")
     cp = [str(engine / m / "target" / "classes") for m in MODULES]

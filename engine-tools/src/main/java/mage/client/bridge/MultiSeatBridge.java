@@ -39,6 +39,8 @@ public final class MultiSeatBridge {
 
     private static final Logger logger = Logger.getLogger(MultiSeatBridge.class);
     private static final int PING_INTERVAL_MS = 20000;
+    /** Set by {@link LabNode}: standard input belongs to the spectator, and the process ends with it. */
+    static final String IN_NODE = "lab.node";
 
     private record Seat(String name, int mcpPort, BridgeMageClient client, Session session, McpServer mcp) {
     }
@@ -74,7 +76,7 @@ public final class MultiSeatBridge {
         logger.info("MultiSeatBridge: " + seats.size() + " seats connected and serving MCP");
 
         AtomicBoolean stdinClosed = new AtomicBoolean(false);
-        Thread.ofVirtual().name("MCP-Stdin-Watcher").start(() -> {
+        if (!Boolean.getBoolean(IN_NODE)) Thread.ofVirtual().name("MCP-Stdin-Watcher").start(() -> {
             try {
                 while (System.in.read() != -1) {
                     // drain

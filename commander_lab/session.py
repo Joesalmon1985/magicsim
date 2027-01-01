@@ -69,10 +69,10 @@ class WorkerSession:
     def start(self, seat_names: list[str]) -> "WorkerSession":
         t0 = time.monotonic()
         perf = self.cfg.perf
-        self.server = make_server(self.cfg, self.engine, self.run_dir).start()
         self.dir.mkdir(parents=True, exist_ok=True)
-        threads = []
-        errors: list[BaseException] = []
+        if perf.one_process:
+            return self._start_node(seat_names, t0)
+        self.server = make_server(self.cfg, self.engine, self.run_dir).start()
         ports: dict[str, int] = {}
         if perf.reuse_seats:
             # neutral logins: each table is joined under the names of its game (engine patch 0032), so any four decks can use
@@ -95,6 +95,32 @@ class WorkerSession:
                                max_interactions_per_turn=self.cfg.game.bridge_max_interactions_per_turn,
                                host=self.server.host, extra_jvm=perf_jvm_flags(perf))
         self._start_spectator()          # waits until it is ready; the bridges load their card data meanwhile
+        return self._await_seats(t0)
+
+    def _start_node(self, seat_names: list[str], t0: float) -> "WorkerSession":
+        """Everything in one JVM (LabNode). The spectator's commands go to the server process, whose log is everybody's."""
+        perf = self.cfg.perf
+        if perf.reuse_seats:
+            seat_names = [f"Seat{i + 1}" for i in range(len(seat_names))]
+
+        def node(server: Server) -> dict[str, Any]:
+            ports = {name: free_port(bridge_port_base(server.port)) for name in seat_names}
+            self.clients = {name: BridgeClient(p, keepalive=perf.http_keepalive) for name, p in ports.items()}
+            jvm, env = self._spectator_setup(server)
+            jvm += [f"-Dxmage.bridge.errorlogDir={self.dir}",
+                    f"-Dxmage.bridge.maxInteractionsPerTurn={self.cfg.game.bridge_max_interactions_per_turn}"]
+            return {"jvm": jvm, "env": env, "args": ["--server", server.host, "--port", str(server.port),
+                                                    *(a for name, p in ports.items() for a in ("--seat", f"{name}={p}"))]}
+
+        self.server = make_server(self.cfg, self.engine, self.run_dir)
+        self.server.start(node)
+        self.spectator = self.server.group.procs["server"]
+        self._await_spectator(self.server.dir / "server.log")
+        return self._await_seats(t0)
+
+    def _await_seats(self, t0: float) -> "WorkerSession":
+        errors: list[BaseException] = []
+        threads = []
 
         def ready(client: BridgeClient) -> None:
             try:
@@ -115,30 +141,38 @@ class WorkerSession:
                  f"{len(self.clients)} bridges)")
         return self
 
-    def _start_spectator(self) -> None:
-        perf = self.cfg.perf
-        port = self.server.port
+    def _spectator_setup(self, server: Server) -> tuple[list[str], dict[str, str]]:
+        """The system properties and the environment of the spectator at this server."""
+        port = server.port
         self.health_port = free_port(health_port_base(port))
         port_file = self.dir / "spectator-health-port.txt"
         user = f"{SPECTATOR_USER}{port % 1000}_{int(time.time()) % 10000}"[:USERNAME_MAX]
-        tools = REPO_ROOT / "engine-tools" / "target" / "classes"
-        jvm = [JVM_OPENS, f"-Xmx{perf.spectator_heap_mb}m", *perf_jvm_flags(perf),
-               "-Dxmage.aiPuppeteer.autoConnect=true", "-Dxmage.aiPuppeteer.disableWhatsNew=true",
-               f"-Dxmage.aiPuppeteer.server={self.server.host}", f"-Dxmage.aiPuppeteer.port={port}",
+        jvm = ["-Dxmage.aiPuppeteer.autoConnect=true", "-Dxmage.aiPuppeteer.disableWhatsNew=true",
+               f"-Dxmage.aiPuppeteer.server={server.host}", f"-Dxmage.aiPuppeteer.port={port}",
                f"-Dxmage.aiPuppeteer.user={user}", "-Dxmage.aiPuppeteer.password=",
                "-Dxmage.observer.keepAlive=true", f"-Dxmage.observer.healthPort={self.health_port}",
                f"-Dxmage.observer.healthPortFile={port_file}",
                f"-Dxmage.observer.gameDir={self.dir}", "-Dxmage.observer.noWindow=true",
                "-Djava.util.prefs.PreferencesFactory=commanderlab.MemoryPreferencesFactory"]
         env = {"XMAGE_AI_PUPPETEER_USER": user, "XMAGE_AI_PUPPETEER_PASSWORD": "",
-               "XMAGE_AI_PUPPETEER_SERVER": self.server.host, "XMAGE_AI_PUPPETEER_PORT": str(port),
+               "XMAGE_AI_PUPPETEER_SERVER": server.host, "XMAGE_AI_PUPPETEER_PORT": str(port),
                "XMAGE_AI_PUPPETEER_DISABLE_WHATS_NEW": "1"}
-        import os
+        return jvm, env
 
+    def _start_spectator(self) -> None:
+        perf = self.cfg.perf
+        own, env = self._spectator_setup(self.server)
+        jvm = [JVM_OPENS, f"-Xmx{perf.spectator_heap_mb}m", *perf_jvm_flags(perf), *own]
+        tools = REPO_ROOT / "engine-tools" / "target" / "classes"
         cp = str(tools) + os.pathsep + self.engine.classpath("Mage.Client.Observer")
         args = [str(self.engine.java), *jvm, "-cp", cp, MAIN_CLASSES["Mage.Client.Observer"]]
         log = self.dir / "spectator.log"
         self.spectator = self.group.start("spectator", args, client_dir(self.engine, self.dir, "Mage.Client.Observer", "spectator"), log, env, stdin_pipe=True)
+        self._await_spectator(log)
+
+    def _await_spectator(self, log: Path) -> None:
+        perf = self.cfg.perf
+        port_file = self.dir / "spectator-health-port.txt"
         self._port_watch = PortWatch(log)
         wait_for(lambda: port_file.exists() and port_file.read_text().strip().isdigit(), 300,
                  "spectator health server", self.spectator, log, interval=perf.ready_poll_s)
@@ -186,7 +220,7 @@ class WorkerSession:
                 res = self._create_table(cmd, privileged, timeout)
                 break
             except PortError as exc:
-                if attempt == PORT_TRIES:
+                if attempt == PORT_TRIES or self.cfg.perf.one_process:
                     raise
                 self.log(f"worker {self.wid}: {exc}; starting the spectator again ({attempt + 1}/{PORT_TRIES})")
                 self._restart_spectator(attempt)
