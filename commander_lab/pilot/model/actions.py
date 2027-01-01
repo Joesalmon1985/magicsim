@@ -13,6 +13,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card, Cost, cost_of, parts_of
 from ..cards.vocabulary import SELF
 from ..limits import limit
+from .enter import with_counters
 from .choices import VICTIMS, Asker, asked_by, choices, death_set_off, entering, given_up, set_off
 from .legal import busy, given_from, mode_sets, plays, ready
 from .mana import outside
@@ -107,6 +108,14 @@ def _asker(t: Thing, w: Wishes, given: Payment = Payment(), x: int = 0, was: fro
     return Asker(t, x, was, gone=gone, wants=w.wants, keep=w.keep, dig=w.dig, victims=w.victims)
 
 
+def _paid_counters(t: Thing, a: v.Ability) -> Thing:
+    """As it is once the counters are on it that the cost puts there: what it then looks for may count them."""
+    for c in a.extra:
+        if isinstance(c, v.AddCounters) and c.kind != "loyalty" and isinstance(c.count, int):
+            t = replace(t, counters=with_counters(t.counters, c.kind, c.count))
+    return t
+
+
 def by_costs(state: State, t: Thing, given: Payment, w: Wishes) -> list[tuple[Pick, ...]]:
     """What is asked because of what we give up for the play."""
     lost = [h for r in given.discarded if (h := state.thing(r.id)) is not None]
@@ -193,7 +202,7 @@ def _activations(state: State, t: Thing, a: v.Ability, w: Wishes) -> Iterator[Ac
                               limit=w.payments):
                 if asked is None:
                     more = by_costs(state, t, given, w)
-                    asked = [(targets, (*picks, *q)) for targets, picks in choices(state, a.effects, _asker(t, w, given, x, leaves=False)) for q in more]
+                    asked = [(targets, (*picks, *q)) for targets, picks in choices(state, a.effects, _asker(_paid_counters(t, a), w, given, x, leaves=False)) for q in more]
                 for targets, picks in asked:
                     if set(targets) & set(p.sacrificed):
                         continue

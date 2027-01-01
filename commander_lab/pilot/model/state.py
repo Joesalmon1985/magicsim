@@ -10,6 +10,7 @@ from typing import Any, TypeVar
 
 from ..cards.card import Card
 from ..cards.vocabulary import Ability, Effect, Grant, Static
+from ..cards.words_more import FromCommandToo
 
 T = TypeVar("T")
 
@@ -283,6 +284,7 @@ class State:
     creature_casts: int = 0
     table_casts: int = 0                              # everybody's spells this turn: storm
     other_casts: tuple[Card, ...] = ()                # the spells opponents cast this turn
+    our_casts: tuple[Card, ...] = ()                  # ours this turn, as far as we saw them: may be fewer than ``casts``
     commander_casts: tuple[tuple[str, int], ...] = ()
     unseen: frozenset[str] = frozenset()              # our cards that are in the library, or face down somewhere
     more: tuple[tuple[str, int], ...] = ()            # of those, how many there are besides the first: basic lands
@@ -351,6 +353,7 @@ class State:
     def statics(self) -> tuple[tuple[Static, str], ...]:
         """Every static in force with its controller's name, collected once."""
         found = [(s, side.name) for side in (self.me, *self.others) for t in side.battlefield for s in t.card.static]
+        found += [(s, side.name) for side in (self.me, *self.others) for t in side.command for s in t.card.static if isinstance(s, FromCommandToo)]
         return tuple(found) + tuple((g.gives, self.me.name) for g in self.grants)
 
     @cached_property
@@ -395,6 +398,7 @@ class State:
                 tuple(sorted((t.id, t.card.name, t.tapped, t.counters, t.imprint, t.attached, len(t.given), t.until) for t in me.battlefield)), self.used,
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
                 me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.bound, self.lands_played, self.casts, self.grants,
+                tuple(sorted(c.name for c in self.our_casts)),
                 tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots, self.turns, self.last_turn, self.owed, self.promised,
                 tuple(o.stands for o in self.others))
 

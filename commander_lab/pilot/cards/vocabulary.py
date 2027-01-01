@@ -28,6 +28,7 @@ class But:
     until: str = ""                        # "end step": then it is exiled or sacrificed
     counters: tuple[str, ...] = ()         # one counter of each of these kinds
     if_noncreature: bool = False           # the types and size only for what is no creature
+    not_legendary: bool = False
 
 
 @dataclass(frozen=True)
@@ -252,6 +253,7 @@ class BecomeCopy:
     """This permanent becomes a copy of a target until end of turn."""
     what: Filter
     zone: str = BATTLEFIELD
+    but: But = But()
 
 
 @dataclass(frozen=True)
@@ -294,6 +296,7 @@ class PutFromHand:
     what: Filter
     to: str = BATTLEFIELD
     count: Amount = 1
+    tapped: bool = False
 
 
 @dataclass(frozen=True)

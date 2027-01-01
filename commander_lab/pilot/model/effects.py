@@ -10,8 +10,11 @@ from ..cards import vocabulary as v
 from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
 from . import chance
+from .chiefs import DO as _CHIEFS
 from .digs import at_random, dig_for_life, exile_until_named, exile_until_repeat, no_library
-from .enter import MakeCopies, cast_happens, copies_of, discarded, enter, hurt, imprinted, safe, stop, tapped
+from ..cards.words_more import COUNTERED, DamageOne, DoubleOwnPower, NthThisTurn, SearchToSelf
+from .enter import MakeCopies, cast_happens, copies_of, differing, discarded, enter, happened, hurt, imprinted, safe, stop, tapped
+from .more import damage_one, double_own_power, nth_this_turn, to_self
 from .events import buried, life_changed
 from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave, underneath, on_top_of_library
@@ -66,11 +69,11 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
     if e.who != YOU:
         return state                                                          # what others find is not ours to foresee
     pick = scene.pick("search")
-    if pick is None and scene.item.action is not None and not any(matches(e.what, find(n), x=scene.x, asker=scene.item.card) for n in state.unseen):
+    what = exact(state, e.what, me=scene.me, x=scene.x, aim=scene.aim, it=scene.item.cause, gone=scene.gone)
+    if pick is None and scene.item.action is not None and not any(matches(what, find(n), x=scene.x, asker=scene.item.card) for n in state.unseen):
         return replace(state, top=())                                         # there is nothing to find
     if pick is None:
         return stop(state, "a search without a choice")
-    what = exact(state, e.what, me=scene.me, x=scene.x, aim=scene.aim, it=scene.item.cause, gone=scene.gone)
     refs = pick.refs[:number(state, e.count, scene)]
     for ref in refs:
         known = state.thing(ref.id) if v.GRAVEYARD in e.zones and not ref.id.startswith(LIB) else None
@@ -227,7 +230,7 @@ def _put_from_hand(state: State, e: v.PutFromHand, scene: Scene) -> State:
         return stop(state, "what goes back on top")
     state, things = leave(state, {r.id for r in refs})
     for t in things:
-        state = enter(state, t, scene.item.action)
+        state = enter(state, replace(t, tapped=True) if e.tapped else t, scene.item.action)
     return state
 
 
@@ -457,7 +460,9 @@ def _remove(to: str) -> Callable[[State, object, Scene], State]:
 def _counter(state: State, e: v.Counter, scene: Scene) -> State:
     """The spell is gone; with "unless" that is only sure if its controller cannot pay, which the reader of the plan judges."""
     ids = {t.id for t in scene.item.targets}
-    return replace(state, stack=tuple(i for i in state.stack if i.id not in ids))
+    gone = [Thing(i.id, i.card) for i in state.stack if i.id in ids and i.is_spell]
+    state = replace(state, stack=tuple(i for i in state.stack if i.id not in ids))
+    return happened(state, COUNTERED, gone, scene.item.action) if scene.item.mine else state
 
 
 def _sacrifice(state: State, e: v.MakeSacrifice, scene: Scene) -> State:
@@ -533,7 +538,7 @@ def _gain_control(state: State, e: v.GainControl, scene: Scene) -> State:
 def _become_copy(state: State, e: v.BecomeCopy, scene: Scene) -> State:
     if scene.aim is None or scene.me is None:
         return stop(state, "what is copied")
-    return changed(state, scene.me.id, card=scene.aim.card, power=None, toughness=None, again=scene.me.again or scene.me.card)
+    return changed(state, scene.me.id, card=differing(scene.aim.card, e.but), power=None, toughness=None, again=scene.me.again or scene.me.card)
 
 
 def _attach(state: State, e: v.Attach, scene: Scene) -> State:
@@ -546,6 +551,7 @@ def _attach(state: State, e: v.Attach, scene: Scene) -> State:
 
 def _tap(state: State, e: v.Tap, scene: Scene) -> State:
     ids = {t.id for t in scene.item.targets} | (_meant("attached", scene) if e.what.name == "attached" else set())
+    ids |= {scene.me.id} if e.what.name == SELF and scene.me else set()
     for t in state.me.battlefield:
         if (t.id in ids or e.each and matches(e.what, t.card, thing=t)) and not t.tapped:
             state = tapped(changed(state, t.id, tapped=True), (t,), scene.item.action)
@@ -682,6 +688,9 @@ _DO: dict[type, Callable[..., State]] = {
     v.WinGame: lambda s, e, c: replace(s, won=True),
     v.ExtraTurn: lambda s, e, c: replace(s, turns=(e.lose_after, *s.turns)) if c.item.mine else s,
     v.Grant: _grant,
+    DamageOne: damage_one, DoubleOwnPower: double_own_power, NthThisTurn: lambda s, e, c: nth_this_turn(s, e, c, resolve),
+    SearchToSelf: lambda s, e, c: to_self(s, _search(s, e, c), c),
+    **_CHIEFS,
 }
 
 

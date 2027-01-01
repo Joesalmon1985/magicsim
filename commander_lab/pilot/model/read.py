@@ -46,6 +46,7 @@ class Knowledge:
     creature_casts: int = 0
     table_casts: int = 0
     other_casts: tuple[Card, ...] = ()
+    our_casts: tuple[Card, ...] = ()
     grants: tuple[Grant, ...] = ()
     commander_casts: tuple[tuple[str, int], ...] = ()
     top: tuple[str, ...] = ()                          # we put these on top; ends with the next shuffle or draw
@@ -65,7 +66,7 @@ class Knowledge:
             return self if step in ("", self.step) else replace(self, step=step, bound="")
         ours = active == me                            # what was owed is paid by now, or the game is lost
         return replace(self, step=step, nth=self.nth + 1 if same else 0, turns=self.turns[1:] if ours else self.turns, last_turn=ours and self.turns[:1] == (True,),
-                       owed=() if ours else self.owed, promised=0, bound="", turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
+                       owed=() if ours else self.owed, promised=0, bound="", turn=(round, active), casts=0, creature_casts=0, table_casts=0, other_casts=(), our_casts=(), grants=(), coming=0, hit=frozenset(), used=frozenset(), guests=(), lent=frozenset())
 
 
 def remember(req: Any, known: Knowledge) -> Knowledge:

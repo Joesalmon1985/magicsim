@@ -9,6 +9,7 @@ from functools import lru_cache
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card, cost_of
+from ..cards.words_more import CheaperByCounters
 from ..model.legal import plays
 from ..model.mana import outside
 from ..model.state import Kind, State, Thing
@@ -93,7 +94,7 @@ def _colours(card: Card) -> frozenset[str]:
 @lru_cache(maxsize=None)
 def _changes_all(card: Card) -> bool:
     """With it there is no telling: it untaps others, makes more of what is made, makes spells cheaper, plays cards again, or puts them into play."""
-    if any(isinstance(s, (v.MoreMana, v.CastFromGraveyard)) or isinstance(s, v.Tax) and not (isinstance(s.n, int) and s.n > 0) for s in card.static):
+    if any(isinstance(s, (v.MoreMana, v.CastFromGraveyard, CheaperByCounters)) or isinstance(s, v.Tax) and not (isinstance(s.n, int) and s.n > 0) for s in card.static):
         return True
     words = [*facts.spell_words(card), *(e for t in card.triggers for e in facts.words(t.effects)), *(e for a in card.abilities for e in facts.words(a.effects))]
     if any(isinstance(e, v.Untap) and e.what.name != v.SELF for e in words):

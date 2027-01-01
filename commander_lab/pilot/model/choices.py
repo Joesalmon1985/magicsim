@@ -14,8 +14,11 @@ from typing import TypeVar
 
 from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
+from ..cards.words_chiefs import Bring, Gather
+from .chiefs import ask_bring
 from ..cards.card import Card, unread
 from ..cards.vocabulary import IT, SELF, YOU
+from ..cards.words_more import SearchToSelf
 from .guard import out_of_reach
 from .mana import outputs
 from .rules import all_abilities, amount, exact, free_at_once, holds, matches, sees_death
@@ -104,6 +107,8 @@ def _comes(state: State, things: Iterable[Thing | None], a: Asker) -> list[tuple
 # ---- targets -----------------------------------------------------------------------------------------------------
 def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | None:
     """The possible targets of one effect, each a set. None: it has no target."""
+    if isinstance(e, Gather):                                             # "up to one"
+        return [*_single(t.ref for t in state.me.battlefield if t.id != a.thing.id and t.attached != a.thing.id and _fits(state, e.what, t.card, a, t)), ()]
     if isinstance(e, v.Counter) or isinstance(e, v.NewTargets) and isinstance(e.what, v.Filter):
         copies = isinstance(e, v.NewTargets) and e.copy
         return _single(_objects(state, e.what, a, ours=copies))
@@ -309,7 +314,7 @@ def _discards(state: State, e: v.Discard, a: Asker) -> list[Chosen] | None:
     """Named cards of our hand; what is missing comes from cards drawn just before, which have no name yet."""
     if e.who != YOU or e.random:
         return None
-    n = amount(state, e.n, me=a.thing, x=a.x_of(a.thing))
+    n = amount(state, e.n, me=a.thing, x=a.x_of(a.thing), gone=_lost(state, a) if isinstance(e.n, v.Value) else None)
     hand = _least([h for h in state.hand if h.id != a.thing.id and h.id not in a.gone], a)
     sets = given_up(state, hand, min(n, len(hand)), v.DISCARDED)
     return [((), (Pick("discard", (*(t.ref for t in s), *(UNKNOWN,) * (n - len(s))), of=a.of), *p))
@@ -469,7 +474,7 @@ def _colour(state: State, e: v.AddMana, a: Asker) -> list[Chosen] | None:
 _ASK: dict[type, Callable[..., list[Chosen] | None]] = {
     v.If: _if, v.May: _may, v.Choose: _choose, v.Search: _search, v.MakeSacrifice: _give_up, v.MakeToken: _copy_token,
     v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.ExileUntilRepeat: _on_the_way, v.NewTargets: _again, v.PutFromHand: _put,
-    v.Return: _returns, v.Discard: _discards, v.Imprint: _imprint, v.AddMana: _colour}
+    v.Return: _returns, Bring: ask_bring, v.Discard: _discards, v.Imprint: _imprint, v.AddMana: _colour, SearchToSelf: _search}
 
 
 # ---- entering, and what it sets off -------------------------------------------------------------------------------

@@ -15,13 +15,18 @@ from .vocabulary import (ATTACKS, Ability, ActsAsHasty, AddMana, ChoosesType, Ha
                          CHOSEN, LEFT_GRAVEYARD, NONCOMBAT_DAMAGE, OWN_LIFE_LOST, SACRIFICED, SEARCHED, SPELL_CAST, Sacrifice, Search, TAP, TAPPED, THAT_MUCH, TapOther, Tax, Trigger, UPKEEP, Unsaid, Value, Way, WinsOnEmptyDraw)
 from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Colours, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, Was, YOU,
                     of)
+from .clauses_chiefs import TRIGGERS as _CHIEF_TRIGGERS, ability_text, asked_if, station, tail_of
 from .clauses import COUNT, abilities_in, count_of, effects, lower
 from .statics_more import more as more_statics
+from .commander_lines import commander_line
+from .words_more import AreLands, FirstOf
 
 
 def condition(text: str) -> Condition | None:
     """``you control a commander``, ``you control three or more artifacts``: what a trigger or ability asks before."""
     text = text.lower().strip(" .,")
+    if text == "you cast it":
+        return Was("cast")
     if text == "it was enchanted or equipped":
         return Was(text)
     if (m := re.fullmatch(rf"\{{this\}} has fewer than ({NUMBER}) ([+/\w]+) counters on it", text)) and isinstance(n := count_of(m[1]), int):
@@ -89,7 +94,9 @@ _TRIGGERS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], list[tuple[str
     (r"whenever \{this\} deals damage to (?:a player|an opponent)", lambda m: [(HITS_PLAYER, SELF, YOU)]),
     (r"at the beginning of combat on your turn", lambda m: [("first main phase", SELF, YOU)]),
     (r"at the beginning of each of your main phases", lambda m: [("first main phase", SELF, YOU)]),
-    (r"when(?:ever)? you cast (?:this spell|\{this\})", lambda m: [("cast", SELF, YOU)]),
+    (r"when(?:ever)? you cast (?:this spell|\{this\})", lambda m: [(SPELL_CAST, SELF, YOU)]),
+    (r"whenever you cast (?:a|an) (.+?) spell with mana value (\d+) or (greater|less)", lambda m: _sized(m)),
+    (r"whenever you cast your first (?:(.+?) )?spell(?: with \{x\} in its mana cost)?(?: each turn| during each opponent's turn)", lambda m: _cast(m[1], YOU) if m[1] else [(SPELL_CAST, ANY, YOU)]),
     (r"whenever an opponent searches (?:their|a) library", lambda m: [(SEARCHED, ANY, OPPONENT)]),
     (r"at the beginning of your upkeep", lambda m: [(UPKEEP, SELF, YOU)]),
     (r"at the beginning of each (?:player's )?upkeep", lambda m: [(UPKEEP, SELF, EACH)]),
@@ -119,6 +126,7 @@ _TRIGGERS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], list[tuple[str
     (r"whenever an opponent casts their second spell each turn", lambda m: [(SPELL_CAST, ANY, OPPONENT)]),
     (r"at the beginning of each opponent's upkeep", lambda m: [(UPKEEP, SELF, OPPONENT)]),
     (r"at the beginning of each combat", lambda m: [("first main phase", SELF, EACH)]),
+    *_CHIEF_TRIGGERS,
 ))
 
 
@@ -140,6 +148,11 @@ def _of(when: str, m: re.Match[str]) -> list[tuple[str, Filter | str, str]] | No
 def _cast(kind: str, who: str) -> list[tuple[str, Filter | str, str]] | None:
     what = things(kind.replace(" and/or ", " or ") + ("" if kind.split()[-1] in ("instant", "sorcery", "type") else " spell"))
     return None if what is None else [(SPELL_CAST, what, who)]
+
+
+def _sized(m: re.Match[str]) -> list[tuple[str, Filter | str, str]] | None:
+    found = _cast(m[1], YOU)
+    return None if found is None else [(w, replace(what, **{"min_value" if m[3] == "greater" else "max_value": int(m[2])}), who) for w, what, who in found]      # type: ignore[arg-type]
 
 
 def _others(m: re.Match[str]) -> list[tuple[str, Filter | str, str]] | None:
@@ -213,16 +226,23 @@ def trigger(line: str) -> list[Trigger] | None:
                 if all(who == OPPONENT for _, _, who in when):
                     tail = re.sub(r"^they lose", "that player loses", tail)
                     tail = re.sub(r"damage to them\b", "damage to that player", tail)
+                asked = None
+                if first := re.fullmatch(r"(?i)whenever you cast your first .*?spell(?: with \{x\} in its mana cost)?( each turn| during each opponent's turn)", head):
+                    kind = when[0][1]
+                    asked = FirstOf(kind if isinstance(kind, Filter) else ANY, has_x="{x}" in head.lower())
+                    asked = All((TurnIs(OPPONENT), asked)) if "opponent" in first[1] else asked
                 if all(w == SPELL_CAST and who == YOU and isinstance(what, Filter) and what.types and set(what.types) <= {"Instant", "Sorcery"} for w, what, who in when) \
                         and re.fullmatch(r"(?:you may )?copy (?:it|that spell)(?:\. [Yy]ou may choose new targets for the copy)?\.?", tail):
-                    return [Trigger(w, (NewTargets(replace(what, whose=YOU), copy=True),), what=what, who=who, may=tail.startswith("you may"), once=once) for w, what, who in when]  # type: ignore[arg-type]
+                    return [Trigger(w, (NewTargets(replace(what, whose=YOU), copy=True),), what=what, who=who, may=tail.startswith("you may"), once=once, condition=asked) for w, what, who in when]  # type: ignore[arg-type]
                 if any(who == EACH for _, _, who in when) and head.lower() == "whenever a player casts a spell" and re.search(r"that player|its controller", tail):
                     return None                                                          # "that player" may be us
-                asked = Was("their second this turn") if "second spell each turn" in head else None
-                once = once or "for the first time each turn" in head
+                tail = tail_of(head, when, tail)
+                asked = Was("their second this turn") if "second spell each turn" in head else asked
+                once = once or "for the first time each turn" in head or head.lower().startswith(("whenever one or more", "whenever you attack")) \
+                    and all(w in (ATTACKS, HITS_PLAYER) for w, _, _ in when)
                 asked = TurnIs(YOU) if head.lower().endswith("your graveyard during your turn") else asked
                 if (cut_if := re.match(r"if (.+?), (?=\w)", tail)) is not None:
-                    if asked is not None or (asked := condition(cut_if[1])) is None:
+                    if asked is not None or (asked := condition(cut_if[1]) or asked_if(cut_if[1])) is None:
                         return None
                     tail = tail[cut_if.end():]
                 if said := _modes(tail):
@@ -232,7 +252,7 @@ def trigger(line: str) -> list[Trigger] | None:
                 found = effects(tail)
                 if found is None or not all(_fits(found, w, what) for w, what, _ in when):
                     return None
-                may = len(found) == 1 and isinstance(found[0], May) and not found[0].cost and not found[0].giving
+                may = len(found) == 1 and isinstance(found[0], May) and not found[0].cost and not found[0].giving and not found[0].otherwise
                 return [Trigger(w, found[0].effects if may else found, what=what, who=who, may=may, condition=asked, once=once) for w, what, who in when]    # type: ignore[union-attr]
     return None
 
@@ -294,6 +314,8 @@ def extra_cost(cost: str) -> tuple[str, tuple[CostPart, ...]] | None:
             if (what := things(m[2])) is None:
                 return None
             out.append(ReturnCost(what, int(count_of(m[1]))))                                         # type: ignore[arg-type]
+        elif m := re.fullmatch(r"put an? (verse) counter on \{this\}", low):
+            out.append(AddCounters(m[1]))
         elif m := re.fullmatch(rf"remove ({NUMBER}) ([+\d/]+|\w+) counters? from \{{this\}}", low):
             out.append(RemoveCounters(m[2], count_of(m[1])))
         elif m := re.fullmatch(rf"([+-])({NUMBER})", low):
@@ -305,6 +327,7 @@ def extra_cost(cost: str) -> tuple[str, tuple[CostPart, ...]] | None:
 
 def ability(line: str, nth: int) -> Ability | None:
     cost, colon, text = line.partition(": ")
+    cost, needs = station(cost)
     cost = re.sub(r"^- (?=\{)", "", cost)                                                  # an ability word stood in front: channel
     text = re.sub(r"\. This ability costs \{\d\} less to activate for each .+$", "", text) if colon else text
     if not colon or (paid := extra_cost(cost)) is None:
@@ -312,12 +335,14 @@ def ability(line: str, nth: int) -> Ability | None:
     slow = bool(re.search(r"(?:Activate|Equip) only as a sorcery\.?", text)) or bool(re.match(r"[+-]", cost))
     once = "Activate only once each turn" in text
     text = re.sub(r"\.? ?Activate (?:this ability )?only (?:as a sorcery|once each turn)(?: and only once each turn)?\.?", "", text)
-    asked = None
+    asked = needs
     if m := re.search(r"\.? ?Activate only if ([^.]+)\.?$", text):
-        if (asked := condition(m[1])) is None:
+        if needs is not None or (asked := condition(m[1]) or asked_if(m[1], ability=True)) is None:
             return None
         text = text[:m.start()]
-    if "Activate only" in text or (found := effects(text)) is None or not _fits(found):
+    text = ability_text(text)
+    said = _modes(text.strip())
+    if "Activate only" in text or (found := (said,) if said else effects(text)) is None or not _fits(found):
         return None
     back = any(isinstance(e, Return) and e.what.name == SELF and e.zone == GRAVEYARD for e in _within(found))
     zone = GRAVEYARD if back or any(isinstance(p, ExileCost) and p.what == SELF for p in paid[1]) else HAND if any(isinstance(p, DiscardCost) and p.what == SELF for p in paid[1]) else BATTLEFIELD
@@ -384,7 +409,7 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
             return False
         parts["static"].append(ExtraTrigger(what))
     elif text == "nontoken creatures you control are forest lands in addition to their other types":
-        parts["static"].append(HasAbility(of(CREATURE, whose=YOU, token=False), Ability("G", extra=(TAP,), effects=(AddMana("G"),))))
+        parts["static"].append(AreLands(of(CREATURE, whose=YOU, token=False), Ability("G", extra=(TAP,), effects=(AddMana("G"),))))
     elif text == "lands you control enter untapped":
         parts["static"].append(Unsaid("lands enter untapped", trifle=True))
     elif m := re.fullmatch(r"(?:equipped|enchanted) creature gets ([+-]\d+)/([+-]\d+), has \w+, and is an? .+", text):
@@ -440,7 +465,7 @@ def static(line: str, parts: dict[str, list]) -> bool:
             return False
         parts["static"].append(Unsaid("ward or protection from colours", trifle=True))
         return True
-    if more_statics(text, parts) or _rule(line, text, parts):
+    if commander_line(line, text, parts) or more_statics(text, parts) or _rule(line, text, parts):
         return True
     if _WORDLESS.fullmatch(text):
         word = text.split()[0].strip("{}")

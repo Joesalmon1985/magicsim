@@ -378,6 +378,8 @@ def _set_off(after: State, sent: State, fight: tuple[Assault, ...], blocked: Pai
                 a = decide(put, item, deck)
                 done = resolve_top(replace(put, stack=(replace(item, action=a, targets=a.targets if a else ()),)))
                 after = done if not done.lost else after
+                if trig.once:                          # "one or more attack": once, however many there are
+                    break
     return after if after.won or after.lost else replace(after, stack=())
 
 

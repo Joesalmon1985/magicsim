@@ -10,6 +10,7 @@ from functools import lru_cache
 from ..cards import vocabulary as v
 from ..cards.card import Card, make, parts_of
 from ..cards.vocabulary import SELF, YOU
+from ..cards.words_more import AreLands, ComesWith, EminenceTrigger, GivesStorm, MANA_SPENT, OneMoreCounter
 from .move import changed, move, put
 from .rules import amount, best_card_type, best_type, holds, matches
 from .state import Action, Item, Ref, Spend, State, Thing, UNNAMED, replace
@@ -69,7 +70,7 @@ def differing(card: Card, but: v.But) -> Card:
     line = " ".join((*card.supers, *types)) + " - " + " ".join((*card.subtypes, *(t for t in but.types if t not in v.PERMANENT_TYPES)))
     new = make(card.name, "", line)
     size = tuple(int(n) for n in but.pt.split("/")) if but.pt else (card.power, card.toughness)
-    return fresh_copy(card, types=new.types, subtypes=new.subtypes, power=size[0], toughness=size[1],
+    return fresh_copy(card, types=new.types, subtypes=new.subtypes, power=size[0], toughness=size[1], supers=card.supers - ({v.LEGENDARY} if but.not_legendary else set()),
                          keywords=card.keywords | set(but.keywords), extra_colours=card.extra_colours + but.colours)
 
 
@@ -102,13 +103,14 @@ def cast_happens(state: State, item: Item) -> State:
     storm = state.table_casts
     state = replace(state, stack=(item, *state.stack), casts=state.casts + 1,
                     table_casts=state.table_casts + 1, creature_casts=state.creature_casts + item.card.is_creature)
+    state = replace(state, our_casts=(*state.our_casts, item.card))
     what = item.thing or Thing(item.id, item.card)
     if item.action is not None:
         for trig in item.card.triggers:
             if trig.when == v.SPELL_CAST and trig.what == SELF and holds(state, trig.condition, was=was_of(state, item)):
                 state = trigger(state, what, trig, item.action, what)
     state = happened(state, v.SPELL_CAST, (what,), item.action, was_of(state, item))
-    if "storm" in item.card.keywords:
+    if "storm" in item.card.keywords or any(isinstance(s, GivesStorm) and who == state.me.name and matches(s.what, item.card) for s, who in state.statics):
         copies = Item(f"storm:{item.id}", item.card, True, state.me.name, (MakeCopies(item, storm),), False, source=item.id)    # type: ignore[arg-type]
         state = replace(state, stack=(copies, *state.stack))
     return state
@@ -180,9 +182,13 @@ def trigger(state: State, thing: Thing, trig: v.Trigger, action: Action | None =
 
 def happened(state: State, when: str, things: Iterable[Thing], action: Action | None, was: frozenset[str] = frozenset()) -> State:
     """This happened to these things by our doing: every trigger of our permanents that speaks of it."""
+    above = tuple(t for t in state.me.command if any(isinstance(x, EminenceTrigger) for x in t.card.triggers))      # from the command zone too
+    watch = (*state.me.battlefield, *above)
     for it in things:
-        for t in state.me.battlefield:
+        for t in watch:
             for trig in t.card.triggers:
+                if t in above and not isinstance(trig, EminenceTrigger):
+                    continue
                 if trig.when == when and trig.who in (YOU, v.EACH) and not isinstance(trig.what, str) \
                         and matches(trig.what, it.card, thing=it, asker=t.card) and not (trig.what.other and t.id == it.id) \
                         and holds(state, trig.condition, me=t, was=was):
@@ -209,9 +215,38 @@ def _kept_out(state: State, thing: Thing, zone: str) -> State | None:
     return None
 
 
+def spent_on(action: Action | None) -> int:
+    """The mana that was paid to cast this."""
+    return sum(isinstance(s, Spend) for s in action.payment.steps) if action is not None else 0
+
+
+def extra_counters(state: State) -> int:
+    return sum(isinstance(s, OneMoreCounter) and who == state.me.name for s, who in state.statics)
+
+
+def _more_counters(state: State, thing: Thing, counters: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
+    """What our permanents add to those it enters with, and then one more of each kind there is."""
+    for s, who in state.statics:
+        if isinstance(s, ComesWith) and who == state.me.name and matches(s.what, thing.card, thing=thing) \
+                and not (s.what.other and any(x is s for x in thing.card.static)):
+            counters = with_counters(counters, s.kind, amount(state, s.n))
+    if more := extra_counters(state):
+        for kind, n in counters:
+            if n > 0:
+                counters = with_counters(counters, kind, more)
+    return counters
+
+
 def silent(state: State, when: str, thing: Thing) -> bool:
     """A lock in play: this happening to this permanent sets nothing off."""
     return any(isinstance(s, v.NoTriggers) and when in s.when and matches(s.what, thing.card, thing=thing) for s, _ in state.statics)
+
+
+def _as_land(state: State, new: Thing) -> Thing:
+    """What enters, as those see it who wait for a land."""
+    if new.card.is_land or not any(isinstance(s, AreLands) and who == state.me.name and matches(s.what, new.card, thing=new) for s, who in state.statics):
+        return new
+    return replace(new, card=fresh_copy(new.card, types=new.card.types | {v.LAND}))
 
 
 def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.But(), was: frozenset[str] = frozenset(), zone: str = "") -> State:
@@ -240,11 +275,16 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
             elif e.unless is None or isinstance(e.unless, v.PayLife) or not holds(state, e.unless):        # type: ignore[arg-type]
                 is_tapped = True
         elif isinstance(e, v.EntersWith):
-            counters = with_counters(counters, e.kind, amount(state, e.n, x=x))
+            if isinstance(e.n, v.Value) and e.n.what == MANA_SPENT:
+                n = spent_on(action) if was else 0
+            else:
+                n = amount(state, e.n, x=x)
+            counters = with_counters(counters, e.kind, n)
         elif isinstance(e, v.EntersOnlyIf):
             if paying is None or not paying.refs:
                 return put(state, (thing,), "graveyard")
             state = move(state, paying.refs, "graveyard") if isinstance(e.cost, v.Sacrifice) else discarded(state, paying.refs, action)
+    counters = _more_counters(state, thing, counters)
     is_tapped = is_tapped or any(isinstance(s, v.EnterTapped) and who != state.me.name and matches(s.what, thing.card) for s, who in state.statics)
     choice = next((e for e in thing.card.enters if isinstance(e, v.ChoosesType)), None)
     named = "" if choice is None else best_card_type(state, choice.among) if choice.among else best_type(state)
@@ -256,7 +296,7 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
         state = changed(state, new.id, until="exile")
     if silent(state, v.ENTERS, new):
         return state
-    state = happened(state, v.ENTERS, (new,), action, was)
+    state = happened(state, v.ENTERS, (_as_land(state, new),), action, was)
     way = thing.card.way(action.ability) if action and was else None
     then = tuple(e for e in (way.then if way is not None else ()) if not isinstance(e, v.Attach))
     if then:
@@ -270,5 +310,5 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     return state
 
 
-__all__ = ["MakeCopies", "cast_happens", "differing", "discarded", "enter", "happened", "hurt", "imprinted", "safe", "silent", "stop", "tapped", "trigger", "was_of",
+__all__ = ["MakeCopies", "cast_happens", "differing", "discarded", "enter", "extra_counters", "happened", "hurt", "spent_on", "imprinted", "safe", "silent", "stop", "tapped", "trigger", "was_of",
            "with_counters"]

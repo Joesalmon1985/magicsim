@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..cards import vocabulary as v
-from .rules import amount
+from ..cards.words_more import MANA_SPENT
+from .enter import spent_on
+from .rules import Unreadable, amount
 from .state import Item, Kind, Pick, Ref, State, Thing
 
 
@@ -47,6 +49,10 @@ class Scene:
 
 
 def number(state: State, n: object, scene: Scene) -> int:
+    if isinstance(n, v.Value) and n.what == MANA_SPENT:
+        if scene.item.action is None:
+            raise Unreadable("the mana spent")
+        return spent_on(scene.item.action)
     return amount(state, n, me=scene.me, x=scene.x, aim=scene.aim, it=scene.item.cause, gone=scene.gone if isinstance(n, v.Value) else None)
 
 

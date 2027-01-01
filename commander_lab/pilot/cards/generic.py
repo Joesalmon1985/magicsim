@@ -22,7 +22,7 @@ from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Count
 _CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "catalogue"
 KINDS = {"artifacts": ARTIFACT, "creatures": CREATURE, "enchantments": ENCHANTMENT, "lands": LAND, "planeswalkers": PLANESWALKER}
 _KEYWORDS = {"flash", "haste", "flying", "reach", "defender", "vigilance", "trample", "menace", "deathtouch", "lifelink",
-             "indestructible", "hexproof", "shroud", "convoke", "delve", "storm", "first strike", "double strike"}
+             "indestructible", "hexproof", "shroud", "convoke", "delve", "storm", "first strike", "double strike", "decayed"}
 
 
 @lru_cache(maxsize=1)
@@ -142,6 +142,7 @@ def plain(rule: str) -> str:
     what it has counted ("Creatures you control: 3")."""
     line = re.sub(r"\s+", " ", re.sub(r"<i>.*?</i>|<[^>]+>|\((?:[^()]*)\)", " ", rule).replace("&mdash;", "-")).strip()
     line = re.sub(r"(?<=[.\"\u201d-]) ?:(?= |$)", "", line)
+    line = re.sub(r"^(STATION \d+\+) ?: ", r"\1 ", line)
     return "" if line == ":" or re.fullmatch(r"[A-Z][^{}.]*: \d+", line) else line
 
 

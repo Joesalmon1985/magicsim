@@ -111,6 +111,7 @@ def mana(text: str) -> AddMana | None:
     text = text.strip()
     while (short := _HARMLESS.sub("", text)) != text:
         text = short
+    text = re.sub(r" or creature spells with \{X\} in their mana costs", "", text, flags=re.I)      # the narrower of the two
     bound: AddMana | None = AddMana()
     if m := _ONLY.search(text):
         bound, text = limit(m[1]), text[:m.start()]

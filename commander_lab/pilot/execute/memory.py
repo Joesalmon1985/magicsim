@@ -14,8 +14,9 @@ from ..cards import called, vocabulary as v
 from ..cards.card import Card
 from ..model.effects import MakeCopies
 from ..model.move import paid
+from ..cards.words_more import GivesStorm
 from ..model.read import Knowledge, bind_commanders, lent_by, read, remember
-from ..model.rules import all_abilities, matches
+from ..model.rules import all_abilities, leave_used, matches
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
 from ..tactics.facts import words
 
@@ -57,6 +58,9 @@ class Memory:
             self.known = replace(self.known, bound=after.bound, used=self.known.used | set(after.used))
         if action.source is not None:
             self.said = (action, *self.said)
+            if self.last is not None and action.kind in (Kind.CAST, Kind.LAND) and self.last.zone_of(action.source.id) == "graveyard" \
+                    and (card := self.last.thing(action.source.id)) is not None:
+                self.known = replace(self.known, used=self.known.used | set(leave_used(self.last, card.card, action.kind is Kind.LAND).used))
 
     def _turns(self, state: State) -> bool:
         """Is the next turn ours? Known once we had two turns: whoever of those between is still there and came last is before us."""
@@ -83,7 +87,9 @@ class Memory:
         k, casts = self.known, dict(self.known.commander_casts)
         if f.item.zone == "command":
             casts[f.name] = max(0, casts.get(f.name, 0) - 1)
+        last = max((i for i, c in enumerate(k.our_casts) if c.name == f.name), default=len(k.our_casts))
         self.known = replace(k, casts=k.casts - 1, table_casts=k.table_casts - 1, creature_casts=k.creature_casts - f.item.card.is_creature,
+                             our_casts=(*k.our_casts[:last], *k.our_casts[last + 1:]),
                              commander_casts=tuple(sorted(casts.items())))
 
     def _use(self, action: Action, now: bool) -> None:
@@ -117,7 +123,7 @@ class Memory:
         self.known = replace(self.known, commander_casts=_most(state.commander_casts, self.known.commander_casts))
         top = self.known.top if last is None or state.me.library_size >= last.me.library_size else ()
         self.known = replace(self.known, top=top, hit=self.known.hit | _hit(last, state))
-        state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts,
+        state = replace(state, casts=self.known.casts, creature_casts=self.known.creature_casts, table_casts=self.known.table_casts, other_casts=self.known.other_casts, our_casts=self.known.our_casts,
                         commander_casts=self.known.commander_casts, grants=self.known.grants, turns=self.known.turns, owed=self.known.owed, promised=self.known.promised, fresh=float(self.known.coming), hit=self.known.hit,
                         ours_next=self._turns(state), top=tuple(n for n in self.known.top if n in state.unseen), stack=self._linked(state))
         if req.action_type == "GAME_SELECT" and not state.stack:
@@ -132,11 +138,12 @@ class Memory:
         cards = {i.card.name: i.card for i in now.stack}
         k = self.known
         for (name, mine), n in (here - before).items():
-            if "storm" in cards[name].keywords:                                   # its copies are not cast
+            if "storm" in cards[name].keywords or mine and any(isinstance(s, GivesStorm) and matches(s.what, cards[name]) for s, _ in now.statics):
                 n = int(before[(name, mine)] == 0)
             k = replace(k, table_casts=k.table_casts + n, casts=k.casts + n * mine,
                         creature_casts=k.creature_casts + n * (mine and cards[name].is_creature),
-                        other_casts=k.other_casts if mine else (*k.other_casts, *([cards[name]] * n)))
+                        other_casts=k.other_casts if mine else (*k.other_casts, *([cards[name]] * n)),
+                        our_casts=(*k.our_casts, *([cards[name]] * n)) if mine else k.our_casts)
         self.known = k
 
     def _own_objects(self, last: State | None, now: State, priority: bool, failed: frozenset[str]) -> None:

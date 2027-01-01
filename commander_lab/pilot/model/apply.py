@@ -12,7 +12,7 @@ from .enter import cast_happens, enter, happened, life_paid, stop, tapped, was_o
 from .events import buried, died, left_graveyard
 from .making import grow
 from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps, worth_in_grave
-from .rules import PLUS, all_abilities, countered_if_free, escapes, matches, still_in
+from .rules import PLUS, all_abilities, countered_if_free, escapes, leave_used, matches, still_in
 from .state import Action, Item, Kind, LIB, PASS, Payment, State, Thing, UNKNOWN, UNNAMED, replace
 
 
@@ -74,6 +74,8 @@ def _applied(state: State, action: Action) -> State:
 
 
 def _land(state: State, thing: Thing, action: Action) -> State:
+    if state.zone_of(thing.id) == "graveyard":
+        state = leave_used(state, thing.card, land=True)
     state, things = leave(state, {thing.id})
     land = replace(things[0], card=find(thing.card.back)) if action.ability == "back" else things[0]
     state = enter(replace(state, lands_played=state.lands_played + 1), land, action)
@@ -82,6 +84,8 @@ def _land(state: State, thing: Thing, action: Action) -> State:
 
 def _cast(state: State, thing: Thing, action: Action) -> State:
     zone, before = state.zone_of(thing.id), state
+    if zone == "graveyard":
+        state = leave_used(state, thing.card)
     if any(thing.id in lot.ids for lot in state.lots) and parts_of(action.ability) <= {price.key for price in thing.card.optional}:
         state = _wherever_it_lies(state, thing)
     if zone == "graveyard":                                                # a leave to cast that card once is used up

@@ -8,7 +8,8 @@ from dataclasses import replace
 
 from . import nouns
 from .nouns import number, things
-from .vocabulary import Grant, DIES, THAT_MUCH, Mill, RevealUntil, Trigger, Value, GainLife, GiveItself, Search, Damage, But, DiscardCost, Attach, May, WinGame, Boost, Discard, Draw, Effect, ExileObject, MakeSacrifice, MakeToken, PutCounters, Return, ShuffleItself, Untap, Unsaid
+from .words_more import MANA_SPENT
+from .vocabulary import Amass, Grant, DIES, THAT_MUCH, Mill, RevealUntil, Trigger, Value, GainLife, GiveItself, Search, Damage, But, DiscardCost, Attach, May, WinGame, Boost, Discard, Draw, Effect, ExileObject, MakeSacrifice, MakeToken, PutCounters, Return, ShuffleItself, Untap, Unsaid
 from .words import ANY, BATTLEFIELD, BOTTOM, CREATURE, Count, Filter, GRAVEYARD, IT, OPPONENT, PERMANENT_TYPES, SELF, YOU, of
 
 E = tuple[Effect, ...]
@@ -137,7 +138,28 @@ def _own_power(m: re.Match[str]) -> E:
     return (GainLife(n),)
 
 
+def _named_token(pt: str, colour: str, kinds: str) -> str | None:
+    """A token from words in small letters: its kinds are written large."""
+    return nouns.token(f"{pt} {colour} {kinds.title()} creature token")
+
+
+def _tokens_spent(m: re.Match[str]) -> E | None:
+    name = _named_token(m[1], m[2], m[3])
+    return None if name is None else (MakeToken(name, Value(MANA_SPENT)),)
+
+
+def _tokens_of_value(m: re.Match[str]) -> E | None:
+    name = _named_token(m[1], m[2], m[3])
+    return None if name is None else (MakeToken(name, Value("mana value", of=IT), but=But(keywords=("haste",) if m[4] else ())),)
+
+
 MORE: tuple[tuple[str, Callable[[re.Match[str]], E | None]], ...] = (
+    (r"amass orcs (\d+)", lambda m: (Amass("Orc Army", int(m[1])),)),
+    (r"you gain life equal to that creature's toughness", lambda m: (GainLife(Value("toughness", of=IT)),)),
+    (r"create a token that's a copy of it, except the token isn't legendary", lambda m: (MakeToken(copy_of=IT, but=But(not_legendary=True)),)),
+    (r"(?:\{this\}|it) deals x damage to each opponent, where x is the number of colors that spell is", lambda m: (Damage(Value("colours", of=IT), to="each opponent"),)),
+    (r"create x (\d+/\d+) (white|blue|black|red|green) ([a-z ]+?) creature tokens(?: named [a-z ']+?)?, where x is the amount of mana spent to cast it", _tokens_spent),
+    (r"create x (\d+/\d+) (white|blue|black|red|green) ([a-z ]+?) creature tokens, where x is the mana value of that spell(\. they gain haste until end of turn)?", _tokens_of_value),
     (r"(?:you may )?exile (up to one )?target ((?:[a-z]+ )?card) from (a|an opponent's|your) graveyard", _from_grave),
     (r"(.+?) (gains? (?:[a-z ]+, )*?[a-z ]+?),? and (?:gains? )?protection from (?:each color|white|blue|black|red|green|all colors) until end of turn", _protected),
     (r"until end of turn, (.+ gains? .+)", _while_turn),

@@ -56,6 +56,9 @@ def things(text: str) -> Filter | None:
     if text == "land card with a basic land type":
         return Filter(types=(LAND,), subtypes=("Plains", "Island", "Swamp", "Mountain", "Forest"), whose=whose)
     more: dict[str, object] = {"whose": whose}
+    if (m := re.search(r" with (defender)$", text)) and not re.search(r",| or | and ", text):
+        text = text[:m.start()]
+        more["keyword"] = m[1]
     if text.endswith(" of the chosen type"):
         kind = things(text.removesuffix(" of the chosen type"))
         return None if kind is None or kind.subtypes or kind.either else replace(kind, subtypes=(CHOSEN,), whose=whose)
@@ -216,11 +219,12 @@ def amount_of(text: str) -> Amount | None:
 _TOKEN = re.compile(rf"(?:tapped )?(?:(?P<name>[A-Z][\w', -]*?), a )?(?:legendary )?(?P<pt>\d+/\d+|X/X) (?P<colours>(?:(?:white|blue|black|red|green|colorless)(?:,? and |, )?)+) (?P<kinds>[A-Z][\w -]*?) "
                     r"(?P<types>(?:artifact |enchantment )?creature) tokens?(?: with (?P<with>[a-z, ]+))?$")
 PLAIN_TOKENS = {"treasure": "Treasure", "clue": "Clue", "food": "Food"}
-_ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lifelink", "reach", "defender", "indestructible", "hexproof", "first strike", "double strike", "prowess", "changeling", "islandwalk", "swampwalk", "forestwalk", "mountainwalk", "plainswalk"}
+_ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lifelink", "reach", "defender", "indestructible", "hexproof", "first strike", "double strike", "prowess", "decayed", "changeling", "islandwalk", "swampwalk", "forestwalk", "mountainwalk", "plainswalk"}
 
 
 def token(text: str) -> str | None:
     """The name under which ``token_card`` makes it: "1/1 white Soldier creature token with flying"."""
+    text = re.sub(r""" with ["'][Tt]his token crews [Vv]ehicles as though its power were \d+ greater\.?["']$""", "", text)      # crewing is not modelled
     if m := re.fullmatch(r"(.+?) with [\"'](?i:sacrifice this (?:token|creature|artifact): add) \{([WUBRGC])\}\.?[\"']", text):
         plain = token(m[1])
         return None if plain is None or plain.count("|") != 6 else f"{plain}|{m[2]}"       # it gives itself up for this mana

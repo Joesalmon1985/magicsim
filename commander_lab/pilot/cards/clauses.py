@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import fields, is_dataclass, replace
 from . import nouns
+from .clauses_chiefs import CHIEFS
 from .clauses_more import MORE, _attacking, of_the_token, of_those
 from .manatext import mana
 from .nouns import NUMBER, amount_of, how_many, number, things
@@ -498,7 +499,7 @@ def _clause(text: str) -> E | None:
             return found
     if (m := re.fullmatch(r"[Cc]reate (an?|one|two|three|four) (.+? tokens?(?: with [a-z, ]+?)?) (?:that are|that's) tapped and attacking", text)) and (found := _attacking(m)) is not None:
         return found
-    for raw, build in MORE:
+    for raw, build in (*MORE, *CHIEFS):
         if (m := re.fullmatch(raw, low)) and (found := build(m)) is not None:
             return found
     return None
@@ -542,7 +543,7 @@ def effects(text: str) -> E | None:
         inner = effects(m[2])
         return None if inner is None else (May(inner, cost=m[1]),)
     if m := re.fullmatch(r"[Yy]ou may (sacrifice|discard) (an?|another|two) (.+?)\. (?:If|When) you do, (.+)", text):
-        then = re.sub(r"that creature's (power|mana value)", r"the sacrificed creature's \1", m[4]) if m[1] == "sacrifice" else m[4]
+        then = re.sub(r"that creature's (power|mana value|toughness)", r"the sacrificed creature's \1", m[4]) if m[1] == "sacrifice" else m[4]
         inner, what = effects(then), ANY if m[3] == "card" else things(m[3])
         if inner is None or what is None:
             return None

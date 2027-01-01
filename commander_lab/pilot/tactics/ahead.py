@@ -50,7 +50,7 @@ def _next_turn(state: State, deck: Deck, most: int = features.HAND_LIMIT) -> Sta
     drawn = state.top[:1] if draws else ()
     hand += [Thing(f"next:{n}", find(n)) for n in drawn]
     return replace(state, me=replace(me, life=life, library_size=me.library_size - draws, graveyard=(*(replace(g, fell=False) if g.fell else g for g in me.graveyard), *given_up)),
-                   hand=tuple(hand), pool="", lands_played=0, casts=0, creature_casts=0, table_casts=0, other_casts=(), used=(), grants=(), swollen=(), lent=frozenset(), combat=(), hit=frozenset(),
+                   hand=tuple(hand), pool="", lands_played=0, casts=0, creature_casts=0, table_casts=0, other_casts=(), our_casts=(), used=(), grants=(), swollen=(), lent=frozenset(), combat=(), hit=frozenset(),
                    round=state.round + (not state.turns), nth=state.nth + 1 if state.turns else 0, turns=state.turns[1:], last_turn=state.turns[:1] == (True,), owed=(), promised=0,
                    step="PRECOMBAT_MAIN", active=me.name, ours_next=False, top=state.top[1:] if draws else state.top, stopped="", fresh=0.0,
                    unseen=state.unseen - set(drawn))

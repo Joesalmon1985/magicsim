@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from ..cards import vocabulary as v
 from ..cards.card import Card
 from ..model.rules import amount, forbidden, hasty, holds
-from ..model.rules import power as size
+from ..cards.words_more import DefendersAttack, ToughnessInCombat
+from ..model.rules import matches, power as size, toughness
 from ..model.state import Side, State, Thing
 from . import facts
 
@@ -45,17 +46,27 @@ def strike(state: State, more: Growth = Growth()) -> tuple[Attack, ...]:
     group that does it, the one with most life first."""
     if any(map(_sheltered, state.others)):
         return ()
-    able = sorted(((size(state, t) + more.power, t.id) for t in state.me.battlefield if t.card.is_creature and not t.tapped
-                   and "defender" not in t.card.keywords and (more.haste or hasty(state, t)) and not forbidden(state, v.ATTACK_WITH, t.card)), reverse=True)
+    able = sorted(((_blow(state, t) + more.power, t.id) for t in state.me.battlefield if t.card.is_creature and not t.tapped
+                   and ("defender" not in t.card.keywords or _ours(state, DefendersAttack, t)) and (more.haste or hasty(state, t)) and not forbidden(state, v.ATTACK_WITH, t.card)), reverse=True)
     able = [a for a in able if a[0] > 0]
     out: list[Attack] = []
     for o in sorted((o for o in state.others if o.life > 0), key=lambda o: (-o.life, o.name)):
-        group = _enough(able, o, {t.id for t in state.me.battlefield if (need := t.still_needs(o.name)) is not None and size(state, t) + more.power >= need})
+        group = _enough(able, o, {t.id for t in state.me.battlefield if (need := t.still_needs(o.name)) is not None and _blow(state, t) + more.power >= need})
         if not group:
             return ()
         able = [a for a in able if a not in group]
         out.append((tuple(i for _, i in group), o.name))
     return tuple(out)
+
+
+def _ours(state: State, kind: type, t: Thing) -> bool:
+    """A static of ours of this kind speaks of the permanent."""
+    return any(isinstance(s, kind) and who == state.me.name and matches(s.what, t.card, thing=t) for s, who in state.statics)
+
+
+def _blow(state: State, t: Thing) -> int:
+    """The combat damage it deals."""
+    return toughness(t) if _ours(state, ToughnessInCombat, t) else size(state, t)
 
 
 def unhurt(state: State, name: str) -> tuple[bool, bool]:

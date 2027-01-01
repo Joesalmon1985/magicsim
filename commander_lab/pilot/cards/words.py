@@ -61,6 +61,8 @@ class Filter:
     many_coloured: bool = False
     max_toughness: int | None = None
     fell: bool = False                     # a card put into the graveyard from the battlefield this turn
+    keyword: str = ""                      # has this keyword
+    hardy: bool = False                    # its toughness is greater than its power
 
 
 ANY = Filter()

@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.vocabulary import IT, SELF, YOU
-from .enter import differing, enter, stop, with_counters
+from .enter import differing, enter, extra_counters, stop, with_counters
 from .move import changed, leave
 from .events import buried
 from .rules import MINUS, PLUS, amount, matches
@@ -88,6 +88,7 @@ def _amass(state: State, e: v.Amass, scene: Scene) -> State:
 
 def grow(state: State, t: Thing, kind: str, n: int) -> State:
     """So many counters more, or fewer; what the board says of its size goes with them."""
+    n += extra_counters(state) if n > 0 else 0
     more = n if kind == PLUS else -n
     size = {"power": t.power + more, "toughness": (t.toughness or 0) + more} if kind in (PLUS, MINUS) and t.power is not None else {}
     return changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
@@ -100,7 +101,7 @@ def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:
         return stop(state, "where the counters go")
     for t in state.me.battlefield:
         if t.id in ids:
-            state = grow(state, t, e.kind, amount(state, e.n, me=t, x=scene.x))
+            state = grow(state, t, e.kind, amount(state, e.n, me=t, x=scene.x, it=scene.item.cause))
     return state
 
 
