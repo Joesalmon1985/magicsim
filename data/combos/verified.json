@@ -80,12 +80,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 0,
-"ended": null,
+"times": 4,
+"ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-g-teval",
-"commit": "45cda0fc"
+"commit": "bf376a61"
 }
 },
 "lab-magda-clock": {
@@ -166,7 +166,16 @@
 "cast Junk Diver",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B3-ultron",
+"commit": "bf376a61"
+}
 },
 "sb-1020-1117-2034-5705": {
 "model": "no"
@@ -229,7 +238,16 @@
 "pass",
 "cast Junk Diver"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B3-g-ragost",
+"commit": "bf376a61"
+}
 },
 "sb-1020-1117-4659-5705": {
 "model": "no"
@@ -354,13 +372,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 4,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "2cfe8d2d"
+"commit": "bf376a61"
 },
 "recipe": true
 },
@@ -432,7 +448,16 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B3-ultron",
+"commit": "bf376a61"
+}
 },
 "sb-1020-2034-2866-5202": {
 "model": "loops",
@@ -457,13 +482,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 0,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
-"commit": "2cfe8d2d"
+"commit": "bf376a61"
 },
 "recipe": true
 },
@@ -590,13 +613,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 5,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "2cfe8d2d"
+"commit": "bf376a61"
 },
 "recipe": true
 },
@@ -652,7 +673,16 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B4-g-breya",
+"commit": "bf376a61"
+}
 },
 "sb-1020-2866-4659-4985": {
 "model": "loops",
@@ -740,7 +770,16 @@
 "pass",
 "cast Scrap Trawler"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B3-g-ragost",
+"commit": "bf376a61"
+}
 },
 "sb-1020-2866-4659-5705": {
 "model": "no"
@@ -1288,7 +1327,7 @@
 "ends": true,
 "outlet": "",
 "deck": "B3-emry",
-"commit": "6c7c64a0"
+"commit": "bf376a61"
 }
 },
 "sb-1329-3338-4211": {
@@ -1425,10 +1464,10 @@
 "result": "turned",
 "times": 28,
 "ended": "max_turns",
-"ends": true,
+"ends": false,
 "outlet": "",
 "deck": "cEDH-ral",
-"commit": "2cfe8d2d"
+"commit": "bf376a61"
 }
 },
 "sb-1368-2196-2492": {
@@ -1568,13 +1607,11 @@
 "activate Warren Soultrader ability 1"
 ],
 "engine": {
-"result": "no",
-"times": 2,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
-"commit": "45cda0fc"
+"commit": "bf376a61"
 },
 "recipe": true
 },
@@ -2040,7 +2077,14 @@
 "turn": [
 "pass",
 "mana Krark-Clan Ironworks ability 1"
-]
+],
+"engine": {
+"result": "won",
+"ends": false,
+"outlet": "",
+"deck": "B3-g-ragost",
+"commit": "bf376a61"
+}
 },
 "sb-1575-4321": {
 "model": "no"
@@ -3169,12 +3213,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 2,
+"times": 4,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "2cfe8d2d"
+"commit": "bf376a61"
 }
 },
 "sb-2364-2866-4659-4986": {
@@ -3977,7 +4021,14 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-frodo-and-sam",
+"commit": "bf376a61"
+}
 },
 "sb-2816-3151": {
 "model": "runs",
@@ -4140,7 +4191,7 @@
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
-"commit": "45cda0fc"
+"commit": "bf376a61"
 }
 },
 "sb-2842-4050-5544": {
@@ -4379,13 +4430,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 2,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
+"commit": "bf376a61"
 }
 },
 "sb-2866-3682-4659-4986": {
@@ -4437,13 +4486,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 2,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
+"commit": "bf376a61"
 }
 },
 "sb-2866-3698-4211-4986": {
@@ -4501,13 +4548,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 1,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
+"commit": "bf376a61"
 }
 },
 "sb-2866-4009-4659-4986": {
@@ -4882,13 +4927,13 @@
 "pass"
 ],
 "engine": {
-"result": "turned",
-"times": 10,
+"result": "no",
+"times": 6,
 "ended": "max_turns",
 "ends": true,
 "outlet": "Grinding Station",
 "deck": "B5-teshar",
-"commit": "2cfe8d2d"
+"commit": "bf376a61"
 },
 "recipe": true
 },
@@ -6913,7 +6958,14 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "bf376a61"
+}
 },
 "sb-856-4231-5670": {
 "model": "loops",

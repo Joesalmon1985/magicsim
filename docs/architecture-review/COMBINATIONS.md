@@ -50,3 +50,8 @@ general faults of the pilot, all repaired in 2cfe8d2d (build d-6):
 4. the card that ends the game with the loop could be given up to the loop.
 
 Three more were faults of the test set-up: no other creature on the board where the proof had one, a card in play that the proof casts, a card the deck does not hold.
+
+**1 January, runs e11 and e12 (build d-7):** of the 102 different combinations tried so far **87 won** in XMage, 4 turned without a win and 11 did neither. Ten are new
+since build d-6, among them both of Ultron's and Breya's, whose last card was in hand. Two faults that the rest showed are repaired after d-7: leave that an *ability* gives
+(Emry, Ranger-Captain of Eos, Time Sieve, Teferi) was forgotten as soon as it resolved, and a loop was known to a deck only with the first card named for each place (Blood Artist, not Syr Konrad).
+Several of those that did not win give mana or tokens without an end of their own: there a win is not to be expected.
