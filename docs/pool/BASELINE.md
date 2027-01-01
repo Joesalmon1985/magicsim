@@ -169,3 +169,24 @@ of one deal ended in an engine error.
 - The danger judgement does what it was made for: 81 of 128 removal spells cast against 57 of 127, 12 of 16 sweepers against 3 of 11 (the other players: 79 % and 65 %). It does not win
   more games. So unused removal went with losing and was not what lost the games.
 - These are development deals: d-7 was repaired with the help of their lost games. Only held-out deals can tell how good it is.
+
+## d-8 and d-8x on the development deals (tr-w01d8, 1 January; stopped after 162 of 318 games)
+
+Stopped half way, after looking at the counts, because neither version gained anything and the next one was ready: read the numbers as "no gain seen", not as a finished comparison.
+
+| first 81 deals | wins | no winner |
+|---|---|---|
+| A (old pilots) | 9 of 79 | 12 |
+| B (v11-a) | 7 of 79 | 9 |
+| C (v11-c) | 8 of 79 | 13 |
+| D (d-4) | 26 of 81 | 2 |
+| G (d-7) | 26 of 81 | 3 |
+| W (d-7w) | 22 of 81 | 5 |
+| J (d-8: commander damage, more loops, an opponent's things count a third) | 24 of 81 | 7 |
+| K (d-8x: d-8 with power, bodies and danger weighing more) | 27 of 81 | 6 |
+
+Matched deals, won by the one only and by the other only: J and G 9 to 11, K and d-4 12 to 11, K and W 12 to 7, K and J 9 to 6, J and A 19 to 6, K and A 22 to 5.
+
+- Three sets of weights in a row (W, J, K) have not moved the number of wins. Turning the weights by hand is no longer where the wins are.
+- What the plays themselves showed: about one play in some dozens goes otherwise than the model foresaw, because of unread card text or an answer given to the wrong question
+  (`scripts/model_faults.py`, `docs/pool/LOSSES.md`). The next generation repairs those and reads 86 more commanders in full.
