@@ -1,5 +1,5 @@
 # How far a good turn is judged by the turns after it (tactics/horizon.py). A switch of its own: with turns = 0 nothing of it runs.
-turns = 2          # how many of our next turns are played on after each candidate: 1 is the next, 2 the one after
+turns = 0          # how many of our next turns are played on after each candidate: 1 is the next, 2 the one after
 width = 6          # candidates for this turn that are followed, each with other cards than the rest
 work = 150         # plays tried for each later turn; this turn has its own limit
 share = 0.5        # the part of what is left to think with that all of it may take

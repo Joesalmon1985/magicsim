@@ -1012,7 +1012,7 @@ FOCAL_BLOCKS = 6                                           # three were asked fo
 FOCAL_TABLES = ("old", "new", "mix")
 FOCAL_BEFORE, FOCAL_AFTER = "v11-a", "v11-c"               # the new pilot before and after the repairs of 30 December
 FOCAL_VERSIONS = {"A": ("old", None), "B": ("new", FOCAL_BEFORE), "C": ("new", FOCAL_AFTER)}
-FOCAL_LATER = {"D": ("new", "d-4"), "E": ("new", "d-5"), "F": ("new", "d-6"), "G": ("new", "d-7"), "W": ("new", "d-7w"), "J": ("new", "d-8"), "K": ("new", "d-8x"), "L": ("new", "d-9"), "M": ("new", "d-10"), "N": ("new", "d-11"), "P": ("new", "d-11h"), "H": ("new", "d-5h")}                        # generations of the continuous programme, asked for with --versions
+FOCAL_LATER = {"D": ("new", "d-4"), "E": ("new", "d-5"), "F": ("new", "d-6"), "G": ("new", "d-7"), "W": ("new", "d-7w"), "J": ("new", "d-8"), "K": ("new", "d-8x"), "L": ("new", "d-9"), "M": ("new", "d-10"), "N": ("new", "d-11"), "P": ("new", "d-11h"), "Q": ("new", "d-12"), "R": ("new", "d-12h"), "H": ("new", "d-5h")}                        # generations of the continuous programme, asked for with --versions
 
 
 def cell_defs_focal(seed: int, used: set[int], versions: str = "ABC") -> list[dict]:

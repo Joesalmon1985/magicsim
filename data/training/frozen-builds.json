@@ -120,6 +120,18 @@
    "commit": "398f28675ca3c05fc7362b973e80f90220452eef",
    "played": "tr-w01d11, version P",
    "note": "d-11 and: the life of each opponent counts by what that one has in play and in hand (weights their_hold, their_life, theirs)"
+  },
+  {
+   "name": "d-12",
+   "commit": "a2bf3aa47b05d2319285c63fa596800e2f3b4bc8",
+   "played": "tr-w01d12, version Q",
+   "note": "d-11 and: draws that wait on the stack count as drawn, offers can be declined, an emptying library weighs as the game; combinations proven anew"
+  },
+  {
+   "name": "d-12h",
+   "commit": "e5930e1a2d7f73876f4e33d86bb15ff44828d5fa",
+   "played": "tr-w01d12, version R",
+   "note": "d-12 with a good turn judged by the two turns after it (horizon.toml: turns = 2), within the same time to think"
   }
  ]
 }
