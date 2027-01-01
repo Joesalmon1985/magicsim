@@ -234,3 +234,21 @@ N and G 21 to 13 (0.23); P and N 10 to 15 (0.42).
 - Five games of N still end with an empty library (L 7).
 
 **Next, decided before it is played:** the held-out deals of seed 1767, N on all 318 and A on the 159 of the second pass (run tr-w02n).
+
+## Held-out deals: d-11 against the old pilots (tr-w02 and tr-w02n, seed 1767, all 318 deals, 1 January)
+
+| focal deck | deals | A (old pilots) | N (d-11) |
+|---|---|---|---|
+| B2 | 62 | 21 (34 %) | 22 (35 %) |
+| B3 | 70 | 16 (23 %) | 29 (41 %) |
+| B4 | 68 | 27 (40 %) | 27 (40 %) |
+| B5 | 54 | 14 (26 %) | 18 (33 %) |
+| cEDH | 64 | 15 (23 %) | 25 (39 %) |
+| **all** | **318** | **93 (29 %, likely 25 to 34)** | **121 (38 %, likely 33 to 43)** |
+
+Matched deals: 67 won by d-11 only, 39 by A only (p = 0.01). Against d-4, on the 159 deals of the first pass: 58 to 53, 20 and 15 alone (0.50): no gain shown since d-4.
+
+- **d-11 is better than the old pilots on deals nobody has tuned on.** The gain is in B3 and cEDH; in B2 and B4 there is none.
+- d-11 ended 11 games without a result: 5 at the turn limit, 3 at the time limit, 3 by a crash (Burnt Offering: the mana of what was sacrificed; repaired after d-12, with a test). A: 4 at the turn limit.
+- 34 games first never began: a worker had used up its 500 seat ports after 125 engine starts (repaired, with a test). They were played afterwards with the same code.
+- These deals are spent for judging later versions that learn from them; nothing has been tuned on them.
