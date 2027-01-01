@@ -399,6 +399,7 @@ class Grant:
     gives: Union["Static", "Ability", "Trigger"]     # a trigger: of the permanent ``what`` names, once
     what: Union[Filter, str] = SELF
     lasts: str = TURN
+    by: str = ""                                    # whose trigger it is, if not that of the permanent itself: SELF, then the name of the card
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from ..cards import vocabulary as v
+from ..cards import find, vocabulary as v
 from ..cards.words_deeds import THEIR_GRAVE, counters_on
 from .enter import NOTHING, trigger
 from .move import exiled_instead, move
@@ -37,7 +37,8 @@ def died(state: State, things: Iterable[Thing], action: Action | None) -> State:
                         state = trigger(state, t, trig, action, it)
         for g in state.grants:
             if isinstance(g.gives, v.Trigger) and g.what == it.id:                     # promised to it, until it dies once
-                state = trigger(replace(state, grants=tuple(x for x in state.grants if x is not g)), it, g.gives, action, it)
+                whose = Thing(f"by:{g.by}", find(g.by)) if g.by else it                # the engine shows the card that promised it (Saffi Eriksdotter)
+                state = trigger(replace(state, grants=tuple(x for x in state.grants if x is not g)), whose, g.gives, action, it)
     return state
 
 

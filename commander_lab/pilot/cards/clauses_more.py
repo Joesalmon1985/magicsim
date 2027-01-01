@@ -118,7 +118,7 @@ def _revealed(m: re.Match[str]) -> E | None:
 def _promised(m: re.Match[str]) -> E:
     """"When target creature dies this turn": promised to it."""
     back = Trigger(DIES, (Return(Filter(name=IT), to=BATTLEFIELD),), what=of(CREATURE, whose=YOU))
-    return (Grant(back, "target"),)
+    return (Grant(back, "target", by=SELF),)
 
 
 def _to_bottom(m: re.Match[str]) -> E | None:

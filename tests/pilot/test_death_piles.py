@@ -9,7 +9,7 @@ from commander_lab.pilot.decks import deck_from, outlets
 from commander_lab.pilot.execute.reply import _one_of
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply, settle
-from commander_lab.pilot.model.state import Action, Kind, Pick, Ref, State, replace
+from commander_lab.pilot.model.state import PASS, Action, Kind, Pick, Ref, State, replace
 from commander_lab.pilot.tactics import unwritten
 from commander_lab.pilot.tactics.planner import plans
 from commander_lab.pilot.wire import answers as w
@@ -122,3 +122,17 @@ def test_no_more_is_brought_than_the_plan_goes_on_with(chosen: int, more: bool, 
     p = Prompt(Ask.ONE_OF, Topic.TARGET, options, may_decline=more, chosen=chosen, text=f"Select creature cards with total mana value 6 or less (selected {chosen})")
     said = _one_of(p, a, at("", "Viscera Seer"), 0)
     assert (said == w.NO) is declines and (chosen or said == w.choose("p2"))
+
+
+def test_the_promise_shows_the_card_that_made_it() -> None:
+    """The engine lists "return that card" under Saffi, not under the creature that comes back: a plan is held against that."""
+    s = at("", "Saffi Eriksdotter|Karmic Guide|Viscera Seer")
+    def use(s: State, name: str, about: str) -> State:
+        return apply(s, next(a for a in actions(s, Wishes(victims=9)) if a.source is not None and a.source.name == name
+                             and about in {r.name for r in (*a.targets, *a.payment.sacrificed)} and not (name == "Viscera Seer" and a.payment.sacrificed[0].name != about)))
+    s = settle(use(s, "Saffi Eriksdotter", "Karmic Guide"))
+    s = use(s, "Viscera Seer", "Karmic Guide")
+    assert any(i.card.name == "Saffi Eriksdotter" and not i.is_spell for i in s.stack) and not any(i.card.name == "Karmic Guide" for i in s.stack)
+    while s.stack and not any(t.card.name == "Karmic Guide" for t in s.me.battlefield):
+        s = apply(s, PASS)
+    assert any(t.card.name == "Karmic Guide" for t in s.me.battlefield) and not s.grants

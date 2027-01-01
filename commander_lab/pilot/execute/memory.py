@@ -233,7 +233,7 @@ class Memory:
                 elif e.what == "target" and isinstance(e.gives, v.Trigger):                 # promised to one permanent (Saffi Eriksdotter)
                     if not item.targets:
                         continue
-                    e = replace(e, what=item.targets[0].id)
+                    e = replace(e, what=item.targets[0].id, by=item.card.name if e.by else "")
                 self.known = replace(self.known, grants=(*self.known.grants, e))
             elif isinstance(e, GivesEncore) and item.targets:
                 self.known = replace(self.known, grants=(*self.known.grants, encore_of(item.targets[0].name, find(item.targets[0].name).cost)))

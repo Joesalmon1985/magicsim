@@ -636,7 +636,7 @@ def _grant(state: State, e: v.Grant, scene: Scene) -> State:
     if e.what == "target" and isinstance(e.gives, v.Trigger):
         if not scene.item.targets:
             return stop(state, "which creature it is about")
-        e = replace(e, what=scene.item.targets[0].id)
+        e = replace(e, what=scene.item.targets[0].id, by=scene.item.card.name if e.by else "")
     elif e.what == "target" and isinstance(e.gives, v.CastFromGraveyard):
         if not scene.item.targets:
             return stop(state, "which card it is about")
