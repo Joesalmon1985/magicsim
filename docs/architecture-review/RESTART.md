@@ -19,6 +19,18 @@ permission, no training of networks, no decks beyond the 288 of the two Battle B
 - A person's winning deal as a target: `scripts/human_targets.py` (Teneb, own turn 5).
 - Fast engine: `docs/performance/REGISTER.md`, P-07 to P-11. Held-out result of d-11: 121 of 318 against 93 (`docs/pool/BASELINE.md`).
 
+**Stopped on the owner's word on 1 January, 23:40. Nothing runs. In this order:**
+1. Point `d-13` in `data/training/frozen-builds.json` to the newest commit whose full suite passed (`d400dc46` lacks the two repairs below; d-13 has played no game yet), move `CommanderAILab-rounds` forward,
+   and start **tr-p01** (command below; 576 games, not one played, 3½ to 5 hours).
+2. The persons' deals again with the newest code, from `CommanderAILab-v11`: `scripts/human_targets.py --only edgar-vampires --label X --workers 2`, then Baral, Araumi, Teneb.
+   With d-13: Edgar 2 of 6, not the person's own deal. Baral 0 of 6 with an earlier build. Araumi not finished, Teneb not played.
+3. The match against XMage's own AI at skill 10, the same 24 deals as at skill 1: `scripts/against_xmage_ai.py --label xai-10 --skill 10 --workers 2` from `CommanderAILab-v11` with
+   `COMMANDER_LAB_MORE_CARDS=runs/new-decks-546/more-cards.json` and `COMMANDER_LAB_PERF="one_process=true"`; it goes on where it stopped. Skill 1: 9 of 15 won (an equal would win 3.8). Skill 10: 0 of 2 so far,
+   one of them a game that froze in XMage (Odric, Master Tactician) after we were out of it. The decks are the owner's, kept out of the repository.
+- Repaired on 1 January, late: a piece of a combination is kept when cards must go (`tactics/small.py`), planeswalkers come with their printed loyalty (`cards/generic.py`; 89 of 94 came with none).
+- Open: Baral's storm turn (High Tide before Mystic Sanctuary, search for mana first), rows 3, 4 and 7 of `docs/pool/MISSED-WINS.md`.
+- The owner's table against XMage's AI: folder `CommanderAILab-race-xmage`, `race.cmd play --xmage-b3`.
+
 What follows is the state before that.
 
 ## Where we are
