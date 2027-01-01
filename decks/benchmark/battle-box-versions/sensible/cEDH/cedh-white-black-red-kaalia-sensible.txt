@@ -1,0 +1,102 @@
+# cEDH White-black-red Kaalia - Sensible
+Commander
+1 Kaalia of the Vast
+
+Deck
+1 Ad Nauseam
+1 Ancient Copper Dragon
+1 Animate Dead
+1 Arcane Signet
+1 Archivist of Oghma
+1 Beseech the Mirror
+1 Blackcleave Cliffs
+1 Bleachbone Verge
+1 Blightstep Pathway // Searstep Pathway
+1 Blood Crypt
+1 Bolas's Citadel
+1 Brightclimb Pathway // Grimclimb Pathway
+1 Burnt Offering
+1 Cabal Ritual
+1 Caves of Koilos
+1 Children of Korlis
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Concealed Courtyard
+1 Culling the Weak
+1 Dark Ritual
+1 Deflecting Swat
+1 Demonic Counsel
+1 Demonic Tutor
+1 Diabolic Intent
+1 Dualcaster Mage
+1 Eiganjo, Seat of the Empire
+1 Emergence Zone
+1 Enlightened Tutor
+1 Entomb
+1 Esper Sentinel
+1 Exotic Orchard
+1 Faithless Looting
+1 Fellwar Stone
+1 Final Fortune
+1 Flashback
+1 Gamble
+1 Gleaming Splendor
+1 Goblin Engineer
+1 Goblin Welder
+1 Godless Shrine
+1 Grand Abolisher
+1 Hoarding Broodlord
+1 Imperial Seal
+1 Lion's Eye Diamond
+1 Lotho, Corrupt Shirriff
+1 Lotus Petal
+1 M.O.D.O.K.
+1 Magda, Brazen Outlaw
+1 Mana Vault
+1 Mardu Devotee
+1 Mount Doom
+1 Mountain
+1 Mox Diamond
+1 Mox Opal
+1 Necromancy
+1 Necropotence
+1 Opposition Agent
+1 Orcish Bowmasters
+1 Plains
+1 Ragavan, Nimble Pilferer
+1 Ranger-Captain of Eos
+1 Razaketh, the Foulblooded
+1 Reanimate
+1 Reckless Barbarian
+1 Red Elemental Blast
+1 Rite of Flame
+1 Sacred Foundry
+1 Sacrifice
+1 Saw in Half
+1 Scheming Symmetry
+1 Sevinne's Reclamation
+1 Shallow Grave
+1 Silence
+1 Silent Clearing
+1 Simian Spirit Guide
+1 Smothering Tithe
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Spectator Seating
+1 Static Prison
+1 Sulfurous Springs
+1 Sunbaked Canyon
+3 Swamp
+1 Tainted Pact
+1 Talisman of Hierarchy
+1 Tataru Taru
+1 Tezzeret, Cruel Captain
+1 The Queen of Dale
+1 Underworld Breach
+1 Unmarked Grave
+1 Vampiric Tutor
+1 Vexing Bauble
+1 Vilis, Broker of Blood
+1 Voice of Victory
+1 Wishclaw Talisman

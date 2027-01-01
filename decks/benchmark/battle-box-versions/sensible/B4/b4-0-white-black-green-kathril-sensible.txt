@@ -1,0 +1,100 @@
+# B4.0 White-black-green Kathril - Sensible
+Commander
+1 Kathril, Aspect Warper
+
+Deck
+1 Aerial Responder
+1 Akroma, Angel of Wrath
+1 Akroma, Vision of Ixidor
+1 Anguished Unmaking
+1 Arcane Signet
+1 Archon of Valor's Reach
+1 Assassin's Trophy
+1 Avacyn, Angel of Hope
+1 Bassara Tower Archer
+1 Birds of Paradise
+1 Bleachbone Verge
+1 Bleeding Effect
+1 Blooming Marsh
+1 Bountiful Promenade
+1 Branchloft Pathway // Boulderloft Pathway
+1 Brushland
+1 Buried Alive
+1 Caves of Koilos
+1 Chromatic Lantern
+1 City of Brass
+1 Command Tower
+1 Concealed Courtyard
+1 Cultivate
+1 Darkbore Pathway // Slitherbore Pathway
+1 Deadbridge Chant
+1 Demonic Tutor
+1 Dragon Sniper
+1 Eerie Ultimatum
+1 Eiganjo, Seat of the Empire
+1 Elder Gargaroth
+1 Entomb
+1 Eternal Witness
+1 Exotic Orchard
+1 Farseek
+1 Fauna Shaman
+1 Fellwar Stone
+3 Forest
+1 Glissa Sunslayer
+1 Godless Shrine
+1 Grisly Salvage
+1 Heroic Intervention
+1 Horizon Canopy
+1 Hushwood Verge
+1 Isolated Chapel
+1 Jarad's Orders
+1 Leyline Prowler
+1 Lightning Greaves
+1 Living Death
+1 Llanowar Wastes
+1 Lush Portico
+1 Nature's Lore
+1 Nesting Grounds
+1 Nighthawk Scavenger
+1 Nullpriest of Oblivion
+1 Nurturing Peatland
+1 Nyx Weaver
+1 Odric, Lunarch Marshal
+1 Oketra the True
+1 Overgrown Tomb
+1 Path to Exile
+1 Perpetual Timepiece
+1 Plains
+1 Questing Beast
+1 Razorverge Thicket
+1 Reanimate
+1 Ripples of Undeath
+1 Satyr Wayfinder
+1 Scavenged Brawler
+1 Shrike Force
+1 Sigarda, Host of Herons
+1 Silent Clearing
+1 Sire of Seven Deaths
+1 Skull Prophet
+1 Slippery Bogbonder
+1 Smothering Tithe
+1 Sol Ring
+1 Splinterfright
+1 Survival of the Fittest
+3 Swamp
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Sylvan Caryatid
+1 Sylvan Library
+1 Teferi's Protection
+1 Temple Garden
+1 The Ozolith
+1 Three Visits
+1 Toxic Deluge
+1 Undergrowth Stadium
+1 Vampire Nighthawk
+1 Vampiric Tutor
+1 Vile Entomber
+1 Wastewood Verge
+1 Woodland Cemetery
+1 Zetalpa, Primal Dawn

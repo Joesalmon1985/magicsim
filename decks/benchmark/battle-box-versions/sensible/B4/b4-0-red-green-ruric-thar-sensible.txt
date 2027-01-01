@@ -1,0 +1,95 @@
+# B4.0 Red-green Ruric Thar - Sensible
+Commander
+1 Ruric Thar, the Unbowed
+
+Deck
+1 Allosaurus Shepherd
+1 Arbor Elf
+1 Arcane Signet
+1 Bane of Progress
+1 Basilisk Collar
+1 Beast Whisperer
+1 Birds of Paradise
+1 Cinder Glade
+1 Cindervines
+1 City of Brass
+1 Collector Ouphe
+1 Command Tower
+1 Commercial District
+1 Copperline Gorge
+1 Cragcrown Pathway // Timbercrown Pathway
+1 Craterhoof Behemoth
+1 Deflecting Swat
+1 Delighted Halfling
+1 Dragonborn Champion
+1 Eldritch Evolution
+1 Elvish Mystic
+1 Eternal Witness
+1 Exotic Orchard
+1 Fabled Passage
+1 Fanatic of Rhonas
+1 Finale of Devastation
+1 Fire-Lit Thicket
+1 Forbidden Orchard
+10 Forest
+1 Frenzied Baloth
+1 Fyndhorn Elves
+1 Gaea's Cradle
+1 Game Trail
+1 Goblin Anarchomancer
+1 Goreclaw, Terror of Qal Sisma
+1 Green Sun's Zenith
+1 Grove of the Burnwillows
+1 Hexing Squelcher
+1 Jeska's Will
+1 Karplusan Forest
+1 Kessig Wolf Run
+1 Kiki-Jiki, Mirror Breaker
+1 Kogla, the Titan Ape
+1 Llanowar Elves
+1 Magebane Lizard
+1 Mana Vault
+1 Manglehorn
+1 Mossfire Valley
+1 Mountain
+1 Natural Order
+1 Ohran Frostfang
+1 Orcish Lumberjack
+1 Primal Surge
+1 Radagast of Rhosgobel
+1 Reclamation Sage
+1 Red Elemental Blast
+1 Reflecting Pool
+1 Rhythm of the Wild
+1 Rockfall Vale
+1 Rogue's Passage
+1 Rootbound Crag
+1 Runic Armasaur
+1 Sakura-Tribe Elder
+1 Saryth, the Viper's Fang
+1 Scytheclaw Raptor
+1 Selvala, Heart of the Wilds
+1 Shadow in the Warp
+1 Shadowspear
+1 Shaman of Forgotten Ways
+1 Silverback Elder
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Solphim, Mayhem Dominus
+1 Somberwald Sage
+1 Soul of the Harvest
+1 Spire Garden
+1 Stomping Ground
+1 Sylvan Library
+1 The Great Henge
+1 Thornspire Verge
+1 Toski, Bearer of Secrets
+1 Urabrask the Hidden
+1 Veil of Summer
+1 Vexing Shusher
+1 Vorinclex, Voice of Hunger
+1 Wild Growth
+1 Worldly Tutor
+1 Xenagos, God of Revels
+1 Xenagos, the Reveler
+1 Zhur-Taa Druid

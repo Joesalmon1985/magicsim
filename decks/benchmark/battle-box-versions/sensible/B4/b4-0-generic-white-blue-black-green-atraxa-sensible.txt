@@ -1,0 +1,104 @@
+# B4.0 Generic White-blue-black-green Atraxa - Sensible
+Commander
+1 Atraxa, Praetors' Voice
+
+Deck
+1 Adarkar Wastes
+1 Ajani, Sleeper Agent
+1 Arcane Signet
+1 Astral Cornucopia
+1 Barkchannel Pathway // Tidechannel Pathway
+1 Birds of Paradise
+1 Bleachbone Verge
+1 Blightbelly Rat
+1 Blighted Agent
+1 Bloated Contaminator
+1 Bloom Tender
+1 Bountiful Promenade
+1 Breeding Pool
+1 Brokers Ascendancy
+1 Brushland
+1 Cankerbloom
+1 Chromatic Lantern
+1 City of Brass
+1 Command Tower
+1 Contagion Engine
+1 Contaminant Grafter
+1 Counterspell
+1 Cultivate
+1 Cyclonic Rift
+1 Darkslick Shores
+1 Deepglow Skate
+1 Doubling Season
+1 Dreamtide Whale
+1 Eiganjo, Seat of the Empire
+1 Everflowing Chalice
+1 Evolution Sage
+1 Exotic Orchard
+1 Experimental Augury
+1 Ezuri, Stalker of Spheres
+1 Farseek
+1 Floodfarm Verge
+1 Flux Channeler
+1 Forest
+1 Glistening Sphere
+1 Godless Shrine
+1 Hallowed Fountain
+1 Heroic Intervention
+1 Horizon Canopy
+1 Hushwood Verge
+1 Ichor Rats
+1 Ichormoon Gauntlet
+1 Inexorable Tide
+1 Infectious Bite
+1 Infectious Inquiry
+1 Innkeeper's Talent
+1 Island
+1 Ixhel, Scion of Atraxa
+1 Karn's Bastion
+1 Lightning Greaves
+1 Llanowar Wastes
+1 Metastatic Evangel
+1 Nature's Lore
+1 Norn's Decree
+1 Nurturing Peatland
+1 Oath of Teferi
+1 Oko, Thief of Crowns
+1 Overgrown Tomb
+1 Path to Exile
+1 Phyresis Outbreak
+1 Plains
+1 Prologue to Phyresis
+1 Rejuvenating Springs
+1 Reliquary Tower
+1 Rhystic Study
+1 Seachrome Coast
+1 Shalai, Voice of Plenty
+1 Silent Clearing
+1 Skithiryx, the Blight Dragon
+1 Skrelv, Defector Mite
+1 Sol Ring
+1 Swamp
+1 Swords to Plowshares
+1 Tamiyo, Field Researcher
+1 Teferi, Hero of Dominaria
+1 Teferi, Master of Time
+1 Teferi, Temporal Archmage
+1 Tekuthal, Inquiry Dominus
+1 Temple Garden
+1 Tezzeret's Gambit
+1 Three Visits
+1 Thrummingbird
+1 Underground River
+1 Undergrowth Stadium
+1 Unnatural Restoration
+1 Venerated Rotpriest
+1 Voidwing Hybrid
+1 Vorinclex, Monstrous Raider
+1 Vraska's Fall
+1 Vraska, Betrayal's Sting
+1 Wastewood Verge
+1 Waterlogged Grove
+1 Watery Grave
+1 Willowrush Verge
+1 Yavimaya Coast

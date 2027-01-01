@@ -1,0 +1,101 @@
+# B5.0 Generic White-black-red Celes - Budget
+Commander
+1 Celes, Rune Knight
+
+Deck
+1 Abdel Adrian, Gorion's Ward
+1 Altar of Dementia
+1 Animate Dead
+1 Arcane Signet
+1 Archivist of Oghma
+1 Battlefield Forge
+1 Beseech the Mirror
+1 Burnt Offering
+1 Cabal Ritual
+1 Caves of Koilos
+1 Chrome Mox
+1 Clifftop Retreat
+1 Cloudshift
+1 Command Tower
+1 Culling the Weak
+1 Dance of the Dead
+1 Dark Ritual
+1 Deadly Rollick
+1 Deflecting Swat
+1 Demonic Tutor
+1 Desolate Mire
+1 Diabolic Intent
+1 Dragonskull Summit
+1 Dualcaster Mage
+1 Eclipsed Steppe
+1 Enlightened Tutor
+1 Entomb
+1 Ephemerate
+1 Esper Sentinel
+1 Exotic Orchard
+1 Fabled Passage
+1 Fellwar Stone
+1 Fetid Heath
+1 Final Fortune
+1 Foreboding Ruins
+1 Furycalm Snarl
+1 Gamble
+1 Goblin Bombardment
+1 Grand Abolisher
+1 Hexing Squelcher
+1 Hoarding Broodlord
+1 Imperial Recruiter
+1 Imperial Seal
+1 Isolated Chapel
+1 Jeska's Will
+1 Lesser Masticore
+1 Lotho, Corrupt Shirriff
+1 Lotus Petal
+1 Mana Vault
+1 Mayhem Devil
+1 Molten Duplication
+1 Mountain
+1 Mox Diamond
+1 Mox Opal
+1 Murderous Redcap
+1 Necromancy
+1 Nomad Outpost
+1 Opposition Agent
+1 Orcish Bowmasters
+1 Path of Ancestry
+1 Phyrexian Altar
+1 Plains
+1 Putrid Goblin
+1 Pyroblast
+1 Radiant Summit
+1 Ragavan, Nimble Pilferer
+1 Ranger-Captain of Eos
+1 Reanimate
+1 Red Elemental Blast
+1 Rite of Flame
+1 Rugged Prairie
+1 Saw in Half
+1 Sevinne's Reclamation
+1 Shadowblood Ridge
+1 Shineshadow Snarl
+1 Silence
+1 Simian Spirit Guide
+1 Smoldering Marsh
+1 Smothering Tithe
+1 Sol Ring
+1 Stitcher's Supplier
+1 Sulfurous Springs
+1 Sunscorched Divide
+4 Swamp
+1 Swords to Plowshares
+1 Tainted Field
+1 Talisman of Hierarchy
+1 Talisman of Indulgence
+1 Tataru Taru
+1 The One Ring
+1 Underworld Breach
+1 Vampiric Tutor
+1 Viscera Seer
+1 Voice of Victory
+1 Wheel of Fortune
+1 Wishclaw Talisman

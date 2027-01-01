@@ -1,0 +1,100 @@
+Commander
+1 Korvold, Fae-Cursed King
+
+Deck
+1 Abrade
+1 Abrupt Decay
+1 Academy Manufactor
+1 Altar of Dementia
+1 Animate Dead
+1 Arcane Signet
+1 Arid Mesa
+1 Ashnod's Altar
+1 Assassin's Trophy
+1 Badlands
+1 Bayou
+1 Beast Within
+1 Beseech the Mirror
+1 Birds of Paradise
+1 Blood Artist
+1 Blood Crypt
+1 Bloodstained Mire
+1 Boseiju, Who Endures
+1 Braids, Arisen Nightmare
+1 Butcher of Malakir
+1 Carrion Feeder
+1 Chatterfang, Squirrel General
+1 Chatterstorm
+1 Chord of Calling
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Deadly Dispute
+1 Demonic Tutor
+1 Diabolic Intent
+1 Dreadhorde Invasion
+1 Eldritch Evolution
+1 Elves of Deep Shadow
+1 Exotic Orchard
+1 Fable of the Mirror-Breaker
+1 Finale of Devastation
+2 Forest
+1 Gaea's Cradle
+1 Gilded Goose
+1 Goblin Bombardment
+1 Gravecrawler
+1 Green Sun's Zenith
+1 Ignoble Hierarch
+1 Jadar, Ghoulcaller of Nephalia
+1 Jeska's Will
+1 Llanowar Elves
+1 Lotus Cobra
+1 Lotus Petal
+1 Luxury Suite
+1 Mana Confluence
+1 Marsh Flats
+1 Mayhem Devil
+1 Mikaeus, the Unhallowed
+1 Mirkwood Bats
+1 Misty Rainforest
+2 Mountain
+1 Nature's Claim
+1 Nature's Lore
+1 Nim Deathmantle
+1 Ophiomancer
+1 Overgrown Tomb
+1 Phyrexian Altar
+1 Phyrexian Tower
+1 Pitiless Plunderer
+1 Plaguecrafter
+1 Poison-Tip Archer
+1 Polluted Delta
+1 Protean Hulk
+1 Reanimate
+1 Scalding Tarn
+1 Sling-Gang Lieutenant
+1 Sol Ring
+1 Spire Garden
+1 Stomping Ground
+1 Sulfurous Springs
+1 Survival of the Fittest
+2 Swamp
+1 Taiga
+1 Takenuma, Abandoned Mire
+1 Three Visits
+1 Tireless Provisioner
+1 Toxic Deluge
+1 Triskelion
+1 Undergrowth Stadium
+1 Unearth
+1 Vampiric Tutor
+1 Veil of Summer
+1 Verdant Catacombs
+1 Village Rites
+1 Viscera Seer
+1 Warren Soultrader
+1 Windswept Heath
+1 Wooded Foothills
+1 Yawgmoth, Thran Physician
+1 Ziatora's Proving Ground
+1 Zulaport Cutthroat

@@ -1,0 +1,98 @@
+# B3.0 Blue-black Venser - No limit
+Commander
+1 Venser, Corpse Puppet
+
+Deck
+1 Arcane Signet
+1 Astral Cornucopia
+1 Baleful Strix
+1 Black Market
+1 Blightbelly Rat
+1 Buried Ruin
+1 City of Brass
+1 Clearwater Pathway // Murkwater Pathway
+1 Command Tower
+1 Contagion Clasp
+1 Contagion Engine
+1 Contentious Plan
+1 Corrupted Conviction
+1 Corrupted Resolve
+1 Darkslick Shores
+1 Darksteel Reactor
+1 Deadly Dispute
+1 Deadly Rollick
+1 Diabolic Intent
+1 Dimir Signet
+1 Dross Scorpion
+1 Drown in Ichor
+1 Drowned Catacomb
+1 Empowered Autogenerator
+1 Etherium Sculptor
+1 Everflowing Chalice
+1 Exotic Orchard
+1 Experimental Augury
+1 Fell the Profane // Fell Mire
+1 Fellwar Stone
+1 Flooded Strand
+1 Flux Channeler
+1 Glistening Sphere
+1 Gloomlake Verge
+1 Ichor Rats
+1 Inexorable Tide
+1 Infectious Inquiry
+1 Inkmoth Nexus
+1 Insight Engine
+5 Island
+1 Lulu, Stern Guardian
+1 Mage-Ring Network
+1 Mana Confluence
+1 Mana Drain
+1 Mind Stone
+1 Morphic Pool
+1 Mystic Remora
+1 Otawara, Soaring City
+1 Peat Bog
+1 Pentad Prism
+1 Phyresis Outbreak
+1 Phyrexian Metamorph
+1 Plague Myr
+1 Polluted Delta
+1 Prismatic Vista
+1 Prologue to Phyresis
+1 Reject Imperfection
+1 Rhystic Study
+1 Saprazzan Skerry
+1 Scalding Tarn
+1 Scavenger Grounds
+1 Serum Snare
+1 Sheoldred's Edict
+1 Shipwreck Marsh
+1 Sink into Stupor // Soporific Springs
+1 Smokestack
+1 Sol Ring
+1 Sunken Hollow
+1 Sunken Ruins
+3 Swamp
+1 Swan Song
+1 Takenuma, Abandoned Mire
+1 Talisman of Dominance
+1 Tangle Wire
+1 Tekuthal, Inquiry Dominus
+1 Tezzeret the Seeker
+1 Tezzeret's Gambit
+1 The One Ring
+1 Thought Vessel
+1 Throne of Geth
+1 Thrummingbird
+1 Toxic Deluge
+1 Umezawa's Jitte
+1 Undercity Sewers
+1 Underground River
+1 Underground Sea
+1 Village Rites
+1 Viral Drake
+1 Voidwing Hybrid
+1 Voltaic Key
+1 Vraska's Fall
+1 Watery Grave
+1 Wishclaw Talisman

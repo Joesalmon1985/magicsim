@@ -1,0 +1,101 @@
+# B5.0 Blue-red-green Malcolm and Tana - Budget
+Commander
+1 Malcolm, Keen-Eyed Navigator
+1 Tana, the Bloodsower
+
+Deck
+1 Allosaurus Shepherd
+1 Arbor Elf
+1 Archdruid's Charm
+1 Biotech Specialist
+1 Birds of Paradise
+1 Birthing Pod
+1 Bring to Light
+1 Carpet of Flowers
+1 Cascade Bluffs
+1 Chord of Calling
+1 Chrome Mox
+1 Cinder Glade
+1 Command Tower
+1 Copperline Gorge
+1 Corridor Monitor
+1 Crop Rotation
+1 Daze
+1 Deflecting Swat
+1 Delighted Halfling
+1 Eldritch Evolution
+1 Elvish Mystic
+1 Elvish Spirit Guide
+1 Exotic Orchard
+1 Fabled Passage
+1 Fierce Guardianship
+1 Final Fortune
+1 Finale of Devastation
+1 Fire-Lit Thicket
+1 Flooded Grove
+1 Flusterstorm
+1 Force of Will
+3 Forest
+1 Formidable Speaker
+1 Frontier Bivouac
+1 Frostboil Snarl
+1 Fyndhorn Elves
+1 Gamble
+1 Game Trail
+1 Glint-Horn Buccaneer
+1 Green Sun's Zenith
+1 Hexing Squelcher
+1 Hinterland Harbor
+1 Imperial Recruiter
+1 Invasion of Ikoria // Zilortha, Apex of Ikoria
+2 Island
+1 Karplusan Forest
+1 Kiki-Jiki, Mirror Breaker
+1 Legolas's Quick Reflexes
+1 Leyline of Transformation
+1 Llanowar Elves
+1 Lotus Petal
+1 Mana Vault
+1 Mental Misstep
+1 Mindbreak Trap
+1 Misdirection
+1 Mountain
+1 Mox Diamond
+1 Mystic Remora
+1 Mystical Tutor
+1 Nature's Rhythm
+1 Neoform
+1 Overflowing Basin
+1 Pact of Negation
+1 Professional Face-Breaker
+1 Ragavan, Nimble Pilferer
+1 Reckless Fireweaver
+1 Rhystic Study
+1 Rite of Flame
+1 Rockfall Vale
+1 Rootbound Crag
+1 Scorched Geyser
+1 Shivan Reef
+1 Simian Spirit Guide
+1 Sink into Stupor // Soporific Springs
+1 Snapcaster Mage
+1 Sodden Verdure
+1 Sol Ring
+1 Spellseeker
+1 Sulfur Falls
+1 Summoner's Pact
+1 Swan Song
+1 Sylvan Safekeeper
+1 The Cabbage Merchant
+1 The One Ring
+1 Tinder Wall
+1 Trickery Charm
+1 Utopia Sprawl
+1 Veil of Summer
+1 Vineglimmer Snarl
+1 Volatile Stormdrake
+1 Wan Shi Tong, Librarian
+1 Weftstalker Ardent
+1 Wild Growth
+1 Worldly Tutor
+1 Yavimaya Coast

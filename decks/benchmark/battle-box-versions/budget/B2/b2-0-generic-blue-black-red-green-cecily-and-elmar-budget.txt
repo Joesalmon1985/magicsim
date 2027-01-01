@@ -1,0 +1,102 @@
+# B2.0 Generic Blue-black-red-green Cecily and Elmar - Budget
+Commander
+1 Cecily, Haunted Mage
+1 Elmar, Ulvenwald Informant
+
+Deck
+1 Academy Manufactor
+1 Aminatou's Augury
+1 Apex of Power
+1 Aqueous Form
+1 Arcane Denial
+1 Arcane Signet
+1 Archmage Emeritus
+1 Archmage of Runes
+1 Assassin's Trophy
+1 Baral and Kari Zev
+1 Beast Within
+1 Birds of Paradise
+1 Blasphemous Act
+1 Bloom Tender
+1 Brainstorm
+1 Cascade Bluffs
+1 Chaos Warp
+1 Choked Estuary
+1 Chromatic Lantern
+1 Cinder Glade
+1 Command Tower
+1 Copperline Gorge
+1 Cormela, Glamour Thief
+1 Counterspell
+1 Cruel Ultimatum
+1 Cultivate
+1 Dig Through Time
+1 Double Vision
+1 Dragonskull Summit
+1 Drowned Catacomb
+1 Emergent Ultimatum
+1 Erdwal Illuminator
+1 Exotic Orchard
+1 Fabled Passage
+1 Farseek
+1 Fellwar Stone
+1 Fevered Suspicion
+1 Fire-Lit Thicket
+1 Flame of Anor
+1 Flooded Grove
+1 Forest
+1 Frantic Search
+1 Frontier Bivouac
+1 Frostboil Snarl
+1 Goblin Electromancer
+1 Growth Spiral
+1 Guttersnipe
+1 Harmonic Prodigy
+1 Hinterland Harbor
+1 Ignoble Hierarch
+1 In Garruk's Wake
+3 Island
+1 Jori En, Ruin Diver
+1 Karplusan Forest
+1 Kess, Dissident Mage
+1 Kodama's Reach
+1 Lightning Greaves
+1 Llanowar Wastes
+1 Lonis, Cryptozoologist
+1 Malcolm, the Eyes
+1 Mnemonic Deluge
+1 Mountain
+1 Nature's Lore
+1 Negate
+1 Opt
+1 Rampant Growth
+1 Rashmi, Eternities Crafter
+1 Rockfall Vale
+1 Rootbound Crag
+1 Scorched Geyser
+1 Shivan Reef
+1 Smoldering Marsh
+1 Sodden Verdure
+1 Sol Ring
+1 Storm-Kiln Artist
+1 Sulfur Falls
+1 Sulfurous Springs
+1 Sunbird's Invocation
+1 Sunken Hollow
+1 Sunken Ruins
+1 Swamp
+1 Swiftfoot Boots
+1 Talrand, Sky Summoner
+1 Teferi's Ageless Insight
+1 Thought Vessel
+1 Thousand-Year Storm
+1 Three Visits
+1 Tireless Tracker
+1 Treasure Cruise
+1 Triskaidekaphile
+1 Twilight Mire
+1 Underground River
+1 Vineglimmer Snarl
+1 Witherbloom Apprentice
+1 Woodland Cemetery
+1 Yavimaya Coast

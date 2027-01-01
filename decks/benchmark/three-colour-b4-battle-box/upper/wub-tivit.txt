@@ -1,0 +1,100 @@
+Commander
+1 Tivit, Seller of Secrets
+
+Deck
+1 Academy Manufactor
+1 Academy Ruins
+1 Adarkar Wastes
+1 Aether Spellbomb
+1 An Offer You Can't Refuse
+1 Ancient Tomb
+1 Anguished Unmaking
+1 Arcane Signet
+1 Arid Mesa
+1 Azorius Signet
+1 Baleful Strix
+1 Blind Obedience
+1 Bloodstained Mire
+1 Chromatic Sphere
+1 Chromatic Star
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Counterspell
+1 Cyberdrive Awakener
+1 Demonic Tutor
+1 Dimir Signet
+1 Disciple of the Vault
+1 Dispatch
+1 Dovin's Veto
+1 Emry, Lurker of the Loch
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Exotic Orchard
+1 Fabricate
+1 Fellwar Stone
+1 Flooded Strand
+1 Force of Negation
+1 Forensic Gadgeteer
+1 Godless Shrine
+1 Grand Abolisher
+1 Hallowed Fountain
+1 Inventors' Fair
+2 Island
+1 Krark-Clan Ironworks
+1 Lotus Petal
+1 Mana Confluence
+1 Mana Vault
+1 Marionette Apprentice
+1 Marionette Master
+1 Marsh Flats
+1 Mishra's Bauble
+1 Misty Rainforest
+1 Morphic Pool
+1 Myr Retriever
+1 Nihil Spellbomb
+1 Orzhov Signet
+2 Plains
+1 Polluted Delta
+1 Raffine's Tower
+1 Reshape
+1 Rhystic Study
+1 Sai, Master Thopterist
+1 Scalding Tarn
+1 Scrap Trawler
+1 Scrubland
+1 Sea of Clouds
+1 Shimmer Dragon
+1 Shorikai, Genesis Engine
+1 Silence
+1 Skullclamp
+1 Sol Ring
+2 Swamp
+1 Swan Song
+1 Sword of the Meek
+1 Swords to Plowshares
+1 Talisman of Dominance
+1 Talisman of Hierarchy
+1 Talisman of Progress
+1 Teferi, Time Raveler
+1 Tezzeret, Agent of Bolas
+1 Thopter Foundry
+1 Thopter Spy Network
+1 Thought Monitor
+1 Thought Vessel
+1 Thoughtcast
+1 Time Sieve
+1 Time Wipe
+1 Transmute Artifact
+1 Tribute Mage
+1 Trinket Mage
+1 Tundra
+1 Underground Sea
+1 Urza's Saga
+1 Urza, Lord High Artificer
+1 Vault of Champions
+1 Verdant Catacombs
+1 Watery Grave
+1 Welding Jar
+1 Whir of Invention
+1 Windswept Heath

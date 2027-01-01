@@ -1,0 +1,213 @@
+[
+ {
+  "deck": "wu-brago",
+  "commander": "Brago, King Eternal",
+  "theme": "Blink and enter-the-battlefield value",
+  "game_changers": [
+   "Cyclonic Rift",
+   "Smothering Tithe",
+   "Rhystic Study"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "wu-kastral",
+  "commander": "Kastral, the Windcrested",
+  "theme": "Birds and flying combat",
+  "game_changers": [
+   "Cyclonic Rift",
+   "Smothering Tithe",
+   "Rhystic Study"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "ub-satoru",
+  "commander": "Satoru Umezawa",
+  "theme": "Ninjas and cheated giants",
+  "game_changers": [
+   "Cyclonic Rift",
+   "Rhystic Study",
+   "Fierce Guardianship"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "ub-talion",
+  "commander": "Talion, the Kindly Lord",
+  "theme": "Faeries, punishing draws and control",
+  "game_changers": [
+   "Rhystic Study",
+   "Orcish Bowmasters",
+   "Cyclonic Rift"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "br-prosper",
+  "commander": "Prosper, Tome-Bound",
+  "theme": "Exile play and Treasure",
+  "game_changers": [
+   "Jeska's Will",
+   "Orcish Bowmasters"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "br-rakdos",
+  "commander": "Rakdos, Lord of Riots",
+  "theme": "Early damage into giant creatures",
+  "game_changers": [
+   "Demonic Tutor"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "rg-xenagos",
+  "commander": "Xenagos, God of Revels",
+  "theme": "One huge attacker every turn",
+  "game_changers": [
+   "Worldly Tutor",
+   "Jeska's Will"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "rg-tovolar",
+  "commander": "Tovolar, Dire Overlord",
+  "theme": "Werewolf and Wolf combat",
+  "game_changers": [
+   "Jeska's Will",
+   "Worldly Tutor"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "gw-sythis",
+  "commander": "Sythis, Harvest's Hand",
+  "theme": "Enchantress draw engines",
+  "game_changers": [
+   "Aura Shards",
+   "Smothering Tithe",
+   "Enlightened Tutor"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "gw-trostani",
+  "commander": "Trostani, Selesnya's Voice",
+  "theme": "Tokens, populate and lifegain",
+  "game_changers": [
+   "Smothering Tithe",
+   "Aura Shards"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "wb-teysa",
+  "commander": "Teysa Karlov",
+  "theme": "Doubled death triggers",
+  "game_changers": [
+   "Orcish Bowmasters",
+   "Demonic Tutor",
+   "Smothering Tithe"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "wb-karlov",
+  "commander": "Karlov of the Ghost Council",
+  "theme": "Lifegain and commander damage",
+  "game_changers": [
+   "Smothering Tithe",
+   "Teferi's Protection",
+   "Demonic Tutor"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "ur-veyran",
+  "commander": "Veyran, Voice of Duality",
+  "theme": "Doubled spell triggers",
+  "game_changers": [
+   "Rhystic Study",
+   "Jeska's Will",
+   "Cyclonic Rift"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "ur-brudiclad",
+  "commander": "Brudiclad, Telchor Engineer",
+  "theme": "Artifact tokens turned into the best one",
+  "game_changers": [
+   "Cyclonic Rift",
+   "Rhystic Study"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "bg-meren",
+  "commander": "Meren of Clan Nel Toth",
+  "theme": "Sacrifice and graveyard recursion",
+  "game_changers": [
+   "Entomb",
+   "Demonic Tutor",
+   "Survival of the Fittest"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "bg-hapatra",
+  "commander": "Hapatra, Vizier of Poisons",
+  "theme": "-1/-1 counters and Snakes",
+  "game_changers": [
+   "Demonic Tutor",
+   "Orcish Bowmasters"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "rw-feather",
+  "commander": "Feather, the Redeemed",
+  "theme": "Repeatable combat tricks",
+  "game_changers": [
+   "Smothering Tithe",
+   "Teferi's Protection",
+   "Jeska's Will"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "rw-wyleth",
+  "commander": "Wyleth, Soul of Steel",
+  "theme": "Equipment, Auras and card draw",
+  "game_changers": [
+   "Enlightened Tutor",
+   "Smothering Tithe"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "gu-volo",
+  "commander": "Volo, Guide to Monsters",
+  "theme": "One of every creature type, copied",
+  "game_changers": [
+   "Cyclonic Rift",
+   "Rhystic Study",
+   "Worldly Tutor"
+  ],
+  "lands": 36
+ },
+ {
+  "deck": "gu-ezuri",
+  "commander": "Ezuri, Claw of Progress",
+  "theme": "Experience and +1/+1 counters",
+  "game_changers": [
+   "Seedborn Muse",
+   "Cyclonic Rift",
+   "Rhystic Study"
+  ],
+  "lands": 36
+ }
+]

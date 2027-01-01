@@ -1,0 +1,83 @@
+Commander
+1 Satoru Umezawa
+
+Deck
+1 Arcane Denial
+1 Arcane Signet
+1 Archon of Cruelty
+1 Baleful Strix
+1 Bident of Thassa
+1 Biting-Palm Ninja
+1 Blightsteel Colossus
+1 Brainstorm
+1 Changeling Outcast
+1 Counterspell
+1 Cyclonic Rift
+1 Diluvian Primordial
+1 Dimir Signet
+1 Dokuchi Silencer
+1 Faerie Seer
+1 Fallen Shinobi
+1 Feed the Swarm
+1 Fellwar Stone
+1 Fierce Guardianship
+1 Gudul Lurker
+1 Higure, the Still Wind
+1 Hullbreaker Horror
+1 Infernal Grasp
+1 Ingenious Infiltrator
+1 Invisible Stalker
+1 Lightning Greaves
+1 Looter il-Kor
+1 Mist-Cloaked Herald
+1 Mist-Syndicate Naga
+1 Mistblade Shinobi
+1 Moon-Circuit Hacker
+1 Mystic Confluence
+1 Nashi, Moon Sage's Scion
+1 Negate
+1 Night's Whisper
+1 Ninja of the Deep Hours
+1 Ornithopter
+1 Ponder
+1 Preordain
+1 Prosperous Thief
+1 Reanimate
+1 Reconnaissance Mission
+1 Rhystic Study
+1 Sakashima's Student
+1 Scheming Symmetry
+1 Scroll Rack
+1 Sensei's Divining Top
+1 Sheoldred, Whispering One
+1 Silent-Blade Oni
+1 Silver-Fur Master
+1 Slither Blade
+1 Snuff Out
+1 Sol Ring
+1 Spectral Sailor
+1 Swan Song
+1 Talisman of Dominance
+1 Thieves' Guild Enforcer
+1 Thousand-Faced Shadow
+1 Throat Slitter
+1 Tormented Soul
+1 Toxic Deluge
+1 Triton Shorestalker
+1 Walker of Secret Ways
+1 Command Tower
+1 Exotic Orchard
+1 Watery Grave
+1 Drowned Catacomb
+1 Underground River
+1 Shipwreck Marsh
+1 Morphic Pool
+1 Undercity Sewers
+1 Polluted Delta
+1 Darkslick Shores
+1 Sunken Ruins
+1 Takenuma, Abandoned Mire
+1 Otawara, Soaring City
+1 Path of Ancestry
+12 Island
+10 Swamp

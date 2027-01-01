@@ -1,0 +1,83 @@
+Commander
+1 Xenagos, God of Revels
+
+Deck
+1 Arcane Signet
+1 Atarka, World Render
+1 Balefire Dragon
+1 Beast Within
+1 Berserk
+1 Birds of Paradise
+1 Blasphemous Act
+1 Bloom Tender
+1 Carnage Tyrant
+1 Chandra's Ignition
+1 Chandra, Torch of Defiance
+1 Chaos Warp
+1 Cultivate
+1 Decimate
+1 Elemental Bond
+1 Elvish Mystic
+1 Etali, Primal Conqueror
+1 Etali, Primal Storm
+1 Farhaven Elf
+1 Farseek
+1 Fling
+1 Fyndhorn Elves
+1 Garruk's Uprising
+1 Ghalta, Primal Hunger
+1 Greater Good
+1 Gruul Signet
+1 Hellkite Tyrant
+1 Heroic Intervention
+1 Hydra Omnivore
+1 Ilharg, the Raze-Boar
+1 Inferno Titan
+1 Jeska's Will
+1 Kodama's Reach
+1 Kogla, the Titan Ape
+1 Lightning Greaves
+1 Llanowar Elves
+1 Malignus
+1 Moraug, Fury of Akoum
+1 Nature's Lore
+1 Old Gnawbone
+1 Pathbreaker Ibex
+1 Quartzwood Crasher
+1 Rampant Growth
+1 Return of the Wildspeaker
+1 Rishkar's Expertise
+1 Savage Ventmaw
+1 Scourge of the Throne
+1 Selvala, Heart of the Wilds
+1 Shadowspear
+1 Sol Ring
+1 Somberwald Sage
+1 Stonehoof Chieftain
+1 Surrak and Goreclaw
+1 Swiftfoot Boots
+1 Talisman of Impulse
+1 Tamiyo's Safekeeping
+1 Terror of the Peaks
+1 Thrakkus the Butcher
+1 Three Visits
+1 Wood Elves
+1 Worldly Tutor
+1 Worldspine Wurm
+1 Zopandrel, Hunger Dominus
+1 Command Tower
+1 Exotic Orchard
+1 Stomping Ground
+1 Rootbound Crag
+1 Karplusan Forest
+1 Rockfall Vale
+1 Spire Garden
+1 Commercial District
+1 Wooded Foothills
+1 Copperline Gorge
+1 Fire-Lit Thicket
+1 Kessig Wolf Run
+1 Rogue's Passage
+1 Boseiju, Who Endures
+8 Mountain
+14 Forest

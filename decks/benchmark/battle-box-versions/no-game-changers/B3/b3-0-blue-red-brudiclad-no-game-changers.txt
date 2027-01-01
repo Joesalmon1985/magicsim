@@ -1,0 +1,86 @@
+# B3.0 Blue-red Brudiclad - No Game Changers
+Commander
+1 Brudiclad, Telchor Engineer
+
+Deck
+1 Abrade
+1 Arcane Signet
+1 Big Score
+1 Blasphemous Act
+1 Cackling Counterpart
+1 Cascade Bluffs
+1 Chaos Warp
+1 Chief Engineer
+1 Chief of the Foundry
+1 Combustible Gearhulk
+1 Command Tower
+1 Counterspell
+1 Efficient Construction
+1 Emry, Lurker of the Loch
+1 Etherium Sculptor
+1 Exotic Orchard
+1 Fact or Fiction
+1 Foundry Inspector
+1 Goblin Instigator
+1 Great Furnace
+1 Hangarback Walker
+1 Helm of the Host
+1 Hordeling Outburst
+1 Ichor Wellspring
+1 Impact Tremors
+1 Inventors' Fair
+11 Island
+1 Izzet Signet
+1 Kappa Cannoneer
+1 Lightning Greaves
+1 Loyal Apprentice
+1 Master of Etherium
+1 Mechanized Production
+1 Mind Stone
+1 Mirrorworks
+9 Mountain
+1 Myr Battlesphere
+1 Myr Propagator
+1 Mystic Remora
+1 Negate
+1 Otawara, Soaring City
+1 Phyrexian Metamorph
+1 Pia and Kiran Nalaar
+1 Pia Nalaar
+1 Pongify
+1 Rapid Hybridization
+1 Reality Shift
+1 Reckless Fireweaver
+1 Rite of Replication
+1 Saheeli's Artistry
+1 Saheeli, Sublime Artificer
+1 Saheeli, the Gifted
+1 Sai, Master Thopterist
+1 Scalding Tarn
+1 Sculpting Steel
+1 Seat of the Synod
+1 Shimmer Dragon
+1 Shivan Reef
+1 Siege-Gang Commander
+1 Sol Ring
+1 Spire of Industry
+1 Spirebluff Canal
+1 Steam Vents
+1 Steel Overseer
+1 Stolen Identity
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Swan Song
+1 Swiftfoot Boots
+1 Talisman of Creativity
+1 Thopter Engineer
+1 Thopter Spy Network
+1 Thought Monitor
+1 Thoughtcast
+1 Thundering Falls
+1 Training Center
+1 Unexpected Windfall
+1 Vandalblast
+1 Vedalken Humiliator
+1 Whirler Rogue
+1 Wurmcoil Engine

@@ -1,0 +1,102 @@
+# B2.0 Generic Blue-black-red-green Cecily and Elmar - Sensible
+Commander
+1 Cecily, Haunted Mage
+1 Elmar, Ulvenwald Informant
+
+Deck
+1 Academy Manufactor
+1 Aminatou's Augury
+1 Apex of Power
+1 Aqueous Form
+1 Arcane Denial
+1 Arcane Signet
+1 Archmage Emeritus
+1 Archmage of Runes
+1 Assassin's Trophy
+1 Baral and Kari Zev
+1 Barkchannel Pathway // Tidechannel Pathway
+1 Beast Within
+1 Birds of Paradise
+1 Blasphemous Act
+1 Blood Crypt
+1 Bloom Tender
+1 Brainstorm
+1 Breeding Pool
+1 Chaos Warp
+1 Chromatic Lantern
+1 City of Brass
+1 Clearwater Pathway // Murkwater Pathway
+1 Command Tower
+1 Cormela, Glamour Thief
+1 Counterspell
+1 Cruel Ultimatum
+1 Cultivate
+1 Darkslick Shores
+1 Dig Through Time
+1 Double Vision
+1 Emergent Ultimatum
+1 Erdwal Illuminator
+1 Exotic Orchard
+1 Farseek
+1 Fellwar Stone
+1 Fevered Suspicion
+1 Fiery Islet
+1 Flame of Anor
+1 Forest
+1 Frantic Search
+1 Goblin Electromancer
+1 Growth Spiral
+1 Guttersnipe
+1 Harmonic Prodigy
+1 Ignoble Hierarch
+1 In Garruk's Wake
+3 Island
+1 Jori En, Ruin Diver
+1 Karplusan Forest
+1 Kess, Dissident Mage
+1 Kodama's Reach
+1 Lightning Greaves
+1 Lonis, Cryptozoologist
+1 Malcolm, the Eyes
+1 Mnemonic Deluge
+1 Mount Doom
+1 Mountain
+1 Nature's Lore
+1 Negate
+1 Nurturing Peatland
+1 Opt
+1 Overgrown Tomb
+1 Rampant Growth
+1 Rashmi, Eternities Crafter
+1 Rejuvenating Springs
+1 Reliquary Tower
+1 Riverglide Pathway // Lavaglide Pathway
+1 Shivan Reef
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Spire Garden
+1 Spirebluff Canal
+1 Steam Vents
+1 Stomping Ground
+1 Storm-Kiln Artist
+1 Sunbird's Invocation
+1 Swamp
+1 Swiftfoot Boots
+1 Talrand, Sky Summoner
+1 Teferi's Ageless Insight
+1 Thornspire Verge
+1 Thought Vessel
+1 Thousand-Year Storm
+1 Three Visits
+1 Tireless Tracker
+1 Treasure Cruise
+1 Triskaidekaphile
+1 Underground River
+1 Undergrowth Stadium
+1 Wastewood Verge
+1 Waterlogged Grove
+1 Watery Grave
+1 Willowrush Verge
+1 Witherbloom Apprentice
+1 Yavimaya Coast
+1 Ziatora's Proving Ground

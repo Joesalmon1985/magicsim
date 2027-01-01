@@ -1,0 +1,102 @@
+# cEDH Blue-red Ral - Sensible
+Commander
+1 Ral, Monsoon Mage // Ral, Leyline Prodigy
+
+Deck
+1 "Name Sticker" Goblin
+1 An Offer You Can't Refuse
+1 Arcane Signet
+1 Birgi, God of Storytelling // Harnfel, Horn of Bounty
+1 Bonus Round
+1 Borne Upon a Wind
+1 Brain Freeze
+1 Burning Inquiry
+1 Burnout
+1 Chain of Vapor
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Daze
+1 Deflecting Swat
+1 Demand Answers
+1 Desperate Ritual
+1 Dragon's Rage Channeler
+1 Echo of Eons
+1 Exotic Orchard
+1 Fierce Guardianship
+1 Fiery Islet
+1 Flare of Duplication
+1 Flusterstorm
+1 Frantic Search
+1 Gamble
+1 Gitaxian Probe
+1 Glimpse the Impossible
+1 Great Furnace
+1 Gut Shot
+1 Helm of Awakening
+1 Hidden Strings
+1 Highway Robbery
+1 Intuition
+1 Island
+1 Jeska's Will
+1 Kari Zev's Expertise
+1 Lava Dart
+1 Lion's Eye Diamond
+1 Lotus Petal
+1 Mana Vault
+1 Mental Misstep
+1 Merchant Scroll
+1 Mind's Desire
+3 Mountain
+1 Mox Amber
+1 Mox Diamond
+1 Mox Opal
+1 Mystic Remora
+1 Mystical Tutor
+1 Overmaster
+1 Pact of Negation
+1 Past in Flames
+1 Pyretic Ritual
+1 Pyroblast
+1 Quiet Speculation
+1 Ragavan, Nimble Pilferer
+1 Reckless Impulse
+1 Recoup
+1 Red Elemental Blast
+1 Reiterate
+1 Return the Favor
+1 Rhystic Study
+1 Rite of Flame
+1 Riverglide Pathway // Lavaglide Pathway
+1 Rob the Archives
+1 Ruby Medallion
+1 Runaway Steam-Kin
+1 Sea Gate Restoration // Sea Gate, Reborn
+1 Seething Song
+1 Shatterskull Smashing // Shatterskull, the Hammer Pass
+1 Shivan Reef
+1 Simian Spirit Guide
+1 Sink into Stupor // Soporific Springs
+1 Snap
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Spirebluff Canal
+1 Springleaf Drum
+1 Steam Vents
+1 Storm-Kiln Artist
+1 Strike It Rich
+1 Sundering Eruption // Volcanic Fissure
+1 Tavern Scoundrel
+1 Tibalt's Trickery
+1 Timetwister
+1 Treasonous Ogre
+1 Twinferno
+1 Underworld Breach
+1 Untimely Malfunction
+1 Valakut Awakening // Valakut Stoneforge
+1 Vexing Bauble
+1 Wheel of Fortune
+1 Windfall
+1 Witch's Mark
+1 Wrenn's Resolve
+1 Zoyowa's Justice

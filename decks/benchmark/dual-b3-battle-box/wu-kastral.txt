@@ -1,0 +1,83 @@
+Commander
+1 Kastral, the Windcrested
+
+Deck
+1 Akroma's Will
+1 Angel of Invention
+1 Arcane Denial
+1 Arcane Signet
+1 Aven Interrupter
+1 Aven Mindcensor
+1 Azorius Signet
+1 Baneslayer Angel
+1 Battle Screech
+1 Bident of Thassa
+1 Brainstorm
+1 Coastal Piracy
+1 Coat of Arms
+1 Counterspell
+1 Cyclonic Rift
+1 Dour Port-Mage
+1 Emeria Angel
+1 Empyrean Eagle
+1 Esper Sentinel
+1 Eternal Dragon
+1 Faerie Mastermind
+1 Favorable Winds
+1 Flawless Maneuver
+1 Generous Gift
+1 Healer's Hawk
+1 Herald's Horn
+1 Inspiring Overseer
+1 Judge's Familiar
+1 Kangee's Lieutenant
+1 Kangee, Aerie Keeper
+1 Kangee, Sky Warden
+1 Kindred Discovery
+1 Ledger Shredder
+1 Lightning Greaves
+1 Migratory Route
+1 Murmuring Mystic
+1 Negate
+1 Path to Exile
+1 Plumecreed Escort
+1 Plumecreed Mentor
+1 Rally of Wings
+1 Reconnaissance Mission
+1 Rhystic Study
+1 Sephara, Sky's Blade
+1 Seraph of Dawn
+1 Serra the Benevolent
+1 Skycat Sovereign
+1 Smothering Tithe
+1 Sol Ring
+1 Soulcatchers' Aerie
+1 Spectral Sailor
+1 Starfall Invocation
+1 Supreme Verdict
+1 Swan Song
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Talisman of Progress
+1 Thunderclap Wyvern
+1 Vanquisher's Banner
+1 Vega, the Watcher
+1 Warden of Evos Isle
+1 Watcher of the Spheres
+1 Winged Words
+1 Command Tower
+1 Exotic Orchard
+1 Hallowed Fountain
+1 Glacial Fortress
+1 Adarkar Wastes
+1 Deserted Beach
+1 Sea of Clouds
+1 Meticulous Archive
+1 Flooded Strand
+1 Seachrome Coast
+1 Mystic Gate
+1 Path of Ancestry
+1 Secluded Courtyard
+1 Moorland Haunt
+11 Plains
+11 Island

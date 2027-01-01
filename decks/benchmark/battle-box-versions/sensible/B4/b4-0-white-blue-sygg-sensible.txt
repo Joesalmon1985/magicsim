@@ -1,0 +1,94 @@
+# B4.0 White-blue Sygg - Sensible
+Commander
+1 Sygg, River Guide
+
+Deck
+1 Adarkar Wastes
+1 Adept Watershaper
+1 Aether Vial
+1 Arcane Signet
+1 Azorius Chancery
+1 Azorius Signet
+1 Bident of Thassa
+1 Blighted Cataract
+1 City of Brass
+1 Command Tower
+1 Counterspell
+1 Curiosity
+1 Cyclonic Rift
+1 Deepchannel Duelist
+1 Deeproot Pilgrimage
+1 Deeproot Waters
+1 Deserted Beach
+1 Distant Melody
+1 Dovin's Veto
+1 Eiganjo, Seat of the Empire
+1 Enlightened Tutor
+1 Exotic Orchard
+1 Fabled Passage
+1 Familiar's Ruse
+1 Fierce Guardianship
+1 Floodfarm Verge
+1 Forbidden Orchard
+1 Glacial Fortress
+1 Hallowed Fountain
+1 Harbinger of the Tides
+1 Harpoon Sniper
+1 Hengegate Pathway // Mistgate Pathway
+1 Intruder Alarm
+1 Irrigated Farmland
+11 Island
+1 Judge of Currents
+1 Kindred Discovery
+1 Kopala, Warden of Waves
+1 Lonely Sandbar
+1 Lord of Atlantis
+1 Lullmage Mentor
+1 Master of the Pearl Trident
+1 Master of Waves
+1 Meanders Guide
+1 Merfolk Looter
+1 Merfolk Sovereign
+1 Merrow Commerce
+1 Merrow Harbinger
+1 Merrow Reejerey
+1 Mirror Entity
+1 Mystic Gate
+1 Mystic Remora
+1 New Benalia
+1 Nimbus Maze
+1 Opposition
+1 Paradise Mantle
+1 Path to Exile
+1 Plains
+1 Port Town
+1 Prairie Stream
+1 Preordain
+1 Reflecting Pool
+1 Rhystic Study
+1 Sage of Fables
+1 Seachrome Coast
+1 Seafloor Oracle
+1 Seahunter
+1 Sigil Tracer
+1 Silvergill Adept
+1 Skycloud Expanse
+1 Smothering Tithe
+1 Sol Ring
+1 Spreading Seas
+1 Stonybrook Banneret
+1 Stonybrook Schoolmaster
+1 Summon the School
+1 Supreme Verdict
+1 Surgespanner
+1 Svyelun of Sea and Sky
+1 Swan Song
+1 Swords to Plowshares
+1 Talisman of Progress
+1 Teferi's Protection
+1 Thieving Skydiver
+1 Tishana's Tidebinder
+1 True-Name Nemesis
+1 Vodalian Hexcatcher
+1 Vodalian Wave-Knight
+1 Wanderwine Prophets

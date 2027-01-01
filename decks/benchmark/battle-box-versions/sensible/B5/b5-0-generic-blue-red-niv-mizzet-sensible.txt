@@ -1,0 +1,97 @@
+# B5.0 Generic Blue-red Niv-Mizzet - Sensible
+Commander
+1 Niv-Mizzet, Parun
+
+Deck
+1 An Offer You Can't Refuse
+1 Arcane Denial
+1 Arcane Signet
+1 Archmage Emeritus
+1 Baral, Chief of Compliance
+1 Blasphemous Act
+1 Brainstorm
+1 Cascade Bluffs
+1 Chrome Mox
+1 City of Brass
+1 Coastal Peak
+1 Command Tower
+1 Counterspell
+1 Curiosity
+1 Cyclonic Rift
+1 Deflecting Swat
+1 Dispel
+1 Exotic Orchard
+1 Fabled Passage
+1 Faithless Looting
+1 Fellwar Stone
+1 Ferrous Lake
+1 Fierce Guardianship
+1 Fiery Islet
+1 Flusterstorm
+1 Forbidden Orchard
+1 Force of Negation
+1 Force of Will
+1 Frantic Search
+1 Frostboil Snarl
+1 Gamble
+1 Gitaxian Probe
+1 Goblin Electromancer
+1 Guttersnipe
+1 Harmonic Prodigy
+8 Island
+1 Izzet Boilerworks
+1 Izzet Signet
+1 Jeska's Will
+1 Laboratory Maniac
+1 Lightning Bolt
+1 Lotus Petal
+1 Mana Drain
+1 Mental Misstep
+1 Misdirection
+1 Mountain
+1 Mox Diamond
+1 Mox Opal
+1 Mystic Remora
+1 Mystical Tutor
+1 Narset, Parter of Veils
+1 Niv-Mizzet, the Firemind
+1 Niv-Mizzet, Visionary
+1 Ophidian Eye
+1 Opt
+1 Pact of Negation
+1 Ponder
+1 Pongify
+1 Preordain
+1 Pyroblast
+1 Ragavan, Nimble Pilferer
+1 Rapid Hybridization
+1 Red Elemental Blast
+1 Reflecting Pool
+1 Reliquary Tower
+1 Rhystic Study
+1 Riverglide Pathway // Lavaglide Pathway
+1 Scorched Geyser
+1 Shivan Reef
+1 Simian Spirit Guide
+1 Sink into Stupor // Soporific Springs
+1 Snap
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Spellskite
+1 Spirebluff Canal
+1 Steam Vents
+1 Storm-Kiln Artist
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Swan Song
+1 Talisman of Creativity
+1 Tandem Lookout
+1 Teferi's Ageless Insight
+1 The One Ring
+1 Thought Vessel
+1 Turbulent Springs
+1 Underworld Breach
+1 Vandalblast
+1 Vivi Ornitier
+1 Wheel of Fortune
+1 Windfall

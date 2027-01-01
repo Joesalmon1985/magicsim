@@ -1,0 +1,94 @@
+# B3.0 Blue-red Veyran - Sensible
+Commander
+1 Veyran, Voice of Duality
+
+Deck
+1 Abrade
+1 Aetherflux Reservoir
+1 An Offer You Can't Refuse
+1 Arcane Signet
+1 Archmage Emeritus
+1 Balmor, Battlemage Captain
+1 Baral, Chief of Compliance
+1 Big Score
+1 Blasphemous Act
+1 Brainstorm
+1 Cascade Bluffs
+1 Chaos Warp
+1 City of Brass
+1 Coastal Peak
+1 Command Tower
+1 Consider
+1 Counterspell
+1 Crackle with Power
+1 Cyclonic Rift
+1 Deflecting Swat
+1 Dig Through Time
+1 Double Vision
+1 Electrostatic Field
+1 Exotic Orchard
+1 Expansion // Explosion
+1 Expressive Iteration
+1 Fabled Passage
+1 Fact or Fiction
+1 Faithless Looting
+1 Ferrous Lake
+1 Fiery Islet
+1 Forbidden Orchard
+1 Frantic Search
+1 Frostboil Snarl
+1 Gitaxian Probe
+1 Goblin Electromancer
+1 Guttersnipe
+1 Harmonic Prodigy
+7 Island
+1 Izzet Boilerworks
+1 Izzet Signet
+1 Jeska's Will
+1 Kessig Flamebreather
+1 Leyline Tyrant
+1 Lightning Bolt
+1 Lightning Greaves
+1 Mizzix's Mastery
+1 Monastery Swiftspear
+5 Mountain
+1 Murmuring Mystic
+1 Mystic Confluence
+1 Mystic Sanctuary
+1 Negate
+1 Niv-Mizzet, Parun
+1 Octavia, Living Thesis
+1 Opt
+1 Ponder
+1 Pongify
+1 Preordain
+1 Ral, Storm Conduit
+1 Rapid Hybridization
+1 Reflecting Pool
+1 Reliquary Tower
+1 Rhystic Study
+1 Riverglide Pathway // Lavaglide Pathway
+1 Scorched Geyser
+1 Shivan Reef
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Spirebluff Canal
+1 Sprite Dragon
+1 Steam Vents
+1 Storm-Kiln Artist
+1 Stormcarved Coast
+1 Stormcatch Mentor
+1 Stormwing Entity
+1 Sulfur Falls
+1 Swan Song
+1 Talisman of Creativity
+1 Talrand, Sky Summoner
+1 Temple of Epiphany
+1 Thermo-Alchemist
+1 Third Path Iconoclast
+1 Thousand-Year Storm
+1 Treasure Cruise
+1 Turbulent Springs
+1 Unexpected Windfall
+1 Vandalblast
+1 Young Pyromancer

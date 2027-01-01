@@ -1,0 +1,103 @@
+# B5.0 Generic White-blue-black Zur the Enchanter - No limit
+Commander
+1 Zur the Enchanter
+
+Deck
+1 Adarkar Wastes
+1 All That Glitters
+1 An Offer You Can't Refuse
+1 Ancient Tomb
+1 Arcane Signet
+1 Aura of Silence
+1 Azorius Signet
+1 Bleachbone Verge
+1 Blind Obedience
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Copy Enchantment
+1 Counterspell
+1 Cyclonic Rift
+1 Dark Ritual
+1 Darksteel Mutation
+1 Delney, Streetwise Lookout
+1 Demonic Tutor
+1 Dimir Signet
+1 Diplomatic Immunity
+1 Dovin's Veto
+1 Drannith Magistrate
+1 Eidolon of Rhetoric
+1 Eiganjo, Seat of the Empire
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Ethereal Armor
+1 Exotic Orchard
+1 Fellwar Stone
+1 Fierce Guardianship
+1 Flooded Strand
+1 Floodfarm Verge
+1 Force of Will
+1 Ghostly Prison
+1 Gloomlake Verge
+1 Godless Shrine
+1 Grand Abolisher
+1 Grand Arbiter Augustin IV
+1 Grasp of Fate
+1 Greater Auramancy
+1 Hall of Heliod's Generosity
+1 Hallowed Fountain
+1 Heliod, Sun-Crowned
+1 Imperial Seal
+1 Imprisoned in the Moon
+1 Island
+1 Lightning Greaves
+1 Lotho, Corrupt Shirriff
+1 Lotus Petal
+1 Mana Confluence
+1 Mana Drain
+1 Marsh Flats
+1 Mirrormade
+1 Morphic Pool
+1 Mystic Remora
+1 Mystical Tutor
+1 Necropotence
+1 Opposition Agent
+1 Orcish Bowmasters
+1 Otawara, Soaring City
+1 Path to Exile
+1 Phyrexian Unlife
+2 Plains
+1 Polluted Delta
+1 Prismatic Vista
+1 Propaganda
+1 Raffine's Tower
+1 Reliquary Tower
+1 Rest in Peace
+1 Rhystic Study
+1 Rule of Law
+1 Scrubland
+1 Sea of Clouds
+1 Silence
+1 Smothering Tithe
+1 Sol Ring
+1 Solemnity
+1 Starting Town
+1 Steel of the Godhead
+1 Supreme Verdict
+1 Swamp
+1 Swan Song
+1 Swords to Plowshares
+1 Takenuma, Abandoned Mire
+1 Talisman of Dominance
+1 Talisman of Hierarchy
+1 Talisman of Progress
+1 Teferi, Time Raveler
+1 Thassa's Oracle
+1 Toxic Deluge
+1 Tundra
+1 Underground Sea
+1 Vampiric Tutor
+1 Vault of Champions
+1 Walking Ballista
+1 Watery Grave
+1 Winds of Rath

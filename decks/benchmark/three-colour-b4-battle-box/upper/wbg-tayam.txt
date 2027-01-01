@@ -1,0 +1,100 @@
+Commander
+1 Tayam, Luminous Enigma
+
+Deck
+1 Abrupt Decay
+1 Altar of Dementia
+1 Anafenza, Kin-Tree Spirit
+1 Arcane Signet
+1 Arid Mesa
+1 Ashnod's Altar
+1 Assassin's Trophy
+1 Bayou
+1 Birds of Paradise
+1 Blood Artist
+1 Bloodstained Mire
+1 Bloom Tender
+1 Boseiju, Who Endures
+1 Bountiful Promenade
+1 Carrion Feeder
+1 Chord of Calling
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Delighted Halfling
+1 Demonic Tutor
+1 Devoted Druid
+1 Earthcraft
+1 Eladamri's Call
+1 Eldritch Evolution
+1 Elves of Deep Shadow
+1 Elvish Mystic
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Eternal Witness
+1 Evolution Sage
+1 Exotic Orchard
+1 Fauna Shaman
+1 Fiend Artisan
+1 Flooded Strand
+2 Forest
+1 Gaea's Cradle
+1 Gavony Township
+1 Geralf's Messenger
+1 Godless Shrine
+1 Good-Fortune Unicorn
+1 Grand Abolisher
+1 Hapatra, Vizier of Poisons
+1 Hardened Scales
+1 High Market
+1 Indatha Triome
+1 Kitchen Finks
+1 Lesser Masticore
+1 Llanowar Elves
+1 Luminous Broodmoth
+1 Mana Confluence
+1 Marsh Flats
+1 Melira, Sylvok Outcast
+1 Mikaeus, the Unhallowed
+1 Misty Rainforest
+1 Nature's Claim
+1 Nature's Lore
+1 Overgrown Tomb
+1 Path to Exile
+1 Phyrexian Altar
+1 Phyrexian Tower
+2 Plains
+1 Polluted Delta
+1 Ranger-Captain of Eos
+1 Reclamation Sage
+1 Renegade Rallier
+1 Saffi Eriksdotter
+1 Sakura-Tribe Elder
+1 Savannah
+1 Scrubland
+1 Selfless Spirit
+1 Silence
+1 Skullclamp
+1 Sol Ring
+1 Spore Frog
+1 Squirrel Nest
+1 Strangleroot Geist
+1 Survival of the Fittest
+2 Swamp
+1 Swords to Plowshares
+1 Temple Garden
+1 Undergrowth Stadium
+1 Vault of Champions
+1 Veil of Summer
+1 Verdant Catacombs
+1 Viscera Seer
+1 Vizier of Remedies
+1 Voice of Resurgence
+1 Walking Ballista
+1 Wall of Roots
+1 Windswept Heath
+1 Wooded Foothills
+1 Worldly Tutor
+1 Yawgmoth, Thran Physician
+1 Young Wolf
+1 Zulaport Cutthroat

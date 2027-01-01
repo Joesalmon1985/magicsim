@@ -297,6 +297,9 @@ def validate(params: dict[str, Any], legal: LegalSpec) -> str | None:
             return f"total below {legal.total_min}"
         if legal.total_max is not None and total > legal.total_max:
             return f"total above {legal.total_max}"
+        for i, (a, it) in enumerate(zip(amts, legal.items)):
+            if (it.get("min") is not None and a < it["min"]) or (it.get("max") is not None and a > it["max"]):
+                return f"amounts[{i}]={a} is outside item range {it.get('min')}-{it.get('max')}"
         return None
     if rt == PILE:
         if params.get("pile") not in (1, 2):
@@ -341,6 +344,20 @@ def validate(params: dict[str, Any], legal: LegalSpec) -> str | None:
     return None
 
 
+def split_amounts(items: list[dict[str, Any]], total: int) -> list[int]:
+    """`total` over the items, as much as possible on the first, with every item inside the range the engine gives it (counters
+    put on two targets need at least one each: 4 and 0 is refused for ever)."""
+    amts = [int(it.get("min") or 0) for it in items]
+    left = total - sum(amts)
+    for i, it in enumerate(items):
+        if left <= 0:
+            break
+        more = left if it.get("max") is None else min(left, int(it["max"]) - amts[i])
+        amts[i] += max(0, more)
+        left -= max(0, more)
+    return amts
+
+
 def fallback_decision(legal: LegalSpec) -> dict[str, Any]:
     """The most conservative legal answer, used after invalid attempts."""
     if legal.can_pass:
@@ -348,12 +365,7 @@ def fallback_decision(legal: LegalSpec) -> dict[str, Any]:
     if legal.response_type == AMOUNT:
         return {"amount": legal.min if legal.min is not None else 0}
     if legal.response_type == MULTI_AMOUNT:
-        n = len(legal.items)
-        amts = [0] * n
-        need = legal.total_min or 0
-        if n:
-            amts[0] = need
-        return {"amounts": amts}
+        return {"amounts": split_amounts(legal.items, legal.total_min or 0)}
     if legal.response_type == PILE:
         return {"pile": 1}
     if legal.choices:

@@ -1,0 +1,95 @@
+# B5.0 Generic White-blue-black Zur the Enchanter - No Game Changers
+Commander
+1 Zur the Enchanter
+
+Deck
+1 All That Glitters
+1 An Offer You Can't Refuse
+1 Arcane Signet
+1 Aura of Silence
+1 Azorius Signet
+1 Beseech the Mirror
+1 Black Market Connections
+1 Blind Obedience
+1 Brain Freeze
+1 Brainstorm
+1 Cabal Ritual
+1 Chain of Vapor
+1 City of Brass
+1 Command Tower
+1 Copy Enchantment
+1 Counterspell
+1 Dark Ritual
+1 Darksteel Mutation
+1 Dauthi Voidwalker
+1 Deadly Rollick
+1 Delney, Streetwise Lookout
+1 Diabolic Intent
+1 Dimir Signet
+1 Diplomatic Immunity
+1 Dovin's Veto
+1 Eidolon of Rhetoric
+1 Esper Sentinel
+1 Ethereal Armor
+1 Exotic Orchard
+1 Fellwar Stone
+1 Flooded Strand
+1 Flusterstorm
+1 Force of Negation
+1 Ghostly Prison
+1 Glacial Fortress
+1 Godless Shrine
+1 Grand Abolisher
+1 Grasp of Fate
+1 Greater Auramancy
+1 Hall of Heliod's Generosity
+1 Hallowed Fountain
+1 Heliod, Sun-Crowned
+1 Imprisoned in the Moon
+4 Island
+1 Land Tax
+1 Lavinia, Azorius Renegade
+1 Lightning Greaves
+1 Lotho, Corrupt Shirriff
+1 Lotus Petal
+1 Mana Confluence
+1 Marsh Flats
+1 Mental Misstep
+1 Mirrormade
+1 Morphic Pool
+1 Mystic Remora
+1 Otawara, Soaring City
+1 Pact of Negation
+1 Path to Exile
+1 Phyrexian Unlife
+4 Plains
+1 Polluted Delta
+1 Propaganda
+1 Raffine's Tower
+1 Reliquary Tower
+1 Rest in Peace
+1 Rule of Law
+1 Scrubland
+1 Sea of Clouds
+1 Silence
+1 Skullclamp
+1 Sol Ring
+1 Solemnity
+1 Steel of the Godhead
+1 Supreme Verdict
+4 Swamp
+1 Swan Song
+1 Swords to Plowshares
+1 Talisman of Dominance
+1 Talisman of Hierarchy
+1 Talisman of Progress
+1 Teferi, Time Raveler
+1 Toxic Deluge
+1 Tundra
+1 Underground Sea
+1 Vault of Champions
+1 Walking Ballista
+1 Watery Grave
+1 Windfall
+1 Winds of Rath
+1 Wishclaw Talisman

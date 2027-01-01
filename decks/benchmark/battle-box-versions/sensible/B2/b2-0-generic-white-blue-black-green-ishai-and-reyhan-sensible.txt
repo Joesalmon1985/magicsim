@@ -1,0 +1,101 @@
+# B2.0 Generic White-blue-black-green Ishai and Reyhan - Sensible
+Commander
+1 Ishai, Ojutai Dragonspeaker
+1 Reyhan, Last of the Abzan
+
+Deck
+1 Abzan Falconer
+1 Arcane Signet
+1 Assassin's Trophy
+1 Barkchannel Pathway // Tidechannel Pathway
+1 Beast Within
+1 Birds of Paradise
+1 Bleachbone Verge
+1 Blooming Marsh
+1 Bountiful Promenade
+1 Branching Evolution
+1 Bred for the Hunt
+1 Breeding Pool
+1 Brokers Ascendancy
+1 Brushland
+1 Champion of Lambholt
+1 Chasm Skulker
+1 Chromatic Lantern
+1 City of Brass
+1 Command Tower
+1 Conclave Mentor
+1 Corpsejack Menace
+1 Counterspell
+1 Crystalline Crawler
+1 Cultivate
+1 Damning Verdict
+1 Duskshell Crawler
+1 Eiganjo, Seat of the Empire
+1 Evolution Sage
+1 Evolution Witness
+1 Exotic Orchard
+1 Farseek
+1 Fathom Mage
+1 Felisa, Fang of Silverquill
+1 Fellwar Stone
+1 Floodfarm Verge
+3 Forest
+1 Forgotten Ancient
+1 Gavony Township
+1 Godless Shrine
+1 Gyre Sage
+1 Hallowed Fountain
+1 Hamza, Guardian of Arashin
+1 Hardened Scales
+1 Herald of Secret Streams
+1 Heroic Intervention
+1 Hollowmurk Siege
+1 Horizon Canopy
+1 Hushwood Verge
+1 Incubation Druid
+1 Innkeeper's Talent
+1 Inspiring Call
+2 Island
+1 Jiang Yanggu, Wildcrafter
+1 Kalonian Hydra
+1 Kami of Whispered Hopes
+1 Karn's Bastion
+1 Kodama of the West Tree
+1 Kutzil, Malamet Exemplar
+1 Llanowar Wastes
+1 Managorger Hydra
+1 Master Biomancer
+1 Mikaeus, the Lunarch
+1 Mutational Advantage
+1 Nature's Lore
+1 Nurturing Peatland
+1 Overgrown Tomb
+1 Ozolith, the Shattered Spire
+1 Path to Exile
+1 Pir, Imaginative Rascal
+1 Plains
+1 Rampant Growth
+1 Razorverge Thicket
+1 Rejuvenating Springs
+1 Resourceful Defense
+1 Ripples of Potential
+1 Rishkar, Peema Renegade
+1 Simic Ascendancy
+1 Sol Ring
+1 Swamp
+1 Swords to Plowshares
+1 Temple Garden
+1 Terrasymbiosis
+1 The Ozolith
+1 Three Visits
+1 Thrummingbird
+1 Toothy, Imaginary Friend
+1 Undergrowth Stadium
+1 Vorel of the Hull Clade
+1 Wastewood Verge
+1 Waterlogged Grove
+1 Watery Grave
+1 Wave Goodbye
+1 Willowrush Verge
+1 Winding Constrictor
+1 Yavimaya Coast

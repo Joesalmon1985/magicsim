@@ -1,0 +1,84 @@
+Commander
+1 Hapatra, Vizier of Poisons
+
+Deck
+1 Ammit Eternal
+1 Arcane Signet
+1 Archfiend of Ifnir
+1 Assassin's Trophy
+1 Beast Within
+1 Beastmaster Ascension
+1 Birds of Paradise
+1 Black Market Connections
+1 Black Sun's Zenith
+1 Blood Artist
+1 Bow of Nylea
+1 Carnifex Demon
+1 Channeler Initiate
+1 Contagion Clasp
+1 Contagion Engine
+1 Crumbling Ashes
+1 Cultivate
+1 Demonic Tutor
+1 Devoted Druid
+1 Dusk Urchins
+1 Elvish Mystic
+1 Eternal Witness
+1 Evolution Sage
+1 Feed the Swarm
+1 Glissa Sunslayer
+1 Golgari Signet
+1 Grim Haruspex
+1 Heroic Intervention
+1 Lightning Greaves
+1 Llanowar Elves
+1 Massacre Wurm
+1 Mazirek, Kraul Death Priest
+1 Midnight Reaper
+1 Morbid Opportunist
+1 Nature's Lore
+1 Necroskitter
+1 Nest of Scarabs
+1 Night's Whisper
+1 Obelisk Spider
+1 Ohran Frostfang
+1 Ophiomancer
+1 Orcish Bowmasters
+1 Overwhelming Stampede
+1 Parallel Lives
+1 Plaguemaw Beast
+1 Poison-Tip Archer
+1 Puppeteer Clique
+1 Putrefy
+1 Retribution of the Ancients
+1 Sakura-Tribe Elder
+1 Second Harvest
+1 Seshiro the Anointed
+1 Skinrender
+1 Skullclamp
+1 Sol Ring
+1 Soulstinger
+1 Swiftfoot Boots
+1 Talisman of Resilience
+1 Toxic Deluge
+1 Vorinclex, Monstrous Raider
+1 Wickerbough Elder
+1 Yawgmoth, Thran Physician
+1 Zulaport Cutthroat
+1 Command Tower
+1 Exotic Orchard
+1 Overgrown Tomb
+1 Woodland Cemetery
+1 Llanowar Wastes
+1 Deathcap Glade
+1 Undergrowth Stadium
+1 Underground Mortuary
+1 Verdant Catacombs
+1 Blooming Marsh
+1 Twilight Mire
+1 Karn's Bastion
+1 Castle Locthwain
+1 Boseiju, Who Endures
+1 Takenuma, Abandoned Mire
+12 Swamp
+9 Forest

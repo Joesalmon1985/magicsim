@@ -1,0 +1,84 @@
+Commander
+1 Ezuri, Claw of Progress
+
+Deck
+1 Arcane Signet
+1 Avenger of Zendikar
+1 Beast Within
+1 Bident of Thassa
+1 Birds of Paradise
+1 Branching Evolution
+1 Bred for the Hunt
+1 Champion of Lambholt
+1 Coiling Oracle
+1 Cold-Eyed Selkie
+1 Contagion Engine
+1 Counterspell
+1 Cultivate
+1 Cyclonic Rift
+1 Doubling Season
+1 Edric, Spymaster of Trest
+1 Elvish Mystic
+1 Eternal Witness
+1 Evolution Sage
+1 Farhaven Elf
+1 Fathom Mage
+1 Forgotten Ancient
+1 Gudul Lurker
+1 Hangarback Walker
+1 Hardened Scales
+1 Herald of Secret Streams
+1 Heroic Intervention
+1 Hornet Queen
+1 Hydroid Krasis
+1 Inexorable Tide
+1 Inspiring Call
+1 Invisible Stalker
+1 Kalonian Hydra
+1 Lightning Greaves
+1 Llanowar Elves
+1 Looter il-Kor
+1 Managorger Hydra
+1 Master Biomancer
+1 Mist-Cloaked Herald
+1 Mystic Snake
+1 Nature's Lore
+1 Negate
+1 Ohran Frostfang
+1 Rapid Hybridization
+1 Reconnaissance Mission
+1 Return of the Wildspeaker
+1 Rhystic Study
+1 Sakura-Tribe Elder
+1 Scute Swarm
+1 Seedborn Muse
+1 Simic Ascendancy
+1 Simic Signet
+1 Slither Blade
+1 Sol Ring
+1 Swan Song
+1 Swiftfoot Boots
+1 Talisman of Curiosity
+1 Tamiyo's Safekeeping
+1 Toski, Bearer of Secrets
+1 Triton Shorestalker
+1 Vorinclex, Monstrous Raider
+1 Walking Ballista
+1 Wood Elves
+1 Command Tower
+1 Exotic Orchard
+1 Breeding Pool
+1 Hinterland Harbor
+1 Yavimaya Coast
+1 Dreamroot Cascade
+1 Rejuvenating Springs
+1 Hedge Maze
+1 Misty Rainforest
+1 Botanical Sanctum
+1 Flooded Grove
+1 Karn's Bastion
+1 Alchemist's Refuge
+1 Rogue's Passage
+1 Boseiju, Who Endures
+13 Forest
+8 Island

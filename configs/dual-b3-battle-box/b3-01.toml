@@ -1,0 +1,70 @@
+# Simulation mode (P13): genuine XMage rules engine, no graphical client, no card images, no LLM, persistent
+# workers, minimal communication overhead, parallel games. Same as configs/perf/b7-parallel.toml with the
+# measured best concurrency. Change the seats (decks, agents) for your experiment; keep [perf] as is.
+#
+#   .\lab.cmd sim --config configs\simulation.toml --games 1000
+#
+# recording: "benchmark" keeps game.json (result, turns, eliminations, decision counts, runtime), events and
+# agent stats, about 24 KB a game. Use "training" for decision rows (datasets), "full" for diagnostics,
+# "minimal" for the smallest footprint (docs/performance/README.md, recording modes).
+
+[game]
+max_runtime_minutes = 60
+stall_minutes = 10
+engine_seed = true                 # reproducible deals and random events per seed (engine patch 0004)
+
+[sim]
+games = 100
+concurrency = 4                    # measured best on the 8-core / 16-thread development machine (P10)
+seed = 1
+rotate_seats = true
+
+[perf]
+loopback = true
+tcp_no_delay = true
+monitor_interval_s = 0.25
+game_over_grace_s = 0.5
+ready_poll_s = 0.1
+incremental_outcome = true
+persistent_session = true
+http_keepalive = true
+no_compress = true
+shared_view_copy = true
+shared_view_copy_playable = true
+prompt_only_views = true       # engine patch 0018 (docs/performance/REGISTER.md): no views for seats that are asked nothing
+lazy_card_copy = true
+turn_snapshots = true
+data_only_spectator = true
+mana_effects_once = true         # engine patch 0019
+server_heap_mb = 1024
+spectator_heap_mb = 768
+shared_bridge_jvm = true
+jvm_flags = ["-XX:+UseSerialGC"]
+stop_on_seat_limit = true
+recording = "benchmark"
+buffered_recording = true
+
+[[seats]]
+name = "Satoru"
+type = "generalist"
+deck = "decks/benchmark/dual-b3-battle-box/ub-satoru.txt"
+agent_config = "configs/agents/generalist-v1-battle-box-b3.toml"
+
+[[seats]]
+name = "Meren"
+type = "generalist"
+deck = "decks/benchmark/dual-b3-battle-box/bg-meren.txt"
+agent_config = "configs/agents/generalist-v1-battle-box-b3.toml"
+
+[[seats]]
+name = "Teysa"
+type = "generalist"
+deck = "decks/benchmark/dual-b3-battle-box/wb-teysa.txt"
+agent_config = "configs/agents/generalist-v1-battle-box-b3.toml"
+
+[[seats]]
+name = "Wyleth"
+type = "generalist"
+deck = "decks/benchmark/dual-b3-battle-box/rw-wyleth.txt"
+agent_config = "configs/agents/generalist-v1-battle-box-b3.toml"
+

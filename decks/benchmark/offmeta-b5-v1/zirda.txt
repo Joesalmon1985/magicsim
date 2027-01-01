@@ -1,0 +1,106 @@
+# Zirda, the Dawnwaker - [Heineken] Fali, placed 1 of 55 (5-1-1),
+# The Warsaw Pact 2.0 - cEDH European Championship Qualifier, 2026-10-17. Retrieved 28 Dec 2026. Pinned as published.
+# Source: https://edhtop16.com/tournament/the-warsaw-pact-20-cedh-european-championship-qualifier/decklist/graBKww16KaohgoQ7o0NY9YSCUO2
+Commander
+1 Zirda, the Dawnwaker
+
+Deck
+1 "Name Sticker" Goblin
+1 Abstergo Entertainment
+1 Ancient Den
+1 Ancient Tomb
+1 Arcane Signet
+1 Archivist of Oghma
+1 Arid Mesa
+1 Avarice Totem
+1 Basalt Monolith
+1 Battlefield Forge
+1 Bloodstained Mire
+1 Candelabra of Tawnos
+1 Chrome Dome
+1 Chrome Mox
+1 City of Brass
+1 City of Traitors
+1 Cogwork Assembler
+1 Command Tower
+1 Crystal Vein
+1 Damping Sphere
+1 Defense Grid
+1 Deflecting Swat
+1 Delivery Moogle
+1 Diviner's Wand
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Ethersworn Canonist
+1 Flare of Duplication
+1 Flooded Strand
+1 Fomori Vault
+1 Gamble
+1 Gemstone Caverns
+1 Gleaming Splendor
+1 Goblin Cannon
+1 Goblin Engineer
+1 Grand Abolisher
+1 Great Furnace
+1 Grim Monolith
+1 Hexing Squelcher
+1 Imperial Recruiter
+1 Inventors' Fair
+1 Jeska's Will
+1 Kozilek's Command
+1 Liberator, Urza's Battlethopter
+1 Lotus Petal
+1 Magda, Brazen Outlaw
+1 Mana Vault
+1 Metalworker
+1 Mirage Mirror
+1 Mishra's Workshop
+1 Moonsilver Key
+1 Mox Diamond
+1 Mox Opal
+1 Orim's Chant
+1 Oswald Fiddlebender
+1 Plateau
+1 Portable Hole
+1 Professional Face-Breaker
+1 Pyroblast
+1 Ragavan, Nimble Pilferer
+1 Ranger-Captain of Eos
+1 Reckless Handling
+1 Redirect Lightning
+1 Remote Farm
+1 Rite of Flame
+1 Rugged Prairie
+1 Sacred Foundry
+1 Scalding Tarn
+1 Scroll Rack
+1 Sensei's Divining Top
+1 Silence
+1 Simian Spirit Guide
+1 Smothering Tithe
+1 Sol Ring
+1 Spectator Seating
+1 Staff of Compleation
+1 Staff of Domination
+1 Sunbaked Canyon
+1 Swords to Plowshares
+1 Talisman of Conviction
+1 Tataru Taru
+1 Tezzeret, Cruel Captain
+1 The Mana Rig
+1 The One Ring
+1 The Queen of Dale
+1 Thran Spider
+1 Tibalt's Trickery
+1 Touch the Spirit Realm
+1 Treasonous Ogre
+1 Treasure Vault
+1 Trouble in Pairs
+1 Untimely Malfunction
+1 Urza's Saga
+1 Vexing Bauble
+1 Voice of Victory
+1 Walking Ballista
+1 Water Tribe Rallier
+1 Windswept Heath
+1 Wooded Foothills

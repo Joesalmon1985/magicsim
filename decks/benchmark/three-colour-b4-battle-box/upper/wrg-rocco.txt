@@ -1,0 +1,100 @@
+Commander
+1 Rocco, Cabaretti Caterer
+
+Deck
+1 Abrade
+1 Altar of Dementia
+1 Arbor Elf
+1 Arcane Signet
+1 Arid Mesa
+1 Aven Mindcensor
+1 Battlefield Forge
+1 Beast Whisperer
+1 Beast Within
+1 Birds of Paradise
+1 Birthing Pod
+1 Bloodstained Mire
+1 Bloom Tender
+1 Boseiju, Who Endures
+1 Bountiful Promenade
+1 Bounty Agent
+1 Brushland
+1 Chord of Calling
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Deflecting Swat
+1 Delighted Halfling
+1 Devoted Druid
+1 Duskwatch Recruiter
+1 Eiganjo, Seat of the Empire
+1 Eladamri's Call
+1 Eldritch Evolution
+1 Elvish Mystic
+1 Endurance
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Eternal Scourge
+1 Eternal Witness
+1 Exotic Orchard
+1 Faithless Looting
+1 Fauna Shaman
+1 Finale of Devastation
+1 Flooded Strand
+1 Food Chain
+2 Forest
+1 Gaea's Cradle
+1 Grand Abolisher
+1 Green Sun's Zenith
+1 Haywire Mite
+1 Heliod, Sun-Crowned
+1 Impact Tremors
+1 Imperial Recruiter
+1 Jetmir's Garden
+1 Karmic Guide
+1 Kiki-Jiki, Mirror Breaker
+1 Llanowar Elves
+1 Mana Confluence
+1 Marsh Flats
+1 Misty Rainforest
+2 Mountain
+1 Natural Order
+1 Nature's Claim
+1 Nature's Lore
+1 Path to Exile
+2 Plains
+1 Plateau
+1 Protean Hulk
+1 Purphoros, God of the Forge
+1 Ranger-Captain of Eos
+1 Reclamation Sage
+1 Recruiter of the Guard
+1 Restoration Angel
+1 Reveillark
+1 Rishkar, Peema Renegade
+1 Sacred Foundry
+1 Savannah
+1 Scalding Tarn
+1 Silence
+1 Sol Ring
+1 Spectator Seating
+1 Spire Garden
+1 Squee, the Immortal
+1 Stomping Ground
+1 Survival of the Fittest
+1 Swords to Plowshares
+1 Taiga
+1 Temple Garden
+1 Temur Sabertooth
+1 Three Visits
+1 Veil of Summer
+1 Verdant Catacombs
+1 Village Bell-Ringer
+1 Vizier of Remedies
+1 Walking Ballista
+1 Welcoming Vampire
+1 Wild Growth
+1 Windswept Heath
+1 Wooded Foothills
+1 Worldly Tutor
+1 Zealous Conscripts

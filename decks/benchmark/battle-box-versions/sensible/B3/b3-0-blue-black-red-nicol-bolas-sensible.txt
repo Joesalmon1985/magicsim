@@ -1,0 +1,100 @@
+# B3.0 Blue-black-red Nicol Bolas - Sensible
+Commander
+1 Nicol Bolas, the Ravager // Nicol Bolas, the Arisen
+
+Deck
+1 Arcane Denial
+1 Arcane Signet
+1 Ashiok, Dream Render
+1 Baleful Strix
+1 Bedevil
+1 Blackcleave Cliffs
+1 Blasphemous Act
+1 Blightstep Pathway // Searstep Pathway
+1 Blood Crypt
+1 Bolas's Citadel
+1 Chaos Warp
+1 Chromatic Lantern
+1 City of Brass
+1 Clearwater Pathway // Murkwater Pathway
+1 Command Tower
+1 Counterspell
+1 Cruel Ultimatum
+1 Crux of Fate
+1 Damnation
+1 Dark Intimations
+1 Dark Ritual
+1 Darkslick Shores
+1 Deepglow Skate
+1 Deliver Unto Evil
+1 Dimir Signet
+1 Dragonskull Summit
+1 Dreamtide Whale
+1 Drowned Catacomb
+1 Exotic Orchard
+1 Experimental Augury
+1 Fellwar Stone
+1 Fiery Islet
+1 Flux Channeler
+1 Hour of Devastation
+1 Inexorable Tide
+1 Island
+1 Izzet Signet
+1 Jaya's Phoenix
+1 Karn's Bastion
+1 Kefka, Court Mage // Kefka, Ruler of Ruin
+1 Liliana, Dreadhorde General
+1 Mana Drain
+1 Mount Doom
+1 Mountain
+1 Narset, Parter of Veils
+1 Negate
+1 Nicol Bolas
+1 Nicol Bolas, Dragon-God
+1 Nicol Bolas, God-Pharaoh
+1 Nicol Bolas, Planeswalker
+1 Nicol Bolas, the Deceiver
+1 Nightscape Familiar
+1 Phyrexian Arena
+1 Propaganda
+1 Rakdos Signet
+1 Relic of Sauron
+1 Reliquary Tower
+1 Ripples of Potential
+1 Riverglide Pathway // Lavaglide Pathway
+1 Shipwreck Marsh
+1 Shivan Reef
+1 Silent Arbiter
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Solemn Simulacrum
+1 Spark Double
+1 Spirebluff Canal
+1 Steam Vents
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Sulfurous Springs
+1 Sunken Hollow
+1 Sunken Ruins
+5 Swamp
+1 Talisman of Creativity
+1 Talisman of Dominance
+1 Talisman of Indulgence
+1 Tekuthal, Inquiry Dominus
+1 Terminate
+1 Tezzeret's Gambit
+1 The Chain Veil
+1 The Elderspell
+1 The Eldest Reborn
+1 The Locust God
+1 The Scarab God
+1 Thrummingbird
+1 Torment of Hailfire
+1 Toxic Deluge
+1 Undercity Sewers
+1 Underground River
+1 Vandalblast
+1 Visage of Bolas
+1 Vraska, Betrayal's Sting
+1 Waste Not
+1 Watery Grave

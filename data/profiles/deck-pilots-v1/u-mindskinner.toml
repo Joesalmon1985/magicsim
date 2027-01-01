@@ -1,0 +1,37 @@
+# The Mindskinner (mono-blue, Bracket 2): its own plan on the general pilot. Data only.
+commander = "The Mindskinner"
+deck = "u-mindskinner"
+tribes = []
+colors = "U"
+key_cards = ["The Mindskinner", "Lightning Greaves", "Swiftfoot Boots", "Maddening Cacophony", "Fleet Swallower", "Keening Stone"]
+
+[strategy]
+plan = "Damage by any source of ours mills every opponent instead: hit with the 10-power unblockable commander each turn, mill the rest with spells."
+win = "all libraries empty; life totals do not matter, so whom we attack does not matter either"
+
+[mulligan]
+min_lands = 3
+max_lands = 5
+require_colors = ["U"]
+
+[combat]
+aggression = 2.0                       # a 10/1 is no blocker; every attack with it is ten cards from each library
+
+[weights]
+commander = 1.3
+
+[cast_bonus]                           # the general pilot has no reason to cast a card that only mills
+"Maddening Cacophony" = 6.0
+"Startled Awake" = 5.0
+"Increasing Confusion" = 4.0
+"Archive Trap" = 5.0
+"Lightning Greaves" = 3.0
+"Swiftfoot Boots" = 3.0
+"Fleet Swallower" = 2.0
+"Mesmeric Orb" = 2.0
+"Psychic Corrosion" = 2.0
+"Sphinx's Tutelage" = 2.0
+"Teferi's Tutelage" = 2.0
+"Court of Cunning" = 2.0
+"Ruin Crab" = 1.5
+"Hedron Crab" = 1.5

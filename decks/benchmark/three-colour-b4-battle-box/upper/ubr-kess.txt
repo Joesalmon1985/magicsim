@@ -1,0 +1,100 @@
+Commander
+1 Kess, Dissident Mage
+
+Deck
+1 Abrade
+1 Aetherflux Reservoir
+1 An Offer You Can't Refuse
+1 Arcane Signet
+1 Arid Mesa
+1 Badlands
+1 Baral, Chief of Compliance
+1 Birgi, God of Storytelling
+1 Blood Crypt
+1 Bloodstained Mire
+1 Bonus Round
+1 Brain Freeze
+1 Brainstorm
+1 Cabal Ritual
+1 Careful Study
+1 Chain of Vapor
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Consider
+1 Counterspell
+1 Culling the Weak
+1 Dark Ritual
+1 Demonic Tutor
+1 Desperate Ritual
+1 Diabolic Intent
+1 Exotic Orchard
+1 Faithless Looting
+1 Faithless Salvaging
+1 Fellwar Stone
+1 Flooded Strand
+1 Flusterstorm
+1 Force of Negation
+1 Frantic Search
+1 Gitaxian Probe
+1 Goblin Electromancer
+1 Grapeshot
+1 Grinding Station
+1 High Tide
+2 Island
+1 Jeska's Will
+1 Lion's Eye Diamond
+1 Lotus Petal
+1 Luxury Suite
+1 Mana Confluence
+1 Marsh Flats
+1 Memory Jar
+1 Merchant Scroll
+1 Misty Rainforest
+1 Molten Duplication
+1 Morphic Pool
+2 Mountain
+1 Muddle the Mixture
+1 Mystic Sanctuary
+1 Opt
+1 Otawara, Soaring City
+1 Pact of Negation
+1 Past in Flames
+1 Peer into the Abyss
+1 Personal Tutor
+1 Polluted Delta
+1 Ponder
+1 Preordain
+1 Pyretic Ritual
+1 Pyroblast
+1 Rhystic Study
+1 Rite of Flame
+1 Scalding Tarn
+1 Seething Song
+1 Shivan Reef
+1 Snapcaster Mage
+1 Sol Ring
+1 Solve the Equation
+1 Steam Vents
+1 Storm-Kiln Artist
+1 Strike It Rich
+2 Swamp
+1 Swan Song
+1 Talisman of Creativity
+1 Talisman of Dominance
+1 Talisman of Indulgence
+1 Tendrils of Agony
+1 Training Center
+1 Turnabout
+1 Underground River
+1 Underground Sea
+1 Underworld Breach
+1 Verdant Catacombs
+1 Volcanic Island
+1 Watery Grave
+1 Wheel of Fortune
+1 Windfall
+1 Wishclaw Talisman
+1 Wooded Foothills
+1 Xander's Lounge
+1 Yawgmoth's Will

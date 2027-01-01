@@ -1,0 +1,86 @@
+# B3.0 Blue-green Kraj - Budget
+Commander
+1 Experiment Kraj
+
+Deck
+1 Agatha's Soul Cauldron
+1 Arbor Elf
+1 Arcanis the Omnipotent
+1 Argothian Elder
+1 Birds of Paradise
+1 Birthing Pod
+1 Cankerbloom
+1 Command Tower
+1 Concordant Crossroads
+1 Cultivate
+1 Cyclonic Rift
+1 Cytoplast Manipulator
+1 Devoted Druid
+1 Eaten by Piranhas
+1 Eldritch Evolution
+1 Elvish Mystic
+1 Evolution Sage
+1 Exotic Orchard
+1 Experimental Augury
+1 Exploration
+1 Explore
+1 Fabled Passage
+1 Farmstead Gleaner
+1 Fertilid
+1 Finale of Devastation
+1 Flooded Grove
+12 Forest
+1 Gyre Engineer
+1 Gyre Sage
+1 Hardened Scales
+1 Harmonize
+1 Heroic Intervention
+1 Hinterland Harbor
+1 Horseshoe Crab
+1 Ilysian Caryatid
+1 Inspiring Call
+8 Island
+1 Jace's Archivist
+1 Jiang Yanggu, Wildcrafter
+1 Kami of Whispered Hopes
+1 Khalni Heart Expedition
+1 Kiora's Follower
+1 Lightning Greaves
+1 Llanowar Elves
+1 Lonely Sandbar
+1 Mana Drain
+1 Negate
+1 Overflowing Basin
+1 Pili-Pala
+1 Pir, Imaginative Rascal
+1 Plaxcaster Frogling
+1 Prodigal Sorcerer
+1 Propaganda
+1 Rain-Slicked Copse
+1 Reclamation Sage
+1 Rhystic Study
+1 Rimewood Falls
+1 Simic Ascendancy
+1 Simic Growth Chamber
+1 Simic Ragworm
+1 Sodden Verdure
+1 Stubborn Denial
+1 Swiftfoot Boots
+1 Tangled Islet
+1 Tatyova, Benthic Druid
+1 Temple of Mystery
+1 Tezzeret's Gambit
+1 The Great Henge
+1 Thornwood Falls
+1 Thrummingbird
+1 Timetwister
+1 Toothy, Imaginary Friend
+1 Tranquil Thicket
+1 Unnatural Restoration
+1 Vineglimmer Snarl
+1 Viral Drake
+1 Viridian Joiner
+1 Willbreaker
+1 Wood Elves
+1 Yavimaya Coast
+1 Yisan, the Wanderer Bard

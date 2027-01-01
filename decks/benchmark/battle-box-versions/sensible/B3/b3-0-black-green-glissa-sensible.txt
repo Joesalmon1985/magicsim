@@ -1,0 +1,94 @@
+# B3.0 Black-green Glissa - Sensible
+Commander
+1 Glissa Sunslayer
+
+Deck
+1 Abrupt Decay
+1 Arcane Signet
+1 Assassin's Trophy
+1 Bala Ged Recovery // Bala Ged Sanctuary
+1 Bear Umbra
+1 Beast Whisperer
+1 Beast Within
+1 Binding the Old Gods
+1 Birds of Paradise
+1 Blooming Marsh
+1 Boggart Trawler // Boggart Bog
+1 Bojuka Bog
+1 Casualties of War
+1 City of Brass
+1 Command Tower
+1 Culling Ritual
+1 Cultivate
+1 Darkbore Pathway // Slitherbore Pathway
+1 Deathcap Glade
+1 Deathrite Shaman
+1 Delighted Halfling
+1 Disciple of Freyalise // Garden of Freyalise
+1 Elves of Deep Shadow
+1 Elvish Mystic
+1 Eternal Witness
+1 Evolution Sage
+1 Exotic Orchard
+1 Fabled Passage
+1 Fell the Profane // Fell Mire
+1 Festering Thicket
+1 Forbidden Orchard
+8 Forest
+1 Fyndhorn Elves
+1 Fynn, the Fangbearer
+1 Gilt-Leaf Palace
+1 Glissa, the Traitor
+1 Golgari Charm
+1 Golgari Rot Farm
+1 Heroic Intervention
+1 Lightning Greaves
+1 Llanowar Elves
+1 Llanowar Wastes
+1 Massacre Wurm
+1 Nature's Lore
+1 Necroblossom Snarl
+1 Nurturing Peatland
+1 Ohran Frostfang
+1 Opposition Agent
+1 Orcish Bowmasters
+1 Overgrown Tomb
+1 Phyrexian Arena
+1 Phyrexian Scriptures
+1 Poison-Tip Archer
+1 Putrefy
+1 Questing Beast
+1 Rampant Growth
+1 Rancor
+1 Reanimate
+1 Reflecting Pool
+1 Revitalizing Repast // Old-Growth Grove
+1 Sakura-Tribe Elder
+1 Shadowspear
+1 Sheoldred // The True Scriptures
+1 Sheoldred, the Apocalypse
+1 Sheoldred, Whispering One
+1 Sol Ring
+1 Summon: Primal Odin
+4 Swamp
+1 Swiftfoot Boots
+1 Tainted Wood
+1 Talisman of Resilience
+1 Tear Asunder
+1 The Cruelty of Gix
+1 The Eldest Reborn
+1 The One Ring
+1 Three Visits
+1 Toski, Bearer of Secrets
+1 Toxic Deluge
+1 Turbulent Fen
+1 Twilight Mire
+1 Undergrowth Stadium
+1 Unstoppable Slasher
+1 Utopia Sprawl
+1 Vernal Fen
+1 Viridescent Bog
+1 Vraska, Betrayal's Sting
+1 Wastewood Verge
+1 Wild Growth
+1 Woodland Cemetery

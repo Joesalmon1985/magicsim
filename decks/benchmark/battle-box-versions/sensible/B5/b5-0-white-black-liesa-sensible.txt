@@ -1,0 +1,97 @@
+# B5.0 White-black Liesa - Sensible
+Commander
+1 Liesa, Shroud of Dusk
+
+Deck
+1 Angel's Grace
+1 Ankh of Mishra
+1 Arcane Signet
+1 Archivist of Oghma
+1 Avatar's Wrath
+1 Aven Mindcensor
+1 Bleachbone Verge
+1 Blind Obedience
+1 Bloodchief Ascension
+1 Bloodthirsty Conqueror
+1 Brightclimb Pathway // Grimclimb Pathway
+1 Cabal Ritual
+1 Caves of Koilos
+1 Chrome Mox
+1 City of Brass
+1 Cloudshift
+1 Command Tower
+1 Concealed Courtyard
+1 Dark Ritual
+1 Deadly Rollick
+1 Demonic Tutor
+1 Desolate Mire
+1 Disciple of the Vault
+1 Doorkeeper Thrull
+1 Drannith Magistrate
+1 Eclipsed Steppe
+1 Eiganjo, Seat of the Empire
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Exotic Orchard
+1 Fellwar Stone
+1 Fetid Heath
+1 Godless Shrine
+1 Grafdigger's Cage
+1 Grim Monolith
+1 Heliod, Sun-Crowned
+1 Hushbringer
+1 Imperial Seal
+1 Insatiable Avarice
+1 Isolated Chapel
+1 Kambal, Consul of Allocation
+1 Lightning Greaves
+1 Lotho, Corrupt Shirriff
+1 Lotus Petal
+1 Mai, Scornful Striker
+1 Mana Vault
+1 Mindcrank
+1 Mox Amber
+1 Mox Diamond
+1 Mox Opal
+1 Necropotence
+1 Opposition Agent
+1 Orcish Bowmasters
+1 Orim's Chant
+1 Orzhov Signet
+1 Path to Exile
+1 Phyrexian Tower
+6 Plains
+1 Plaza of Heroes
+1 Ranger-Captain of Eos
+1 Reflecting Pool
+1 Relic of Legends
+1 Reprieve
+1 Rug of Smothering
+1 Scavenger Grounds
+1 Scrawling Crawler
+1 Serra Ascendant
+1 Shattered Sanctum
+1 Sheoldred, the Apocalypse
+1 Shineshadow Snarl
+1 Silence
+1 Silent Clearing
+1 Smothering Tithe
+1 Smuggler's Share
+1 Sol Ring
+1 Soul Partition
+1 Starscape Cleric
+1 Stinging Study
+3 Swamp
+1 Swords to Plowshares
+1 Talisman of Hierarchy
+1 Tataru Taru
+1 Tezzeret, Cruel Captain
+1 The One Ring
+1 Torpor Orb
+1 Touch the Spirit Realm
+1 Toxic Deluge
+1 Tymna the Weaver
+1 Urza's Saga
+1 Vampiric Tutor
+1 Voice of Victory
+1 Walking Ballista

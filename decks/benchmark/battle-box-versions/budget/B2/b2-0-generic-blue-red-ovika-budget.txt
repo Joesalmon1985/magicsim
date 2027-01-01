@@ -1,0 +1,84 @@
+# B2.0 Generic Blue-red Ovika - Budget
+Commander
+1 Ovika, Enigma Goliath
+
+Deck
+1 Abrade
+1 Arcane Signet
+1 Artistic Refusal
+1 Balmor, Battlemage Captain
+1 Battle Hymn
+1 Big Score
+1 Blasphemous Act
+1 Cascade Bluffs
+1 Chaos Warp
+1 Chief Engineer
+1 City on Fire
+1 Coastal Peak
+1 Collective Inferno
+1 Command Tower
+1 Commander's Sphere
+1 Complete the Circuit
+1 Counterspell
+1 Coveted Jewel
+1 Devilish Valet
+1 Dig Through Time
+1 Distant Melody
+1 Divergent Transformations
+1 Dreamstone Hedron
+1 Exotic Orchard
+1 Explosive Singularity
+1 Fabled Passage
+1 Fellwar Stone
+1 Ferrous Lake
+1 Fire Diamond
+1 Firemind Vessel
+1 Frantic Search
+1 Frostboil Snarl
+1 Gilded Lotus
+1 Goblin Bombardment
+1 Goblin Electromancer
+1 Guttersnipe
+1 Harmonized Crescendo
+1 Hedron Archive
+1 Heraldic Banner
+1 Impact Tremors
+9 Island
+1 Izzet Boilerworks
+1 Izzet Locket
+1 Izzet Signet
+1 Krenko, Mob Boss
+1 Mana Geyser
+1 Meeting of Minds
+1 Midnight Clock
+1 Mind Stone
+1 Molten Gatekeeper
+13 Mountain
+1 Myriad Landscape
+1 Negate
+1 Perplexing Test
+1 Pyretic Charge
+1 Raid Bombardment
+1 Rowdy Research
+1 Scorched Geyser
+1 Shared Animosity
+1 Shivan Reef
+1 Skirk Prospector
+1 Skullclamp
+1 Sky Diamond
+1 Sol Ring
+1 Stonespeaker Crystal
+1 Sulfur Falls
+1 Surge to Victory
+1 Talisman of Creativity
+1 Temple of Epiphany
+1 Thought Vessel
+1 Thoughtcast
+1 Thran Dynamo
+1 Transcendent Message
+1 Treasure Cruise
+1 Volcanic Salvo
+1 Volcanic Vision
+1 Weftstalker Ardent
+1 Witty Roastmaster
+1 Worn Powerstone

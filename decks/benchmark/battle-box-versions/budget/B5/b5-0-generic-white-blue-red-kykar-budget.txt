@@ -1,0 +1,100 @@
+# B5.0 Generic White-blue-red Kykar - Budget
+Commander
+1 Kykar, Wind's Fury
+
+Deck
+1 Adarkar Wastes
+1 An Offer You Can't Refuse
+1 Anointed Procession
+1 Arcane Signet
+1 Archmage Emeritus
+1 Azorius Signet
+1 Battlefield Forge
+1 Birgi, God of Storytelling // Harnfel, Horn of Bounty
+1 Brain Freeze
+1 Brainstorm
+1 Cascade Bluffs
+1 Chrome Mox
+1 Clifftop Retreat
+1 Command Tower
+1 Counterspell
+1 Cyclonic Rift
+1 Deflecting Swat
+1 Dovin's Veto
+1 Elsha of the Infinite
+1 Enlightened Tutor
+1 Esper Sentinel
+1 Exotic Orchard
+1 Fabled Passage
+1 Faithless Looting
+1 Fellwar Stone
+1 Ferrous Lake
+1 Fierce Guardianship
+1 Flusterstorm
+1 Force of Negation
+1 Force of Will
+1 Frantic Search
+1 Frostboil Snarl
+1 Furycalm Snarl
+1 Gamble
+1 Gitaxian Probe
+1 Glacial Fortress
+1 Grand Abolisher
+1 Grapeshot
+1 Harmonic Prodigy
+1 Impact Tremors
+5 Island
+1 Izzet Boilerworks
+1 Izzet Signet
+1 Jeska's Will
+1 Jeskai Ascendancy
+1 Kykar, Zephyr Awakener
+1 Lotus Petal
+1 Mana Drain
+1 Mana Vault
+1 Monastery Mentor
+1 Mountain
+1 Mystic Gate
+1 Mystic Monastery
+1 Mystic Remora
+1 Mystical Tutor
+1 Opt
+1 Pact of Negation
+1 Path of Ancestry
+1 Path to Exile
+1 Plains
+1 Ponder
+1 Port Town
+1 Prairie Stream
+1 Preordain
+1 Purphoros, God of the Forge
+1 Radiant Summit
+1 Rhystic Study
+1 Rugged Prairie
+1 Scorched Geyser
+1 Seachrome Coast
+1 Sensei's Divining Top
+1 Sevinne's Reclamation
+1 Shivan Reef
+1 Silence
+1 Skullclamp
+1 Skycloud Expanse
+1 Smothering Tithe
+1 Sol Ring
+1 Storm-Kiln Artist
+1 Sulfur Falls
+1 Sunscorched Divide
+1 Swan Song
+1 Swords to Plowshares
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Progress
+1 Teferi's Protection
+1 Teferi, Time Raveler
+1 Underworld Breach
+1 Vandalblast
+1 Veyran, Voice of Duality
+1 Vivi Ornitier
+1 Wheel of Fortune
+1 Whirlwind of Thought
+1 Windfall

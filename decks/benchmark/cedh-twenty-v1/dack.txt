@@ -1,0 +1,103 @@
+# Dack Fayden, Helping Hand - Tai Makes Noise, placed 1 of 100 (5-0-2),
+# The Atrium 2, 2026-11-21. Retrieved 28 Dec 2026. Pinned as published.
+# Source: https://edhtop16.com/tournament/the-atrium-2-1/decklist/uP6LEN5Kr9hQ5KHcP8eHYn8CHv33
+Commander
+1 Dack Fayden, Helping Hand
+
+Deck
+1 Abeyance
+1 Abstergo Entertainment
+1 Ancient Den
+1 Ancient Tomb
+1 Arcane Signet
+1 Blast Zone
+1 Blind Obedience
+1 Boonweaver Giant
+1 Bound by Moonsilver
+1 Bovine Intervention
+1 Brainstone
+1 Bucknard's Everfull Purse
+1 Calamity's Wake
+1 Cavern of Souls
+1 Chains of Custody
+1 Charitable Levy
+1 Chrome Mox
+1 City of Brass
+1 City of Traitors
+1 Coalition Relic
+1 Command Beacon
+1 Crystal Vein
+1 Cursed Totem
+1 Deafening Silence
+1 Defense Grid
+1 Disruptor Flute
+1 Eiganjo, Seat of the Empire
+1 Emergence Zone
+1 Emeria's Call // Emeria, Shattered Skyclave
+1 Enlightened Tutor
+1 Erode
+1 Expedition Map
+1 Flare of Fortitude
+1 Floating Shield
+1 Gemstone Caverns
+1 Gift of Immortality
+1 Gleaming Splendor
+1 Great Hall of the Citadel
+1 Grim Monolith
+1 Homeward Path
+1 Idolized
+1 Inventors' Fair
+1 Jeweled Amulet
+1 Kozilek's Command
+1 Lion's Eye Diamond
+1 Lotus Petal
+1 Lunarch Mantle
+1 Mana Confluence
+1 Mana Tithe
+1 Mana Vault
+1 Manifold Key
+1 Mantle of the Ancients
+1 Minimus Containment
+1 Mishra's Workshop
+1 Monologue Tax
+1 Moonsilver Key
+1 Mouth of Ronom
+1 Mox Diamond
+1 Mox Opal
+1 Orim's Chant
+1 Out of Time
+1 Paladin Class
+1 Pearl Medallion
+1 Pentad Prism
+1 Pentarch Ward
+1 Portable Hole
+1 Preston, the Vanisher
+1 Prismatic Lens
+1 Razorgrass Ambush // Razorgrass Field
+1 Remote Farm
+1 Reprieve
+1 Roaming Throne
+1 Ruins of Trokair
+1 Sheltered by Ghosts
+1 Silence
+1 Smothering Tithe
+4 Snow-Covered Plains
+1 Sol Ring
+1 Soul Partition
+1 Spire of Industry
+1 Static Prison
+1 Super State
+1 Swords to Plowshares
+1 Talon Gates of Madara
+1 Tezzeret, Cruel Captain
+1 The Mycosynth Gardens
+1 The Tabernacle at Pendrell Vale
+1 Thorn of Amethyst
+1 Tooth of Ramos
+1 Touch the Spirit Realm
+1 Trinisphere
+1 Twinblade Blessing
+1 Urza's Cave
+1 Urza's Saga
+1 Vexing Bauble
+1 Void Mirror

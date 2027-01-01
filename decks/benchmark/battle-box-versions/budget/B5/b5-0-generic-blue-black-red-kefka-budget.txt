@@ -1,0 +1,100 @@
+# B5.0 Generic Blue-black-red Kefka - Budget
+Commander
+1 Kefka, Court Mage // Kefka, Ruler of Ruin
+
+Deck
+1 An Offer You Can't Refuse
+1 Animate Dead
+1 Arcane Signet
+1 Borne Upon a Wind
+1 Brain Freeze
+1 Cabal Ritual
+1 Cascade Bluffs
+1 Choked Estuary
+1 Chrome Mox
+1 Command Tower
+1 Crumbling Necropolis
+1 Cyclonic Rift
+1 Dark Ritual
+1 Darkwater Catacombs
+1 Dauthi Voidwalker
+1 Deadly Rollick
+1 Deflecting Swat
+1 Demonic Consultation
+1 Demonic Tutor
+1 Dimir Aqueduct
+1 Displacer Kitten
+1 Dragonskull Summit
+1 Dreadship Reef
+1 Drowned Catacomb
+1 Essence Flux
+1 Exotic Orchard
+1 Fabled Passage
+1 Faerie Mastermind
+1 Fellwar Stone
+1 Ferrous Lake
+1 Fierce Guardianship
+1 Flusterstorm
+1 Force of Negation
+1 Force of Will
+1 Foreboding Ruins
+1 Frostboil Snarl
+1 Gamble
+1 Harmonic Prodigy
+1 Hexing Squelcher
+1 Imperial Seal
+3 Island
+1 Jeska's Will
+1 Lion's Eye Diamond
+1 Lotus Petal
+1 Mana Vault
+1 Mental Misstep
+1 Mindbreak Trap
+1 Mnemonic Betrayal
+1 Mountain
+1 Mox Diamond
+1 Mox Opal
+1 Mystic Remora
+1 Mystical Tutor
+1 Necropotence
+1 Opposition Agent
+1 Orcish Bowmasters
+1 Pact of Negation
+1 Path of Ancestry
+1 Phyrexian Metamorph
+1 Psychosis Crawler
+1 Ragavan, Nimble Pilferer
+1 Reanimate
+1 Red Elemental Blast
+1 Rhystic Study
+1 Rite of Flame
+1 Scorched Geyser
+1 Shadowblood Ridge
+1 Sheoldred, the Apocalypse
+1 Shivan Reef
+1 Simian Spirit Guide
+1 Smoldering Marsh
+1 Sol Ring
+1 Sulfur Falls
+1 Sulfurous Springs
+1 Sunken Hollow
+1 Sunken Ruins
+3 Swamp
+1 Swan Song
+1 Tainted Pact
+1 Talisman of Creativity
+1 Talisman of Dominance
+1 Talisman of Indulgence
+1 Tergrid, God of Fright // Tergrid's Lantern
+1 Thassa's Oracle
+1 The One Ring
+1 Tinybones, Bauble Burglar
+1 Toxic Deluge
+1 Underground River
+1 Underworld Breach
+1 Valley Floodcaller
+1 Vampiric Tutor
+1 Vivi Ornitier
+1 Waste Not
+1 Wheel of Fortune
+1 Windfall

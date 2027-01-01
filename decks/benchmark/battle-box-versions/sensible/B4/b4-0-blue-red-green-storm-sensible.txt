@@ -1,0 +1,100 @@
+# B4.0 Blue-red-green Storm - Sensible
+Commander
+1 Storm, Force of Nature
+
+Deck
+1 Aggravated Assault
+1 Ancient Copper Dragon
+1 Arcane Signet
+1 Archmage of Runes
+1 Astral Dragon
+1 Baral, Chief of Compliance
+1 Barkchannel Pathway // Tidechannel Pathway
+1 Birgi, God of Storytelling // Harnfel, Horn of Bounty
+1 Blasphemous Act
+1 Bonus Round
+1 Breeding Pool
+1 Cascade Bluffs
+1 City of Brass
+1 Command Tower
+1 Commercial District
+1 Copperline Gorge
+1 Cragcrown Pathway // Timbercrown Pathway
+1 Desperate Ritual
+1 Dragon Tempest
+1 Dragonstorm
+1 Enthusiastic Mechanaut
+1 Etherium Sculptor
+1 Exotic Orchard
+1 Explore
+1 Fellwar Stone
+1 Fierce Guardianship
+1 Fiery Islet
+1 Forest
+1 Frantic Search
+1 Ganax, Astral Hunter
+1 Gitaxian Probe
+1 Goblin Electromancer
+1 Goldspan Dragon
+1 Growth Spiral
+1 Gruul Signet
+1 Harrow
+1 Hellkite Charger
+1 Hinterland Harbor
+3 Island
+1 Izzet Signet
+1 Jeska's Will
+1 Jhoira, Weatherlight Captain
+1 Karplusan Forest
+1 Lathliss, Dragon Queen
+1 Lotus Petal
+1 Mana Geyser
+1 Manamorphose
+1 Miirym, Sentinel Wyrm
+1 Mind's Desire
+3 Mountain
+1 Mox Opal
+1 Mystic Remora
+1 Nature's Will
+1 Niv-Mizzet, Parun
+1 Past in Flames
+1 Pyretic Ritual
+1 Reality Spasm
+1 Rejuvenating Springs
+1 Remand
+1 Rhystic Study
+1 Riverglide Pathway // Lavaglide Pathway
+1 Rootbound Crag
+1 Savage Ventmaw
+1 Scourge of Valkas
+1 Seething Song
+1 Sensei's Divining Top
+1 Shivan Reef
+1 Simic Signet
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Song of Creation
+1 Spire Garden
+1 Spirebluff Canal
+1 Steam Vents
+1 Stomping Ground
+1 Storm-Kiln Artist
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Talisman of Creativity
+1 Talisman of Curiosity
+1 Talisman of Impulse
+1 Temporal Fissure
+1 Terror of the Peaks
+1 Thornspire Verge
+1 Time Spiral
+1 Timetwister
+1 Turbulent Springs
+1 Turnabout
+1 Utvara Hellkite
+1 Vedalken Archmage
+1 Waterlogged Grove
+1 Wheel of Fortune
+1 Willowrush Verge
+1 Windfall
+1 Yavimaya Coast

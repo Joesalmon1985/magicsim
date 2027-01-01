@@ -1,0 +1,100 @@
+# B4.0 White-red-green Gahiji - Sensible
+Commander
+1 Gahiji, Honored One
+
+Deck
+1 Adeline, Resplendent Cathar
+1 Aggravated Assault
+1 Agitator Ant
+1 Arcane Signet
+1 Aura Shards
+1 Avacyn's Pilgrim
+1 Battlefield Forge
+1 Beast Whisperer
+1 Beast Within
+1 Beastmaster Ascension
+1 Birds of Paradise
+1 Boros Charm
+1 Boros Signet
+1 Bountiful Promenade
+1 Branchloft Pathway // Boulderloft Pathway
+1 Brushland
+1 Chaos Warp
+1 City of Brass
+1 Clifftop Retreat
+1 Command Tower
+1 Copperline Gorge
+1 Cragcrown Pathway // Timbercrown Pathway
+1 Craterhoof Behemoth
+1 Cryptolith Rite
+1 Divine Visitation
+1 Doubling Season
+1 Druids' Repository
+1 Eiganjo, Seat of the Empire
+1 Eladamri's Call
+1 Elvish Mystic
+1 Enlightened Tutor
+1 Exotic Orchard
+1 Farewell
+1 Firemane Commando
+4 Forest
+1 Forgotten Cave
+1 Frontier Warmonger
+1 Ghostly Prison
+1 Goblin Rabblemaster
+1 Grand Warlord Radha
+1 Grenzo, Havoc Raiser
+1 Gruul Signet
+1 Heartless Hidetsugu
+1 Hellkite Charger
+1 Hero of Bladehold
+1 Heroic Intervention
+1 Horizon Canopy
+1 Hornet Queen
+1 Hushwood Verge
+1 Inspiring Vantage
+1 Insurrection
+1 Jetmir, Nexus of Revels
+1 Karplusan Forest
+1 Legion Warboss
+1 Lightning Greaves
+1 Llanowar Elves
+1 Lush Portico
+1 Mountain
+1 Neheb, the Eternal
+1 Norn's Annex
+1 Ohran Frostfang
+1 Orzhov Advokist
+1 Path to Exile
+2 Plains
+1 Razorverge Thicket
+1 Rhys the Redeemed
+1 Rite of the Raging Storm
+1 Rootbound Crag
+1 Sacred Foundry
+1 Savage Ventmaw
+1 Secluded Steppe
+1 Secure the Wastes
+1 Selesnya Signet
+1 Shamanic Revelation
+1 Smothering Tithe
+1 Sokenzan, Crucible of Defiance
+1 Sol Ring
+1 Spectator Seating
+1 Spinerock Knoll
+1 Spire Garden
+1 Stomping Ground
+1 Sunbaked Canyon
+1 Swords to Plowshares
+1 Sylvan Offering
+1 Taunt from the Rampart
+1 Teferi's Protection
+1 Temple Garden
+1 Tempt with Vengeance
+1 The Immortal Sun
+1 Thornspire Verge
+1 Toski, Bearer of Secrets
+1 Tranquil Thicket
+1 True Conviction
+1 Windborn Muse
+1 Worldly Tutor

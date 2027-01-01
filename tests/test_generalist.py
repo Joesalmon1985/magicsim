@@ -530,3 +530,28 @@ def test_a_block_prompt_that_keeps_returning_gets_no_blocks():
     assert decide(a, req).params.get("blockers") == "pW:pA"
     decide(a, req)
     assert decide(a, req).params == {"choice": "no"}
+
+
+@pytest.mark.parametrize("lands,times,answer", [(6, 1, "yes"), (6, 2, "no"), (8, 2, "yes"), (12, 214, "no"), (5, 1, "no")])
+def test_multikicker_is_paid_only_as_often_as_our_mana_allows(lands, times, answer):
+    """Battle box, 28 Dec 2026: Marshal's Anthem ({2}{W}{W}) was kicked 227 times over, until the decision limit."""
+    from commander_lab.catalogue import Catalogue
+    a = agent()
+    a.catalogue = Catalogue(cards={"marshal's anthem": {"name": "Marshal's Anthem", "mana_value": 4, "rules": [
+        "Multikicker {1}{W} <i>(You may pay an additional {1}{W} any number of times as you cast this spell.)</i>"]}})
+    req = request(me=player("Me", me=True, battlefield=[land("Plains") for _ in range(lands)]), opps=[player("Opp")],
+                  response_type="boolean", action_type="GAME_ASK", message=f"Pay {times} times Multikicker {{1}}{{W}} ?")
+    assert decide(a, req).params == {"choice": answer}
+
+
+@pytest.mark.parametrize("selected,done", [(0, False), (1, True), (2, True)])
+def test_modes_that_cost_life_are_not_cancelled_for_ever(selected, done):
+    """Battle box, 28 Dec 2026: Black Market Connections was cancelled and asked again until the decision limit, in three games."""
+    modes = [{"id": "m1", "name": "1. Create a Treasure token. You lose 1 life.", "index": 0},
+             {"id": "m2", "name": "2. Draw a card. You lose 2 life.", "index": 1},
+             {"id": "m3", "name": "3. Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life.", "index": 2}][selected:]
+    ends = ([{"id": "d", "name": "Done", "index": 8}] if done else []) + [{"id": "c", "name": "Cancel", "index": 9}]
+    req = request(me=player("Me", me=True, life=20), opps=[player("Opp")], action_type="GAME_CHOOSE_ABILITY", choices=modes + ends,
+                  message=f"Choose mode (selected {selected} of 3, min 1)<br>Black Market Connections")
+    got = decide(agent(), req).params["choice"]
+    assert got == "d" if done else got in ("m1", "m2", "m3")

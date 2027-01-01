@@ -13,7 +13,7 @@ from collections import Counter
 from typing import Any
 
 from ...catalogue import COLOR_LETTERS, fold, mana_symbols
-from ...decisions import PLAUSIBLE_AMOUNT_MAX
+from ...decisions import PLAUSIBLE_AMOUNT_MAX, split_amounts
 from .combat import Fighter, fighter_from, plan_attack, plan_blocks
 from .core import Context, Recommendation, choice_key
 from .view import GameView, HandCard, Perm
@@ -1164,9 +1164,7 @@ class GenericChoiceSpecialist(Specialist):
         if k == "multi_amount" and "mana" not in msg:
             items = ctx.req.legal.items
             total = ctx.req.legal.total_max or ctx.req.legal.total_min or 0
-            amounts = [0] * len(items)
-            if items:
-                amounts[0] = max(ctx.req.legal.total_min or 0, min(total, int(items[0].get("max", total) or total)))
+            amounts = split_amounts(items, total)
             return [self.rec({"amounts": amounts}, 1.0, "put everything on the first item", unsupported=True)]
         if k == "choose_ability":
             return self._modes(ctx, msg)
@@ -1202,6 +1200,14 @@ class GenericChoiceSpecialist(Specialist):
             ok = view.available_mana() >= cost
             return [self.rec({"choice": "yes" if ok else "no"}, 2.5,
                              f"pay {cost} mana to {mpay.group(2)}: {'affordable' if ok else 'not enough untapped mana'}")]
+        mtimes = re.match(r"pay (\d+) times? \w+ ((?:\{[^}]+\})+)", msg)
+        if mtimes:                         # multikicker, replicate: the engine asks again after every yes and never checks our mana
+            cost = int(mtimes.group(1)) * sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", mtimes.group(2)))
+            base = max((int(e.get("mana_value") or 0) for e in ctx.catalogue.cards.values()
+                        if f"multikicker {mtimes.group(2)} " in str(e.get("text") or e.get("rules") or "").lower()), default=0)
+            ok = base + cost <= view.available_mana()
+            return [self.rec({"choice": "yes" if ok else "no"}, 2.0,
+                             f"pay it {mtimes.group(1)} times: {base + cost} of {view.available_mana()} mana")]
         if "kicker" in msg or "pay {" in msg and "return this card" in msg:
             return [self.rec({"choice": "yes"}, 2.0, "pay the optional cost when the engine offers it")]
         if "exert" in msg:
@@ -1257,6 +1263,9 @@ class GenericChoiceSpecialist(Specialist):
                 continue  # mana specialist
             if text.strip() in ("done", "") or text.strip().endswith("done"):
                 out.append(self.rec({"choice": choice_key(c)}, 1.5 if n_selected else -5.0, "stop choosing modes"))
+                continue
+            if text.strip() == "cancel":       # clears the modes chosen so far, and a triggered ability asks again: an endless loop
+                out.append(self.rec({"choice": choice_key(c)}, -10.0, "cancelling only starts the choice again"))
                 continue
             tm = re.search(r"target (creature|artifact|enchantment|planeswalker|land|nonland permanent|permanent)", text)
             if tm and ("destroy" in text or "exile" in text or "return" in text or "damage" in text):

@@ -1,0 +1,83 @@
+Commander
+1 Rakdos, Lord of Riots
+
+Deck
+1 Arcane Signet
+1 Archon of Cruelty
+1 Artisan of Kozilek
+1 Balefire Dragon
+1 Bedevil
+1 Black Market Connections
+1 Blasphemous Act
+1 Bloodghast
+1 Bloodgift Demon
+1 Bloodtithe Harvester
+1 Chaos Warp
+1 Demonic Tutor
+1 Demonlord Belzenlok
+1 Etali, Primal Storm
+1 Falkenrath Pit Fighter
+1 Feed the Swarm
+1 Goblin Guide
+1 Grave Titan
+1 Harsh Mentor
+1 Harvester of Souls
+1 Hellkite Tyrant
+1 Infernal Grasp
+1 Inferno Titan
+1 It That Betrays
+1 Kaervek the Merciless
+1 Kardur, Doomscourge
+1 Kederekt Parasite
+1 Lightning Bolt
+1 Lightning Greaves
+1 Massacre Wurm
+1 Master of Cruelties
+1 Night's Whisper
+1 Ornithopter of Paradise
+1 Pathrazer of Ulamog
+1 Pestilent Spirit
+1 Pulse Tracker
+1 Rakdos Cackler
+1 Rakdos Signet
+1 Rakdos, the Showstopper
+1 Read the Bones
+1 Roiling Vortex
+1 Rune-Scarred Demon
+1 Scourge of Valkas
+1 Sheoldred, Whispering One
+1 Sign in Blood
+1 Sol Ring
+1 Spear Spewer
+1 Steel Hellkite
+1 Stromkirk Noble
+1 Sulfuric Vortex
+1 Swiftfoot Boots
+1 Talisman of Indulgence
+1 Terminate
+1 Terror of the Peaks
+1 Thermo-Alchemist
+1 Tormented Soul
+1 Toxic Deluge
+1 Ulamog's Crusher
+1 Vandalblast
+1 Vexing Devil
+1 Vicious Conquistador
+1 Void Winnower
+1 Wurmcoil Engine
+1 Command Tower
+1 Exotic Orchard
+1 Blood Crypt
+1 Dragonskull Summit
+1 Sulfurous Springs
+1 Haunted Ridge
+1 Luxury Suite
+1 Raucous Theater
+1 Bloodstained Mire
+1 Blackcleave Cliffs
+1 Graven Cairns
+1 Castle Locthwain
+1 Unclaimed Territory
+1 Rakdos Carnarium
+12 Swamp
+10 Mountain

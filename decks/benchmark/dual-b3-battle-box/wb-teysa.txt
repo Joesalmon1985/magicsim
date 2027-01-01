@@ -1,0 +1,84 @@
+Commander
+1 Teysa Karlov
+
+Deck
+1 Anguished Unmaking
+1 Arcane Signet
+1 Ashnod's Altar
+1 Austere Command
+1 Bastion of Remembrance
+1 Black Market Connections
+1 Blood Artist
+1 Bloodghast
+1 Carrion Feeder
+1 Cruel Celebrant
+1 Deadly Dispute
+1 Demonic Tutor
+1 Dictate of Erebos
+1 Doomed Traveler
+1 Elas il-Kor, Sadistic Pilgrim
+1 Elenda, the Dusk Rose
+1 Falkenrath Noble
+1 Feed the Swarm
+1 Grave Pact
+1 Grave Titan
+1 Grim Haruspex
+1 Hangarback Walker
+1 Hunted Witness
+1 Imperious Oligarch
+1 Karmic Guide
+1 Liesa, Forgotten Archangel
+1 Lightning Greaves
+1 Lingering Souls
+1 Midnight Reaper
+1 Ministrant of Obligation
+1 Morbid Opportunist
+1 Nether Traitor
+1 Ogre Slumlord
+1 Orcish Bowmasters
+1 Orzhov Signet
+1 Path to Exile
+1 Pitiless Plunderer
+1 Priest of Forgotten Gods
+1 Read the Bones
+1 Reanimate
+1 Reassembling Skeleton
+1 Requiem Angel
+1 Seraph of the Scales
+1 Skullclamp
+1 Smothering Tithe
+1 Sol Ring
+1 Solemn Simulacrum
+1 Sun Titan
+1 Swords to Plowshares
+1 Syr Konrad, the Grim
+1 Talisman of Hierarchy
+1 Tenacious Dead
+1 Teysa, Orzhov Scion
+1 Toxic Deluge
+1 Vampiric Rites
+1 Victimize
+1 Village Rites
+1 Vindicate
+1 Vindictive Vampire
+1 Viscera Seer
+1 Woe Strider
+1 Yahenni, Undying Partisan
+1 Zulaport Cutthroat
+1 Command Tower
+1 Exotic Orchard
+1 Godless Shrine
+1 Isolated Chapel
+1 Caves of Koilos
+1 Shattered Sanctum
+1 Vault of Champions
+1 Shadowy Backstreet
+1 Marsh Flats
+1 Concealed Courtyard
+1 Fetid Heath
+1 High Market
+1 Phyrexian Tower
+1 Castle Locthwain
+1 Bojuka Bog
+9 Plains
+12 Swamp

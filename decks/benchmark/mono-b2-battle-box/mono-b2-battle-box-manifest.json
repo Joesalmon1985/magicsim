@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "name": "Mono-colour B2 EDH battle box",
+  "created_date": "2026-12-28",
+  "description": "Ten single-commander decks: upper B2 and lower B2 for each of W/U/B/R/G. Tier labels are design targets, not simulated ratings.",
+  "deck_format": "The magicsim Commander/Deck text format; optional native XMage .dck files with XXX:0 printings for name lookup.",
+  "printings": "Unspecified; the installed XMage engine chooses supported printings. MDFCs use front-face names.",
+  "bracket_reference": "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026",
+  "validation": {
+    "parser_source": "Joesalmon1985/magicsim/commander_lab/decks.py at cedh-agent-v1",
+    "parser_blob_sha": "d3749e89ec7391d5a9c1c74c2df29a3f86a63771",
+    "local_formats_checked": 20,
+    "engine_checked": false,
+    "engine_check_required_before_training": true,
+    "playtested": false,
+    "game_changer_list_checked": "2026-12-14",
+    "two_card_and_infinite_combo_policy": "Designed to exclude intentional combos; not an exhaustive engine-level combo proof."
+  },
+  "decks": [
+    {
+      "id": "upper-giada",
+      "tier": "upper",
+      "color": "W",
+      "commander": "Giada, Font of Hope",
+      "strategy": "Angels and lifegain",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/upper/w-giada.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/upper/w-giada.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 38,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        8,
+        10
+      ]
+    },
+    {
+      "id": "upper-mindskinner",
+      "tier": "upper",
+      "color": "U",
+      "commander": "The Mindskinner",
+      "strategy": "Multiplayer mill",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/upper/u-mindskinner.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/upper/u-mindskinner.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 38,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        8,
+        10
+      ]
+    },
+    {
+      "id": "upper-tinybones",
+      "tier": "upper",
+      "color": "B",
+      "commander": "Tinybones, Trinket Thief",
+      "strategy": "Discard control",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/upper/b-tinybones.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/upper/b-tinybones.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 38,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        8,
+        10
+      ]
+    },
+    {
+      "id": "upper-imodane",
+      "tier": "upper",
+      "color": "R",
+      "commander": "Imodane, the Pyrohammer",
+      "strategy": "Spellslinger and burn",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/upper/r-imodane.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/upper/r-imodane.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 38,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        8,
+        10
+      ]
+    },
+    {
+      "id": "upper-nissa",
+      "tier": "upper",
+      "color": "G",
+      "commander": "Nissa, Resurgent Animist",
+      "strategy": "Landfall and ramp",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/upper/g-nissa.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/upper/g-nissa.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 41,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        8,
+        10
+      ]
+    },
+    {
+      "id": "lower-danitha",
+      "tier": "lower",
+      "color": "W",
+      "commander": "Danitha, Benalia's Hope",
+      "strategy": "Equipment and Voltron",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/lower/w-danitha.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/lower/w-danitha.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 38,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        10,
+        13
+      ]
+    },
+    {
+      "id": "lower-muzzio",
+      "tier": "lower",
+      "color": "U",
+      "commander": "Muzzio, Visionary Architect",
+      "strategy": "Artifact midrange and toolbox",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/lower/u-muzzio.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/lower/u-muzzio.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 38,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        10,
+        13
+      ]
+    },
+    {
+      "id": "lower-chainer",
+      "tier": "lower",
+      "color": "B",
+      "commander": "Chainer, Dementia Master",
+      "strategy": "Reanimation and graveyard toolbox",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/lower/b-chainer.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/lower/b-chainer.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 39,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        10,
+        13
+      ]
+    },
+    {
+      "id": "lower-etali",
+      "tier": "lower",
+      "color": "R",
+      "commander": "Etali, Primal Storm",
+      "strategy": "Impulse draw and opponent-card theft",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/lower/r-etali.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/lower/r-etali.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 39,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        10,
+        13
+      ]
+    },
+    {
+      "id": "lower-renata",
+      "tier": "lower",
+      "color": "G",
+      "commander": "Renata, Called to the Hunt",
+      "strategy": "+1/+1 counters and combat",
+      "name_list_path": "decks/benchmark/mono-b2-battle-box/lower/g-renata.txt",
+      "xmage_dck_path": "xmage_dck/mono-b2-battle-box/lower/g-renata.dck",
+      "main_count": 99,
+      "commander_count": 1,
+      "total_count": 100,
+      "land_options": 39,
+      "game_changer_count": 0,
+      "printing_resolution": "name_lookup",
+      "target_win_turns": [
+        10,
+        13
+      ]
+    }
+  ],
+  "pods": [
+    {
+      "id": "upper-omit-w",
+      "tier_mix": "upper",
+      "omitted_color": "W",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/upper-omit-w.toml",
+      "deck_ids": [
+        "upper-mindskinner",
+        "upper-tinybones",
+        "upper-imodane",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "lower-omit-w",
+      "tier_mix": "lower",
+      "omitted_color": "W",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/lower-omit-w.toml",
+      "deck_ids": [
+        "lower-muzzio",
+        "lower-chainer",
+        "lower-etali",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "mixed-omit-w-a",
+      "tier_mix": "mixed",
+      "omitted_color": "W",
+      "variant": "a",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-w-a.toml",
+      "deck_ids": [
+        "upper-mindskinner",
+        "upper-tinybones",
+        "lower-etali",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "mixed-omit-w-b",
+      "tier_mix": "mixed",
+      "omitted_color": "W",
+      "variant": "b",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-w-b.toml",
+      "deck_ids": [
+        "lower-muzzio",
+        "lower-chainer",
+        "upper-imodane",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "upper-omit-u",
+      "tier_mix": "upper",
+      "omitted_color": "U",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/upper-omit-u.toml",
+      "deck_ids": [
+        "upper-giada",
+        "upper-tinybones",
+        "upper-imodane",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "lower-omit-u",
+      "tier_mix": "lower",
+      "omitted_color": "U",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/lower-omit-u.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "lower-chainer",
+        "lower-etali",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "mixed-omit-u-a",
+      "tier_mix": "mixed",
+      "omitted_color": "U",
+      "variant": "a",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-u-a.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "upper-tinybones",
+        "upper-imodane",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "mixed-omit-u-b",
+      "tier_mix": "mixed",
+      "omitted_color": "U",
+      "variant": "b",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-u-b.toml",
+      "deck_ids": [
+        "upper-giada",
+        "lower-chainer",
+        "lower-etali",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "upper-omit-b",
+      "tier_mix": "upper",
+      "omitted_color": "B",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/upper-omit-b.toml",
+      "deck_ids": [
+        "upper-giada",
+        "upper-mindskinner",
+        "upper-imodane",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "lower-omit-b",
+      "tier_mix": "lower",
+      "omitted_color": "B",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/lower-omit-b.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "lower-muzzio",
+        "lower-etali",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "mixed-omit-b-a",
+      "tier_mix": "mixed",
+      "omitted_color": "B",
+      "variant": "a",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-b-a.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "lower-muzzio",
+        "upper-imodane",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "mixed-omit-b-b",
+      "tier_mix": "mixed",
+      "omitted_color": "B",
+      "variant": "b",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-b-b.toml",
+      "deck_ids": [
+        "upper-giada",
+        "upper-mindskinner",
+        "lower-etali",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "upper-omit-r",
+      "tier_mix": "upper",
+      "omitted_color": "R",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/upper-omit-r.toml",
+      "deck_ids": [
+        "upper-giada",
+        "upper-mindskinner",
+        "upper-tinybones",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "lower-omit-r",
+      "tier_mix": "lower",
+      "omitted_color": "R",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/lower-omit-r.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "lower-muzzio",
+        "lower-chainer",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "mixed-omit-r-a",
+      "tier_mix": "mixed",
+      "omitted_color": "R",
+      "variant": "a",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-r-a.toml",
+      "deck_ids": [
+        "upper-giada",
+        "lower-muzzio",
+        "lower-chainer",
+        "upper-nissa"
+      ]
+    },
+    {
+      "id": "mixed-omit-r-b",
+      "tier_mix": "mixed",
+      "omitted_color": "R",
+      "variant": "b",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-r-b.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "upper-mindskinner",
+        "upper-tinybones",
+        "lower-renata"
+      ]
+    },
+    {
+      "id": "upper-omit-g",
+      "tier_mix": "upper",
+      "omitted_color": "G",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/upper-omit-g.toml",
+      "deck_ids": [
+        "upper-giada",
+        "upper-mindskinner",
+        "upper-tinybones",
+        "upper-imodane"
+      ]
+    },
+    {
+      "id": "lower-omit-g",
+      "tier_mix": "lower",
+      "omitted_color": "G",
+      "variant": null,
+      "config_path": "configs/mono-b2-battle-box/lower-omit-g.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "lower-muzzio",
+        "lower-chainer",
+        "lower-etali"
+      ]
+    },
+    {
+      "id": "mixed-omit-g-a",
+      "tier_mix": "mixed",
+      "omitted_color": "G",
+      "variant": "a",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-g-a.toml",
+      "deck_ids": [
+        "upper-giada",
+        "upper-mindskinner",
+        "lower-chainer",
+        "lower-etali"
+      ]
+    },
+    {
+      "id": "mixed-omit-g-b",
+      "tier_mix": "mixed",
+      "omitted_color": "G",
+      "variant": "b",
+      "config_path": "configs/mono-b2-battle-box/mixed-omit-g-b.toml",
+      "deck_ids": [
+        "lower-danitha",
+        "lower-muzzio",
+        "upper-tinybones",
+        "upper-imodane"
+      ]
+    }
+  ],
+  "balanced_pod_notes": "Each homogeneous tier contains 5 four-player pods, each deck appears in 4 and each pair in 3. The 10 mixed pods contain two upper and two lower of four distinct colours; each deck appears in 4. Rotate seats and change seeds for repeated rounds."
+}

@@ -1,0 +1,99 @@
+# Yurlok of Scorch Thrash: EDHREC, placed 0 of 0 (0-0-0), EDHREC average cEDH deck, 2026-12-29. Retrieved 29 Dec 2026.
+# Source: https://edhrec.com/average-decks
+Commander
+1 Yurlok of Scorch Thrash
+
+Deck
+1 Abrupt Decay
+1 Ancient Tomb
+1 Arcane Signet
+1 Assassin's Trophy
+1 Badgermole Cub
+1 Badlands
+1 Bayou
+1 Belbe, Corrupted Observer
+1 Birds of Paradise
+1 Blood Crypt
+1 Bloodstained Mire
+1 Bloom Tender
+1 Boseiju, Who Endures
+1 Cabal Ritual
+1 Chrome Mox
+1 Citadel of Pain
+1 Command Tower
+1 Crop Rotation
+1 Culling Ritual
+1 Cultivate
+1 Dark Ritual
+1 Deathrite Shaman
+1 Deflecting Swat
+1 Demonic Tutor
+1 Diabolic Intent
+1 Dosan the Falling Leaf
+1 Eladamri's Vineyard
+1 Elvish Spirit Guide
+1 Exotic Orchard
+1 Exsanguinate
+1 Finale of Devastation
+4 Forest
+1 Formidable Speaker
+1 Gaea's Cradle
+1 Gamble
+1 Gemstone Caverns
+1 Green Sun's Zenith
+1 Heartbeat of Spring
+1 Heroic Intervention
+1 Hexing Squelcher
+1 Horizon Stone
+1 Ignoble Hierarch
+1 Imperial Seal
+1 Jeska's Will
+1 Leyline of Abundance
+1 Llanowar Elves
+1 Lotus Petal
+1 Luxury Suite
+1 Magus of the Candelabra
+1 Magus of the Vineyard
+1 Mana Flare
+1 Mana Reflection
+1 Mana Vault
+1 Mana Web
+1 Manabarbs
+1 Marsh Flats
+1 Marvin, Murderous Mimic
+3 Mountain
+1 Mox Diamond
+1 Opposition Agent
+1 Overabundance
+1 Overgrown Tomb
+1 Pia, Aether Ascetic
+1 Power Surge
+1 Pyroblast
+1 Red Elemental Blast
+1 Rug of Smothering
+1 Samut, Hazoret's Champion
+1 Seedborn Muse
+1 Simian Spirit Guide
+1 Sol Ring
+1 Spire Garden
+1 Staff of Domination
+1 Stomping Ground
+2 Swamp
+1 Swiftfoot Boots
+1 Sword of the Paruns
+1 Sylvan Library
+1 Taiga
+1 Umbral Mantle
+1 Undergrowth Stadium
+1 Urborg, Tomb of Yawgmoth
+1 Vampiric Tutor
+1 Veil of Summer
+1 Verdant Catacombs
+1 Vexing Bauble
+1 War's Toll
+1 Wheel of Fortune
+1 Wishclaw Talisman
+1 Wooded Foothills
+1 Worldly Tutor
+1 Yavimaya, Cradle of Growth
+1 Zhur-Taa Ancient

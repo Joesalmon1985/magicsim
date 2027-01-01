@@ -1,0 +1,103 @@
+# Prossh, Skyraider of Kher: Joe's B3 deck raised to B4. Vexing Bauble replaced Field of Dreams at Joe's request, 29 Dec 2026.
+Commander
+1 Mishra, Artificer Prodigy
+
+Deck
+1 Academy Ruins
+1 Aetherflux Reservoir
+1 Arcane Signet
+1 Arcum Dagsson
+1 Arid Mesa
+1 Badlands
+1 Blood Crypt
+1 Blood Funnel
+1 Bloodstained Mire
+1 Bolas's Citadel
+1 City of Traitors
+1 Copy Artifact
+1 Counterbalance
+1 Daretti, Scrap Savant
+1 Darksteel Forge
+1 Demonic Tutor
+1 Dimir Signet
+1 Duskmantle, House of Shadow
+1 Emry, Lurker of the Loch
+1 Encroaching Mycosynth
+1 Enthusiastic Mechanaut
+1 Etherium Sculptor
+1 Fabricate
+1 Flooded Strand
+1 Foundry Inspector
+1 Goblin Engineer
+1 Goblin Welder
+1 Great Furnace
+1 In the Eye of Chaos
+1 Inkmoth Nexus
+1 Inventors' Fair
+2 Island
+1 Izzet Signet
+1 Jhoira, Weatherlight Captain
+1 Krark-Clan Ironworks
+1 Kuldotha Forgemaster
+1 Lightning Greaves
+1 Mana Vault
+1 Marsh Flats
+1 Master Transmuter
+1 Metalworker
+1 Mind Stone
+1 Misty Rainforest
+1 Mountain
+1 Mox Opal
+1 Mycosynth Lattice
+1 Myr Retriever
+1 Mystic Forge
+1 Mystic Remora
+1 Nether Void
+1 Nevinyrral's Disk
+1 Nullstone Gargoyle
+1 Otawara, Soaring City
+1 Padeem, Consul of Innovation
+1 Phyrexian Metamorph
+1 Planar Chaos
+1 Polluted Delta
+1 Possibility Storm
+1 Powerbalance
+1 Rakdos Signet
+1 Rhystic Study
+1 Sai, Master Thopterist
+1 Scalding Tarn
+1 Scrap Trawler
+1 Seat of the Synod
+1 Sensei's Divining Top
+1 Simulacrum Synthesizer
+1 Sol Ring
+1 Steam Vents
+1 Strip Mine
+1 Swamp
+1 Swan Song
+1 Talisman of Creativity
+1 Talisman of Dominance
+1 Talisman of Indulgence
+1 Tangle Wire
+1 Tezzeret the Seeker
+1 The One Ring
+1 Thought Monitor
+1 Time Sieve
+1 Tolaria West
+1 Torpor Orb
+1 Toxic Deluge
+1 Transmute Artifact
+1 Underground Sea
+1 Urza's Saga
+1 Urza, Lord High Artificer
+1 Vault of Whispers
+1 Vedalken Archmage
+1 Verdant Catacombs
+1 Vexing Bauble
+1 Volcanic Island
+1 Wasteland
+1 Watery Grave
+1 Whir of Invention
+1 Wishclaw Talisman
+1 Wooded Foothills
+1 Yawgmoth's Will

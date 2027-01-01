@@ -1,0 +1,78 @@
+# B3.0 Blue-green Kraj - No Game Changers
+Commander
+1 Experiment Kraj
+
+Deck
+1 Agatha's Soul Cauldron
+1 Arbor Elf
+1 Arcanis the Omnipotent
+1 Argothian Elder
+1 Birds of Paradise
+1 Birthing Pod
+1 Cankerbloom
+1 Concordant Crossroads
+1 Counterspell
+1 Cultivate
+1 Cytoplast Manipulator
+1 Devoted Druid
+1 Eaten by Piranhas
+1 Eldritch Evolution
+1 Elvish Mystic
+1 Emergence Zone
+1 Evolution Sage
+1 Evolving Wilds
+1 Experimental Augury
+1 Exploration
+1 Explore
+1 Farmstead Gleaner
+1 Fertilid
+1 Finale of Devastation
+12 Forest
+1 Gyre Engineer
+1 Gyre Sage
+1 Hardened Scales
+1 Harmonize
+1 Heroic Intervention
+1 Horseshoe Crab
+1 Ilysian Caryatid
+1 Inspiring Call
+16 Island
+1 Jace's Archivist
+1 Jiang Yanggu, Wildcrafter
+1 Kami of Whispered Hopes
+1 Khalni Heart Expedition
+1 Kiora's Follower
+1 Lightning Greaves
+1 Llanowar Elves
+1 Lonely Sandbar
+1 Lotus Vale
+1 Misty Rainforest
+1 Mystic Remora
+1 Negate
+1 Pili-Pala
+1 Pir, Imaginative Rascal
+1 Plaxcaster Frogling
+1 Pongify
+1 Prodigal Sorcerer
+1 Propaganda
+1 Reclamation Sage
+1 Simic Ascendancy
+1 Simic Growth Chamber
+1 Simic Ragworm
+1 Stubborn Denial
+1 Swiftfoot Boots
+1 Tatyova, Benthic Druid
+1 Terramorphic Expanse
+1 Tezzeret's Gambit
+1 The Great Henge
+1 Thornwood Falls
+1 Thrummingbird
+1 Timetwister
+1 Toothy, Imaginary Friend
+1 Tranquil Thicket
+1 Unnatural Restoration
+1 Viral Drake
+1 Viridian Joiner
+1 Willbreaker
+1 Wood Elves
+1 Yisan, the Wanderer Bard

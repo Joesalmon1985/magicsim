@@ -1,0 +1,100 @@
+Commander
+1 Dihada, Binder of Wills
+
+Deck
+1 Abrade
+1 Aetherflux Reservoir
+1 Alesha, Who Smiles at Death
+1 Anguished Unmaking
+1 Animate Dead
+1 Arcane Signet
+1 Arid Mesa
+1 Badlands
+1 Beseech the Mirror
+1 Blood Artist
+1 Blood Crypt
+1 Bloodstained Mire
+1 Boromir, Warden of the Tower
+1 Caves of Koilos
+1 Chrome Mox
+1 City of Brass
+1 Command Tower
+1 Dark Ritual
+1 Deflecting Swat
+1 Demonic Tutor
+1 Diabolic Intent
+1 Eiganjo, Seat of the Empire
+1 Esper Sentinel
+1 Exotic Orchard
+1 Fable of the Mirror-Breaker
+1 Faithless Looting
+1 Felidar Guardian
+1 Fellwar Stone
+1 Flicker
+1 Flooded Strand
+1 Gamble
+1 Gerrard, Weatherlight Hero
+1 Goblin Bombardment
+1 Godless Shrine
+1 Grand Abolisher
+1 Grinding Station
+1 Honor-Worn Shaku
+1 Jadar, Ghoulcaller of Nephalia
+1 Juri, Master of the Revue
+1 Kambal, Consul of Allocation
+1 Kambal, Profiteering Mayor
+1 Kari Zev, Skyship Raider
+1 Kiki-Jiki, Mirror Breaker
+1 Lion's Eye Diamond
+1 Loran of the Third Path
+1 Lotus Petal
+1 Luxury Suite
+1 Mana Confluence
+1 Marsh Flats
+1 Mayhem Devil
+2 Mountain
+1 Oswald Fiddlebender
+1 Path to Exile
+1 Phyrexian Tower
+2 Plains
+1 Plateau
+1 Plaza of Heroes
+1 Polluted Delta
+1 Queen Marchesa
+1 Ratadrabik of Urborg
+1 Reanimate
+1 Relic of Legends
+1 Sacred Foundry
+1 Samwise the Stouthearted
+1 Savai Triome
+1 Scalding Tarn
+1 Scrubland
+1 Sevinne's Reclamation
+1 Silence
+1 Skullclamp
+1 Sol Ring
+1 Spectator Seating
+2 Swamp
+1 Swords to Plowshares
+1 Syr Konrad, the Grim
+1 Takenuma, Abandoned Mire
+1 Talisman of Conviction
+1 Talisman of Hierarchy
+1 Talisman of Indulgence
+1 Tendrils of Agony
+1 Teshar, Ancestor's Apostle
+1 Teysa Karlov
+1 Toxic Deluge
+1 Underworld Breach
+1 Unearth
+1 Vampiric Tutor
+1 Vault of Champions
+1 Verdant Catacombs
+1 Village Bell-Ringer
+1 Wear // Tear
+1 Wheel of Fortune
+1 Windswept Heath
+1 Wishclaw Talisman
+1 Wooded Foothills
+1 Zealous Conscripts
+1 Zulaport Cutthroat
