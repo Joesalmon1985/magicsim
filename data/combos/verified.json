@@ -80,12 +80,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 1,
-"ended": "max_turns",
+"times": 0,
+"ended": null,
 "ends": true,
 "outlet": "",
-"deck": "B5-g-sephiroth",
-"commit": "6c7c64a0"
+"deck": "B5-g-teval",
+"commit": "45cda0fc"
 }
 },
 "lab-magda-clock": {
@@ -192,7 +192,16 @@
 "mana Krark-Clan Ironworks ability 1",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 2,
+"ended": "max_turns",
+"ends": true,
+"outlet": "Glaring Fleshraker",
+"deck": "B3-ultron",
+"commit": "45cda0fc"
+}
 },
 "sb-1020-1117-4659-5346": {
 "model": "loops",
@@ -348,13 +357,13 @@
 ],
 "recipe": true,
 "engine": {
-"result": "turned",
-"times": 10,
+"result": "no",
+"times": 5,
 "ended": "max_turns",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1020-2034-2866-4908": {
@@ -449,7 +458,16 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": true,
+"outlet": "Marionette Apprentice",
+"deck": "B4-g-breya",
+"commit": "45cda0fc"
+}
 },
 "sb-1020-2034-2866-5705": {
 "model": "no"
@@ -488,12 +506,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 6,
+"times": 4,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1020-2478-4659-4986": {
@@ -546,12 +564,12 @@
 ],
 "engine": {
 "result": "turned",
-"times": 10,
+"times": 9,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1020-2510-2866-4659": {
@@ -583,7 +601,7 @@
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1020-2866-4659-4814": {
@@ -660,13 +678,11 @@
 ],
 "recipe": true,
 "engine": {
-"result": "turned",
-"times": 11,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1020-2866-4659-5202": {
@@ -691,7 +707,14 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Marionette Apprentice",
+"deck": "B4-g-breya",
+"commit": "45cda0fc"
+}
 },
 "sb-1020-2866-4659-5346": {
 "model": "loops",
@@ -954,12 +977,12 @@
 "recipe": true,
 "engine": {
 "result": "no",
-"times": 0,
-"ended": "max_runtime",
+"times": 3,
+"ended": "max_turns",
 "ends": true,
-"outlet": "the pieces",
+"outlet": "",
 "deck": "cEDH-kinnan",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1290-7848": {
@@ -1380,7 +1403,7 @@
 "ends": true,
 "outlet": "",
 "deck": "cEDH-ral",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1368-2172-5195": {
@@ -1411,7 +1434,7 @@
 "ends": true,
 "outlet": "",
 "deck": "cEDH-ral",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-1368-2196-2492": {
@@ -1550,7 +1573,16 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 2,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-1395-3581-5078": {
 "model": "unread"
@@ -1612,7 +1644,14 @@
 "mana Lotus Petal any",
 "mana Ashnod's Altar ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Altar of Dementia",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-1414-2626-4986": {
 "model": "unread"
@@ -1637,7 +1676,14 @@
 "activate Arcbound Ravager ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-1414-2866-3698-4986": {
 "model": "loops",
@@ -1725,7 +1771,14 @@
 "activate Altar of Dementia ability 1 on a",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-1414-3462-4986": {
 "model": "loops",
@@ -2733,7 +2786,14 @@
 "mana Lion's Eye Diamond any",
 "mana Ashnod's Altar ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Altar of Dementia",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-2034-2866-4211-4986": {
 "model": "loops",
@@ -3112,7 +3172,16 @@
 "cast Mana Vault",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 0,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-2364-2866-4659-4986": {
 "model": "loops",
@@ -3388,7 +3457,7 @@
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-2484-4083": {
@@ -3962,7 +4031,14 @@
 "activate Arcbound Ravager ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "Blasting Station",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-2829-2866-3682-4986": {
 "model": "loops",
@@ -4062,7 +4138,16 @@
 "pass",
 "pass",
 "activate Warren Soultrader ability 1"
-]
+],
+"engine": {
+"result": "turned",
+"times": 32,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-2842-4050-5544": {
 "model": "unread"
@@ -4173,13 +4258,11 @@
 "pass"
 ],
 "engine": {
-"result": "turned",
-"times": 8,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-2866-3518-3698-4986": {
@@ -4201,7 +4284,14 @@
 "pass",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-2866-3518-4050-4986": {
 "model": "loops",
@@ -4261,7 +4351,14 @@
 "activate Altar of Dementia ability 1 on a",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-2866-3682-3698-4986": {
 "model": "loops",
@@ -4289,12 +4386,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 3,
+"times": 2,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-2866-3682-4659-4986": {
@@ -4347,12 +4444,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 1,
+"times": 2,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-2866-3698-4211-4986": {
@@ -4408,7 +4505,16 @@
 "cast Sol Ring",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-2866-4009-4659-4986": {
 "model": "loops",
@@ -4558,7 +4664,14 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-prossh",
+"commit": "45cda0fc"
+}
 },
 "sb-3000-4231-4321-5776-5777": {
 "model": "unread"
@@ -4596,7 +4709,14 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B4-prossh",
+"commit": "45cda0fc"
+}
 },
 "sb-3011-4847": {
 "model": "unread"
@@ -4767,7 +4887,16 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "no",
+"times": 7,
+"ended": "max_turns",
+"ends": true,
+"outlet": "Grinding Station",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-3470-5702--131": {
 "model": "no"
@@ -5023,7 +5152,7 @@
 "ends": true,
 "outlet": "",
 "deck": "cEDH-ral",
-"commit": "6c7c64a0"
+"commit": "45cda0fc"
 }
 },
 "sb-392-1395-5078": {
@@ -5175,7 +5304,14 @@
 "pass",
 "pass",
 "mana Lotus Petal any"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-413-1020-2478-4986": {
 "model": "loops",
@@ -5298,7 +5434,14 @@
 "cast Lotus Petal",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "45cda0fc"
+}
 },
 "sb-413-1580-4647-4871": {
 "model": "no"
@@ -6661,7 +6804,14 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-856-2034-4321-4871": {
 "model": "loops",
@@ -6680,7 +6830,14 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-856-2034-5270": {
 "model": "no"
@@ -6703,7 +6860,14 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-856-2292-4321-4871": {
 "model": "loops",
@@ -6723,7 +6887,14 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-856-2292-5270": {
 "model": "no"
@@ -6750,7 +6921,14 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-856-4231-7047": {
 "model": "unread"
@@ -6771,7 +6949,14 @@
 "pass",
 "pass"
 ],
-"recipe": true
+"recipe": true,
+"engine": {
+"result": "won",
+"ends": true,
+"outlet": "",
+"deck": "B5-chatterfang",
+"commit": "45cda0fc"
+}
 },
 "sb-856-5147-5270": {
 "model": "no"

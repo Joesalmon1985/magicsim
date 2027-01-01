@@ -54,6 +54,11 @@ def company(names: list[str], pieces: tuple[str, ...], before: list[str], more: 
     return out + rest[:max(0, more - len(out))]
 
 
+def _own(piece: str, names: set[str], groups: list[list[str]]) -> str:
+    """The piece, or what this deck plays in its place."""
+    return piece if piece in names else next((n for g in groups if piece in g for n in g if n in names), piece)
+
+
 def scenarios(decks: list[str], most: int, won: frozenset[str] = frozenset()) -> list[dict]:
     """One deck for each proven combination: one where the model carries it out and ends the game with it if there is any, and as few decks as
     will do. A card of that deck that ends the game with the loop is in hand (``outlet``); without one there is nothing to win with."""
@@ -74,14 +79,18 @@ def scenarios(decks: list[str], most: int, won: frozenset[str] = frozenset()) ->
                 outlet[i, x["id"]] = finish[0] if finish else ""
                 worth.setdefault(x["id"], {})[i] = (2 if x.get("outlets") or x["id"] in ends else 0) + bool(x.get("executed"))
     seen = json.loads((COMBOS / "verified.json").read_text(encoding="utf-8"))["combinations"]
-    before = {c["id"]: c.get("before") or [] for c in json.loads((COMBOS / "base.json").read_text(encoding="utf-8"))["combinations"]}
+    base = {c["id"]: c for c in json.loads((COMBOS / "base.json").read_text(encoding="utf-8"))["combinations"]}
     out: list[dict] = []
     used: set[str] = set()
     for k in sorted(worth.keys() - won, key=lambda k: (-max(worth[k].values()), k)):
-        best = max(worth[k], key=lambda i: (worth[k][i], i in used, i))
+        mine = {i: tuple(_own(p, {*every[i]["names"].values()}, base.get(k, {}).get("groups") or ()) for p in rows[k]) for i in worth[k]}
+        able = [i for i, have in mine.items() if {*have} <= {*every[i]["names"].values()}]                # the engine puts down only what the deck holds
+        if not able:
+            continue
+        best = max(able, key=lambda i: (worth[k][i], i in used, i))
         used.add(best)
-        pieces, more = rows[k], outlet[best, k]
-        beside = company([*every[best]["names"].values()], pieces, before.get(k, []), seen.get(k, {}).get("company") or 0)
+        pieces, more = mine[best], outlet[best, k]
+        beside = company([*every[best]["names"].values()], pieces, base.get(k, {}).get("before") or [], seen.get(k, {}).get("company") or 0)
         cast = [p for p in pieces if any(re.fullmatch(rf"cast {re.escape(p)}( -> .*)?", str(s)) for s in seen.get(k, {}).get("start") or ())]
         down = [p for p in pieces if _lies(p, pieces) and p not in cast]            # what the proof casts to begin with is in hand, as there
         out.append({"id": k, "deck": best, "pieces": pieces, "outlet": more, "ends": worth[k][best] >= 2,
