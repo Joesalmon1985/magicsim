@@ -106,8 +106,20 @@
   {
    "name": "d-10",
    "commit": "2b9011ac3ada49d563ecc1f5d8e87b71a6a81b6f",
-   "played": "tr-w01d10, version M",
+   "played": "not played: d-11 took its place, version M",
    "note": "d-9 and: about 260 more of the most played cards read in full; Classes remember their level; 226 combinations loop in the model"
+  },
+  {
+   "name": "d-11",
+   "commit": "b0a67755cb68fdfe5cfaaa18aee79f580f115d59",
+   "played": "tr-w01d11, version N",
+   "note": "d-10 and: repairs from d-9's games (an emptying library, declined draws, lent abilities, mana from several creatures), 80 more cards read"
+  },
+  {
+   "name": "d-11h",
+   "commit": "398f28675ca3c05fc7362b973e80f90220452eef",
+   "played": "tr-w01d11, version P",
+   "note": "d-11 and: the life of each opponent counts by what that one has in play and in hand (weights their_hold, their_life, theirs)"
   }
  ]
 }
