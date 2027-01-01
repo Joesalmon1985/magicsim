@@ -168,6 +168,61 @@
     "Pore Over the Pages",
     "Temporal Fissure"
    ]
+  },
+  {
+   "id": "edgar-vampires-04",
+   "game_seed": 252161944166,
+   "own_turn": 7,
+   "opponents": "d-11",
+   "max_turns": 60,
+   "seats": [
+    {
+     "name": "Brallin",
+     "deck": "decks/benchmark/battle-box-162/B4/brallin-and-shabraz.txt"
+    },
+    {
+     "name": "Pilot",
+     "deck": "decks/benchmark/battle-box-162/B4/edgar-markov.txt"
+    },
+    {
+     "name": "Oloro",
+     "deck": "decks/benchmark/battle-box-162/B4/oloro.txt"
+    },
+    {
+     "name": "Hakbal",
+     "deck": "decks/benchmark/battle-box-162/B4/hakbal.txt"
+    }
+   ],
+   "line": [
+    "the first seven (two lands, Dark Ritual, Diabolic Intent, Sorin) went back; kept: Plains, Secluded Courtyard, Voldaren Estate, Skullclamp, Cruel Celebrant, Captivating Vampire, Sorin",
+    "own turns 1 to 3: Skullclamp, Cruel Celebrant, Sorin, Imperious Bloodlord, whose ability puts a Vampire from the hand onto the battlefield",
+    "own turn 4: Captivating Vampire; from own turn 5 it takes creatures of the opponents, Sorin turns a Vampire into three damage and life, Skullclamp draws from what dies",
+    "Edgar Markov was never cast: his eminence makes a Vampire token for each Vampire spell from the command zone",
+    "own turn 6 Malakir Bloodwitch drains; own turn 7 Boros Charm deals the last four damage to Hakbal"
+   ],
+   "teaches": [
+    "an attacking deck wins by what it has on the board each turn, no combination needed",
+    "to take the best creature of an opponent as soon as five Vampires stand",
+    "burn kept for the player whose life it ends"
+   ],
+   "others": [
+    610260000,
+    1946730296,
+    89455,
+    1203668249,
+    891003973
+   ],
+   "proof": "the game was played to its end: the engine records the person as the winner on game turn 26",
+   "advice": [],
+   "hand": [
+    "Dark Ritual",
+    "Diabolic Intent",
+    "Master of Dark Rites",
+    "Mountain",
+    "Plains",
+    "Sorin, Imperious Bloodlord",
+    "Swords to Plowshares"
+   ]
   }
  ]
 }

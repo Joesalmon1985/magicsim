@@ -176,3 +176,4 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1774 | 5 | other deals of the Araumi table of `data/training/human-targets.json` (draws 0-4 of Random(177436)), beside the one deal a person won (registered 1 Jan before any game) | development |
 | 1775 | 5 | other deals of the Baral table of `data/training/human-targets.json` (draws 0-4 of Random(177536)), beside the one deal a person won (registered 1 Jan before any game) | development |
 | 1776 | 6 tables | the general pilot against XMage's own AI, one seat to three, decks drawn by the seed (`scripts/against_xmage_ai.py`); table t plays 1776000 + t (registered 1 Jan before any game) | development, decks none of the pilots has met |
+| 1777 | 5 | other deals of the Edgar table of `data/training/human-targets.json` (draws 0-4 of Random(177736)), beside the one deal a person won (registered 1 Jan before any game) | development |
