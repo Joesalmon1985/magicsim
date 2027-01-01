@@ -132,6 +132,12 @@
    "commit": "e5930e1a2d7f73876f4e33d86bb15ff44828d5fa",
    "played": "tr-w01d12, version R",
    "note": "d-12 with a good turn judged by the two turns after it (horizon.toml: turns = 2), within the same time to think"
+  },
+  {
+   "name": "d-13",
+   "commit": "0209e9c9db80532aa2a7f7f743a44f963055a389",
+   "played": "tr-p01, version S: the baseline of the specialist comparison",
+   "note": "d-12 and: mana of what was sacrificed, loops that need a card that hurts, loops put together from the library by what dies (Protean Hulk)"
   }
  ]
 }
