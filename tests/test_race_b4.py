@@ -1,6 +1,8 @@
 """The Bracket 4 table of the launcher: the new pilot, frozen, on its three best decks."""
 
 import importlib.util
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -33,3 +35,16 @@ def test_you_meet_the_new_pilot_on_three_bracket_4_decks(race, tmp_path) -> None
 def test_the_menu_offers_what_the_engine_can_play(race) -> None:
     assert len(race.LAB) >= 30 and not race.NOT_YET & set(race.LAB)
     assert race.CEDH.match("B4.0 Shabraz") and not race.CEDH.match("B5.0 Ral")
+
+
+def test_a_note_under_way_keeps_no_program_waiting() -> None:
+    code = ("import importlib.util, subprocess, sys, threading\n"
+            f"s = importlib.util.spec_from_file_location('r', {str(ROOT / 'scripts' / 'race.py')!r}); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+            "k = m.own_keyboard(); got = []\n"
+            "t = threading.Thread(target=lambda: got.append(k.readline()), daemon=True); t.start()\n"
+            "print(subprocess.run(['git', '--version'], capture_output=True, text=True, timeout=10).returncode, flush=True)\n"
+            "t.join(20); print(got)\n")
+    p = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline().strip() == "0"
+    out, _ = p.communicate("a remark\n", timeout=30)
+    assert "a remark" in out

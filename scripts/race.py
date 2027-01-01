@@ -267,6 +267,16 @@ def take_notes(path: Path, lines) -> None:
             print("   (noted)", flush=True)
 
 
+def own_keyboard():
+    """What you type, for the notes alone; the programs started from now on get an empty input. Otherwise each of them waits for the
+    read that is always under way here, and the game never begins (1 Jan 2027)."""
+    mine = open(os.dup(0), encoding="utf-8", errors="replace")
+    nothing = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nothing, 0)
+    os.close(nothing)
+    return mine
+
+
 def end_with_me() -> int | None:
     """Every program this one starts ends when it ends, also when its window is closed: a Windows job object that is closed with the
     process. (23 Dec 2026: the pilots of a closed game lived on and logged in to the next game, whose own pilots were thrown out.)"""
@@ -318,7 +328,7 @@ def play(deck: Path | str, interactive: bool, run: str | None = None, mirror: bo
         print(f"\nYou play {deck.stem} ({read(deck)[0]}) against {', '.join(n for n, _d, _c in opponents(deck, mirror))}{'' if interactive else ', who only race'}."
               f"\nA new deal, number {seed}: no pilot has met it.")
     print("Type a remark here at any time and press Enter: it is kept with the time and shows up in the review.\n", flush=True)
-    threading.Thread(target=take_notes, args=(notes, sys.stdin), daemon=True).start()
+    threading.Thread(target=take_notes, args=(notes, own_keyboard()), daemon=True).start()
     os.environ.setdefault("COMMANDER_LAB_PORT_BASE", str(own_port()))
     use_patch()
     end_with_me()
