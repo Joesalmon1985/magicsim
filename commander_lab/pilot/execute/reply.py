@@ -311,6 +311,9 @@ def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
     if pay.exiled and p.text.startswith("Select card (selected"):                # a price in cards that the engine puts without saying what for (Araumi)
         refs = pay.exiled
+    sought = _picked(a, "search") if re.search(r"\bcards\b.*\(selected [1-9]", p.text) else ()
+    if sought and p.may_decline and p.chosen >= len(sought) and _first(p, sought, state) is None:
+        return w.NO                                                            # "any number of": what the plan goes on with is there, and no more
     if p.topic is Topic.TAP_COST and refs:                                     # what the plan names, and more of its kind: not what is tapped or given up itself
         own = {r.id for r in (a.source, *pay.sacrificed, *pay.price.sacrificed) if r is not None}
         named = _first(p, refs, state) or next((o for o in p.options if o.key not in own), None)

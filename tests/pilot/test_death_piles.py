@@ -6,11 +6,14 @@ from test_model import at
 from commander_lab.pilot.budget import purse
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_from, outlets
+from commander_lab.pilot.execute.reply import _one_of
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply, settle
-from commander_lab.pilot.model.state import Kind, State, replace
+from commander_lab.pilot.model.state import Action, Kind, Pick, Ref, State, replace
 from commander_lab.pilot.tactics import unwritten
 from commander_lab.pilot.tactics.planner import plans
+from commander_lab.pilot.wire import answers as w
+from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic
 
 LOOPERS = ("Karmic Guide", "Saffi Eriksdotter", "Reveillark", "Zulaport Cutthroat", "Viscera Seer", "Protean Hulk", "Grand Abolisher", "Swamp", "Plains")
 
@@ -109,3 +112,13 @@ def test_what_lies_in_the_graveyard_for_good_is_no_part_of_a_loop(grave: str) ->
     s = at("", f"{LANDS}|{field}", grave=grave, unseen="|".join(unseen))
     with purse(300_000):
         assert any(p.after.won for p in plans(s, deck_from(("Teneb, the Harvester",), {*LOOPERS, *field.split("|"), *unseen, *dead, "Ashnod's Altar", "Phyrexian Altar", "Altar of Dementia"})))
+
+
+@pytest.mark.parametrize("chosen,more,declines", [(1, True, True), (0, True, False), (1, False, False)])
+def test_no_more_is_brought_than_the_plan_goes_on_with(chosen: int, more: bool, declines: bool) -> None:
+    """Protean Hulk finds "any number": one creature beside the planned one, and the position is not the one foreseen."""
+    a = Action(Kind.ANSWER, Ref("", "Protean Hulk"), picks=(Pick("search", (Ref("lib:Karmic Guide", "Karmic Guide"),)),))
+    options = tuple(Option(i, n) for i, n in (("p1", "Birds of Paradise"), ("p2", "Karmic Guide"))[:2 - chosen])
+    p = Prompt(Ask.ONE_OF, Topic.TARGET, options, may_decline=more, chosen=chosen, text=f"Select creature cards with total mana value 6 or less (selected {chosen})")
+    said = _one_of(p, a, at("", "Viscera Seer"), 0)
+    assert (said == w.NO) is declines and (chosen or said == w.choose("p2"))
