@@ -8,6 +8,7 @@ engine_check(), which runs engine-tools' DeckCheck Java class.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -562,11 +563,54 @@ def prepare_for_engine(path: str | os.PathLike, out_dir: str | os.PathLike,
     if not validate and p.suffix.lower() == ".dck":
         return p, None
     resolved = out / (p.stem + ".resolved.dck")
-    report = validate_deck_file(p, engine_root=engine_root or DEFAULT_ENGINE_ROOT, resolved_out=resolved)
+    root = Path(engine_root or DEFAULT_ENGINE_ROOT)
+    known = _known_deck(p, root)
+    if known is not None and (known / "report.json").is_file():
+        # the same list was accepted by the same engine before: a check starts a Java process and takes 5-10 s
+        report = json.loads((known / "report.json").read_text(encoding="utf-8"))
+        if p.suffix.lower() == ".dck":
+            return p, report
+        shutil.copyfile(known / "resolved.dck", resolved)
+        return resolved, report
+    report = validate_deck_file(p, engine_root=root, resolved_out=resolved)
     if not report["ok"]:
         raise DeckRejected(f"{p.name} failed validation:\n{render_report(report)}")
-    if p.suffix.lower() == ".dck":
-        return p, report
-    if not resolved.exists():
+    if p.suffix.lower() != ".dck" and not resolved.exists():
         raise DeckRejected(f"{p.name}: engine did not produce a resolved deck file")
-    return resolved, report
+    if known is not None:
+        _remember_deck(known, report, resolved if resolved.exists() else None)
+    return (p if p.suffix.lower() == ".dck" else resolved), report
+
+
+DECK_CACHE = REPO_ROOT / "data" / "cache" / "decks"
+
+
+def _known_deck(path: Path, engine_root: Path) -> Path | None:
+    """Where the accepted check of this very list (name and bytes) by this very engine is kept; None without an engine."""
+    h = hashlib.sha256(f"{path.name}\0".encode())
+    h.update(path.read_bytes())
+    # the engine's cards and its Commander rules; not the card database, which every check touches
+    jars = [*(engine_root / "Mage.Sets" / "target").glob("*.jar"), *(engine_root / "Mage.Server.Plugins" / "Mage.Deck.Constructed" / "target").glob("*.jar")]
+    if len(jars) < 2:
+        return None
+    for f in (*sorted(jars), TOOL_CLASSES / "commanderlab" / "DeckCheck.class", Path(__file__)):
+        try:
+            st = f.stat()
+        except OSError:
+            return None
+        h.update(f"{f.resolve()}|{st.st_size}|{st.st_mtime_ns}\0".encode())
+    return DECK_CACHE / h.hexdigest()[:32]
+
+
+def _remember_deck(where: Path, report: dict, resolved: Path | None) -> None:
+    """Accepted lists only. The report is written last and in one step, so another worker never reads half an entry."""
+    where.mkdir(parents=True, exist_ok=True)
+    for name, data in (("resolved.dck", resolved.read_bytes() if resolved else None),
+                       ("report.json", json.dumps(report, ensure_ascii=False, default=str).encode("utf-8"))):
+        if data is not None:
+            tmp = where / f"{name}.{os.getpid()}.tmp"
+            tmp.write_bytes(data)
+            try:
+                os.replace(tmp, where / name)
+            except OSError:                      # another worker has just written the same bytes
+                tmp.unlink(missing_ok=True)

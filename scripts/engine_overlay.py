@@ -32,7 +32,7 @@ def main() -> int:
     out.mkdir(parents=True)
     args = out.parent / f"{out.name}.args"
     quote = lambda s: '"' + str(s).replace("\\", "/") + '"'  # noqa: E731
-    args.write_text("\n".join(["-nowarn", "-encoding UTF-8", "-proc:none", "-d " + quote(out), "-cp " + quote(os.pathsep.join(cp)), *map(quote, files)]), encoding="utf-8")
+    args.write_text("\n".join(["-nowarn", "-encoding UTF-8", "-parameters", "-proc:none", "-d " + quote(out), "-cp " + quote(os.pathsep.join(cp)), *map(quote, files)]), encoding="utf-8")
     res = subprocess.run([str(Path(find_java()).with_name("javac.exe" if os.name == "nt" else "javac")), f"@{args}"])
     args.unlink()
     if res.returncode:
