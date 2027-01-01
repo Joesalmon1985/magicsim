@@ -109,3 +109,25 @@ versions it stays far ahead (only D won 38, only A won 14). No game ended by a c
 
 These are still development deals. The held-out deals (tr-w02, seed 1767, first pass of 159) are played since 21:28 by A, C and D = d-4, chosen before the first of
 them was played. B is left out to save time. The second pass stays unplayed, for a later build.
+
+## Held-out deals: A, C and D = d-4 (tr-w02, seed 1767, first pass, 31 December to 1 January)
+
+159 deals that no version had been developed on, chosen and registered before the first game. All 477 games were played to some end; 15 of them had no winner: a limit, a draw
+or a fault of the engine or bridge (A 3, C 8, D 4; two of C's were such faults), and count as not won.
+
+| bracket | deals | A | C | D (d-4) |
+| --- | --- | --- | --- | --- |
+| B2 | 31 | 14 | 8 | 10 |
+| B3 | 35 | 7 | 5 | 14 |
+| B4 | 34 | 11 | 8 | 13 |
+| B5 | 27 | 8 | 2 | 7 |
+| cEDH | 32 | 4 | 7 | 9 |
+| all | 159 | 44 (28 %, likely 21 to 35) | 30 (19 %, likely 14 to 26) | **53 (33 %, likely 26 to 41)** |
+
+- **D is better than C**: only D won 34, only C won 11; chance between equals below 0.01.
+- **D against A is not proven**: only D won 32, only A won 23; so much happens by chance about one time in four between equals. On the development deals the gap looked
+  far larger (52 to 28), as it must: D was developed on them, and A won more on the new deals (44) than on the old (28). The held-out figure is the one to believe.
+- C against A: 17 to 31 for A, chance 0.06.
+- No bracket by itself has enough deals for a statement; A's lead in B2 (14 to 10) is not one either.
+
+The second pass (159 deals) stays unplayed and is kept for a later generation. These games are not read for development.
