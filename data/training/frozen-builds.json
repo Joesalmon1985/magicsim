@@ -66,6 +66,12 @@
    "commit": "a1c38f17fa8fdede3287d673041349cb0541d7e6",
    "played": "tr-w01d5, version H",
    "note": "the same with horizon.toml turns = 2, under the same thinking allowance: whether looking two turns ahead wins more"
+  },
+  {
+   "name": "d-6",
+   "commit": "2cfe8d2d50e1314b90241c3d75d24e5de7e17051",
+   "played": "tr-w01d6, version F",
+   "note": "sixth generation of D: plans go on past triggers of ours that were not foreseen, a permanent does not pay for its own ability, loops found on a real board with the outlet spared"
   }
  ]
 }

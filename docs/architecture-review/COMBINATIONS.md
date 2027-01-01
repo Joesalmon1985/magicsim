@@ -38,3 +38,15 @@ What is known of the 15:
 - Underworld Breach with Burning Inquiry takes three cards of our own library for three of theirs: it goes round but wins nothing by itself. Such a loop no longer
   counts as one that ends the game (`scripts/combo_proof.py`).
 - The others (Altar of Dementia and Grinding Station with Teshar, Ultron's with Glaring Fleshraker, Mirran Spy with Emry) are played again with the present pilot: `scripts/combo_engine.py --label e10 --again`.
+
+### After the repairs (1 January)
+
+Run e10 added 20 wins: of the 94 different combinations tried so far **74 won** in XMage, 5 turned without a win and 15 did neither. Looking at why the rest failed showed four
+general faults of the pilot, all repaired in 2cfe8d2d (build d-6):
+
+1. a plan was dropped whenever a trigger of our own came up that it had not foreseen (151 of 228 broken plans in 236 recorded seats of tr-w01d4);
+2. a permanent was to pay for its own ability (Basalt Monolith's untap), which the engine does not allow: it tapped lands instead;
+3. a creature that was given up and cast again counted as worse than before, so that a loop was not seen to close; and tokens that are alike hid the card to give up;
+4. the card that ends the game with the loop could be given up to the loop.
+
+Three more were faults of the test set-up: no other creature on the board where the proof had one, a card in play that the proof casts, a card the deck does not hold.
