@@ -42,7 +42,7 @@ from .cause import cause_of
 from .memory import Memory
 from .mend import Verdict, judged
 from .reply import asked_by, meant_for, reply
-from .send import floated_first, is_offered, made_first, start
+from .send import floated_first, is_offered, made_first, pays_for_itself, start
 from .rounds import Rounds
 from .unplanned import CHOSEN_AT_ONCE, EXPECTED, REPEATED, decided, plain, unplanned, weighed
 
@@ -298,6 +298,10 @@ class Pilot:
         if state.stack and not state.stack[0].mine:                             # an opponent acts: our plan waits
             return self._think(state)
         if self.progress.phase is Phase.ACTIVE:
+            if not waits and self._comes_between(state):
+                plan = self.progress.plan
+                self.record = Record(kind="step", plan=plan.name if plan else "", action="pass, for what came between", step=self.progress.at, steps=len(plan.steps) if plan else 0)
+                return self._send(PASS, state, follow=False)                     # the plan stands where it stood
             return self._send(PASS, state) if waits else self._next(state)      # waits: something of theirs resolved, ours has not yet
         return self._think(state)
 
@@ -327,9 +331,21 @@ class Pilot:
             on = go.foreseen.stopped is UNNAMED and go.plan is not None and go.at < len(go.plan.steps)        # it goes on without knowing them
             if go.foreseen.stopped and not on:
                 self.progress = Progress(Phase.DONE)
-            elif (differ := self._differs(go.foreseen, state)) and not self._came_already(state) and not self._goes_on(state):
+            elif (differ := self._differs(go.foreseen, state)) and not self._comes_between(state) and not self._came_already(state) and not self._goes_on(state):
                 self._break(differ)
         return False
+
+    def _comes_between(self, state: State) -> bool:
+        """A trigger of ours that was not foreseen lies above what was (a rule of the game, a designation, what the model does not read): it
+        resolves first, and then the position is held against the plan. What is known of it may already end the plan."""
+        go, n = self.progress, len(state.stack) - len(self.progress.foreseen.stack) if self.progress.foreseen is not None else 0
+        if go.plan is None or go.foreseen is None or n <= 0 or not all(i.mine and i.trigger for i in state.stack[:n]):
+            return False
+        now = state
+        for _ in range(n):
+            after = apply(now, PASS)
+            now = replace(now, stack=now.stack[1:]) if after.stopped else after                # what we cannot read is seen once it has resolved
+        return (not self._differs(go.foreseen, now) or judged(go.plan, go.at, go.foreseen, now)[0] is not Verdict.ENDS)
 
     def _came_already(self, state: State) -> bool:
         """What our next pass was to bring has happened while an opponent's object resolved, as foreseen: a lock that counters by a trigger
@@ -444,8 +460,8 @@ class Pilot:
         return {a.source for a in actions(state) if a.source is not None and not self._offers(a) and not floated_first(a, state)}
 
     def _offers(self, a: Action) -> bool:
-        """The engine lists every play it allows, only mana abilities it does not."""
-        return a.source is None or a.kind is Kind.MANA or a.source.id in self.offered and is_offered(a, self.offered[a.source.id])
+        """The engine lists every play it allows, only mana abilities it does not. What would have to pay for itself is not to be had so."""
+        return a.source is None or a.kind is Kind.MANA or not pays_for_itself(a) and a.source.id in self.offered and is_offered(a, self.offered[a.source.id])
 
     def _send(self, a: Action, state: State, follow: bool = True) -> w.Answer:
         if a.source is not None or state.stack and state.stack[0].mine:

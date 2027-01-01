@@ -44,11 +44,14 @@ def _lies(name: str, pieces: tuple[str, ...]) -> bool:
     return c.is_permanent and not (any(t.when == ENTERS for t in c.triggers) and any(not card(p).is_permanent for p in pieces))
 
 
-def company(names: list[str], pieces: tuple[str, ...], before: list[str]) -> list[str]:
-    """What the description asks for besides the pieces ("another Zombie"): the cheapest of that kind in the deck."""
+def company(names: list[str], pieces: tuple[str, ...], before: list[str], more: int = 0) -> list[str]:
+    """What the description asks for besides the pieces ("another Zombie"): the cheapest of that kind in the deck. ``more``: so many other
+    creatures stood there when it was proven."""
     kinds = [m[1] for b in before if (m := re.search(r"\banother (\w+)", b, re.I))]
     fit = [[n for n in names if n not in pieces and card(n).cost is not None and k.capitalize() in {*card(n).subtypes, *card(n).types}] for k in kinds]
-    return [min(f, key=lambda n: (card(n).value, n)) for f in fit if f]
+    out = [min(f, key=lambda n: (card(n).value, n)) for f in fit if f]
+    rest = sorted((n for n in names if n not in (*pieces, *out) and "Creature" in card(n).types and card(n).cost is not None), key=lambda n: ("Legendary" in card(n).types, card(n).value, n))
+    return out + rest[:max(0, more - len(out))]
 
 
 def scenarios(decks: list[str], most: int, won: frozenset[str] = frozenset()) -> list[dict]:
@@ -70,6 +73,7 @@ def scenarios(decks: list[str], most: int, won: frozenset[str] = frozenset()) ->
                 finish = [n for n in x.get("outlets") or () if n in every[i]["names"].values() and card(n).cost is not None]
                 outlet[i, x["id"]] = finish[0] if finish else ""
                 worth.setdefault(x["id"], {})[i] = (2 if x.get("outlets") or x["id"] in ends else 0) + bool(x.get("executed"))
+    seen = json.loads((COMBOS / "verified.json").read_text(encoding="utf-8"))["combinations"]
     before = {c["id"]: c.get("before") or [] for c in json.loads((COMBOS / "base.json").read_text(encoding="utf-8"))["combinations"]}
     out: list[dict] = []
     used: set[str] = set()
@@ -77,10 +81,12 @@ def scenarios(decks: list[str], most: int, won: frozenset[str] = frozenset()) ->
         best = max(worth[k], key=lambda i: (worth[k][i], i in used, i))
         used.add(best)
         pieces, more = rows[k], outlet[best, k]
-        beside = company([*every[best]["names"].values()], pieces, before.get(k, []))
+        beside = company([*every[best]["names"].values()], pieces, before.get(k, []), seen.get(k, {}).get("company") or 0)
+        cast = [p for p in pieces if any(re.fullmatch(rf"cast {re.escape(p)}( -> .*)?", str(s)) for s in seen.get(k, {}).get("start") or ())]
+        down = [p for p in pieces if _lies(p, pieces) and p not in cast]            # what the proof casts to begin with is in hand, as there
         out.append({"id": k, "deck": best, "pieces": pieces, "outlet": more, "ends": worth[k][best] >= 2,
-                    "battlefield": [p for p in pieces if _lies(p, pieces)] + beside + lands_of([n for n in every[best]["names"].values() if n not in pieces]),
-                    "hand": [p for p in pieces if not _lies(p, pieces)] + ([more] if more else [])})
+                    "battlefield": down + beside + lands_of([n for n in every[best]["names"].values() if n not in pieces]),
+                    "hand": [p for p in pieces if p not in down] + ([more] if more else [])})
     return out[:most]
 
 

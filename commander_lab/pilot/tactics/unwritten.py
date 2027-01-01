@@ -57,14 +57,17 @@ def _line(state: State, deck: Deck, avoid: Refused) -> Line | None:
     for k, names in enumerate(at_hand(state, deck)):
         if k >= LOOKS:
             break
+        spared: frozenset[str] = frozenset()
         with least(0.5, ENOUGH / 2):
             found = endless.find(state, names, avoid=avoid)
+            if found is None and (there := (deck.outlets - names) & {t.card.name for t in state.me.battlefield}):        # what it sets off there belongs to it
+                found, names, spared = endless.find(state, names | there, wanted=_hurts, avoid=avoid, spared=there), names | there, there
             if found is None:
                 continue
             gives = dict(found.gives)
             if found.wins:
                 return Line(found.start, found.after)
-            got = _played_on(state, found, names, avoid, gives, deck)
+            got = _played_on(state, found, names, avoid, gives, deck, spared)
             if got is not None and got.after.won:
                 return got
             if not _hurts(found) and (end := _ended(state, found, names, avoid, deck)) is not None:
@@ -81,16 +84,16 @@ def _ended(state: State, e: endless.Endless, names: frozenset[str], avoid: Refus
     for n in ours[:OUTLETS]:
         ways = (lambda: Line((), state),) if n in there else (lambda n=n: _put_down(state, near[n], names, avoid), lambda n=n: _paid_by(state, e, near[n], names, avoid))
         for way in ways:
-            if (begun := way()) is None or (more := _with(begun.after, e, names | {n}, avoid)) is None:
+            if (begun := way()) is None or (more := _with(begun.after, e, names | {n}, avoid, frozenset({n}))) is None:
                 continue
             if more.wins:
                 return Line(begun.steps + more.start, more.after)
-            if (end := _played_on(begun.after, more, names | {n}, avoid, dict(more.gives), deck)) is not None and end.after.won:
+            if (end := _played_on(begun.after, more, names | {n}, avoid, dict(more.gives), deck, frozenset({n}))) is not None and end.after.won:
                 return Line(begun.steps + end.steps, end.after)
     return None
 
 
-def _with(state: State, e: endless.Endless, names: frozenset[str], avoid: Refused) -> endless.Endless | None:
+def _with(state: State, e: endless.Endless, names: frozenset[str], avoid: Refused, spared: frozenset[str]) -> endless.Endless | None:
     """The loop we know, now that the outlet lies there; if that hurts nobody as it is played, another one."""
     w = endless.wishes(state, names, avoid)
     for start in dict.fromkeys((e.start, ())):                    # it may have been begun to pay for the outlet
@@ -105,7 +108,7 @@ def _with(state: State, e: endless.Endless, names: frozenset[str], avoid: Refuse
         known = endless.Endless(steps, more.steps, *endless.gained(more.after, once.after), more.after)
         if _hurts(known) and endless.goes_on(known.after, known.turn, w, known.gives):
             return known
-    return endless.find(state, names, wanted=_hurts, avoid=avoid)
+    return endless.find(state, names, wanted=_hurts, avoid=avoid, spared=spared)
 
 
 def _along(state: State, turn: tuple[Action, ...], w: Wishes) -> Line | None:
@@ -154,7 +157,8 @@ def _paid_by(state: State, e: endless.Endless, card: Thing, names: frozenset[str
     return Line(steps + cast.steps, cast.after) if cast is not None else None
 
 
-def _played_on(state: State, e: endless.Endless, names: frozenset[str], avoid: Refused, gives: dict[str, int], deck: Deck) -> Line | None:
+def _played_on(state: State, e: endless.Endless, names: frozenset[str], avoid: Refused, gives: dict[str, int], deck: Deck,
+               spared: frozenset[str] = frozenset()) -> Line | None:
     """The turn of the loop again until somebody has won, or there is mana for what wins, or creatures enough."""
     steps, at, turn, left = (*e.start, *e.turn), e.after, e.turn, len(state.others)
     w = endless.wishes(state, names, avoid)
@@ -177,7 +181,7 @@ def _played_on(state: State, e: endless.Endless, names: frozenset[str], avoid: R
             steps, at = _settled(steps, at)
             if at.won or emptied(state, at):
                 break
-            if left and (anew := endless.find(at, names, wanted=_hurts, avoid=avoid)) is not None:
+            if left and (anew := endless.find(at, names, wanted=_hurts, avoid=avoid, spared=spared)) is not None:
                 turn, more = anew.turn, Line((*anew.start, *anew.turn), anew.after)
         if more is None or more.after.lost:
             return None

@@ -281,7 +281,14 @@ def _may(state: State, e: v.May, a: Asker) -> list[Chosen]:
 def given_up(state: State, fit: list[Thing], n: int, when: str = "", most: int = VICTIMS) -> list[tuple[Thing, ...]]:
     """Which of these to give up, the least worth first in ``fit``: a few sets, and one for each card whose loss sets something of
     ours off. So cheap cards beside it never hide it. What is set off by any card at all speaks for none."""
-    sets = list(combinations(fit[:n + most - 1], n))[:most]
+    alike = Counter[tuple]()
+    unlike = []                                                                   # one token is like another: no more of a kind than are given up
+    for t in fit:
+        kind = t.card.name, t.token, t.tapped, t.sick, t.counters
+        alike[kind] += 1
+        if alike[kind] <= n or not t.token:
+            unlike.append(t)
+    sets = list(combinations(unlike[:n + most - 1], n))[:most]
     if when and n:
         ours = [(trig, t.card) for t in state.me.battlefield for trig in t.card.triggers if trig.when == when and trig.what != v.ANY
                 and trig.who in (YOU, v.EACH) and not isinstance(trig.what, str)]

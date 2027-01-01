@@ -111,11 +111,18 @@ def is_offered(action: Action, offered: Option) -> bool:
     return ability is None or offered.action != "land" or bool(offered.ability(ability.cost))
 
 
+def pays_for_itself(action: Action) -> bool:
+    """An ability paid for with mana of the same permanent ("{3}: Untap" of a Monolith). The engine does not let a permanent pay for its own
+    ability while that is announced, and would tap others instead: its mana is made before."""
+    steps = [s for s in action.payment.steps if isinstance(s, Tap)]
+    return action.kind is Kind.ACTIVATE and any(t.source == action.source for s in steps for t in (s, *_within(s)))
+
+
 def floated_first(action: Action, state: State) -> tuple[Action, ...]:
     """The same play with its mana made before it. The engine lists only what it finds payable, and does not count there what another
     permanent adds to a source, how much a source makes that counts something, or what a source makes that must be paid for itself: once
     that mana floats, the play is listed. Empty: this is not why it is missing."""
-    if not any(isinstance(s, Tap) and (s.feeds or _more_than_said(s, state) or _varies(s, state)) for s in action.payment.steps):
+    if not pays_for_itself(action) and not any(isinstance(s, Tap) and (s.feeds or _more_than_said(s, state) or _varies(s, state)) for s in action.payment.steps):
         return ()
     first, p, now = made_first(action.payment, state)
     last = replace(action, payment=p)
@@ -202,4 +209,4 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
     return w.play(action.source.id, (*entries(action.payment, state), *later), exact=exact, ability=words_of(action, offered))
 
 
-__all__ = ["entries", "floated_first", "is_offered", "made_first", "mana_words", "start", "words_of"]
+__all__ = ["entries", "floated_first", "is_offered", "made_first", "mana_words", "pays_for_itself", "start", "words_of"]

@@ -43,9 +43,10 @@ def _kind(t: Thing) -> tuple:
 
 
 def _as_good(after: Thing, before: Thing) -> bool:
-    """That it came only now matters to what has to tap; whether it may attack is no matter of the loop."""
+    """That it came only now matters to what has to tap; whether it may attack is no matter of the loop. One that left and came
+    back has the power it is printed with (None): the engine tells that of the first as a number, with all that adds to it."""
     return (before.tapped or not after.tapped) and (before.sick or not after.sick or not (facts.taps(after.card) or after.given)) and all(after.counter(k) >= n for k, n in before.counters if k in GROWS) \
-        and (after.power if after.power is not None else 0) >= (before.power if before.power is not None else 0)
+        and (after.power is None or after.power >= (before.power or 0))
 
 
 def _covers(after: tuple[Thing, ...], before: tuple[Thing, ...]) -> bool:
@@ -118,14 +119,15 @@ def _sign(a: Action, foes: frozenset[str], paid: bool = True) -> tuple:
             tuple((p.what, named(p.refs)) for p in a.picks if p.what != "colour"))
 
 
-def _strays(state: State, a: Action, only: frozenset[str]) -> bool:
-    """It uses something of ours that is not of the loop. As food for it that ends some day, and as a target it hides what matters."""
+def _strays(state: State, a: Action, only: frozenset[str], spared: frozenset[str]) -> bool:
+    """It uses something of ours that is not of the loop, or gives up what it is played for (``spared``). As food for it that ends some day,
+    and as a target it hides what matters."""
     ours = {t.id: t for t in state.me.battlefield}
-    return any(r.name not in only and (t := ours.get(r.id)) is not None and not t.token for r in a.payment.sacrificed) \
+    return any((r.name not in only or r.name in spared) and (t := ours.get(r.id)) is not None and not t.token for r in a.payment.sacrificed) \
         or any(r.name not in only and (t := ours.get(r.id)) is not None and not t.token and not t.card.is_land for r in a.targets)
 
 
-def plays(state: State, w: Wishes) -> Iterator[Action]:
+def plays(state: State, w: Wishes, spared: frozenset[str] = frozenset()) -> Iterator[Action]:
     """What the cards can do, and their mana made beforehand: what untaps a source wants it tapped, and more than one play may use it."""
     if state.stack:
         yield PASS
@@ -138,7 +140,7 @@ def plays(state: State, w: Wishes) -> Iterator[Action]:
     def scarce(colour: str) -> tuple[bool, int]:                  # first what the loop pays with and we have none of, then what we have least of
         return colour not in asked or colour in state.pool, state.pool.count(colour)
     for a in sorted(actions(state, w), key=lambda a: scarce(p.word[:1]) if a.kind is Kind.MANA and (p := a.pick("colour")) is not None else (False, 0)):
-        if a.kind in (Kind.PASS, Kind.ATTACK, Kind.BLOCK) or w.only is not None and _strays(state, a, w.only):
+        if a.kind in (Kind.PASS, Kind.ATTACK, Kind.BLOCK) or w.only is not None and _strays(state, a, w.only, spared):
             continue
         if any(x.name in later for x in (*a.targets, *(x for p in a.picks for x in p.refs))):
             continue
@@ -238,17 +240,17 @@ def _any(e: Endless) -> bool:
 
 
 def find(state: State, only: frozenset[str] | None = None, nodes: int = NODES, wanted: Callable[[Endless], bool] = _any,
-         avoid: Refused = frozenset()) -> Endless | None:
+         avoid: Refused = frozenset(), spared: frozenset[str] = frozenset()) -> Endless | None:
     """The first way to win, or loop that gives something; else a loop that only runs. ``only``: the cards it may play. ``wanted``: what is looked
     for among those. What a loop pays in life ends it soon: it is none. One that uses up our library, or has us draw it in the
-    next upkeep, is the last choice."""
+    next upkeep, is the last choice. ``spared``: of those the cards that it is played for, which it may not give up."""
     w = wishes(state, only, avoid)
     if only is None or not any(_rests(t, only) for t in state.me.battlefield):
-        return _search(state, w, nodes, wanted)
+        return _search(state, w, nodes, wanted, spared)
     asleep = state.with_me(battlefield=tuple(replace(t, tapped=True) if _rests(t, only) else t for t in state.me.battlefield))
-    alone = _search(asleep, w, nodes, wanted)                       # one that needs no other mana is found much sooner, and pays for itself
+    alone = _search(asleep, w, nodes, wanted, spared)                       # one that needs no other mana is found much sooner, and pays for itself
     if alone is None or not alone.wins and not _brings(alone.gives):
-        return _search(state, w, nodes, wanted) or alone
+        return _search(state, w, nodes, wanted, spared) or alone
     after = state
     for a in (*alone.start, *alone.turn):
         after = apply(after, a)
@@ -263,7 +265,7 @@ def _brings(gives: tuple[tuple[str, int], ...]) -> bool:
     return any(k not in ("casts", "graveyard") for k, _ in gives)
 
 
-def _search(state: State, w: Wishes, nodes: int, wanted: Callable[[Endless], bool]) -> Endless | None:
+def _search(state: State, w: Wishes, nodes: int, wanted: Callable[[Endless], bool], spared: frozenset[str]) -> Endless | None:
     only, n = w.only, count()
     todo: list[tuple[float, int, tuple[State, ...], tuple[Action, ...]]] = [(0.0, next(n), (state,), ())]
     seen: set[tuple] = set()
@@ -277,7 +279,7 @@ def _search(state: State, w: Wishes, nodes: int, wanted: Callable[[Endless], boo
                 continue
             seen.add(here.key)
             nodes -= 1
-            for a in plays(here, w):
+            for a in plays(here, w, spared):
                 after = apply(here, a)
                 line = (*steps, a)
                 if after.won and after.chance == state.chance and wanted(won := Endless(line, (), (("win", 1),), (), after, True)):
