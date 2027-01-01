@@ -84,6 +84,18 @@
    "commit": "5eb15a3454a44539dc39025b5d03fc958e3d21cb",
    "played": "tr-w01d7, version W",
    "note": "d-7 with the danger judgement: their_clock -6, board_power 0.3, board_body 0.35"
+  },
+  {
+   "name": "d-8",
+   "commit": "50e08b26b966d803421adaa26ab7a2d3025ddff9",
+   "played": "tr-w01d8, version J",
+   "note": "d-7w and: commander damage; what opponents have counts a third of ours; removal kept for a good target; what an ability allows is remembered; more loops found"
+  },
+  {
+   "name": "d-8x",
+   "commit": "12bb3ab62d5257137d6008e975e5d30a56b405fc",
+   "played": "tr-w01d8, version K",
+   "note": "d-8 with power 0.6, a body 0.7, danger -9, an opponent's life -0.033, removal in hand 0.8"
   }
  ]
 }
