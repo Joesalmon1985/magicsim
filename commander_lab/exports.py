@@ -25,7 +25,8 @@ ENGINE_LINKS = ("upstream", "engine-tools/target")   # what the engine needs and
 
 
 def full_hash(commit: str) -> str:
-    r = subprocess.run(["git", "rev-parse", "--verify", "--end-of-options", f"{commit}^{{commit}}"], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run(["git", "rev-parse", "--verify", "--end-of-options", f"{commit}^{{commit}}"], cwd=ROOT, capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL)         # not ours: the launcher reads notes from it meanwhile, and Windows lets nobody else near
     if r.returncode:
         raise ValueError(f"no commit {commit!r} in {ROOT}: {r.stderr.strip()}")
     return r.stdout.strip()
@@ -62,7 +63,7 @@ def export_build(commit: str, engine: bool = False, exports: Path | None = None)
     if not (dest / MARKER).exists():
         if dest.exists():
             raise RuntimeError(f"{dest} exists but is not a finished export; look at it, then remove it")
-        tar = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", "--format=tar", full], cwd=ROOT, capture_output=True, check=True).stdout
+        tar = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", "--format=tar", full], cwd=ROOT, capture_output=True, check=True, stdin=subprocess.DEVNULL).stdout
         base.mkdir(parents=True, exist_ok=True)
         tmp = base / f"{full[:12]}.tmp-{os.getpid()}"
         with tarfile.open(fileobj=io.BytesIO(tar)) as t:
