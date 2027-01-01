@@ -22,6 +22,7 @@ _IMPRINT = re.compile(r"\[Imprinted card - (.+?)\]")
 _COMES_AS = re.compile(r"Use effect of (.+?)\?")          # asked while a card of ours enters that may be a copy
 _TYPE = "Chosen type: "
 _COLOUR = "Chosen color: "
+_CHIEF = re.compile(r"Commander (?:did (\d+) combat damage to player (.+?)\.|\d+ times? played)")
 _LETTERS = {"White": "W", "Blue": "U", "Black": "B", "Red": "R", "Green": "G"}
 HIDDEN = "Face Down"                                       # how the engine lists a card that lies turned over: that is not its name
 EARLY = ("UNTAP", "UPKEEP", "DRAW", "PRECOMBAT_MAIN")        # in this order; after any later step they belong to another turn
@@ -182,7 +183,13 @@ def _thing(c: dict, commanders: tuple[str, ...], in_play: bool = False) -> Thing
                  counters=tuple(sorted((str(k), int(n)) for k, n in (c.get("counters") or {}).items())),
                  imprint="".join(sorted(find(imprint).colours)) if imprint else chosen, token=bool(c.get("token")),
                  commander=card.name in commanders and not c.get("copy"), power=_int(c.get("power")), toughness=_int(c.get("toughness")),
-                 shield=shown(rules) if in_play else frozenset())
+                 shield=shown(rules) if in_play else frozenset(), dealt=_dealt(rules) if in_play else None)
+
+
+def _dealt(rules: tuple[str, ...]) -> tuple[tuple[str, int], ...] | None:
+    """The engine writes it on the commander itself, whoever has it now."""
+    said = [m for r in rules if (m := _CHIEF.match(r))]
+    return tuple(sorted((m[2], int(m[1])) for m in said if m[2])) if said else None
 
 
 def _card(c: dict, rules: tuple[str, ...]) -> Card:

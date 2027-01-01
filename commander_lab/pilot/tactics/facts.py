@@ -164,6 +164,13 @@ def answers(card: Card) -> tuple[v.Counter | v.ExileObject | v.NewTargets, ...]:
 
 
 @lru_cache(maxsize=None)
+def removes(card: Card) -> bool:
+    """A spell that takes a permanent of an opponent's away: one is bound to come that is worth more than the one that is there."""
+    return not card.is_permanent and any(isinstance(e, (v.Destroy, v.ExileObject, v.GainControl)) and getattr(e, "zone", v.BATTLEFIELD) == v.BATTLEFIELD
+                                         or isinstance(e, v.Damage) and not e.to in (v.OPPONENTS, "each opponent") for e in spell_words(card))
+
+
+@lru_cache(maxsize=None)
 def answers_from_hand(card: Card) -> bool:
     """Besides what it is, it can be given up from the hand to take something away: a land that is an answer too."""
     return any(isinstance(e, (v.Counter, v.Destroy, v.Bounce, v.ExileObject)) for a in card.abilities if a.zone == v.HAND for e in words(a.effects))

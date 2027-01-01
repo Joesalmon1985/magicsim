@@ -38,6 +38,8 @@ class Ref:
     name: str = ""
 
 
+LETHAL = 21                                           # of one commander, whatever life is left
+
 UNKNOWN = Ref("unknown", "a milled card")             # one of our graveyard that the plan cannot name yet
 
 
@@ -52,6 +54,7 @@ class Thing:
     imprint: str = ""                                 # colours of the imprinted card
     token: bool = False
     commander: bool = False
+    dealt: tuple[tuple[str, int], ...] | None = None  # a commander, whoever has it now: its combat damage so far to each player, who dies of LETHAL
     power: int | None = None                          # as the prompt shows it, else the card's
     toughness: int | None = None
     given: tuple[Ability, ...] = ()                   # activated abilities it has besides those of its card
@@ -68,6 +71,10 @@ class Thing:
 
     def counter(self, kind: str) -> int:
         return dict(self.counters).get(kind, 0)
+
+    def still_needs(self, whom: str) -> int | None:
+        """The combat damage with which this commander kills that player; None: it is none."""
+        return None if self.dealt is None else LETHAL - dict(self.dealt).get(whom, 0)
 
 
 @dataclass(frozen=True)

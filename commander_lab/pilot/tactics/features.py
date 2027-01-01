@@ -12,7 +12,7 @@ from ..cards.card import Card
 from ..decks.recipe import Deck, ENGINE
 from ..model.mana import outputs
 from ..model.rules import all_abilities, forbidden, holds, power
-from ..model.state import Side, State, Thing, replace
+from ..model.state import LETHAL, Side, State, Thing, replace
 from ..weights import WEIGHTS, total
 from . import facts
 from .ends import runs_out, ways_left
@@ -25,6 +25,7 @@ LOCKS = (v.Forbid, v.Tax, v.TakesSearches, v.MoreMana)
 
 HAND_LIMIT = 7
 MOST_CLOCK = 2.0                                      # they kill us twice over: more is no worse
+MOST_HAND = 10                                        # of an opponent: what is too many is played from before it is given up
 MOST_POWER = 60                                       # of one opponent
 MANA = ("board_land_mana", "board_land_mana_to_come", "board_mana", "board_mana_to_come")
 MOST_MANA = 5                                         # of one source: more is seldom all spent
@@ -76,9 +77,10 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     if state.top:                                                     # the card we draw next, whatever brought it there
         out["top_card"] = total(in_hand(Thing("top", find(state.top[0])), deck, made, coming), WEIGHTS.position)
     out["theirs"] = sum(map(_theirs, state.others))
-    out["their_clock"] = min(MOST_CLOCK, sum(_arms(state, o) for o in state.others if o.life > 0) / max(1, lasts))
+    chiefs = [power(state, t) / max(1, n) for o in state.others for t in o.battlefield if t.dealt and (n := t.still_needs(me.name)) is not None and n < LETHAL]
+    out["their_clock"] = min(MOST_CLOCK, max([sum(_arms(state, o) for o in state.others if o.life > 0) / max(1, lasts), *chiefs]))
     out["their_gift"] = sum(facts.finds_while_here(t.card) for o in state.others for t in o.battlefield if facts.passes_on(t.card))
-    out["their_hand"] = sum(min(o.hand_size, 7) for o in state.others if o.life > 0)
+    out["their_hand"] = sum(min(o.hand_size, MOST_HAND) for o in state.others if o.life > 0)
     out["their_life"] = sum(max(0, min(o.life, 40)) for o in state.others)
     out["an_opponent"] = sum(o.life > 0 for o in state.others)
     out["ways_to_win"] = ways_left(state, deck)
@@ -192,7 +194,7 @@ def in_hand(t: Thing, deck: Deck, made: frozenset[str] | None = None, coming: fr
     if c.is_land:
         return {"hand_land": 1, "hand_land_use": any(a.zone == v.HAND for a in c.abilities) and not facts.answers_from_hand(c),
                 "hand_land_answers": facts.answers_from_hand(c), **piece}
-    return {"hand_card": not t.commander, "hand_searches": part * (bool(deck.recipes and facts.searches(c)) and not facts.finds_only_basics(c)), "hand_answers": part * bool(facts.answers(c)),
+    return {"hand_card": not t.commander, "hand_searches": part * (bool(deck.recipes and facts.searches(c)) and not facts.finds_only_basics(c)), "hand_answers": part * bool(facts.answers(c)), "hand_removes": part * facts.removes(c),
             "hand_draws": part * min(facts.draws(c), 5), "hand_piece": part * piece["hand_piece"]}
 
 

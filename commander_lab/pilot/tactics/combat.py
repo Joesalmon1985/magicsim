@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Set
 from dataclasses import dataclass
 
 from ..cards import vocabulary as v
@@ -49,7 +50,7 @@ def strike(state: State, more: Growth = Growth()) -> tuple[Attack, ...]:
     able = [a for a in able if a[0] > 0]
     out: list[Attack] = []
     for o in sorted((o for o in state.others if o.life > 0), key=lambda o: (-o.life, o.name)):
-        group = _enough(able, o)
+        group = _enough(able, o, {t.id for t in state.me.battlefield if (need := t.still_needs(o.name)) is not None and size(state, t) + more.power >= need})
         if not group:
             return ()
         able = [a for a in able if a not in group]
@@ -72,11 +73,11 @@ def _sheltered(o: Side) -> bool:
         isinstance(e, v.Grant) and whole(e.gives) for t in o.battlefield for trig in t.card.triggers for e in trig.effects)
 
 
-def _enough(able: list[tuple[int, str]], o: Side) -> list[tuple[int, str]]:
-    """The strongest may each be blocked by one untapped creature; the rest must do."""
+def _enough(able: list[tuple[int, str]], o: Side, chiefs: Set[str] = frozenset()) -> list[tuple[int, str]]:
+    """The strongest may each be blocked by one untapped creature; the rest must do. ``chiefs``: our commanders that kill this player with one blow."""
     walls = sum(1 for t in o.battlefield if t.card.is_creature and not t.tapped)
     if not walls:
-        single = [a for a in able if a[0] >= o.life]
+        single = [a for a in able if a[0] >= o.life or a[1] in chiefs]
         if single:
             return [single[-1]]
     for n in range(walls + 1, len(able) + 1):

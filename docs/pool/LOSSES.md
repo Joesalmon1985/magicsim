@@ -122,3 +122,18 @@ Two causes, both general:
 
 Attacks are not a cause: D sends 84 to 91 % of its power, takes more life with it than the others and loses 0.01 to 0.1 creatures each time.
 The second is repaired in build d-7. The first is a build of its own (d-7w), so that matched games can say what it does.
+
+## Three things the pilot did not know (1 January, from the lost games of d-4, d-7 and d-7w)
+
+1. **Commander damage.** 21 combat damage from one commander kills, whatever life is left. The pilot did not count it anywhere, though the engine writes it on the card and the
+   old pilots read it. 18 of 269 lost games ended so, one of them at 42 life to our own stolen commander. It is now part of every fight: blocks, attacks that leave us open, our own
+   kills, and the danger judgement (`tests/pilot/test_commander_damage.py`). In that game at 42 life the pilot would still attack: the last blows were doubled by two effects that it
+   does not foresee.
+2. **What everybody draws helps nobody.** A card of an opponent counted 0.15 of ours, a first guess, and none at all above seven. Measured on 14,419 positions it is 0.30 to 0.42, in both halves of
+   the deals, early and late; the same third holds roughly for life, power and permanents. In one game the pilot paid its mana for "each player draws X" turn after turn until an
+   opponent had 267 power. Now 0.33, for hands and boards.
+3. **Cards in hand against power in play.** In the same fit one point of power is worth more than one card in hand; the pilot says 0.3. That goes with winning and need not cause
+   it (who wins has power), so it is tried by itself: build d-8x takes about half the way (power 0.6, a body 0.7, danger -9).
+
+What the change broke at first, both kept as tests: Murder went on a Llanowar Elves (a removal spell in hand is now worth more than any card), and with a higher price of life the pilot
+no longer paid 4 of 40 life for a card (the price of life is left as it was).

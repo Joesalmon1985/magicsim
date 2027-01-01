@@ -18,7 +18,7 @@ from ..model.apply import apply, resolve_top
 from ..model.move import move
 from ..model.rules import forbidden, hasty, matches
 from ..model.rules import power as size
-from ..model.state import Action, Assault, Item, Kind, Ref, Side, State, Thing, replace
+from ..model.state import LETHAL, Action, Assault, Item, Kind, Ref, Side, State, Thing, replace
 from ..weights import WEIGHTS, total
 from . import facts, risk, threat
 from .asked import decide
@@ -212,6 +212,7 @@ def fought(state: State, fight: tuple[Assault, ...], blocks: Pairs = ()) -> Stat
     there = {t.id: t for s in (state.me, *state.others) for t in s.battlefield}
     lost: dict[str, int] = {}
     dead: set[str] = set()
+    killed: set[str] = set()                                                 # by one commander, whatever life is left
     hit = set(state.hit)
     if unhurt(state, "")[1]:
         fight = ()
@@ -225,12 +226,15 @@ def fought(state: State, fight: tuple[Assault, ...], blocks: Pairs = ()) -> Stat
         if unhurt(state, f.whom)[0]:
             continue
         lost[f.whom] = lost.get(f.whom, 0) + through
+        if (need := a.still_needs(f.whom)) is not None and through >= need:
+            killed.add(f.whom)
         if through and f.whom != state.me.name:
             hit.add(f.whom)
     me = replace(state.me, life=state.me.life - lost.get(state.me.name, 0))
     others = tuple(replace(o, life=o.life - lost.get(o.name, 0), battlefield=tuple(t for t in o.battlefield if t.id not in dead)) for o in state.others)
-    others = tuple(o for o in others if o.life > 0)
-    after = replace(state, me=me, others=others, combat=(), hit=frozenset(hit), lost=me.life <= 0, won=not others and me.life > 0)
+    others = tuple(o for o in others if o.life > 0 and o.name not in killed)
+    lives = me.life > 0 and me.name not in killed
+    after = replace(state, me=me, others=others, combat=(), hit=frozenset(hit), lost=not lives, won=not others and lives)
     return move(after, tuple(t.ref for t in state.me.battlefield if t.id in dead), "graveyard")
 
 
@@ -379,25 +383,30 @@ def _set_off(after: State, sent: State, fight: tuple[Assault, ...], blocked: Pai
 
 def _deadly(state: State) -> bool:
     """Could the creatures we see kill us before our next turn, with ours that stand in their way? Each of ours stops one attacker of
-    each opponent, the strongest it can."""
+    each opponent, the strongest it can; a commander that has hurt us before goes first if two more blows kill (something may double them)."""
+    def kills(t: Thing) -> bool:
+        need = t.still_needs(state.me.name)
+        return need is not None and _theirs(state, o, t) * (1 if need == LETHAL else 2) >= need
     if unhurt(state, state.me.name)[0]:
         return False
     through = 0
     for o in state.others:
         come = sorted((t for t in o.battlefield if t.card.is_creature and _theirs(state, o, t) > 0 and "defender" not in t.card.keywords),
-                      key=lambda t: (-_theirs(state, o, t), t.id))
+                      key=lambda t: (not kills(t), -_theirs(state, o, t), t.id))
         walls = [t for t in state.me.battlefield if t.card.is_creature and not t.tapped]
         for t in come:
             wall = next((b for b in walls if may_block(b, t)), None) if "menace" not in t.card.keywords else None
             if wall is not None:
                 walls.remove(wall)
+            elif kills(t):
+                return True
             else:
                 through += _theirs(state, o, t)
     return through >= state.me.life
 
 
 def _theirs(state: State, o: Side, t: Thing) -> int:
-    return size(state, t)
+    return size(state, t) * (2 if "double_strike" in t.card.keywords else 1)
 
 
 # ---- a deadly attack that blocks alone do not stop ---------------------------------------------------------------
