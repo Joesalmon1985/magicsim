@@ -57,6 +57,7 @@ class Knowledge:
     comes: str = ""                                    # the card of ours that was asked whether it comes as a copy
     lent: frozenset[str] = frozenset()                 # cards in exile that the engine let us play this turn
     used: frozenset[str] = frozenset()                 # permanents whose ability for once a turn was used
+    levels: tuple[str, ...] = ()                      # a Class of ours, once for each level we bought: the board does not show that either
     hosts: tuple[tuple[str, str], ...] = ()            # an Aura or Equipment of ours, and what it was put on: the board does not show it
     guests: tuple[tuple[str, str], ...] = ()           # id of what is ours for this turn only, and where it goes then
 
@@ -111,6 +112,8 @@ def read(req: Any, known: Knowledge) -> State:
     stack = tuple(replace(i, thing=here.get(i.card.name)) if i.mine and not i.is_spell else i for i in stack)
     printed = dict(known.cards)
     me = replace(me, battlefield=_for_now(me.battlefield, {str(c.get("id")) for c in mine.get("battlefield") or [] if c.get("copy")}, printed, dict(known.guests)))
+    if known.levels:
+        me = replace(me, battlefield=tuple(levelled(t, known.levels) for t in me.battlefield))
     if known.hosts:
         there, hosts = {t.id for t in me.battlefield}, dict(known.hosts)
         me = replace(me, battlefield=tuple(replace(t, attached=hosts[t.id]) if hosts.get(t.id) in there else t for t in me.battlefield))
@@ -250,6 +253,11 @@ def _effects_of(card: Card, text: str) -> tuple[Effect, ...]:
     """Which ability this is, by the engine's words for it; else it is said to be unread."""
     said = effects_said(card, text)
     return said if said is not None else (Unsaid(text[:120]),)
+
+
+def levelled(t: Thing, bought: tuple[str, ...]) -> Thing:
+    n = bought.count(t.id)
+    return replace(t, counters=(*(c for c in t.counters if c[0] != "level"), ("level", n))) if n else t
 
 
 def lent_by(req: Any) -> frozenset[str]:

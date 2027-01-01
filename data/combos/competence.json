@@ -283,11 +283,9 @@
 {
 "id": "sb-1020-2866-4659-5202",
 "recognised": true,
-"executed": true,
-"acquired": 4,
-"of": 4,
-"outlets": [],
-"exploited": false
+"executed": false,
+"acquired": 0,
+"of": 4
 },
 {
 "id": "sb-1329-1414-3152",
@@ -491,7 +489,10 @@
 "B3-gisa-and-geralf": [
 {
 "id": "sb-2034-2452-2577",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-2034-2452-3249--56",
@@ -601,8 +602,10 @@
 "executed": true,
 "acquired": 4,
 "of": 4,
-"outlets": [],
-"exploited": false
+"outlets": [
+"Glaring Fleshraker"
+],
+"exploited": true
 },
 {
 "id": "sb-1020-1117-2034-5705",
@@ -652,8 +655,10 @@
 "executed": true,
 "acquired": 4,
 "of": 4,
-"outlets": [],
-"exploited": false
+"outlets": [
+"Glaring Fleshraker"
+],
+"exploited": true
 },
 {
 "id": "sb-1020-2034-2866-5705",
@@ -735,8 +740,10 @@
 "executed": true,
 "acquired": 4,
 "of": 4,
-"outlets": [],
-"exploited": false
+"outlets": [
+"Glaring Fleshraker"
+],
+"exploited": true
 },
 {
 "id": "sb-777-1020-2866-4659",
@@ -889,7 +896,10 @@
 "B3-regna-and-krav": [
 {
 "id": "sb-176-2034-4509",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-176-2292-4509",
@@ -897,7 +907,10 @@
 },
 {
 "id": "sb-176-4050-4509",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 }
 ],
 "B3-karador": [
@@ -919,11 +932,13 @@
 },
 {
 "id": "sb-2281-3175-5256",
-"recognised": false
+"recognised": true,
+"executed": true
 },
 {
 "id": "sb-2281-4681-5256",
-"recognised": false
+"recognised": true,
+"executed": true
 },
 {
 "id": "sb-2281-4681-6798",
@@ -943,7 +958,8 @@
 },
 {
 "id": "sb-67-2281-5256",
-"recognised": false
+"recognised": true,
+"executed": true
 },
 {
 "id": "sb-67-2292-4681",
@@ -1064,7 +1080,8 @@
 },
 {
 "id": "sb-147-5487",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-2034-5010-5618",
@@ -1245,7 +1262,8 @@
 },
 {
 "id": "sb-3000-5670-6578",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-3000-5670-7452",
@@ -1426,11 +1444,9 @@
 {
 "id": "sb-1020-2866-4659-4947",
 "recognised": true,
-"executed": true,
-"acquired": 4,
-"of": 4,
-"outlets": [],
-"exploited": false
+"executed": false,
+"acquired": 2,
+"of": 4
 },
 {
 "id": "sb-1329-3363-4659",
@@ -1685,7 +1701,10 @@
 },
 {
 "id": "sb-1526-5200",
-"recognised": true
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 2
 },
 {
 "id": "sb-1902-2645",
@@ -1818,7 +1837,8 @@
 },
 {
 "id": "sb-147-1235",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-1697-3750",
@@ -1943,7 +1963,8 @@
 },
 {
 "id": "sb-2034-3862-5003",
-"recognised": false
+"recognised": true,
+"executed": true
 },
 {
 "id": "sb-2034-5003-6199",
@@ -2053,7 +2074,13 @@
 },
 {
 "id": "sb-2034-2281-4681",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"Altar of Dementia",
+"Zulaport Cutthroat"
+],
+"exploited": true
 },
 {
 "id": "sb-2034-2947-4881",
@@ -2073,11 +2100,18 @@
 },
 {
 "id": "sb-2281-4050-4681",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"Altar of Dementia",
+"Zulaport Cutthroat"
+],
+"exploited": true
 },
 {
 "id": "sb-2281-4681-5256",
-"recognised": false
+"recognised": true,
+"executed": true
 },
 {
 "id": "sb-2292-2947-4881",
@@ -2113,7 +2147,15 @@
 },
 {
 "id": "sb-67-2034-2281",
-"recognised": false
+"recognised": true,
+"executed": true,
+"acquired": 3,
+"of": 3,
+"outlets": [
+"Altar of Dementia",
+"Zulaport Cutthroat"
+],
+"exploited": true
 },
 {
 "id": "sb-67-2034-4681",
@@ -2141,11 +2183,20 @@
 },
 {
 "id": "sb-67-2281-4050",
-"recognised": false
+"recognised": true,
+"executed": true,
+"acquired": 3,
+"of": 3,
+"outlets": [
+"Altar of Dementia",
+"Zulaport Cutthroat"
+],
+"exploited": true
 },
 {
 "id": "sb-67-2281-5256",
-"recognised": false
+"recognised": true,
+"executed": true
 },
 {
 "id": "sb-67-2292-4681",
@@ -2196,7 +2247,8 @@
 "B4-edgar-markov": [
 {
 "id": "sb-110-3966",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-110-6191",
@@ -2521,11 +2573,15 @@
 },
 {
 "id": "sb-147-1235",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-147-2959",
-"recognised": true
+"recognised": true,
+"executed": true,
+"outlets": [],
+"exploited": false
 },
 {
 "id": "lab-craterhoof",
@@ -2593,7 +2649,8 @@
 },
 {
 "id": "sb-3000-5670-6578",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-326-2522",
@@ -2645,7 +2702,8 @@
 },
 {
 "id": "sb-856-4231-4871-6798",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-856-4231-5670",
@@ -3143,15 +3201,20 @@
 "B5-godo": [
 {
 "id": "sb-147-1235",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-147-2959",
-"recognised": true
+"recognised": true,
+"executed": true,
+"outlets": [],
+"exploited": false
 },
 {
 "id": "sb-147-5487",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-147-6785",
@@ -3215,6 +3278,7 @@
 "executed": true,
 "outlets": [
 "Blasting Station",
+"Glaring Fleshraker",
 "Grinding Station"
 ],
 "exploited": true
@@ -3277,13 +3341,19 @@
 },
 {
 "id": "sb-1414-2626-4986",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"Grinding Station"
+],
+"exploited": true
 },
 {
 "id": "sb-1414-2829-2866-4986",
 "recognised": true,
 "executed": true,
 "outlets": [
+"Altar of Dementia",
 "Blasting Station",
 "Grinding Station"
 ],
@@ -3321,15 +3391,34 @@
 },
 {
 "id": "sb-1778-2034-2626-4986",
-"recognised": false
+"recognised": true,
+"executed": true,
+"acquired": 3,
+"of": 3,
+"outlets": [
+"Altar of Dementia",
+"Blasting Station",
+"Glaring Fleshraker"
+],
+"exploited": true
 },
 {
 "id": "sb-1778-2626-4050-4986",
-"recognised": false
+"recognised": true,
+"executed": true,
+"acquired": 3,
+"of": 3,
+"outlets": [
+"Altar of Dementia",
+"Blasting Station",
+"Grinding Station"
+],
+"exploited": true
 },
 {
 "id": "sb-1778-2626-4986-5256",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-2034-2478-2866-4986",
@@ -3344,7 +3433,16 @@
 },
 {
 "id": "sb-2034-2626-3652-4986",
-"recognised": false
+"recognised": true,
+"executed": true,
+"acquired": 3,
+"of": 3,
+"outlets": [
+"Blasting Station",
+"Glaring Fleshraker",
+"Grinding Station"
+],
+"exploited": true
 },
 {
 "id": "sb-2034-2866-3200-4986",
@@ -3460,11 +3558,26 @@
 },
 {
 "id": "sb-2626-3518-4986",
-"recognised": false
+"recognised": true,
+"executed": true,
+"acquired": 2,
+"of": 2,
+"outlets": [
+"Grinding Station"
+],
+"exploited": true
 },
 {
 "id": "sb-2626-3652-4050-4986",
-"recognised": false
+"recognised": true,
+"executed": true,
+"acquired": 3,
+"of": 3,
+"outlets": [
+"Blasting Station",
+"Grinding Station"
+],
+"exploited": true
 },
 {
 "id": "sb-2626-3652-4986-5256",
@@ -3562,6 +3675,7 @@
 "recognised": true,
 "executed": true,
 "outlets": [
+"Altar of Dementia",
 "Blasting Station",
 "Glaring Fleshraker"
 ],
@@ -3686,7 +3800,8 @@
 },
 {
 "id": "sb-413-1778-2626-4986",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-413-2478-2866-4986",
@@ -3700,7 +3815,8 @@
 },
 {
 "id": "sb-413-2626-3652-4986",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-413-2866-3200-4986",
@@ -3872,7 +3988,8 @@
 },
 {
 "id": "sb-147-5487",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-358-1368-2081",
@@ -4068,7 +4185,8 @@
 },
 {
 "id": "sb-147-5487",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-147-802",
@@ -4197,27 +4315,57 @@
 },
 {
 "id": "sb-273-1202-4763-5147",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"the pieces"
+],
+"exploited": true
 },
 {
 "id": "sb-273-1778-4763-5147",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"the pieces"
+],
+"exploited": true
 },
 {
 "id": "sb-273-2459-4763-5147",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"the pieces"
+],
+"exploited": true
 },
 {
 "id": "sb-273-3558-4763-5147",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"the pieces"
+],
+"exploited": true
 },
 {
 "id": "sb-273-4336-4763-5147",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"the pieces"
+],
+"exploited": true
 },
 {
 "id": "sb-273-862-4763-5147",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [
+"the pieces"
+],
+"exploited": true
 },
 {
 "id": "sb-385-1069-1778-4763",
@@ -4359,7 +4507,10 @@
 },
 {
 "id": "sb-5168-5200",
-"recognised": true
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 2
 },
 {
 "id": "sb-579-2645-4657",
@@ -4678,7 +4829,7 @@
 {
 "id": "sb-1368-2172-3101",
 "recognised": true,
-"executed": false
+"executed": true
 },
 {
 "id": "sb-1368-2172-5195",
@@ -5088,19 +5239,25 @@
 },
 {
 "id": "sb-147-1235",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-147-2959",
-"recognised": true
+"recognised": true,
+"executed": true,
+"outlets": [],
+"exploited": false
 },
 {
 "id": "sb-147-5487",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-147-6106",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-147-6785",
@@ -5660,7 +5817,10 @@
 "B2-g-wilhelt": [
 {
 "id": "sb-2034-2452-2577",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-2438-2452-2577",
@@ -5816,11 +5976,17 @@
 "B3-g-imotekh-the-stormlord": [
 {
 "id": "sb-1020-1117-1913-2034",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-1020-1117-1913-4659",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-1020-1117-2866-4659-5034",
@@ -5828,19 +5994,31 @@
 },
 {
 "id": "sb-1020-1913-2034-2866",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-1020-1913-2034-3689",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-1020-1913-2866-4659",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-1020-1913-3689-4659",
-"recognised": false
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 3
 },
 {
 "id": "sb-1020-2034-2146-2866",
@@ -5852,11 +6030,13 @@
 },
 {
 "id": "sb-1117-1913-2034-3689",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-1117-1913-3689-4659",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-1913-2034-5003",
@@ -5868,11 +6048,17 @@
 },
 {
 "id": "sb-2034-5003-8123",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [],
+"exploited": false
 },
 {
 "id": "sb-4659-5003-8123",
-"recognised": false
+"recognised": true,
+"executed": true,
+"outlets": [],
+"exploited": false
 },
 {
 "id": "sb-777-1020-2034-2866",
@@ -6281,7 +6467,8 @@
 "B4-g-sheoldred": [
 {
 "id": "sb-110-3966",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-110-6191",
@@ -6327,11 +6514,13 @@
 },
 {
 "id": "sb-3966-5755",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-5755-6191",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-690-3966",
@@ -7123,14 +7312,9 @@
 {
 "id": "sb-1020-2034-2866-5202",
 "recognised": true,
-"executed": true,
+"executed": false,
 "acquired": 4,
-"of": 4,
-"outlets": [
-"Marionette Apprentice",
-"Reckless Fireweaver"
-],
-"exploited": true
+"of": 4
 },
 {
 "id": "sb-1020-2866-4659-4908",
@@ -7150,20 +7334,18 @@
 "executed": true,
 "acquired": 4,
 "of": 4,
-"outlets": [],
-"exploited": false
-},
-{
-"id": "sb-1020-2866-4659-5202",
-"recognised": true,
-"executed": true,
-"acquired": 4,
-"of": 4,
 "outlets": [
 "Marionette Apprentice",
 "Reckless Fireweaver"
 ],
 "exploited": true
+},
+{
+"id": "sb-1020-2866-4659-5202",
+"recognised": true,
+"executed": false,
+"acquired": 0,
+"of": 4
 },
 {
 "id": "sb-1329-1558-4840",
@@ -7187,11 +7369,18 @@
 },
 {
 "id": "sb-2034-3910-5003",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-2034-4840-5003",
-"recognised": true
+"recognised": true,
+"executed": true,
+"outlets": [
+"Marionette Apprentice",
+"Reckless Fireweaver"
+],
+"exploited": true
 },
 {
 "id": "sb-2034-5003-6199",
@@ -7203,7 +7392,8 @@
 },
 {
 "id": "sb-3910-4659-5003",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-457-2034-5003",
@@ -7215,7 +7405,8 @@
 },
 {
 "id": "sb-4659-4840-5003",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-4659-5003-6757",
@@ -7521,7 +7712,8 @@
 },
 {
 "id": "sb-2577-5670-6578",
-"recognised": false
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-2842-4050-5544",
@@ -8264,7 +8456,8 @@
 },
 {
 "id": "sb-147-5487",
-"recognised": true
+"recognised": true,
+"executed": false
 },
 {
 "id": "sb-1657-6431",

@@ -68,7 +68,6 @@ def test_read_on_a_card(name: str, kind: type, want: dict) -> None:
 
 
 @pytest.mark.parametrize("text", [
-    "Whenever a creature an opponent controls dies, you gain 1 life.",
     "Whenever an opponent discards a card at random, draw a card.",
     "Whenever a player casts a spell, that player draws a card.",
     "Whenever you cast your third spell each turn, draw a card.",

@@ -353,7 +353,9 @@ class State:
     def statics(self) -> tuple[tuple[Static, str], ...]:
         """Every static in force with its controller's name, collected once."""
         found = [(s, side.name) for side in (self.me, *self.others) for t in side.battlefield for s in t.card.static]
+        from .standing import conditional                 # it asks rules, which reads the state
         found += [(s, side.name) for side in (self.me, *self.others) for t in side.command for s in t.card.static if isinstance(s, FromCommandToo)]
+        found += conditional(self)
         return tuple(found) + tuple((g.gives, self.me.name) for g in self.grants)
 
     @cached_property

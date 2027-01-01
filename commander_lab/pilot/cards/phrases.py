@@ -18,6 +18,8 @@ from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, C
 from .clauses_chiefs import TRIGGERS as _CHIEF_TRIGGERS, ability_text, asked_if, station, tail_of
 from .clauses import COUNT, abilities_in, count_of, effects, lower
 from .statics_more import more as more_statics
+from .clauses_deeds import deeds_line
+from .clauses_standing import standing_line
 from .commander_lines import commander_line
 from .words_more import AreLands, FirstOf
 
@@ -314,7 +316,7 @@ def extra_cost(cost: str) -> tuple[str, tuple[CostPart, ...]] | None:
             if (what := things(m[2])) is None:
                 return None
             out.append(ReturnCost(what, int(count_of(m[1]))))                                         # type: ignore[arg-type]
-        elif m := re.fullmatch(r"put an? (verse) counter on \{this\}", low):
+        elif m := re.fullmatch(r"put an? (verse|-1/-1|-0/-1) counter on \{this\}", low):
             out.append(AddCounters(m[1]))
         elif m := re.fullmatch(rf"remove ({NUMBER}) ([+\d/]+|\w+) counters? from \{{this\}}", low):
             out.append(RemoveCounters(m[2], count_of(m[1])))
@@ -465,7 +467,8 @@ def static(line: str, parts: dict[str, list]) -> bool:
             return False
         parts["static"].append(Unsaid("ward or protection from colours", trifle=True))
         return True
-    if commander_line(line, text, parts) or more_statics(text, parts) or _rule(line, text, parts):
+    if standing_line(line, text, parts) or deeds_line(line, text, parts) or commander_line(line, text, parts) or more_statics(text, parts) \
+            or _rule(line, text, parts):
         return True
     if _WORDLESS.fullmatch(text):
         word = text.split()[0].strip("{}")

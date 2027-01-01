@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import phrases
 from .card import Card, TABLE, make
+from .clauses_standing import from_level
 from .manatext import mana
 from .nouns import token_card
 from .statics_more import across
@@ -93,7 +94,13 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
     keywords: set[str] = set()
     spell = types in ("Instant", "Sorcery")
     later: list[str] = []                                  # what speaks of another line waits for it
+    level, sizes = 0, {}                                   # a Class: the level its following lines come with
     for line in lines:
+        if level:
+            from_level(parts, sizes, level)
+        sizes = {k: len(parts[k]) for k in ("static", "triggers", "abilities")}
+        if bought := re.fullmatch(r"(?:\{\w\})+: Level (\d)", line):
+            level, sizes["abilities"] = int(bought[1]), sizes["abilities"] + 1      # the price itself is not gated
         words = {w.strip().lower() for w in line.split(",")}
         if words and words <= _KEYWORDS:
             keywords |= {w.replace(" ", "_") for w in words}
@@ -101,6 +108,8 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
             later.append(line)
         elif line and not _line(line, parts, spell) and not phrases.read(line, parts, spell):
             parts["static"].append(Unsaid(line[:120], helps=not spell and _only_helps(line)))
+    if level:
+        from_level(parts, sizes, level)
     for line in later:
         if not across(line, parts) and not phrases.read(line, parts, spell):
             parts["static"].append(Unsaid(line[:120], helps=not spell and _only_helps(line)))
@@ -141,7 +150,7 @@ def plain(rule: str) -> str:
     """Without tags and remarks. In a game the engine shows a line break as ": ", after a full stop or the dash of "choose one -"; and it adds
     what it has counted ("Creatures you control: 3")."""
     line = re.sub(r"\s+", " ", re.sub(r"<i>.*?</i>|<[^>]+>|\((?:[^()]*)\)", " ", rule).replace("&mdash;", "-")).strip()
-    line = re.sub(r"(?<=[.\"\u201d-]) ?:(?= |$)", "", line)
+    line = re.sub(r"(?<=[.\"\u201d-])(?: ?:)+(?= |$)", "", line)
     line = re.sub(r"^(STATION \d+\+) ?: ", r"\1 ", line)
     return "" if line == ":" or re.fullmatch(r"[A-Z][^{}.]*: \d+", line) else line
 

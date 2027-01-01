@@ -11,11 +11,12 @@ from ..cards.card import Cost, cost_of
 from ..cards.vocabulary import IT, SELF, YOU
 from . import chance
 from .chiefs import DO as _CHIEFS
+from . import standing
 from .digs import at_random, dig_for_life, exile_until_named, exile_until_repeat, no_library
 from ..cards.words_more import COUNTERED, DamageOne, DoubleOwnPower, NthThisTurn, SearchToSelf
 from .enter import MakeCopies, cast_happens, copies_of, differing, discarded, enter, happened, hurt, imprinted, safe, stop, tapped
 from .more import damage_one, double_own_power, nth_this_turn, to_self
-from .events import buried, life_changed
+from .events import buried, life_changed, their_milled, theirs_died
 from .mana import _more, outputs
 from .move import changed, exiled_instead, from_library, hand_gone, leave, move, paid, put, taps, worth_in_grave, underneath, on_top_of_library
 from .pay import pay
@@ -122,7 +123,7 @@ def _draw(state: State, e: v.Draw, scene: Scene) -> State:
         state = _others_draw(state, e, n, scene)
     if n and state.unsure and (state := chance.happens(state, chance.at_least(state, n), chance.HOW_MANY)).over:
         return state
-    for _ in range(n):
+    for _ in range(standing.drawn(state, n)):
         if state.me.library_size == 0:
             if any(isinstance(s, v.WinsOnEmptyDraw) and who == state.me.name for s, who in state.statics):
                 return replace(state, won=True)
@@ -278,7 +279,7 @@ def _mill(state: State, e: v.Mill, scene: Scene) -> State:
     for s, who in state.statics:
         if isinstance(s, v.MoreMilled) and who == state.me.name:
             n *= s.times
-    return _side(state, whom, lambda s: replace(s, library_size=max(0, s.library_size - n)))
+    return their_milled(_side(state, whom, lambda s: replace(s, library_size=max(0, s.library_size - n))), state, whom.id, scene.item.action)
 
 
 def all_milled(state: State) -> State:
@@ -303,15 +304,15 @@ def _lose_life(state: State, e: v.LoseLife, scene: Scene) -> State:
         return _all_lose(state, n, scene)
     if e.who == v.OPPONENT and not scene.item.card.known and (still := [o for o in state.others if o.life > 0 and not o.lost]):
         low = min(still, key=lambda o: o.life)                                  # the one we can finish soonest
-        return life_changed(_side(state, Ref(low.id, low.name), lambda s: replace(s, life=s.life - n)), v.LIFE_LOST, n, scene.item.action)
+        return life_changed(_side(state, Ref(low.id, low.name), lambda s: replace(s, life=s.life - n)), v.LIFE_LOST, n, scene.item.action, low.id)
     return state if e.who != YOU else hurt(state, n)
 
 
 def _all_lose(state: State, n: int, scene: Scene) -> State:
-    hit = sum(o.life > 0 and not o.lost for o in state.others)
+    hit = [o.id for o in state.others if o.life > 0 and not o.lost]
     state = replace(state, others=tuple(replace(o, life=o.life - n) for o in state.others))
-    for _ in range(hit):
-        state = life_changed(state, v.LIFE_LOST, n, scene.item.action)
+    for whom in hit:
+        state = life_changed(state, v.LIFE_LOST, n, scene.item.action, whom)
     return state
 
 
@@ -355,14 +356,15 @@ def _return(state: State, e: v.Return, scene: Scene) -> State:
 def _gain_life(state: State, e: v.GainLife, scene: Scene) -> State:
     if e.who != YOU:
         return state
-    n = number(state, e.n, scene)
+    n = standing.gained(state, number(state, e.n, scene))
     return life_changed(state.with_me(life=state.me.life + n), v.LIFE_GAINED, n, scene.item.action)
 
 
 def _damage(state: State, e: v.Damage, scene: Scene) -> State:
     n = number(state, e.n, scene)
+    ours, n = standing.dealt(state, n, scene.item.card, to_us=True), standing.dealt(state, n, scene.item.card)
     if e.to == YOU:
-        return hurt(state, n, damage=True)
+        return hurt(state, ours, damage=True)
     if e.to == "each opponent":
         hit = sum(o.life > 0 and not o.lost for o in state.others)
         state = _all_lose(state, n, scene)
@@ -373,9 +375,9 @@ def _damage(state: State, e: v.Damage, scene: Scene) -> State:
         return stop(state, "where the damage goes")
     whom = scene.item.targets[0]
     if whom.id == state.me.id or whom.name == state.me.name:
-        return hurt(state, n, damage=True)
+        return hurt(state, ours, damage=True)
     if any(whom.id == o.id or whom.name == o.name for o in state.others):
-        state = life_changed(_side(state, whom, lambda s: replace(s, life=s.life - n)), v.LIFE_LOST, n, scene.item.action)
+        state = life_changed(_side(state, whom, lambda s: replace(s, life=s.life - n)), v.LIFE_LOST, n, scene.item.action, whom.id)
         return life_changed(state, v.NONCOMBAT_DAMAGE, n, scene.item.action)
     return _die(state, lambda t: t.id == whom.id and _size(t) <= n, scene)
 
@@ -388,8 +390,8 @@ def _die(state: State, dies: Callable[[Thing], bool], scene: Scene) -> State:
     """These creatures die, whoever controls them."""
     def goes(t: Thing) -> bool:
         return t.card.is_creature and dies(t)
-    state = replace(state, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if not goes(t))) for o in state.others))
-    return buried(state, tuple(t.ref for t in state.me.battlefield if goes(t)), scene.item.action)
+    old, state = state, replace(state, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if not goes(t))) for o in state.others))
+    return theirs_died(old, buried(state, tuple(t.ref for t in state.me.battlefield if goes(t)), scene.item.action), scene.item.action)
 
 
 # ---- permanents and the stack ------------------------------------------------------------------------------------
@@ -446,14 +448,14 @@ def _remove(to: str) -> Callable[[State, object, Scene], State]:
                 state = enter(state, Thing(t.id, t.card, commander=t.commander, token=t.token), scene.item.action) if not t.token else state
             return state
         back = [i.thing for i in state.stack if i.id in ids and i.mine and i.thing and not i.is_copy]
-        state = replace(state, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if t.id not in ids),
+        before, state = state, replace(state, others=tuple(replace(o, battlefield=tuple(t for t in o.battlefield if t.id not in ids),
                                                     graveyard=tuple(t for t in o.graveyard if t.id not in ids)) for o in state.others),
                         stack=tuple(i for i in state.stack if i.id not in ids))
         state = put(state, tuple(back), to) if back else state                # our own spell taken off the stack
         refs, end = tuple(t.ref for t in (*state.me.battlefield, *state.me.graveyard) if t.id in ids), getattr(e, "to", to)
         if end == v.TOP and e.what.name == SELF and not scene.item.card.known:          # type: ignore[attr-defined]
             return on_top_of_library(state, refs)
-        return buried(state, refs, scene.item.action) if end == v.GRAVEYARD else move(state, refs, end)
+        return theirs_died(before, buried(state, refs, scene.item.action), scene.item.action) if end == v.GRAVEYARD else move(state, refs, end)
     return do
 
 
@@ -470,7 +472,8 @@ def _sacrifice(state: State, e: v.MakeSacrifice, scene: Scene) -> State:
         return buried(state, (scene.me.ref,), scene.item.action)
     if e.who != YOU:
         n = number(state, e.count, scene)
-        state = replace(state, others=tuple(_without_worst(o, e.what, n) if o in _hit(state, e.who, scene) else o for o in state.others))
+        old, state = state, replace(state, others=tuple(_without_worst(o, e.what, n) if o in _hit(state, e.who, scene) else o for o in state.others))
+        state = theirs_died(old, state, scene.item.action)
     if e.who not in (YOU, v.EACH) or not any(matches(e.what, t.card, thing=t) for t in state.me.battlefield):
         return state
     pick = scene.pick("sacrifice")
@@ -690,7 +693,7 @@ _DO: dict[type, Callable[..., State]] = {
     v.Grant: _grant,
     DamageOne: damage_one, DoubleOwnPower: double_own_power, NthThisTurn: lambda s, e, c: nth_this_turn(s, e, c, resolve),
     SearchToSelf: lambda s, e, c: to_self(s, _search(s, e, c), c),
-    **_CHIEFS,
+    **_CHIEFS, **standing.DO,
 }
 
 

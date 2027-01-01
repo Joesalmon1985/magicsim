@@ -11,6 +11,8 @@ from ..cards import vocabulary as v
 from ..cards.card import Card, make, parts_of
 from ..cards.vocabulary import SELF, YOU
 from ..cards.words_more import AreLands, ComesWith, EminenceTrigger, GivesStorm, MANA_SPENT, OneMoreCounter
+from ..cards.words_standing import ChoosesColour
+from .standing import counters_on
 from .move import changed, move, put
 from .rules import amount, best_card_type, best_type, holds, matches
 from .state import Action, Item, Ref, Spend, State, Thing, UNNAMED, replace
@@ -133,6 +135,8 @@ def was_of(state: State, item: Item) -> frozenset[str]:
         words.add("cast without mana")
     if item.zone == "graveyard":
         words.add("cast from a graveyard")
+    if item.zone in ("graveyard", "exile", "command"):
+        words.add("cast from elsewhere")
     if (a := item.action) is not None:
         words |= parts_of(item.way)
         if item.free and a.source is not None and a.source.name != item.card.name:
@@ -193,6 +197,9 @@ def happened(state: State, when: str, things: Iterable[Thing], action: Action | 
                         and matches(trig.what, it.card, thing=it, asker=t.card) and not (trig.what.other and t.id == it.id) \
                         and holds(state, trig.condition, me=t, was=was):
                     state = trigger(state, t, trig, action, it)
+        for g in state.grants:
+            if isinstance(g.gives, v.Trigger) and g.what == "ours" and g.gives.when == when and matches(g.gives.what, it.card, thing=it):
+                state = trigger(state, it, g.gives, action, it)                # for the rest of the turn (Glimpse of Nature)
     return state
 
 
@@ -230,10 +237,9 @@ def _more_counters(state: State, thing: Thing, counters: tuple[tuple[str, int], 
         if isinstance(s, ComesWith) and who == state.me.name and matches(s.what, thing.card, thing=thing) \
                 and not (s.what.other and any(x is s for x in thing.card.static)):
             counters = with_counters(counters, s.kind, amount(state, s.n))
-    if more := extra_counters(state):
-        for kind, n in counters:
-            if n > 0:
-                counters = with_counters(counters, kind, more)
+    for kind, n in counters:
+        if n > 0 and (more := counters_on(state, thing, kind, n) - n):
+            counters = with_counters(counters, kind, more)
     return counters
 
 
@@ -289,6 +295,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     choice = next((e for e in thing.card.enters if isinstance(e, v.ChoosesType)), None)
     named = "" if choice is None else best_card_type(state, choice.among) if choice.among else best_type(state)
     new = replace(thing, card=of_kind(thing.card, named) if named else thing.card, tapped=is_tapped, counters=counters, of_type=named)
+    if any(isinstance(e, ChoosesColour) for e in thing.card.enters):
+        new = replace(new, imprint=state.colours[:1])
     state = put(state, (new,), "battlefield")
     if "haste" in but.keywords:
         state = changed(state, new.id, sick=False)

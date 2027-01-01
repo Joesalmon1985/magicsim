@@ -12,7 +12,7 @@ from .enter import cast_happens, enter, happened, life_paid, stop, tapped, was_o
 from .events import buried, died, left_graveyard
 from .making import grow
 from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps, worth_in_grave
-from .rules import PLUS, all_abilities, countered_if_free, escapes, leave_used, matches, still_in
+from .rules import MINUS, PLUS, all_abilities, countered_if_free, escapes, leave_used, matches, still_in, toughness
 from .state import Action, Item, Kind, LIB, PASS, Payment, State, Thing, UNKNOWN, UNNAMED, replace
 
 
@@ -153,8 +153,8 @@ def _activate(state: State, thing: Thing, action: Action) -> State:
         if isinstance(c, (v.RemoveCounters, v.AddCounters)):
             n = (action.x if c.count == "X" else c.count) * (-1 if isinstance(c, v.RemoveCounters) else 1)      # type: ignore[operator]
             left = dict(thing.counters).get(c.kind, 0) + n
-            state = grow(state, thing, c.kind, n)
-            if v.PLANESWALKER in thing.card.types and left <= 0:
+            state = grow(state, thing, c.kind, n, cost=True)
+            if v.PLANESWALKER in thing.card.types and left <= 0 or c.kind == MINUS and (now := state.thing(thing.id)) is not None and toughness(now) <= 0:
                 state = move(state, (thing.ref,), "graveyard")
     item = Item(f"ability:{thing.id}:{len(state.stack)}", thing.card, True, state.me.name, ability.effects, False, action,
                 action.targets, source=thing.id, thing=thing)

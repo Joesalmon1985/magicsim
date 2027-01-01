@@ -2,6 +2,82 @@
 "schema": 1,
 "recipes": [
 {
+"id": "sb-1020-1117-1913-2034",
+"name": "Imotekh the Stormlord + Junk Diver + Myr Retriever + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Imotekh the Stormlord",
+"Junk Diver",
+"Myr Retriever",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Junk Diver"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Imotekh the Stormlord",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1117-1913-4659",
+"name": "Imotekh the Stormlord + Junk Diver + Myr Retriever + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Imotekh the Stormlord",
+"Junk Diver",
+"Myr Retriever",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Junk Diver"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Imotekh the Stormlord",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
 "id": "sb-1020-1117-2034-3003",
 "name": "Myr Retriever + Junk Diver + Ashnod's Altar + Mycosynth Golem",
 "aim": "engine",
@@ -99,6 +175,158 @@
 ],
 "needs": [
 "Crime Novelist",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1913-2034-2866",
+"name": "Imotekh the Stormlord + Scrap Trawler + Myr Retriever + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Imotekh the Stormlord",
+"Scrap Trawler",
+"Myr Retriever",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Imotekh the Stormlord",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1913-2034-3689",
+"name": "Imotekh the Stormlord + Myr Retriever + Workshop Assistant + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Imotekh the Stormlord",
+"Myr Retriever",
+"Workshop Assistant",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Workshop Assistant"
+}
+],
+"needs": [
+"Imotekh the Stormlord",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1913-2866-4659",
+"name": "Imotekh the Stormlord + Scrap Trawler + Myr Retriever + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Imotekh the Stormlord",
+"Scrap Trawler",
+"Myr Retriever",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Scrap Trawler"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+}
+],
+"needs": [
+"Imotekh the Stormlord",
+"Krark-Clan Ironworks"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1020-1913-3689-4659",
+"name": "Imotekh the Stormlord + Myr Retriever + Workshop Assistant + Krark-Clan Ironworks",
+"aim": "engine",
+"pieces": [
+"Imotekh the Stormlord",
+"Myr Retriever",
+"Workshop Assistant",
+"Krark-Clan Ironworks"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Myr Retriever"
+},
+{
+"how": "tap",
+"card": "Krark-Clan Ironworks"
+},
+{
+"how": "cast",
+"card": "Workshop Assistant"
+}
+],
+"needs": [
+"Imotekh the Stormlord",
 "Krark-Clan Ironworks"
 ],
 "weight": 0.53
@@ -715,6 +943,141 @@
 "weight": 0.6
 },
 {
+"id": "sb-1526-5200",
+"name": "Circle of Dreams Druid + Sword of the Paruns",
+"aim": "engine",
+"pieces": [
+"Circle of Dreams Druid",
+"Sword of the Paruns"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Circle of Dreams Druid"
+},
+{
+"how": "use",
+"card": "Sword of the Paruns",
+"key": "ability 1"
+}
+],
+"needs": [
+"Circle of Dreams Druid",
+"Sword of the Paruns"
+],
+"weight": 0.8
+},
+{
+"id": "sb-176-2034-4509",
+"name": "Requiem Angel + Divine Visitation + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Requiem Angel",
+"Divine Visitation",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+}
+],
+"needs": [
+"Requiem Angel",
+"Divine Visitation",
+"Ashnod's Altar"
+],
+"weight": 0.6
+},
+{
+"id": "sb-176-4050-4509",
+"name": "Requiem Angel + Divine Visitation + Phyrexian Altar",
+"aim": "engine",
+"pieces": [
+"Requiem Angel",
+"Divine Visitation",
+"Phyrexian Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Phyrexian Altar"
+}
+],
+"needs": [
+"Requiem Angel",
+"Divine Visitation",
+"Phyrexian Altar"
+],
+"weight": 0.6
+},
+{
+"id": "sb-1778-2034-2626-4986",
+"name": "Teshar, Ancestor's Apostle + Salvager of Ruin + Memnite + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Memnite",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "use",
+"card": "Salvager of Ruin",
+"key": "ability 1",
+"at": "Memnite"
+},
+{
+"how": "cast",
+"card": "Memnite"
+}
+],
+"needs": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ashnod's Altar"
+],
+"weight": 0.53
+},
+{
+"id": "sb-1778-2626-4050-4986",
+"name": "Teshar, Ancestor's Apostle + Salvager of Ruin + Memnite + Phyrexian Altar",
+"aim": "engine",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Memnite",
+"Phyrexian Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Phyrexian Altar"
+},
+{
+"how": "use",
+"card": "Salvager of Ruin",
+"key": "ability 1",
+"at": "Memnite"
+},
+{
+"how": "cast",
+"card": "Memnite"
+}
+],
+"needs": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Phyrexian Altar"
+],
+"weight": 0.53
+},
+{
 "id": "sb-1902-5200",
 "name": "Wirewood Channeler + Sword of the Paruns",
 "aim": "engine",
@@ -738,6 +1101,64 @@
 "Sword of the Paruns"
 ],
 "weight": 0.8
+},
+{
+"id": "sb-2034-2452-2577",
+"name": "Gravecrawler + Rooftop Storm + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Gravecrawler",
+"Rooftop Storm",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "cast",
+"card": "Gravecrawler"
+}
+],
+"needs": [
+"Rooftop Storm",
+"Ashnod's Altar"
+],
+"weight": 0.6
+},
+{
+"id": "sb-2034-2626-3652-4986",
+"name": "Teshar, Ancestor's Apostle + Salvager of Ruin + Ornithopter + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ornithopter",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+},
+{
+"how": "use",
+"card": "Salvager of Ruin",
+"key": "ability 1",
+"at": "Ornithopter"
+},
+{
+"how": "cast",
+"card": "Ornithopter"
+}
+],
+"needs": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ashnod's Altar"
+],
+"weight": 0.53
 },
 {
 "id": "sb-2577-3025-5670",
@@ -789,6 +1210,70 @@
 "Nyxbloom Ancient"
 ],
 "weight": 0.8
+},
+{
+"id": "sb-2626-3518-4986",
+"name": "Teshar, Ancestor's Apostle + Salvager of Ruin + Lion's Eye Diamond",
+"aim": "engine",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Lion's Eye Diamond"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Lion's Eye Diamond"
+},
+{
+"how": "use",
+"card": "Salvager of Ruin",
+"key": "ability 1",
+"at": "Lion's Eye Diamond"
+},
+{
+"how": "cast",
+"card": "Lion's Eye Diamond"
+}
+],
+"needs": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin"
+],
+"weight": 0.6
+},
+{
+"id": "sb-2626-3652-4050-4986",
+"name": "Teshar, Ancestor's Apostle + Salvager of Ruin + Ornithopter + Phyrexian Altar",
+"aim": "engine",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ornithopter",
+"Phyrexian Altar"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Phyrexian Altar"
+},
+{
+"how": "use",
+"card": "Salvager of Ruin",
+"key": "ability 1",
+"at": "Ornithopter"
+},
+{
+"how": "cast",
+"card": "Ornithopter"
+}
+],
+"needs": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Phyrexian Altar"
+],
+"weight": 0.53
 },
 {
 "id": "sb-2811-3000-5670",
@@ -955,6 +1440,59 @@
 "weight": 0.8
 },
 {
+"id": "sb-5168-5200",
+"name": "Bloom Tender + Sword of the Paruns",
+"aim": "engine",
+"pieces": [
+"Bloom Tender",
+"Sword of the Paruns"
+],
+"loop": [
+{
+"how": "tap",
+"card": "Bloom Tender"
+},
+{
+"how": "use",
+"card": "Sword of the Paruns",
+"key": "ability 1"
+}
+],
+"needs": [
+"Bloom Tender",
+"Sword of the Paruns"
+],
+"weight": 0.8
+},
+{
+"id": "sb-67-2034-2281",
+"name": "Saffi Eriksdotter + Reveillark + Ashnod's Altar",
+"aim": "engine",
+"pieces": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Ashnod's Altar"
+],
+"loop": [
+{
+"how": "use",
+"card": "Saffi Eriksdotter",
+"key": "ability 1",
+"at": "Reveillark"
+},
+{
+"how": "tap",
+"card": "Ashnod's Altar"
+}
+],
+"needs": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Ashnod's Altar"
+],
+"weight": 0.6
+},
+{
 "id": "sb-67-2034-4681",
 "name": "Karmic Guide + Reveillark + Ashnod's Altar",
 "aim": "engine",
@@ -977,6 +1515,34 @@
 "Karmic Guide",
 "Reveillark",
 "Ashnod's Altar"
+],
+"weight": 0.6
+},
+{
+"id": "sb-67-2281-4050",
+"name": "Saffi Eriksdotter + Reveillark + Phyrexian Altar",
+"aim": "engine",
+"pieces": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Phyrexian Altar"
+],
+"loop": [
+{
+"how": "use",
+"card": "Saffi Eriksdotter",
+"key": "ability 1",
+"at": "Reveillark"
+},
+{
+"how": "tap",
+"card": "Phyrexian Altar"
+}
+],
+"needs": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Phyrexian Altar"
 ],
 "weight": 0.6
 },
@@ -1296,6 +1862,26 @@
 "ends": true
 },
 {
+"id": "sb-1020-1117-1913-2034",
+"pieces": [
+"Imotekh the Stormlord",
+"Junk Diver",
+"Myr Retriever",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1117-1913-4659",
+"pieces": [
+"Imotekh the Stormlord",
+"Junk Diver",
+"Myr Retriever",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
 "id": "sb-1020-1117-2034-3003",
 "pieces": [
 "Myr Retriever",
@@ -1322,6 +1908,46 @@
 "Krark-Clan Ironworks",
 "Myr Retriever",
 "Junk Diver"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1913-2034-2866",
+"pieces": [
+"Imotekh the Stormlord",
+"Scrap Trawler",
+"Myr Retriever",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1913-2034-3689",
+"pieces": [
+"Imotekh the Stormlord",
+"Myr Retriever",
+"Workshop Assistant",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1913-2866-4659",
+"pieces": [
+"Imotekh the Stormlord",
+"Scrap Trawler",
+"Myr Retriever",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
+"id": "sb-1020-1913-3689-4659",
+"pieces": [
+"Imotekh the Stormlord",
+"Myr Retriever",
+"Workshop Assistant",
+"Krark-Clan Ironworks"
 ],
 "ends": false
 },
@@ -1514,6 +2140,26 @@
 "ends": true
 },
 {
+"id": "sb-1117-1913-2034-3689",
+"pieces": [
+"Imotekh the Stormlord",
+"Junk Diver",
+"Workshop Assistant",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1117-1913-3689-4659",
+"pieces": [
+"Imotekh the Stormlord",
+"Junk Diver",
+"Workshop Assistant",
+"Krark-Clan Ironworks"
+],
+"ends": false
+},
+{
 "id": "sb-129-4131",
 "pieces": [
 "Kinnan, Bonder Prodigy",
@@ -1640,6 +2286,15 @@
 "ends": false
 },
 {
+"id": "sb-1414-2626-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Lotus Petal"
+],
+"ends": false
+},
+{
 "id": "sb-1414-2829-2866-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -1747,6 +2402,14 @@
 "ends": false
 },
 {
+"id": "sb-1526-5200",
+"pieces": [
+"Circle of Dreams Druid",
+"Sword of the Paruns"
+],
+"ends": false
+},
+{
 "id": "sb-1575-4231-4659",
 "pieces": [
 "Nuka-Cola Vending Machine",
@@ -1772,6 +2435,54 @@
 "Training Grounds"
 ],
 "ends": false
+},
+{
+"id": "sb-176-2034-4509",
+"pieces": [
+"Requiem Angel",
+"Divine Visitation",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-176-4050-4509",
+"pieces": [
+"Requiem Angel",
+"Divine Visitation",
+"Phyrexian Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1778-2034-2626-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Memnite",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1778-2626-4050-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Memnite",
+"Phyrexian Altar"
+],
+"ends": false
+},
+{
+"id": "sb-1778-2626-4986-5256",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Memnite",
+"Altar of Dementia"
+],
+"ends": true
 },
 {
 "id": "sb-1902-5200",
@@ -1836,6 +2547,24 @@
 "ends": false
 },
 {
+"id": "sb-2034-2281-4681",
+"pieces": [
+"Saffi Eriksdotter",
+"Ashnod's Altar",
+"Karmic Guide"
+],
+"ends": false
+},
+{
+"id": "sb-2034-2452-2577",
+"pieces": [
+"Gravecrawler",
+"Rooftop Storm",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
 "id": "sb-2034-2478-2866-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -1850,6 +2579,16 @@
 "pieces": [
 "Gravecrawler",
 "Pitiless Plunderer",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
+"id": "sb-2034-2626-3652-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ornithopter",
 "Ashnod's Altar"
 ],
 "ends": false
@@ -1885,12 +2624,75 @@
 "ends": false
 },
 {
+"id": "sb-2034-3862-5003",
+"pieces": [
+"Nim Deathmantle",
+"Ashnod's Altar",
+"Orcish Bowmasters"
+],
+"ends": true
+},
+{
+"id": "sb-2034-3910-5003",
+"pieces": [
+"Nim Deathmantle",
+"Ashnod's Altar",
+"Breya, Etherium Shaper"
+],
+"ends": false
+},
+{
+"id": "sb-2034-4840-5003",
+"pieces": [
+"Nim Deathmantle",
+"Ashnod's Altar",
+"Myr Battlesphere"
+],
+"ends": false
+},
+{
+"id": "sb-2034-5003-8123",
+"pieces": [
+"Nim Deathmantle",
+"Ashnod's Altar",
+"Royal Warden"
+],
+"ends": false
+},
+{
 "id": "sb-2059-4499",
 "pieces": [
 "Village Bell-Ringer",
 "Emiel the Blessed"
 ],
 "ends": false
+},
+{
+"id": "sb-2281-3175-5256",
+"pieces": [
+"Saffi Eriksdotter",
+"Altar of Dementia",
+"Sun Titan"
+],
+"ends": true
+},
+{
+"id": "sb-2281-4050-4681",
+"pieces": [
+"Saffi Eriksdotter",
+"Phyrexian Altar",
+"Karmic Guide"
+],
+"ends": false
+},
+{
+"id": "sb-2281-4681-5256",
+"pieces": [
+"Saffi Eriksdotter",
+"Altar of Dementia",
+"Karmic Guide"
+],
+"ends": true
 },
 {
 "id": "sb-2364-2829-2866-4986",
@@ -1999,6 +2801,15 @@
 "ends": true
 },
 {
+"id": "sb-2577-5670-6578",
+"pieces": [
+"Warren Soultrader",
+"Gravecrawler",
+"Sephiroth, Fabled SOLDIER"
+],
+"ends": true
+},
+{
 "id": "sb-2585-2829-2866-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -2027,12 +2838,91 @@
 "ends": false
 },
 {
+"id": "sb-2626-3518-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Lion's Eye Diamond"
+],
+"ends": false
+},
+{
+"id": "sb-2626-3652-4050-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ornithopter",
+"Phyrexian Altar"
+],
+"ends": false
+},
+{
 "id": "sb-2645-5168",
 "pieces": [
 "Bloom Tender",
 "Staff of Domination"
 ],
 "ends": false
+},
+{
+"id": "sb-273-1202-4763-5147",
+"pieces": [
+"Koll, the Forgemaster",
+"Goblin Bombardment",
+"Shuko",
+"Myr Moonvessel"
+],
+"ends": true
+},
+{
+"id": "sb-273-1778-4763-5147",
+"pieces": [
+"Koll, the Forgemaster",
+"Goblin Bombardment",
+"Shuko",
+"Memnite"
+],
+"ends": true
+},
+{
+"id": "sb-273-2459-4763-5147",
+"pieces": [
+"Koll, the Forgemaster",
+"Goblin Bombardment",
+"Shuko",
+"Rograkh, Son of Rohgahh"
+],
+"ends": true
+},
+{
+"id": "sb-273-3558-4763-5147",
+"pieces": [
+"Koll, the Forgemaster",
+"Goblin Bombardment",
+"Shuko",
+"Crookshank Kobolds"
+],
+"ends": true
+},
+{
+"id": "sb-273-4336-4763-5147",
+"pieces": [
+"Koll, the Forgemaster",
+"Goblin Bombardment",
+"Shuko",
+"Kobolds of Kher Keep"
+],
+"ends": true
+},
+{
+"id": "sb-273-862-4763-5147",
+"pieces": [
+"Koll, the Forgemaster",
+"Goblin Bombardment",
+"Shuko",
+"Crimson Kobolds"
+],
+"ends": true
 },
 {
 "id": "sb-2811-3000-5670",
@@ -2262,6 +3152,15 @@
 "ends": true
 },
 {
+"id": "sb-3000-5670-6578",
+"pieces": [
+"Warren Soultrader",
+"Sephiroth, Fabled SOLDIER",
+"Chatterfang, Squirrel General"
+],
+"ends": true
+},
+{
 "id": "sb-3000-5670-7452",
 "pieces": [
 "Warren Soultrader",
@@ -2321,6 +3220,15 @@
 "ends": false
 },
 {
+"id": "sb-3910-4659-5003",
+"pieces": [
+"Nim Deathmantle",
+"Krark-Clan Ironworks",
+"Breya, Etherium Shaper"
+],
+"ends": false
+},
+{
 "id": "sb-392-1368-2172",
 "pieces": [
 "Birgi, God of Storytelling",
@@ -2328,6 +3236,14 @@
 "Burning Inquiry"
 ],
 "ends": false
+},
+{
+"id": "sb-3966-5755",
+"pieces": [
+"Exquisite Blood",
+"Enduring Tenacity"
+],
+"ends": true
 },
 {
 "id": "sb-413-1020-1414-4986",
@@ -2380,6 +3296,16 @@
 "ends": true
 },
 {
+"id": "sb-413-1778-2626-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Memnite",
+"Blasting Station"
+],
+"ends": true
+},
+{
 "id": "sb-413-2478-2866-4986",
 "pieces": [
 "Teshar, Ancestor's Apostle",
@@ -2396,6 +3322,16 @@
 "Workshop Assistant",
 "Blasting Station",
 "Mishra's Bauble"
+],
+"ends": true
+},
+{
+"id": "sb-413-2626-3652-4986",
+"pieces": [
+"Teshar, Ancestor's Apostle",
+"Salvager of Ruin",
+"Ornithopter",
+"Blasting Station"
 ],
 "ends": true
 },
@@ -2438,12 +3374,46 @@
 "ends": false
 },
 {
+"id": "sb-4659-4840-5003",
+"pieces": [
+"Nim Deathmantle",
+"Krark-Clan Ironworks",
+"Myr Battlesphere"
+],
+"ends": false
+},
+{
+"id": "sb-4659-5003-8123",
+"pieces": [
+"Nim Deathmantle",
+"Krark-Clan Ironworks",
+"Royal Warden"
+],
+"ends": false
+},
+{
+"id": "sb-5168-5200",
+"pieces": [
+"Bloom Tender",
+"Sword of the Paruns"
+],
+"ends": false
+},
+{
 "id": "sb-570-2645",
 "pieces": [
 "Faeburrow Elder",
 "Staff of Domination"
 ],
 "ends": false
+},
+{
+"id": "sb-5755-6191",
+"pieces": [
+"Bloodthirsty Conqueror",
+"Enduring Tenacity"
+],
+"ends": true
 },
 {
 "id": "sb-6006-7686-7730",
@@ -2471,6 +3441,15 @@
 "ends": false
 },
 {
+"id": "sb-67-2034-2281",
+"pieces": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Ashnod's Altar"
+],
+"ends": false
+},
+{
 "id": "sb-67-2034-4681",
 "pieces": [
 "Karmic Guide",
@@ -2478,6 +3457,24 @@
 "Ashnod's Altar"
 ],
 "ends": false
+},
+{
+"id": "sb-67-2281-4050",
+"pieces": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Phyrexian Altar"
+],
+"ends": false
+},
+{
+"id": "sb-67-2281-5256",
+"pieces": [
+"Saffi Eriksdotter",
+"Reveillark",
+"Altar of Dementia"
+],
+"ends": true
 },
 {
 "id": "sb-67-4050-4681",

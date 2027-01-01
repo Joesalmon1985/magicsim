@@ -15,7 +15,7 @@ from ..cards.card import Card
 from ..model.effects import MakeCopies
 from ..model.move import paid
 from ..cards.words_more import GivesStorm
-from ..model.read import Knowledge, bind_commanders, lent_by, read, remember
+from ..model.read import Knowledge, bind_commanders, lent_by, levelled, read, remember
 from ..model.rules import all_abilities, leave_used, matches
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Thing, replace
 from ..tactics.facts import words
@@ -108,13 +108,15 @@ class Memory:
         state = bind_commanders(read(req, self.known), req.legal.choices)
         last = self.last if self.last is not None and self.last.turn == state.turn else None
         self._count_casts(last, state)
-        worn = self.known.hosts
+        worn, levels = self.known.hosts, self.known.levels
         self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
         there = {t.id for t in state.me.battlefield}
         self.known = replace(self.known, hosts=tuple((a, b) for a, b in self.known.hosts if a in there and b in there))
         if self.known.hosts != worn:
             hosts = dict(self.known.hosts)
             state = state.with_me(battlefield=tuple(replace(t, attached=hosts.get(t.id, "")) for t in state.me.battlefield))
+        if self.known.levels != levels:
+            state = state.with_me(battlefield=tuple(levelled(t, self.known.levels) for t in state.me.battlefield))
         self._bans(last, state, req)
         self.came = (*_new(last, state), *self.came)
         if new := _guests(last, state):
@@ -229,6 +231,8 @@ class Memory:
     def _worn(self, item: Item) -> None:
         """An Aura that came, or an ability that attaches: what it was put on is there for as long as both are."""
         what = item.card.cast if item.is_spell else item.effects
+        if not item.is_spell and any(isinstance(e, v.PutCounters) and e.kind == "level" for e in what):
+            self.known = replace(self.known, levels=(*self.known.levels, item.id))
         if item.targets and any(isinstance(e, v.Attach) for e in what):
             hosts = {a: b for a, b in self.known.hosts if a != item.id}
             self.known = replace(self.known, hosts=(*hosts.items(), (item.id, item.targets[0].id)))

@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from ..cards import vocabulary as v
+from ..cards.words_deeds import THEIR_GRAVE, counters_on
 from .enter import NOTHING, trigger
 from .move import exiled_instead, move
 from .rules import holds, matches, sees_death
@@ -58,11 +59,11 @@ def left_graveyard(before: State, after: State, action: Action | None) -> State:
     return after
 
 
-def life_changed(state: State, when: str, n: int, action: Action | None) -> State:
-    """We gained (``LIFE_GAINED``) or an opponent lost (``LIFE_LOST``) so much life."""
+def life_changed(state: State, when: str, n: int, action: Action | None, whom: str = "") -> State:
+    """We gained (``LIFE_GAINED``) or an opponent lost (``LIFE_LOST``) so much life; ``whom``: which one."""
     if n <= 0:
         return state
-    much = Thing(f"{when}:{n}", NOTHING, counters=((v.THAT_MUCH, n),))
+    much = Thing(f"{when}:{n}", NOTHING, counters=((v.THAT_MUCH, n),), of_type=whom)
     for t in state.me.battlefield:
         if not t.card.known:
             for trig in t.card.triggers:
@@ -71,4 +72,49 @@ def life_changed(state: State, when: str, n: int, action: Action | None) -> Stat
     return state
 
 
-__all__ = ["buried", "died", "left_graveyard", "life_changed"]
+def counters_put(state: State, thing: Thing, kind: str, n: int, action: Action | None, theirs: bool = False) -> State:
+    """We put ``n`` counters of this kind on a permanent."""
+    if n <= 0:
+        return state
+    about = replace(thing, counters=((v.THAT_MUCH, n),))
+    for t in state.me.battlefield:
+        if not t.card.known:
+            for trig in t.card.triggers:
+                if trig.when in (counters_on(kind), counters_on("any")) and (t.id == thing.id if trig.what == v.SELF else not isinstance(trig.what, str) and matches(
+                        trig.what, thing.card, thing=thing, whose=v.OPPONENT if theirs else v.YOU, asker=t.card)) and holds(state, trig.condition, me=t):
+                    state = trigger(state, t, trig, action, about)
+    return state
+
+
+def theirs_died(before: State, after: State, action: Action | None) -> State:
+    """Creatures of opponents that were there before and are gone now have died."""
+    if before.others is after.others:
+        return after
+    watchers = [(t, trig) for t in after.me.battlefield if not t.card.known for trig in t.card.triggers if trig.when == v.DIES and not isinstance(trig.what, str)]
+    if not watchers:
+        return after
+    still = {t.id for o in after.others for t in o.battlefield}
+    for o in before.others:
+        for it in o.battlefield:
+            if it.id not in still and it.card.is_creature:
+                for t, trig in watchers:
+                    if matches(trig.what, it.card, thing=it, whose=v.OPPONENT, asker=t.card) and holds(after, trig.condition, me=t):
+                        after = trigger(after, t, trig, action, replace(it, of_type=o.id))
+    return after
+
+
+def their_milled(after: State, before: State, whom: str, action: Action | None) -> State:
+    """Cards have gone from an opponent's library to the graveyard."""
+    n = sum(o.library_size for o in before.others) - sum(o.library_size for o in after.others)
+    if n <= 0:
+        return after
+    much = Thing(f"{THEIR_GRAVE}:{n}", NOTHING, counters=((v.THAT_MUCH, n),), of_type=whom)
+    for t in after.me.battlefield:
+        if not t.card.known:
+            for trig in t.card.triggers:
+                if trig.when == THEIR_GRAVE and holds(after, trig.condition, me=t):
+                    after = trigger(after, t, trig, action, much)
+    return after
+
+
+__all__ = ["buried", "counters_put", "died", "left_graveyard", "life_changed", "their_milled", "theirs_died"]

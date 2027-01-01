@@ -5,9 +5,11 @@ from __future__ import annotations
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.vocabulary import IT, SELF, YOU
-from .enter import differing, enter, extra_counters, stop, with_counters
+from ..cards.words_standing import MoreOfTheSame
+from .enter import differing, enter, stop, with_counters
+from .standing import counters_on
 from .move import changed, leave
-from .events import buried
+from .events import buried, counters_put
 from .rules import MINUS, PLUS, amount, matches
 from .scene import Scene, number
 from .state import Side, State, Thing, replace
@@ -70,9 +72,9 @@ def _with_company(state: State, name: str, n: int) -> State:
     for s, who in state.statics:
         if isinstance(s, v.MoreTokens) and s.also and who == state.me.name and n > 0 and (not s.only or name in s.only):
             for other in s.also:
-                if other != name:
+                if other != name or isinstance(s, MoreOfTheSame):
                     card = find(other)
-                    for _ in range((n if s.each or s.only else 1) * _times(state)):
+                    for _ in range((n if (s.each or s.only) and not isinstance(s, MoreOfTheSame) else 1) * _times(state)):
                         if sum(t.token for t in state.me.battlefield) < MOST_TOKENS:
                             state = enter(state, Thing(_name(state, card.name), card, token=True), None)
     return state
@@ -86,12 +88,13 @@ def _amass(state: State, e: v.Amass, scene: Scene) -> State:
     return grow(state, army, PLUS, n)
 
 
-def grow(state: State, t: Thing, kind: str, n: int) -> State:
+def grow(state: State, t: Thing, kind: str, n: int, cost: bool = False) -> State:
     """So many counters more, or fewer; what the board says of its size goes with them."""
-    n += extra_counters(state) if n > 0 else 0
+    n = counters_on(state, t, kind, n, cost)
     more = n if kind == PLUS else -n
     size = {"power": t.power + more, "toughness": (t.toughness or 0) + more} if kind in (PLUS, MINUS) and t.power is not None else {}
-    return changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
+    state = changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
+    return counters_put(state, state.thing(t.id), kind, n, None)
 
 
 def _counters(state: State, e: v.PutCounters, scene: Scene) -> State:

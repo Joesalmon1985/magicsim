@@ -10,6 +10,7 @@ from ..cards.card import Card
 from ..model.rules import amount, forbidden, hasty, holds
 from ..cards.words_more import DefendersAttack, ToughnessInCombat
 from ..model.rules import matches, power as size, toughness
+from ..model.standing import dealt, dormant
 from ..model.state import Side, State, Thing
 from . import facts
 
@@ -46,7 +47,7 @@ def strike(state: State, more: Growth = Growth()) -> tuple[Attack, ...]:
     group that does it, the one with most life first."""
     if any(map(_sheltered, state.others)):
         return ()
-    able = sorted(((_blow(state, t) + more.power, t.id) for t in state.me.battlefield if t.card.is_creature and not t.tapped
+    able = sorted(((_blow(state, t) + more.power, t.id) for t in state.me.battlefield if t.card.is_creature and not t.tapped and not dormant(state, t)
                    and ("defender" not in t.card.keywords or _ours(state, DefendersAttack, t)) and (more.haste or hasty(state, t)) and not forbidden(state, v.ATTACK_WITH, t.card)), reverse=True)
     able = [a for a in able if a[0] > 0]
     out: list[Attack] = []
@@ -66,7 +67,7 @@ def _ours(state: State, kind: type, t: Thing) -> bool:
 
 def _blow(state: State, t: Thing) -> int:
     """The combat damage it deals."""
-    return toughness(t) if _ours(state, ToughnessInCombat, t) else size(state, t)
+    return dealt(state, toughness(t) if _ours(state, ToughnessInCombat, t) else size(state, t), t.card, combat=True)
 
 
 def unhurt(state: State, name: str) -> tuple[bool, bool]:

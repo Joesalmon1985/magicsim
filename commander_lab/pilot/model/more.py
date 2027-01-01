@@ -21,7 +21,7 @@ def damage_one(state: State, e: DamageOne, scene: Scene) -> State:
         return state
     whom = max(still, key=lambda o: o.life)
     state = replace(state, others=tuple(replace(o, life=o.life - n) if o is whom else o for o in state.others))
-    return life_changed(life_changed(state, v.LIFE_LOST, n, scene.item.action), v.NONCOMBAT_DAMAGE, n, scene.item.action)
+    return life_changed(life_changed(state, v.LIFE_LOST, n, scene.item.action, whom.id), v.NONCOMBAT_DAMAGE, n, scene.item.action)
 
 
 def double_own_power(state: State, e: DoubleOwnPower, scene: Scene) -> State:

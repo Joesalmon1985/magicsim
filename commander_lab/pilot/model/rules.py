@@ -14,6 +14,7 @@ from ..cards.vocabulary import (All, ANY, ACTIVATE, AbilitiesOf, Ability, ActsAs
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
                                 Free, LandsFromGraveyard, NO_CREATURE_KINDS, THAT_MUCH, Tax, Trigger, TurnIs, Value, Was, Way, YOU)
 from ..cards.vocabulary import PERMANENT_TYPES
+from ..cards.words_deeds import AtMost, BehindOnLands
 from ..cards.words_more import MANA_SPENT, CheaperByCounters, FirstOf, OnceEachTurn, SomeLandsFromGraveyard
 from .state import Item, Ref, Side, State, Thing, replace
 
@@ -231,6 +232,11 @@ def holds(state: State, condition: Condition | None, *, me: Thing | None = None,
         return True
     if isinstance(condition, AtLeast):
         return amount(state, condition.amount, me=me, x=x, it=it) >= amount(state, condition.n, me=me, x=x, it=it)
+    if isinstance(condition, AtMost):
+        return amount(state, condition.amount, me=me, x=x, it=it) <= condition.n
+    if isinstance(condition, BehindOnLands):
+        ours = sum(t.card.is_land for t in state.me.battlefield)
+        return any(sum(t.card.is_land for t in o.battlefield) > ours for o in state.others)
     if isinstance(condition, All):
         return all(holds(state, c, me=me, x=x, was=was, it=it, aim=aim) for c in condition.of)
     if isinstance(condition, Was):
@@ -321,6 +327,8 @@ def spell_cost(state: State, thing: Thing, way: Way | None = None, x: int = 0) -
             less -= sum(t.counter(s.kind) for t in state.me.battlefield if any(x is s for x in t.card.static))
     if state.zone_of(thing.id) == "command":
         more += COMMANDER_TAX * dict(state.commander_casts).get(card.name, 0)
+    from .standing import cheaper                           # it asks us
+    less -= cheaper(state, thing)
     if (way is None or way.cost is None) and not x and any(isinstance(s, Free) and _concerns(state, s.who, "", c) and matches(s.what, card) for s, c in state.statics):
         base = cost_of("")                                       # what is added to it is still to be paid
     cost = _reduced(base.with_x(x).plus(more), less, floor)
@@ -339,6 +347,9 @@ def _reduced(cost: Cost, less: int, floor: int) -> Cost:
 
 def ability_cost(state: State, thing: Thing, ability: Ability, x: int = 0) -> Cost:
     """What activating it costs in mana now."""
+    from .standing import equips_free
+    if equips_free(state, ability):
+        return cost_of("")
     more, less, floor = 0, -amount(state, ability.cheaper_by, me=thing), 0
     for s, controller in state.statics:
         if isinstance(s, Tax) and s.abilities and not (s.not_mana and ability.is_mana) and _concerns(state, s.who, s.during, controller) and (

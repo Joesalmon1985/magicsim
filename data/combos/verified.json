@@ -36,7 +36,7 @@
 "model": "no"
 },
 "lab-deathmantle-altar": {
-"model": "unread"
+"model": "no"
 },
 "lab-exquisite-sanguine": {
 "model": "loops",
@@ -135,16 +135,58 @@
 "model": "no"
 },
 "lab-urza-top": {
-"model": "unread"
+"model": "no"
 },
 "lab-winota-hatebears": {
 "model": "unread"
 },
 "sb-1020-1117-1913-2034": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1",
+"cast Junk Diver",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"cast Myr Retriever",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1117-1913-4659": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"cast Junk Diver",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"cast Myr Retriever",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1117-2034-3003": {
 "model": "loops",
@@ -251,16 +293,100 @@
 "model": "no"
 },
 "sb-1020-1913-2034-2866": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1",
+"cast Scrap Trawler",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"cast Myr Retriever",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1913-2034-3689": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1",
+"cast Myr Retriever",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"cast Workshop Assistant",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1913-2866-4659": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"cast Scrap Trawler",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"cast Myr Retriever",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1913-3689-4659": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"cast Myr Retriever",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"cast Workshop Assistant",
+"pass"
+],
+"recipe": true
 },
 "sb-1020-1976-2034-2866": {
 "model": "loops",
@@ -317,7 +443,7 @@
 "recipe": true
 },
 "sb-1020-2034-2146-2866": {
-"model": "unread"
+"model": "no"
 },
 "sb-1020-2034-2478-4986": {
 "model": "loops",
@@ -353,6 +479,7 @@
 },
 "sb-1020-2034-2604-2866": {
 "model": "loops",
+"in part": true,
 "gives": {
 "mana": 3,
 "casts": 2
@@ -504,10 +631,10 @@
 "model": "no"
 },
 "sb-1020-2034-7714": {
-"model": "unread"
+"model": "no"
 },
 "sb-1020-2146-2866-4659": {
-"model": "unread"
+"model": "no"
 },
 "sb-1020-2478-3698-4986": {
 "model": "loops",
@@ -601,6 +728,7 @@
 },
 "sb-1020-2604-2866-4659": {
 "model": "loops",
+"in part": true,
 "gives": {
 "mana": 3,
 "casts": 2
@@ -820,7 +948,7 @@
 "model": "no"
 },
 "sb-1020-4659-7714": {
-"model": "unread"
+"model": "no"
 },
 "sb-1025-4682": {
 "model": "unread"
@@ -889,7 +1017,7 @@
 "model": "no"
 },
 "sb-1089-6428": {
-"model": "unread"
+"model": "no"
 },
 "sb-1091-4285": {
 "model": "unread"
@@ -919,10 +1047,48 @@
 "model": "no"
 },
 "sb-1117-1913-2034-3689": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1",
+"cast Junk Diver",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"cast Workshop Assistant",
+"pass"
+]
 },
 "sb-1117-1913-3689-4659": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"tokens": 3,
+"casts": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"cast Junk Diver",
+"pass",
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"cast Workshop Assistant",
+"pass"
+]
 },
 "sb-1117-2034-3689-5705": {
 "model": "no"
@@ -943,7 +1109,7 @@
 "model": "no"
 },
 "sb-1170-1414-5131": {
-"model": "unread"
+"model": "no"
 },
 "sb-1170-2364-4761": {
 "model": "no"
@@ -955,7 +1121,7 @@
 "model": "no"
 },
 "sb-1170-3518-5131": {
-"model": "unread"
+"model": "no"
 },
 "sb-1170-3682-4761": {
 "model": "no"
@@ -1113,7 +1279,7 @@
 "model": "no"
 },
 "sb-1322-7686-7763": {
-"model": "unread"
+"model": "no"
 },
 "sb-1323-2265-4762": {
 "model": "unread"
@@ -1252,10 +1418,10 @@
 "model": "no"
 },
 "sb-1329-1976-3338-6504": {
-"model": "unread"
+"model": "no"
 },
 "sb-1329-2146-3338-6504": {
-"model": "unread"
+"model": "no"
 },
 "sb-1329-2478-3152": {
 "model": "loops",
@@ -1427,7 +1593,7 @@
 "recipe": true
 },
 "sb-1329-3338-4985-6504": {
-"model": "unread"
+"model": "no"
 },
 "sb-1329-3363-4659": {
 "model": "no"
@@ -1484,20 +1650,18 @@
 "eats": {
 "library": 9
 },
-"start": [
-"cast Burning Inquiry escape",
-"pass",
-"cast Burning Inquiry escape",
-"pass",
-"cast Burning Inquiry escape"
-],
+"start": [],
 "turn": [
+"mana Runaway Steam-Kin ability 1",
+"cast Burning Inquiry escape",
+"pass",
 "pass",
 "cast Burning Inquiry escape",
 "pass",
+"pass",
 "cast Burning Inquiry escape",
 "pass",
-"cast Burning Inquiry escape"
+"pass"
 ],
 "engine": {
 "result": "no",
@@ -1598,6 +1762,7 @@
 },
 "sb-1376-2816": {
 "model": "runs",
+"in part": true,
 "gives": {},
 "eats": {},
 "start": [
@@ -1610,6 +1775,7 @@
 },
 "sb-1376-5200": {
 "model": "loops",
+"in part": true,
 "gives": {
 "mana": 1
 },
@@ -1764,7 +1930,23 @@
 }
 },
 "sb-1414-2626-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"mana Lotus Petal any"
+],
+"turn": [
+"activate Salvager of Ruin ability 1 on Lotus Petal",
+"pass",
+"cast Lotus Petal",
+"pass",
+"pass",
+"mana Lotus Petal any"
+]
 },
 "sb-1414-2730-5131-5256": {
 "model": "unread"
@@ -1952,13 +2134,13 @@
 ]
 },
 "sb-1445-2267-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-1445-4050-5477": {
-"model": "unread"
+"model": "no"
 },
 "sb-1445-4050-6351": {
-"model": "unread"
+"model": "no"
 },
 "sb-1445-6462": {
 "model": "unread"
@@ -2104,7 +2286,7 @@
 "model": "no"
 },
 "sb-1486-1651-5795": {
-"model": "unread"
+"model": "no"
 },
 "sb-1486-1651-6837": {
 "model": "no"
@@ -2119,7 +2301,7 @@
 "model": "unread"
 },
 "sb-1512-1636-3985": {
-"model": "unread"
+"model": "no"
 },
 "sb-1512-1636-4474": {
 "model": "loops",
@@ -2177,6 +2359,7 @@
 },
 "sb-1526-2816": {
 "model": "runs",
+"in part": true,
 "gives": {},
 "eats": {},
 "start": [],
@@ -2186,7 +2369,20 @@
 ]
 },
 "sb-1526-5200": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"company": 1,
+"gives": {
+"mana": 4
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Circle of Dreams Druid G",
+"activate Sword of the Paruns ability 1",
+"pass"
+],
+"recipe": true
 },
 "sb-1529-1887": {
 "model": "unread"
@@ -2198,7 +2394,7 @@
 "model": "unread"
 },
 "sb-1558-1977": {
-"model": "unread"
+"model": "no"
 },
 "sb-1558-2047-4840": {
 "model": "unread"
@@ -2259,22 +2455,34 @@
 "model": "no"
 },
 "sb-1575-4659-6748": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2018-2292-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2018-2438-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2018-2921-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2018-3967-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2018-4050": {
-"model": "unread"
+"model": "runs",
+"gives": {},
+"eats": {},
+"start": [
+"mana Phyrexian Altar ability 1"
+],
+"turn": [
+"activate Reassembling Skeleton ability 1",
+"pass",
+"mana Phyrexian Altar ability 1",
+"pass",
+"mana Phyrexian Altar ability 1"
+]
 },
 "sb-1580-2034-4871": {
 "model": "loops",
@@ -2348,10 +2556,10 @@
 "model": "no"
 },
 "sb-1580-3967-4647-4871": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-3967-4871-5111": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-4050-4314": {
 "model": "runs",
@@ -2405,28 +2613,28 @@
 "model": "no"
 },
 "sb-1580-4871-5670-6578": {
-"model": "unread"
+"model": "no"
 },
 "sb-1636-2908": {
-"model": "unread"
+"model": "no"
 },
 "sb-1636-3314": {
-"model": "unread"
+"model": "no"
 },
 "sb-1636-3564-5329--12": {
 "model": "unread"
 },
 "sb-1636-3634": {
-"model": "unread"
+"model": "no"
 },
 "sb-1636-4415": {
-"model": "unread"
+"model": "no"
 },
 "sb-1636-4518": {
-"model": "unread"
+"model": "no"
 },
 "sb-1636-4770": {
-"model": "unread"
+"model": "no"
 },
 "sb-1636-5329--13": {
 "model": "unread"
@@ -2468,25 +2676,25 @@
 "model": "unread"
 },
 "sb-1734-2034-4681": {
-"model": "unread"
+"model": "no"
 },
 "sb-1734-2292-4681": {
-"model": "unread"
+"model": "no"
 },
 "sb-1734-2438-4681": {
-"model": "unread"
+"model": "no"
 },
 "sb-1734-3967-4681": {
-"model": "unread"
+"model": "no"
 },
 "sb-1734-4050-4681": {
-"model": "unread"
+"model": "no"
 },
 "sb-1734-4681-5147": {
-"model": "unread"
+"model": "no"
 },
 "sb-1734-4681-5256": {
-"model": "unread"
+"model": "no"
 },
 "sb-1741-1912-4499": {
 "model": "no"
@@ -2517,25 +2725,111 @@
 }
 },
 "sb-1742-2498-4691": {
-"model": "unread"
+"model": "no"
 },
 "sb-176-2034-4509": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 2
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"mana Ashnod's Altar ability 1"
+],
+"turn": [
+"pass",
+"mana Ashnod's Altar ability 1"
+],
+"recipe": true
 },
 "sb-176-2292-4509": {
-"model": "unread"
+"model": "runs",
+"company": 2,
+"gives": {},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"activate Viscera Seer ability 1"
+],
+"turn": [
+"pass",
+"pass",
+"activate Viscera Seer ability 1"
+]
 },
 "sb-176-4050-4509": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 1
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"mana a rich land GGGG",
+"mana Phyrexian Altar ability 1"
+],
+"turn": [
+"pass",
+"mana Phyrexian Altar ability 1"
+],
+"recipe": true
 },
 "sb-1778-2034-2626-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 2,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"activate Salvager of Ruin ability 1 on Memnite",
+"pass",
+"cast Memnite",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-1778-2626-4050-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Phyrexian Altar ability 1",
+"activate Salvager of Ruin ability 1 on Memnite",
+"pass",
+"cast Memnite",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-1778-2626-4986-5256": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mill": 1,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Altar of Dementia ability 1 on a",
+"pass",
+"activate Salvager of Ruin ability 1 on Memnite",
+"pass",
+"cast Memnite",
+"pass",
+"pass"
+]
 },
 "sb-1792-3459--44": {
 "model": "unread"
@@ -2568,7 +2862,7 @@
 "model": "no"
 },
 "sb-184-2713-4682": {
-"model": "unread"
+"model": "no"
 },
 "sb-184-4682-4753": {
 "model": "no"
@@ -2589,13 +2883,13 @@
 "model": "unread"
 },
 "sb-1864-2034-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-1864-2557-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-1864-3000-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-1864-3519": {
 "model": "unread"
@@ -2620,6 +2914,7 @@
 },
 "sb-1902-2816": {
 "model": "runs",
+"in part": true,
 "gives": {},
 "eats": {},
 "start": [
@@ -2632,6 +2927,7 @@
 },
 "sb-1902-5200": {
 "model": "loops",
+"in part": true,
 "gives": {
 "mana": 1
 },
@@ -2660,10 +2956,10 @@
 "model": "unread"
 },
 "sb-1913-2034-5003": {
-"model": "unread"
+"model": "no"
 },
 "sb-1913-4659-5003": {
-"model": "unread"
+"model": "no"
 },
 "sb-193-1180-2369": {
 "model": "unread"
@@ -2902,10 +3198,38 @@
 "model": "unread"
 },
 "sb-2034-2281-4681": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 2
+},
+"eats": {},
+"start": [
+"cast Karmic Guide",
+"pass"
+],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Karmic Guide",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass"
+]
 },
 "sb-2034-2452-2577": {
-"model": "unread"
+"model": "loops",
+"company": 1,
+"gives": {
+"mana": 2,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"cast Gravecrawler graveyard",
+"pass"
+],
+"recipe": true
 },
 "sb-2034-2452-3249--56": {
 "model": "unread"
@@ -2977,7 +3301,22 @@
 "model": "unread"
 },
 "sb-2034-2626-3652-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 2,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"activate Salvager of Ruin ability 1 on Ornithopter",
+"pass",
+"cast Ornithopter",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-2034-2730-3518-5131": {
 "model": "unread"
@@ -3062,7 +3401,16 @@
 }
 },
 "sb-2034-2876-5003": {
-"model": "unread"
+"model": "runs",
+"gives": {},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass"
+]
 },
 "sb-2034-2947-4881": {
 "model": "unread"
@@ -3080,10 +3428,32 @@
 "model": "unread"
 },
 "sb-2034-3862-5003": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"damage": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1"
+]
 },
 "sb-2034-3910-5003": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1"
+]
 },
 "sb-2034-4321-5777": {
 "model": "unread"
@@ -3092,16 +3462,39 @@
 "model": "unread"
 },
 "sb-2034-4840-5003": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"tokens": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1"
+]
 },
 "sb-2034-4986-5463--44": {
 "model": "unread"
 },
 "sb-2034-5003-6199": {
-"model": "unread"
+"model": "no"
 },
 "sb-2034-5003-8123": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1"
+]
 },
 "sb-2034-5004-7282": {
 "model": "runs",
@@ -3288,28 +3681,140 @@
 "model": "unread"
 },
 "sb-2281-2292-3175": {
-"model": "unread"
+"model": "runs",
+"gives": {},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Sun Titan",
+"pass",
+"activate Viscera Seer ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-2281-2292-4681": {
-"model": "unread"
+"model": "runs",
+"gives": {},
+"eats": {},
+"start": [
+"cast Karmic Guide",
+"pass"
+],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Karmic Guide",
+"pass",
+"activate Viscera Seer ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-2281-2438-3175": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"counters": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Sun Titan",
+"pass",
+"activate Carrion Feeder ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-2281-2438-4681": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"counters": 1
+},
+"eats": {},
+"start": [
+"cast Karmic Guide",
+"pass"
+],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Karmic Guide",
+"pass",
+"activate Carrion Feeder ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-2281-3175-5256": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mill": 6
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Sun Titan",
+"pass",
+"activate Altar of Dementia ability 1 on a",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-2281-4050-4681": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1
+},
+"eats": {},
+"start": [
+"cast Karmic Guide",
+"pass"
+],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Karmic Guide",
+"pass",
+"mana Phyrexian Altar ability 1",
+"pass",
+"pass"
+]
 },
 "sb-2281-4681-5256": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mill": 2
+},
+"eats": {},
+"start": [
+"cast Karmic Guide",
+"pass"
+],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Karmic Guide",
+"pass",
+"activate Altar of Dementia ability 1 on a",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-2281-4681-6798": {
-"model": "unread"
+"model": "runs",
+"gives": {},
+"eats": {},
+"start": [
+"cast Karmic Guide",
+"pass"
+],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Karmic Guide",
+"pass",
+"activate Umbral Collar Zealot ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-2286-3221": {
 "model": "unread"
@@ -3368,10 +3873,10 @@
 "model": "no"
 },
 "sb-2353-6092": {
-"model": "unread"
+"model": "no"
 },
 "sb-2358-2498-4691": {
-"model": "unread"
+"model": "no"
 },
 "sb-2364-2608-4499": {
 "model": "no"
@@ -3468,7 +3973,7 @@
 "model": "unread"
 },
 "sb-2384-6574": {
-"model": "unread"
+"model": "no"
 },
 "sb-2396-4703": {
 "model": "no"
@@ -3480,7 +3985,7 @@
 "model": "no"
 },
 "sb-2396-6428": {
-"model": "unread"
+"model": "no"
 },
 "sb-2397-3484-4374": {
 "model": "unread"
@@ -3501,7 +4006,7 @@
 "model": "unread"
 },
 "sb-240-413-526": {
-"model": "unread"
+"model": "no"
 },
 "sb-240-413-643": {
 "model": "unread"
@@ -3510,13 +4015,13 @@
 "model": "unread"
 },
 "sb-240-526-2034": {
-"model": "unread"
+"model": "no"
 },
 "sb-240-526-4050": {
-"model": "unread"
+"model": "no"
 },
 "sb-240-526-5147": {
-"model": "unread"
+"model": "no"
 },
 "sb-240-643-2034": {
 "model": "unread"
@@ -3544,6 +4049,7 @@
 },
 "sb-2436-2816": {
 "model": "runs",
+"in part": true,
 "gives": {},
 "eats": {},
 "start": [],
@@ -3556,7 +4062,19 @@
 "model": "unread"
 },
 "sb-2438-2452-2577": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1,
+"counters": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Carrion Feeder ability 1",
+"pass",
+"cast Gravecrawler graveyard",
+"pass"
+]
 },
 "sb-2438-2577-4871": {
 "model": "loops",
@@ -3597,7 +4115,25 @@
 "model": "unread"
 },
 "sb-2478-2626-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {
+"library": 1
+},
+"start": [
+"activate Mishra's Bauble ability 1"
+],
+"turn": [
+"pass",
+"activate Salvager of Ruin ability 1 on Mishra's Bauble",
+"pass",
+"cast Mishra's Bauble",
+"pass",
+"pass",
+"activate Mishra's Bauble ability 1"
+]
 },
 "sb-2478-2829-2866-4986": {
 "model": "loops",
@@ -3759,13 +4295,13 @@
 "model": "unread"
 },
 "sb-2498-3591-4691": {
-"model": "unread"
+"model": "no"
 },
 "sb-2498-3591-6282": {
 "model": "unread"
 },
 "sb-2498-4067-4691": {
-"model": "unread"
+"model": "no"
 },
 "sb-2498-6282-6493": {
 "model": "unread"
@@ -3963,6 +4499,7 @@
 },
 "sb-2577-5468-5670": {
 "model": "loops",
+"in part": true,
 "gives": {
 "damage": 3,
 "casts": 1
@@ -3995,7 +4532,30 @@
 }
 },
 "sb-2577-5670-6578": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Warren Soultrader ability 1",
+"pass",
+"pass",
+"cast Gravecrawler graveyard",
+"pass",
+"activate Warren Soultrader ability 1",
+"pass",
+"pass",
+"cast Gravecrawler graveyard"
+],
+"turn": [
+"pass",
+"activate Warren Soultrader ability 1",
+"pass",
+"pass",
+"cast Gravecrawler graveyard"
+]
 },
 "sb-2583-3484-4636": {
 "model": "unread"
@@ -4093,7 +4653,7 @@
 "model": "unread"
 },
 "sb-2585-5149": {
-"model": "unread"
+"model": "no"
 },
 "sb-2590-4321": {
 "model": "unread"
@@ -4111,34 +4671,137 @@
 "model": "no"
 },
 "sb-2626-2829-4986--44": {
-"model": "unread"
+"model": "no"
 },
 "sb-2626-3200-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {
+"library": 1
+},
+"start": [
+"activate Urza's Bauble ability 1"
+],
+"turn": [
+"pass",
+"activate Salvager of Ruin ability 1 on Urza's Bauble",
+"pass",
+"cast Urza's Bauble",
+"pass",
+"pass",
+"activate Urza's Bauble ability 1"
+]
 },
 "sb-2626-3518-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 3,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Lion's Eye Diamond any",
+"activate Salvager of Ruin ability 1 on Lion's Eye Diamond",
+"pass",
+"cast Lion's Eye Diamond",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-2626-3652-4050-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Phyrexian Altar ability 1",
+"activate Salvager of Ruin ability 1 on Ornithopter",
+"pass",
+"cast Ornithopter",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-2626-3652-4986-5256": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Altar of Dementia ability 1 on me",
+"pass",
+"activate Salvager of Ruin ability 1 on Ornithopter",
+"pass",
+"cast Ornithopter",
+"pass",
+"pass"
+]
 },
 "sb-2626-3693-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Walking Ballista",
+"pass",
+"pass",
+"activate Salvager of Ruin ability 1 on Walking Ballista",
+"pass"
+]
 },
 "sb-2626-3698-4986--44": {
-"model": "unread"
+"model": "no"
 },
 "sb-2626-4211-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Tormod's Crypt ability 1"
+],
+"turn": [
+"pass",
+"activate Salvager of Ruin ability 1 on Tormod's Crypt",
+"pass",
+"cast Tormod's Crypt",
+"pass",
+"pass",
+"activate Tormod's Crypt ability 1"
+]
 },
 "sb-2626-4659-4986--44": {
-"model": "unread"
+"model": "no"
 },
 "sb-2626-4986-6294": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Marketback Walker",
+"pass",
+"pass",
+"pass",
+"activate Salvager of Ruin ability 1 on Marketback Walker",
+"pass"
+]
 },
 "sb-2645-3151": {
 "model": "no"
@@ -4186,25 +4849,128 @@
 "model": "no"
 },
 "sb-2713-4682-7890": {
-"model": "unread"
+"model": "no"
 },
 "sb-273-1202-4763-5147": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Shuko equip on Myr Moonvessel",
+"pass"
+],
+"turn": [
+"activate Goblin Bombardment ability 1 on a",
+"pass",
+"pass",
+"pass",
+"cast Myr Moonvessel",
+"pass"
+]
 },
 "sb-273-1778-4763-5147": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Shuko equip on Memnite",
+"pass"
+],
+"turn": [
+"activate Goblin Bombardment ability 1 on a",
+"pass",
+"pass",
+"cast Memnite",
+"pass"
+]
 },
 "sb-273-2459-4763-5147": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Shuko equip on Rograkh, Son of Rohgahh",
+"pass"
+],
+"turn": [
+"activate Goblin Bombardment ability 1 on a",
+"pass",
+"pass",
+"cast Rograkh, Son of Rohgahh",
+"pass"
+]
 },
 "sb-273-3558-4763-5147": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Shuko equip on Crookshank Kobolds",
+"pass"
+],
+"turn": [
+"activate Goblin Bombardment ability 1 on a",
+"pass",
+"pass",
+"cast Crookshank Kobolds",
+"pass"
+]
 },
 "sb-273-4336-4763-5147": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Shuko equip on Kobolds of Kher Keep",
+"pass"
+],
+"turn": [
+"activate Goblin Bombardment ability 1 on a",
+"pass",
+"pass",
+"cast Kobolds of Kher Keep",
+"pass"
+]
 },
 "sb-273-862-4763-5147": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [
+"activate Shuko equip on Crimson Kobolds",
+"pass"
+],
+"turn": [
+"activate Goblin Bombardment ability 1 on a",
+"pass",
+"pass",
+"cast Crimson Kobolds",
+"pass"
+]
 },
 "sb-2730-3518-5131-5256": {
 "model": "unread"
@@ -4290,6 +5056,7 @@
 },
 "sb-2816-3151": {
 "model": "runs",
+"in part": true,
 "gives": {},
 "eats": {},
 "start": [],
@@ -4969,13 +5736,23 @@
 "model": "unread"
 },
 "sb-2876-4050-5003": {
-"model": "unread"
+"model": "no"
 },
 "sb-2896-5276": {
-"model": "unread"
+"model": "no"
 },
 "sb-2908-4191": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Dream Stalker",
+"pass",
+"pass"
+]
 },
 "sb-2919-3693": {
 "model": "no"
@@ -5029,7 +5806,23 @@
 "model": "no"
 },
 "sb-3000-5670-6578": {
-"model": "unread"
+"model": "loops",
+"company": 2,
+"gives": {
+"mana": 1,
+"tokens": 1,
+"damage": 1
+},
+"eats": {},
+"start": [
+"mana a rich elf GGGG",
+"activate Warren Soultrader ability 1"
+],
+"turn": [
+"pass",
+"pass",
+"activate Warren Soultrader ability 1"
+]
 },
 "sb-3000-5670-7452": {
 "model": "loops",
@@ -5066,6 +5859,7 @@
 },
 "sb-3093-3096": {
 "model": "wins",
+"in part": true,
 "gives": {
 "win": 1
 },
@@ -5087,7 +5881,7 @@
 "recipe": true
 },
 "sb-3101-3368-4036-4833": {
-"model": "unread"
+"model": "no"
 },
 "sb-314-3966": {
 "model": "loops",
@@ -5141,10 +5935,20 @@
 "model": "unread"
 },
 "sb-3151-5200": {
-"model": "unread"
+"model": "runs",
+"in part": true,
+"company": 1,
+"gives": {},
+"eats": {},
+"start": [],
+"turn": [
+"mana Elvish Archdruid G",
+"activate Sword of the Paruns ability 1",
+"pass"
+]
 },
 "sb-3152-3634-5922": {
-"model": "unread"
+"model": "no"
 },
 "sb-3175-4681-4812-5256": {
 "model": "no"
@@ -5337,7 +6141,7 @@
 ]
 },
 "sb-3605-5276": {
-"model": "unread"
+"model": "no"
 },
 "sb-3609-4312": {
 "model": "unread"
@@ -5379,7 +6183,7 @@
 "model": "no"
 },
 "sb-3732-3750": {
-"model": "unread"
+"model": "no"
 },
 "sb-3750-4289": {
 "model": "runs",
@@ -5445,7 +6249,7 @@
 "model": "unread"
 },
 "sb-380-1110-3362": {
-"model": "unread"
+"model": "no"
 },
 "sb-380-703-2557": {
 "model": "unread"
@@ -5481,7 +6285,18 @@
 "model": "unread"
 },
 "sb-3910-4659-5003": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"mana Krark-Clan Ironworks ability 1"
+]
 },
 "sb-392-1368-2172": {
 "model": "loops",
@@ -5518,7 +6333,7 @@
 "model": "no"
 },
 "sb-392-2146-5078": {
-"model": "unread"
+"model": "no"
 },
 "sb-392-3368-4036": {
 "model": "no"
@@ -5596,7 +6411,22 @@
 "model": "no"
 },
 "sb-3966-5755": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"company": 1,
+"gives": {
+"life": 1,
+"damage": 1
+},
+"eats": {},
+"start": [
+"activate a plain spark ping on a",
+"pass"
+],
+"turn": [
+"pass",
+"pass"
+]
 },
 "sb-3967-5961--5": {
 "model": "unread"
@@ -5803,7 +6633,24 @@
 "model": "no"
 },
 "sb-413-1778-2626-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Blasting Station ability 1 on a",
+"pass",
+"activate Salvager of Ruin ability 1 on Memnite",
+"pass",
+"cast Memnite",
+"pass",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-413-2478-2866-4986": {
 "model": "loops",
@@ -5870,7 +6717,24 @@
 }
 },
 "sb-413-2626-3652-4986": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"damage": 1,
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Blasting Station ability 1 on a",
+"pass",
+"activate Salvager of Ruin ability 1 on Ornithopter",
+"pass",
+"cast Ornithopter",
+"pass",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-413-2866-3200-4986": {
 "model": "loops",
@@ -5977,7 +6841,7 @@
 "model": "unread"
 },
 "sb-4131-5149": {
-"model": "unread"
+"model": "no"
 },
 "sb-4131-5390": {
 "model": "loops",
@@ -6006,13 +6870,44 @@
 "model": "unread"
 },
 "sb-4191-4415": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Stonecloaker",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-4191-4518": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Kor Skyfisher",
+"pass",
+"pass"
+]
 },
 "sb-4191-4770": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Whitemane Lion",
+"pass",
+"pass"
+]
 },
 "sb-4201-7675-7676": {
 "model": "unread"
@@ -6081,19 +6976,19 @@
 "model": "unread"
 },
 "sb-457-1329-1976-3338-7112": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-1329-2146-3338-7112": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-1329-3338-4985-7112": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-1329-3698-7340": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-1329-4659-7340": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-1458-7340": {
 "model": "unread"
@@ -6102,25 +6997,34 @@
 "model": "unread"
 },
 "sb-457-1976-5078-5390": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-2034-5003": {
-"model": "unread"
+"model": "runs",
+"gives": {},
+"eats": {},
+"start": [],
+"turn": [
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass",
+"mana Ashnod's Altar ability 1"
+]
 },
 "sb-457-2146-5078-5390": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-2558-4139": {
 "model": "unread"
 },
 "sb-457-4985-5078-5390": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-777-1329-3338-7112": {
-"model": "unread"
+"model": "no"
 },
 "sb-457-777-5078-5390": {
-"model": "unread"
+"model": "no"
 },
 "sb-460-539-1376": {
 "model": "no"
@@ -6153,13 +7057,36 @@
 "model": "unread"
 },
 "sb-4659-4840-5003": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"gives": {
+"tokens": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"mana Krark-Clan Ironworks ability 1"
+]
 },
 "sb-4659-5003-6757": {
 "model": "unread"
 },
 "sb-4659-5003-8123": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Krark-Clan Ironworks ability 1",
+"pass",
+"pass",
+"mana Krark-Clan Ironworks ability 1"
+]
 },
 "sb-4659-5004-7282": {
 "model": "runs",
@@ -6198,7 +7125,7 @@
 "model": "unread"
 },
 "sb-4812-5276": {
-"model": "unread"
+"model": "no"
 },
 "sb-483-1580-4871-5670": {
 "model": "no"
@@ -6219,7 +7146,7 @@
 "model": "unread"
 },
 "sb-4971-6092": {
-"model": "unread"
+"model": "no"
 },
 "sb-4985-5078-5243": {
 "model": "unread"
@@ -6231,7 +7158,7 @@
 "model": "unread"
 },
 "sb-4993-6893-7282": {
-"model": "unread"
+"model": "no"
 },
 "sb-500-1181-5913": {
 "model": "unread"
@@ -6267,7 +7194,7 @@
 "model": "no"
 },
 "sb-513-1636": {
-"model": "unread"
+"model": "no"
 },
 "sb-513-1741-3821": {
 "model": "no"
@@ -6291,7 +7218,20 @@
 "model": "unread"
 },
 "sb-5168-5200": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"company": 1,
+"gives": {
+"mana": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"mana Bloom Tender any",
+"activate Sword of the Paruns ability 1",
+"pass"
+],
+"recipe": true
 },
 "sb-5173-5553-5626-5687": {
 "model": "unread"
@@ -6313,6 +7253,7 @@
 },
 "sb-527-2816": {
 "model": "runs",
+"in part": true,
 "gives": {},
 "eats": {},
 "start": [],
@@ -6388,7 +7329,7 @@
 "model": "no"
 },
 "sb-5534--28": {
-"model": "unread"
+"model": "no"
 },
 "sb-5544-5670-6578": {
 "model": "unread"
@@ -6427,7 +7368,22 @@
 ]
 },
 "sb-5755-6191": {
-"model": "unread"
+"model": "loops",
+"in part": true,
+"company": 1,
+"gives": {
+"life": 1,
+"damage": 1
+},
+"eats": {},
+"start": [
+"activate a plain spark ping on a",
+"pass"
+],
+"turn": [
+"pass",
+"pass"
+]
 },
 "sb-578-2645": {
 "model": "unread"
@@ -6539,7 +7495,7 @@
 "model": "unread"
 },
 "sb-617-6893-7282": {
-"model": "unread"
+"model": "no"
 },
 "sb-618-2034-4681": {
 "model": "no"
@@ -6663,7 +7619,20 @@
 "model": "no"
 },
 "sb-67-2034-2281": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 2
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Reveillark",
+"pass",
+"mana Ashnod's Altar ability 1",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-67-2034-4681": {
 "model": "loops",
@@ -6691,16 +7660,66 @@
 "model": "unread"
 },
 "sb-67-2281-2292": {
-"model": "unread"
+"model": "runs",
+"gives": {},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Reveillark",
+"pass",
+"activate Viscera Seer ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-67-2281-2438": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"counters": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Reveillark",
+"pass",
+"activate Carrion Feeder ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-67-2281-4050": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mana": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Reveillark",
+"pass",
+"mana Phyrexian Altar ability 1",
+"pass",
+"pass"
+],
+"recipe": true
 },
 "sb-67-2281-5256": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"mill": 4
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Saffi Eriksdotter ability 1 on Reveillark",
+"pass",
+"activate Altar of Dementia ability 1 on a",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-67-2292-4681": {
 "model": "runs",
@@ -6868,7 +7887,7 @@
 "model": "unread"
 },
 "sb-6843-6899": {
-"model": "unread"
+"model": "no"
 },
 "sb-687-2012-2034-3644": {
 "model": "unread"
@@ -6928,7 +7947,7 @@
 "model": "unread"
 },
 "sb-728-2452-2577": {
-"model": "unread"
+"model": "no"
 },
 "sb-742-1295": {
 "model": "wins",
@@ -6958,6 +7977,7 @@
 },
 "sb-742-3096": {
 "model": "wins",
+"in part": true,
 "gives": {
 "win": 1
 },
@@ -6982,10 +8002,20 @@
 "model": "unread"
 },
 "sb-751-1636": {
-"model": "unread"
+"model": "no"
 },
 "sb-751-4191": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"casts": 1
+},
+"eats": {},
+"start": [],
+"turn": [
+"cast Shrieking Drake",
+"pass",
+"pass"
+]
 },
 "sb-767-3398": {
 "model": "unread"
@@ -7009,7 +8039,7 @@
 "model": "unread"
 },
 "sb-7686-7730-7763": {
-"model": "unread"
+"model": "no"
 },
 "sb-7687-7690-7691-7863": {
 "model": "unread"
@@ -7089,7 +8119,7 @@
 "recipe": true
 },
 "sb-777-1329-3338-6504": {
-"model": "unread"
+"model": "no"
 },
 "sb-777-5078-5243": {
 "model": "unread"
@@ -7471,13 +8501,13 @@
 "model": "unread"
 },
 "sb-95-1848": {
-"model": "unread"
+"model": "no"
 },
 "sb-95-1861": {
-"model": "unread"
+"model": "no"
 },
 "sb-95-5080": {
-"model": "unread"
+"model": "no"
 },
 "sb-95-6590": {
 "model": "unread"
@@ -7489,7 +8519,7 @@
 "model": "unread"
 },
 "sb-95-781": {
-"model": "unread"
+"model": "no"
 },
 "sb-953-1295": {
 "model": "unread"
@@ -7534,7 +8564,7 @@
 "model": "no"
 },
 "sb-977-1329-2146-3338": {
-"model": "unread"
+"model": "no"
 },
 "sb-985-1976-5078": {
 "model": "unread"

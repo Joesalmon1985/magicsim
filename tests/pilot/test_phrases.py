@@ -133,7 +133,7 @@ def test_a_trigger_that_also_speaks_of_others_is_read_for_ours() -> None:
     assert t.what == of(CREATURE, other=True, whose=YOU)
 
 
-@pytest.mark.parametrize("name, safe", [("Doubling Season", False), ("Sylvan Library", True), ("Sensei's Divining Top", True), ("Plaguecrafter", True), ("Karmic Guide", True), ("Tangle Wire", False)])
+@pytest.mark.parametrize("name, safe", [("Yasharn, Implacable Earth", False), ("Sylvan Library", True), ("Sensei's Divining Top", True), ("Plaguecrafter", True), ("Karmic Guide", True), ("Tangle Wire", False)])
 def test_only_what_may_harm_us_keeps_a_card_out_of_a_proof(name: str, safe: bool) -> None:
     """An ability nobody has to use and a trigger that names no harm may stay unread on a permanent of ours."""
     assert all(s.trifle or s.helps for s in find(name).static if isinstance(s, Unsaid)) is safe

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import fields, is_dataclass, replace
 from . import nouns
 from .clauses_chiefs import CHIEFS
+from .clauses_standing import STANDING
 from .clauses_more import MORE, _attacking, of_the_token, of_those
 from .manatext import mana
 from .nouns import NUMBER, amount_of, how_many, number, things
@@ -499,7 +500,7 @@ def _clause(text: str) -> E | None:
             return found
     if (m := re.fullmatch(r"[Cc]reate (an?|one|two|three|four) (.+? tokens?(?: with [a-z, ]+?)?) (?:that are|that's) tapped and attacking", text)) and (found := _attacking(m)) is not None:
         return found
-    for raw, build in (*MORE, *CHIEFS):
+    for raw, build in (*MORE, *CHIEFS, *STANDING):
         if (m := re.fullmatch(raw, low)) and (found := build(m)) is not None:
             return found
     return None

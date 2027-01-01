@@ -11,6 +11,7 @@ from ..budget import tick
 from ..cards.card import Card, Cost, FREE, cost_of
 from ..cards.vocabulary import (CHOSEN, Ability, AddMana, Damage, Devotion, DiscardCost, Effect, ExileCost, Filter, If, LoseLife, MoreMana, PayLessMana, PayLife,
                                 SELF, Sacrifice, StaysTapped, TAPPED, TapOther, TapSelf)
+from ..cards.words_deeds import MoreForColorless
 from .rules import all_abilities, amount, borrows, forbidden, holds, matches, rested, surroundings, usable
 from .state import Ref, Side, State, Thing, replace
 
@@ -270,6 +271,8 @@ def _more(state: State, thing: Thing, made: str) -> list[str]:
     for s, controller in more:                                             # "three times as much" first: what is added comes after it
         by = next((t for t in state.me.battlefield if t.attached == thing.id and any(x is s for x in t.card.static)), None) if isinstance(s.what, str) else None
         if controller != state.me.name or by is None and (isinstance(s.what, str) or not matches(s.what, thing.card, thing=thing)):
+            continue
+        if isinstance(s, MoreForColorless) and "C" not in made:
             continue
         if s.times > 1:
             out = [m * s.times for m in out]
