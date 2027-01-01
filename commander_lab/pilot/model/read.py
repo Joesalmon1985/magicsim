@@ -100,6 +100,10 @@ def read(req: Any, known: Knowledge) -> State:
     mine = next((p for p in board if p.get("is_you")), {"name": req.player_name, "life": 40})
     me = _side(mine, known.commanders)
     hand = tuple(_thing(c, known.commanders) for c in mine.get("hand") or obs.get("your_hand") or [])
+    legal = getattr(req, "legal", None)
+    offered = {str(c.get("id")) for c in legal.choices if str(c.get("name")).startswith(f"{HIDDEN}: ")} if legal else set()
+    if offered:                                                              # what we may cast we have been shown
+        me = replace(me, exile=tuple(replace(t, card=find(t.card.name.removeprefix(f"{HIDDEN}: "))) if t.id in offered else t for t in me.exile))
     below = list(obs.get("stack") or [])
     stack = tuple(_item(s, len(below) - k, me.name) for k, s in enumerate(below))
     here = {t.card.name: t for t in me.battlefield}
@@ -171,7 +175,9 @@ def _thing(c: dict, commanders: tuple[str, ...], in_play: bool = False) -> Thing
     card = _card(c, rules)
     if c.get("copy") and c.get("original_card"):
         card = _copied(card, called(str(c["original_card"])))
-    if card.is_land and not card.is_creature and _int(c.get("power")) is not None:
+    if in_play and c.get("modified") and not rules:                                        # Darksteel Mutation, and the like
+        card = _bare(card)
+    if not card.is_creature and _int(c.get("power")) is not None:
         card = _alive(card)
     if in_play and card.is_creature and c.get("power") is None and "tapped" in c:         # it came back without that type
         card = _no_creature(card)
@@ -211,8 +217,14 @@ def _no_creature(card: Card) -> Card:
 
 
 @lru_cache(maxsize=None)
+def _bare(card: Card) -> Card:
+    """It has lost all its abilities: the engine shows none of its rules."""
+    return fresh_copy(card, abilities=(), static=(), triggers=(), keywords=frozenset())
+
+
+@lru_cache(maxsize=None)
 def _alive(card: Card) -> Card:
-    """A land that is a creature too."""
+    """A land, or another permanent, that is a creature too."""
     return fresh_copy(card, types=card.types | {"Creature"})
 
 

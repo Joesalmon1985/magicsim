@@ -13,7 +13,7 @@ from commander_lab.pilot.model.actions import actions
 from commander_lab.pilot.model.state import Action, Kind, Ref, replace
 from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic
 
-IN_PART = ["Rakdos Charm", "Untimely Malfunction", "Warping Wail"]
+IN_PART = ["Rakdos Charm", "Untimely Malfunction", "Golgari Charm"]
 
 
 @pytest.mark.parametrize("name", IN_PART)

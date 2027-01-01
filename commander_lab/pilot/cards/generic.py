@@ -15,6 +15,7 @@ from . import phrases
 from .card import Card, TABLE, make
 from .manatext import mana
 from .nouns import token_card
+from .statics_more import across
 from .vocabulary import (ACTIVATE, ANY, ARTIFACT, Ability, CAST, CREATURE, Counter, Damage, EACH, ENCHANTMENT,
                          EntersOnlyIf, EntersTapped, Filter, Forbid, If, LAND, NONCREATURE, OPPONENTS, PLANESWALKER, PayLife, Protection, Sacrifice, StaysTapped, TapSelf, Tax, Unsaid, YOU, of)
 
@@ -91,11 +92,17 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
     parts: dict[str, list] = {k: [] for k in ("abilities", "static", "enters", "cast", "triggers", "ways", "extra", "modes", "choose", "all_if", "keywords")}
     keywords: set[str] = set()
     spell = types in ("Instant", "Sorcery")
+    later: list[str] = []                                  # what speaks of another line waits for it
     for line in lines:
         words = {w.strip().lower() for w in line.split(",")}
         if words and words <= _KEYWORDS:
             keywords |= {w.replace(" ", "_") for w in words}
+        elif re.match(r"When (?:\{this\} leaves the battlefield, return the exiled|you cycle this card)", line):
+            later.append(line)
         elif line and not _line(line, parts, spell) and not phrases.read(line, parts, spell):
+            parts["static"].append(Unsaid(line[:120], helps=not spell and _only_helps(line)))
+    for line in later:
+        if not across(line, parts) and not phrases.read(line, parts, spell):
             parts["static"].append(Unsaid(line[:120], helps=not spell and _only_helps(line)))
     keywords |= set(parts.pop("keywords"))
     chosen, all_if = parts.pop("choose"), parts.pop("all_if")
@@ -104,7 +111,7 @@ def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, tough
     pt = f"{_int(power or row.get('power'))}/{_int(toughness or row.get('toughness'))}" if "Creature" in types else None
     subtypes = " ".join(row.get("subtypes") or ())
     back = other_sides().get(name) or {}
-    return make(name, cost or row.get("mana_cost") or "", f"{types} - {subtypes}", pt=pt, keywords=" ".join(keywords),
+    return make(name, cost or row.get("mana_cost") or (None if row else ""), f"{types} - {subtypes}", pt=pt, keywords=" ".join(keywords),
                 known=False, choose=chosen[0][1] if chosen else 1, choose_least=max(chosen[0][0], 1) if chosen else 1, choose_all_if=all_if[0] if all_if else None, back=back["name"] if "Land" in back.get("types", ()) else "", **parts)
 
 

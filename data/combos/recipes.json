@@ -558,6 +558,21 @@
 "weight": 0.53
 },
 {
+"id": "sb-1068-1295",
+"name": "Leveler + Thassa's Oracle",
+"aim": "win",
+"pieces": [
+"Leveler",
+"Thassa's Oracle"
+],
+"loop": [],
+"needs": [
+"Leveler",
+"Thassa's Oracle"
+],
+"weight": 0.8
+},
+{
 "id": "sb-129-4131",
 "name": "Kinnan, Bonder Prodigy + Basalt Monolith",
 "aim": "engine",
@@ -1491,6 +1506,14 @@
 "ends": false
 },
 {
+"id": "sb-1068-1295",
+"pieces": [
+"Leveler",
+"Thassa's Oracle"
+],
+"ends": true
+},
+{
 "id": "sb-129-4131",
 "pieces": [
 "Kinnan, Bonder Prodigy",
@@ -1671,6 +1694,38 @@
 "pieces": [
 "Midnight Guard",
 "Presence of Gond"
+],
+"ends": false
+},
+{
+"id": "sb-147-1235",
+"pieces": [
+"Dualcaster Mage",
+"Twinflame"
+],
+"ends": false
+},
+{
+"id": "sb-147-2959",
+"pieces": [
+"Dualcaster Mage",
+"Heat Shimmer"
+],
+"ends": false
+},
+{
+"id": "sb-147-5487",
+"pieces": [
+"Dualcaster Mage",
+"Molten Duplication"
+],
+"ends": false
+},
+{
+"id": "sb-147-6106",
+"pieces": [
+"Dualcaster Mage",
+"Electroduplicate"
 ],
 "ends": false
 },

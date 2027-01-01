@@ -7,7 +7,7 @@ import re
 from functools import lru_cache
 
 from ..cards.card import Card
-from ..cards.vocabulary import Boost, Unsaid
+from ..cards.vocabulary import Ability, Boost, HasAbility, Unsaid
 from .state import State, Thing, replace
 
 COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
@@ -69,7 +69,9 @@ def _speaks_of(what: str, by: Card, spell: bool) -> bool:
 
 
 def attached(state: State, what: Thing, to: str) -> State:
-    """It gives its shield to the new bearer. The board does not say who bore it: the one of ours that has just that, and not by itself."""
+    """It gives its shield to the new bearer. The board does not say who bore it: the one of ours that has just that, and not by itself.
+    What the board shows the old bearer can do by it, that one can do no longer; the new one has it from what it wears."""
+    state = _taken_off(state, what, to)
     gives = given_by(what.card)
     if not gives:
         return state
@@ -78,6 +80,18 @@ def attached(state: State, what: Thing, to: str) -> State:
     before = [t.id for t in state.me.battlefield if had(t) and t.id != to]
     return state.with_me(battlefield=tuple(
         replace(t, shield=t.shield | gives) if t.id == to else replace(t, shield=t.shield - gives) if before == [t.id] else t for t in state.me.battlefield))
+
+
+def _taken_off(state: State, what: Thing, to: str) -> State:
+    lent = {_does(s.ability) for s in what.card.static if isinstance(s, HasAbility) and s.what == "attached"}
+    had = [t for t in state.me.battlefield if t.given and any(_does(a) in lent for a in t.given) and (not what.attached or t.id == what.attached)] if lent else []
+    if len(had) != 1 or had[0].id == to:
+        return state
+    return state.with_me(battlefield=tuple(replace(t, given=tuple(a for a in t.given if _does(a) not in lent)) if t is had[0] else t for t in state.me.battlefield))
+
+
+def _does(a: Ability) -> tuple[object, ...]:
+    return a.cost, a.extra, a.effects
 
 
 def shown_by(card: Card) -> frozenset[str]:

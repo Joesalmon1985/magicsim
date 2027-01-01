@@ -64,6 +64,7 @@ class Thing:
     until: str = ""                                   # here for this turn only: where it goes at the end of it
     again: Card | None = None                         # a copy for this turn only: the card it is again after it
     shield: frozenset[str] = frozenset()              # what it may not be aimed at by: see guard.py
+    fell: bool = False                                # a card in the graveyard that came from the battlefield this turn
 
     @property
     def ref(self) -> Ref:

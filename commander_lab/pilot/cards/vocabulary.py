@@ -26,6 +26,8 @@ class But:
     colours: str = ""                      # its colours besides, if the cost does not show them
     tapped: bool = False
     until: str = ""                        # "end step": then it is exiled or sacrificed
+    counters: tuple[str, ...] = ()         # one counter of each of these kinds
+    if_noncreature: bool = False           # the types and size only for what is no creature
 
 
 @dataclass(frozen=True)
@@ -151,12 +153,14 @@ class Mill:
     n: Amount
     who: str = "target"
     half: str = ""                         # "up" or "down": half that player's library instead of ``n``
+    exile: bool = False                    # the cards are exiled, not milled
 
 
 @dataclass(frozen=True)
 class LoseLife:
     n: Amount
     who: str = YOU
+    ours: bool = False                     # and we gain as much as was lost
 
 
 @dataclass(frozen=True)
@@ -282,6 +286,7 @@ class Return:
     but: But = But()
     each: bool = False                     # every one that matches, without targets
     theirs: bool = False                   # "from a graveyard": those of the opponents too
+    up_to: bool = False                    # no target will do
 
 
 @dataclass(frozen=True)
@@ -387,7 +392,7 @@ class Choose:
 class Grant:
     """A static, or an activated ability given to ``what``, for a time: Silence, Rain of Filth, Borne Upon a Wind. ``what`` "target":
     a static about cards is then about the one card it was aimed at."""
-    gives: Union["Static", "Ability"]
+    gives: Union["Static", "Ability", "Trigger"]     # a trigger: of the permanent ``what`` names, once
     what: Union[Filter, str] = SELF
     lasts: str = TURN
 
@@ -429,6 +434,7 @@ class Tax:
     during: str = ""
     minimum: int = 0                       # the total cost is at least this (Trinisphere)
     abilities: bool = False                # activated abilities, not spells
+    not_mana: bool = False                 # not mana abilities (``what`` "attached": of what this is attached to)
 
 
 @dataclass(frozen=True)
@@ -471,6 +477,7 @@ class MoreTokens:
     also: tuple[str, ...] = ()
     each: bool = False
     only: tuple[str, ...] = ()
+    instead: str = ""                      # creature tokens are this token instead
 
 
 @dataclass(frozen=True)
@@ -593,7 +600,7 @@ class CountersFree:
 
 Static = Union[Forbid, Tax, PayLessMana, MoreMana, TakesSearches, CastFromGraveyard, AsFlash, NoCounter, SkipDraw, StaysTapped,
                MoreLandDrops, Protection, HasAbility, AbilitiesOf, ActsAsHasty, AnyColour, EnterTapped, ExtraTrigger, CannotLose,
-               CountersFree, NoTriggers, StaysOut, ExiledInstead, LandsFromGraveyard, WinsOnEmptyDraw, MoreTokens, Boost, Unsaid]
+               CountersFree, Free, KeptTapped, MoreMilled, NoTriggers, StaysOut, ExiledInstead, LandsFromGraveyard, WinsOnEmptyDraw, MoreTokens, Boost, Unsaid]
 
 
 # ---- entering ----------------------------------------------------------------------------------------------------
@@ -620,6 +627,7 @@ SPELL_CAST, CARD_DRAWN, LAND_PLAYED, TAPPED, SEARCHED = "spell cast", "card draw
 DISCARDED, SACRIFICED = "discarded", "sacrificed"
 LIFE_GAINED, LIFE_LOST = "life gained", "life lost"    # we gain; an opponent loses. In the effects ``Value(THAT_MUCH, of=IT)`` is how much
 THAT_MUCH = "that much"
+OWN_LIFE_LOST, NONCOMBAT_DAMAGE, LEFT_GRAVEYARD = "own life lost", "noncombat damage", "left graveyard"   # the last: of our cards
 
 
 @dataclass(frozen=True)

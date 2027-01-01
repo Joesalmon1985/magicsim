@@ -13,9 +13,9 @@ from .vocabulary import CHOSEN, Ability, AddMana, Sacrifice
 from .words import (ANY, ANYONE, ARTIFACT, BATTLE, CREATURE, ENCHANTMENT, GRAVEYARD, HAND, INSTANT, LAND, OPPONENT, PLANESWALKER, SORCERY, YOU, Amount,
                     Count, Counters, Devotion, EACH, Filter, Value, of)
 
-NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "thirteen": 13,
+NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "thirteen": 13, "twenty": 20,
            "another": 1, "that": 1, "the": 1}
-NUMBER = r"(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|thirteen|x|\d+)"
+NUMBER = r"(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|thirteen|twenty|x|\d+)"
 _TYPES = {"creature": CREATURE, "artifact": ARTIFACT, "enchantment": ENCHANTMENT, "land": LAND, "planeswalker": PLANESWALKER, "instant": INSTANT,
           "sorcery": SORCERY, "battle": BATTLE}
 _COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G", "colorless": "C"}
@@ -33,7 +33,7 @@ def number(word: str) -> int | str | None:
 
 
 def _whose(text: str) -> tuple[str, str]:
-    for words, whose in ((" you control", YOU), (" an opponent controls", OPPONENT), (" you don't control", OPPONENT), (" your opponents control", OPPONENT), (" opponents control", OPPONENT)):
+    for words, whose in ((" you control", YOU), (" an opponent controls", OPPONENT), (" you don't control", OPPONENT), (" your opponents control", OPPONENT), (" defending player controls", OPPONENT), (" opponents control", OPPONENT)):
         if words in text + " ":
             return text.replace(words, "", 1), whose
     return text, ANYONE
@@ -45,14 +45,25 @@ def things(text: str) -> Filter | None:
     text = re.sub(r"\s+", " ", text.lower()).strip(" .,")
     text = re.sub(r"^(?:a|an|the|all|each|any|other target|target) ", lambda m: "other " if m[0].startswith("other") else "", text)
     text, whose = _whose(text)
+    if text.endswith(" without flying"):
+        kind = things(text.removesuffix(" without flying"))
+        return None if kind is None or kind.either else replace(kind, without=(*kind.without, "flying"), whose=whose)
     if re.fullmatch(r"historic(?: (?:spell|card|permanent)s?)?", text):                  # an artifact, something legendary, or a Saga
         return Filter(either=(Filter(types=(ARTIFACT,)), Filter(supers=("Legendary",)), Filter(subtypes=("Saga",))), whose=whose)
+    if m := re.fullmatch(r"(.+) that's one or more colors", text):
+        kind = things(m[1])
+        return None if kind is None or kind.colours or kind.either else replace(kind, colours="WUBRG", whose=whose)
     if text == "land card with a basic land type":
         return Filter(types=(LAND,), subtypes=("Plains", "Island", "Swamp", "Mountain", "Forest"), whose=whose)
     more: dict[str, object] = {"whose": whose}
     if text.endswith(" of the chosen type"):
         kind = things(text.removesuffix(" of the chosen type"))
         return None if kind is None or kind.subtypes or kind.either else replace(kind, subtypes=(CHOSEN,), whose=whose)
+    if m := re.search(r" with power or toughness (\d+) or less$", text):
+        kind = things(text[:m.start()])
+        if kind is None or kind.either:
+            return None
+        return Filter(either=(replace(kind, whose=whose, max_power=int(m[1])), replace(kind, whose=whose, max_toughness=int(m[1]))), whose=whose)
     if m := re.search(r" with toughness (\d+) or less$", text):
         text = text[:m.start()]
         more["max_toughness"] = int(m[1])
@@ -62,6 +73,9 @@ def things(text: str) -> Filter | None:
         if power and not isinstance(n, int):
             return None
         more[("max_power" if m[2] == "less" else "min_power") if power else "max_value" if m[2] == "less" else "min_value"] = n
+    if m := re.search(r" with mana value (\d+)$", text):
+        text = text[:m.start()]
+        more["value"] = int(m[1])
     if m := re.search(r" with a \+1/\+1 counter on it$", text):
         text = text[:m.start()]
         more["counter"] = "+1/+1"
@@ -73,6 +87,8 @@ def things(text: str) -> Filter | None:
         if any(r is None for r in read):
             return None
         first = dict(read[0] or {})                                                       # "nontoken artifact or creature": the first word is about both
+        if first.get("supers") and set(first) == {"supers", "subtypes"} and not re.search(r" or an? ", text) and all(set(r or {}) == {"subtypes"} for r in read[1:]):
+            read = [read[0], *({**(r or {}), "supers": first["supers"]} for r in read[1:])]      # "basic Forest, Plains, or Island": all of them basic
         if all(set(r or {}) <= {"types"} for r in read[1:]) and "types" in first:
             first["types"] = tuple(dict.fromkeys(t for r in read for t in (r or {})["types"]))    # type: ignore[index,union-attr]
             return Filter(**{**first, **more})                                                    # type: ignore[arg-type]
@@ -162,6 +178,8 @@ def how_many(text: str) -> Amount | None:
         return Value("power")
     if text in ("the sacrificed creature's power",):
         return Value("power", of="sacrificed")
+    if m := re.fullmatch(r"([+/\w-]+) counters? on (?:\{this\}|it)", text):
+        return Counters(m[1])
     if text == "spell you've cast this turn":
         return Count(ANY, zone="cast this turn")
     for words, zone in ((" in your graveyard", GRAVEYARD), (" in your hand", HAND)):
@@ -198,7 +216,7 @@ def amount_of(text: str) -> Amount | None:
 _TOKEN = re.compile(rf"(?:tapped )?(?:(?P<name>[A-Z][\w', -]*?), a )?(?:legendary )?(?P<pt>\d+/\d+|X/X) (?P<colours>(?:(?:white|blue|black|red|green|colorless)(?:,? and |, )?)+) (?P<kinds>[A-Z][\w -]*?) "
                     r"(?P<types>(?:artifact |enchantment )?creature) tokens?(?: with (?P<with>[a-z, ]+))?$")
 PLAIN_TOKENS = {"treasure": "Treasure", "clue": "Clue", "food": "Food"}
-_ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lifelink", "reach", "defender", "indestructible", "hexproof", "first strike", "double strike"}
+_ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lifelink", "reach", "defender", "indestructible", "hexproof", "first strike", "double strike", "prowess", "changeling", "islandwalk", "swampwalk", "forestwalk", "mountainwalk", "plainswalk"}
 
 
 def token(text: str) -> str | None:

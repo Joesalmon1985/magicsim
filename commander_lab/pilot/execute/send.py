@@ -8,11 +8,11 @@ from collections import Counter as Bag
 from ..cards import find
 from ..cards.card import parts_of
 from ..cards.generic import catalogue
-from ..cards.text import effects_said
-from ..cards.vocabulary import HAND, AddCounters, AddMana, Effect, PayLife, RemoveCounters, TapSelf
+from ..cards.text import effects_said, said_of
+from ..cards.vocabulary import HAND, Ability, AddCounters, AddMana, Effect, PayLife, RemoveCounters, TapOther, TapSelf
 from ..model.apply import apply, paid_later
 from ..model.legal import refused
-from ..model.mana import abilities_of, outputs, source
+from ..model.mana import abilities_of, outputs, source, usable
 from ..model.pay import fresh
 from ..model.state import Action, Kind, Payment, Pick, Spend, State, Tap, Thing, replace
 from ..wire import answers as w
@@ -49,7 +49,10 @@ def _number(s: Tap, state: State | None) -> int:
     thing = state.thing(s.source.id) if state is not None else None
     if state is None or thing is None:
         return s.ability
-    return sum(1 for k, a in enumerate(abilities_of(state, thing)[:s.ability]) if source(state, thing, a, k, True) is not None)
+    def offered(k: int, a: Ability) -> bool:
+        with_others = any(isinstance(c, TapOther) for c in a.extra)
+        return usable(state, thing, a) and (not with_others or source(state, thing, a, k, True) is not None)
+    return sum(offered(k, a) for k, a in enumerate(abilities_of(state, thing)[:s.ability]))
 
 
 def _tap(s: Tap, state: State | None) -> list[str]:
@@ -83,8 +86,7 @@ def words_of(action: Action, offered: Option | None) -> str:
         return ability.cost
     loyalty = next((f"{sign}{c.count}" if c.count else "0" for c in ability.extra for kind, sign in ((AddCounters, "+"), (RemoveCounters, "-"))
                     if isinstance(c, kind) and c.kind == "loyalty"), "")
-    said = [t for r in catalogue().get(card.name, {}).get("rules") or () if effects_said(card, t := re.sub(r"<[^>]+>", "", r)) == ability.effects]
-    return offered.ability(loyalty or ability.cost, said[0] if said else "")
+    return offered.ability(loyalty or ability.cost, said_of(card, ability))
 
 
 def mana_words(action: Action, state: State | None = None) -> str:
@@ -101,7 +103,12 @@ def mana_words(action: Action, state: State | None = None) -> str:
         meant = [t for t in lent if ("any color" if key == "any" else f"{{{key}}}") in t]
         return (meant or lent)[0].strip().lower() if lent else "{t}: add "
     said = [t for r in catalogue().get(card.name, {}).get("rules") or () if effects_said(card, t := re.sub(r"<[^>]+>", "", r)) == ability.effects]
+    said = [own] if (own := said_of(card, ability)) else said
     tapped = [t for t in said if ("{T}" in t.partition(":")[0]) == any(isinstance(c, TapSelf) for c in ability.extra)]
+    if not said:                                                              # one line for several colours: "{T}: Add {R} or {W}. {this} deals ..."
+        wanted = ["any color", "any one color"] if key == "any" else [f"{{{key[0]}}}"]
+        said = [t for r in catalogue().get(card.name, {}).get("rules") or () if any(x in (t := re.sub(r"<[^>]+>|^\(|\)$", "", r)).partition("Add ")[2] for x in wanted)
+                and ("Pay " in t.partition(":")[0]) == any(isinstance(c, PayLife) for c in ability.extra)]
     return (tapped or said or [""])[0].partition("{this}")[0].strip().lower()
 
 
@@ -197,6 +204,17 @@ def _more_than_said(s: Tap, state: State) -> bool:
     return bool(said) and len(s.makes) > max(said)
 
 
+ASK_US = " - and no more than that"                       # no ability says so: the bridge, which looks for a part, then lets us choose
+
+
+def _stands_in_another(said: str, action: Action) -> bool:
+    """A lent ability's words are the beginning of one that it has itself, as with Delighted Halfling's, for legendary spells only."""
+    assert action.source is not None
+    lent = " of " in action.ability or find(action.source.name).ability(action.ability) is None
+    own = [re.sub(r"<[^>]+>", "", r).strip().lower() for r in catalogue().get(action.source.name, {}).get("rules") or ()]
+    return lent and len(said) > len("{t}: add ") and any(said in r and said != r for r in own)
+
+
 def start(action: Action, exact: bool, offered: Option | None = None, state: State | None = None) -> w.Answer:
     """The answer at priority that begins this action. ``exact``: nothing but the named sources may pay. A bridge from before
     the repairs drops a later "pay {1}?" while a used-up exact plan is held, so there it may fill in."""
@@ -205,6 +223,7 @@ def start(action: Action, exact: bool, offered: Option | None = None, state: Sta
     later = tuple(e for then, p in paid_later(state, action) for e in entries(p, then)) if state is not None else ()
     if action.kind is Kind.MANA:
         said, plan = mana_words(action, state), ",".join((*entries(action.payment, state), *later))
+        said += ASK_US * _stands_in_another(said, action)
         return {**w.float_mana(action.source.id), **({"text": said} if said else {}), **({"mana_plan": plan} if plan else {})}
     return w.play(action.source.id, (*entries(action.payment, state), *later), exact=exact, ability=words_of(action, offered))
 

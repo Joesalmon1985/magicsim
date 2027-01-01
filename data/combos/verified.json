@@ -96,7 +96,7 @@
 "model": "unread"
 },
 "lab-narset-wheel": {
-"model": "unread"
+"model": "no"
 },
 "lab-necro-final": {
 "model": "no"
@@ -164,7 +164,6 @@
 "cast Junk Diver",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 1,
@@ -173,7 +172,8 @@
 "outlet": "",
 "deck": "B3-ultron",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1020-1117-2034-5705": {
 "model": "no"
@@ -236,7 +236,6 @@
 "pass",
 "cast Junk Diver"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 1,
@@ -245,7 +244,8 @@
 "outlet": "",
 "deck": "B3-g-ragost",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1020-1117-4659-5705": {
 "model": "no"
@@ -455,7 +455,6 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 1,
@@ -464,7 +463,8 @@
 "outlet": "",
 "deck": "B3-ultron",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1020-2034-2866-5202": {
 "model": "loops",
@@ -678,7 +678,6 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 2,
@@ -687,7 +686,8 @@
 "outlet": "",
 "deck": "B3-emry",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1020-2866-4659-4985": {
 "model": "loops",
@@ -775,7 +775,6 @@
 "pass",
 "cast Scrap Trawler"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 1,
@@ -784,7 +783,8 @@
 "outlet": "",
 "deck": "B3-g-ragost",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1020-2866-4659-5705": {
 "model": "no"
@@ -841,7 +841,22 @@
 "model": "unread"
 },
 "sb-1068-1295": {
-"model": "no"
+"model": "wins",
+"company": 3,
+"gives": {
+"win": 1
+},
+"eats": {},
+"start": [
+"cast Leveler",
+"pass",
+"pass",
+"cast Thassa's Oracle",
+"pass",
+"pass"
+],
+"turn": [],
+"recipe": true
 },
 "sb-1068-1295-6281-8194": {
 "model": "no"
@@ -1400,7 +1415,6 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 4,
@@ -1409,7 +1423,8 @@
 "outlet": "",
 "deck": "B3-emry",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1329-3338-4985-6504": {
 "model": "unread"
@@ -1418,10 +1433,10 @@
 "model": "no"
 },
 "sb-1329-3698-7340": {
-"model": "unread"
+"model": "no"
 },
 "sb-1329-4659-7340": {
-"model": "unread"
+"model": "no"
 },
 "sb-1355-3750": {
 "model": "loops",
@@ -1605,7 +1620,6 @@
 "activate Sword of the Paruns ability 1",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 1,
@@ -1614,7 +1628,8 @@
 "outlet": "",
 "deck": "B4-marwyn",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1385-1580-4871-5670": {
 "model": "no"
@@ -1961,7 +1976,21 @@
 "model": "unread"
 },
 "sb-147-1235": {
-"model": "no"
+"model": "loops",
+"company": 3,
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [
+"cast Twinflame on a plain Soldier",
+"cast Dualcaster Mage",
+"pass"
+],
+"turn": [
+"pass",
+"pass"
+]
 },
 "sb-147-1465-2292": {
 "model": "no"
@@ -1985,7 +2014,21 @@
 "model": "no"
 },
 "sb-147-2959": {
-"model": "no"
+"model": "loops",
+"company": 3,
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [
+"cast Heat Shimmer on a plain Elf",
+"cast Dualcaster Mage",
+"pass"
+],
+"turn": [
+"pass",
+"pass"
+]
 },
 "sb-147-3125-4050": {
 "model": "no"
@@ -2009,10 +2052,38 @@
 "model": "no"
 },
 "sb-147-5487": {
-"model": "no"
+"model": "loops",
+"company": 3,
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [
+"cast Molten Duplication on a plain Soldier",
+"cast Dualcaster Mage",
+"pass"
+],
+"turn": [
+"pass",
+"pass"
+]
 },
 "sb-147-6106": {
-"model": "no"
+"model": "loops",
+"company": 3,
+"gives": {
+"tokens": 1
+},
+"eats": {},
+"start": [
+"cast Electroduplicate on a plain Soldier",
+"cast Dualcaster Mage",
+"pass"
+],
+"turn": [
+"pass",
+"pass"
+]
 },
 "sb-147-6785": {
 "model": "no"
@@ -2063,7 +2134,6 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "turned",
 "times": 40,
@@ -2072,7 +2142,8 @@
 "outlet": "",
 "deck": "B4-sygg",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1512-2120": {
 "model": "unread"
@@ -2235,7 +2306,7 @@
 "model": "no"
 },
 "sb-1580-2292-4871-5111": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2292-4871-6663": {
 "model": "unread"
@@ -2259,7 +2330,7 @@
 "model": "no"
 },
 "sb-1580-2438-4871-5111": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-2438-4871-6663": {
 "model": "unread"
@@ -2271,7 +2342,7 @@
 "model": "no"
 },
 "sb-1580-2921-4871-5111": {
-"model": "unread"
+"model": "no"
 },
 "sb-1580-3025-4871-5670": {
 "model": "no"
@@ -2571,7 +2642,6 @@
 "activate Sword of the Paruns ability 1",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 1,
@@ -2580,7 +2650,8 @@
 "outlet": "",
 "deck": "B4-marwyn",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-1908-2105": {
 "model": "unread"
@@ -4009,14 +4080,14 @@
 "activate Grim Monolith untap",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": false,
 "outlet": "",
 "deck": "cEDH-kinnan",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-2585-4235-4547": {
 "model": "unread"
@@ -4208,14 +4279,14 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-frodo-and-sam",
 "commit": "bf376a61"
-}
+},
+"recipe": true
 },
 "sb-2816-3151": {
 "model": "runs",
@@ -5132,14 +5203,14 @@
 "activate Basalt Monolith untap",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": false,
 "outlet": "",
 "deck": "cEDH-kinnan",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-3438-3470-5702": {
 "model": "unread"
@@ -5920,7 +5991,6 @@
 "activate Basalt Monolith untap",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 4,
@@ -5929,7 +5999,8 @@
 "outlet": "",
 "deck": "cEDH-urza",
 "commit": "b6c70675"
-}
+},
+"recipe": true
 },
 "sb-4166-7362": {
 "model": "unread"
@@ -6944,7 +7015,24 @@
 "model": "unread"
 },
 "sb-776-1368-2196": {
-"model": "unread"
+"model": "loops",
+"gives": {
+"cards": 3,
+"casts": 1
+},
+"eats": {
+"library": 3
+},
+"start": [],
+"turn": [
+"cast Frantic Search escape",
+"pass",
+"pass",
+"pass",
+"mana Island U",
+"mana Forest G",
+"mana Forest G"
+]
 },
 "sb-777-1020-2034-2866": {
 "model": "loops",

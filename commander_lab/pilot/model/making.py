@@ -8,7 +8,7 @@ from ..cards.vocabulary import IT, SELF, YOU
 from .enter import differing, enter, stop, with_counters
 from .move import changed, leave
 from .events import buried
-from .rules import PLUS, amount, matches
+from .rules import MINUS, PLUS, amount, matches
 from .scene import Scene, number
 from .state import Side, State, Thing, replace
 
@@ -56,6 +56,8 @@ def _token(state: State, e: v.MakeToken, scene: Scene) -> State:
             return stop(state, "what is copied")
         card = of.card
     card = differing(card, e.but)
+    if card.is_creature:
+        card = next((find(s.instead) for s, who in state.statics if isinstance(s, v.MoreTokens) and s.instead and who == state.me.name), card)
     for _ in range(number(state, e.count, scene) * _times(state)):
         if sum(t.token for t in state.me.battlefield) >= MOST_TOKENS:
             break
@@ -86,7 +88,8 @@ def _amass(state: State, e: v.Amass, scene: Scene) -> State:
 
 def grow(state: State, t: Thing, kind: str, n: int) -> State:
     """So many counters more, or fewer; what the board says of its size goes with them."""
-    size = {"power": t.power + n, "toughness": (t.toughness or 0) + n} if kind == PLUS and t.power is not None else {}
+    more = n if kind == PLUS else -n
+    size = {"power": t.power + more, "toughness": (t.toughness or 0) + more} if kind in (PLUS, MINUS) and t.power is not None else {}
     return changed(state, t.id, counters=with_counters(t.counters, kind, n), **size)
 
 

@@ -7,10 +7,10 @@ from collections.abc import Callable
 
 from ..cards import find
 from ..cards.card import cost_of
-from ..cards.vocabulary import IT, Dig, Draw, LoseGame, MakeToken, May, NewTargets, NextUpkeep, Search, YOU
+from ..cards.vocabulary import IT, LAND, Dig, Draw, LoseGame, MakeToken, May, NewTargets, NextUpkeep, Search, YOU
 from ..decks.recipe import Deck, WIN
 from ..model.apply import apply, settle
-from ..model.rules import best_type, matches
+from ..model.rules import best_card_type, best_type, matches
 from ..model.state import Action, Item, Kind, PASS, State, Thing, replace
 from ..tactics import facts, priced, small
 from ..tactics.asked import decide, played, welcome, worth_now
@@ -43,8 +43,12 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
         return w.NO if nothing and a.kind is Kind.ANSWER else reply(p, a, state, asked)
     if p.topic is Topic.CREATURE_TYPE and (named := best_type(state)):
         return w.spell_out(named)                                                        # as the model does when it enters
+    if p.topic is Topic.CARD_TYPE and (kinds := {o.name: o.key for o in p.options}):
+        return w.choose(kinds[best_card_type(state, tuple(k for k in kinds if k != LAND) or tuple(kinds))])
     if p.topic is Topic.ENTER_CHOICE and (said := _welcomed(p, state, deck)) is not None:
         return said
+    if p.topic is Topic.COUNTER_OR_HASTE:
+        return w.NO
     if p.topic is Topic.OTHER_COST:
         return _way(p, state, deck, asked)
     if p.topic is Topic.ADDED_COST:                                                        # not paid if we see nothing that it brings

@@ -11,9 +11,11 @@ from commander_lab.pilot.cards.vocabulary import CREATURE, LAND, OPPONENTS, SELF
 from commander_lab.pilot.model import mana
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
+from commander_lab.pilot.model.effects import _DO
 from commander_lab.pilot.model.enter import of_kind
 from commander_lab.pilot.model.rules import matches
-from commander_lab.pilot.model.state import Kind, State, replace
+from commander_lab.pilot.model.scene import Scene
+from commander_lab.pilot.model.state import Item, Kind, State, replace
 from commander_lab.pilot.tactics import loops
 
 
@@ -26,8 +28,8 @@ def test_every_x_of_a_sentence_is_the_number_it_ends_with() -> None:
     swamps = Count(Filter(subtypes=("Swamp",)))
     assert effects("{this} deals X damage to target creature and you gain X life, where X is the number of Swamps you control") == \
         (v.Damage(swamps, to=of(CREATURE)), v.GainLife(swamps))
-    assert effects("each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way")[0] == \
-        v.LoseLife(Devotion("B"), who=OPPONENTS)
+    assert effects("each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way") == \
+        (v.LoseLife(Devotion("B"), who=OPPONENTS, ours=True),)
     assert effects("you gain X life, where X is the phase of the moon") is None                   # the number is unknown: then so is the sentence
 
 
@@ -126,3 +128,11 @@ def test_what_comes_with_a_token_and_what_happens_twice(name: str, treasures: in
     end = treasure(f"Tireless Provisioner|{name}")
     tokens = [t.card.name for t in end.me.battlefield if t.token]
     assert tokens.count("Treasure") == treasures and {n: tokens.count(n) for n in set(tokens) - {"Treasure"}} == others
+
+
+def test_what_a_drain_takes_from_each_opponent_we_gain() -> None:
+    state = at("Swamp|Swamp", "Gray Merchant of Asphodel")
+    drain = find("Gray Merchant of Asphodel").triggers[0].effects
+    assert drain == (v.LoseLife(Devotion("B"), who=OPPONENTS, ours=True),)
+    done = _DO[v.LoseLife](state, v.LoseLife(2, who=OPPONENTS, ours=True), Scene(Item("t", find("Swamp"), mine=True)))
+    assert (done.me.life, [o.life for o in done.others]) == (state.me.life + 2 * len(state.others), [o.life - 2 for o in state.others])

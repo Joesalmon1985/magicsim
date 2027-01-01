@@ -33,6 +33,7 @@ class Topic(Enum):
     MANA_TYPE = "mana type"
     CARD_NAME = "card name"
     CREATURE_TYPE = "creature type"
+    CARD_TYPE = "card type"
     SACRIFICE = "sacrifice"
     DISCARD = "discard"
     HAND_LIMIT = "hand limit"                  # down to seven at the end of the turn
@@ -44,6 +45,7 @@ class Topic(Enum):
     COMMAND_ZONE = "command zone"
     BACK_TO_HAND = "back to hand"              # our commander returns to our hand: there it costs no more than printed
     PAY_TO_ENTER = "pay to enter"
+    COUNTER_OR_HASTE = "counter or haste"
     ENTER_CHOICE = "enter choice"              # imprint, discard a land
     PHYREXIAN = "phyrexian"
     PAY_TAX = "pay tax"
@@ -79,6 +81,8 @@ class Option:
         words, for two abilities with one cost; the engine cuts those it lists short."""
         found = [a for a in self.abilities if _symbols(re.split(r":|\(", a)[0]) == _symbols(cost)]      # "Transmute {1}{U}{U} ({1}{U}{U}, ..."
         alike = [a for a in found if said and said.split(":")[-1].strip().startswith(a.split(":")[-1].strip().removesuffix("..."))]
+        if said and not alike and found:                                          # never another one that costs as much mana
+            alike = [a for a in found if a.split(":")[0].strip() == said.split(":")[0].strip()] or [said]
         pieces = _HOLE.split((alike or found or [""])[0])                          # its own name stands in the words, and the engine may write it another way
         return next((x for x in pieces if x.strip() and sum(x in a for a in self.abilities) == 1), pieces[0])
 
@@ -131,6 +135,7 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"type of mana", Topic.MANA_TYPE),
     (r"^Choose a card name", Topic.CARD_NAME),
     (r"^Choose a creature type", Topic.CREATURE_TYPE),
+    (r"^Choose a card type", Topic.CARD_TYPE),
     (r"^bargain|^Pay (\d+ times? )?(multi)?kicker|^Promise an opponent", Topic.ADDED_COST),
     (r"command zone instead of your hand", Topic.BACK_TO_HAND),
     (r"command zone", Topic.COMMAND_ZONE),
@@ -146,6 +151,7 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"replacement effect", Topic.EFFECT_ORDER),
     (r"1 of 1 target|this \d+ of \d+ target|^This target was already selected", Topic.CONFIRM_TARGET),
     (r"^Pay \d+ life instead of ", Topic.PHYREXIAN),
+    (r"\+1/\+1 counter on it or with haste\?$", Topic.COUNTER_OR_HASTE),
     (r"enters, you may|onto the battlefield with a luck counter", Topic.ENTER_CHOICE),
     (r"^Pay (\{[^}]+\})+ to untap|to untap ", Topic.PAY_UPKEEP),
     (r"^Pay (\{[^}]+\})+", Topic.PAY_TAX),

@@ -45,11 +45,17 @@ def test_effects_one_after_the_other() -> None:
 
 
 @pytest.mark.parametrize("text", ["Draw a card for each opponent who lost life this turn",
-                                  "Target creature gets +1/+1 until end of turn for each Forest you control", "Exile target creature, then return it at the next end step",
+                                  "Target creature gets +1/+1 until end of turn for each phase of the moon", "Exile target creature, then return it at the next end step",
                                   "Search your library for a creature card, put it onto the battlefield, then sacrifice it if it has flying",
                                   "Flip a coin", "You may pay {X}. When you do, draw a card"])
 def test_half_a_sentence_is_no_sentence(text: str) -> None:
     assert effects(text) is None
+
+
+def test_so_much_for_each() -> None:
+    (boost,) = effects("Target creature gets +1/+1 until end of turn for each Forest you control")             # type: ignore[misc]
+    forests = Count(Filter(subtypes=("Forest",)))
+    assert (boost.power, boost.toughness, boost.what, boost.target) == (forests, forests, of(CREATURE), True)
 
 
 def test_triggers() -> None:

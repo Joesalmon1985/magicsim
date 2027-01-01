@@ -6,11 +6,12 @@ import re
 
 from ..cards import called, find, in_plain_letters
 from ..cards.card import parts_of
-from ..cards.vocabulary import Choose, DiscardCost, ExileCost, HAND, PayLife, ReturnCost, Sacrifice, Tap as TapIt, Untap
+from ..cards.vocabulary import Choose, DiscardCost, ExileCost, HAND, MakeToken, PayLife, ReturnCost, Sacrifice, Tap as TapIt, Untap
 from ..cards.words import TapSelf
 from ..model.effects import worth_untapping
 from ..model.guard import names_a_colour, safest
 from ..model.mana import abilities_of, of_itself
+from ..model.move import steps_of
 from ..model.rules import all_abilities
 from ..model.state import Action, Item, Kind, Pick, Ref, State, Tap, Thing, meant, replace
 from ..wire import answers as w
@@ -67,6 +68,8 @@ def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None =
     it was sent, with its sources untapped and still there."""
     if p.topic is Topic.HAND_LIMIT:
         return None
+    if p.topic is Topic.COUNTER_OR_HASTE:
+        return w.NO                                                                # haste: as the model has it
     if p.topic is Topic.X:
         return w.amount(max(p.low, min(a.x, p.high)))
     if p.topic is Topic.MODE:
@@ -77,7 +80,8 @@ def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None =
         return _split(p, a, asked, before or state)
     if p.topic is Topic.ABILITY and a.kind is Kind.MANA:
         words = mana_words(a, state)
-        o = next((o for o in p.options if words in re.sub(r"<[^>]+>", "", o.name).lower()), None)
+        texts = [(o, re.sub(r"<[^>]+>", "", o.name).strip().lower()) for o in p.options]
+        o = next((o for o, t in texts if t == words), None) or next((o for o, t in texts if words in t), None)
         return w.choose(o.key) if o else None
     if p.topic is Topic.ABILITY:
         return _ability(p, a)
@@ -146,6 +150,9 @@ def _may(p: Prompt, a: Action, state: State) -> w.Answer | None:
         others = [way.key for way in find(a.source.name).ways if way.instead]
         if others:
             return _yes_no(not parts_of(a.ability) & set(others))
+    if (two := re.match(r"Create an? (\w+) token or an? (\w+) token\?$", p.text)) and state.stack and (mode := a.pick("mode")):        # yes: the first
+        meant = [e for c in state.stack[0].effects if isinstance(c, Choose) for e in c.modes[int(mode.word or 0)]]
+        return _yes_no(any(isinstance(e, MakeToken) and e.token == two[1] for e in meant))
     said = a.pick("may")
     return _yes_no(said.word == "yes") if said else None
 
@@ -172,9 +179,9 @@ def _ability(p: Prompt, a: Action) -> w.Answer | None:
         said = words_of(a, replace(p.options[0], abilities=tuple(o.name for o in p.options)))
         return w.choose(next((o for o in p.options if said and said in o.name), p.options[0]).key)
     name = a.source.name if a.source else ""
-    side = find(name).back if a.ability == "back" else name
+    side = find(name).back if a.ability == "back" else name.partition(" // ")[0]                # of two halves the first, not both
     named = next((o for o in p.options if any(x in o.name.replace(name, "").lower() for x in parts_of(a.ability))), None)
-    plain = [o for o in p.options if o.name.startswith("Play ") == (a.kind is Kind.LAND) and side in o.name]
+    plain = [o for o in p.options if o.name.startswith("Play ") == (a.kind is Kind.LAND) and side in o.name and "Cast fused " not in o.name]
     return w.choose((named or min(plain, key=lambda o: len(o.name), default=p.options[0])).key)
 
 
@@ -333,7 +340,8 @@ def _on_stack(p: Prompt, r: Ref, state: State | None) -> Option | None:
 
 
 def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:
-    """"Untap up to two lands": those the model takes, in its order; what is chosen already is no longer listed."""
+    """"Untap up to two lands": those the model takes, in its order; what is chosen already is no longer listed. Asked
+    for targets before it is paid for, those that will be tapped for it count as tapped. "Min 5": the rest are any that are offered."""
     card, thing = (find(a.source.name), state.thing(a.source.id)) if a.source else (None, None)
     if card is None:
         return None
@@ -343,7 +351,11 @@ def _untapped(p: Prompt, a: Action, state: State) -> w.Answer | None:
     if e is None:
         return None
     listed = {o.key for o in p.options}
-    best = next((t for t in worth_untapping(state, e, thing) if t.id in listed), None)
+    used = {s.source.id for s in steps_of(a.payment) if isinstance(s, Tap)} | {r.id for r in a.payment.tapped}
+    then = state.with_me(battlefield=tuple(replace(t, tapped=True) if t.id in used else t for t in state.me.battlefield))
+    best = next((t for t in worth_untapping(then, e, thing) if t.id in listed), None)
+    if best is None and (least := re.search(r"min (\d+)\)", p.text)) and p.chosen < int(least[1]):
+        return w.choose(p.options[0].key)
     return w.choose(best.id) if best else w.NO
 
 

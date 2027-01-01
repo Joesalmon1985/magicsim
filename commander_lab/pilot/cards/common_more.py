@@ -42,3 +42,24 @@ card("Field of the Dead", None, "Land", enters=[EntersTapped()], abilities=[Abil
 card("Land Tax", "{W}", "Enchantment", triggers=[Trigger(UPKEEP, (May((Search(of(LAND, supers=(BASIC,)), count=3),)),),
                                                          condition=AtLeast(Count(of(LAND), whose=OPPONENT), Count(of(LAND), times=3, plus=1)))],
      static=[Unsaid("if one opponent has more lands than we", trifle=True)])
+
+# ---- two halves --------------------------------------------------------------------------------------------------
+# By the half that is worth casting from the hand; the other one is a remark. The second half is a way of its own, so that the
+# engine's question which half is answered with its name. Of a room: the first door, which its casting opens.
+_HALF = "the other half"
+for _name, _cost, _type, _does in (
+        ("Farm // Market", "{2}{W}", "Instant", (Unsaid("destroys an attacking or blocking creature"),)),
+        ("Commit // Memory", "{3}{U}", "Instant", (Bounce(of(NONLAND)),)),
+        ("Dead // Gone", "{R}", "Instant", (Damage(2, to=of(CREATURE)),)),
+        ("Expansion // Explosion", "{U/R}{U/R}", "Instant", (Unsaid("copies an instant or sorcery of mana value four or less"),))):
+    card(_name, _cost, _type, cast=[*_does, Unsaid(_HALF, trifle=True)])
+card("Invert // Invent", None, "Instant", cast=[Search(of(INSTANT)), Search(of(SORCERY)), Unsaid(_HALF, trifle=True)], ways=[Way("invent", "{4}{U}{R}")])
+card("Boom // Bust", None, "Sorcery", cast=[Destroy(of(LAND), each=True), Unsaid(_HALF, trifle=True)], ways=[Way("bust", "{5}{R}")])
+card("Walk-In Closet // Forgotten Cellar", "{2}{G}", "Enchantment - Room", static=[LandsFromGraveyard(), Unsaid(_HALF, trifle=True)])
+card("Dazzling Theater // Prop Room", "{3}{W}", "Enchantment - Room", static=[Unsaid("our creature spells have convoke"), Unsaid(_HALF, trifle=True)])
+card("Charred Foyer // Warped Space", "{3}{R}", "Enchantment - Room", triggers=[Trigger(UPKEEP, (ExileTopToPlay(1),))], static=[Unsaid(_HALF, trifle=True)])
+card("Bottomless Pool // Locker Room", "{U}", "Enchantment - Room", triggers=[Trigger(ENTERS, (Bounce(of(CREATURE), up_to=True),))],
+     static=[Unsaid(_HALF, trifle=True)])
+card("Cramped Vents // Access Maze", "{3}{B}", "Enchantment - Room", triggers=[Trigger(ENTERS, (Damage(6, to=of(CREATURE, whose=OPPONENT)),))],
+     static=[Unsaid("we gain the excess", trifle=True), Unsaid(_HALF, trifle=True)])
+card("Secret Arcade // Dusty Parlor", "{4}{W}", "Enchantment - Room", static=[Unsaid("our permanents are enchantments too", trifle=True), Unsaid(_HALF, trifle=True)])

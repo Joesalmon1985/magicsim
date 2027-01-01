@@ -37,7 +37,7 @@ class Cost:
         return Cost(self.pips, max(0, self.generic + generic), self.xs) if generic else self
 
     def __str__(self) -> str:
-        pips = "".join("{" + "/".join(sorted(p, key="WUBRGCP".index)) + "}" for p in self.pips)
+        pips = "".join("{" + "/".join(sorted(p, key=lambda c: ("WUBRGCP".find(c), c))) + "}" for p in self.pips)
         return "{X}" * self.xs + (f"{{{self.generic}}}" if self.generic or not (self.pips or self.xs) else "") + pips
 
 
@@ -46,7 +46,7 @@ FREE = Cost()
 
 def cost_of(text: str) -> Cost:
     pips, generic, xs = [], 0, 0
-    for s in _SYMBOL.findall(text or ""):
+    for s in _SYMBOL.findall((text or "").partition("{*}")[0]):                    # two halves of one card: the first
         if s.isdigit():
             generic += int(s)
         elif s == "X":
@@ -62,7 +62,7 @@ def cost_of(text: str) -> Cost:
 @dataclass(frozen=True, eq=False)                  # compared by identity: one Card per name, so states hash fast
 class Card:
     name: str
-    cost: Cost | None                                # None: cannot be cast (a land)
+    cost: Cost | None                                # None: cannot be cast for it (a land, Living End)
     types: frozenset[str]
     supers: frozenset[str] = frozenset()
     subtypes: frozenset[str] = frozenset()
@@ -159,8 +159,9 @@ def _symbols(part: object) -> set[str]:
 TABLE: dict[str, Card] = {}                          # filled on import of ``cards``, never changed afterwards
 
 
-def make(name: str, cost: str, line: str, **parts: object) -> Card:
-    """A Card from its type line: ``make("Badlands", "", "Land - Swamp Mountain", ...)``. Lists become tuples."""
+def make(name: str, cost: str | None, line: str, **parts: object) -> Card:
+    """A Card from its type line: ``make("Badlands", "", "Land - Swamp Mountain", ...)``. Lists become tuples.
+    ``cost`` None: it has no mana cost, so that it cannot be cast but in a way of its own; that is not a cost of nothing."""
     left, _, right = line.partition(" - ")
     words = left.split()
     pt = parts.pop("pt", None)
@@ -169,12 +170,12 @@ def make(name: str, cost: str, line: str, **parts: object) -> Card:
     modes = tuple(tuple(m) for m in parts.pop("modes", ()))  # type: ignore[attr-defined]
     fixed = {k: tuple(v) if isinstance(v, list) else v for k, v in parts.items()}
     types = frozenset(w for w in words if w in _TYPES)
-    return Card(name=name, cost=None if LAND in types and not cost else cost_of(cost), types=types,
+    return Card(name=name, cost=None if cost is None or LAND in types and not cost else cost_of(cost), types=types,
                 supers=frozenset(w for w in words if w in _SUPERS), subtypes=frozenset(right.split()),
                 power=power, toughness=toughness, keywords=keywords, modes=modes, **fixed)  # type: ignore[arg-type]
 
 
-def card(name: str, cost: str, line: str, **parts: object) -> Card:
+def card(name: str, cost: str | None, line: str, **parts: object) -> Card:
     """Describe a card and put it in the table. A name may be described once."""
     if name in TABLE:
         raise ValueError(f"{name} is described twice")

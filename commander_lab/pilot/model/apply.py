@@ -8,8 +8,8 @@ from ..cards import vocabulary as v
 from ..cards.card import parts_of
 from .effects import Scene, resolve
 from .chance import all_goes, spared
-from .enter import cast_happens, enter, happened, stop, tapped, was_of
-from .events import buried, died
+from .enter import cast_happens, enter, happened, life_paid, stop, tapped, was_of
+from .events import buried, died, left_graveyard
 from .making import grow
 from .move import changed, hand_gone, leave, move, paid, put, steps_of, taps, worth_in_grave
 from .rules import PLUS, all_abilities, countered_if_free, escapes, matches, still_in
@@ -21,7 +21,8 @@ def apply(state: State, action: Action) -> State:
     known = state.memo.setdefault("after", {})
     if action not in known:
         tick(1)
-        known[action] = _judged(_applied(state, action))
+        after = _applied(state, action)
+        known[action] = _judged(after if action.kind is Kind.PASS else left_graveyard(state, after, action))
     return known[action]
 
 
@@ -125,6 +126,7 @@ def _by_costs(state: State, action: Action, before: State, extra: tuple[v.CostPa
     if before.drawn and _gives_hand(extra):
         state = hand_gone(state)
     state = tapped(state, [t for s in steps_of(p) if taps(before, s) and (t := state.thing(s.source.id)) is not None], action)
+    state = life_paid(state, p.life)
     if p.discarded:
         state = happened(state, v.DISCARDED, [t for r in p.discarded if (t := before.thing(r.id)) is not None], action)
     if p.sacrificed:
@@ -160,7 +162,7 @@ def _activate(state: State, thing: Thing, action: Action) -> State:
 def resolve_top(state: State) -> State:
     """The top of the stack resolves, nobody answering."""
     go_on = replace(state, stopped="") if state.stopped is UNNAMED else state      # what was set off meanwhile still happens
-    return _named_all(_judged(_resolve_top(go_on)), state)
+    return _named_all(_judged(left_graveyard(go_on, _resolve_top(go_on), go_on.stack[0].action)), state)
 
 
 def _named_all(after: State, before: State) -> State:

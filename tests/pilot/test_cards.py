@@ -30,7 +30,7 @@ def _activated(rules: list[str]) -> int:
 @pytest.mark.parametrize("name", KNOWN)
 def test_card_agrees_with_the_engine(name: str) -> None:
     card, row = TABLE[name], ROWS[name]
-    assert card.types == set(row["types"])
+    assert card.types == set(row["types"]) or " // " in name and card.types < set(row["types"])          # the engine lists both halves
     assert card.supers == set(row["supertypes"])
     if not card.is_land and "//" not in name:                # of a split card the engine's catalogue adds both halves up
         assert card.cost == cost_of(row["mana_cost"])

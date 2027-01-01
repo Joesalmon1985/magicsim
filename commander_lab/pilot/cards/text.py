@@ -9,7 +9,8 @@ from functools import lru_cache
 from . import vocabulary as v
 from .card import Card, TABLE
 from .generic import catalogue, plain
-from .phrases import trigger
+from .phrases import ability as read_ability
+from .phrases import extra_cost, trigger
 
 _THIS = "{this}"
 _COST = r"(?:\{[^}]+\}|Sacrifice|Discard|Pay|Exile|Tap|Remove|Return)"
@@ -63,6 +64,17 @@ def _abilities() -> tuple[dict[tuple[str, str], v.Ability], dict[str, v.Ability]
                 own[name, _key(text)] = ability
                 of_any.setdefault(_key(text), ability)
     return own, of_any
+
+
+def said_of(card: Card, ability: v.Ability) -> str:
+    """The card's own words for this ability; "" if it has it from elsewhere. Of two with one effect, or of two with one mana cost, the whole
+    price tells them apart: what is tapped, paid in life, given up."""
+    lines = [t for r in catalogue().get(card.name, {}).get("rules") or () if _is_activated(_bare(t := re.sub(r"<[^>]+>", "", r), card.name))]
+    if ability.key == "equip":                                                 # a keyword, beside others that attach it for another price
+        lines = [t for t in lines if t.startswith("Equip") and ability.cost in t] or lines
+    priced = [t for t in lines if extra_cost(re.sub(r"^- (?=\{)", "", plain(t).partition(": ")[0])) == (ability.cost, ability.extra)]
+    meant = [t for t in priced or lines if effects_said(card, t) == ability.effects or (read := read_ability(plain(t), 0)) is not None and read.effects == ability.effects]
+    return (meant or (priced if len(priced) == 1 else []) or [""])[0]
 
 
 def effects_said(card: Card, text: str) -> tuple[v.Effect, ...] | None:

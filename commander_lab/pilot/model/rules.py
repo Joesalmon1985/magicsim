@@ -12,7 +12,7 @@ from ..cards.card import Card, Cost, cost_of, on_top
 from ..cards.vocabulary import (All, ANY, ACTIVATE, AbilitiesOf, Ability, ActsAsHasty, AnyColour, AsFlash, AtLeast, Boost, CAST,
                                 CAST_FROM_ELSEWHERE, CAST_FROM_GRAVE, BATTLEFIELD, CREATURE, CannotLose, CardTypes, CastFromGraveyard, Colours, Condition, Count, Counters,
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
-                                THAT_MUCH, Tax, Trigger, TurnIs, Value, Was, Way, YOU)
+                                Free, NO_CREATURE_KINDS, THAT_MUCH, Tax, Trigger, TurnIs, Value, Was, Way, YOU)
 from .state import Item, Ref, Side, State, Thing, replace
 
 COMMANDER_TAX = 2
@@ -23,7 +23,7 @@ class Unreadable(ValueError):
 
 
 # ---- filters and amounts -----------------------------------------------------------------------------------------
-PLUS = "+1/+1"
+PLUS, MINUS = "+1/+1", "-1/-1"
 LIFE_TO_SPARE = 20                                    # above it no mana ability is too dear
 
 
@@ -39,9 +39,12 @@ def matches(what: Filter, card: Card, *, thing: Thing | None = None, x: int = 0,
     if what.both and not card.types >= set(what.both) or what.many_coloured and len(card.colours) < 2 \
             or what.max_toughness is not None and (thing.toughness if thing is not None and thing.toughness is not None else card.toughness or 0) > what.max_toughness:
         return False
-    if what.without and (card.types | card.subtypes | card.supers | card.colours) & set(what.without):
+    if what.without and ((card.types | card.subtypes | card.supers | card.colours | card.keywords) & set(what.without)
+                         or thing is not None and thing.counters and any(thing.counter(k) for k in what.without)):
         return False
-    if what.subtypes and not card.subtypes & set(what.subtypes):
+    if what.fell and not (thing is not None and thing.fell):
+        return False
+    if what.subtypes and not card.subtypes & set(what.subtypes) and not ("changeling" in card.keywords and set(what.subtypes) - NO_CREATURE_KINDS):
         return False
     if what.supers and not card.supers & set(what.supers):
         return False
@@ -103,7 +106,7 @@ def power(state: State, t: Thing) -> int:
         return t.power + grew
     boosts = sum(amount(state, s.power, me=t) for s, who in state.statics
                  if isinstance(s, Boost) and who == state.me.name and not isinstance(s.what, str) and matches(s.what, t.card, thing=t))
-    return (t.card.power or 0) + grew + t.counter(PLUS) + boosts + sum(amount(state, s.power, me=t) for s in own)
+    return (t.card.power or 0) + grew + t.counter(PLUS) - t.counter(MINUS) + boosts + sum(amount(state, s.power, me=t) for s in own)
 
 
 def still_in(state: State) -> tuple[Side, ...]:
@@ -237,6 +240,13 @@ def best_type(state: State) -> str:
     return max(sorted(at_hand | later), key=lambda t: (at_hand[t], later[t]), default="")
 
 
+def best_card_type(state: State, among: tuple[str, ...]) -> str:
+    """Of these card types the one most of our cards in hand have, then most of those we may still draw."""
+    at_hand, later = (Counter(t for c in cards for t in c.types if t in among) for cards in
+                      ((t.card for t in (*state.hand, *state.me.command)), (find(name) for name in state.unseen)))
+    return max(among, key=lambda t: (at_hand[t], later[t]))
+
+
 def forbidden(state: State, action: str, card: Card, *, mana_ability: bool = False, x: int = 0) -> bool:
     """A lock in play stops us from doing this with this card, or a spell with split second on the stack. ``x``: of the spell as it is
     cast, for on the stack it is as dear as it was made."""
@@ -274,6 +284,8 @@ def spell_cost(state: State, thing: Thing, way: Way | None = None, x: int = 0) -
                 more, least = more + n, max(least, s.minimum)
     if state.zone_of(thing.id) == "command":
         more += COMMANDER_TAX * dict(state.commander_casts).get(card.name, 0)
+    if (way is None or way.cost is None) and not x and any(isinstance(s, Free) and _concerns(state, s.who, "", c) and matches(s.what, card) for s, c in state.statics):
+        base = cost_of("")                                       # what is added to it is still to be paid
     cost = _reduced(base.with_x(x).plus(more), less, floor)
     return cost.plus(max(0, least - cost.value))
 
@@ -287,7 +299,8 @@ def ability_cost(state: State, thing: Thing, ability: Ability, x: int = 0) -> Co
     """What activating it costs in mana now."""
     more, less, floor = 0, -amount(state, ability.cheaper_by, me=thing), 0
     for s, controller in state.statics:
-        if isinstance(s, Tax) and s.abilities and _concerns(state, s.who, s.during, controller) and matches(s.what, thing.card):
+        if isinstance(s, Tax) and s.abilities and not (s.not_mana and ability.is_mana) and _concerns(state, s.who, s.during, controller) and (
+                any(t.attached == thing.id and s in t.card.static for t in state.me.battlefield) if s.what.name == "attached" else matches(s.what, thing.card, thing=thing)):
             n = amount(state, s.n)
             more, less, floor = more + max(0, n), less + min(0, n), max(floor, s.minimum if n < 0 else 0)
     cost = _reduced(cost_of(ability.cost).with_x(x).plus(more), less, floor)
@@ -384,7 +397,7 @@ def _borrowed(state: State, thing: Thing, s: AbilitiesOf) -> list[Ability]:
 def castable(state: State, thing: Thing, way: Way | None = None) -> bool:
     """Timing, zone and locks allow it; whether it can be paid is another question."""
     card, zone = thing.card, state.zone_of(thing.id)
-    if card.is_land or card.cost is None or forbidden(state, CAST, card):
+    if card.is_land or (card.cost if way is None or way.cost is None else way.cost) is None or forbidden(state, CAST, card):
         return False
     if zone != "hand" and forbidden(state, CAST_FROM_ELSEWHERE, card) or zone == "graveyard" and forbidden(state, CAST_FROM_GRAVE, card):
         return False
@@ -442,5 +455,5 @@ def countered_if_free(state: State, item: Item) -> bool:
         isinstance(s, CountersFree) and _concerns(state, s.who, "", controller) for s, controller in state.statics)
 
 
-__all__ = ["PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "escapes", "exact", "forbidden", "free_at_once", "hasty", "holds",
+__all__ = ["MINUS", "PLUS", "Unreadable", "ability_cost", "all_abilities", "amount", "borrows", "castable", "countered_if_free", "escape", "escapes", "exact", "forbidden", "free_at_once", "hasty", "holds",
            "matches", "power", "rested", "sees_death", "spell_cost", "surroundings", "usable", "ways"]

@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import fields, is_dataclass, replace
 from . import nouns
+from .clauses_more import MORE, _attacking, of_the_token, of_those
 from .manatext import mana
 from .nouns import NUMBER, amount_of, how_many, number, things
 from .vocabulary import (Boost, Bounce, But, CastFromGraveyard, Choose, Counter, Damage, Destroy, Dig, Discard, DiscardCost, Draw, Effect, ExileObject, ExileTopToPlay,
@@ -90,6 +91,12 @@ def _destroy(m: re.Match[str]) -> E | None:
     return (Destroy(what, n),) if m[1] == "destroy" else (ExileObject(what, n, up_to=less),)
 
 
+def _held(text: str) -> E | None:
+    """Exiled for as long as this stays: gone, as far as the plan goes."""
+    some = _several(text)
+    return None if some is None else (ExileObject(some[0], some[1], up_to=some[2], returns="when this leaves"),)
+
+
 def _bounce(m: re.Match[str]) -> E | None:
     if m[1] == "{this}":
         return (Bounce(Filter(name=SELF)),)
@@ -152,7 +159,7 @@ def _boost(m: re.Match[str]) -> E | None:
 
 
 def _signed(text: str) -> Amount | None:
-    return None if text[1:].lower() == "x" and text[0] == "-" else "X" if text[1:].lower() == "x" else int(text)
+    return Value("X", times=-1) if text[1:].lower() == "x" and text[0] == "-" else "X" if text[1:].lower() == "x" else int(text)
 
 
 ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lifelink", "reach", "indestructible", "hexproof", "first strike", "double strike", "shroud", "defender"}
@@ -373,7 +380,10 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"(?:you )?draw a card for each (.+)", _draw_for),
     (r"(?:you )?draw cards equal to the number of (.+)", _draw_for),
     (rf"{_WHO}(gains?|loses?) {COUNT} life", _life),
-    (rf"(?:\{{this\}}|it) deals {COUNT} damage to (.+)", _hurt),
+    (rf"(?:\{{this\}}|it|this creature) deals {COUNT} damage to (.+)", _hurt),
+    (r"(?:you may )?exile (.+) until \{this\} leaves the battlefield", lambda m: _held(m[1])),
+    (r"for each (?:opponent|player), (?:you may )?exile up to one (?:other )?target (.+?) that player controls until \{this\} leaves the battlefield",
+     lambda m: _held(f"up to one target {m[1]} an opponent controls")),
     (r"(destroy|exile) (.+)", _destroy),
     (r"return (.+) to (?:its owner's|their owners'|their owner's|your) hands?", _bounce),
     (r"change the target of target spell or ability with a single target",
@@ -389,7 +399,7 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     (r"until end of turn, ((?:other )?creatures you control) get \+(\d+)/\+(\d+)(?: and gain (.+?))?", lambda m: _boost_all(m)),
     (r"(.+?) gains?()() (.+?) until end of turn", lambda m: _boost_words(m)),
     (rf"search your library for (?:up to )?{COUNT} (.+?),? (?:and )?((?:reveal|put|exile) .+)", _search),
-    (rf"look at the top {COUNT} cards of your library(?:, then|\.) (you may )?(?:reveal |put )(.+?)(?: into your hand| and put (?:it|them) into your hand|(?= onto the battlefield))(.*)", _dig),
+    (rf"(?:look at|reveal) the top {COUNT} cards of your library(?:, then|\.) (you may )?(?:reveal |put )(.+?)(?: into your hand| and put (?:it|them) into your hand|(?= onto the battlefield))(.*)", _dig),
     (rf"{_WHO}sacrifices? (?:{COUNT} )?(.+)", _give_up),
     (rf"{_WHO}discards? {COUNT} cards?( at random)?", _discard),
     (r"(untap|tap) (.+)", _untap),
@@ -410,7 +420,7 @@ _CLAUSES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], E | None]], ...
     # what an opponent gets for it, what only helps, and what cannot be said here
     (r"(?:its|that creature's|that permanent's|that land's|that spell's) (?:controller|owner) (?:may |creates|gains|manifests|reveals|draws|loses).+", _nothing("its controller's share")),
     (r"exile (?:target player's graveyard|all graveyards|all cards from target player's graveyard|target opponent's graveyard)|proliferate|populate", _nothing("not weighed")),
-    (r"target creature can't block this turn|target creature (?:you control )?can't be blocked this turn|a creature destroyed this way can't be regenerated|you gain life equal to the life lost this way", _nothing("not weighed")),
+    (r"target creature can't block this turn|target creature (?:you control )?can't be blocked this turn|a creature destroyed this way can't be regenerated", _nothing("not weighed")),
     (r"if this (?:spell|creature|permanent) was (?:kicked|overloaded|bargained).*", _nothing("only for its further price")),
     (r"you may play an additional land this turn", lambda m: (Grant(MoreLandDrops(1)),)),
     (rf"target player draws {COUNT} cards?(?: and loses (\d+) life)?", lambda m: (Draw(count_of(m[1])), *((LoseLife(int(m[2])),) if m[2] else ()))),
@@ -486,6 +496,11 @@ def _clause(text: str) -> E | None:
     for pattern, build in _CLAUSES:
         if (m := pattern.fullmatch(low if "token" not in low else text[:1].lower() + text[1:])) and (found := build(m)) is not None:
             return found
+    if (m := re.fullmatch(r"[Cc]reate (an?|one|two|three|four) (.+? tokens?(?: with [a-z, ]+?)?) (?:that are|that's) tapped and attacking", text)) and (found := _attacking(m)) is not None:
+        return found
+    for raw, build in MORE:
+        if (m := re.fullmatch(raw, low)) and (found := build(m)) is not None:
+            return found
     return None
 
 
@@ -522,7 +537,7 @@ def effects(text: str) -> E | None:
     if (one := _clause(text)) is not None:
         return one
     if m := re.fullmatch(r"[Yy]ou may pay ((?:\{[^}]+\})+)\. (?:If|When) you do, (.+)", text):
-        if "{X}" in m[1]:
+        if "{X}" in m[1] or "{E}" in m[1].upper():                                 # energy is no mana
             return None
         inner = effects(m[2])
         return None if inner is None else (May(inner, cost=m[1]),)
@@ -544,6 +559,13 @@ def effects(text: str) -> E | None:
     if m := re.fullmatch(r"(.+?),? where [xX] is ([^.]+)", text):                                  # whatever comes before it speaks of that number
         n, inner = amount_of(m[2]), effects(m[1])
         return None if n is None or inner is None else _with_x(inner, n)
+    if m := re.fullmatch(r"(.+)\. ([^.]+)", text):                                          # what is said of the token just made
+        if (head := effects(m[1])) is not None and (said := of_the_token(head, m[2]) or of_those(head, m[2])) is not None:
+            return said
+    if m := re.fullmatch(r"(.+?)(?:\.|,? and|, then) you gain life equal to the (?:total )?life lost this way", text, re.I):
+        head = effects(m[1])
+        last = head[-1] if head else None
+        return (*head[:-1], replace(last, ours=True)) if head and isinstance(last, LoseLife) and last.who in (OPPONENT, OPPONENTS) else None
     for sign in (r"\. (?:Then )?", r", then ", r" and (?=\w+ )", r", and ", r", (?=\w+ )"):
         for cut in re.finditer(sign, text):
             head = (effects if re.search(r" where [xX] is [^.]+$", text[:cut.start()]) else _clause)(text[:cut.start()])

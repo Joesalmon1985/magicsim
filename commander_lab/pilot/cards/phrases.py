@@ -10,17 +10,22 @@ from collections.abc import Callable, Iterator
 from dataclasses import replace
 from .nouns import amount_of, NUMBER, how_many, things, token
 from .vocabulary import (ATTACKS, Ability, ActsAsHasty, AddMana, ChoosesType, HasAbility, AddCounters, AsFlash, Attach, Boost, CARD_DRAWN, Choose, CostPart, DIES, DISCARDED, DRAW_STEP, DiscardCost, Draw,
-                         END_STEP, ENTERS, EnterTapped, EntersAsCopy, EntersTapped, EntersWith, ExileCost, ExtraTrigger, Filter, GainLife, HITS_PLAYER, If, LEAVES, LIFE_GAINED,
-                         LIFE_LOST, LandsFromGraveyard, LoseLife, MakeSacrifice, May, MoreLandDrops, MoreMana, MoreTokens, NoCounter, PayLife, RemoveCounters, Return, ReturnCost,
-                         SACRIFICED, SEARCHED, SPELL_CAST, Sacrifice, Search, TAP, TAPPED, THAT_MUCH, TapOther, Tax, Trigger, UPKEEP, Unsaid, Value, Way, WinsOnEmptyDraw)
-from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Colours, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, YOU,
+                         END_STEP, ENTERS, EnterTapped, EntersAsCopy, EntersTapped, EntersWith, ExileCost, ExtraTrigger, Filter, GainLife, HITS_PLAYER, If, LAND_PLAYED, LEAVES, LIFE_GAINED,
+                         LIFE_LOST, LandsFromGraveyard, LoseLife, MakeSacrifice, MakeToken, NewTargets, May, MoreLandDrops, MoreMana, MoreTokens, NoCounter, PayLife, RemoveCounters, Return, ReturnCost,
+                         CHOSEN, LEFT_GRAVEYARD, NONCOMBAT_DAMAGE, OWN_LIFE_LOST, SACRIFICED, SEARCHED, SPELL_CAST, Sacrifice, Search, TAP, TAPPED, THAT_MUCH, TapOther, Tax, Trigger, UPKEEP, Unsaid, Value, Way, WinsOnEmptyDraw)
+from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Colours, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, Was, YOU,
                     of)
 from .clauses import COUNT, abilities_in, count_of, effects, lower
+from .statics_more import more as more_statics
 
 
 def condition(text: str) -> Condition | None:
     """``you control a commander``, ``you control three or more artifacts``: what a trigger or ability asks before."""
     text = text.lower().strip(" .,")
+    if text == "it was enchanted or equipped":
+        return Was(text)
+    if (m := re.fullmatch(rf"\{{this\}} has fewer than ({NUMBER}) ([+/\w]+) counters on it", text)) and isinstance(n := count_of(m[1]), int):
+        return AtLeast(n - 1, Counters(m[2]))
     if text == "you have two or more opponents":
         return AtLeast(Count(zone="players", whose=OPPONENT), 2)
     if m := re.fullmatch(r"you control an (urza's [\w-]+) and an (urza's [\w-]+)", text):
@@ -42,6 +47,12 @@ def condition(text: str) -> Condition | None:
         return None if what is None else AtLeast(Count(what, zone=GRAVEYARD), count_of(m[1]))
     elif m := re.fullmatch(r"\{this\} has an? ([+/\w]+) counter on it", text):
         return AtLeast(Counters(m[1]), 1)
+    elif m := re.fullmatch(rf"\{{this\}} has ({NUMBER}) or more ([+/\w]+) counters on it", text):
+        return AtLeast(Counters(m[2]), count_of(m[1]))
+    elif text == "you control your commander":
+        return AtLeast(Count(Filter(name="our commander")), 1)
+    elif m := re.fullmatch(rf"you control at least ({NUMBER}) (other )?(.+)", text):
+        return condition(f"you control {m[1]} or more {m[2] or ''}{m[3]}")
     else:
         return None
     return None if what is None else AtLeast(Count(what), n)
@@ -68,6 +79,10 @@ _TRIGGERS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], list[tuple[str
     (r"whenever you create or sacrifice a token", lambda m: [(ENTERS, Filter(token=True, whose=YOU), YOU), (SACRIFICED, Filter(token=True), YOU)]),
     (r"whenever \{this\} becomes tapped", lambda m: [(TAPPED, SELF, YOU)]),
     (r"whenever you gain life", lambda m: [(LIFE_GAINED, ANY, YOU)]),
+    (r"whenever you lose life", lambda m: [(OWN_LIFE_LOST, ANY, YOU)]),
+    (r"whenever a source you control deals noncombat damage to an opponent", lambda m: [(NONCOMBAT_DAMAGE, ANY, YOU)]),
+    (r"whenever one or more (?:(.+?) )?cards leave your graveyard(?: during your turn)?", lambda m: _leaving(m[1])),
+    (r"whenever you discard one or more cards", lambda m: [(DISCARDED, ANY, YOU)]),
     (r"whenever an opponent loses life", lambda m: [(LIFE_LOST, ANY, OPPONENT)]),
     (r"whenever (?:equipped|enchanted) creature (dies|attacks)", lambda m: [(DIES if m[1] == "dies" else ATTACKS, "attached", YOU)]),
     (r"whenever (?:equipped|enchanted) creature deals (?:combat )?damage to (?:a player|an opponent)", lambda m: [(HITS_PLAYER, "attached", YOU)]),
@@ -92,7 +107,29 @@ _TRIGGERS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], list[tuple[str
     (r"whenever an opponent draws a card", lambda m: [(CARD_DRAWN, ANY, OPPONENT)]),
     (r"whenever you sacrifice (?:a|an|another) (.+)", lambda m: _of(SACRIFICED, m)),
     (r"whenever you discard a card", lambda m: [(DISCARDED, ANY, YOU)]),
+    (r"when \{this\} enters(?: the battlefield)? or is put into a graveyard from the battlefield", lambda m: [(ENTERS, SELF, YOU), (DIES, SELF, YOU)]),
+    (r"when \{this\} enters or leaves the battlefield", lambda m: [(ENTERS, SELF, YOU), (LEAVES, SELF, YOU)]),
+    (r"whenever \{this\} attacks for the first time each turn", lambda m: [(ATTACKS, SELF, YOU)]),
+    (r"whenever your commander enters or attacks", lambda m: [(ENTERS, Filter(name="our commander"), YOU), (ATTACKS, Filter(name="our commander"), YOU)]),
+    (r"whenever an opponent plays a land", lambda m: [(LAND_PLAYED, of(LAND), OPPONENT)]),
+    (r"whenever an opponent discards a card", lambda m: [(DISCARDED, ANY, OPPONENT)]),
+    (r"whenever an opponent discards (?:a|an) (.+? card)", lambda m: _by_them(DISCARDED, m)),
+    (r"whenever a player casts a spell", lambda m: [(SPELL_CAST, ANY, EACH)]),
+    (r"whenever you cast your second spell each turn", lambda m: [(SPELL_CAST, ANY, YOU)]),
+    (r"whenever an opponent casts their second spell each turn", lambda m: [(SPELL_CAST, ANY, OPPONENT)]),
+    (r"at the beginning of each opponent's upkeep", lambda m: [(UPKEEP, SELF, OPPONENT)]),
+    (r"at the beginning of each combat", lambda m: [("first main phase", SELF, EACH)]),
 ))
+
+
+def _leaving(kind: str | None) -> list[tuple[str, Filter | str, str]] | None:
+    what = things(kind) if kind else ANY
+    return None if what is None else [(LEFT_GRAVEYARD, what, YOU)]
+
+
+def _by_them(when: str, m: re.Match[str]) -> list[tuple[str, Filter | str, str]] | None:
+    what = things(m[1])
+    return None if what is None else [(when, what, OPPONENT)]
 
 
 def _of(when: str, m: re.Match[str]) -> list[tuple[str, Filter | str, str]] | None:
@@ -131,8 +168,16 @@ def _within(effects_: tuple) -> Iterator:
 
 def _fits(found: tuple, when: str = "", what: Filter | str = "") -> bool:
     """Only an occasion can say what "that much" and "that card" are; this card comes back by itself only when it has just died."""
+    attaches = any(isinstance(e, Attach) for e in _within(found))
     for e in _within(found):
-        if isinstance(e, (GainLife, LoseLife)) and isinstance(e.n, Value) and e.n.what == THAT_MUCH and when not in (LIFE_GAINED, LIFE_LOST):
+        if attaches and isinstance(e, Boost) and e.what == IT:
+            return False                                        # "that creature" is the one attached to, not what set it off
+        if isinstance(e, Attach) and e.what.name == IT:                   # what came back, or what entered: never a token made meanwhile
+            inner = tuple(_within(found))
+            if any(isinstance(x, MakeToken) for x in inner) or not (any(isinstance(x, Return) and x.what.name == IT for x in inner) if when == DIES
+                                                                    else when == ENTERS and isinstance(what, Filter)):
+                return False
+        if isinstance(e, (Draw, GainLife, LoseLife)) and isinstance(e.n, Value) and e.n.what == THAT_MUCH and when not in (LIFE_GAINED, LIFE_LOST, OWN_LIFE_LOST, NONCOMBAT_DAMAGE):
             return False
         if isinstance(e, Return) and e.what.name == IT and when != DIES:
             return False
@@ -154,13 +199,30 @@ def trigger(line: str) -> list[Trigger] | None:
             if (m := pattern.fullmatch(head)) and (when := build(m)) is not None:
                 once = bool(re.search(_ONCE, tail))
                 tail = re.sub(_ONCE, "", tail)
+                if head.lower() == "whenever you discard one or more cards":                     # once for each is the same damage, and only that
+                    if not re.fullmatch(r"\{this\} deals that much damage to each opponent\.?", tail):
+                        return None
+                    tail = tail.replace("that much", "1")
+                if all(w == ENTERS and what == SELF for w, what, _ in when):
+                    tail = re.sub(r"\battach it to target\b", "attach {this} to target", tail)
+                    tail = re.sub(r"^sacrifice it(?=\. When you do)", "sacrifice {this}", tail)            # only here is "it" surely this permanent
+                if all(w == HITS_PLAYER and who == YOU for w, _, who in when):
+                    tail = tail.replace(" that player controls", " an opponent controls")
                 tail = re.sub(r"^if it doesn't have the same name as .+?, (?=\w+ )", "", tail)                 # in a deck of single cards it never has
                 tail = re.sub(r"^if \{this\} is untapped, that player draws an additional card", "draw a card", tail) if "draw step" in head else tail
                 if all(who == OPPONENT for _, _, who in when):
                     tail = re.sub(r"^they lose", "that player loses", tail)
-                asked = None
+                    tail = re.sub(r"damage to them\b", "damage to that player", tail)
+                if all(w == SPELL_CAST and who == YOU and isinstance(what, Filter) and what.types and set(what.types) <= {"Instant", "Sorcery"} for w, what, who in when) \
+                        and re.fullmatch(r"(?:you may )?copy (?:it|that spell)(?:\. [Yy]ou may choose new targets for the copy)?\.?", tail):
+                    return [Trigger(w, (NewTargets(replace(what, whose=YOU), copy=True),), what=what, who=who, may=tail.startswith("you may"), once=once) for w, what, who in when]  # type: ignore[arg-type]
+                if any(who == EACH for _, _, who in when) and head.lower() == "whenever a player casts a spell" and re.search(r"that player|its controller", tail):
+                    return None                                                          # "that player" may be us
+                asked = Was("their second this turn") if "second spell each turn" in head else None
+                once = once or "for the first time each turn" in head
+                asked = TurnIs(YOU) if head.lower().endswith("your graveyard during your turn") else asked
                 if (cut_if := re.match(r"if (.+?), (?=\w)", tail)) is not None:
-                    if (asked := condition(cut_if[1])) is None:
+                    if asked is not None or (asked := condition(cut_if[1])) is None:
                         return None
                     tail = tail[cut_if.end():]
                 if said := _modes(tail):
@@ -219,6 +281,11 @@ def extra_cost(cost: str) -> tuple[str, tuple[CostPart, ...]] | None:
             if what is None:
                 return None
             out.append(DiscardCost(what, count_of(m[1])))
+        elif m := re.fullmatch(rf"exile ({NUMBER}) (?:(.+) )?cards? from your graveyard", low):
+            what = things(m[2]) if m[2] else ANY
+            if what is None:
+                return None
+            out.append(ExileCost(what, GRAVEYARD, count_of(m[1])))
         elif m := re.fullmatch(rf"tap ({NUMBER}|another) untapped (.+)", low):
             if (what := things(m[2])) is None:
                 return None
@@ -261,7 +328,7 @@ _WORDLESS = re.compile(r"(?:partner(?: with .+)?|.* can be your commander|exalte
                        r"you have no maximum hand size|cascade|improvise|affinity for artifacts|affinity for creatures|dredge \d+|soulbond|megamorph.*|morph.*|station|storied|ninjutsu.*|unleash|riot|mentor|dash.*|unearth.*|embalm.*|"
                        r"eternalize.*|madness.*|level up.*|suspend.*|foretell.*|plot.*|escape.*|disturb.*|encore.*|blitz.*|kicker.*|multikicker.*|overload.*|buyback.*|entwine.*|replicate.*|"
                        r"spectacle.*|surge.*|prowl.*|emerge.*|bestow.*|miracle.*|retrace|jump-start|aftermath|rebound|offspring.*|squad.*|casualty \d+|companion.*|"
-                       r"daybound|nightbound|training|melee|evolve|enlist|prowess|infect|wither|persist|undying|shadow|fear|intimidate|skulk|horsemanship|"
+                       r"daybound|nightbound|start your engines!|myriad|dethrone|battle cry|cipher|partner(?:-| - |&mdash;).+|hexproof from .+|protection from multicolored|training|melee|evolve|enlist|prowess|infect|wither|persist|undying|shadow|fear|intimidate|skulk|horsemanship|"
                        r"toxic \d+|annihilator \d+|bushido \d+|rampage \d+|afflict \d+|ward.*|crew \d+|reconfigure.*|afterlife \d+|fabricate \d+|modular \d+|"
                        r"you may look at the top card of your library any time|\{this\} (?:attacks each combat if able|can't block|can't be blocked)|split second|"
                        r"play with the top card of your library revealed|choose a background|doctor's companion|friends forever|gift an? .+|umbra armor|flanking)", re.I)
@@ -301,6 +368,10 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
         if (name := token(m[2])) is None:
             return False
         parts["static"].append(MoreTokens(1, also=(name,), each=m[1] == "that many"))
+    elif m := re.fullmatch(r"[Ii]f one or more creature tokens would be created under your control, that many (.+? tokens?(?: with [a-z, ]+?)?) are created instead", line.strip(" .")):
+        if (name := token(m[1])) is None:
+            return False
+        parts["static"].append(MoreTokens(1, instead=name))
     elif text == "if you would create a clue, food, or treasure token, instead create one of each":
         parts["static"].append(MoreTokens(1, also=("Clue", "Food", "Treasure"), only=("Clue", "Food", "Treasure")))
     elif m := re.fullmatch(r"if (?:(?:a|an) (.+?) (dying|entering)|you casting or copying an (instant or sorcery) spell) causes a triggered ability of a permanent you control to trigger, "
@@ -320,6 +391,8 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
         parts["static"].extend((Boost(int(m[1]), int(m[2]), what="attached"), Unsaid("what else it becomes", trifle=True)))
     elif re.fullmatch(r"(?:\{\w\}, )*sacrifice x [a-z ]+: target creature gets \+x/-x until end of turn", text):
         parts["static"].append(Unsaid("as many as we give up", trifle=True))
+    elif m := re.fullmatch(rf"\{{this\}} enters tapped with {COUNT} ([+\d/]+|\w+) counters? on it", text):
+        parts["enters"].extend((EntersTapped(), EntersWith(m[2], count_of(m[1]))))
     elif text == "{this} is the chosen type in addition to its other types":
         parts["static"].append(Unsaid("its own type", trifle=True))
     elif re.fullmatch(r"spells your opponents cast that target \{this\} cost an additional \d+ life to cast", text):
@@ -355,10 +428,19 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
     return True
 
 
+_GUARD = re.compile(r",? (?:and )?(?:have |has )?(?:ward(?: \{[^}]+\})+|protection from (?:white|blue|black|red|green)(?: and from (?:white|blue|black|red|green))?)$")
+
+
 def static(line: str, parts: dict[str, list]) -> bool:
     """A line that is neither triggered nor activated. True: put where it belongs."""
     text = lower(line).strip(" .")
-    if _rule(line, text, parts):
+    if re.match(r".*you control|equipped creature", text) and not re.match(r"(?:when|whenever|at) |[^\"]*: ", text) and (m := _GUARD.search(text)):        # what guards them besides
+        head = text[:m.start()]
+        if not re.fullmatch(r".+ you control", head) and not static(head, parts):
+            return False
+        parts["static"].append(Unsaid("ward or protection from colours", trifle=True))
+        return True
+    if more_statics(text, parts) or _rule(line, text, parts):
         return True
     if _WORDLESS.fullmatch(text):
         word = text.split()[0].strip("{}")
@@ -395,6 +477,10 @@ def static(line: str, parts: dict[str, list]) -> bool:
         parts["ways"].append(Way("flashback", m[1], zone=GRAVEYARD))
     elif m := re.fullmatch(r"evoke (\{.+\})", text):
         parts["ways"].append(Way("evoke", m[1], then=(MakeSacrifice(Filter(name=SELF), who=YOU),)))
+    elif m := re.fullmatch(r"commander creatures you (?:own|control) get ([+-]\d+)/([+-]\d+)(?: and have (.+))?", text):
+        if (words := abilities_in(m[3]) if m[3] else ()) is None or "you control" not in text:
+            return False
+        parts["static"].append(Boost(int(m[1]), int(m[2]), what=of(CREATURE, name="our commander", whose=YOU), keywords=words))
     elif m := re.fullmatch(r"(.+?) (?:you control )?get ([+-]\d+)/([+-]\d+)(?: and have (.+))?", text):
         what, words = things(m[1] + ("" if "you control" in m[1] else " you control")), abilities_in(m[4]) if m[4] else ()
         if what is None or words is None or "you control" not in text:
@@ -406,10 +492,19 @@ def static(line: str, parts: dict[str, list]) -> bool:
             return False
         parts["static"].append(Boost(0, 0, what=what, keywords=words))
     elif m := re.fullmatch(r"(?:(.+) )?spells you cast( of the chosen type)? cost \{(\d)\} less to cast", text):
-        what = things(m[1].replace(" and ", " or ") + (m[2] or "")) if m[1] else None if m[2] else ANY
+        what = things(m[1].replace(" and ", " or ") + (m[2] or "")) if m[1] else Filter(types=(CHOSEN,)) if m[2] else ANY      # a card type named for it
         if what is None:
             return False
         parts["static"].append(Tax(-int(m[3]), who=YOU, what=what))
+    elif m := re.fullmatch(r"(.+? spells)( you cast)?( with (?:power|toughness|mana value) \d+ or (?:greater|less)| of the chosen type)? cost \{(\d)\} less to cast", text):
+        kinds_, more = m[1].removesuffix(" spells"), m[3] or ""
+        what = things(kinds_.replace(" spells and ", " or ").replace(" and ", " or ") + " spell" + more)
+        if what is None or not (m[2] or more == " of the chosen type"):
+            return False
+        parts["static"].append(Tax(-int(m[4]), who=YOU if m[2] else EACH, what=what))
+    elif m := re.fullmatch(r"each spell you cast that's (white|blue|black|red|green) or (white|blue|black|red|green) costs \{(\d)\} less to cast", text):
+        colours = "".join({"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[c] for c in (m[1], m[2]))
+        parts["static"].append(Tax(-int(m[3]), who=YOU, what=Filter(colours=colours)))
     elif m := re.fullmatch(r"(?:(.+) )?spells your opponents cast cost \{(\d)\} more to cast", text):
         what = things(m[1].replace(" and ", " or ")) if m[1] else ANY
         if what is None:
@@ -424,7 +519,7 @@ def static(line: str, parts: dict[str, list]) -> bool:
             return False
         parts["static"].append(NoCounter(what))
     elif m := re.fullmatch(r"you may cast (?:(.+) )?spells as though they had flash", text):
-        if (what := things(m[1]) if m[1] else ANY) is None:
+        if (what := things(m[1].replace(" spells and ", " or ").replace(" and ", " or ")) if m[1] else ANY) is None:
             return False
         parts["static"].append(AsFlash(what))
     elif m := re.fullmatch(rf"\{{this\}} enters with {COUNT} ([+\d/]+|\w+) counters? on it", text):
@@ -475,7 +570,7 @@ def static(line: str, parts: dict[str, list]) -> bool:
         parts["static"].append(Boost(replace(n, times=int(m[1])), replace(n, times=int(m[2])), what="attached"))
     elif re.fullmatch(r"creatures can't attack you(?: or planeswalkers you control)? unless their controller pays .+", text):
         parts["static"].append(Unsaid("creatures can't attack its controller for nothing", helps=True))
-    elif re.fullmatch(r"this spell costs \{\d\} less to cast.*|each land is an? \w+ in addition to its other land types|splice onto arcane.*|transmute.*|fuse|hideaway.*", text):
+    elif re.fullmatch(r"this spell costs \{[\dx]\} less to cast.*|each land is an? \w+ in addition to its other land types|splice onto arcane.*|transmute.*|fuse|hideaway.*", text):
         parts["static"].append(Unsaid("what makes it cheaper or better, left out", trifle=True))
     else:
         return False

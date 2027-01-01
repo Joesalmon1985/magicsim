@@ -144,13 +144,18 @@ def _worked_out(state: State, thing: Thing) -> list[Source]:
     return [replace(s, wastes=still) if s.gone and still else s for s in out]
 
 
+def usable(state: State, thing: Thing, a: Ability) -> bool:
+    """It may be activated now, whether or not anything would come of it."""
+    if any(isinstance(c, TapSelf) for c in a.extra) and (thing.tapped or not rested(state, thing)) or forbidden(state, "activate", thing.card, mana_ability=True):
+        return False
+    return not (state.zone_of(thing.id) != a.zone or a.per_turn and thing.id in state.used or not holds(state, a.condition, me=thing))
+
+
 def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> Source | None:
     """This ability as a source, or None if it cannot be used now."""
+    if not usable(state, thing, a):
+        return None
     taps = any(isinstance(c, TapSelf) for c in a.extra)
-    if taps and (thing.tapped or not rested(state, thing)) or forbidden(state, "activate", thing.card, mana_ability=True):
-        return None
-    if state.zone_of(thing.id) != a.zone or a.per_turn and thing.id in state.used or not holds(state, a.condition, me=thing):
-        return None
     life = sum(c.n for c in a.extra if isinstance(c, PayLife) and isinstance(c.n, int))
     makes: tuple[str, ...] = ()
     limit: AddMana | None = None

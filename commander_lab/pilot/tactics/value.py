@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from ..cards.card import cost_of
+from ..cards import vocabulary as v
 from ..decks.recipe import Deck
 from ..model.enter import safe
+from ..model.rules import matches
 from ..model.mana import sources
 from ..model.move import paid
 from ..model.pay import pay
@@ -76,7 +78,11 @@ def untapped(state: State) -> State:
     there = [replace(t, card=t.again, again=None, power=None, toughness=None) if t.again is not None else t for t in me.battlefield if not facts.goes(t)]
     dead = tuple(Thing(t.id, t.card) for t in me.battlefield if facts.goes(t) and not (t.until or t.token or t.commander))
     return replace(state, pool="", me=replace(me, graveyard=(*me.graveyard, *dead), battlefield=tuple(
-        replace(t, sick=False, tapped=t.tapped and features.stays_tapped(t)) for t in there)))
+        replace(t, sick=False, tapped=t.tapped and (features.stays_tapped(t) or _kept_tapped(state, t))) for t in there)))
+
+
+def _kept_tapped(state: State, t: Thing) -> bool:
+    return any(isinstance(s, v.KeptTapped) and matches(s.what, t.card, thing=t) for s, _ in state.statics)
 
 
 def mana_next_turn(state: State) -> int:

@@ -11,10 +11,13 @@ from heapq import heappop, heappush
 from itertools import count
 
 from ..budget import part
-from ..cards.vocabulary import SELF, Sacrifice
+from ..cards import find as find_card
+from ..cards.vocabulary import SELF, YOU, Sacrifice
 from ..model.actions import Refused, Wishes, actions, by_costs
 from ..model.apply import apply
+from ..model.enter import copies_of
 from ..model.mana import abilities_of, sources
+from ..model.rules import matches
 from ..model.state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, replace
 from . import facts
 from .search import Line, mana_at_hand
@@ -124,6 +127,9 @@ def _strays(state: State, a: Action, only: frozenset[str], spared: frozenset[str
     """It uses something of ours that is not of the loop, or gives up what it is played for (``spared``). As food for it that ends some day,
     and as a target it hides what matters."""
     ours = {t.id: t for t in state.me.battlefield}
+    if a.kind is Kind.CAST and a.source is not None and (what := copies_of(find_card(a.source.name))) is not None:      # answered by what copies it, it may begin
+        first = next((t.id for t in state.me.battlefield if t.card.name not in only and matches(what, t.card, thing=t, whose=YOU)), "")      # with any creature: one will do
+        ours.pop(first, None)
     return any((r.name not in only or r.name in spared) and (t := ours.get(r.id)) is not None and not t.token for r in a.payment.sacrificed) \
         or any(r.name not in only and (t := ours.get(r.id)) is not None and not t.token and not t.card.is_land for r in a.targets)
 

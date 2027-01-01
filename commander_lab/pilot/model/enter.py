@@ -11,7 +11,7 @@ from ..cards import vocabulary as v
 from ..cards.card import Card, make, parts_of
 from ..cards.vocabulary import SELF, YOU
 from .move import changed, move, put
-from .rules import amount, best_type, holds, matches
+from .rules import amount, best_card_type, best_type, holds, matches
 from .state import Action, Item, Ref, Spend, State, Thing, UNNAMED, replace
 
 
@@ -33,19 +33,37 @@ def safe(state: State) -> bool:
 def hurt(state: State, n: int, damage: bool = False) -> State:
     if damage and safe(state):
         n = min(n, max(0, state.me.life - 1))
-    return replace(state.with_me(life=state.me.life - n), lost=state.me.life <= n and not safe(state))
+    return life_paid(replace(state.with_me(life=state.me.life - n), lost=state.me.life <= n and not safe(state)), n)
+
+
+NOTHING = make("life", "", "Kindred")                # stands for "that much life" as what a trigger speaks of
+
+
+def life_paid(state: State, n: int) -> State:
+    """We lost or paid so much life."""
+    if n > 0:
+        much = Thing(f"{v.OWN_LIFE_LOST}:{n}", NOTHING, counters=((v.THAT_MUCH, n),))
+        for t in state.me.battlefield:
+            if not t.card.known:
+                for trig in t.card.triggers:
+                    if trig.when == v.OWN_LIFE_LOST and holds(state, trig.condition, me=t):
+                        state = trigger(state, t, trig, None, much)
+    return state
 
 
 def with_counters(counters: tuple[tuple[str, int], ...], kind: str, n: int) -> tuple[tuple[str, int], ...]:
+    """One of +1/+1 takes one of -1/-1 away, and itself."""
     now = dict(counters)
     now[kind] = now.get(kind, 0) + n
+    if (gone := min(now.get("+1/+1", 0), now.get("-1/-1", 0))) > 0:
+        now = {k: left for k, c in now.items() if (left := c - gone * (k in ("+1/+1", "-1/-1")))}
     return tuple(sorted(now.items()))
 
 
 @lru_cache(maxsize=512)
 def differing(card: Card, but: v.But) -> Card:
     """The card as this copy has it."""
-    if but in (v.But(), v.But(tapped=True)):
+    if fresh_copy(but, tapped=False, counters=()) == v.But() or but.if_noncreature and card.is_creature:
         return card
     types = (card.types | {t for t in but.types if t in v.PERMANENT_TYPES}) - ({v.CREATURE} if but.no_creature else set())
     line = " ".join((*card.supers, *types)) + " - " + " ".join((*card.subtypes, *(t for t in but.types if t not in v.PERMANENT_TYPES)))
@@ -57,7 +75,8 @@ def differing(card: Card, but: v.But) -> Card:
 
 @lru_cache(maxsize=512)
 def of_kind(card: Card, kind: str) -> Card:
-    """The card once a creature type is named for it: its statics and triggers speak of that type. Its mana does so by itself (mana.py)."""
+    """The card once a creature type is named for it: its statics and triggers speak of that type, and what its abilities count. What its mana
+    may be spent on does so by itself (mana.py)."""
     def said(x: object) -> object:
         if isinstance(x, tuple):
             return tuple(kind if y == v.CHOSEN else said(y) for y in x)
@@ -65,7 +84,12 @@ def of_kind(card: Card, kind: str) -> Card:
             return fresh_copy(x, **{f.name: said(getattr(x, f.name)) for f in fields(x) if f.init})                # type: ignore[type-var]
         return x
     static, triggers = said(card.static), said(card.triggers)
-    return card if (static, triggers) == (card.static, card.triggers) else fresh_copy(card, static=static, triggers=triggers)
+    def made(e: v.Effect) -> v.Effect:
+        return fresh_copy(e, any=said(e.any)) if isinstance(e, v.AddMana) else said(e)                            # type: ignore[arg-type, return-value]
+    abilities = tuple(fresh_copy(a, effects=tuple(made(e) for e in a.effects)) for a in card.abilities)
+    if (static, triggers, abilities) == (card.static, card.triggers, card.abilities):
+        return card
+    return fresh_copy(card, static=static, triggers=triggers, abilities=abilities)
 
 
 def discarded(state: State, refs: tuple[Ref, ...], action: Action | None) -> State:
@@ -118,6 +142,18 @@ def was_of(state: State, item: Item) -> frozenset[str]:
     return frozenset(words)
 
 
+def copies_of(card: Card) -> v.Filter | None:
+    """What this spell makes a token copy of."""
+    return next((e.copy_of for e in card.cast if isinstance(e, v.MakeToken) and isinstance(e.copy_of, v.Filter)), None)
+
+
+def _copied(state: State, trig: v.Trigger) -> tuple[Ref, ...]:
+    """Nobody said which spell it copies: one of ours that makes a copy of a creature, which may be this one; else the last of ours."""
+    what = next((e.what for e in trig.effects if isinstance(e, v.NewTargets) and e.copy and isinstance(e.what, v.Filter)), None)
+    fit = [i for i in state.stack if what is not None and i.mine and i.is_spell and matches(what, i.card)]
+    return tuple(Ref(i.id, i.card.name) for i in sorted(fit, key=lambda i: copies_of(i.card) is None)[:1])
+
+
 def trigger(state: State, thing: Thing, trig: v.Trigger, action: Action | None = None, cause: Thing | None = None) -> State:
     """On the stack, with the targets the action holds for it; without a legal target it never gets there."""
     targets: tuple[Ref, ...] = ()
@@ -131,6 +167,7 @@ def trigger(state: State, thing: Thing, trig: v.Trigger, action: Action | None =
             return state
         pick = action.pick("target", thing.card.name)
         targets = pick.refs if pick else ()
+    targets = targets or _copied(state, trig)
     by = cause if cause is not None else thing
     twice = 1 + sum(isinstance(s, v.ExtraTrigger) and who == state.me.name and matches(s.what, thing.card, thing=thing)
                     and s.when in ("", trig.when) and matches(s.cause, by.card, thing=by) for s, who in state.statics)
@@ -192,6 +229,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
             return put(state, (thing,), "graveyard" if thing.card.is_creature and not thing.card.toughness else "battlefield")
         thing = replace(thing, card=differing(of.card, copies.but))
     is_tapped, counters = thing.tapped or but.tapped, thing.counters
+    for kind in but.counters:
+        counters = with_counters(counters, kind, 1)
     x = action.x_of(thing.id) if action is not None and was else 0
     paying = action.pick("enter paying") if action else None
     for e in thing.card.enters:
@@ -207,7 +246,8 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
                 return put(state, (thing,), "graveyard")
             state = move(state, paying.refs, "graveyard") if isinstance(e.cost, v.Sacrifice) else discarded(state, paying.refs, action)
     is_tapped = is_tapped or any(isinstance(s, v.EnterTapped) and who != state.me.name and matches(s.what, thing.card) for s, who in state.statics)
-    named = best_type(state) if any(isinstance(e, v.ChoosesType) for e in thing.card.enters) else ""
+    choice = next((e for e in thing.card.enters if isinstance(e, v.ChoosesType)), None)
+    named = "" if choice is None else best_card_type(state, choice.among) if choice.among else best_type(state)
     new = replace(thing, card=of_kind(thing.card, named) if named else thing.card, tapped=is_tapped, counters=counters, of_type=named)
     state = put(state, (new,), "battlefield")
     if "haste" in but.keywords:

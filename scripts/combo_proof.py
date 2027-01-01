@@ -4,7 +4,8 @@ For every combination of data/combos/base.json the cards are laid out as describ
 finder (tactics/endless.py) looks for a loop. Then the same with each card taken away in turn: a loop that still gives as much is not that
 combination's. Written to data/combos/verified.json, apart from the descriptions:
   model    "wins" or "loops": found, and nothing that gives as much is found without any one of its cards;
-           "runs": it goes round and leaves nothing we can count; "no": not found; "unread": a card of it is not wholly understood
+           "runs": it goes round and leaves nothing we can count; "no": not found; "unread": not found, and a card of it is not wholly understood;
+           "in part" beside one that is found: what we do not read of its cards stood not in the way
   engine   filled in only by games in XMage (scripts that play it), never here."""
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ def unread(thing: object) -> list[str]:
 def laid_out(c: dict, without: int = -1, company: int = 0) -> State:
     """What can lie on the battlefield lies there, spells are in hand, and what is described as in the graveyard or the library is there.
     ``company``: a few creatures of every colour besides, for what counts creatures or colours, never played; and one damage and one life.
-    2: also a creature and a land that make four mana each, which many a description takes for granted."""
+    2: also a creature and a land that make four mana each, which many a description takes for granted. 3: not those, but three mana of each colour."""
     zones: dict[str, list[Thing]] = {k: [] for k in "BHGL"}
     bearer = next((f"c{k}" for k, g in enumerate(c["groups"]) if k != without and card(g[0]).is_creature), "")
     for k, g in enumerate(c["groups"]):
@@ -70,10 +71,10 @@ def laid_out(c: dict, without: int = -1, company: int = 0) -> State:
     zones["G"] += [Thing(f"g{k}", HUSK) for k in range(9)]                    # to pay with: escape, delve
     land = [Thing(f"l{k}", card(n), tapped=True) for k, n in enumerate(LANDS)]                 # their mana floats: what follows is the combination's own
     zones["B"] += [Thing(f"w{k}", PLAIN[n]) for k, n in enumerate(COMPANY)] + [Thing("spark", SPARK), Thing("balm", BALM)] if company else []
-    zones["B"] += [Thing("rich elf", RICH_ELF), Thing("rich land", RICH_LAND)] if company > 1 else []
+    zones["B"] += [Thing("rich elf", RICH_ELF), Thing("rich land", RICH_LAND)] if company == 2 else []
     others = tuple(Side(n, 40, 4, 80, (Thing(f"{n}-1", PLAIN["G"]),), id=n) for n in "abc")
     return State(Side("me", 40, 0, 60, tuple(zones["B"] + land), tuple(zones["G"]), id="me"), tuple(zones["H"]), others, round=6, active="me",
-                 step="PRECOMBAT_MAIN", pool="".join(sorted("WUBRG" * 2)), colours="WUBRG", unseen=frozenset(t.card.name for t in zones["L"]))
+                 step="PRECOMBAT_MAIN", pool="".join(sorted("WUBRG" * (3 if company > 2 else 2))), colours="WUBRG", unseen=frozenset(t.card.name for t in zones["L"]))
 
 
 def loop(c: dict, without: int = -1, wanted: Callable[[endless.Endless], bool] = lambda e: True, company: int = 0) -> endless.Endless | None:
@@ -89,10 +90,10 @@ def judged(c: dict) -> dict:
     if c.get("any"):                                   # one that fits, from a deck that has the rest
         c = c | {"groups": [*c["groups"], *([x[0]] for x in c["fit"].values() if x)], "zones": [*c.get("zones", [["battlefield", "hand"]] * len(c["groups"])), *([["battlefield", "hand"]] * len(c["fit"]))]}
     read = not any(unread(card(g[0])) for g in c["groups"])
-    for company in (0, 1, 2) if read else (0,):
+    for company in (0, 1, 2, 3) if read else (0, 1):
         if (e := _own(c, company)) is not None:
             row = as_recipe(c, e)
-            return {"recipe": row if row is not None and played(c, row, company) else None} | {"model": "wins" if e.wins else "loops" if e.gives else "runs", **({"company": company} if company else {}), "gives": dict(e.gives), "eats": dict(e.eats),
+            return {"recipe": row if row is not None and played(c, row, company) else None} | {"model": "wins" if e.wins else "loops" if e.gives else "runs", **({} if read else {"in part": True}), **({"company": company} if company else {}), "gives": dict(e.gives), "eats": dict(e.eats),
                     "start": [_said(a) for a in e.start], "turn": [_said(a) for a in e.turn]}
     return {"model": "no" if read else "unread"}
 

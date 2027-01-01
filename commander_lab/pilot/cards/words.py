@@ -20,6 +20,7 @@ HAND, LIBRARY, TOP, BOTTOM = "hand", "library", "top", "bottom"
 BATTLEFIELD, GRAVEYARD, EXILE, COMMAND, STACK = "battlefield", "graveyard", "exile", "command", "stack"
 
 BASICS = frozenset({"Plains", "Island", "Swamp", "Mountain", "Forest"})               # the kinds of land every deck may have
+NO_CREATURE_KINDS = BASICS | {"Equipment", "Aura", "Vehicle", "Saga", "Treasure", "Food", "Clue", "Blood"}     # changeling gives none of these
 YOU, OPPONENT, OPPONENTS, EACH, ANYONE, CONTROLLER, OWNER = (
     "you", "opponent", "opponents", "each", "anyone", "controller", "owner")
 
@@ -59,6 +60,7 @@ class Filter:
     both: tuple[str, ...] = ()             # and each of these types too: an artifact creature
     many_coloured: bool = False
     max_toughness: int | None = None
+    fell: bool = False                     # a card put into the graveyard from the battlefield this turn
 
 
 ANY = Filter()
@@ -242,7 +244,8 @@ class EntersWith:
 
 @dataclass(frozen=True)
 class ChoosesType:
-    """On entering we name a creature type; ``Filter(subtypes=(CHOSEN,))`` speaks of it."""
+    """On entering we name a creature type, or one of the card types ``among``; ``Filter(subtypes=(CHOSEN,))`` (``types``) speaks of it."""
+    among: tuple[str, ...] = ()
 
 
 CHOSEN = "the chosen type"
@@ -252,3 +255,23 @@ CHOSEN = "the chosen type"
 class EntersOnlyIf:
     """Without this payment it goes to the graveyard instead (Mox Diamond, Lotus Vale)."""
     cost: CostPart
+
+
+# ---- statics that need nothing but these words -------------------------------------------------------------------
+@dataclass(frozen=True)
+class Free:
+    """Spells of ``who`` that match may be cast without their mana cost."""
+    what: Filter = ANY
+    who: str = YOU
+
+
+@dataclass(frozen=True)
+class KeptTapped:
+    """Permanents that match, whoever has them, do not untap in the untap step."""
+    what: Filter
+
+
+@dataclass(frozen=True)
+class MoreMilled:
+    """An opponent of ours who mills, mills so many times as many."""
+    times: int = 2

@@ -263,3 +263,19 @@ def test_what_is_to_be_used_up_is_named_before_what_is_to_be_left(pool: str, spe
     """The engine pays all it can with a colour that is named: white first, and it took two of it for {2} and left the colourless."""
     state, _ = position((), (), pool=pool)
     assert list(entries(Payment(tuple(Spend(c) for c in spent)), state)) == said
+
+
+def test_lands_that_pay_for_it_are_untapped_by_it() -> None:
+    """Candelabra of Tawnos: the targets are asked for before the lands are tapped for X, and as many as X."""
+    state, _ = position((), ("Candelabra of Tawnos", "Forest", "Island", "Swamp", "Mishra's Workshop"))
+    use = next(a for a in actions(state) if a.source and a.source.name == "Candelabra of Tawnos" and a.x == 2)
+    taps = {s.source.id for s in use.payment.steps if isinstance(s, TapMana)}
+    lands = [t for t in state.me.battlefield if t.card.is_land]
+    said: list[str] = []
+    for k in range(2):
+        left = [t for t in lands if t.id not in said]
+        p = one_of(f"Select lands (2 targets) (selected {k} of 2, min 2)", tuple(t.card.name for t in left))
+        answer = reply(replace(p, options=tuple(replace(o, key=t.id) for o, t in zip(p.options, left))), use, state, k)
+        assert answer is not None
+        said.append(str(answer["choice"]))
+    assert set(said) == taps and len(taps) == 2

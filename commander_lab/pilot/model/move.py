@@ -36,7 +36,7 @@ def put(state: State, things: tuple[Thing, ...], zone: str) -> State:
         if t.token and zone != "battlefield":
             continue
         to = "command" if t.commander and zone in ("graveyard", "exile") else zone
-        clean = Thing(t.id, t.card, commander=t.commander, token=t.token, imprint=t.imprint if to == "battlefield" else "",
+        clean = Thing(t.id, t.card, fell=t.fell and to == "graveyard", commander=t.commander, token=t.token, imprint=t.imprint if to == "battlefield" else "",
                       sick=to == "battlefield" and "haste" not in t.card.keywords, tapped=t.tapped and to == "battlefield",
                       counters=t.counters if to == "battlefield" else (), of_type=t.of_type if to == "battlefield" else "")
         if to == "hand":
@@ -61,8 +61,9 @@ def exiled_instead(state: State) -> bool:
 def move(state: State, refs: tuple[Ref, ...], zone: str) -> State:
     if not refs:
         return state
+    fell = {t.id for t in state.me.battlefield} if zone == "graveyard" else set()
     state, things = leave(state, {r.id for r in refs})
-    return put(state, things, zone)
+    return put(state, tuple(replace(t, fell=True) if t.id in fell else t for t in things), zone)
 
 
 def from_library(state: State, name: str) -> tuple[State, Thing]:
@@ -79,6 +80,25 @@ def from_library(state: State, name: str) -> tuple[State, Thing]:
 def changed(state: State, id: str, **how: object) -> State:
     """One permanent of ours, altered."""
     return state.with_me(battlefield=tuple(replace(t, **how) if t.id == id else t for t in state.me.battlefield))   # type: ignore[arg-type]
+
+
+def underneath(state: State, ref: Ref) -> State:
+    """To the bottom of the library: somewhere in it for us, and on top only if nothing else is left."""
+    state, things = leave(state, {ref.id})
+    for t in things:
+        if not t.token:
+            state = replace(state, top=state.top if state.me.library_size else (t.card.name,), unseen=state.unseen | {t.card.name},
+                            me=replace(state.me, library_size=state.me.library_size + 1))
+    return state
+
+
+def on_top_of_library(state: State, refs: tuple[Ref, ...]) -> State:
+    state, things = leave(state, {r.id for r in refs})
+    for t in things:
+        if not t.token:
+            state = replace(state, top=(t.card.name, *state.top), unseen=state.unseen | {t.card.name},
+                            me=replace(state.me, library_size=state.me.library_size + 1))
+    return state
 
 
 def steps_of(payment: Payment) -> tuple[Tap | Spend | Convoke, ...]:
@@ -157,4 +177,4 @@ def hand_gone(state: State) -> State:
     return replace(state, drawn=0, milled=state.milled + state.drawn * (not exiled_instead(state))) if state.drawn else state
 
 
-__all__ = ["changed", "exiled_instead", "hand_gone", "from_library", "leave", "move", "paid", "put", "steps_of", "taps", "worth_in_grave"]
+__all__ = ["changed", "exiled_instead", "hand_gone", "from_library", "leave", "move", "paid", "put", "steps_of", "taps", "worth_in_grave", "underneath", "on_top_of_library"]

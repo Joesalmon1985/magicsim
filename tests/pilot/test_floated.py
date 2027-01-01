@@ -17,7 +17,7 @@ from commander_lab.pilot.execute.send import entries, is_offered, mana_words, st
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.mana import abilities_of, sources
 from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Ref, Side, Spend, State, Tap, Thing, replace
-from commander_lab.pilot.wire.prompts import Prompt, Topic, _option, parse
+from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic, _option, parse
 
 SELVALA = "Selvala, Heart of the Wilds"
 COLOURS = ("White", "Blue", "Black", "Red", "Green")
@@ -215,6 +215,19 @@ def test_a_lent_ability_is_named_in_its_lenders_words(lender: str, name: str) ->
             assert sum(words in r for r in own) == 1
         else:
             assert words == "{t}: add one mana of any color." and (name == "Birds of Paradise" or not any(words in r for r in own))
+
+
+def test_words_that_begin_another_ability_are_chosen_by_us() -> None:
+    """The Halfling's own begins like the one Enduring Vitality lends it, and its mana pays for legendary spells only."""
+    state = table("Delighted Halfling", "", "Enduring Vitality")
+    thing = next(t for t in state.me.battlefield if t.card.name == "Delighted Halfling")
+    lent = next(a for a in abilities_of(state, thing) if a not in thing.card.mana_abilities)
+    a = Action(Kind.MANA, thing.ref, lent.key)
+    own = [re.sub(r"<[^>]+>", "", r) for r in catalogue()["Delighted Halfling"]["rules"]]
+    said = start(a, True, None, state)["text"]
+    assert not any(said in r.lower() for r in own)
+    asked = Prompt(Ask.ONE_OF, Topic.ABILITY, tuple(Option(str(k), t) for k, t in enumerate((*own, "{T}: Add one mana of any color."))))
+    assert reply(asked, a, state, 0) == {"choice": str(len(own))}
 
 
 def test_what_is_eaten_is_not_tapped_for_it() -> None:

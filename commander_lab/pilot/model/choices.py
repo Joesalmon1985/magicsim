@@ -45,6 +45,7 @@ class Asker:
     dig: frozenset[str] = frozenset()
     depth: int = 0                                    # triggers within triggers
     victims: int = VICTIMS                            # cards looked at for one that is given up
+    enters: bool = False                              # a permanent not on the battlefield yet, which will be when this is asked
     coming: tuple[Thing, ...] = ()                    # what lies in the graveyard before a trigger resolves: the spell that set it off, what died with it
 
     def x_of(self, t: Thing) -> int:
@@ -127,8 +128,8 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
             fit += [g.ref for g in sorted((g for o in state.others for g in o.graveyard if _fits(state, e.what, g.card, a, g)), key=lambda g: -g.card.value)[:VICTIMS]]
         if e.count == 2:                                                  # two targets it must have, unless "up to" says otherwise
             return list(combinations(fit[-MANY:], 2)) if a.thing.card.known else [*_single(fit), *combinations(fit[-MANY:], 2)]
-        return _single(fit)
-    if isinstance(e, (v.GainControl, v.BecomeCopy, v.Attach, v.Tap)) and not getattr(e, "each", False) and getattr(e.what, "name", "") != "attached":
+        return [*_single(fit), ()] if e.up_to else _single(fit)
+    if isinstance(e, (v.GainControl, v.BecomeCopy, v.Attach, v.Tap)) and not getattr(e, "each", False) and getattr(e.what, "name", "") not in ("attached", IT):
         if isinstance(e, v.BecomeCopy) and e.zone == v.GRAVEYARD:
             return _single(g.ref for g in state.me.graveyard if _fits(state, e.what, g.card, a, g))
         fit = [r for r in _permanents(state, e.what, a) if not isinstance(e, v.GainControl) or all(r.id != t.id or e.lasts == v.TURN and _untaps_for_mana(t) for t in state.me.battlefield)]
@@ -148,6 +149,8 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
         return _single(fit if amount(state, e.toughness, me=a.thing, x=a.x) < 0 else _helped(state, fit))
     if isinstance(e, v.MakeToken) and isinstance(e.copy_of, v.Filter):
         return _single(_permanents(state, e.copy_of, a))
+    if isinstance(e, v.Grant) and e.what == "target" and isinstance(e.gives, v.Trigger):
+        return _single(r for r in _permanents(state, e.gives.what, a) if r.id != a.thing.id)
     if isinstance(e, v.Grant) and e.what == "target" and isinstance(e.gives, v.CastFromGraveyard):
         return _single(g.ref for g in state.me.graveyard if g.id != a.thing.id and _fits(state, e.gives.what, g.card, a, g))
     if isinstance(e, v.Mill) and e.who == "target":
@@ -250,7 +253,10 @@ def _permanents(state: State, what: v.Filter, a: Asker) -> list[Ref]:
     """What may be a target on the battlefield; what is given up for the play has gone by then."""
     itself = what.name == SELF
     what = exact(state, what, me=a.thing, x=a.x, it=a.it)
-    spell = all(b.id != a.thing.id for b in state.me.battlefield)
+    if a.enters and not what.other and matches(what, a.thing.card, thing=a.thing, x=a.x, whose=YOU, asker=a.thing.card):      # it is there by then: a land that returns a land
+        state = state.with_me(battlefield=(*state.me.battlefield, a.thing))
+        a = replace(a, gone=a.gone - {a.thing.id})
+    spell = not a.enters and all(b.id != a.thing.id for b in state.me.battlefield)
     return [b.ref for s, whose in _sides(state) for b in s.battlefield if b.id not in a.gone and not (what.other and b.id == a.thing.id)
             and (not b.shield or itself or not out_of_reach(b, s is state.me, a.thing.card, spell))
             and matches(what, b.card, thing=b, x=a.x, whose=whose, asker=a.thing.card)]
@@ -422,6 +428,8 @@ def _returns(state: State, e: v.Return, a: Asker) -> list[Chosen] | None:
     if e.top:
         fit = [g for g in state.me.graveyard if _fits(state, e.what, g.card, a, g)]
         return [((), p) for p in _comes(state, fit[-1:], a)] if not state.milled else None
+    if e.what.name == IT and a.it is not None and a.depth < 2:
+        return [((), p) for p in _comes(state, [a.it], a)]
     if e.what.name != SELF:
         return None
     return [((), p) for p in _comes(state, [a.thing], a)]
@@ -505,6 +513,7 @@ def asked_by(state: State, trig: v.Trigger, source: Thing, it: Thing | None, a: 
     """The picks for one trigger. "none": it finds no target, and so never comes on the stack."""
     name = source.card.name
     found = choices(state, trig.effects, Asker(source, a.x_of(source), a.was, name, it, a.gone, a.wants, a.keep, a.dig, a.depth + 1,
+                                                 enters=trig.when == v.ENTERS and trig.what == SELF and all(b.id != source.id for b in state.me.battlefield),
                                                  coming=a.coming or (() if a.thing.card.is_permanent else (a.thing,))))
     return [(*((Pick("target", t, of=name),) if t else ()), *p) for t, p in found] or [(Pick("none", of=name),)]
 
@@ -525,6 +534,7 @@ def death_set_off(state: State, lost: Iterable[Thing], a: Asker) -> list[tuple[P
     watchers = [*(t for t in state.me.battlefield if t.id not in gone), *lost]
     parts = [asked_by(state, trig, t, it, a) for t in watchers if not t.card.known for trig in t.card.triggers if trig.when == v.DIES or trig.when == v.LEAVES and t.id in gone
              for it in lost if sees_death(trig, t, it) and (trig.when == v.DIES or it.id == t.id)]
+    parts += [asked_by(state, g.gives, it, it, a) for it in lost for g in state.grants if isinstance(g.gives, v.Trigger) and g.what == it.id]
     return [tuple(p for ps in one for p in ps) for one in together(parts)] if parts else [()]
 
 

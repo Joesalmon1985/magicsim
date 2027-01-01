@@ -149,6 +149,16 @@ not through an opponent. What was found in them and repaired for the next build:
 | a permanent was not among the choices of its own trigger | a bounce land on an empty board was not seen to return itself | `test_it_is_there_when_asked.py` |
 | "exile until this leaves the battlefield" was not read | the exiled card was taken to be gone for good, or the trigger to do nothing | `test_read_more.py` |
 | a copied spell that itself makes copies kept its old target | Dualcaster Mage with Twinflame and its like were no combination to us | `test_a_copy_that_copies.py` |
+| cards without a mana cost (Living End, Ancestral Vision) were taken to cost nothing | plans with a free spell that the engine never offers | `test_two_halves.py` |
+| the cost "{5}{*}{2}" of a card with two halves could not be read | the pilot stopped with an error and lost that game (Tatyova, once) | `test_two_halves.py` |
+| a card with two halves that may be cast together was cast as both | Wear // Tear was taken back for want of {W}, 8 times | `test_two_halves.py` |
+| Equipment moved in a plan left its mana ability with the old bearer | Paradise Mantle "paid" twice; the next spell was taken back | `test_worn.py` |
+| the bridge's count of a land's abilities was not ours when one of them would make nothing, and a creature type named for a land did not reach what its mana counts | Three Tree City was tapped for {C} where {G} was owed | `test_read_model.py` |
+| a permanent that had lost its abilities was still thought to have them | a Sol Ring turned into a creature "paid" for a spell | `test_read_model.py` |
+| a lent ability's words also begin one that the creature has itself | Delighted Halfling with Enduring Vitality made mana for legendary spells only, and Kinnan's digging stopped | `test_floated.py` |
+| lands that are tapped to pay for X were not offered as targets of the same ability | Candelabra of Tawnos was given up after the second target, 9 times | `test_played.py` |
+| +1/+1 and -1/-1 counters did not take each other away; riot was answered with a counter where the model had counted on haste; a face-down card that may be cast had no cost | one or two plays taken back each | `test_read_model.py` |
+| "Choose a card type" was answered with the first | Cloud Key named artifacts whatever the deck | `test_combination_words.py` |
 | 261 cards of the pool had lines that were not read, or read wrongly | plays undervalued or not seen | `test_read_more.py` |
 
 Still open: Victimize, life gained from "life lost this way" (Gray Merchant), the life War Room costs, lands that sacrifice themselves for mana, the colour
