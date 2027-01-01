@@ -298,6 +298,8 @@ def _one_of(p: Prompt, a: Action, state: State, asked: int) -> w.Answer | None:
     due = a.targets[asked:] if p.topic is Topic.TARGET else a.targets            # each is asked for once; the same words again are the cost
     refs = {Topic.SACRIFICE: (*pay.price.sacrificed, *pay.sacrificed), Topic.DISCARD: pay.discarded, Topic.EXILE_COST: pay.exiled, Topic.TAP_COST: (*pay.price.tapped, *pay.tapped),
             Topic.FIND: _picked(a, "search")}.get(p.topic, ())
+    if pay.exiled and p.text.startswith("Select card (selected"):                # a price in cards that the engine puts without saying what for (Araumi)
+        refs = pay.exiled
     if p.topic is Topic.TAP_COST and refs:                                     # what the plan names, and more of its kind: not what is tapped or given up itself
         own = {r.id for r in (a.source, *pay.sacrificed, *pay.price.sacrificed) if r is not None}
         named = _first(p, refs, state) or next((o for o in p.options if o.key not in own), None)

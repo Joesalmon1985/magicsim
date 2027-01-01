@@ -5,10 +5,13 @@ import pytest
 from commander_lab.pilot.budget import purse
 from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_from
+from commander_lab.pilot.execute.reply import _one_of
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.state import Kind, PASS, Side, State, Thing, replace
 from commander_lab.pilot.tactics.planner import plans
+from commander_lab.pilot.wire import answers as w
+from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic
 
 ARAUMI, KOKUSHO = "Araumi of the Dead Tide", "Kokusho, the Evening Star"
 LANDS = "Swamp|Watery Grave|Underground Sea|Drowned Catacomb|Island|Swamp"
@@ -83,3 +86,16 @@ def test_the_planner_wins_by_it() -> None:
     with purse(600_000):
         won = [p for p in plans(s, deck_from((ARAUMI,), {ARAUMI, KOKUSHO, *SPENT.split("|")})) if p.after.won]
     assert won and [a.source.name for a in won[0].steps if a.source is not None] == [ARAUMI, KOKUSHO]
+
+
+@pytest.mark.parametrize("chosen", [0, 1, 2])
+def test_the_price_is_not_paid_with_the_card_that_is_meant(chosen: int) -> None:
+    """The engine asks "Select card" for the price, as it might for a target: the answer is in the payment."""
+    s = at(f"{SPENT}|{KOKUSHO}|Dark Ritual")
+    a = next(a for a in actions(s, Wishes(payments=1, victims=9)) if a.source is not None and a.source.name == ARAUMI and a.targets[0].name == KOKUSHO)
+    paid = [r.id for r in a.payment.exiled]
+    left = [Option(t.id, t.card.name) for t in reversed(s.me.graveyard) if t.id not in paid[:chosen]]
+    p = Prompt(Ask.ONE_OF, Topic.FIND, tuple(left), chosen=chosen, text=f"Select card (selected {chosen} of 3, min 3)")
+    assert _one_of(p, a, s, chosen) == w.choose(paid[chosen])
+    first = Prompt(Ask.ONE_OF, Topic.FIND, (Option(a.targets[0].id, KOKUSHO),), text="Select a creature card from your graveyard")
+    assert _one_of(first, a, s, 0) == w.choose(a.targets[0].id)
