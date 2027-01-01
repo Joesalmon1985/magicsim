@@ -113,6 +113,61 @@
     "Unmarked Grave",
     "Vohar, Vodalian Desecrator"
    ]
+  },
+  {
+   "id": "baral-high-tide-03",
+   "game_seed": 576980515293,
+   "own_turn": 7,
+   "opponents": "d-11",
+   "max_turns": 60,
+   "seats": [
+    {
+     "name": "Brallin",
+     "deck": "decks/benchmark/battle-box-162/B4/brallin-and-shabraz.txt"
+    },
+    {
+     "name": "Hakbal",
+     "deck": "decks/benchmark/battle-box-162/B4/hakbal.txt"
+    },
+    {
+     "name": "Pilot",
+     "deck": "decks/benchmark/battle-box-162/B4/baral.txt"
+    },
+    {
+     "name": "Oloro",
+     "deck": "decks/benchmark/battle-box-162/B4/oloro.txt"
+    }
+   ],
+   "line": [
+    "own turns 1 to 4: an Island each turn, Preordain, Baral, then Rhystic Study, which draws about a card in every turn of the others",
+    "own turn 5: Spellseeker finds High Tide; own turn 6: Narset and Personal Tutor",
+    "own turn 7, seven Islands: High Tide, and again from the graveyard with Mission Briefing: three mana from each Island; then Peregrine Drake, Reality Spasm, Snap, Turnabout and Unwind untap the Islands for more than they cost, with Pore Over the Pages, Dig Through Time, Overflowing Insight, Windfall, Flow of Knowledge, Treasure Cruise and Finale of Revelation between them for cards",
+    "the end: a third Windfall with a hand of more than twenty cards; both others draw from an empty library"
+   ],
+   "teaches": [
+    "a mana spell cast again and again in one turn: each High Tide raises what every untap is worth",
+    "to wait with High Tide until there are Islands, an untap and a card that draws to go with it",
+    "to go on with cards nobody has seen yet: what was drawn is judged anew after each draw, and the turn goes on while it pays",
+    "a win without a card that says so: everybody draws more cards than the others have left"
+   ],
+   "others": [
+    1030973394,
+    755956622,
+    184454867,
+    200672695,
+    1744042487
+   ],
+   "proof": "the game was played to its end: the engine records the person as the winner on game turn 24",
+   "advice": [],
+   "hand": [
+    "Finale of Revelation",
+    "Island",
+    "Mystic Remora",
+    "Narset, Parter of Veils",
+    "Peregrine Drake",
+    "Pore Over the Pages",
+    "Temporal Fissure"
+   ]
   }
  ]
 }

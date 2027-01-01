@@ -12,5 +12,5 @@
   "hand": ["Curiosity", "Lonely Sandbar", "Swan Song", "Rhystic Study", "Smothering Tithe", "Cast Out", "Neutralize", "Starstorm"],
   "battlefield": ["Brallin, Skyshark Rider", "Island", "Island", "Mountain"], "graveyard": []},
  {"id": "teneb-hulk", "row": 1, "deck": "B4-teneb", "lives": 40, "hand": ["Reanimate"],
-  "battlefield": ["Viscera Seer", "Swamp", "Swamp", "Plains", "Forest"], "graveyard": ["Protean Hulk"]}
+  "battlefield": ["Viscera Seer", "Swamp", "Bayou", "Scrubland", "Forest"], "graveyard": ["Protean Hulk"]}
 ]

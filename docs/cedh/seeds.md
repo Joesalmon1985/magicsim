@@ -174,3 +174,4 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1772 | 288 | specialist parity, second validation (draws 0-287 of Random(177236)) (registered 1 Jan before any game) | held-out |
 | 1773 | 5 | other deals of the Teneb table of `data/training/human-targets.json` (draws 0-4 of Random(177336)), beside the one deal a person won (registered 1 Jan before any game) | development |
 | 1774 | 5 | other deals of the Araumi table of `data/training/human-targets.json` (draws 0-4 of Random(177436)), beside the one deal a person won (registered 1 Jan before any game) | development |
+| 1775 | 5 | other deals of the Baral table of `data/training/human-targets.json` (draws 0-4 of Random(177536)), beside the one deal a person won (registered 1 Jan before any game) | development |

@@ -12,9 +12,17 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
-from combo_engine import ROOT, config, result
+from combo_engine import POOL, ROOT, config, result
+
+
+def lacking(sc: dict, file: str) -> list[str]:
+    """The engine puts down only what the deck holds, and a game with more would stand still."""
+    held = {m[2].strip(): int(m[1]) for m in re.finditer(r"^(\d+) (.+)$", (ROOT / file).read_text(encoding="utf-8"), re.M)}
+    asked = Counter([*sc["hand"], *sc["battlefield"], *sc["graveyard"]])
+    return [n for n, k in asked.items() if k > held.get(n, 0)]
 
 
 def main() -> int:
@@ -24,6 +32,9 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=47000)
     a = ap.parse_args()
     every = [s for s in json.loads((ROOT / "scenarios" / "missed-wins.json").read_text(encoding="utf-8")) if not a.deck or s["deck"] in a.deck]
+    files = {d["id"]: d["file"] for f in ("decks.json", "generic.json") for d in json.loads((POOL / f).read_text(encoding="utf-8"))["decks"]}
+    if short := {s["id"]: x for s in every if (x := lacking(s, files[s["deck"]]))}:
+        raise SystemExit(f"not in the deck so often: {short}")
     bad = 0
     for k, deck in enumerate(dict.fromkeys(s["deck"] for s in every)):
         mine, run = [s for s in every if s["deck"] == deck], f"missed-{a.label}-{deck}"
