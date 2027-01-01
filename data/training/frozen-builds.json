@@ -102,6 +102,12 @@
    "commit": "76337dc8c8a9b70b51ccecadfc9f331e03546b57",
    "played": "tr-w01d9, version L",
    "note": "d-8 and: twelve causes of plays taken back by the engine repaired; 86 more commanders and some 400 more cards read; combinations proven in part"
+  },
+  {
+   "name": "d-10",
+   "commit": "2b9011ac3ada49d563ecc1f5d8e87b71a6a81b6f",
+   "played": "tr-w01d10, version M",
+   "note": "d-9 and: about 260 more of the most played cards read in full; Classes remember their level; 226 combinations loop in the model"
   }
  ]
 }
