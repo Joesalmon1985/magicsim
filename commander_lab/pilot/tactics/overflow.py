@@ -1,6 +1,6 @@
 """A win in the discard at the end of the turn: with more than seven cards in hand we discard down to seven, and if each card discarded hurts
 the opponents, and that draws cards, there is another such step with more to discard. So the hand is kept full instead of played out, and what
-draws goes on the creature that does the hurting."""
+draws goes on the creature that does the hurting. And before that, in what dies at the end of the turn: tokens made for this turn alone (encore)."""
 
 from __future__ import annotations
 
@@ -10,16 +10,19 @@ from math import floor
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card
+from ..cards.from_grave import SACRIFICED, GivesEncore
 from ..cards.generic import catalogue
 from ..model.actions import Refused, Wishes
 from ..model.apply import apply
 from ..model.enter import happened
+from ..model.events import buried
 from ..model.state import PASS, State, Thing, UNNAMED, replace
 from . import facts
 from .features import HAND_LIMIT
 from .search import Goal, Line, search
 
 
+AIMS = 6                                              # cards of a graveyard that one may be meant for
 TRIED = 400                                           # positions looked at for a way there
 ONE = Thing("one discarded", find("Plains"))
 
@@ -46,6 +49,17 @@ def _turns_over(card: Card) -> bool:
     return facts.draws(card) > 0 or any(isinstance(p, v.DiscardCost) for a in card.abilities for p in a.extra)
 
 
+@lru_cache(maxsize=None)
+def _for_the_turn(card: Card) -> bool:
+    """It makes tokens that die at the end of the turn, or lets another card do so."""
+    return any(isinstance(e, GivesEncore) or isinstance(e, v.MakeToken) and e.but.until == SACRIFICED for a in card.abilities for e in facts.words(a.effects))
+
+
+@lru_cache(maxsize=None)
+def _dies_well(card: Card) -> bool:
+    return any(t.when in (v.DIES, v.LEAVES) and any(isinstance(e, (v.Damage, v.LoseLife)) for e in facts.words(t.effects)) for t in card.triggers)
+
+
 def _settled(state: State) -> State:
     """All that is on the stack has resolved. Only how many cards are drawn matters here, not which."""
     while state.stack and state.stack[0].mine and not state.over and state.stopped in ("", UNNAMED):
@@ -59,9 +73,13 @@ def _once(state: State) -> State:
 
 
 def wins(state: State) -> bool:
-    """If the turn ended here, the discard alone would kill every opponent. Each card drawn is a choice of ours: none is drawn from an
+    """If the turn ended here, what dies then or the discard would kill every opponent. Each card drawn is a choice of ours: none is drawn from an
     empty library."""
     state = _settled(state)
+    if state.mine and not state.stack and not state.stopped and (die := tuple(t.ref for t in state.me.battlefield if t.until == SACRIFICED)):
+        state = _settled(buried(state, die, None))
+        if state.won:
+            return True
     over = floor(state.held) - HAND_LIMIT
     field = [t.card for t in state.me.battlefield]
     if over <= 0 or not state.mine or state.stack or state.stopped or not any(map(hurts, field)) or any(_no_limit(c.name) for c in field):
@@ -88,15 +106,20 @@ def line(state: State, avoid: Refused = frozenset()) -> Line | None:
     if wins(state):
         return Line((PASS,), replace(state, won=True))
     ours = [t.card for t in (*state.hand, *state.me.battlefield, *state.me.command)]
-    if not any(map(hurts, ours)) or not any(map(_links, ours)):
+    dead = [t.card for t in state.me.graveyard]
+    passing = any(map(_for_the_turn, (*ours, *dead))) and any(map(_dies_well, (*ours, *dead)))
+    filled = any(map(hurts, ours)) and any(map(_links, ours))
+    if not passing and not filled:
         return None
-    useful = frozenset(c.name for c in ours if hurts(c) or _links(c) or _turns_over(c))
+    useful = frozenset(c.name for c in ours if filled and (hurts(c) or _links(c) or _turns_over(c))) | frozenset(c.name for c in (*ours, *dead) if passing and (_for_the_turn(c) or _dies_well(c)))
 
     def left(s: State) -> float:
         field = s.me.battlefield
+        if passing:
+            return 2.0 * (not any(t.until == SACRIFICED for t in field)) - 1.0 * any(isinstance(g.gives, v.Ability) for g in s.grants) + sum(o.life for o in s.others) / 100.0
         joined = any(_links(t.card) and any(w.id == t.attached and hurts(w.card) for w in field) for t in field)
         return 3.0 * (not any(hurts(t.card) for t in field)) + 2.0 * (not joined) + max(0.0, HAND_LIMIT + 1 - s.held)
-    goal = Goal(done=wins, left=left, wishes=Wishes(only=useful, keep=useful, payments=1, avoid=avoid))
+    goal = Goal(done=wins, left=left, wishes=Wishes(only=useful, keep=useful, payments=1, victims=AIMS, avoid=avoid))
     found = next(iter(search(state, goal, nodes=TRIED, lines=1)), None)
     return Line((*found.steps, PASS), replace(found.after, won=True)) if found is not None else None
 

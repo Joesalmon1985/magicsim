@@ -9,6 +9,7 @@ from commander_lab.pilot.execute.reply import _one_of
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.state import Kind, PASS, Side, State, Thing, replace
+from commander_lab.pilot.tactics import proof
 from commander_lab.pilot.tactics.planner import plans
 from commander_lab.pilot.wire import answers as w
 from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic
@@ -99,3 +100,20 @@ def test_the_price_is_not_paid_with_the_card_that_is_meant(chosen: int) -> None:
     assert _one_of(p, a, s, chosen) == w.choose(paid[chosen])
     first = Prompt(Ask.ONE_OF, Topic.FIND, (Option(a.targets[0].id, KOKUSHO),), text="Select a creature card from your graveyard")
     assert _one_of(first, a, s, 0) == w.choose(a.targets[0].id)
+
+
+def _by_the_end(s: State) -> bool:
+    with purse(600_000):
+        return any(p.after.won and proof.prove(s, p.steps).won for p in plans(s, deck_from((ARAUMI,), {ARAUMI, KOKUSHO, *SPENT.split("|")})))
+
+
+def test_what_dies_at_the_end_of_the_turn_counts() -> None:
+    """Fifteen life each: two Kokushos die by the legend rule, the third as the turn ends."""
+    assert _by_the_end(at(f"{KOKUSHO}|{SPENT}", lives=(15, 15, 14)))
+
+
+@pytest.mark.parametrize("grave,lives", [(f"{KOKUSHO}|{SPENT}", (16, 15, 15)),                            # one life too many
+                                         (f"Accursed Marauder|{SPENT}", (15, 15, 15)),                    # its death hurts nobody
+                                         (f"{KOKUSHO}|Cabal Ritual", (15, 15, 15))])                      # too few cards to pay with
+def test_no_win_at_the_end_of_the_turn(grave: str, lives: tuple[int, ...]) -> None:
+    assert not _by_the_end(at(grave, lives=lives))

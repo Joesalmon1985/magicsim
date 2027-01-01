@@ -63,11 +63,22 @@ def _share(picks: tuple[Pick, ...], about: Thing | None) -> tuple[Pick, ...]:
     return picks if first is None else picks[first:next((k for k in at if k > first), len(picks))]
 
 
+UNTAPPING = (Topic.WHICH_TO_UNTAP, Topic.TAP_OR_UNTAP)
+
+
+def untapping(p: Prompt) -> w.Answer | None:
+    """Our lands, and not tapped: as the card is described."""
+    lands = p.named("Land")
+    return w.NO if p.topic is Topic.TAP_OR_UNTAP else w.choose(lands.key) if lands is not None else None
+
+
 def reply(p: Prompt, a: Action, state: State, asked: int, before: State | None = None) -> w.Answer | None:
     """``a``: from ``asked_by``. ``asked``: how many prompts of this topic the Action has had already. ``before``: the position in which
     it was sent, with its sources untapped and still there."""
     if p.topic is Topic.HAND_LIMIT:
         return None
+    if p.topic in UNTAPPING:
+        return untapping(p)
     if p.topic is Topic.COUNTER_OR_HASTE:
         return w.NO                                                                # haste: as the model has it
     if p.topic is Topic.X:

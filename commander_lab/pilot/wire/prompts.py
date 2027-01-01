@@ -56,6 +56,8 @@ class Topic(Enum):
     CONFIRM_TARGET = "confirm target"
     CAST_IT = "cast it"
     ADDED_COST = "added cost"                  # one we may pay on top: bargain, kicker, a gift
+    WHICH_TO_UNTAP = "which to untap"          # Turnabout: artifacts, creatures or lands
+    TAP_OR_UNTAP = "tap or untap"
     LOOK_AGAIN = "look again"                  # life for other cards from the top of the library
     TO_TOP = "to top"                          # the order of cards put back on top, the topmost last
     AGAIN = "again"                            # one card more, for its mana value in life
@@ -136,6 +138,8 @@ _TOPICS: tuple[tuple[str, Topic], ...] = (
     (r"^Choose a card name", Topic.CARD_NAME),
     (r"^Choose a creature type", Topic.CREATURE_TYPE),
     (r"^Choose a card type", Topic.CARD_TYPE),
+    (r"^Choose card type to tap or untap", Topic.WHICH_TO_UNTAP),
+    (r"^Tap or untap\?", Topic.TAP_OR_UNTAP),
     (r"^bargain|^Pay (\d+ times? )?(multi)?kicker|^Promise an opponent", Topic.ADDED_COST),
     (r"command zone instead of your hand", Topic.BACK_TO_HAND),
     (r"command zone", Topic.COMMAND_ZONE),

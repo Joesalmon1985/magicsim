@@ -73,7 +73,7 @@ def _walk(start: State, steps: tuple[Action, ...]) -> tuple[Proof, str, str, set
 
 def _end(start: State, state: State, last: bool) -> Proof:
     if last and overflow.wins(state):
-        return Proof(state, clear=True, won=True, why="the discard at the end of the turn")
+        return Proof(state, clear=True, won=True, why="the end of the turn")
     if state.stopped or state.lost or not last:
         return Proof(state, why=state.stopped)
     if state.won:

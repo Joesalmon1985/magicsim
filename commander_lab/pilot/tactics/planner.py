@@ -90,7 +90,7 @@ def _plans(state: State, deck: Deck, avoid: Refused, meant: Mapping[str, float],
     if at_once is None:
         with part(0.2):
             if (full := overflow.line(state, avoid)) is not None:
-                found += only(plan_of(state, deck, Aim.WIN, "the discard at the end of the turn", full))
+                found += only(plan_of(state, deck, Aim.WIN, "the end of the turn", full))
     if at_once is None and deck.loops:
         with least(0.3, unwritten.ENOUGH):
             if (loop := unwritten.line(state, deck, avoid)) is not None:

@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from ..cards import find
 from ..cards.card import cost_of
+from ..cards.text import gives_to_its_target
 from ..cards.vocabulary import IT, LAND, Dig, Draw, LoseGame, MakeToken, May, NewTargets, NextUpkeep, Search, YOU
 from ..decks.recipe import Deck, WIN
 from ..model.apply import apply, settle
@@ -21,7 +22,7 @@ from ..tactics.search import mana_at_hand
 from ..tactics.value import on_board
 from ..wire import answers as w
 from ..wire.prompts import Ask, Option, Prompt, Topic
-from .reply import reply
+from .reply import UNTAPPING, reply, untapping
 
 # asked by the rules of the game rather than by one of our plays: no plan can foresee them, so they are not counted
 LIFE_TO_KEEP = 10             # a card is not worth more than this much of our life
@@ -47,6 +48,8 @@ def weighed(p: Prompt, state: State, deck: Deck, asked: int) -> w.Answer | None:
         return w.choose(kinds[best_card_type(state, tuple(k for k in kinds if k != LAND) or tuple(kinds))])
     if p.topic is Topic.ENTER_CHOICE and (said := _welcomed(p, state, deck)) is not None:
         return said
+    if p.topic in UNTAPPING:
+        return untapping(p)
     if p.topic is Topic.COUNTER_OR_HASTE:
         return w.NO
     if p.topic is Topic.OTHER_COST:
@@ -274,9 +277,11 @@ def _aimed_already(state: State) -> frozenset[str]:
 
 def _aim(o: Option, state: State, deck: Deck) -> tuple[bool, float, str]:
     """What lets us draw or search is for us, then for who is furthest from winning by cards. A spell may draw for us beside its
-    target (Gitaxian Probe), so there only a search counts. Of all else that the model does not know we expect
+    target (Gitaxian Probe), so there only a search counts, and what its own text gives to the player it names. Of all else that the model does not know we expect
     harm: to others, and there to what is worth most or to who has least life left."""
     top = state.stack[0] if state.stack else None
+    if o.is_player and top is not None and top.mine and top.is_spell and gives_to_its_target(top.card.name):
+        return not o.you, 0.0, o.name
     if o.is_player and top is not None and top.mine and any(isinstance(e, Search if top.is_spell else (Draw, Search)) and e.who == YOU for e in facts.words(top.card.cast if top.is_spell else top.effects)):
         return not o.you, next((s.hand_size for s in state.others if s.name == o.name), 0), o.name
     for s in state.others:

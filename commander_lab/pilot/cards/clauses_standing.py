@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from . import nouns
-from .vocabulary import (ATTACKS, ENTERS, Ability, AddMana, Boost, But, CAST, CannotLose, Damage, Destroy, Dig, DiscardCost, Draw, Effect, EntersAsCopy, ExileObject, ExileTopToPlay, ExtraTrigger,
+from .vocabulary import (ATTACKS, ENTERS, CastFromGraveyard, Grant, Scry, Ability, AddMana, Boost, But, CAST, CannotLose, Damage, Destroy, Dig, DiscardCost, Draw, Effect, EntersAsCopy, ExileObject, ExileTopToPlay, ExtraTrigger,
                          ExtraTurn, Filter, Forbid, HasAbility, HITS_PLAYER, If, LoseLife, MakeSacrifice, MakeToken, Mill, MoreLandDrops, NewHands, PutCounters, Sacrifice, Search,
                          SPELL_CAST, StaysOut, TAP, Tax, TapOther, Trigger, Unsaid, Untap, Value, Way)
 from .words import (ARTIFACT, All, AtLeast, BATTLEFIELD, CardTypes, CAST_FROM_ELSEWHERE, CREATURE, Colours, Count, Counters, DRAW_CARDS, EACH, ENCHANTMENT, ExileCost, GRAVEYARD, HAND,
@@ -117,6 +117,10 @@ STANDING: tuple[tuple[str, Callable[[re.Match[str]], E | None]], ...] = (
      _say(ExileObject(of(ARTIFACT, ENCHANTMENT)), _less("more when kicked"))),
     (r"exile \{this\}\. each player shuffles their hand and graveyard into their library, then draws seven cards\. you untap up to six lands",
      _say(NewHands(7, shuffle=True), Untap(of(LAND, whose=YOU), count=6))),
+    (r"choose artifact, creature, or land\. tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type "
+     r"that player controls", _say(Untap(of(LAND, whose=YOU), each=True), _less("another type, or tapped"))),
+    (r"surveil 2, then choose an instant or sorcery card in your graveyard\. you may cast it this turn\. if that spell would be put into your graveyard, exile it instead",
+     _say(Scry(2), Grant(CastFromGraveyard(of(INSTANT, SORCERY), exiled_after=True, per_turn=1), "target"))),
     (r"destroy target enchantment\. create x 1/1 green saproling creature tokens, where x is that card's mana value",
      lambda m: (MakeToken(nouns.token("1/1 green Saproling creature token"), Value("mana value", of="target")), Destroy(of(ENCHANTMENT)))),  # type: ignore[arg-type]
     (r"destroy up to x target artifacts and/or enchantments\. create twice x (1/1 black and green pest creature tokens) with \"when this token dies, you gain 1 life\.\"",

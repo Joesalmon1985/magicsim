@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from .card import Cost
 from .vocabulary import Ability, BATTLEFIELD, But, CREATURE, Effect, ExileCost, Filter, GRAVEYARD, Grant, MakeToken, Return, SELF, TapSelf, Value, of
 
+SACRIFICED = "sacrificed"                             # But.until: at the end of the turn it dies, and what that sets off counts
 OPPONENTS_IN = "opponents in the game"                # Value.what: how many there are now
 _HERE_FOR_A_TURN = But(keywords=("haste",), until="end step")
 _COSTS = re.compile(r"(unearth|encore|embalm|eternalize) ((?:\{[^}]+\})+)", re.I)
@@ -27,7 +28,7 @@ def _ability(word: str, cost: str) -> Ability:
     if word == "unearth":
         gone, does = (), (Return(Filter(name=SELF), zone=GRAVEYARD, to=BATTLEFIELD, but=_HERE_FOR_A_TURN),)
     elif word == "encore":
-        does = (MakeToken(count=Value(OPPONENTS_IN), copy_of=SELF, but=_HERE_FOR_A_TURN),)
+        does = (MakeToken(count=Value(OPPONENTS_IN), copy_of=SELF, but=But(keywords=("haste",), until=SACRIFICED)),)
     else:
         does = (MakeToken(copy_of=SELF, but=But(types=("Zombie",), pt="4/4" if word == "eternalize" else "")),)
     return Ability(word, cost, gone, does, zone=GRAVEYARD, sorcery_speed=True)
@@ -49,4 +50,4 @@ def line(text: str) -> Ability | None:
     return None
 
 
-__all__ = ["GivesEncore", "OPPONENTS_IN", "encore_of", "line"]
+__all__ = ["GivesEncore", "OPPONENTS_IN", "SACRIFICED", "encore_of", "line"]

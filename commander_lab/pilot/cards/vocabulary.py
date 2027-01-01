@@ -25,7 +25,7 @@ class But:
     keywords: tuple[str, ...] = ()
     colours: str = ""                      # its colours besides, if the cost does not show them
     tapped: bool = False
-    until: str = ""                        # "end step": then it is exiled or sacrificed
+    until: str = ""                        # "end step": then it is gone; "sacrificed": it dies
     counters: tuple[str, ...] = ()         # one counter of each of these kinds
     if_noncreature: bool = False           # the types and size only for what is no creature
     not_legendary: bool = False

@@ -9,6 +9,7 @@ from functools import lru_cache
 
 from ..cards import vocabulary as v
 from ..cards.card import Card, make, parts_of
+from ..cards.from_grave import SACRIFICED
 from ..cards.vocabulary import SELF, YOU
 from ..cards.words_more import AreLands, ComesWith, EminenceTrigger, GivesStorm, MANA_SPENT, OneMoreCounter
 from ..cards.words_standing import ChoosesColour
@@ -301,7 +302,7 @@ def enter(state: State, thing: Thing, action: Action | None, *, but: v.But = v.B
     if "haste" in but.keywords:
         state = changed(state, new.id, sick=False)
     if but.until:
-        state = changed(state, new.id, until="exile")
+        state = changed(state, new.id, until=but.until if but.until == SACRIFICED else "exile")
     if silent(state, v.ENTERS, new):
         return state
     state = happened(state, v.ENTERS, (_as_land(state, new),), action, was)

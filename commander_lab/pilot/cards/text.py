@@ -131,4 +131,10 @@ def _triggers(card: Card) -> dict[str, tuple[v.Effect, ...]]:
     return out                                                                 # type: ignore[return-value]
 
 
-__all__ = ["effects_said"]
+def gives_to_its_target(card: str) -> bool:
+    """A spell that lets the player it names draw cards, or untaps what is theirs: for ourselves, unlike what harms."""
+    text = " ".join(catalogue().get(card, {}).get("rules") or ()).lower()
+    return re.search(r"^target player draws|[.>] ?target player draws|untap all tapped permanents of that type that player controls", text) is not None
+
+
+__all__ = ["effects_said", "gives_to_its_target"]

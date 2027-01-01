@@ -88,3 +88,17 @@ def test_a_trigger_for_once_a_turn_is_remembered(m: Memory) -> None:
     see(m, came, field=elves)
     assert not expected(see(m, field=elves))
     assert expected(see(m, field=elves, turn=4))
+
+
+def test_what_was_promised_to_a_creature_is_remembered_until_it_has_left_once(m: Memory) -> None:
+    """Saffi gives herself up and Karmic Guide will come back: no board shows it, and a loop rests on it. It holds for one death."""
+    def body(i: str, name: str) -> dict:
+        return {"id": i, "name": name, "power": "2", "toughness": "2", "tapped": False, "summoning_sick": False}
+    guide, seer = body("g", "Karmic Guide"), body("s", "Viscera Seer")
+    now = see(m, field=[guide, seer, body("e", "Saffi Eriksdotter")])
+    a = next(a for a in actions(now, Wishes(victims=9)) if a.source is not None and a.source.name == "Saffi Eriksdotter" and a.targets and a.targets[0].id == "g")
+    m.send(a)
+    see(m, {"owner": "me", "name": "Saffi Eriksdotter", "source_card": "Saffi Eriksdotter", "targets": [{"name": "Karmic Guide", "id": "g"}], "ability_text":
+            "Sacrifice Saffi Eriksdotter: When target creature is put into your graveyard from the battlefield this turn, return that card to the battlefield."}, field=[guide, seer])
+    assert [g.what for g in see(m, field=[guide, seer]).grants] == ["g"]
+    assert not see(m, field=[seer]).grants and not see(m, field=[guide, seer]).grants

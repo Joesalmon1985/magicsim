@@ -12,7 +12,7 @@ from typing import Any
 
 from ..cards import called, find, vocabulary as v
 from ..cards.card import Card
-from ..cards.from_grave import GivesEncore, encore_of
+from ..cards.from_grave import SACRIFICED, GivesEncore, encore_of
 from ..model.effects import MakeCopies
 from ..model.move import paid
 from ..cards.words_more import GivesStorm
@@ -28,6 +28,11 @@ class Flying:
     name: str
     is_spell: bool
     item: Item
+
+
+def still_promised(grants: tuple[v.Grant, ...], there: set[str]) -> tuple[v.Grant, ...]:
+    """What was promised to one permanent is kept or void once that has left, also if the same card comes back."""
+    return tuple(g for g in grants if not (isinstance(g.gives, v.Trigger) and isinstance(g.what, str)) or g.what in there or g.what in ("ours", v.SELF))
 
 
 @dataclass
@@ -115,6 +120,7 @@ class Memory:
         worn, levels = self.known.hosts, self.known.levels
         self._own_objects(last, state, req.action_type == "GAME_SELECT", failed)
         there = {t.id for t in state.me.battlefield}
+        self.known = replace(self.known, grants=still_promised(self.known.grants, there))
         self.known = replace(self.known, hosts=tuple((a, b) for a, b in self.known.hosts if a in there and b in there))
         if self.known.hosts != worn:
             hosts = dict(self.known.hosts)
@@ -224,6 +230,10 @@ class Memory:
                     if not item.targets:
                         continue
                     e = replace(e, gives=replace(e.gives, what=v.Filter(name=item.targets[0].name)))
+                elif e.what == "target" and isinstance(e.gives, v.Trigger):                 # promised to one permanent (Saffi Eriksdotter)
+                    if not item.targets:
+                        continue
+                    e = replace(e, what=item.targets[0].id)
                 self.known = replace(self.known, grants=(*self.known.grants, e))
             elif isinstance(e, GivesEncore) and item.targets:
                 self.known = replace(self.known, grants=(*self.known.grants, encore_of(item.targets[0].name, find(item.targets[0].name).cost)))
@@ -325,7 +335,7 @@ def _guests(last: State | None, now: State) -> dict[str, str]:
 def _leaves_to(e: v.Effect) -> str:
     if isinstance(e, v.GainControl):
         return "gone" if e.lasts == v.TURN else ""
-    return "exile" if isinstance(e, (v.Return, v.MakeToken)) and e.but.until else ""
+    return "" if not isinstance(e, (v.Return, v.MakeToken)) or not e.but.until else SACRIFICED if e.but.until == SACRIFICED else "exile"
 
 
 def _told(item: Item, state: State) -> Action | None:
