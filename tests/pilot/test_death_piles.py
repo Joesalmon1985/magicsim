@@ -8,8 +8,9 @@ from commander_lab.pilot.cards import find
 from commander_lab.pilot.decks import deck_from, outlets
 from commander_lab.pilot.model.actions import Wishes, actions
 from commander_lab.pilot.model.apply import apply, settle
-from commander_lab.pilot.model.state import Kind, State
+from commander_lab.pilot.model.state import Kind, State, replace
 from commander_lab.pilot.tactics import unwritten
+from commander_lab.pilot.tactics.planner import plans
 
 LOOPERS = ("Karmic Guide", "Saffi Eriksdotter", "Reveillark", "Zulaport Cutthroat", "Viscera Seer", "Protean Hulk", "Grand Abolisher", "Swamp", "Plains")
 
@@ -66,3 +67,34 @@ def test_a_loop_that_leaves_nothing_needs_what_hurts_unasked() -> None:
     assert outlets.by_itself(find("Zulaport Cutthroat")) and not outlets.by_itself(find("Deathrite Shaman"))
     assert bare in deck_from((), (*bare, "Zulaport Cutthroat")).bare
     assert not deck_from((), (*bare, "Deathrite Shaman")).bare
+
+
+LANDS = "Scrubland|Overgrown Tomb|Llanowar Wastes|Fetid Heath|Nurturing Peatland"
+LIBRARY = ("Karmic Guide", "Saffi Eriksdotter", "Zulaport Cutthroat", "Reveillark", "Grand Abolisher")
+
+
+def whole_turn(hand: str, field: str, unseen: tuple[str, ...] = LIBRARY) -> tuple[str, ...]:
+    """The cards played up to the first sacrifice, if the planner wins with them this turn."""
+    names = {*LOOPERS, *hand.split("|"), *field.split("|"), *unseen, "Carrion Feeder"}
+    s = replace(at(hand, f"{LANDS}|{field}", unseen="|".join(unseen)), lands_played=1)
+    with purse(600_000):
+        won_by = [p for p in plans(s, deck_from(("Teneb, the Harvester",), names)) if p.after.won]
+    return tuple(a.source.name for a in won_by[0].steps if a.source is not None and a.kind in (Kind.CAST, Kind.ACTIVATE)) if won_by else ()
+
+
+@pytest.mark.parametrize("hand,field,unseen,first", [
+    ("Protean Hulk|Reanimate|Victimize|Aura of Silence", "Viscera Seer|Survival of the Fittest", LIBRARY, ("Survival of the Fittest", "Reanimate", "Viscera Seer")),
+    ("Reanimate|Birds of Paradise", "Viscera Seer|Survival of the Fittest", (*LIBRARY, "Protean Hulk"), ("Survival of the Fittest", "Survival of the Fittest", "Reanimate")),
+    ("Entomb|Reanimate", "Carrion Feeder", (*LIBRARY, "Protean Hulk"), ("Entomb", "Reanimate", "Carrion Feeder")),
+    ("Entomb|Animate Dead", "Carrion Feeder", (*LIBRARY, "Protean Hulk"), ("Entomb", "Animate Dead", "Carrion Feeder"))])
+def test_the_whole_turn_from_the_hand(hand: str, field: str, unseen: tuple[str, ...], first: tuple[str, ...]) -> None:
+    """A person's fifth turn (data/training/human-targets.json, teneb-hulk-01), and others that come to the same by other cards."""
+    assert whole_turn(hand, field, unseen)[:len(first)] == first
+
+
+@pytest.mark.parametrize("hand,field", [
+    ("Protean Hulk|Entomb", "Viscera Seer"),                                                             # nothing brings it back
+    ("Protean Hulk|Reanimate", "Viscera Seer"),                                                          # nothing puts it into the graveyard
+    ("Protean Hulk|Reanimate", "Survival of the Fittest")])                                              # nothing gives it up
+def test_no_whole_turn_without_each_part(hand: str, field: str) -> None:
+    assert not whole_turn(hand, field)

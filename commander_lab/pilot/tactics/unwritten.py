@@ -10,13 +10,13 @@ from itertools import islice
 
 from ..budget import least, part
 from ..cards import find
-from ..decks.outlets import by_itself
+from ..decks.outlets import by_itself, piled
 from ..decks.recipe import Deck
 from ..model.actions import Refused, Wishes, actions
 from ..model.apply import apply
 from ..model.rules import matches
 from ..model.state import Action, Kind, PASS, State, Thing, replace
-from . import endless, facts, riches
+from . import endless, riches
 from .proof import emptied
 from .search import Line, mana_at_hand
 
@@ -41,7 +41,7 @@ def within_reach(state: State, deck: Deck) -> Iterator[tuple[frozenset[str], str
     here = {t.card.name for z in (state.me.battlefield, state.me.graveyard) for t in z}
     found: dict[tuple[frozenset[str], str], frozenset[str]] = {}
     for t in state.me.battlefield:
-        looks = facts.finds_as_it_dies(t.card)
+        looks = piled(t.card)
         if not looks or t.card.known:
             continue
         brings = {n for n in state.unseen if any(matches(s.what, find(n), asker=t.card) for s in looks)}

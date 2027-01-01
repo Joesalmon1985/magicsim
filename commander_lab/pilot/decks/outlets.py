@@ -26,6 +26,19 @@ def is_outlet(card: Card) -> bool:
         any(map(_hurts, _parts(a.effects))) and not card.is_land for a in card.abilities if not a.is_mana)
 
 
+@lru_cache(maxsize=None)
+def gives_up(card: Card) -> bool:
+    """It sacrifices a creature of ours for nothing else, as often as we like."""
+    return card.is_permanent and any(not a.cost and len(a.extra) == 1 and isinstance(a.extra[0], v.Sacrifice) and getattr(a.extra[0].what, "types", ()) == (v.CREATURE,) and not a.per_turn
+                                     for a in card.abilities)
+
+
+@lru_cache(maxsize=None)
+def piled(card: Card) -> tuple[v.Search, ...]:
+    """What it puts onto the battlefield from the library when it dies."""
+    return tuple(e for t in card.triggers if t.when == v.DIES and t.what == v.SELF for e in _parts(t.effects) if isinstance(e, v.Search) and e.to == v.BATTLEFIELD)
+
+
 def _parts(effects: Iterable[object]) -> Iterator[object]:
     for e in effects:
         yield e
@@ -51,4 +64,4 @@ def of_list(names: Iterable[str]) -> frozenset[str]:
     return frozenset(n for n in names if is_outlet(find(n)))
 
 
-__all__ = ["by_itself", "is_outlet", "of_list"]
+__all__ = ["by_itself", "gives_up", "is_outlet", "of_list", "piled"]

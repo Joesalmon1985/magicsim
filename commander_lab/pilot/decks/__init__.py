@@ -6,7 +6,7 @@ from dataclasses import replace
 from ..cards import find
 from . import bluefarm, hashaton, kinnan, made, rogsi, rogthras, sisay
 from . import outlets, together
-from .recipe import DRAW, Deck, Do, ENGINE, NO_DECK, Recipe, WIN
+from .recipe import DRAW, Deck, Do, ENGINE, NO_DECK, Recipe, Together, WIN
 
 DECKS = (rogsi.DECK, kinnan.DECK, hashaton.DECK, sisay.DECK, rogthras.DECK, bluefarm.DECK)
 
@@ -28,8 +28,10 @@ def deck_from(commanders: tuple[str, ...], names: Iterable[str], lands: int = 0)
     loops, ends = made.loops_of(own), outlets.of_list(own)
     bare = tuple(t for t in made.loops_of(own, bare=True) if any(outlets.by_itself(find(n)) for n in ends - frozenset().union(*t.groups)))
     sets = [tuple(frozenset().union(*t.groups) for t in ts) for ts in (loops, bare)]
-    return Deck("put together", frozenset(commanders), (*found.values(), *made.of_list(own, found.values())), (*together.of_list(own), *(t for t in loops if len(t.groups) > 1), *made.ending(loops, ends), *made.ending(bare, frozenset(n for n in ends if outlets.by_itself(find(n))))),
-                loops=(*sets[0], *sets[1]), bare=frozenset(sets[1]), outlets=ends if loops or bare else frozenset(), keep_lands=(2, 5) if lands >= 32 else (1, 5))
+    free = tuple(sorted(n for n in own if outlets.gives_up(find(n))))
+    piles = tuple(Recipe(f"what {n} brings", ENGINE, (free, (n,))) for n in sorted(own) if free and (loops or bare) and outlets.piled(find(n)))
+    return Deck("put together", frozenset(commanders), (*found.values(), *made.of_list(own, found.values())), (*together.of_list(own), *(t for t in loops if len(t.groups) > 1), *(Together(r.name, tuple(map(frozenset, r.pieces)), made.ENDS) for r in piles), *made.ending(loops, ends), *made.ending(bare, frozenset(n for n in ends if outlets.by_itself(find(n))))),
+                loops=(*sets[0], *sets[1]), bare=frozenset(sets[1]), piles=piles, outlets=ends if loops or bare else frozenset(), keep_lands=(2, 5) if lands >= 32 else (1, 5))
 
 
 def _narrowed(r: Recipe, own: frozenset[str]) -> Recipe | None:
