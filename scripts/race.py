@@ -35,6 +35,23 @@ LAB = {d: f"decks/benchmark/cedh-{'six' if d in ('rogsi', 'hashaton') else 'pod'
        for d in ("bluefarm", "kinnan", "sisay", "rogthras", "rogsi", "hashaton")}
 CEDH = re.compile(r"(0|B5(\.\d+)?)\b", re.I)   # how Joe names his own cEDH lists ("0 Sisay V2", "B5.0 Ral V2")
 YOU = "Joe"
+BUILD: str | None = None                       # a frozen build that plays the other seats (data/training/frozen-builds.json); None: this folder's pilots
+# the new pilot's best Bracket 4 decks, by games won of those it played in tr-w01 and tr-w02 (9 or 10 each, versions d-4 to d-11):
+# Hakbal 9, Brallin and Shabraz 8, Oloro 7, Raffine 7, Meren 6, Prossh 6
+B4_PILOTS = [(name, d, "pilot-v11") for name, d in (("Hakbal", "hakbal"), ("Brallin", "brallin-and-shabraz"), ("Oloro", "oloro"),
+                                                     ("Raffine", "raffine"), ("Meren", "meren"), ("Prossh", "prossh"))]
+B4_BUILD = "d-11"
+NOT_YET = {"yarok", "maelstrom-wanderer"}      # cards the engine does not have
+
+
+def bracket_four() -> None:
+    """A Bracket 4 table instead of the cEDH one: the new pilot on its best decks there, and for you any Bracket 4 list."""
+    global PILOTS, LAB, CEDH, BUILD
+    folder = ROOT / "decks/benchmark/battle-box-162/B4"
+    PILOTS, BUILD, CEDH = B4_PILOTS, B4_BUILD, re.compile(r"B4(\.\d+)?\b", re.I)
+    LAB = {p.stem: p.relative_to(ROOT).as_posix() for p in sorted(folder.glob("*.txt")) if p.stem not in NOT_YET}
+
+
 TAG = re.compile(r"<[^>]+>")
 SEED = re.compile(r'"(?:game_|engine_|run_)?seeds?":\s*\[?\s*(\d{4,})')
 
@@ -210,7 +227,7 @@ def opponents(deck: Path, mirror: bool = True) -> list[tuple[str, str, str]]:
 
 def config_text(deck: Path, seed: int, interactive: bool, out: Path, mirror: bool = True) -> str:
     seats = [(YOU, "human", deck.as_posix(), None)]
-    seats += [(name, "competitive", LAB[d], f"configs/agents/{cfg}{'' if interactive else '-goldfish'}.toml") for name, d, cfg in opponents(deck, mirror)]
+    seats += [(name, "competitive", LAB[d], f"configs/agents/{cfg}{'' if interactive or BUILD else '-goldfish'}.toml") for name, d, cfg in opponents(deck, mirror)]
     random.Random(seed).shuffle(seats)
     return table_text(seats, seed, out)
 
@@ -238,6 +255,7 @@ def table_text(seats: list[tuple], seed: int, out: Path) -> str:
     for name, kind, d, cfg in seats:
         head += f'\n[[seats]]\nname = "{name}"\ntype = "{kind}"\ndeck = "{d}"\n'
         head += f'agent_config = "{cfg}"\n' if cfg else ""
+        head += f'build = "{BUILD}"\n' if cfg and BUILD else ""
     return head
 
 
@@ -466,6 +484,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("deck", nargs="?")
     p.add_argument("--no-mirror", action="store_true")
     p.add_argument("--goldfish", action="store_true")
+    p.add_argument("--b4", action="store_true", help="a Bracket 4 table: the new pilot on its three best decks there")
     p.add_argument("--interactive", action="store_true", help="the usual now, so it changes nothing")
     p = sub.add_parser("deal")
     p.add_argument("run")
@@ -477,6 +496,8 @@ def main(argv: list[str] | None = None) -> int:
     if not argv or argv[0] not in (*sub.choices, "-h", "--help"):
         argv = ["play", *argv]
     a = ap.parse_args(argv)
+    if a.cmd == "play" and a.b4:
+        bracket_four()
     if a.cmd in ("play", "deal"):
         print(headline([p[0] for p in PILOTS[:3]]) if a.cmd == "play" else f"Build {build()}", flush=True)
         if others := open_games():
