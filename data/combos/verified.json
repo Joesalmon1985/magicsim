@@ -192,16 +192,14 @@
 "mana Krark-Clan Ironworks ability 1",
 "pass"
 ],
-"recipe": true,
 "engine": {
-"result": "no",
-"times": 2,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "45cda0fc"
-}
+"commit": "2cfe8d2d"
+},
+"recipe": true
 },
 "sb-1020-1117-4659-5346": {
 "model": "loops",
@@ -266,14 +264,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-1020-1976-2866-4659": {
 "model": "loops",
@@ -293,14 +291,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-1020-2034-2146-2866": {
 "model": "unread"
@@ -355,16 +353,16 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
-"times": 5,
+"times": 4,
 "ended": "max_turns",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "45cda0fc"
-}
+"commit": "2cfe8d2d"
+},
+"recipe": true
 },
 "sb-1020-2034-2866-4908": {
 "model": "loops",
@@ -384,19 +382,20 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-1020-2034-2866-4947": {
 "model": "loops",
 "gives": {
-"mana": 3,
+"mana": 1,
+"tokens": 1,
 "casts": 2
 },
 "eats": {},
@@ -412,7 +411,6 @@
 "pass",
 "cast Scrap Trawler",
 "pass",
-"mana Ashnod's Altar ability 1",
 "pass"
 ]
 },
@@ -458,16 +456,16 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
-"times": 1,
+"times": 0,
 "ended": "max_turns",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
-"commit": "45cda0fc"
-}
+"commit": "2cfe8d2d"
+},
+"recipe": true
 },
 "sb-1020-2034-2866-5705": {
 "model": "no"
@@ -505,13 +503,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 4,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
+"commit": "2cfe8d2d"
 }
 },
 "sb-1020-2478-4659-4986": {
@@ -564,12 +560,12 @@
 ],
 "engine": {
 "result": "turned",
-"times": 9,
+"times": 8,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
+"commit": "2cfe8d2d"
 }
 },
 "sb-1020-2510-2866-4659": {
@@ -593,16 +589,16 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
-"times": 4,
+"times": 5,
 "ended": "max_turns",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
-"commit": "45cda0fc"
-}
+"commit": "2cfe8d2d"
+},
+"recipe": true
 },
 "sb-1020-2866-4659-4814": {
 "model": "unread"
@@ -625,14 +621,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-1020-2866-4659-4947": {
 "model": "loops",
@@ -676,14 +672,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-1020-2866-4659-5202": {
 "model": "loops",
@@ -707,14 +703,14 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-1020-2866-4659-5346": {
 "model": "loops",
@@ -767,14 +763,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Reckless Fireweaver",
 "deck": "B3-g-ragost",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-1020-3689-4659-5705": {
 "model": "no"
@@ -974,16 +970,14 @@
 "activate Basalt Monolith untap",
 "pass"
 ],
-"recipe": true,
 "engine": {
-"result": "no",
-"times": 3,
-"ended": "max_turns",
+"result": "won",
 "ends": true,
 "outlet": "",
 "deck": "cEDH-kinnan",
-"commit": "45cda0fc"
-}
+"commit": "2cfe8d2d"
+},
+"recipe": true
 },
 "sb-1290-7848": {
 "model": "unread"
@@ -1002,14 +996,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "cEDH-yuriko",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-1295-3189": {
 "model": "unread"
@@ -1398,12 +1392,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 2,
+"times": 6,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "cEDH-ral",
-"commit": "45cda0fc"
+"commit": "2cfe8d2d"
 }
 },
 "sb-1368-2172-5195": {
@@ -1434,7 +1428,7 @@
 "ends": true,
 "outlet": "",
 "deck": "cEDH-ral",
-"commit": "45cda0fc"
+"commit": "2cfe8d2d"
 }
 },
 "sb-1368-2196-2492": {
@@ -1573,7 +1567,6 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true,
 "engine": {
 "result": "no",
 "times": 2,
@@ -1582,7 +1575,8 @@
 "outlet": "",
 "deck": "B5-chatterfang",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-1395-3581-5078": {
 "model": "unread"
@@ -3175,12 +3169,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 0,
+"times": 2,
 "ended": "max_turns",
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
+"commit": "2cfe8d2d"
 }
 },
 "sb-2364-2866-4659-4986": {
@@ -3451,13 +3445,13 @@
 "pass"
 ],
 "engine": {
-"result": "turned",
-"times": 9,
-"ended": "max_turns",
+"result": "no",
+"times": 7,
+"ended": null,
 "ends": true,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
+"commit": "2cfe8d2d"
 }
 },
 "sb-2484-4083": {
@@ -3661,14 +3655,14 @@
 "pass",
 "cast Gravecrawler graveyard"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-g-sephiroth",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-2577-4050": {
 "model": "loops",
@@ -4664,14 +4658,14 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B4-prossh",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-3000-4231-4321-5776-5777": {
 "model": "unread"
@@ -4709,14 +4703,14 @@
 "pass",
 "activate Warren Soultrader ability 1"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B4-prossh",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-3011-4847": {
 "model": "unread"
@@ -4737,14 +4731,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "cEDH-glarb",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-3101-3368-4036-4833": {
 "model": "unread"
@@ -4887,16 +4881,16 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
-"result": "no",
-"times": 7,
+"result": "turned",
+"times": 10,
 "ended": "max_turns",
 "ends": true,
 "outlet": "Grinding Station",
 "deck": "B5-teshar",
-"commit": "45cda0fc"
-}
+"commit": "2cfe8d2d"
+},
+"recipe": true
 },
 "sb-3470-5702--131": {
 "model": "no"
@@ -5152,7 +5146,7 @@
 "ends": true,
 "outlet": "",
 "deck": "cEDH-ral",
-"commit": "45cda0fc"
+"commit": "2cfe8d2d"
 }
 },
 "sb-392-1395-5078": {
@@ -6579,14 +6573,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "cEDH-yuriko",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-742-2836": {
 "model": "no"
@@ -6604,14 +6598,14 @@
 "pass"
 ],
 "turn": [],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "cEDH-glarb",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-751-1063-4067": {
 "model": "unread"
@@ -6670,14 +6664,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Marionette Apprentice",
 "deck": "B4-g-breya",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-777-1020-2866-4659": {
 "model": "loops",
@@ -6697,14 +6691,14 @@
 "cast Myr Retriever",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "Glaring Fleshraker",
 "deck": "B3-ultron",
 "commit": "6c7c64a0"
-}
+},
+"recipe": true
 },
 "sb-777-1329-3338-6504": {
 "model": "unread"
@@ -6804,14 +6798,14 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-856-2034-4321-4871": {
 "model": "loops",
@@ -6830,14 +6824,14 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-856-2034-5270": {
 "model": "no"
@@ -6860,14 +6854,14 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-856-2292-4321-4871": {
 "model": "loops",
@@ -6887,14 +6881,14 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-856-2292-5270": {
 "model": "no"
@@ -6903,7 +6897,23 @@
 "model": "no"
 },
 "sb-856-4231-4871-6798": {
-"model": "no"
+"model": "loops",
+"gives": {
+"mana": 1,
+"tokens": 2,
+"life": 1,
+"damage": 3
+},
+"eats": {},
+"start": [],
+"turn": [
+"activate Umbral Collar Zealot ability 1",
+"pass",
+"activate Cauldron Familiar ability 1",
+"pass",
+"pass",
+"pass"
+]
 },
 "sb-856-4231-5670": {
 "model": "loops",
@@ -6921,14 +6931,14 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-856-4231-7047": {
 "model": "unread"
@@ -6949,14 +6959,14 @@
 "pass",
 "pass"
 ],
-"recipe": true,
 "engine": {
 "result": "won",
 "ends": true,
 "outlet": "",
 "deck": "B5-chatterfang",
 "commit": "45cda0fc"
-}
+},
+"recipe": true
 },
 "sb-856-5147-5270": {
 "model": "no"

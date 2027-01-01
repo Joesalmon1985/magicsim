@@ -98,3 +98,27 @@ these games are lost.
 
 Nor are they lost by sitting on answers: in 10 of the 107 games that d-4 did not win did it hold a counterspell or the like in the last turn while an opponent's spell or
 ability lay on the stack, and in most of those the last thing on the stack was no win. What is left is what a deck gets done by the sixth turn.
+
+## Why D dies with full hands (1 January, tr-w01d4: 159 games, 107 lost)
+
+D builds more than the other seats (round 8: power 17 against 10, mana 9.5 against 7.3, cards 4.2 against 3.4) and wins 35 % of the games that
+get that far. 37 of the 107 lost games ended with removal in its hand, 22 of them with the mana for it.
+
+| | removal of one permanent cast | sweepers cast |
+|---|---|---|
+| D (d-4) | 52 of 130 (40 %) | 6 of 12 |
+| the other seats (old pilots) | 242 of 303 (80 %) | 30 of 47 |
+
+Two causes, both general:
+
+1. **Nothing in the judgement of a position said that we are being killed.** Life counted only what our own permanents take; a point of power of
+   an opponent counted 0.02 cards. Weighed on 14,419 positions of 630 development games (`scripts/position_rows.py`, `scripts/position_fit.py`), it goes
+   with losing as 0.6 to 1 card does, and their power as a part of our life as 11 to 25 cards, with the same sign in B2-B3, B4 and B5-cEDH. With it the
+   fit of the deals kept back is better (rounds 6 to 10: -0.439 against -0.477). Now a feature of its own, `their_clock`, weight -6: the low end and below, since who
+   is ahead has the power. Our own power and bodies go up too (0.15 to 0.3, 0.2 to 0.35; measured 1.1 to 1.7 and 1 to 2.8).
+2. **The first target listed stood for all.** Two positions that differ only in which of an opponent's permanents is gone had the same key, so the search
+   dropped every target but the first: removal hit Llanowar Elves and left the 6/6. In every build since v11-a. `Side.stands`; `tests/pilot/test_danger.py`,
+   `test_loop_on_a_real_board.py`.
+
+Attacks are not a cause: D sends 84 to 91 % of its power, takes more life with it than the others and loses 0.01 to 0.1 creatures each time.
+The second is repaired in build d-7. The first is a build of its own (d-7w), so that matched games can say what it does.

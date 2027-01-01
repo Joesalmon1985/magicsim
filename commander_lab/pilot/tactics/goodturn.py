@@ -13,7 +13,7 @@ from ..model.state import Kind, State
 from ..weights import WEIGHTS
 from . import ahead, loops, risk
 from .horizon import HORIZON, Horizon, Later, follow
-from .numbers import by_draw, needed, plan_of
+from .numbers import by_draw, needed, only, plan_of
 from .plan import Aim, Plan
 from .rewrite import other_land
 from .search import Line
@@ -30,7 +30,8 @@ FINAL = 3                                             # good turns of which we a
 def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
             avoid: Refused = frozenset(), rich: Line | None = None, finds: ahead.Finds | None = None,
             horizon: Horizon = HORIZON, work: int = WORK) -> Plan | None:
-    """Plays that leave us better off, found step by step with a narrow beam. ``rich``: the mana of an endless loop, made first.
+    """Plays that leave us better off, found step by step with a narrow beam. ``rich``: the mana of an endless loop, made first; the turn
+    without it is looked at too, since making it may leave the loop in pieces.
     ``horizon``: how far the best of them are followed into the turns after this one, ``work``: how many plays are tried."""
     if finds is None:
         from .planner import _Then
@@ -38,8 +39,8 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
     wants = wanted(state, deck, without=planned)
     wishes = Wishes(wants=wants, keep=needed(deck), payments=1, avoid=avoid)
     start = value(state, deck)
-    first = rich or Line((), state)
-    beam, seen = [first], {first.after.key: first.after.chance}
+    beam = [*only(rich), Line((), state)]
+    seen = {line.after.key: line.after.chance for line in beam}
     good: list[tuple[float, int, Line]] = []
     tried = 0
     with part(0.6):                                                    # what was found by then is good all the same
@@ -71,7 +72,7 @@ def develop(state: State, deck: Deck, planned: frozenset[str] = frozenset(),
     then = sorted(((e[0] + _next(e[2].after, deck, finds) + seen_on.worth, e[1], e[2], seen_on.turns) for e, seen_on in zip(first, later)), key=lambda e: e[:2], reverse=True)
     for _, _, best, turns in then:                                            # one that its own proof refuses costs that turn, not the others
         plan = plan_of(state, deck, Aim.WIN if best.after.won else Aim.DEVELOP, "a good turn",
-                       best if rich else answer_left(state, other_land(state, best, deck, wishes), deck, wishes))
+                       best if rich and best.steps[:len(rich.steps)] == rich.steps else answer_left(state, other_land(state, best, deck, wishes), deck, wishes))
         if plan is not None:
             return replace(plan, later=turns)
     return next((p for _, _, line in sorted(good, key=lambda e: e[:2], reverse=True)[FINAL:3 * FINAL] if (p := plan_of(state, deck, Aim.DEVELOP, "a good turn", line)) is not None), None)

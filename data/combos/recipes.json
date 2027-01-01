@@ -1418,7 +1418,7 @@
 "Altar of Dementia",
 "Mishra's Bauble"
 ],
-"ends": true
+"ends": false
 },
 {
 "id": "sb-1020-2604-2866-4659",
@@ -1569,7 +1569,7 @@
 "Burning Inquiry",
 "Runaway Steam-Kin"
 ],
-"ends": true
+"ends": false
 },
 {
 "id": "sb-1368-2172-5195",
@@ -1578,7 +1578,7 @@
 "Burning Inquiry",
 "Storm-Kiln Artist"
 ],
-"ends": true
+"ends": false
 },
 {
 "id": "sb-1376-5200",
@@ -1905,7 +1905,7 @@
 "Altar of Dementia",
 "Mishra's Bauble"
 ],
-"ends": true
+"ends": false
 },
 {
 "id": "sb-2577-2811-5670",
@@ -2055,7 +2055,7 @@
 "Altar of Dementia",
 "Urza's Bauble"
 ],
-"ends": true
+"ends": false
 },
 {
 "id": "sb-2866-3518-3698-4986",
@@ -2272,7 +2272,7 @@
 "Underworld Breach",
 "Burning Inquiry"
 ],
-"ends": true
+"ends": false
 },
 {
 "id": "sb-413-1020-1414-4986",
@@ -2549,6 +2549,16 @@
 "Cauldron Familiar",
 "Pitiless Plunderer",
 "Viscera Seer"
+],
+"ends": true
+},
+{
+"id": "sb-856-4231-4871-6798",
+"pieces": [
+"Academy Manufactor",
+"Pitiless Plunderer",
+"Cauldron Familiar",
+"Umbral Collar Zealot"
 ],
 "ends": true
 },

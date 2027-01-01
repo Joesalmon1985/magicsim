@@ -105,7 +105,7 @@ def _with(state: State, e: endless.Endless, names: frozenset[str], avoid: Refuse
         steps = before.steps + once.steps + more.steps
         if more.after.won:
             return endless.Endless(steps, (), (), (), more.after, wins=True)
-        known = endless.Endless(steps, more.steps, *endless.gained(more.after, once.after), more.after)
+        known = endless.Endless(before.steps + once.steps, more.steps, *endless.gained(more.after, once.after), more.after)
         if _hurts(known) and endless.goes_on(known.after, known.turn, w, known.gives):
             return known
     return endless.find(state, names, wanted=_hurts, avoid=avoid, spared=spared)

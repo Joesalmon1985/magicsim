@@ -13,7 +13,7 @@ from ..cards.vocabulary import Ability, Effect, Grant, Static
 
 T = TypeVar("T")
 
-DERIVED = ("statics", "key", "memo", "places", "price")                 # what a State works out once and must not hand on to its successor
+DERIVED = ("statics", "key", "memo", "places", "price", "stands")                 # what a State works out once and must not hand on to its successor
 
 
 def replace(old: T, **changes: Any) -> T:
@@ -89,6 +89,12 @@ class Side:
     def memo(self) -> dict[Any, Any]:
         """As ``State.memo``: who does not change is not asked twice."""
         return {}
+
+    @cached_property
+    def stands(self) -> tuple[object, ...]:
+        """An opponent in ``State.key``. Which permanents are there, not how many: else the first target looked at stands for all."""
+        return (self.life, self.lost, self.library_size, self.hand_size,
+                frozenset((t.id, t.card.name, t.tapped, t.counters, t.power, t.toughness) for t in self.battlefield))
 
 
 @dataclass(frozen=True)
@@ -382,7 +388,7 @@ class State:
                 tuple(sorted(t.id for t in me.graveyard)), tuple(sorted(t.id for t in me.command)), len(me.exile),
                 me.life, me.library_size, self.top, self.milled, self.drawn, self.unsure, self.pool, self.bound, self.lands_played, self.casts, self.grants,
                 tuple((i.id, i.action) for i in self.stack), self.won, self.lost, self.stopped, self.lots, self.turns, self.last_turn, self.owed, self.promised,
-                tuple((o.life, o.lost, o.library_size, len(o.battlefield)) for o in self.others))
+                tuple(o.stands for o in self.others))
 
 
 def spent(pool: str, colour: str) -> str:

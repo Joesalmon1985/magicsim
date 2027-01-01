@@ -112,7 +112,7 @@ class _Place:
         return isinstance(other, _Place) and other.key == self.key
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=96)
 def _finish(place: _Place, r: Recipe | None, deck: Deck, avoid: Refused) -> Line | None:
     state = place.state
     engines = list(dict.fromkeys((*((r,) if r is not None else ()), *_turning(deck, state, avoid))))
@@ -161,7 +161,7 @@ def proven(state: State, deck: Deck, r: Recipe, avoid: Refused = frozenset()) ->
     return state.memo[key]
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=96)
 def _shown(place: _Place, r: Recipe, deck: Deck, avoid: Refused) -> bool:
     """Whether there is a finish. Of one that repeats it is enough to see that it can go on for ever; to deal the last damage takes long."""
     return _worked(place.state, r, avoid, proof=True) is not None or finish(place.state, r, deck, avoid) is not None
@@ -201,7 +201,7 @@ def _leaves_more(board: _Board, e: Recipe, avoid: Refused) -> bool:
     return True
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=96)
 def _digs(board: _Board, e: Recipe, avoid: Refused, unseen: frozenset[str]) -> bool:
     """``unseen``: what there is to dig for, which the board does not say."""
     return _leaves_more(board, e, avoid) and dug(board.state, e, avoid) is not None

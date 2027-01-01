@@ -8,7 +8,9 @@ from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.choices import given_up
 from commander_lab.pilot.model.state import State, Thing, replace
 from commander_lab.pilot.cards import find
-from commander_lab.pilot.tactics import endless
+from commander_lab.pilot.decks.recipe import Deck
+from commander_lab.pilot.tactics import endless, unwritten
+from commander_lab.pilot.tactics.proof import prove
 
 LOOP = ("Scrap Trawler", "Myr Retriever", "Ugin, the Ineffable", "Ashnod's Altar")
 OUTLET = "Glaring Fleshraker"
@@ -64,3 +66,31 @@ def test_one_that_became_smaller_is_worse() -> None:
     a = at("Myr Retriever").me.battlefield[0]
     assert endless._as_good(replace(a, power=None), replace(a, power=3))
     assert not endless._as_good(replace(a, power=0), replace(a, power=1))
+
+
+def test_a_loop_whose_outlet_is_cast_from_hand_is_a_plan_that_may_be_walked() -> None:
+    """Breya's loop: found with the outlet in hand, but one turn of it was written down twice, and the proof refused the whole win."""
+    names = ("Scrap Trawler", "Myr Retriever", "Efficient Construction", "Ashnod's Altar")
+    s = told(at("|".join((*names, "Swamp", "Swamp", "Swamp")), hand="Marionette Apprentice"))
+    deck = Deck("breya", frozenset(), (), loops=(frozenset(names),), outlets=frozenset({"Marionette Apprentice"}))
+    line = unwritten.line(s, deck)
+    assert line is not None and line.after.won
+    proof = prove(s, line.steps)
+    assert proof.legal and proof.won
+
+
+def test_which_of_their_permanents_is_gone_tells_two_positions_apart() -> None:
+    """Of every spell with a target only the first one listed was ever weighed: afterwards as many of theirs were left whichever it was."""
+    full = replace(at("Swamp").others[0], battlefield=(Thing("x", find("Llanowar Elves")), Thing("y", find("Abhorrent Overlord"))))
+    s = at("Swamp")
+    one, other = (replace(s, others=(replace(full, battlefield=(t,)), *s.others[1:])) for t in full.battlefield)
+    assert one.key != other.key and one.key == replace(one).key
+
+
+def test_what_is_worked_out_of_a_position_is_not_handed_on() -> None:
+    """``replace`` copies what was cached unless it is named in DERIVED: then the next position would pass for the one before."""
+    from functools import cached_property
+
+    from commander_lab.pilot.model import state as m
+    kept = {n for c in vars(m).values() if isinstance(c, type) and c.__module__ == m.__name__ for n, x in vars(c).items() if isinstance(x, cached_property)}
+    assert kept - {"shared"} <= set(m.DERIVED)                            # "shared" is meant to be handed on

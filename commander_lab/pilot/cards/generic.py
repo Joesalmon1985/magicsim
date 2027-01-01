@@ -86,7 +86,7 @@ def _key(name: str) -> str:
 @lru_cache(maxsize=4096)
 def _read(name: str, rules: tuple[str, ...], cost: str, power: str | None, toughness: str | None, land: bool) -> Card:
     row = catalogue().get(name) or {}
-    lines = [_plain(r) for r in (rules or tuple(row.get("rules") or ()))]
+    lines = [plain(r) for r in (rules or tuple(row.get("rules") or ()))]
     types = " ".join([*row.get("supertypes", ()), *row.get("types", ())]) or _guess_types(lines, power, land)
     parts: dict[str, list] = {k: [] for k in ("abilities", "static", "enters", "cast", "triggers", "ways", "extra", "modes", "choose", "all_if", "keywords")}
     keywords: set[str] = set()
@@ -130,7 +130,7 @@ def _int(v: object) -> int:
     return int(m.group()) if m else 0
 
 
-def _plain(rule: str) -> str:
+def plain(rule: str) -> str:
     """Without tags and remarks. In a game the engine shows a line break as ": ", after a full stop or the dash of "choose one -"; and it adds
     what it has counted ("Creatures you control: 3")."""
     line = re.sub(r"\s+", " ", re.sub(r"<i>.*?</i>|<[^>]+>|\((?:[^()]*)\)", " ", rule).replace("&mdash;", "-")).strip()

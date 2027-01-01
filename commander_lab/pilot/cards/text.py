@@ -8,7 +8,8 @@ from functools import lru_cache
 
 from . import vocabulary as v
 from .card import Card, TABLE
-from .generic import catalogue
+from .generic import catalogue, plain
+from .phrases import trigger
 
 _THIS = "{this}"
 _COST = r"(?:\{[^}]+\}|Sacrifice|Discard|Pay|Exile|Tap|Remove|Return)"
@@ -16,13 +17,15 @@ _ACTIVATED = re.compile(rf"^(?:{_COST}[^:]*|(?:[+-]?(?:\d+|X)[,:] ?)*[+-]?(?:\d+
 _KEYWORD = re.compile(r"^(equip|cycling|transmute|crew)\b.*?((?:\{[^}]+\})+|\d+)", re.I)
 _CHAPTER = re.compile(r"^(I|II|III) - ")
 _UNFORESEEN = re.compile(r"^(crew|exalted)\b", re.I)              # for combat only
+_SETS_OFF = re.compile(r"^(?:When|Whenever|At)\b")
 _LOYALTY = re.compile(r"^(?:[+-]?(?:\d+|X)[:,] ?)+")
 # what the engine's text says when a trigger of this kind is meant
-_CUES = {v.ENTERS: r"\benters\b", v.SPELL_CAST: r"\bcasts?\b", v.CARD_DRAWN: r"\bdraws\b", v.TAPPED: r"becomes tapped|for mana",
+_CUES = {v.ENTERS: r"\benters?\b", v.SPELL_CAST: r"\bcasts?\b", v.CARD_DRAWN: r"\bdraws?\b", v.TAPPED: r"becomes tapped|for mana",
          v.LAND_PLAYED: r"play another land|land you control enters", v.UPKEEP: r"\bupkeep\b", v.DISCARDED: r"\bdiscard",
          v.SACRIFICED: r"\bsacrifice", v.HITS_PLAYER: r"combat damage to a player", "hits us": r"combat damage to you",
          "first main phase": r"first main phase", "second main phase": r"postcombat main phase", "cumulative upkeep": r"^cumulative upkeep",
-         v.DRAW_STEP: r"draw step", v.END_STEP: r"end step", v.LEAVES: r"\bleaves\b", v.DIES: r"\bdies\b", v.ATTACKS: r"\battacks\b", v.SEARCHED: r"searches"}
+         v.DRAW_STEP: r"draw step", v.END_STEP: r"end step", v.LEAVES: r"\bleaves\b", v.DIES: r"\bdies?\b|put into (?:a|your) graveyard from the battlefield", v.ATTACKS: r"\battacks?\b", v.SEARCHED: r"searches",
+         v.LIFE_GAINED: r"\bgains? life\b", v.LIFE_LOST: r"\bloses? life\b"}
 
 
 def _bare(text: str, name: str) -> str:
@@ -80,6 +83,8 @@ def effects_said(card: Card, text: str) -> tuple[v.Effect, ...] | None:
         return (imprint,)
     if bare.endswith("counter that spell.") and any(isinstance(s, v.CountersFree) for s in card.static):
         return (v.Counter(),)
+    if (own := _triggers(card).get(_key(bare))) is not None:
+        return own
     if chapter := _CHAPTER.match(bare):
         found = [t for t in card.triggers if t.when == f"chapter {len(chapter.group(1))}"]
     else:
@@ -91,7 +96,27 @@ def effects_said(card: Card, text: str) -> tuple[v.Effect, ...] | None:
     if len(found) > 1:                                                        # "if {G}{G} was spent", "if it was kicked"
         found = said or [t for t in found if t.condition is None] or found
     effects = dict.fromkeys(t.effects for t in found)
+    return next(iter(effects)) if len(effects) == 1 else _read(bare)
+
+
+def _read(bare: str) -> tuple[v.Effect, ...] | None:
+    """The words of a trigger that no description of the card fits, as the reader takes them: one that something else gave it."""
+    effects = dict.fromkeys(t.effects for t in trigger(plain(bare)) or ())
     return next(iter(effects)) if len(effects) == 1 else None
+
+
+@lru_cache(maxsize=4096)
+def _triggers(card: Card) -> dict[str, tuple[v.Effect, ...]]:
+    """The card's own triggers by the engine's text of them: what the reader makes of it, if the card has one that does this; else, if there
+    are as many texts as triggers, the one in the same place."""
+    texts = [t for r in catalogue().get(card.name, {}).get("rules") or () if _SETS_OFF.match(t := _bare(r, card.name))]
+    done = {t.effects for t in card.triggers}
+    out = {_key(t): said for t in texts if (said := _read(t)) in done}
+    if len(texts) == len(card.triggers):
+        for text, t in zip(texts, card.triggers):
+            if re.search(_CUES.get(t.when, re.escape(t.when)), text, re.I):
+                out.setdefault(_key(text), t.effects)
+    return out                                                                 # type: ignore[return-value]
 
 
 __all__ = ["effects_said"]
