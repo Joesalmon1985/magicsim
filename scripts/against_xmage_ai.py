@@ -46,15 +46,36 @@ def drawn(folder: Path, tables: list[str], seed: int) -> list[list[str]]:
     return out
 
 
+def out_of_it(game: Path) -> bool:
+    """Our seat had lost already when the game broke off: a loss, whoever would have won."""
+    last, told = None, game.parent / "privileged" / "game_events.jsonl"
+    if not told.exists():                                                                # it never began
+        return False
+    for line in told.open(encoding="utf-8", errors="replace"):
+        if '"players"' in line:
+            last = line
+    try:
+        return any(p["name"] == US and p.get("has_left") for p in json.loads(last or "{}").get("players", ()))
+    except ValueError:                                                                   # the last line of a game that was killed
+        return False
+
+
+def settled(game: Path) -> bool:
+    """Nothing more to learn from playing it again."""
+    status = json.loads(game.read_text(encoding="utf-8")).get("status")
+    return status == "completed" or status == "failed" and out_of_it(game)
+
+
 def report(out: Path) -> None:
     plan, rows = json.loads((out / "plan.json").read_text(encoding="utf-8")), []
     for g in plan:
         found = sorted((out / g["id"]).glob("2*/game.json"))
         j = json.loads(found[-1].read_text(encoding="utf-8")) if found else {}
-        rows.append({**g, "status": j.get("status"), "why": j.get("termination_reason"), "winner": j.get("winner"), "turns": j.get("turns")})
-    done = [r for r in rows if r["status"] == "completed"]
+        rows.append({**g, "status": j.get("status"), "why": j.get("termination_reason"), "winner": j.get("winner"), "turns": j.get("turns"),
+                     "settled": bool(found) and settled(found[-1])})
+    done = [r for r in rows if r["settled"]]
     for r in rows:
-        print(f"{r['id']:10} {r['bracket']} {Path(r['decks'][r['mine']]).stem:45.45} {r['status'] or '-':10} {'WON' if r['winner'] == US else 'lost to ' + Path(r['decks'][int(r['winner'][5:]) - 1]).stem if r['winner'] else r['why'] or ''} {r['turns'] or ''}")
+        print(f"{r['id']:10} {r['bracket']} {Path(r['decks'][r['mine']]).stem:45.45} {r['status'] or '-':10} {'WON' if r['winner'] == US else 'lost, out before the game broke off' if r['settled'] and r['status'] == 'failed' else 'lost to ' + Path(r['decks'][int(r['winner'][5:]) - 1]).stem if r['winner'] else r['why'] or ''} {r['turns'] or ''}")
     n, w = len(done), sum(r["winner"] == US for r in done)
     if n:
         print(f"{w} of {n} won; as strong as XMage's AI would be {n / 4:.1f}; chance of so many or more by luck {sum(comb(n, k) * .25 ** k * .75 ** (n - k) for k in range(w, n + 1)):.2g}")
@@ -85,7 +106,7 @@ def main() -> int:
     plan = json.loads((out / "plan.json").read_text(encoding="utf-8"))
     if a.plan_only:
         return 0
-    todo = [g for g in sorted(plan, key=lambda g: (g["mine"], g["id"])) if not any(json.loads(f.read_text(encoding="utf-8")).get("status") == "completed" for f in (out / g["id"]).glob("2*/game.json"))]
+    todo = [g for g in sorted(plan, key=lambda g: (g["mine"], g["id"])) if not any(settled(f) for f in (out / g["id"]).glob("2*/game.json"))]
     lock = threading.Lock()
 
     def work(w: int) -> None:
