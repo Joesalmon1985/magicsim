@@ -96,6 +96,12 @@
    "commit": "12bb3ab62d5257137d6008e975e5d30a56b405fc",
    "played": "tr-w01d8, version K",
    "note": "d-8 with power 0.6, a body 0.7, danger -9, an opponent's life -0.033, removal in hand 0.8"
+  },
+  {
+   "name": "d-9",
+   "commit": "76337dc8c8a9b70b51ccecadfc9f331e03546b57",
+   "played": "tr-w01d9, version L",
+   "note": "d-8 and: twelve causes of plays taken back by the engine repaired; 86 more commanders and some 400 more cards read; combinations proven in part"
   }
  ]
 }
