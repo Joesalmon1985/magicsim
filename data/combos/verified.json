@@ -1831,7 +1831,7 @@
 "ends": false,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-1414-2866-4659-4986": {
@@ -1915,13 +1915,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 2,
-"ended": "max_turns",
+"result": "won",
 "ends": false,
 "outlet": "",
 "deck": "B4-jetmir",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-1432-5963": {
@@ -2230,7 +2228,7 @@
 "ends": false,
 "outlet": "",
 "deck": "B5-g-sephiroth",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-1580-2292-4647-4871": {
@@ -2901,7 +2899,7 @@
 "ends": false,
 "outlet": "",
 "deck": "B5-g-sephiroth",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-2034-2590-5776": {
@@ -3086,7 +3084,7 @@
 "ends": false,
 "outlet": "",
 "deck": "cEDH-omnath",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-2059-5917--140": {
@@ -3328,13 +3326,11 @@
 "pass"
 ],
 "engine": {
-"result": "no",
-"times": 1,
-"ended": "max_turns",
+"result": "won",
 "ends": false,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-2364-2866-3698-4986": {
@@ -3394,7 +3390,7 @@
 "ends": false,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-2375-7675-7676": {
@@ -3604,12 +3600,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 1,
+"times": 2,
 "ended": "max_turns",
 "ends": false,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-2478-2866-4659-4986": {
@@ -3964,12 +3960,12 @@
 ],
 "engine": {
 "result": "no",
-"times": 2,
+"times": 1,
 "ended": "max_turns",
 "ends": false,
 "outlet": "",
 "deck": "B5-teshar",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 }
 },
 "sb-2585-2866-3698-4986": {
@@ -3990,7 +3986,16 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6a7365c1"
+}
 },
 "sb-2585-3430": {
 "model": "loops",
@@ -4343,7 +4348,16 @@
 "activate Arcbound Ravager ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6a7365c1"
+}
 },
 "sb-2836-3093": {
 "model": "no"
@@ -4436,7 +4450,16 @@
 "mana Phyrexian Altar ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 2,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6a7365c1"
+}
 },
 "sb-2866-3200-4659-4986": {
 "model": "loops",
@@ -4533,7 +4556,16 @@
 "mana Lion's Eye Diamond any",
 "mana Phyrexian Altar ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6a7365c1"
+}
 },
 "sb-2866-3518-4659-4986": {
 "model": "loops",
@@ -4775,7 +4807,16 @@
 "mana Phyrexian Altar ability 1",
 "pass",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 1,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6a7365c1"
+}
 },
 "sb-2866-4211-4659-4986": {
 "model": "loops",
@@ -4842,7 +4883,16 @@
 "mana Krark-Clan Ironworks ability 1",
 "mana Krark-Clan Ironworks ability 1",
 "pass"
-]
+],
+"engine": {
+"result": "no",
+"times": 0,
+"ended": "max_turns",
+"ends": false,
+"outlet": "",
+"deck": "B5-teshar",
+"commit": "6a7365c1"
+}
 },
 "sb-2868-4629": {
 "model": "unread"
@@ -5120,7 +5170,7 @@
 "ends": true,
 "outlet": "Grinding Station",
 "deck": "B5-teshar",
-"commit": "b6c70675"
+"commit": "6a7365c1"
 },
 "recipe": true
 },
