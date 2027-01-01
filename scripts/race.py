@@ -41,7 +41,13 @@ BUILD: str | None = None                       # a frozen build that plays the o
 B4_PILOTS = [(name, d, "pilot-v11") for name, d in (("Hakbal", "hakbal"), ("Brallin", "brallin-and-shabraz"), ("Oloro", "oloro"),
                                                      ("Raffine", "raffine"), ("Meren", "meren"), ("Prossh", "prossh"))]
 B4_BUILD = "d-11"
-NOT_YET = {"yarok", "maelstrom-wanderer"}      # cards the engine does not have
+NOT_YET = {"yarok", "maelstrom-wanderer", "yshtola"}      # cards the engine does not have
+# XMage's own computer player instead of our pilots, on the Bracket 3 decks that won most in tr-w01 and tr-w02, whoever of ours played them:
+# Adeline 64 of 85, Glissa 47 of 86, Hope Estheim 42 of 85, Karlov 43 of 88, Regna and Krav 33 of 87, Sythis 34 of 90
+B3_DECKS = [(name, d, "native") for name, d in (("Adeline", "adeline"), ("Glissa", "glissa"), ("HopeEstheim", "hope-estheim"),
+                                                ("Karlov", "karlov"), ("RegnaKrav", "regna-and-krav"), ("Sythis", "sythis"))]
+SKILL = 10                                     # the most XMage's menu offers: ten plays ahead, up to thirty seconds for a decision
+MINUTES = 240
 
 
 def bracket_four() -> None:
@@ -49,6 +55,17 @@ def bracket_four() -> None:
     global PILOTS, LAB, CEDH, BUILD
     folder = ROOT / "decks/benchmark/battle-box-162/B4"
     PILOTS, BUILD, CEDH = B4_PILOTS, B4_BUILD, re.compile(r"B4(\.\d+)?\b(?!.*(Yarok|Maelstrom Wanderer))", re.I)
+    LAB = {p.stem: p.relative_to(ROOT).as_posix() for p in sorted(folder.glob("*.txt")) if p.stem not in NOT_YET}
+
+
+def xmage_three() -> None:
+    """A Bracket 3 table played by XMage's own computer player at its highest skill."""
+    global PILOTS, LAB, CEDH, MINUTES
+    folder = ROOT / "decks/benchmark/battle-box-162/B3"
+    if not (ROOT / PATCH / "mage/client/table/TablesPanel.class").is_file():
+        raise SystemExit(f"{ROOT / PATCH} lacks the class that sets the computer's skill: it would play at 1 instead of {SKILL}.")
+    os.environ["COMMANDER_LAB_AI_SKILL"] = str(SKILL)
+    PILOTS, CEDH, MINUTES = B3_DECKS, re.compile(r"B3(\.\d+)?\b(?!.*Y'?shtola)", re.I), 600
     LAB = {p.stem: p.relative_to(ROOT).as_posix() for p in sorted(folder.glob("*.txt")) if p.stem not in NOT_YET}
 
 
@@ -227,7 +244,7 @@ def opponents(deck: Path, mirror: bool = True) -> list[tuple[str, str, str]]:
 
 def config_text(deck: Path, seed: int, interactive: bool, out: Path, mirror: bool = True) -> str:
     seats = [(YOU, "human", deck.as_posix(), None)]
-    seats += [(name, "competitive", LAB[d], f"configs/agents/{cfg}{'' if interactive or BUILD else '-goldfish'}.toml") for name, d, cfg in opponents(deck, mirror)]
+    seats += [(name, "native", LAB[d], None) if cfg == "native" else (name, "competitive", LAB[d], f"configs/agents/{cfg}{'' if interactive or BUILD else '-goldfish'}.toml") for name, d, cfg in opponents(deck, mirror)]
     random.Random(seed).shuffle(seats)
     return table_text(seats, seed, out)
 
@@ -249,7 +266,7 @@ def deal_text(run: str, deck: str, runs: Path, out: Path) -> tuple[str, int]:
 
 
 def table_text(seats: list[tuple], seed: int, out: Path) -> str:
-    head = (f'[game]\nmax_runtime_minutes = 240\nstall_minutes = 120\nengine_seed = true\nmax_decisions_per_seat = 20000\n'
+    head = (f'[game]\nmax_runtime_minutes = {MINUTES}\nstall_minutes = 120\nengine_seed = true\nmax_decisions_per_seat = 20000\n'
             f'bridge_max_interactions_per_turn = 6000\n\n[sim]\ngames = 1\nconcurrency = 1\nseed = {seed}\nrotate_seats = false\n'
             f'output_dir = "{out.as_posix()}"\n\n[perf]\nrecording = "full"\n')
     for name, kind, d, cfg in seats:
@@ -495,6 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-mirror", action="store_true")
     p.add_argument("--goldfish", action="store_true")
     p.add_argument("--b4", action="store_true", help="a Bracket 4 table: the new pilot on its three best decks there")
+    p.add_argument("--xmage-b3", action="store_true", help="a Bracket 3 table played by XMage's own AI at its highest skill")
     p.add_argument("--interactive", action="store_true", help="the usual now, so it changes nothing")
     p = sub.add_parser("deal")
     p.add_argument("run")
@@ -508,6 +526,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "play" and a.b4:
         bracket_four()
+    if a.cmd == "play" and a.xmage_b3:
+        xmage_three()
     if a.cmd in ("play", "deal"):
         print(headline([p[0] for p in PILOTS[:3]]) if a.cmd == "play" else f"Build {build()}", flush=True)
         if others := open_games():
