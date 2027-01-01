@@ -355,7 +355,7 @@ def ability(line: str, nth: int) -> Ability | None:
 
 _WORDLESS = re.compile(r"(?:partner(?: with .+)?|.* can be your commander|exalted|changeling|islandwalk|swampwalk|forestwalk|mountainwalk|plainswalk|devoid|ascend|"
                        r"you have no maximum hand size|cascade|improvise|affinity for artifacts|affinity for creatures|dredge \d+|soulbond|megamorph.*|morph.*|station|storied|ninjutsu.*|unleash|riot|mentor|dash.*|unearth.*|embalm.*|"
-                       r"eternalize.*|madness.*|level up.*|suspend.*|foretell.*|plot.*|escape.*|disturb.*|encore.*|blitz.*|kicker.*|multikicker.*|overload.*|buyback.*|entwine.*|replicate.*|"
+                       r"eternalize.*|madness.*|level up.*|suspend.*|foretell.*|plot.*|escape.*|disturb.*|blitz.*|kicker.*|multikicker.*|overload.*|buyback.*|entwine.*|replicate.*|"
                        r"spectacle.*|surge.*|prowl.*|emerge.*|bestow.*|miracle.*|retrace|jump-start|aftermath|rebound|offspring.*|squad.*|casualty \d+|companion.*|"
                        r"daybound|nightbound|start your engines!|myriad|dethrone|battle cry|cipher|partner(?:-| - |&mdash;).+|hexproof from .+|protection from multicolored|training|melee|evolve|enlist|prowess|infect|wither|persist|undying|shadow|fear|intimidate|skulk|horsemanship|"
                        r"toxic \d+|annihilator \d+|bushido \d+|rampage \d+|afflict \d+|ward.*|crew \d+|reconfigure.*|afterlife \d+|fabricate \d+|modular \d+|"

@@ -14,6 +14,7 @@ from typing import TypeVar
 
 from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
+from ..cards.from_grave import GivesEncore
 from ..cards.words_acts import AtCombatant, Bite, ForATurn
 from ..cards.words_chiefs import Bring, Gather
 from .chiefs import ask_bring
@@ -130,6 +131,8 @@ def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | N
         return _single(_objects(state, e.what, a))
     if isinstance(e, v.ExileObject) and e.what.name == IT:
         return None
+    if isinstance(e, GivesEncore):
+        return _single(g.ref for g in state.me.graveyard if g.id not in a.gone and _fits(state, e.what, g.card, a, g))
     if isinstance(e, v.ExileObject) and e.zone == v.GRAVEYARD and not e.each:
         return _single(g.ref for s, whose in _sides(state) for g in s.graveyard if g.id not in a.gone and _fits(state, e.what, g.card, a, g, whose))
     if isinstance(e, (v.Bounce, v.Destroy, v.ExileObject)) and not e.each:

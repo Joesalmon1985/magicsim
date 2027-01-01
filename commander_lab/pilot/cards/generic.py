@@ -11,7 +11,7 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
-from . import phrases
+from . import from_grave, phrases
 from .card import Card, TABLE, make
 from .clauses_standing import from_level
 from .manatext import mana
@@ -157,6 +157,9 @@ def plain(rule: str) -> str:
 
 def _line(line: str, parts: dict[str, list], spell: bool) -> bool:
     """Read one line of text; False if it says something the reader does not know."""
+    if (used := from_grave.line(line)) is not None:
+        parts["abilities"].append(used)
+        return True
     cost, colon, effect = line.partition(": ")
     if colon and "Add " in effect or "add one mana of that color" in effect:
         return _source(cost, effect, parts)

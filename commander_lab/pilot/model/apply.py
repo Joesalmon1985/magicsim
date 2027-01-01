@@ -33,7 +33,7 @@ def _one_of_each(state: State) -> State:
         if "Legendary" in t.card.supers:
             other = seen.setdefault(t.card.name, t)
             if other is not t:
-                return _one_of_each(move(state, (max((t, other), key=lambda x: (x.token, x.tapped)).ref,), "graveyard"))
+                return _one_of_each(buried(state, (max((t, other), key=lambda x: (x.token, x.tapped)).ref,), None))
     return state
 
 

@@ -11,15 +11,16 @@ from typing import Any
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import Card, Cost, cost_of, parts_of
+from ..cards.from_grave import GivesEncore
 from ..cards.vocabulary import SELF
 from ..limits import limit
 from .enter import with_counters
 from .choices import VICTIMS, Asker, asked_by, choices, death_set_off, entering, given_up, set_off
-from .legal import busy, given_from, mode_sets, plays, ready
+from .legal import busy, given_from, many, mode_sets, plays, ready
 from .mana import outside
 from .move import worth_in_grave
 from .pay import payments
-from .rules import ability_cost, forbidden, holds, spell_cost
+from .rules import ability_cost, forbidden, holds, matches, spell_cost
 from .state import Action, Kind, PASS, Payment, Pick, Ref, State, Thing, UNKNOWN, replace
 
 
@@ -304,7 +305,9 @@ def _chosen(state: State, asker: Thing, c: v.CostPart, w: Wishes, when: str = ""
 
 def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payment]:
     """Escape: lands first, then cards we have not seen (when it is time we shall choose among them), then the least worth."""
-    n = c.count if isinstance(c.count, int) else 1
+    n = many(state, c)
+    if aims := [e.what for a in t.card.abilities if c in a.extra for e in a.effects if isinstance(e, GivesEncore)]:
+        return _sparing(state, aims[0], n, w)
     orders = state.memo.setdefault("grave", {})                                 # the same for whichever card escapes, but for itself
     if w.keep not in orders:
         known = sorted(state.me.graveyard, key=lambda g: (g.card.name in w.keep, worth_in_grave(g.card), g.card.name, g.id))
@@ -312,6 +315,14 @@ def _from_grave(state: State, t: Thing, c: v.ExileCost, w: Wishes) -> list[Payme
                           *(g.ref for g in known if worth_in_grave(g.card) > 0.0))
     refs = tuple(islice((r for r in orders[w.keep] if r.id != t.id), n))
     return [Payment(exiled=refs)] if len(refs) >= n else []
+
+
+def _sparing(state: State, what: v.Filter, n: int, w: Wishes) -> list[Payment]:
+    """For an ability that is meant for one of these very cards: whichever it is, the others pay, and of those the ones it could least be meant for."""
+    order = sorted(state.me.graveyard, key=lambda g: (matches(what, g.card, thing=g), g.card.value if matches(what, g.card, thing=g) else worth_in_grave(g.card), g.card.name, g.id))
+    meant = [g for g in reversed(order) if matches(what, g.card, thing=g)][:w.victims]
+    ways = (tuple(islice((*(g.ref for g in order if g is not m), *(UNKNOWN,) * state.milled), n)) for m in meant)
+    return [Payment(exiled=refs) for refs in dict.fromkeys(ways) if len(refs) >= n]
 
 
 __all__ = ["NO_WISHES", "Refused", "Wishes", "actions", "by_costs", "casts", "worth"]

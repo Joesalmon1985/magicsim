@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from ..cards.from_grave import GivesEncore, encore_of
 from ..cards.words_acts import AtCombatant, Attacking, AttachToNew, Bite, CameThisTurn, ForATurn, MadeToken, TheirLifeAtMost
 from .guard import attached
 from .move import changed
 from .rules import power
 from .scene import Scene
-from .state import State, Thing
+from .state import State, Thing, replace
 
 
 def holds_act(state: State, condition: object, me: Thing | None) -> bool:
@@ -67,6 +68,12 @@ def _attach_to_new(state: State, e: AttachToNew, scene: Scene) -> State:
     to = new[-1].id
     return changed(attached(state, me, to), me.id, attached=to)
 
-DO = {Bite: _bite, AtCombatant: _at_combatant, ForATurn: _for_a_turn, AttachToNew: _attach_to_new}
+
+def _gives_encore(state: State, e: GivesEncore, scene: Scene) -> State:
+    card = next((g.card for g in state.me.graveyard for r in scene.item.targets if r.id == g.id), None)
+    return state if card is None else replace(state, grants=(*state.grants, encore_of(card.name, card.cost)))
+
+
+DO = {GivesEncore: _gives_encore, Bite: _bite, AtCombatant: _at_combatant, ForATurn: _for_a_turn, AttachToNew: _attach_to_new}
 
 __all__ = ["DO", "holds_act"]

@@ -14,6 +14,7 @@ from ..cards.vocabulary import (All, ANY, ACTIVATE, AbilitiesOf, Ability, ActsAs
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
                                 Free, LandsFromGraveyard, NO_CREATURE_KINDS, THAT_MUCH, Tax, Trigger, TurnIs, Value, Was, Way, YOU)
 from ..cards.vocabulary import PERMANENT_TYPES
+from ..cards.from_grave import OPPONENTS_IN
 from ..cards.words_acts import Conditions as ACT_CONDITIONS
 from ..cards.words_deeds import AtMost, BehindOnLands
 from ..cards.words_more import MANA_SPENT, CheaperByCounters, FirstOf, OnceEachTurn, SomeLandsFromGraveyard
@@ -186,6 +187,8 @@ def amount(state: State, n: object, *, me: Thing | None = None, x: int = 0, targ
 def _value(state: State, n: Value, me: Thing | None, x: int, aim: Thing | None, it: Thing | None, gone: Ref | None) -> int:
     if n.what == "X":
         return x
+    if n.what == OPPONENTS_IN:
+        return sum(o.life > 0 and not o.lost for o in state.others)
     if n.what == MANA_SPENT:
         raise Unreadable("the mana spent")
     if n.what == THAT_MUCH:

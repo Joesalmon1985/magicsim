@@ -10,8 +10,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..cards import called, vocabulary as v
+from ..cards import called, find, vocabulary as v
 from ..cards.card import Card
+from ..cards.from_grave import GivesEncore, encore_of
 from ..model.effects import MakeCopies
 from ..model.move import paid
 from ..cards.words_more import GivesStorm
@@ -217,13 +218,15 @@ class Memory:
 
     def _resolved(self, item: Item) -> None:
         """What holds from now on and no board shows. An ability gives leave or a turn as a spell does; what else it owes is counted where it is seen to go."""
-        for e in item.card.cast if item.is_spell else [e for e in item.effects if isinstance(e, (v.Grant, v.ExtraTurn))]:
+        for e in item.card.cast if item.is_spell else [e for e in item.effects if isinstance(e, (v.Grant, v.ExtraTurn, GivesEncore))]:
             if isinstance(e, v.Grant):
                 if e.what == "target" and isinstance(e.gives, v.CastFromGraveyard):
                     if not item.targets:
                         continue
                     e = replace(e, gives=replace(e.gives, what=v.Filter(name=item.targets[0].name)))
                 self.known = replace(self.known, grants=(*self.known.grants, e))
+            elif isinstance(e, GivesEncore) and item.targets:
+                self.known = replace(self.known, grants=(*self.known.grants, encore_of(item.targets[0].name, find(item.targets[0].name).cost)))
             elif isinstance(e, v.ExtraTurn):
                 self.known = replace(self.known, turns=(e.lose_after, *self.known.turns))
             elif isinstance(e, v.NextUpkeep):

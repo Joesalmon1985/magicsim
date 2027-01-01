@@ -10,11 +10,12 @@ from itertools import combinations
 from ..cards import find
 from ..cards import vocabulary as v
 from ..cards.card import cost_of, parts_of, unread
+from ..cards.from_grave import OPPONENTS_IN
 from ..cards.vocabulary import SELF
 from .choices import Asker, targets_of
 from .mana import source, special
 from .pay import pays
-from .rules import ability_cost, all_abilities, forbidden, holds, leave_left, matches, rested, spell_cost, usable, ways
+from .rules import ability_cost, all_abilities, amount, forbidden, holds, leave_left, matches, rested, spell_cost, usable, ways
 from .state import Action, Kind, Payment, Ref, State, Thing, UNKNOWN
 
 Play = tuple[Kind, "v.Way | v.Ability | None"]
@@ -102,13 +103,19 @@ def _after_costs(state: State, t: Thing, extra: tuple[v.CostPart, ...], p: Payme
     return "", left, busy(state, Payment(**given)) | {t.id for c in extra if isinstance(c, v.TapSelf)}          # type: ignore[arg-type]
 
 
+def many(state: State, c: v.CostPart) -> int:
+    """How many of them it takes."""
+    n = c.count                                                                                            # type: ignore[union-attr]
+    return n if isinstance(n, int) else amount(state, n) if isinstance(n, v.Value) and n.what == OPPONENTS_IN else 1
+
+
 def _taken(state: State, t: Thing, c: v.CostPart, offered: Bag[Ref]) -> Bag[Ref] | None:
     """What of this meets the cost; None: too little."""
     if c.what == SELF:                                                                                     # type: ignore[union-attr]
         return Bag((t.ref,))
     if c.what == "hand":                                                                                   # type: ignore[union-attr]
         return Bag(h.ref for h in state.hand if h.id != t.id)
-    n = c.count if isinstance(c.count, int) else 1                                                         # type: ignore[union-attr]
+    n = many(state, c)
     fit = Bag(b.ref for b in given_from(state, t, c))
     if isinstance(c, v.ExileCost) and c.zone == "graveyard":
         fit[UNKNOWN] = state.milled
