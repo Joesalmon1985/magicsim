@@ -1,14 +1,17 @@
 """What an opponent forbids for a turn leaves the stack and no permanent shows it: the pilot has to remember it. And a permanent that came
 back without its creature type is none, whatever is printed on it."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
+from commander_lab.pilot.cards import find
 from commander_lab.pilot.execute.memory import Memory
 from commander_lab.pilot.model.actions import Wishes, actions
+from commander_lab.pilot.model.apply import apply
 from commander_lab.pilot.model.mana import sources
-from commander_lab.pilot.model.state import Kind, State
+from commander_lab.pilot.model.state import PASS, Kind, State
 
 DECK = ["Finale of Devastation", "Trophy Mage", "Forest", "Swan Song", "Enduring Vitality"]
 CAPTAIN = {"owner": "o", "name": "Ranger-Captain of Eos", "source_card": "Ranger-Captain of Eos",
@@ -69,3 +72,19 @@ def test_what_we_forbade_them_does_not_bind_us(m: Memory) -> None:
 def test_what_came_back_as_an_enchantment_does_not_tap_for_mana(m: Memory, body: dict, taps: bool) -> None:
     state = see(m, field=[*FORESTS, {"id": "e", "name": "Enduring Vitality", "tapped": False, "summoning_sick": False, **body}])
     assert any(s.ref.id == "e" for s in sources(state)) is taps
+
+
+def test_a_trigger_for_once_a_turn_is_remembered(m: Memory) -> None:
+    """Seen on the stack once, it is not to be expected of the next Elf of this turn; it is again in the turn after."""
+    elves = [*FORESTS, {"id": "w", "name": "Elvish Warmaster", "tapped": False, "power": "2", "toughness": "2"}]
+    came = {"owner": "me", "name": "Elvish Warmaster", "source_card": "Elvish Warmaster", "ability_text":
+            "Whenever one or more other Elves you control enter, create a 1/1 green Elf Warrior creature token. This ability triggers only once each turn."}
+    def expected(s: State) -> bool:
+        elf = replace(s.hand[0], id="e", card=find("Llanowar Elves"))
+        s = replace(s, stack=(), hand=(elf,))
+        cast = next(apply(s, a) for a in actions(s, Wishes()) if a.kind is Kind.CAST)
+        return any(i.card.name == "Elvish Warmaster" for i in apply(cast, PASS).stack)
+    assert expected(see(m, field=elves))
+    see(m, came, field=elves)
+    assert not expected(see(m, field=elves))
+    assert expected(see(m, field=elves, turn=4))

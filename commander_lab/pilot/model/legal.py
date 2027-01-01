@@ -66,11 +66,12 @@ def given_from(state: State, t: Thing, c: v.CostPart) -> tuple[Thing, ...]:
     """The cards among which this cost of ``t`` is chosen."""
     if isinstance(c, v.ExileCost) and c.zone == "graveyard":
         return tuple(g for g in state.me.graveyard if g.id != t.id)
-    if isinstance(c, v.TapOther):
+    itself = isinstance(c, v.TapOther) and c.count > 1 and not any(c in a.extra and v.TapSelf() in a.extra for a in t.card.abilities)
+    if isinstance(c, v.TapOther):                                            # "tap three untapped Elves you control": it may be one of them
         zone = tuple(b for b in state.me.battlefield if not b.tapped)
     else:
         zone = state.me.battlefield if isinstance(c, (v.Sacrifice, v.ReturnCost)) else state.hand
-    return tuple(b for b in zone if b.id != t.id and matches(c.what, b.card, thing=b, asker=t.card))       # type: ignore[union-attr, arg-type]
+    return tuple(b for b in zone if (itself or b.id != t.id) and matches(c.what, b.card, thing=b, asker=t.card))       # type: ignore[union-attr, arg-type]
 
 
 def busy(state: State, given: Payment) -> frozenset[str]:

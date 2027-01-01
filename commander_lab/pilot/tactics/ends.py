@@ -16,7 +16,8 @@ from . import combat, facts
 
 BURIED = 0.4                                          # a way with a card in the graveyard that something else must fetch first
 NEXT = 3.0                                            # each further way counts so many times less than the one before it
-SEEN = 4                                              # turns we count on needing when nothing we have shows how the game ends
+SLACK = 2                                             # an army that needs more than one turn meets new creatures and is not always there: twice as long as it looks
+SEEN = 12                                             # turns we count on needing when nothing we have shows how the game ends
 
 
 class _One:
@@ -46,11 +47,21 @@ def ways_left(state: State, deck: Deck) -> float:
 def runs_out(state: State) -> float:
     """The part of the turns we still need for which the library has no card left: at the draw we cannot make we lose. Nothing to
     fear for who wins with an empty library and has the card for it, in hand, in play or among those still to be drawn."""
-    left = state.me.library_size
-    if state.won or left >= SEEN or any(_wins_empty(n) for n in (*(t.card.name for z in (state.hand, state.me.battlefield, state.me.command) for t in z), *state.unseen)):
+    left, each = state.me.library_size, _each_turn(state)
+    if state.won or left >= SEEN * each:
         return 0.0
-    need = _turns_needed(state)
-    return max(0, need - left) / need
+    if any(_wins_empty(n) for n in (*(t.card.name for z in (state.hand, state.me.battlefield, state.me.command) for t in z), *state.unseen)):
+        return 0.0 if state.active in ("", state.me.name) else max(0, each - left) / each                 # the draw of our turn comes before the card can be cast
+    turns = _turns_needed(state)
+    need = each * (1 if turns == 1 else min(SEEN, SLACK * turns))
+    return (max(0, need - left) / need) ** 2                                      # the first that is missing is far away, the last is the game
+
+
+def _each_turn(state: State) -> int:
+    """Cards that leave our library every turn whether we like it or not: the draw, and what our own permanents make us draw then."""
+    mine = [t.card for t in state.me.battlefield]
+    return 1 + sum(e.n for c in mine for t in c.triggers if t.when in (v.UPKEEP, v.DRAW_STEP) and t.who == v.YOU and not t.may
+                   for e in t.effects if isinstance(e, v.Draw) and e.who == v.YOU and isinstance(e.n, int))
 
 
 def _turns_needed(state: State) -> int:

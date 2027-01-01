@@ -27,7 +27,7 @@ def other_land(state: State, line: Line, deck: Deck, w: Wishes, done: Callable[[
     for b in actions(before, replace(w, only=names)):
         if b.kind is not Kind.LAND or b.source is None:
             continue
-        there = Line((*line.steps[:first], b), apply(before, b))
+        there = resolved(Line((*line.steps[:first], b), apply(before, b)))             # what it sets off too: it may take a land back to hand
         used = [resolved(Line((*there.steps, a), apply(there.after, a))) for a in actions(there.after, replace(w, only=frozenset({b.source.name})))
                 if a.kind is Kind.ACTIVATE and a.source is not None and a.source.id == b.source.id and a.payment.sacrificed]
         for start in (there, *used):

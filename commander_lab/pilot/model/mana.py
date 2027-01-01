@@ -54,8 +54,8 @@ class Source:
 
 
 def special(a: Ability) -> bool:
-    """It spends our hand, a creature or a card: a decision of its own, not a step of a payment."""
-    return any(isinstance(c, (DiscardCost, ExileCost)) or isinstance(c, Sacrifice) and c.what != SELF for c in a.extra)
+    """It spends our hand, a creature or a card, or taps several others: a decision of its own, not a step of a payment."""
+    return any(isinstance(c, (DiscardCost, ExileCost)) or isinstance(c, TapOther) and c.count > 1 or isinstance(c, Sacrifice) and c.what != SELF for c in a.extra)
 
 
 def abilities_of(state: State, thing: Thing) -> tuple[Ability, ...]:
@@ -173,8 +173,10 @@ def source(state: State, thing: Thing, a: Ability, index: int, many: bool) -> So
     partner = None
     for c in a.extra:
         if isinstance(c, TapOther):
-            partner = _partner(state, thing, c.what)
-            if partner is None or c.count > 1 and sum(not t.tapped and t.id != thing.id and matches(c.what, t.card, thing=t) for t in state.me.battlefield) < c.count:
+            if c.count > 1:                                                     # itself too, if that is not its price already
+                if sum(not t.tapped and not (taps and t.id == thing.id) and matches(c.what, t.card, thing=t) for t in state.me.battlefield) < c.count:
+                    return None
+            elif (partner := _partner(state, thing, c.what)) is None:
                 return None
     if not makes or life + later >= state.me.life:
         return None
@@ -246,7 +248,7 @@ def _land_makes(state: State, land: Thing, whose: Side) -> set[str]:
     """The colours it can make for whoever has it. A land that itself looks at other lands adds nothing we can be sure of, and of "a colour of
     your commander" we know those of the commanders."""
     out: set[str] = set()
-    for e in (e for a in land.card.mana_abilities for e in _done(state, land, a) if isinstance(e, AddMana)):
+    for e in (e for a in (*land.card.mana_abilities, *(g for g in land.given if g.is_mana)) for e in _done(state, land, a) if isinstance(e, AddMana)):
         if e.mana:
             out |= set(e.mana)
         elif e.among == "identity":
@@ -300,7 +302,7 @@ def outside(state: State) -> tuple[tuple[Thing, Ability, Source], ...]:
     out = []
     for t in (*state.me.battlefield, *state.hand):
         for k, a in _special(state, t):
-            if usable(state, t, a) and (s := source(state, t, a, k, len(t.card.abilities) > 1)) is not None:
+            if usable(state, t, a) and (s := source(state, t, a, k, len(all_abilities(state, t)) > 1)) is not None:
                 out.append((t, a, s))
     state.memo["outside"] = tuple(out)
     return state.memo["outside"]

@@ -49,9 +49,10 @@ def measure(state: State, deck: Deck, *, ends: bool = True) -> dict[str, float]:
     held = [in_hand(t, deck, made, coming) if usable(t.card, life) else {"hand_card": not t.commander} for t in state.hand]
     if state.lots:                                                    # one that may be gone counts by the chance that it is here
         held = [{k: n * prod(lot.stays(t.id) for lot in state.lots) for k, n in f.items()} for t, f in zip(state.hand, held)]
-    if ends and len(held) > HAND_LIMIT:
+    seen = len(held)
+    if ends and seen > HAND_LIMIT:
         held = sorted(held, key=lambda f: -total(f, WEIGHTS.position))[:HAND_LIMIT]
-    out["fresh_cards"] = _kept(len(held), state.fresh) if ends else state.fresh
+    out["fresh_cards"] = _kept(seen, state.fresh) if ends else state.fresh
     out["graveyard"] = min(len(me.graveyard) + state.milled + len(state.hand) - len(held), 10)       # what is given up lies there too
     for f in held:
         out.update(f)

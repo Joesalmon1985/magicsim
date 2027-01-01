@@ -14,6 +14,7 @@ from typing import TypeVar
 
 from ..cards import NO_CARD, find
 from ..cards import vocabulary as v
+from ..cards.words_acts import AtCombatant, Bite, ForATurn
 from ..cards.words_chiefs import Bring, Gather
 from .chiefs import ask_bring
 from ..cards.card import Card, unread
@@ -27,6 +28,7 @@ from .state import Item, LIB, Pick, Ref, State, Thing, UNKNOWN, replace
 T = TypeVar("T")
 MOST = 60                                             # sets of choices told apart for one play
 TWOS = 10                                             # permanents tried in pairs, where there may be two targets
+THIN = 20                                             # cards in a library from which on we ask ourselves whether to draw
 VICTIMS = 2
 MANY = 5                                              # cards of a graveyard, the last to come there, looked at for two at once
 
@@ -107,6 +109,14 @@ def _comes(state: State, things: Iterable[Thing | None], a: Asker) -> list[tuple
 # ---- targets -----------------------------------------------------------------------------------------------------
 def targets_of(state: State, e: v.Effect, a: Asker) -> list[tuple[Ref, ...]] | None:
     """The possible targets of one effect, each a set. None: it has no target."""
+    if isinstance(e, Bite):
+        theirs = {t.id for o in state.others for t in o.battlefield}
+        return [*_single(r for r in _permanents(state, e.what, a) if r.id in theirs), *([()] if e.up_to else [])]
+    if isinstance(e, v.Damage) and isinstance(e.to, v.Filter):
+        fighting = {r.id for s in state.combat for r in (s.attacker, *s.blockers)}
+        fit = [r for r in _permanents(state, e.to, a) if not isinstance(e, AtCombatant) or r.id in fighting]
+        ours = {t.id for t in state.me.battlefield}
+        return _single(r for r in fit if r.id not in ours)
     if isinstance(e, Gather):                                             # "up to one"
         return [*_single(t.ref for t in state.me.battlefield if t.id != a.thing.id and t.attached != a.thing.id and _fits(state, e.what, t.card, a, t)), ()]
     if isinstance(e, v.Counter) or isinstance(e, v.NewTargets) and isinstance(e.what, v.Filter):
@@ -471,10 +481,17 @@ def _colour(state: State, e: v.AddMana, a: Asker) -> list[Chosen] | None:
     return [((), (Pick("colour", word=m, of=a.of),)) for m in fit]
 
 
+def _draws(state: State, e: v.Draw, a: Asker) -> list[Chosen] | None:
+    """"You may draw": nobody declines while the library is full."""
+    if not e.may or e.who != v.YOU or state.me.library_size >= THIN:
+        return None
+    return [((), (Pick("may", word=word, of=a.of),)) for word in ("yes", "no")]
+
+
 _ASK: dict[type, Callable[..., list[Chosen] | None]] = {
     v.If: _if, v.May: _may, v.Choose: _choose, v.Search: _search, v.MakeSacrifice: _give_up, v.MakeToken: _copy_token,
-    v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.ExileUntilRepeat: _on_the_way, v.NewTargets: _again, v.PutFromHand: _put,
-    v.Return: _returns, Bring: ask_bring, v.Discard: _discards, v.Imprint: _imprint, v.AddMana: _colour, SearchToSelf: _search}
+    v.RevealUntil: _reveal_until, v.ExileUntilNamed: _name, v.DigForLife: _wanted, v.ExileUntilRepeat: _on_the_way, v.NewTargets: _again, v.PutFromHand: _put, ForATurn: _put,
+    v.Return: _returns, Bring: ask_bring, v.Discard: _discards, v.Imprint: _imprint, v.AddMana: _colour, SearchToSelf: _search, v.Draw: _draws}
 
 
 # ---- entering, and what it sets off -------------------------------------------------------------------------------

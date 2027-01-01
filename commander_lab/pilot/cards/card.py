@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass, replace
 from functools import cached_property
 
-from .vocabulary import (Ability, AddMana, COLOURS, CREATURE, CostPart, Effect, Entering, INSTANT, LAND, PERMANENT_TYPES, Static,
-                         Trigger, Unsaid, Way)
+from .vocabulary import (Ability, AddMana, COLOURS, CREATURE, CostPart, Draw, Effect, Entering, INSTANT, LAND, PERMANENT_TYPES, Static,
+                         Trigger, Unsaid, Way, YOU)
 
 _SYMBOL = re.compile(r"\{([^}]+)\}")
 _SUPERS = {"Legendary", "Basic", "Snow", "World"}
@@ -159,6 +159,13 @@ def _symbols(part: object) -> set[str]:
 TABLE: dict[str, Card] = {}                          # filled on import of ``cards``, never changed afterwards
 
 
+def _as_offered(t: Trigger) -> Trigger:
+    """"You may draw": that it can be declined belongs to the draw, where the model asks for it."""
+    if not t.may or not t.effects or not all(isinstance(e, Draw) and e.who == YOU for e in t.effects):
+        return t
+    return replace(t, effects=tuple(replace(e, may=True) for e in t.effects))                   # type: ignore[type-var]
+
+
 def make(name: str, cost: str | None, line: str, **parts: object) -> Card:
     """A Card from its type line: ``make("Badlands", "", "Land - Swamp Mountain", ...)``. Lists become tuples.
     ``cost`` None: it has no mana cost, so that it cannot be cast but in a way of its own; that is not a cost of nothing."""
@@ -169,6 +176,7 @@ def make(name: str, cost: str | None, line: str, **parts: object) -> Card:
     keywords = frozenset(str(parts.pop("keywords", "")).split())
     modes = tuple(tuple(m) for m in parts.pop("modes", ()))  # type: ignore[attr-defined]
     fixed = {k: tuple(v) if isinstance(v, list) else v for k, v in parts.items()}
+    fixed["triggers"] = tuple(_as_offered(t) for t in fixed.get("triggers", ()))               # type: ignore[attr-defined]
     types = frozenset(w for w in words if w in _TYPES)
     return Card(name=name, cost=None if cost is None or LAND in types and not cost else cost_of(cost), types=types,
                 supers=frozenset(w for w in words if w in _SUPERS), subtypes=frozenset(right.split()),

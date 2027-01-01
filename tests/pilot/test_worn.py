@@ -12,6 +12,7 @@ from commander_lab.pilot.model.actions import actions
 from commander_lab.pilot.model.apply import apply, settle
 from commander_lab.pilot.model.guard import attached
 from commander_lab.pilot.model.mana import sources
+from commander_lab.pilot.model.read import _thing
 from commander_lab.pilot.model.state import Kind, State, Thing
 from commander_lab.pilot.tactics import goodturn
 from commander_lab.pilot.tactics.value import value
@@ -55,3 +56,19 @@ def test_who_wears_it_no_longer_makes_no_mana_by_it() -> None:
         moved = attached(s, s.me.battlefield[2], "b")
         moved = moved.with_me(battlefield=tuple(replace(t, attached="b") if t.id == "m" else t for t in moved.me.battlefield))
         assert {x.ref.id for x in sources(moved)} == {"b"}
+
+
+def test_what_the_board_shows_beyond_the_printed_text_is_lent() -> None:
+    """As the engine sends it: the bearer's text has the ability, and nothing says whose it is."""
+    shown = {"id": "p1", "name": "Cloud, Midgar Mercenary", "modified": True, "power": "6", "toughness": "5", "tapped": False, "rules": [
+        "When {this} enters, search your library for an Equipment card, reveal it, put it into your hand, then shuffle.", "{T}: Add one mana of any color."]}
+    cloud = _thing(shown, (), in_play=True)
+    assert len(cloud.given) == 1 and not cloud.card.abilities
+    s = at().with_me(battlefield=(cloud, Thing("p2", find("Runeclaw Bear")), Thing("m", find("Paradise Mantle"))))
+    assert [x.ref.id for x in sources(s)] == ["p1"]
+    assert {x.ref.id for x in sources(attached(s, s.me.battlefield[2], "p2"))} <= {"p2"}
+
+
+def test_its_own_abilities_are_not_lent() -> None:
+    shown = {"id": "p1", "name": "Llanowar Elves", "modified": True, "power": "2", "toughness": "2", "tapped": False, "rules": ["{T}: Add {G}."]}
+    assert not _thing(shown, (), in_play=True).given

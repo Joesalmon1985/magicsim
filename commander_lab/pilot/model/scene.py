@@ -41,6 +41,11 @@ class Scene:
         return self.item.action.pick(what, self.asks) if self.item.action else None
 
     @property
+    def declined(self) -> bool:
+        said = self.pick("may")
+        return said is not None and said.word == "no"
+
+    @property
     def gone(self) -> Ref | None:
         """What was sacrificed for it."""
         a = self.item.action

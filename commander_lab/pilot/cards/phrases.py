@@ -15,6 +15,7 @@ from .vocabulary import (ATTACKS, Ability, ActsAsHasty, AddMana, ChoosesType, Ha
                          CHOSEN, LEFT_GRAVEYARD, NONCOMBAT_DAMAGE, OWN_LIFE_LOST, SACRIFICED, SEARCHED, SPELL_CAST, Sacrifice, Search, TAP, TAPPED, THAT_MUCH, TapOther, Tax, Trigger, UPKEEP, Unsaid, Value, Way, WinsOnEmptyDraw)
 from .words import (ANY, ARTIFACT, All, AtLeast, BASIC, BATTLEFIELD, CREATURE, Colours, Condition, Count, Counters, EACH, GRAVEYARD, HAND, IT, LAND, OPPONENT, OPPONENTS, SELF, TurnIs, Was, YOU,
                     of)
+from .clauses_acts import acts_condition, acts_line
 from .clauses_chiefs import TRIGGERS as _CHIEF_TRIGGERS, ability_text, asked_if, station, tail_of
 from .clauses import COUNT, abilities_in, count_of, effects, lower
 from .statics_more import more as more_statics
@@ -61,7 +62,7 @@ def condition(text: str) -> Condition | None:
     elif m := re.fullmatch(rf"you control at least ({NUMBER}) (other )?(.+)", text):
         return condition(f"you control {m[1]} or more {m[2] or ''}{m[3]}")
     else:
-        return None
+        return acts_condition(text)
     return None if what is None else AtLeast(Count(what), n)
 
 
@@ -318,7 +319,7 @@ def extra_cost(cost: str) -> tuple[str, tuple[CostPart, ...]] | None:
             out.append(ReturnCost(what, int(count_of(m[1]))))                                         # type: ignore[arg-type]
         elif m := re.fullmatch(r"put an? (verse|-1/-1|-0/-1) counter on \{this\}", low):
             out.append(AddCounters(m[1]))
-        elif m := re.fullmatch(rf"remove ({NUMBER}) ([+\d/]+|\w+) counters? from \{{this\}}", low):
+        elif m := re.fullmatch(rf"remove ({NUMBER}) ([-+\d/]+|\w+) counters? from \{{this\}}", low):
             out.append(RemoveCounters(m[2], count_of(m[1])))
         elif m := re.fullmatch(rf"([+-])({NUMBER})", low):
             out.append(AddCounters("loyalty", count_of(m[2])) if m[1] == "+" else RemoveCounters("loyalty", count_of(m[2])))
@@ -418,7 +419,7 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
         parts["static"].extend((Boost(int(m[1]), int(m[2]), what="attached"), Unsaid("what else it becomes", trifle=True)))
     elif re.fullmatch(r"(?:\{\w\}, )*sacrifice x [a-z ]+: target creature gets \+x/-x until end of turn", text):
         parts["static"].append(Unsaid("as many as we give up", trifle=True))
-    elif m := re.fullmatch(rf"\{{this\}} enters tapped with {COUNT} ([+\d/]+|\w+) counters? on it", text):
+    elif m := re.fullmatch(rf"\{{this\}} enters tapped with {COUNT} ([-+\d/]+|\w+) counters? on it", text):
         parts["enters"].extend((EntersTapped(), EntersWith(m[2], count_of(m[1]))))
     elif text == "{this} is the chosen type in addition to its other types":
         parts["static"].append(Unsaid("its own type", trifle=True))
@@ -447,7 +448,7 @@ def _rule(line: str, text: str, parts: dict[str, list]) -> bool:
     elif m := re.fullmatch(r"whenever you tap an? (plains|island|swamp|mountain|forest) for mana, add an additional \{([WUBRGC])\}", text):
         parts["static"].append(MoreMana(Filter(subtypes=(m[1].capitalize(),), whose=YOU), m[2]))
     elif text == "extort":
-        parts["static"].append(Unsaid(text, trifle=True))
+        parts["triggers"].append(Trigger(SPELL_CAST, (May((LoseLife(1, "opponents", ours=True),), "{W/B}"),), what=Filter()))
     elif re.fullmatch(r"echo (?:\{\w\})+", text):
         parts["static"].append(Unsaid("echo, due at a later upkeep", trifle=True))
     else:
@@ -467,7 +468,7 @@ def static(line: str, parts: dict[str, list]) -> bool:
             return False
         parts["static"].append(Unsaid("ward or protection from colours", trifle=True))
         return True
-    if standing_line(line, text, parts) or deeds_line(line, text, parts) or commander_line(line, text, parts) or more_statics(text, parts) \
+    if standing_line(line, text, parts) or deeds_line(line, text, parts) or acts_line(line, text, parts) or commander_line(line, text, parts) or more_statics(text, parts) \
             or _rule(line, text, parts):
         return True
     if _WORDLESS.fullmatch(text):
@@ -524,6 +525,8 @@ def static(line: str, parts: dict[str, list]) -> bool:
         if what is None:
             return False
         parts["static"].append(Tax(-int(m[3]), who=YOU, what=what))
+    elif m := re.fullmatch(r"spells cost \{(\d)\} (less|more) to cast", text):
+        parts["static"].append(Tax(int(m[1]) * (-1 if m[2] == "less" else 1), who=EACH, what=Filter()))
     elif m := re.fullmatch(r"(.+? spells)( you cast)?( with (?:power|toughness|mana value) \d+ or (?:greater|less)| of the chosen type)? cost \{(\d)\} less to cast", text):
         kinds_, more = m[1].removesuffix(" spells"), m[3] or ""
         what = things(kinds_.replace(" spells and ", " or ").replace(" and ", " or ") + " spell" + more)
@@ -550,7 +553,7 @@ def static(line: str, parts: dict[str, list]) -> bool:
         if (what := things(m[1].replace(" spells and ", " or ").replace(" and ", " or ")) if m[1] else ANY) is None:
             return False
         parts["static"].append(AsFlash(what))
-    elif m := re.fullmatch(rf"\{{this\}} enters with {COUNT} ([+\d/]+|\w+) counters? on it", text):
+    elif m := re.fullmatch(rf"\{{this\}} enters with {COUNT} ([-+\d/]+|\w+) counters? on it", text):
         parts["enters"].append(EntersWith(m[2], count_of(m[1])))
     elif (m := re.fullmatch(r"\{this\}'s power is equal to the number of (.+)", text)) and (n := amount_of(f"the number of {m[1]}")) is not None:
         parts["static"].append(Boost(n, 0))
@@ -584,7 +587,7 @@ def static(line: str, parts: dict[str, list]) -> bool:
         if what is None:
             return False
         parts["ways"].append(Way("pitch", extra=(ExileCost(replace(what, other=True), count=count_of(m[2])),), condition=TurnIs(OPPONENT) if m[1] else None))
-    elif m := re.fullmatch(r"(.+?) (?:your opponents control|an opponent controls) enter tapped", text):
+    elif m := re.fullmatch(r"(.+?) (?:your opponents control|an opponent controls) enter(?: the battlefield)? tapped", text):
         if (what := things(m[1].replace(" and ", " or "))) is None:
             return False
         parts["static"].append(EnterTapped(what))

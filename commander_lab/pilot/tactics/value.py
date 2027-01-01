@@ -60,8 +60,9 @@ def hoped(after: State, before: State, deck: Deck, start: float) -> float:
 
 
 def _wins_empty(state: State) -> bool:
-    """We hold what may win now that nothing is left to draw."""
-    return any(facts.wins(t.card) for t in (*state.hand, *state.me.battlefield, *state.me.command))
+    """We hold what may win now that nothing is left to draw: in the turn of another only what is there already, for we draw before we cast."""
+    away = state.active not in ("", state.me.name)
+    return any(facts.wins(t.card) for t in (*(() if away else state.hand), *state.me.battlefield, *(() if away else state.me.command)))
 
 
 def in_hand(t: Thing, deck: Deck) -> float:

@@ -4,13 +4,16 @@ import pytest
 from test_riches import position
 
 from commander_lab.pilot.cards import find
+from commander_lab.pilot.cards.vocabulary import Draw
 from commander_lab.pilot.decks import bluefarm, kinnan, rogthras
-from commander_lab.pilot.model.state import Side, State, Thing, replace
+from commander_lab.pilot.model.state import Item, Side, State, Thing, replace
 from commander_lab.pilot.tactics.ahead import chance
+from commander_lab.pilot.tactics.asked import decide
 from commander_lab.pilot.tactics.combat import strike
 from commander_lab.pilot.tactics.ends import runs_out, ways_left
 from commander_lab.pilot.tactics.features import measure
 from commander_lab.pilot.tactics.planner import _Then
+from commander_lab.pilot.tactics.value import value
 from commander_lab.pilot.weights import WEIGHTS, total
 
 ORACLE, FINALE = "Thassa's Oracle", "Finale of Devastation"
@@ -68,12 +71,28 @@ def army(power: int, library: int, unseen: set[str] = frozenset(), life: int = 4
 
 
 @pytest.mark.parametrize("power, library, walls, fear", [
-    (0, 40, 0, 0), (0, 3, 0, 0.25), (0, 0, 0, 1),                    # nothing shows how it ends
+    (0, 40, 0, 0), (0, 12, 0, 0), (0, 9, 0, 0.0625), (0, 0, 0, 1),                    # nothing shows how it ends
     (40, 1, 0, 0), (40, 0, 0, 1),                                      # the army wins next turn: one draw is needed
-    (20, 2, 0, 0), (20, 1, 0, 0.5), (40, 1, 2, 0.5)])                  # two turns, or one with nobody in the way
+    (20, 4, 0, 0), (20, 2, 0, 0.25), (20, 1, 0, 0.5625), (40, 1, 2, 0.5625)])   # two turns, or one with nobody in the way: reckoned as four
 def test_the_library_must_last_until_we_win(power: int, library: int, walls: int, fear: float) -> None:
     assert runs_out(army(power, library, walls=walls)) == fear
     assert runs_out(replace(army(power, library, walls=walls), won=True)) == 0
+
+
+def test_what_makes_us_draw_every_turn_empties_it_sooner() -> None:
+    bare, arena = army(0, 12), army(0, 12)
+    arena = arena.with_me(battlefield=(Thing("x", find("Phyrexian Arena")),))
+    assert runs_out(bare) == 0 and runs_out(arena) == 0.25
+
+
+@pytest.mark.parametrize("library, held, more", [(40, 9, True), (6, 9, False), (10, 3, True), (3, 9, False)])
+def test_with_a_full_hand_and_a_thin_library_we_draw_no_more(library: int, held: int, more: bool) -> None:
+    """Thirty-six cards were drawn in one turn, seven of them stayed, and the game was lost at the next draw."""
+    state = army(0, library)
+    state = replace(state, hand=tuple(Thing(f"h{k}", find("Grizzly Bears")) for k in range(held)))
+    drawn = replace(state.with_me(library_size=library - 1), fresh=1.0)
+    deck = position((), ())[1]
+    assert (total(measure(drawn, deck), WEIGHTS.position) > total(measure(state, deck), WEIGHTS.position)) is more            # type: ignore[arg-type]
 
 
 def test_who_wins_with_an_empty_library_fears_none() -> None:
@@ -89,3 +108,26 @@ def test_an_army_that_wins_next_turn_is_seen_now(power: int, walls: int, sees: b
     body = tuple(Thing(f"b{k}", find("Elvish Mystic"), power=10, sick=True) for k in range(power // 10))
     state = state.with_me(battlefield=body)
     assert not strike(state) and (chance(state, deck, _Then()) > 0) == sees
+
+
+@pytest.mark.parametrize("whose, library, draw", [("a", 1, False), ("me", 1, True), ("a", 30, True)])
+def test_the_last_card_is_not_drawn_in_the_turn_of_another(whose: str, library: int, draw: bool) -> None:
+    """Mystic Remora emptied the library with Thassa's Oracle in hand: the draw of our own turn comes before it can be cast."""
+    state = replace(army(0, library), hand=(Thing("h", find(ORACLE)),), active=whose)
+    drawn = replace(state.with_me(library_size=library - 1), fresh=1.0)
+    deck = position((), ())[1]
+    assert (value(drawn, deck) > value(state, deck)) is draw
+
+
+@pytest.mark.parametrize("library, held, said", [(40, 9, "yes"), (19, 2, "yes"), (6, 9, "no"), (1, 9, "no")])
+def test_who_may_draw_can_say_no(library: int, held: int, said: str) -> None:
+    state = replace(army(0, library), hand=tuple(Thing(f"h{k}", find("Grizzly Bears")) for k in range(held)), active="a")
+    study = Thing("s", find("Rhystic Study"))
+    item = Item("t", study.card, True, "me", study.card.triggers[0].effects, is_spell=False, thing=study)
+    a = decide(replace(state.with_me(battlefield=(study,)), stack=(item,)), item, position((), ())[1])
+    assert a is not None and [p.word for p in a.picks if p.what == "may"] in ([said], [] if said == "yes" else [said])
+
+
+@pytest.mark.parametrize("name, free", [("Verduran Enchantress", True), ("Enchantress's Presence", False)])
+def test_you_may_draw_stays_an_offer(name: str, free: bool) -> None:
+    assert [e.may for t in find(name).triggers for e in t.effects if isinstance(e, Draw)] == [free]

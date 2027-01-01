@@ -12,7 +12,7 @@ from typing import Any
 from ..cards import called, find
 from ..cards.card import Card
 from ..cards.text import effects_said
-from ..cards.vocabulary import BecomeCopy, Effect, EntersAsCopy, Grant, Unsaid
+from ..cards.vocabulary import Ability, BecomeCopy, Effect, EntersAsCopy, Grant, Unsaid
 from .enter import differing, of_kind
 from .guard import shown
 from .rules import still_in
@@ -189,11 +189,23 @@ def _thing(c: dict, commanders: tuple[str, ...], in_play: bool = False) -> Thing
     named = next((r.removeprefix(_TYPE) for r in rules if r.startswith(_TYPE)), "")
     card = of_kind(card, named) if named else card
     chosen = next((_LETTERS.get(r.removeprefix(_COLOUR), "") for r in rules if r.startswith(_COLOUR)), "")
+    card, lent = _lent(card) if in_play and c.get("modified") and not c.get("copy") and not c.get("token") else (card, ())
     return Thing(str(c.get("id")), card, of_type=named, tapped=bool(c.get("tapped")), sick=bool(c.get("summoning_sick")),
                  counters=tuple(sorted((str(k), int(n)) for k, n in (c.get("counters") or {}).items())),
                  imprint="".join(sorted(find(imprint).colours)) if imprint else chosen, token=bool(c.get("token")),
                  commander=card.name in commanders and not c.get("copy"), power=_int(c.get("power")), toughness=_int(c.get("toughness")),
-                 shield=shown(rules) if in_play else frozenset(), dealt=_dealt(rules) if in_play else None)
+                 given=lent, shield=shown(rules) if in_play else frozenset(), dealt=_dealt(rules) if in_play else None)
+
+
+@lru_cache(maxsize=None)
+def _lent(card: Card) -> tuple[Card, tuple[Ability, ...]]:
+    """The card without the abilities that its own text does not give, and those: what it wears may be taken off and given to another."""
+    own = find(card.name)
+    if card is own or not own.types:                                                       # described by hand, or no text of it to compare
+        return card, ()
+    printed = {(a.cost, a.extra, a.effects) for a in own.abilities}
+    lent = tuple(a for a in card.abilities if (a.cost, a.extra, a.effects) not in printed)
+    return (fresh_copy(card, abilities=tuple(a for a in card.abilities if a not in lent)), lent) if lent else (card, ())
 
 
 def _dealt(rules: tuple[str, ...]) -> tuple[tuple[str, int], ...] | None:

@@ -145,6 +145,9 @@ def _named_token(pt: str, colour: str, kinds: str) -> str | None:
 
 def _tokens_spent(m: re.Match[str]) -> E | None:
     name = _named_token(m[1], m[2], m[3])
+    if name is not None and m[4]:
+        kind, _, rest = name.split("|", 2)
+        name = "|".join((kind, " ".join(w if w == "of" else w.capitalize() for w in m[4].split()), rest))
     return None if name is None else (MakeToken(name, Value(MANA_SPENT)),)
 
 
@@ -158,7 +161,7 @@ MORE: tuple[tuple[str, Callable[[re.Match[str]], E | None]], ...] = (
     (r"you gain life equal to that creature's toughness", lambda m: (GainLife(Value("toughness", of=IT)),)),
     (r"create a token that's a copy of it, except the token isn't legendary", lambda m: (MakeToken(copy_of=IT, but=But(not_legendary=True)),)),
     (r"(?:\{this\}|it) deals x damage to each opponent, where x is the number of colors that spell is", lambda m: (Damage(Value("colours", of=IT), to="each opponent"),)),
-    (r"create x (\d+/\d+) (white|blue|black|red|green) ([a-z ]+?) creature tokens(?: named [a-z ']+?)?, where x is the amount of mana spent to cast it", _tokens_spent),
+    (r"create x (\d+/\d+) (white|blue|black|red|green) ([a-z ]+?) creature tokens(?: named ([a-z ']+?))?, where x is the amount of mana spent to cast it", _tokens_spent),
     (r"create x (\d+/\d+) (white|blue|black|red|green) ([a-z ]+?) creature tokens, where x is the mana value of that spell(\. they gain haste until end of turn)?", _tokens_of_value),
     (r"(?:you may )?exile (up to one )?target ((?:[a-z]+ )?card) from (a|an opponent's|your) graveyard", _from_grave),
     (r"(.+?) (gains? (?:[a-z ]+, )*?[a-z ]+?),? and (?:gains? )?protection from (?:each color|white|blue|black|red|green|all colors) until end of turn", _protected),

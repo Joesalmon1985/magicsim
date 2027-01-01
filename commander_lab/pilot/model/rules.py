@@ -14,6 +14,7 @@ from ..cards.vocabulary import (All, ANY, ACTIVATE, AbilitiesOf, Ability, ActsAs
                                 CountersFree, Devotion, ExileCost, Filter, Forbid, HasAbility, IT, IsA, OPPONENT, OPPONENTS, SELF, SLOW,
                                 Free, LandsFromGraveyard, NO_CREATURE_KINDS, THAT_MUCH, Tax, Trigger, TurnIs, Value, Was, Way, YOU)
 from ..cards.vocabulary import PERMANENT_TYPES
+from ..cards.words_acts import Conditions as ACT_CONDITIONS
 from ..cards.words_deeds import AtMost, BehindOnLands
 from ..cards.words_more import MANA_SPENT, CheaperByCounters, FirstOf, OnceEachTurn, SomeLandsFromGraveyard
 from .state import Item, Ref, Side, State, Thing, replace
@@ -234,6 +235,9 @@ def holds(state: State, condition: Condition | None, *, me: Thing | None = None,
         return amount(state, condition.amount, me=me, x=x, it=it) >= amount(state, condition.n, me=me, x=x, it=it)
     if isinstance(condition, AtMost):
         return amount(state, condition.amount, me=me, x=x, it=it) <= condition.n
+    if isinstance(condition, ACT_CONDITIONS):
+        from .acts import holds_act                                      # it knows the effects, which know us
+        return holds_act(state, condition, me)
     if isinstance(condition, BehindOnLands):
         ours = sum(t.card.is_land for t in state.me.battlefield)
         return any(sum(t.card.is_land for t in o.battlefield) > ours for o in state.others)

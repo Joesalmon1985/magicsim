@@ -106,6 +106,9 @@ class Memory:
         if lent := lent_by(req) - self.known.lent:
             self.known = replace(self.known, lent=self.known.lent | lent)
         state = bind_commanders(read(req, self.known), req.legal.choices)
+        if once := _once(state) - self.known.used:
+            self.known = replace(self.known, used=self.known.used | once)
+            state = replace(state, used=tuple(sorted(self.known.used)))
         last = self.last if self.last is not None and self.last.turn == state.turn else None
         self._count_casts(last, state)
         worn, levels = self.known.hosts, self.known.levels
@@ -330,6 +333,13 @@ def _told(item: Item, state: State) -> Action | None:
     there = any(t.id == item.targets[0].id for s in (state.me, *state.others) for t in s.battlefield)
     fit = [k for k, effects in enumerate(modes) for e in effects[:1] if there == (v.BATTLEFIELD in getattr(e, "zones", (v.BATTLEFIELD,)))]
     return Action(Kind.ANSWER, Ref("", item.card.name), picks=(Pick("mode", word=str(fit[0]), of=item.card.name),)) if len(fit) == 1 else None
+
+
+def _once(state: State) -> frozenset[str]:
+    """Triggers for once a turn that we see on the stack. The stack names the card only: of two alike nobody can say which it was."""
+    bearers = Bag(t.card.name for t in state.me.battlefield)
+    return frozenset(f"once:{t.id}:{trig.when}" for i in state.stack if i.mine and not i.is_spell and bearers[i.card.name] == 1
+                     for t in state.me.battlefield if t.card.name == i.card.name for trig in t.card.triggers if trig.once and trig.effects == i.effects)
 
 
 def _hit(last: State | None, now: State) -> frozenset[str]:

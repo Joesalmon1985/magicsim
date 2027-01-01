@@ -218,7 +218,7 @@ def amount_of(text: str) -> Amount | None:
 
 _TOKEN = re.compile(rf"(?:tapped )?(?:(?P<name>[A-Z][\w', -]*?), a )?(?:legendary )?(?P<pt>\d+/\d+|X/X) (?P<colours>(?:(?:white|blue|black|red|green|colorless)(?:,? and |, )?)+) (?P<kinds>[A-Z][\w -]*?) "
                     r"(?P<types>(?:artifact |enchantment )?creature) tokens?(?: with (?P<with>[a-z, ]+))?$")
-PLAIN_TOKENS = {"treasure": "Treasure", "clue": "Clue", "food": "Food"}
+PLAIN_TOKENS = {"treasure": "Treasure", "clue": "Clue", "food": "Food", "lander": "Lander", "blood": "Blood", "gold": "Gold"}
 _ABLE = {"flying", "haste", "vigilance", "trample", "menace", "deathtouch", "lifelink", "reach", "defender", "indestructible", "hexproof", "first strike", "double strike", "prowess", "decayed", "changeling", "islandwalk", "swampwalk", "forestwalk", "mountainwalk", "plainswalk"}
 
 

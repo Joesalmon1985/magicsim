@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import fields, is_dataclass, replace
 from . import nouns
+from .clauses_acts import ACTS
 from .clauses_chiefs import CHIEFS
 from .clauses_standing import STANDING
 from .clauses_more import MORE, _attacking, of_the_token, of_those
@@ -500,7 +501,7 @@ def _clause(text: str) -> E | None:
             return found
     if (m := re.fullmatch(r"[Cc]reate (an?|one|two|three|four) (.+? tokens?(?: with [a-z, ]+?)?) (?:that are|that's) tapped and attacking", text)) and (found := _attacking(m)) is not None:
         return found
-    for raw, build in (*MORE, *CHIEFS, *STANDING):
+    for raw, build in (*MORE, *CHIEFS, *STANDING, *ACTS):
         if (m := re.fullmatch(raw, low)) and (found := build(m)) is not None:
             return found
     return None

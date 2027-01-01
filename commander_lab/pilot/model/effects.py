@@ -59,11 +59,11 @@ def _add_mana(state: State, e: v.AddMana, scene: Scene) -> State:
         if not fit:
             return stop(state, f"{thing.card.name} does not make {colour.word}")
         made = (fit[0],)
+    made = sorted(made, key=lambda m: not set(m) <= set(state.colours))[:1]       # type: ignore[assignment]    # nobody chose: one of our colours
     if not made or not made[0]:
         return state
-    if e.only is not None or e.only_spells or e.only_abilities:
-        return replace(state, bound=added(state.bound, made[0]))
-    return replace(state, pool=added(state.pool, made[0]))
+    where = "bound" if e.only is not None or e.only_spells or e.only_abilities else "pool"
+    return replace(state, **{where: added(getattr(state, where), made[0])})
 
 
 def _search(state: State, e: v.Search, scene: Scene) -> State:
@@ -118,7 +118,7 @@ def _search(state: State, e: v.Search, scene: Scene) -> State:
 def _draw(state: State, e: v.Draw, scene: Scene) -> State:
     if e.who != YOU and e.who != v.EACH and not (e.who == v.CONTROLLER and _ours(state, scene)):
         return _others_draw(state, e, number(state, e.n, scene), scene)
-    n = number(state, e.n, scene)
+    n = 0 if e.may and scene.declined else number(state, e.n, scene)
     if e.who == v.EACH:
         state = _others_draw(state, e, n, scene)
     if n and state.unsure and (state := chance.happens(state, chance.at_least(state, n), chance.HOW_MANY)).over:

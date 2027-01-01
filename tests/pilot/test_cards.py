@@ -106,7 +106,7 @@ def test_which_of_two_triggers_the_text_means() -> None:
     green = effects_said(vibrance, "When Vibrance enters, if {G}{G} was spent to cast it, search your library for a land card, reveal it, "
                                    "put it into your hand, then shuffle. You gain 2 life.")
     assert red != green and None not in (red, green)
-    assert effects_said(vibrance, "Whenever Vibrance becomes tapped, it deals damage equal to its power to up to one target creature.") is None
+    assert effects_said(vibrance, "Whenever Vibrance becomes tapped, it phases out with up to one target creature.") is None
 
 
 @pytest.mark.parametrize("name, identity", [("Hashaton, Scarab's Fist", "WUB"), ("Sisay, Weatherlight Captain", "WUBRG"),

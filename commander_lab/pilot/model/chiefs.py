@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..cards import vocabulary as v
 from ..cards.words_chiefs import Bring, DrainEmptyHands, Gather
+from .acts import DO as _ACTS
 from .deeds import DO as _DEEDS
 from .enter import enter
 from .events import life_changed
@@ -52,6 +53,6 @@ def ask_bring(state: State, e: Bring, a: object) -> list | None:
     return [((), (Pick("put", (t.ref,), of=a.of),)) for t in sorted(fit, key=lambda t: (-t.card.value, t.card.name, t.id))] or None   # type: ignore[attr-defined]
 
 
-DO = {Gather: _gather, Bring: _bring, DrainEmptyHands: _drain, **_DEEDS}
+DO = {Gather: _gather, Bring: _bring, DrainEmptyHands: _drain, **_DEEDS, **_ACTS}
 
 __all__ = ["DO", "ask_bring"]

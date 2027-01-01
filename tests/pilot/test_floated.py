@@ -15,7 +15,7 @@ from commander_lab.pilot.execute.bind import bind
 from commander_lab.pilot.execute.reply import reply
 from commander_lab.pilot.execute.send import entries, is_offered, mana_words, start
 from commander_lab.pilot.model.apply import apply
-from commander_lab.pilot.model.mana import abilities_of, sources
+from commander_lab.pilot.model.mana import abilities_of, outside, sources
 from commander_lab.pilot.model.state import Action, Kind, Payment, Pick, Ref, Side, Spend, State, Tap, Thing, replace
 from commander_lab.pilot.wire.prompts import Ask, Option, Prompt, Topic, _option, parse
 
@@ -251,4 +251,4 @@ def test_what_is_eaten_is_not_tapped_for_it() -> None:
 @pytest.mark.parametrize("foods, makes", [(1, False), (2, True), (3, True)])
 def test_the_merchant_needs_two(foods: int, makes: bool) -> None:
     state = table("The Cabbage Merchant", "", *["Food"] * foods)
-    assert any(s.ref.name == "The Cabbage Merchant" for s in sources(state)) == makes
+    assert any(t.card.name == "The Cabbage Merchant" for t, _, _ in outside(state)) == makes, "a play of its own, which names both"
