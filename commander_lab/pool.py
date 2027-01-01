@@ -77,7 +77,8 @@ def workers_that_fit(wanted: int, commit: tuple[float, float] | None = None) -> 
 
 def session_key(cfg: Any) -> str:
     """What a session was started with: a job with the same key can use it."""
-    return json.dumps({"seats": sorted(s.name for s in cfg.seats), "perf": asdict(cfg.perf),
+    seats: Any = len(cfg.seats) if cfg.perf.reuse_seats else sorted(s.name for s in cfg.seats)
+    return json.dumps({"seats": seats, "perf": asdict(cfg.perf),
                        "interactions": cfg.game.bridge_max_interactions_per_turn,
                        "engine_seed": cfg.game.engine_seed}, sort_keys=True, default=str)
 

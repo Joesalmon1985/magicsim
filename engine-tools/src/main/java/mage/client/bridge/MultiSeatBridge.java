@@ -137,7 +137,7 @@ public final class MultiSeatBridge {
         handler.setJoinHandler((deckPath, targetTableId) -> {
             DeckCardLists deck = BridgeClient.loadDeck(deckPath);
             try {
-                return (UUID) tryJoinTable.invoke(null, session, roomId, username, deck, targetTableId);
+                return (UUID) tryJoinTable.invoke(null, session, roomId, client.getUsername(), deck, targetTableId);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }

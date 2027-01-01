@@ -1,0 +1,92 @@
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+index c8c6fd2..e4f0d7a 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeCallbackHandler.java
+@@ -402,6 +402,14 @@ public class BridgeCallbackHandler {
+      * joins a table, and waits for game start.
+      */
+     public void joinNextTable(String deckPath, UUID targetTableId) throws Exception {
++        joinNextTable(deckPath, targetTableId, null);
++    }
++
++    /** As above, playing under another name from this game on (the server takes a player's name from the join, not the login). */
++    public void joinNextTable(String deckPath, UUID targetTableId, String seatName) throws Exception {
++        if (seatName != null && !seatName.isBlank()) {
++            client.setUsername(seatName);
++        }
+         JoinHandler jh = this.joinHandler;
+         assert jh != null : "joinHandler not set — keepAlive mode requires a JoinHandler";
+         BridgeCallbackHandler fresh = createFreshForNextGame();
+@@ -557,11 +565,11 @@ public class BridgeCallbackHandler {
+     }
+ 
+     public ChooseActionTool.Result chooseAction(Integer index, String id, Boolean answer, Integer amount, int[] amounts, Integer pile, String text, String[] manaPlanArray, Boolean autoTap, String[] attackers, String[] blockersArray) {
+-        return chooseAction(index, id, answer, amount, amounts, pile, text, manaPlanArray, autoTap, attackers, blockersArray, null, false);
+-    }
+-
+-    /** prompt: the number of the prompt this answers, or null for whatever is pending; strict: refuse what does not fit (patch 0029). */
+-    public ChooseActionTool.Result chooseAction(Integer index, String id, Boolean answer, Integer amount, int[] amounts, Integer pile, String text, String[] manaPlanArray, Boolean autoTap, String[] attackers, String[] blockersArray, Integer prompt, boolean strict) {
++        return chooseAction(index, id, answer, amount, amounts, pile, text, manaPlanArray, autoTap, attackers, blockersArray, null, false);
++    }
++
++    /** prompt: the number of the prompt this answers, or null for whatever is pending; strict: refuse what does not fit (patch 0029). */
++    public ChooseActionTool.Result chooseAction(Integer index, String id, Boolean answer, Integer amount, int[] amounts, Integer pile, String text, String[] manaPlanArray, Boolean autoTap, String[] attackers, String[] blockersArray, Integer prompt, boolean strict) {
+         return mcpActionApi.chooseAction(
+             index,
+             id,
+@@ -573,9 +581,9 @@ public class BridgeCallbackHandler {
+             manaPlanArray,
+             autoTap,
+             attackers,
+-            blockersArray,
+-            prompt,
+-            strict
++            blockersArray,
++            prompt,
++            strict
+         );
+     }
+ 
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeMageClient.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeMageClient.java
+index 004ea37..1041fa5 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeMageClient.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/BridgeMageClient.java
+@@ -16,7 +16,8 @@ public class BridgeMageClient implements MageClient {
+     private static final Logger logger = Logger.getLogger(BridgeMageClient.class);
+     private static final MageVersion version = new MageVersion(BridgeMageClient.class);
+ 
+-    private final String username;
++    // the name this seat plays under; a seat kept between games may take another for the next table (patch 0032)
++    private volatile String username;
+     private final BridgeCallbackListener callbackListener;
+     private Session session;
+     private volatile BridgeCallbackHandler callbackHandler;
+@@ -44,6 +45,10 @@ public class BridgeMageClient implements MageClient {
+         return username;
+     }
+ 
++    public void setUsername(String username) {
++        this.username = username;
++    }
++
+     public BridgeCallbackHandler getCallbackHandler() {
+         return callbackHandler;
+     }
+diff --git a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/JoinTableTool.java b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/JoinTableTool.java
+index 00fb2f5..fc18589 100644
+--- a/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/JoinTableTool.java
++++ b/Mage.Client.Bridge/src/main/java/mage/client/bridge/tools/JoinTableTool.java
+@@ -24,10 +24,11 @@ public class JoinTableTool {
+             BridgeCallbackHandler handler,
+             @Param(description = "Absolute path to the deck file (.dck)", required = true) String deck_path,
+             @Param(description = "UUID of the specific table to join (from spectator). "
+-                + "When provided, joins only this table instead of polling for any available table.") String table_id) {
++                + "When provided, joins only this table instead of polling for any available table.") String table_id,
++            @Param(description = "Name to play under at this table (default: the name used so far).") String seat_name) {
+         try {
+             java.util.UUID targetTableId = table_id != null ? java.util.UUID.fromString(table_id) : null;
+-            handler.joinNextTable(deck_path, targetTableId);
++            handler.joinNextTable(deck_path, targetTableId, seat_name);
+             var result = new Result();
+             result.joined = true;
+             return result;

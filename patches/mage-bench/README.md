@@ -39,3 +39,6 @@ name order (skipping any already applied), and rebuilds the bridge when a patch 
 
 0026 to 0031 wait in `pending/` until rounds have been played with them. They are used without an install: compile the changed classes
 into a folder and name it in `COMMANDER_LAB_PATCH_CLASSES`. `tests/interface/README.md` says how they are tested.
+
+`0032-seat-name-at-join.patch` (in the class folder `eng27`, made by `scripts/engine_overlay.py`): a kept bridge seat joins each table under the
+name given with `join_table`. Engine sessions can then be used again by a game of other decks (`[perf] reuse_seats`).

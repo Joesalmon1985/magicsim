@@ -74,6 +74,10 @@ class WorkerSession:
         threads = []
         errors: list[BaseException] = []
         ports: dict[str, int] = {}
+        if perf.reuse_seats:
+            # neutral logins: each table is joined under the names of its game (engine patch 0032), so any four decks can use
+            # this session. Without it a round of many decks started a new engine for every game.
+            seat_names = [f"Seat{i + 1}" for i in range(len(seat_names))]
         for name in seat_names:
             mcp_port = free_port(bridge_port_base(self.server.port))
             ports[name] = mcp_port
@@ -193,9 +197,12 @@ class WorkerSession:
         errors: list[str] = []
 
         def join(i: int, seat: SeatConfig) -> None:
-            client = self.clients[seat.name]
+            client = clients[i]
+            args = {"deck_path": str(seat.deck), "table_id": table_id}
+            if self.cfg.perf.reuse_seats:
+                args["seat_name"] = seat.name
             try:
-                out = client.call("join_table", {"deck_path": str(seat.deck), "table_id": table_id}, timeout=timeout)
+                out = client.call("join_table", args, timeout=timeout)
             except Exception as exc:  # noqa: BLE001 - a seat that did not join fails the game
                 errors.append(f"{seat.name}: {type(exc).__name__}: {exc}")
                 return
@@ -204,8 +211,9 @@ class WorkerSession:
 
         threads = []
         for i, seat in enumerate(seats):
-            if seat.name in self.clients:
-                clients[i] = self.clients[seat.name]
+            login = f"Seat{i + 1}" if self.cfg.perf.reuse_seats else seat.name
+            if login in self.clients:
+                clients[i] = self.clients[login]
                 clients[i].reset_stats()
                 t = threading.Thread(target=join, args=(i, seat), daemon=True)
                 t.start()

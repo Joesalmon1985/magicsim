@@ -509,7 +509,8 @@ def start_multi_bridge(engine: Engine, group: ProcessGroup, port: int, seats: di
     if sys.platform == "darwin":
         jvm.append("-Dapple.awt.UIElement=true")
     seat_args = [a for name, mcp in seats.items() for a in ("--seat", f"{name}={mcp}")]
-    cp = str(tools) + os.pathsep + engine.classpath("Mage.Client.Bridge")
+    first = os.environ.get("COMMANDER_LAB_PATCH_CLASSES", "")     # it may bring its own MultiSeatBridge (scripts/engine_overlay.py)
+    cp = os.pathsep.join([*filter(None, [first]), str(tools), engine.classpath("Mage.Client.Bridge")])
     args = [str(engine.java), *jvm, "-cp", cp, "mage.client.bridge.MultiSeatBridge",
             "--server", host, "--port", str(port), *seat_args]
     return group.start("bridges", args, client_dir(engine, work_dir, "Mage.Client.Bridge", "bridges"), work_dir / "bridges.log", stdin_pipe=True)
