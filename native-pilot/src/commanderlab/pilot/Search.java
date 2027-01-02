@@ -268,6 +268,9 @@ final class Search {
         List<ActivatedAbility> can = p.getPlayable(n.game, true);
         judge.plan.look(p, n.game, n.world.hidden, n.keys);
         Set<String> names = new HashSet<>();
+        if (TRACE) {
+            System.out.println("  " + "  ".repeat(n.depth) + "could: " + can.stream().map(a -> String.valueOf(n.game.getObject(a.getSourceId()) == null ? a : n.game.getObject(a.getSourceId()).getName())).toList() + " keys " + n.keys + " gy " + p.getGraveyard().size() + " board " + n.game.getBattlefield().getAllActivePermanents(me).stream().map(x -> x.getName()).toList() + " progress " + judge.plan.progress(p, n.game, n.world.hidden));
+        }
         boolean bare = p.getLibrary().size() == 0;
         int pool = p.getManaPool().getMana().count();
         for (ActivatedAbility a : can) {
@@ -320,7 +323,7 @@ final class Search {
             return keys.contains(o.getName()) ? 12 : 4;
         }
         if (f.mana > 0 || f.once > 0) {
-            return 9 - f.cost * 0.5;
+            return (keys.contains(o.getName()) ? 21 : 9) - f.cost * 0.5;
         }
         return 3 + (f.tutors ? 3 : 0) + (f.wins ? 3 : 0) + (f.permanent ? 3 : 0) + f.play * 0.3 - (f.counters ? 4 : 0) - f.cost * 0.2
                 + (keys.contains(o.getName()) ? 20 : o instanceof Card ? judge.plan.wants((Card) o, p, game) * 0.2 : 0);

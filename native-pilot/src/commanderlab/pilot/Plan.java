@@ -131,14 +131,29 @@ final class Plan {
         return me.getLibrary().hasCards() ? List.of(game.getCard(me.getLibrary().getCardList().get(0))) : List.of();
     }
 
-    private static double near(Route r, Map<String, Double> at, String with) {
+    /** Cards in hand that can look for any other. */
+    private static int tutors(Player me, Game game, Set<UUID> hidden) {
+        int n = 0;
+        for (UUID id : me.getHand()) {
+            Card c = game.getCard(id);
+            n += c != null && (hidden == null || !hidden.contains(id)) && Profile.of(c, game).finds ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** How near a way to win is: every part counts by where it is, and a tutor stands in for a part that is missing. */
+    private static double near(Route r, Map<String, Double> at, String with, int tutors) {
         double v = r.weight;
         for (Set<String> part : r.parts) {
-            double best = 0.12;
+            double best = 0;
             for (String n : part) {
                 best = Math.max(best, n.equals(with) ? 0.8 : at.getOrDefault(n, 0.0));
             }
-            v *= best;
+            if (best < 0.5 && tutors > 0) {
+                tutors--;
+                best = 0.5;
+            }
+            v *= Math.max(best, 0.15);
         }
         return v;
     }
@@ -148,9 +163,10 @@ final class Plan {
             return 0;
         }
         Map<String, Double> at = places(me, game, hidden);
+        int tutors = tutors(me, game, hidden);
         double first = 0, second = 0;
         for (Route r : routes) {
-            double v = near(r, at, null);
+            double v = near(r, at, null, tutors);
             if (v > first) {
                 second = first;
                 first = v;
@@ -197,13 +213,19 @@ final class Plan {
         if (at.getOrDefault(name, 0.0) >= 0.8) {
             at.remove(name);        // it is the one asked about: what would be lost
         }
+        int tutors = tutors(me, game, null);
+        boolean finds = Profile.of(c, game).finds;
+        if (finds && game.getState().getZone(c.getId()) == mage.constants.Zone.HAND) {
+            tutors--;
+        }
         double best = 0, with = 0;
         for (Route r : routes) {
-            double v = near(r, at, null);
+            double v = near(r, at, null, tutors);
             best = Math.max(best, v);
+            with = Math.max(with, finds ? near(r, at, null, tutors + 1) : 0);
             for (Set<String> part : r.parts) {
                 if (part.contains(name)) {
-                    with = Math.max(with, near(r, at, name));
+                    with = Math.max(with, near(r, at, name, tutors));
                     break;
                 }
             }

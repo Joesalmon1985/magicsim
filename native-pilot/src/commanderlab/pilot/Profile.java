@@ -27,7 +27,7 @@ final class Profile {
     final boolean land, creature, permanent, instant;
     /** Mana it gives each turn, and mana it gives once. */
     double mana, once;
-    boolean draws, tutors, counters, removes, sweeps, wins, engine, free, haste, entersToWin;
+    boolean draws, tutors, finds, counters, removes, sweeps, wins, engine, free, haste, entersToWin;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
     double play, hand;
 
@@ -77,6 +77,7 @@ final class Profile {
             }
             if (rule.contains("search your library")) {
                 tutors = true;
+                finds |= rule.matches(".*search your library for (a|up to three|two|three) cards?[ ,].*") && !again;
                 extra += again && !coming ? 6 : 1;
                 engine |= again && !coming;
             }
