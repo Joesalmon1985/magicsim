@@ -83,7 +83,8 @@ final class Search {
         }
     }
 
-    static int sims, lost;
+    /** Steps tried; those that could not be done; those the engine itself failed at: a fault to look into, not a bad move. */
+    static int sims, lost, broken;
     static long nanos;
 
     private final Judge judge;
@@ -504,7 +505,7 @@ final class Search {
     private final Set<String> about = new HashSet<>();
 
     static String audit() {
-        return String.format("%d positions, %d taken for known ones, %d of them wrongly; %d loops cut short, %d of them wrongly", AUDITED[0], AUDITED[1], AUDITED[2], AUDITED[5], AUDITED[6]);
+        return String.format("%d positions, %d taken for known ones, %d of them wrongly; %d loops cut short, %d of them wrongly; %d steps failed in the engine", AUDITED[0], AUDITED[1], AUDITED[2], AUDITED[5], AUDITED[6], broken);
     }
 
     private static final boolean AUDIT = Boolean.getBoolean("pilot.audit");
@@ -817,10 +818,17 @@ final class Search {
             g.applyEffects();
             g.resume();
         } catch (RuntimeException | StackOverflowError e) {
+            if (TRACE) {
+                System.out.println("  broke off: " + e + " at " + java.util.Arrays.stream(e.getStackTrace()).limit(6).toList());
+            }
             return false;
         } finally {
             seat.floating = false;
         }
+        if (TRACE && (n.world.stuck || g.getTotalErrorsCount() > 0)) {
+            System.out.println("  broke off: " + (n.world.stuck ? "asked without end" : "engine errors " + g.getTotalErrorsCount()));
+        }
+        broken += n.world.stuck || g.getTotalErrorsCount() > 0 ? 1 : 0;
         return !n.world.stuck && g.getTotalErrorsCount() == 0;
     }
 

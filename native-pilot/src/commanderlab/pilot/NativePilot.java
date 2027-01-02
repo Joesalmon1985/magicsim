@@ -448,7 +448,7 @@ public class NativePilot extends Seat implements Arena.Told {
 
     @Override
     public String told() {
-        return String.format(java.util.Locale.ROOT, "{\"searches\":%d,\"sims\":%d,\"ms\":%d,\"followed\":%d,\"misfires\":%d,\"routes\":%d,\"kept\":%d,\"dropped\":%d}",
-                mind.searches, mind.sims, mind.nanos / 1000000, mind.followed, mind.misfires, mind.plan.routes.size(), mind.course.kept, mind.course.dropped);
+        return String.format(java.util.Locale.ROOT, "{\"searches\":%d,\"sims\":%d,\"ms\":%d,\"followed\":%d,\"misfires\":%d,\"routes\":%d,\"kept\":%d,\"dropped\":%d,\"broken\":%d}",
+                mind.searches, mind.sims, mind.nanos / 1000000, mind.followed, mind.misfires, mind.plan.routes.size(), mind.course.kept, mind.course.dropped, Search.broken);
     }
 }

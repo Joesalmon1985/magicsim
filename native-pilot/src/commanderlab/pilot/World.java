@@ -125,7 +125,14 @@ final class World {
             if (!own && beliefs != null) {
                 List<Card> known = new ArrayList<>(pool);
                 known.removeIf(c -> !beliefs.met.contains(c.getId()));
-                List<Card> guess = beliefs.guess(p, pool.size() - known.size(), g, me, random);
+                // ids of their own: what is made later in this imagined game must never get the id of a guessed card
+                Object ids = IdUtil.begin(seed * 31 + table, "guess " + p.getName());
+                List<Card> guess;
+                try {
+                    guess = beliefs.guess(p, pool.size() - known.size(), g, me, random);
+                } finally {
+                    IdUtil.restore(ids);
+                }
                 if (guess.size() == pool.size() - known.size()) {
                     pool.stream().filter(c -> !known.contains(c)).forEach(c -> Beliefs.drop(c, g));
                     g.loadCards(new java.util.LinkedHashSet<>(guess), p.getId());
