@@ -19,6 +19,7 @@ final class Profile {
 
     private static final Map<String, Profile> KNOWN = new ConcurrentHashMap<>();
     private static final Pattern ADD = Pattern.compile("add ((?:\\{[wubrgc0-9]+})+)");
+    private static final Pattern LIFT = Pattern.compile("(?:whenever|if) you tap an? ([a-z ]*?) ?for mana,.*(?:add|produces)");
     private static final Pattern SEEK = Pattern.compile("search your library for ([a-z ,]*?) ?cards?\\b");
     private static final Pattern SYMBOL = Pattern.compile("\\{([wubrgc0-9]+)}");
 
@@ -33,6 +34,9 @@ final class Profile {
     final List<String[]> seeks = new ArrayList<>();
     /** It can do so again and again from the table. */
     boolean seeksAgain;
+    /** It makes other things give more mana: which (land, nonland, creature, permanent), and how much more each. */
+    String lifts;
+    double lift;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
     double play, hand;
     /** The same without what its mana cost alone suggests. */
@@ -126,6 +130,12 @@ final class Profile {
                 extra += rule.length() < 16 ? 0.7 : 1.5;
             }
             haste |= rule.equals("haste");
+            Matcher more = LIFT.matcher(rule);
+            if (more.find()) {
+                lifts = more.group(1).contains("nonland") ? "nonland" : more.group(1).contains("land") || more.group(1).contains("forest") || more.group(1).contains("swamp") ? "land"
+                        : more.group(1).contains("creature") ? "creature" : "permanent";
+                lift = rule.contains("three times") ? 2 : 1;
+            }
         }
         text = String.join("\n", lines);
         counters = text.contains("counter target");

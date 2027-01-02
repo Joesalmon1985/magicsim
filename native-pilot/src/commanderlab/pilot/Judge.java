@@ -194,8 +194,8 @@ final class Judge {
         if (n <= 0) {
             return -60;
         }
-        // the last ten are worth more than a card each
-        return Math.min(n, 5) * 10 + Math.max(0, Math.min(n, 10) - 5) * 6.5 + Math.max(0, Math.min(n, 20) - 10) * 1.5 + Math.max(0, Math.min(n, 40) - 20) * 0.3
+        // the last five are worth more than a card each; what the others can really do next turn is counted apart (danger)
+        return Math.min(n, 5) * 10 + Math.max(0, Math.min(n, 10) - 5) * 4 + Math.max(0, Math.min(n, 20) - 10) * 1.3 + Math.max(0, Math.min(n, 40) - 20) * 0.3
                 + Math.max(0, n - 40) * 0.1;
     }
 
@@ -207,9 +207,26 @@ final class Judge {
         return v + Math.max(0, n) * 1.2;
     }
 
+    /** The parts of a position's value, for the trace. */
+    String parts(Game game, UUID me, Set<UUID> hidden) {
+        Player p = game.getPlayer(me);
+        double mana = 0, board = 0;
+        StringBuilder b = new StringBuilder();
+        for (Permanent c : game.getBattlefield().getAllActivePermanents(me)) {
+            Profile f = Profile.of(c, game);
+            mana += f.mana;
+            double w = onBoard(c, game, plan.body) - f.mana * 2;
+            board += w;
+            b.append(c.getName()).append(String.format(" %.1f, ", w));
+        }
+        return String.format("life %.1f, mana %.1f, board %.1f (%s), hand %d, progress %.1f, own %.1f", life(p.getLife()), sources(mana), board, b, p.getHand().size(), plan.progress(p, game, hidden), seat(p, game, hidden, true));
+    }
+
     /** One player's own side of the table. */
     private double seat(Player p, Game game, Set<UUID> hidden, boolean own) {
-        double v = life(p.getLife()), mana = 0, power = 0;
+        double v = life(p.getLife()), mana = 0, power = 0, all = 0;
+        int lands = 0, others = 0, beasts = 0;
+        List<Profile> lifting = null;
         for (Permanent c : game.getBattlefield().getAllActivePermanents(p.getId())) {
             Profile f = Profile.of(c, game);
             mana += f.mana > 0 ? (f.land ? 1 : f.creature ? 0.85 : 1) * f.mana : 0;
@@ -218,6 +235,19 @@ final class Judge {
             double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game, own ? plan.body : 1) - f.mana * 2;
             v += f.land ? Math.min(w, 2) * 0.5 : w;
             power += c.isCreature(game) ? Combat.power(c, game) : 0;
+            if (f.mana > 0) {
+                lands += f.land ? 1 : 0;
+                others += f.land ? 0 : 1;
+                beasts += f.creature ? 1 : 0;
+                all += f.mana;
+            }
+            if (f.lift > 0) {
+                lifting = lifting == null ? new ArrayList<>() : lifting;
+                lifting.add(f);
+            }
+        }
+        for (Profile f : lifting == null ? List.<Profile>of() : lifting) {
+            mana += f.lift > 1 ? all * f.lift : f.lifts.equals("land") ? lands : f.lifts.equals("nonland") ? others : f.lifts.equals("creature") ? beasts : lands + others;
         }
         v += sources(mana);
         v -= p.getCountersCount("poison") * 4;
@@ -227,6 +257,12 @@ final class Judge {
             for (UUID id : p.getHand()) {
                 Card c = game.getCard(id);
                 double w = c == null || hidden != null && hidden.contains(id) ? UNKNOWN : inHand(c, p, game);
+                if (w != UNKNOWN) {
+                    Profile f = Profile.of(c, game);
+                    if (f.land || f.mana > 0) {     // what makes mana is worth more on the table, however much there is already
+                        w = Math.min(w, 0.6 * (sources(mana + Math.max(1, f.mana)) - sources(mana)));
+                    }
+                }
                 v += n++ < 7 || rich ? w : w * 0.3;
                 v += w != UNKNOWN && Profile.of(c, game).entersToWin ? 8 : 0;      // it wins when it comes, so it must not come for nothing
             }

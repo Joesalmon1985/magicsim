@@ -282,7 +282,7 @@ final class Search {
                 Node n = m.loop != null ? repeat(m) : play(m);
                 if (TRACE) {
                     System.out.printf("  %s%s%s: %s%n", "  ".repeat(m.from.depth), m.loop != null ? "repeat " : m.step.what.split("\\|")[0], m.step == null ? "" : m.step.script.stream().map(e -> "/" + e.name()).reduce("", String::concat),
-                            n == null ? "failed" : String.format("%.1f hope %.1f", n.value, n.hope));
+                            n == null ? "failed" : String.format("%.1f hope %.1f", n.value, n.hope) + (DETAIL && !n.over ? "  [" + judge.parts(n.game, me, n.world.hidden) + "]" : ""));
                 }
                 tried++;
                 if (n == null) {
@@ -618,7 +618,8 @@ final class Search {
         return s;
     }
 
-    private static final boolean TRACE = Boolean.getBoolean("pilot.trace");
+    private static final boolean TRACE = !System.getProperty("pilot.trace", "false").equals("false");
+    private static final boolean DETAIL = "detail".equals(System.getProperty("pilot.trace"));
     int loops;
 
     private Node repeat(Move m) {
