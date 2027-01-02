@@ -20,6 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path(os.environ.get("LAB_ENGINES", ROOT.parent / "CommanderAILab-engine-classes")) / os.environ.get("NATIVE_ENGINE", "eng32")
+if not (ENGINE / "commanderlab" / "pilot").is_dir():
+    raise SystemExit(f"no native pilot in {ENGINE}: set LAB_ENGINES and NATIVE_ENGINE")
 DECKS = {"bluefarm": ("cedh-pod-v1", "csi-001"), "kinnan": ("cedh-pod-v1", "csi-001"), "sisay": ("cedh-pod-v1", "csi-001-basic"), "rogthras": ("cedh-pod-v1", "csi-001-basic"),
          "rogsi": ("cedh-six-v1", "csi-001-basic"), "hashaton": ("cedh-six-v1", "csi-001-basic")}
 PILOT = "commanderlab.pilot.NativePilot"
@@ -106,7 +108,7 @@ def main() -> int:
             file.write_text(config(g, out), encoding="utf-8")
             env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(a.port + 200 * w), PYTHONHASHSEED="0", PYTHONIOENCODING="utf-8", COMMANDER_LAB_PATCH_CLASSES=str(ENGINE),
                        COMMANDER_LAB_GAME_SEEDS=str(g["seed"]), COMMANDER_LAB_AI_SKILL=str(a.skill), COMMANDER_LAB_NATIVE_PILOT=PILOT,
-                       COMMANDER_LAB_SERVER_JVM=f"-Dpilot.log=true -Dpilot.logfile={(out / (g['id'] + '.pilot.txt')).as_posix()} -Dxmage.copy.lazyCards=true -Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}")
+                       COMMANDER_LAB_SERVER_JVM=f"-Dpilot.skill={a.skill} -Dpilot.log=true -Dpilot.logfile={(out / (g['id'] + '.pilot.txt')).as_posix()} -Dxmage.copy.lazyCards=true -Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}")
             with (out / f"{g['id']}.log").open("w", encoding="utf-8") as log:
                 subprocess.run([sys.executable, "-m", "commander_lab", "sim", "--config", str(file), "--games", "1", "--run-id", g["id"]], cwd=ROOT, env=env, stdout=log,
                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)

@@ -43,7 +43,7 @@ public class NativePilot extends Seat implements Arena.Told {
 
     public NativePilot(String name, RangeOfInfluence range, int skill) {
         super(name, range);
-        this.skill = skill;
+        this.skill = Integer.getInteger("pilot.skill", skill);
         this.mind = new Mind();
     }
 

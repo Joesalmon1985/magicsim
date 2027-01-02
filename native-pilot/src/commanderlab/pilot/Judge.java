@@ -232,7 +232,7 @@ final class Judge {
                 v += hidden.contains(top) ? 0 : inHand(game.getCard(top), p, game) * 0.8;
             }
         } else {
-            v += Math.min(p.getHand().size(), 7) * UNKNOWN * 0.8;
+            v += Math.min(p.getHand().size(), 7) * UNKNOWN * 0.8 + plan.threat(p, game);
         }
         return v;
     }

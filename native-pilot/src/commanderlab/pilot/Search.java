@@ -61,7 +61,8 @@ final class Search {
         /** The parts of a way to win that were all at hand somewhere on this line; and how many of them it has used. */
         Set<String> keys = new HashSet<>();
         int used;
-        boolean over;
+        /** It ends well only if the next turn wins. */
+        boolean over, doomed;
         int depth;
         String shape;
         Map<String, Integer> stock;
@@ -115,6 +116,7 @@ final class Search {
                 ends.add(n);
             }
         }
+        nodes.stream().filter(n -> n.doomed && n.game.getState().getTurnMods().size() > 0).findFirst().ifPresent(ends::add);
         if (ends.size() < 2) {
             return best;
         }
@@ -128,7 +130,7 @@ final class Search {
                 break;
             }
             Double later = World.aside(seed + 1, () -> next(n, share, most));
-            double v = later == null ? n.value - 5 : later >= Judge.WIN ? n.value + 120 : 0.4 * n.value + 0.6 * later;
+            double v = later == null ? n.value - 5 : later >= Judge.WIN ? Math.max(n.value, root.value) + 120 : 0.4 * n.value + 0.6 * later;
             n.later = later == null ? Double.NaN : later;
             if (v > top) {
                 top = v;
@@ -486,8 +488,16 @@ final class Search {
             m.world = n.world.fork(new Tape(List.of()));
             m.world.onward = true;
             enter(m);
-            if (act(m, new Step()) && judge.position(m.game, me, m.world.hidden) <= -Judge.WIN) {
+            boolean alive = act(m, new Step()) && judge.position(m.game, me, m.world.hidden) > -Judge.WIN;
+            if (alive && owes(m.game)) {
+                // it has reached another turn, and that is its last
+                m.world.turn = m.game.getTurnNum();
+                m.world.asked = 0;
+                alive = act(m, new Step()) && judge.position(m.game, me, m.world.hidden) > -Judge.WIN;
+            }
+            if (!alive) {
                 n.value -= Judge.WIN / 2;
+                n.doomed = true;
             }
         }
     }

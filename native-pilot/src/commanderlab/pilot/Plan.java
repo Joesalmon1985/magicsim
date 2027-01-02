@@ -203,6 +203,46 @@ final class Plan {
         }
     }
 
+    private static Map<String, List<Route>> index;
+    private final Map<String, Double> threats = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static synchronized Map<String, List<Route>> index() {
+        if (index == null) {
+            index = new HashMap<>();
+            for (Route r : known()) {
+                if (r.weight >= 0.2) {
+                    r.parts.stream().flatMap(Set::stream).distinct().forEach(n -> index.computeIfAbsent(n, k -> new ArrayList<>()).add(r));
+                }
+            }
+        }
+        return index;
+    }
+
+    /** How near another player is to one of the known ways to win, by what everybody can see: table and command zone. */
+    double threat(Player p, Game game) {
+        Map<String, Double> at = new java.util.TreeMap<>();
+        for (Permanent x : game.getBattlefield().getAllActivePermanents(p.getId())) {
+            if (index().containsKey(x.getName()) && !Profile.of(x, game).entersToWin) {
+                at.put(x.getName(), 1.0);
+            }
+        }
+        for (UUID id : p.getCommandersIds()) {
+            Card c = game.getCard(id);
+            if (c != null && index().containsKey(c.getName())) {
+                at.putIfAbsent(c.getName(), 0.6);
+            }
+        }
+        return at.isEmpty() ? 0 : threats.computeIfAbsent(at.toString(), k -> {
+            double most = 0;
+            for (String n : at.keySet()) {
+                for (Route r : index().get(n)) {
+                    most = Math.max(most, near(r, at, null, 0));
+                }
+            }
+            return most * 60;
+        });
+    }
+
     /** What having this card in hand would add. */
     double wants(Card c, Player me, Game game) {
         if (routes.isEmpty()) {
