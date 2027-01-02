@@ -39,6 +39,8 @@ final class Profile {
     boolean digs;
     /** Mana of each colour (WUBRG) it can give, and mana of each colour it costs. */
     final int[] gives = new int[5], asks = new int[5];
+    /** Mana for which it gives a card as often as it is paid; 0: it does not. */
+    int price;
     /** Tapped once it stays tapped, unless something is done about it. */
     final boolean stays;
     String lifts;
@@ -135,6 +137,9 @@ final class Profile {
             if (rule.contains("draw") && rule.contains("card") || rule.contains("top") && rule.matches(".*put (that|those|the) cards? into your hand.*")) {
                 draws = true;
                 boolean bought = rule.matches("^[^.:]*\\{[0-9wubrgx].*?: .*");       // each card costs mana
+                if (again && !coming && bought && a.getAbilityType().isActivatedAbility()) {
+                    price = Math.max(1, a.getManaCosts().manaValue());
+                }
                 extra += !again || coming ? 1 : bought ? 3 : rule.contains("opponent") || rule.contains("pay 1 life") ? 9 : 6;
                 engine |= again && !coming;
             }

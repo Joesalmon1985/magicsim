@@ -19,6 +19,7 @@ import mage.game.stack.StackObject;
 import mage.players.Player;
 import mage.target.Target;
 import mage.watchers.Watcher;
+import mage.watchers.common.AbilityResolvedWatcher;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -228,12 +229,17 @@ final class Same {
         StringBuilder b = new StringBuilder(w.conditionMet() ? "!" : "");
         for (Field f : FIELDS.computeIfAbsent(w.getClass(), Same::fields)) {
             try {
-                b.append(amount(f.get(w))).append(',');
+                b.append(w instanceof AbilityResolvedWatcher && f.get(w) instanceof Map<?, ?> m ? often(m) : amount(f.get(w))).append(',');
             } catch (IllegalAccessException e) {
                 throw new IllegalStateException(e);
             }
         }
         return b.toString();
+    }
+
+    /** How often abilities have resolved this turn: cards ask for the second or third time, so that beyond ten times it is all the same. */
+    private static String often(Map<?, ?> m) {
+        return m.values().stream().map(x -> String.valueOf(Math.min(10, ((Number) x).intValue()))).sorted().toList().toString();
     }
 
     private static String amount(Object o) {

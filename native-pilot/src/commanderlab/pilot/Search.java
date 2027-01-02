@@ -536,7 +536,7 @@ final class Search {
         }
         boolean bare = p.getLibrary().size() == 0;
         int pool = p.getManaPool().getMana().count();
-        double spin = spins(n) ? 15 : 0;
+        double spin = spins(n) ? 15 : 0, turn = spin > 0 ? 80 : 0;       // a way to unlimited mana that stands ready comes before all that mana is for
         for (ActivatedAbility a : can) {
             if ((a instanceof ActivatedManaAbilityImpl || a.isManaAbility()) && !dear(a)) {
                 continue;
@@ -565,13 +565,13 @@ final class Search {
                 t.lands = Profile.of(o, n.game).text.contains("land") || rule.contains("target permanent") || rule.contains("other target permanents");
                 t.what = "mana first";
                 if (!banned.contains(t.what) && names.add(t.what)) {
-                    add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + (n.parent == null ? FIRST : spin) + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
+                    add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + (n.parent == null ? FIRST : spin) + (n.keys.contains(o.getName()) ? 14 + turn : 8)), serial++, 0, null, 0));
                 }
             }
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys) + (n.parent == null ? FIRST : spin > 0 && zone == Zone.BATTLEFIELD && untaps(a, o) ? spin : 0)) - n.depth * 0.2, serial++, 0, null, 0));
+            add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys) + (n.parent == null ? FIRST : spin > 0 && zone == Zone.BATTLEFIELD && untaps(a, o) ? spin + (n.keys.contains(o.getName()) ? turn : 0) : 0)) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
@@ -925,7 +925,7 @@ final class Search {
             n.hope += judge.plan.progress(p, n.game, n.world.hidden, n.spent) - judge.plan.progress(p, n.game, n.world.hidden) + Math.min(3, n.spent.size()) * 25;
         }
         int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
-        n.hope += Math.min(pool, 120) * 0.5;
+        n.hope += pool >= 100 ? 200 : pool * 0.5;       // mana without end: whatever can be bought with it comes first
         if (n.game.getPlayer(me) != null && Judge.digs(n.game.getPlayer(me), n.game)) {
             n.hope += Math.min(n.game.getPlayer(me).getGraveyard().size(), 60) * 1.0;      // as good as cards in hand, while it lasts
         }
@@ -1059,6 +1059,26 @@ final class Search {
         }
     }
 
+    /** As much mana as could be of use: enough to buy every card of the library, where something sells them. */
+    private int plenty(Node n) {
+        Player p = n.game.getPlayer(me);
+        int price = 0;
+        List<MageObject> all = new ArrayList<>(n.game.getBattlefield().getAllActivePermanents(me));
+        Set<UUID> near = new HashSet<>(p.getHand());
+        near.addAll(p.getCommandersIds());
+        for (UUID id : near) {
+            Card c = n.world.unknown(id) ? null : n.game.getCard(id);
+            if (c != null) {
+                all.add(c);
+            }
+        }
+        for (MageObject o : all) {
+            int one = Profile.of(o, n.game).price;
+            price = one > 0 && (price == 0 || one < price) ? one : price;
+        }
+        return 100 + price * p.getLibrary().size();
+    }
+
     private Node repeat(Move m) {
         loops += m.rounds > 20 ? 1 : 0;
         Node n = new Node();
@@ -1069,7 +1089,7 @@ final class Search {
         n.keys.addAll(m.from.keys);
         n.spent.addAll(m.from.spent);
         List<Step> done = new ArrayList<>();
-        int rounds = 0;
+        int rounds = 0, plenty = plenty(n);
         Mana held = n.game.getPlayer(me).getManaPool().getMana();
         Map<String, Integer> had = m.from.stock, before = had;
         // the position and the mana before the last round, and before the one that is compared with it
@@ -1123,7 +1143,7 @@ final class Search {
                 before = n.stock;
             }
             int mana = n.stock.getOrDefault("pool", 0);
-            if (m.rounds > 20 && (mana > 100 || enough(n))) {
+            if (m.rounds > 20 && (mana > plenty || enough(n))) {
                 break;
             }
             if (m.rounds > 20 && rounds >= 2 && mana >= 12) {
@@ -1141,7 +1161,7 @@ final class Search {
                 Mana gain = now.copy();
                 gain.subtract(from);
                 if (only && gain.count() > 0 && gain.getAny() == 0) {
-                    int more = Math.min(100, (100 - mana) / gain.count() + 1);
+                    int more = Math.min(500, (plenty - mana) / gain.count() + 1);
                     Ability by = m.loop.stream().filter(s -> s.ability != null).findFirst().get().ability;
                     Node slow = AUDIT ? new Node() : null;
                     if (slow != null) {
