@@ -275,14 +275,20 @@ final class Search {
 
     Search run(int most) {
         World.aside(seed, () -> {
-            long from = now();
+            long from = now(), lent = 0;
             open(root);
             if (!root.keys.isEmpty() && !root.world.react) {
                 end += end - from;      // a way to win is at hand: take the time to find it
             }
             while (!queue.isEmpty() && tried < most && now() < end && best.value < Judge.WIN) {
                 Move m = queue.poll();
+                long began = now();
                 Node n = m.loop != null ? repeat(m) : play(m);
+                if (m.loop != null && m.rounds > 20 && n != null && lent < end - from) {
+                    long more = now() - began + 500000000L;     // a loop played out is a new position: time to look at what it allows
+                    lent += more;
+                    end += more;
+                }
                 if (TRACE) {
                     System.out.printf("  %s%s%s: %s%n", "  ".repeat(m.from.depth), m.loop != null ? "repeat " : m.step.what.split("\\|")[0], m.step == null ? "" : m.step.script.stream().map(e -> "/" + e.name()).reduce("", String::concat),
                             n == null ? "failed" : String.format("%.1f hope %.1f", n.value, n.hope) + (DETAIL && !n.over ? "  [" + judge.parts(n.game, me, n.world.hidden) + "]" : ""));
@@ -329,6 +335,7 @@ final class Search {
         }
         boolean bare = p.getLibrary().size() == 0;
         int pool = p.getManaPool().getMana().count();
+        double spin = spins(n) ? 15 : 0;
         for (ActivatedAbility a : can) {
             if ((a instanceof ActivatedManaAbilityImpl || a.isManaAbility()) && !dear(a)) {
                 continue;
@@ -352,16 +359,17 @@ final class Search {
             if (pool <= 50 && zone != Zone.LIBRARY && (n.steps.isEmpty() || !n.steps.get(n.steps.size() - 1).afloat) && untaps(a, o)) {
                 Step t = new Step();
                 t.afloat = true;
-                t.lands = Profile.of(o, n.game).text.contains("land");
+                String rule = a.getRule().toLowerCase(java.util.Locale.ROOT);
+                t.lands = Profile.of(o, n.game).text.contains("land") || rule.contains("target permanent") || rule.contains("other target permanents");
                 t.what = "mana first";
                 if (!banned.contains(t.what) && names.add(t.what)) {
-                    add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
+                    add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + spin + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
                 }
             }
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys) + (n.parent == null ? FIRST : 0)) - n.depth * 0.2, serial++, 0, null, 0));
+            add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys) + (n.parent == null ? FIRST : spin > 0 && zone == Zone.BATTLEFIELD && untaps(a, o) ? spin : 0)) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
@@ -374,6 +382,9 @@ final class Search {
         Profile f = Profile.of(o, game);
         if (a instanceof PlayLandAbility) {
             return 12;
+        }
+        if (f.entersToWin && zone != Zone.BATTLEFIELD && p.getLibrary().size() < 2) {
+            return 400;     // now or never
         }
         if (zone == Zone.BATTLEFIELD) {
             return keys.contains(o.getName()) ? 12 : 4;
@@ -441,10 +452,26 @@ final class Search {
     /** A branch that has been tried often without an end has had its chance: its next steps come later than what has not been tried. */
     private void add(Move m) {
         double tired = 0;
-        for (Node a = m.from; a != null && a.parent != null; a = a.parent) {
+        for (Node a = spins(m.from) ? null : m.from; a != null && a.parent != null; a = a.parent) {
             tired += a.depth <= 3 ? a.tries * TIRED : 0;
         }
         queue.add(new Move(m.from, m.step, m.hope - tired, m.serial, m.first, m.loop, m.rounds));
+    }
+
+    /** Nothing done so far but making mana and untapping what makes it, twelve steps at most: a loop shows only after several of them. */
+    private boolean spins(Node n) {
+        if (n.parent == null || n.depth > 12) {
+            return false;
+        }
+        for (Node a = n; a.parent != null; a = a.parent) {
+            for (Step s : a.steps) {
+                MageObject o = s.ability == null ? null : a.game.getObject(s.ability.getSourceId());
+                if (!s.afloat && (o == null || !(s.ability instanceof ActivatedAbility b) || s.what.endsWith("|" + Zone.HAND) || !untaps(b, o))) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static final double TIRED = Double.parseDouble(System.getProperty("pilot.tired", "1"));
@@ -531,7 +558,7 @@ final class Search {
     static boolean afloat(Player p, Game g, boolean lands) {
         boolean any = false;
         for (Permanent x : new ArrayList<>(g.getBattlefield().getAllActivePermanents(p.getId()))) {
-            if (x.isTapped() || x.isLand(g) && !lands) {
+            if (x.isTapped() || x.isLand(g) && !lands || x.isCreature(g) && frees(x, g)) {
                 continue;
             }
             for (ActivatedManaAbilityImpl a : new ArrayList<>(x.getAbilities(g).getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, p.getId(), g))) {
@@ -543,6 +570,16 @@ final class Search {
             }
         }
         return any;
+    }
+
+    /** Could it be tapped to untap something else? Then that is what it is for. */
+    private static boolean frees(Permanent x, Game g) {
+        for (Ability a : x.getAbilities(g)) {
+            if (a instanceof ActivatedAbility b && !a.isManaAbility() && a.getCosts().stream().anyMatch(c -> c instanceof TapSourceCost) && untaps(b, x)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Mana for more than a tap and the thing itself: whether and when is a decision, not a way to pay. */
@@ -577,6 +614,9 @@ final class Search {
         }
         int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
         n.hope += Math.min(pool, 120) * 0.5;
+        if (n.game.getPlayer(me) != null && Judge.digs(n.game.getPlayer(me), n.game)) {
+            n.hope += Math.min(n.game.getPlayer(me).getGraveyard().size(), 60) * 1.0;      // as good as cards in hand, while it lasts
+        }
         n.over = Math.abs(n.value) >= Judge.WIN || n.game.getTurnNum() != n.world.turn;
         n.shape = state(n, true);
         if (!n.over && !n.world.onward && owes(n.game)) {
@@ -709,7 +749,12 @@ final class Search {
                 n.world = n.world.fork(new Tape(s.script));
                 enter(n);
                 if (!act(n, s)) {
-                    return null;
+                    if (TRACE) {
+                        System.out.println("  not again after " + done.size() + ": " + s.what + " of " + m.loop.stream().map(x -> x.what.split("\\|")[0] + "|" + x.what.substring(x.what.lastIndexOf('|'))).toList()
+                                + " pool " + n.game.getPlayer(me).getManaPool().getMana() + " grave " + n.game.getPlayer(me).getGraveyard().size());
+                    }
+                    // it has run dry: as many rounds as there are
+                    return rounds > 0 ? repeat(new Move(m.from, m.step, m.hope, m.serial, m.first, m.loop, Math.min(rounds, 20))) : null;
                 }
                 settle(n);
                 Step again = new Step();
@@ -818,6 +863,9 @@ final class Search {
                 if (own) {
                     stock.put("pool", p.getManaPool().getMana().count());
                     stock.put("hand", p.getHand().size());
+                    if (Judge.digs(p, g)) {
+                        stock.put("grave", p.getGraveyard().size());
+                    }
                 }
                 sb.append(p.hasLost());
                 continue;

@@ -35,6 +35,8 @@ final class Profile {
     /** It can do so again and again from the table. */
     boolean seeksAgain;
     /** It makes other things give more mana: which (land, nonland, creature, permanent), and how much more each. */
+    /** While it is on the table its owner's graveyard can be used like a hand. */
+    boolean digs;
     String lifts;
     double lift;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
@@ -123,7 +125,7 @@ final class Profile {
                 engine = true;
             }
             if (rule.contains("whenever") || rule.contains("at the beginning of")) {
-                extra += 2;
+                extra += rule.contains("combat damage") ? 0.5 : 2;       // it has to get through first
                 engine = true;
             } else if (again && !coming) {
                 extra += 1.5;
@@ -144,6 +146,7 @@ final class Profile {
                 || text.contains("return target") && text.contains("owner's hand");
         sweeps = text.contains("destroy all") || text.contains("exile all") || text.contains("return all") || text.contains("each creature");
         free = cost == 0 || text.contains("rather than pay") || text.contains("without paying its mana cost");
+        digs = permanent && (text.contains("graveyard has escape") || text.matches("(?s).*(cast|play) [^.]*from your graveyard.*") && !text.contains("cast {this} from your graveyard") && !text.contains("this card from your graveyard"));
         extra = Math.min(extra, 15);
         does = extra;
         play = land ? 0 : Math.max(extra, permanent ? cost * 1.1 : 0) + (o.getCardType(game).contains(CardType.PLANESWALKER) ? 4 : 0);

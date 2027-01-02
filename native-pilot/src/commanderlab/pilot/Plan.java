@@ -31,10 +31,12 @@ final class Plan {
         String id;
         List<Set<String>> parts = new ArrayList<>();
         double weight;
+        int stood;
         int also;       // mana it takes besides its cards
     }
 
     private static List<Route> all;
+    private static final java.util.regex.Pattern ASKS = java.util.regex.Pattern.compile("there (is|are)|you (control|have) (a|an|at least|two|three|four|five|enough)\\b|way to|can attack");
 
     final List<Route> routes = new ArrayList<>();
     /** The way to win it is working on: chosen at the start of a turn and kept until it is lost or another is clearly nearer. */
@@ -51,6 +53,12 @@ final class Plan {
     String review(Player me, Game game, double mana) {
         Map<String, Double> at = places(me, game, null);
         List<List<String[]>> tutors = tutors(me, game, null);
+        // a way whose parts have all stood there for a turn and more has had its chance: something it needs is missing
+        for (Route r : routes) {
+            if (r.parts.stream().allMatch(part -> part.stream().anyMatch(n -> at.getOrDefault(n, 0.0) >= 1))) {
+                r.weight *= r.stood++ > 0 ? 0.6 : 1;
+            }
+        }
         Route best = null;
         double most = 0, old = 0;
         for (Route r : routes) {
@@ -116,6 +124,14 @@ final class Plan {
                         r.weight *= r.parts.size() == 1 ? 0.3 : 1;        // one card that ends a game already going well
                         double known = c.has("popularity") && !c.get("popularity").isJsonNull() ? c.get("popularity").getAsDouble() : 2000;
                         r.weight *= Math.max(0.8, Math.min(1.1, 0.7 + 0.09 * Math.log10(1 + known)));       // much played: it works
+                        // what else it asks for besides its cards, in words this pilot cannot check
+                        int asks = c.has("any") && c.get("any").isJsonArray() ? c.getAsJsonArray("any").size() : 0;
+                        if (c.has("before") && c.get("before").isJsonArray()) {
+                            for (JsonElement b : c.getAsJsonArray("before")) {
+                                asks += ASKS.matcher(b.getAsString().toLowerCase(java.util.Locale.ROOT)).find() ? 1 : 0;
+                            }
+                        }
+                        r.weight *= Math.max(0.4, Math.pow(0.75, asks));
                         r.also = c.has("mana_value") && !c.get("mana_value").isJsonNull() ? c.get("mana_value").getAsInt() : 0;
                         all.add(r);
                     }
@@ -189,8 +205,9 @@ final class Plan {
                 res.merge(c.getName(), 0.65, Math::max);
             }
         }
+        double back = Judge.digs(me, game) ? 0.75 : 0.1;
         for (Card c : me.getGraveyard().getCards(game)) {
-            res.merge(c.getName(), 0.1, Math::max);      // a tutor no longer finds it
+            res.merge(c.getName(), back, Math::max);      // a tutor no longer finds it
         }
         for (Card c : game.getExile().getAllCards(game)) {
             if (c.isOwnedBy(me.getId()) && !c.isFaceDown(game)) {
@@ -272,6 +289,11 @@ final class Plan {
             v *= best > 0 ? best : 0.3;
         }
         return r.weight * Math.pow(v, 2.0 / r.parts.size());      // three parts of three are as near as two of two
+    }
+
+    /** Is this card a part of any of its ways to win? */
+    boolean uses(String name) {
+        return routes.stream().anyMatch(r -> r.parts.stream().anyMatch(part -> part.contains(name)));
     }
 
     double progress(Player me, Game game, Set<UUID> hidden) {

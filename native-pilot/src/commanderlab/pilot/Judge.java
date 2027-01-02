@@ -74,7 +74,8 @@ final class Judge {
         if (o instanceof Player) {
             boolean own = o.getId().equals(me.getId());
             if (own) {
-                return good ? 5 : -5;
+                // cards put from the own library into the own graveyard are cards to cast, if that can be done from there
+                return good ? 5 : source != null && source.getRule().toLowerCase(java.util.Locale.ROOT).contains("mill") && digs(me, game) ? 20 : -5;
             }
             return good ? -3 : 4 + Math.max(0, seat((Player) o, game, null, false)) * 0.05 + (((Player) o).getLife() < 15 ? 3 : 0);
         }
@@ -137,6 +138,9 @@ final class Judge {
         String text = (message + " " + (source == null ? "" : source.getRule())).toLowerCase(java.util.Locale.ROOT);
         if (me.getLife() <= 12 && (text.contains("lose life") || text.contains("lose that much life") || text.contains("loses life") || text.contains("pay life"))) {
             return -1;
+        }
+        if (text.contains("may draw") && me.getLibrary().size() < 6) {
+            return -1;      // the last cards are not drawn for nothing
         }
         // mana paid at the start of the turn to untap a source that gives no more than that
         java.util.regex.Matcher pay = UNTAP.matcher(text);
@@ -232,20 +236,23 @@ final class Judge {
             board += w;
             b.append(c.getName()).append(String.format(" %.1f, ", w));
         }
-        return String.format("life %.1f, mana %.1f, board %.1f (%s), hand %d, progress %.1f, own %.1f", life(p.getLife()), sources(mana), board, b, p.getHand().size(), plan.progress(p, game, hidden), seat(p, game, hidden, true));
+        return String.format("grave %d, library %d, pool %s, life %.1f, mana %.1f, board %.1f (%s), hand %d, progress %.1f, own %.1f", p.getGraveyard().size(), p.getLibrary().size(), p.getManaPool().getMana(), life(p.getLife()), sources(mana), board, b, p.getHand().size(), plan.progress(p, game, hidden), seat(p, game, hidden, true));
     }
 
     /** One player's own side of the table. */
     private double seat(Player p, Game game, Set<UUID> hidden, boolean own) {
-        double v = life(p.getLife()), mana = 0, power = 0, all = 0, board = 0;
+        double v = life(p.getLife()), mana = 0, power = 0, all = 0, board = 0, spare = 0;
         int lands = 0, others = 0, beasts = 0;
         List<Profile> lifting = null;
         for (Permanent c : game.getBattlefield().getAllActivePermanents(p.getId())) {
             Profile f = Profile.of(c, game);
             mana += f.mana > 0 ? (f.land ? 1 : f.creature ? 0.85 : 1) * f.mana : 0;
             // mana that comes once is worth no more on the table than in hand: it is for the turn that needs it
-            v += f.once > 0 && f.mana <= 0 ? (c instanceof PermanentToken ? 2.5 : f.hand - 0.3) : 0;
+            spare += f.once > 0 && f.mana <= 0 ? (c instanceof PermanentToken ? 2.5 : f.hand - 0.3) : 0;
             double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game, own ? plan.body : 1) - f.mana * 2;
+            if (own && f.creature && f.cost > 2 && plan.body < 0.5 && f.does < 3 && f.mana <= 0 && p.getCommandersIds().contains(c.getId()) && !plan.uses(c.getName())) {
+                w = -0.5;       // a body that this deck has no use for: its mana belongs to the way to win
+            }
             board += f.land ? Math.min(w, 2) * 0.5 : w;
             power += c.isCreature(game) ? Combat.power(c, game) : 0;
             if (f.mana > 0) {
@@ -263,6 +270,7 @@ final class Judge {
             mana += f.lift > 1 ? all * f.lift : f.lifts.equals("land") ? lands : f.lifts.equals("nonland") ? others : f.lifts.equals("creature") ? beasts : lands + others;
         }
         // more and more of what is already plenty wins nothing
+        v += Math.min(spare, 40) + Math.max(0, spare - 40) * 0.05;
         v += Math.min(board, 200) + Math.max(0, board - 200) * 0.1;
         v += sources(mana);
         v -= p.getCountersCount("poison") * 4;
@@ -291,6 +299,15 @@ final class Judge {
             v += Math.min(p.getHand().size(), 7) * UNKNOWN * 0.8 + plan.threat(p, game);
         }
         return v;
+    }
+
+    static boolean digs(Player me, Game game) {
+        for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+            if (Profile.of(p, game).digs) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What is only bearable on the way to something: kept apart, so that the search still looks at what comes after it. */
