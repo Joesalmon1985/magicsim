@@ -32,7 +32,7 @@ final class World {
     final Judge judge;
     final Set<UUID> hidden;
     Tape tape;
-    int asked;
+    int asked, questions;
     boolean stuck;
 
     World(UUID me, int turn, boolean react, Judge judge, Set<UUID> hidden) {

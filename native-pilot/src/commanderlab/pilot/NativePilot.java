@@ -27,7 +27,7 @@ public class NativePilot extends Seat implements Arena.Told {
         final Set<String> failed = new HashSet<>();
         final Set<UUID> top = new HashSet<>();
         String expected;
-        int loops, turn = -1, snapped = -1, searches, sims, followed, misfires;
+        int loops, turn = -1, snapped = -1, answers, searches, sims, followed, misfires;
         long nanos, spentThisTurn, seed = 1;
         boolean learned, mulled;
     }
@@ -193,6 +193,7 @@ public class NativePilot extends Seat implements Arena.Told {
             mind.line.clear();
             mind.failed.clear();
             mind.spentThisTurn = 0;
+            mind.answers = 0;
             if (game.isActivePlayer(playerId)) {
                 log(game, mind.plan.review(this, game, mind.judge.manaNow(this, game)));
             }
@@ -307,8 +308,11 @@ public class NativePilot extends Seat implements Arena.Told {
         mind.spentThisTurn += took;
         mind.line.clear();
         List<Search.Step> line = s.line();
-        if (react && s.best.value < s.root.value + margin) {
+        // each further answer in one turn has to be worth more: small gains for ever make the game a draw
+        if (react && s.best.value < s.root.value + margin + Math.max(0, mind.answers - 8) * 4) {
             line = List.of();
+        } else if (react) {
+            mind.answers++;
         }
         if (!react || !line.isEmpty()) {
             log(game, String.format("%d tried in %d ms, %.1f -> %.1f (then %.0f): %s", s.tried, took / 1000000, s.root.value, s.best.value, s.best.later,

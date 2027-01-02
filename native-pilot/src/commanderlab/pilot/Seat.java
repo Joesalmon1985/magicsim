@@ -102,7 +102,12 @@ abstract class Seat extends ComputerPlayer {
 
     // --- targets and cards
 
+    /** Called for every question; an imagined game that asks without end is given up. */
+    void question() {
+    }
+
     private boolean targets(Outcome outcome, Target target, Ability source, Game game, Cards from) {
+        question();
         if (target.getMessage(game) != null && target.getMessage(game).equals("Select a starting player")) {
             target.add(getId(), game);
             return true;
@@ -225,6 +230,10 @@ abstract class Seat extends ComputerPlayer {
 
     @Override
     public boolean chooseUse(Outcome outcome, String message, String secondMessage, String trueText, String falseText, Ability source, Game game) {
+        question();
+        if (message != null && message.contains("Reset to original target")) {
+            return true;        // the engine asks until it hears yes
+        }
         double yes = judge().use(outcome, message, source, this, game);
         return pick("use", source, game, List.of("yes", "no"), new double[]{yes, 0}) == 0;
     }

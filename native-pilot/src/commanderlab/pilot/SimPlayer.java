@@ -46,6 +46,13 @@ final class SimPlayer extends Seat {
         return world.judge;
     }
 
+    @Override
+    void question() {
+        if (++world.questions > 4000) {
+            throw new IllegalStateException("questions without end");
+        }
+    }
+
     void enter(World w) {
         world = w;
         tape = getId().equals(w.me) ? w.tape : null;

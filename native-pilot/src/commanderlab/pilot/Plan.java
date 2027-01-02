@@ -240,6 +240,12 @@ final class Plan {
                 res.add(f.seeks);       // and once more
             }
         }
+        for (UUID id : me.getCommandersIds()) {
+            Card c = game.getCard(id);
+            if (c != null && game.getState().getZone(id) == mage.constants.Zone.COMMAND && Profile.of(c, game).seeksAgain) {
+                res.add(Profile.of(c, game).seeks);
+            }
+        }
         res.sort(java.util.Comparator.comparingInt(x -> x.stream().anyMatch(k -> k.length == 0) ? 1 : 0));       // the narrow ones first
         return res;
     }

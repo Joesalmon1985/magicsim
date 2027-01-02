@@ -11,3 +11,4 @@ pay-rainbow	Thassa's Oracle; Demonic Consultation; Mayhem Devil; Scalding Tarn	M
 pay-dual	Thassa's Oracle; Tainted Pact	City of Brass; Underground Sea; Watery Grave; Mana Crypt; Swamp	
 pay-petal	Thassa's Oracle; Demonic Consultation	Lotus Petal; Underground Sea; Underground Sea	
 t17	Scalding Tarn; Verdant Catacombs; Mayhem Devil; Demonic Consultation; Cabal Ritual; Thassa's Oracle	Mana Confluence; Underground Sea; Tymna the Weaver; Mistrise Village; Tropical Island	
+hang	Scalding Tarn; Steam Vents; Demonic Counsel; Final Fortune; Chain of Vapor; Rite of Flame; Pact of Negation		
