@@ -70,6 +70,18 @@ public final class Puzzle {
                     getLibrary().putOnBottom(c, game);
                 }
                 getHand().clear();
+                // a deck has one of each: what the position puts somewhere is not in the library or the command zone as well
+                for (int i = 1; i < set.length && i < 4; i++) {
+                    for (String n : set[i].split("; ")) {
+                        List<Card> own = new ArrayList<>(getLibrary().getCards(game));
+                        getCommandersIds().forEach(id -> own.add(game.getCard(id)));
+                        own.stream().filter(c -> c != null && !c.isBasic(game) && c.getName().equals(n.strip())).findFirst().ifPresent(c -> {
+                            getLibrary().remove(c.getId(), game);
+                            game.getState().getCommand().removeIf(o -> o.getSourceId().equals(c.getId()));
+                            game.setZone(c.getId(), mage.constants.Zone.OUTSIDE);
+                        });
+                    }
+                }
                 List<PutToBattlefieldInfo> table = new ArrayList<>();
                 cards(set, 2).forEach(c -> table.add(new PutToBattlefieldInfo(c, false)));
                 game.cheat(getId(), new ArrayList<>(), cards(set, 1), table, cards(set, 3), new ArrayList<>(), new ArrayList<>());
@@ -148,7 +160,7 @@ public final class Puzzle {
         t.setDaemon(true);
         t.start();
         long end = System.nanoTime() + 480000000000L;
-        while (t.isAlive() && game.getTurnNum() < 2 && System.nanoTime() < end) {
+        while (t.isAlive() && (game.getTurnNum() < 2 || me.getId().equals(game.getActivePlayerId())) && System.nanoTime() < end) {
             t.join(20);
         }
         boolean won = me.hasWon();

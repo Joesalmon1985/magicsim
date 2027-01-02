@@ -30,9 +30,41 @@ final class Plan {
     static final class Route {
         String id;
         List<Set<String>> parts = new ArrayList<>();
+        /** For each part the zones it has to be in when the way begins; none if that is not known. */
+        List<Set<String>> zones = new ArrayList<>();
         double weight;
         int stood;
-        int also;       // mana it takes besides its cards
+        int also;       // mana it takes, casting what has to be in hand included, but not what has to be on the table
+
+        /** How far a card has come as this part, from nothing to all the way, by {@link Plan#places}; below nothing if it is gone for good. */
+        double stands(int part, String n, Map<String, Double> at) {
+            double v = at.getOrDefault(n, 0.0);
+            Set<String> z = part < zones.size() ? zones.get(part) : Set.of();
+            if (v >= 1 && !z.equals(Set.of("graveyard")) || v < 0) {
+                return v;
+            }
+            if (z.contains("library") && (v == 0 || at.containsKey("top " + n)) || z.contains("graveyard") && at.containsKey("buried " + n)) {
+                return 1;
+            }
+            return z.equals(Set.of("library")) ? 0.1 : z.equals(Set.of("graveyard")) ? Math.min(v, 0.65) : v;       // it has to go there first
+        }
+
+        /** The same with one more card in hand. */
+        double stands(int part, String n, Map<String, Double> at, String with) {
+            return !n.equals(with) ? stands(part, n, at) : part < zones.size() && zones.get(part).equals(Set.of("library")) ? 0.1 : 0.8;
+        }
+
+        /** What a card still costs as this part, if it can be had. */
+        double price(int part, String n, Map<String, Double> at, Map<String, Integer> costs) {
+            int cost = costs.getOrDefault(n, 4);
+            boolean cast = part < zones.size() && zones.get(part).equals(Set.of("hand"));      // it is in the mana of the whole way
+            return stands(part, n, at) >= 1 ? cast ? -Math.min(cost, also) : 0 : cast && also > 0 ? 0 : cost;
+        }
+
+        /** Parts that somebody has to do something for: what has only to be in the library is there by itself. */
+        int work() {
+            return Math.max(1, parts.size() - (int) zones.stream().filter(Set.of("library")::equals).count());
+        }
     }
 
     private static List<Route> all;
@@ -56,7 +88,12 @@ final class Plan {
         List<List<String[]>> tutors = tutors(me, game, null);
         // a way whose parts have all stood there for a turn and more has had its chance: something it needs is missing
         for (Route r : routes) {
-            if (r.parts.stream().allMatch(part -> part.stream().anyMatch(n -> at.getOrDefault(n, 0.0) >= 1))) {
+            boolean all = true;
+            for (int i = 0; i < r.parts.size(); i++) {
+                int k = i;
+                all &= r.parts.get(i).stream().anyMatch(n -> r.stands(k, n, at) >= 1);
+            }
+            if (all) {
                 r.weight *= r.stood++ > 0 ? 0.6 : 1;
             }
         }
@@ -77,9 +114,10 @@ final class Plan {
             return "no way to win known: cards, mana and damage";
         }
         List<String> have = new ArrayList<>(), need = new ArrayList<>();
-        for (Set<String> part : aim.parts) {
-            String n = part.stream().max(java.util.Comparator.comparingDouble(x -> at.getOrDefault(x, 0.0))).orElse("");
-            (at.getOrDefault(n, 0.0) >= 0.6 ? have : need).add(n);
+        for (int i = 0; i < aim.parts.size(); i++) {
+            int k = i;
+            String n = aim.parts.get(i).stream().max(java.util.Comparator.comparingDouble(x -> aim.stands(k, x, at))).orElse("");
+            (aim.stands(i, n, at) >= 0.6 ? have : need).add(n);
         }
         return "aim " + aim.id + ": has " + have + ", needs " + need + ", about " + turns(aim, at, mana) + " turns of mana, " + tutors.size() + " ways to look for a card";
     }
@@ -87,10 +125,10 @@ final class Plan {
     /** Turns of mana until the parts not yet on the table are paid for, with one more mana each turn. */
     private int turns(Route r, Map<String, Double> at, double mana) {
         double cost = r.also;
-        for (Set<String> part : r.parts) {
+        for (int i = 0; i < r.parts.size(); i++) {
             double least = 99;
-            for (String n : part) {
-                least = Math.min(least, at.getOrDefault(n, 0.0) >= 1 ? 0 : costs.getOrDefault(n, 99));
+            for (String n : r.parts.get(i)) {
+                least = Math.min(least, r.price(i, n, at, costs));
             }
             cost += least == 99 ? 4 : least;
         }
@@ -118,6 +156,13 @@ final class Plan {
                             Set<String> names = new HashSet<>();
                             g.getAsJsonArray().forEach(n -> names.add(n.getAsString()));
                             r.parts.add(names);
+                        }
+                        if (c.has("zones") && c.get("zones").isJsonArray()) {
+                            for (JsonElement g : c.getAsJsonArray("zones")) {
+                                Set<String> names = new HashSet<>();
+                                g.getAsJsonArray().forEach(n -> names.add(n.getAsString()));
+                                r.zones.add(names);
+                            }
                         }
                         String gains = String.valueOf(c.get("gains"));
                         String kind = c.has("kind") && !c.get("kind").isJsonNull() ? c.get("kind").getAsString() : "";
@@ -168,7 +213,8 @@ final class Plan {
             Route own = new Route();
             own.id = r.id;
             own.also = r.also;
-            own.weight = r.weight * (r.parts.size() <= 2 ? 1 : r.parts.size() == 3 ? 0.8 : 0.5);
+            own.zones = r.zones;
+            own.weight = r.weight * (r.work() <= 2 ? 1 : r.work() == 3 ? 0.8 : 0.5);
             for (Set<String> part : r.parts) {
                 Set<String> have = new HashSet<>(part);
                 have.retainAll(deck);
@@ -204,6 +250,7 @@ final class Plan {
         for (Card c : top(me, game)) {
             if (hidden != null && !hidden.contains(c.getId())) {
                 res.merge(c.getName(), 0.65, Math::max);       // put there by its own tutor
+                res.put("top " + c.getName(), 1.0);
             }
         }
         for (UUID id : me.getCommandersIds()) {
@@ -215,6 +262,7 @@ final class Plan {
         double back = Judge.digs(me, game) ? 0.75 : 0.1;
         for (Card c : me.getGraveyard().getCards(game)) {
             res.merge(c.getName(), back, Math::max);      // a tutor no longer finds it
+            res.put("buried " + c.getName(), 1.0);
         }
         for (Card c : game.getExile().getAllCards(game)) {
             if (c.isOwnedBy(me.getId()) && !c.isFaceDown(game)) {
@@ -279,10 +327,11 @@ final class Plan {
     private double near(Route r, Map<String, Double> at, String with, List<List<String[]>> tutors) {
         double v = 1;
         int used = 0;      // a bit for each tutor
-        for (Set<String> part : r.parts) {
-            double best = 0;
+        for (int k = 0; k < r.parts.size(); k++) {
+            Set<String> part = r.parts.get(k);
+            double best = -1;
             for (String n : part) {
-                best = Math.max(best, n.equals(with) ? 0.8 : at.getOrDefault(n, 0.0));
+                best = Math.max(best, r.stands(k, n, at, with));
             }
             if (best < 0) {
                 return 0;       // every card that could do it is gone for good
@@ -295,7 +344,7 @@ final class Plan {
             }
             v *= best > 0 ? best : 0.3;
         }
-        return r.weight * Math.pow(v, 2.0 / r.parts.size());      // three parts of three are as near as two of two
+        return r.weight * Math.pow(v, 2.0 / r.work());      // three parts of three are as near as two of two
     }
 
     /** Is this card a part of any of its ways to win? */
@@ -355,23 +404,22 @@ final class Plan {
         double v = near(r, at, with, tutors) * (r == aim ? 57 : 50);
         double cost = r.also, sure = 1;
         int used = 0;
-        for (Set<String> part : r.parts) {
-            double least = -1;
+        for (int k = 0; k < r.parts.size(); k++) {
+            Set<String> part = r.parts.get(k);
+            double least = 99;
             for (String n : part) {
-                double where = n.equals(with) ? 0.8 : at.getOrDefault(n, 0.0);
-                if (where >= 0.6) {
-                    double c = where >= 1 ? 0 : costs.getOrDefault(n, 4);
-                    least = least < 0 ? c : Math.min(least, c);
+                if ((r.stands(k, n, at, with)) >= 0.6) {
+                    least = Math.min(least, r.price(k, n, at, costs));
                 }
             }
-            for (int i = 0; least < 0 && i < tutors.size() && i < 31; i++) {
+            for (int i = 0; least == 99 && i < tutors.size() && i < 31; i++) {
                 if ((used & 1 << i) == 0 && fetches(tutors.get(i), part, at)) {
                     used |= 1 << i;
                     sure *= 0.5;
                     least = 4;
                 }
             }
-            if (least < 0) {
+            if (least == 99) {
                 return v;
             }
             cost += least;
@@ -401,13 +449,14 @@ final class Plan {
             double cost = r.also, wait = (1 - Math.min(1, r.weight)) * 3;      // what else it asks for, or what has to follow it
             int used = 0;
             List<String> held = new ArrayList<>();
-            for (Set<String> part : r.parts) {
+            for (int k = 0; k < r.parts.size(); k++) {
+                Set<String> part = r.parts.get(k);
                 double c = 99;
                 int outs = 0;
                 String cheap = null;
                 for (String n : part) {
-                    double where = at.getOrDefault(n, 0.0);
-                    double price = where >= 1 ? 0 : where >= 0.6 ? costs.getOrDefault(n, 4) : 99;
+                    double where = r.stands(k, n, at);
+                    double price = where >= 0.6 ? r.price(k, n, at, costs) : 99;
                     if (price < c) {
                         c = price;
                         cheap = where >= 1 ? null : n;
@@ -495,10 +544,10 @@ final class Plan {
             }
             boolean all = true;
             Set<String> cards = new HashSet<>();
-            for (Set<String> part : r.parts) {
+            for (int k = 0; k < r.parts.size(); k++) {
                 boolean any = false;
-                for (String n : part) {
-                    if (at.getOrDefault(n, 0.0) >= 0.6) {
+                for (String n : r.parts.get(k)) {
+                    if (r.stands(k, n, at) >= 0.6) {
                         any = true;
                         cards.add(n);
                     }

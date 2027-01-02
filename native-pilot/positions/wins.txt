@@ -15,3 +15,6 @@ hang	Scalding Tarn; Steam Vents; Demonic Counsel; Final Fortune; Chain of Vapor;
 oracle-among-others	Mayhem Devil; Rain of Filth; Cabal Ritual; Thassa's Oracle; Red Elemental Blast; Demonic Consultation; Redirect Lightning	Badlands; Mana Confluence; Tymna the Weaver; Watery Grave; Underground Sea; Fellwar Stone; Scrubland; Kraum, Ludevic's Opus; Lion's Eye Diamond; Verdant Catacombs	
 grim-pact	Cabal Ritual; Thassa's Oracle; Tainted Pact	Blood Crypt; Mana Vault; Grim Monolith; Mox Opal; Mox Diamond		rogsi
 breach-full-hand	Cabal Ritual; Brain Freeze; Force of Will; Hexing Squelcher; Vexing Bauble; Underworld Breach	Blood Crypt; City of Brass; Lion's Eye Diamond; Grim Monolith; Mox Opal; Sol Ring	Gitaxian Probe; Imperial Seal; Mox Diamond; Vampiric Tutor	rogsi
+hashaton-dack	Dack Fayden, Helping Hand; Swords to Plowshares	Hashaton, Scarab's Fist; The Underworld Cookbook; Underground Sea; Tundra; Scrubland; Island		hashaton
+pact-four-mana	Pact of Negation; Infernal Plunge; Snap; Thassa's Oracle; Tainted Pact	Steam Vents; Arcane Signet; Volcanic Island; Phyrexian Tower		rogsi
+extra-turn-win	Final Fortune; Thassa's Oracle; Tainted Pact; Badlands; Swamp	Volcanic Island; Steam Vents		rogsi

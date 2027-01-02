@@ -19,3 +19,6 @@ t17	won
 zulaport-loop	won
 grim-pact	won
 breach-full-hand	won
+hashaton-dack	won
+pact-four-mana	won
+extra-turn-win	won

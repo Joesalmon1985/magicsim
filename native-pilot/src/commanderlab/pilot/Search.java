@@ -196,7 +196,8 @@ final class Search {
         // every line at the same tables, table after table: what differs is the line and not the luck
         for (int k = 1; k <= TABLES; k++) {
             for (int i = 0; i < ends.size(); i++) {
-                long share = (stop - now()) / 1000000 / (ends.size() - i + (long) (TABLES - k) * ends.size());
+                long parts = (TABLES - k) * ends.stream().mapToLong(Search::share).sum() + ends.subList(i, ends.size()).stream().mapToLong(Search::share).sum();
+                long share = (stop - now()) / 1000000 * share(ends.get(i)) / parts;
                 if (share < 15 && k > 1) {
                     break;
                 }
@@ -219,6 +220,11 @@ final class Search {
             }
         }
         return best;
+    }
+
+    /** Of the time for the next turn: a line that loses unless that turn wins hangs on finding the win. */
+    private static long share(Node end) {
+        return end.doomed ? 5 : 1;
     }
 
     /** For set positions that ask what can be done and not whether it would be let happen: the others pass at every table. */
@@ -784,7 +790,7 @@ final class Search {
             }
             order.sort((a, b) -> Double.compare(p.scores[b], p.scores[a]));
             boolean fuel = p.kind.startsWith("fuel");       // which cards of the graveyard pay for it hardly ever matters
-            int width = m.step.afloat ? 1 : fuel ? 2 : p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
+            int width = m.step.afloat ? 1 : fuel ? 2 : p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") || p.kind.startsWith("order") ? 2 : 4;
             Set<String> named = new HashSet<>(List.of(p.names.get(p.pick)));
             order.removeIf(j -> !named.add(p.names.get(j)));
             for (int k = 0; k < order.size() && k < width; k++) {

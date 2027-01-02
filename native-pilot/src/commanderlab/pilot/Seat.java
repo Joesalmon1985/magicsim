@@ -23,6 +23,7 @@ import mage.target.TargetCard;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -408,7 +409,21 @@ abstract class Seat extends ComputerPlayer {
 
     @Override
     public TriggeredAbility chooseTriggeredAbility(List<TriggeredAbility> abilities, Game game) {
-        return abilities.isEmpty() ? null : abilities.get(0);
+        // what goes on the stack first happens last; abilities that read the same are the same
+        Map<String, TriggeredAbility> each = new LinkedHashMap<>();
+        for (TriggeredAbility a : abilities) {
+            MageObject o = game.getObject(a.getSourceId());
+            each.putIfAbsent((o == null ? "" : o.getName()) + ": " + a.getRule(), a);
+        }
+        if (each.size() < 2) {
+            return abilities.isEmpty() ? null : abilities.get(0);
+        }
+        double[] scores = each.values().stream().mapToDouble(a -> {
+            MageObject o = game.getObject(a.getSourceId());
+            return o != null && Profile.of(o, game).entersToWin ? 2 : 0;       // the win comes when everything else is done
+        }).toArray();
+        return List.copyOf(each.values()).get(pick("order", null, game, List.copyOf(each.keySet()),
+                each.keySet().stream().map(k -> k.length() > 45 ? k.substring(0, 45) : k).toList(), scores));
     }
 
     // --- combat
