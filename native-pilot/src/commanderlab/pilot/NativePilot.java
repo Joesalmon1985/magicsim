@@ -67,7 +67,17 @@ public class NativePilot extends Seat implements Arena.Told {
 
     private void log(Game game, String s) {
         if (LOG) {
-            System.out.println("[" + getName() + " T" + game.getTurnNum() + " " + game.getTurnStepType() + "] " + s);
+            String line = "[" + getName() + " T" + game.getTurnNum() + " " + game.getTurnStepType() + "] " + s;
+            String file = System.getProperty("pilot.logfile", "");
+            if (file.isEmpty()) {
+                System.out.println(line);
+            } else {
+                try {
+                    java.nio.file.Files.writeString(java.nio.file.Path.of(file), line + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+                } catch (java.io.IOException e) {
+                    System.out.println(line);
+                }
+            }
         }
     }
 
