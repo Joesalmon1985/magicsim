@@ -50,7 +50,15 @@ final class Profile {
     int price;
     /** Tapped once it stays tapped, unless something is done about it. */
     final boolean stays;
+    /** What it gives depends on what else is there. */
+    boolean counts;
     String lifts;
+
+    /** The mana it makes a turn as the table is now. */
+    double makes(mage.game.permanent.Permanent p, Game game) {
+        return counts ? Math.max(0.2, Math.min(15, Judge.yields(p, game))) : mana;
+    }
+
     double lift;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
     double play, hand;
@@ -123,6 +131,7 @@ final class Profile {
                     once = Math.max(once, n);
                 } else {
                     mana = Math.max(mana, n);
+                    counts |= rule.contains("for each") || rule.contains("equal to") || rule.contains("where x") || rule.contains("number of");
                 }
                 colours(rule);
                 continue;

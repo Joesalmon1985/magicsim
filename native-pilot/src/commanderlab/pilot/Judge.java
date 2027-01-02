@@ -317,7 +317,8 @@ final class Judge {
         List<Profile> lifting = null;
         for (Permanent c : game.getBattlefield().getAllActivePermanents(p.getId())) {
             Profile f = Profile.of(c, game);
-            mana += f.mana > 0 ? (c.isTapped() && f.stays ? 0.3 : 1) * (f.land ? 1 : f.creature ? 0.85 : 1) * f.mana : 0;
+            double makes = f.mana > 0 ? f.makes(c, game) : 0;
+            mana += (c.isTapped() && f.stays ? 0.3 : 1) * (f.creature && !f.land ? 0.85 : 1) * makes;
             // mana that comes once is worth no more on the table than in hand: it is for the turn that needs it
             spare += f.once > 0 && f.mana <= 0 ? (c instanceof PermanentToken ? 2.5 : f.hand - 0.3) : 0;
             double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game, own ? plan.body : 1) - f.mana * 2;
@@ -330,7 +331,7 @@ final class Judge {
                 lands += f.land ? 1 : 0;
                 others += f.land ? 0 : 1;
                 beasts += f.creature ? 1 : 0;
-                all += f.mana;
+                all += makes;
             }
             if (f.lift > 0) {
                 lifting = lifting == null ? new ArrayList<>() : lifting;

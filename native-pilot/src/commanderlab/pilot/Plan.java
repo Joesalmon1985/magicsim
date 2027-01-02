@@ -424,8 +424,9 @@ final class Plan {
         double mana = 0, ready = me.getManaPool().getMana().count();
         for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
             Profile f = Profile.of(p, game);
-            mana += p.isTapped() && f.stays ? 0 : f.mana > 0 ? f.mana : f.once;
-            ready += p.isTapped() ? 0 : f.mana > 0 ? f.mana : f.once;
+            double makes = f.mana > 0 ? f.makes(p, game) : f.once;
+            mana += p.isTapped() && f.stays ? 0 : makes;
+            ready += p.isTapped() ? 0 : makes;
         }
         mana = Math.max(mana, ready);       // mana already made this turn counts as well
         drops = 0;
