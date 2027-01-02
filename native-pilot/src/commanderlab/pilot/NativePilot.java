@@ -24,6 +24,9 @@ public class NativePilot extends Seat implements Arena.Told {
         final Plan plan = new Plan();
         final Judge judge = new Judge(plan);
         final Deque<Search.Step> line = new ArrayDeque<>();
+        /** Searches of this turn whose line gained nothing, and what the last one gained. */
+        int idle;
+        double gain;
         final Set<String> failed = new HashSet<>();
         final Set<UUID> top = new HashSet<>();
         String expected;
@@ -194,6 +197,8 @@ public class NativePilot extends Seat implements Arena.Told {
             mind.failed.clear();
             mind.spentThisTurn = 0;
             mind.answers = 0;
+            mind.idle = 0;
+            mind.gain = 0;
             if (game.isActivePlayer(playerId)) {
                 log(game, mind.plan.review(this, game, mind.judge.manaNow(this, game)));
             }
@@ -280,7 +285,7 @@ public class NativePilot extends Seat implements Arena.Told {
             pass(game);
             return false;
         }
-        if (mind.spentThisTurn > skill * 4000000000L) {
+        if (mind.spentThisTurn > skill * (react || mind.gain < 5 ? 4000000000L : 15000000000L)) {       // a turn that gets somewhere may take longer
             millis /= 8;
         }
         if (!react) {
@@ -313,6 +318,13 @@ public class NativePilot extends Seat implements Arena.Told {
             line = List.of();
         } else if (react) {
             mind.answers++;
+        }
+        if (!react) {
+            mind.gain = s.best.value - s.root.value;
+            // nothing gained by it again and again: enough of that
+            if (!line.isEmpty() && mind.gain < 1 && ++mind.idle > 5) {
+                line = List.of();
+            }
         }
         if (!react || !line.isEmpty()) {
             log(game, String.format("%d tried in %d ms, %.1f -> %.1f (then %.0f): %s", s.tried, took / 1000000, s.root.value, s.best.value, s.best.later,

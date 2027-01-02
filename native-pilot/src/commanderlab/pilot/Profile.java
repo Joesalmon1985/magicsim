@@ -94,7 +94,8 @@ final class Profile {
             boolean coming = rule.contains("enters") && !rule.contains("whenever");
             if (rule.contains("draw") && rule.contains("card") || rule.contains("top") && rule.matches(".*put (that|those|the) cards? into your hand.*")) {
                 draws = true;
-                extra += !again || coming ? 1 : rule.contains("opponent") || rule.contains("pay 1 life") ? 11 : 7;
+                boolean bought = rule.matches("^[^.:]*\\{[0-9wubrgx].*?: .*");       // each card costs mana
+                extra += !again || coming ? 1 : bought ? 3 : rule.contains("opponent") || rule.contains("pay 1 life") ? 9 : 6;
                 engine |= again && !coming;
             }
             if (rule.contains("search your library")) {
@@ -143,6 +144,7 @@ final class Profile {
                 || text.contains("return target") && text.contains("owner's hand");
         sweeps = text.contains("destroy all") || text.contains("exile all") || text.contains("return all") || text.contains("each creature");
         free = cost == 0 || text.contains("rather than pay") || text.contains("without paying its mana cost");
+        extra = Math.min(extra, 15);
         does = extra;
         play = land ? 0 : Math.max(extra, permanent ? cost * 1.1 : 0) + (o.getCardType(game).contains(CardType.PLANESWALKER) ? 4 : 0);
         hand = land ? 3 : 3 + Math.min(5, cost * 0.5) + (tutors ? 4 : 0) + (draws ? 1.5 : 0) + (counters ? 4.5 : 0) + (removes ? 3 : 0) + (free ? 1.5 : 0)

@@ -295,7 +295,7 @@ final class Search {
                 }
                 if (!n.over) {
                     String s = state(n, false);
-                    if (seen.add(s)) {
+                    if (seen.add(s) && !idle(n)) {
                         open(n);
                         loops(n);
                     }
@@ -314,6 +314,9 @@ final class Search {
 
     /** Everything that could be done next. */
     private void open(Node n) {
+        if (n.parent == null) {
+            ground = n.hope;
+        }
         Player p = n.game.getPlayer(me);
         List<ActivatedAbility> can = p.getPlayable(n.game, true);
         judge.plan.look(p, n.game, n.world.hidden, n.keys);
@@ -349,13 +352,13 @@ final class Search {
                 t.lands = Profile.of(o, n.game).text.contains("land");
                 t.what = "mana first";
                 if (!banned.contains(t.what) && names.add(t.what)) {
-                    queue.add(new Move(n, t, n.hope + (stale.contains(t.what) ? -25 : n.keys.contains(o.getName()) ? 14 : 8), serial++, 0, null, 0));
+                    queue.add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
                 }
             }
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            queue.add(new Move(n, s, n.hope + (stale.contains(what) ? -25 : hope(a, o, zone, p, n.game, n.keys)) - n.depth * 0.2, serial++, 0, null, 0));
+            queue.add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys)) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
@@ -424,7 +427,7 @@ final class Search {
         String from = m.step.what.split("\\|")[0];
         n.keys.addAll(m.from.keys);
         // a part of it cast counts; an ability of a part used once more does not, and who passes has given it up for now
-        n.used = m.step.ability == null && !m.step.afloat ? 0 : m.from.used + (m.from.keys.contains(from) && !m.step.what.endsWith("|" + Zone.BATTLEFIELD) ? 1 : 0);
+        n.used = m.step.ability == null && !m.step.afloat ? 0 : m.from.used + (m.from.keys.contains(from) && !m.step.what.endsWith("|" + Zone.BATTLEFIELD) && m.from.game.getBattlefield().getAllActivePermanents(me).stream().noneMatch(x -> x.getName().equals(from)) ? 1 : 0);
         if (m.step.ability != null && Profile.of(n.game.getObject(m.step.ability.getSourceId()) instanceof MageObject o ? o : m.step.ability.getSourceObject(m.from.game), n.game).entersToWin) {
             n.used = 0;     // it has come, and the game goes on: that was not the way
         }
@@ -434,7 +437,7 @@ final class Search {
         done.news = m.from.world.hidden.size() != n.world.hidden.size() || fresh(n) != fresh(m.from);
         // an ability that could be used again at once: several times is a plan of its own (cards for life, say)
         if (m.step.ability != null && n.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD && !n.over
-                && !(m.step.ability instanceof PlayLandAbility) && m.from.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD) {
+                && !(m.step.ability instanceof PlayLandAbility) && !(m.step.ability instanceof ActivatedAbility u && n.game.getObject(u.getSourceId()) != null && untaps(u, n.game.getObject(u.getSourceId()))) && m.from.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD) {
             boolean rich = n.game.getPlayer(me).getManaPool().getMana().count() > 40;
             for (int k : rich ? new int[]{9, 30} : new int[]{4, 9}) {
                 queue.add(new Move(n, null, n.hope + 2, serial++, 0, List.of(done), k));
@@ -531,7 +534,7 @@ final class Search {
     private void settle(Node n) {
         n.hope = judge.position(n.game, me, n.world.hidden);
         n.value = Math.abs(n.hope) >= Judge.WIN ? n.hope : n.hope - judge.ruin(n.game, me);
-        n.hope += Math.min(3, n.used) * 25;     // half a combination looks worse than none: go on
+        n.hope += Math.min(3, n.used) * 45;     // half a combination looks worse than none: go on
         int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
         n.hope += Math.min(pool, 120) * 0.5;
         n.over = Math.abs(n.value) >= Judge.WIN || n.game.getTurnNum() != n.world.turn;
@@ -597,11 +600,36 @@ final class Search {
         }
     }
 
+    /** Mana made and spent on untapping what made it, and no more of it than before: nothing to go on from. */
+    private boolean idle(Node n) {
+        for (Node a = n; a.parent != null; a = a.parent) {
+            for (Step s : a.steps) {
+                MageObject o = s.ability == null ? null : a.game.getObject(s.ability.getSourceId());
+                if (!s.afloat && (o == null || !(s.ability instanceof ActivatedAbility) || a.parent.game.getState().getZone(s.ability.getSourceId()) != Zone.BATTLEFIELD
+                        || !untaps((ActivatedAbility) s.ability, o))) {
+                    return false;
+                }
+            }
+            if (a.parent.shape != null && a.parent.shape.equals(n.shape) && !n.steps.get(n.steps.size() - 1).afloat) {
+                boolean same = true;
+                for (String k : union(a.parent.stock, n.stock)) {
+                    same &= n.stock.getOrDefault(k, 0) <= a.parent.stock.getOrDefault(k, 0);
+                }
+                if (same) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Attackers for everybody: more of them would win nothing more. */
     private static boolean enough(Node n) {
         return n.stock.getOrDefault("powertrue", 0) > -1.2 * n.stock.getOrDefault("theirs", 0) + 10;
     }
 
+    /** What the position thought about looks like: the steps of a loop already run come after everything that has not been tried from there. */
+    private double ground = 1e9;
     private final Set<String> looped = new HashSet<>(), stale = new HashSet<>();
 
     private int open(Game g) {

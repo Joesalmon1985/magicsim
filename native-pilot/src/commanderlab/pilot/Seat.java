@@ -70,16 +70,28 @@ abstract class Seat extends ComputerPlayer {
     public boolean playMana(Ability ability, ManaCost unpaid, String promptText, Game game) {
         List<MageObject> all = super.getAvailableManaProducers(game);
         all.addAll(super.getAvailableManaProducersWithCost(game));
+        if (++paying > 4) {         // a source that is to be paid for with itself, for ever
+            if (paying == 5 && Boolean.getBoolean("pilot.log")) {
+                System.out.println("PAYING for itself: " + ability.getSourceObject(game) + " " + ability + " left " + unpaid.getText());
+            }
+            paying--;
+            return false;
+        }
         only = Payment.source(this, unpaid, all, game);
         try {
             if (only != null && super.playMana(ability, unpaid, promptText, game)) {
                 return true;
             }
+            only = null;
+            return super.playMana(ability, unpaid, promptText, game);
         } finally {
             only = null;
+            paying--;
         }
-        return super.playMana(ability, unpaid, promptText, game);
     }
+
+    /** How many payments are under way, one for the other. */
+    private transient int paying;
 
     /** What is known about the cards of this table. */
     abstract Judge judge();

@@ -75,23 +75,6 @@ final class Plan {
         return "aim " + aim.id + ": has " + have + ", needs " + need + ", about " + turns(aim, at, mana) + " turns of mana, " + tutors.size() + " ways to look for a card";
     }
 
-    /** The mana its parts still cost, if every one of them is at hand; else nothing. */
-    private double rest(Route r, Map<String, Double> at) {
-        double cost = 0;
-        for (Set<String> part : r.parts) {
-            double least = -1;
-            for (String n : part) {
-                double where = at.getOrDefault(n, 0.0);
-                least = where >= 1 ? 0 : where >= 0.6 && least != 0 ? least < 0 ? costs.getOrDefault(n, 4) : Math.min(least, costs.getOrDefault(n, 4)) : least;
-            }
-            if (least < 0) {
-                return 0;
-            }
-            cost += least;
-        }
-        return cost;
-    }
-
     /** Turns of mana until the parts not yet on the table are paid for, with one more mana each turn. */
     private int turns(Route r, Map<String, Double> at, double mana) {
         double cost = r.also;
@@ -207,7 +190,7 @@ final class Plan {
             }
         }
         for (Card c : me.getGraveyard().getCards(game)) {
-            res.merge(c.getName(), 0.25, Math::max);
+            res.merge(c.getName(), 0.1, Math::max);      // a tutor no longer finds it
         }
         for (Card c : game.getExile().getAllCards(game)) {
             if (c.isOwnedBy(me.getId()) && !c.isFaceDown(game)) {
@@ -253,7 +236,7 @@ final class Plan {
     private boolean fetches(List<String[]> seeks, Set<String> part, Map<String, Double> at) {
         for (String n : part) {
             String type = kinds.get(n);
-            if (type != null && at.getOrDefault(n, 0.0) >= 0) {
+            if (type != null && !at.containsKey(n)) {        // in the library, as far as it knows
                 for (String[] words : seeks) {
                     boolean all = true;
                     for (String w : words) {
@@ -286,7 +269,7 @@ final class Plan {
                     best = 0.5;
                 }
             }
-            v *= Math.max(best, 0.3);
+            v *= best > 0 ? best : 0.3;
         }
         return r.weight * Math.pow(v, 2.0 / r.parts.size());      // three parts of three are as near as two of two
     }
@@ -297,9 +280,9 @@ final class Plan {
         }
         Map<String, Double> at = places(me, game, hidden);
         List<List<String[]>> tutors = tutors(me, game, hidden);
-        double first = 0, second = 0;
+        double mana = brings(me, game, hidden), first = 0, second = 0;
         for (Route r : routes) {
-            double v = near(r, at, null, tutors) * (r == aim ? 1.15 : 1);
+            double v = worth(r, at, null, tutors, mana);
             if (v > first) {
                 second = first;
                 first = v;
@@ -307,24 +290,58 @@ final class Plan {
                 second = v;
             }
         }
-        // all parts at hand and only the mana missing: what brings that mana is worth keeping for it
-        double rest = aim == null ? 0 : rest(aim, at);
-        if (rest > 0) {
-            double mana = 0;
-            for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
-                Profile f = Profile.of(p, game);
-                mana += f.mana > 0 ? f.mana : f.once;
+        return first + second * 0.24;
+    }
+
+    /** All the mana it could make in one turn: sources on the table, and what gives mana once, on the table or in hand. */
+    private static double brings(Player me, Game game, Set<UUID> hidden) {
+        double mana = 0, ready = me.getManaPool().getMana().count();
+        for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+            Profile f = Profile.of(p, game);
+            mana += f.mana > 0 ? f.mana : f.once;
+            ready += p.isTapped() ? 0 : f.mana > 0 ? f.mana : f.once;
+        }
+        mana = Math.max(mana, ready);       // mana already made this turn counts as well
+        for (UUID id : me.getHand()) {
+            Card c = game.getCard(id);
+            if (c != null && (hidden == null || !hidden.contains(id))) {
+                Profile f = Profile.of(c, game);
+                mana += f.once > 0 ? f.once : f.cost == 0 && f.mana > 0 ? f.mana : 0;
             }
-            for (UUID id : me.getHand()) {
-                Card c = game.getCard(id);
-                if (c != null && (hidden == null || !hidden.contains(id))) {
-                    Profile f = Profile.of(c, game);
-                    mana += f.once > 0 ? f.once : f.cost == 0 && f.mana > 0 ? f.mana : 0;
+        }
+        return mana;
+    }
+
+    /**
+     * What a way to win is worth as it stands: a little for each part, and much more once every part can be had, less for each
+     * mana that is still missing. A part that first has to be looked for counts half towards that.
+     */
+    private double worth(Route r, Map<String, Double> at, String with, List<List<String[]>> tutors, double mana) {
+        double v = near(r, at, with, tutors) * (r == aim ? 57 : 50);
+        double cost = r.also, sure = 1;
+        int used = 0;
+        for (Set<String> part : r.parts) {
+            double least = -1;
+            for (String n : part) {
+                double where = n.equals(with) ? 0.8 : at.getOrDefault(n, 0.0);
+                if (where >= 0.6) {
+                    double c = where >= 1 ? 0 : costs.getOrDefault(n, 4);
+                    least = least < 0 ? c : Math.min(least, c);
                 }
             }
-            first += 0.35 * Math.min(1, mana / rest);
+            for (int i = 0; least < 0 && i < tutors.size() && i < 31; i++) {
+                if ((used & 1 << i) == 0 && fetches(tutors.get(i), part, at)) {
+                    used |= 1 << i;
+                    sure *= 0.5;
+                    least = 4;
+                }
+            }
+            if (least < 0) {
+                return v;
+            }
+            cost += least;
         }
-        return first * 50 + second * 12;
+        return v + 45 * r.weight * sure * Math.pow(0.85, Math.max(0, cost - mana));
     }
 
     /** Notes which cards belong to a way to win all of whose parts are at hand. */
@@ -411,18 +428,17 @@ final class Plan {
         } else if (finds) {
             more.add(f.seeks);
         }
-        double best = 0, with = 0;
+        double best = 0, with = 0, mana = brings(me, game, null);
         for (Route r : routes) {
-            double v = near(r, at, null, tutors) * (r == aim ? 1.15 : 1);
-            best = Math.max(best, v);
-            with = Math.max(with, finds ? near(r, at, null, more) : 0);
+            best = Math.max(best, worth(r, at, null, tutors, mana));
+            with = Math.max(with, finds ? worth(r, at, null, more, mana) : 0);
             for (Set<String> part : r.parts) {
                 if (part.contains(name)) {
-                    with = Math.max(with, near(r, at, name, tutors) * (r == aim ? 1.15 : 1));
+                    with = Math.max(with, worth(r, at, name, tutors, mana));
                     break;
                 }
             }
         }
-        return Math.max(0, Math.max(with - best, with * 0.3)) * 45;
+        return Math.max(0, Math.max(with - best, with * 0.3));
     }
 }

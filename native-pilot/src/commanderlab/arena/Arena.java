@@ -68,7 +68,7 @@ public final class Arena {
 
     static Player player(String kind, String name) throws Exception {
         String[] k = kind.split(":");
-        String type = k[0].equals("mad") ? MAD : k[0];
+        String type = k[0].equals("mad") ? MAD : k[0].equals("idle") ? Idle.class.getName() : k[0];
         int skill = k.length > 1 ? Integer.parseInt(k[1]) : 1;
         return (Player) Class.forName(type).getConstructor(String.class, RangeOfInfluence.class, int.class).newInstance(name, RangeOfInfluence.ALL, skill);
     }
