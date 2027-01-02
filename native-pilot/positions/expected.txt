@@ -25,3 +25,4 @@ extra-turn-win	won
 consult-reclaim	won
 kinnan-mana	won
 wishclaw-breach	won
+answered-consult	won

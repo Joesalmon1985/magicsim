@@ -31,7 +31,7 @@ import java.util.List;
  * Set positions in which the turn can be won, played for real by the pilot against three players who do nothing.
  * <pre>Puzzle puzzles.txt deck.dck out.txt skill [part of parts]</pre>
  * One puzzle a line, tab separated: name, hand, battlefield, graveyard (cards parted by "; "), and another deck of
- * the same folder if it is to be that one. The deck fills the libraries.
+ * the same folder if it is to be that one, and what the next player has on the table to answer with. The deck fills the libraries.
  */
 public final class Puzzle {
 
@@ -85,6 +85,11 @@ public final class Puzzle {
                 List<PutToBattlefieldInfo> table = new ArrayList<>();
                 cards(set, 2).forEach(c -> table.add(new PutToBattlefieldInfo(c, false)));
                 game.cheat(getId(), new ArrayList<>(), cards(set, 1), table, cards(set, 3), new ArrayList<>(), new ArrayList<>());
+                if (set.length > 5) {
+                    List<PutToBattlefieldInfo> other = new ArrayList<>();
+                    cards(set, 5).forEach(c -> other.add(new PutToBattlefieldInfo(c, false)));
+                    game.cheat(game.getOpponents(getId()).iterator().next(), new ArrayList<>(), new ArrayList<>(), other, new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+                }
                 game.getBattlefield().getAllActivePermanents(getId()).forEach(p -> p.beginningOfTurn(game));
                 game.applyEffects();
                 relearn();
@@ -146,7 +151,7 @@ public final class Puzzle {
         Solver me = new Solver(set, skill);
         for (int i = 0; i < 4; i++) {
             mage.util.IdUtil.begin(options.randomSeed, "P" + (i + 1));
-            Player p = i == 0 ? me : new ComputerPlayer("P" + (i + 1), RangeOfInfluence.ALL);
+            Player p = i == 0 ? me : set.length > 5 ? new Idle("P" + (i + 1), RangeOfInfluence.ALL, 0) : new ComputerPlayer("P" + (i + 1), RangeOfInfluence.ALL);
             String from = set.length > 4 ? Path.of(deckFile).resolveSibling(set[4] + ".resolved.dck").toString() : deckFile;
             Deck deck = Deck.load(DeckImporter.importDeckFromFile(from, false), true, false);
             game.loadCards(deck.getCards(), p.getId());
