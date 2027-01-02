@@ -1,0 +1,250 @@
+package commanderlab.pilot;
+
+import mage.MageItem;
+import mage.MageObject;
+import mage.Mana;
+import mage.abilities.Ability;
+import mage.cards.Card;
+import mage.choices.Choice;
+import mage.constants.Outcome;
+import mage.constants.Zone;
+import mage.game.Game;
+import mage.game.permanent.Permanent;
+import mage.game.permanent.PermanentToken;
+import mage.game.stack.StackObject;
+import mage.players.Player;
+import mage.target.Target;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** What a card, a target and a whole position are worth. Measured in points: a won game is WIN, a card in hand about five. */
+final class Judge {
+
+    static final double WIN = 10000, UNKNOWN = 5.5;
+    private static final double[] SOURCES = {9, 9, 8, 7, 6, 4.5, 3.5, 3, 2.5, 2};
+
+    final Plan plan;
+
+    Judge(Plan plan) {
+        this.plan = plan;
+    }
+
+    double onBoard(Permanent p, Game game) {
+        Profile f = Profile.of(p, game);
+        double v = p.isFaceDown(game) ? 1 : f.play;
+        if (p.isCreature(game)) {
+            v += Math.max(0, p.getPower().getValue()) * 1.1 + Math.max(0, p.getToughness().getValue()) * 0.4;
+            v += f.haste ? 0.3 : 0;
+        }
+        v += (f.mana + f.once * 0.4) * 2;
+        if (p.isPlaneswalker(game)) {
+            v += p.getCounters(game).getCount("loyalty") * 0.8;
+        }
+        return Math.max(0.3, v);
+    }
+
+    double inHand(Card c, Player me, Game game) {
+        return Profile.of(c, game).hand;
+    }
+
+    int manaNow(Player me, Game game) {
+        int most = 0;
+        for (Mana m : me.getManaAvailable(game)) {
+            most = Math.max(most, m.count());
+        }
+        return most;
+    }
+
+    /** How much the one who chooses wants this; below nothing: only if it must be. */
+    double target(Outcome outcome, Target target, Ability source, MageItem o, Player me, Game game) {
+        boolean good = outcome.isGood();
+        if (o instanceof Player) {
+            boolean own = o.getId().equals(me.getId());
+            if (own) {
+                return good ? 5 : -5;
+            }
+            return good ? -3 : 4 + Math.max(0, seat((Player) o, game, null, false)) * 0.05 + (((Player) o).getLife() < 15 ? 3 : 0);
+        }
+        if (o instanceof Permanent p) {
+            double v = onBoard(p, game) + (p.isLand(game) ? 3 : 0);
+            boolean own = p.isControlledBy(me.getId());
+            return good == own ? v : -v;
+        }
+        if (o instanceof StackObject s) {
+            double v = 5 + s.getManaValue();
+            boolean own = s.isControlledBy(me.getId());
+            return good == own ? v : -v;
+        }
+        if (o instanceof Card c) {
+            boolean own = c.isOwnedBy(me.getId());
+            Zone zone = game.getState().getZone(c.getId());
+            double v = inHand(c, me, game) + plan.wants(c, me, game);
+            if (Profile.of(c, game).land) {
+                v += lands(me, game) < 4 && me.getHand().getCards(game).stream().noneMatch(h -> Profile.of(h, game).land) ? 5 : -1;
+            }
+            if (!own) {
+                return outcome == Outcome.ReturnToHand ? -v : v;
+            }
+            if (zone == Zone.HAND) {
+                return good && outcome != Outcome.DrawCard ? v : -keep(c, v, me, game);
+            }
+            if (zone == Zone.GRAVEYARD || zone == Zone.EXILED) {
+                return outcome == Outcome.Exile || outcome == Outcome.Detriment ? -v : v;
+            }
+            return v;
+        }
+        return good ? 1 : -1;
+    }
+
+    /** Yes or no, when nothing else is known: take what is offered, but do not pay the last life for it. */
+    double use(Outcome outcome, String message, Ability source, Player me, Game game) {
+        if (outcome == Outcome.AIDontUseIt) {
+            return -1;
+        }
+        String text = (message + " " + (source == null ? "" : source.getRule())).toLowerCase(java.util.Locale.ROOT);
+        if (me.getLife() <= 12 && (text.contains("lose life") || text.contains("lose that much life") || text.contains("loses life") || text.contains("pay life"))) {
+            return -1;
+        }
+        return 1;
+    }
+
+    /** What it costs to lose this card from hand: lands count while there are few, and cards far out of reach count less. */
+    private double keep(Card c, double v, Player me, Game game) {
+        Profile f = Profile.of(c, game);
+        int inHand = 0;
+        for (Card h : me.getHand().getCards(game)) {
+            inHand += Profile.of(h, game).land ? 1 : 0;
+        }
+        int have = lands(me, game) + inHand;
+        if (f.land) {
+            return have <= 3 ? 14 : have <= 5 ? 7 : 2;
+        }
+        int reach = lands(me, game) + 3;
+        return Math.max(0.5, v - Math.max(0, f.cost - reach) * 1.5 + (lands(me, game) < 3 && f.cost <= 2 && (f.mana > 0 || f.once > 0) ? 4 : 0));
+    }
+
+    static int lands(Player me, Game game) {
+        int n = 0;
+        for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+            n += p.isLand(game) ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** The words worth saying when a word must be chosen, best first. */
+    List<String> words(Choice choice, Player me, Game game) {
+        List<String> res = new ArrayList<>();
+        Set<String> all = choice.getChoices();
+        if (all.size() <= 12) {
+            res.addAll(all);
+            return res;
+        }
+        // a card name, a creature type: what its own deck holds most of, and for a name one that is in nobody's deck
+        java.util.Map<String, Integer> count = new java.util.HashMap<>();
+        for (Card c : game.getCards()) {
+            if (c.isOwnedBy(me.getId())) {
+                if (all.contains(c.getName())) {
+                    count.merge(c.getName(), 1, Integer::sum);
+                }
+                c.getSubtype(game).forEach(t -> {
+                    if (all.contains(t.getDescription())) {
+                        count.merge(t.getDescription(), 1, Integer::sum);
+                    }
+                });
+            }
+        }
+        count.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(6).forEach(e -> res.add(e.getKey()));
+        for (String s : all) {
+            if (!count.containsKey(s)) {
+                res.add(s);
+                break;
+            }
+        }
+        return res;
+    }
+
+    static double life(int n) {
+        if (n <= 0) {
+            return -60;
+        }
+        return Math.min(n, 5) * 4 + Math.max(0, Math.min(n, 10) - 5) * 2 + Math.max(0, Math.min(n, 20) - 10) * 0.8 + Math.max(0, Math.min(n, 40) - 20) * 0.3
+                + Math.max(0, n - 40) * 0.1;
+    }
+
+    private static double sources(double n) {
+        double v = 0;
+        for (int i = 0; i < SOURCES.length && n > 0; i++, n--) {
+            v += SOURCES[i] * Math.min(1, n);
+        }
+        return v + Math.max(0, n) * 1.2;
+    }
+
+    /** One player's own side of the table. */
+    private double seat(Player p, Game game, Set<UUID> hidden, boolean own) {
+        double v = life(p.getLife()), mana = 0, power = 0;
+        for (Permanent c : game.getBattlefield().getAllActivePermanents(p.getId())) {
+            Profile f = Profile.of(c, game);
+            mana += f.mana > 0 ? (f.land ? 1 : f.creature ? 0.85 : 1) * f.mana : 0;
+            // mana that comes once is worth no more on the table than in hand: it is for the turn that needs it
+            v += f.once > 0 && f.mana <= 0 ? (c instanceof PermanentToken ? 2.5 : f.hand - 0.3) : 0;
+            double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game) - f.mana * 2;
+            v += f.land ? Math.min(w, 2) * 0.5 : w;
+            power += c.isCreature(game) ? Combat.power(c, game) : 0;
+        }
+        v += sources(mana);
+        v -= p.getCountersCount("poison") * 4;
+        if (own) {
+            int n = 0;
+            for (UUID id : p.getHand()) {
+                Card c = game.getCard(id);
+                double w = c == null || hidden != null && hidden.contains(id) ? UNKNOWN : inHand(c, p, game);
+                v += n++ < 7 ? w : w * 0.3;
+            }
+            v += plan.progress(p, game, hidden);
+            int left = p.getLibrary().size();
+            v -= left == 0 ? 400 : left < 8 ? 30 : 0;
+        } else {
+            v += Math.min(p.getHand().size(), 7) * UNKNOWN * 0.8;
+        }
+        return v;
+    }
+
+    /** The whole position, seen from one seat. */
+    double position(Game game, UUID me, Set<UUID> hidden) {
+        Player p = game.getPlayer(me);
+        if (p == null || p.hasLost()) {
+            return -WIN;
+        }
+        double most = -1e9, sum = 0, threat = 0;
+        int n = 0;
+        for (Player o : game.getPlayers().values()) {
+            if (o.getId().equals(me) || o.hasLost() || o.hasLeft()) {
+                continue;
+            }
+            double v = seat(o, game, null, false);
+            most = Math.max(most, v);
+            sum += v;
+            n++;
+            double hit = 0;
+            for (Permanent c : game.getBattlefield().getAllActivePermanents(o.getId())) {
+                hit += c.isCreature(game) ? Combat.power(c, game) : 0;
+            }
+            threat += hit / 3;
+        }
+        if (n == 0 || p.hasWon()) {
+            return WIN;
+        }
+        double guard = 0;
+        for (Permanent c : game.getBattlefield().getAllActivePermanents(me)) {
+            if (c.isCreature(game) && !c.isTapped()) {
+                guard += Math.max(1, c.getToughness().getValue());
+            }
+        }
+        double hurt = Math.max(0, threat - guard * 0.5);
+        double danger = life(p.getLife()) - life((int) Math.max(1, p.getLife() - hurt));
+        return seat(p, game, hidden, true) - danger - 0.25 * most - 0.25 * sum + (3 - n) * 40;
+    }
+}

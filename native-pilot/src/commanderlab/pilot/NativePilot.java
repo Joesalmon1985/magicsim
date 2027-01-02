@@ -1,0 +1,237 @@
+package commanderlab.pilot;
+
+import commanderlab.arena.Arena;
+import mage.abilities.ActivatedAbility;
+import mage.cards.Card;
+import mage.constants.PhaseStep;
+import mage.constants.RangeOfInfluence;
+import mage.game.Game;
+import mage.game.stack.StackObject;
+import mage.players.Player;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** The general pilot: a plan that lasts, a search that carries it out on the engine's own rules. */
+public class NativePilot extends Seat implements Arena.Told {
+
+    /** What the pilot remembers; shared by every copy the engine makes of the player. */
+    private static final class Mind {
+        final Plan plan = new Plan();
+        final Judge judge = new Judge(plan);
+        final Deque<Search.Step> line = new ArrayDeque<>();
+        final Set<String> failed = new HashSet<>();
+        String expected;
+        int turn = -1, searches, sims, followed, misfires;
+        long nanos, spentThisTurn, seed = 1;
+        boolean learned;
+    }
+
+    private static final boolean LOG = Boolean.getBoolean("pilot.log");
+    private final Mind mind;
+    private final int skill;
+
+    public NativePilot(String name, RangeOfInfluence range, int skill) {
+        super(name, range);
+        this.skill = skill;
+        this.mind = new Mind();
+    }
+
+    public NativePilot(NativePilot other) {
+        super(other);
+        this.skill = other.skill;
+        this.mind = other.mind;
+    }
+
+    @Override
+    public NativePilot copy() {
+        return new NativePilot(this);
+    }
+
+    @Override
+    Judge judge() {
+        return mind.judge;
+    }
+
+    private void learn(Game game) {
+        if (!mind.learned) {
+            mind.plan.learn(this, game);
+            mind.learned = true;
+            log(game, "routes " + mind.plan.routes.size());
+        }
+    }
+
+    private void log(Game game, String s) {
+        if (LOG) {
+            System.out.println("[" + getName() + " T" + game.getTurnNum() + " " + game.getTurnStepType() + "] " + s);
+        }
+    }
+
+    @Override
+    public boolean chooseMulligan(Game game) {
+        learn(game);
+        int lands = 0, n = getHand().size();
+        double fast = 0, early = 0;
+        for (Card c : getHand().getCards(game)) {
+            Profile f = Profile.of(c, game);
+            lands += f.land ? 1 : 0;
+            fast += !f.land && f.cost <= 2 && (f.mana > 0 || f.once > 0) ? f.cost == 0 ? 1 : 0.7 : 0;
+            early += !f.land && f.cost <= 3 ? 1 : 0;
+        }
+        if (n >= 6) {
+            return lands + fast < 2 || lands == 0 || lands > 5 || lands == 5 && early == 0;
+        }
+        return n >= 5 && lands + fast < 1;
+    }
+
+    @Override
+    public boolean priority(Game game) {
+        game.resumeTimer(getTurnControlledBy());
+        try {
+            return play(game);
+        } finally {
+            game.pauseTimer(getTurnControlledBy());
+        }
+    }
+
+    private boolean play(Game game) {
+        game.getState().setPriorityPlayerId(playerId);
+        game.firePriorityEvent(playerId);
+        learn(game);
+        if (game.getTurnNum() != mind.turn) {
+            mind.turn = game.getTurnNum();
+            mind.line.clear();
+            mind.failed.clear();
+            mind.spentThisTurn = 0;
+            if (LOG && game.isActivePlayer(playerId)) {
+                log(game, "life " + getLife() + ", mana " + mind.judge.manaNow(this, game) + "; hand " + getHand().getCards(game).stream().map(Card::getName).toList()
+                        + "; board " + game.getBattlefield().getAllActivePermanents(playerId).stream().map(x -> x.getName() + (x.isTapped() ? "(T)" : "")).toList()
+                        + "; others " + game.getOpponents(playerId).stream().map(o -> game.getPlayer(o).getName() + " " + game.getPlayer(o).getLife()).toList());
+            }
+        }
+        boolean mine = game.isActivePlayer(playerId), still = game.getStack().isEmpty();
+        if (mine && still && game.isMainPhase()) {
+            return main(game);
+        }
+        if (!still && !game.getStack().getFirst().isControlledBy(playerId)) {
+            return answer(game);
+        }
+        if (!mine && still && game.getTurnStepType() == PhaseStep.END_TURN && nextIsMe(game)) {
+            return search(game, true, 300L * skill / 4, 0.5);
+        }
+        pass(game);
+        return false;
+    }
+
+    private boolean nextIsMe(Game game) {
+        UUID id = game.getActivePlayerId();
+        for (int i = 0; i < 8; i++) {
+            List<UUID> order = List.copyOf(game.getState().getPlayerList());
+            id = order.get((order.indexOf(id) + 1) % order.size());
+            Player p = game.getPlayer(id);
+            if (p != null && p.isInGame()) {
+                return id.equals(playerId);
+            }
+        }
+        return false;
+    }
+
+    private boolean main(Game game) {
+        if (!mind.line.isEmpty()) {
+            String now = Search.look(game, playerId, null, null);
+            if (now.equals(mind.expected)) {
+                mind.followed++;
+                return step(game);
+            }
+            mind.line.clear();
+        }
+        return search(game, false, 250L * skill, 0);
+    }
+
+    private boolean answer(Game game) {
+        StackObject top = game.getStack().getFirst();
+        if (top == null) {
+            pass(game);
+            return false;
+        }
+        return search(game, true, 100L * skill, 2);
+    }
+
+    /** Looks for something better than passing. */
+    private boolean search(Game game, boolean react, long millis, double margin) {
+        if (react && getPlayable(game, true).stream().allMatch(a -> a.isManaAbility())) {
+            pass(game);
+            return false;
+        }
+        if (mind.spentThisTurn > skill * 4000000000L) {
+            millis /= 8;
+        }
+        long from = System.nanoTime();
+        int before = Search.sims;
+        Search s;
+        try {
+            s = new Search(game, playerId, react, mind.judge, mind.seed += 7919, millis, mind.failed);
+            if (react) {
+                s.baseline();
+            }
+            s.run(100000);
+        } catch (RuntimeException e) {
+            log(game, "search failed: " + e);
+            if (LOG) {
+                e.printStackTrace(System.out);
+            }
+            mind.misfires++;
+            pass(game);
+            return false;
+        }
+        long took = System.nanoTime() - from;
+        mind.searches++;
+        mind.sims += Search.sims - before;
+        mind.nanos += took;
+        mind.spentThisTurn += took;
+        mind.line.clear();
+        List<Search.Step> line = s.line();
+        if (react && s.best.value < s.root.value + margin) {
+            line = List.of();
+        }
+        if (!react || !line.isEmpty()) {
+            log(game, String.format("%d tried in %d ms, %.1f -> %.1f: %s", s.tried, took / 1000000, s.root.value, s.best.value,
+                    line.stream().limit(12).map(x -> x.what.split("\\|")[0] + x.script.stream().map(e -> "/" + e.name()).reduce("", String::concat)).toList()));
+        }
+        mind.line.addAll(line);
+        return step(game);
+    }
+
+    /** The next step of the line, in the real game. */
+    private boolean step(Game game) {
+        Search.Step s = mind.line.poll();
+        if (s == null) {
+            tape = null;
+            pass(game);
+            return false;
+        }
+        tape = new Tape(s.script);
+        mind.expected = s.news ? null : s.after;
+        if (s.ability == null) {
+            pass(game);
+            return false;
+        }
+        if (!activateAbility((ActivatedAbility) s.ability.copy(), game)) {
+            mind.misfires++;
+            mind.failed.add(s.what);
+            mind.line.clear();
+            log(game, "could not: " + s.what);
+        }
+        return true;
+    }
+
+    @Override
+    public String told() {
+        return String.format(java.util.Locale.ROOT, "{\"searches\":%d,\"sims\":%d,\"ms\":%d,\"followed\":%d,\"misfires\":%d,\"routes\":%d}",
+                mind.searches, mind.sims, mind.nanos / 1000000, mind.followed, mind.misfires, mind.plan.routes.size());
+    }
+}

@@ -1,0 +1,290 @@
+package commanderlab.pilot;
+
+import mage.MageItem;
+import mage.MageObject;
+import mage.abilities.Ability;
+import mage.abilities.Mode;
+import mage.abilities.Modes;
+import mage.abilities.TriggeredAbility;
+import mage.cards.Card;
+import mage.cards.Cards;
+import mage.choices.Choice;
+import mage.constants.Outcome;
+import mage.constants.RangeOfInfluence;
+import mage.constants.Zone;
+import mage.game.Game;
+import mage.game.permanent.Permanent;
+import mage.player.ai.ComputerPlayer;
+import mage.players.Player;
+import mage.target.Target;
+import mage.target.TargetCard;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * A player whose every choice goes through a tape. The real player and its copies in the simulations share this class, so
+ * what was simulated is what is played.
+ */
+abstract class Seat extends ComputerPlayer {
+
+    /** Null: choose by judgement alone, and record nothing. */
+    Tape tape;
+
+    Seat(String name, RangeOfInfluence range) {
+        super(name, range);
+    }
+
+    Seat(UUID id) {
+        super(id);
+    }
+
+    Seat(Seat other) {
+        super(other);
+        this.tape = other.tape;
+    }
+
+    /** What is known about the cards of this table. */
+    abstract Judge judge();
+
+    private int pick(String kind, Ability source, Game game, List<String> ids, List<String> names, double[] scores) {
+        if (ids.size() == 1) {
+            return 0;
+        }
+        String of = "";
+        if (source != null) {
+            MageObject o = source.getSourceObject(game);
+            of = o == null ? "" : o.getName();
+        }
+        return (tape == null || game.inCheckPlayableState() ? new Tape(List.of()) : tape).pick(kind + ":" + of, ids, names, scores);
+    }
+
+    private int pick(String kind, Ability source, Game game, List<String> options, double[] scores) {
+        return pick(kind, source, game, options, options, scores);
+    }
+
+    // --- targets and cards
+
+    private boolean targets(Outcome outcome, Target target, Ability source, Game game, Cards from) {
+        if (target.getMessage(game) != null && target.getMessage(game).equals("Select a starting player")) {
+            target.add(getId(), game);
+            return true;
+        }
+        if (from != null && from.isEmpty()) {
+            return false;
+        }
+        UUID by = target.getAffectedAbilityControllerId(getId());
+        boolean any = false;
+        for (int n = 0; n < 200 && !target.isChoiceCompleted(by, source, game, from); n++) {
+            List<String> ids = new ArrayList<>(), names = new ArrayList<>();
+            List<Double> worth = new ArrayList<>();
+            Set<UUID> possible = target.possibleTargets(by, source, game, from);
+            for (UUID id : possible) {
+                if (target.contains(id)) {
+                    continue;
+                }
+                MageItem o = game.getPlayer(id) != null ? game.getPlayer(id) : game.getObject(id);
+                if (o == null) {
+                    continue;
+                }
+                String name = o instanceof Player ? ((Player) o).getName() : ((MageObject) o).getName();
+                double w = judge().target(outcome, target, source, o, this, game);
+                int same = names.indexOf(name);
+                if (same >= 0 && !(o instanceof Permanent) && target.getZone() != Zone.STACK) {
+                    continue;       // the same card twice
+                }
+                ids.add(id.toString());
+                names.add(name);
+                worth.add(w);
+            }
+            if (ids.isEmpty()) {
+                break;
+            }
+            if (target.isChosen(game)) {
+                ids.add("stop");
+                names.add("stop");
+                worth.add(0.0);
+            }
+            int i = pick("target", source, game, ids, names, worth.stream().mapToDouble(Double::doubleValue).toArray());
+            if (ids.get(i).equals("stop")) {
+                break;
+            }
+            UUID id = UUID.fromString(ids.get(i));
+            took(id, target, source, game);
+            if (target.isNotTarget()) {
+                target.add(id, game);
+            } else {
+                target.addTarget(id, source, game);
+            }
+            any = true;
+        }
+        return any && target.isChosen(game) && !target.getTargets().isEmpty();
+    }
+
+    /** A card was picked by name: a simulation may now count on it. */
+    void took(UUID id, Target target, Ability source, Game game) {
+    }
+
+    @Override
+    public boolean choose(Outcome outcome, Target target, Ability source, Game game) {
+        return targets(outcome, target, source, game, null);
+    }
+
+    @Override
+    public boolean choose(Outcome outcome, Target target, Ability source, Game game, Map<String, Serializable> options) {
+        return targets(outcome, target, source, game, null);
+    }
+
+    @Override
+    public boolean chooseTarget(Outcome outcome, Target target, Ability source, Game game) {
+        return targets(outcome, target, source, game, null);
+    }
+
+    @Override
+    public boolean chooseTarget(Outcome outcome, Cards cards, TargetCard target, Ability source, Game game) {
+        return targets(outcome, target, source, game, cards);
+    }
+
+    @Override
+    public boolean choose(Outcome outcome, Cards cards, TargetCard target, Ability source, Game game) {
+        return targets(outcome, target, source, game, cards);
+    }
+
+    // --- yes or no, names, numbers, modes
+
+    @Override
+    public boolean chooseUse(Outcome outcome, String message, String secondMessage, String trueText, String falseText, Ability source, Game game) {
+        double yes = judge().use(outcome, message, source, this, game);
+        return pick("use", source, game, List.of("yes", "no"), new double[]{yes, 0}) == 0;
+    }
+
+    @Override
+    public boolean choose(Outcome outcome, Choice choice, Game game) {
+        if (choice.isManaColorChoice() || choice.isKeyChoice() || choice.getChoices() == null || choice.getChoices().size() < 2) {
+            if (choice.isKeyChoice() && !choice.isManaColorChoice() && choice.getKeyChoices().size() > 1) {
+                List<String> keys = new ArrayList<>(choice.getKeyChoices().keySet());
+                List<String> names = keys.stream().map(k -> choice.getKeyChoices().get(k)).collect(Collectors.toList());
+                if (keys.size() > 40) {
+                    keys = keys.subList(0, 40);
+                    names = names.subList(0, 40);
+                }
+                double[] scores = new double[keys.size()];
+                for (int i = 0; i < scores.length; i++) {
+                    scores[i] = -i * 0.01;
+                }
+                choice.setChoiceByKey(keys.get(pick("key", null, game, keys, names, scores)), false);
+                return true;
+            }
+            return super.choose(outcome, choice, game);
+        }
+        List<String> options = judge().words(choice, this, game);
+        double[] scores = new double[options.size()];
+        for (int i = 0; i < scores.length; i++) {
+            scores[i] = -i * 0.5;
+        }
+        choice.setChoice(options.get(pick("word", null, game, options, scores)));
+        return choice.isChosen();
+    }
+
+    private int number(String kind, int min, int max, int guess, Ability source, Game game) {
+        if (min >= max) {
+            return min;
+        }
+        int top = max == Integer.MAX_VALUE ? Math.max(min, 1000) : max;
+        int first = Math.max(min, Math.min(top, guess));
+        List<String> options = new ArrayList<>(List.of("" + first));
+        for (int n : new int[]{min, 1, 2, first / 2, first - 1, Math.min(top, first * 2)}) {
+            if (n >= min && n <= top && !options.contains("" + n)) {
+                options.add("" + n);
+            }
+        }
+        double[] scores = new double[options.size()];
+        for (int i = 0; i < scores.length; i++) {
+            scores[i] = -i;
+        }
+        return Integer.parseInt(options.get(pick(kind, source, game, options, scores)));
+    }
+
+    @Override
+    public int announceX(int min, int max, String message, Game game, Ability source, boolean isManaPay) {
+        int guess = max == Integer.MAX_VALUE ? 10 : max;
+        if (isManaPay) {
+            int all = judge().manaNow(this, game);
+            guess = Math.max(0, all - source.getManaCostsToPay().getUnpaid().manaValue());
+        }
+        return number("x", min, max, guess, source, game);
+    }
+
+    @Override
+    public int getAmount(int min, int max, String message, Ability source, Game game) {
+        return number("amount", min, max, Math.min(max, Math.max(min, 20)), source, game);
+    }
+
+    @Override
+    public Mode chooseMode(Modes modes, Ability source, Game game) {
+        List<Mode> free = modes.getAvailableModes(source, game).stream()
+                .filter(m -> modes.isMayChooseSameModeMoreThanOnce() || !modes.getSelectedModes().contains(m.getId()))
+                .filter(m -> m.getTargets().canChoose(source.getControllerId(), source, game))
+                .collect(Collectors.toList());
+        if (free.isEmpty()) {
+            return null;
+        }
+        List<String> ids = new ArrayList<>(), names = new ArrayList<>();
+        double[] scores = new double[free.size() + 1];
+        for (int i = 0; i < free.size(); i++) {
+            ids.add(free.get(i).getId().toString());
+            names.add(String.valueOf(free.get(i).getEffects().getText(free.get(i))));
+            scores[i] = 1 - i * 0.1;
+        }
+        boolean enough = modes.getSelectedModes().size() >= modes.getMinModes();
+        if (enough) {
+            ids.add("stop");
+            names.add("stop");
+        } else {
+            scores = java.util.Arrays.copyOf(scores, free.size());
+        }
+        int i = pick("mode", source, game, ids, names, scores);
+        return i < free.size() ? free.get(i) : null;
+    }
+
+    @Override
+    public boolean choosePile(Outcome outcome, String message, List<? extends Card> pile1, List<? extends Card> pile2, Game game) {
+        double a = pile1.stream().mapToDouble(c -> judge().inHand(c, this, game)).sum();
+        double b = pile2.stream().mapToDouble(c -> judge().inHand(c, this, game)).sum();
+        return pick("pile", null, game, List.of("1", "2"), new double[]{a, b}) == 0;
+    }
+
+    @Override
+    public TriggeredAbility chooseTriggeredAbility(List<TriggeredAbility> abilities, Game game) {
+        return abilities.isEmpty() ? null : abilities.get(0);
+    }
+
+    // --- combat
+
+    @Override
+    public void selectAttackers(Game game, UUID attackingPlayerId) {
+        List<Combat.Attack> plans = Combat.attacks(this, judge(), game);
+        int i = pick("attack", null, game, plans.stream().map(Combat.Attack::name).collect(Collectors.toList()),
+                plans.stream().mapToDouble(Combat.Attack::score).toArray());
+        for (Map.Entry<UUID, UUID> a : plans.get(i).who().entrySet()) {
+            declareAttacker(a.getKey(), a.getValue(), game, false);
+        }
+    }
+
+    @Override
+    public void selectBlockers(Ability source, Game game, UUID defendingPlayerId) {
+        for (Map.Entry<UUID, UUID> b : Combat.blocks(this, judge(), game).entrySet()) {
+            declareBlocker(defendingPlayerId, b.getKey(), b.getValue(), game);
+        }
+    }
+
+    static <T> Collection<T> safe(Collection<T> c) {
+        return c == null ? List.of() : c;
+    }
+}
