@@ -1,5 +1,6 @@
 package commanderlab.pilot;
 
+import mage.constants.PhaseStep;
 import mage.abilities.keyword.DeathtouchAbility;
 import mage.abilities.keyword.DoubleStrikeAbility;
 import mage.abilities.keyword.IndestructibleAbility;
@@ -26,6 +27,12 @@ final class Combat {
     static int power(Permanent p, Game game) {
         int n = Math.max(0, p.getPower().getValue());
         return p.getAbilities(game).containsKey(DoubleStrikeAbility.getInstance().getId()) ? n * 2 : n;
+    }
+
+    /** What this creature could still hit for this turn if it is left untapped. */
+    static int swings(Permanent p, Game game) {
+        boolean before = game.getTurnStepType() == PhaseStep.UPKEEP || game.getTurnStepType() == PhaseStep.DRAW || game.getTurnStepType() == PhaseStep.PRECOMBAT_MAIN;
+        return before && p.isCreature(game) && !p.isTapped() && game.isActivePlayer(p.getControllerId()) && p.canAttack(null, game) ? power(p, game) : 0;
     }
 
     private static boolean deadly(Permanent p, Game game) {

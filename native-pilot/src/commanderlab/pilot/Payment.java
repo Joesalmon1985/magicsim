@@ -108,7 +108,7 @@ final class Payment {
                 }
             }
             if (o instanceof Permanent x) {
-                p += x.isCreature(game) ? 0.5 : 0;
+                p += x.isCreature(game) ? 0.5 + 0.5 * Math.min(8, Combat.swings(x, game)) : 0;
                 p += Profile.of(x, game).text.contains("doesn't untap") ? 1.5 : 0;
             }
             if (p < least) {

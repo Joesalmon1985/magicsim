@@ -85,6 +85,25 @@ public class NativePilot extends Seat implements Arena.Told {
 
     /** Thinks about a kept game again, as it did then. */
     public static String again(java.nio.file.Path file) throws Exception {
+        return again(file, 0);
+    }
+
+    /**
+     * Would it have decided the same if the cards it cannot see had been elsewhere, and does thinking leave the game and its random numbers alone?
+     * "same" if so.
+     */
+    public static String blind(java.nio.file.Path file, int others) throws Exception {
+        String first = again(file, 0);
+        for (int i = 1; i <= others; i++) {
+            String other = again(file, i);
+            if (!other.equals(first)) {
+                return "differs: " + first + " | " + other;
+            }
+        }
+        return first.startsWith("touched") ? first : "same";
+    }
+
+    private static String again(java.nio.file.Path file, int swap) throws Exception {
         try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.util.zip.GZIPInputStream(new java.io.BufferedInputStream(java.nio.file.Files.newInputStream(file)))) {
             @Override
             protected java.io.ObjectStreamClass readClassDescriptor() throws java.io.IOException, ClassNotFoundException {
@@ -99,7 +118,21 @@ public class NativePilot extends Seat implements Arena.Told {
             p.mind.seed = in.readLong();
             p.mind.top.addAll((Set<UUID>) in.readObject());
             p.learn(game);
+            if (swap > 0) {
+                String real = World.print(game);
+                World.swap(game, id, p.mind.top, 1000 + swap);
+                if (real.equals(World.print(game))) {
+                    return "nothing was swapped";
+                }
+            }
+            String before = World.print(game);
+            mage.util.RandomUtil.setSeed(77);
+            int next = mage.util.RandomUtil.nextInt();
+            mage.util.RandomUtil.setSeed(77);
             Search s = p.think(game, false, 150L * p.skill);
+            if (!before.equals(World.print(game)) || mage.util.RandomUtil.nextInt() != next) {
+                return "touched the game: " + file;
+            }
             return String.format("%.1f -> %.1f (then %.0f), %d tried: %s", s.root.value, s.best.value, s.best.later, s.tried, s.line().stream().map(Search.Step::show).toList());
         }
     }

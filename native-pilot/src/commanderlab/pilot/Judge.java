@@ -104,7 +104,9 @@ final class Judge {
                 return outcome == Outcome.ReturnToHand ? -v : v;
             }
             if (zone == Zone.HAND) {
-                return good && outcome != Outcome.DrawCard ? v : -keep(c, v, me, game);
+                // an effect may be good and its price a card all the same: what is exiled or discarded is what is missed least
+                boolean price = source != null && PRICE.matcher(source.getRule().toLowerCase(java.util.Locale.ROOT)).find();
+                return good && outcome != Outcome.DrawCard && !price ? v : -keep(c, v, me, game);
             }
             if (zone == Zone.GRAVEYARD || zone == Zone.EXILED) {
                 return outcome == Outcome.Exile || outcome == Outcome.Detriment ? -v : v;
@@ -142,6 +144,10 @@ final class Judge {
         if (text.contains("may draw") && me.getLibrary().size() < 6) {
             return -1;      // the last cards are not drawn for nothing
         }
+        if (text.contains("cumulative upkeep") && source != null && game.getPermanent(source.getSourceId()) != null) {
+            // the price grows every turn: it is paid while it leaves most of the turn's mana for the turn
+            return game.getPermanent(source.getSourceId()).getCounters(game).getCount(mage.counters.CounterType.AGE) <= Math.max(2, manaNow(me, game) / 3) ? 1 : -1;
+        }
         // mana paid at the start of the turn to untap a source that gives no more than that
         java.util.regex.Matcher pay = UNTAP.matcher(text);
         if (pay.find() && source != null && game.getPermanent(source.getSourceId()) != null) {
@@ -151,6 +157,8 @@ final class Judge {
     }
 
     private static final java.util.regex.Pattern UNTAP = java.util.regex.Pattern.compile("may pay \\{(\\d+)}\\. if you do, untap \\{this}");
+
+    private static final java.util.regex.Pattern PRICE = java.util.regex.Pattern.compile("(exile|discard)[^.]*(from your hand|\\bcards?\\b)");
 
     /** What it costs to lose this card from hand: lands count while there are few, and cards far out of reach count less. */
     private double keep(Card c, double v, Player me, Game game) {

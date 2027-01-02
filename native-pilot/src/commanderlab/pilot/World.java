@@ -12,6 +12,7 @@ import mage.util.RandomUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -77,59 +78,88 @@ final class World {
             Set<UUID> hidden = new HashSet<>();
             World w = new World(me, real.getTurnNum(), react, judge, hidden);
             for (Player old : new ArrayList<>(g.getState().getPlayers().values())) {
-                if (old.hasLost() || old.hasLeft()) {
-                    continue;
+                if (!old.hasLost() && !old.hasLeft()) {
+                    g.getState().getPlayers().put(old.getId(), new SimPlayer(old, w));
                 }
-                SimPlayer p = new SimPlayer(old, w);
-                g.getState().getPlayers().put(old.getId(), p);
-                boolean own = p.getId().equals(me);
-                List<Card> pool = new ArrayList<>();
-                for (UUID id : p.getLibrary().getCardList()) {
-                    pool.add(((GameImpl) g).lookAtCard(id));        // only moved about, never changed
-                }
-                List<Card> top = new ArrayList<>();
-                Set<UUID> put = real.getPlayer(me) instanceof Seat s && s.topKnown() != null ? s.topKnown() : Set.of();
-                while (own && !pool.isEmpty() && (put.contains(pool.get(0).getId()) || top.isEmpty() && (p.isTopCardRevealed() || seesTop(p, g)))) {
-                    top.add(pool.remove(0));
-                }
-                int hand = p.getHand().size();
-                Set<UUID> seen = new HashSet<>();
-                if (!own) {
-                    g.getState().getRevealed().values().forEach(cards -> seen.addAll(cards));
-                    for (Card c : p.getHand().getCards(g)) {
-                        if (!seen.contains(c.getId())) {
-                            pool.add(c);
-                        }
+            }
+            mix(g, me, real.getPlayer(me) instanceof Seat s && s.topKnown() != null ? s.topKnown() : Set.of(), hidden);
+            return g;
+        });
+    }
+
+    /** Every card whose place this player cannot know gets a new one. Where it was before makes no difference to where it goes. */
+    private static void mix(Game g, UUID me, Set<UUID> put, Set<UUID> hidden) {
+        for (Player p : g.getState().getPlayers().values()) {
+            if (p.hasLost() || p.hasLeft()) {
+                continue;
+            }
+            boolean own = p.getId().equals(me);
+            List<Card> pool = new ArrayList<>();
+            for (UUID id : p.getLibrary().getCardList()) {
+                pool.add(((GameImpl) g).lookAtCard(id));        // only moved about, never changed
+            }
+            List<Card> top = new ArrayList<>();
+            while (own && !pool.isEmpty() && (put.contains(pool.get(0).getId()) || top.isEmpty() && (p.isTopCardRevealed() || seesTop(p, g)))) {
+                top.add(pool.remove(0));
+            }
+            int hand = p.getHand().size();
+            Set<UUID> seen = new HashSet<>();
+            if (!own) {
+                g.getState().getRevealed().values().forEach(cards -> seen.addAll(cards));
+                for (Card c : p.getHand().getCards(g)) {
+                    if (!seen.contains(c.getId())) {
+                        pool.add(c);
                     }
                 }
-                Collections.shuffle(pool, RandomUtil.getRandom());
-                if (!own) {
-                    List<UUID> kept = new ArrayList<>(p.getHand());
-                    p.getHand().clear();
-                    for (UUID id : kept) {
-                        if (seen.contains(id)) {
-                            p.getHand().add(id);
-                        }
-                    }
-                    while (p.getHand().size() < hand && !pool.isEmpty()) {
-                        Card c = pool.remove(pool.size() - 1);
-                        g.getState().setZone(c.getId(), Zone.HAND);
-                        p.getHand().add(c);
-                        hidden.add(c.getId());
+            }
+            pool.sort(Comparator.comparing(Card::getName).thenComparing(Card::getId));
+            Collections.shuffle(pool, RandomUtil.getRandom());
+            if (!own) {
+                List<UUID> kept = new ArrayList<>(p.getHand());
+                p.getHand().clear();
+                for (UUID id : kept) {
+                    if (seen.contains(id)) {
+                        p.getHand().add(id);
                     }
                 }
-                p.getLibrary().clear();
-                for (Card c : top) {
-                    p.getLibrary().putOnBottom(c, g);
-                }
-                for (Card c : pool) {
-                    g.getState().setZone(c.getId(), Zone.LIBRARY);
-                    p.getLibrary().putOnBottom(c, g);
+                while (p.getHand().size() < hand && !pool.isEmpty()) {
+                    Card c = pool.remove(pool.size() - 1);
+                    g.getState().setZone(c.getId(), Zone.HAND);
+                    p.getHand().add(c);
                     hidden.add(c.getId());
                 }
             }
-            return g;
+            p.getLibrary().clear();
+            for (Card c : top) {
+                p.getLibrary().putOnBottom(c, g);
+            }
+            for (Card c : pool) {
+                g.getState().setZone(c.getId(), Zone.LIBRARY);
+                p.getLibrary().putOnBottom(c, g);
+                hidden.add(c.getId());
+            }
+        }
+    }
+
+    /** For tests: another game that this player could not tell from this one. */
+    static void swap(Game real, UUID me, Set<UUID> put, long seed) {
+        aside(seed, () -> {
+            mix(real, me, put, new HashSet<>());
+            return null;
         });
+    }
+
+    /** For tests: everything about a game that thinking about it must leave alone. */
+    static String print(Game g) {
+        StringBuilder b = new StringBuilder(g.getTurnNum() + " " + g.getTurnStepType() + " " + g.getStack().size());
+        for (Player p : g.getState().getPlayers().values()) {
+            b.append("\n").append(p.getName()).append(' ').append(p.getLife()).append(' ').append(p.getManaPool().getMana()).append(' ').append(p.hasLost())
+                    .append(new ArrayList<>(p.getHand())).append(p.getLibrary().getCardList()).append(new ArrayList<>(p.getGraveyard()));
+        }
+        for (Permanent x : g.getBattlefield().getAllPermanents()) {
+            b.append("\n").append(x.getId()).append(x.getName()).append(x.isTapped()).append(x.getDamage()).append(x.getControllerId()).append(x.getCounters(g));
+        }
+        return b.toString();
     }
 
     /** A copy whose cards are copied when they are first read. The game it comes from must not change while the copy is in use. */

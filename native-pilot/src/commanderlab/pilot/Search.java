@@ -557,7 +557,12 @@ final class Search {
     /** Everything that gives mana for nothing but being tapped. */
     static boolean afloat(Player p, Game g, boolean lands) {
         boolean any = false;
-        for (Permanent x : new ArrayList<>(g.getBattlefield().getAllActivePermanents(p.getId()))) {
+        List<Permanent> all = new ArrayList<>(g.getBattlefield().getAllActivePermanents(p.getId()));
+        all.sort(java.util.Comparator.comparingInt(x -> Combat.swings(x, g)));     // who can attack comes last, and only for mana that is short
+        for (Permanent x : all) {
+            if (Combat.swings(x, g) > 1 && p.getManaPool().getMana().count() >= 10) {
+                break;
+            }
             if (x.isTapped() || x.isLand(g) && !lands || x.isCreature(g) && frees(x, g)) {
                 continue;
             }

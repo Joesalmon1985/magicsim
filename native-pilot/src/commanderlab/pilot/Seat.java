@@ -138,8 +138,8 @@ abstract class Seat extends ComputerPlayer {
                     continue;
                 }
                 MageItem o = game.getPlayer(id) != null ? game.getPlayer(id) : game.getObject(id);
-                if (o == null) {
-                    continue;
+                if (o == null || from == null && o instanceof Card c && !(o instanceof Permanent) && !c.isOwnedBy(getId()) && game.getState().getZone(c.getId()) == Zone.HAND) {
+                    continue;       // the rules engine offers every hand; nobody has shown this one
                 }
                 String name = o instanceof Player ? ((Player) o).getName() : ((MageObject) o).getName();
                 double w = judge().target(outcome, target, source, o, this, game);
