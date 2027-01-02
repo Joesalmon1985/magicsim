@@ -51,6 +51,8 @@ final class Search {
         String after;
         static final String ANY = "*";
         boolean news;
+        /** It showed something new, but the line goes on whatever it was. */
+        boolean blind;
         /** Plenty of mana in the pool afterwards. */
         boolean rich;
         /** Tap everything for mana first: something will untap it. */
@@ -502,9 +504,83 @@ final class Search {
             if (s.news && s.rich && s.what.equals(res.get(i + 1).what)) {
                 s.after = Step.ANY;     // plenty of mana: what is drawn on the way changes nothing
                 s.news = false;
+                s.blind = true;
             }
         }
         return res;
+    }
+
+    /**
+     * The chosen line with what pays for itself before what cannot be foreseen: after a surprise the rest of the line is thought about again, and the mana
+     * that such a card needs may be gone by then. Only as far as the line, played out in that order, is worth no less.
+     */
+    List<Step> sooner() {
+        List<Step> line = line();
+        int i = 0;
+        while (i < line.size() && !line.get(i).news && !line.get(i).blind) {
+            i++;
+        }
+        if (best.over && best.value < Judge.WIN) {
+            return line;
+        }
+        for (int j = i + 1, tries = 0; j < line.size() && tries < 4; j++) {
+            Step s = line.get(j);
+            if (s.news || s.blind || s.afloat || s.ability == null || root.game.getState().getZone(s.ability.getSourceId()) != Zone.HAND
+                    || Profile.of(root.game.getObject(s.ability.getSourceId()), root.game).land) {
+                continue;
+            }
+            tries++;
+            List<Step> other = new ArrayList<>(line);
+            other.add(i, other.remove(j));
+            int at = i;
+            List<Step> done = World.aside(seed, () -> inOrder(other, at));
+            if (done != null) {
+                line = done;
+                i++;
+            }
+        }
+        return line;
+    }
+
+    /** These steps from the position thought about; nothing if they cannot be done so, if the one at this place costs mana on balance, or if it ends worse. */
+    private List<Step> inOrder(List<Step> line, int at) {
+        Node n = new Node();
+        n.game = World.copy(root.game);
+        n.world = root.world;
+        List<Step> done = new ArrayList<>();
+        for (Step s : line) {
+            int had = done.size() == at ? within(n.game) : 0;
+            n.world = n.world.fork(new Tape(s.script));
+            enter(n);
+            if (!act(n, s)) {
+                return null;
+            }
+            settle(n);
+            if (done.size() == at && !n.over && within(n.game) < Math.min(had, ENDLESS)) {
+                return null;
+            }
+            Step again = new Step();
+            again.ability = s.ability;
+            again.afloat = s.afloat;
+            again.lands = s.lands;
+            again.what = s.what;
+            again.script = s.script;
+            again.news = s.news;
+            again.blind = s.blind;
+            again.rich = s.rich;
+            again.after = Step.ANY.equals(s.after) ? s.after : state(n, false);
+            done.add(again);
+            if (n.over) {
+                break;
+            }
+        }
+        return n.value >= Math.min(best.value, Judge.WIN) - 1 ? done : null;
+    }
+
+    /** Mana it has in the pool and could still make. */
+    private int within(Game g) {
+        Player p = g.getPlayer(me);
+        return Math.max(p.getManaPool().getMana().count(), judge.manaNow(p, g));       // what the engine calls available has the pool in it
     }
 
     /** When something is on the stack, doing nothing means that it resolves: the root is worth what the table is worth then. */
@@ -654,10 +730,10 @@ final class Search {
             if (!names.add(what + (zone == Zone.BATTLEFIELD && n.game.getPermanent(source) != null && n.game.getPermanent(source).isTapped() ? "T" : "")) || banned.contains(what)) {
                 continue;
             }
-            if (pool > 50 && zone == Zone.BATTLEFIELD && untaps(a, o) && dull(a)) {
+            if (pool > ENDLESS && zone == Zone.BATTLEFIELD && untaps(a, o) && dull(a)) {
                 continue;       // mana enough
             }
-            if (pool <= 50 && zone != Zone.LIBRARY && (n.steps.isEmpty() || !n.steps.get(n.steps.size() - 1).afloat)
+            if (pool <= ENDLESS && zone != Zone.LIBRARY && (n.steps.isEmpty() || !n.steps.get(n.steps.size() - 1).afloat)
                     && (untaps(a, o) || a.getManaCostsToPay().containsX() && zone != Zone.BATTLEFIELD)) {
                 Step t = new Step();
                 t.afloat = true;
@@ -1048,7 +1124,7 @@ final class Search {
             n.hope += judge.plan.progress(p, n.game, n.world.hidden, n.spent) - judge.plan.progress(p, n.game, n.world.hidden) + Math.min(3, n.spent.size()) * 25;
         }
         int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
-        n.hope += pool >= 100 ? 200 : Math.min(pool, 20) * (n.keys.isEmpty() ? 0.5 : 2);       // mana without end: whatever can be bought with it comes first
+        n.hope += pool > ENDLESS ? 200 : Math.min(pool, 20) * (n.keys.isEmpty() ? 0.5 : 2);       // mana without end: whatever can be bought with it comes first
         if (n.game.getPlayer(me) != null && Judge.digs(n.game.getPlayer(me), n.game)) {
             n.hope += Math.min(n.game.getPlayer(me).getGraveyard().size(), 60) * 1.0;      // as good as cards in hand, while it lasts
         }
@@ -1101,7 +1177,7 @@ final class Search {
                 boolean less = false;
                 for (String k : union(a.stock, n.stock)) {
                     int d = n.stock.getOrDefault(k, 0) - a.stock.getOrDefault(k, 0);
-                    more += d > 0 && !(k.equals("pool") && a.stock.get(k) > 50) ? 1 : 0;
+                    more += d > 0 && !(k.equals("pool") && a.stock.get(k) > ENDLESS) ? 1 : 0;
                     less |= d < 0;
                 }
                 if (more > 0 && !less && !enough(n)) {
@@ -1143,6 +1219,9 @@ final class Search {
     private static boolean enough(Node n) {
         return n.stock.getOrDefault("powertrue", 0) > -1.2 * n.stock.getOrDefault("theirs", 0) + 10;
     }
+
+    /** So much mana in the pool counts as mana without end. A loop stops at twice that, so that a purchase does not fall below it. */
+    private static final int ENDLESS = 50;
 
     /** What the position thought about looks like: the steps of a loop already run come after everything that has not been tried from there. */
     private double ground = 1e9;
@@ -1203,7 +1282,7 @@ final class Search {
             int one = Profile.of(o, n.game).price;
             price = one > 0 && (price == 0 || one < price) ? one : price;
         }
-        return 100 + price * p.getLibrary().size();
+        return 2 * ENDLESS + price * p.getLibrary().size();
     }
 
     private Node repeat(Move m) {

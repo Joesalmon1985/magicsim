@@ -24,9 +24,9 @@ public class NativePilot extends Seat implements Arena.Told {
         final Plan plan = new Plan();
         final Judge judge = new Judge(plan);
         final Deque<Search.Step> line = new ArrayDeque<>();
-        /** Searches of this turn whose line gained nothing, and what the last one gained. */
+        /** Searches of this turn whose line gained nothing, what the turn has gained so far, and what it started from. */
         int idle;
-        double gain;
+        double gain, opened = Double.NaN;
         final Set<String> failed = new HashSet<>();
         final Set<UUID> top = new HashSet<>();
         final Beliefs beliefs = new Beliefs();
@@ -211,7 +211,7 @@ public class NativePilot extends Seat implements Arena.Told {
         learn(game);
         int lands = 0, n = getHand().size();
         double fast = 0, early = 0, can = 0;
-        int[] gives = Plan.gives(this, game, null);
+        int[] gives = mind.plan.gives(this, game, null);
         for (Card c : getHand().getCards(game)) {
             Profile f = Profile.of(c, game);
             if (f.land) {
@@ -258,6 +258,8 @@ public class NativePilot extends Seat implements Arena.Told {
             mind.line.clear();
             mind.failed.clear();
             mind.spentThisTurn = 0;
+            mind.opened = Double.NaN;
+            mind.gain = 0;
             mind.left = List.of();
             mind.answers = 0;
             mind.idle = 0;
@@ -388,7 +390,7 @@ public class NativePilot extends Seat implements Arena.Told {
         mind.nanos += System.nanoTime() - clock;       // by the clock, whatever the thinking is counted in
         mind.spentThisTurn += took;
         mind.line.clear();
-        List<Search.Step> line = s.line();
+        List<Search.Step> line = react ? s.line() : s.sooner();
         // each further answer in one turn has to be worth more: small gains for ever make the game a draw
         if (react && s.best.value < s.root.value + margin + Math.max(0, mind.answers - 8) * 4) {
             line = List.of();
@@ -396,9 +398,11 @@ public class NativePilot extends Seat implements Arena.Told {
             mind.answers++;
         }
         if (!react) {
-            mind.gain = s.best.value - s.root.value;
+            double step = s.best.value - s.root.value;
+            mind.opened = Double.isNaN(mind.opened) ? s.root.value : mind.opened;
+            mind.gain = Math.max(step, s.best.value - mind.opened);        // by the whole turn so far, not by its last step alone
             // nothing gained by it again and again: enough of that
-            if (!line.isEmpty() && mind.gain < 1 && ++mind.idle > 5) {
+            if (!line.isEmpty() && step < 1 && ++mind.idle > 5) {
                 line = List.of();
             }
         }

@@ -33,8 +33,11 @@ final class Race {
     }
 
     static final double FAR = 12;
-    /** So many turns apart the race is as good as decided. */
-    private static final double SURE = 2;
+    /**
+     * So many turns apart the race is half decided; and how much faster a good player wins than what it shows on the table says. Both fitted to 600 turns of
+     * games against the specialists and itself (docs/native-pilot/RESULTS.md): at 1 and 2, "90 %" was won one time in five.
+     */
+    private static final double SURE = Double.parseDouble(System.getProperty("pilot.sure", "3")), PACE = Double.parseDouble(System.getProperty("pilot.pace", "0.5"));
 
     static Race of(Player me, Game game, Set<UUID> hidden, Plan plan) {
         Race r = new Race();
@@ -61,7 +64,7 @@ final class Race {
             life += Math.max(1, o.getLife()) + block * 2;
             // one of three it may attack; and it will not stop growing
             double blow = Math.max(0, hit - guard * 0.4) * 0.5 + 0.5;
-            r.rivals.add(new Rival(o.getId(), o.getName(), Math.min(FAR, lasts(me.getLife(), blow, 1)), Math.min(FAR, 1 + (1 - plan.threat(o, game) / 60) * 9)));
+            r.rivals.add(new Rival(o.getId(), o.getName(), Math.min(FAR, lasts(me.getLife(), blow, 1)), Math.min(FAR, (1 + (1 - plan.threat(o, game) / 60) * 9) * PACE)));
         }
         r.attack = Math.min(FAR, lasts(life, power * 0.8, 0.7));
         return r;

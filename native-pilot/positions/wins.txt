@@ -22,3 +22,4 @@ consult-reclaim	Ad Nauseam; Flusterstorm; Faerie Mastermind; Mana Confluence; Se
 kinnan-mana	Flusterstorm; Force of Will; Enduring Vitality	Kinnan, Bonder Prodigy; Basalt Monolith; Mox Opal; Rejuvenating Springs; Sol Ring; Simic Signet; Trophy Mage; Hedge Maze		kinnan
 wishclaw-breach	Necropotence; Valley Floodcaller; Brain Freeze; Underworld Breach	Mox Opal; Steam Vents; Underground Sea; Volcanic Island; Wishclaw Talisman	Gitaxian Probe; Imperial Seal; Gamble; Mox Diamond; Vampiric Tutor; Snap	rogsi
 answered-consult	Demonic Consultation; Thassa's Oracle; Swan Song; Force of Negation	City of Brass; Scrubland; Underground Sea; Fellwar Stone; Mox Amber; Island		hashaton	Evolving Wilds; Evolving Wilds; Terramorphic Expanse
+kinnan-finale	Hedge Maze; Flusterstorm; Enduring Vitality; Force of Will; Basalt Monolith	Kinnan, Bonder Prodigy; Mox Opal; Rejuvenating Springs; Sol Ring; Simic Signet; Trophy Mage		kinnan

@@ -26,3 +26,4 @@ consult-reclaim	won
 kinnan-mana	won
 wishclaw-breach	won
 answered-consult	won
+kinnan-finale	won

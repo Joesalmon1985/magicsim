@@ -237,6 +237,21 @@ final class Plan {
         }
     }
 
+    /** Cards taken to be in its hand in place of those it has drawn and not seen: one of several draws it may have been. */
+    List<Card> drawn = List.of();
+
+    /** What is in its hand as far as it knows, and what is taken to be there. */
+    List<Card> hand(Player me, Game game, Set<UUID> hidden) {
+        List<Card> res = new ArrayList<>(drawn);
+        for (UUID id : me.getHand()) {
+            Card c = game.getCard(id);
+            if (c != null && (hidden == null || !hidden.contains(id))) {
+                res.add(c);
+            }
+        }
+        return res;
+    }
+
     /** Where each of the player's own cards that it may know of stands: how much of the way it has come. */
     private Map<String, Double> places(Player me, Game game, Set<UUID> hidden) {
         Map<String, Double> res = new HashMap<>();
@@ -249,11 +264,8 @@ final class Plan {
                 res.merge(o.getName(), 1.0, Math::max);      // on its way: what it needs beside it is still needed
             }
         }
-        for (UUID id : me.getHand()) {
-            Card c = game.getCard(id);
-            if (c != null && (hidden == null || !hidden.contains(id))) {
-                res.merge(c.getName(), 0.8, Math::max);
-            }
+        for (Card c : hand(me, game, hidden)) {
+            res.merge(c.getName(), 0.8, Math::max);
         }
         for (Card c : top(me, game)) {
             if (hidden != null && !hidden.contains(c.getId())) {
@@ -282,10 +294,10 @@ final class Plan {
     }
 
     /** Is there something in hand, or to be cast out of the graveyard, that brings this card back? */
-    private static boolean raised(Card c, Player me, Game game, Set<UUID> hidden) {
+    private boolean raised(Card c, Player me, Game game, Set<UUID> hidden) {
         List<Card> by = new ArrayList<>(me.getGraveyard().getCards(game));
         by.removeIf(x -> !Profile.of(x, game).text.contains("flashback"));
-        me.getHand().stream().filter(id -> hidden == null || !hidden.contains(id)).map(game::getCard).forEach(by::add);
+        by.addAll(hand(me, game, hidden));
         String type = (c.getSuperType(game) + " " + c.getCardType(game) + " " + c.getSubtype(game)).toLowerCase(java.util.Locale.ROOT);
         for (Card x : by) {
             Profile f = x == null || x.getId().equals(c.getId()) ? null : Profile.of(x, game);
@@ -301,15 +313,12 @@ final class Plan {
     }
 
     /** What could look for a missing part: cards in hand, and what does so again and again from the table. Each says which kinds. */
-    private static List<List<String[]>> tutors(Player me, Game game, Set<UUID> hidden) {
+    private List<List<String[]>> tutors(Player me, Game game, Set<UUID> hidden) {
         List<List<String[]>> res = new ArrayList<>();
-        for (UUID id : me.getHand()) {
-            Card c = game.getCard(id);
-            if (c != null && (hidden == null || !hidden.contains(id))) {
-                Profile f = Profile.of(c, game);
-                if (!f.land && !f.seeks.isEmpty() && !f.seeksAgain) {
-                    res.add(f.seeks);
-                }
+        for (Card c : hand(me, game, hidden)) {
+            Profile f = Profile.of(c, game);
+            if (!f.land && !f.seeks.isEmpty() && !f.seeksAgain) {
+                res.add(f.seeks);
             }
         }
         for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
@@ -420,13 +429,10 @@ final class Plan {
         }
         mana = Math.max(mana, ready);       // mana already made this turn counts as well
         drops = 0;
-        for (UUID id : me.getHand()) {
-            Card c = game.getCard(id);
-            if (c != null && (hidden == null || !hidden.contains(id))) {
-                Profile f = Profile.of(c, game);
-                mana += f.once > 0 ? f.once : f.cost == 0 && f.mana > 0 ? f.mana : 0;
-                drops += f.land ? 1 : f.mana > 0 && f.cost > 0 && f.cost <= 2 ? Math.max(1, f.mana) : 0;
-            }
+        for (Card c : hand(me, game, hidden)) {
+            Profile f = Profile.of(c, game);
+            mana += f.once > 0 ? f.once : f.cost == 0 && f.mana > 0 ? f.mana : 0;
+            drops += f.land ? 1 : f.mana > 0 && f.cost > 0 && f.cost <= 2 ? Math.max(1, f.mana) : 0;
         }
         return mana;
     }
@@ -532,14 +538,13 @@ final class Plan {
     }
 
     /** How much mana of each colour it could make in one turn, a land from the hand counted in. */
-    static int[] gives(Player me, Game game, Set<UUID> hidden) {
+    int[] gives(Player me, Game game, Set<UUID> hidden) {
         int[] res = new int[5];
         List<Profile> all = new ArrayList<>();
         game.getBattlefield().getAllActivePermanents(me.getId()).forEach(p -> all.add(Profile.of(p, game)));
-        for (UUID id : me.getHand()) {
-            Card c = game.getCard(id);
-            Profile f = c == null || hidden != null && hidden.contains(id) ? null : Profile.of(c, game);
-            if (f != null && (f.land || f.once > 0 || f.mana > 0 && f.cost <= 1)) {
+        for (Card c : hand(me, game, hidden)) {
+            Profile f = Profile.of(c, game);
+            if (f.land || f.once > 0 || f.mana > 0 && f.cost <= 1) {
                 all.add(f);
             }
         }

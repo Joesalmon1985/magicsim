@@ -24,6 +24,8 @@ import java.util.UUID;
 final class Judge {
 
     static final double WIN = 10000, UNKNOWN = 5.5;
+    /** Whether cards drawn and not seen count as what a draw from its own deck gives on average, or only as so many cards. */
+    private static final boolean DRAWS = !System.getProperty("pilot.draws", "true").equals("false");
     static final boolean DROPS = !"false".equals(System.getProperty("pilot.drops"));
     private static final double[] SOURCES = {9, 9, 8, 7, 6, 4.5, 3.5, 3, 2.5, 2};
 
@@ -346,9 +348,12 @@ final class Judge {
         if (own) {
             int n = 0, drops = 0;
             boolean rich = p.getManaPool().getMana().count() >= 20;      // it can use them all this turn
-            for (UUID id : p.getHand()) {
-                Card c = game.getCard(id);
-                double w = c == null || hidden != null && hidden.contains(id) ? UNKNOWN : inHand(c, p, game);
+            List<Card> hand = plan.hand(p, game, hidden);
+            for (int i = hand.size(); i < p.getHand().size(); i++) {
+                hand.add(null);
+            }
+            for (Card c : hand) {
+                double w = c == null ? UNKNOWN : inHand(c, p, game);
                 if (w != UNKNOWN) {
                     Profile f = Profile.of(c, game);
                     if (f.land && DROPS) {
@@ -412,6 +417,46 @@ final class Judge {
         if (n == 0 || p.hasWon()) {
             return WIN;
         }
-        return seat(p, game, hidden, true) - 0.25 * most - 0.25 * sum + (3 - n) * 40 + RACE * Race.of(p, game, hidden, plan).chance();
+        return own(p, game, hidden) - 0.25 * most - 0.25 * sum + (3 - n) * 40;
+    }
+
+    /** Its own side and its chance in the race: with cards in hand that it has not seen, the mean over several hands they may be. */
+    private double own(Player p, Game game, Set<UUID> hidden) {
+        List<Card> pool = new ArrayList<>();
+        int unseen = 0;
+        if (DRAWS && hidden != null) {
+            for (UUID id : p.getHand()) {
+                unseen += hidden.contains(id) ? 1 : 0;
+            }
+        }
+        if (unseen > 0) {
+            List<UUID> all = new ArrayList<>(p.getHand());
+            all.addAll(p.getLibrary().getCardList());
+            all.stream().filter(hidden::contains).map(game::getCard).filter(java.util.Objects::nonNull).forEach(pool::add);
+            // an order of its own that has nothing to do with the library's, the same for every line of play that is compared
+            int salt = game.getTurnNum() * 31 + 7;
+            pool.sort(java.util.Comparator.<Card>comparingInt(c -> mix(c.getName().hashCode() + salt)).thenComparing(Card::getName));
+        }
+        if (pool.isEmpty()) {
+            return seat(p, game, hidden, true) + RACE * Race.of(p, game, hidden, plan).chance();
+        }
+        int k = Math.min(unseen, pool.size()), hands = Math.max(3, Math.min(8, 16 / k));
+        double v = 0;
+        for (int i = 0; i < hands; i++) {
+            List<Card> one = new ArrayList<>(k);
+            for (int j = 0; j < k; j++) {
+                one.add(pool.get((i * k + j) % pool.size()));
+            }
+            plan.drawn = one;
+            v += seat(p, game, hidden, true) + RACE * Race.of(p, game, hidden, plan).chance();
+        }
+        plan.drawn = List.of();
+        return v / hands;
+    }
+
+    private static int mix(int h) {
+        h = (h ^ h >>> 16) * 0x45d9f3b;
+        h = (h ^ h >>> 16) * 0x45d9f3b;
+        return h ^ h >>> 16;
     }
 }
