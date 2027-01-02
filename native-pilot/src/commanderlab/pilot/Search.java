@@ -1042,9 +1042,15 @@ final class Search {
         int rounds = 0;
         Mana held = n.game.getPlayer(me).getManaPool().getMana();
         Map<String, Integer> had = m.from.stock, before = had;
-        String still = m.rounds > 20 ? Same.print(n.game, me, n.world.hidden, notes, false) : "";
+        // the position and the mana before the last round, and before the one that is compared with it
+        String still = "";
+        Mana from = held;
         long stop = Math.min(end + 3000000000L, now() + 6000000000L);
         while (rounds < m.rounds && now() < stop) {
+            if (m.rounds > 20 && rounds > 0) {
+                still = Same.print(n.game, me, n.world.hidden, notes, false);
+                from = n.game.getPlayer(me).getManaPool().getMana().copy();
+            }
             for (Step s : m.loop) {
                 n.world = n.world.fork(new Tape(s.script));
                 enter(n);
@@ -1091,41 +1097,43 @@ final class Search {
                 break;
             }
             if (m.rounds > 20 && rounds >= 2 && mana >= 12) {
-                // two rounds more by the rules, and the very same position but for more mana in no colour less: what was done once can be done again
+                // one more round by the rules, and the very same position but for more mana in no colour less: what was done once can be done again
                 Mana now = n.game.getPlayer(me).getManaPool().getMana();
-                boolean only = Same.covers(now, held) && still.equals(Same.print(n.game, me, n.world.hidden, notes, false));
+                boolean only = Same.covers(now, from) && still.equals(Same.print(n.game, me, n.world.hidden, notes, false));
                 if (TRACE && !only) {
-                    List<String> x = List.of(still.split("[\\n,]")), y = List.of(Same.print(n.game, me, n.world.hidden, notes, false).split("[\\n,]"));
-                    System.out.println("UNLIKE " + x.stream().filter(q -> !y.contains(q)).toList() + " now " + y.stream().filter(q -> !x.contains(q)).toList());
+                    String is = Same.print(n.game, me, n.world.hidden, notes, false);
+                    int i = 0;
+                    while (i < is.length() && i < still.length() && is.charAt(i) == still.charAt(i)) {
+                        i++;
+                    }
+                    System.out.println("UNLIKE " + from + " now " + now + ": " + (is.equals(still) ? "" : still.substring(Math.max(0, i - 60), Math.min(still.length(), i + 60)) + " now " + is.substring(Math.max(0, i - 60), Math.min(is.length(), i + 60))));
                 }
                 Mana gain = now.copy();
-                gain.subtract(held);
+                gain.subtract(from);
                 if (only && gain.count() > 0 && gain.getAny() == 0) {
-                    int more = Math.min(100, (100 - mana) * rounds / gain.count() + 1);
+                    int more = Math.min(100, (100 - mana) / gain.count() + 1);
                     Ability by = m.loop.stream().filter(s -> s.ability != null).findFirst().get().ability;
                     Node slow = AUDIT ? new Node() : null;
                     if (slow != null) {
                         slow.game = World.copy(n.game);
                         slow.world = n.world;
                     }
-                    for (int i = 0; i < more / rounds + 1; i++) {
+                    for (int i = 0; i < more; i++) {
                         n.game.getPlayer(me).getManaPool().addMana(gain.copy(), n.game, by);
-                        for (int j = 0; j < rounds; j++) {
-                            for (Step s : m.loop) {
-                                Step again = new Step();
-                                again.ability = s.ability;
-                                again.afloat = s.afloat;
-                                again.lands = s.lands;
-                                again.what = s.what;
-                                again.script = s.script;
-                                again.after = Step.ANY;
-                                done.add(again);
-                            }
+                        for (Step s : m.loop) {
+                            Step again = new Step();
+                            again.ability = s.ability;
+                            again.afloat = s.afloat;
+                            again.lands = s.lands;
+                            again.what = s.what;
+                            again.script = s.script;
+                            again.after = Step.ANY;
+                            done.add(again);
                         }
                     }
                     settle(n);
                     if (slow != null) {
-                        played(slow, m.loop, (more / rounds + 1) * rounds, n);
+                        played(slow, m.loop, more, n);
                     }
                     break;
                 }

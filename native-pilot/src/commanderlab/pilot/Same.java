@@ -223,7 +223,7 @@ final class Same {
         return res;
     }
 
-    /** What a watcher has counted: its numbers and how much it has listed, whichever objects they belong to. */
+    /** What a watcher has counted: its numbers and how much it has listed, whichever objects they belong to. Notes of what paid for something past are no count. */
     private static String count(Watcher w) {
         StringBuilder b = new StringBuilder(w.conditionMet() ? "!" : "");
         for (Field f : FIELDS.computeIfAbsent(w.getClass(), Same::fields)) {
@@ -244,7 +244,7 @@ final class Same {
             return "" + c.size();
         }
         if (o instanceof Map<?, ?> m) {
-            String[] all = m.values().stream().map(Same::amount).filter(x -> !x.equals("0")).sorted().toArray(String[]::new);
+            String[] all = m.values().stream().map(Same::amount).filter(x -> !x.equals("0") && !x.isEmpty()).sorted().toArray(String[]::new);
             return Arrays.toString(all);
         }
         return "";
