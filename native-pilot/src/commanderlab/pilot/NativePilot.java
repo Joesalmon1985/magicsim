@@ -267,7 +267,10 @@ public class NativePilot extends Seat implements Arena.Told {
 
     private boolean carry(Search.Step s, Game game) {
         if (s.afloat) {
-            Search.afloat(this, game, s.lands);
+            if (!Search.afloat(this, game, s.lands)) {
+                mind.failed.add(s.what);
+                mind.line.clear();
+            }
             return true;
         }
         if (s.ability == null) {

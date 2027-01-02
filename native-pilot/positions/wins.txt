@@ -1,0 +1,13 @@
+oracle-pact	Thassa's Oracle; Tainted Pact	Island; Island; Swamp; Swamp; Underground Sea	
+kinnan-basalt	Thrasios, Triton Hero	Kinnan, Bonder Prodigy; Basalt Monolith; Forest; Island; Island	
+kiki-zealous	Zealous Conscripts	Kiki-Jiki, Mirror Breaker; Mountain; Mountain; Mountain; Mountain; Mountain	
+heliod-ballista	Walking Ballista	Heliod, Sun-Crowned; Plains; Plains; Plains; Plains; Plains; Plains; Plains; Plains	
+sanguine	Viscera Seer; Blood Artist	Exquisite Blood; Sanguine Bond; Swamp; Swamp; Swamp; Swamp	
+breach-freeze	Underworld Breach; Brain Freeze; Lion's Eye Diamond	Mountain; Island; Island; Volcanic Island	Ponder; Preordain; Brainstorm; Opt; Consider; Gitaxian Probe
+dramatic	Isochron Scepter; Dramatic Reversal; Thrasios, Triton Hero	Sol Ring; Mana Vault; Arcane Signet; Island; Island; Island; Forest	
+oracle-consult	Thassa's Oracle; Demonic Consultation	Island; Island; Swamp; Underground Sea	
+zulaport-loop	Zulaport Cutthroat	Viscera Seer; Reveillark; Karmic Guide; Swamp; Swamp	
+pay-rainbow	Thassa's Oracle; Demonic Consultation; Mayhem Devil; Scalding Tarn	Mana Confluence; Badlands; Underground Sea	
+pay-dual	Thassa's Oracle; Tainted Pact	City of Brass; Underground Sea; Watery Grave; Mana Crypt; Swamp	
+pay-petal	Thassa's Oracle; Demonic Consultation	Lotus Petal; Underground Sea; Underground Sea	
+t17	Scalding Tarn; Verdant Catacombs; Mayhem Devil; Demonic Consultation; Cabal Ritual; Thassa's Oracle	Mana Confluence; Underground Sea; Tymna the Weaver; Mistrise Village; Tropical Island	

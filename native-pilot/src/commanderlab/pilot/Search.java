@@ -76,7 +76,8 @@ final class Search {
 
     private final Judge judge;
     private final UUID me;
-    private final long seed, end;
+    private final long seed;
+    private long end;
     private final PriorityQueue<Move> queue = new PriorityQueue<>((a, b) -> a.hope != b.hope ? Double.compare(b.hope, a.hope) : a.serial - b.serial);
     private final Set<String> seen = new HashSet<>();
     private final Set<String> banned;
@@ -196,6 +197,9 @@ final class Search {
         for (Node n = best; n != root; n = n.parent) {
             res.addAll(0, n.steps);
         }
+        while (!res.isEmpty() && res.get(res.size() - 1).afloat) {
+            res.remove(res.size() - 1);     // mana for nothing
+        }
         for (int i = 0; i + 1 < res.size(); i++) {
             Step s = res.get(i);
             if (s.news && s.rich && s.what.equals(res.get(i + 1).what)) {
@@ -229,6 +233,9 @@ final class Search {
         World.aside(seed, () -> {
             long from = System.nanoTime();
             open(root);
+            if (!root.keys.isEmpty() && !root.world.react) {
+                end += end - from;      // a way to win is at hand: take the time to find it
+            }
             while (!queue.isEmpty() && tried < most && System.nanoTime() < end && best.value < Judge.WIN) {
                 Move m = queue.poll();
                 Node n = m.loop != null ? repeat(m) : play(m);
@@ -300,7 +307,7 @@ final class Search {
                 t.afloat = true;
                 t.lands = Profile.of(o, n.game).text.contains("land");
                 t.what = "mana first";
-                if (names.add(t.what)) {
+                if (!banned.contains(t.what) && names.add(t.what)) {
                     queue.add(new Move(n, t, n.hope + (n.keys.contains(o.getName()) ? 14 : 8), serial++, 0, null, 0));
                 }
             }
@@ -376,6 +383,9 @@ final class Search {
         String from = m.step.what.split("\\|")[0];
         n.keys.addAll(m.from.keys);
         n.used = m.from.used + (m.step.ability != null && m.from.keys.contains(from) && m.from.steps.stream().noneMatch(s -> s.what.startsWith(from + "|")) ? 1 : 0);
+        if (m.step.ability != null && Profile.of(n.game.getObject(m.step.ability.getSourceId()) instanceof MageObject o ? o : m.step.ability.getSourceObject(m.from.game), n.game).entersToWin) {
+            n.used = 0;     // it has come, and the game goes on: that was not the way
+        }
         settle(n);
         done.after = state(n, false);
         done.rich = n.game.getPlayer(me).getManaPool().getMana().count() > 20;
