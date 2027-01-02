@@ -38,6 +38,8 @@ public class NativePilot extends Seat implements Arena.Told {
         return mind.loops;
     }
 
+    private static final long serialVersionUID = 1;
+
     transient Mind mind;
     private final int skill;
 
@@ -80,7 +82,14 @@ public class NativePilot extends Seat implements Arena.Told {
 
     /** Thinks about a kept game again, as it did then. */
     public static String again(java.nio.file.Path file) throws Exception {
-        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.util.zip.GZIPInputStream(new java.io.BufferedInputStream(java.nio.file.Files.newInputStream(file))))) {
+        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.util.zip.GZIPInputStream(new java.io.BufferedInputStream(java.nio.file.Files.newInputStream(file)))) {
+            @Override
+            protected java.io.ObjectStreamClass readClassDescriptor() throws java.io.IOException, ClassNotFoundException {
+                java.io.ObjectStreamClass kept = super.readClassDescriptor();       // a game kept by an older build may be read by a newer one
+                java.io.ObjectStreamClass now = java.io.ObjectStreamClass.lookup(Class.forName(kept.getName(), false, NativePilot.class.getClassLoader()));
+                return now == null ? kept : now.getFields().length == kept.getFields().length ? now : kept;
+            }
+        }) {
             Game game = (Game) in.readObject();
             UUID id = (UUID) in.readObject();
             NativePilot p = (NativePilot) game.getPlayer(id);

@@ -36,6 +36,8 @@ import java.util.stream.Collectors;
 abstract class Seat extends ComputerPlayer {
 
     /** Null: choose by judgement alone, and record nothing. */
+    private static final long serialVersionUID = 1;
+
     transient Tape tape;
 
     Seat(String name, RangeOfInfluence range) {
