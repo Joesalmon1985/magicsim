@@ -188,6 +188,11 @@ final class Plan {
             Profile f = Profile.of(p, game);
             res.merge(p.getName(), f.entersToWin ? 0.15 : 1.0, Math::max);       // its moment has passed
         }
+        for (mage.game.stack.StackObject o : game.getStack()) {
+            if (o instanceof mage.game.stack.Spell && o.isControlledBy(me.getId())) {
+                res.merge(o.getName(), 1.0, Math::max);      // on its way: what it needs beside it is still needed
+            }
+        }
         for (UUID id : me.getHand()) {
             Card c = game.getCard(id);
             if (c != null && (hidden == null || !hidden.contains(id))) {
@@ -326,7 +331,7 @@ final class Plan {
         double mana = 0, ready = me.getManaPool().getMana().count();
         for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
             Profile f = Profile.of(p, game);
-            mana += p.isTapped() && f.text.contains("doesn't untap") ? 0 : f.mana > 0 ? f.mana : f.once;
+            mana += p.isTapped() && f.stays ? 0 : f.mana > 0 ? f.mana : f.once;
             ready += p.isTapped() ? 0 : f.mana > 0 ? f.mana : f.once;
         }
         mana = Math.max(mana, ready);       // mana already made this turn counts as well

@@ -37,6 +37,8 @@ final class Profile {
     /** It makes other things give more mana: which (land, nonland, creature, permanent), and how much more each. */
     /** While it is on the table its owner's graveyard can be used like a hand. */
     boolean digs;
+    /** Tapped once it stays tapped, unless something is done about it. */
+    final boolean stays;
     String lifts;
     double lift;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
@@ -141,6 +143,7 @@ final class Profile {
             }
         }
         text = String.join("\n", lines);
+        stays = permanent && text.contains("{this} doesn't untap during your untap step");
         counters = text.contains("counter target");
         removes = text.contains("destroy target") || text.contains("exile target") || text.contains("damage to any target") || text.contains("damage to target")
                 || text.contains("return target") && text.contains("owner's hand");

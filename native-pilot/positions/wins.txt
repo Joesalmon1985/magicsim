@@ -13,3 +13,4 @@ pay-petal	Thassa's Oracle; Demonic Consultation	Lotus Petal; Underground Sea; Un
 t17	Scalding Tarn; Verdant Catacombs; Mayhem Devil; Demonic Consultation; Cabal Ritual; Thassa's Oracle	Mana Confluence; Underground Sea; Tymna the Weaver; Mistrise Village; Tropical Island	
 hang	Scalding Tarn; Steam Vents; Demonic Counsel; Final Fortune; Chain of Vapor; Rite of Flame; Pact of Negation		
 oracle-among-others	Mayhem Devil; Rain of Filth; Cabal Ritual; Thassa's Oracle; Red Elemental Blast; Demonic Consultation; Redirect Lightning	Badlands; Mana Confluence; Tymna the Weaver; Watery Grave; Underground Sea; Fellwar Stone; Scrubland; Kraum, Ludevic's Opus; Lion's Eye Diamond; Verdant Catacombs	
+grim-pact	Cabal Ritual; Thassa's Oracle; Tainted Pact	Blood Crypt; Mana Vault; Grim Monolith; Mox Opal; Mox Diamond		rogsi

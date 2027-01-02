@@ -17,3 +17,4 @@ pay-rainbow	won
 sanguine	won
 t17	won
 zulaport-loop	won
+grim-pact	won

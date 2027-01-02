@@ -30,7 +30,8 @@ import java.util.List;
 /**
  * Set positions in which the turn can be won, played for real by the pilot against three players who do nothing.
  * <pre>Puzzle puzzles.txt deck.dck out.txt skill [part of parts]</pre>
- * One puzzle a line, tab separated: name, hand, battlefield, graveyard (cards parted by "; "). The deck fills the libraries.
+ * One puzzle a line, tab separated: name, hand, battlefield, graveyard (cards parted by "; "), and another deck of
+ * the same folder if it is to be that one. The deck fills the libraries.
  */
 public final class Puzzle {
 
@@ -134,7 +135,8 @@ public final class Puzzle {
         for (int i = 0; i < 4; i++) {
             mage.util.IdUtil.begin(options.randomSeed, "P" + (i + 1));
             Player p = i == 0 ? me : new ComputerPlayer("P" + (i + 1), RangeOfInfluence.ALL);
-            Deck deck = Deck.load(DeckImporter.importDeckFromFile(deckFile, false), true, false);
+            String from = set.length > 4 ? Path.of(deckFile).resolveSibling(set[4] + ".resolved.dck").toString() : deckFile;
+            Deck deck = Deck.load(DeckImporter.importDeckFromFile(from, false), true, false);
             game.loadCards(deck.getCards(), p.getId());
             game.loadCards(deck.getSideboard(), p.getId());
             game.addPlayer(p, deck);

@@ -176,6 +176,16 @@ final class Judge {
             // the price grows every turn: it is paid while it leaves most of the turn's mana for the turn
             return game.getPermanent(source.getSourceId()).getCounters(game).getCount(mage.counters.CounterType.AGE) <= Math.max(2, manaNow(me, game) / 3) ? 1 : -1;
         }
+        // something asked for on the way is paid from what comes back next turn, never from what would stay tapped
+        java.util.regex.Matcher tax = TAX.matcher(text);
+        if (tax.find() && !text.contains("untap {this}")) {
+            int spare = me.getManaPool().getMana().count();
+            for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+                Profile f = Profile.of(p, game);
+                spare += p.isTapped() || f.stays || f.mana <= 0 ? 0 : (int) f.mana;
+            }
+            return spare >= Integer.parseInt(tax.group(1)) ? 1 : -1;
+        }
         // mana paid at the start of the turn to untap a source that gives no more than that
         java.util.regex.Matcher pay = UNTAP.matcher(text);
         if (pay.find() && source != null && game.getPermanent(source.getSourceId()) != null) {
@@ -184,6 +194,7 @@ final class Judge {
         return 1;
     }
 
+    private static final java.util.regex.Pattern TAX = java.util.regex.Pattern.compile("may pay \\{(\\d+)}");
     private static final java.util.regex.Pattern UNTAP = java.util.regex.Pattern.compile("may pay \\{(\\d+)}\\. if you do, untap \\{this}");
 
     /** The mana a tap of it gives on this table, less what it asks for. */
@@ -297,7 +308,7 @@ final class Judge {
         List<Profile> lifting = null;
         for (Permanent c : game.getBattlefield().getAllActivePermanents(p.getId())) {
             Profile f = Profile.of(c, game);
-            mana += f.mana > 0 ? (f.land ? 1 : f.creature ? 0.85 : 1) * f.mana : 0;
+            mana += f.mana > 0 ? (c.isTapped() && f.stays ? 0.3 : 1) * (f.land ? 1 : f.creature ? 0.85 : 1) * f.mana : 0;
             // mana that comes once is worth no more on the table than in hand: it is for the turn that needs it
             spare += f.once > 0 && f.mana <= 0 ? (c instanceof PermanentToken ? 2.5 : f.hand - 0.3) : 0;
             double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game, own ? plan.body : 1) - f.mana * 2;
