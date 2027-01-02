@@ -76,7 +76,7 @@ final class World {
     /**
      * A copy of the real game as this player may know it: the other players' hands and libraries mixed, its own library shuffled
      * (but for a top card it may look at), and every one of those cards marked as unknown. What the others hide is not what they really hold but a guess;
-     * another number of the table gives another guess, with the own cards where they were.
+     * another number of the table gives another guess, up to a hundred with the own cards where they were.
      */
     static Game imagine(Game real, UUID me, boolean react, Judge judge, long seed, Beliefs beliefs, int table) {
         return aside(seed, () -> {
@@ -92,6 +92,9 @@ final class World {
             return g;
         });
     }
+
+    /** From this number on a guessed table also has the own library in another order. */
+    static final int OTHER = 100;
 
     /** Every card whose place this player cannot know gets a new one. Where it was before makes no difference to where it goes. */
     private static void mix(Game g, UUID me, Set<UUID> put, Set<UUID> hidden, Beliefs beliefs, long seed, int table) {
@@ -118,7 +121,7 @@ final class World {
                     }
                 }
             }
-            Random random = new Random(seed * 31 + p.getName().hashCode() + (own ? 0 : 7919L * table));
+            Random random = new Random(seed * 31 + p.getName().hashCode() + (own ? table < OTHER ? 0 : 104729L * table : 7919L * table));
             if (!own && beliefs != null) {
                 List<Card> known = new ArrayList<>(pool);
                 known.removeIf(c -> !beliefs.met.contains(c.getId()));

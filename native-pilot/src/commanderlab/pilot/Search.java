@@ -193,10 +193,11 @@ final class Search {
         for (int k = 1; k <= TABLES; k++) {
             for (int i = 0; i < ends.size(); i++) {
                 long share = (stop - now()) / 1000000 / (ends.size() - i + (long) (TABLES - k) * ends.size());
-                if (share < 15) {
+                if (share < 15 && k > 1) {
                     break;
                 }
-                Trial t = trial(ends.get(i), k, share, most);
+                // a win found with this order of the library is tried with it; what anything else leads to must not hang on it
+                Trial t = trial(ends.get(i), ends.get(i).value >= Judge.WIN ? k : World.OTHER + k, share, most);
                 double[] s = sums.computeIfAbsent(ends.get(i), x -> new double[2]);
                 s[0] += t.worth;
                 s[1]++;
@@ -287,6 +288,8 @@ final class Search {
             if (Math.abs(then) >= Judge.WIN) {
                 return then > 0 ? Judge.WIN : root.value - WON;
             }
+            Set<UUID> drawn = new HashSet<>(n.world.hidden);
+            n.world.hidden.removeAll(n.game.getPlayer(me).getHand());      // by then it has seen what it drew: at this table these cards
             n.world.onward = false;
             n.world.active = false;
             n.world.turn = n.game.getTurnNum();
@@ -315,7 +318,7 @@ final class Search {
                 then = s.best.value;
             }
             if (!s.line().isEmpty()) {
-                plans.add(Course.stage(n.game, me, n.world.hidden, s.line(), then, wins, next));
+                plans.add(Course.stage(n.game, me, drawn, s.line(), then, wins, next));
             }
             return then;
     }
