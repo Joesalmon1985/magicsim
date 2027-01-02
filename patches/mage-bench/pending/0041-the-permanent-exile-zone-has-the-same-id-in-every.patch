@@ -1,0 +1,22 @@
+From 8ee881ca774e8c87bd5cd9b14c157de9599706a7 Mon Sep 17 00:00:00 2001
+Date: Sat, 2 Jan 2027 10:44:20 +0000
+Subject: [PATCH] 0041: the permanent exile zone has the same id in every
+ process (kept games can be read back)
+
+---
+ Mage/src/main/java/mage/game/Exile.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Mage/src/main/java/mage/game/Exile.java b/Mage/src/main/java/mage/game/Exile.java
+index c00c1aa..116e810 100644
+--- a/Mage/src/main/java/mage/game/Exile.java
++++ b/Mage/src/main/java/mage/game/Exile.java
+@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
+  */
+ public class Exile implements Serializable, Copyable<Exile> {
+ 
+-    private static final UUID PERMANENT = UUID.randomUUID();
++    private static final UUID PERMANENT = UUID.nameUUIDFromBytes("permanent exile".getBytes());      // commander-lab patch 0041: the same in every process, for kept games
+ 
+     private final Map<UUID, ExileZone> exileZones = new LinkedHashMap<>();
+ 

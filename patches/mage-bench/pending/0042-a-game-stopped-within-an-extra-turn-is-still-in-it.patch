@@ -1,0 +1,37 @@
+From 57c32749ab9b988b2500949cae6aa78924b6ec00 Mon Sep 17 00:00:00 2001
+Date: Sat, 2 Jan 2027 12:48:01 +0000
+Subject: [PATCH] 0042: a game stopped within an extra turn is still in it when
+ it goes on
+
+---
+ Mage/src/main/java/mage/game/GameImpl.java | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index bce5464..edcff6d 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -1253,7 +1253,9 @@ public abstract class GameImpl implements Game {
+                 extraTurn = useNextExtraTurn();
+             }
+         } finally {
+-            state.setExtraTurnId(null);
++            if (!isPaused()) { // Commander AI Lab (engine patch 0042): a game stopped within an extra turn is still in it when it goes on
++                state.setExtraTurnId(null);
++            }
+         }
+         return true;
+     }
+@@ -1316,6 +1318,12 @@ public abstract class GameImpl implements Game {
+             state.getTurn().resumePlay(this, wasPaused);
+             if (!isPaused() && !checkIfGameIsOver()) {
+                 endOfTurn();
++                if (state.isExtraTurn()) { // engine patch 0042: after an extra turn the order goes on from whose turn it was before
++                    state.setExtraTurnId(null);
++                    if (state.getPlayerByOrderId() != null) {
++                        playerList = state.getPlayerList(state.getPlayerByOrderId());
++                    }
++                }
+                 Player nextPlayer = playerList.getNext(this, true);
+                 if (nextPlayer != null) {
+                     player = nextPlayer;

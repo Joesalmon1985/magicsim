@@ -1,0 +1,23 @@
+From 1493586e6ab79efa066d9be590c5a52798453fa4 Mon Sep 17 00:00:00 2001
+Date: Sat, 2 Jan 2027 10:06:06 +0000
+Subject: [PATCH] 0040: a kept game can be played on
+
+---
+ Mage/src/main/java/mage/game/GameImpl.java | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index d2d9857..bce5464 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -3780,6 +3780,10 @@ public abstract class GameImpl implements Game {
+         tableEventSource = new TableEventSource();
+         playerQueryEventSource = new PlayerQueryEventSource();
+         gameStates = new GameStates();
++        // commander-lab patch 0040: a kept game can be played on
++        gameStatesRollBack = new HashMap<>();
++        gameSeq = new AtomicInteger();
++        shortIdRegistry = new ShortIdRegistry();
+     }
+ 
+     /**

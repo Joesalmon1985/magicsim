@@ -51,3 +51,8 @@ joined first, a race between the four seats, and it decided how the engine lists
 seeded game could therefore offer the same choices in another order (9 of 32 games differed somewhere, also on the old engine).
 
 `0035-skill-of-the-computer-players.patch` (class folder `eng31`): how strong the computer players are, from `COMMANDER_LAB_AI_SKILL`; 1 as before if it is not given. For `scripts/against_xmage_ai.py`.
+
+`0036`–`0042` (class folders `eng32`–`eng37`) are what the pilot inside the engine needs (docs/native-pilot/ARCHITECTURE.md): imagined games draw their
+own random numbers (0036, 0037), share what they do not change (0038), skip work nobody reads (0039), a kept game can be played on and read in another
+process (0040, 0041), and a game stopped within an extra turn is still in it when it goes on (0042: without it an imagined extra turn never cost anything,
+and Final Fortune looked free).

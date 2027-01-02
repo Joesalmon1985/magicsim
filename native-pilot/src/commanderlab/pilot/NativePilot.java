@@ -130,8 +130,13 @@ public class NativePilot extends Seat implements Arena.Told {
             int next = mage.util.RandomUtil.nextInt();
             mage.util.RandomUtil.setSeed(77);
             Search s = p.think(game, false, 150L * p.skill);
-            if (!before.equals(World.print(game)) || mage.util.RandomUtil.nextInt() != next) {
-                return "touched the game: " + file;
+            String after = World.print(game);
+            if (!before.equals(after)) {
+                List<String> was = List.of(before.split("\n")), is = List.of(after.split("\n"));
+                return "touched the game: " + was.stream().filter(x -> !is.contains(x)).toList() + " is now " + is.stream().filter(x -> !was.contains(x)).toList();
+            }
+            if (mage.util.RandomUtil.nextInt() != next) {
+                return "touched the random numbers of the game";
             }
             return String.format("%.1f -> %.1f (then %.0f), %d tried: %s", s.root.value, s.best.value, s.best.later, s.tried, s.line().stream().map(Search.Step::show).toList());
         }

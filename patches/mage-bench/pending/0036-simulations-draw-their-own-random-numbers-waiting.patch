@@ -1,0 +1,256 @@
+From bea8b498914c46adca53c32bcde93b95f9700f73 Mon Sep 17 00:00:00 2001
+Date: Sat, 2 Jan 2027 09:05:20 +0000
+Subject: [PATCH] 0036 0037 simulations draw their own random numbers; waiting
+ abilities and ownership without copying cards
+
+---
+ .../main/java/mage/abilities/AbilityImpl.java | 11 ++++
+ .../effects/ContinuousEffectsList.java        |  7 ++-
+ Mage/src/main/java/mage/game/GameImpl.java    | 51 +++++++++++--------
+ Mage/src/main/java/mage/game/LazyCardMap.java |  7 +++
+ Mage/src/main/java/mage/util/RandomUtil.java  | 32 ++++++++++--
+ 5 files changed, 80 insertions(+), 28 deletions(-)
+
+diff --git a/Mage/src/main/java/mage/abilities/AbilityImpl.java b/Mage/src/main/java/mage/abilities/AbilityImpl.java
+index 25b2dc4..bc35c1a 100644
+--- a/Mage/src/main/java/mage/abilities/AbilityImpl.java
++++ b/Mage/src/main/java/mage/abilities/AbilityImpl.java
+@@ -1307,6 +1307,17 @@ public abstract class AbilityImpl implements Ability {
+ 
+     @Override
+     public boolean isInUseableZone(Game game, MageObject sourceObject, GameEvent event) {
++        // Commander AI Lab (engine patch 0037): most abilities of a Commander game wait in libraries and hands for the
++        // battlefield. Nothing below can answer yes for them, so the source object need not be looked up (and, in a copy of
++        // the game, not be copied) to say no.
++        if (zone == Zone.BATTLEFIELD && sourceObject == null && sourceId != null
++                && (event == null || !isEventCanLookBackInTime(event))) {
++            Zone now = game.getState().getZone(sourceId);
++            if (now != null && now != Zone.BATTLEFIELD && game.getPermanentEntering(sourceId) == null
++                    && game.getState().getBattlefield().getPermanent(sourceId) == null) {
++                return false;
++            }
++        }
+         if (!this.hasSourceObjectAbility(game, sourceObject, event)) {
+             return false;
+         }
+diff --git a/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java b/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java
+index c00286d..fb485fd 100644
+--- a/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java
++++ b/Mage/src/main/java/mage/abilities/effects/ContinuousEffectsList.java
+@@ -7,6 +7,7 @@ import mage.cards.Card;
+ import mage.constants.Duration;
+ import mage.constants.Zone;
+ import mage.game.Game;
++import mage.game.GameImpl;
+ import mage.game.permanent.Permanent;
+ import mage.players.Player;
+ import org.apache.log4j.Logger;
+@@ -148,7 +149,11 @@ public class ContinuousEffectsList<T extends ContinuousEffect> extends ArrayList
+                 // 800.4k  When a player leaves the game, any continuous effects with durations that last until that
+                 // player’s next turn or until a specific point in that turn will last until that turn would have begun.
+                 // They neither expire immediately nor last indefinitely.
+-                MageObject object = game.getObject(ability.getSourceId());
++                // commander-lab patch 0037: only its existence and its owner are asked for
++                MageObject object = game instanceof GameImpl ? ((GameImpl) game).lookAtCard(ability.getSourceId()) : null;
++                if (object == null) {
++                    object = game.getObject(ability.getSourceId());
++                }
+                 boolean isObjectInGame = ability.getSourceId() == null || object != null; // Commander effects have no sourceId
+                 boolean hasOwnerLeftGame = false;
+                 if (object instanceof Card) {
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index 0924cc7..8f810d6 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -190,7 +190,7 @@ public abstract class GameImpl implements Game {
+     // Bridge event log: structured action events for MCP clients.
+     // Transient and NOT copied — simulation copies get null (recordBridgeEvent checks for this).
+     private transient List<BridgeLogEntry> bridgeEventBuffer;
+-    private transient LabReceipts labReceipts;          // like the buffer it writes to: null on copies
++    private transient LabReceipts labReceipts;          // like the buffer it writes to: null on copies
+ 
+     private static final Set<GameEvent.EventType> BRIDGE_EVENT_TYPES = Set.of(
+             GameEvent.EventType.SPELL_CAST,
+@@ -221,7 +221,7 @@ public abstract class GameImpl implements Game {
+         this.gameSeq = new AtomicInteger(0);
+         this.shortIdRegistry = new ShortIdRegistry();
+         this.bridgeEventBuffer = Collections.synchronizedList(new ArrayList<>());
+-        this.labReceipts = new LabReceipts(this::bufferReceipt);
++        this.labReceipts = new LabReceipts(this::bufferReceipt);
+ 
+         initGameDefaultWatchers();
+     }
+@@ -828,6 +828,13 @@ public abstract class GameImpl implements Game {
+         return state.getBattlefield().getPermanentsEntering();
+     }
+ 
++    /**
++     * Commander AI Lab (engine patch 0037): a card to be read only. In a copy of the game it may still be the original's.
++     */
++    public Card lookAtCard(UUID cardId) {
++        return cardId == null ? null : LazyCardMap.look(gameCards, cardId);
++    }
++
+     @Override
+     public Card getCard(UUID cardId) {
+         if (cardId == null) {
+@@ -1984,9 +1991,9 @@ public abstract class GameImpl implements Game {
+         } finally {
+             if (top != null) {
+                 state.getStack().remove(top, this); // seems partly redundant because move card from stack to grave is already done and the stack removed
+-                if (!wasError && labReceipts != null) {
+-                    labReceipts.resolved(top.getId(), this);
+-                }
++                if (!wasError && labReceipts != null) {
++                    labReceipts.resolved(top.getId(), this);
++                }
+                 if (!wasError) {
+                     checkInfiniteLoop(top.getSourceId());
+                 }
+@@ -3676,9 +3683,9 @@ public abstract class GameImpl implements Game {
+     public void fireEvent(GameEvent event) {
+         if (!simulation) {
+             recordBridgeEvent(event);
+-            if (labReceipts != null) {
+-                labReceipts.event(event, this);
+-            }
++            if (labReceipts != null) {
++                labReceipts.event(event, this);
++            }
+         }
+         state.handleEvent(event, this);
+     }
+@@ -4605,18 +4612,18 @@ public abstract class GameImpl implements Game {
+         }
+     }
+ 
+-    @Override
+-    public LabReceipts getLabReceipts() {
+-        return simulation ? null : labReceipts;
+-    }
+-
+-    private void bufferReceipt(String playerName, String receipt) {
+-        synchronized (bridgeEventBuffer) {
+-            bridgeEventBuffer.add(new BridgeLogEntry(bridgeEventBuffer.size(), getGameSeq(), BridgeLogEntry.LAB_RECEIPT, getTurnNum(),
+-                    null, null, null, playerName, receipt, null, 0, false));
+-        }
+-    }
+-
++    @Override
++    public LabReceipts getLabReceipts() {
++        return simulation ? null : labReceipts;
++    }
++
++    private void bufferReceipt(String playerName, String receipt) {
++        synchronized (bridgeEventBuffer) {
++            bridgeEventBuffer.add(new BridgeLogEntry(bridgeEventBuffer.size(), getGameSeq(), BridgeLogEntry.LAB_RECEIPT, getTurnNum(),
++                    null, null, null, playerName, receipt, null, 0, false));
++        }
++    }
++
+     @Override
+     public List<BridgeLogEntry> getBridgeEventsSince(int cursor, UUID playerId) {
+         if (bridgeEventBuffer == null) {
+@@ -4633,10 +4640,10 @@ public abstract class GameImpl implements Game {
+                     Player requestingPlayer = getPlayer(playerId);
+                     if (requestingPlayer != null && requestingPlayer.getName().equals(entry.player())) {
+                         result.add(entry);
+-                    } else if (!BridgeLogEntry.LAB_RECEIPT.equals(entry.type())) {
++                    } else if (!BridgeLogEntry.LAB_RECEIPT.equals(entry.type())) {
+                         result.add(entry.redacted());
+                     }
+-                } else if (!BridgeLogEntry.LAB_RECEIPT.equals(entry.type())) {
++                } else if (!BridgeLogEntry.LAB_RECEIPT.equals(entry.type())) {
+                     result.add(entry.redacted());
+                 }
+             }
+diff --git a/Mage/src/main/java/mage/game/LazyCardMap.java b/Mage/src/main/java/mage/game/LazyCardMap.java
+index d792a8c..3b1b552 100644
+--- a/Mage/src/main/java/mage/game/LazyCardMap.java
++++ b/Mage/src/main/java/mage/game/LazyCardMap.java
+@@ -66,6 +66,13 @@ public final class LazyCardMap extends AbstractMap<UUID, Card> {
+         return null;
+     }
+ 
++    /**
++     * The card as it stands, to be read and not changed: nothing is copied for it.
++     */
++    static Card look(Map<UUID, Card> cards, UUID id) {
++        return peek(cards, id);
++    }
++
+     private static Card peek(Map<UUID, Card> cards, Object id) {
+         if (cards instanceof LazyCardMap) {
+             LazyCardMap lazy = (LazyCardMap) cards;
+diff --git a/Mage/src/main/java/mage/util/RandomUtil.java b/Mage/src/main/java/mage/util/RandomUtil.java
+index 7aa5f78..c416c55 100644
+--- a/Mage/src/main/java/mage/util/RandomUtil.java
++++ b/Mage/src/main/java/mage/util/RandomUtil.java
+@@ -22,9 +22,26 @@ public final class RandomUtil {
+     // another player's shuffles. Empty outside a seeded game: every call then uses the game's generator, as before.
+     private static final Map<UUID, Random> playerRandoms = new ConcurrentHashMap<>();
+ 
++    // Commander AI Lab (engine patch 0036): a thread that thinks ahead on a copy of the game draws from a generator of its own.
++    // The copies hold players with the same ids, so without it every simulated shuffle moved the real game's random numbers.
++    private static final ThreadLocal<Random> simulation = new ThreadLocal<>();
++
+     private RandomUtil() {
+     }
+ 
++    /**
++     * From now on this thread draws everything from this generator; null ends it. Returns the one before, to be put back.
++     */
++    public static Random simulate(Random own) {
++        Random before = simulation.get();
++        if (own == null) {
++            simulation.remove();
++        } else {
++            simulation.set(own);
++        }
++        return before;
++    }
++
+     /**
+      * Commander AI Lab (engine patch 0014): starts the per-player generators of a seeded game. Each player's seed
+      * comes from the game seed and the player's seat key (see {@link #playerSeed}). A game seed of 0 (unseeded
+@@ -100,6 +117,10 @@ public final class RandomUtil {
+      * game's generator, as before.
+      */
+     public static Random getRandom(UUID playerId) {
++        Random own = simulation.get();
++        if (own != null) {
++            return own;
++        }
+         if (playerId != null) {
+             Random playerRandom = playerRandoms.get(playerId);
+             if (playerRandom != null) {
+@@ -141,23 +162,24 @@ public final class RandomUtil {
+     }
+ 
+     public static Random getRandom() {
+-        return random;
++        Random own = simulation.get();
++        return own != null ? own : random;
+     }
+ 
+     public static int nextInt() {
+-        return random.nextInt();
++        return getRandom().nextInt();
+     }
+ 
+     public static int nextInt(int max) {
+-        return random.nextInt(max);
++        return getRandom().nextInt(max);
+     }
+ 
+     public static boolean nextBoolean() {
+-        return random.nextBoolean();
++        return getRandom().nextBoolean();
+     }
+ 
+     public static double nextDouble() {
+-        return random.nextDouble();
++        return getRandom().nextDouble();
+     }
+ 
+     public static Color nextColor() {

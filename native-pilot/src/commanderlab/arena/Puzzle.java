@@ -144,7 +144,7 @@ public final class Puzzle {
         Thread t = new Thread(null, () -> game.start(me.getId()), "GAME puzzle", 64L << 20);
         t.setDaemon(true);
         t.start();
-        long end = System.nanoTime() + 60000000000L;
+        long end = System.nanoTime() + 240000000000L;
         while (t.isAlive() && game.getTurnNum() < 2 && System.nanoTime() < end) {
             t.join(20);
         }

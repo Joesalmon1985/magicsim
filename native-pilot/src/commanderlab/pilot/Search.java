@@ -234,7 +234,10 @@ final class Search {
         root = new Node();
         root.game = World.imagine(real, me, react, judge, seed);
         root.world = ((SimPlayer) root.game.getPlayer(me)).world;
-        settle(root);
+        World.aside(seed, () -> {
+            settle(root);       // it may play on to see whether a debt can be paid
+            return null;
+        });
         best = root;
     }
 
@@ -688,8 +691,8 @@ final class Search {
             m.world.onward = true;
             enter(m);
             boolean alive = act(m, new Step()) && judge.position(m.game, me, m.world.hidden) > -Judge.WIN;
-            if (alive && owes(m.game)) {
-                // it has reached another turn, and that is its last
+            for (int i = 0; i < 4 && alive && owes(m.game); i++) {
+                // it has reached another main phase or turn, and that may be its last
                 m.world.turn = m.game.getTurnNum();
                 m.world.asked = 0;
                 alive = act(m, new Step()) && judge.position(m.game, me, m.world.hidden) > -Judge.WIN;

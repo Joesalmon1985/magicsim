@@ -1,0 +1,56 @@
+From c7717ae5dad2fbfbc6fd9054d5972303033240a4 Mon Sep 17 00:00:00 2001
+Date: Sat, 2 Jan 2027 10:00:24 +0000
+Subject: [PATCH] 0039: imagined games do not work out effects again for the
+ next player after a pass
+
+---
+ Mage/src/main/java/mage/game/GameImpl.java | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index 40d0f45..d2d9857 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -1839,6 +1839,7 @@ public abstract class GameImpl implements Game {
+         int priorityErrorsCount = 0;
+         infiniteLoopCounter = 0;
+         int rollbackBookmarkOnPriorityStart = 0;
++        boolean settled = false;
+         clearAllBookmarks();
+         try {
+             applyEffects();
+@@ -1861,8 +1862,16 @@ public abstract class GameImpl implements Game {
+                         while (!player.isPassed() && player.canRespond() && !isPaused() && !checkIfGameIsOver()) {
+                             if (!resuming) {
+                                 // 603.3. Once an ability has triggered, its controller puts it on the stack as an object that's not a card the next time a player would receive priority
+-                                checkStateAndTriggered();
+-                                applyEffects();
++                                // commander-lab patch 0039: in an imagined game nothing is worked out again for the next player when the one before has only passed
++                                if (!simulation) {
++                                    checkStateAndTriggered();
++                                    applyEffects();
++                                } else if (!settled) {
++                                    if (checkStateAndTriggered()) {
++                                        applyEffects();
++                                    }
++                                    settled = true;
++                                }
+                                 if (state.getStack().isEmpty()) {
+                                     resetLKI();
+                                 }
+@@ -1877,6 +1886,7 @@ public abstract class GameImpl implements Game {
+                                     }
+                                     getState().handleSimultaneousEvent(this); // needed here to handle triggers e.g. from paying costs like sacrificing a creatures before LKIShort is cleared
+                                     applyEffects();
++                                    settled = false;
+                                 }
+                                 if (isPaused()) {
+                                     return;
+@@ -1895,6 +1905,7 @@ public abstract class GameImpl implements Game {
+                                 resolve();
+                                 checkConcede();
+                                 applyEffects();
++                                settled = false;
+                                 state.getPlayers().resetPassed();
+                                 fireUpdatePlayersEvent();
+                                 resetShortLivingLKI();

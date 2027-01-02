@@ -1,0 +1,119 @@
+From 071b8b5c12ab2ac4bf51c3bfc30b03af42401253 Mon Sep 17 00:00:00 2001
+Date: Sat, 2 Jan 2027 09:39:51 +0000
+Subject: [PATCH] 0038 waiting triggers without their source, fixed mana
+ options shared, no rollback copies in simulations
+
+---
+ .../main/java/mage/abilities/AbilityImpl.java | 23 +++++++++++++------
+ .../mage/abilities/TriggeredAbilities.java    |  7 +++++-
+ .../abilities/costs/mana/ManaCostImpl.java    |  3 ++-
+ Mage/src/main/java/mage/game/GameImpl.java    |  2 +-
+ 4 files changed, 25 insertions(+), 10 deletions(-)
+
+diff --git a/Mage/src/main/java/mage/abilities/AbilityImpl.java b/Mage/src/main/java/mage/abilities/AbilityImpl.java
+index bc35c1a..0593f84 100644
+--- a/Mage/src/main/java/mage/abilities/AbilityImpl.java
++++ b/Mage/src/main/java/mage/abilities/AbilityImpl.java
+@@ -1310,13 +1310,8 @@ public abstract class AbilityImpl implements Ability {
+         // Commander AI Lab (engine patch 0037): most abilities of a Commander game wait in libraries and hands for the
+         // battlefield. Nothing below can answer yes for them, so the source object need not be looked up (and, in a copy of
+         // the game, not be copied) to say no.
+-        if (zone == Zone.BATTLEFIELD && sourceObject == null && sourceId != null
+-                && (event == null || !isEventCanLookBackInTime(event))) {
+-            Zone now = game.getState().getZone(sourceId);
+-            if (now != null && now != Zone.BATTLEFIELD && game.getPermanentEntering(sourceId) == null
+-                    && game.getState().getBattlefield().getPermanent(sourceId) == null) {
+-                return false;
+-            }
++        if (sourceObject == null && isWaiting(this, game, event)) {
++            return false;
+         }
+         if (!this.hasSourceObjectAbility(game, sourceObject, event)) {
+             return false;
+@@ -1404,6 +1399,20 @@ public abstract class AbilityImpl implements Ability {
+         return false;
+     }
+ 
++    /**
++     * Commander AI Lab (engine patch 0037): an ability that works on the battlefield, of a card that lies somewhere else, and an
++     * event that does not look back in time.
++     */
++    public static boolean isWaiting(Ability ability, Game game, GameEvent event) {
++        UUID source = ability.getSourceId();
++        if (ability.getZone() != Zone.BATTLEFIELD || source == null || event != null && isEventCanLookBackInTime(event)) {
++            return false;
++        }
++        Zone now = game.getState().getZone(source);
++        return now != null && now != Zone.BATTLEFIELD && game.getPermanentEntering(source) == null
++                && game.getState().getBattlefield().getPermanent(source) == null;
++    }
++
+     public static boolean isEventCanLookBackInTime(GameEvent event) {
+         if (event == null) {
+             return false;
+diff --git a/Mage/src/main/java/mage/abilities/TriggeredAbilities.java b/Mage/src/main/java/mage/abilities/TriggeredAbilities.java
+index 423aedb..361625c 100644
+--- a/Mage/src/main/java/mage/abilities/TriggeredAbilities.java
++++ b/Mage/src/main/java/mage/abilities/TriggeredAbilities.java
+@@ -3,6 +3,7 @@ package mage.abilities;
+ import mage.MageObject;
+ import mage.constants.Zone;
+ import mage.game.Game;
++import mage.game.GameImpl;
+ import mage.game.events.GameEvent;
+ import mage.game.events.NumberOfTriggersEvent;
+ import mage.game.permanent.Permanent;
+@@ -228,6 +229,9 @@ public class TriggeredAbilities extends LinkedHashMap<String, TriggeredAbility>
+                     .map(p -> "- " + p.toString())
+                     .collect(Collectors.joining("\n")) + "\n");
+         }
++        if (AbilityImpl.isWaiting(ability, game, event)) {
++            return;     // commander-lab patch 0037: its source object need not even be looked up
++        }
+         MageObject object = game.getObject(ability.getSourceId());
+         if (ability.isInUseableZone(game, object, event)) {
+             if (event == null || !game.getContinuousEffects().preventedByRuleModification(event, ability, game, false)) {
+@@ -332,7 +336,8 @@ public class TriggeredAbilities extends LinkedHashMap<String, TriggeredAbility>
+ 
+     public void removeAbilitiesOfNonExistingSources(Game game) {
+         // e.g. Token that had triggered abilities
+-        entrySet().removeIf(entry -> game.getObject(entry.getValue().getSourceId()) == null
++        entrySet().removeIf(entry -> (!(game instanceof GameImpl) || ((GameImpl) game).lookAtCard(entry.getValue().getSourceId()) == null)   // patch 0037
++                && game.getObject(entry.getValue().getSourceId()) == null
+                 && game.getState().getHelperEmblems().stream().noneMatch(emblem -> emblem.getId().equals(entry.getValue().getSourceId()))
+                 && game.getState().getDesignations().stream().noneMatch(designation -> designation.getId().equals(entry.getValue().getSourceId())));
+     }
+diff --git a/Mage/src/main/java/mage/abilities/costs/mana/ManaCostImpl.java b/Mage/src/main/java/mage/abilities/costs/mana/ManaCostImpl.java
+index f8a1f82..57f55aa 100644
+--- a/Mage/src/main/java/mage/abilities/costs/mana/ManaCostImpl.java
++++ b/Mage/src/main/java/mage/abilities/costs/mana/ManaCostImpl.java
+@@ -39,7 +39,7 @@ public abstract class ManaCostImpl extends CostImpl implements ManaCost {
+         this.payment = manaCost.payment.copy();
+         this.usedManaToPay = manaCost.usedManaToPay.copy();
+         this.cost = manaCost.cost.copy();
+-        this.options = manaCost.options.copy();
++        this.options = manaCost.options;    // commander-lab patch 0037: fixed once the cost is built (setPhyrexian makes its own)
+         if (manaCost.sourceFilter != null) {
+             this.sourceFilter = manaCost.sourceFilter.copy();
+         }
+@@ -324,6 +324,7 @@ public abstract class ManaCostImpl extends CostImpl implements ManaCost {
+     @Override
+     public void setPhyrexian(boolean phyrexian) {
+         if (phyrexian) {
++            this.options = this.options.copy();
+             this.options.add(Mana.GenericMana(0));
+         }
+         this.phyrexian = phyrexian;
+diff --git a/Mage/src/main/java/mage/game/GameImpl.java b/Mage/src/main/java/mage/game/GameImpl.java
+index 8f810d6..40d0f45 100644
+--- a/Mage/src/main/java/mage/game/GameImpl.java
++++ b/Mage/src/main/java/mage/game/GameImpl.java
+@@ -4204,7 +4204,7 @@ public abstract class GameImpl implements Game {
+ 
+     @Override
+     public void saveRollBackGameState() {
+-        if (gameOptions.rollbackTurnsAllowed) {
++        if (gameOptions.rollbackTurnsAllowed && !simulation) {      // commander-lab patch 0037: nobody rolls an imagined game back
+             int toDelete = getTurnNum() - ROLLBACK_TURNS_MAX;
+             if (toDelete > 0) {
+                 gameStatesRollBack.remove(toDelete);
