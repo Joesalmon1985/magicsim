@@ -147,9 +147,20 @@ public class NativePilot extends Seat implements Arena.Told {
                 mind.followed++;
                 return step(game);
             }
+            if (mind.expected != null) {
+                int i = 0;
+                while (i < now.length() && i < mind.expected.length() && now.charAt(i) == mind.expected.charAt(i)) {
+                    i++;
+                }
+                log(game, "not as expected: " + cut(mind.expected, i) + " but " + cut(now, i));
+            }
             mind.line.clear();
         }
-        return search(game, false, 250L * skill, 0);
+        return search(game, false, 150L * skill, 0);
+    }
+
+    private static String cut(String s, int i) {
+        return s.substring(Math.max(0, i - 40), Math.min(s.length(), i + 40));
     }
 
     private boolean answer(Game game) {
@@ -179,7 +190,10 @@ public class NativePilot extends Seat implements Arena.Told {
                 s.baseline();
             }
             s.run(100000);
-        } catch (RuntimeException e) {
+            if (!react) {
+                s.ahead(5, 60, millis * 3 / 2);
+            }
+        } catch (RuntimeException | StackOverflowError e) {
             log(game, "search failed: " + e);
             if (LOG) {
                 e.printStackTrace(System.out);
@@ -199,7 +213,7 @@ public class NativePilot extends Seat implements Arena.Told {
             line = List.of();
         }
         if (!react || !line.isEmpty()) {
-            log(game, String.format("%d tried in %d ms, %.1f -> %.1f: %s", s.tried, took / 1000000, s.root.value, s.best.value,
+            log(game, String.format("%d tried in %d ms, %.1f -> %.1f (then %.0f): %s", s.tried, took / 1000000, s.root.value, s.best.value, s.best.later,
                     line.stream().limit(12).map(x -> x.what.split("\\|")[0] + x.script.stream().map(e -> "/" + e.name()).reduce("", String::concat)).toList()));
         }
         mind.line.addAll(line);

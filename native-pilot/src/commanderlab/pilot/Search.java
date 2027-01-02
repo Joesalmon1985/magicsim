@@ -43,14 +43,14 @@ final class Search {
         World world;
         Node parent;
         List<Step> steps = List.of();
-        double value;
+        double value, later;
         boolean over;
         int depth;
         String shape;
         Map<String, Integer> stock;
     }
 
-    private record Move(Node from, Step step, double hope, int serial, int first, List<Step> loop) {
+    private record Move(Node from, Step step, double hope, int serial, int first, List<Step> loop, int rounds) {
     }
 
     static int sims, lost;
@@ -64,7 +64,99 @@ final class Search {
     private final Set<String> banned;
     private int serial;
     Node root, best;
+    private final List<Node> nodes = new ArrayList<>();
     int tried;
+
+    /** The same thoughts one turn later: the root is a game that has been played on to the next own main phase. */
+    private Search(Node later, UUID me, Judge judge, long seed, long millis, Set<String> banned) {
+        this.judge = judge;
+        this.me = me;
+        this.seed = seed;
+        this.banned = banned;
+        end = System.nanoTime() + millis * 1000000;
+        root = later;
+        best = root;
+    }
+
+    /**
+     * Plays the best few ends of this turn on, the others passing, and looks what its own next turn could make of each of them with the
+     * cards known now. What is worth most then is what this turn should aim for.
+     */
+    Node ahead(int width, int most, long millis) {
+        if (best.value >= Judge.WIN || root.world.react) {
+            return best;
+        }
+        List<Node> ends = new ArrayList<>();
+        nodes.add(root);
+        nodes.sort((a, b) -> Double.compare(b.value, a.value));
+        Set<String> kinds = new HashSet<>();
+        for (Node n : nodes) {
+            if (ends.size() >= width || n.value < best.value - 25) {
+                break;
+            }
+            if (kinds.add(kind(n))) {
+                ends.add(n);
+            }
+        }
+        if (ends.size() < 2) {
+            return best;
+        }
+        long stop = System.nanoTime() + millis * 1000000;
+        Node first = best;
+        double top = -1e9;
+        for (int i = 0; i < ends.size(); i++) {
+            Node n = ends.get(i);
+            long share = (stop - System.nanoTime()) / 1000000 / (ends.size() - i);
+            if (share < 20) {
+                break;
+            }
+            Double later = World.aside(seed + 1, () -> next(n, share, most));
+            double v = later == null ? n.value - 5 : later >= Judge.WIN ? n.value + 120 : 0.4 * n.value + 0.6 * later;
+            n.later = later == null ? Double.NaN : later;
+            if (v > top) {
+                top = v;
+                first = n;
+            }
+        }
+        best = first;
+        return best;
+    }
+
+    private Double next(Node n, long millis, int most) {
+        Node m = new Node();
+        m.game = World.copy(n.game);
+        m.world = n.world.fork(new Tape(List.of()));
+        m.world.onward = true;
+        enter(m);
+        Step pass = new Step();
+        if (!act(m, pass)) {
+            return null;
+        }
+        if (Math.abs(judge.position(m.game, me, m.world.hidden)) >= Judge.WIN) {
+            return judge.position(m.game, me, m.world.hidden);
+        }
+        m.world.onward = false;
+        m.world.turn = m.game.getTurnNum();
+        m.world.asked = 0;
+        settle(m);
+        Search s = new Search(m, me, judge, seed + 1, millis, banned);
+        s.run(most);
+        tried += s.tried;
+        return s.best.value;
+    }
+
+    /** What distinguishes two ends of a turn for the next one: the cards left and the table. */
+    private String kind(Node n) {
+        Map<String, Integer> names = new TreeMap<>();
+        for (UUID id : n.game.getPlayer(me).getHand()) {
+            Card c = n.game.getCard(id);
+            names.merge("h" + (c == null || n.world.unknown(id) ? "?" : c.getName()), 1, Integer::sum);
+        }
+        for (Permanent p : n.game.getBattlefield().getAllActivePermanents(me)) {
+            names.merge(p.getName(), 1, Integer::sum);
+        }
+        return names.toString();
+    }
 
     Search(Game real, UUID me, boolean react, Judge judge, long seed, long millis, Set<String> banned) {
         this.judge = judge;
@@ -119,6 +211,7 @@ final class Search {
                     lost++;
                     continue;
                 }
+                nodes.add(n);
                 if (better(n)) {
                     best = n;
                 }
@@ -167,12 +260,12 @@ final class Search {
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            queue.add(new Move(n, s, n.value + hope(a, o, zone, p, n.game) - n.depth * 0.2, serial++, 0, null));
+            queue.add(new Move(n, s, n.value + hope(a, o, zone, p, n.game) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
             s.what = "pass";
-            queue.add(new Move(n, s, n.value + (n.game.getTurnPhaseType() == TurnPhase.PRECOMBAT_MAIN ? 1.5 : 0.5), serial++, 0, null));
+            queue.add(new Move(n, s, n.value + (n.game.getTurnPhaseType() == TurnPhase.PRECOMBAT_MAIN ? 1.5 : 0.5), serial++, 0, null, 0));
         }
     }
 
@@ -218,7 +311,7 @@ final class Search {
                 s.what = m.step.what;
                 s.script = tape.instead(i, j);
                 double less = 1.5 + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5);
-                queue.add(new Move(m.from, s, m.hope - less, serial++, i + 1, null));
+                queue.add(new Move(m.from, s, m.hope - less, serial++, i + 1, null, 0));
             }
         }
         if (!fine) {
@@ -232,6 +325,13 @@ final class Search {
         settle(n);
         done.after = state(n, false);
         done.news = m.from.world.hidden.size() != n.world.hidden.size() || fresh(n) != fresh(m.from);
+        // an ability that could be used again at once: several times is a plan of its own (cards for life, say)
+        if (m.step.ability != null && n.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD && !n.over
+                && !(m.step.ability instanceof PlayLandAbility) && m.from.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD) {
+            for (int k : new int[]{4, 9}) {
+                queue.add(new Move(n, null, n.value + 2, serial++, 0, List.of(done), k));
+            }
+        }
         return n;
     }
 
@@ -264,7 +364,7 @@ final class Search {
             g.getState().handleSimultaneousEvent(g);
             g.applyEffects();
             g.resume();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | StackOverflowError e) {
             return false;
         }
         return !n.world.stuck && g.getTotalErrorsCount() == 0;
@@ -293,7 +393,7 @@ final class Search {
                     less |= d < 0;
                 }
                 if (more > 0 && !less) {
-                    queue.add(new Move(n, null, n.value + 1000, serial++, 0, cycle));
+                    queue.add(new Move(n, null, n.value + 1000, serial++, 0, cycle, 130));
                 }
                 return;
             }
@@ -315,7 +415,7 @@ final class Search {
         List<Step> done = new ArrayList<>();
         int rounds = 0;
         long stop = Math.min(end + 3000000000L, System.nanoTime() + 6000000000L);
-        while (rounds < 130 && System.nanoTime() < stop) {
+        while (rounds < m.rounds && System.nanoTime() < stop) {
             for (Step s : m.loop) {
                 n.world = n.world.fork(new Tape(s.script));
                 enter(n);
@@ -334,7 +434,7 @@ final class Search {
                     return n;
                 }
             }
-            if (!n.shape.equals(m.from.shape)) {
+            if (m.rounds > 20 && !n.shape.equals(m.from.shape)) {
                 break;
             }
             rounds++;

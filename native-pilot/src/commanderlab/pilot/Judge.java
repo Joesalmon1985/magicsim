@@ -205,6 +205,10 @@ final class Judge {
             }
             v += plan.progress(p, game, hidden);
             int left = p.getLibrary().size();
+            if (left > 0 && hidden != null) {
+                UUID top = p.getLibrary().getCardList().get(0);
+                v += hidden.contains(top) ? 0 : inHand(game.getCard(top), p, game) * 0.8;
+            }
             v -= left == 0 ? 400 : left < 8 ? 30 : 0;
         } else {
             v += Math.min(p.getHand().size(), 7) * UNKNOWN * 0.8;

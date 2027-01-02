@@ -55,7 +55,8 @@ final class Plan {
                             r.parts.add(names);
                         }
                         String gains = String.valueOf(c.get("gains"));
-                        r.weight = "win".equals(c.has("kind") && !c.get("kind").isJsonNull() ? c.get("kind").getAsString() : "") ? 1 : gains.contains("mana") ? 0.5 : 0.3;
+                        String kind = c.has("kind") && !c.get("kind").isJsonNull() ? c.get("kind").getAsString() : "";
+                        r.weight = "synergy".equals(kind) ? 0.08 : "win".equals(kind) ? 1 : gains.contains("mana") ? 0.5 : 0.3;
                         all.add(r);
                     }
                 } catch (Exception e) {
@@ -108,6 +109,11 @@ final class Plan {
                 res.merge(c.getName(), 0.8, Math::max);
             }
         }
+        for (Card c : top(me, game)) {
+            if (hidden != null && !hidden.contains(c.getId())) {
+                res.merge(c.getName(), 0.65, Math::max);       // put there by its own tutor
+            }
+        }
         for (UUID id : me.getCommandersIds()) {
             Card c = game.getCard(id);
             if (c != null) {
@@ -118,6 +124,10 @@ final class Plan {
             res.merge(c.getName(), 0.25, Math::max);
         }
         return res;
+    }
+
+    private static List<Card> top(Player me, Game game) {
+        return me.getLibrary().hasCards() ? List.of(game.getCard(me.getLibrary().getCardList().get(0))) : List.of();
     }
 
     private static double near(Route r, Map<String, Double> at, String with) {

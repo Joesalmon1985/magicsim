@@ -22,7 +22,10 @@ import java.util.function.Supplier;
 final class World {
 
     final UUID me;
-    final int turn;
+    /** The turn that is thought about; once it is over the game stops. */
+    int turn;
+    /** Let everything pass until its own next main phase, whichever turn that is. */
+    boolean onward;
     /** Think about answers only: stop as soon as the stack is empty. */
     final boolean react;
     final Judge judge;
@@ -42,6 +45,7 @@ final class World {
     World fork(Tape tape) {
         World w = new World(me, turn, react, judge, new HashSet<>(hidden));
         w.tape = tape;
+        w.onward = onward;
         return w;
     }
 

@@ -60,6 +60,14 @@ final class SimPlayer extends Seat {
             return false;
         }
         boolean mine = getId().equals(world.me), still = game.getStack().isEmpty();
+        if (world.onward) {
+            if (mine && still && game.isMainPhase() && game.isActivePlayer(getId()) && game.getTurnNum() != world.turn) {
+                game.pause();
+                return false;
+            }
+            pass(game);
+            return false;
+        }
         if (game.getTurnNum() != world.turn || still && (world.react || mine && game.isMainPhase() && game.isActivePlayer(getId()))) {
             game.pause();
             return false;

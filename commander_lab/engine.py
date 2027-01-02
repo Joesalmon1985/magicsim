@@ -374,6 +374,10 @@ def write_server_config(engine: Engine, dest: Path, port: int, bind: str | None 
         server.set("serverAddress", bind)  # stock config binds 0.0.0.0 (every interface)
     server.set("port", str(port))
     server.set("secondaryBindPort", str(port + 8))
+    own = os.environ.get("COMMANDER_LAB_NATIVE_PILOT", "")      # a pilot that lives in the engine (native-pilot/) sits where the Monte Carlo player would
+    for kind in server.iter("playerType") if own else ():
+        if "monte carlo" in kind.get("name", ""):
+            kind.set("className", own)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tree.write(dest, encoding="UTF-8", xml_declaration=True)
     return dest
@@ -388,7 +392,7 @@ def start_server(engine: Engine, group: ProcessGroup, port: int, run_dir: Path, 
     # Exit on OutOfMemoryError so a starved server dies visibly (the runner fails the game and the
     # batch starts a fresh server) instead of hanging the game until the runtime limit.
     args = [str(engine.java), JVM_OPENS, f"-Xmx{heap_mb}m", "-XX:+ExitOnOutOfMemoryError", f"-Dxmage.config.path={cfg}",
-            *extra_jvm]
+            *extra_jvm, *os.environ.get("COMMANDER_LAB_SERVER_JVM", "").split()]
     if node is None:
         args += ["-cp", engine.classpath("Mage.Server"), MAIN_CLASSES["Mage.Server"]]
     else:
