@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class Arena {
 
-    private static final String MAD = "mage.player.ai.ComputerPlayer7";
+    private static final String MAD = "commanderlab.arena.Mad";
 
     private Arena() {
     }

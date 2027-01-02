@@ -235,6 +235,7 @@ final class Search {
         root.game = World.imagine(real, me, react, judge, seed);
         root.world = ((SimPlayer) root.game.getPlayer(me)).world;
         World.aside(seed, () -> {
+            notes = Same.notes(root.game);
             settle(root);       // it may play on to see whether a debt can be paid
             return null;
         });
@@ -309,10 +310,16 @@ final class Search {
                     best = n;
                 }
                 if (!n.over) {
-                    String s = state(n, false);
-                    if (seen.add(s) && !idle(n)) {
+                    if (fresh(n, Same.print(n.game, me, n.world.hidden, notes, true)) && !idle(n)) {
+                        // another position of the same size: not the same, and so not left out, but something really different comes before it
+                        boolean alike = !about.add(look(n.game, me, n.world.hidden, null));
+                        if (alike) {
+                            n.hope -= ALIKE;
+                        }
                         open(n);
-                        loops(n);
+                        if (!alike) {
+                            loops(n);
+                        }
                     }
                 }
             }
@@ -322,6 +329,40 @@ final class Search {
         });
         return this;
     }
+
+    /** Has this position not been reached before? With -Dpilot.audit=true it is also checked that positions taken for the same offer the same and are worth the same. */
+    private boolean fresh(Node n, String print) {
+        boolean first = seen.add(print);
+        if (AUDIT) {
+            List<String> can = new ArrayList<>();
+            n.game.getPlayer(me).getPlayable(n.game, true).forEach(a -> can.add((n.game.getObject(a.getSourceId()) == null ? "" : n.game.getObject(a.getSourceId()).getName()) + "|" + a));
+            Collections.sort(can);
+            String is = can + String.format(" %.3f", n.value);
+            audited.computeIfAbsent(print, k -> is);
+            String loose = look(n.game, me, n.world.hidden, null);
+            audited.computeIfAbsent(loose, k -> is);
+            AUDITED[0]++;
+            AUDITED[1] += first ? 0 : 1;
+            AUDITED[2] += audited.get(print).equals(is) ? 0 : 1;
+            if (!audited.get(print).equals(is) && AUDITED[2] < 6) {
+                System.out.println("AUDIT " + audited.get(print) + "\n  but " + is + "\n  at " + print);
+            }
+            AUDITED[3] += loosely.add(loose) ? 0 : 1;
+            AUDITED[4] += audited.get(loose).equals(is) ? 0 : 1;
+        }
+        return first;
+    }
+
+    private static final double ALIKE = Double.parseDouble(System.getProperty("pilot.alike", "100"));
+    private final Set<String> about = new HashSet<>();
+
+    private static final boolean AUDIT = Boolean.getBoolean("pilot.audit");
+    /** Positions, taken for the same, of those not the same; and the last two for a comparison by amounts. */
+    static final int[] AUDITED = new int[5];
+    private final Map<String, String> audited = new HashMap<>();
+    private final Set<String> loosely = new HashSet<>();
+    /** What the rules had noted about objects when the thinking began. */
+    private Map<String, String> notes = Map.of();
 
     private boolean better(Node n) {
         return n.value > best.value + 0.01;
@@ -755,11 +796,8 @@ final class Search {
                 }
             }
             if (a.parent.shape != null && a.parent.shape.equals(n.shape) && !n.steps.get(n.steps.size() - 1).afloat) {
-                boolean same = true;
-                for (String k : union(a.parent.stock, n.stock)) {
-                    same &= n.stock.getOrDefault(k, 0) <= a.parent.stock.getOrDefault(k, 0);
-                }
-                if (same) {
+                Mana was = a.parent.game.getPlayer(me).getManaPool().getMana(), is = n.game.getPlayer(me).getManaPool().getMana();
+                if (Same.covers(was, is) && Same.print(a.parent.game, me, a.parent.world.hidden, notes, false).equals(Same.print(n.game, me, n.world.hidden, notes, false))) {
                     return true;
                 }
             }
@@ -807,6 +845,7 @@ final class Search {
         int rounds = 0;
         Mana held = n.game.getPlayer(me).getManaPool().getMana();
         Map<String, Integer> had = m.from.stock, before = had;
+        String still = m.rounds > 20 ? Same.print(n.game, me, n.world.hidden, notes, false) : "";
         long stop = Math.min(end + 3000000000L, now() + 6000000000L);
         while (rounds < m.rounds && now() < stop) {
             for (Step s : m.loop) {
@@ -855,11 +894,12 @@ final class Search {
                 break;
             }
             if (m.rounds > 20 && rounds >= 2 && mana >= 12) {
-                // two rounds more by the rules, and nothing has changed but the mana: the rest of them need not be looked at
+                // two rounds more by the rules, and the very same position but for more mana in no colour less: what was done once can be done again
                 Mana now = n.game.getPlayer(me).getManaPool().getMana();
-                boolean only = true;
-                for (String k : union(had, n.stock)) {
-                    only &= k.equals("pool") || had.getOrDefault(k, 0).equals(n.stock.getOrDefault(k, 0));
+                boolean only = Same.covers(now, held) && still.equals(Same.print(n.game, me, n.world.hidden, notes, false));
+                if (TRACE && !only) {
+                    List<String> x = List.of(still.split("[\\n,]")), y = List.of(Same.print(n.game, me, n.world.hidden, notes, false).split("[\\n,]"));
+                    System.out.println("UNLIKE " + x.stream().filter(q -> !y.contains(q)).toList() + " now " + y.stream().filter(q -> !x.contains(q)).toList());
                 }
                 Mana gain = now.copy();
                 gain.subtract(held);

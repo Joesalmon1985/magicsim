@@ -138,7 +138,8 @@ public class NativePilot extends Seat implements Arena.Told {
             if (mage.util.RandomUtil.nextInt() != next) {
                 return "touched the random numbers of the game";
             }
-            return String.format("%.1f -> %.1f (then %.0f), %d tried: %s", s.root.value, s.best.value, s.best.later, s.tried, s.line().stream().map(Search.Step::show).toList());
+            String audit = Boolean.getBoolean("pilot.audit") ? " audit " + java.util.Arrays.toString(Search.AUDITED) : "";
+            return audit + String.format("%.1f -> %.1f (then %.0f), %d tried: %s", s.root.value, s.best.value, s.best.later, s.tried, s.line().stream().map(Search.Step::show).toList());
         }
     }
 

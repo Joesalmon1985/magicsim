@@ -12,3 +12,13 @@ In force from now; the specialist parity programme rests at 7a8f2307. Condensed 
    Measures: wins, speed, winning chances seen and carried out, interaction, reliability, throughput, decision time, search efficiency, unfamiliar decks.
 8. **Engineering**: simple, correct, modular, fast. Remove what has a validated replacement. Do not play to the tests.
 9. **Conduct**: twelve hours alone, few tokens, a good share of it on games. Commit often. At the end: architecture and why, what was kept or replaced, comparisons, weaknesses, evidence, next priorities. No claim that was not shown.
+
+## Refinements from the interim review (2 Jan 2027, same session, nothing restarts)
+
+1. State equivalence and loop acceleration must keep native simulation correct: positions that differ in substance are never equal because their resource counts are.
+2. Opponents must not simply pass in simulations: plausible opposition, disruption and threats over several turns, efficiently. Their card pools are inferred from what may be known, not read from exact hidden decklists.
+3. Strategic planning beyond the nearest combination: compare disruption, development, combat, protection and other routes to victory.
+4. Real synergy understanding, not single-card categories and static values; tactical knowledge makes the search cleverer and cheaper.
+5. Compare early: a first benchmark of E against D, the six specialists and MAD before much more development, at comparable computing budgets, not equal difficulty settings.
+6. Execution failures keep becoming general regression tests; strategic weaknesses are not answered with piles of scoring adjustments and special cases.
+7. Explicit, lasting tactical plans over several turns: a structured sequence of intended actions with assumptions, dependencies and conditional alternatives, used, checked and revised as the game goes on; a configurable horizon; earlier planning and simulation reused. Need not be complete this session, but the architecture must carry it without another redesign.
