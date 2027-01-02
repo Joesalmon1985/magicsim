@@ -35,6 +35,9 @@ final class World {
     Tape tape;
     int asked, questions;
     boolean stuck;
+    /** The others play their turns and answer, instead of letting everything pass; and how often they have answered something. */
+    boolean active;
+    int foiled, acts, actsTurn;
 
     World(UUID me, int turn, boolean react, Judge judge, Set<UUID> hidden) {
         this.me = me;
@@ -48,6 +51,8 @@ final class World {
         World w = new World(me, turn, react, judge, new HashSet<>(hidden));
         w.tape = tape;
         w.onward = onward;
+        w.active = active;
+        w.foiled = foiled;
         return w;
     }
 
@@ -70,9 +75,10 @@ final class World {
 
     /**
      * A copy of the real game as this player may know it: the other players' hands and libraries mixed, its own library shuffled
-     * (but for a top card it may look at), and every one of those cards marked as unknown.
+     * (but for a top card it may look at), and every one of those cards marked as unknown. What the others hide is not what they really hold but a guess;
+     * another number of the table gives another guess, with the own cards where they were.
      */
-    static Game imagine(Game real, UUID me, boolean react, Judge judge, long seed) {
+    static Game imagine(Game real, UUID me, boolean react, Judge judge, long seed, Beliefs beliefs, int table) {
         return aside(seed, () -> {
             Game g = copy(real);
             Set<UUID> hidden = new HashSet<>();
@@ -82,13 +88,13 @@ final class World {
                     g.getState().getPlayers().put(old.getId(), new SimPlayer(old, w));
                 }
             }
-            mix(g, me, real.getPlayer(me) instanceof Seat s && s.topKnown() != null ? s.topKnown() : Set.of(), hidden);
+            mix(g, me, real.getPlayer(me) instanceof Seat s && s.topKnown() != null ? s.topKnown() : Set.of(), hidden, beliefs, seed, table);
             return g;
         });
     }
 
     /** Every card whose place this player cannot know gets a new one. Where it was before makes no difference to where it goes. */
-    private static void mix(Game g, UUID me, Set<UUID> put, Set<UUID> hidden) {
+    private static void mix(Game g, UUID me, Set<UUID> put, Set<UUID> hidden, Beliefs beliefs, long seed, int table) {
         for (Player p : g.getState().getPlayers().values()) {
             if (p.hasLost() || p.hasLeft()) {
                 continue;
@@ -112,8 +118,20 @@ final class World {
                     }
                 }
             }
+            Random random = new Random(seed * 31 + p.getName().hashCode() + (own ? 0 : 7919L * table));
+            if (!own && beliefs != null) {
+                List<Card> known = new ArrayList<>(pool);
+                known.removeIf(c -> !beliefs.met.contains(c.getId()));
+                List<Card> guess = beliefs.guess(p, pool.size() - known.size(), g, me, random);
+                if (guess.size() == pool.size() - known.size()) {
+                    pool.stream().filter(c -> !known.contains(c)).forEach(c -> Beliefs.drop(c, g));
+                    g.loadCards(new java.util.LinkedHashSet<>(guess), p.getId());
+                    pool = known;
+                    pool.addAll(guess);
+                }
+            }
             pool.sort(Comparator.comparing(Card::getName).thenComparing(Card::getId));
-            Collections.shuffle(pool, RandomUtil.getRandom());
+            Collections.shuffle(pool, random);
             if (!own) {
                 List<UUID> kept = new ArrayList<>(p.getHand());
                 p.getHand().clear();
@@ -144,7 +162,7 @@ final class World {
     /** For tests: another game that this player could not tell from this one. */
     static void swap(Game real, UUID me, Set<UUID> put, long seed) {
         aside(seed, () -> {
-            mix(real, me, put, new HashSet<>());
+            mix(real, me, put, new HashSet<>(), null, seed, 0);
             return null;
         });
     }

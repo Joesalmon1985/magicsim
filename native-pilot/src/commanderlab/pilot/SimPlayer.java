@@ -1,10 +1,15 @@
 package commanderlab.pilot;
 
+import mage.MageObject;
 import mage.abilities.Ability;
+import mage.abilities.ActivatedAbility;
+import mage.abilities.PlayLandAbility;
+import mage.cards.Card;
 import mage.cards.Cards;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.match.MatchPlayer;
+import mage.game.stack.StackObject;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.common.TargetCardInLibrary;
@@ -13,7 +18,8 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-/** A player of an imagined game. The one whose thoughts it is stops the game whenever there is something to decide; the others pass. */
+/** A player of an imagined game. The one whose thoughts it is stops the game whenever there is something to decide; the others pass, or
+ * at a table where they act play their turns and answer in the plainest way: enough to tell a line that stands up to them from one that does not. */
 final class SimPlayer extends Seat {
 
     World world;
@@ -95,14 +101,80 @@ final class SimPlayer extends Seat {
                 game.pause();
                 return false;
             }
-            pass(game);
-            return false;
+            return acts(game);
         }
         if (game.getTurnNum() != world.turn || still && (world.react || mine && game.isMainPhase() && game.isActivePlayer(getId()))) {
             game.pause();
             return false;
         }
+        return acts(game);
+    }
+
+    /** True if it did something. */
+    private boolean acts(Game game) {
+        ActivatedAbility a = world.active ? game.getStack().isEmpty() ? develop(game) : reply(game) : null;
+        if (a != null && activateAbility((ActivatedAbility) a.copy(), game)) {
+            return true;
+        }
         pass(game);
         return false;
+    }
+
+    /** Something to stop what is on the stack: another player's spell that matters, or what would stop an own one. */
+    private ActivatedAbility reply(Game game) {
+        StackObject top = game.getStack().getFirst();
+        boolean mine = getId().equals(world.me);
+        if (top == null || top.isControlledBy(getId()) || mine != (game.getStack().size() > 1) || !mine && !top.isControlledBy(world.me)) {
+            return null;
+        }
+        MageObject what = game.getObject(top.getSourceId());
+        Profile f = Profile.of(what == null ? top : what, game);
+        if (mine ? !f.counters : !(f.wins || f.entersToWin || f.engine && f.play >= 6 || f.tutors || f.sweeps || f.cost >= 5 || f.digs || judge().plan.uses(f.name))) {
+            return null;
+        }
+        boolean any = false;
+        for (Card c : getHand().getCards(game)) {
+            any |= Profile.of(c, game).counters;
+        }
+        if (!any) {
+            return null;
+        }
+        for (ActivatedAbility a : getPlayable(game, true)) {
+            MageObject o = game.getObject(a.getSourceId());
+            if (o != null && Profile.of(o, game).counters && game.getState().getZone(a.getSourceId()) == Zone.HAND) {
+                world.foiled += mine ? 0 : 1;
+                return a;
+            }
+        }
+        return null;
+    }
+
+    /** A land, what makes mana, then the best it can pay for; a few things a turn. */
+    private ActivatedAbility develop(Game game) {
+        if (!game.isActivePlayer(getId()) || !game.isMainPhase() || getId().equals(world.me)) {
+            return null;
+        }
+        if (world.actsTurn != game.getTurnNum()) {
+            world.actsTurn = game.getTurnNum();
+            world.acts = 0;
+        }
+        if (++world.acts > 4) {
+            return null;
+        }
+        ActivatedAbility best = null;
+        double most = 2;
+        for (ActivatedAbility a : getPlayable(game, true)) {
+            MageObject o = game.getObject(a.getSourceId());
+            if (o == null || a.isManaAbility() || game.getState().getZone(a.getSourceId()) == Zone.BATTLEFIELD || a.getManaCostsToPay().containsX()) {
+                continue;
+            }
+            Profile f = Profile.of(o, game);
+            double v = a instanceof PlayLandAbility ? 40 : f.mana > 0 && f.cost <= 3 ? 20 - f.cost : f.permanent ? f.play : f.removes && !f.instant || f.sweeps ? 5 : f.draws || f.tutors ? 4 : 0;
+            if (v > most) {
+                most = v;
+                best = a;
+            }
+        }
+        return best;
     }
 }

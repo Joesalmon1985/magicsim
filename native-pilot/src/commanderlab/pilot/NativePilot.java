@@ -29,6 +29,10 @@ public class NativePilot extends Seat implements Arena.Told {
         double gain;
         final Set<String> failed = new HashSet<>();
         final Set<UUID> top = new HashSet<>();
+        final Beliefs beliefs = new Beliefs();
+        final Course course = new Course();
+        /** What was still to come of a line when something unforeseen happened. */
+        List<Search.Step> left = List.of();
         String expected;
         int loops, turn = -1, snapped = -1, answers, searches, sims, followed, misfires;
         long nanos, spentThisTurn, seed = 1;
@@ -36,6 +40,11 @@ public class NativePilot extends Seat implements Arena.Told {
     }
 
     private static final boolean LOG = Boolean.getBoolean("pilot.log");
+    /** What the checks of its own shortcuts have found so far (-Dpilot.audit=true). */
+    public static String audit() {
+        return Search.audit();
+    }
+
     /** Loops its searches have found, for the puzzles. */
     public int loops() {
         return mind.loops;
@@ -138,7 +147,7 @@ public class NativePilot extends Seat implements Arena.Told {
             if (mage.util.RandomUtil.nextInt() != next) {
                 return "touched the random numbers of the game";
             }
-            String audit = Boolean.getBoolean("pilot.audit") ? " audit " + java.util.Arrays.toString(Search.AUDITED) : "";
+            String audit = Boolean.getBoolean("pilot.audit") ? " audit " + Search.audit() : "";
             return audit + String.format("%.1f -> %.1f (then %.0f), %d tried: %s", s.root.value, s.best.value, s.best.later, s.tried, s.line().stream().map(Search.Step::show).toList());
         }
     }
@@ -162,6 +171,7 @@ public class NativePilot extends Seat implements Arena.Told {
         if (!mind.learned) {
             mind.plan.learn(this, game);
             mind.learned = true;
+            Beliefs.ready();
             log(game, "routes " + mind.plan.routes.size() + String.format(", creatures count %.2f", mind.plan.body));
         }
     }
@@ -230,16 +240,22 @@ public class NativePilot extends Seat implements Arena.Told {
         game.getState().setPriorityPlayerId(playerId);
         game.firePriorityEvent(playerId);
         learn(game);
+        mind.beliefs.look(game, playerId);
         if (game.getTurnNum() != mind.turn) {
             mind.turn = game.getTurnNum();
             mind.line.clear();
             mind.failed.clear();
             mind.spentThisTurn = 0;
+            mind.left = List.of();
             mind.answers = 0;
             mind.idle = 0;
             mind.gain = 0;
             if (game.isActivePlayer(playerId)) {
                 log(game, mind.plan.review(this, game, mind.judge.manaNow(this, game)));
+                if (LOG) {
+                    Race r = Race.of(this, game, null, mind.plan);
+                    log(game, r.show() + " " + r.goals());
+                }
             }
             if (LOG && game.isActivePlayer(playerId)) {
                 log(game, "life " + getLife() + ", mana " + mind.judge.manaNow(this, game) + "; hand " + getHand().getCards(game).stream().map(Card::getName).toList()
@@ -288,6 +304,7 @@ public class NativePilot extends Seat implements Arena.Told {
                 }
                 log(game, "not as expected: " + cut(mind.expected, i) + " but " + cut(now, i));
             }
+            mind.left = List.copyOf(mind.line);
             mind.line.clear();
         }
         return search(game, false, 150L * skill, 0);
@@ -307,9 +324,16 @@ public class NativePilot extends Seat implements Arena.Told {
     }
 
     private Search think(Game game, boolean react, long millis) {
-        Search s = new Search(game, playerId, react, mind.judge, mind.seed += 7919, millis, mind.failed);
+        mind.beliefs.look(game, playerId);
+        Search s = new Search(game, playerId, react, mind.judge, mind.seed += 7919, millis, mind.failed, mind.beliefs);
         if (react) {
             s.baseline();
+        }
+        if (!react) {
+            s.first.addAll(mind.course.due(this, game));
+            if (!mind.left.isEmpty()) {
+                s.first.add(mind.left);
+            }
         }
         s.run(100000);
         if (!react) {
@@ -366,10 +390,17 @@ public class NativePilot extends Seat implements Arena.Told {
             }
         }
         if (!react || !line.isEmpty()) {
-            log(game, String.format("%d tried in %d ms, %.1f -> %.1f (then %.0f): %s", s.tried, took / 1000000, s.root.value, s.best.value, s.best.later,
+            log(game, String.format("%d tried in %d ms, %.1f -> %.1f (then %.0f%s): %s", s.tried, took / 1000000, s.root.value, s.best.value, s.best.later, s.chance < 1 ? String.format("; a win gets through at %.0f%%", s.chance * 100) : "",
                     line.stream().limit(12).map(Search.Step::show).toList()));
         }
         mind.line.addAll(line);
+        mind.left = List.of();
+        if (!react && !s.best.next.isEmpty()) {
+            mind.course.keep(game.getTurnNum(), s.best.next);
+            if (LOG) {
+                log(game, "next turn: " + mind.course.show());
+            }
+        }
         return step(game);
     }
 
@@ -414,7 +445,7 @@ public class NativePilot extends Seat implements Arena.Told {
 
     @Override
     public String told() {
-        return String.format(java.util.Locale.ROOT, "{\"searches\":%d,\"sims\":%d,\"ms\":%d,\"followed\":%d,\"misfires\":%d,\"routes\":%d}",
-                mind.searches, mind.sims, mind.nanos / 1000000, mind.followed, mind.misfires, mind.plan.routes.size());
+        return String.format(java.util.Locale.ROOT, "{\"searches\":%d,\"sims\":%d,\"ms\":%d,\"followed\":%d,\"misfires\":%d,\"routes\":%d,\"kept\":%d,\"dropped\":%d}",
+                mind.searches, mind.sims, mind.nanos / 1000000, mind.followed, mind.misfires, mind.plan.routes.size(), mind.course.kept, mind.course.dropped);
     }
 }

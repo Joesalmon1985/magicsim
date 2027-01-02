@@ -66,6 +66,8 @@ final class Search {
         Set<String> keys = new HashSet<>();
         Set<String> spent = new HashSet<>();
         final Map<String, Integer> ways = new HashMap<>();
+        /** What could be done in the turns after it, one for each table it was tried at. */
+        final List<Course.Stage> next = new ArrayList<>();
         /** How many steps have been tried from here on. */
         int tries;
         /** It ends well only if the next turn wins. */
@@ -130,6 +132,8 @@ final class Search {
     private final Set<String> banned;
     private int serial;
     Node root, best;
+    /** At how many of the guessed tables the winning line got through. */
+    double chance = 1;
     private final List<Node> nodes = new ArrayList<>();
     int tried;
 
@@ -149,16 +153,31 @@ final class Search {
      * cards known now. What is worth most then is what this turn should aim for.
      */
     Node ahead(int width, int most, long millis) {
-        if (best.value >= Judge.WIN || root.world.react) {
+        if (root.world.react) {
             return best;
         }
         List<Node> ends = new ArrayList<>();
+        if (best.value >= Judge.WIN) {
+            int won = 0;
+            for (int k = 1; k <= 2 * TABLES; k++) {
+                won += trial(best, k, -1, 0).won ? 1 : 0;
+            }
+            chance = won / (2.0 * TABLES);
+            if (won == 2 * TABLES) {
+                return best;
+            }
+            ends.add(best);     // it may be stopped: is there something better to do first?
+        }
+        double good = nodes.stream().mapToDouble(n -> n.value).filter(v -> v < Judge.WIN).max().orElse(root.value);
         nodes.add(root);
         nodes.sort((a, b) -> Double.compare(b.value, a.value));
         Set<String> kinds = new HashSet<>();
         for (Node n : nodes) {
-            if (ends.size() >= width || n.value < best.value - 25) {
+            if (ends.size() >= width || n.value < good - 25) {
                 break;
+            }
+            if (n.value >= Judge.WIN) {
+                continue;
             }
             if (kinds.add(kind(n))) {
                 ends.add(n);
@@ -169,48 +188,160 @@ final class Search {
             return best;
         }
         long stop = now() + millis * 1000000;
-        Node first = best;
-        double top = -1e9;
-        for (int i = 0; i < ends.size(); i++) {
-            Node n = ends.get(i);
-            long share = (stop - now()) / 1000000 / (ends.size() - i);
-            if (share < 20) {
-                break;
-            }
-            Double later = World.aside(seed + 1, () -> next(n, share, most));
-            double v = later == null ? n.value - 5 : later >= Judge.WIN ? Math.max(n.value, root.value) + 120 : 0.4 * n.value + 0.6 * later;
-            n.later = later == null ? Double.NaN : later;
-            if (v > top) {
-                top = v;
-                first = n;
+        Map<Node, double[]> sums = new HashMap<>();
+        // every line at the same tables, table after table: what differs is the line and not the luck
+        for (int k = 1; k <= TABLES; k++) {
+            for (int i = 0; i < ends.size(); i++) {
+                long share = (stop - now()) / 1000000 / (ends.size() - i + (long) (TABLES - k) * ends.size());
+                if (share < 15) {
+                    break;
+                }
+                Trial t = trial(ends.get(i), k, share, most);
+                double[] s = sums.computeIfAbsent(ends.get(i), x -> new double[2]);
+                s[0] += t.worth;
+                s[1]++;
             }
         }
-        best = first;
+        double top = -1e9;
+        for (Node n : ends) {
+            double[] s = sums.get(n);
+            if (s != null) {
+                n.later = s[0] / s[1];
+                if (n.later > top + 1e-9) {
+                    top = n.later;
+                    best = n;
+                }
+            }
+        }
         return best;
     }
 
-    private Double next(Node n, long millis, int most) {
-        Node m = new Node();
-        m.game = World.copy(n.game);
-        m.world = n.world.fork(new Tape(List.of()));
-        m.world.onward = true;
-        enter(m);
-        Step pass = new Step();
-        if (!act(m, pass)) {
-            return null;
-        }
-        if (Math.abs(judge.position(m.game, me, m.world.hidden)) >= Judge.WIN) {
-            return judge.position(m.game, me, m.world.hidden);
-        }
-        m.world.onward = false;
-        m.world.turn = m.game.getTurnNum();
-        m.world.asked = 0;
-        settle(m);
-        Search s = new Search(m, me, judge, seed + 1, millis, banned);
-        s.run(most);
-        tried += s.tried;
-        return s.best.value;
+    /** For set positions that ask what can be done and not whether it would be let happen: the others pass at every table. */
+    private static final boolean PASSIVE = Boolean.getBoolean("pilot.passive");
+    /** At how many guessed tables the best lines of a turn are tried. */
+    private static final int TABLES = Integer.getInteger("pilot.tables", 2);
+    /** What a won game is worth beside positions, and a lost one: as much as a few turns of good development, for a win that is uncertain. */
+    private static final double WON = 300, SOON = 220;
+
+    /** How a line went at one table: what came of it, and whether it won at once. */
+    record Trial(double worth, boolean won, int foiled) {
     }
+
+    private final Map<Integer, Node> tables = new HashMap<>();
+
+    /** The position thought about at another guessed table, the own cards being the same. */
+    private Node table(int k) {
+        return tables.computeIfAbsent(k, x -> {
+            Node n = new Node();
+            n.game = World.imagine(real, me, root.world.react, judge, seed, beliefs, k);
+            n.world = ((SimPlayer) n.game.getPlayer(me)).world;
+            return n;
+        });
+    }
+
+    /**
+     * Carries a line out at a table where the others answer and play their turns, up to the own next turn, and looks what that turn could make of it
+     * (and whether that would stand up to them).
+     */
+    private Trial trial(Node end, int k, long millis, int most) {
+        Node t = table(k);
+        return World.aside(seed + k, () -> {
+            Node n = new Node();
+            n.game = World.copy(t.game);
+            n.world = t.world.fork(new Tape(List.of()));
+            n.world.active = !PASSIVE;
+            boolean won = follow(n, line(end));
+            if (won || n.world.foiled == 0 && end.value >= Judge.WIN) {
+                return new Trial(root.value + WON, true, n.world.foiled);
+            }
+            int foiled = n.world.foiled;
+            double now = worth(n);
+            if (now <= -WON) {
+                return new Trial(root.value + now, false, foiled);
+            }
+            if (millis < 0) {
+                return new Trial(now, false, foiled);
+            }
+            long until = now() + millis * 1000000;
+            double then = after(n, k, until, most, HORIZON - 1, end.next);
+            return new Trial(then >= Judge.WIN ? root.value + WON : then >= Judge.WIN / 2 ? root.value + SOON : 0.4 * now + 0.6 * then, false, foiled);
+        });
+    }
+
+    /** How many own turns a plan reaches over, this one counted. */
+    private static final int HORIZON = Integer.getInteger("pilot.horizon", 2);
+
+    /**
+     * Lets the others play their turns and thinks about the own next one. Gives what it is worth (WIN: the game was over before, half of it: that turn wins
+     * against them) and notes what to do in it.
+     */
+    private double after(Node n, int k, long until, int most, int left, List<Course.Stage> plans) {
+            n.world = n.world.fork(new Tape(List.of()));
+            double now = worth(n);
+            n.world.onward = true;
+            enter(n);
+            if (!act(n, new Step())) {
+                return now - 5;
+            }
+            double then = judge.position(n.game, me, n.world.hidden);
+            if (Math.abs(then) >= Judge.WIN) {
+                return then > 0 ? Judge.WIN : root.value - WON;
+            }
+            n.world.onward = false;
+            n.world.active = false;
+            n.world.turn = n.game.getTurnNum();
+            n.world.asked = 0;
+            settle(n);
+            Search s = new Search(n, me, judge, seed + k, Math.max(10, (until - now()) / 1000000 / Math.max(1, left)), banned);
+            s.run(most);
+            tried += s.tried;
+            List<Course.Stage> next = new ArrayList<>();
+            boolean wins = false;
+            if (s.best.value >= Judge.WIN || left > 1) {
+                Node m = new Node();
+                m.game = World.copy(n.game);
+                m.world = n.world.fork(new Tape(List.of()));
+                m.world.active = !PASSIVE;
+                wins = s.best.value >= Judge.WIN && (follow(m, s.line()) || m.world.foiled == n.world.foiled);
+                if (wins) {
+                    then = Judge.WIN / 2;
+                } else if (s.best.value >= Judge.WIN) {
+                    then = Math.max(root.value - WON / 2, worth(m));        // they stopped it
+                } else {
+                    follow(m, s.line());
+                    then = Math.min(s.best.value, 0.5 * s.best.value + 0.5 * after(m, k, until, most, left - 1, next));
+                }
+            } else {
+                then = s.best.value;
+            }
+            if (!s.line().isEmpty()) {
+                plans.add(Course.stage(n.game, me, n.world.hidden, s.line(), then, wins, next));
+            }
+            return then;
+    }
+
+    private double worth(Node n) {
+        double v = judge.position(n.game, me, n.world.hidden);
+        return v <= -Judge.WIN ? -WON : v >= Judge.WIN ? root.value + WON : v;
+    }
+
+    /** Carries the steps out as far as they go; true: that won the game. */
+    private boolean follow(Node n, List<Step> line) {
+        for (Step s : line) {
+            n.world = n.world.fork(new Tape(s.script));
+            enter(n);
+            if (!act(n, s)) {
+                break;
+            }
+            if (Math.abs(judge.position(n.game, me, n.world.hidden)) >= Judge.WIN || n.game.getTurnNum() != n.world.turn) {
+                break;
+            }
+        }
+        return judge.position(n.game, me, n.world.hidden) >= Judge.WIN;
+    }
+
+    private Game real;
+    private Beliefs beliefs;
 
     /** What distinguishes two ends of a turn for the next one: the cards left and the table. */
     private String kind(Node n) {
@@ -225,14 +356,16 @@ final class Search {
         return names.toString();
     }
 
-    Search(Game real, UUID me, boolean react, Judge judge, long seed, long millis, Set<String> banned) {
+    Search(Game real, UUID me, boolean react, Judge judge, long seed, long millis, Set<String> banned, Beliefs beliefs) {
+        this.real = real;
+        this.beliefs = beliefs;
         this.judge = judge;
         this.me = me;
         this.seed = seed;
         this.banned = banned;
         end = now() + millis * 1000000;
         root = new Node();
-        root.game = World.imagine(real, me, react, judge, seed);
+        root.game = World.imagine(real, me, react, judge, seed, beliefs, 0);
         root.world = ((SimPlayer) root.game.getPlayer(me)).world;
         World.aside(seed, () -> {
             notes = Same.notes(root.game);
@@ -244,8 +377,12 @@ final class Search {
 
     /** The steps of the best line; empty: do nothing. */
     List<Step> line() {
+        return line(best);
+    }
+
+    private List<Step> line(Node end) {
         List<Step> res = new ArrayList<>();
-        for (Node n = best; n != root; n = n.parent) {
+        for (Node n = end; n != root; n = n.parent) {
             res.addAll(0, n.steps);
         }
         while (!res.isEmpty() && res.get(res.size() - 1).afloat) {
@@ -287,6 +424,7 @@ final class Search {
             if (!root.keys.isEmpty() && !root.world.react) {
                 end += end - from;      // a way to win is at hand: take the time to find it
             }
+            first.forEach(this::retrace);
             while (!queue.isEmpty() && tried < most && now() < end && best.value < Judge.WIN) {
                 Move m = next();
                 long began = now();
@@ -356,9 +494,13 @@ final class Search {
     private static final double ALIKE = Double.parseDouble(System.getProperty("pilot.alike", "100"));
     private final Set<String> about = new HashSet<>();
 
+    static String audit() {
+        return String.format("%d positions, %d taken for known ones, %d of them wrongly; %d loops cut short, %d of them wrongly", AUDITED[0], AUDITED[1], AUDITED[2], AUDITED[5], AUDITED[6]);
+    }
+
     private static final boolean AUDIT = Boolean.getBoolean("pilot.audit");
-    /** Positions, taken for the same, of those not the same; and the last two for a comparison by amounts. */
-    static final int[] AUDITED = new int[5];
+    /** Positions; taken for the same; of those not the same; the last two for a comparison by amounts; loops cut short; of those not as by the rules. */
+    static final int[] AUDITED = new int[7];
     private final Map<String, String> audited = new HashMap<>();
     private final Set<String> loosely = new HashSet<>();
     /** What the rules had noted about objects when the thinking began. */
@@ -423,6 +565,38 @@ final class Search {
             Step s = new Step();
             s.what = "pass";
             add(new Move(n, s, n.hope + (n.game.getTurnPhaseType() != TurnPhase.PRECOMBAT_MAIN ? 0.5 : enough(n) ? 500 : 1.5), serial++, 0, null, 0));
+        }
+    }
+
+    /** Lines worth trying before anything else: what was planned for this turn, or what is left of a line that met something unforeseen. */
+    final List<List<Step>> first = new ArrayList<>();
+
+    private void retrace(List<Step> line) {
+        Node at = root;
+        for (Step s : line) {
+            Step again = new Step();
+            again.ability = s.ability;
+            again.afloat = s.afloat;
+            again.lands = s.lands;
+            again.what = s.what == null ? "pass" : s.what;
+            again.script = s.script;
+            Node n = best.value >= Judge.WIN ? null : play(new Move(at, again, at.hope, serial++, 0, null, 0));
+            tried++;
+            if (n == null) {
+                return;
+            }
+            nodes.add(n);
+            if (better(n)) {
+                best = n;
+            }
+            if (n.over) {
+                return;
+            }
+            if (fresh(n, Same.print(n.game, me, n.world.hidden, notes, true))) {
+                about.add(look(n.game, me, n.world.hidden, null));
+                open(n);
+            }
+            at = n;
         }
     }
 
@@ -832,6 +1006,26 @@ final class Search {
     private static final boolean DETAIL = "detail".equals(System.getProperty("pilot.trace"));
     int loops;
 
+    /** The check of the shortcut: the same rounds by the rules must end in the very same position. */
+    private void played(Node slow, List<Step> loop, int rounds, Node quick) {
+        boolean fine = true;
+        long before = moves;
+        for (int i = 0; i < rounds && fine; i++) {
+            for (Step s : loop) {
+                slow.world = slow.world.fork(new Tape(s.script));
+                enter(slow);
+                fine &= act(slow, s);
+            }
+        }
+        moves = before;
+        AUDITED[5]++;
+        String a = Same.print(slow.game, me, slow.world.hidden, notes, true), b = Same.print(quick.game, me, quick.world.hidden, notes, true);
+        if (!fine || !a.equals(b)) {
+            AUDITED[6]++;
+            System.out.println("AUDIT of a loop: " + rounds + " rounds " + (fine ? "end otherwise:\n  " + a + "\n  but " + b : "cannot be played"));
+        }
+    }
+
     private Node repeat(Move m) {
         loops += m.rounds > 20 ? 1 : 0;
         Node n = new Node();
@@ -906,6 +1100,11 @@ final class Search {
                 if (only && gain.count() > 0 && gain.getAny() == 0) {
                     int more = Math.min(100, (100 - mana) * rounds / gain.count() + 1);
                     Ability by = m.loop.stream().filter(s -> s.ability != null).findFirst().get().ability;
+                    Node slow = AUDIT ? new Node() : null;
+                    if (slow != null) {
+                        slow.game = World.copy(n.game);
+                        slow.world = n.world;
+                    }
                     for (int i = 0; i < more / rounds + 1; i++) {
                         n.game.getPlayer(me).getManaPool().addMana(gain.copy(), n.game, by);
                         for (int j = 0; j < rounds; j++) {
@@ -922,6 +1121,9 @@ final class Search {
                         }
                     }
                     settle(n);
+                    if (slow != null) {
+                        played(slow, m.loop, (more / rounds + 1) * rounds, n);
+                    }
                     break;
                 }
             }

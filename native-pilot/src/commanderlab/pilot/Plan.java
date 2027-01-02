@@ -372,6 +372,61 @@ final class Plan {
         return v + 45 * r.weight * sure * Math.pow(0.85, Math.max(0, cost - mana));
     }
 
+    /**
+     * Turns until the nearest way to win could be complete: the mana for the parts that are not on the table yet, with one more mana a turn, and for a part
+     * that is nowhere the draws it takes to find it or what could look for it.
+     */
+    double turnsToWin(Player me, Game game, Set<UUID> hidden) {
+        Map<String, Double> at = places(me, game, hidden);
+        List<List<String[]>> tutors = tutors(me, game, hidden);
+        double mana = brings(me, game, hidden), least = Race.FAR;
+        double draws = 1;
+        for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+            Profile f = Profile.of(p, game);
+            draws += f.draws && f.engine ? 1 : 0;
+        }
+        int library = Math.max(1, me.getLibrary().size());
+        for (Route r : routes) {
+            if (r.weight < 0.2) {
+                continue;
+            }
+            double cost = r.also, wait = (1 - Math.min(1, r.weight)) * 3;      // what else it asks for, or what has to follow it
+            int used = 0;
+            for (Set<String> part : r.parts) {
+                double c = 99;
+                int outs = 0;
+                for (String n : part) {
+                    double where = at.getOrDefault(n, 0.0);
+                    c = where >= 1 ? 0 : where >= 0.6 ? Math.min(c, costs.getOrDefault(n, 4)) : c;
+                    outs += where == 0 ? 1 : 0;
+                }
+                for (int i = 0; c == 99 && i < tutors.size() && i < 31; i++) {
+                    if ((used & 1 << i) == 0 && fetches(tutors.get(i), part, at)) {
+                        used |= 1 << i;
+                        c = 4;
+                        wait += 0.4;
+                    }
+                }
+                if (c == 99) {
+                    c = 2;
+                    wait += outs == 0 ? Race.FAR : Math.min(6, library / (2.0 * outs * draws));
+                }
+                cost += c;
+                if (wait >= least) {
+                    break;
+                }
+            }
+            double left = cost, has = Math.max(1, mana);
+            while (left > has && wait < least) {
+                left -= has;
+                has += 1;
+                wait += 1;
+            }
+            least = Math.min(least, wait + left / (has + 1) * 0.9);
+        }
+        return least;
+    }
+
     /** Notes which cards belong to a way to win all of whose parts are at hand. */
     void look(Player me, Game game, Set<UUID> hidden, Set<String> ready) {
         Map<String, Double> at = places(me, game, hidden);

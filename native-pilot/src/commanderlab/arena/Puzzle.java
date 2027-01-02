@@ -119,6 +119,7 @@ public final class Puzzle {
             out.append(said);
             Files.writeString(Path.of(args[2]), out, StandardCharsets.UTF_8);
         }
+        System.out.println("audit: " + commanderlab.pilot.NativePilot.audit());
         System.exit(0);
     }
 

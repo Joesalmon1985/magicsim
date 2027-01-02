@@ -28,6 +28,9 @@ final class Judge {
 
     final Plan plan;
 
+    /** What being sure to win the race is worth beside everything else. */
+    private static final double RACE = Double.parseDouble(System.getProperty("pilot.race", "0"));
+
     Judge(Plan plan) {
         this.plan = plan;
     }
@@ -387,6 +390,9 @@ final class Judge {
         }
         if (n == 0 || p.hasWon()) {
             return WIN;
+        }
+        if (RACE > 0) {
+            return seat(p, game, hidden, true) - 0.25 * most - 0.25 * sum + (3 - n) * 40 + RACE * Race.of(p, game, hidden, plan).chance();
         }
         double guard = 0;
         for (Permanent c : game.getBattlefield().getAllActivePermanents(me)) {
