@@ -22,3 +22,18 @@ In force from now; the specialist parity programme rests at 7a8f2307. Condensed 
 5. Compare early: a first benchmark of E against D, the six specialists and MAD before much more development, at comparable computing budgets, not equal difficulty settings.
 6. Execution failures keep becoming general regression tests; strategic weaknesses are not answered with piles of scoring adjustments and special cases.
 7. Explicit, lasting tactical plans over several turns: a structured sequence of intended actions with assumptions, dependencies and conditional alternatives, used, checked and revised as the game goes on; a configurable horizon; earlier planning and simulation reused. Need not be complete this session, but the architecture must carry it without another redesign.
+
+## Empirical validation (2 January, about 15:05, same session)
+
+The emphasis moves to measurement. Condensed:
+
+1. Freeze E; benchmark it against the strongest D, the six specialists and MAD at its highest setting, on matched deals (same lists, opponents, seats,
+   deals, seeds, settings), at comparable computing budgets. Measure strength, win speed, reliability, throughput, decision time, search efficiency.
+   The six cEDH decks for at least the first two rounds; B2-B5 from time to time after that.
+2. Review wins as well as losses and sort the causes: rules simulation, interface and execution, tactical knowledge, search, strategic evaluation,
+   opponent model, computing limits. Keep simulated wins, predicted but unconfirmed wins and failed executions apart.
+3. Cycle: benchmark, root cause, general improvement, regression test, benchmark again. Better decisions of specialists or MAD become test cases.
+   Test the components (multi-turn plan, synergy, opponent model, strategic evaluation) one by one. Keep held-out deals.
+4. Principles unchanged: native simulation, general card understanding, opponents by probability, explicit conditional plans, competing objectives,
+   reliable execution, structured decision data. Simple and reusable over card or deck exceptions and piled-up scores; remove what does not earn its place.
+5. Go on by itself for the rest of the session, commit and publish results regularly, and keep "built" apart from "shown to help".
