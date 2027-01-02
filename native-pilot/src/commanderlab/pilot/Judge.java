@@ -71,7 +71,11 @@ final class Judge {
         if (o instanceof Permanent p) {
             double v = onBoard(p, game) + (p.isLand(game) ? 3 : 0);
             boolean own = p.isControlledBy(me.getId());
-            return good == own ? v : -v;
+            if (outcome == Outcome.Untap || own && source != null && source.getRule().toLowerCase(java.util.Locale.ROOT).contains("untap")) {
+                Profile f = Profile.of(p, game);
+                return (own ? v : 0) + (!p.isTapped() ? 0 : own ? 10 + f.mana * 3 + (f.text.contains("{t}:") || f.text.contains("{t},") ? 8 : 0) : 1);
+            }
+            return (good && outcome != Outcome.GainControl) == own ? v : -v;
         }
         if (o instanceof StackObject s) {
             double v = 5 + s.getManaValue();
@@ -97,6 +101,22 @@ final class Judge {
             return v;
         }
         return good ? 1 : -1;
+    }
+
+    /** How often each colour is asked for by what it could still cast. */
+    java.util.Map<String, Integer> colours(Player me, Game game) {
+        java.util.Map<String, Integer> res = new java.util.HashMap<>();
+        List<Card> cards = new ArrayList<>(me.getHand().getCards(game));
+        cards.addAll(me.getGraveyard().getCards(game));
+        me.getCommandersIds().forEach(id -> cards.add(game.getCard(id)));
+        for (Card c : cards) {
+            String cost = c == null ? "" : String.join("", c.getManaCostSymbols());
+            int k = c == null || game.getState().getZone(c.getId()) != Zone.GRAVEYARD ? 3 : 1;
+            for (String[] s : new String[][]{{"W", "White"}, {"U", "Blue"}, {"B", "Black"}, {"R", "Red"}, {"G", "Green"}}) {
+                res.merge(s[1], cost.contains(s[0]) ? k : 0, Integer::sum);
+            }
+        }
+        return res;
     }
 
     /** Yes or no, when nothing else is known: take what is offered, but do not pay the last life for it. */
@@ -159,7 +179,7 @@ final class Judge {
         count.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(6).forEach(e -> res.add(e.getKey()));
         for (String s : all) {
             if (!count.containsKey(s)) {
-                res.add(s);
+                res.add(Math.min(1, res.size()), s);
                 break;
             }
         }
@@ -198,10 +218,11 @@ final class Judge {
         v -= p.getCountersCount("poison") * 4;
         if (own) {
             int n = 0;
+            boolean rich = p.getManaPool().getMana().count() >= 20;      // it can use them all this turn
             for (UUID id : p.getHand()) {
                 Card c = game.getCard(id);
                 double w = c == null || hidden != null && hidden.contains(id) ? UNKNOWN : inHand(c, p, game);
-                v += n++ < 7 ? w : w * 0.3;
+                v += n++ < 7 || rich ? w : w * 0.3;
             }
             v += plan.progress(p, game, hidden);
             int left = p.getLibrary().size();
@@ -209,11 +230,17 @@ final class Judge {
                 UUID top = p.getLibrary().getCardList().get(0);
                 v += hidden.contains(top) ? 0 : inHand(game.getCard(top), p, game) * 0.8;
             }
-            v -= left == 0 ? 400 : left < 8 ? 30 : 0;
         } else {
             v += Math.min(p.getHand().size(), 7) * UNKNOWN * 0.8;
         }
         return v;
+    }
+
+    /** What is only bearable on the way to something: kept apart, so that the search still looks at what comes after it. */
+    double ruin(Game game, UUID me) {
+        Player p = game.getPlayer(me);
+        int left = p == null ? 0 : p.getLibrary().size();
+        return left == 0 ? 400 : left < 8 ? 30 : 0;
     }
 
     /** The whole position, seen from one seat. */

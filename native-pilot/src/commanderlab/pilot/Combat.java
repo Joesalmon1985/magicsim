@@ -49,7 +49,6 @@ final class Combat {
         if (mine.isEmpty()) {
             return res;
         }
-        Map<UUID, UUID> spread = new LinkedHashMap<>();
         for (UUID defender : game.getCombat().getDefenders()) {
             Player who = game.getPlayer(defender);
             Permanent walker = who == null ? game.getPermanent(defender) : null;
@@ -85,7 +84,6 @@ final class Combat {
                 if (!dies) {
                     safe.put(a.getId(), defender);
                     safeHit += blocked ? hit / 2 : hit;
-                    spread.putIfAbsent(a.getId(), defender);
                 } else {
                     risk += judge.onBoard(a, game) * 0.5;
                 }
@@ -99,7 +97,57 @@ final class Combat {
                 res.add(new Attack(at + " all", all, allHit * each * (blockers.isEmpty() ? 1 : 0.6) - risk));
             }
         }
+        Attack kill = kill(mine, me, game);
+        if (kill != null) {
+            res.add(kill);
+        }
         return res;
+    }
+
+    /** As many opponents as can be killed at once, the weakest first, whoever they block. */
+    private static Attack kill(List<Permanent> mine, Player me, Game game) {
+        List<Permanent> free = new ArrayList<>(mine);
+        free.sort((a, b) -> power(b, game) - power(a, game));
+        List<Player> them = new ArrayList<>();
+        for (UUID d : game.getCombat().getDefenders()) {
+            Player p = game.getPlayer(d);
+            if (p != null && !p.getId().equals(me.getId())) {
+                them.add(p);
+            }
+        }
+        them.sort((a, b) -> a.getLife() - b.getLife());
+        Map<UUID, UUID> who = new LinkedHashMap<>();
+        int dead = 0;
+        for (Player p : them) {
+            List<Permanent> blockers = new ArrayList<>();
+            for (Permanent b : game.getBattlefield().getAllActivePermanents(p.getId())) {
+                if (b.isCreature(game) && !b.isTapped()) {
+                    blockers.add(b);
+                }
+            }
+            List<Permanent> sent = new ArrayList<>();
+            int sum = 0, stopped = 0, hold = blockers.size();
+            for (Permanent a : free) {
+                if (sum - stopped >= p.getLife()) {
+                    break;
+                }
+                if (!a.canAttack(p.getId(), game)) {
+                    continue;
+                }
+                sent.add(a);
+                sum += power(a, game);
+                if (hold > 0 && blockers.stream().anyMatch(b -> b.canBlock(a.getId(), game))) {
+                    hold--;
+                    stopped += power(a, game);      // the strongest are blocked
+                }
+            }
+            if (sum - stopped >= p.getLife()) {
+                sent.forEach(a -> who.put(a.getId(), p.getId()));
+                free.removeAll(sent);
+                dead++;
+            }
+        }
+        return dead == 0 ? null : new Attack("kill " + dead, who, 100 * dead);
     }
 
     static Map<UUID, UUID> blocks(Player me, Judge judge, Game game) {

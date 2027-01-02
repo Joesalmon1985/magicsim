@@ -1,8 +1,16 @@
 package commanderlab.pilot;
 
 import mage.MageObject;
+import mage.Mana;
+import mage.abilities.Ability;
 import mage.abilities.ActivatedAbility;
+import mage.abilities.DelayedTriggeredAbility;
 import mage.abilities.PlayLandAbility;
+import mage.abilities.costs.Cost;
+import mage.abilities.costs.common.DiscardHandCost;
+import mage.abilities.costs.common.DiscardTargetCost;
+import mage.abilities.costs.common.SacrificeTargetCost;
+import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.mana.ActivatedManaAbilityImpl;
 import mage.cards.Card;
 import mage.constants.TurnPhase;
@@ -35,7 +43,12 @@ final class Search {
         String what;
         /** How the table looks afterwards, and whether something came that could not be foreseen. */
         String after;
+        static final String ANY = "*";
         boolean news;
+        /** Plenty of mana in the pool afterwards. */
+        boolean rich;
+        /** Tap everything for mana first: something will untap it. */
+        boolean afloat, lands;
     }
 
     static final class Node {
@@ -43,7 +56,8 @@ final class Search {
         World world;
         Node parent;
         List<Step> steps = List.of();
-        double value, later;
+        /** What it is worth to stop here; and how promising it is to go on from here. */
+        double value, hope, later;
         boolean over;
         int depth;
         String shape;
@@ -177,6 +191,13 @@ final class Search {
         for (Node n = best; n != root; n = n.parent) {
             res.addAll(0, n.steps);
         }
+        for (int i = 0; i + 1 < res.size(); i++) {
+            Step s = res.get(i);
+            if (s.news && s.rich && s.what.equals(res.get(i + 1).what)) {
+                s.after = Step.ANY;     // plenty of mana: what is drawn on the way changes nothing
+                s.news = false;
+            }
+        }
         return res;
     }
 
@@ -206,6 +227,10 @@ final class Search {
             while (!queue.isEmpty() && tried < most && System.nanoTime() < end && best.value < Judge.WIN) {
                 Move m = queue.poll();
                 Node n = m.loop != null ? repeat(m) : play(m);
+                if (TRACE) {
+                    System.out.printf("  %s%s%s: %s%n", "  ".repeat(m.from.depth), m.loop != null ? "repeat " : m.step.what.split("\\|")[0], m.step == null ? "" : m.step.script.stream().map(e -> "/" + e.name()).reduce("", String::concat),
+                            n == null ? "failed" : String.format("%.1f hope %.1f", n.value, n.hope));
+                }
                 tried++;
                 if (n == null) {
                     lost++;
@@ -238,10 +263,12 @@ final class Search {
     private void open(Node n) {
         Player p = n.game.getPlayer(me);
         List<ActivatedAbility> can = p.getPlayable(n.game, true);
+        judge.plan.look(p, n.game, n.world.hidden);
         Set<String> names = new HashSet<>();
         boolean bare = p.getLibrary().size() == 0;
+        int pool = p.getManaPool().getMana().count();
         for (ActivatedAbility a : can) {
-            if (a instanceof ActivatedManaAbilityImpl || a.isManaAbility()) {
+            if ((a instanceof ActivatedManaAbilityImpl || a.isManaAbility()) && !dear(a)) {
                 continue;
             }
             UUID source = a.getSourceId();
@@ -257,15 +284,27 @@ final class Search {
             if (!names.add(what + (zone == Zone.BATTLEFIELD && n.game.getPermanent(source) != null && n.game.getPermanent(source).isTapped() ? "T" : "")) || banned.contains(what)) {
                 continue;
             }
+            if (pool > 50 && zone == Zone.BATTLEFIELD && untaps(a, o) && dull(a)) {
+                continue;       // mana enough
+            }
+            if (pool <= 50 && zone != Zone.LIBRARY && (n.steps.isEmpty() || !n.steps.get(n.steps.size() - 1).afloat) && untaps(a, o)) {
+                Step t = new Step();
+                t.afloat = true;
+                t.lands = Profile.of(o, n.game).text.contains("land");
+                t.what = "mana first";
+                if (names.add(t.what)) {
+                    queue.add(new Move(n, t, n.hope + (judge.plan.ready(o.getName()) ? 14 : 8), serial++, 0, null, 0));
+                }
+            }
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            queue.add(new Move(n, s, n.value + hope(a, o, zone, p, n.game) - n.depth * 0.2, serial++, 0, null, 0));
+            queue.add(new Move(n, s, n.hope + hope(a, o, zone, p, n.game) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
             s.what = "pass";
-            queue.add(new Move(n, s, n.value + (n.game.getTurnPhaseType() == TurnPhase.PRECOMBAT_MAIN ? 1.5 : 0.5), serial++, 0, null, 0));
+            queue.add(new Move(n, s, n.hope + (n.game.getTurnPhaseType() != TurnPhase.PRECOMBAT_MAIN ? 0.5 : enough(n) ? 500 : 1.5), serial++, 0, null, 0));
         }
     }
 
@@ -275,13 +314,13 @@ final class Search {
             return 12;
         }
         if (zone == Zone.BATTLEFIELD) {
-            return 4;
+            return judge.plan.ready(o.getName()) ? 12 : 4;
         }
         if (f.mana > 0 || f.once > 0) {
             return 9 - f.cost * 0.5;
         }
         return 3 + (f.tutors ? 3 : 0) + (f.wins ? 3 : 0) + (f.permanent ? 3 : 0) + f.play * 0.3 - (f.counters ? 4 : 0) - f.cost * 0.2
-                + (o instanceof Card ? judge.plan.wants((Card) o, p, game) * 0.2 : 0);
+                + (judge.plan.ready(o.getName()) ? 20 : o instanceof Card ? judge.plan.wants((Card) o, p, game) * 0.2 : 0);
     }
 
     private Node play(Move m) {
@@ -304,6 +343,8 @@ final class Search {
             }
             order.sort((a, b) -> Double.compare(p.scores[b], p.scores[a]));
             int width = p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : 4;
+            Set<String> named = new HashSet<>(List.of(p.names.get(p.pick)));
+            order.removeIf(j -> !named.add(p.names.get(j)));
             for (int k = 0; k < order.size() && k < width; k++) {
                 int j = order.get(k);
                 Step s = new Step();
@@ -319,17 +360,21 @@ final class Search {
         }
         Step done = new Step();
         done.ability = m.step.ability;
+        done.afloat = m.step.afloat;
+        done.lands = m.step.lands;
         done.what = m.step.what;
         done.script = tape.taken(tape.points.size());
         n.steps = List.of(done);
         settle(n);
         done.after = state(n, false);
+        done.rich = n.game.getPlayer(me).getManaPool().getMana().count() > 20;
         done.news = m.from.world.hidden.size() != n.world.hidden.size() || fresh(n) != fresh(m.from);
         // an ability that could be used again at once: several times is a plan of its own (cards for life, say)
         if (m.step.ability != null && n.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD && !n.over
                 && !(m.step.ability instanceof PlayLandAbility) && m.from.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD) {
-            for (int k : new int[]{4, 9}) {
-                queue.add(new Move(n, null, n.value + 2, serial++, 0, List.of(done), k));
+            boolean rich = n.game.getPlayer(me).getManaPool().getMana().count() > 40;
+            for (int k : rich ? new int[]{9, 30} : new int[]{4, 9}) {
+                queue.add(new Move(n, null, n.hope + 2, serial++, 0, List.of(done), k));
             }
         }
         return n;
@@ -355,8 +400,12 @@ final class Search {
     private boolean act(Node n, Step step) {
         Game g = n.game;
         Player p = g.getPlayer(me);
+        Seat seat = (Seat) p;
         try {
-            if (step.ability == null) {
+            seat.floating = step.afloat || step.ability != null && step.ability.isManaAbility();
+            if (step.afloat) {
+                afloat(p, g, step.lands);
+            } else if (step.ability == null) {
                 p.pass(g);
             } else if (!p.activateAbility((ActivatedAbility) step.ability.copy(), g)) {
                 return false;
@@ -366,14 +415,80 @@ final class Search {
             g.resume();
         } catch (RuntimeException | StackOverflowError e) {
             return false;
+        } finally {
+            seat.floating = false;
         }
         return !n.world.stuck && g.getTotalErrorsCount() == 0;
     }
 
+    /** Everything that gives mana for nothing but being tapped. */
+    static boolean afloat(Player p, Game g, boolean lands) {
+        boolean any = false;
+        for (Permanent x : new ArrayList<>(g.getBattlefield().getAllActivePermanents(p.getId()))) {
+            if (x.isTapped() || x.isLand(g) && !lands) {
+                continue;
+            }
+            for (ActivatedManaAbilityImpl a : new ArrayList<>(x.getAbilities(g).getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, p.getId(), g))) {
+                if (a.getCosts().size() == 1 && a.getCosts().get(0) instanceof TapSourceCost && a.getManaCosts().isEmpty()
+                        && p.activateAbility(a, g)) {
+                    any = true;
+                    break;
+                }
+            }
+        }
+        return any;
+    }
+
+    /** Mana for more than a tap and the thing itself: whether and when is a decision, not a way to pay. */
+    private static boolean dear(ActivatedAbility a) {
+        for (Cost c : a.getCosts()) {
+            if (c instanceof DiscardHandCost || c instanceof SacrificeTargetCost || c instanceof DiscardTargetCost) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** An ability that does nothing but untap. */
+    private static boolean dull(ActivatedAbility a) {
+        String s = a.getRule().toLowerCase(java.util.Locale.ROOT);
+        return !s.contains("draw") && !s.contains("damage") && !s.contains("token") && !s.contains("counter");
+    }
+
+    /** Would this untap things that give mana? */
+    private static boolean untaps(ActivatedAbility a, MageObject o) {
+        String s = (a.getRule() + (a.getZone() == Zone.BATTLEFIELD ? "" : o.getName())).toLowerCase(java.util.Locale.ROOT);
+        return s.contains("untap all") || s.contains("untap up to") || s.contains("untap each") || s.contains("untap two") || s.contains("untap x")
+                || s.contains("untap {this}") || s.contains("untap " + o.getName().toLowerCase(java.util.Locale.ROOT)) || s.contains("exiled card") && s.contains("copy");
+    }
+
     private void settle(Node n) {
-        n.value = judge.position(n.game, me, n.world.hidden);
+        n.hope = judge.position(n.game, me, n.world.hidden);
+        n.value = Math.abs(n.hope) >= Judge.WIN ? n.hope : n.hope - judge.ruin(n.game, me);
+        int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
+        n.hope += Math.min(pool, 120) * 0.5;
         n.over = Math.abs(n.value) >= Judge.WIN || n.game.getTurnNum() != n.world.turn;
         n.shape = state(n, true);
+        if (!n.over && !n.world.onward && owes(n.game)) {
+            // something it has done will cost it the game unless it pays later: see whether it lives to its next turn
+            Node m = new Node();
+            m.game = World.copy(n.game);
+            m.world = n.world.fork(new Tape(List.of()));
+            m.world.onward = true;
+            enter(m);
+            if (act(m, new Step()) && judge.position(m.game, me, m.world.hidden) <= -Judge.WIN) {
+                n.value -= Judge.WIN / 2;
+            }
+        }
+    }
+
+    private boolean owes(Game game) {
+        for (DelayedTriggeredAbility a : game.getState().getDelayed()) {
+            if (me.equals(a.getControllerId()) && String.valueOf(a.getRule()).toLowerCase(java.util.Locale.ROOT).contains("lose the game")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // --- loops: the same table again with more of something
@@ -384,20 +499,25 @@ final class Search {
         for (int back = 0; back < 8 && a.parent != null; back++) {
             cycle.addAll(0, a.steps);
             a = a.parent;
-            if (a.shape.equals(n.shape) && cycle.size() < 12 && cycle.stream().allMatch(s -> s.ability != null)) {
+            if (a.shape.equals(n.shape) && cycle.size() < 12 && cycle.stream().allMatch(s -> s.ability != null || s.afloat)) {
                 int more = 0;
                 boolean less = false;
                 for (String k : union(a.stock, n.stock)) {
                     int d = n.stock.getOrDefault(k, 0) - a.stock.getOrDefault(k, 0);
-                    more += d > 0 ? 1 : 0;
+                    more += d > 0 && !(k.equals("pool") && a.stock.get(k) > 50) ? 1 : 0;
                     less |= d < 0;
                 }
-                if (more > 0 && !less) {
-                    queue.add(new Move(n, null, n.value + 1000, serial++, 0, cycle, 130));
+                if (more > 0 && !less && !enough(n)) {
+                    queue.add(new Move(n, null, n.hope + 1000, serial++, 0, cycle, 130));
                 }
                 return;
             }
         }
+    }
+
+    /** Attackers for everybody: more of them would win nothing more. */
+    private static boolean enough(Node n) {
+        return n.stock.getOrDefault("powertrue", 0) > -1.2 * n.stock.getOrDefault("theirs", 0) + 10;
     }
 
     private static Set<String> union(Map<String, Integer> a, Map<String, Integer> b) {
@@ -406,7 +526,11 @@ final class Search {
         return s;
     }
 
+    private static final boolean TRACE = Boolean.getBoolean("pilot.trace");
+    int loops;
+
     private Node repeat(Move m) {
+        loops += m.rounds > 20 ? 1 : 0;
         Node n = new Node();
         n.parent = m.from;
         n.depth = m.from.depth + 1;
@@ -414,6 +538,8 @@ final class Search {
         n.world = m.from.world;
         List<Step> done = new ArrayList<>();
         int rounds = 0;
+        Mana held = n.game.getPlayer(me).getManaPool().getMana();
+        Map<String, Integer> had = m.from.stock, before = had;
         long stop = Math.min(end + 3000000000L, System.nanoTime() + 6000000000L);
         while (rounds < m.rounds && System.nanoTime() < stop) {
             for (Step s : m.loop) {
@@ -425,9 +551,13 @@ final class Search {
                 settle(n);
                 Step again = new Step();
                 again.ability = s.ability;
+                again.afloat = s.afloat;
+                again.lands = s.lands;
                 again.what = s.what;
                 again.script = s.script;
                 again.after = state(n, false);
+                again.rich = held.count() > 40;
+                again.news = again.rich && s.news;
                 done.add(again);
                 if (n.over) {
                     n.steps = done;
@@ -438,10 +568,55 @@ final class Search {
                 break;
             }
             rounds++;
+            if (m.rounds > 20) {
+                boolean grown = false;
+                for (Map.Entry<String, Integer> e : n.stock.entrySet()) {
+                    grown |= e.getValue() > before.getOrDefault(e.getKey(), 0);
+                }
+                if (!grown) {
+                    break;
+                }
+                before = n.stock;
+            }
             int mana = n.stock.getOrDefault("pool", 0);
-            if (mana > 60) {
+            if (m.rounds > 20 && (mana > 100 || enough(n))) {
                 break;
             }
+            if (m.rounds > 20 && rounds >= 2 && mana >= 12) {
+                // two rounds more by the rules, and nothing has changed but the mana: the rest of them need not be looked at
+                Mana now = n.game.getPlayer(me).getManaPool().getMana();
+                boolean only = true;
+                for (String k : union(had, n.stock)) {
+                    only &= k.equals("pool") || had.getOrDefault(k, 0).equals(n.stock.getOrDefault(k, 0));
+                }
+                Mana gain = now.copy();
+                gain.subtract(held);
+                if (only && gain.count() > 0 && gain.getAny() == 0) {
+                    int more = Math.min(100, (100 - mana) * rounds / gain.count() + 1);
+                    Ability by = m.loop.stream().filter(s -> s.ability != null).findFirst().get().ability;
+                    for (int i = 0; i < more / rounds + 1; i++) {
+                        n.game.getPlayer(me).getManaPool().addMana(gain.copy(), n.game, by);
+                        for (int j = 0; j < rounds; j++) {
+                            for (Step s : m.loop) {
+                                Step again = new Step();
+                                again.ability = s.ability;
+                                again.afloat = s.afloat;
+                                again.lands = s.lands;
+                                again.what = s.what;
+                                again.script = s.script;
+                                again.after = Step.ANY;
+                                done.add(again);
+                            }
+                        }
+                    }
+                    settle(n);
+                    break;
+                }
+            }
+        }
+        if (TRACE) {
+            System.out.println("  repeat " + m.rounds + " of " + m.loop.stream().map(s -> s.what.split("\\|")[0]).toList() + ": " + rounds + " rounds, " + done.size()
+                    + " steps, mana " + n.stock.get("pool") + ", " + n.value + " from " + m.from.value + (n.shape.equals(m.from.shape) ? "" : " changed"));
         }
         n.steps = done;
         return rounds == 0 ? null : n;

@@ -100,7 +100,7 @@ abstract class Seat extends ComputerPlayer {
                     continue;       // the same card twice
                 }
                 ids.add(id.toString());
-                names.add(name);
+                names.add(o instanceof Permanent t && t.isTapped() ? name + " (T)" : name);
                 worth.add(w);
             }
             if (ids.isEmpty()) {
@@ -125,6 +125,40 @@ abstract class Seat extends ComputerPlayer {
             any = true;
         }
         return any && target.isChosen(game) && !target.getTargets().isEmpty();
+    }
+
+    /** Its own cards on top of its library that it has put there itself. */
+    Set<UUID> topKnown() {
+        return null;
+    }
+
+    private void putOnTop(Collection<? extends Card> cards) {
+        Set<UUID> known = topKnown();
+        if (known != null) {
+            cards.stream().filter(c -> c != null && c.isOwnedBy(getId())).forEach(c -> known.add(c.getId()));
+        }
+    }
+
+    @Override
+    public boolean putCardsOnTopOfLibrary(Cards cards, Game game, Ability source, boolean anyOrder) {
+        putOnTop(cards.getCards(game));
+        return super.putCardsOnTopOfLibrary(cards, game, source, anyOrder);
+    }
+
+    @Override
+    public boolean putCardOnTopXOfLibrary(Card card, Game game, Ability source, int xFromTheTop, boolean withName) {
+        if (xFromTheTop <= 1) {
+            putOnTop(List.of(card));
+        }
+        return super.putCardOnTopXOfLibrary(card, game, source, xFromTheTop, withName);
+    }
+
+    @Override
+    public void shuffleLibrary(Ability source, Game game) {
+        if (topKnown() != null) {
+            topKnown().clear();
+        }
+        super.shuffleLibrary(source, game);
     }
 
     /** A card was picked by name: a simulation may now count on it. */
@@ -164,8 +198,25 @@ abstract class Seat extends ComputerPlayer {
         return pick("use", source, game, List.of("yes", "no"), new double[]{yes, 0}) == 0;
     }
 
+    /** It taps for mana without a cost to pay: the colour is a decision of its own. */
+    boolean floating;
+
+    private boolean colour(Choice choice, Game game) {
+        List<String> options = new ArrayList<>(choice.getChoices());
+        Map<String, Integer> need = judge().colours(this, game);
+        double[] scores = new double[options.size()];
+        for (int i = 0; i < scores.length; i++) {
+            scores[i] = need.getOrDefault(options.get(i), 0);
+        }
+        choice.setChoice(options.get(pick("colour", null, game, options, scores)));
+        return choice.isChosen();
+    }
+
     @Override
     public boolean choose(Outcome outcome, Choice choice, Game game) {
+        if (floating && choice.isManaColorChoice() && !choice.isKeyChoice() && choice.getChoices() != null && choice.getChoices().size() > 1) {
+            return colour(choice, game);
+        }
         if (choice.isManaColorChoice() || choice.isKeyChoice() || choice.getChoices() == null || choice.getChoices().size() < 2) {
             if (choice.isKeyChoice() && !choice.isManaColorChoice() && choice.getKeyChoices().size() > 1) {
                 List<String> keys = new ArrayList<>(choice.getKeyChoices().keySet());

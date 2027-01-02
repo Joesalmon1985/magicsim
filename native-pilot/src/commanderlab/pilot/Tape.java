@@ -1,7 +1,9 @@
 package commanderlab.pilot;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Every decision inside an action (a target, a mode, an X, a yes or no), in order. A simulation records what was on offer
@@ -26,6 +28,8 @@ final class Tape {
     final List<Entry> script;
     final List<Point> points = new ArrayList<>();
     private int at;
+    /** What was answered last to the same question: asked again and again, it gets the same answer unless the script says otherwise. */
+    private final Map<String, String> habit = new HashMap<>();
 
     Tape(List<Entry> script) {
         this.script = script;
@@ -41,6 +45,12 @@ final class Tape {
         int pick = scripted(kind, ids, names);
         if (pick < 0) {
             pick = best;
+            if (kind.startsWith("use:") && habit.containsKey(kind)) {
+                pick = Math.max(0, ids.indexOf(habit.get(kind)));
+            }
+        }
+        if (kind.startsWith("use:")) {
+            habit.put(kind, ids.get(pick));
         }
         Point p = new Point();
         p.kind = kind;

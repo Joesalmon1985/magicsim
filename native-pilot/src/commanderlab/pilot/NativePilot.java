@@ -25,14 +25,20 @@ public class NativePilot extends Seat implements Arena.Told {
         final Judge judge = new Judge(plan);
         final Deque<Search.Step> line = new ArrayDeque<>();
         final Set<String> failed = new HashSet<>();
+        final Set<UUID> top = new HashSet<>();
         String expected;
-        int turn = -1, searches, sims, followed, misfires;
+        int loops, turn = -1, searches, sims, followed, misfires;
         long nanos, spentThisTurn, seed = 1;
         boolean learned;
     }
 
     private static final boolean LOG = Boolean.getBoolean("pilot.log");
-    private final Mind mind;
+    /** Loops its searches have found, for the puzzles. */
+    public int loops() {
+        return mind.loops;
+    }
+
+    final Mind mind;
     private final int skill;
 
     public NativePilot(String name, RangeOfInfluence range, int skill) {
@@ -57,12 +63,22 @@ public class NativePilot extends Seat implements Arena.Told {
         return mind.judge;
     }
 
+    @Override
+    Set<UUID> topKnown() {
+        return mind.top;
+    }
+
     private void learn(Game game) {
         if (!mind.learned) {
             mind.plan.learn(this, game);
             mind.learned = true;
             log(game, "routes " + mind.plan.routes.size());
         }
+    }
+
+    /** Its cards are not what they were. */
+    protected void relearn() {
+        mind.learned = false;
     }
 
     private void log(Game game, String s) {
@@ -153,7 +169,7 @@ public class NativePilot extends Seat implements Arena.Told {
     private boolean main(Game game) {
         if (!mind.line.isEmpty()) {
             String now = Search.look(game, playerId, null, null);
-            if (now.equals(mind.expected)) {
+            if (now.equals(mind.expected) || Search.Step.ANY.equals(mind.expected)) {
                 mind.followed++;
                 return step(game);
             }
@@ -214,6 +230,7 @@ public class NativePilot extends Seat implements Arena.Told {
         }
         long took = System.nanoTime() - from;
         mind.searches++;
+        mind.loops += s.loops;
         mind.sims += Search.sims - before;
         mind.nanos += took;
         mind.spentThisTurn += took;
@@ -240,6 +257,19 @@ public class NativePilot extends Seat implements Arena.Told {
         }
         tape = new Tape(s.script);
         mind.expected = s.news ? null : s.after;
+        floating = s.afloat || s.ability != null && s.ability.isManaAbility();
+        try {
+            return carry(s, game);
+        } finally {
+            floating = false;
+        }
+    }
+
+    private boolean carry(Search.Step s, Game game) {
+        if (s.afloat) {
+            Search.afloat(this, game, s.lands);
+            return true;
+        }
         if (s.ability == null) {
             pass(game);
             return false;

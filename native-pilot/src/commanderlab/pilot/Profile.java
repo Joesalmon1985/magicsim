@@ -27,7 +27,7 @@ final class Profile {
     final boolean land, creature, permanent, instant;
     /** Mana it gives each turn, and mana it gives once. */
     double mana, once;
-    boolean draws, tutors, counters, removes, sweeps, wins, engine, free, haste;
+    boolean draws, tutors, counters, removes, sweeps, wins, engine, free, haste, entersToWin;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
     double play, hand;
 
@@ -86,6 +86,7 @@ final class Profile {
             }
             if (rule.contains("win the game") || rule.contains("loses the game")) {
                 wins = true;
+                entersToWin |= coming;
             }
             if (rule.contains("opponent") && (rule.contains("can't") || rule.contains("cost") && rule.contains("more"))) {
                 extra += 5;
@@ -108,7 +109,7 @@ final class Profile {
         sweeps = text.contains("destroy all") || text.contains("exile all") || text.contains("return all") || text.contains("each creature");
         free = cost == 0 || text.contains("rather than pay") || text.contains("without paying its mana cost");
         play = land ? 0 : Math.max(extra, permanent ? cost * 1.1 : 0) + (o.getCardType(game).contains(CardType.PLANESWALKER) ? 4 : 0);
-        hand = land ? 3 : 3 + Math.min(5, cost * 0.5) + (tutors ? 4 : 0) + (draws ? 1.5 : 0) + (counters ? 3 : 0) + (removes ? 1.5 : 0) + (free ? 1.5 : 0)
+        hand = land ? 3 : 3 + Math.min(5, cost * 0.5) + (tutors ? 4 : 0) + (draws ? 1.5 : 0) + (counters ? 4.5 : 0) + (removes ? 3 : 0) + (free ? 1.5 : 0)
                 + (wins ? 3 : 0) + (mana > 0 || once > 0 ? 2 : 0);
     }
 

@@ -3,6 +3,7 @@ package commanderlab.pilot;
 import mage.cards.Card;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.GameImpl;
 import mage.game.LazyCardMap;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -82,10 +83,14 @@ final class World {
                 SimPlayer p = new SimPlayer(old, w);
                 g.getState().getPlayers().put(old.getId(), p);
                 boolean own = p.getId().equals(me);
-                List<Card> pool = new ArrayList<>(p.getLibrary().getCards(g));
-                Card top = null;
-                if (own && !pool.isEmpty() && (p.isTopCardRevealed() || seesTop(p, g))) {
-                    top = pool.remove(0);
+                List<Card> pool = new ArrayList<>();
+                for (UUID id : p.getLibrary().getCardList()) {
+                    pool.add(((GameImpl) g).lookAtCard(id));        // only moved about, never changed
+                }
+                List<Card> top = new ArrayList<>();
+                Set<UUID> put = real.getPlayer(me) instanceof Seat s && s.topKnown() != null ? s.topKnown() : Set.of();
+                while (own && !pool.isEmpty() && (put.contains(pool.get(0).getId()) || top.isEmpty() && (p.isTopCardRevealed() || seesTop(p, g)))) {
+                    top.add(pool.remove(0));
                 }
                 int hand = p.getHand().size();
                 Set<UUID> seen = new HashSet<>();
@@ -114,8 +119,8 @@ final class World {
                     }
                 }
                 p.getLibrary().clear();
-                if (top != null) {
-                    p.getLibrary().putOnBottom(top, g);
+                for (Card c : top) {
+                    p.getLibrary().putOnBottom(c, g);
                 }
                 for (Card c : pool) {
                     g.getState().setZone(c.getId(), Zone.LIBRARY);

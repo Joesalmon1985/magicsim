@@ -101,7 +101,8 @@ final class Plan {
     private Map<String, Double> places(Player me, Game game, Set<UUID> hidden) {
         Map<String, Double> res = new HashMap<>();
         for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
-            res.merge(p.getName(), 1.0, Math::max);
+            Profile f = Profile.of(p, game);
+            res.merge(p.getName(), f.entersToWin ? 0.15 : 1.0, Math::max);       // its moment has passed
         }
         for (UUID id : me.getHand()) {
             Card c = game.getCard(id);
@@ -159,6 +160,38 @@ final class Plan {
             }
         }
         return first * 45 + second * 12;
+    }
+
+    private final Set<String> ready = new HashSet<>();
+
+    /** Notes which cards belong to a way to win all of whose parts are at hand. */
+    void look(Player me, Game game, Set<UUID> hidden) {
+        ready.clear();
+        Map<String, Double> at = places(me, game, hidden);
+        for (Route r : routes) {
+            if (r.weight < 0.2) {
+                continue;
+            }
+            boolean all = true;
+            Set<String> cards = new HashSet<>();
+            for (Set<String> part : r.parts) {
+                boolean any = false;
+                for (String n : part) {
+                    if (at.getOrDefault(n, 0.0) >= 0.6) {
+                        any = true;
+                        cards.add(n);
+                    }
+                }
+                all &= any;
+            }
+            if (all) {
+                ready.addAll(cards);
+            }
+        }
+    }
+
+    boolean ready(String name) {
+        return ready.contains(name);
     }
 
     /** What having this card in hand would add. */

@@ -1,6 +1,7 @@
 package commanderlab.pilot;
 
 import mage.abilities.Ability;
+import mage.cards.Cards;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.match.MatchPlayer;
@@ -8,12 +9,16 @@ import mage.players.Player;
 import mage.target.Target;
 import mage.target.common.TargetCardInLibrary;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** A player of an imagined game. The one whose thoughts it is stops the game whenever there is something to decide; the others pass. */
 final class SimPlayer extends Seat {
 
     World world;
+    /** What it has looked for in its library: still known once it lies on top after the shuffle. */
+    private final Set<UUID> chosen = new HashSet<>();
 
     SimPlayer(Player real, World world) {
         super(real.getId());
@@ -28,6 +33,7 @@ final class SimPlayer extends Seat {
     SimPlayer(SimPlayer other) {
         super(other);
         this.world = other.world;
+        this.chosen.addAll(other.chosen);
     }
 
     @Override
@@ -49,12 +55,29 @@ final class SimPlayer extends Seat {
     void took(UUID id, Target target, Ability source, Game game) {
         if (target instanceof TargetCardInLibrary && game.getState().getZone(id) == Zone.LIBRARY) {
             world.hidden.remove(id);
+            chosen.add(id);
         }
     }
 
     @Override
+    public void shuffleLibrary(Ability source, Game game) {
+        world.hidden.addAll(getLibrary().getCardList());
+        super.shuffleLibrary(source, game);
+    }
+
+    @Override
+    public boolean putCardsOnTopOfLibrary(Cards cards, Game game, Ability source, boolean anyOrder) {
+        boolean known = world.me.equals(getId()) && cards.stream().anyMatch(chosen::contains);
+        boolean res = super.putCardsOnTopOfLibrary(cards, game, source, anyOrder);
+        if (known) {
+            cards.stream().filter(chosen::contains).forEach(world.hidden::remove);
+        }
+        return res;
+    }
+
+    @Override
     public boolean priority(Game game) {
-        if (++world.asked > 600) {
+        if (++world.asked > 2500) {
             world.stuck = true;
             game.pause();
             return false;
