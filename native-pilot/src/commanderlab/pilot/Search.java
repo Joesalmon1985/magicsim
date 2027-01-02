@@ -75,7 +75,10 @@ final class Search {
         Map<String, Integer> stock;
     }
 
-    private record Move(Node from, Step step, double hope, int serial, int first, List<Step> loop, int rounds) {
+    private record Move(Node from, Step step, double hope, int serial, int first, List<Step> loop, int rounds, double now) {
+        Move(Node from, Step step, double hope, int serial, int first, List<Step> loop, int rounds) {
+            this(from, step, hope, serial, first, loop, rounds, hope);
+        }
     }
 
     static int sims, lost;
@@ -122,7 +125,7 @@ final class Search {
     static long now() {
         return RATE == 0 ? System.nanoTime() : moves * (1000000000L / RATE);
     }
-    private final PriorityQueue<Move> queue = new PriorityQueue<>((a, b) -> a.hope != b.hope ? Double.compare(b.hope, a.hope) : a.serial - b.serial);
+    private final PriorityQueue<Move> queue = new PriorityQueue<>((a, b) -> a.now != b.now ? Double.compare(b.now, a.now) : a.serial - b.serial);
     private final Set<String> seen = new HashSet<>();
     private final Set<String> banned;
     private int serial;
@@ -281,7 +284,7 @@ final class Search {
                 end += end - from;      // a way to win is at hand: take the time to find it
             }
             while (!queue.isEmpty() && tried < most && now() < end && best.value < Judge.WIN) {
-                Move m = queue.poll();
+                Move m = next();
                 long began = now();
                 Node n = m.loop != null ? repeat(m) : play(m);
                 if (m.loop != null && m.rounds > 20 && n != null && lent < end - from) {
@@ -356,14 +359,15 @@ final class Search {
             if (pool > 50 && zone == Zone.BATTLEFIELD && untaps(a, o) && dull(a)) {
                 continue;       // mana enough
             }
-            if (pool <= 50 && zone != Zone.LIBRARY && (n.steps.isEmpty() || !n.steps.get(n.steps.size() - 1).afloat) && untaps(a, o)) {
+            if (pool <= 50 && zone != Zone.LIBRARY && (n.steps.isEmpty() || !n.steps.get(n.steps.size() - 1).afloat)
+                    && (untaps(a, o) || a.getManaCostsToPay().containsX() && zone != Zone.BATTLEFIELD)) {
                 Step t = new Step();
                 t.afloat = true;
                 String rule = a.getRule().toLowerCase(java.util.Locale.ROOT);
                 t.lands = Profile.of(o, n.game).text.contains("land") || rule.contains("target permanent") || rule.contains("other target permanents");
                 t.what = "mana first";
                 if (!banned.contains(t.what) && names.add(t.what)) {
-                    add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + spin + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
+                    add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + (n.parent == null ? FIRST : spin) + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
                 }
             }
             Step s = new Step();
@@ -409,7 +413,7 @@ final class Search {
         enter(n);
         boolean fine = act(n, m.step);
         if (!fine) {
-            others(m, tape, m.hope);
+            others(m, tape, m.hope, false);
             return null;
         }
         Step done = new Step();
@@ -436,7 +440,7 @@ final class Search {
         done.after = state(n, false);
         done.rich = n.game.getPlayer(me).getManaPool().getMana().count() > 20;
         // another answer to a part of the combination is as promising as what this one led to
-        others(m, tape, n.spent.size() > m.from.spent.size() ? Math.max(m.hope, n.hope) : m.hope);
+        others(m, tape, n.spent.size() > m.from.spent.size() ? Math.max(m.hope > FIRST && m.from.parent == null ? m.hope - FIRST : m.hope, n.hope) : m.hope, true);
         done.news = m.from.world.hidden.size() != n.world.hidden.size() || fresh(n) != fresh(m.from);
         // an ability that could be used again at once: several times is a plan of its own (cards for life, say)
         if (m.step.ability != null && n.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD && !n.over
@@ -450,12 +454,28 @@ final class Search {
     }
 
     /** A branch that has been tried often without an end has had its chance: its next steps come later than what has not been tried. */
-    private void add(Move m) {
+    private double tired(Move m) {
         double tired = 0;
         for (Node a = spins(m.from) ? null : m.from; a != null && a.parent != null; a = a.parent) {
             tired += a.depth <= 3 ? a.tries * TIRED : 0;
         }
-        queue.add(new Move(m.from, m.step, m.hope - tired, m.serial, m.first, m.loop, m.rounds));
+        return tired;
+    }
+
+    private void add(Move m) {
+        queue.add(new Move(m.from, m.step, m.hope, m.serial, m.first, m.loop, m.rounds, m.hope - tired(m)));
+    }
+
+    /** The most promising step by what has been tried since it was put there. */
+    private Move next() {
+        while (true) {
+            Move m = queue.poll();
+            double now = m.hope - tired(m);
+            if (queue.isEmpty() || now >= m.now - 1e-9 || now >= queue.peek().now) {
+                return m;
+            }
+            queue.add(new Move(m.from, m.step, m.hope, m.serial, m.first, m.loop, m.rounds, now));
+        }
     }
 
     /** Nothing done so far but making mana and untapping what makes it, twelve steps at most: a loop shows only after several of them. */
@@ -474,20 +494,41 @@ final class Search {
         return true;
     }
 
-    private static final double TIRED = Double.parseDouble(System.getProperty("pilot.tired", "1"));
+    private static final double TIRED = Double.parseDouble(System.getProperty("pilot.tired", "0.15"));
 
     /** Everything that can be done at once is tried once before anything else. */
     private static final double FIRST = 2000;
 
     /** The other ways to do the same, whether this one worked or not. */
-    private void others(Move m, Tape tape, double hope) {
+    private void others(Move m, Tape tape, double hope, boolean fine) {
         if (m.from.parent == null && hope > FIRST) {
             hope -= FIRST;
         }
         // each further way to do one thing is worth a little less: it must not keep everything else from being tried
-        hope -= m.from.ways.merge(m.step.what, 1, Integer::sum) - 1;
-        for (int i = m.first; i < tape.points.size() && i < m.first + 8; i++) {
+        hope -= (m.from.ways.merge(m.step.what, 1, Integer::sum) - 1) * (m.step.afloat ? 5 : 1);
+        for (int i = m.first; i < tape.points.size() && i < m.first + (m.step.afloat ? 2 : 8); i++) {
             Tape.Point p = tape.points.get(i);
+            if (p.kind.startsWith("x:")) {
+                // too much: a little less. Paid: less of it leaves mana for something else
+                int had = Integer.parseInt(p.ids.get(p.pick));
+                int k = 0;
+                for (int j = p.pick + 1; j < p.ids.size() && k < (fine ? 4 : 1); j++) {
+                    int x = Integer.parseInt(p.ids.get(j));
+                    if (fine && x != had - 1 && x != had - 2 && x != had / 2 && x != 0) {
+                        continue;
+                    }
+                    Step s = new Step();
+                    s.ability = m.step.ability;
+                    s.what = m.step.what;
+                    s.script = tape.instead(i, j);
+                    add(new Move(m.from, s, hope - (fine ? 1.5 + k : 0.2), serial++, fine ? i + 1 : i, null, 0));
+                    k++;
+                }
+                if (!fine) {
+                    return;
+                }
+                continue;
+            }
             List<Integer> order = new ArrayList<>();
             for (int j = 0; j < p.ids.size(); j++) {
                 if (j != p.pick) {
@@ -495,13 +536,15 @@ final class Search {
                 }
             }
             order.sort((a, b) -> Double.compare(p.scores[b], p.scores[a]));
-            int width = p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
+            int width = m.step.afloat ? 1 : p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
             Set<String> named = new HashSet<>(List.of(p.names.get(p.pick)));
             order.removeIf(j -> !named.add(p.names.get(j)));
             for (int k = 0; k < order.size() && k < width; k++) {
                 int j = order.get(k);
                 Step s = new Step();
                 s.ability = m.step.ability;
+                s.afloat = m.step.afloat;
+                s.lands = m.step.lands;
                 s.what = m.step.what;
                 s.script = tape.instead(i, j);
                 double less = 1.5 + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5);
@@ -574,6 +617,18 @@ final class Search {
                 }
             }
         }
+        // then what gives more than it asks for
+        for (Permanent x : all) {
+            if (x.isTapped() || Combat.swings(x, g) > 1 && p.getManaPool().getMana().count() >= 10 || Judge.yields(x, g) < 1) {
+                continue;
+            }
+            for (ActivatedManaAbilityImpl a : new ArrayList<>(x.getAbilities(g).getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, p.getId(), g))) {
+                if (!dear(a) && !a.getManaCosts().isEmpty() && a.getCosts().stream().allMatch(c -> c instanceof TapSourceCost) && p.activateAbility(a, g)) {
+                    any = true;
+                    break;
+                }
+            }
+        }
         return any;
     }
 
@@ -607,7 +662,8 @@ final class Search {
     private static boolean untaps(ActivatedAbility a, MageObject o) {
         String s = (a.getRule() + (a.getZone() == Zone.BATTLEFIELD ? "" : o.getName())).toLowerCase(java.util.Locale.ROOT);
         return s.contains("untap all") || s.contains("untap up to") || s.contains("untap each") || s.contains("untap two") || s.contains("untap x")
-                || s.contains("untap {this}") || s.contains("untap " + o.getName().toLowerCase(java.util.Locale.ROOT)) || s.contains("exiled card") && s.contains("copy");
+                || s.contains("untap {this}") || s.contains("untap " + o.getName().toLowerCase(java.util.Locale.ROOT)) || s.contains("exiled card") && s.contains("copy")
+                || a.getZone() == Zone.BATTLEFIELD && Judge.BLINK.matcher(s).find();
     }
 
     private void settle(Node n) {

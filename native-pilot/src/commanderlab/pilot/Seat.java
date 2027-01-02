@@ -295,6 +295,46 @@ abstract class Seat extends ComputerPlayer {
         return choice.isChosen();
     }
 
+    /** Mana in any combination of colours: one by one, each in the colour that is then needed most. */
+    @Override
+    public List<Integer> getMultiAmountWithIndividualConstraints(Outcome outcome, List<mage.util.MultiAmountMessage> messages, int totalMin, int totalMax,
+                                                                 mage.constants.MultiAmountType type, Game game) {
+        if (type != mage.constants.MultiAmountType.MANA || totalMax > 200) {
+            return super.getMultiAmountWithIndividualConstraints(outcome, messages, totalMin, totalMax, type, game);
+        }
+        Map<String, Integer> need = judge().colours(this, game);
+        int[] got = new int[messages.size()];
+        double[] want = new double[got.length];
+        for (int i = 0; i < got.length; i++) {
+            String s = messages.get(i).message.replaceAll("[{}]", "");
+            want[i] = need.getOrDefault(s.length() > 1 ? s : Map.of("W", "White", "U", "Blue", "B", "Black", "R", "Red", "G", "Green").getOrDefault(s, ""), 0);
+        }
+        for (int n = 0; n < totalMax; n++) {
+            int best = -1;
+            for (int i = 0; i < got.length; i++) {
+                if (got[i] < messages.get(i).max && (best < 0 || want[i] > want[best])) {
+                    best = i;
+                }
+            }
+            if (best < 0) {
+                break;
+            }
+            got[best]++;
+            want[best] -= 2;
+        }
+        return java.util.Arrays.stream(got).boxed().collect(Collectors.toList());
+    }
+
+    /** Every number below this one, close together at first and then further apart. */
+    private static int[] less(int first) {
+        List<Integer> res = new ArrayList<>();
+        for (int n = first - 1, k = 1; n >= 0; n -= k) {
+            res.add(n);
+            k = n < 6 || first - n < 6 ? 1 : Math.max(1, n / 5);
+        }
+        return res.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     private int number(String kind, int min, int max, int guess, Ability source, Game game) {
         if (min >= max) {
             return min;
@@ -302,7 +342,9 @@ abstract class Seat extends ComputerPlayer {
         int top = max == Integer.MAX_VALUE ? Math.max(min, 1000) : max;
         int first = Math.max(min, Math.min(top, guess));
         List<String> options = new ArrayList<>(List.of("" + first));
-        for (int n : new int[]{min, 1, 2, first / 2, first - 1, Math.min(top, first * 2)}) {
+        // what it could pay is an estimate: if the most turns out too much, a little less comes next
+        for (int n : kind.equals("x") && first > 3 ? less(first)
+                : new int[]{min, 1, 2, first / 2, first - 1, Math.min(top, first * 2)}) {
             if (n >= min && n <= top && !options.contains("" + n)) {
                 options.add("" + n);
             }

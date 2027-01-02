@@ -2,6 +2,9 @@
 
     python native-pilot/check.py --classes FOLDER --db FOLDER --decks FOLDER [--parts 3] [--write]
 
+The last position of every part is then thought about again with the cards the pilot cannot see put elsewhere: it must decide
+the same, and thinking must leave the game and its random numbers alone.
+
 Thinking time is counted in moves (pilot.rate), so the same build gives the same answers on any machine.
 """
 import argparse
@@ -23,11 +26,16 @@ def verdicts(classes: str, db: str, decks: str, parts: int = 3) -> dict[str, str
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
             (Path(home) / "db").mkdir()
             (Path(home) / "db" / "cards.h2.mv.db").write_bytes((Path(db) / "cards.h2.mv.db").read_bytes())
-            subprocess.run([find_java(), "-Xmx2g", "-XX:+UseSerialGC", "-Dxmage.copy.lazyCards=true", "-Dpilot.rate=40",
-                            f"-Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}", f"@{Path(classes).resolve()}.cp", "commanderlab.arena.Puzzle",
+            java = [find_java(), "-Xmx2g", "-Xss64m", "-XX:+UseSerialGC", "-Dxmage.copy.lazyCards=true", "-Dpilot.rate=40", "-Dpilot.skill=8",
+                    f"-Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}"]
+            subprocess.run([*java, "-Dpilot.snaps=.", f"@{Path(classes).resolve()}.cp", "commanderlab.arena.Puzzle",
                             str(HERE / "wins.txt"), str((Path(decks) / "bluefarm.resolved.dck").resolve()), "out.txt", "8", str(i), str(parts)],
                            cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=600)
-            return (Path(home) / "out.txt").read_text(encoding="utf-8")
+            out = (Path(home) / "out.txt").read_text(encoding="utf-8")
+            blind = subprocess.run([*java, "-Dagain.blind=2", f"@{Path(classes).resolve()}.cp", "commanderlab.arena.Again", "P1-T01.snap"],
+                                   cwd=home, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600).stdout
+            said = [x.split("\t")[1] for x in blind.splitlines() if x.startswith("P1-T01.snap\t")]
+            return out.rstrip("\n") + f"\n{'won' if said == ['same'] else 'looked: ' + str(said)}\tblind-{i}\n"
 
     with ThreadPoolExecutor(parts) as pool:
         return {x.split("\t")[1]: x.split("\t")[0] for text in pool.map(part, range(parts)) for x in text.splitlines() if x}

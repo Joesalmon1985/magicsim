@@ -1,8 +1,14 @@
-breach-freeze	loop
+blind-0	won
+blind-1	won
+blind-2	won
+blind-3	won
+breach-freeze	won
 dramatic	no
+hang	no
 heliod-ballista	won
 kiki-zealous	won
-kinnan-basalt	loop
+kinnan-basalt	won
+oracle-among-others	won
 oracle-consult	won
 oracle-pact	won
 pay-dual	won
@@ -11,5 +17,3 @@ pay-rainbow	won
 sanguine	won
 t17	won
 zulaport-loop	won
-hang	no
-oracle-among-others	won

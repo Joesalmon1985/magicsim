@@ -82,9 +82,15 @@ final class Judge {
         if (o instanceof Permanent p) {
             double v = onBoard(p, game) + (p.isLand(game) ? 3 : 0);
             boolean own = p.isControlledBy(me.getId());
+            if (own && source != null && BLINK.matcher(source.getRule().toLowerCase(java.util.Locale.ROOT)).find()) {
+                // what leaves and comes back is worth what its coming does, and that it is untapped again
+                String t = Profile.of(p, game).text;
+                boolean comes = t.contains("when {this} enters") || t.contains("enters or") || t.contains("whenever {this} enters");
+                return (p instanceof PermanentToken ? -v : 1) + (comes ? 6 : 0) + (comes && t.contains("untap") ? 8 : 0) + (p.isTapped() ? 2 + Profile.of(p, game).mana * 2 : 0) + (plan.uses(p.getName()) ? 1 : 0);
+            }
             if (outcome == Outcome.Untap || own && source != null && source.getRule().toLowerCase(java.util.Locale.ROOT).contains("untap")) {
                 Profile f = Profile.of(p, game);
-                return (own ? v : 0) + (!p.isTapped() ? 0 : own ? 10 + f.mana * 3 + (f.text.contains("{t}:") || f.text.contains("{t},") ? 8 : 0) : 1);
+                return (own ? v : 0) + (!p.isTapped() ? 0 : own ? 10 + Math.max(f.mana, Math.min(12, yields(p, game))) * 3 + (f.text.contains("{t}:") || f.text.contains("{t},") ? 8 : 0) : 1);
             }
             return (good && outcome != Outcome.GainControl) == own ? v : -v;
         }
@@ -129,6 +135,23 @@ final class Judge {
                 res.merge(s[1], cost.contains(s[0]) ? k : 0, Integer::sum);
             }
         }
+        // what its permanents ask for to be used again, and what is there already
+        for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+            for (Ability a : p.getAbilities(game)) {
+                if (a instanceof mage.abilities.ActivatedAbility && !a.getManaCosts().isEmpty()) {
+                    String cost = a.getManaCosts().getText();
+                    for (String[] s : new String[][]{{"W", "White"}, {"U", "Blue"}, {"B", "Black"}, {"R", "Red"}, {"G", "Green"}}) {
+                        res.merge(s[1], cost.contains(s[0]) ? 3 : 0, Integer::sum);
+                    }
+                }
+            }
+        }
+        Mana pool = me.getManaPool().getMana();
+        res.merge("White", -2 * pool.getWhite(), Integer::sum);
+        res.merge("Blue", -2 * pool.getBlue(), Integer::sum);
+        res.merge("Black", -2 * pool.getBlack(), Integer::sum);
+        res.merge("Red", -2 * pool.getRed(), Integer::sum);
+        res.merge("Green", -2 * pool.getGreen(), Integer::sum);
         return res;
     }
 
@@ -157,6 +180,21 @@ final class Judge {
     }
 
     private static final java.util.regex.Pattern UNTAP = java.util.regex.Pattern.compile("may pay \\{(\\d+)}\\. if you do, untap \\{this}");
+
+    /** The mana a tap of it gives on this table, less what it asks for. */
+    static int yields(Permanent p, Game game) {
+        int most = 0;
+        for (Ability a : p.getAbilities(game)) {
+            if (a instanceof mage.abilities.mana.ActivatedManaAbilityImpl m) {
+                for (Mana x : m.getNetMana(game)) {
+                    most = Math.max(most, x.count() - m.getManaCosts().manaValue());
+                }
+            }
+        }
+        return most;
+    }
+
+    static final java.util.regex.Pattern BLINK = java.util.regex.Pattern.compile("exile [^.]*(creature|permanent)[^.]*(,|\\.) (then )?return (it|that card|them) to the battlefield");
 
     private static final java.util.regex.Pattern PRICE = java.util.regex.Pattern.compile("(exile|discard)[^.]*(from your hand|\\bcards?\\b)");
 
