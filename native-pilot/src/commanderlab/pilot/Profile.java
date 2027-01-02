@@ -21,6 +21,8 @@ final class Profile {
     private static final Pattern ADD = Pattern.compile("add ((?:\\{[wubrgc0-9]+})+)");
     private static final Pattern LIFT = Pattern.compile("(?:whenever|if) you tap an? ([a-z ]*?) ?for mana,.*(?:add|produces)");
     private static final Pattern SEEK = Pattern.compile("search your library for ([a-z ,]*?) ?cards?\\b");
+    private static final Pattern RAISE = Pattern.compile("(?:return|put) ([^.]*?)\\bcards?\\b(?: with mana value \\d+ or less)? from (?:your|a) graveyard (?:to|onto) (?:the battlefield|your hand)");
+    private static final Pattern UPTO = Pattern.compile("mana value (\\d+) or less");
     private static final Pattern SYMBOL = Pattern.compile("\\{([wubrgc0-9]+)}");
 
     final String name;
@@ -37,6 +39,9 @@ final class Profile {
     /** It makes other things give more mana: which (land, nonland, creature, permanent), and how much more each. */
     /** While it is on the table its owner's graveyard can be used like a hand. */
     boolean digs;
+    /** What it brings back from its owner's graveyard: the words the card's type line must have (none for any card), or null; and up to what mana value. */
+    String[] raises;
+    int raisesTo = 99;
     /** Mana of each colour (WUBRG) it can give, and mana of each colour it costs. */
     final int[] gives = new int[5], asks = new int[5];
     /** Mana for which it gives a card as often as it is paid; 0: it does not. */
@@ -194,6 +199,13 @@ final class Profile {
         sweeps = text.contains("destroy all") || text.contains("exile all") || text.contains("return all") || text.contains("each creature");
         free = cost == 0 || text.contains("rather than pay") || text.contains("without paying its mana cost");
         digs = permanent && (text.contains("graveyard has escape") || text.matches("(?s).*(cast|play) [^.]*from your graveyard.*") && !text.contains("cast {this} from your graveyard") && !text.contains("this card from your graveyard"));
+        Matcher up = RAISE.matcher(text);
+        while (!land && raises == null && up.find()) {
+            String kinds = up.group(1).replaceAll("\\b(up to|target|a|an|another|one|two|three|x|or|nonlegendary|noncreature|nonland|card|cards|permanent|with|your|those)\\b|[^a-z ]", " ").trim();
+            raises = kinds.isEmpty() ? new String[0] : kinds.split(" +");
+            Matcher most = UPTO.matcher(up.group());
+            raisesTo = most.find() ? Integer.parseInt(most.group(1)) : 99;
+        }
         extra = Math.min(extra, 15);
         does = extra;
         play = land ? 0 : Math.max(extra, permanent ? cost * 1.1 : 0) + (o.getCardType(game).contains(CardType.PLANESWALKER) ? 4 : 0);

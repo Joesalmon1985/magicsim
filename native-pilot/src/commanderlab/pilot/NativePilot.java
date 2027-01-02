@@ -174,6 +174,8 @@ public class NativePilot extends Seat implements Arena.Told {
             Beliefs.ready();
             if (LOG && Boolean.getBoolean("pilot.trace")) {
                 game.getCards().stream().filter(c -> c.isOwnedBy(playerId)).map(c -> Links.show(Profile.of(c, game))).distinct().sorted().forEach(s -> log(game, s));
+                game.getCards().stream().filter(c -> c.isOwnedBy(playerId) && Profile.of(c, game).raises != null)
+                        .forEach(c -> log(game, c.getName() + " brings back " + List.of(Profile.of(c, game).raises) + " up to " + Profile.of(c, game).raisesTo));
             }
             log(game, "routes " + mind.plan.routes.size() + String.format(", creatures count %.2f", mind.plan.body));
         }

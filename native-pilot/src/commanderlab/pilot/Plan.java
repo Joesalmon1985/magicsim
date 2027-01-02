@@ -261,7 +261,8 @@ final class Plan {
         }
         double back = Judge.digs(me, game) ? 0.75 : 0.1;
         for (Card c : me.getGraveyard().getCards(game)) {
-            res.merge(c.getName(), back, Math::max);      // a tutor no longer finds it
+            // a tutor no longer finds it, but what brings cards back does
+            res.merge(c.getName(), raised(c, me, game, hidden) ? Math.max(0.6, back) : back, Math::max);
             res.put("buried " + c.getName(), 1.0);
         }
         for (Card c : game.getExile().getAllCards(game)) {
@@ -270,6 +271,21 @@ final class Plan {
             }
         }
         return res;
+    }
+
+    /** Is there something in hand, or to be cast out of the graveyard, that brings this card back? */
+    private static boolean raised(Card c, Player me, Game game, Set<UUID> hidden) {
+        List<Card> by = new ArrayList<>(me.getGraveyard().getCards(game));
+        by.removeIf(x -> !Profile.of(x, game).text.contains("flashback"));
+        me.getHand().stream().filter(id -> hidden == null || !hidden.contains(id)).map(game::getCard).forEach(by::add);
+        String type = (c.getSuperType(game) + " " + c.getCardType(game) + " " + c.getSubtype(game)).toLowerCase(java.util.Locale.ROOT);
+        for (Card x : by) {
+            Profile f = x == null || x.getId().equals(c.getId()) ? null : Profile.of(x, game);
+            if (f != null && f.raises != null && c.getManaValue() <= f.raisesTo && java.util.Arrays.stream(f.raises).allMatch(type::contains)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<Card> top(Player me, Game game) {
