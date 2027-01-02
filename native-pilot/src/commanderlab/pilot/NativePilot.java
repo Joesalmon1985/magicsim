@@ -207,7 +207,7 @@ public class NativePilot extends Seat implements Arena.Told {
         if (mind.spentThisTurn > skill * 4000000000L) {
             millis /= 8;
         }
-        long from = System.nanoTime();
+        long from = Search.now();
         int before = Search.sims;
         Search s;
         try {
@@ -228,7 +228,7 @@ public class NativePilot extends Seat implements Arena.Told {
             pass(game);
             return false;
         }
-        long took = System.nanoTime() - from;
+        long took = Search.now() - from;
         mind.searches++;
         mind.loops += s.loops;
         mind.sims += Search.sims - before;

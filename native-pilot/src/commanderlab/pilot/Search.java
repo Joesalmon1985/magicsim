@@ -78,6 +78,13 @@ final class Search {
     private final UUID me;
     private final long seed;
     private long end;
+    /** Thinking time: the clock's, or with -Dpilot.rate=N a count of N moves tried to the second, which is the same on every machine and run. */
+    private static final long RATE = Long.getLong("pilot.rate", 0);
+    static long moves;
+
+    static long now() {
+        return RATE == 0 ? System.nanoTime() : moves * (1000000000L / RATE);
+    }
     private final PriorityQueue<Move> queue = new PriorityQueue<>((a, b) -> a.hope != b.hope ? Double.compare(b.hope, a.hope) : a.serial - b.serial);
     private final Set<String> seen = new HashSet<>();
     private final Set<String> banned;
@@ -92,7 +99,7 @@ final class Search {
         this.me = me;
         this.seed = seed;
         this.banned = banned;
-        end = System.nanoTime() + millis * 1000000;
+        end = now() + millis * 1000000;
         root = later;
         best = root;
     }
@@ -121,12 +128,12 @@ final class Search {
         if (ends.size() < 2) {
             return best;
         }
-        long stop = System.nanoTime() + millis * 1000000;
+        long stop = now() + millis * 1000000;
         Node first = best;
         double top = -1e9;
         for (int i = 0; i < ends.size(); i++) {
             Node n = ends.get(i);
-            long share = (stop - System.nanoTime()) / 1000000 / (ends.size() - i);
+            long share = (stop - now()) / 1000000 / (ends.size() - i);
             if (share < 20) {
                 break;
             }
@@ -183,7 +190,7 @@ final class Search {
         this.me = me;
         this.seed = seed;
         this.banned = banned;
-        end = System.nanoTime() + millis * 1000000;
+        end = now() + millis * 1000000;
         root = new Node();
         root.game = World.imagine(real, me, react, judge, seed);
         root.world = ((SimPlayer) root.game.getPlayer(me)).world;
@@ -231,12 +238,12 @@ final class Search {
 
     Search run(int most) {
         World.aside(seed, () -> {
-            long from = System.nanoTime();
+            long from = now();
             open(root);
             if (!root.keys.isEmpty() && !root.world.react) {
                 end += end - from;      // a way to win is at hand: take the time to find it
             }
-            while (!queue.isEmpty() && tried < most && System.nanoTime() < end && best.value < Judge.WIN) {
+            while (!queue.isEmpty() && tried < most && now() < end && best.value < Judge.WIN) {
                 Move m = queue.poll();
                 Node n = m.loop != null ? repeat(m) : play(m);
                 if (TRACE) {
@@ -261,7 +268,7 @@ final class Search {
                 }
             }
             sims += tried;
-            nanos += System.nanoTime() - from;
+            nanos += now() - from;
             return null;
         });
         return this;
@@ -308,13 +315,13 @@ final class Search {
                 t.lands = Profile.of(o, n.game).text.contains("land");
                 t.what = "mana first";
                 if (!banned.contains(t.what) && names.add(t.what)) {
-                    queue.add(new Move(n, t, n.hope + (n.keys.contains(o.getName()) ? 14 : 8), serial++, 0, null, 0));
+                    queue.add(new Move(n, t, n.hope + (stale.contains(t.what) ? -25 : n.keys.contains(o.getName()) ? 14 : 8), serial++, 0, null, 0));
                 }
             }
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            queue.add(new Move(n, s, n.hope + hope(a, o, zone, p, n.game, n.keys) - n.depth * 0.2, serial++, 0, null, 0));
+            queue.add(new Move(n, s, n.hope + (stale.contains(what) ? -25 : hope(a, o, zone, p, n.game, n.keys)) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
@@ -382,7 +389,8 @@ final class Search {
         n.steps = List.of(done);
         String from = m.step.what.split("\\|")[0];
         n.keys.addAll(m.from.keys);
-        n.used = m.from.used + (m.step.ability != null && m.from.keys.contains(from) && m.from.steps.stream().noneMatch(s -> s.what.startsWith(from + "|")) ? 1 : 0);
+        // a part of it cast counts; an ability of a part used once more does not, and who passes has given it up for now
+        n.used = m.step.ability == null && !m.step.afloat ? 0 : m.from.used + (m.from.keys.contains(from) && !m.step.what.endsWith("|" + Zone.BATTLEFIELD) ? 1 : 0);
         if (m.step.ability != null && Profile.of(n.game.getObject(m.step.ability.getSourceId()) instanceof MageObject o ? o : m.step.ability.getSourceObject(m.from.game), n.game).entersToWin) {
             n.used = 0;     // it has come, and the game goes on: that was not the way
         }
@@ -422,6 +430,7 @@ final class Search {
         Game g = n.game;
         Player p = g.getPlayer(me);
         Seat seat = (Seat) p;
+        moves++;
         try {
             seat.floating = step.afloat || step.ability != null && step.ability.isManaAbility();
             if (step.afloat) {
@@ -538,6 +547,13 @@ final class Search {
                     less |= d < 0;
                 }
                 if (more > 0 && !less && !enough(n)) {
+                    // the same loop from the same table once: what is found after it counts, not the loop again
+                    Set<String> kinds = new java.util.TreeSet<>();
+                    cycle.forEach(s -> kinds.add(s.what));
+                    if (!looped.add(kinds + " " + kind(n) + open(n.game))) {
+                        return;
+                    }
+                    kinds.forEach(stale::add);
                     queue.add(new Move(n, null, n.hope + 1000, serial++, 0, cycle, 130));
                 }
                 return;
@@ -548,6 +564,16 @@ final class Search {
     /** Attackers for everybody: more of them would win nothing more. */
     private static boolean enough(Node n) {
         return n.stock.getOrDefault("powertrue", 0) > -1.2 * n.stock.getOrDefault("theirs", 0) + 10;
+    }
+
+    private final Set<String> looped = new HashSet<>(), stale = new HashSet<>();
+
+    private int open(Game g) {
+        int lands = 0;
+        for (Permanent p : g.getBattlefield().getAllActivePermanents(me)) {
+            lands += p.isLand(g) && !p.isTapped() ? 1 : 0;
+        }
+        return lands;
     }
 
     private static Set<String> union(Map<String, Integer> a, Map<String, Integer> b) {
@@ -572,8 +598,8 @@ final class Search {
         int rounds = 0;
         Mana held = n.game.getPlayer(me).getManaPool().getMana();
         Map<String, Integer> had = m.from.stock, before = had;
-        long stop = Math.min(end + 3000000000L, System.nanoTime() + 6000000000L);
-        while (rounds < m.rounds && System.nanoTime() < stop) {
+        long stop = Math.min(end + 3000000000L, now() + 6000000000L);
+        while (rounds < m.rounds && now() < stop) {
             for (Step s : m.loop) {
                 n.world = n.world.fork(new Tape(s.script));
                 enter(n);

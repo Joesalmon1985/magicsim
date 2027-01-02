@@ -128,14 +128,17 @@ public final class Puzzle {
         GameOptions options = new GameOptions();
         options.randomSeed = 7;
         options.seatOrder = List.of("P1", "P2", "P3", "P4");
+        mage.util.IdUtil.begin(options.randomSeed, "setup");      // the same position is thought about in the same order every time
         Solver me = new Solver(set, skill);
         for (int i = 0; i < 4; i++) {
+            mage.util.IdUtil.begin(options.randomSeed, "P" + (i + 1));
             Player p = i == 0 ? me : new ComputerPlayer("P" + (i + 1), RangeOfInfluence.ALL);
             Deck deck = Deck.load(DeckImporter.importDeckFromFile(deckFile, false), true, false);
             game.loadCards(deck.getCards(), p.getId());
             game.loadCards(deck.getSideboard(), p.getId());
             game.addPlayer(p, deck);
         }
+        mage.util.IdUtil.restore(null);
         game.setGameOptions(options);
         game.setStartingPlayerId(me.getId());
         Thread t = new Thread(null, () -> game.start(me.getId()), "GAME puzzle", 64L << 20);

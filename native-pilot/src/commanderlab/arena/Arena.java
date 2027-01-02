@@ -83,6 +83,7 @@ public final class Arena {
         options.seatOrder = new ArrayList<>();
         for (int i = 4; i < job.length; i++) {
             String[] seat = job[i].split("\\|");
+            mage.util.IdUtil.begin(options.randomSeed, "P" + (i - 3));      // each seat its own, or two decks with the same card would share its id
             Player p = player(seat[0], "P" + (i - 3));
             Deck deck = Deck.load(DeckImporter.importDeckFromFile(seat[1], false), true, false);
             options.seatOrder.add(p.getName());
@@ -105,7 +106,13 @@ public final class Arena {
 
     private static String play(String[] job) throws Exception {
         List<Player> seats = new ArrayList<>();
-        Game game = game(job, seats);
+        mage.util.IdUtil.begin(Long.parseLong(job[1]), "setup");      // the same deal gives the same ids, and so the same order of choices
+        Game game;
+        try {
+            game = game(job, seats);
+        } finally {
+            mage.util.IdUtil.restore(null);
+        }
         int turns = Integer.parseInt(job[2]);
         long end = System.nanoTime() + (long) (Double.parseDouble(job[3]) * 60e9), from = System.nanoTime();
         AtomicReference<Throwable> wrong = new AtomicReference<>();
