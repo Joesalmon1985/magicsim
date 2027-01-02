@@ -62,9 +62,9 @@ final class Search {
         List<Step> steps = List.of();
         /** What it is worth to stop here; and how promising it is to go on from here. */
         double value, hope, later;
-        /** The parts of a way to win that were all at hand somewhere on this line; and how many of them it has used. */
+        /** The parts of a way to win that were all at hand somewhere on this line; and which of them it has used. */
         Set<String> keys = new HashSet<>();
-        int used;
+        Set<String> spent = new HashSet<>();
         /** It ends well only if the next turn wins. */
         boolean over, doomed;
         int depth;
@@ -427,9 +427,15 @@ final class Search {
         String from = m.step.what.split("\\|")[0];
         n.keys.addAll(m.from.keys);
         // a part of it cast counts; an ability of a part used once more does not, and who passes has given it up for now
-        n.used = m.step.ability == null && !m.step.afloat ? 0 : m.from.used + (m.from.keys.contains(from) && !m.step.what.endsWith("|" + Zone.BATTLEFIELD) && m.from.game.getBattlefield().getAllActivePermanents(me).stream().noneMatch(x -> x.getName().equals(from)) ? 1 : 0);
+        if (m.step.ability != null || m.step.afloat) {
+            n.spent.addAll(m.from.spent);
+            if (m.from.keys.contains(from) && !m.step.what.endsWith("|" + Zone.BATTLEFIELD)
+                    && m.from.game.getBattlefield().getAllActivePermanents(me).stream().noneMatch(x -> x.getName().equals(from))) {
+                n.spent.add(from);
+            }
+        }
         if (m.step.ability != null && Profile.of(n.game.getObject(m.step.ability.getSourceId()) instanceof MageObject o ? o : m.step.ability.getSourceObject(m.from.game), n.game).entersToWin) {
-            n.used = 0;     // it has come, and the game goes on: that was not the way
+            n.spent.clear();     // it has come, and the game goes on: that was not the way
         }
         settle(n);
         done.after = state(n, false);
@@ -534,7 +540,10 @@ final class Search {
     private void settle(Node n) {
         n.hope = judge.position(n.game, me, n.world.hidden);
         n.value = Math.abs(n.hope) >= Judge.WIN ? n.hope : n.hope - judge.ruin(n.game, me);
-        n.hope += Math.min(3, n.used) * 45;     // half a combination looks worse than none: go on
+        if (!n.spent.isEmpty() && n.game.getPlayer(me) != null) {       // half a combination looks worse than none: go on
+            Player p = n.game.getPlayer(me);
+            n.hope += judge.plan.progress(p, n.game, n.world.hidden, n.spent) - judge.plan.progress(p, n.game, n.world.hidden) + Math.min(3, n.spent.size()) * 25;
+        }
         int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
         n.hope += Math.min(pool, 120) * 0.5;
         n.over = Math.abs(n.value) >= Judge.WIN || n.game.getTurnNum() != n.world.turn;
@@ -658,7 +667,7 @@ final class Search {
         n.game = World.copy(m.from.game);
         n.world = m.from.world;
         n.keys.addAll(m.from.keys);
-        n.used = m.from.used;
+        n.spent.addAll(m.from.spent);
         List<Step> done = new ArrayList<>();
         int rounds = 0;
         Mana held = n.game.getPlayer(me).getManaPool().getMana();

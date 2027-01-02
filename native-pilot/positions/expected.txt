@@ -12,3 +12,4 @@ sanguine	won
 t17	won
 zulaport-loop	won
 hang	no
+oracle-among-others	won

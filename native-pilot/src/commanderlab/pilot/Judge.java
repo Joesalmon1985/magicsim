@@ -132,8 +132,15 @@ final class Judge {
         if (me.getLife() <= 12 && (text.contains("lose life") || text.contains("lose that much life") || text.contains("loses life") || text.contains("pay life"))) {
             return -1;
         }
+        // mana paid at the start of the turn to untap a source that gives no more than that
+        java.util.regex.Matcher pay = UNTAP.matcher(text);
+        if (pay.find() && source != null && game.getPermanent(source.getSourceId()) != null) {
+            return Profile.of(game.getPermanent(source.getSourceId()), game).mana > Integer.parseInt(pay.group(1)) ? 1 : -1;
+        }
         return 1;
     }
+
+    private static final java.util.regex.Pattern UNTAP = java.util.regex.Pattern.compile("may pay \\{(\\d+)}\\. if you do, untap \\{this}");
 
     /** What it costs to lose this card from hand: lands count while there are few, and cards far out of reach count less. */
     private double keep(Card c, double v, Player me, Game game) {

@@ -275,11 +275,17 @@ final class Plan {
     }
 
     double progress(Player me, Game game, Set<UUID> hidden) {
+        return progress(me, game, hidden, Set.of());
+    }
+
+    /** With {@code spent}: parts already used in the line that is thought through, which have done their work wherever they are now. */
+    double progress(Player me, Game game, Set<UUID> hidden, Set<String> spent) {
         if (routes.isEmpty()) {
             return 0;
         }
         Map<String, Double> at = places(me, game, hidden);
         List<List<String[]>> tutors = tutors(me, game, hidden);
+        spent.forEach(n -> at.put(n, 1.0));
         double mana = brings(me, game, hidden), first = 0, second = 0;
         for (Route r : routes) {
             double v = worth(r, at, null, tutors, mana);
@@ -298,7 +304,7 @@ final class Plan {
         double mana = 0, ready = me.getManaPool().getMana().count();
         for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
             Profile f = Profile.of(p, game);
-            mana += f.mana > 0 ? f.mana : f.once;
+            mana += p.isTapped() && f.text.contains("doesn't untap") ? 0 : f.mana > 0 ? f.mana : f.once;
             ready += p.isTapped() ? 0 : f.mana > 0 ? f.mana : f.once;
         }
         mana = Math.max(mana, ready);       // mana already made this turn counts as well
