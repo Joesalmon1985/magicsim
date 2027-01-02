@@ -36,6 +36,8 @@ final class Profile {
     final List<String[]> seeks = new ArrayList<>();
     /** It can do so again and again from the table. */
     boolean seeksAgain;
+    /** What it finds goes on top of the library: not for this turn. */
+    boolean later;
     /** It makes other things give more mana: which (land, nonland, creature, permanent), and how much more each. */
     /** While it is on the table its owner's graveyard can be used like a hand. */
     boolean digs;
@@ -153,6 +155,10 @@ final class Profile {
                 if (land) {
                     java.util.Arrays.fill(gives, 1);        // it fetches what is missing
                 }
+                if (rule.contains("as many times as you choose, you may pay")) {
+                    seeks.add(new String[0]);       // it goes through the library until it finds it
+                    tutors = true;
+                }
                 Matcher what = SEEK.matcher(rule);
                 if (what.find()) {
                     for (String kind : what.group(1).replaceAll("\\b(basic|permanent|nonland|up to|one|two|three|x|a|an|and|with|different|names?)\\b", " ").split("\\bor\\b|,")) {
@@ -193,6 +199,7 @@ final class Profile {
         }
         text = String.join("\n", lines);
         stays = permanent && text.contains("{this} doesn't untap during your untap step");
+        later = text.contains("on top in any order") || text.contains("card on top") || text.contains("on top of your library");
         counters = text.contains("counter target");
         removes = text.contains("destroy target") || text.contains("exile target") || text.contains("damage to any target") || text.contains("damage to target")
                 || text.contains("return target") && text.contains("owner's hand");

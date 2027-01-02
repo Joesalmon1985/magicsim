@@ -24,6 +24,7 @@ import java.util.UUID;
 final class Judge {
 
     static final double WIN = 10000, UNKNOWN = 5.5;
+    static final boolean DROPS = !"false".equals(System.getProperty("pilot.drops"));
     private static final double[] SOURCES = {9, 9, 8, 7, 6, 4.5, 3.5, 3, 2.5, 2};
 
     final Plan plan;
@@ -166,7 +167,13 @@ final class Judge {
             return -1;
         }
         String text = (message + " " + (source == null ? "" : source.getRule())).toLowerCase(java.util.Locale.ROOT);
-        if (me.getLife() <= 12 && (text.contains("lose life") || text.contains("lose that much life") || text.contains("loses life") || text.contains("pay life"))) {
+        if (text.contains("as many times as you choose")) {
+            // it looks for something: on until what it sees is about as good as anything it could still find
+            double best = me.getLibrary().getTopCards(game, 5).stream().mapToDouble(c -> plan.wants(c, me, game)).max().orElse(0);
+            double most = me.getLibrary().getCards(game).stream().mapToDouble(c -> plan.wants(c, me, game)).max().orElse(0);
+            return me.getLife() > 15 && best < 0.75 * most ? 1 : -1;
+        }
+        if (me.getLife() <= (text.contains("repeat this process") ? 10 : 12) && (text.contains("lose life") || text.contains("lose that much life") || text.contains("loses life") || text.contains("pay life"))) {
             return -1;
         }
         if (text.contains("may draw") && me.getLibrary().size() < 6) {
@@ -337,14 +344,19 @@ final class Judge {
         v += sources(mana);
         v -= p.getCountersCount("poison") * 4;
         if (own) {
-            int n = 0;
+            int n = 0, drops = 0;
             boolean rich = p.getManaPool().getMana().count() >= 20;      // it can use them all this turn
             for (UUID id : p.getHand()) {
                 Card c = game.getCard(id);
                 double w = c == null || hidden != null && hidden.contains(id) ? UNKNOWN : inHand(c, p, game);
                 if (w != UNKNOWN) {
                     Profile f = Profile.of(c, game);
-                    if (f.land || f.mana > 0) {     // what makes mana is worth more on the table, however much there is already
+                    if (f.land && DROPS) {
+                        // the land for the next turn is nearly as good as on the table, the one for the turn after it half, further ones little
+                        double more = sources(mana + drops + Math.max(1, f.mana)) - sources(mana + drops);
+                        w = drops == 0 ? 0.8 * more : drops == 1 ? 0.5 * more : Math.min(w, 0.3 * more);
+                        drops++;
+                    } else if (f.land || f.mana > 0) {     // what makes mana is worth more on the table, however much there is already
                         w = Math.min(w, 0.6 * (sources(mana + Math.max(1, f.mana)) - sources(mana)));
                     }
                 }
@@ -356,7 +368,7 @@ final class Judge {
             int left = p.getLibrary().size();
             if (left > 0 && hidden != null) {
                 UUID top = p.getLibrary().getCardList().get(0);
-                v += hidden.contains(top) ? 0 : inHand(game.getCard(top), p, game) * 0.8;
+                v += hidden.contains(top) ? 0 : DROPS && drops == 0 && Profile.of(game.getCard(top), game).land ? 0.7 * (sources(mana + 1) - sources(mana)) : inHand(game.getCard(top), p, game) * 0.8;
             }
         } else {
             v += Math.min(p.getHand().size(), 7) * UNKNOWN * 0.8 + plan.threat(p, game);

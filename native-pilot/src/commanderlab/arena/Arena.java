@@ -70,7 +70,7 @@ public final class Arena {
         String[] k = kind.split(":");
         String type = k[0].equals("mad") ? MAD : k[0].equals("idle") ? Idle.class.getName() : k[0];
         int skill = k.length > 1 ? Integer.parseInt(k[1]) : 1;
-        return (Player) Class.forName(type).getConstructor(String.class, RangeOfInfluence.class, int.class).newInstance(name, RangeOfInfluence.ALL, skill);
+        return (Player) (type.equals("old") ? Variant.old() : Class.forName(type)).getConstructor(String.class, RangeOfInfluence.class, int.class).newInstance(name, RangeOfInfluence.ALL, skill);
     }
 
     static Game game(String[] job, List<Player> seats) throws Exception {

@@ -73,6 +73,8 @@ final class Plan {
     final List<Route> routes = new ArrayList<>();
     /** The way to win it is working on: chosen at the start of a turn and kept until it is lost or another is clearly nearer. */
     Route aim;
+    /** A win was found since the last turn began, and only the others stand in its way. */
+    boolean found;
     /** How much this deck wins by attacking: what a creature's size is worth to it, from a third (a deck of spells and combinations) to all. */
     double body = 1;
     private final Map<String, Integer> costs = new HashMap<>();
@@ -86,17 +88,18 @@ final class Plan {
     String review(Player me, Game game, double mana) {
         Map<String, Double> at = places(me, game, null);
         List<List<String[]>> tutors = tutors(me, game, null);
-        // a way whose parts have all stood there for a turn and more has had its chance: something it needs is missing
+        // a way whose parts could all be had and paid for a turn ago, and from which no win was found, has had its chance: something it needs is missing
         for (Route r : routes) {
             boolean all = true;
             for (int i = 0; i < r.parts.size(); i++) {
                 int k = i;
-                all &= r.parts.get(i).stream().anyMatch(n -> r.stands(k, n, at) >= 1);
+                all &= r.parts.get(i).stream().anyMatch(n -> r.stands(k, n, at) >= 0.6);
             }
-            if (all) {
-                r.weight *= r.stood++ > 0 ? 0.6 : 1;
+            if (all && turns(r, at, mana) == 0) {
+                r.weight *= r.stood++ > 0 && !found ? 0.6 : 1;
             }
         }
+        found = false;
         Route best = null;
         double most = 0, old = 0;
         for (Route r : routes) {
@@ -143,11 +146,15 @@ final class Plan {
 
     private static synchronized List<Route> known() {
         if (all == null) {
-            all = new ArrayList<>();
-            String file = System.getProperty("pilot.combos", "");
-            if (!file.isEmpty()) {
+            Map<String, Route> each = new java.util.LinkedHashMap<>();
+            String shared = System.getProperty("pilot.combos", "");
+            // beside the combinations all pilots share, this pilot's own corrections: the same id there replaces the shared one
+            for (Path file : shared.isEmpty() ? List.<Path>of() : List.of(Path.of(shared), Path.of(shared).resolveSibling("../native/routes.json"))) {
+                if (!Files.exists(file) && !file.equals(Path.of(shared))) {
+                    continue;
+                }
                 try {
-                    JsonObject o = JsonParser.parseString(Files.readString(Path.of(file), StandardCharsets.UTF_8)).getAsJsonObject();
+                    JsonObject o = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
                     for (JsonElement e : o.getAsJsonArray("combinations")) {
                         JsonObject c = e.getAsJsonObject();
                         Route r = new Route();
@@ -179,12 +186,13 @@ final class Plan {
                         }
                         r.weight *= Math.max(0.4, Math.pow(0.75, asks));
                         r.also = c.has("mana_value") && !c.get("mana_value").isJsonNull() ? c.get("mana_value").getAsInt() : 0;
-                        all.add(r);
+                        each.put(r.id, r);
                     }
                 } catch (Exception e) {
                     throw new IllegalStateException("combinations: " + file, e);
                 }
             }
+            all = new ArrayList<>(each.values());
         }
         return all;
     }
@@ -363,6 +371,12 @@ final class Plan {
         return r.weight * Math.pow(v, 2.0 / r.work());      // three parts of three are as near as two of two
     }
 
+    /** Does this card of its own look for others? */
+    boolean seeks(String name) {
+        Profile f = known.get(name);
+        return f != null && !f.land && !f.seeks.isEmpty();
+    }
+
     /** Is this card a part of any of its ways to win? */
     boolean uses(String name) {
         return routes.stream().anyMatch(r -> r.parts.stream().anyMatch(part -> part.contains(name)));
@@ -394,7 +408,10 @@ final class Plan {
     }
 
     /** All the mana it could make in one turn: sources on the table, and what gives mana once, on the table or in hand. */
-    private static double brings(Player me, Game game, Set<UUID> hidden) {
+    /** Mana that will come in the next turns from what is in its hand, as last counted. */
+    private double drops;
+
+    private double brings(Player me, Game game, Set<UUID> hidden) {
         double mana = 0, ready = me.getManaPool().getMana().count();
         for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
             Profile f = Profile.of(p, game);
@@ -402,11 +419,13 @@ final class Plan {
             ready += p.isTapped() ? 0 : f.mana > 0 ? f.mana : f.once;
         }
         mana = Math.max(mana, ready);       // mana already made this turn counts as well
+        drops = 0;
         for (UUID id : me.getHand()) {
             Card c = game.getCard(id);
             if (c != null && (hidden == null || !hidden.contains(id))) {
                 Profile f = Profile.of(c, game);
                 mana += f.once > 0 ? f.once : f.cost == 0 && f.mana > 0 ? f.mana : 0;
+                drops += f.land ? 1 : f.mana > 0 && f.cost > 0 && f.cost <= 2 ? Math.max(1, f.mana) : 0;
             }
         }
         return mana;
@@ -440,7 +459,9 @@ final class Plan {
             }
             cost += least;
         }
-        return v + 45 * r.weight * sure * Math.pow(0.85, Math.max(0, cost - mana));
+        double lacks = Math.max(0, cost - mana);
+        // the mana still missing comes a turn at a time from what is in hand for it; what has first to be drawn takes much longer
+        return v + 45 * r.weight * sure * Math.pow(0.85, lacks) * (Judge.DROPS ? Math.pow(0.85, Math.max(0, Math.min(lacks, 4) - drops)) : 1);
     }
 
     /**
@@ -551,28 +572,66 @@ final class Plan {
         return res;
     }
 
-    /** Notes which cards belong to a way to win all of whose parts are at hand. */
+    /**
+     * Notes which cards belong to a way to win all of whose parts are at hand, or can be had this turn: what looks for a missing part stands in for it
+     * if there is mana for all of it.
+     */
     void look(Player me, Game game, Set<UUID> hidden, Set<String> ready) {
         Map<String, Double> at = places(me, game, hidden);
+        Set<String> sought = new HashSet<>();
+        List<Card> finders = new ArrayList<>();     // what looks for a card, in hand or ready on the table
+        for (UUID id : me.getHand()) {
+            Card c = hidden != null && hidden.contains(id) ? null : game.getCard(id);
+            if (c != null && !Profile.of(c, game).land && !Profile.of(c, game).seeks.isEmpty() && !Profile.of(c, game).later) {
+                finders.add(c);
+            }
+        }
+        for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+            if (Profile.of(p, game).seeksAgain && !Profile.of(p, game).land && !Profile.of(p, game).later && !p.isTapped()) {
+                finders.add(p);
+            }
+        }
         for (Route r : routes) {
             if (r.weight < 0.2) {
                 continue;
             }
             boolean all = true;
-            Set<String> cards = new HashSet<>();
+            Set<String> cards = new HashSet<>(), looked = new HashSet<>();
+            double cost = r.also;
             for (int k = 0; k < r.parts.size(); k++) {
                 boolean any = false;
+                double least = 99;
                 for (String n : r.parts.get(k)) {
                     if (r.stands(k, n, at) >= 0.6) {
                         any = true;
                         cards.add(n);
+                        least = Math.min(least, r.price(k, n, at, costs));
                     }
                 }
+                for (Card c : any ? List.<Card>of() : finders) {
+                    Profile f = Profile.of(c, game);
+                    if (!any && !looked.contains(f.name) && fetches(f.seeks, r.parts.get(k), at)) {
+                        any = true;
+                        looked.add(f.name);
+                        Set<String> found = r.parts.get(k).stream().filter(n -> !at.containsKey(n)).collect(java.util.stream.Collectors.toSet());
+                        cards.addAll(found);
+                        // what is found may pay for the rest
+                        least = (c instanceof Permanent ? Math.max(1, f.price) : f.cost) - me.getLibrary().getCards(game).stream().filter(x -> found.contains(x.getName()))
+                                .map(x -> Profile.of(x, game)).mapToDouble(x -> Math.max(0, Math.max(x.once, x.mana) - x.cost)).max().orElse(0);
+                    }
+                }
+                cost += least;
                 all &= any;
             }
-            if (all) {
+            cards.addAll(looked);
+            if (all && looked.isEmpty()) {
                 ready.addAll(cards);
+            } else if (all && cost <= brings(me, game, hidden)) {
+                sought.addAll(cards);
             }
+        }
+        if (ready.isEmpty()) {
+            ready.addAll(sought);
         }
     }
 

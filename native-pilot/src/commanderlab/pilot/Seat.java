@@ -129,6 +129,8 @@ abstract class Seat extends ComputerPlayer {
             return false;
         }
         UUID by = target.getAffectedAbilityControllerId(getId());
+        String ask = target.getMessage(game);
+        boolean upward = ask != null && ask.contains("last one chosen will be topmost") && ask.contains("your library");      // the best comes last
         boolean any = false;
         for (int n = 0; n < 200 && !target.isChoiceCompleted(by, source, game, from); n++) {
             List<String> ids = new ArrayList<>(), names = new ArrayList<>();
@@ -143,7 +145,7 @@ abstract class Seat extends ComputerPlayer {
                     continue;       // the rules engine offers every hand; nobody has shown this one
                 }
                 String name = o instanceof Player ? ((Player) o).getName() : ((MageObject) o).getName();
-                double w = judge().target(outcome, target, source, o, this, game);
+                double w = (upward ? -1 : 1) * judge().target(upward ? Outcome.DrawCard : outcome, target, source, o, this, game);
                 int same = names.indexOf(name);
                 if (same >= 0 && !(o instanceof Permanent) && target.getZone() != Zone.STACK) {
                     continue;       // the same card twice
@@ -242,6 +244,32 @@ abstract class Seat extends ComputerPlayer {
 
     // --- yes or no, names, numbers, modes
 
+    /** The question asked last, and how often in a row. */
+    private String asked;
+    private int again;
+    /** Attackers or blockers are being declared. */
+    private boolean fighting;
+
+    /**
+     * The engine cuts some cards short for a computer, which might go on without end: Ad Nauseam gives it one card, Lim-Dul's Vault one look. This seat knows
+     * when to stop and plays them as they are written. Only where the engine waits for a legal declaration of blockers its way out is needed.
+     */
+    @Override
+    public boolean isComputer() {
+        return fighting;
+    }
+
+    /** To take another player's turn is more than it can do. */
+    @Override
+    public boolean controlPlayersTurn(Game game, UUID playerUnderControlId, String info) {
+        return false;
+    }
+
+    /** Called whenever it gets priority. */
+    void attentive() {
+        fighting = false;
+    }
+
     @Override
     public boolean chooseUse(Outcome outcome, String message, String secondMessage, String trueText, String falseText, Ability source, Game game) {
         question();
@@ -249,6 +277,16 @@ abstract class Seat extends ComputerPlayer {
             return true;        // the engine asks until it hears yes
         }
         double yes = judge().use(outcome, message, source, this, game);
+        String rule = source == null || source.getRule() == null ? "" : source.getRule().toLowerCase(java.util.Locale.ROOT);
+        String what = source == null ? message : source.getId() + "|" + message;
+        again = what != null && what.equals(asked) ? again + 1 : 0;
+        asked = what;
+        if (again > 0 && (rule.contains("repeat this process any number of times") || rule.contains("as many times as you choose"))) {
+            return yes > 0;     // whether to go on depends on what has just been seen, not on what was foreseen
+        }
+        if (again > 150 || again > 3 && message != null && message.startsWith("You can cast")) {
+            return false;
+        }
         return pick("use", source, game, List.of("yes", "no"), new double[]{yes, 0}) == 0;
     }
 
@@ -430,6 +468,7 @@ abstract class Seat extends ComputerPlayer {
 
     @Override
     public void selectAttackers(Game game, UUID attackingPlayerId) {
+        fighting = true;
         List<Combat.Attack> plans = Combat.attacks(this, judge(), game);
         int i = pick("attack", null, game, plans.stream().map(Combat.Attack::name).collect(Collectors.toList()),
                 plans.stream().mapToDouble(Combat.Attack::score).toArray());
@@ -440,6 +479,7 @@ abstract class Seat extends ComputerPlayer {
 
     @Override
     public void selectBlockers(Ability source, Game game, UUID defendingPlayerId) {
+        fighting = true;
         for (Map.Entry<UUID, UUID> b : Combat.blocks(this, judge(), game).entrySet()) {
             declareBlocker(defendingPlayerId, b.getKey(), b.getValue(), game);
         }

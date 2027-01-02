@@ -181,3 +181,5 @@ A `--layout gf24` round (`scripts/train_round.py`, PROGRAMME.md "Round layout v5
 | 1779 | up to 48 | native pilot in the arena, held out, 2 Jan 2027 | held out |
 | 1780 | up to 48 | native pilot in the lab harness against D and the specialists, development, 2 Jan 2027 | dev |
 | 1781 | up to 48 | the same, held out, 2 Jan 2027 | held out |
+| 1782 | up to 200 | native pilot against its own earlier versions, two against two in the arena, development, 2 Jan 2027 | dev |
+| 1783 | up to 200 | the same, held out, 2 Jan 2027 | held out |

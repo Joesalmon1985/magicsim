@@ -239,6 +239,7 @@ public class NativePilot extends Seat implements Arena.Told {
 
     @Override
     public boolean priority(Game game) {
+        attentive();
         game.resumeTimer(getTurnControlledBy());
         try {
             return play(game);
@@ -347,6 +348,7 @@ public class NativePilot extends Seat implements Arena.Told {
             }
         }
         s.run(100000);
+        mind.plan.found |= s.best.value >= Judge.WIN;
         if (!react) {
             s.ahead(5, 60, millis * 3 / 2);
         }
@@ -359,7 +361,7 @@ public class NativePilot extends Seat implements Arena.Told {
             pass(game);
             return false;
         }
-        if (mind.spentThisTurn > skill * (react || mind.gain < 5 ? 4000000000L : 15000000000L)) {       // a turn that gets somewhere may take longer
+        if (mind.spentThisTurn > skill * (react || mind.gain < 5 ? 4000000000L : mind.gain < 100 ? 15000000000L : 40000000000L)) {       // a turn that gets somewhere may take longer
             millis /= 8;
         }
         if (!react) {

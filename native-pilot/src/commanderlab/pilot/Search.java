@@ -9,6 +9,7 @@ import mage.abilities.PlayLandAbility;
 import mage.abilities.costs.Cost;
 import mage.abilities.costs.common.DiscardHandCost;
 import mage.abilities.costs.common.DiscardTargetCost;
+import mage.abilities.costs.common.SacrificeSourceCost;
 import mage.abilities.costs.common.SacrificeTargetCost;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.mana.ActivatedManaAbilityImpl;
@@ -161,12 +162,11 @@ final class Search {
         base = judge.position(root.game, me, root.world.hidden);
         List<Node> ends = new ArrayList<>();
         if (best.value >= Judge.WIN) {
-            int won = 0;
-            for (int k = 1; k <= 2 * TABLES; k++) {
-                won += trial(best, k, -1, 0).won ? 1 : 0;
+            chance = through(best);
+            if (chance < 1) {
+                safer();
             }
-            chance = won / (2.0 * TABLES);
-            if (won == 2 * TABLES) {
+            if (chance == 1) {
                 return best;
             }
             ends.add(best);     // it may be stopped: is there something better to do first?
@@ -187,6 +187,9 @@ final class Search {
                 ends.add(n);
             }
         }
+        // what a handful of new cards is worth shows only when they are looked at
+        int had = drawn(root);
+        nodes.stream().filter(n -> !n.doomed && n.value < Judge.WIN && n.value > root.value - 120 && drawn(n) >= had + 3).findFirst().filter(n -> !ends.contains(n)).ifPresent(ends::add);
         nodes.stream().filter(n -> n.doomed && n.game.getState().getTurnMods().size() > 0).findFirst().ifPresent(ends::add);
         if (ends.size() < 2) {
             return best;
@@ -225,6 +228,70 @@ final class Search {
     /** Of the time for the next turn: a line that loses unless that turn wins hangs on finding the win. */
     private static long share(Node end) {
         return end.doomed ? 5 : 1;
+    }
+
+    /** Cards in its hand that it has not seen. */
+    private int drawn(Node n) {
+        Set<UUID> hand = new HashSet<>(n.game.getPlayer(me).getHand());
+        hand.retainAll(n.world.hidden);
+        return hand.size();
+    }
+
+    /** At how many of the guessed tables this win gets through. */
+    private double through(Node win) {
+        int won = 0;
+        for (int k = 1; k <= 2 * TABLES; k++) {
+            won += trial(win, k, -1, 0).won ? 1 : 0;
+        }
+        return won / (2.0 * TABLES);
+    }
+
+    /**
+     * The win found can be stopped. Does it get through more often if something else is done first: a spell that keeps the others quiet, one that draws
+     * out their answer, one that takes it from them? Everything that can be done now is tried before the same line.
+     */
+    private void safer() {
+        List<Step> line = line(best);
+        Set<String> used = new HashSet<>();
+        line.forEach(s -> used.add(s.what));
+        List<Node> starts = new ArrayList<>();
+        for (Node n : nodes) {
+            if (n.parent == root && !n.over && !n.doomed && n.steps.size() == 1 && used.add(n.steps.get(0).what)) {
+                starts.add(n);
+            }
+        }
+        World.aside(seed, () -> {
+            for (Move m : new ArrayList<>(queue)) {
+                if (m.from == root && m.loop == null && m.step.ability != null && starts.size() < 16 && used.add(m.step.what)) {
+                    Node n = play(m);
+                    if (n != null && !n.over && !n.doomed) {
+                        starts.add(n);
+                    }
+                }
+            }
+            return null;
+        });
+        for (Node start : starts) {
+            Node end = new Node();
+            end.parent = start;
+            end.steps = line;
+            boolean wins = World.aside(seed, () -> {
+                end.game = World.copy(start.game);
+                end.world = start.world.fork(new Tape(List.of()));
+                return follow(end, line);
+            });
+            if (wins) {
+                end.value = end.hope = Judge.WIN;
+                double c = through(end);
+                if (c > chance) {
+                    chance = c;
+                    best = end;
+                }
+                if (c == 1) {
+                    return;
+                }
+            }
+        }
     }
 
     /** For set positions that ask what can be done and not whether it would be let happen: the others pass at every table. */
@@ -277,6 +344,29 @@ final class Search {
                 return new Trial(now, false, foiled);
             }
             long until = now() + millis * 1000000;
+            if (drawn(n) >= 2 && !end.doomed && n.game.getTurnNum() == n.world.turn && n.game.isMainPhase() && n.game.getStack().isEmpty()) {
+                // it holds cards it had not seen: at this table they are these, and the turn is not over
+                n.world = n.world.fork(new Tape(List.of()));
+                n.world.hidden.removeAll(n.game.getPlayer(me).getHand());
+                n.world.active = false;
+                n.world.asked = 0;
+                settle(n);
+                Search s = new Search(n, me, judge, seed + 31L * k, Math.max(10, millis / 2), banned);
+                s.run(most);
+                tried += s.tried;
+                n = new Node();
+                n.game = World.copy(s.root.game);
+                n.world = s.root.world.fork(new Tape(List.of()));
+                n.world.active = !PASSIVE;
+                int before = n.world.foiled;
+                if (follow(n, s.line()) || s.best.value >= Judge.WIN && n.world.foiled == before) {
+                    return new Trial(base + SOON, false, foiled);
+                }
+                now = worth(n);
+                if (now <= base - WON) {
+                    return new Trial(now, false, foiled);
+                }
+            }
             double then = after(n, k, until, most, HORIZON - 1, end.next);
             if (end.doomed && then < Judge.WIN / 2) {
                 return new Trial(base - WON, false, foiled);       // it loses by itself unless the next turn wins, and that does not
@@ -449,7 +539,7 @@ final class Search {
                 Move m = next();
                 long began = now();
                 Node n = m.loop != null ? repeat(m) : play(m);
-                if (m.loop != null && m.rounds > 20 && n != null && lent < end - from) {
+                if (m.loop != null && m.rounds > 9 && n != null && lent < end - from) {
                     long more = now() - began + 500000000L;     // a loop played out is a new position: time to look at what it allows
                     lent += more;
                     end += more;
@@ -544,11 +634,11 @@ final class Search {
         if (TRACE) {
             System.out.println("  " + "  ".repeat(n.depth) + "could: " + can.stream().map(a -> String.valueOf(n.game.getObject(a.getSourceId()) == null ? a : n.game.getObject(a.getSourceId()).getName())).toList() + " keys " + n.keys + " gy " + p.getGraveyard().size() + " board " + n.game.getBattlefield().getAllActivePermanents(me).stream().map(x -> x.getName()).toList() + " progress " + judge.plan.progress(p, n.game, n.world.hidden));
         }
-        boolean bare = p.getLibrary().size() == 0;
+        boolean bare = p.getLibrary().size() == 0, digs = Judge.digs(p, n.game);
         int pool = p.getManaPool().getMana().count();
         double spin = spins(n) ? 15 : 0, turn = spin > 0 ? 80 : 0;       // a way to unlimited mana that stands ready comes before all that mana is for
         for (ActivatedAbility a : can) {
-            if ((a instanceof ActivatedManaAbilityImpl || a.isManaAbility()) && !dear(a)) {
+            if ((a instanceof ActivatedManaAbilityImpl || a.isManaAbility()) && !dear(a) && !(digs && a.getCosts().stream().anyMatch(c -> c instanceof SacrificeSourceCost))) {
                 continue;
             }
             UUID source = a.getSourceId();
@@ -582,6 +672,12 @@ final class Search {
             s.ability = a;
             s.what = what;
             add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys) + (n.parent == null ? FIRST : spin > 0 && zone == Zone.BATTLEFIELD && untaps(a, o) ? spin + (n.keys.contains(o.getName()) ? turn : 0) : 0)) - n.depth * 0.2, serial++, 0, null, 0));
+        }
+        if (n.world.react && n.parent == null && n.game.isActivePlayer(me) && n.game.isMainPhase() && !n.game.getStack().isEmpty()) {
+            // to let it all resolve and go on with the own turn: tried before anything is paid for what would happen anyway
+            Step s = new Step();
+            s.what = "pass";
+            add(new Move(n, s, n.hope + FIRST + 500, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
@@ -633,11 +729,14 @@ final class Search {
         if (p.getLibrary().size() == 0 && !keys.isEmpty()) {
             return a.isManaAbility() || f.mana > 0 || f.once > 0 ? 60 - f.cost : 0;       // and until it is paid for only mana helps
         }
+        if (p.getManaPool().getMana().count() >= 50 && a.getManaCostsToPay().containsX()) {
+            return 25;      // any amount of mana is something to it
+        }
         if (zone == Zone.BATTLEFIELD) {
             return keys.contains(o.getName()) ? 12 : 4;
         }
         if (f.mana > 0 || f.once > 0) {
-            return (keys.contains(o.getName()) ? 21 : 9) - f.cost * 0.5;
+            return (keys.contains(o.getName()) || f.once > 0 && !keys.isEmpty() ? 21 : 9) - f.cost * 0.5;       // it pays for what is ready
         }
         return 3 + (f.tutors ? 3 : 0) + (f.wins ? 3 : 0) + (f.permanent ? 3 : 0) + f.play * 0.3 - (f.counters ? 4 : 0) - f.cost * 0.2
                 + (keys.contains(o.getName()) ? 20 : o instanceof Card ? judge.plan.wants((Card) o, p, game) * 0.2 : 0);
@@ -676,6 +775,12 @@ final class Search {
                 n.spent.add(from);
             }
         }
+        for (String k : m.from.keys) {
+            // what a card that looks for others found and cast at once has done its part as well
+            if (judge.plan.seeks(from) && !buried(m.from.game, k) && buried(n.game, k)) {
+                n.spent.add(k);
+            }
+        }
         if (m.step.ability != null && Profile.of(n.game.getObject(m.step.ability.getSourceId()) instanceof MageObject o ? o : m.step.ability.getSourceObject(m.from.game), n.game).entersToWin) {
             n.spent.clear();     // it has come, and the game goes on: that was not the way
         }
@@ -689,11 +794,17 @@ final class Search {
         if (m.step.ability != null && n.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD && !n.over
                 && !(m.step.ability instanceof PlayLandAbility) && !(m.step.ability instanceof ActivatedAbility u && n.game.getObject(u.getSourceId()) != null && untaps(u, n.game.getObject(u.getSourceId()))) && m.from.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD) {
             boolean rich = n.game.getPlayer(me).getManaPool().getMana().count() > 40;
-            for (int k : rich ? new int[]{9, 30} : new int[]{4, 9}) {
-                add(new Move(n, null, n.hope + 2, serial++, 0, List.of(done), k));
+            int had = m.from.game.getPlayer(me).getLibrary().size(), has = n.game.getPlayer(me).getLibrary().size();
+            int all = had > has ? (has - 2) / (had - has) : 30;        // with mana for it: to the end of the library, all but the last two cards
+            for (int k : rich ? all > 9 ? new int[]{9, all} : new int[]{Math.max(1, all)} : new int[]{4, 9}) {
+                add(new Move(n, done, n.hope + (rich && had > has ? k == all ? 40 : 30 : 2), serial++, 0, List.of(done), k));
             }
         }
         return n;
+    }
+
+    private boolean buried(Game game, String name) {
+        return game.getPlayer(me).getGraveyard().getCards(game).stream().anyMatch(c -> c.getName().equals(name));
     }
 
     private boolean there(Game game, String name) {
@@ -801,7 +912,9 @@ final class Search {
                 s.lands = m.step.lands;
                 s.what = m.step.what;
                 s.script = tape.instead(i, j);
-                double less = again * 4 + (fuel ? 10 : 1.5) + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5);
+                // of two cards that both belong to the way to win it is on, neither is the lesser one
+                boolean part = p.kind.startsWith("target") && m.from.keys.contains(p.names.get(j));
+                double less = again * 4 + (part ? 0.1 : (fuel ? 10 : 1.5) + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5));
                 add(new Move(m.from, s, hope - less, serial++, i + 1, null, 0));
             }
         }
@@ -935,7 +1048,7 @@ final class Search {
             n.hope += judge.plan.progress(p, n.game, n.world.hidden, n.spent) - judge.plan.progress(p, n.game, n.world.hidden) + Math.min(3, n.spent.size()) * 25;
         }
         int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
-        n.hope += pool >= 100 ? 200 : pool * 0.5;       // mana without end: whatever can be bought with it comes first
+        n.hope += pool >= 100 ? 200 : Math.min(pool, 20) * (n.keys.isEmpty() ? 0.5 : 2);       // mana without end: whatever can be bought with it comes first
         if (n.game.getPlayer(me) != null && Judge.digs(n.game.getPlayer(me), n.game)) {
             n.hope += Math.min(n.game.getPlayer(me).getGraveyard().size(), 60) * 1.0;      // as good as cards in hand, while it lasts
         }
@@ -1094,7 +1207,8 @@ final class Search {
     }
 
     private Node repeat(Move m) {
-        loops += m.rounds > 20 ? 1 : 0;
+        boolean round = m.step == null && m.rounds > 20;        // it comes back to where it began; else: one thing done again and again
+        loops += round ? 1 : 0;
         Node n = new Node();
         n.parent = m.from;
         n.depth = m.from.depth + 1;
@@ -1109,9 +1223,9 @@ final class Search {
         // the position and the mana before the last round, and before the one that is compared with it
         String still = "";
         Mana from = held;
-        long stop = Math.min(end + 3000000000L, now() + 6000000000L);
+        long stop = round ? Math.min(end + 3000000000L, now() + 6000000000L) : now() + 12000000000L;
         while (rounds < m.rounds && now() < stop) {
-            if (m.rounds > 20 && rounds > 0) {
+            if (round && rounds > 0) {
                 still = Same.print(n.game, me, n.world.hidden, notes, false);
                 from = n.game.getPlayer(me).getManaPool().getMana().copy();
             }
@@ -1124,7 +1238,7 @@ final class Search {
                                 + " pool " + n.game.getPlayer(me).getManaPool().getMana() + " grave " + n.game.getPlayer(me).getGraveyard().size());
                     }
                     // it has run dry: as many rounds as there are
-                    return rounds > 0 ? repeat(new Move(m.from, m.step, m.hope, m.serial, m.first, m.loop, Math.min(rounds, 20))) : null;
+                    return rounds > 0 ? repeat(new Move(m.from, m.step, m.hope, m.serial, m.first, m.loop, round ? Math.min(rounds, 20) : rounds)) : null;
                 }
                 settle(n);
                 Step again = new Step();
@@ -1142,11 +1256,11 @@ final class Search {
                     return n;
                 }
             }
-            if (m.rounds > 20 && !n.shape.equals(m.from.shape)) {
+            if (round && !n.shape.equals(m.from.shape)) {
                 break;
             }
             rounds++;
-            if (m.rounds > 20) {
+            if (round) {
                 boolean grown = false;
                 for (Map.Entry<String, Integer> e : n.stock.entrySet()) {
                     grown |= e.getValue() > before.getOrDefault(e.getKey(), 0);
@@ -1157,10 +1271,10 @@ final class Search {
                 before = n.stock;
             }
             int mana = n.stock.getOrDefault("pool", 0);
-            if (m.rounds > 20 && (mana > plenty || enough(n))) {
+            if (round && (mana > plenty || enough(n))) {
                 break;
             }
-            if (m.rounds > 20 && rounds >= 2 && mana >= 12) {
+            if (round && rounds >= 2 && mana >= 12) {
                 // one more round by the rules, and the very same position but for more mana in no colour less: what was done once can be done again
                 Mana now = n.game.getPlayer(me).getManaPool().getMana();
                 boolean only = Same.covers(now, from) && still.equals(Same.print(n.game, me, n.world.hidden, notes, false));

@@ -1,0 +1,4 @@
+{"combinations": [
+{"id": "lab-breach-lotus-freeze", "source": "the lab", "groups": [["Underworld Breach"], ["Brain Freeze"], ["Lotus Petal", "Lion's Eye Diamond"]], "before": [], "repeats": true, "gives": ["Infinite mill"], "gains": ["mill"], "kind": "win"},
+{"id": "lab-breach-station", "source": "the lab", "groups": [["Underworld Breach"], ["Grinding Station"], ["Mox Opal", "Mox Amber", "Lotus Petal", "Lion's Eye Diamond"]], "before": [], "repeats": true, "gives": ["Infinite mill"], "gains": ["mill"], "kind": "win"}
+]}

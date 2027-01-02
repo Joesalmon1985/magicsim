@@ -37,6 +37,12 @@ def plan(a) -> None:
         r = random.Random(f"{a.seed}/{i}")
         mine = focal[i // 4 % len(focal)]
         rest = r.sample([d for d in decks if d != mine], 3)
+        if a.duel:      # two against two; each deal twice, the second time with the roles changed
+            r = random.Random(f"{a.seed}/{i // 2}")
+            four = r.sample(decks, 4)
+            seats = [f"{pilot(a.focal if k % 2 == i % 2 else a.others)}|{path(d)}" for k, d in enumerate(four)]
+            lines.append("\t".join([f"{a.seed}-{i:03d}", str(a.seed * 1000000 + i // 2), str(a.turns), str(a.minutes), *seats]))
+            continue
         seats = [f"{pilot(a.others)}|{path(d)}" for d in rest]
         seats.insert(i % 4, f"{pilot(a.focal)}|{path(mine)}")
         lines.append("\t".join([f"{a.seed}-{i:03d}", str(a.seed * 1000000 + i), str(a.turns), str(a.minutes), *seats]))
@@ -95,9 +101,20 @@ def results(folder: str) -> dict:
     return res
 
 
+def duel(name: str, res: dict) -> None:
+    """Two against two: wins of each side, and the deals that one side won from both places."""
+    side = {i: None if not g["winner"] else "old" if g["seats"][g["winner"] - 1]["pilot"].startswith("old") else "new" for i, g in res.items()}
+    new, old = sum(v == "new" for v in side.values()), sum(v == "old" for v in side.values())
+    pairs = [(side[i], side.get(f"{i[:-3]}{int(i[-3:]) + 1:03d}")) for i in side if int(i[-3:]) % 2 == 0 and f"{i[:-3]}{int(i[-3:]) + 1:03d}" in side]
+    print(f"{name}: new {new}, old {old}, neither {len(res) - new - old}; of {len(pairs)} deals played from both places new won both {pairs.count(('new', 'new'))}, old {pairs.count(('old', 'old'))}")
+
+
 def count(folders) -> None:
     for folder in folders:
         res = results(folder)
+        if any(g["seats"][0]["pilot"].startswith("old") != g["seats"][1]["pilot"].startswith("old") and len(g["seats"]) == 4 for g in res.values()):
+            duel(Path(folder).name, res)
+            continue
         won, turns, per, ends, errors = 0, [], {}, {}, 0
         for i, g in res.items():
             seat = int(i.split("-")[-1]) % 4
@@ -122,6 +139,7 @@ def main() -> None:
     for n in ("--focal", "--others", "--decks", "--deck-dir"):
         s.add_argument(n, required=True)
     s.add_argument("--focal-decks")
+    s.add_argument("--duel", action="store_true", help="focal and others two against two, each deal from both places (others 'old': see arena.Variant)")
     s.add_argument("--seed", type=int, required=True)
     s.add_argument("--games", type=int, required=True)
     s.add_argument("--turns", type=int, default=60)

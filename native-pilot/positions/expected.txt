@@ -23,3 +23,5 @@ hashaton-dack	won
 pact-four-mana	won
 extra-turn-win	won
 consult-reclaim	won
+kinnan-mana	won
+wishclaw-breach	won

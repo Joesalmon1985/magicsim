@@ -19,3 +19,5 @@ hashaton-dack	Dack Fayden, Helping Hand; Swords to Plowshares	Hashaton, Scarab's
 pact-four-mana	Pact of Negation; Infernal Plunge; Snap; Thassa's Oracle; Tainted Pact	Steam Vents; Arcane Signet; Volcanic Island; Phyrexian Tower		rogsi
 extra-turn-win	Final Fortune; Thassa's Oracle; Tainted Pact; Badlands; Swamp	Volcanic Island; Steam Vents		rogsi
 consult-reclaim	Ad Nauseam; Flusterstorm; Faerie Mastermind; Mana Confluence; Sevinne's Reclamation; Demonic Consultation; Tainted Pact	Plateau; Sol Ring; Mistrise Village	Thassa's Oracle; Gifts Ungiven	bluefarm
+kinnan-mana	Flusterstorm; Force of Will; Enduring Vitality	Kinnan, Bonder Prodigy; Basalt Monolith; Mox Opal; Rejuvenating Springs; Sol Ring; Simic Signet; Trophy Mage; Hedge Maze		kinnan
+wishclaw-breach	Necropotence; Valley Floodcaller; Brain Freeze; Underworld Breach	Mox Opal; Steam Vents; Underground Sea; Volcanic Island; Wishclaw Talisman	Gitaxian Probe; Imperial Seal; Gamble; Mox Diamond; Vampiric Tutor; Snap	rogsi

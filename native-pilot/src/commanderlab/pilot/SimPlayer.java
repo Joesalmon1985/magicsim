@@ -73,6 +73,14 @@ final class SimPlayer extends Seat {
     }
 
     @Override
+    public void lookAtCards(Ability source, String name, Cards cards, Game game) {
+        if (getId().equals(world.me)) {
+            chosen.addAll(cards);
+        }
+        super.lookAtCards(source, name, cards, game);
+    }
+
+    @Override
     public void shuffleLibrary(Ability source, Game game) {
         world.hidden.addAll(getLibrary().getCardList());
         super.shuffleLibrary(source, game);
@@ -90,6 +98,7 @@ final class SimPlayer extends Seat {
 
     @Override
     public boolean priority(Game game) {
+        attentive();
         if (++world.asked > 2500) {
             world.stuck = true;
             game.pause();
