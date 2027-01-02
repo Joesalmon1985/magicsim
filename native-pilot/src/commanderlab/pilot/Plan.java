@@ -153,7 +153,7 @@ final class Plan {
                 tutors--;
                 best = 0.5;
             }
-            v *= Math.max(best, 0.15);
+            v *= Math.max(best, 0.3);
         }
         return v;
     }
@@ -175,7 +175,7 @@ final class Plan {
                 second = v;
             }
         }
-        return first * 45 + second * 12;
+        return first * 50 + second * 12;
     }
 
     /** Notes which cards belong to a way to win all of whose parts are at hand. */

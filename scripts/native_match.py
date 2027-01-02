@@ -16,6 +16,7 @@ import random
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,6 +86,7 @@ def main() -> int:
         report(out)
         return 0
     out.mkdir(parents=True, exist_ok=True)
+    (out / "pid.txt").write_text(f"{os.getpid()} {int(time.time())}\n")       # to stop exactly this run
     plan = json.loads((out / "plan.json").read_text(encoding="utf-8")) if (out / "plan.json").exists() else []
     have = {g["id"] for g in plan}
     for t in range(a.tables):

@@ -27,7 +27,7 @@ public class NativePilot extends Seat implements Arena.Told {
         final Set<String> failed = new HashSet<>();
         final Set<UUID> top = new HashSet<>();
         String expected;
-        int loops, turn = -1, searches, sims, followed, misfires;
+        int loops, turn = -1, snapped = -1, searches, sims, followed, misfires;
         long nanos, spentThisTurn, seed = 1;
         boolean learned;
     }
@@ -38,7 +38,7 @@ public class NativePilot extends Seat implements Arena.Told {
         return mind.loops;
     }
 
-    final Mind mind;
+    transient Mind mind;
     private final int skill;
 
     public NativePilot(String name, RangeOfInfluence range, int skill) {
@@ -51,6 +51,45 @@ public class NativePilot extends Seat implements Arena.Told {
         super(other);
         this.skill = other.skill;
         this.mind = other.mind;
+    }
+
+    private void readObject(java.io.ObjectInputStream in) throws java.io.IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        mind = new Mind();
+    }
+
+    private static final String SNAPS = System.getProperty("pilot.snaps", "");
+
+    /** With -Dpilot.snaps=folder: the whole game is kept at each of its own main phases, to be thought about again later (arena.Again). */
+    private void snap(Game game) {
+        if (SNAPS.isEmpty() || mind.snapped == game.getTurnNum()) {
+            return;
+        }
+        mind.snapped = game.getTurnNum();
+        java.nio.file.Path file = java.nio.file.Path.of(SNAPS, String.format("%s-T%02d.snap", getName(), game.getTurnNum()));
+        Game copy = game.createSimulationForAI();
+        try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(new java.util.zip.GZIPOutputStream(new java.io.BufferedOutputStream(java.nio.file.Files.newOutputStream(file))))) {
+            out.writeObject(copy);
+            out.writeObject(playerId);
+            out.writeLong(mind.seed);
+            out.writeObject(new HashSet<>(mind.top));
+        } catch (java.io.IOException | RuntimeException e) {
+            log(game, "could not be kept: " + e);
+        }
+    }
+
+    /** Thinks about a kept game again, as it did then. */
+    public static String again(java.nio.file.Path file) throws Exception {
+        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.util.zip.GZIPInputStream(new java.io.BufferedInputStream(java.nio.file.Files.newInputStream(file))))) {
+            Game game = (Game) in.readObject();
+            UUID id = (UUID) in.readObject();
+            NativePilot p = (NativePilot) game.getPlayer(id);
+            p.mind.seed = in.readLong();
+            p.mind.top.addAll((Set<UUID>) in.readObject());
+            p.learn(game);
+            Search s = p.think(game, false, 150L * p.skill);
+            return String.format("%.1f -> %.1f (then %.0f), %d tried: %s", s.root.value, s.best.value, s.best.later, s.tried, s.line().stream().map(Search.Step::show).toList());
+        }
     }
 
     @Override
@@ -198,6 +237,18 @@ public class NativePilot extends Seat implements Arena.Told {
         return search(game, true, 100L * skill, 2);
     }
 
+    private Search think(Game game, boolean react, long millis) {
+        Search s = new Search(game, playerId, react, mind.judge, mind.seed += 7919, millis, mind.failed);
+        if (react) {
+            s.baseline();
+        }
+        s.run(100000);
+        if (!react) {
+            s.ahead(5, 60, millis * 3 / 2);
+        }
+        return s;
+    }
+
     /** Looks for something better than passing. */
     private boolean search(Game game, boolean react, long millis, double margin) {
         if (react && getPlayable(game, true).stream().allMatch(a -> a.isManaAbility())) {
@@ -207,18 +258,14 @@ public class NativePilot extends Seat implements Arena.Told {
         if (mind.spentThisTurn > skill * 4000000000L) {
             millis /= 8;
         }
+        if (!react) {
+            snap(game);
+        }
         long from = Search.now();
         int before = Search.sims;
         Search s;
         try {
-            s = new Search(game, playerId, react, mind.judge, mind.seed += 7919, millis, mind.failed);
-            if (react) {
-                s.baseline();
-            }
-            s.run(100000);
-            if (!react) {
-                s.ahead(5, 60, millis * 3 / 2);
-            }
+            s = think(game, react, millis);
         } catch (RuntimeException | StackOverflowError e) {
             log(game, "search failed: " + e);
             if (LOG) {
@@ -241,7 +288,7 @@ public class NativePilot extends Seat implements Arena.Told {
         }
         if (!react || !line.isEmpty()) {
             log(game, String.format("%d tried in %d ms, %.1f -> %.1f (then %.0f): %s", s.tried, took / 1000000, s.root.value, s.best.value, s.best.later,
-                    line.stream().limit(12).map(x -> x.what.split("\\|")[0] + x.script.stream().map(e -> "/" + e.name()).reduce("", String::concat)).toList()));
+                    line.stream().limit(12).map(Search.Step::show).toList()));
         }
         mind.line.addAll(line);
         return step(game);

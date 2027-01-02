@@ -9,10 +9,12 @@ plans with the same seed and decks are the same games with another pilot in the 
 """
 import argparse
 import json
+import os
 import random
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,9 +43,17 @@ def plan(a) -> None:
     (out / "jobs.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def snaps(folder: Path, wanted: bool) -> list[str]:
+    if not wanted:
+        return []
+    folder.mkdir(exist_ok=True)
+    return [f"-Dpilot.snaps={folder.resolve().as_posix()}"]
+
+
 def run(a) -> None:
     from commander_lab.engine import find_java
     out = Path(a.out)
+    (out / "pid.txt").write_text(f"{os.getpid()} {int(time.time())}\n")       # to stop exactly this run
     classes = Path(a.classes).resolve()
     done = set()
     for f in out.glob("result-*.jsonl"):
@@ -65,7 +75,7 @@ def run(a) -> None:
             name = job.split("\t")[0]
             (home / "job.txt").write_text(job + "\n", encoding="utf-8")
             with open(out / f"{name}.log", "w", encoding="utf-8") as log:       # a process for each game: MAD counts its nodes in a static field
-                subprocess.run([find_java(), "-Xmx2g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=4", "-Dxmage.copy.lazyCards=true", "-Dpilot.log=true",
+                subprocess.run([find_java(), "-Xmx2g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=4", "-Dxmage.copy.lazyCards=true", "-Dpilot.log=true", *snaps(out / name, a.snaps),
                                 f"-Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}", *a.java.split(), f"@{classes}.cp",
                                 "commanderlab.arena.Arena", "job.txt", str((out / f"result-{w}.jsonl").resolve())],
                                cwd=home, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
@@ -122,6 +132,7 @@ def main() -> None:
     s.add_argument("--db", required=True)
     s.add_argument("--workers", type=int, default=6)
     s.add_argument("--java", default="")
+    s.add_argument("--snaps", action="store_true", help="keep the whole game at each of the pilot's main phases (arena.Again)")
     s = sub.add_parser("count")
     s.add_argument("out", nargs="+")
     a = p.parse_args()

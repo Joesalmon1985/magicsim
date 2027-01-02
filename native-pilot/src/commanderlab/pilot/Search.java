@@ -38,6 +38,10 @@ final class Search {
 
     /** One thing done: an ability with its decisions, or nothing (the priority is passed). */
     static final class Step {
+        String show() {
+            return what.split("\\|")[0] + script.stream().map(e -> "/" + e.name()).reduce("", String::concat);
+        }
+
         ActivatedAbility ability;
         List<Tape.Entry> script = List.of();
         String what;

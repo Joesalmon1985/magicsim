@@ -224,6 +224,7 @@ final class Judge {
                 Card c = game.getCard(id);
                 double w = c == null || hidden != null && hidden.contains(id) ? UNKNOWN : inHand(c, p, game);
                 v += n++ < 7 || rich ? w : w * 0.3;
+                v += w != UNKNOWN && Profile.of(c, game).entersToWin ? 8 : 0;      // it wins when it comes, so it must not come for nothing
             }
             v += plan.progress(p, game, hidden);
             int left = p.getLibrary().size();
