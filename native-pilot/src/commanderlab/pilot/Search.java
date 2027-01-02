@@ -21,6 +21,7 @@ import mage.players.Player;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -171,8 +172,9 @@ final class Search {
             ends.add(best);     // it may be stopped: is there something better to do first?
         }
         double good = nodes.stream().mapToDouble(n -> n.value).filter(v -> v < Judge.WIN).max().orElse(root.value);
-        nodes.add(root);
-        nodes.sort((a, b) -> Double.compare(b.value, a.value));
+        // of two that are worth the same the shorter: what leads to nothing else is not worth doing
+        nodes.add(0, root);
+        nodes.sort(Comparator.comparingDouble((Node n) -> -Math.rint(n.value * 1000)).thenComparingInt(n -> line(n).size()));
         Set<String> kinds = new HashSet<>();
         for (Node n : nodes) {
             if (ends.size() >= width || n.value < good - 25) {
@@ -618,6 +620,9 @@ final class Search {
         if (f.entersToWin && zone != Zone.BATTLEFIELD && p.getLibrary().size() < 2) {
             return 400;     // now or never
         }
+        if (p.getLibrary().size() == 0 && !keys.isEmpty()) {
+            return a.isManaAbility() || f.mana > 0 || f.once > 0 ? 60 - f.cost : 0;       // and until it is paid for only mana helps
+        }
         if (zone == Zone.BATTLEFIELD) {
             return keys.contains(o.getName()) ? 12 : 4;
         }
@@ -653,11 +658,11 @@ final class Search {
         n.steps = List.of(done);
         String from = m.step.what.split("\\|")[0];
         n.keys.addAll(m.from.keys);
-        // a part of it cast counts; an ability of a part used once more does not, and who passes has given it up for now
+        // a part of it cast counts, and one that used itself up; an ability used once more does not, and who passes has given it up for now
         if (m.step.ability != null || m.step.afloat) {
             n.spent.addAll(m.from.spent);
-            if (m.from.keys.contains(from) && !m.step.what.endsWith("|" + Zone.BATTLEFIELD)
-                    && m.from.game.getBattlefield().getAllActivePermanents(me).stream().noneMatch(x -> x.getName().equals(from))) {
+            boolean there = there(m.from.game, from);
+            if (m.from.keys.contains(from) && (m.step.what.endsWith("|" + Zone.BATTLEFIELD) ? there && !there(n.game, from) : !there)) {
                 n.spent.add(from);
             }
         }
@@ -679,6 +684,10 @@ final class Search {
             }
         }
         return n;
+    }
+
+    private boolean there(Game game, String name) {
+        return game.getBattlefield().getAllActivePermanents(me).stream().anyMatch(x -> x.getName().equals(name));
     }
 
     /** A branch that has been tried often without an end has had its chance: its next steps come later than what has not been tried. */
@@ -734,8 +743,14 @@ final class Search {
         }
         // each further way to do one thing is worth a little less: it must not keep everything else from being tried
         hope -= (m.from.ways.merge(m.step.what, 1, Integer::sum) - 1) * (m.step.afloat ? 5 : 1);
-        for (int i = m.first; i < tape.points.size() && i < m.first + (m.step.afloat ? 2 : 8); i++) {
+        Map<String, Integer> asked = new HashMap<>();
+        for (int i = 0; i < tape.points.size() && i < m.first + (m.step.afloat ? 2 : 8); i++) {
             Tape.Point p = tape.points.get(i);
+            // the same question over and over (every copy of a spell asks it): what the first answer leads to shows what the others would
+            int again = p.names.size() == 2 && p.names.contains("yes") ? asked.merge(p.kind, 1, Integer::sum) - 1 : 0;
+            if (i < m.first) {
+                continue;
+            }
             if (p.kind.startsWith("x:")) {
                 // too much: a little less. Paid: less of it leaves mana for something else
                 int had = Integer.parseInt(p.ids.get(p.pick));
@@ -764,7 +779,8 @@ final class Search {
                 }
             }
             order.sort((a, b) -> Double.compare(p.scores[b], p.scores[a]));
-            int width = m.step.afloat ? 1 : p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
+            boolean fuel = p.kind.startsWith("fuel");       // which cards of the graveyard pay for it hardly ever matters
+            int width = m.step.afloat ? 1 : fuel ? 2 : p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
             Set<String> named = new HashSet<>(List.of(p.names.get(p.pick)));
             order.removeIf(j -> !named.add(p.names.get(j)));
             for (int k = 0; k < order.size() && k < width; k++) {
@@ -775,7 +791,7 @@ final class Search {
                 s.lands = m.step.lands;
                 s.what = m.step.what;
                 s.script = tape.instead(i, j);
-                double less = 1.5 + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5);
+                double less = again * 4 + (fuel ? 10 : 1.5) + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5);
                 add(new Move(m.from, s, hope - less, serial++, i + 1, null, 0));
             }
         }

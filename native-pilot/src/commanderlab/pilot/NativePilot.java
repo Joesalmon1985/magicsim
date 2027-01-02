@@ -138,7 +138,7 @@ public class NativePilot extends Seat implements Arena.Told {
             mage.util.RandomUtil.setSeed(77);
             int next = mage.util.RandomUtil.nextInt();
             mage.util.RandomUtil.setSeed(77);
-            Search s = p.think(game, false, 150L * p.skill);
+            Search s = p.think(game, false, 150L * Integer.getInteger("pilot.skill", p.skill));
             String after = World.print(game);
             if (!before.equals(after)) {
                 List<String> was = List.of(before.split("\n")), is = List.of(after.split("\n"));
@@ -208,7 +208,8 @@ public class NativePilot extends Seat implements Arena.Told {
     public boolean chooseMulligan(Game game) {
         learn(game);
         int lands = 0, n = getHand().size();
-        double fast = 0, early = 0;
+        double fast = 0, early = 0, can = 0;
+        int[] gives = Plan.gives(this, game, null);
         for (Card c : getHand().getCards(game)) {
             Profile f = Profile.of(c, game);
             if (f.land) {
@@ -216,6 +217,11 @@ public class NativePilot extends Seat implements Arena.Told {
                 continue;
             }
             early += f.cost <= 3 || f.free ? 1 : 0;
+            boolean paid = f.cost <= 3;
+            for (int i = 0; i < 5; i++) {
+                paid &= f.asks[i] <= gives[i];
+            }
+            can += paid ? 1 : 0;
             boolean needs = f.text.contains("discard") || f.text.contains("legendary") || f.text.contains("metalcraft") || f.text.contains("imprint");
             fast += f.text.contains("discard your hand") ? 0
                     : f.mana > 0 && f.cost <= 1 ? needs ? 0.5 : f.creature ? 0.8 : 1
@@ -223,8 +229,8 @@ public class NativePilot extends Seat implements Arena.Told {
         }
         boolean free = n == 7 && !mind.mulled;
         double mana = lands + Math.min(fast, 2);
-        boolean again = n > 4 && (lands == 0 && mana < 2 || lands > 5 || lands == 5 && early == 0 || mana < (free ? 2.4 : n >= 6 ? 1.9 : 1.3));
-        log(game, (again ? "not kept: " : "kept: ") + getHand().getCards(game).stream().map(Card::getName).toList() + String.format(" mana %.1f", mana));
+        boolean again = n > 4 && (lands == 0 && mana < 2 || lands > 5 || lands == 5 && early == 0 || n >= 6 && can == 0 || mana < (free ? 2.4 : n >= 6 ? 1.9 : 1.3));
+        log(game, (again ? "not kept: " : "kept: ") + getHand().getCards(game).stream().map(Card::getName).toList() + String.format(" mana %.1f, %.0f to cast", mana, can));
         mind.mulled = true;
         return again;
     }

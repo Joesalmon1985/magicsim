@@ -37,6 +37,8 @@ final class Profile {
     /** It makes other things give more mana: which (land, nonland, creature, permanent), and how much more each. */
     /** While it is on the table its owner's graveyard can be used like a hand. */
     boolean digs;
+    /** Mana of each colour (WUBRG) it can give, and mana of each colour it costs. */
+    final int[] gives = new int[5], asks = new int[5];
     /** Tapped once it stays tapped, unless something is done about it. */
     final boolean stays;
     String lifts;
@@ -45,6 +47,30 @@ final class Profile {
     double play, hand;
     /** The same without what its mana cost alone suggests. */
     final double does;
+
+    private static final String WUBRG = "WUBRG";
+
+    private void colours(String rule) {
+        if (rule.contains("discard your hand") || rule.contains("among")) {
+            return;     // not for what is in hand; or only what others have
+        }
+        Matcher m = ADD.matcher(rule);
+        int[] n = new int[5];
+        if (m.find()) {
+            Matcher s = SYMBOL.matcher(m.group(1));
+            while (s.find()) {
+                int k = WUBRG.indexOf(Character.toUpperCase(s.group(1).charAt(0)));
+                if (k >= 0) {
+                    n[k]++;
+                }
+            }
+        } else if (rule.contains("color")) {
+            java.util.Arrays.fill(n, rule.contains("two mana") ? 2 : rule.contains("three mana") ? 3 : 1);
+        }
+        for (int i = 0; i < 5; i++) {
+            gives[i] = Math.max(gives[i], n[i]);
+        }
+    }
 
     private Profile(MageObject o, Game game) {
         name = o.getName();
@@ -55,6 +81,14 @@ final class Profile {
         permanent = !instant && !o.isSorcery(game);
         List<String> lines = new ArrayList<>();
         double extra = 0;
+        if (o instanceof mage.cards.Card c) {
+            for (String s : c.getManaCostSymbols()) {
+                int k = s.length() == 3 ? WUBRG.indexOf(s.charAt(1)) : -1;
+                if (k >= 0) {
+                    asks[k]++;
+                }
+            }
+        }
         for (Ability a : o.getAbilities()) {
             String rule = String.valueOf(a.getRule()).replaceAll("<[^>]*>", "").toLowerCase(Locale.ROOT);
             lines.add(rule);
@@ -81,6 +115,7 @@ final class Profile {
                 } else {
                     mana = Math.max(mana, n);
                 }
+                colours(rule);
                 continue;
             }
             if (!permanent && !land) {
@@ -92,6 +127,7 @@ final class Profile {
                         n += Character.isDigit(s.group(1).charAt(0)) ? Integer.parseInt(s.group(1)) : 1;
                     }
                     once = Math.max(once, n - cost);
+                    colours(rule);
                 }
             }
             boolean again = a.getAbilityType().isActivatedAbility() && !a.getAbilityType().name().equals("SPELL") || a.getAbilityType().isTriggeredAbility();
@@ -104,6 +140,9 @@ final class Profile {
             }
             if (rule.contains("search your library")) {
                 tutors = true;
+                if (land) {
+                    java.util.Arrays.fill(gives, 1);        // it fetches what is missing
+                }
                 Matcher what = SEEK.matcher(rule);
                 if (what.find()) {
                     for (String kind : what.group(1).replaceAll("\\b(basic|permanent|nonland|up to|one|two|three|x|a|an|and|with|different|names?)\\b", " ").split("\\bor\\b|,")) {

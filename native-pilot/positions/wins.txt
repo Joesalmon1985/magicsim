@@ -14,3 +14,4 @@ t17	Scalding Tarn; Verdant Catacombs; Mayhem Devil; Demonic Consultation; Cabal 
 hang	Scalding Tarn; Steam Vents; Demonic Counsel; Final Fortune; Chain of Vapor; Rite of Flame; Pact of Negation		
 oracle-among-others	Mayhem Devil; Rain of Filth; Cabal Ritual; Thassa's Oracle; Red Elemental Blast; Demonic Consultation; Redirect Lightning	Badlands; Mana Confluence; Tymna the Weaver; Watery Grave; Underground Sea; Fellwar Stone; Scrubland; Kraum, Ludevic's Opus; Lion's Eye Diamond; Verdant Catacombs	
 grim-pact	Cabal Ritual; Thassa's Oracle; Tainted Pact	Blood Crypt; Mana Vault; Grim Monolith; Mox Opal; Mox Diamond		rogsi
+breach-full-hand	Cabal Ritual; Brain Freeze; Force of Will; Hexing Squelcher; Vexing Bauble; Underworld Breach	Blood Crypt; City of Brass; Lion's Eye Diamond; Grim Monolith; Mox Opal; Sol Ring	Gitaxian Probe; Imperial Seal; Mox Diamond; Vampiric Tutor	rogsi

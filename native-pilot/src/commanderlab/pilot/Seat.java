@@ -159,7 +159,8 @@ abstract class Seat extends ComputerPlayer {
                 names.add("stop");
                 worth.add(0.0);
             }
-            int i = pick("target", source, game, ids, names, worth.stream().mapToDouble(Double::doubleValue).toArray());
+            boolean fuel = target.isNotTarget() && target.getZone() == Zone.GRAVEYARD && outcome == Outcome.Exile;
+            int i = pick(fuel ? "fuel" : "target", source, game, ids, names, worth.stream().mapToDouble(Double::doubleValue).toArray());
             if (ids.get(i).equals("stop")) {
                 break;
             }

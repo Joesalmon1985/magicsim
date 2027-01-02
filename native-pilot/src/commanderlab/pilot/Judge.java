@@ -31,7 +31,7 @@ final class Judge {
     /** What a pair of cards that feed each other is worth. */
     private static final double LINKS = Double.parseDouble(System.getProperty("pilot.links", "0"));
     /** What being sure to win the race is worth beside everything else. */
-    private static final double RACE = Double.parseDouble(System.getProperty("pilot.race", "0"));
+    private static final double RACE = Double.parseDouble(System.getProperty("pilot.race", "60"));
 
     Judge(Plan plan) {
         this.plan = plan;
@@ -386,7 +386,7 @@ final class Judge {
         if (p == null || p.hasLost()) {
             return -WIN;
         }
-        double most = -1e9, sum = 0, threat = 0;
+        double most = -1e9, sum = 0;
         int n = 0;
         for (Player o : game.getPlayers().values()) {
             if (o.getId().equals(me) || o.hasLost() || o.hasLeft()) {
@@ -396,26 +396,10 @@ final class Judge {
             most = Math.max(most, v);
             sum += v;
             n++;
-            double hit = 0;
-            for (Permanent c : game.getBattlefield().getAllActivePermanents(o.getId())) {
-                hit += c.isCreature(game) ? Combat.power(c, game) : 0;
-            }
-            threat += hit / 3;
         }
         if (n == 0 || p.hasWon()) {
             return WIN;
         }
-        if (RACE > 0) {
-            return seat(p, game, hidden, true) - 0.25 * most - 0.25 * sum + (3 - n) * 40 + RACE * Race.of(p, game, hidden, plan).chance();
-        }
-        double guard = 0;
-        for (Permanent c : game.getBattlefield().getAllActivePermanents(me)) {
-            if (c.isCreature(game) && !c.isTapped()) {
-                guard += Math.max(1, c.getToughness().getValue());
-            }
-        }
-        double hurt = Math.max(0, threat - guard * 0.5);
-        double danger = life(p.getLife()) - life((int) Math.max(1, p.getLife() - hurt));
-        return seat(p, game, hidden, true) - danger - 0.25 * most - 0.25 * sum + (3 - n) * 40;
+        return seat(p, game, hidden, true) - 0.25 * most - 0.25 * sum + (3 - n) * 40 + RACE * Race.of(p, game, hidden, plan).chance();
     }
 }

@@ -44,6 +44,7 @@ final class Plan {
     /** How much this deck wins by attacking: what a creature's size is worth to it, from a third (a deck of spells and combinations) to all. */
     double body = 1;
     private final Map<String, Integer> costs = new HashMap<>();
+    private final Map<String, Profile> known = new HashMap<>();
     private final Map<String, String> kinds = new HashMap<>();
 
     /**
@@ -154,6 +155,7 @@ final class Plan {
                 power += c.isCreature(game) ? Math.max(0, c.getPower().getValue()) : 0;
                 deck.add(c.getName());
                 costs.put(c.getName(), Profile.of(c, game).cost);
+                known.put(c.getName(), Profile.of(c, game));
                 kinds.put(c.getName(), (c.getSuperType(game) + " " + c.getCardType(game) + " " + c.getSubtype(game)).toLowerCase(java.util.Locale.ROOT));
                 if (c.getName().contains(" // ")) {
                     deck.add(c.getName().split(" // ")[0]);
@@ -391,18 +393,25 @@ final class Plan {
             draws += f.draws && f.engine ? 1 : 0;
         }
         int library = Math.max(1, me.getLibrary().size());
+        int[] gives = gives(me, game, hidden);
         for (Route r : routes) {
             if (r.weight < 0.2) {
                 continue;
             }
             double cost = r.also, wait = (1 - Math.min(1, r.weight)) * 3;      // what else it asks for, or what has to follow it
             int used = 0;
+            List<String> held = new ArrayList<>();
             for (Set<String> part : r.parts) {
                 double c = 99;
                 int outs = 0;
+                String cheap = null;
                 for (String n : part) {
                     double where = at.getOrDefault(n, 0.0);
-                    c = where >= 1 ? 0 : where >= 0.6 ? Math.min(c, costs.getOrDefault(n, 4)) : c;
+                    double price = where >= 1 ? 0 : where >= 0.6 ? costs.getOrDefault(n, 4) : 99;
+                    if (price < c) {
+                        c = price;
+                        cheap = where >= 1 ? null : n;
+                    }
                     outs += where == 0 ? 1 : 0;
                 }
                 for (int i = 0; c == 99 && i < tutors.size() && i < 31; i++) {
@@ -417,10 +426,14 @@ final class Plan {
                     wait += outs == 0 ? Race.FAR : Math.min(6, library / (2.0 * outs * draws));
                 }
                 cost += c;
+                if (cheap != null) {
+                    held.add(cheap);
+                }
                 if (wait >= least) {
                     break;
                 }
             }
+            wait += missing(held, gives) * 1.5;        // mana enough is not enough if it is of the wrong colour
             double left = cost, has = Math.max(1, mana);
             while (left > has && wait < least) {
                 left -= has;
@@ -430,6 +443,47 @@ final class Plan {
             least = Math.min(least, wait + left / (has + 1) * 0.9);
         }
         return least;
+    }
+
+    /** How much mana of each colour it could make in one turn, a land from the hand counted in. */
+    static int[] gives(Player me, Game game, Set<UUID> hidden) {
+        int[] res = new int[5];
+        List<Profile> all = new ArrayList<>();
+        game.getBattlefield().getAllActivePermanents(me.getId()).forEach(p -> all.add(Profile.of(p, game)));
+        for (UUID id : me.getHand()) {
+            Card c = game.getCard(id);
+            Profile f = c == null || hidden != null && hidden.contains(id) ? null : Profile.of(c, game);
+            if (f != null && (f.land || f.once > 0 || f.mana > 0 && f.cost <= 1)) {
+                all.add(f);
+            }
+        }
+        mage.Mana m = me.getManaPool().getMana();
+        int[] pool = {m.getWhite(), m.getBlue(), m.getBlack(), m.getRed(), m.getGreen()};
+        for (int i = 0; i < 5; i++) {
+            res[i] = pool[i] + m.getAny();
+            for (Profile f : all) {
+                res[i] += f.gives[i];
+            }
+        }
+        return res;
+    }
+
+    /** Coloured mana that these cards ask for in one turn (permanents may come one after another) and that cannot be made. */
+    private int missing(List<String> cards, int[] gives) {
+        int res = 0;
+        for (int i = 0; i < 5; i++) {
+            int one = 0, sum = 0;
+            for (String n : cards) {
+                Profile f = known.get(n);
+                if (f != null && f.permanent && !f.entersToWin) {
+                    one = Math.max(one, f.asks[i]);
+                } else if (f != null) {
+                    sum += f.asks[i];
+                }
+            }
+            res += Math.max(0, sum + one - gives[i]);
+        }
+        return res;
     }
 
     /** Notes which cards belong to a way to win all of whose parts are at hand. */
