@@ -65,6 +65,9 @@ final class Search {
         /** The parts of a way to win that were all at hand somewhere on this line; and which of them it has used. */
         Set<String> keys = new HashSet<>();
         Set<String> spent = new HashSet<>();
+        final Map<String, Integer> ways = new HashMap<>();
+        /** How many steps have been tried from here on. */
+        int tries;
         /** It ends well only if the next turn wins. */
         boolean over, doomed;
         int depth;
@@ -352,18 +355,18 @@ final class Search {
                 t.lands = Profile.of(o, n.game).text.contains("land");
                 t.what = "mana first";
                 if (!banned.contains(t.what) && names.add(t.what)) {
-                    queue.add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
+                    add(new Move(n, t, (stale.contains(t.what) ? Math.min(n.hope, ground) - 25 : n.hope + (n.keys.contains(o.getName()) ? 14 : 8)), serial++, 0, null, 0));
                 }
             }
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            queue.add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys)) - n.depth * 0.2, serial++, 0, null, 0));
+            add(new Move(n, s, (stale.contains(what) ? Math.min(n.hope, ground) - 25 : n.hope + hope(a, o, zone, p, n.game, n.keys) + (n.parent == null ? FIRST : 0)) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
             s.what = "pass";
-            queue.add(new Move(n, s, n.hope + (n.game.getTurnPhaseType() != TurnPhase.PRECOMBAT_MAIN ? 0.5 : enough(n) ? 500 : 1.5), serial++, 0, null, 0));
+            add(new Move(n, s, n.hope + (n.game.getTurnPhaseType() != TurnPhase.PRECOMBAT_MAIN ? 0.5 : enough(n) ? 500 : 1.5), serial++, 0, null, 0));
         }
     }
 
@@ -387,34 +390,15 @@ final class Search {
         n.parent = m.from;
         n.depth = m.from.depth + 1;
         n.game = World.copy(m.from.game);
+        for (Node a = m.from; a != null; a = a.parent) {
+            a.tries++;
+        }
         Tape tape = new Tape(m.step.script);
         n.world = m.from.world.fork(tape);
         enter(n);
         boolean fine = act(n, m.step);
-        // the other ways to do the same, whether this one worked or not
-        for (int i = m.first; i < tape.points.size() && i < m.first + 8; i++) {
-            Tape.Point p = tape.points.get(i);
-            List<Integer> order = new ArrayList<>();
-            for (int j = 0; j < p.ids.size(); j++) {
-                if (j != p.pick) {
-                    order.add(j);
-                }
-            }
-            order.sort((a, b) -> Double.compare(p.scores[b], p.scores[a]));
-            int width = p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
-            Set<String> named = new HashSet<>(List.of(p.names.get(p.pick)));
-            order.removeIf(j -> !named.add(p.names.get(j)));
-            for (int k = 0; k < order.size() && k < width; k++) {
-                int j = order.get(k);
-                Step s = new Step();
-                s.ability = m.step.ability;
-                s.what = m.step.what;
-                s.script = tape.instead(i, j);
-                double less = 1.5 + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5);
-                queue.add(new Move(m.from, s, m.hope - less, serial++, i + 1, null, 0));
-            }
-        }
         if (!fine) {
+            others(m, tape, m.hope);
             return null;
         }
         Step done = new Step();
@@ -440,16 +424,63 @@ final class Search {
         settle(n);
         done.after = state(n, false);
         done.rich = n.game.getPlayer(me).getManaPool().getMana().count() > 20;
+        // another answer to a part of the combination is as promising as what this one led to
+        others(m, tape, n.spent.size() > m.from.spent.size() ? Math.max(m.hope, n.hope) : m.hope);
         done.news = m.from.world.hidden.size() != n.world.hidden.size() || fresh(n) != fresh(m.from);
         // an ability that could be used again at once: several times is a plan of its own (cards for life, say)
         if (m.step.ability != null && n.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD && !n.over
                 && !(m.step.ability instanceof PlayLandAbility) && !(m.step.ability instanceof ActivatedAbility u && n.game.getObject(u.getSourceId()) != null && untaps(u, n.game.getObject(u.getSourceId()))) && m.from.game.getState().getZone(m.step.ability.getSourceId()) == Zone.BATTLEFIELD) {
             boolean rich = n.game.getPlayer(me).getManaPool().getMana().count() > 40;
             for (int k : rich ? new int[]{9, 30} : new int[]{4, 9}) {
-                queue.add(new Move(n, null, n.hope + 2, serial++, 0, List.of(done), k));
+                add(new Move(n, null, n.hope + 2, serial++, 0, List.of(done), k));
             }
         }
         return n;
+    }
+
+    /** A branch that has been tried often without an end has had its chance: its next steps come later than what has not been tried. */
+    private void add(Move m) {
+        double tired = 0;
+        for (Node a = m.from; a != null && a.parent != null; a = a.parent) {
+            tired += a.depth <= 3 ? a.tries * TIRED : 0;
+        }
+        queue.add(new Move(m.from, m.step, m.hope - tired, m.serial, m.first, m.loop, m.rounds));
+    }
+
+    private static final double TIRED = Double.parseDouble(System.getProperty("pilot.tired", "1"));
+
+    /** Everything that can be done at once is tried once before anything else. */
+    private static final double FIRST = 2000;
+
+    /** The other ways to do the same, whether this one worked or not. */
+    private void others(Move m, Tape tape, double hope) {
+        if (m.from.parent == null && hope > FIRST) {
+            hope -= FIRST;
+        }
+        // each further way to do one thing is worth a little less: it must not keep everything else from being tried
+        hope -= m.from.ways.merge(m.step.what, 1, Integer::sum) - 1;
+        for (int i = m.first; i < tape.points.size() && i < m.first + 8; i++) {
+            Tape.Point p = tape.points.get(i);
+            List<Integer> order = new ArrayList<>();
+            for (int j = 0; j < p.ids.size(); j++) {
+                if (j != p.pick) {
+                    order.add(j);
+                }
+            }
+            order.sort((a, b) -> Double.compare(p.scores[b], p.scores[a]));
+            int width = p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
+            Set<String> named = new HashSet<>(List.of(p.names.get(p.pick)));
+            order.removeIf(j -> !named.add(p.names.get(j)));
+            for (int k = 0; k < order.size() && k < width; k++) {
+                int j = order.get(k);
+                Step s = new Step();
+                s.ability = m.step.ability;
+                s.what = m.step.what;
+                s.script = tape.instead(i, j);
+                double less = 1.5 + k * 1.5 + Math.min(6, Math.max(0, p.scores[p.pick] - p.scores[j]) * 0.5);
+                add(new Move(m.from, s, hope - less, serial++, i + 1, null, 0));
+            }
+        }
     }
 
     private int fresh(Node n) {
@@ -602,7 +633,7 @@ final class Search {
                         return;
                     }
                     kinds.forEach(stale::add);
-                    queue.add(new Move(n, null, n.hope + 1000, serial++, 0, cycle, 130));
+                    add(new Move(n, null, n.hope + 1000, serial++, 0, cycle, 130));
                 }
                 return;
             }

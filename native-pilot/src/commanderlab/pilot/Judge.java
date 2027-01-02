@@ -40,7 +40,13 @@ final class Judge {
         Profile f = Profile.of(p, game);
         double v = p.isFaceDown(game) ? 1 : f.creature && body < 1 ? Math.max(f.does, f.play * body) : f.play;
         if (p.isCreature(game)) {
-            v += (Math.max(0, p.getPower().getValue()) * 1.1 + Math.max(0, p.getToughness().getValue()) * 0.4) * body;
+            int power = p.getPower().getValue(), tough = p.getToughness().getValue();
+            if (game.getTurnPhaseType() == mage.constants.TurnPhase.POSTCOMBAT_MAIN) {       // what lasts until the end of the turn has had its use
+                int more = p.getCounters(game).getCount("+1/+1") + 2;
+                power = Math.min(power, p.getPower().getModifiedBaseValue() + more);
+                tough = Math.min(tough, p.getToughness().getModifiedBaseValue() + more);
+            }
+            v += (Math.max(0, Math.min(power, 15)) * 1.1 + Math.max(0, Math.min(tough, 15)) * 0.4) * body;
             v += f.haste ? 0.3 : 0;
         }
         v += (f.mana + f.once * 0.4) * 2;
@@ -231,7 +237,7 @@ final class Judge {
 
     /** One player's own side of the table. */
     private double seat(Player p, Game game, Set<UUID> hidden, boolean own) {
-        double v = life(p.getLife()), mana = 0, power = 0, all = 0;
+        double v = life(p.getLife()), mana = 0, power = 0, all = 0, board = 0;
         int lands = 0, others = 0, beasts = 0;
         List<Profile> lifting = null;
         for (Permanent c : game.getBattlefield().getAllActivePermanents(p.getId())) {
@@ -240,7 +246,7 @@ final class Judge {
             // mana that comes once is worth no more on the table than in hand: it is for the turn that needs it
             v += f.once > 0 && f.mana <= 0 ? (c instanceof PermanentToken ? 2.5 : f.hand - 0.3) : 0;
             double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game, own ? plan.body : 1) - f.mana * 2;
-            v += f.land ? Math.min(w, 2) * 0.5 : w;
+            board += f.land ? Math.min(w, 2) * 0.5 : w;
             power += c.isCreature(game) ? Combat.power(c, game) : 0;
             if (f.mana > 0) {
                 lands += f.land ? 1 : 0;
@@ -256,6 +262,8 @@ final class Judge {
         for (Profile f : lifting == null ? List.<Profile>of() : lifting) {
             mana += f.lift > 1 ? all * f.lift : f.lifts.equals("land") ? lands : f.lifts.equals("nonland") ? others : f.lifts.equals("creature") ? beasts : lands + others;
         }
+        // more and more of what is already plenty wins nothing
+        v += Math.min(board, 200) + Math.max(0, board - 200) * 0.1;
         v += sources(mana);
         v -= p.getCountersCount("poison") * 4;
         if (own) {
