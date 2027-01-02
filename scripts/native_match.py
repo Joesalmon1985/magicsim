@@ -77,6 +77,7 @@ def main() -> int:
     ap.add_argument("--arms", default="s,e,d")
     ap.add_argument("--all-seats", action="store_true")
     ap.add_argument("--skill", type=int, default=8)
+    ap.add_argument("--rate", type=int, default=100, help="moves a second: thinking is counted in moves, so that a busy machine plays as well as an idle one; 0: by the clock")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--port", type=int, default=55000)
     ap.add_argument("--report", action="store_true")
@@ -110,7 +111,7 @@ def main() -> int:
             file.write_text(config(g, out), encoding="utf-8")
             env = dict(os.environ, COMMANDER_LAB_PORT_BASE=str(a.port + 200 * w), PYTHONHASHSEED="0", PYTHONIOENCODING="utf-8", COMMANDER_LAB_PATCH_CLASSES=str(ENGINE),
                        COMMANDER_LAB_GAME_SEEDS=str(g["seed"]), COMMANDER_LAB_AI_SKILL=str(a.skill), COMMANDER_LAB_NATIVE_PILOT=PILOT,
-                       COMMANDER_LAB_SERVER_JVM=f"-Dpilot.skill={a.skill} -Dpilot.log=true -Dpilot.logfile={(out / (g['id'] + '.pilot.txt')).as_posix()} -Dxmage.copy.lazyCards=true -Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}")
+                       COMMANDER_LAB_SERVER_JVM=f"-Dpilot.skill={a.skill} -Dpilot.rate={a.rate} -Dpilot.log=true -Dpilot.logfile={(out / (g['id'] + '.pilot.txt')).as_posix()} -Dxmage.copy.lazyCards=true -Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}")
             with (out / f"{g['id']}.log").open("w", encoding="utf-8") as log:
                 subprocess.run([sys.executable, "-m", "commander_lab", "sim", "--config", str(file), "--games", "1", "--run-id", g["id"]], cwd=ROOT, env=env, stdout=log,
                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)

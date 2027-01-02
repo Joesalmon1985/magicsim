@@ -91,7 +91,7 @@ final class Search {
     private final Judge judge;
     private final UUID me;
     private final long seed;
-    private long end;
+    private long end, budget;
     /** Thinking time: the clock's, or with -Dpilot.rate=N a count of N moves tried to the second, which is the same on every machine and run. */
     private static final long RATE = Long.getLong("pilot.rate", 0);
     static long moves;
@@ -145,7 +145,7 @@ final class Search {
         this.me = me;
         this.seed = seed;
         this.banned = banned;
-        end = now() + millis * 1000000;
+        budget = millis * 1000000;
         root = later;
         best = root;
     }
@@ -272,6 +272,9 @@ final class Search {
             }
             long until = now() + millis * 1000000;
             double then = after(n, k, until, most, HORIZON - 1, end.next);
+            if (end.doomed && then < Judge.WIN / 2) {
+                return new Trial(base - WON, false, foiled);       // it loses by itself unless the next turn wins, and that does not
+            }
             return new Trial(then >= Judge.WIN ? base + WON : then >= Judge.WIN / 2 ? base + SOON : 0.4 * now + 0.6 * then, false, foiled);
         });
     }
@@ -373,7 +376,7 @@ final class Search {
         this.me = me;
         this.seed = seed;
         this.banned = banned;
-        end = now() + millis * 1000000;
+        budget = millis * 1000000;
         root = new Node();
         root.game = World.imagine(real, me, react, judge, seed, beliefs, 0);
         root.world = ((SimPlayer) root.game.getPlayer(me)).world;
@@ -429,7 +432,8 @@ final class Search {
 
     Search run(int most) {
         World.aside(seed, () -> {
-            long from = now(), lent = 0;
+            long from = now(), lent = 0;      // what it took to get here is not thinking
+            end = from + budget;
             open(root);
             if (!root.keys.isEmpty() && !root.world.react) {
                 end += end - from;      // a way to win is at hand: take the time to find it
@@ -931,7 +935,11 @@ final class Search {
         }
         n.over = Math.abs(n.value) >= Judge.WIN || n.game.getTurnNum() != n.world.turn;
         n.shape = state(n, true);
-        if (!n.over && !n.world.onward && owes(n.game)) {
+        boolean owes = !n.over && !n.world.onward && owes(n.game);
+        if (owes && n.parent != null && n.parent.doomed) {
+            n.value -= Judge.WIN / 2;       // as doomed as what it comes from
+            n.doomed = true;
+        } else if (owes) {
             // something it has done will cost it the game unless it pays later: see whether it lives to its next turn
             Node m = new Node();
             m.game = World.copy(n.game);

@@ -95,6 +95,11 @@ final class SimPlayer extends Seat {
             game.pause();
             return false;
         }
+        Player self = game.getPlayer(world.me);
+        if (self == null || self.hasLost() || self.hasLeft()) {
+            game.pause();       // what the others do after that is no matter
+            return false;
+        }
         boolean mine = getId().equals(world.me), still = game.getStack().isEmpty();
         if (world.onward) {
             if (mine && still && game.isMainPhase() && game.isActivePlayer(getId()) && game.getTurnNum() != world.turn) {
