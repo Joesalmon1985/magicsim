@@ -29,7 +29,7 @@ public class NativePilot extends Seat implements Arena.Told {
         String expected;
         int loops, turn = -1, snapped = -1, searches, sims, followed, misfires;
         long nanos, spentThisTurn, seed = 1;
-        boolean learned;
+        boolean learned, mulled;
     }
 
     private static final boolean LOG = Boolean.getBoolean("pilot.log");
@@ -145,6 +145,10 @@ public class NativePilot extends Seat implements Arena.Told {
         }
     }
 
+    /**
+     * A hand is kept for the mana it can really make in the first turns: lands, and what a first land can already pay for. The first
+     * mulligan of a multiplayer game is free, so the first seven have to be better than merely playable.
+     */
     @Override
     public boolean chooseMulligan(Game game) {
         learn(game);
@@ -152,14 +156,22 @@ public class NativePilot extends Seat implements Arena.Told {
         double fast = 0, early = 0;
         for (Card c : getHand().getCards(game)) {
             Profile f = Profile.of(c, game);
-            lands += f.land ? 1 : 0;
-            fast += !f.land && f.cost <= 2 && (f.mana > 0 || f.once > 0) ? f.cost == 0 ? 1 : 0.7 : 0;
-            early += !f.land && f.cost <= 3 ? 1 : 0;
+            if (f.land) {
+                lands++;
+                continue;
+            }
+            early += f.cost <= 3 || f.free ? 1 : 0;
+            boolean needs = f.text.contains("discard") || f.text.contains("legendary") || f.text.contains("metalcraft") || f.text.contains("imprint");
+            fast += f.text.contains("discard your hand") ? 0
+                    : f.mana > 0 && f.cost <= 1 ? needs ? 0.5 : f.creature ? 0.8 : 1
+                    : f.mana > 0 && f.cost == 2 ? 0.4 : f.once > 0 && f.cost <= 1 ? 0.3 : 0;
         }
-        if (n >= 6) {
-            return lands + fast < 2 || lands == 0 || lands > 5 || lands == 5 && early == 0;
-        }
-        return n >= 5 && lands + fast < 1;
+        boolean free = n == 7 && !mind.mulled;
+        double mana = lands + Math.min(fast, 2);
+        boolean again = n > 4 && (lands == 0 && mana < 2 || lands > 5 || lands == 5 && early == 0 || mana < (free ? 2.4 : n >= 6 ? 1.9 : 1.3));
+        log(game, (again ? "not kept: " : "kept: ") + getHand().getCards(game).stream().map(Card::getName).toList() + String.format(" mana %.1f", mana));
+        mind.mulled = true;
+        return again;
     }
 
     @Override

@@ -31,6 +31,7 @@ final class Plan {
         String id;
         List<Set<String>> parts = new ArrayList<>();
         double weight;
+        int also;       // mana it takes besides its cards
     }
 
     private static List<Route> all;
@@ -92,7 +93,7 @@ final class Plan {
 
     /** Turns of mana until the parts not yet on the table are paid for, with one more mana each turn. */
     private int turns(Route r, Map<String, Double> at, double mana) {
-        double cost = 0;
+        double cost = r.also;
         for (Set<String> part : r.parts) {
             double least = 99;
             for (String n : part) {
@@ -128,6 +129,10 @@ final class Plan {
                         String gains = String.valueOf(c.get("gains"));
                         String kind = c.has("kind") && !c.get("kind").isJsonNull() ? c.get("kind").getAsString() : "";
                         r.weight = "synergy".equals(kind) ? 0.08 : "win".equals(kind) ? 1 : gains.contains("mana") ? 0.5 : 0.3;
+                        r.weight *= r.parts.size() == 1 ? 0.3 : 1;        // one card that ends a game already going well
+                        double known = c.has("popularity") && !c.get("popularity").isJsonNull() ? c.get("popularity").getAsDouble() : 2000;
+                        r.weight *= Math.max(0.8, Math.min(1.1, 0.7 + 0.09 * Math.log10(1 + known)));       // much played: it works
+                        r.also = c.has("mana_value") && !c.get("mana_value").isJsonNull() ? c.get("mana_value").getAsInt() : 0;
                         all.add(r);
                     }
                 } catch (Exception e) {
@@ -159,6 +164,7 @@ final class Plan {
         for (Route r : known()) {
             Route own = new Route();
             own.id = r.id;
+            own.also = r.also;
             own.weight = r.weight * (r.parts.size() <= 2 ? 1 : r.parts.size() == 3 ? 0.8 : 0.5);
             for (Set<String> part : r.parts) {
                 Set<String> have = new HashSet<>(part);
@@ -225,7 +231,7 @@ final class Plan {
 
     /** How near a way to win is: every part counts by where it is, and a tutor stands in for a part that is missing. */
     private static double near(Route r, Map<String, Double> at, String with, int tutors) {
-        double v = r.weight;
+        double v = 1;
         for (Set<String> part : r.parts) {
             double best = 0;
             for (String n : part) {
@@ -240,7 +246,7 @@ final class Plan {
             }
             v *= Math.max(best, 0.3);
         }
-        return v;
+        return r.weight * Math.pow(v, 2.0 / r.parts.size());      // three parts of three are as near as two of two
     }
 
     double progress(Player me, Game game, Set<UUID> hidden) {
