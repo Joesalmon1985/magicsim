@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 abstract class Seat extends ComputerPlayer {
 
     /** Null: choose by judgement alone, and record nothing. */
-    Tape tape;
+    transient Tape tape;
 
     Seat(String name, RangeOfInfluence range) {
         super(name, range);

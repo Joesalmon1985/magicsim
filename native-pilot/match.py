@@ -75,7 +75,7 @@ def run(a) -> None:
             name = job.split("\t")[0]
             (home / "job.txt").write_text(job + "\n", encoding="utf-8")
             with open(out / f"{name}.log", "w", encoding="utf-8") as log:       # a process for each game: MAD counts its nodes in a static field
-                subprocess.run([find_java(), "-Xmx2g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=4", "-Dxmage.copy.lazyCards=true", "-Dpilot.log=true", *snaps(out / name, a.snaps),
+                subprocess.run([find_java(), "-Xmx3g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=4", "-Dxmage.copy.lazyCards=true", "-Dpilot.log=true", *snaps(out / name, a.snaps),
                                 f"-Dpilot.combos={(ROOT / 'data/combos/base.json').as_posix()}", *a.java.split(), f"@{classes}.cp",
                                 "commanderlab.arena.Arena", "job.txt", str((out / f"result-{w}.jsonl").resolve())],
                                cwd=home, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)

@@ -1,0 +1,13 @@
+breach-freeze	loop
+dramatic	no
+heliod-ballista	won
+kiki-zealous	won
+kinnan-basalt	loop
+oracle-consult	won
+oracle-pact	won
+pay-dual	won
+pay-petal	won
+pay-rainbow	won
+sanguine	won
+t17	won
+zulaport-loop	won
