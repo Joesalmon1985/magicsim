@@ -480,7 +480,9 @@ final class Search {
         boolean first = seen.add(print);
         if (AUDIT) {
             List<String> can = new ArrayList<>();
-            n.game.getPlayer(me).getPlayable(n.game, true).forEach(a -> can.add((n.game.getObject(a.getSourceId()) == null ? "" : n.game.getObject(a.getSourceId()).getName()) + "|" + a));
+            // asked of a copy, with random numbers of its own: a check must not change what it checks
+            Game asked = World.copy(n.game);
+            World.aside(1, () -> asked.getPlayer(me).getPlayable(asked, true)).forEach(a -> can.add((n.game.getObject(a.getSourceId()) == null ? "" : n.game.getObject(a.getSourceId()).getName()) + "|" + a));
             Collections.sort(can);
             String is = can + String.format(" %.3f", n.value);
             audited.computeIfAbsent(print, k -> is);
@@ -1137,7 +1139,11 @@ final class Search {
                     }
                     settle(n);
                     if (slow != null) {
-                        played(slow, m.loop, more, n);
+                        int rest = more;
+                        World.aside(1, () -> {
+                            played(slow, m.loop, rest, n);
+                            return null;
+                        });
                     }
                     break;
                 }

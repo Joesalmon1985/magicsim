@@ -357,7 +357,7 @@ public class NativePilot extends Seat implements Arena.Told {
         if (!react) {
             snap(game);
         }
-        long from = Search.now();
+        long from = Search.now(), clock = System.nanoTime();
         int before = Search.sims;
         Search s;
         try {
@@ -375,7 +375,7 @@ public class NativePilot extends Seat implements Arena.Told {
         mind.searches++;
         mind.loops += s.loops;
         mind.sims += Search.sims - before;
-        mind.nanos += took;
+        mind.nanos += System.nanoTime() - clock;       // by the clock, whatever the thinking is counted in
         mind.spentThisTurn += took;
         mind.line.clear();
         List<Search.Step> line = s.line();
