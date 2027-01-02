@@ -375,7 +375,7 @@ def write_server_config(engine: Engine, dest: Path, port: int, bind: str | None 
     server.set("port", str(port))
     server.set("secondaryBindPort", str(port + 8))
     own = os.environ.get("COMMANDER_LAB_NATIVE_PILOT", "")      # a pilot that lives in the engine (native-pilot/) sits where the Monte Carlo player would
-    for kind in server.iter("playerType") if own else ():
+    for kind in tree.getroot().iter("playerType") if own else ():
         if "monte carlo" in kind.get("name", ""):
             kind.set("className", own)
     dest.parent.mkdir(parents=True, exist_ok=True)
