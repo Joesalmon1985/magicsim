@@ -133,6 +133,10 @@ abstract class Seat extends ComputerPlayer {
         boolean upward = ask != null && ask.contains("last one chosen will be topmost") && ask.contains("your library");      // the best comes last
         boolean any = false;
         for (int n = 0; n < 200 && !target.isChoiceCompleted(by, source, game, from); n++) {
+            if (target.getMaxNumberOfTargets() > 0 && target.getSize() >= target.getMaxNumberOfTargets()) {
+                any = true;     // filled before it was asked
+                break;
+            }
             List<String> ids = new ArrayList<>(), names = new ArrayList<>();
             List<Double> worth = new ArrayList<>();
             Set<UUID> possible = target.possibleTargets(by, source, game, from);

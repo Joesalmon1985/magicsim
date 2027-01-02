@@ -37,3 +37,8 @@ The emphasis moves to measurement. Condensed:
 4. Principles unchanged: native simulation, general card understanding, opponents by probability, explicit conditional plans, competing objectives,
    reliable execution, structured decision data. Simple and reusable over card or deck exceptions and piled-up scores; remove what does not earn its place.
 5. Go on by itself for the rest of the session, commit and publish results regularly, and keep "built" apart from "shown to help".
+
+## Who plays whom (ruling of 2 January 2027, about 17:00)
+
+- For now only the six specialists, E, D and XMage's own AI at its highest setting (`mad:10`) play, with the six cEDH decks.
+- The wider B2–B5 pool starts only once E beats both the specialists and XMage's AI. Then only E and XMage's own AI play there.
