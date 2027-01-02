@@ -253,6 +253,8 @@ class WorkerSession:
 
         threads = []
         for i, seat in enumerate(seats):
+            if seat.type == "native":      # it sits in the engine: its name's client would take another player's seat
+                continue
             login = f"Seat{i + 1}" if self.cfg.perf.reuse_seats else seat.name
             if login in self.clients:
                 clients[i] = self.clients[login]
