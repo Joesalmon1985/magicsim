@@ -86,6 +86,36 @@ final class Search {
     private static final long RATE = Long.getLong("pilot.rate", 0);
     static long moves;
 
+    private static volatile long started;
+    private static volatile Thread thread;
+
+    static {
+        if (Boolean.getBoolean("pilot.log")) {
+            Thread w = new Thread(() -> {       // says where the engine is when one move takes longer than five seconds
+                long said = 0;
+                while (true) {
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    long s = started;
+                    if (s != 0 && s != said && System.nanoTime() - s > 5000000000L) {
+                        said = s;
+                        StackTraceElement[] at = thread.getStackTrace();
+                        if (java.util.Arrays.stream(at).anyMatch(e -> e.getMethodName().equals("act"))) {
+                            StringBuilder b = new StringBuilder("SLOW MOVE");
+                            java.util.Arrays.stream(at).limit(60).forEach(e -> b.append("\n      ").append(e.getClassName()).append('.').append(e.getMethodName()).append(' ').append(e.getLineNumber()));
+                            System.out.println(b);
+                        }
+                    }
+                }
+            }, "slow moves");
+            w.setDaemon(true);
+            w.start();
+        }
+    }
+
     static long now() {
         return RATE == 0 ? System.nanoTime() : moves * (1000000000L / RATE);
     }
@@ -435,6 +465,8 @@ final class Search {
         Player p = g.getPlayer(me);
         Seat seat = (Seat) p;
         moves++;
+        started = System.nanoTime();
+        thread = Thread.currentThread();
         try {
             seat.floating = step.afloat || step.ability != null && step.ability.isManaAbility();
             if (step.afloat) {

@@ -19,6 +19,7 @@ final class Profile {
 
     private static final Map<String, Profile> KNOWN = new ConcurrentHashMap<>();
     private static final Pattern ADD = Pattern.compile("add ((?:\\{[wubrgc0-9]+})+)");
+    private static final Pattern SEEK = Pattern.compile("search your library for ([a-z ,]*?) ?cards?\\b");
     private static final Pattern SYMBOL = Pattern.compile("\\{([wubrgc0-9]+)}");
 
     final String name;
@@ -27,7 +28,11 @@ final class Profile {
     final boolean land, creature, permanent, instant;
     /** Mana it gives each turn, and mana it gives once. */
     double mana, once;
-    boolean draws, tutors, finds, counters, removes, sweeps, wins, engine, free, haste, entersToWin;
+    boolean draws, tutors, counters, removes, sweeps, wins, engine, free, haste, entersToWin;
+    /** What kinds of card it can look for: each entry the words a card's type line must have, none at all for any card. */
+    final List<String[]> seeks = new ArrayList<>();
+    /** It can do so again and again from the table. */
+    boolean seeksAgain;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
     double play, hand;
     /** The same without what its mana cost alone suggests. */
@@ -90,7 +95,13 @@ final class Profile {
             }
             if (rule.contains("search your library")) {
                 tutors = true;
-                finds |= rule.matches(".*search your library for (a|up to three|two|three) cards?[ ,].*") && !again;
+                Matcher what = SEEK.matcher(rule);
+                if (what.find()) {
+                    for (String kind : what.group(1).replaceAll("\\b(basic|permanent|nonland|up to|one|two|three|x|a|an|and|with|different|names?)\\b", " ").split("\\bor\\b|,")) {
+                        seeks.add(kind.trim().isEmpty() ? new String[0] : kind.trim().split("\\s+"));
+                    }
+                    seeksAgain |= again && !coming && permanent && !rule.contains("sacrifice {this}");
+                }
                 extra += again && !coming ? 6 : 1;
                 engine |= again && !coming;
             }

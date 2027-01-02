@@ -42,6 +42,7 @@ final class Plan {
     /** How much this deck wins by attacking: what a creature's size is worth to it, from a third (a deck of spells and combinations) to all. */
     double body = 1;
     private final Map<String, Integer> costs = new HashMap<>();
+    private final Map<String, String> kinds = new HashMap<>();
 
     /**
      * Looks at the whole table at the start of its own turn and settles what it is working on. What counts is how much of the way
@@ -49,7 +50,7 @@ final class Plan {
      */
     String review(Player me, Game game, double mana) {
         Map<String, Double> at = places(me, game, null);
-        int tutors = tutors(me, game, null);
+        List<List<String[]>> tutors = tutors(me, game, null);
         Route best = null;
         double most = 0, old = 0;
         for (Route r : routes) {
@@ -71,7 +72,7 @@ final class Plan {
             String n = part.stream().max(java.util.Comparator.comparingDouble(x -> at.getOrDefault(x, 0.0))).orElse("");
             (at.getOrDefault(n, 0.0) >= 0.6 ? have : need).add(n);
         }
-        return "aim " + aim.id + ": has " + have + ", needs " + need + ", about " + turns(aim, at, mana) + " turns of mana, " + tutors + " tutors in hand";
+        return "aim " + aim.id + ": has " + have + ", needs " + need + ", about " + turns(aim, at, mana) + " turns of mana, " + tutors.size() + " ways to look for a card";
     }
 
     /** The mana its parts still cost, if every one of them is at hand; else nothing. */
@@ -154,6 +155,7 @@ final class Plan {
                 power += c.isCreature(game) ? Math.max(0, c.getPower().getValue()) : 0;
                 deck.add(c.getName());
                 costs.put(c.getName(), Profile.of(c, game).cost);
+                kinds.put(c.getName(), (c.getSuperType(game) + " " + c.getCardType(game) + " " + c.getSubtype(game)).toLowerCase(java.util.Locale.ROOT));
                 if (c.getName().contains(" // ")) {
                     deck.add(c.getName().split(" // ")[0]);
                 }
@@ -219,19 +221,51 @@ final class Plan {
         return me.getLibrary().hasCards() ? List.of(game.getCard(me.getLibrary().getCardList().get(0))) : List.of();
     }
 
-    /** Cards in hand that can look for any other. */
-    private static int tutors(Player me, Game game, Set<UUID> hidden) {
-        int n = 0;
+    /** What could look for a missing part: cards in hand, and what does so again and again from the table. Each says which kinds. */
+    private static List<List<String[]>> tutors(Player me, Game game, Set<UUID> hidden) {
+        List<List<String[]>> res = new ArrayList<>();
         for (UUID id : me.getHand()) {
             Card c = game.getCard(id);
-            n += c != null && (hidden == null || !hidden.contains(id)) && Profile.of(c, game).finds ? 1 : 0;
+            if (c != null && (hidden == null || !hidden.contains(id))) {
+                Profile f = Profile.of(c, game);
+                if (!f.land && !f.seeks.isEmpty() && !f.seeksAgain) {
+                    res.add(f.seeks);
+                }
+            }
         }
-        return n;
+        for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+            Profile f = Profile.of(p, game);
+            if (f.seeksAgain && !f.land) {
+                res.add(f.seeks);
+                res.add(f.seeks);       // and once more
+            }
+        }
+        res.sort(java.util.Comparator.comparingInt(x -> x.stream().anyMatch(k -> k.length == 0) ? 1 : 0));       // the narrow ones first
+        return res;
+    }
+
+    private boolean fetches(List<String[]> seeks, Set<String> part, Map<String, Double> at) {
+        for (String n : part) {
+            String type = kinds.get(n);
+            if (type != null && at.getOrDefault(n, 0.0) >= 0) {
+                for (String[] words : seeks) {
+                    boolean all = true;
+                    for (String w : words) {
+                        all &= type.contains(w);
+                    }
+                    if (all) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /** How near a way to win is: every part counts by where it is, and a tutor stands in for a part that is missing. */
-    private static double near(Route r, Map<String, Double> at, String with, int tutors) {
+    private double near(Route r, Map<String, Double> at, String with, List<List<String[]>> tutors) {
         double v = 1;
+        int used = 0;      // a bit for each tutor
         for (Set<String> part : r.parts) {
             double best = 0;
             for (String n : part) {
@@ -240,9 +274,11 @@ final class Plan {
             if (best < 0) {
                 return 0;       // every card that could do it is gone for good
             }
-            if (best < 0.5 && tutors > 0) {
-                tutors--;
-                best = 0.5;
+            for (int i = 0; best < 0.5 && i < tutors.size() && i < 31; i++) {
+                if ((used & 1 << i) == 0 && fetches(tutors.get(i), part, at)) {
+                    used |= 1 << i;
+                    best = 0.5;
+                }
             }
             v *= Math.max(best, 0.3);
         }
@@ -254,7 +290,7 @@ final class Plan {
             return 0;
         }
         Map<String, Double> at = places(me, game, hidden);
-        int tutors = tutors(me, game, hidden);
+        List<List<String[]>> tutors = tutors(me, game, hidden);
         double first = 0, second = 0;
         for (Route r : routes) {
             double v = near(r, at, null, tutors) * (r == aim ? 1.15 : 1);
@@ -343,7 +379,7 @@ final class Plan {
             double most = 0;
             for (String n : at.keySet()) {
                 for (Route r : index().get(n)) {
-                    most = Math.max(most, near(r, at, null, 0));
+                    most = Math.max(most, near(r, at, null, List.of()));
                 }
             }
             return most * 60;
@@ -360,16 +396,20 @@ final class Plan {
         if (at.getOrDefault(name, 0.0) >= 0.8) {
             at.remove(name);        // it is the one asked about: what would be lost
         }
-        int tutors = tutors(me, game, null);
-        boolean finds = Profile.of(c, game).finds;
+        List<List<String[]>> tutors = tutors(me, game, null);
+        Profile f = Profile.of(c, game);
+        boolean finds = !f.land && !f.seeks.isEmpty();
+        List<List<String[]>> more = new ArrayList<>(tutors);
         if (finds && game.getState().getZone(c.getId()) == mage.constants.Zone.HAND) {
-            tutors--;
+            tutors.remove(f.seeks);
+        } else if (finds) {
+            more.add(f.seeks);
         }
         double best = 0, with = 0;
         for (Route r : routes) {
             double v = near(r, at, null, tutors) * (r == aim ? 1.15 : 1);
             best = Math.max(best, v);
-            with = Math.max(with, finds ? near(r, at, null, tutors + 1) : 0);
+            with = Math.max(with, finds ? near(r, at, null, more) : 0);
             for (Set<String> part : r.parts) {
                 if (part.contains(name)) {
                     with = Math.max(with, near(r, at, name, tutors) * (r == aim ? 1.15 : 1));
