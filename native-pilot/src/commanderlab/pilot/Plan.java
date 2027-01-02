@@ -162,11 +162,8 @@ final class Plan {
         return first * 45 + second * 12;
     }
 
-    private final Set<String> ready = new HashSet<>();
-
     /** Notes which cards belong to a way to win all of whose parts are at hand. */
-    void look(Player me, Game game, Set<UUID> hidden) {
-        ready.clear();
+    void look(Player me, Game game, Set<UUID> hidden, Set<String> ready) {
         Map<String, Double> at = places(me, game, hidden);
         for (Route r : routes) {
             if (r.weight < 0.2) {
@@ -188,10 +185,6 @@ final class Plan {
                 ready.addAll(cards);
             }
         }
-    }
-
-    boolean ready(String name) {
-        return ready.contains(name);
     }
 
     /** What having this card in hand would add. */

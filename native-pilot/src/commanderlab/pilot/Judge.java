@@ -190,7 +190,8 @@ final class Judge {
         if (n <= 0) {
             return -60;
         }
-        return Math.min(n, 5) * 4 + Math.max(0, Math.min(n, 10) - 5) * 2 + Math.max(0, Math.min(n, 20) - 10) * 0.8 + Math.max(0, Math.min(n, 40) - 20) * 0.3
+        // the last ten are worth more than a card each
+        return Math.min(n, 5) * 10 + Math.max(0, Math.min(n, 10) - 5) * 6.5 + Math.max(0, Math.min(n, 20) - 10) * 1.5 + Math.max(0, Math.min(n, 40) - 20) * 0.3
                 + Math.max(0, n - 40) * 0.1;
     }
 

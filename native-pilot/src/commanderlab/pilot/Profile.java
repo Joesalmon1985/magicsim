@@ -70,9 +70,9 @@ final class Profile {
             }
             boolean again = a.getAbilityType().isActivatedAbility() && !a.getAbilityType().name().equals("SPELL") || a.getAbilityType().isTriggeredAbility();
             boolean coming = rule.contains("enters") && !rule.contains("whenever");
-            if (rule.contains("draw") && rule.contains("card")) {
+            if (rule.contains("draw") && rule.contains("card") || rule.contains("top") && rule.matches(".*put (that|those|the) cards? into your hand.*")) {
                 draws = true;
-                extra += again && !coming ? 6 : 1;
+                extra += !again || coming ? 1 : rule.contains("opponent") || rule.contains("pay 1 life") ? 11 : 7;
                 engine |= again && !coming;
             }
             if (rule.contains("search your library")) {

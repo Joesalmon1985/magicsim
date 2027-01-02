@@ -58,6 +58,9 @@ final class Search {
         List<Step> steps = List.of();
         /** What it is worth to stop here; and how promising it is to go on from here. */
         double value, hope, later;
+        /** The parts of a way to win that were all at hand somewhere on this line; and how many of them it has used. */
+        Set<String> keys = new HashSet<>();
+        int used;
         boolean over;
         int depth;
         String shape;
@@ -263,7 +266,7 @@ final class Search {
     private void open(Node n) {
         Player p = n.game.getPlayer(me);
         List<ActivatedAbility> can = p.getPlayable(n.game, true);
-        judge.plan.look(p, n.game, n.world.hidden);
+        judge.plan.look(p, n.game, n.world.hidden, n.keys);
         Set<String> names = new HashSet<>();
         boolean bare = p.getLibrary().size() == 0;
         int pool = p.getManaPool().getMana().count();
@@ -293,13 +296,13 @@ final class Search {
                 t.lands = Profile.of(o, n.game).text.contains("land");
                 t.what = "mana first";
                 if (names.add(t.what)) {
-                    queue.add(new Move(n, t, n.hope + (judge.plan.ready(o.getName()) ? 14 : 8), serial++, 0, null, 0));
+                    queue.add(new Move(n, t, n.hope + (n.keys.contains(o.getName()) ? 14 : 8), serial++, 0, null, 0));
                 }
             }
             Step s = new Step();
             s.ability = a;
             s.what = what;
-            queue.add(new Move(n, s, n.hope + hope(a, o, zone, p, n.game) - n.depth * 0.2, serial++, 0, null, 0));
+            queue.add(new Move(n, s, n.hope + hope(a, o, zone, p, n.game, n.keys) - n.depth * 0.2, serial++, 0, null, 0));
         }
         if (!n.world.react) {
             Step s = new Step();
@@ -308,19 +311,19 @@ final class Search {
         }
     }
 
-    private double hope(ActivatedAbility a, MageObject o, Zone zone, Player p, Game game) {
+    private double hope(ActivatedAbility a, MageObject o, Zone zone, Player p, Game game, Set<String> keys) {
         Profile f = Profile.of(o, game);
         if (a instanceof PlayLandAbility) {
             return 12;
         }
         if (zone == Zone.BATTLEFIELD) {
-            return judge.plan.ready(o.getName()) ? 12 : 4;
+            return keys.contains(o.getName()) ? 12 : 4;
         }
         if (f.mana > 0 || f.once > 0) {
             return 9 - f.cost * 0.5;
         }
         return 3 + (f.tutors ? 3 : 0) + (f.wins ? 3 : 0) + (f.permanent ? 3 : 0) + f.play * 0.3 - (f.counters ? 4 : 0) - f.cost * 0.2
-                + (judge.plan.ready(o.getName()) ? 20 : o instanceof Card ? judge.plan.wants((Card) o, p, game) * 0.2 : 0);
+                + (keys.contains(o.getName()) ? 20 : o instanceof Card ? judge.plan.wants((Card) o, p, game) * 0.2 : 0);
     }
 
     private Node play(Move m) {
@@ -342,7 +345,7 @@ final class Search {
                 }
             }
             order.sort((a, b) -> Double.compare(p.scores[b], p.scores[a]));
-            int width = p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : 4;
+            int width = p.kind.startsWith("target") && p.ids.size() > 15 ? 8 : p.kind.startsWith("word") ? 2 : 4;
             Set<String> named = new HashSet<>(List.of(p.names.get(p.pick)));
             order.removeIf(j -> !named.add(p.names.get(j)));
             for (int k = 0; k < order.size() && k < width; k++) {
@@ -365,6 +368,9 @@ final class Search {
         done.what = m.step.what;
         done.script = tape.taken(tape.points.size());
         n.steps = List.of(done);
+        String from = m.step.what.split("\\|")[0];
+        n.keys.addAll(m.from.keys);
+        n.used = m.from.used + (m.step.ability != null && m.from.keys.contains(from) && m.from.steps.stream().noneMatch(s -> s.what.startsWith(from + "|")) ? 1 : 0);
         settle(n);
         done.after = state(n, false);
         done.rich = n.game.getPlayer(me).getManaPool().getMana().count() > 20;
@@ -465,6 +471,7 @@ final class Search {
     private void settle(Node n) {
         n.hope = judge.position(n.game, me, n.world.hidden);
         n.value = Math.abs(n.hope) >= Judge.WIN ? n.hope : n.hope - judge.ruin(n.game, me);
+        n.hope += Math.min(3, n.used) * 25;     // half a combination looks worse than none: go on
         int pool = n.game.getPlayer(me) == null ? 0 : n.game.getPlayer(me).getManaPool().getMana().count();
         n.hope += Math.min(pool, 120) * 0.5;
         n.over = Math.abs(n.value) >= Judge.WIN || n.game.getTurnNum() != n.world.turn;
@@ -536,6 +543,8 @@ final class Search {
         n.depth = m.from.depth + 1;
         n.game = World.copy(m.from.game);
         n.world = m.from.world;
+        n.keys.addAll(m.from.keys);
+        n.used = m.from.used;
         List<Step> done = new ArrayList<>();
         int rounds = 0;
         Mana held = n.game.getPlayer(me).getManaPool().getMana();

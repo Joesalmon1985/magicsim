@@ -6,6 +6,7 @@ import mage.abilities.Ability;
 import mage.abilities.Mode;
 import mage.abilities.Modes;
 import mage.abilities.TriggeredAbility;
+import mage.abilities.costs.mana.ManaCost;
 import mage.cards.Card;
 import mage.cards.Cards;
 import mage.choices.Choice;
@@ -48,6 +49,34 @@ abstract class Seat extends ComputerPlayer {
     Seat(Seat other) {
         super(other);
         this.tape = other.tape;
+    }
+
+    /** While a cost is paid: the one source to take the mana from. */
+    private MageObject only;
+
+    @Override
+    public List<MageObject> getAvailableManaProducers(Game game) {
+        return only != null ? new ArrayList<>(List.of(only)) : super.getAvailableManaProducers(game);
+    }
+
+    @Override
+    public List<Permanent> getAvailableManaProducersWithCost(Game game) {
+        return only != null ? new ArrayList<>() : super.getAvailableManaProducersWithCost(game);
+    }
+
+    @Override
+    public boolean playMana(Ability ability, ManaCost unpaid, String promptText, Game game) {
+        List<MageObject> all = super.getAvailableManaProducers(game);
+        all.addAll(super.getAvailableManaProducersWithCost(game));
+        only = Payment.source(this, unpaid, all, game);
+        try {
+            if (only != null && super.playMana(ability, unpaid, promptText, game)) {
+                return true;
+            }
+        } finally {
+            only = null;
+        }
+        return super.playMana(ability, unpaid, promptText, game);
     }
 
     /** What is known about the cards of this table. */
