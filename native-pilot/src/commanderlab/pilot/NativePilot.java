@@ -172,6 +172,9 @@ public class NativePilot extends Seat implements Arena.Told {
             mind.plan.learn(this, game);
             mind.learned = true;
             Beliefs.ready();
+            if (LOG && Boolean.getBoolean("pilot.trace")) {
+                game.getCards().stream().filter(c -> c.isOwnedBy(playerId)).map(c -> Links.show(Profile.of(c, game))).distinct().sorted().forEach(s -> log(game, s));
+            }
             log(game, "routes " + mind.plan.routes.size() + String.format(", creatures count %.2f", mind.plan.body));
         }
     }

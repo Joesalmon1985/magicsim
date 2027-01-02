@@ -156,6 +156,7 @@ final class Search {
         if (root.world.react) {
             return best;
         }
+        base = judge.position(root.game, me, root.world.hidden);
         List<Node> ends = new ArrayList<>();
         if (best.value >= Judge.WIN) {
             int won = 0;
@@ -228,6 +229,9 @@ final class Search {
     record Trial(double worth, boolean won, int foiled) {
     }
 
+    /** What wins and losses are measured from: the position thought about, without what a line may have to go through on its way. */
+    private double base;
+
     private final Map<Integer, Node> tables = new HashMap<>();
 
     /** The position thought about at another guessed table, the own cards being the same. */
@@ -253,19 +257,19 @@ final class Search {
             n.world.active = !PASSIVE;
             boolean won = follow(n, line(end));
             if (won || n.world.foiled == 0 && end.value >= Judge.WIN) {
-                return new Trial(root.value + WON, true, n.world.foiled);
+                return new Trial(base + WON, true, n.world.foiled);
             }
             int foiled = n.world.foiled;
             double now = worth(n);
-            if (now <= -WON) {
-                return new Trial(root.value + now, false, foiled);
+            if (now <= base - WON) {
+                return new Trial(now, false, foiled);
             }
             if (millis < 0) {
                 return new Trial(now, false, foiled);
             }
             long until = now() + millis * 1000000;
             double then = after(n, k, until, most, HORIZON - 1, end.next);
-            return new Trial(then >= Judge.WIN ? root.value + WON : then >= Judge.WIN / 2 ? root.value + SOON : 0.4 * now + 0.6 * then, false, foiled);
+            return new Trial(then >= Judge.WIN ? base + WON : then >= Judge.WIN / 2 ? base + SOON : 0.4 * now + 0.6 * then, false, foiled);
         });
     }
 
@@ -286,7 +290,7 @@ final class Search {
             }
             double then = judge.position(n.game, me, n.world.hidden);
             if (Math.abs(then) >= Judge.WIN) {
-                return then > 0 ? Judge.WIN : root.value - WON;
+                return then > 0 ? Judge.WIN : base - WON;
             }
             Set<UUID> drawn = new HashSet<>(n.world.hidden);
             n.world.hidden.removeAll(n.game.getPlayer(me).getHand());      // by then it has seen what it drew: at this table these cards
@@ -309,7 +313,7 @@ final class Search {
                 if (wins) {
                     then = Judge.WIN / 2;
                 } else if (s.best.value >= Judge.WIN) {
-                    then = Math.max(root.value - WON / 2, worth(m));        // they stopped it
+                    then = Math.max(base - WON / 2, worth(m));        // they stopped it
                 } else {
                     follow(m, s.line());
                     then = Math.min(s.best.value, 0.5 * s.best.value + 0.5 * after(m, k, until, most, left - 1, next));
@@ -325,7 +329,7 @@ final class Search {
 
     private double worth(Node n) {
         double v = judge.position(n.game, me, n.world.hidden);
-        return v <= -Judge.WIN ? -WON : v >= Judge.WIN ? root.value + WON : v;
+        return v <= -Judge.WIN ? base - WON : v >= Judge.WIN ? base + WON : v;
     }
 
     /** Carries the steps out as far as they go; true: that won the game. */

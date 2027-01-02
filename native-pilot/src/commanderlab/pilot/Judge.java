@@ -28,6 +28,8 @@ final class Judge {
 
     final Plan plan;
 
+    /** What a pair of cards that feed each other is worth. */
+    private static final double LINKS = Double.parseDouble(System.getProperty("pilot.links", "0"));
     /** What being sure to win the race is worth beside everything else. */
     private static final double RACE = Double.parseDouble(System.getProperty("pilot.race", "0"));
 
@@ -339,6 +341,7 @@ final class Judge {
                 v += w != UNKNOWN && Profile.of(c, game).entersToWin ? 8 : 0;      // it wins when it comes, so it must not come for nothing
             }
             v += plan.progress(p, game, hidden);
+            v += LINKS > 0 ? LINKS * Links.worth(p, game, hidden) : 0;
             int left = p.getLibrary().size();
             if (left > 0 && hidden != null) {
                 UUID top = p.getLibrary().getCardList().get(0);
