@@ -11,7 +11,13 @@ public final class Again {
     public static void main(String[] args) throws Exception {
         CardScanner.scan();
         for (String f : args) {
-            System.out.println(Path.of(f).getFileName() + "\t" + NativePilot.again(Path.of(f)));
+            String said;
+            try {
+                said = NativePilot.again(Path.of(f));
+            } catch (Exception e) {
+                said = "not read: " + e;
+            }
+            System.out.println(Path.of(f).getFileName() + "\t" + said);
         }
         System.exit(0);
     }

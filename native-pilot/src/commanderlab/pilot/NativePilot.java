@@ -120,7 +120,7 @@ public class NativePilot extends Seat implements Arena.Told {
         if (!mind.learned) {
             mind.plan.learn(this, game);
             mind.learned = true;
-            log(game, "routes " + mind.plan.routes.size());
+            log(game, "routes " + mind.plan.routes.size() + String.format(", creatures count %.2f", mind.plan.body));
         }
     }
 
@@ -181,6 +181,9 @@ public class NativePilot extends Seat implements Arena.Told {
             mind.line.clear();
             mind.failed.clear();
             mind.spentThisTurn = 0;
+            if (game.isActivePlayer(playerId)) {
+                log(game, mind.plan.review(this, game, mind.judge.manaNow(this, game)));
+            }
             if (LOG && game.isActivePlayer(playerId)) {
                 log(game, "life " + getLife() + ", mana " + mind.judge.manaNow(this, game) + "; hand " + getHand().getCards(game).stream().map(Card::getName).toList()
                         + "; board " + game.getBattlefield().getAllActivePermanents(playerId).stream().map(x -> x.getName() + (x.isTapped() ? "(T)" : "")).toList()

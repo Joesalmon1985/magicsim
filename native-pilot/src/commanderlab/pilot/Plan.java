@@ -36,7 +36,78 @@ final class Plan {
     private static List<Route> all;
 
     final List<Route> routes = new ArrayList<>();
-    Route focus;
+    /** The way to win it is working on: chosen at the start of a turn and kept until it is lost or another is clearly nearer. */
+    Route aim;
+    /** How much this deck wins by attacking: what a creature's size is worth to it, from a third (a deck of spells and combinations) to all. */
+    double body = 1;
+    private final Map<String, Integer> costs = new HashMap<>();
+
+    /**
+     * Looks at the whole table at the start of its own turn and settles what it is working on. What counts is how much of the way
+     * is done, how many turns of mana the rest still takes, and whether every part can still be had. Returns it in words, for the log.
+     */
+    String review(Player me, Game game, double mana) {
+        Map<String, Double> at = places(me, game, null);
+        int tutors = tutors(me, game, null);
+        Route best = null;
+        double most = 0, old = 0;
+        for (Route r : routes) {
+            double v = near(r, at, null, tutors) * Math.pow(0.88, turns(r, at, mana));
+            if (v > most) {
+                most = v;
+                best = r;
+            }
+            old = r == aim ? v : old;
+        }
+        if (aim == null || old <= 0 || most > old * 1.3) {
+            aim = best;
+        }
+        if (aim == null) {
+            return "no way to win known: cards, mana and damage";
+        }
+        List<String> have = new ArrayList<>(), need = new ArrayList<>();
+        for (Set<String> part : aim.parts) {
+            String n = part.stream().max(java.util.Comparator.comparingDouble(x -> at.getOrDefault(x, 0.0))).orElse("");
+            (at.getOrDefault(n, 0.0) >= 0.6 ? have : need).add(n);
+        }
+        return "aim " + aim.id + ": has " + have + ", needs " + need + ", about " + turns(aim, at, mana) + " turns of mana, " + tutors + " tutors in hand";
+    }
+
+    /** The mana its parts still cost, if every one of them is at hand; else nothing. */
+    private double rest(Route r, Map<String, Double> at) {
+        double cost = 0;
+        for (Set<String> part : r.parts) {
+            double least = -1;
+            for (String n : part) {
+                double where = at.getOrDefault(n, 0.0);
+                least = where >= 1 ? 0 : where >= 0.6 && least != 0 ? least < 0 ? costs.getOrDefault(n, 4) : Math.min(least, costs.getOrDefault(n, 4)) : least;
+            }
+            if (least < 0) {
+                return 0;
+            }
+            cost += least;
+        }
+        return cost;
+    }
+
+    /** Turns of mana until the parts not yet on the table are paid for, with one more mana each turn. */
+    private int turns(Route r, Map<String, Double> at, double mana) {
+        double cost = 0;
+        for (Set<String> part : r.parts) {
+            double least = 99;
+            for (String n : part) {
+                least = Math.min(least, at.getOrDefault(n, 0.0) >= 1 ? 0 : costs.getOrDefault(n, 99));
+            }
+            cost += least == 99 ? 4 : least;
+        }
+        int t = 0;
+        while (cost > mana && t < 9) {
+            cost -= mana;       // parts that stay can be cast over several turns
+            mana++;
+            t++;
+        }
+        return t;
+    }
 
     private static synchronized List<Route> known() {
         if (all == null) {
@@ -70,14 +141,20 @@ final class Plan {
     /** Its own deck is known to a player: every route all of whose parts are in it. */
     void learn(Player me, Game game) {
         Set<String> deck = new HashSet<>();
+        double power = 0;
+        int cards = 0;
         for (Card c : game.getCards()) {
             if (c.isOwnedBy(me.getId())) {
+                cards++;
+                power += c.isCreature(game) ? Math.max(0, c.getPower().getValue()) : 0;
                 deck.add(c.getName());
+                costs.put(c.getName(), Profile.of(c, game).cost);
                 if (c.getName().contains(" // ")) {
                     deck.add(c.getName().split(" // ")[0]);
                 }
             }
         }
+        body = Math.max(0.33, Math.min(1, cards == 0 ? 1 : power / cards / 0.7));
         routes.clear();
         for (Route r : known()) {
             Route own = new Route();
@@ -124,6 +201,11 @@ final class Plan {
         for (Card c : me.getGraveyard().getCards(game)) {
             res.merge(c.getName(), 0.25, Math::max);
         }
+        for (Card c : game.getExile().getAllCards(game)) {
+            if (c.isOwnedBy(me.getId()) && !c.isFaceDown(game)) {
+                res.putIfAbsent(c.getName(), -1.0);     // decks are singleton: there is no other
+            }
+        }
         return res;
     }
 
@@ -149,6 +231,9 @@ final class Plan {
             for (String n : part) {
                 best = Math.max(best, n.equals(with) ? 0.8 : at.getOrDefault(n, 0.0));
             }
+            if (best < 0) {
+                return 0;       // every card that could do it is gone for good
+            }
             if (best < 0.5 && tutors > 0) {
                 tutors--;
                 best = 0.5;
@@ -166,14 +251,30 @@ final class Plan {
         int tutors = tutors(me, game, hidden);
         double first = 0, second = 0;
         for (Route r : routes) {
-            double v = near(r, at, null, tutors);
+            double v = near(r, at, null, tutors) * (r == aim ? 1.15 : 1);
             if (v > first) {
                 second = first;
                 first = v;
-                focus = r;
             } else if (v > second) {
                 second = v;
             }
+        }
+        // all parts at hand and only the mana missing: what brings that mana is worth keeping for it
+        double rest = aim == null ? 0 : rest(aim, at);
+        if (rest > 0) {
+            double mana = 0;
+            for (Permanent p : game.getBattlefield().getAllActivePermanents(me.getId())) {
+                Profile f = Profile.of(p, game);
+                mana += f.mana > 0 ? f.mana : f.once;
+            }
+            for (UUID id : me.getHand()) {
+                Card c = game.getCard(id);
+                if (c != null && (hidden == null || !hidden.contains(id))) {
+                    Profile f = Profile.of(c, game);
+                    mana += f.once > 0 ? f.once : f.cost == 0 && f.mana > 0 ? f.mana : 0;
+                }
+            }
+            first += 0.35 * Math.min(1, mana / rest);
         }
         return first * 50 + second * 12;
     }
@@ -260,12 +361,12 @@ final class Plan {
         }
         double best = 0, with = 0;
         for (Route r : routes) {
-            double v = near(r, at, null, tutors);
+            double v = near(r, at, null, tutors) * (r == aim ? 1.15 : 1);
             best = Math.max(best, v);
             with = Math.max(with, finds ? near(r, at, null, tutors + 1) : 0);
             for (Set<String> part : r.parts) {
                 if (part.contains(name)) {
-                    with = Math.max(with, near(r, at, name, tutors));
+                    with = Math.max(with, near(r, at, name, tutors) * (r == aim ? 1.15 : 1));
                     break;
                 }
             }

@@ -30,6 +30,8 @@ final class Profile {
     boolean draws, tutors, finds, counters, removes, sweeps, wins, engine, free, haste, entersToWin;
     /** What it is worth in play, without power and toughness; and what it is worth in hand. */
     double play, hand;
+    /** The same without what its mana cost alone suggests. */
+    final double does;
 
     private Profile(MageObject o, Game game) {
         name = o.getName();
@@ -67,6 +69,17 @@ final class Profile {
                     mana = Math.max(mana, n);
                 }
                 continue;
+            }
+            if (!permanent && !land) {
+                Matcher gives = ADD.matcher(rule);
+                if (gives.find()) {         // a ritual: what it gives beyond what it costs
+                    double n = 0;
+                    Matcher s = SYMBOL.matcher(gives.group(1));
+                    while (s.find()) {
+                        n += Character.isDigit(s.group(1).charAt(0)) ? Integer.parseInt(s.group(1)) : 1;
+                    }
+                    once = Math.max(once, n - cost);
+                }
             }
             boolean again = a.getAbilityType().isActivatedAbility() && !a.getAbilityType().name().equals("SPELL") || a.getAbilityType().isTriggeredAbility();
             boolean coming = rule.contains("enters") && !rule.contains("whenever");
@@ -109,6 +122,7 @@ final class Profile {
                 || text.contains("return target") && text.contains("owner's hand");
         sweeps = text.contains("destroy all") || text.contains("exile all") || text.contains("return all") || text.contains("each creature");
         free = cost == 0 || text.contains("rather than pay") || text.contains("without paying its mana cost");
+        does = extra;
         play = land ? 0 : Math.max(extra, permanent ? cost * 1.1 : 0) + (o.getCardType(game).contains(CardType.PLANESWALKER) ? 4 : 0);
         hand = land ? 3 : 3 + Math.min(5, cost * 0.5) + (tutors ? 4 : 0) + (draws ? 1.5 : 0) + (counters ? 4.5 : 0) + (removes ? 3 : 0) + (free ? 1.5 : 0)
                 + (wins ? 3 : 0) + (mana > 0 || once > 0 ? 2 : 0);

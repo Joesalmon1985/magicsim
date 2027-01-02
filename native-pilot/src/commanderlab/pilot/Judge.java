@@ -33,10 +33,14 @@ final class Judge {
     }
 
     double onBoard(Permanent p, Game game) {
+        return onBoard(p, game, 1);
+    }
+
+    private double onBoard(Permanent p, Game game, double body) {
         Profile f = Profile.of(p, game);
-        double v = p.isFaceDown(game) ? 1 : f.play;
+        double v = p.isFaceDown(game) ? 1 : f.creature && body < 1 ? Math.max(f.does, f.play * body) : f.play;
         if (p.isCreature(game)) {
-            v += Math.max(0, p.getPower().getValue()) * 1.1 + Math.max(0, p.getToughness().getValue()) * 0.4;
+            v += (Math.max(0, p.getPower().getValue()) * 1.1 + Math.max(0, p.getToughness().getValue()) * 0.4) * body;
             v += f.haste ? 0.3 : 0;
         }
         v += (f.mana + f.once * 0.4) * 2;
@@ -211,7 +215,7 @@ final class Judge {
             mana += f.mana > 0 ? (f.land ? 1 : f.creature ? 0.85 : 1) * f.mana : 0;
             // mana that comes once is worth no more on the table than in hand: it is for the turn that needs it
             v += f.once > 0 && f.mana <= 0 ? (c instanceof PermanentToken ? 2.5 : f.hand - 0.3) : 0;
-            double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game) - f.mana * 2;
+            double w = f.once > 0 && f.mana <= 0 && !f.creature ? 0 : onBoard(c, game, own ? plan.body : 1) - f.mana * 2;
             v += f.land ? Math.min(w, 2) * 0.5 : w;
             power += c.isCreature(game) ? Combat.power(c, game) : 0;
         }
